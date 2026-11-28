@@ -7317,7 +7317,7 @@ FINGERPRINT = {
 #
 # These compile the model, once a session, into a temporary directory (conftest.sec_build),
 # and run the compiled package in a child process only.  They skip without modelx-cython or
-# a C compiler, and the cython CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
+# a C compiler, and the cython_us CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
 # test_compiled_conventions.py checks the compiled model's types, its caches and its
 # release, and compares it with modelx on the committed points; these hold what is RILA's
 # own: the comparison on the splice grid, at the contract's extremes, where the caps bind
@@ -7505,7 +7505,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_the_splice_grid(spl
     re-based to each row's month, and its programmes.  The grid is the one this run's
     ``spliced`` selects, the core by default and the full grid under ``USLIB_SEC_FULL=1``,
     and the test carries no ``sec_full`` mark, since a skipped compile test fails the
-    cython job.  The grid's SEC table goes beside the build :data:`C4_CHUNK` rows at a
+    cython_us job.  The grid's SEC table goes beside the build :data:`C4_CHUNK` rows at a
     time; modelx sweeps every row fully, with :func:`_rila_c4_also`'s calls, and the
     compiled model must agree at every argument modelx caches, identically on x86-64 and
     to 1e-12 relative elsewhere, with every raise and every ``Data`` array
@@ -8197,7 +8197,7 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     reservation up to 64 KiB, so the need lies between the two, and a finer step measures
     only the rounding: 2.7 to 3.2 times under 1 MiB.  From fixed reservations the chain
     takes about 287 bytes a level and 31 KiB besides, about 340 KiB (model-sec.md, *What a
-    compiled run needs*).  gcc's need comes from the ``cython``
+    compiled run needs*).  gcc's need comes from the ``cython_us``
     job's Linux leg, whose warning records it, estimated at about twice MSVC's bytes a
     level, about 680 KiB, 1.5 times under 1 MiB.  A stack too small kills the child, and
     the test fails naming the stack.  The thread's stack is read back too, from Windows or

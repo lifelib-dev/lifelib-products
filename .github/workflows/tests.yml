@@ -7,24 +7,25 @@
 # (MERGE.md section 7), so running the suites any other way -- one library at a time --
 # would pass while proving less than upstream requires.
 #
-# The second job, `cython`, is this repository's own rather than a rehearsal of upstream's.
-# It runs the compile tests, which need modelx-cython and a C compiler. lifelib's CI will
-# not install modelx-cython, and there, as in the `test` job here, those tests skip
-# (USLIB-SEC-PLAN.md D13). One shard of them to a leg: the toolchain, or one compiled
-# model.
+# The second job, `cython_us`, is this repository's own rather than a rehearsal of
+# upstream's. It runs the compile tests, which need modelx-cython and a C compiler.
+# lifelib's CI will not install modelx-cython, and there, as in the `test` job here, those
+# tests skip (USLIB-SEC-PLAN.md D13). One shard of them to a leg: the toolchain, or one
+# compiled model.
 #
-# The third job, `sec`, runs uslib's twelve `_US_SEC` test modules, which the `test` job
-# leaves out: in every leg of it they took the leg to its 90-minute timeout (Tests run 14,
-# USLIB-SEC-PLAN.md K6). One module to a leg, so no leg holds them all.
+# The third job, `sec_us`, runs uslib's twelve `_US_SEC` test modules, which the `test`
+# job leaves out: in every leg of it they took the leg to its 90-minute timeout (Tests run
+# 14, USLIB-SEC-PLAN.md K6). One module to a leg, so no leg holds them all.
 #
-# `cython_uk` is the `cython` job over uklib's compile tests, its shards uklib's own, and
-# `sec_uk` is the `sec` job over uklib's `_UK_SEC` modules, Term_UK_SEC's the first
-# (UKLIB-SEC-PLAN.md U7). They are copies rather than a library axis on uslib's
-# jobs, because uslib's shard test reads the job named `cython` and holds every shard in it
-# to uslib's registry, and because a leg takes one library's variables.
+# `cython_uk` is the `cython_us` job over uklib's compile tests, its shards uklib's own,
+# and `sec_uk` is the `sec_us` job over uklib's `_UK_SEC` modules, Term_UK_SEC's the first
+# (UKLIB-SEC-PLAN.md U7). They are copies rather than a library axis on uslib's jobs,
+# because uslib's shard test reads the job named `cython_us` and holds every shard in it
+# to uslib's registry, and because a leg takes one library's variables. The two plans call
+# uslib's jobs `cython` and `sec`, their names when the plans' records were written.
 #
-# A pull request runs what its change can reach, and nothing else. The first job,
-# `changes`, reads the paths the pull request's merge commit changes and selects the
+# A pull request runs what its change can reach, and nothing else. A job ahead of the
+# rest, `changes`, reads the paths the pull request's merge commit changes and selects the
 # libraries they reach (tools/select_libraries.py): a library's own folder reaches that
 # library, and uslib's build_sec_cy.py reaches uklib too, whose suite holds its copy to it
 # byte for byte; the documents no test reads, under doc/ and the markdown at the root,
@@ -32,11 +33,11 @@
 # .gitattributes -- reaches every library. The `test` job still collects every library in
 # one process, as above, and deselects the tests of the libraries not selected, so that on
 # a pull request as on main every library's conftest.py, registry and test modules are
-# imported together, and the tests that run, run among them. `cython` and `sec` run where
-# uslib is selected, and `cython_uk` and `sec_uk` where uklib is; a pull request that
-# reaches no library runs no job but `changes`. A push to main and a manual run select
-# nothing: they run all of it, every library in every job, whatever `changes` gives, so
-# that what a pull request leaves out runs as it lands.
+# imported together, and the tests that run, run among them. `cython_us` and `sec_us` run
+# where uslib is selected, and `cython_uk` and `sec_uk` where uklib is; a pull request
+# that reaches no library runs no job but `changes`. A push to main and a manual run
+# select nothing: they run all of it, every library in every job, whatever `changes`
+# gives, so that what a pull request leaves out runs as it lands.
 
 name: Tests
 
@@ -138,8 +139,8 @@ jobs:
       # suites are slow -- every model reproduces its technical notes' worked example,
       # cell by cell -- so report the slowest tests to keep an eye on which models
       # dominate the run. uslib's `_US_SEC` and uklib's `_UK_SEC` modules are left to the
-      # `sec` and `sec_uk` jobs below; the SEC models' conventions, their registries and
-      # each library's harness still run here. On a pull request every library is
+      # `sec_us` and `sec_uk` jobs below; the SEC models' conventions, their registries
+      # and each library's harness still run here. On a pull request every library is
       # collected all the same, and then the tests of each library `changes` did not
       # select are deselected, `--deselect lifelib/libraries/<lib>/`; on any other event
       # none is, and this is the bare `pytest` above.
@@ -184,7 +185,7 @@ jobs:
       # changes either copy is held to the other.
       run: python tools/check_sec_harness.py
 
-  cython:
+  cython_us:
     # The tests marked `cython`, which compile a model with modelx-cython and check the
     # compiled model against modelx (USLIB-SEC-PLAN.md D13). The job above skips them:
     # modelx-cython needs a C compiler, so it is not in `requirements.txt` but in
@@ -206,13 +207,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One shard to a leg, as the `sec` job runs one module to a leg (USLIB-SEC-PLAN.md
-        # D13, decided at M16): `toolchain`, test_cython_toolchain.py and any compile test
-        # tied to no one model, and for each SEC model at stage "EC" its product directory,
-        # its module's compile tests with its cases of test_compiled_conventions.py, in one
-        # session, so that it compiles once. A product's C step adds its shard here, and
-        # test_compiled_conventions.py, in the `test` job, fails until the list is exactly
-        # the registry's.
+        # One shard to a leg, as the `sec_us` job runs one module to a leg
+        # (USLIB-SEC-PLAN.md D13, decided at M16): `toolchain`, test_cython_toolchain.py and
+        # any compile test tied to no one model, and for each SEC model at stage "EC" its
+        # product directory, its module's compile tests with its cases of
+        # test_compiled_conventions.py, in one session, so that it compiles once. A
+        # product's C step adds its shard here, and test_compiled_conventions.py, in the
+        # `test` job, fails until the list is exactly the registry's.
         shard: [toolchain, term_life, whole_life, universal_life, variable_ul,
                 guaranteed_ul, fixed_deferred_annuity, immediate_annuity,
                 deferred_income_annuity,
@@ -225,7 +226,7 @@ jobs:
       # compiler, which keeps the job above and lifelib's own bare `pytest` green; in this
       # job, which installs both, a skip would be a green run that compiled nothing.
       USLIB_REQUIRE_CYTHON: '1'
-      # The compiled grids at full size on Linux, as the `sec` job runs the modelx grids;
+      # The compiled grids at full size on Linux, as the `sec_us` job runs the modelx grids;
       # Windows keeps the core, where MSVC and the 1 MB stack are what it tests.
       USLIB_SEC_FULL: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
       # The shard this leg runs, by which conftest.py deselects every compile test outside
@@ -265,7 +266,7 @@ jobs:
       run: pytest -q -m cython --durations=10 lifelib/libraries/uslib/tests
 
   cython_uk:
-    # uklib's compile tests, as the `cython` job runs uslib's (UKLIB-SEC-PLAN.md U7): one
+    # uklib's compile tests, as the `cython_us` job runs uslib's (UKLIB-SEC-PLAN.md U7): one
     # shard to a leg, `toolchain`, test_cython_toolchain_uk.py and any compile test tied to
     # no one model, and for each uklib SEC model at stage "EC" its product directory, its
     # module's compile tests with its cases of test_compiled_conventions_uk.py, in one
@@ -289,7 +290,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
-      # As in the `cython` job: here a skip is a failure, the compiled grids run at full
+      # As in the `cython_us` job: here a skip is a failure, the compiled grids run at full
       # size on Linux, and the leg runs one shard, which conftest.py selects.
       UKLIB_REQUIRE_CYTHON: '1'
       UKLIB_SEC_FULL: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
@@ -315,14 +316,14 @@ jobs:
 
     - name: Run the compile tests with pytest
       # uklib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
-      # that selects nothing fails, as in the `cython` job.
+      # that selects nothing fails, as in the `cython_us` job.
       run: pytest -q -m cython --durations=10 lifelib/libraries/uklib/tests
 
-  sec:
+  sec_us:
     # uslib's `_US_SEC` test modules, one to a leg (USLIB-SEC-PLAN.md K6). Each module
     # runs a core of its splice grid by default, and the rest of the grid, marked
     # `sec_full`, skips unless USLIB_SEC_FULL is 1. The core runs on Windows and macOS,
-    # the full grid, which holds the core, on Linux; one Python, as the `cython` job has,
+    # the full grid, which holds the core, on Linux; one Python, as the `cython_us` job has,
     # since the `test` job runs every interpreter over the S models these modules compare
     # with.
     name: SEC ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
@@ -381,18 +382,18 @@ jobs:
         lifelib/libraries/uslib/tests/test_${{ matrix.module }}_us_sec.py
 
   sec_uk:
-    # uklib's `_UK_SEC` test modules, one to a leg, as the `sec` job runs uslib's
+    # uklib's `_UK_SEC` test modules, one to a leg, as the `sec_us` job runs uslib's
     # (UKLIB-SEC-PLAN.md U7). Each module runs a core of its splice grid by default, and
     # the rest of the grid, marked `sec_full`, skips unless UKLIB_SEC_FULL is 1. The core
     # runs on Windows and macOS, the full grid, which holds the core, on Linux; one Python,
-    # as in the `sec` job. A product's E step adds its module to the list.
+    # as in the `sec_us` job. A product's E step adds its module to the list.
     name: SEC uklib ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
     # On a pull request, where `changes` selects uklib; on any other event, always.
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.uklib == 'true'
     runs-on: ${{ matrix.os }}
     # Measured locally, Term_UK_SEC's module took about a minute over its core and two
-    # over its full grid. The hour is the `sec` job's, room for the larger products to
+    # over its full grid. The hour is the `sec_us` job's, room for the larger products to
     # come, and fails a hung leg long before the six-hour default.
     timeout-minutes: 60
     strategy:
@@ -424,7 +425,7 @@ jobs:
         pip install -r requirements.txt
 
     - name: Install docutils for the docstring parse tests
-      # As in the `sec` job: the full-grid legs install docutils and set
+      # As in the `sec_us` job: the full-grid legs install docutils and set
       # UKLIB_REQUIRE_DOCUTILS below, under which a skipped `docutils` test fails.
       if: matrix.grid == 'full'
       run: pip install docutils

@@ -1,7 +1,7 @@
 """The compile toolchain end to end: export, trace, translate, compile, run, compare.
 
 USLIB-SEC-PLAN.md compiles each SEC model in its Phase 2 and runs the compile tests in a
-``cython`` CI job of their own, on Linux and Windows (D13).  This module gave that job a
+``cython_us`` CI job of their own, on Linux and Windows (D13).  This module gave that job a
 test before any model was written for the compiler, so that it proved something real from
 the start: that the library's ``build_sec_cy.py``, modelx-cython and the platform's C
 compiler together turn a uslib model into a compiled package, and that the package computes
@@ -39,9 +39,9 @@ no ``PATH`` outside a developer prompt, so a ``PATH`` probe would skip on exactl
 runner the job exists for.  On Windows a missing MSVC fails the build instead, and the
 error quotes setuptools saying so.
 
-**In the cython job a skip is a failure.**  A skip there would be a green job that compiled
-nothing, so the job sets ``USLIB_REQUIRE_CYTHON=1``, and each condition above then fails
-the test instead of skipping it.  The conditions and the choice between skipping and
+**In the cython_us job a skip is a failure.**  A skip there would be a green job that
+compiled nothing, so the job sets ``USLIB_REQUIRE_CYTHON=1``, and each condition above then
+fails the test instead of skipping it.  The conditions and the choice between skipping and
 failing are ``sec_support.cython_missing`` and ``sec_support.require_cython``, which every
 compile test shares.
 """
@@ -127,7 +127,7 @@ with open(dest, "wb") as f:
 
 @pytest.fixture(scope="module")
 def build_sec_cy():
-    """The library's ``build_sec_cy.py`` as a module, or a skip, which the cython job
+    """The library's ``build_sec_cy.py`` as a module, or a skip, which the cython_us job
     fails."""
     return require_cython()
 

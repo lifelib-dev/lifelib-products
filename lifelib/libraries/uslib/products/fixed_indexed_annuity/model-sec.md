@@ -1151,7 +1151,7 @@ and not 236, 242 to 247 bytes a level. A test runs `net_cf`, the residual and `p
 cold, at the valuation date and 120 months on, in a thread of 1 MiB, the stack Windows gives
 a program's main thread unless the program is linked for more, and again on the main thread,
 which is where `run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the
-`cython` CI job, which runs the test on Windows too, is the check on them: the test first
+`cython_us` CI job, which runs the test on Windows too, is the check on them: the test first
 runs the call at seven stacks, from 256 KiB to 2 MiB, and reports the smallest it ran on, so
 a first run there measures MSVC's need. Until it has, the need is an estimate: at the 325 to
 433 bytes a level MSVC took on `WholeLife_US_SEC`'s chain, 998 levels need about 317 to 422
@@ -1522,12 +1522,12 @@ fastest of five rounds of 1,000.
   prints what `run_sec.py` prints, and refuses a `--build` directory that holds no build.
   Every case of more than four points, the committed points' among them, is compared four
   points at a time (`C4_CHUNK`), each its own case, so that a run holds one chunk's sweep.
-  They are marked `cython`, and they skip without the toolchain, but in the `cython` CI job,
-  which installs it on Linux and on Windows, one leg a product, a skip fails, whatever made
-  it.
+  They are marked `cython`, and they skip without the toolchain, but in the `cython_us` CI
+  job, which installs it on Linux and on Windows, one leg a product, a skip fails, whatever
+  made it.
 
 Measured here under load, the module's default run takes about 8 minutes without the
-compile tests, and the compile tests on their own, the build included, as the `cython`
+compile tests, and the compile tests on their own, the build included, as the `cython_us`
 job's leg for this product runs them, about 18 minutes, of which the build and C3 take
 3½.
 

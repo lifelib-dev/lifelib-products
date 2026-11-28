@@ -70,8 +70,8 @@ holds the rest of the plan's tests (its §5.2) and the product's own facts:
   from a copy without the repository.
 * C2, the fingerprint: every committed point computes what the model computed when Phase 1
   ended, frozen at the end of this module before Phase 2 changed anything (§5.4).
-* The compiled model (Phase 2), in the ``cython`` job: it computes what modelx computes on
-  the splice grid, at the contract's extremes, where a commutation's floors bind, where
+* The compiled model (Phase 2), in the ``cython_us`` job: it computes what modelx computes
+  on the splice grid, at the contract's extremes, where a commutation's floors bind, where
   the cap on mortality binds and a NaN meets it, on a label that is not text and on keys
   written as floats; it refuses what modelx refuses, and what only its caches bound; its
   deepest call runs on a 1 MiB stack and on the main thread; it clears no cache when a
@@ -5242,7 +5242,7 @@ FINGERPRINT = {
 #
 # These compile the model, once a session, into a temporary directory (conftest.sec_build),
 # and run the compiled package in a child process only.  They skip without modelx-cython or
-# a C compiler, and the cython CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
+# a C compiler, and the cython_us CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
 # test_compiled_conventions.py checks the compiled model's types, its caches and its
 # release, and compares it with modelx on the committed points; these hold what is SPIA's
 # own: the comparison on the splice grid, at the contract's extremes, where a commutation's
@@ -5311,7 +5311,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_the_splice_grid(spl
     with the CMT's change made at the valuation date (:data:`SPLICED_REFS`), on the
     splice's improvement scale.  The grid is the one this run's ``spliced`` selects, the
     core by default and the full grid under ``USLIB_SEC_FULL=1``, and the test carries no
-    ``sec_full`` mark, since a skipped compile test fails the cython job.  The grid's SEC
+    ``sec_full`` mark, since a skipped compile test fails the cython_us job.  The grid's SEC
     table goes beside the build :data:`C4_CHUNK` rows at a time; modelx sweeps every row
     fully, each life's death density with it (``sec_support._spia_c4_also``), and the
     compiled model must agree at every argument modelx caches, identically on x86-64 and

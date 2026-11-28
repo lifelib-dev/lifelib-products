@@ -105,8 +105,8 @@ module holds the rest of the plan's tests (its §5.2) and the product's own fact
   cells take a slot and no projection cell calls the engine.
 * C2, the fingerprint: every committed point computes what the model computed when Phase 1
   ended, frozen at the end of this module before Phase 2 changed anything (§5.4).
-* The compiled model (Phase 2), in the ``cython`` job: it computes what modelx computes on
-  the splice grid, on the second fixture's and the own splices' References, at the
+* The compiled model (Phase 2), in the ``cython_us`` job: it computes what modelx computes
+  on the splice grid, on the second fixture's and the own splices' References, at the
   contract's extremes, where the cap on mortality binds and a NaN meets a bound, on labels
   that are not text and on keys written as floats; it refuses what modelx refuses, and
   what only its caches bound; a point without a charge reads its schedule as modelx does;
@@ -8487,7 +8487,7 @@ FINGERPRINT = {
 #
 # These compile the model, once a session, into a temporary directory (conftest.sec_build),
 # and run the compiled package in a child process only.  They skip without modelx-cython or
-# a C compiler, and the cython CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
+# a C compiler, and the cython_us CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
 # test_compiled_conventions.py checks the compiled model's types, its caches and its
 # release, and compares it with modelx on the committed points; these hold what is IUL's
 # own: the comparison on the splice grid, on the second fixture's and the own splices'
@@ -8615,7 +8615,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_the_splice_grid(spl
     splice's References (:data:`SPLICED_REFS`), on the splice's COI and surrender-charge
     copies (:data:`SPLICED_EDITS`).  The grid is the one this run's ``spliced`` selects,
     the core by default and the full grid under ``USLIB_SEC_FULL=1``, and the test carries
-    no ``sec_full`` mark, since a skipped compile test fails the cython job.  The grid's
+    no ``sec_full`` mark, since a skipped compile test fails the cython_us job.  The grid's
     SEC table and its ladder go beside the build :data:`C4_CHUNK` rows at a time, and the
     compiled model must agree with modelx at every argument modelx caches, every code and
     slot among them (:func:`_c4_in_chunks`).  Compiled against modelx, every row is exact,

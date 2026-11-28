@@ -891,17 +891,17 @@ KiB, 1,200 months ran on one run and died on a second. A test runs the call in a
 MiB, the stack Windows gives a program's main thread unless the program is linked for more,
 and again on the main thread, which is where `run_sec.py --cython` runs, and which reserved
 2,031,616 bytes here: 2.7 and 5.2 times the need. gcc's frames are another compiler's, and
-the `cython` CI job, which runs the test on Linux too, is the check on them: the test first
-runs the call at nine stacks, from 256 KiB to 2 MiB, and reports the smallest it ran on. At
-the 232 to 288 bytes a level gcc took on the chains of the models compiled before this one,
-the chain alone at 1,453 levels needs about 330 to 410 KiB. A stack below the need kills its
-child on an overflow, by design; on Windows the child ends with `STATUS_STACK_OVERFLOW`, and
-should Windows Error Reporting hold it instead, the test waits a bounded time for each child
-rather than the job's hour. The export recurses in Python instead: the same call needs a
-recursion limit of 2,931 there, 2,929 on the `certain_only` annuity, and the two reports and
-the two checks, which run in ascending `t`, need 154 with the package's import among the
-frames they run under. So `sample_sec.py` sets 12,000, four times the first rounded up to
-the thousand, and a test holds it to that derivation.
+the `cython_us` CI job, which runs the test on Linux too, is the check on them: the test
+first runs the call at nine stacks, from 256 KiB to 2 MiB, and reports the smallest it ran
+on. At the 232 to 288 bytes a level gcc took on the chains of the models compiled before
+this one, the chain alone at 1,453 levels needs about 330 to 410 KiB. A stack below the need
+kills its child on an overflow, by design; on Windows the child ends with
+`STATUS_STACK_OVERFLOW`, and should Windows Error Reporting hold it instead, the test waits
+a bounded time for each child rather than the job's hour. The export recurses in Python
+instead: the same call needs a recursion limit of 2,931 there, 2,929 on the `certain_only`
+annuity, and the two reports and the two checks, which run in ascending `t`, need 154 with
+the package's import among the frames they run under. So `sample_sec.py` sets 12,000, four
+times the first rounded up to the thousand, and a test holds it to that derivation.
 
 ### What it refuses
 
@@ -1247,8 +1247,8 @@ of an ItemSpace, the fastest of five rounds of 1,000.
   on, waiting a bounded time for each; a Reference set after the model has computed changes
   no value it has cached; and `run_sec.py --cython` prints what `run_sec.py` prints, and
   refuses a directory that holds no build. They are marked `cython`, and they skip without
-  the toolchain, but in the `cython` CI job, which installs it on Linux and on Windows, one
-  leg a product, a skip fails, whatever made it.
+  the toolchain, but in the `cython_us` CI job, which installs it on Linux and on Windows,
+  one leg a product, a skip fails, whatever made it.
 
 ```bash
 python -m pytest tests/test_immediate_annuity_us_sec.py -q

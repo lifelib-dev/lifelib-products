@@ -867,8 +867,9 @@ def test_a_block_run_releases_each_compiled_point(name, sec_build, tmp_path):
 # The workflow that runs the cython_uk job, in the repository that holds this library.
 WORKFLOW = LIB.parents[2] / ".github" / "workflows" / "tests.yml"
 
-# The job this library's compile tests run in: uslib's are the "cython" job's, and a job's
-# legs take one library's variables, so uklib has a copy of its own (UKLIB-SEC-PLAN.md U7).
+# The job this library's compile tests run in: uslib's are the "cython_us" job's, and a
+# job's legs take one library's variables, so uklib has a copy of its own
+# (UKLIB-SEC-PLAN.md U7).
 JOB = "cython_uk"
 
 
@@ -921,7 +922,7 @@ def test_the_cython_job_runs_every_shard():
     has no ``cython_uk`` job while the registry holds no model at stage ``"EC"``, whose
     one shard, the toolchain's, compiles an S model; from the first model at stage
     ``"EC"`` on, whose compile tests would otherwise run in no leg, a missing job fails.
-    The job is read by its name, so uslib's ``cython`` job, which lists uslib's shards,
+    The job is read by its name, so uslib's ``cython_us`` job, which lists uslib's shards,
     is not this one, and is held to uslib's registry by uslib's copy of this test.
     """
     tool = LIB.parents[2] / "tools" / "build_sec_cy.py"
@@ -956,11 +957,11 @@ def test_the_cython_job_runs_every_shard():
 # sec_uk job runs.
 UK_TESTS = "lifelib/libraries/uklib/tests"
 
-# The job uklib's SEC test modules run in, one to a leg, as uslib's run in the "sec" job
+# The job uklib's SEC test modules run in, one to a leg, as uslib's run in the "sec_us" job
 # (UKLIB-SEC-PLAN.md U7).  The test job leaves out every test_*_uk_sec.py.
 SEC_JOB = "sec_uk"
 
-# What sets a variable to '1' on a sec_uk leg of the full grid alone, as the sec job sets
+# What sets a variable to '1' on a sec_uk leg of the full grid alone, as the sec_us job sets
 # uslib's, with its whitespace taken out.
 ON_THE_FULL_GRID = "${{matrix.grid=='full'&&'1'||''}}"
 
@@ -1273,11 +1274,11 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
 
 def test_the_sec_uk_job_runs_every_sec_module():
     """The ``sec_uk`` CI job runs every uklib SEC model's test module, and the full grid
-    on Linux, as the ``sec`` job runs uslib's (UKLIB-SEC-PLAN.md U7).
+    on Linux, as the ``sec_us`` job runs uslib's (UKLIB-SEC-PLAN.md U7).
 
     The ``test`` job leaves out every ``test_*_uk_sec.py``, as it leaves out uslib's
     ``_us_sec`` modules, whose grids took its legs to their timeout; so a module this job
-    does not list runs in no CI job, and every leg is green.  The job is uslib's ``sec``
+    does not list runs in no CI job, and every leg is green.  The job is uslib's ``sec_us``
     job read for uklib: a ``module: [...]`` list of product directories, one to a leg, each
     with its ``test_<module>_uk_sec.py``; a ``grid`` whose ``full`` legs set
     ``UKLIB_SEC_FULL`` and ``UKLIB_REQUIRE_DOCUTILS`` to ``'1'`` for the step that runs

@@ -1023,7 +1023,7 @@ modelx (*Counts and timings*, above), and compiled with gcc it runs on a thread 
 of stack and not of 288, 235 to 262 bytes a level. A test runs it in a thread of 1 MiB,
 the stack Windows gives a program's main thread unless the program is linked for more,
 and again on the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may
-be larger than gcc's, and the `cython` CI job, which runs the test on Windows too, is the
+be larger than gcc's, and the `cython_us` CI job, which runs the test on Windows too, is the
 check on them: the test first runs the call at seven stacks, from 256 KiB to 2 MiB, and
 reports the smallest it ran on, so a first run there measures MSVC's need. Until then it
 is an estimate: at `WholeLife_US_SEC`'s 325 to 433 bytes a level it would be about 400 to
@@ -1036,7 +1036,7 @@ reports and the three checks, which run in ascending `t`, need 58 once the packa
 imported and 128 with its import, as the sample runs them, so `sample_sec.py` sets 11,000,
 four times the first rounded up to the thousand, and a test holds it to that derivation.
 
-**On Windows**, which no run here has reached, the `cython` CI job's Windows leg is the
+**On Windows**, which no run here has reached, the `cython_us` CI job's Windows leg is the
 check, and five things are particular to it. The stack, above, is MSVC's to measure. The
 claims total is exact only where the compiler neither folds `0.0 + x` away nor fuses an
 addition with a multiplication: gcc is held to that by `-ffp-contract=off`, and MSVC's
@@ -1450,7 +1450,7 @@ one to compare.
   `run_sec.py --cython` prints what `run_sec.py` prints, and refuses a directory with no
   build. Under load, with the build reused, the grid took 74 s on the core grid, the
   refusals 140 s, the cap's 29 s, the labels' 21 s and the extremes' 14 s. They are marked
-  `cython`, and they skip without the toolchain, but in the `cython` CI job, which
+  `cython`, and they skip without the toolchain, but in the `cython_us` CI job, which
   installs it on Linux and on Windows, one leg a product, a skip fails, whatever made it.
 
 ```bash

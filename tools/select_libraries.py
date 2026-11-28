@@ -2,7 +2,7 @@
 
 CI's gate is a bare ``pytest`` from the repository root, every library's suite collected in
 one process, as lifelib's CI will run them, and uslib's and uklib's SEC models have jobs of
-their own, ``cython`` and ``sec``, ``cython_uk`` and ``sec_uk``
+their own, ``cython_us`` and ``sec_us``, ``cython_uk`` and ``sec_uk``
 (``.github/workflows/tests.yml``): more than a hundred jobs in all.  A pull request that
 changes one library needs none of the others' tests, so this reads the paths it changes and
 names the libraries they reach.  The ``test`` job then collects every library as before and
@@ -48,7 +48,8 @@ workflow reads to the file ``$GITHUB_OUTPUT`` names, or prints them where it nam
     for the ``test`` job's ``pytest``; empty where every library is reached.
 ``uslib``, ``uklib``
     ``true`` where the change reaches the library, and ``false`` where it does not: the
-    ``cython`` and ``sec`` jobs run on uslib's, ``cython_uk`` and ``sec_uk`` on uklib's.
+    ``cython_us`` and ``sec_us`` jobs run on uslib's, ``cython_uk`` and ``sec_uk`` on
+    uklib's.
 
 It writes the same account as markdown to the file ``$GITHUB_STEP_SUMMARY`` names, where
 one is.  It exits 0 with a selection, and 2 where it is given no revision, git cannot give
