@@ -24,20 +24,20 @@
 # to uslib's registry, and because a leg takes one library's variables. The two plans call
 # uslib's jobs `cython` and `sec`, their names when the plans' records were written.
 #
-# A pull request runs what its change can reach, and nothing else. A job ahead of the
-# rest, `changes`, reads the paths the pull request's merge commit changes and selects the
+# A pull request runs what its change can reach, and nothing else. A job ahead of the rest,
+# `changes`, reads the paths the pull request's merge commit changes and selects the
 # libraries they reach (tools/select_libraries.py): a library's own folder reaches that
-# library, and uslib's build_sec_cy.py reaches uklib too, whose suite holds its copy to it
-# byte for byte; the documents no test reads, under doc/ and the markdown at the root,
-# reach none; and every other path -- this workflow, tools/, the requirements,
-# .gitattributes -- reaches every library. The `test` job still collects every library in
-# one process, as above, and deselects the tests of the libraries not selected, so that on
-# a pull request as on main every library's conftest.py, registry and test modules are
-# imported together, and the tests that run, run among them. `cython_us` and `sec_us` run
-# where uslib is selected, and `cython_uk` and `sec_uk` where uklib is; a pull request
-# that reaches no library runs no job but `changes`. A push to main and a manual run
-# select nothing: they run all of it, every library in every job, whatever `changes`
-# gives, so that what a pull request leaves out runs as it lands.
+# library alone, since no library's tests read another library's files (CLAUDE.md); the
+# documents no test reads, under doc/ and the markdown at the root, reach none; and every
+# other path -- this workflow, tools/, the requirements, .gitattributes -- reaches every
+# library. The `test` job still collects every library in one process, as above, and
+# deselects the tests of the libraries not selected, so that on a pull request as on main
+# every library's conftest.py, registry and test modules are imported together, and the
+# tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected, and
+# `cython_uk` and `sec_uk` where uklib is; a pull request that reaches no library runs no
+# job but `changes`. A push to main and a manual run select nothing: they run all of it,
+# every library in every job, whatever `changes` gives, so that what a pull request leaves
+# out runs as it lands.
 
 name: Tests
 

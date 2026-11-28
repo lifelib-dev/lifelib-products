@@ -527,8 +527,8 @@ def test_the_build_tool_names_the_modelx_cython_the_requirements_pin():
     requirements file, still installs the release the compile tests run.  The source
     repository pins it in ``requirements-cython.txt``, and moves the pin on purpose (the
     plan's K1); the tool's line must move with it.  Both are read statically.  It skips
-    where the requirements file is absent, as in lifelib; uklib's tool is this one, byte
-    for byte, which uklib's suite holds.
+    where the requirements file is absent, as in lifelib.  uklib's suite holds uklib's copy
+    of the tool the same way, since each library's tests read no other library's files.
     """
     requirements = LIB.parents[2] / "requirements-cython.txt"
     if not requirements.is_file():

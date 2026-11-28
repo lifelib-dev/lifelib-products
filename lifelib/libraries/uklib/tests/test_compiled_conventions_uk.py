@@ -37,7 +37,8 @@ product meets it from the commit that moves it there, Term_UK_SEC first (M2):
   ``cpow=True`` and no other, which C3, requiring the two, cannot see.  Read statically.
 * The build tool: each runner and each ``model-sec.md`` build with the library's own
   ``build_sec_cy.py``, at its root, where lifelib and every ``lifelib.create()`` copy have
-  it too, and the tool is uslib's, byte for byte.  Read statically.
+  it too, and the tool names the modelx-cython ``requirements-cython.txt`` pins.  Read
+  statically.
 
 The allowlist of cells that stay Python is R17's, :func:`uk_sec_support.reporting_cells`:
 ``model_point``, the ``result_*`` reports, the ``check_*`` checks, and the label accessors
@@ -372,8 +373,7 @@ def test_the_build_writes_the_two_directives_and_no_other():
     ``wraparound=False`` makes ``Projection[-1]`` raise where modelx reads the last point.
     So the tool's line is held to the two, read from its source, which needs no compiler,
     and to the harness's own.  The tool is the library's own, at its root, which every
-    copy of the library carries, and uslib's, byte for byte
-    (:func:`test_the_build_tool_is_uslib_s_byte_for_byte`).
+    copy of the library carries.
     """
     tool = LIB / "build_sec_cy.py"
     found = [node.value.value for node in ast.parse(tool.read_text(encoding="utf-8")).body
@@ -385,22 +385,30 @@ def test_the_build_writes_the_two_directives_and_no_other():
     assert given == REQUIRED_DIRECTIVES, (given, REQUIRED_DIRECTIVES)
 
 
-def test_the_build_tool_is_uslib_s_byte_for_byte():
-    """uklib's ``build_sec_cy.py`` is uslib's, byte for byte.
+def test_the_build_tool_names_the_modelx_cython_the_requirements_pin():
+    """``build_sec_cy.py``'s ``MODELX_CYTHON`` is what ``requirements-cython.txt`` pins.
 
-    The tool sits at the root of each library that holds SEC models, so that each carries
-    it wherever it goes alone: lifelib takes a library, and ``lifelib.create()`` copies
-    one.  So it is a copy, and a fix to one copy that never reached the other would be
-    found by nothing, since each library's suite builds with its own.  The tool holds
-    nothing of either library's, finding a product by its folder name in the library it
-    sits in, so the two are held to one file.  It skips where uslib's copy is absent, as
-    from a ``lifelib.create()`` copy of uklib.
+    The tool names that release where modelx-cython is missing, so that a library away from
+    its source repository, in lifelib or in a ``lifelib.create()`` copy, where there is no
+    requirements file, still installs the release the compile tests run.  The source
+    repository pins it in ``requirements-cython.txt``, and moves the pin on purpose
+    (USLIB-SEC-PLAN.md K1); the tool's line must move with it.  Both are read statically.
+    It skips where the requirements file is absent, as in lifelib.  uslib's suite holds
+    uslib's copy of the tool the same way, since each library's tests read no other
+    library's files.
     """
-    mine, theirs = LIB / "build_sec_cy.py", LIB.parent / "uslib" / "build_sec_cy.py"
-    if not theirs.is_file():
-        pytest.skip(f"{theirs} is absent, as from a lifelib.create() copy of uklib")
-    assert mine.read_bytes() == theirs.read_bytes(), (
-        f"{mine} differs from {theirs}: they are one tool, so change both alike")
+    requirements = LIB.parents[2] / "requirements-cython.txt"
+    if not requirements.is_file():
+        pytest.skip("requirements-cython.txt is the source repository's, and it is absent")
+    pins = [line.split("#", 1)[0].strip()
+            for line in requirements.read_text(encoding="utf-8").splitlines()]
+    pins = [pin for pin in pins if pin.startswith("modelx-cython")]
+    tool = ast.parse((LIB / "build_sec_cy.py").read_text(encoding="utf-8"))
+    named = [node.value.value for node in tool.body
+             if isinstance(node, ast.Assign) and len(node.targets) == 1
+             and getattr(node.targets[0], "id", None) == "MODELX_CYTHON"
+             and isinstance(node.value, ast.Constant)]
+    assert len(pins) == 1 and named == pins, (pins, named)
 
 
 @pytest.mark.parametrize("sec_name", EC_MODELS)
