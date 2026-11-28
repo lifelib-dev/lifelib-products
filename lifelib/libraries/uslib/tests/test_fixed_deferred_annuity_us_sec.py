@@ -5353,7 +5353,7 @@ FINGERPRINT = {
 #
 # These compile the model, once a session, into a temporary directory (conftest.sec_build),
 # and run the compiled package in a child process only.  They skip without modelx-cython or
-# a C compiler, and the cython CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
+# a C compiler, and the cython_us CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
 # test_compiled_conventions.py checks the compiled model's types, its caches and its
 # release, and compares it with modelx on the committed points; these hold what is MYGA's
 # own: the comparison on the splice grid, at the contract's extremes, where the caps bind,
@@ -5429,7 +5429,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_the_splice_grid(spl
     and its cut duration factors (:data:`SPLICED_EDITS`).  The grid is the one this run's
     ``spliced`` selects, the core by default and the full grid under
     ``USLIB_SEC_FULL=1``, and the test carries no ``sec_full`` mark, since a skipped
-    compile test fails the cython job.  The grid's SEC table goes beside the build
+    compile test fails the cython_us job.  The grid's SEC table goes beside the build
     :data:`C4_CHUNK` rows at a time; modelx sweeps every row fully, with
     :func:`_myga_c4_also`'s calls, and the compiled model must agree at every
     argument modelx caches, identically on x86-64 and to 1e-12 relative elsewhere, with

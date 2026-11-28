@@ -7373,7 +7373,7 @@ FINGERPRINT = {
 #
 # These compile the model, once a session, into a temporary directory (conftest.sec_build),
 # and run the compiled package in a child process only.  They skip without modelx-cython or
-# a C compiler, and the cython CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
+# a C compiler, and the cython_us CI job, which sets USLIB_REQUIRE_CYTHON=1, fails a skip.
 # test_compiled_conventions.py checks the compiled model's types, its caches and its
 # release, and compares it with modelx on the committed points; these hold what is DIA's
 # own: the comparison on the splice grid, at the contract's extremes, where the cap on
@@ -7497,7 +7497,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_the_splice_grid(spl
     (:data:`SPLICED_REFS`), on the splice's set-apart tables.  The grid is the one this
     run's ``spliced`` selects, the core by default and the full grid under
     ``USLIB_SEC_FULL=1``, and the test carries no ``sec_full`` mark, since a skipped
-    compile test fails the cython job.  The grid's SEC table goes beside the build
+    compile test fails the cython_us job.  The grid's SEC table goes beside the build
     :data:`C4_CHUNK` rows at a time, each chunk with its points' premiums still due;
     modelx sweeps every row fully, with :func:`_dia_c4_also`'s calls, and the compiled
     model must agree at every argument modelx caches, identically on x86-64 and to 1e-12
@@ -8199,7 +8199,7 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     1e-12 elsewhere.  With MSVC 14.37 the calls needed between 320 and 384 KiB on the
     machine they were measured on, about 224 bytes a level and about 36 KiB fixed, about
     354 KiB at 1,451 levels, 2.9 times under 1 MiB (measured at M24).  gcc's need comes
-    from the ``cython`` job's Linux leg, whose warning records it: on ``SPIA_US_SEC``'s
+    from the ``cython_us`` job's Linux leg, whose warning records it: on ``SPIA_US_SEC``'s
     chain, as long, it ran on 768 KiB and not on 640, about twice MSVC's bytes a level,
     which would put this chain at about 610 to 770 KiB, 1.3 times under 1 MiB at the
     least, an estimate the leg's warning replaces.  A stack too small kills the child,

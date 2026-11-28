@@ -31,12 +31,12 @@ C2, the Phase 1 fingerprint
     :func:`fingerprint_text` writes it out as the literal a product module freezes, and
     :func:`fingerprint_mismatches` holds a later version of the model to it (§5.4).
 Compiling, for Phase 2's compile tests
-    :func:`require_cython` skips a compile test, or fails it in the ``cython`` job, where
+    :func:`require_cython` skips a compile test, or fails it in the ``cython_us`` job, where
     :func:`cython_missing` finds the toolchain missing; :class:`SecBuilds` compiles each
     SEC model once a session, into a temporary directory; :func:`compiled_case` puts a
     build beside a copy of its inputs; and :func:`run_compiled` runs calls on it in a
     child process, on a stack of a given size.  :func:`cython_shards` and
-    :func:`cython_shard` split the compile tests among the ``cython`` job's legs.
+    :func:`cython_shard` split the compile tests among the ``cython_us`` job's legs.
 C3, C4 and C5, and the release
     :func:`reporting_cells` is R17's allowlist, the cells that may stay Python, and
     :func:`data_readers` the ``Data`` cells that read a file, which stay Python too.
@@ -3899,10 +3899,10 @@ def require_cython():
 
     The compile tests skip where :func:`cython_missing` finds something missing, so the
     ``test`` CI job and lifelib's own bare ``pytest`` stay green without modelx-cython or a
-    compiler (D13).  The ``cython`` job installs both and sets ``USLIB_REQUIRE_CYTHON=1``,
-    and there a skip would be a green run that compiled nothing, so it fails instead.
-    ``pytest`` is imported here, not at the top, because ``tools/gen_sec_points.py``
-    imports this module without it.
+    compiler (D13).  The ``cython_us`` job installs both and sets
+    ``USLIB_REQUIRE_CYTHON=1``, and there a skip would be a green run that compiled nothing,
+    so it fails instead. ``pytest`` is imported here, not at the top, because
+    ``tools/gen_sec_points.py`` imports this module without it.
     """
     import importlib.util
     import os
@@ -3918,7 +3918,7 @@ def require_cython():
     return module
 
 
-# The cython CI job's shards (D13, decided at M16)
+# The cython_us CI job's shards (D13, decided at M16)
 #
 # The job runs one shard to a leg, chosen by USLIB_CYTHON_SHARD, so that no leg compiles
 # every model: "toolchain", test_cython_toolchain.py and any compile test tied to no one
@@ -3931,11 +3931,12 @@ TOOLCHAIN_SHARD = "toolchain"
 
 
 def cython_shards():
-    """The ``cython`` job's shards, ``{shard: model}``: ``"toolchain"``, to ``None``, first.
+    """The ``cython_us`` job's shards, ``{shard: model}``: ``"toolchain"``, to ``None``,
+    first.
 
     Then, in the registry's order, the product directory of each SEC model at stage
     ``"EC"``, to the model: ``"term_life"`` to ``"Term_US_SEC"``.  The directory names the
-    product's test module, ``test_term_life_us_sec.py``, as it does in the ``sec`` job's
+    product's test module, ``test_term_life_us_sec.py``, as it does in the ``sec_us`` job's
     matrix.  Read from the registry, so a model gains its shard in the commit that moves it
     to stage ``"EC"``, and ``test_compiled_conventions.py`` holds the workflow's matrix to
     these.
@@ -3987,7 +3988,7 @@ class SecBuilds:
     as a :class:`Build` for the rest of the session.  A build that fails is kept too, and
     its error raised again to every test that asks for it, so a broken build reports itself
     in each test that needs it without being compiled again.  Without the toolchain,
-    :func:`require_cython` skips, or fails in the ``cython`` job.  ``conftest.sec_build``
+    :func:`require_cython` skips, or fails in the ``cython_us`` job.  ``conftest.sec_build``
     is the session's one instance.
     """
 

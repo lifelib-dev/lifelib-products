@@ -1383,9 +1383,9 @@ bytes a level, and `net_cf` on 232 KiB and not 230; a thread that reads `Data` t
 needs 246 KiB. A test runs `pols_decr`, the residual and `net_cf` cold, at the valuation
 date and 120 months on, in a thread of 1 MiB, the stack Windows gives a program's main
 thread unless the program is linked for more, and again on the main thread, which is where
-`run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the `cython` CI job,
-which runs the test on Windows too, is the check on them: the test first runs the call at
-seven stacks, from 256 KiB to 2 MiB, and reports the smallest it ran on, so a first run
+`run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the `cython_us` CI
+job, which runs the test on Windows too, is the check on them: the test first runs the call
+at seven stacks, from 256 KiB to 2 MiB, and reports the smallest it ran on, so a first run
 there measures MSVC's need. Until it has, the need is an
 estimate: at the 325 to 433 bytes a level MSVC took on `WholeLife_US_SEC`'s chain, 1,042
 levels need about 331 to 441 KiB, inside 1 MiB by more than twice. A stack below the need
@@ -1845,17 +1845,17 @@ the cost of an ItemSpace, the fastest of five rounds of 1,000.
   table lacks as `run_sec.py` does, and refuses a `--build` directory that holds no build.
   Every case of more than four points, the committed points' among them, is compared four
   points at a time (`C4_CHUNK`), each its own case, so that a run holds one chunk's sweep.
-  They are marked `cython`, and they skip without the toolchain, but in the `cython` CI job,
-  which installs it on Linux and on Windows, one leg a product, a skip fails, whatever made
-  it.
+  They are marked `cython`, and they skip without the toolchain, but in the `cython_us` CI
+  job, which installs it on Linux and on Windows, one leg a product, a skip fails, whatever
+  made it.
 
 The module's cost, measured at M22 on a 4-CPU Linux machine shared with other runs, one run
 each (Python 3.13, modelx 0.33.0, modelx-cython 0.1.0, gcc 13.3): by default, the whole
 module, the compile tests among them, ran 372 tests in 40 min 7 s, peaking at 9.6 GB, since
 the compile tests follow the committed models the modelx part holds; its modelx part alone,
-as the `sec` job runs it without modelx-cython, ran 343 in 14 min 42 s before the review's
-roll-up and bound cases were added, peaking at 4.2 GB; and the `cython` job's leg,
-`USLIB_CYTHON_SHARD=variable_annuity USLIB_REQUIRE_CYTHON=1 python -m pytest -m cython
+as the `sec_us` job runs it without modelx-cython, ran 343 in 14 min 42 s before the
+review's roll-up and bound cases were added, peaking at 4.2 GB; and the `cython_us` job's
+leg, `USLIB_CYTHON_SHARD=variable_annuity USLIB_REQUIRE_CYTHON=1 python -m pytest -m cython
 tests`, ran its 20 tests in 26 min 27 s with the build, about 4.5 minutes of it, peaking at
 6.0 GB, set by the splice grid's comparison, which holds the splice's two models beside a
 chunk's sweep. The compiled cold calls at the longest cover need between 244 and 246 KiB of

@@ -5,9 +5,9 @@ tests outside the shard, refuses a name that is no shard, and under
 ``USLIB_REQUIRE_CYTHON=1`` refuses a shard that keeps none of them.
 ``pytest_runtest_makereport`` reports a ``cython`` test that skips as failed under
 ``USLIB_REQUIRE_CYTHON=1``, and a ``docutils`` test under ``USLIB_REQUIRE_DOCUTILS=1``.  The
-``cython`` and ``sec`` jobs rely on both, since without them a leg that compiled nothing,
-or parsed no docstring, is green.  And CI's ``test`` job collects every library in one
-process, where every collection hook is handed every library's items: so the hook must
+``cython_us`` and ``sec_us`` jobs rely on both, since without them a leg that compiled
+nothing, or parsed no docstring, is green.  And CI's ``test`` job collects every library in
+one process, where every collection hook is handed every library's items: so the hook must
 deselect and count uslib's compile tests alone, by the directory they lie in, and both
 hooks must read uslib's variables, not uklib's.  No suite run shows a hook failing at
 that: with the directory filter removed, or ``REQUIRED`` pointed at the ``UKLIB_*``

@@ -706,11 +706,11 @@ runs the count chain back to `t_entry()`, 1,211 cells deep in modelx, one cell a
 and 12 more, and compiled with gcc it needs 288 KiB of thread stack. A test runs it in a
 thread of 1 MiB, the stack Windows gives a program's main thread unless the program is
 linked for more, and again on the main thread, which is where `run_sec.py --cython`
-runs. MSVC's frames may be larger than gcc's, and the `cython` CI job, which runs the test
-on Windows too, is the check on them: the test first runs the call at seven stacks, from
-256 KiB to 2 MiB, and reports the smallest it ran on, so a first run there measures MSVC's
-need. A stack below the need kills its child on an overflow, by design (with gcc, 256 KiB
-does); on Windows the child ends with `STATUS_STACK_OVERFLOW`, and should Windows Error
+runs. MSVC's frames may be larger than gcc's, and the `cython_us` CI job, which runs the
+test on Windows too, is the check on them: the test first runs the call at seven stacks,
+from 256 KiB to 2 MiB, and reports the smallest it ran on, so a first run there measures
+MSVC's need. A stack below the need kills its child on an overflow, by design (with gcc, 256
+KiB does); on Windows the child ends with `STATUS_STACK_OVERFLOW`, and should Windows Error
 Reporting hold it instead, the test waits two minutes for each bracketing child, and five
 for the two it asserts, rather than the job's hour. The export recurses in Python instead:
 the same call needs a recursion limit of about 2,450 there, and the four reports and the
@@ -859,8 +859,8 @@ one to compare.
   core of their cases, which between them reach every branch above, every opening-state
   column, every kind of valuation month and every premium mode, and a test asserts that
   they do. The other cases carry the `sec_full` marker and show as skipped, with the
-  reason, unless `USLIB_SEC_FULL=1` is set. The `sec` CI job's Linux leg sets it, so every
-  CI run runs the full grid too.
+  reason, unless `USLIB_SEC_FULL=1` is set. The `sec_us` CI job's Linux leg sets it, so
+  every CI run runs the full grid too.
 - **Future new business**: issued 1 and 12 months after the valuation date, each S point
   is the S projection moved on, with zeros before issue in `result_cf`, `result_pols` and
   `result_cv` and no decrement rate evaluated there, and so is each variant issued a month
@@ -974,8 +974,9 @@ one to compare.
   to 2 MiB, it ran on, waiting a bounded time for each; a Reference set after the model has
   computed changes no value it has cached; and `run_sec.py --cython` prints what
   `run_sec.py` prints, and refuses a directory that holds no build. They are marked
-  `cython`, and they skip without the toolchain, but in the `cython` CI job, which installs
-  it on Linux and on Windows and runs the core grid, a skip fails, whatever made it.
+  `cython`, and they skip without the toolchain, but in the `cython_us` CI job, which
+  installs it on Linux and on Windows and runs the core grid, a skip fails, whatever made
+  it.
 
 ```bash
 python -m pytest tests/test_whole_life_us_sec.py -q

@@ -1018,7 +1018,7 @@ Compiled with gcc each runs on a thread of 320 KiB of stack and not of 288 or 30
 270 bytes a level. A test runs both in a thread of 1 MiB, the
 stack Windows gives a program's main thread unless the program is linked for more, and again
 on the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger
-than gcc's, and the `cython` CI job, which runs the test on Windows too, is the check on
+than gcc's, and the `cython_us` CI job, which runs the test on Windows too, is the check on
 them: the test first runs the call at seven stacks, from 256 KiB to 2 MiB, and reports the
 smallest it ran on, so a first run there measures MSVC's need. Until it has, the need is an
 estimate: at the 325 to 433 bytes a level MSVC took on `WholeLife_US_SEC`'s chain, 1,216
@@ -1397,7 +1397,7 @@ fastest of five rounds of 1,000.
   each; a Reference set after the model has
   computed changes no value it has cached; and `run_sec.py --cython` prints what
   `run_sec.py` prints, and refuses a directory that holds no build. They are marked
-  `cython`, and they skip without the toolchain, but in the `cython` CI job, which
+  `cython`, and they skip without the toolchain, but in the `cython_us` CI job, which
   installs it on Linux and on Windows, one leg a product, a skip fails, whatever made it.
 
 ```bash

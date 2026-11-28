@@ -1252,20 +1252,20 @@ found to five months: 327 months at 128 KiB, 555 at 192, 779 at 256 and 1,011 at
 KiB at 1,100 levels. These are MSVC's figures. A test runs the call in a thread of 1 MiB,
 the stack Windows gives a program's main thread unless the program is linked for more, and
 again on the main thread, which is where `run_sec.py --cython` runs: three times the need.
-gcc's frames are another compiler's, and its figures come from the `cython` CI job's Linux
-leg, which runs the test there: the test first runs the call at a range of stacks, from 256
-KiB to 2 MiB, and its warning reports the smallest it ran on. On `SPIA_US_SEC`'s chain that
-leg took about twice the bytes a level MSVC took on this machine; at that ratio this chain
-would need about 680 KiB on gcc, 1.5 times under 1 MiB: an estimate, until the Linux leg
-records this one. A stack below the need kills its child on an overflow, by design; on
-Windows the child ends with `STATUS_STACK_OVERFLOW`, and should Windows Error Reporting hold
-it instead, the test waits a bounded time for each child rather than the job's hour. The
-export recurses in Python instead: the same call needs a recursion limit of 2,213 there,
-issued now and 120 months on alike, and the residual and `expenses` 2,205, and the four
-reports and the three checks, which run in ascending `t`, need 154 on the committed points
-with the export's import among the frames they run under, as the sample runs them, and 49
-once it is imported, so `sample_sec.py` sets 9,000, four times the first rounded up to the
-thousand, and a test holds it to that derivation.
+gcc's frames are another compiler's, and its figures come from the `cython_us` CI job's
+Linux leg, which runs the test there: the test first runs the call at a range of stacks,
+from 256 KiB to 2 MiB, and its warning reports the smallest it ran on. On `SPIA_US_SEC`'s
+chain that leg took about twice the bytes a level MSVC took on this machine; at that ratio
+this chain would need about 680 KiB on gcc, 1.5 times under 1 MiB: an estimate, until the
+Linux leg records this one. A stack below the need kills its child on an overflow, by
+design; on Windows the child ends with `STATUS_STACK_OVERFLOW`, and should Windows Error
+Reporting hold it instead, the test waits a bounded time for each child rather than the
+job's hour. The export recurses in Python instead: the same call needs a recursion limit of
+2,213 there, issued now and 120 months on alike, and the residual and `expenses` 2,205, and
+the four reports and the three checks, which run in ascending `t`, need 154 on the committed
+points with the export's import among the frames they run under, as the sample runs them,
+and 49 once it is imported, so `sample_sec.py` sets 9,000, four times the first rounded up
+to the thousand, and a test holds it to that derivation.
 
 ### What it refuses
 
@@ -1620,8 +1620,8 @@ five rounds of 1,000.
   waiting a bounded time for each; a Reference set after the model has computed changes no
   value it has cached; and `run_sec.py --cython` prints what `run_sec.py` prints, for a
   point and for the block, and refuses a directory that holds no build. They are marked
-  `cython`, and they skip without the toolchain, but in the `cython` CI job, which installs
-  it on Linux and on Windows, one leg a product, a skip fails, whatever made it.
+  `cython`, and they skip without the toolchain, but in the `cython_us` CI job, which
+  installs it on Linux and on Windows, one leg a product, a skip fails, whatever made it.
 
 ```bash
 python -m pytest tests/test_registered_index_linked_annuity_us_sec.py -q

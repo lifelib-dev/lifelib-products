@@ -801,7 +801,7 @@ cell a month and 17 more, and compiled with gcc it runs on a thread of 352 KiB o
 not of 336, 275 to 288 bytes a level. A test runs it in a thread of 1 MiB, the stack
 Windows gives a program's main thread unless the program is linked for more, and again on
 the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger
-than gcc's, and the `cython` CI job, which runs the test on Windows too, is the check on
+than gcc's, and the `cython_us` CI job, which runs the test on Windows too, is the check on
 them: the test first runs the call at seven stacks, from 256 KiB to 2 MiB, and reports the
 smallest it ran on, so a first run there measures MSVC's need, which at
 `WholeLife_US_SEC`'s 325 to 433 bytes a level would be about 400 to 530 KiB. A stack below
@@ -998,7 +998,7 @@ one to compare.
   option, the lapse rate's cap and charges ceasing in cover among them, and a test asserts
   that they do; the premium is monthly in every case, the only mode the model has. The other
   cases carry the `sec_full` marker and show as skipped, with the reason, unless
-  `USLIB_SEC_FULL=1` is set. The `sec` CI job's Linux leg sets it, so every CI run runs
+  `USLIB_SEC_FULL=1` is set. The `sec_us` CI job's Linux leg sets it, so every CI run runs
   the full grid too.
 - **Future new business**: issued 1 and 12 months after the valuation date, each S point
   is the S projection moved on, cell by cell, the count at each of its timings among them
@@ -1134,8 +1134,8 @@ one to compare.
   256 KiB to 2 MiB, it ran on, waiting a bounded time for each; a Reference set after the
   model has computed changes no value it has cached; and `run_sec.py --cython` prints what
   `run_sec.py` prints, and refuses a directory that holds no build. They are marked
-  `cython`, and they skip without the toolchain, but in the `cython` CI job, which installs
-  it on Linux and on Windows, one leg a product, a skip fails, whatever made it.
+  `cython`, and they skip without the toolchain, but in the `cython_us` CI job, which
+  installs it on Linux and on Windows, one leg a product, a skip fails, whatever made it.
 
 ```bash
 python -m pytest tests/test_universal_life_us_sec.py -q

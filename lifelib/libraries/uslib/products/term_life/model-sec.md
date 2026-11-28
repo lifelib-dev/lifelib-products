@@ -530,7 +530,7 @@ chain back to `t_entry()`, 932 cells deep in modelx, one cell a month and 9 more
 test holds, and compiled with gcc it needs between 232 and 236 KiB. A test runs it in a
 thread of 1 MiB, the stack Windows gives a program's main thread unless the program is
 linked for more, and again on the main thread, which is where `run_sec.py --cython` runs.
-MSVC's frames may be larger than gcc's, and the `cython` CI job, which runs the test on
+MSVC's frames may be larger than gcc's, and the `cython_us` CI job, which runs the test on
 Windows too, is the check on them. The export recurses in
 Python instead: the same call needs a recursion limit of 1,881 there, and the three
 reports, which run in ascending `t`, need 48, so `sample_sec.py` sets 10,000.
@@ -764,8 +764,8 @@ one to compare.
   the main thread; a Reference set after the model has computed changes no value it has
   cached; and `run_sec.py --cython` prints what `run_sec.py` prints, and refuses a
   directory that holds no build. They are marked `cython`, and they skip without the
-  toolchain, but in the `cython` CI job, which installs it on Linux and on Windows, a skip
-  fails, whatever made it.
+  toolchain, but in the `cython_us` CI job, which installs it on Linux and on Windows, a
+  skip fails, whatever made it.
 
 ```bash
 python -m pytest tests/test_term_life_us_sec.py -q

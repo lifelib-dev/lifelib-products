@@ -1208,7 +1208,7 @@ and timings*, above), and compiled with gcc it runs on a thread of 352 KiB of
 stack and not of 320, 223 to 245 bytes a level. A test runs it in a thread of
 1 MiB, the stack Windows gives a program's main thread unless the program is linked for
 more, and again on the main thread, which is where `run_sec.py --cython` runs. MSVC's
-frames may be larger than gcc's, and the `cython` CI job, which runs the test on Windows
+frames may be larger than gcc's, and the `cython_us` CI job, which runs the test on Windows
 too, is the check on them: the test first runs the call at seven stacks, from 256 KiB to
 2 MiB, and reports the smallest it ran on, so a first run there measures MSVC's need. Until
 then it is an estimate: at `WholeLife_US_SEC`'s 325 to 433 bytes a level it would be about
@@ -1224,7 +1224,7 @@ cold back to policy month 49, and 60 to 64 on the other committed points once th
 is imported. So `sample_sec.py` sets 12,000, four times the first rounded up to the
 thousand, and a test holds it to that derivation.
 
-**On Windows**, which no run here has reached, the `cython` CI job's Windows leg is the
+**On Windows**, which no run here has reached, the `cython_us` CI job's Windows leg is the
 check, and five things are particular to it. The stack, above, is MSVC's to measure. The
 three compensated loops are exact only where the compiler neither reassociates their
 additions nor folds `(s − u) + x` away nor fuses an addition with a multiplication: MSVC's
@@ -1461,7 +1461,7 @@ one to compare.
   every-state test under the main splice's References, the cold calls at the longest cover
   and the runner's test on the committed table. One leg of the CI matrix sets it, so every
   CI run runs the full grid too. Even so the default run is long: 1,045 to 1,078 seconds
-  over two runs under load without the compiled tests, as the `sec` CI job runs it, the
+  over two runs under load without the compiled tests, as the `sec_us` CI job runs it, the
   longest of the product modules.
   Each splice's S is swept one point at a time, as its cases ask, and its rows are
   generated one S point at a time, and every test that reads models of its own runs
@@ -1583,7 +1583,7 @@ one to compare.
   call the contract allows runs cold on a 1 MiB stack and on the main thread, and the test
   reports the smallest of seven stacks it ran on; and `run_sec.py --cython` prints what
   `run_sec.py` prints. They are marked `cython`, and they skip without the toolchain, but
-  in the `cython` CI job, which installs it on Linux and on Windows, one leg a product, a
+  in the `cython_us` CI job, which installs it on Linux and on Windows, one leg a product, a
   skip fails, whatever made it.
 
 ```bash
