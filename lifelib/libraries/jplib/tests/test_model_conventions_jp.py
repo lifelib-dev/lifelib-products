@@ -207,6 +207,25 @@ def test_the_name_carries_the_right_grid_suffix(name):
         f"{name} is {family} model on a {grid} step, so its name ends {suffix}")
 
 
+def test_is_sec_is_the_twin_s_presence(monkeypatch):
+    """:func:`jp_registry.is_sec` says an entry registered with a ``"twin"`` is SEC, and
+    one without is not (J5).
+
+    The suffix test asks it of every registered model, but while every one is S an
+    ``is_sec`` that never answered true would pass there, and every SEC test of this suite
+    would then find no SEC model to run, the SEC section and the compiled conventions
+    skipping on empty parameter sets.  So it is asked here of two entries of its own,
+    entered for this test alone, an S model and its SEC twin, as the registry would enter
+    them.
+    """
+    path, entry = MODELS["Term_JP_S"]
+    monkeypatch.setitem(MODELS, "Probe_JP_S", (path, dict(entry)))
+    monkeypatch.setitem(MODELS, "Probe_JP_SEC",
+                        (path, {**entry, "twin": "Probe_JP_S", "stage": "E"}))
+    assert is_sec("Probe_JP_SEC"), "is_sec says an entry with a twin is not SEC"
+    assert not is_sec("Probe_JP_S"), "is_sec says an entry without a twin is SEC"
+
+
 def test_the_name_carries_the_country_tag(name):
     """Every model in this library is Japan and says so, ahead of the grid tag."""
     assert "_JP_" in name, f"{name} does not carry the _JP country tag"

@@ -36,10 +36,10 @@ it.  ``"param"`` names the ``Projection`` parameter: ``"point_id"``, the default
 ``"idx"``, the position of a model point in the ``Data`` vectors, which a compiled model
 takes as ``basiclife/BasicTerm_SC`` does.  ``"closing_pols_if"`` would mark a model whose
 ``pols_if`` is a closing count, as ``SPIA_US_SEC``'s and ``PA_UK_SEC``'s are, not the count
-that weights row ``t``; the plan's §6 says which jplib product needs such a key, and none
-carries one yet.  At stage ``"EC"``, ``"reporting"`` names the model's label accessors, the
-S cells that return a model point's text, which no other cell calls and which stay Python
-when the model compiles; ``"reporting_columns"`` says what a label returns where that is not
+that weights row ``t``; the plan's §6 finds no jplib product that needs one.  At stage
+``"EC"``, ``"reporting"`` names the model's label accessors, the S cells that return a
+model point's text, which no other cell calls and which stay Python when the model
+compiles; ``"reporting_columns"`` says what a label returns where that is not
 its point's column of the label's own name; ``"python_calls"`` maps a ``Projection`` cell
 to the Python builtins its formula may still call; and ``"engine"`` names S's cells kept
 for a reader and for the twin identity that no compiled cell calls.  ``us_registry``'s
