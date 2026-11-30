@@ -158,6 +158,7 @@ CV at month u              cv_at_m(u)                       The same, at elapsed
 DB(t)                      death_ben_pp(t)                  Death benefit for a death in t
 L(k)                       loan_pp(k)                       Loan and APL principal plus interest
 (advance)                  apl_advance_pp(t)                APL advance made in month t
+l(0)                       pols_if_init()                   Policies in force at issue
 l(t)                       pols_if(t)                       In force, total
 l_p(t)                     pols_if_pay(t)                   In force, premium-paying state
 h(t)                       pols_wv(t)                       In force, waived state
@@ -1227,6 +1228,16 @@ def loan_pp(k):
 # --- in force
 
 
+def pols_if_init():
+    """l(0): the policies in force at issue, the model point's ``pols_if_init`` column.
+
+    1.0 on every shipped point: one policy, projected on an expected basis.  They
+    enter the premium-paying state, :func:`pols_if_pay`; the waived state,
+    :func:`pols_wv`, opens empty.
+    """
+    return float(model_point()["pols_if_init"])
+
+
 def pols_if(t):
     """l(t): the **total** in-force probability at the start of policy month t.
 
@@ -1246,16 +1257,16 @@ def pols_if(t):
 def pols_if_pay(t):
     """l_p(t): the in-force probability in the **premium-paying** state at month t's start.
 
-    ``l_p(0) = 1``, then ``l_p(t + 1) = l_p_after(t) (1 - w(t))`` where ``l_p_after`` is
-    net of both mortality decrements.  This is the weight on the premium and the renewal
-    commission of the same ``result_cf()`` row, and the strict subset of :func:`pols_if`
-    that is still paying.  Zero outside ``0 .. proj_len() - 1``: the contract has not
-    started, or it has matured.
+    ``l_p(0) = pols_if_init()``, then ``l_p(t + 1) = l_p_after(t) (1 - w(t))`` where
+    ``l_p_after`` is net of both mortality decrements.  This is the weight on the premium
+    and the renewal commission of the same ``result_cf()`` row, and the strict subset of
+    :func:`pols_if` that is still paying.  Zero outside ``0 .. proj_len() - 1``: the
+    contract has not started, or it has matured.
     """
     if t < 0 or t >= proj_len():
         return 0.0
     if t == 0:
-        return 1.0
+        return pols_if_init()
     return pols_if_pay_at(t - 1, "AFT_DECR")
 
 

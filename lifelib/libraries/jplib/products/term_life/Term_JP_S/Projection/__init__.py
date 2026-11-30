@@ -926,12 +926,13 @@ def prem_pp(t):
 
 
 def pols_if_init():
-    """l(0) = 1: the model point is one policy, projected on an expected basis.
+    """l(0): the policies in force at issue, the model point's ``pols_if_init`` column.
 
-    Survivorship multiplies the per-policy cash flows; no aggregation logic is specified
-    in the technical notes and none is implemented.
+    1.0 on every shipped point: the model point is one policy, projected on an expected
+    basis.  Survivorship multiplies the per-policy cash flows; no aggregation logic is
+    specified in the technical notes and none is implemented.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 def pols_if(t):

@@ -914,12 +914,15 @@ def void_prob():
 
 
 def pols_if_init():
-    """The exposure in force at ``t = 0``: one policy, less any validity adjustment.
+    """The exposure in force at ``t = 0``: the policies issued, less any validity
+    adjustment.
 
-    The acquisition expense and the initial commission are deliberately **not** scaled by
-    it: they were incurred whether or not the contract turns out to have been void.
+    The model point's ``pols_if_init`` column is the count issued, 1.0 on every shipped
+    point, and this is it times ``1 - void_prob()``.  The acquisition expense and the
+    initial commission are deliberately **not** scaled by it: they were incurred whether
+    or not the contract turns out to have been void.
     """
-    return 1.0 - void_prob()
+    return float(model_point()["pols_if_init"]) * (1.0 - void_prob())
 
 
 def pols_healthy(t):

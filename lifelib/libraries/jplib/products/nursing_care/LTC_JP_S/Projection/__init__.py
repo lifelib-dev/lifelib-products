@@ -100,6 +100,7 @@ w(t)                    lapse_rate_mth(t)                  Monthly lapse rate
 w_cum(t)                lapse_cum(t)                       Cumulative lapse proportion
 lam, w_ref              sel_lapse_lambda(), sel_lapse_ref  Anti-selective lapse module
 rec_rate                rec_rate(), rec_rate_mth()         Recovery out of the care state
+act(0)                  pols_if_init()                     Policies in force at issue
 act(t)                  pols_act(t)                        Active, premium-paying lives
 care_w(t)               care_w(t)                          Entered G_W: waiver running
 care_l(t)               care_l(t)                          Entered G_L: lump sum paid
@@ -871,18 +872,27 @@ def inc_rate_n_mth(t):
 
 # --- the three-state chain ---
 
+def pols_if_init():
+    """l(0): the policies in force at issue, the model point's ``pols_if_init`` column.
+
+    1.0 on every shipped point: one policy, projected on an expected basis.  They
+    enter the active state, :func:`pols_act`; the care ledgers open empty.
+    """
+    return float(model_point()["pols_if_init"])
+
+
 def pols_act(t):
     """act(t): the **active** population at the start of month t.
 
     In force and not yet certified at ``G_W``: the premium-paying and lapse-exposed
-    population.  ``act(0) = 1``, then
+    population.  ``act(0) = pols_if_init()``, then
 
         act(t+1) = ( act(t) - n_W(t) ) (1 - q_H(t)) (1 - w(t))
 
     Care-state lives are not here: they carry mortality only.
     """
     if t <= 0:
-        return 1.0 if t == 0 else 0.0
+        return pols_if_init() if t == 0 else 0.0
     prev_t = t - 1
     return ((pols_act(prev_t) - pols_entry_w(prev_t))
             * (1.0 - mort_rate_mth(prev_t))

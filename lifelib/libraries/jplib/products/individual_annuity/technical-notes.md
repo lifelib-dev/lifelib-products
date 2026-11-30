@@ -127,6 +127,7 @@ explicitly defers it, or because it is a modeling construct with no contractual 
 | `tax_rider` | bool, 税制適格特約 attached | true |
 | `apl_on` | bool, 自動振替貸付 module | false |
 | `loan_on` | bool, 契約者貸付 module | false |
+| `pols_if_init` | float — contracts in force at issue, read by `pols_if_init()` | 1.0 |
 
 `db_ratio` is the tontine parameterization — 0.70 on both retrieved tontine designs [S3]
 [S10], 1.00 on the composite. It sits on the model point rather than in a code branch

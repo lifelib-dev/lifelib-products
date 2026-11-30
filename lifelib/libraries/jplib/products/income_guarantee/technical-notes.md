@@ -142,6 +142,7 @@ projection horizon that is **longer than the policy term**.
 | `living_needs` | bool (リビング・ニーズ特約; base run false) | false |
 | `wop` | bool (保険料払込免除; base run false) | false |
 | `reinstatement` | bool (復活 module; base run false) | false |
+| `pols_if_init` | float — policies in force at issue, `l(0)`, read by `pols_if_init()` | 1.0 |
 
 `P_m` is a **published** figure: ¥2,565 is the 65歳満了 / 保証2年 / 非喫煙優良体型 / 年金月額¥150,000 monthly
 rate for a male aged 30, as at 2025年12月2日 [S6]. Two honest qualifications carried over from

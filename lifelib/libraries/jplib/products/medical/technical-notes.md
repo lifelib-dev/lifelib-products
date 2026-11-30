@@ -127,6 +127,7 @@ the frequency × severity × limit decomposition — rather than restating it.
 | `waiver_3dis` | bool — 特定三疾病保険料払込免除特則 | false |
 | `surg_after_limit` | bool — pay in-hospital surgery once `L1` is exhausted | true |
 | `issue_date` | date | — |
+| `pols_if_init` | float — policies in force at issue, read by `pols_if_init()` | 1.0 |
 
 `premium` is an **input, not a computed quantity**. No carrier publishes a rate table by
 age and duration; the statement of the method of calculating premiums and reserves

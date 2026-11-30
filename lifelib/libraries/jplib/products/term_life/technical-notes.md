@@ -125,6 +125,7 @@ specified here once and are not restated there.
 | `wop` | bool (保険料の払込の免除; base run false) | false |
 | `reinstatement` | bool (復活 module; base run false) | false |
 | `contract_boundary` | enum {ceiling, current_term} | ceiling |
+| `pols_if_init` | float — policies in force at issue, `l(0)`, read by `pols_if_init()` | 1.0 |
 
 **The premium is not one of them.** `P_m` (`premium_mth_pp`) and the flat element `f`
 (`policy_fee_m`, ¥248) are *derived* from the premium scale, keyed on sex, the entry age of

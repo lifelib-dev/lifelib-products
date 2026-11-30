@@ -1984,3 +1984,44 @@ def test_round_trip_reproduces_the_worked_example(tmp_path):
         reread.close()
 
     assert model_files(dest) == model_files(MODEL_DIR)
+
+
+# ---------------------------------------------------------------------------
+# The count in force at issue
+
+
+def test_the_count_in_force_at_issue_is_the_model_point_column(individual_annuity, tmp_path):
+    """``pols_if_init()`` reads the model point table's ``pols_if_init`` column, the
+    contracts the projection starts from, and the in-force follows it.
+
+    The column is 1.0 on every shipped point, so a count written as a literal would give
+    the same numbers there.  A copy of the product whose points count 2.5 contracts each
+    tells the two apart.  The SEC model's harness renames the column ``policy_count``
+    (JPLIB-SEC-PLAN.md D5).
+    """
+    import csv
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for path in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(path, tmp_path / path.name)
+    with open(tmp_path / "model_point_table.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    column = rows[0].index("pols_if_init")
+    for row in rows[1:]:
+        row[column] = "2.5"
+    with open(tmp_path / "model_point_table.csv", "w", newline="",
+              encoding="utf-8") as f:
+        csv.writer(f, lineterminator="\n").writerows(rows)
+
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="Annuity_JP_S_count")
+    try:
+        p, shipped = model.Projection[1], individual_annuity.Projection[1]
+        assert shipped.pols_if_init() == 1.0
+        assert p.pols_if_init() == 2.5
+        assert p.pols_if(0) == 2.5
+        for t in (1, 12, 120):
+            assert p.pols_if(t) == pytest.approx(2.5 * shipped.pols_if(t), rel=1e-12)
+    finally:
+        model.close()

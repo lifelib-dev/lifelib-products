@@ -475,12 +475,13 @@ def surg_after_limit():
 
 
 def pols_if_init():
-    """The initial in-force probability: 1.0.
+    """The policies in force at issue, the model point's ``pols_if_init`` column.
 
-    One policy at a time, projected on an expected basis, so ``pols_if`` is a
-    probability rather than a count and no aggregation logic is specified.
+    1.0 on every shipped point: one policy at a time, projected on an expected basis, so
+    ``pols_if`` is a probability rather than a count and no aggregation logic is
+    specified.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 # --- Structure and the projection horizon ----------------------------------

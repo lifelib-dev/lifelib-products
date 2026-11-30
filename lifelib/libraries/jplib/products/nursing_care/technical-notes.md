@@ -136,6 +136,7 @@ other is the whole modelling problem of this product. Section (c) does it explic
 | `prem_mode` | enum {monthly, semiannual, annual} | monthly |
 | `prem_period` | enum {whole_life} | whole_life (終身払) |
 | `issue_date` | date | — (not carried by the shipped CSV; every model point is new business at `t = 0`) |
+| `pols_if_init` | float — policies in force at issue, all active, read by `pols_if_init()` | 1.0 |
 
 `premium` is an **input, not a computed quantity**. No carrier publishes assumed incidence
 rate (*yotei hasseiritsu*, 予定発生率), assumed interest rate (*yotei riritsu*, 予定利率) or

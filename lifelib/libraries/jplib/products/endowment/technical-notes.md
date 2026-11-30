@@ -157,6 +157,7 @@ and waiver of premium (*hokenryō haraikomi menjo*, **保険料払込免除**) o
 | `apl_default_mult` | multiplier on `default_rate(t)`; 0 switches the APL module off | 0.00 | 0.00 |
 | `dyn_lapse` | bool — dynamic-surrender module | false | false |
 | `mort_adj`, `wv_load`, `wv_frac`, `wv_lapse_mult` | the four class-(c) multipliers, carried per point; the `mort_adj` column is read by the `mort_be_factor()` cells | 1.00 | 1.00 |
+| `pols_if_init` | float — policies in force at issue, all premium-paying, read by `pols_if_init()` | 1.0 | 1.0 |
 
 **Both annual premiums are sourced, not constructed.** ¥15,095 per month for exactly the
 anchor cell — 契約年齢 30, 満期 60, 保険金額 ¥5,000,000, male, contracts dated on or after 2025-01-02

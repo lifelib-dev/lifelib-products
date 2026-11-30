@@ -352,7 +352,7 @@ cleanly, then fails on first evaluation.
 
 | File | Contents | Provenance |
 |---|---|---|
-| `model_point_table.csv` | Nine model points indexed by `point_id`, both cells, every module switch | Points 1 and 2 sourced [S9] [S10] [S11]; the other seven **[std]** |
+| `model_point_table.csv` | Nine model points indexed by `point_id`, both cells, every module switch; `pols_if_init` counts the policies in force at issue, 1.0 on every point | Points 1 and 2 sourced [S9] [S10] [S11]; the other seven **[std]** |
 | `mort_table.csv` | Mortality by sex and attained age, 0 to 60, one `provenance` tag per row | The **library-wide canonical [std] construction** anchored to [REG-R18] [R1]: 22 male and 18 female ANCHOR rows read at quoted ages, the rest log-linearly interpolated in `ln q` to five decimals. Both sexes built from their own anchors |
 | `lapse_table.csv` | **Annual** surrender and premium-default rates keyed by `policy_year`, 4 / 3 / 2 percent and 1.0 / 0.8 / 0.6 percent | **[std]**; the industry 解約・失効率 of 5.6% is an amount-weighted all-product ceiling only [R9] [REG-R31] |
 | `benefit_schedule_table.csv` | The staged 学資金 grids, one row per payment, keyed by `schedule_id` with the anniversary in `k` | `staged_0_1` grid [S10] [S11]; `single_18` degenerate variant [S10]; timing **[std]** |

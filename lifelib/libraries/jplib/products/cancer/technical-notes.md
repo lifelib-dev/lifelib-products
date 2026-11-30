@@ -156,6 +156,7 @@ parameter in it:
 | `disch_rider` | bool — がん退院一時金 | false |
 | `repeat_conditioned` | bool — second and later payments require treatment | false |
 | `issue_date` | date | — |
+| `pols_if_init` | float — policies issued; `pols_if_init()` is it times `1 − void_prob()` | 1.0 |
 
 `premium` is an **input, not a computed quantity**, and on this product that is a stronger
 statement than on any other in the library. No carrier publishes a rate table for a cancer

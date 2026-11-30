@@ -460,12 +460,13 @@ def reinstatement():
 
 
 def pols_if_init():
-    """l(0) = 1: the model point is a single policy on an expected basis.
+    """l(0): the policies in force at issue, the model point's ``pols_if_init`` column.
 
-    Every cash flow below is therefore *per policy issued*, probability-weighted, which
-    is the sense the ESR 現在推計 (*genzai suikei*, current estimate) requires.
+    1.0 on every shipped point, a single policy on an expected basis, so every cash flow
+    below is *per policy issued*, probability-weighted, which is the sense the ESR 現在推計
+    (*genzai suikei*, current estimate) requires.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 def proj_len():

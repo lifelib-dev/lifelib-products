@@ -141,6 +141,7 @@ file.
 | `apl_elected` | bool — 自動振替貸付 elected (default on) | true |
 | `pol_loan_util` | fraction of `cv_pp` drawn as 契約者貸付 | 0.00 |
 | `dividend_type` | enum {none, five\_year} | none |
+| `pols_if_init` | float — policies in force at issue, all in the paying cohort, read by `pols_if_init()` | 1.0 |
 
 There is **no issue date (契約日) attribute**, and that is a product fact rather than an
 omission: the projection runs on policy years, 契約年齢 is fixed at 契約日 and increments on the

@@ -134,6 +134,7 @@ layer, and a path-dependent conversion rider.
 | `yen_in`, `yen_out` | bool — riders (*tokuyaku*, 円入金特約 / 円支払特約) attached | true, true |
 | `fx_ttm` (`e`) | ¥ per US$1, the reference TTM | 159.43 |
 | `fx_spread` (`s`) | ¥ per US$1, each way | 0.50 |
+| `pols_if_init` | float — policies in force at issue, all in the paying strand, read by `pols_if_init()` | 1.0 |
 
 Seven further columns are switches rather than contract attributes and are specified where
 the mechanic they govern is: `idb_basis` and `target_action` under the two mechanics below,
