@@ -1,11 +1,12 @@
 # Plan — `*_JP_SEC`: jplib models that run in force, then compile
 
-**Status:** Draft, 2026-11-30, written and accepted the same day under the owner's instruction
-to develop jplib's `_SEC` models by the uslib and uklib precedent; §9's decisions are taken
-as recommended, each one the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two
-libraries share it. Like USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the
-specification and the record: each milestone records what it actually did, including where
-the implementation departed from the plan.
+**Status:** In progress: M0 done 2026-11-30 (§3, *Record — M0* and *Record — M0 item 0*).
+Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
+models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
+the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
+Like USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and
+the record: each milestone records what it actually did, including where the
+implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0, pandas 3.0.5,
 numpy 2.5.3 and modelx-cython 0.1.0 with gcc 13.3 on Python 3.13, or is quoted from one of
@@ -356,6 +357,640 @@ their SEC conventions and harness tests, and `gen_sec_points.py --check` and
 `gen_sec_fingerprint.py --check` on all nineteen of their SEC models, are unchanged; the
 harness check passes on both copies; doccheck reports zero; the scaffolding writes 0 files;
 `test_cython_toolchain_jp.py` passes here under `JPLIB_REQUIRE_CYTHON=1`.
+
+### Record — M0, done 2026-11-30
+
+Built as §3 lists it, items 1 to 6, in thirteen commits: twelve after the plan's draft,
+`b263b33` to `12aaea1`, and one after its findings (`5685fe6`), `9cedf6e`. Item 0, the
+S-side items, was left for the product analyses, as the brief had it; another agent builds
+it in a worktree of its own (decision 4). One agent built items 1 to 6 directly in the
+checkout, on `claude/sharp-galileo-4xqc1l`, and injected faults into its own work: 63 in
+all, every one now failing the test meant to catch it.
+
+A second agent then reviewed the thirteen commits. It found no defect in the numbers, and
+eight findings: five gaps in what the tests hold, two in prose and one in this record. Of
+its 28 faults, 10 passed every test: B2, which decision 3 accepts, and nine more. The
+orchestrator decided the four items the build had left open (`d64f244`). Five commits more,
+`f190889` to `963ffda`, close the findings and carry out decisions 2 and 3, and the nine now
+fail, as does W5, which only the uklib test decision 2 narrows had caught (*Review and
+rework*).
+
+| Item | Commits |
+|---|---|
+| 1, tools | `b263b33`, `907eb94`, `9ff683b`, `57d9147` |
+| 2, registry | `2f7b4ad` |
+| 3, harness | `67b0323`, `5b176b2`, `12aaea1`, `9cedf6e` |
+| 4, conventions | `d02f7e1`, `e4031e7` |
+| 5, configuration | `3fb1789` |
+| 6, CI | `d1cec00` |
+| Review and rework | `f190889`, `6d9c4f5`, `9d2d515`, `321f3db`, `963ffda` |
+
+**What exists now.**
+- *The tools* (item 1).
+  - `tools/sec_libraries.py` maps `_JP_` to jplib, `jp_sec_support` and `jp_registry`
+    (`b263b33`). `gen_sec_points.py` and `gen_sec_fingerprint.py` read a `_JP_` name through
+    it and change in their prose and the fingerprint tool's help alone. On `Term_JP_SEC`,
+    which no spec or registry entry names yet, each exits 2, saying so.
+  - `tools/check_sec_harness.py` holds each copy of uslib's harness to uslib's, uklib's and
+    jplib's (`907eb94`). `COPIES` gives each copy's library, file and three spellings.
+    - With no argument it compares each copy `COPIES` names, and reports each on its own:
+      exit 2 if a comparison is refused, else 1 on any finding, else 0. Between `907eb94`
+      and `67b0323`, before jplib's copy existed, the check reported it absent and passed;
+      since `f190889` a copy missing where `COPIES` puts it is refused, exit 2, the other
+      still compared. A copy deleted fails its library's suite at collection, since the
+      suite imports it, but a path in `COPIES` gone wrong fails no suite.
+    - Given two paths, the second's library is its file name's, `uk_sec_support.py` or
+      `jp_sec_support.py`; any other name is refused, exit 2.
+    - The other copy's spellings, `uk_registry`, `UKLIB_` and `_uk_sec` in jplib's code, and
+      jplib's in uklib's, are findings of their own, inside the product specs and outside
+      them (`foreign_spellings`).
+    - `DIVERGENCES` keeps `{name: reason}`, for every copy, and takes
+      `{name: {library: reason}}` for the copies named alone. An entry naming a library that
+      is no copy's is a finding, and since `f190889` so is one naming none, `{name: {}}`.
+    - uklib's 89 tests in `test_check_sec_harness_uk.py` pass. One changed at the rework:
+      its run on the repository's harnesses names uslib's and uklib's files (`f190889`).
+  - `tools/select_libraries.py`: `GATED` gains jplib, and the outputs are built by
+    `outputs(selected, present)`, whose examples print every output for a jplib-only change,
+    the flag for a change to `tools/`, and the empty selection (`9ff683b`). 13 examples.
+  - `lifelib/libraries/jplib/build_sec_cy.py` is uklib's copy byte for byte (`57d9147`). The
+    three copies' docstring names the three libraries, gives an example of a bare product
+    name per library, and says that nothing holds the copies to each other (`963ffda`,
+    decision 3); the three stay byte for byte. `tools/build_sec_cy.py` and
+    `tools/bench_sec_cy.py` keep their lookup. Their examples name `uslib/term_life`,
+    `term_assurance` shows the bare form, and their text says that from `Term_JP_SEC` on a
+    bare `term_life` is refused as ambiguous, naming both libraries, and `whole_life` from
+    `WholeLife_JP_SEC` on. uslib's `term_life` and `whole_life` `model-sec.md` pages time
+    their models with `tools/bench_sec_cy.py uslib/term_life` and `uslib/whole_life`. On a
+    scratch tree laid out as the repository, the bare `term_life` gave uslib's product, and
+    with a `Term_JP_SEC` folder added it was refused: "a product with a *_SEC model in 2
+    libraries ... name one, as jplib/term_life or uslib/term_life".
+- *`jp_registry.py`* (`2f7b4ad`): `meta`, `is_sec`, `_parameter`, `point_keys` and
+  `projection`, parsing to uklib's exactly, and uklib's docstring paragraphs on the SEC keys
+  and on `point_keys`, read for jplib; the docstring says §6 finds no jplib product that
+  needs `closing_pols_if` (`321f3db`). No SEC model is registered.
+- *`jp_sec_support.py`* (`67b0323`), generated by script from uklib's `uk_sec_support.py` as
+  it stands:
+  - uklib's 1,154 lines before the product specs and 2,411 after them kept, of its 5,101,
+    and the 1,534 between the markers replaced by 10, the edits below making 3,580;
+  - the region replaced by uklib's opening comment read for jplib and
+    `SEC_SPECS: dict[str, SecSpec] = {}`;
+  - `uk_registry`, `UKLIB_` and `_uk_sec` changed to `jp_registry`, `JPLIB_` and `_jp_sec`;
+  - the docstring's opening paragraphs rewritten for jplib, and the prose naming uklib's
+    jobs and modules naming jplib's: `cython_jp`, `sec_jp`, `test_cython_toolchain_jp.py`,
+    `test_compiled_conventions_jp.py`, and `"term_life"` to `"Term_JP_SEC"` as the shard
+    example.
+
+  Nothing in uklib's shared code names uklib in code rather than prose: of jplib's 149
+  compared statements, as the check normalizes them, none holds `uk` in any case. The check
+  compares jplib's copy with uslib's over 149 statements, with 77 of uslib's and 1 of
+  jplib's set aside, and uklib's over 149, with 77 and 76.
+- *`test_sec_support_jp.py`* (`67b0323`, `12aaea1`): uklib's harness tests re-pointed from
+  `Term_UK_S` to `Term_JP_S`, every expectation of the model re-derived by running it.
+  - T1 compares 28,893 values on the anchor; the anchor's frame is 600 months, from 30 to
+    the ceiling at 80; an expense of 4,001 a year in place of 4,000 moves `expenses`,
+    `net_cf` and `result_cf` alone, `expenses(0)` from 15,333.33 to 15,333.42; the edited
+    table is `lapse_table.csv`; the fingerprint months of 600 and 603 rows are
+    `(0, 149, 299, 449, 599)` and `(0, 150, 301, 451, 602)`; and the first-year monthly
+    lapse rate's two arithmetics, `1 - (1 - 0.09) ** (1 / 12)` and
+    `-expm1(log1p(-0.09) / 12)`, are 20 ulps apart.
+  - The generated tables read Term_JP_S from a copy whose table carries `pols_if_init`, 1.0
+    on every point (Departures). The synthetic table has 20 columns, 9 twins, a derived row
+    at month 12 and a future row at 3. `derived_refs` rows read S under `mort_be_factor` and
+    `expense_maint`, which Term_JP_S has, where uklib's read `premium_market_ratio`.
+  - A new test, `test_the_generator_refuses_an_s_table_without_a_count`, holds the
+    generator's refusal of Term_JP_S's table as it ships.
+  - Dropped: uklib's test of `_ask_every_life`, which is among uklib's product specs; and
+    three spec cases that only an S point in force reaches, which Term_JP_S has none of.
+  - `test_require_cython_skips_and_the_cython_job_fails_instead` catches each outcome and
+    compares it, where uklib's holds the failure with `pytest.raises` (Faults).
+  - 93 tests, against uklib's 96: three cases and one test dropped, one test added.
+- *`test_check_sec_harness_jp.py`* (`67b0323`, `5b176b2`, `9cedf6e`, `f190889`): uklib's 88
+  tests of the check that read synthetic pairs, in jplib's spellings, and 22 for what the
+  third copy adds: the name that gives no library (1), the path and spellings the tool gives
+  jplib's own copy (1), uklib's spellings in jplib's code (5), the runs with no argument,
+  each copy reported on its own and a missing copy refused (8), the divergence that names
+  its copies, a library no copy is, or none (5), and a name held in both spellings (2). 110
+  tests in under 1 s. uklib's test that runs the check on the repository's harnesses is not
+  carried, per CLAUDE.md; the no-argument runs point the tool's `USLIB` and `COPIES` at
+  `tmp_path`.
+- *`test_model_conventions_jp.py`* (`d02f7e1`): uklib's generalization, ported by section,
+  jplib's text kept where only the wording differed: the `_S` or `_SEC` suffix from
+  `is_sec`, the registered parameter, points through `point_keys` and `projection`, the SEC
+  runner, page and table beside the model, every CSV read by some model in the directory,
+  `CHECK_EXEMPTIONS` empty beside jplib's two `EXTRA_POINT_ASSERTIONS`; and uklib's SEC
+  section, its `CLOSING_POLS_IF`, `TWIN_FLOORS` and `TWIN_FRAME_ENDS` naming no model. The
+  module ran 216 passed and 9 skipped, and runs 217 passed and 17 skipped: the 8 new skips
+  are the SEC section's, on an empty parameter set, and the new pass the test of `is_sec` on
+  two entries of its own (`321f3db`).
+- *jplib's `conftest.py`* (`3fb1789`): the `cython`, `sec_full` and `docutils` markers, the
+  `sec_build` fixture, and uklib's two hooks, reading `JPLIB_*` and scoped to this
+  directory; the five functions parse to uklib's with its spellings read as jplib's.
+  `test_conftest_jp.py` is uklib's hook tests in jplib's spellings, its last test run under
+  uslib's variables and under uklib's: 5 runs in about 3 s.
+- *`test_compiled_conventions_jp.py`* (`e4031e7`, `6d9c4f5`, `9d2d515`): uklib's whole, read
+  for jplib, inert until M2: 7 passed and 14 skipped. The 7 are the directives, the
+  modelx-cython pin, every C4 comparison's `also`, the harness step, `cython_jp`'s two
+  tests, and the workflow's jplib wiring (`6d9c4f5`): the `changes` job's `jplib` output,
+  each jplib job's condition on it, `cython_jp`'s two systems and its `JPLIB_SEC_FULL` on
+  Linux, and the `test` job's ignore of jplib's SEC modules. The 3.11 step's test holds
+  every node id of the step under uklib's tests or jplib's, and skips only while the step
+  runs no jplib node id either (`9d2d515`).
+- *`test_cython_toolchain_jp.py`* (`e4031e7`): compiles Term_JP_S with jplib's
+  `build_sec_cy.py`, its caches sized for the longest contract `product-spec.md` admits:
+  issue at 20, the 10-year renewable term to the ceiling at 80, or a 歳満了 term to 80, 60
+  years, 720 months. `t` 722, the frame, one for `pols_if(t + 1)` and one of headroom; `k`,
+  the term index, 8, six terms, one to hold the sixth and one of headroom; `x`, the attained
+  age, 82, to 80 where `mort_age_shift` reads the next age; `(x, m)`, `mort_table_mean`'s
+  term start age and length, `(82, 62)`, a 歳満了 term being at most 60 years. It holds every
+  shipped point inside that contract, every cache of C integers to those sizes, the compile
+  lines to `-ffp-contract=off` and `-Werror=incompatible-pointer-types`, the spaces to their
+  extension modules, and `result_cf()` to modelx on all nine points, to 1e-12 relative, C4's
+  tolerance where it is not exact; with gcc 13.3 the frames agree exactly, as the test's
+  docstring says and as the review showed, running it at `rtol=0`.
+- *CI* (`d1cec00`): the `changes` job's `jplib` output; the `test` job's third ignore,
+  `--ignore-glob='*test_*_jp_sec.py'`; the harness step named and described for both copies,
+  its command unchanged; `cython_jp`, `cython_uk`'s copy with the `toolchain` shard alone,
+  on Ubuntu and Windows at Python 3.13, under `JPLIB_REQUIRE_CYTHON=1`, `JPLIB_SEC_FULL=1`
+  on Linux, `JPLIB_CYTHON_SHARD` from the matrix, gated on `needs.changes.outputs.jplib`;
+  and the header. The workflow parses, and uslib's and uklib's job tests pass. Since
+  `9d2d515` the 3.11 step's comment says that uklib's test holds its node ids under uklib's
+  tests and jplib's those under jplib's, and uklib's test does so (decision 2).
+
+**Departures and precisions.**
+- *The count.* `build_sec_table` renames S's count column, `pols_if_init` by default, to
+  `policy_count`, and refuses a table without one. All twelve uslib and seven uklib S tables
+  carry it; none of jplib's nine does, each counting one policy at the base of its count
+  chain: in a `pols_if_init()` cell in Term, IncomeTerm, Medical and Cancer, Cancer's less
+  the voided share, and in a Reference or a literal in the other five. So at M0 the
+  generator cannot build a jplib SEC table from a jplib S table as it ships. The harness
+  tests read Term_JP_S from a copy whose table carries the column, before `note`, its last;
+  Term_JP_S reads no such column, so the copy projects as the model ships. Decision 1
+  settles it (Carried).
+- *A missing copy.* The brief asked that a missing jplib copy before item 3 not fail the
+  step, and the build kept that rule after it, reporting a missing copy as absent. The
+  review showed it passed a path in `COPIES` gone wrong (finding 1); since `f190889` a
+  missing copy is refused.
+- *The other copy's spellings* are a finding of the check's own, which neither the brief nor
+  J3 asked for: a product spec of one library is written from another's, and inside the
+  product specs nothing else compares it.
+- *`DIVERGENCES`* takes a per-library form: with one dict for two copies, a divergence one
+  copy needs and the other does not would be reported stale in the other.
+- *C3, C4 and the release* are marked `cython` only once a model is at stage EC
+  (`compiles`), as uklib's M0 had them. With the mark and no model, a toolchain leg under
+  `JPLIB_REQUIRE_CYTHON=1` fails three errors (Faults).
+- *The 3.11 step's test* holds the step's node ids under jplib's tests to jplib's guarded
+  tests and leaves uklib's alone, and fails a pin with no guarded test. Since `9d2d515` it
+  holds every node id to uklib's tests or jplib's and skips only while no jplib test reaches
+  the guard, none is pinned and the step runs no jplib node id; and uklib's copy holds the
+  node ids under uklib's tests alone (decision 2).
+- *`test_require_cython_skips_and_the_cython_job_fails_instead`* departs from uklib's: a
+  `require_cython` reading another library's variable skipped where the test wanted a
+  failure, and the skip, raised through `pytest.raises(pytest.fail.Exception)`, skipped the
+  test. It now catches and compares each outcome, and asks that uslib's and uklib's
+  variables alone fail nothing of jplib's. uslib's and uklib's tests keep the gap.
+- *`test_conftest_jp.py`* runs its last test under each other library's variables, two runs
+  where uklib's had one.
+- *The toolchain test's spec* sizes four parameter tuples of Term_JP_S, where uklib's sized
+  five of Term_UK_S. No Term_JP_S cell defaults an integer, so the harness's
+  `pxd_declarations` caveat (uklib's M0, *Carried*) does not arise; the test parses the
+  declarations itself all the same. `pols_if_at(t, timing)` and `claims(t, kind=None)` keep
+  dict caches, as Term_UK_S's text-returning cells do.
+- *Prose beyond the brief*: `gen_sec_points.py`'s and `gen_sec_fingerprint.py`'s docstrings
+  and the fingerprint tool's help name jplib's harness and registry, and say "no tag" for
+  "neither tag". Neither tool's behaviour changed.
+- *A path in a report.* The check names a file outside the repository by its path as the
+  platform writes it, and the no-argument tests read the copies that agree from it, so they
+  take a backslash before the file's name as well as a slash (`9cedf6e`): CI's `test` job
+  runs them on Windows too.
+- *Item 0.* The S-side items were left out, as the brief had it. The plan's findings,
+  committed since as `5685fe6`, list them: the caps' bound put second, with uklib's caps
+  test on jplib's models; the product modules' CSV-set tests in uslib's subset form, and a
+  test that writes a table beside its model writing into a temporary copy; and Endowment's
+  option-name keys and `provenance` renamed by design. `d64f244` adds S's count as a column
+  (decision 1), and another agent builds the five on `m0-item0` (decision 4).
+- *uklib's repository test.* uklib's test of the repository's harnesses ran the check with
+  no argument, so from `907eb94` on it compared jplib's copy too, a uklib test reading a
+  jplib file, against CLAUDE.md; with a missing copy refused, it would fail on a tree
+  without jplib's copy. Since `f190889` it names uslib's harness and uklib's copy, the two
+  files it read before M0. The review did not name it.
+- *Line widths.* Lines the changes took past 92 columns are rewrapped, their words
+  unchanged. Two lines of `test_sec_support_jp.py` and the 3.11 step's node ids in the
+  workflow are past 92 as uklib's are.
+
+**Measured.** On the shared 4-CPU Linux machine, Python 3.13.18, modelx 0.33.0, pandas
+3.0.5, numpy 2.5.3, modelx-cython 0.1.0, gcc 13.3, other agents running beside it. Each run
+is of the build's last tree, `9cedf6e`, but three begun before it: uklib's and uslib's
+modules, the generators' checks and doccheck. None of the three reads the one file `9cedf6e`
+changes, jplib's `test_check_sec_harness_jp.py`, and no test reads the plan, which `5685fe6`
+changes. The rework's gate, on the final tree, is under *Review and rework*.
+- jplib's suite went from 898 passed and 9 skipped in 237 s (the brief's baseline) to 1,110
+  passed and 31 skipped in 392 s, peak RSS 1,524 MB.
+  - The 212 new passes are the harness tests (93), the check's tests (107), the compiled
+    conventions' six, the hook tests (5) and the toolchain compile (1, 51 s). The 22 new
+    skips are the 8 SEC conventions and 12 compiled conventions on empty parameter sets, and
+    the 3.11 and `sec_jp` job tests, which wait for a jplib SEC module.
+  - The slowest: the toolchain compile, 51 s; the harness's regeneration round trip, 31 s;
+    the sweep of `LTC_JP_S`, 15 s.
+- jplib's new modules, each run alone while the work went on: `test_sec_support_jp.py` 93
+  passed in 116 s; `test_check_sec_harness_jp.py` 107 in 0.7 s, on the final tree;
+  `test_model_conventions_jp.py` 216 passed and 17 skipped in 87 s;
+  `test_compiled_conventions_jp.py` 6 passed and 14 skipped in 0.4 s; `test_conftest_jp.py`
+  5 in 3.4 s.
+- The toolchain shard, `pytest -m cython lifelib/libraries/jplib/tests` under
+  `JPLIB_REQUIRE_CYTHON=1` and `JPLIB_CYTHON_SHARD=toolchain`: 1 passed and 1,140 deselected
+  in 47 s, the compile 47 s of it, peak RSS 374 MB.
+- uklib's `test_check_sec_harness_uk.py`, `test_compiled_conventions_uk.py`,
+  `test_conftest_uk.py` and `test_sec_support_uk.py`, and uslib's
+  `test_compiled_conventions.py` and `test_sec_support.py`, in one process under
+  `-m "not cython"`: 441 passed and 57 deselected in 330 s, peak RSS 2,724 MB. uklib's 260
+  are 89, 71, 4 and 96; uslib's 181, 101 and 80. The 57 are the two compiled-conventions
+  modules' compile tests, uklib's 21 and uslib's 36; the other four modules have none.
+- The three libraries' suites in one process, as the `test` job runs them, the SEC modules
+  ignored, under `-m "not cython"`: 3,825 passed, 74 skipped and 60 deselected in 1,957 s,
+  peak RSS 4,059 MB. The 60 are the compile tests, uslib's 37, uklib's 22 and jplib's 1. The
+  2 warnings are modelx's, renaming an open `Term_US_S` and an open `VUL_US_S` when uslib's
+  round-trip tests read each model again; uslib's tests run before any of uklib's or
+  jplib's.
+- `check_sec_harness.py`: both copies agree, uklib's over 149 statements with 77 and 76 set
+  aside, jplib's over 149 with 77 and 1; exit 0, under Python 3.11 too, which parses every
+  changed file. `python -m doctest tools/select_libraries.py`: 13 examples pass.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` exit 0 on all nineteen
+  uslib and uklib SEC models, in 373 s in all, each output byte for byte that of a run begun
+  before the tools changed.
+- `python tools/doccheck.py`: 549 pages, 0 warnings or errors, in 234 s, peak RSS 1,471 MB.
+  `gen_scaffolding.py lifelib/libraries/jplib --dry-run`: 0 files.
+
+**Faults.** 63 injected, each into a scratch copy, none committed; every one now fails the
+test meant to catch it. Two passed every test there was when first run: `5b176b2` adds the
+test that fails the one, and `12aaea1` rewrites the test the other passed.
+- *The SEC section, on a stand-in* (20). A scratch copy of jplib held Term_JP_S and a crude
+  `Term_JP_SEC` at stage E: Term_JP_S read under the SEC name, reading
+  `model_point_table_sec.csv`, the S rows as twins with the in-force columns, with
+  `pols_new_biz(t)` and a `BEF_NB` timing added; the registry cut to the two. The module
+  passed there, 56 passed and 2 skipped, the SEC section's eight among them. Each fault
+  failed the test meant for it, and some failed others too:
+  - a frame from `t = 1` (the valuation date test); `pols_if_at(t, "BEF_DECR")` not
+    `pols_if(t)` (the count before decrements); `BEF_NB` ignoring new business (new business
+    joining before decrements); new business twice, and none (entering once); a future row
+    the stand-in projects before issue (nothing before issue); the table without
+    `source_mth`, and a `row_kind` of `splice` (the in-force columns);
+  - an S cell changed by 1e-6, an S cell deleted, and every row `derived` (T1);
+  - an unregistered twin, stage `C`, `idx` at stage E, and `closing_pols_if` (the registry
+    entry, and the parameter test for `idx`); Term_JP_S registered with a twin (the suffix);
+  - no `run_sec.py` (the files beside the model), an orphan `stray_sec.csv` (every CSV
+    read), the read-once set short of `model_point_table_sec.csv`, and a stale
+    `CHECK_EXEMPTIONS` entry (the sweep).
+- *The check* (15 mutants of `tools/check_sec_harness.py`, run against jplib's tests and
+  uklib's). Each fails at least one of jplib's 107. One, a copy's names held as written
+  alone and not as uslib spells them, passed all 105 of jplib's tests as they then stood and
+  all 89 of uklib's; `5b176b2`'s test fails it. uklib's 89 fail 1 of the 15, jplib's prefix
+  read as uklib's, since they hold uklib's behaviour.
+- *The rest* (28).
+  - The selector's examples (2): `GATED` without jplib, and the flag left `True`; 3 examples
+    fail each.
+  - The hooks (3): `_ours`' directory filter removed, uklib's C1 (1 test); `REQUIRED` read
+    for uklib's variables, C2 (2); the shard read from `UKLIB_CYTHON_SHARD` (2).
+  - The workflow (8), each failing its job test: `cython_jp` without `JPLIB_REQUIRE_CYTHON`,
+    collecting uklib's tests, without `-m cython`, listing a shard no model makes, not
+    passing its shard; the harness step on 3.13 alone; a jplib SEC module in no job; a jplib
+    test of a sum's bits outside the 3.11 step, which fails the `sec_jp` test too.
+  - The compiled conventions (2): a pin with no guarded test; and C3, C4 and the release
+    marked `cython` with no model at EC, three errors in the toolchain shard under
+    `JPLIB_REQUIRE_CYTHON=1`, as uklib's M0 found.
+  - The build tool (2): a third directive, and a modelx-cython the pin does not name.
+  - The harness (5): `require_cython` reading uklib's variable, and uslib's; the generator
+    taking a table without a count; T1's frame ending a month early, which
+    `test_only_the_s_frame_is_compared` fails; the fingerprint's months off by one. The
+    first left the module passing, the test skipping where it should have failed; `12aaea1`
+    makes it fail, and the second, first run after `12aaea1`, fails it too.
+  - The registry (2): `projection` taking any label, and `meta` handing out the entry.
+  - The toolchain test (4), each a compile: a shipped 年満了 point on a 5-year term, outside
+    the contract, which the test refuses before compiling; the spec's `("k",)` misspelt
+    `("kk",)`, which leaves `term_len` and `term_start_age` at the sample's 7 in place of 8
+    (the cache check); a `("kk",)` size beside `("k",)`, which no cell takes (the check that
+    each size is taken); and `NO_CONTRACT` set to `-ffp-contract=fast` (the compile lines).
+
+**Review and rework.**
+- *The review.* A second agent reviewed the thirteen commits at `9cedf6e` against the plan's
+  §0, §2, §3 and §7, the brief, this record and UKLIB-SEC-PLAN.md's U3 to U7 and *Record —
+  M0*, injecting 28 faults into a scratch copy.
+  - It re-ran the gate but three runs, and re-derived independently the harness copy, the
+    statement counts, the toolchain test's cache sizes and the harness tests' expectations.
+    Every count and size agreed with this record: no defect in the numbers.
+  - Its eight findings: five gaps in what the tests hold, two in prose, and one in this
+    record. 18 of its faults were caught, W5 by uklib's test alone, and 10 were not: nine
+    under findings 1, 2, 4 and 5, and B2, a jplib-only edit to its build tool, which
+    decision 3 accepts.
+- *The decisions* (`d64f244`): the count is an S-side item, item 0's (1); uklib's 3.11-step
+  test holds uklib's node ids alone (2); the build tool's shared docstring names the three
+  libraries, and no tool holds the copies (3); item 0 is another builder's (4).
+- *How each finding was closed.*
+  - *Finding 1.* The check passed a copy out of its sight: with `COPIES`' jplib or uklib
+    path in a wrong directory, every test passed and the check reported the copy absent,
+    exit 0 (C1, C1b). `f190889` refuses a missing copy, exit 2, the other still compared,
+    and `test_the_check_holds_jplib_s_own_copy_with_its_spellings` holds `COPIES["jplib"]`
+    to jplib's own file and spellings, reading no other library's file. With it uklib's
+    repository test names its two files (*Departures*).
+  - *Finding 2.* Nothing held the workflow's jplib selection or `cython_jp`'s legs (W1, W2,
+    W3, W4, W7). `6d9c4f5` adds `test_the_workflow_wires_jplib_s_jobs_to_jplib`, reading the
+    workflow alone: the `changes` job's `jplib` output; `cython_jp`'s `needs` and condition,
+    and `sec_jp`'s once it exists; `cython_jp`'s systems and its `JPLIB_SEC_FULL`; and the
+    `test` job's ignore of `*test_*_jp_sec.py`.
+  - *Finding 3.* jplib's 3.11-step test skipped while the step listed a jplib node id (W5),
+    caught by uklib's test alone, which decision 2 narrows. `9d2d515` does both: jplib's
+    test skips only while the step runs no jplib node id either, and holds every node id to
+    uklib's tests or jplib's; uklib's holds those under uklib's tests alone.
+  - *Finding 4.* Nothing held `is_sec` (R3). `321f3db` adds
+    `test_is_sec_is_the_twin_s_presence`, asking it of an S entry and an SEC entry of its
+    own, under `monkeypatch`, beside the suffix test, in `test_model_conventions_jp.py`,
+    since `test_sec_support_jp.py` is item 0's builder's to change.
+  - *Finding 5.* A `DIVERGENCES` entry naming no library, `{name: {}}`, reached no
+    comparison and was never reported (C2). `f190889` makes it a finding, with a case in
+    `LIBRARY_DIVERGENCES`.
+  - *Finding 6.* Prose outside jplib that M0 made stale. The orchestrator's rule was to
+    change it only where M0 made it false, and none of the three sentences named is: each
+    still holds of the libraries it names, and none says they are all. uslib's
+    `test_the_test_job_holds_sec_support_to_uklib_s_copy` says the step holds
+    `sec_support.py` to uklib's copy, which it does; uklib's `conftest.py` says uslib's
+    registers the same markers and hooks and the `test` job collects both suites in one run,
+    which it does; `uk_sec_support.py` says its name is uklib's own so that the two
+    libraries' suites can run in one process, which they can. uslib's `sec_support.py` has
+    no such sentence, and no harness docstring changed; the check agrees on both copies all
+    the same (the gate below). One uklib docstring M0 did make false, uklib's repository
+    test's "on the repository's two files", which the run with no argument made three, is
+    changed with its call (`f190889`).
+  - *Finding 7.* `jp_registry.py` said §6 names the products that need `closing_pols_if`; §6
+    names none. `321f3db` says so.
+  - *Finding 8.* This record said the toolchain test's frames agree within 1e-12; they agree
+    exactly, and the review ran it at `rtol=0`. Corrected above, and the *Carried* entries
+    on the count and the build tools are marked decisions 1 and 3. The rework also corrected
+    one sentence the review did not name: four jplib S models count their policy in a
+    `pols_if_init()` cell, not all nine (*Departures*, the count).
+- *Decision 3* is `963ffda`: the three copies' docstring names the three libraries; its
+  usage gives one example per library, each marked with the library whose copy it runs in,
+  and says a bare name resolves in the library the copy sits in; and it says nothing holds
+  the copies to each other, the owner's to add. The three stay byte for byte.
+- *Ten of the review's faults, re-run*, the nine missed but B2, and W5, on a scratch copy of
+  the final tree, with the review's own edits and commands, R3's adding the new test, which
+  its selection could not name. Each now fails:
+  - C1, jplib's path in a wrong directory:
+    `test_the_check_holds_jplib_s_own_copy_with_its_spellings`, and the check, exit 2;
+  - C1b, uklib's path in a wrong directory: the check, exit 2, refusing uklib's copy.
+    uklib's repository test skips, its file absent where the tool looks, and jplib's tests
+    read no uklib path, so the step is what fails, as it did at `2ae2f0f`, before M0;
+  - C2, `DIVERGENCES = {'sweep': {}}`: the check, exit 1, and 19 of jplib's check tests and
+    12 of uklib's, every comparison reporting the entry;
+  - W1, W2, W3, W4 and W7: the wiring test;
+  - W5, a jplib node id in the 3.11 step: jplib's 3.11-step test, uklib's passing it, as
+    decision 2 has it;
+  - R3, `is_sec` never true: the `is_sec` test.
+
+  One more of the rework's own: a uslib node id in the step fails jplib's 3.11-step test.
+- *The gate on the final tree*, `963ffda`, one heavy run at a time beside item 0's builder:
+  - jplib's suite: 1,115 passed and 31 skipped in 391 s, peak RSS 1,599 MB. The five new
+    passes are the check's three, the wiring test and the `is_sec` test.
+  - uklib's `test_check_sec_harness_uk.py`, `test_compiled_conventions_uk.py`,
+    `test_conftest_uk.py` and `test_sec_support_uk.py`, and uslib's
+    `test_compiled_conventions.py` and `test_sec_support.py`, in one process under
+    `-m "not cython"`: 441 passed and 57 deselected in 333 s, peak RSS 2,721 MB, the counts
+    of the build's run.
+  - Each library's toolchain test under its `REQUIRE_CYTHON` and the `toolchain` shard,
+    compiling with its own copy of the build tool: uklib's 1 passed in 47 s, uslib's in 36
+    s, and jplib's, 1 passed and 1,145 deselected, in 50 s.
+  - `python tools/check_sec_harness.py`: both copies agree, uklib's over 149 statements with
+    77 and 76 set aside, jplib's over 149 with 77 and 1; exit 0 under Python 3.13 and 3.11.
+    The selector's doctest: 13 examples pass.
+  - Not run: doccheck, since no page changed, the build tool's docstring being on no page;
+    and uslib's and uklib's SEC modules and compiled conventions under `-m cython`, which
+    reach the build tool's changed text only through `build()`, which the three toolchain
+    tests run.
+
+**Carried into M1 and after.**
+- *The count: decision 1* (§9 item 14, §3 item 0). The generator cannot build a jplib SEC
+  table from a jplib S table as it ships. Each jplib S table gains a `pols_if_init` column,
+  1.0 on every point, read by a `pols_if_init()` cell, a cell five of the nine gain, every
+  number bit for bit; the three copies of the harness stay as they are. Item 0's builder
+  makes it, with the change to `test_sec_support_jp.py` it needs: the counted copy
+  (`_counted`) dropped, and the generator's refusal held on a copy without the column. The
+  module's docstring and this record's *Departures* entry on the count change with it.
+- `sec_jp` comes with M1's first module, and `test_the_sec_jp_job_runs_every_sec_module`
+  fails from then until the job lists it.
+- *The 3.11 step: decision 2, done.* uklib's
+  `test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right` holds the node ids
+  under uklib's tests alone since `9d2d515`, so a jplib guarded test can join the step; the
+  step's name still says uklib's, and its comment says which suite holds which node ids.
+- *The three build tools: decision 3.* Nothing holds them to each other: `4d6ed98` removed
+  the test that held uklib's copy to uslib's, and a tool the `test` job runs, which
+  CLAUDE.md asks for where copies must stay in step, is the owner's to add (J4). Their
+  shared docstring names the three libraries since `963ffda`, its usage true in each copy,
+  and says nothing holds them. A jplib-only edit to its copy passes every test and check
+  (the review's B2), the accepted cost; a change to one copy goes to all three at once.
+- uslib's and uklib's `require_cython` tests let a skip escape, as jplib's did, and uklib's
+  check tests have no case the dual spelling alone catches; each library's files are left as
+  they are.
+- jplib's `index.md` does not list `build_sec_cy.py`, which uklib's lists; J8's
+  documentation step.
+- `CLOSING_POLS_IF`, `TWIN_FLOORS`, `TWIN_FRAME_ENDS`, `EXTRA_POINT_ASSERTIONS` for SEC
+  models and `HELD_BEFORE_THE_GUARD` start empty; each product enters its own with its E
+  step.
+- The toolchain test's sizes rest on the composite contract, issue at 20 to 65, a 10-year
+  renewable term, the ceiling at 80; a change to it in §6 or M1 moves them.
+
+### Record — M0 item 0, the S-side items, done 2026-11-30
+
+Built as §3 item 0 lists it, with the count the orchestrator added (§9 item 14), in five
+commits on `m0-item0`, in a worktree of its own. They were built on `9cedf6e` and rebased,
+cleanly, onto `claude/sharp-galileo-4xqc1l` at `963ffda`, whose six new commits touch no S
+model, CSV, product test module or `test_sec_support_jp.py`. Nothing was pushed; the main
+checkout and the plan were not edited. One agent built them and injected faults into scratch
+copies: 152 in all, 151 failing the test meant to catch them; the one that passes changes no
+value.
+
+| Item | Commit (rebased) | Commit (on `9cedf6e`) |
+|---|---|---|
+| 0a, the caps in the nine models | `a89e7a1` | `f55794d` |
+| 0a, `test_mortality_caps_jp.py` | `1ae6e1a` | `69bfff4` |
+| 0b, the CSV-set tests and the swap tables | `993bec6` | `e403330` |
+| 0c, Endowment's keys | `6173061` | `eb638a7` |
+| 0d, the count | `9eef9a8` | `8dec252` |
+
+`9eef9a8` differs from the rebased `c234e79` in its message alone: the module count it
+quotes is the rebased tree's (273 where the base gave 271).
+
+**What exists now.**
+- *The caps, bound second* (`a89e7a1`). Twenty sites in the nine S models now write
+  `min(x, bound)`, each a cap written bound first with nothing between the capped product
+  and the cap to read a NaN first:
+  - mortality, which §6 names in every note: `mort_rate` in all nine, Endowment's
+    `mort_rate_ph` (the 契約者) and LTC's `mort_rate_care`;
+  - the lapse caps the brief names: `lapse_rate` in WholeLife, Endowment, FXWholeLife and
+    Annuity; WholeLife's `lapse_spike_rate`;
+  - Endowment's `default_rate` and its waived strand's surrender inside
+    `pols_wv_at(t, "AFT_DECR")`, `1.0 - min(r, 1.0)`, which §6.4 names beside the lapse
+    bound;
+  - Term's renewal decline, `min(decline_base jump^beta, decline_max)` (§6.1, the brief);
+  - LTC's `care_dem`, `min(carried, pols_if(t))`, which §6.8 names as putting the bound
+    first and losing a NaN.
+
+  Every bound was the float 1.0 or a float already (`decline_max`, `pols_if(t)`), so no
+  int became a float. Left in S's order, each for its reason:
+  - the floors, `max(bound, x)`, as uslib's and uklib's fixes kept theirs;
+  - the dynamic-lapse clamps `min(cap, max(1.0, ...))` of WholeLife, Endowment and Annuity,
+    FXWholeLife's `min(cap, max(floor, ...))`, and Cancer's sex factor `min(2.0, max(0.0,
+    f))`: the floor, bound first, reads a NaN before the cap does, so the cap's order shows
+    in no value and no test could hold it;
+  - IncomeTerm's living-needs payout, `max(0.0, min(ln_cap, gross))`: the floor outside
+    loses a NaN whichever order the cap takes, and turning "a NaN pays the cap" into "a NaN
+    pays nothing" is no gain;
+  - Cancer's check residuals `min(0.0, ledger)`, the negative part of a ledger, and the
+    mins on integer ages, terms and years;
+  - the mins already value first.
+
+  The notes' and pages' formulas (`d = min(d_max, ...)`, `min(1, wv_lapse_mult × w_m)`) are
+  mathematics and are unchanged.
+- *`test_mortality_caps_jp.py`* (`1ae6e1a`): uklib's test on jplib's models, 48 tests in
+  about 4 s. 20 cases, one per changed cap, each reading its model fresh and feeding the
+  product a NaN, then 1e6, through a `Projection` Reference (eight cases) or a column of a
+  copy of a table written to `tmp_path` and named by the `Data` filename Reference
+  (twelve: `mort_adj`, `wv_load`, `lapse_spike`, `apl_default_mult` and `wv_lapse_mult`
+  in the model point table, `lapse_rate` in four lapse tables, `mort_rate` in Annuity's
+  mortality table). Every read must be the float NaN, then the bound as a float: 1.0, or
+  the case's `capped`, Term's `decline_max`, LTC's `pols_if(13)` on point 6, or 0.0 for
+  Endowment's waived strand after the whole of it has surrendered. `BACKGROUND` sets
+  Term's and IncomeTerm's selective-lapsation loading (1.125 at `t = 0`), Term's renewal
+  elasticity (β = 1, the anchor's jump 1.87 at month 119), Endowment's dynamic multiplier
+  (cap 0.5 on point 6, the one point with the module on, where it never leaves 1 as
+  shipped) and Annuity's (`rate_new` 0.02, a multiplier of 1.2). `PREMISES` holds, on seven
+  models, the branch each read takes (Annuity's deferral and payout tables and factors,
+  WholeLife's age below ω and month 180 its 払込満了, Term's boundary at 119, Endowment's
+  waiver and APL branches) and every unfed factor off 1. `NO_CAP` is empty, and every
+  registered S model must have a case.
+- *The CSV-set tests* (`993bec6`): Term's, IncomeTerm's, WholeLife's, Endowment's, Medical's
+  and Annuity's assert that the S model's CSVs are a subset of those beside it. Term's and
+  WholeLife's `mort_table_doubled.csv` and FXWholeLife's `charge_table_doubled.csv` are
+  written beside a copy of the product in `tmp_path`, the model read from there, its
+  `input_dir()` asserted to be the copy's. No other jplib test writes beside a shipped
+  model: Medical's, IncomeTerm's and Annuity's swaps already used copies.
+- *Endowment's keys* (`6173061`): `S_0_1` is `staged_0_1`, the staged grid at child
+  契約年齢 0–1, and `J` is `single_18`, one payment at anniversary 18, then maturity, in
+  `benefit_schedule_table.csv`, `model_point_table.csv`, the S model's docstring,
+  `technical-notes.md`, `model.md` and `test_endowment_jp.py`. The provenance reads "staged
+  grid at child 契約年齢 0-1 [S10] [S11]; timing [std]" and "degenerate variant - one payment
+  then maturity [S10]; timing [std]".
+- *The count* (`9eef9a8`): each S model point table carries `pols_if_init`, 1.0 on every
+  point, last, and in Term's table before `note`. Each S model reads it as
+  `float(model_point()["pols_if_init"])`: Term's, IncomeTerm's and Medical's
+  `pols_if_init()`; Cancer's, times `1.0 - void_prob()`; FXWholeLife's new cell, its
+  Reference removed and its three uses calling the cell; and the new cells of Endowment,
+  WholeLife, LTC and Annuity, read by `pols_if_pay(0)`, `pols_if_pay(0)`, `pols_act(0)`
+  and `pols_if(0)`. Each technical note's model point table and each model page's inputs
+  table name the column; the symbol tables of the five models whose cell is new list it,
+  and their autodoc pages were regenerated. Each product module has
+  `test_the_count_in_force_at_issue_is_the_model_point_column`, on a copy counting 2.5 on
+  every point: the cell, `pols_if(0)` and `pols_if` at 1, 12 and 120 follow it, and
+  Cancer's cut by `void_prob()` with the void adjustment on. `test_sec_support_jp.py`
+  generates from Term_JP_S as it ships, through `s_model` as uklib's tests do, and holds
+  the generator's refusal on a copy with the column dropped.
+
+**Departures and precisions.**
+- *The caps' reach.* The brief named the lapse caps and `lapse_spike_rate` among the caps
+  to move. The §6 notes for WholeLife, Endowment, FXWholeLife and Annuity say their lapse
+  bounds "keep S's order" in SEC; S's order is now bound second, so an SEC copy keeping it
+  keeps that.
+- *The caps test's form* departs from uklib's in three ways jplib's inputs need:
+  `BACKGROUND` takes a `(Data filename Reference, column)` as well as a Reference
+  (Annuity's multiplier is a model point column); a case may name its bound (`capped`),
+  since three of the twenty are not capped at 1.0; and a premise may ask for `POSITIVE`
+  (Endowment's waived strand before its surrender, LTC's care mortality), where a factor's
+  complement is what must differ from 1. The past-the-bound test is
+  `test_a_product_past_its_bound_is_capped_at_the_float_bound`.
+- *Endowment's waived strand* reads its cap as `1.0 - min(r, 1.0)`, so a bound written as
+  the int 1 would give the float 0.0 all the same: that fault is an equivalent mutant, and
+  the module docstring says so.
+- *Endowment's keys:* `model.md` names the keys too and is renamed with them, though the
+  brief's list leaves it out. Prose that calls the composite's grid by [S10]'s name (S型) in
+  the technical notes, `model.md`, `product-spec.md` and the docstrings is left, as prose
+  that describes the source.
+- *The count tests* are new tests the brief did not list. With every shipped point at 1.0,
+  no test could see a count written as a literal, which the brief's fault list asks a test
+  to catch.
+- *Endowment's absent-cells test* no longer lists `pols_if_init` among the cells the model
+  must not have.
+- *The sweeps* ran on the trees before the rebase; the rebase changed no file they read.
+- *Names.* `names_search.py` draws each product's terms from its `sources.md` (each
+  non-public block's publisher names with their short forms, quoted titles, the brand in
+  its Document line, backticked codes, URL host labels and file stems) and adds the term
+  list the product's analysis searched where there is one: 72 to 178 terms a product, 1,105
+  in all.
+
+**Measured.** On the shared 4-CPU machine, Python 3.13, modelx 0.33.0, pandas 3.0.5, a
+reviewer's gates beside it.
+- *The sweeps* (scratch scripts, not committed): one runs each shipped point through every
+  zero-parameter `result_*`, `check_*` and other cell and dumps every cached value of every
+  cell of every space, by type and `float.hex`; 18 variants put each changed cap past its
+  bound. A pytest plugin dumps every model the product modules build as it closes.
+  - 0a: 27 runs, 9,259,608 values in 21,792 cell caches and 8,667 returns, none differing,
+    no cell new or gone; the modules, 76 models and 4,855,238 values, the same.
+    `reach.py` finds every site below its bound and past it in some run: Term's mortality
+    past in 780 months, its decline at 13 renewals; IncomeTerm's mortality in 132;
+    WholeLife's mortality 120, lapse 1,350, spike 7; Endowment's mortality 144, 契約者 792,
+    lapse 108, default 193, waived surrender 2,667; FXWholeLife's mortality 24 as shipped
+    (point 7), lapse 74; Medical's, Cancer's and LTC's mortality 96 as shipped (the
+    terminal age), LTC's care mortality 1,008, its dementia ledger 113; Annuity's mortality
+    2 as shipped, lapse 2,040.
+  - 0c: Endowment, the earlier tree's strings renamed, 405,438 values in 2,701 caches and
+    1,026 returns, none differing; without the renaming exactly the renamed strings differ
+    (the two tables, `model_point` and `schedule_id`); the module, 4 models, 157,704 values.
+  - 0d: with the column left out of `model_point_table` and `model_point`, the same 27 runs
+    and 9,259,608 values, none differing; new are `pols_if_init`'s 264 caches and returns in
+    the five models that gain it. Left in, the column differs in those two cells alone. The
+    modules, keyed by model and order, as the new test moved each module fixture's
+    teardown: 76 models, 4,855,238 values, none differing; new are the count tests' models.
+- *Names:* 0c searched Endowment's four CSVs for 153 terms with `S型`, `J型`, ステップ, ジャンプ
+  and `S_0_1`: no name; the one hit is the code `1140` inside the premium 181140. 0d
+  searched all 44 CSVs of the nine products: no name; the hits are generic words the
+  extraction picked up (`not`, `rates`, 死亡, `nenkin`, `tsumitate` from a URL stem, the CSV
+  word being `tsumitatekin`), the IAJ's table (`seimeihyo`) and that `1140`.
+- *jplib's suite*: on the final tree before the rebase, 1,167 passed and 31 skipped in 395
+  s, peak RSS 1,555 MB (M0's 1,110 and 31, plus the caps module's 48 and the nine count
+  tests); on the rebased tree, 1,172 passed and 31 skipped in 370 s, peak RSS 1,633 MB.
+- On the rebased tree: `check_sec_harness.py` exit 0, each copy agreeing over 149
+  statements (jplib's with 77 and 1 set aside); `doccheck.py` 549 pages, 0 warnings or
+  errors, 220 s, peak RSS 1,473 MB; `gen_scaffolding.py lifelib/libraries/jplib --dry-run`
+  0 files.
+
+**Faults.** 152, each into a scratch copy, one at a time, by scratch scripts; 151 fail the
+test meant to catch them.
+- *0a* (110, 109 caught): each changed cap put bound first, removed, bounded by the int 1
+  (the 18 at 1.0) and with each factor left outside (41); Annuity's mortality capped in
+  deferral only and in payout only; a model registered without a case; a case dropped;
+  each of the five backgrounds removed; Endowment's point 6 and WholeLife's point 8 shipped
+  without the dynamic module. The one that passes is the int bound in Endowment's waived
+  strand, which moves no value. Term's elasticity background passed the first run: no
+  premise held it, and the decline at month 119 is now a premise.
+- *0b* (18): an S CSV removed from each of the six directories; the exact set put back with
+  `model_point_table_sec.csv` beside each model; each swap test reading the shipped model,
+  or writing its table beside it. Six controls, the subset form with the SEC table beside
+  the model, pass.
+- *0c* (4): an old key in one schedule row, in one model point, and either key put back in
+  both CSVs.
+- *0d* (20): each model's `pols_if_init()` returning a literal (Cancer's `1.0 -
+  void_prob()`), each chain's base writing the literal 1.0, the generator taking a table
+  without a count, and Term's table shipped without its column.
+
+**Carried into M1 and after.**
+- S's count chains start from the column, but five places in S still count one policy
+  issued, right at the shipped 1.0 and wrong at another count: Term's and IncomeTerm's
+  selective-lapsation loading reads the count against `sel_lapse_ref = 1.0`; LTC's
+  `lapse_cum` sums counts as a share of the issued cohort; and LTC's and Cancer's
+  acquisition expense and initial commission are charged once, not per policy issued. The
+  §6 notes give SEC the count-free forms (`cohort_frac_init`, charges on
+  `pols_new_biz(t)`).
+- An SEC copy of FXWholeLife reads the count through the cell, the Reference being gone.
+- The names rule is held by the commit-time search, not by a test; `names_search.py`
+  draws its terms by script and its generic hits are listed above.
+- `test_mortality_caps_jp.py` covers S models only (`is_sec`); an SEC model's caps are its
+  own module's tests.
 
 ---
 
