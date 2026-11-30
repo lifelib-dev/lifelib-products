@@ -563,6 +563,34 @@ def test_a_uklib_spelling_in_jplib_s_code_fails(check, capsys, tmp_path, case):
     assert "jplib spells uslib's" not in out, out
 
 
+# A name spelt for its library, bound by one file outside its product specs, by its
+# library's name.
+SPELT_NAMES = {"uslib": "USLIB_ONLY", "jplib": "JPLIB_ONLY"}
+
+
+@pytest.mark.parametrize("lib, other", [("jplib", "uslib"), ("uslib", "jplib")])
+def test_a_name_is_held_as_written_and_as_uslib_spells_it(check, capsys, tmp_path, lib,
+                                                          other):
+    """A name of jplib's is held in both spellings, as written and read as uslib's: a name
+    one file's product specs bind, which the other file binds outside them in its own
+    library's spelling, is bound outside them all the same, as a shared statement moved
+    into the product specs and spelt for its library would be.  So jplib's ``JPLIB_ONLY``
+    there is refused where uslib's file binds ``USLIB_ONLY`` outside, and uslib's
+    ``USLIB_ONLY`` there where jplib's binds ``JPLIB_ONLY``."""
+    paths = dict(zip(("uslib", "jplib"), _pair(
+        tmp_path, other, "\n\nCYTHON_SHARD =",
+        f"\n\n{SPELT_NAMES[other]} = 1\n\nCYTHON_SHARD =")))
+    text = paths[lib].read_text(encoding="utf-8").replace(
+        "\n" + END, f"\n{SPELT_NAMES[lib]} = 2\n\n" + END)
+    paths[lib].write_text(text, encoding="utf-8")
+    bound = _line(paths[other].read_text(encoding="utf-8"), f"{SPELT_NAMES[other]} = 1")
+    code, out = _run(check, capsys, paths.values())
+    assert code == 1, out
+    assert (f"{lib}'s product specs, line {_line(text, f'{SPELT_NAMES[lib]} = 2')}: "
+            f"{SPELT_NAMES[lib]!r} is bound here, and bound outside the product specs "
+            f"({other} line {bound})") in out, out
+
+
 # A synthetic copy of uklib's, beside jplib's, for the runs with no argument: uslib's shared
 # code in uklib's spellings around product specs of uklib's own.
 UK_SPECS = BEGIN + '''
