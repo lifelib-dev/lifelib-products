@@ -26,6 +26,33 @@ The "discounted" entry is a property of the library, not an omission: every
 ``technical-notes.md`` specifies *gross liability cash flows* and leaves discounting and
 reserves to a separate layer that consumes them.
 
+**The SEC keys.**  JPLIB-SEC-PLAN.md puts a ``_SEC`` model beside each ``_S`` one, as
+USLIB-SEC-PLAN.md did for uslib and UKLIB-SEC-PLAN.md for uklib, and the metadata keys that
+describe one are uslib's, with the meanings ``us_registry`` gives them (JPLIB-SEC-PLAN.md
+J5).  ``"twin"`` names the S model an SEC model is derived from; its presence is what makes
+an entry SEC (:func:`is_sec`).  ``"stage"`` is ``"E"`` while an SEC model runs in force at
+``t = 0`` but does not yet compile, and ``"EC"`` once it does; the name does not change with
+it.  ``"param"`` names the ``Projection`` parameter: ``"point_id"``, the default, or
+``"idx"``, the position of a model point in the ``Data`` vectors, which a compiled model
+takes as ``basiclife/BasicTerm_SC`` does.  ``"closing_pols_if"`` would mark a model whose
+``pols_if`` is a closing count, as ``SPIA_US_SEC``'s and ``PA_UK_SEC``'s are, not the count
+that weights row ``t``; the plan's §6 says which jplib product needs such a key, and none
+carries one yet.  At stage ``"EC"``, ``"reporting"`` names the model's label accessors, the
+S cells that return a model point's text, which no other cell calls and which stay Python
+when the model compiles; ``"reporting_columns"`` says what a label returns where that is not
+its point's column of the label's own name; ``"python_calls"`` maps a ``Projection`` cell
+to the Python builtins its formula may still call; and ``"engine"`` names S's cells kept
+for a reader and for the twin identity that no compiled cell calls.  ``us_registry``'s
+docstring gives each in full.  Read them through :func:`meta`, which hands out a copy.
+
+**Why :func:`point_keys` exists.**  An ``idx``-parameterized ``Projection`` is indexed by
+position, not by table label.  The tables number their points from 1, so a test that indexes
+such a model by label is off by one -- ``Projection[1]`` is the second point, and the first
+is never projected -- and then fails at the last label, which lies past the end of every
+vector, far from the line that caused it.  So no test indexes ``Projection`` by hand:
+:func:`point_keys` gives the keys in table order, for whichever parameter the model takes,
+and :func:`projection` turns a key into its ItemSpace.
+
 **Why this is not in `conftest.py`.**  Three libraries now ship in-library suites, and
 ``conftest.py`` is a name pytest fixes.  Collecting them in one run puts several files
 called ``conftest`` on ``sys.path``, one wins ``sys.modules``, and every ``from conftest
@@ -49,6 +76,7 @@ income protection in uklib's sense, where ``IP_UK_S`` insures disability.  And `
 is 介護保険, private nursing-care cover written on top of the public 公的介護保険 scheme,
 not that scheme itself.
 """
+import operator
 import pathlib
 
 LIB = pathlib.Path(__file__).resolve().parents[1]
@@ -80,6 +108,21 @@ HOKEN = {"age_basis": "保険年齢"}   # insurance age, nearest birthday
 # This pairing is not derivable from the folder slug — "individual_annuity" spelled out is
 # unusable in a model name — so it lives here, and test_model_conventions_jp.py asserts
 # that the name, the folder and the model's own _name all agree.
+#
+# An SEC model takes its twin's name with "EC" after the grid letter, and lives in its
+# twin's product directory (JPLIB-SEC-PLAN.md J1): E for running in force at t = 0, as
+# basiclife/BasicTerm_SE does, C for compiling, as basiclife/BasicTerm_SC does.  The name is
+# the family's from the model's first commit, at stage "E" as at "EC", so it never moves
+# when the stage does.  Its entry is the twin's metadata plus the SEC keys:
+#
+#     "Term_JP_SEC": ("products/term_life/Term_JP_SEC",
+#                     MONTHLY | MAN | {"twin": "Term_JP_S", "stage": "E"}),
+#
+# with "param": "idx" and the "reporting" label accessors added at stage "EC", and there
+# "reporting_columns" where a label returns another column, "python_calls" where a cell
+# keeps a Python builtin and "engine" where it keeps S's cells a compiled cell does not
+# call.  Each is entered directly after its twin, with its INPUT_FILES set below.  None is
+# registered yet: Term_JP_SEC, the first, is entered at its stage "E" (M1).
 MODELS = {
     # Protection
     "Term_JP_S": ("products/term_life/Term_JP_S", MONTHLY | MAN),
@@ -144,3 +187,70 @@ INPUT_FILES = {
 def model_path(name):
     """Absolute path to a model folder, from its entry in :data:`MODELS`."""
     return LIB / MODELS[name][0]
+
+
+def meta(name):
+    """The metadata registered for ``name``, as a dict of its own.
+
+    A copy, so that a test that sets a key on it sets it for no other entry, and no other
+    test.  Keys an entry does not carry are absent rather than defaulted, so a caller states
+    its default where it reads one: ``meta(n).get("param", "point_id")``.
+    """
+    return dict(MODELS[name][1])
+
+
+def is_sec(name):
+    """Whether ``name`` is SEC, i.e. registered with the ``"twin"`` it is derived from."""
+    return "twin" in MODELS[name][1]
+
+
+def _parameter(model):
+    """The name of the ``Projection`` parameter, which must be one the helpers here know."""
+    parameters = tuple(model.Projection.parameters or ())
+    if parameters in (("point_id",), ("idx",)):
+        return parameters[0]
+    raise ValueError(
+        f"{model.name}: Projection is parameterized by {parameters!r}; the registry "
+        "helpers know ('point_id',), the table label, and ('idx',), its position")
+
+
+def point_keys(model):
+    """The key of each model point's ``Projection`` ItemSpace, in table order.
+
+    The table labels when ``Projection`` is parameterized by ``point_id``; the positions
+    ``0 .. n-1`` when it is parameterized by ``idx``, where position ``i`` is row ``i`` of
+    ``model.Data.model_point_table()`` -- the row the ``Data`` vectors hold at ``i``.  Any
+    other parameter raises ``ValueError``: a key of an unknown kind is exactly the error
+    this helper exists to prevent, so it is not guessed at.
+    """
+    table = model.Data.model_point_table()
+    if _parameter(model) == "idx":
+        return list(range(len(table)))
+    return list(table.index)
+
+
+def projection(model, key):
+    """The ``Projection`` ItemSpace for ``key``, one of :func:`point_keys`.
+
+    modelx builds an ItemSpace for any argument at all, so a key the table does not have --
+    position 0 on a ``point_id`` model, the last label on an ``idx`` one, a label of the
+    wrong type -- would otherwise surface later, as whatever error the first lookup inside
+    the projection raises.  It raises ``KeyError`` here instead.  What it cannot catch is a
+    valid key of the wrong kind, such as label 1 on an ``idx`` model, which is also
+    position 1; that is why the keys come from :func:`point_keys` and not from the table.
+    A position is passed on as a Python ``int``, whatever integer type it arrived as.
+    """
+    table = model.Data.model_point_table()
+    if _parameter(model) == "idx":
+        try:
+            position = operator.index(key)
+        except TypeError:
+            position = None
+        if position is None or not 0 <= position < len(table):
+            raise KeyError(
+                f"{model.name}: {key!r} is not a position 0 .. {len(table) - 1}; an idx "
+                "Projection is indexed by position, as point_keys() gives")
+        return model.Projection[position]
+    if key not in table.index:
+        raise KeyError(f"{model.name}: no model point labelled {key!r}")
+    return model.Projection[key]
