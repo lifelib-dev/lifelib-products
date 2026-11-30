@@ -101,11 +101,12 @@ a scratch prototype of the E model, S read and rewritten in memory on the valuat
 whose restated rows were compared with S from the restated month. The prototypes were not
 kept; the measurements are quoted where they are used, and each note ends with its own.
 
-**H1 — No jplib S model runs in force.** All nine project new business from issue on the
-policy clock: no `duration_inforce`, no `proj_start()`, no `*_init` column, and
-`pols_if_init()` is 1. So E adds running in force to every product, as uklib's E did to CI,
-WOL, ULB and PA, and every S point's twin is new business at `t = 0`. No S row is in force, so
-none is an in-force twin, and T2's restated rows are the only check of an opening state.
+**H1 — No jplib S model runs in force.** All nine project new business from issue on the policy
+clock: no `duration_inforce`, no `proj_start()`, and no `*_init` column but the count issued,
+`pols_if_init`, 1.0 on every point (a column since M0 item 0, §9 item 14; the literal 1 before).
+So E adds running in force to every product, as uklib's E did to CI, WOL, ULB and PA, and every
+S point's twin is new business at `t = 0`. No S row is in force, so none is an in-force twin,
+and T2's restated rows are the only check of an opening state.
 
 **H2 — Every product carries state or history that S recomputes from issue.** Each prototype
 reproduced S from the restated month once it carried the columns its note lists, and each
@@ -813,6 +814,7 @@ value.
 | 0b, the CSV-set tests and the swap tables | `993bec6` | `e403330` |
 | 0c, Endowment's keys | `6173061` | `eb638a7` |
 | 0d, the count | `9eef9a8` | `8dec252` |
+| Review and rework | `3368385`, `d5319b1`, `3ec9c8d`, `7084032`, on `207d1fc` | — |
 
 `9eef9a8` differs from the rebased `c234e79` in its message alone: the module count it
 quotes is the rebased tree's (273 where the base gave 271).
@@ -837,14 +839,26 @@ quotes is the rebased tree's (273 where the base gave 271).
   - the floors, `max(bound, x)`, as uslib's and uklib's fixes kept theirs;
   - the dynamic-lapse clamps `min(cap, max(1.0, ...))` of WholeLife, Endowment and Annuity,
     FXWholeLife's `min(cap, max(floor, ...))`, and Cancer's sex factor `min(2.0, max(0.0,
-    f))`: the floor, bound first, reads a NaN before the cap does, so the cap's order shows
-    in no value and no test could hold it;
-  - IncomeTerm's living-needs payout, `max(0.0, min(ln_cap, gross))`: the floor outside
-    loses a NaN whichever order the cap takes, and turning "a NaN pays the cap" into "a NaN
-    pays nothing" is no gain;
+    f))`. A NaN in the clamped value is lost at the floor, bound first, whichever order the
+    cap takes. A NaN cap, a Reference or a table row in the four multipliers, stays NaN in
+    S's order and would be lost with the cap second; FXWholeLife's floor, a Reference too,
+    loses a NaN at the cap in S's order, which returns the cap, and would keep it with the
+    cap second; Cancer's bounds are literals. No order of the cap keeps every NaN, so S's
+    stands, and the SEC models' `Data` refuses the non-finite input (corrected at the
+    review, finding 4);
+  - IncomeTerm's living-needs payout, `max(0.0, min(ln_cap, gross))`: in S's order the cap,
+    bound first, pays `ln_cap` for a NaN gross, and with the cap second the floor would pay
+    0, so the NaN is lost either way, at the cap or at the floor (corrected at the review,
+    finding 5);
   - Cancer's check residuals `min(0.0, ledger)`, the negative part of a ledger, and the
     mins on integer ages, terms and years;
   - the mins already value first.
+
+  Putting a bound second keeps a NaN in the product and loses one in the bound, where the
+  bound is not a literal: Term's decline is then the uncapped decline for a NaN
+  `decline_max` (the review's X12: 0.15, where the bound first gave NaN), and LTC's
+  dementia ledger the carried count for a NaN `pols_if(t)`, which only inputs the SEC model
+  refuses can give (added at the review, finding 3).
 
   The notes' and pages' formulas (`d = min(d_max, ...)`, `min(1, wv_lapse_mult × w_m)`) are
   mathematics and are unchanged.
@@ -978,6 +992,84 @@ test meant to catch them.
   void_prob()`), each chain's base writing the literal 1.0, the generator taking a table
   without a count, and Term's table shipped without its column.
 
+**Review and rework.**
+- *The review.* A second agent reviewed the five commits (`963ffda..9eef9a8`) against the
+  brief, the plan's §1 H5–H7, §3 item 0, §9 items 5, 9 and 14 and each §6 note's caps and
+  defects, this record and uklib's caps test, with scripts of its own, and injected 26
+  faults into scratch copies.
+  - Its own sweep, every shipped point and nine binding variants of its own, found no
+    difference beyond the renamed strings and the new column. It re-ran the gate, with the
+    same counts, and confirmed that the five places where S still counts one policy are
+    exactly those.
+  - Seven findings: two gaps in what the tests hold (1, 2), four in prose and this record
+    (3 to 6) and one in the plan (7, the orchestrator's); and a note on the older copy
+    helpers. 14 of its faults were caught and 12 missed, every miss under finding 1 or 2.
+- *How each was closed*, in four commits on `207d1fc`, the plan's records, to which the
+  worktree was fast-forwarded; M1's files are untouched.
+  - *Finding 1* (`3368385`). Each product module's count test read point 1 alone, of a
+    copy counting 2.5 everywhere, and only the chain's base and `pols_if`. Each now
+    asserts that the shipped column is the float 1.0 on every point, and `pols_if_init()`
+    with it, and reads a copy counting 2.0 on point 1 and 0.5 on point 2. On each point,
+    every column of `result_cf()` and the count columns of `result_pols()`
+    (`_COUNT_COLUMNS`) are exactly the count times the shipped point's, the other columns
+    exactly the shipped point's, and every `check_*` holds; FXWholeLife's per-policy
+    `av_pp` and `cv_pp` are `result_cf()`'s other columns. Medical and Cancer run again
+    with the selective-lapse loading on (λ 0.25), each point loaded by month 120. The
+    carried exceptions are named in the tests: Cancer's and LTC's `expenses`,
+    `commissions` and `net_cf` at `t = 0` (`_ONCE_A_POINT`, held not to scale), and LTC's
+    point 8, the one point with the loading on, not read. Term's and IncomeTerm's say
+    their loading stays off, as it reads the count against `sel_lapse_ref = 1.0`.
+  - *Finding 2* (`d5319b1`). A Cancer case reads `mort_rate` with `net_of_cancer` on, set
+    in the case's new `settings`, and its bound is `1.0 - cancer_death_share`, 0.72: §6.7
+    caps first and scales after. `capped` takes a function of the model and the point; a
+    premise with no point reads a Reference, and holds the share above 0; the ids name a
+    case's settings. 51 tests where there were 48.
+  - *Finding 3* (this record, *What exists now*, and the caps test's docstring in
+    `d5319b1`): a bound that is not a literal, put second, loses a NaN in the bound, Term's
+    `decline_max` and LTC's `pols_if(t)`. The refusal of a non-finite `decline_max` goes to
+    M1, the orchestrator's carry.
+  - *Finding 4* (`d5319b1`, and this record, corrected above): the clamps keep S's order
+    because no order of their cap keeps every NaN: a NaN in the clamped value is lost at
+    the floor either way, a NaN cap is kept in S's order alone, and FXWholeLife's NaN floor
+    reaches the cap, which returns it (the review's X1). The old text said the cap's order
+    showed in no value.
+  - *Finding 5* (`d5319b1`, and this record, corrected above): in S's order IncomeTerm's
+    living-needs cap pays `ln_cap` for a NaN gross (X9), and the floor would pay 0 with the
+    cap second. The sentence was in the caps test's docstring and this record; no S
+    model's docstring carries it, so no model file and no autodoc page changed.
+  - *Finding 6* (`3ec9c8d`): the nine technical notes' cell tables start the count from
+    `pols_if_init()`, in the state tables and in Term's, WholeLife's and FXWholeLife's
+    notation tables, Endowment's `pols_if_pay(0)` and Cancer's `pols_healthy(0)` with them;
+    the five models whose cell is new list `pols_if_init()` in their state tables. The
+    worked traces keep their 1.
+  - *Finding 7*, the plan's stale statements of the count (H1, §6.1, §6.2, §6.5 and
+    §6.6), was the orchestrator's. They are corrected with this record, and §6's
+    introduction now says what item 0 changed in S, the caps and the count.
+  - *The note* (`7084032`): Medical's `_sandbox` and IncomeTerm's `model_copy` check that
+    the model reads its inputs from `tmp_path`, as the three rewritten swap tests do, and
+    close it and fail if not.
+- *The faults, re-run* with the review's runner and edits (B1 and B2 the same fault on the
+  helpers' new line), each on a scratch copy of the final tree, each failing:
+  - A1 and A2: the caps test's
+    `test_a_product_past_its_bound_is_capped_at_the_float_bound[Cancer_JP_S-mort_be_factor-net_of_cancer]`;
+  - D1, D4, D5, D9, D10, C1, C4 and C6: their module's
+    `test_the_count_in_force_at_issue_is_the_model_point_column`;
+  - D2 and D3: Cancer's and Medical's
+    `test_the_count_scales_with_the_selective_lapse_loading_on`;
+  - B1: `test_pitfall_the_ledgers_are_live_though_they_read_zero`, and B2:
+    `test_selective_lapsation_is_off_in_the_base_run_and_works_when_switched_on`, each its
+    module's first test to take a copy, before any file is written beside the model.
+
+  Item 0's own twenty count faults fail the rewritten tests too.
+- *The gate on the final tree*, `7084032`:
+  - No sweep: the rework changes no S model and no input file.
+  - jplib's suite: 1,177 passed and 31 skipped in 441 s, peak RSS 1,656 MB, at a load of
+    1.5 from other agents. The five new are the caps test's three and the two loading
+    tests.
+  - `doccheck.py`: 549 pages, 0 warnings or errors, 222 s, peak RSS 1,467 MB.
+  - `gen_scaffolding.py lifelib/libraries/jplib --dry-run`: 0 files.
+    `check_sec_harness.py`: exit 0, each copy agreeing over 149 statements as before.
+
 **Carried into M1 and after.**
 - S's count chains start from the column, but five places in S still count one policy
   issued, right at the shipped 1.0 and wrong at another count: Term's and IncomeTerm's
@@ -991,6 +1083,11 @@ test meant to catch them.
   draws its terms by script and its generic hits are listed above.
 - `test_mortality_caps_jp.py` covers S models only (`is_sec`); an SEC model's caps are its
   own module's tests.
+- *From the review.* A non-finite `decline_max`, which Term's decline now passes uncapped,
+  is refused in M1 (finding 3, the orchestrator's carry). Annuity's payout count still
+  reads a NaN payout mortality as certain death after the guarantee, at `pols_if`'s floor
+  (the review's X11), which §6.9 gives to Annuity's E step. §6.1 now names the refusal of
+  a non-finite `decline_max`.
 
 ---
 
@@ -1064,6 +1161,20 @@ splice months), and what C needs. **S**, **M** and **L** are small, medium and l
 there. Each was written from an analysis of its S model before any SEC code existed, and ends
 with that analysis's measurements; each E step's record says where the build departed from it.
 
+M0 item 0 then changed S, moving no number (*Record — M0 item 0*):
+- *The caps.* Where a note gives S's cap as `min(1.0, …)`, S now writes `min(…, 1.0)`, and SEC
+  copies it. That covers every mortality, morbidity and incidence cap, the lapse caps,
+  WholeLife's spike, Endowment's default and waived surrender, Term's decline and LTC's
+  dementia ledger. A NaN in the capped value now stays NaN. A NaN in a bound that is not a
+  literal is lost: Term's `decline_max`, which SEC refuses (§6.1). LTC's ledger is bound by
+  `pols_if(t)`, which only an input SEC refuses can make NaN.
+- *What keeps S's order.* The dynamic-lapse clamps `min(cap, max(floor, …))`, the floors and
+  IncomeTerm's living-needs payout. No order of a clamp's cap keeps every NaN: a NaN in the
+  value is lost at the floor either way, a NaN cap is kept in S's order alone, and
+  FXWholeLife's NaN floor reaches the cap. So SEC refuses the non-finite input (§4).
+- *The count issued.* It is the column `pols_if_init`, 1.0 on every point, read by a
+  `pols_if_init()` cell in all nine (§9 item 14). FXWholeLife's Reference is gone.
+
 | Model | S clock today | In force in S | E | C | The crux |
 |---|---|---|---|---|---|
 | Term | policy, from issue | — | M | M | the premium of the term under way as history; the 復活 pool as a companion, on or off |
@@ -1079,19 +1190,19 @@ with that analysis's measurements; each E step's record says where the build dep
 ### 6.1 Term life (定期保険) — `Term_JP_SEC` (E: M, C: M)
 
 *Today:* policy clock, `duration(t) = t // 12`, frame `0 .. proj_len() - 1` from issue: `12 N`,
-`N = renew_ceiling - issue_age`, on a 年満了 更新型 point, which renews every `term_y` years
-to attained age 80; `12 n` on a 歳満了 one; `12 min(N, n)` under `contract_boundary =
-current_term`. All nine points are new business (600, 600, 300, 540, 120, 180, 360, 720 and
-180 months). S has no in-force mechanism: no `duration_inforce`, no `proj_start()`, no
-`*_init` column, and `pols_if_init()` is 1.0. Instead, a scratch E prototype (S read and
-rewritten in memory) restated S's points and four variants at up to 31 months each, every
-switch that ships off on. Carrying the four states below, it reproduced S from the restated
-month on 338 rows to 9.9e-15 (3.1e-12 on `net_cf`). Each state dropped still passes all five
-of S's checks. Without the waived share, point 7's premiums run 0.40 to 1.61 % high. Without
-the pool, point 8's in-force runs up to 2.9 % low and its premiums 2.2 to 2.8 % low, and every
-point publishes an empty pool at `t = 0`. Without the cohort's share, at λ = 0.25, point 1's
-deaths run 0.4 to 12.1 % low. And S recomputes the premium of the term under way from today's
-tables, which no splice can see (K14).
+`N = renew_ceiling - issue_age`, on a 年満了 更新型 point, which renews every `term_y` years to
+attained age 80; `12 n` on a 歳満了 one; `12 min(N, n)` under `contract_boundary = current_term`.
+All nine points are new business (600, 600, 300, 540, 120, 180, 360, 720 and 180 months). S has
+no in-force mechanism: no `duration_inforce`, no `proj_start()`, and no `*_init` column but the
+count issued, `pols_if_init`, 1.0 on every point. Instead, a scratch E prototype (S read and
+rewritten in memory) restated S's points and four variants at up to 31 months each, every switch
+that ships off on. Carrying the four states below, it reproduced S from the restated month on
+338 rows to 9.9e-15 (3.1e-12 on `net_cf`). Each state dropped still passes all five of S's
+checks. Without the waived share, point 7's premiums run 0.40 to 1.61 % high. Without the pool,
+point 8's in-force runs up to 2.9 % low and its premiums 2.2 to 2.8 % low, and every point
+publishes an empty pool at `t = 0`. Without the cohort's share, at λ = 0.25, point 1's deaths
+run 0.4 to 12.1 % low. And S recomputes the premium of the term under way from today's tables,
+which no splice can see (K14).
 
 *E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state
 entering month `d`: the start of month 0, after month `d - 1`'s reinstatements.
@@ -1168,11 +1279,12 @@ Mortality is `min(1.0, mort_be_factor × base × sel)`, bound first; SEC writes 
 binds on no shipped point: the largest annual `q` is 0.0352, and 0.0467 at λ = 0.25 with the age
 shift, so the cap test needs a variant. The decline, `min(decline_max, d0 × jump^β)`, is bound
 first too. A NaN jump reads as `decline_max`, and a larger `decline_base` is cut silently (0.6
-gives 0.5). SEC puts the value first, as it does in selective lapsation's
-`max(0.0, 1 - l/l_ref)`. Uncapped, and each refused outside [0, 1]: the table lapse rate (past
-1, S raises a month later on that `max`'s complex count), the waiver's incidence and recovery
-and the reinstatement rate (complex past 1), and `ln_take_up` (negative death claims). There is
-no lapse bound to keep.
+gives 0.5). SEC puts the value first, as it does in selective lapsation's `max(0.0, 1 -
+l/l_ref)`; S has since done so too (M0 item 0). With the bound second a NaN `decline_max` gives
+the uncapped decline, so SEC refuses a non-finite one (the review of M0 item 0, finding 3).
+Uncapped, and each refused outside [0, 1]: the table lapse rate (past 1, S raises a month later
+on that `max`'s complex count), the waiver's incidence and recovery and the reinstatement rate
+(complex past 1), and `ln_take_up` (negative death claims). There is no lapse bound to keep.
 
 *Splice months:* 1 (the first vintage), 6 (point 7's half-yearly premium), 11 to 13 (the
 anniversary; the annual premium on points 3 and 9), 35 to 37 (the first expiry, a full
@@ -1276,21 +1388,22 @@ and pandas 3.0.5. The load was 0.2 for S's timing and up to 7 later, beside othe
 ### 6.2 Survivor income term (収入保障保険) — `IncomeTerm_JP_SEC` (E: M, C: M)
 
 *Today:* the policy clock, `t = 0` the first policy month, and a frame longer than cover:
-`proj_len() = N + G − 1`, `N = 12 × (expiry_age − issue_age)`, `G` the 最低支払保証期間 (24 or
-60), the last `G − 1` rows carrying only the ledger. Frames are 443 (points 1, 2), 263 (3, 5),
-383 (4, 9), 419 (6), 143 (7) and 119 (8, `G = N = 60`, where the run-off is half the claims).
-All nine points are new business at issue: no duration column, `pols_if_init()` the constant
-1.0, no `_init` column. S has no in-force mechanism, so nothing of S's can be restated.
-Instead a scratch prototype, S's cells rebased onto the valuation clock and carrying the state
-below, restated S's nine points and six variants at about 40 months each that straddle the
-events, 652 rows with three future rows a point. It reproduced S from the restated month in
-2.95 million values: every count, premium, expense, commission and rate bit for bit, the
-ledger and `net_cf` to 2.0e−13 and 3.7e−13 relative (the opening sum is ordered differently),
-every check passing, zeros before issue; at λ = 0.25 the same. Dropped in turn: without the
-streams in payment, claims at `t = 0` are 67 to 100 % low; one column for them is exact to
-`d = N − G + 1`, then the claims left are up to 47 % low (anchor) and 94 % (point 8), every
-check passing; dropping the waived share, the pool and the cohort share moves premiums up to
-0.53 %, the count 0.72 % and deaths 17.7 % (λ = 0.25), respectively.
+`proj_len() = N + G − 1`, `N = 12 × (expiry_age − issue_age)`, `G` the 最低支払保証期間 (24 or 60), the
+last `G − 1` rows carrying only the ledger. Frames are 443 (points 1, 2), 263 (3, 5), 383 (4,
+9), 419 (6), 143 (7) and 119 (8, `G = N = 60`, where the run-off is half the claims). All nine
+points are new business at issue: no duration column, and no `_init` column but the count
+issued, `pols_if_init`, 1.0 on every point (the constant 1.0 until M0 item 0). S has no in-force
+mechanism, so nothing of S's can be restated. Instead a scratch prototype, S's cells rebased
+onto the valuation clock and carrying the state below, restated S's nine points and six variants
+at about 40 months each that straddle the events, 652 rows with three future rows a point. It
+reproduced S from the restated month in 2.95 million values: every count, premium, expense,
+commission and rate bit for bit, the ledger and `net_cf` to 2.0e−13 and 3.7e−13 relative (the
+opening sum is ordered differently), every check passing, zeros before issue; at λ = 0.25 the
+same. Dropped in turn: without the streams in payment, claims at `t = 0` are 67 to 100 % low;
+one column for them is exact to `d = N − G + 1`, then the claims left are up to 47 % low
+(anchor) and 94 % (point 8), every check passing; dropping the waived share, the pool and the
+cohort share moves premiums up to 0.53 %, the count 0.72 % and deaths 17.7 % (λ = 0.25),
+respectively.
 
 *E — the opening state* (D6). S's state cells: `pols_if` (through `pols_if_at`),
 `wop_waived_frac`, `annuities_if` and `annuities_cum` read `t − 1`; `pols_reinst` and
@@ -1545,19 +1658,19 @@ Before issue, `mort_rate_base` raises at age 14 on an issue at 15; `lapse_rate_b
 year 1; `default_rate` fires; and `claims` and `dividends` read negative anniversaries. With six
 cells guarded by `is_active(t)`, the future rows were exactly zero before issue.
 
-*E — inputs, counts and caps.* On the valuation clock (D7): expense inflation, S's
-`(1 + i)^(policy_year − 1)`, becomes `(1 + i)^(t // 12)`, 0 in the splice; `i_loan` applies to
-every balance from the valuation date; `div_spread`. No path input; all else is on the policy
-clock. Counts run in two strands: paying (`pols_if_pay`, then `pols_pay_bef_decr`) and APL
+*E — inputs, counts and caps.* On the valuation clock (D7): expense inflation, S's `(1 +
+i)^(policy_year − 1)`, becomes `(1 + i)^(t // 12)`, 0 in the splice; `i_loan` applies to every
+balance from the valuation date; `div_spread`. No path input; all else is on the policy clock.
+Counts run in two strands: paying (`pols_if_pay`, then `pols_pay_bef_decr`) and APL
 (`pols_apl_in`, then `pols_if_apl`). The timings are `BEF_DECR`, `BEF_LAPSE`, `BEF_SPIKE` and
 `AFT_DECR`, and SEC adds `BEF_NB`. The paying strand runs **two cells a month**; reading
-`pols_if_pay(t − 1)` first folds it to one, bit for bit. Mortality's cap
-`min(1.0, q × mort_be_factor)` becomes `min(q, 1.0)`. It never binds on the shipped points: it
-needs a factor above 1.147 (M) or 1.138 (F), and ω's 1 is a branch. So the cap test uses
-`mort_adj` 1.2. The value construction reads the table uncapped. `default_rate` is uncapped: at
-1.5 the paying count goes to −0.498. The lapse bounds keep S's order: `lapse_rate`'s
-`min(1.0, …)`, which cannot bind; `lapse_dyn_factor`'s; and `lapse_spike_rate`'s `min(1.0, s)`,
-which reads a blank as certain surrender.
+`pols_if_pay(t − 1)` first folds it to one, bit for bit. Mortality's cap `min(1.0, q ×
+mort_be_factor)` becomes `min(q, 1.0)`. It never binds on the shipped points: it needs a factor
+above 1.147 (M) or 1.138 (F), and ω's 1 is a branch. So the cap test uses `mort_adj` 1.2. The
+value construction reads the table uncapped. `default_rate` is uncapped: at 1.5 the paying count
+goes to −0.498. The lapse bounds keep S's order: `lapse_rate`'s `min(1.0, …)`, which cannot
+bind; `lapse_dyn_factor`'s; and `lapse_spike_rate`'s `min(1.0, s)`, which read a blank as
+certain surrender until M0 item 0 put the bound second.
 
 *Splice months:* 1, 11–13 (the first anniversary and cohort); 24, 25, 30 (5's `s = 1`
 exhausted); 58–60 (9's dividend); 96, 107–109, 115 (4's conversion); 119–121 (9's cliff); 160,
@@ -1882,10 +1995,11 @@ are in `analysis/endowment/`.
 
 ### 6.5 FX whole life (外貨建終身保険) — `FXWholeLife_JP_SEC` (E: L, C: M)
 
-*Today:* the policy clock from issue, with `proj_len() = 12 (ω − x + 1)` and ω read off the table:
-840, 840, 600, 600, 708, 780, 900 and 408 rows on points 1–8. All are new business at `t = 0`:
-`pols_if_init` is a Reference (1.0), and there is no in-force column, `proj_start` or issue date.
-Points 3 and 4 leave the dollar ledger at their target months, 52 and 33.
+*Today:* the policy clock from issue, with `proj_len() = 12 (ω − x + 1)` and ω read off the
+table: 840, 840, 600, 600, 708, 780, 900 and 408 rows on points 1–8. All are new business at `t
+= 0`: `pols_if_init`, a Reference (1.0) until M0 item 0, is the count column, 1.0 on every
+point, read by a cell; there is no in-force column, `proj_start` or issue date. Points 3 and 4
+leave the dollar ledger at their target months, 52 and 33.
 
 No restatement can run through S. Instead, S's full sweep was cut at 49 (point, month) pairs:
 every value read from before month `d` by a cell at `d` or later. Each read is at `t − 1`, except
@@ -2084,17 +2198,17 @@ so SEC needs a set of its own.
 male, 118 female), and `12 × (expiry_age() − x)` on the 定期 flag, whose last ten-year renewal
 completes by 80. All nine points are new business, with frames of 468 to 1,164 months.
 
-S has no in-force mechanism. `pols_if_init()` is 1.0, every recursion is based at `t <= 0` or
-`t == 0`, there is no in-force column, and no formula reads `issue_date`. The only route is a
-new point at the attained age on an anniversary. Restated that way at month 60, point 1's
-remaining net cash flow per policy is 3,705.19, against S's 56,600.90 from month 60. It pays
-the ¥57,800 of acquisition expense and initial commission again. Its lapse curve restarts, so
-`pols_if` runs 4.7 % low after 12 months and 10.1 % after 60. It loses every ledger, and the
-lapse ratio of 0.285, past `w_ref`, which at λ = 0.3 loads S's incidence but not the restated
-point's (11,662.57 against −28,573.91, every effect together).
-Point 7 loses its waived share, 2.6 % at month 60 and 6.9 % at 120. Point 6, restated at age
-40, renews to 80, a frame of 480 months against 420. No ledger binds at the shipped inputs, so
-a lost ledger moves no number and T2 cannot see it.
+S has no in-force mechanism. `pols_if_init()` is the count column, 1.0 on every point, every
+recursion is based at `t <= 0` or `t == 0`, there is no in-force column, and no formula reads
+`issue_date`. The only route is a new point at the attained age on an anniversary. Restated that
+way at month 60, point 1's remaining net cash flow per policy is 3,705.19, against S's 56,600.90
+from month 60. It pays the ¥57,800 of acquisition expense and initial commission again. Its
+lapse curve restarts, so `pols_if` runs 4.7 % low after 12 months and 10.1 % after 60. It loses
+every ledger, and the lapse ratio of 0.285, past `w_ref`, which at λ = 0.3 loads S's incidence
+but not the restated point's (11,662.57 against −28,573.91, every effect together). Point 7
+loses its waived share, 2.6 % at month 60 and 6.9 % at 120. Point 6, restated at age 40, renews
+to 80, a frame of 480 months against 420. No ledger binds at the shipped inputs, so a lost
+ledger moves no number and T2 cannot see it.
 
 *E — the opening state* (D6). Every column is a scalar, measured at the start of month 0 before
 any month-0 event, beside `policy_count` and `duration_mth`:
