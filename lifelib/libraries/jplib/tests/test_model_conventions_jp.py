@@ -636,6 +636,8 @@ def _whole_life_opens_on_one_policy(proj, df):
 # test_term_life_jp_sec.py, its counts and pool against the roll-forwards on every point.
 # IncomeTerm_JP_SEC carries IncomeTerm_JP_S's fact under its own name, the ledger held to
 # a tolerance where both settlement modules make it noise.
+# Medical_JP_SEC has none: Medical_JP_S has no entry, and test_medical_jp_sec.py
+# holds its counts and ledgers against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {
     "IncomeTerm_JP_S": _income_term_ledgers_stay_non_negative,
     "IncomeTerm_JP_SEC": _income_term_sec_ledgers_stay_non_negative,
@@ -877,6 +879,7 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is IncomeTerm_JP_SEC: its ``pols_if`` is BEF_DECR too, and its streams in payment are
 # a count of their own, ``annuities_if``, beside it and never summed with it, as
 # IncomeTerm_JP_S's are.
+# Nor is Medical_JP_SEC: its ``pols_if`` is BEF_DECR, as Medical_JP_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no jplib model's is, so jp_registry has no such key and nothing
@@ -1116,6 +1119,9 @@ def twin_model(name, tmp_path_factory):
 # among them, at stage "E" on every Python: its two sums, the streams ending at expiry and
 # the claims total, are S's own sum() over the same terms in the same order, the first
 # after an opening column of 0.0 on a twin.
+# Medical_JP_SEC's twins are Medical_JP_S's floats in every cell under either sum(): its
+# sums, a stay band's expectations and the claims' total, are Medical_JP_S's own
+# expressions, unchanged, over the same terms.
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
@@ -1152,6 +1158,8 @@ if not SUM_COMPENSATES:
 # frame from issue, on every twin.
 # IncomeTerm_JP_SEC's ends at end_mth() too, IncomeTerm_JP_S's frame from issue, the end of
 # the run-off past expiry, on every twin.
+# Medical_JP_SEC's ends at end_mth() too, Medical_JP_S's frame from issue, on every
+# twin.
 TWIN_FRAME_ENDS = {}
 
 

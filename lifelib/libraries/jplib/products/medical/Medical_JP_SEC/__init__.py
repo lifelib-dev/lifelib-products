@@ -3,113 +3,103 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for Japanese third-sector medical insurance.
+"""In-force reference liability cash flow model for Japanese third-sector medical insurance.
 
-:mod:`~.Medical_JP_S` is the executable counterpart of
-``products/medical/technical-notes.md`` in the lifelib-products library. It projects
-gross best-estimate liability cash flows for a single-policy model point of 医療保険
-(*iryō hoken*): office premiums, 入院給付金 (the daily hospitalization benefit),
-手術給付金 (surgery), 先進医療給付金 (advanced medicine), an optional 入院一時金
-(hospitalization lump sum), maintenance and claim expenses, and commission.
+:mod:`~.Medical_JP_SEC` projects the policy :mod:`~.Medical_JP_S` projects — 医療保険
+(*iryō hoken*): office premiums, 入院給付金 under a per-hospitalization day limit and a
+lifetime 通算 day limit on each of two limbs, 手術給付金, 先進医療給付金 and an optional
+入院一時金, maintenance and claim expenses, and commission — from a **valuation date**
+rather than from issue.  A model point may be a policy already in force at that date, in
+any month of its cover, one issued at it, or one to be issued in the ten years after it,
+as in lifelib's ``basiclife/BasicTerm_SE``, which extends ``basiclife/BasicTerm_S`` the
+same way.  Its formulas are the executable counterpart of
+``products/medical/technical-notes.md``, and ``products/medical/model-sec.md`` explains
+what running in force changes.
 
-**This is the ``jplib`` third-sector chassis.** ``Cancer_JP_S`` and ``LTC_JP_S`` state
-their deltas against the machinery here — the day-limit ledgers above all — rather than
-restating it.
+**This is the jplib third-sector chassis, in force.**  The in-force models of the cancer
+and nursing-care products build on its machinery, the ledgers a point carries at the
+valuation date above all, rather than restating it.
 
-.. rubric:: What makes this product a different shape
+**Spaces.** The model contains two:
 
-A death-benefit model prices a **sum assured**. This one prices
-**frequency x severity x limit**: a hospitalization is a draw of a *duration* from a
-length-of-stay distribution, truncated by a per-hospitalization day limit ``L1`` and
-then by a lifetime 通算 day limit ``LA`` that has **memory**. Three consequences run
-through the whole model and none of them has an analogue in the protection or savings
-chassis:
+:mod:`~.Medical_JP_SEC.Data`
+    Reads the four assumption CSVs it shares with :mod:`~.Medical_JP_S` and its own model
+    point table, and holds their filename References.  It takes no parameters, so each
+    file is read **once per model**.  It checks each table before a value of it is read.
 
-* the two 通算 ledgers are carried **per surviving policy**, never weighted by
-  ``pols_if`` — a ledger multiplied by the in-force probability measures the block's
-  consumption rather than the policyholder's, and defers the limit indefinitely;
-* exhausting **both** the 疾病 and 災害 limbs terminates the contract, so the model
-  carries a *benefit-driven* decrement alongside mortality and lapse;
-* there is **no death benefit**, **no surrender value** on the 終身払 anchor and hence
-  **no 自動振替貸付**: mortality is a pure liability release, and a missed premium
-  really does lapse the policy. Importing the ``WholeLife_JP_S`` automatic-premium-loan
-  logic here would suppress lapses that genuinely happen.
-
-.. rubric:: Spaces
-
-The model contains two:
-
-:mod:`~.Medical_JP_S.Data`
-    Reads the five input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
-
-:mod:`~.Medical_JP_S.Projection`
+:mod:`~.Medical_JP_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1, the technical notes' worked-example anchor
-    cell. It reaches the input tables through its ``data`` Reference, which resolves to
-    the single :mod:`~.Medical_JP_S.Data` Space.
+    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
+    Reference, which resolves to the single :mod:`~.Medical_JP_SEC.Data` Space.
 
-The split matters for more than tidiness. Because ``Projection`` is parameterized,
-every ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers
-placed there would re-read every file for every policy. In ``Data`` they are evaluated
-once, however many policies are projected.
+The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
+``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
+would re-read every file for every policy.  In ``Data`` they are evaluated once, however
+many policies are projected.
 
-Input data is **external**: CSVs in the model folder's parent directory, read at run
-time rather than stored inside the model. The model folder itself holds no data, so
-the model and its inputs must travel together.
+Input data is **external**: CSVs in the model folder's parent directory, read at run time
+rather than stored inside the model.  The model folder itself holds no data, so the model
+and its inputs must travel together.
 
-.. rubric:: Projection basis
+**Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
+date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
+for every model point, however old the policy, and the frame runs ``t = 0, 1, ...,
+proj_len() - 1``, where ``proj_len()`` counts the months from the valuation date to the end
+of cover.  ``duration_mth(t)`` counts the months the policy has been in force,
+``duration_mth_init() + t`` from the model point's ``duration_mth`` at ``t = 0``, and the
+contract runs on it: the contractual 1-based ``policy_year(t)``, the lapse table's key;
+the attained 満年齢, which keys the mortality table and the 受療率 and stay bands; the 定期
+point's final expiry; the 65歳払済 premium end, where the surrender value starts and the
+waiver closes; and renewal commission from the second policy year.  Expense inflation
+alone runs on ``t``, stepping on each anniversary of the valuation date, so the
+maintenance charge is in valuation-date yen; acquisition and the initial commission are
+charged per policy issued, in the issue month, uninflated, as in
+``basiclife/BasicTerm_SE``.  On a point issued at ``t = 0`` the two clocks coincide, and
+the model computes what :mod:`~.Medical_JP_S` computes, except that ``pols_if_init()`` is
+the count already in force at the valuation date, 0 for such a point, whose policies enter
+as new business at ``t = 0``.
 
-Monthly steps, the notes' base grid, and not a refinement of an annual one: the unit of
-account is a **day**, the per-hospitalization limit is 60 days — about two months — and
-the premium mode is 月払. ``t`` is the policy month and it is **0-based**, the
-library-wide convention: ``t = 0`` is the first policy month, month ``t`` runs from ``t``
-to ``t + 1`` months after the 契約日, and the frame is ``t = 0, 1, ..., proj_len() - 1``,
-so ``proj_len()`` is the number of projected months and ``result_cf()`` has exactly that
-many rows. The policy year is the contractual **1-based** label derived from it,
-``policy_year(t) = t // 12 + 1``, so months ``t = 0 ... 11`` are policy year 1.
-Premium and maintenance expense fall at the start of month ``t``; benefits and the claim
-expense at the end; mortality then lapse then the benefit-driven termination at the end,
-in that order. Acquisition expense and initial commission fall at ``t = 0``. A
-hospitalization *starting* in month ``t`` is resolved in full in month ``t``.
+**The opening state.**  A point in force carries, beside its count and its months in
+force, what :mod:`~.Medical_JP_S` carries into the month it is valued at: the share of the
+issued cohort lapsed and the share still in force, which the selective-lapse loading on
+incidence reads; and, per surviving policy, the days spent against each limb's 通算 limit,
+the 先進医療 reimbursements paid toward the lifetime cap and the 入院一時金 payments made
+toward their count, each rider's with a flag beside it saying whether the rider is
+exhausted, so that a cap raised at the valuation date does not reopen it, and the share on
+保険料払込免除.  Each is measured at the valuation instant, the start of month 0, before
+any month-0 event.  A point whose two limbs are both at their limit is in its last month
+of cover, and its policies leave at the close of month 0.
 
-The horizon is the whole of life: ``proj_len()`` runs to the terminal age of the
-mortality table, 116 for males and 118 for females. There is no maturity benefit and no
-満期保険金 — on the 終身 chassis the only thing that happens at the horizon is nothing.
+**What is sourced and what is not.**  As in :mod:`~.Medical_JP_S`: the contractual
+mechanics are sourced, among them the daily benefit, the two day limits and the two limbs
+the 通算 limit applies to separately, termination on exhausting both, the surgery
+multiples, the 先進医療 lifetime cap, the five-day minimum and the absence of any surrender
+value under 終身払.  Everything quantitative is a standardization.  **This model is a
+mechanics demonstration, not a pricing or reserving result.**  Replace the assumption
+tables with company data before drawing any conclusion from the output.
 
-.. rubric:: What is sourced and what is not
+**Model points.**  ``model_point_table_sec.csv`` is generated from :mod:`~.Medical_JP_S` and
+its table by ``tools/gen_sec_points.py``, no row typed by hand: the twin of each of
+:mod:`~.Medical_JP_S`'s nine points, issued at the valuation date; seven restated in force
+at months that show the opening state, among them the anchor cell five years in, its
+ledgers under way and its lapse ratio past the loading's reference, the waiver point with a
+share waived, the 65歳払済 point at its premium end, the 定期 point in its last month and
+the anchor cell at its mortality cap; four read from :mod:`~.Medical_JP_S` under
+References of their own, so that a ledger binds or a rider's count is used up; and the
+waiver point issued 13 months after the valuation date.
 
-The contractual mechanics are sourced: the daily benefit, the 60/120-day
-per-hospitalization limit, the 1,095-day 通算 limit applied separately to the two limbs,
-termination on exhausting both, the 20x/5x surgery multiples, the ¥20,000,000 先進医療
-lifetime cap, the five-day minimum expressed as an *amount* rather than as five days, and
-the absence of any surrender value under 終身払.
-
-Everything quantitative is a standardization. No carrier publishes a rate table — the
-算出方法書 is a 基礎書類 filed with the 金融庁 and is not published — so the office
-premium is a model point input. There is no published morbidity table in Japan at all:
-incidence, the length-of-stay distribution and surgery frequency are constructions on
-公開 患者調査 statistics. And 第三分野標準生命表2018, though public and free, may not be
-redistributed, so ``mort_table.csv`` is a documented proxy anchored to it rather than a
-copy of it. **This model is a mechanics demonstration, not a pricing or reserving
-result.** Replace the assumption tables with company data before drawing any conclusion
-from the output.
-
-.. rubric:: Model points
-
-Nine, covering both sexes, issue ages 20 to 80, both per-hospitalization limits, both
-aggregate limits, the five-day minimum floor, the 10x and in-hospital-only surgery
-structures, the 入院一時金 rider, the 三大疾病無制限 特則, the 特定三疾病 premium waiver,
-the surgery-after-limit contradiction in both positions, a 65歳払済 short-pay point that
-is the only one on which a surrender value ever exists, and a 定期 ten-year-renewable
-point. Model point 1 is the anchor cell of the worked example in the technical notes and
-reproduces it to the precision the notes display.
+**Verification.**  ``tests/test_model_conventions_jp.py`` holds every twin to
+:mod:`~.Medical_JP_S` cell by cell, so the worked example of ``tests/test_medical_jp.py``
+holds on this model with no number copied; ``tests/test_medical_jp_sec.py`` holds the
+rest: each S point restated in force at months that straddle the product's events
+continues its S projection from there, in every cell, and future new business is S's
+projection moved on.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/medical/Medical_JP_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/medical/Medical_JP_SEC")
+    >>> model.Projection[10].result_cf()     # the anchor cell in force 60 months
 """
 
 from modelx.serialize.jsonvalues import *

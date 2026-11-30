@@ -138,6 +138,8 @@ MODELS = {
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
     # Third sector (第三分野)
     "Medical_JP_S": ("products/medical/Medical_JP_S", MONTHLY | MAN),
+    "Medical_JP_SEC": ("products/medical/Medical_JP_SEC",
+                       MONTHLY | MAN | {"twin": "Medical_JP_S", "stage": "E"}),
     "Cancer_JP_S": ("products/cancer/Cancer_JP_S", MONTHLY | MAN),
     "LTC_JP_S": ("products/nursing_care/LTC_JP_S", MONTHLY | MAN),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
@@ -184,6 +186,9 @@ INPUT_FILES = {
     "Medical_JP_S": {
         "incidence_table.csv", "lapse_table.csv", "los_table.csv",
         "model_point_table.csv", "mort_table.csv"},
+    "Medical_JP_SEC": {
+        "incidence_table.csv", "lapse_table.csv", "los_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "Term_JP_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "prem_rate_table.csv"},

@@ -1434,6 +1434,69 @@ def _income_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _medical_cohort_share(s, d):
+    """The share of ``Medical_JP_S``'s issued cohort in force entering month ``d``: its
+    count then over its count at issue, ``pols_if(d) / pols_if_init()``, 1 at issue."""
+    return s.pols_if(d) / s.pols_if_init()
+
+
+def _medical_adv_exhausted(s, d):
+    """Whether ``Medical_JP_S``'s 先進医療 rider is exhausted entering month ``d``, 1 or 0:
+    its reimbursements at or past ``adv_cap``, on a point with the rider.  S's
+    expected-value ledger approaches the cap and never reaches it, so on S's rows this is
+    0; an extract sets it."""
+    return 1 if s.adv_rider() and s.adv_paid(d) >= s.adv_cap else 0
+
+
+def _medical_lump_exhausted(s, d):
+    """Whether ``Medical_JP_S``'s 入院一時金 通算 count is used up entering month ``d``, 1
+    or 0: its count at or past ``lump_max_count``, on a point with the rider.  S's count
+    reaches the limit exactly once the room left is less than a month's incidence."""
+    return 1 if s.lump_rider() and s.lump_count(d) >= s.lump_max_count else 0
+
+
+# Medical_JP_SEC's opening state (D6; JPLIB-SEC-PLAN.md §6.6): what Medical_JP_S carries
+# into month d, before any month-d event, each read as S's own formulas read it.  The
+# issued cohort's lapsed share, S's lapse_cum(d), already a share of its count at issue,
+# and its share in force, S's count over its count at issue (_medical_cohort_share), which
+# the selective-lapse loading on incidence reads; the two limbs' 通算 day ledgers, the
+# 先進医療 ledger and the 入院一時金 count, each per surviving policy as S carries them;
+# the flag beside each rider's ledger, whether the rider is exhausted
+# (_medical_adv_exhausted, _medical_lump_exhausted); and the share of the policies in
+# force on 保険料払込免除, S's waived(d).  At a twin's source_mth, 0, these are what S
+# assumes at issue: nothing lapsed, the whole cohort in force, every ledger and flag 0,
+# nothing waived.  No companion: every state is a scalar, no stay straddling the
+# valuation date, since S resolves a hospitalization in the month it starts.
+_MEDICAL_STATE = {
+    "lapse_cum_init": lambda s, d: s.lapse_cum(d),
+    "cohort_frac_init": _medical_cohort_share,
+    "agg_days_dis_init": lambda s, d: s.agg_days_dis(d),
+    "agg_days_acc_init": lambda s, d: s.agg_days_acc(d),
+    "adv_paid_init": lambda s, d: s.adv_paid(d),
+    "adv_exhausted_init": _medical_adv_exhausted,
+    "lump_count_init": lambda s, d: s.lump_count(d),
+    "lump_exhausted_init": _medical_lump_exhausted,
+    "waived_init": lambda s, d: s.waived(d),
+}
+
+# Medical_JP_SEC's cells of a code: the count's four timings and the claims' five kinds.
+# No formula reads the count at AFT_DECR in the frame's last month, nor at BEF_LAPSE or
+# AFT_DECR outside cover; the reports reach every kind, and net_cf the total, claims(t)
+# at stage E, which the C step turns into a code of its own.
+_MEDICAL_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                  "claims": ("HOSP", "SURGERY", "ADVANCED", "LUMP", "LAPSE")}
+
+
+def _medical_c4_also(proj):
+    """What C4 compares of a ``Medical_JP_SEC`` point beyond its full sweep: every cell of
+    :data:`_MEDICAL_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _MEDICAL_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
     # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
@@ -1539,6 +1602,54 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"annuities_guar_sec.csv": _income_streams,
                     "reinst_pipeline_sec.csv": _income_pipeline},
         c4_also=_income_c4_also,
+    ),
+    # Medical's state is nine columns (_MEDICAL_STATE above) and no companion
+    # (JPLIB-SEC-PLAN.md §6.6).  pols_if_init becomes policy_count (the default), and every
+    # S point is new business, so duration_of is the default too.  The derived rows are the
+    # anchor cell five years in, 60, its lapse ratio past sel_lapse_ref and its ledgers
+    # under way; the 入院一時金 point, 120-day limit and five-day floor, at 120; the waiver
+    # point, 特則 elected, at 60, a share waived; the 65歳払済 point at 240, its
+    # premium-paying period ending at t = 0, where its surrender value starts and its
+    # waiver closes, the 三大疾病 特則 elected; the 定期 point in its last covered month,
+    # 479, its survivors leaving at the scheduled end; the point issued at 20 at 180, its
+    # stay band moving at t = 0 to the 35-64 row; and the anchor cell at 912, the first
+    # month of its terminal age, where the mortality cap binds and every policy dies.  The
+    # future row is the waiver point issued 13 months after the valuation date, more than a
+    # year on and off a valuation anniversary.
+    #
+    # At the shipped References no ledger binds, so four rows are read from S under
+    # References of their own (derived_refs), so that C2 freezes each path (UKLIB-SEC-PLAN.md
+    # §6.2, *Record — M3*): the 65歳払済 point at 60 under share_3dis = 1, where no day
+    # consumes a ledger and every benefit day is outside the count, d_pay = 0; the anchor
+    # cell at 240 under adv_cap = 151,000, its 先進医療 room binding from month 201; the
+    # 入院一時金 point at 200 under lump_max_count = 2, its count used up at month 189 and
+    # flagged; and the same point at 600 under sel_lapse_lambda = 3, its 疾病 limb's room
+    # binding from month 590.  The aggregate limit is a column, which derived_refs cannot
+    # set, so the 災害 limb's binding and both limbs' are T2's, on variants of S's table, and
+    # no committed row freezes them.  T2's splice grid is built from this spec in a
+    # temporary table, not committed.
+    #
+    # T1 holds on Medical at any count: S charges acquisition and the initial commission on
+    # the count at t = 0, which on a point issued then is the count issued, as SEC charges
+    # them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_medical_jp_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
+    # _medical_c4_also, asks the count at every timing and the claims at every kind.
+    "Medical_JP_SEC": SecSpec(
+        twin="Medical_JP_S",
+        derived=((1, 60), (3, 120), (7, 60), (4, 240), (6, 479), (9, 180), (1, 912)),
+        future=((7, 13),),
+        state=_MEDICAL_STATE,
+        twin_state=_MEDICAL_STATE,
+        exempt=frozenset({"result_pols"}),
+        derived_refs={(4, 60): {"share_3dis": 1.0}, (1, 240): {"adv_cap": 151000.0},
+                      (3, 200): {"lump_max_count": 2.0},
+                      (3, 600): {"sel_lapse_lambda": 3.0}},
+        c4_also=_medical_c4_also,
     ),
 }
 
