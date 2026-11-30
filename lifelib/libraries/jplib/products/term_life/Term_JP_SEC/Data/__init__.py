@@ -59,18 +59,21 @@ altogether. It refuses, too, what :mod:`~.Term_JP_S` projects without a word or 
 when a projection reaches it: a module flag that is not 0 or 1, since ``bool`` of a blank
 is True; a code that names no sex, term shape, premium mode or contract boundary; an age or
 a term that is not a finite number below ``2**53`` in size, or a sum assured that is not a
-number above 0; a 歳満了 expiry or a 年満了 ceiling at or below the issue age, which would
-project an empty frame; and a premium of the term under way where it is not read, or
-missing where it is. The checks run in turn, and the first that fails raises, naming the
-missing column or every point that fails it.
+number above 0; a 歳満了 expiry the contract does not write, which ``product-spec.md``
+gives as 60, 65, 70 or 80, held to that set as a code is to its own; a 歳満了 expiry or a
+年満了 ceiling at or below the issue age, which would project an empty frame; and a premium
+of the term under way where it is not read, missing where it is, or 0, where every premium
+holds the ¥248 policy fee [S2]. The checks run in turn, and the first that fails raises,
+naming the missing column or every point that fails it.
 
 **The 復活 pool is checked as it is read.** :func:`lapse_pool` refuses a companion row for
 a point the table lacks, at a lag that predates issue, twice for one point and lag, or with
 lives that are not a number, zero or more. How many lags a point holds is a rule of the
 product, since the window is ``Projection.reinstate_window``, so ``Projection.proj_len``
 checks it, from :func:`lapse_pool_count` and :func:`lapse_pool_last`. Whether a point is
-still in cover at the valuation date, and whether the contract issues it, are rules of the
-product too, which ``Projection.proj_len`` checks against its own References.
+still in cover at the valuation date, and whether the contract issues its age, term and
+ceiling, are rules of the product too, which ``Projection.proj_len`` checks against its own
+References.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
@@ -155,20 +158,23 @@ def model_point_table():
        so are ``term_y`` on a 年満了 point and ``expiry_age`` on a 歳満了 one, the column
        each reads its term from, which :mod:`~.Term_JP_S` reads with ``int``; and
        ``sum_assured`` is a number above 0, the cover every policy in force holds;
-    9. a 歳満了 point's ``expiry_age`` and a 年満了 point's ``renew_ceiling`` are above its
-       ``issue_age``, without which its frame from issue would be empty;
-    10. the opening state is a number in its range: ``wop_waived_frac_init``, a share of
+    9. a 歳満了 point's ``expiry_age`` is one the contract writes, 60, 65, 70 or 80
+       (``product-spec.md``), as each code of rule 7 is one of its set;
+    10. a 歳満了 point's ``expiry_age`` and a 年満了 point's ``renew_ceiling`` are above
+        its ``issue_age``, without which its frame from issue would be empty;
+    11. the opening state is a number in its range: ``wop_waived_frac_init``, a share of
         the policies in force, and ``cohort_frac_init``, a share of the policies issued,
         each from 0 to 1;
-    11. a policy not yet in force, ``duration_mth`` 0 or less, holds the issue values: 0
+    12. a policy not yet in force, ``duration_mth`` 0 or less, holds the issue values: 0
         for the waived share and 1 for the cohort's share;
-    12. the waived share is 0 unless the waiver module is on;
-    13. ``premium_mth_pp_init``, the premium of the 保険期間 under way, is a whole number of
-        yen, zero or more, on a point in force whose term under way began before the
-        valuation month, ``duration_mth`` above 0 and not a whole number of terms,
-        ``12 n``, ``n`` the term in years; and it is blank on every other point, whose term
-        under way, if any, starts at the valuation date or later and is priced at today's
-        scale.  It is read exactly where it is present (``Projection.premium_held``).
+    13. the waived share is 0 unless the waiver module is on;
+    14. ``premium_mth_pp_init``, the premium of the 保険期間 under way, is a whole number of
+        yen above 0, since every premium holds the ¥248 policy fee [S2], on a point in force
+        whose term under way began before the valuation month, ``duration_mth`` above 0 and
+        not a whole number of terms, ``12 n``, ``n`` the term in years; and it is blank on
+        every other point, whose term under way, if any, starts at the valuation date or
+        later and is priced at today's scale.  It is read exactly where it is present
+        (``Projection.premium_held``), and the decline at the end of its term divides by it.
     """
     name = model_point_file                                          # noqa: F821
     table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
@@ -239,6 +245,11 @@ def model_point_table():
     if bad:
         raise ValueError(f"{name}: sum_assured must be a number above 0; it is not at "
                          f"point_id {bad}")
+    expiry = pd.to_numeric(table["expiry_age"], errors="coerce")     # noqa: F821
+    bad = table.index[~nen & ~expiry.isin((60, 65, 70, 80))].tolist()
+    if bad:
+        raise ValueError(f"{name}: expiry_age must be 60, 65, 70 or 80 on a sai point; it "
+                         f"is not at point_id {bad}")
     bad = table.index[~nen & ~(ints["expiry_age"] > ints["issue_age"])].tolist()
     if bad:
         raise ValueError(f"{name}: expiry_age must be above issue_age on a sai point; it "
@@ -269,11 +280,11 @@ def model_point_table():
     started = (months > 0) & (term > 0)
     held = started & (months % (12 * term.where(term > 0, 1)) != 0)
     premium = pd.to_numeric(table["premium_mth_pp_init"], errors="coerce")  # noqa: F821
-    bad = table.index[held & ~((premium >= 0) & (premium < float("inf"))
+    bad = table.index[held & ~((premium > 0) & (premium < float("inf"))
                                & (premium % 1 == 0))].tolist()
     if bad:
         raise ValueError(f"{name}: premium_mth_pp_init must be a whole number of yen, "
-                         f"zero or more, on a point in force whose term under way began "
+                         f"above 0, on a point in force whose term under way began "
                          f"before the valuation month; it is not at point_id {bad}")
     bad = table.index[~held & table["premium_mth_pp_init"].notna()].tolist()
     if bad:

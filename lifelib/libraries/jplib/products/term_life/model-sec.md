@@ -123,7 +123,7 @@ assumption changed there reaches back over no month already run (UKLIB-SEC-PLAN.
 |---|---|---|---|
 | `policy_count` | policies, not necessarily whole | for a point in force, the start of month 0, after month −1's reinstatements; for any other, its issue month | the policies in force at the valuation date, for a point already in force; the policies issued, for one issued at or after it |
 | `duration_mth` | whole months | the valuation date | the policy's age in months: positive in force, 0 for a policy issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
-| `premium_mth_pp_init` | whole yen a month, 0 or more | the start of the term under way, at the scale then in force | the monthly premium of the 保険期間 under way: history, since rate cards are repriced; present only on a point in force whose term under way began before the valuation month, and blank elsewhere, where the term under way, if any, starts at the valuation date or later and is priced at today's scale |
+| `premium_mth_pp_init` | whole yen a month, above 0 | the start of the term under way, at the scale then in force | the monthly premium of the 保険期間 under way: history, since rate cards are repriced; present only on a point in force whose term under way began before the valuation month, and blank elsewhere, where the term under way, if any, starts at the valuation date or later and is priced at today's scale |
 | `wop_waived_frac_init` | a share of the policies in force, 0 to 1 | the start of month 0 | the share whose premium is waived (*hokenryō no haraikomi no menjo*, 保険料の払込の免除); 0 without the waiver. The 180-day test sits in the trigger, so there is no deferral and no pipeline |
 | `cohort_frac_init` | a share of the policies issued, 0 to 1 | the start of month 0 | the share of the issued cohort still in force, `Term_JP_S`'s count on its one policy issued, which loads mortality under selective lapsation; 1 on a point not yet in force |
 
@@ -155,11 +155,14 @@ or `reinstatement`, that is not 0 or 1, since `Term_JP_S` reads each with `bool`
 `bool` of a blank is True; a `sex`, a term shape, a premium mode or a contract boundary it
 does not know; an issue age, a ceiling or the term's own column, `term_y` on a 年満了 point
 and `expiry_age` on a 歳満了 (*sai manryō*) one, that is not a finite number below `2**53`
-in size; a sum assured that is not a number above 0; a 歳満了 expiry or a 年満了 ceiling at
-or below the issue age; a share outside 0 to 1; a point not yet in force with a share
-waived or a cohort's share other than 1; a share waived without the waiver; and a premium
-of the term under way that is missing where it is read, not a whole number of yen, or
-present where it is not. `Data.lapse_pool()` refuses a pool row naming a point the table
+in size; a sum assured that is not a number above 0; a 歳満了 expiry the contract does not
+write, other than 60, 65, 70 or 80 (`product-spec.md`), held to that menu as a code is to
+its set; a 歳満了 expiry or a 年満了 ceiling at or below the issue age; a share outside 0
+to 1; a point not yet in force with a share waived or a cohort's share other than 1; a
+share waived without the waiver; and a premium of the term under way that is missing where
+it is read, not a whole number of yen above 0, or present where it is not. Every premium
+holds the ¥248 policy fee [S2], and the decline at the end of the term under way divides
+by this one, so a premium of 0 is no state a policy can hold. `Data.lapse_pool()` refuses a pool row naming a point the table
 lacks, a lag twice, a lag that predates issue, and lives that are not a number, zero or
 more.
 
@@ -167,11 +170,13 @@ more.
 naming the point:
 
 - a point the contract does not issue: an issue age outside `issue_age_min` to
-  `issue_age_max`, 20 to 65; on a 年満了 point, a term below `term_y_min`, 10 years, or a
-  ceiling above `renew_ceiling_max`, 80; on a 歳満了 point, an expiry outside
-  `expiry_age_min` to `expiry_age_max`, 60 to 80 (`product-spec.md`). `Term_JP_S` projects
-  an issue age of 85 or a 歳満了 expiry at the issue age as an empty frame whose checks pass
-  vacuously, a term of 0 as `ZeroDivisionError`, and a ceiling of 85 as `KeyError`;
+  `issue_age_max`, 20 to 65; and on a 年満了 point, a term other than the contract's 10
+  years, below `term_y_min` or above `term_y_max`, both 10, or a ceiling above
+  `renew_ceiling_max`, 80 (`product-spec.md`). T2 raises `term_y_max` to 20 for its 20-year
+  variant. `Term_JP_S` projects an issue age of 85 or a 歳満了 expiry at the issue age as an
+  empty frame whose checks pass vacuously, a term of 0 as `ZeroDivisionError`, a ceiling of
+  85 as `KeyError`, and a 15-year term, or a 歳満了 expiry of 75, as the contract issues
+  neither;
 - a point whose cover ended at or before the valuation date;
 - on a living-needs point, a sum assured above `ln_cap`, which would be accelerated in part,
   out of scope, where `Term_JP_S` raises only when `ln_amount()` is first reached; a
@@ -342,10 +347,12 @@ new business enters once, and nothing happens before issue.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count scaled by
   2.5 with every switch on scaling every flow and moving no per-policy value, bit for bit,
   and the checks closing on a million policies.
-- **Validation**: each malformed table, pool or assumption table refused by name, each
-  bound of the contract refusing the value just past it, and a twin once the bound moves
-  past it, each module rate refused outside 0 to 1, a non-finite decline bound among them,
-  and every state `Term_JP_S` reaches accepted in force.
+- **Validation**: each malformed table, pool or assumption table refused by name, a
+  歳満了 expiry off the contract's menu and a premium of 0 among them, each bound of the
+  contract refusing the value just past it, and a twin once the bound moves past it, the
+  年満了 term at 15 and 37 years among them, each module rate refused outside 0 to 1, a
+  non-finite decline bound among them, and every state `Term_JP_S` reaches accepted in
+  force.
 - **Regeneration**: the committed table and pool are what the generator makes of
   `Term_JP_S` today.
 - **History**: the premium of the term under way read and not recomputed, a repriced scale

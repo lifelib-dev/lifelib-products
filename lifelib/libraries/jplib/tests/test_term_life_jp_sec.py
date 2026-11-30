@@ -43,14 +43,15 @@ the rest of the plan's tests (its §5) and the product's own facts:
   multiplies every flow and every counted cell by 2.5 and moves no per-policy value, and
   the checks, whose tolerances scale with the count, close on a million policies.
 * T5, validation: each malformed row of the table or of the pool is refused as it is read,
-  naming its point or its line; each assumption table, malformed or holding a value that is
+  naming its point or its line, a 歳満了 expiry off the contract's menu and a premium of 0
+  among them; each assumption table, malformed or holding a value that is
   not a number in its range, is refused before a value of it is read, naming its lines, and
   a read beyond the mortality table is refused naming the point; the future horizon is a
   Reference that bounds future business; a point past its cover, one the contract does not
   issue, one whose pool is not exactly its lags, a living-needs point the contract would
   accelerate in part or bar wrongly, and a point under a module rate outside 0 to 1 are
-  refused by the frame, each bound just inside it; the edges of the interface and of each
-  bound are accepted; and so is every state ``Term_JP_S`` reaches, on each set of inputs on
+  refused by the frame, each value just past a bound, a 年満了 term other than 10 years
+  among them; the edges of the interface and of each bound are accepted; and so is every state ``Term_JP_S`` reaches, on each set of inputs on
   which those states differ.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` and ``lapse_pool_sec.csv``
   are what the generator makes of ``Term_JP_S`` and its table as they stand.
@@ -298,6 +299,11 @@ SPLICED_REFS = {"inflation_rate": 0.0, "sel_lapse_lambda": 0.25, "decline_beta":
 
 # The splice's switches, for T4, at the shipped inflation.
 SWITCHED_ON = {ref: value for ref, value in SPLICED_REFS.items() if ref != "inflation_rate"}
+
+# The contract's bound T2's 20-year variant, VARIANTS[14], is past: the 年満了 term of 10
+# years, term_y_max, which each SEC model reading the splice's rows raises to 20.  S holds
+# no bound, and has no such Reference.
+SPLICE_BOUNDS = {"term_y_max": 20}
 
 # The cells T2 and T3 skip beyond T1's, which already drop result_pols as a whole.
 # proj_len counts from the valuation date on SEC and from issue on S, so it differs by d,
@@ -679,7 +685,8 @@ def s_model():
 
 @pytest.fixture(scope="module")
 def spliced(tmp_path_factory):
-    """S and SEC on the splice's inputs, with :data:`SPLICED_REFS` set in both.
+    """S and SEC on the splice's inputs, with :data:`SPLICED_REFS` set in both, and
+    :data:`SPLICE_BOUNDS` in SEC, whose 20-year variant the contract's term would refuse.
 
     S is read from a copy of the product directory whose table has the variants appended.
     SEC runs on the same assumption tables, and on a model point table and a pool of its
@@ -704,7 +711,7 @@ def spliced(tmp_path_factory):
     assert set(companions) == {POOL}
     sec_folder = _sec_inputs(root / "sec", table, companions[POOL])
     sec = mx.read_model(sec_folder, name=_name("sec_spliced"))
-    for ref, value in SPLICED_REFS.items():
+    for ref, value in {**SPLICED_REFS, **SPLICE_BOUNDS}.items():
         setattr(sec.Projection, ref, value)
     for key in point_keys(s):
         _sweep_s(projection(s, key))
@@ -1061,9 +1068,9 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # month runs a frame's length beyond.
 CHAIN_OVERHEAD = 16
 
-# The contract's longest cover (product-spec.md, held by proj_len()): issued at
-# issue_age_min, 20, a 年満了 term renewing to the ceiling at 80, or a 歳満了 term to
-# expiry_age_max, 80: 60 years, 720 months.
+# The contract's longest cover (product-spec.md, held by proj_len() and Data): issued at
+# issue_age_min, 20, a 年満了 term renewing to the ceiling at 80, or a 歳満了 term to the
+# latest expiry the contract writes, 80: 60 years, 720 months.
 YOUNGEST, CEILING = 20, 80
 
 # Each chain of the model and the cell that heads it, called cold in the last month of the
@@ -1372,9 +1379,14 @@ def _drop(column):
 
 
 def _premium_where(rule):
-    return (f"{{file}}: premium_mth_pp_init must be a whole number of yen, zero or more, on "
-            f"a point in force whose term under way began before the valuation month; it "
-            f"is not at point_id {rule}")
+    return (f"{{file}}: premium_mth_pp_init must be a whole number of yen, above 0, on a "
+            f"point in force whose term under way began before the valuation month; it is "
+            f"not at point_id {rule}")
+
+
+def _expiry(points):
+    return (f"{{file}}: expiry_age must be 60, 65, 70 or 80 on a sai point; it is not at "
+            f"point_id {points}")
 
 
 def _premium_blank(points):
@@ -1457,8 +1469,17 @@ MALFORMED = [
      "{file}: sum_assured must be a number above 0; it is not at point_id [2]"),
     ("a text sum assured", _set("sum_assured", [9], "30m"),
      "{file}: sum_assured must be a number above 0; it is not at point_id [9]"),
-    ("a sai expiry at the issue age", _set("expiry_age", [3], 40),
-     "{file}: expiry_age must be above issue_age on a sai point; it is not at point_id [3]"),
+    # The contract writes a 歳満了 expiry of 60, 65, 70 or 80 alone (product-spec.md), a
+    # menu Data holds as it holds a code: point 6 is 歳満了 45 to 60, point 3 40 to 65 and
+    # point 9 65 to 80.  The set comes before the issue age, which 40 at 40 fails after it.
+    ("a sai expiry of 59", _set("expiry_age", [6], 59), _expiry([6])),
+    ("a sai expiry of 61", _set("expiry_age", [6], 61), _expiry([6])),
+    ("a sai expiry of 75", _set("expiry_age", [3], 75), _expiry([3])),
+    ("a sai expiry of 81", _set("expiry_age", [9], 81), _expiry([9])),
+    ("a sai expiry of 60.5", _set("expiry_age", [6], 60.5), _expiry([6])),
+    ("a sai expiry at the issue age", _set("expiry_age", [3], 40), _expiry([3])),
+    ("a sai expiry of 65 at an issue age of 65", _set("expiry_age", [9], 65),
+     "{file}: expiry_age must be above issue_age on a sai point; it is not at point_id [9]"),
     ("a nen ceiling below the issue age", _set("renew_ceiling", [7], 45),
      "{file}: renew_ceiling must be above issue_age on a nen point; it is not at point_id "
      "[7]"),
@@ -1494,6 +1515,9 @@ MALFORMED = [
     ("a premium not in whole yen", _set("premium_mth_pp_init", [13], 321.5),
      _premium_where([13])),
     ("a negative premium", _set("premium_mth_pp_init", [14], -1.0), _premium_where([14])),
+    # Every premium holds the ¥248 policy fee, and the decline at the end of the term under
+    # way divides by this one: 0 would raise ZeroDivisionError there, unnamed.
+    ("a premium of 0", _set("premium_mth_pp_init", [10], 0.0), _premium_where([10])),
     ("a text premium", _set("premium_mth_pp_init", [15], "58098 yen"),
      _premium_where([15])),
     ("an infinite premium", _set("premium_mth_pp_init", [16], float("inf")),
@@ -1697,8 +1721,8 @@ def test_a_point_past_its_cover_is_refused_by_proj_len(tmp_path):
 # compiled caches will be sized from them; each bound is refused just inside it here, and
 # accepted at it in the edges test.  And each bound, moved past a committed twin, refuses
 # it, which at the shipped bound projects its frame: the Reference is what refuses it.
-# Point 1 is the anchor cell, issued at 30, 年満了 10 years to 80; point 6, 歳満了 45 to 60;
-# point 9, 歳満了 65 to 80.
+# Point 1 is the anchor cell, issued at 30, 年満了 10 years to 80; point 4, 35 to 80; point 9,
+# 歳満了 65 to 80.  A 歳満了 expiry off the contract's menu is Data's, in MALFORMED.
 NOT_ISSUED = [
     ("an issue age of 19", _set("issue_age", [1], 19), {}, 1,
      "point_id 1: the issue age, 19, is outside issue_age_min to issue_age_max, 20 to 65",
@@ -1716,24 +1740,18 @@ NOT_ISSUED = [
      "point_id 1: the term, 9 years, is below term_y_min, 10", None),
     ("a nen term below a bound raised to 11", None, {"term_y_min": 11}, 1,
      "point_id 1: the term, 10 years, is below term_y_min, 11", 600),
+    ("a nen term of 15 years", _set("term_y", [1], 15), {}, 1,
+     "point_id 1: the term, 15 years, is above term_y_max, 10", None),
+    ("a nen term of 37 years", _set("term_y", [4], 37), {}, 4,
+     "point_id 4: the term, 37 years, is above term_y_max, 10", None),
+    ("a nen term above a bound lowered to 9", None, {"term_y_max": 9}, 1,
+     "point_id 1: the term, 10 years, is above term_y_max, 9", 600),
     ("a ceiling of 81", _set("renew_ceiling", [1], 81), {}, 1,
      "point_id 1: the renewal ceiling, attained age 81, is above renew_ceiling_max, 80",
      None),
     ("a ceiling above a bound lowered to 79", None, {"renew_ceiling_max": 79}, 1,
      "point_id 1: the renewal ceiling, attained age 80, is above renew_ceiling_max, 79",
      600),
-    ("a sai expiry of 59", _set("expiry_age", [6], 59), {}, 6,
-     "point_id 6: the expiry age, 59, is outside expiry_age_min to expiry_age_max, 60 to "
-     "80", None),
-    ("a sai expiry of 81", _set("expiry_age", [9], 81), {}, 9,
-     "point_id 9: the expiry age, 81, is outside expiry_age_min to expiry_age_max, 60 to "
-     "80", None),
-    ("a sai expiry below a bound raised to 61", None, {"expiry_age_min": 61}, 6,
-     "point_id 6: the expiry age, 60, is outside expiry_age_min to expiry_age_max, 61 to "
-     "80", 180),
-    ("a sai expiry above a bound lowered to 79", None, {"expiry_age_max": 79}, 9,
-     "point_id 9: the expiry age, 80, is outside expiry_age_min to expiry_age_max, 60 to "
-     "79", 180),
     # Each bound written as a float, which the compiled model will hold as an int, printed
     # as it will.
     ("an issue age below a bound raised to 31, written as a float", None,
@@ -1743,6 +1761,9 @@ NOT_ISSUED = [
     ("a nen term below a bound raised to 11, written as a float", None,
      {"term_y_min": 11.0}, 1,
      "point_id 1: the term, 10 years, is below term_y_min, 11", 600),
+    ("a nen term above a bound lowered to 9, written as a float", None,
+     {"term_y_max": 9.0}, 1,
+     "point_id 1: the term, 10 years, is above term_y_max, 9", 600),
     ("a ceiling above a bound lowered to 79, written as a float", None,
      {"renew_ceiling_max": 79.0}, 1,
      "point_id 1: the renewal ceiling, attained age 80, is above renew_ceiling_max, 79",
@@ -2173,7 +2194,8 @@ def test_every_state_s_reaches_is_accepted_in_force(s_model, spliced, tmp_path):
     """
     capped = _capped_s(tmp_path / "capped")
     try:
-        sets = {"shipped": (s_model, {}), "spliced": (spliced[0], SPLICED_REFS),
+        sets = {"shipped": (s_model, {}),
+                "spliced": (spliced[0], {**SPLICED_REFS, **SPLICE_BOUNDS}),
                 "capped": (capped, CAPPED_REFS)}
         found, states = {}, {}
         for tag, (s, refs) in sets.items():

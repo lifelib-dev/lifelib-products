@@ -333,9 +333,10 @@ on or not, since :mod:`~.Term_JP_S` tracks and publishes it either way.
 
 :mod:`~.Term_JP_S` enforces none of the product's bounds. :func:`proj_len` holds a point to
 them, through lower-case References: an issue age from ``issue_age_min``, 20, to
-``issue_age_max``, 65; a 年満了 term of ``term_y_min``, 10 years, or more, renewing to a
-ceiling of ``renew_ceiling_max``, attained age 80, or less; and a 歳満了 expiry from
-``expiry_age_min``, 60, to ``expiry_age_max``, 80 (``product-spec.md``).
+``issue_age_max``, 65; and a 年満了 term of the contract's 10 years, ``term_y_min`` to
+``term_y_max``, renewing to a ceiling of ``renew_ceiling_max``, attained age 80, or less.
+``Data`` holds a 歳満了 expiry to the contract's menu, 60, 65, 70 or 80, as it holds each
+code to its set (``product-spec.md``).
 
 .. rubric:: Sign convention and premium timing
 
@@ -412,7 +413,9 @@ def policy_term():
     """n: the 保険期間 in years — the *priced* term, not the projection horizon.
 
     Read from ``term_y`` on a 年満了 point and implied by ``expiry_age`` on a 歳満了 one
-    [S1][S4].  :func:`proj_len` refuses a 年満了 term below ``term_y_min``, 10 years.
+    [S1][S4].  :func:`proj_len` refuses a 年満了 term other than the contract's 10 years,
+    ``term_y_min`` to ``term_y_max``, and ``Data`` a 歳満了 expiry other than 60, 65, 70 or
+    80.
     """
     if term_type() == "nen":
         return int(model_point()["term_y"])
@@ -527,9 +530,10 @@ def proj_len():
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
     * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
-      above ``issue_age_max``, 65; on a 年満了 point, a term below ``term_y_min``, 10
-      years, or a ceiling above ``renew_ceiling_max``, 80; on a 歳満了 point, an expiry
-      below ``expiry_age_min``, 60, or above ``expiry_age_max``, 80;
+      above ``issue_age_max``, 65; and on a 年満了 point, a term other than the contract's
+      10 years, below ``term_y_min`` or above ``term_y_max``, both 10, or a ceiling above
+      ``renew_ceiling_max``, 80.  ``Data`` refuses a 歳満了 expiry the contract does not
+      write, other than 60, 65, 70 or 80, as it refuses a code outside its set;
     * one whose cover ended at or before the valuation date, which an in-force extract
       should not carry;
     * a living-needs point whose sum assured exceeds ``ln_cap``, which the contract would
@@ -567,17 +571,14 @@ def proj_len():
             raise ValueError(
                 f"point_id {pid}: the term, {policy_term()} years, is below term_y_min, "
                 f"{int(term_y_min)}")                                # noqa: F821
+        if policy_term() > term_y_max:                               # noqa: F821
+            raise ValueError(
+                f"point_id {pid}: the term, {policy_term()} years, is above term_y_max, "
+                f"{int(term_y_max)}")                                # noqa: F821
         if renew_ceiling() > renew_ceiling_max:                      # noqa: F821
             raise ValueError(
                 f"point_id {pid}: the renewal ceiling, attained age {renew_ceiling()}, is "
                 f"above renew_ceiling_max, {int(renew_ceiling_max)}")  # noqa: F821
-    else:
-        expiry = int(model_point()["expiry_age"])
-        if expiry < expiry_age_min or expiry > expiry_age_max:       # noqa: F821
-            raise ValueError(
-                f"point_id {pid}: the expiry age, {expiry}, is outside expiry_age_min to "
-                f"expiry_age_max, {int(expiry_age_min)} to "
-                f"{int(expiry_age_max)}")                            # noqa: F821
     n = end_mth() - duration_mth_init()
     if n <= 0:
         raise ValueError(
@@ -1031,7 +1032,9 @@ def premium_mth_pp_init():
     takes DIA's frozen-weight shape: ``Data`` holds it present exactly where it is read,
     on a point in force whose term under way began before the valuation month
     (:func:`premium_held`), and blank on every other point, whose term under way, if any,
-    starts at the valuation date or later and is priced at today's scale.
+    starts at the valuation date or later and is priced at today's scale.  ``Data`` holds
+    it above 0, since every premium holds the ¥248 policy fee [S2], and the decline at the
+    end of the term divides by it (:func:`decline_rate`).
     """
     return float(model_point()["premium_mth_pp_init"])
 
@@ -1794,11 +1797,9 @@ issue_age_max = 65
 
 term_y_min = 10
 
+term_y_max = 10
+
 renew_ceiling_max = 80
-
-expiry_age_min = 60
-
-expiry_age_max = 80
 
 mort_be_factor = 0.8
 
