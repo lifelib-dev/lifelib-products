@@ -519,7 +519,7 @@ def test_the_education_cell_is_the_worked_examples_second_cell(endowment):
     assert (p.policy_term(), p.prem_term()) == (22, 17)
     assert p.premium_pp() == 108_564.0
     assert p.premium_pp() * p.prem_term() == 1_845_588.0
-    assert p.schedule_id() == "S_0_1"
+    assert p.schedule_id() == "staged_0_1"
     assert p.waiver() is True
     assert p.benefit_schedule() == EDU_SCHEDULE
     assert p.surr_charge_pp(0) == pytest.approx(27_141.0, abs=YEN)   # anniversary 0
@@ -1165,22 +1165,23 @@ def test_each_staged_benefit_reduces_the_surrender_value_by_its_own_amount(endow
 
 
 def test_the_staged_schedule_is_data(endowment):
-    """The J grid — one payment of 100%, then maturity — runs without touching the code.
+    """The ``single_18`` grid — one payment of 100%, then maturity — runs without touching
+    the code.
 
     Observed designs run from a single 100% payment to four payments of 100% each, so an
     implementation that hard-codes a shape is modelling one carrier.  The 満期保険金 is never
     a schedule row: it is always present on both cells and held separately, so a schedule
     with no rows at all still matures.
     """
-    j = endowment.Projection[3]
-    assert j.schedule_id() == "J"
-    assert j.benefit_schedule() == {18: 1.00}      # anniversary 18 = the month t = 215
-    assert j.claims(215, "STAGED") == pytest.approx(
-        j.sum_assured() * j.pols_surv(215), rel=1e-12)
-    assert all(j.claims(t, "STAGED") == 0.0 for t in range(264) if t != 215)
-    assert j.claims(263, "MATURITY") == pytest.approx(618_750.47, abs=YEN)
-    assert j.henreiritsu() == pytest.approx(2_000_000.0 / 1_845_588.0, rel=1e-12)
-    assert j.check_pol_val_terminal() is True
+    single = endowment.Projection[3]
+    assert single.schedule_id() == "single_18"
+    assert single.benefit_schedule() == {18: 1.00}   # anniversary 18 = the month t = 215
+    assert single.claims(215, "STAGED") == pytest.approx(
+        single.sum_assured() * single.pols_surv(215), rel=1e-12)
+    assert all(single.claims(t, "STAGED") == 0.0 for t in range(264) if t != 215)
+    assert single.claims(263, "MATURITY") == pytest.approx(618_750.47, abs=YEN)
+    assert single.henreiritsu() == pytest.approx(2_000_000.0 / 1_845_588.0, rel=1e-12)
+    assert single.check_pol_val_terminal() is True
 
     # schedule_id "none" is a product fact, not a missing value: no rows, still matures.
     anchor = endowment.Projection[1]
@@ -1256,7 +1257,7 @@ def test_henreiritsu_is_a_contractual_ratio_not_a_model_output_ratio(endowment):
                      / df["premiums"].sum())
         assert abs(p.henreiritsu() - projected) > 0.05
     # Points 2 and 3 differ only in their schedule, and the ratio follows the schedule:
-    # the S grid pays 110% of S in staged benefits against the J grid's 100%.
+    # the staged_0_1 grid pays 110% of S in staged benefits against single_18's 100%.
     assert endowment.Projection[2].henreiritsu() > endowment.Projection[3].henreiritsu()
 
 
@@ -1823,10 +1824,10 @@ def test_the_shipped_tables_mark_their_own_provenance():
     assert female[30] == 0.00037 and female[59] == 0.00342
 
     schedule = pd.read_csv(parent / "benefit_schedule_table.csv")
-    assert set(schedule["schedule_id"]) == {"S_0_1", "J"}
-    s_grid = schedule[schedule["schedule_id"] == "S_0_1"]
+    assert set(schedule["schedule_id"]) == {"staged_0_1", "single_18"}
+    staged = schedule[schedule["schedule_id"] == "staged_0_1"]
     # The key column is ``k``, the anniversary in years, not the projection's month ``t``.
-    assert dict(zip(s_grid["k"], s_grid["benefit_pct"])) == EDU_SCHEDULE
+    assert dict(zip(staged["k"], staged["benefit_pct"])) == EDU_SCHEDULE
     assert schedule["benefit_pct"].max() <= 1.0
 
 
@@ -1903,7 +1904,7 @@ def test_the_model_point_table_covers_both_cells_and_every_module(endowment):
     assert list(table.index) == list(range(1, 10))
     assert set(table["cell"]) == {"endowment", "education"}
     assert list(table.loc[[1, 2], "policy_id"]) == ["EN-JP-0001", "EN-JP-0002"]
-    assert set(table["schedule_id"]) == {"none", "S_0_1", "J"}
+    assert set(table["schedule_id"]) == {"none", "staged_0_1", "single_18"}
     assert (table["apl_default_mult"] > 0).sum() == 1
     assert (table["pol_loan_util"] > 0).sum() == 1
     assert (table["wv_frac"] < 1).sum() == 1

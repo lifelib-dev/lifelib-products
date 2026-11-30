@@ -253,11 +253,11 @@ the same wording is why :func:`cv_pp` is identical in both states rather than tw
 .. rubric:: The staged schedule is data
 
 :func:`benefit_schedule` reads the whole grid from a table keyed by ``schedule_id``, and
-:func:`benefit_pct` is a lookup into it. Model point 3 runs the degenerate ``J`` variant
-— one payment of 100%, then maturity — without touching a formula, which is the sharpest
-test that the grid really is data. ``schedule_id = "none"`` on the endowment cell is a
-product fact and not a missing value: the survival benefit there is a single payment at
-anniversary ``n`` and there is no staged schedule at all.
+:func:`benefit_pct` is a lookup into it. Model point 3 runs the degenerate ``single_18``
+variant — one payment of 100%, then maturity — without touching a formula, which is the
+sharpest test that the grid really is data. ``schedule_id = "none"`` on the endowment cell
+is a product fact and not a missing value: the survival benefit there is a single payment
+at anniversary ``n`` and there is no staged schedule at all.
 
 The staged benefit is **not a claim and not a decrement**. It is paid on survival at a
 fixed anniversary to a policy still in force, in **both** states, and it terminates

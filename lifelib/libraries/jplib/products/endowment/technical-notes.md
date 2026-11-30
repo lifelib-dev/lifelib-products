@@ -149,7 +149,7 @@ and waiver of premium (*hokenryō haraikomi menjo*, **保険料払込免除**) o
 | `policy_term` (`n`) | int years | 30 | 22 |
 | `prem_term` (`m`) | int years, `m ≤ n` | 30 | 17 |
 | `premium_annual` (`P`) | JPY, level for years 1 … `m` | 181,140 | 108,564 |
-| `schedule_id` | str — key into `benefit_schedule_table.csv` | `none` | `S_0_1` |
+| `schedule_id` | str — key into `benefit_schedule_table.csv` | `none` | `staged_0_1` |
 | `waiver` | bool — 保険料払込免除 on the 契約者 | false | true |
 | `apl_elected` | bool — 自動振替貸付 elected (default on) | true | true |
 | `pol_loan_util` | fraction of `cv_pp` drawn as 契約者貸付 | 0.00 | 0.00 |
@@ -521,20 +521,20 @@ the payment falls on with `k = 0` at issue — a time point in **years**, alread
 month `t = 12k − 1`, whose closing instant is that anniversary.
 
     schedule_id   k   benefit_pct   provenance
-    S_0_1         3   0.05          S型 grid, child 契約年齢 0-1 [S10]; timing [std]
-    S_0_1         6   0.05          "
-    S_0_1        12   0.10          "
-    S_0_1        15   0.10          "
-    S_0_1        18   0.70          "
-    S_0_1        20   0.10          "
-    J            18   1.00          J型 degenerate variant [S10]; timing [std]
+    staged_0_1    3   0.05          staged grid, child 契約年齢 0-1 [S10]; timing [std]
+    staged_0_1    6   0.05          "
+    staged_0_1   12   0.10          "
+    staged_0_1   15   0.10          "
+    staged_0_1   18   0.70          "
+    staged_0_1   20   0.10          "
+    single_18    18   1.00          degenerate variant [S10]; timing [std]
 
 The 満期保険金 of 100% at anniversary `n` is **not** a schedule row: it is always present, on both cells,
 and is held separately so that a schedule with no rows at all still matures. The observed
 designs run from a single 100% payment [S10] through three 20% 祝金 plus a five-instalment
 学資年金 [S7] to four equal payments of 100% each [S13], so **any implementation that hard-codes
-a shape is modelling one carrier**. The `J` row is retained precisely because a grid that
-collapses to two payments is the sharpest test that the schedule is data.
+a shape is modelling one carrier**. The `single_18` row is retained precisely because a
+grid that collapses to two payments is the sharpest test that the schedule is data.
 
 ### The two policy-value constructions
 
@@ -1240,8 +1240,8 @@ Known modeling pitfalls:
   pays the staged benefit beside the value rather than out of it inflates every later
   surrender.
 - **The staged schedule is data.** It is read from a table keyed by `schedule_id`, and the
-  `J` variant — one payment of 100%, then maturity — must run without touching the code
-  [S10].
+  `single_18` variant — one payment of 100%, then maturity — must run without touching the
+  code [S10].
 - **Both limbs of the 学資 death benefit must be evaluated, and on this grid both bind.** On
   the annual grid the reserve limb dominated at every *anniversary* and the `max` never
   switched. Read month by month it switches **85 times in 264**: the premium limb steps up by
