@@ -59,13 +59,16 @@ refusals, its deepest cold call on a 1 MiB stack, and its runner compiled.
 The ``cython_jp`` CI job runs these with the product module's in the model's own leg, one
 shard to a leg (``jp_sec_support.cython_shards``), and
 :func:`test_the_cython_job_runs_every_shard`, which needs no compiler, holds the job's
-matrix to the registry, so that no model at stage ``"EC"`` is left out of it (J7).  Four
+matrix to the registry, so that no model at stage ``"EC"`` is left out of it (J7).  Five
 more read the workflow the same way, each for a job that could otherwise go green and
-prove nothing: the ``cython_jp`` job fails a skip and collects jplib's suite alone, the
-``test`` job runs ``tools/check_sec_harness.py``, and on Python 3.11 every jplib SEC test
-that guards a sum's bits, and the ``sec_jp`` job runs every SEC model's module, which the
-``test`` job leaves out.  Each reads the workflow, a shared file of the repository, and no
-other library's file (``CLAUDE.md``).
+prove nothing: the ``cython_jp`` job fails a skip and collects jplib's suite alone; the
+workflow wires jplib's jobs to jplib, the ``changes`` job's ``jplib`` output, each jplib
+job's condition on it, ``cython_jp``'s two systems and its full grid on Linux, and the
+``test`` job's ignore of jplib's SEC modules; the ``test`` job runs
+``tools/check_sec_harness.py``, and on Python 3.11 every jplib SEC test that guards a
+sum's bits; and the ``sec_jp`` job runs every SEC model's module, which the ``test`` job
+leaves out.  Each reads the workflow, a shared file of the repository, and no other
+library's file (``CLAUDE.md``).
 """
 import ast
 import builtins
@@ -1150,6 +1153,137 @@ def test_the_test_job_runs_the_harness_check():
 
     assert any(gates(step) for step in runs), (
         f"the test job runs tools/check_sec_harness.py only conditionally: {runs}")
+
+
+# What the changes job outputs for jplib's jobs, with its whitespace taken out: the flag
+# tools/select_libraries.py writes for a pull request that reaches jplib.
+JPLIB_OUTPUT = "${{steps.select.outputs.jplib}}"
+
+# The condition of each jplib job, with its whitespace taken out: on a pull request where
+# the changes job selects jplib, and on any other event.
+ON_JPLIB = "github.event_name!='pull_request'||needs.changes.outputs.jplib=='true'"
+
+# The systems the cython_jp job compiles on, and what its legs set JPLIB_SEC_FULL to, with
+# its whitespace taken out: '1' on Linux alone (J7).
+CYTHON_SYSTEMS = ["ubuntu-latest", "windows-latest"]
+ON_LINUX = "${{matrix.os=='ubuntu-latest'&&'1'||''}}"
+
+# What the test job's pytest leaves out of every leg: jplib's SEC modules, which the sec_jp
+# job runs, one to a leg.
+JP_SEC_MODULES = "*test_*_jp_sec.py"
+
+
+def _job_key(job, key):
+    """The value of ``job``'s own ``key:``, its line indented four spaces, as written, or
+    ``None``."""
+    for line in job:
+        found = re.fullmatch(rf"    {re.escape(key)}:\s*(.*?)\s*", line)
+        if found:
+            return found.group(1)
+    return None
+
+
+def _job_mapping(job, key):
+    """``{name: value}`` of ``job``'s own ``key:`` block, as written: the lines indented
+    past it, one ``name: value`` to a line, comments and blank lines left out."""
+    found, inside = {}, False
+    for line in job:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if re.fullmatch(rf"    {re.escape(key)}:\s*", line):
+            inside = True
+        elif inside and len(line) - len(line.lstrip()) > 4:
+            pair = re.fullmatch(r"\s+([\w-]+):\s*(.*?)\s*", line)
+            if pair:
+                found[pair.group(1)] = pair.group(2)
+        else:
+            inside = False
+    return found
+
+
+def _bare(value):
+    """``value`` with its whitespace taken out, as the constants above are written."""
+    return "".join((value or "").split())
+
+
+def _ignored(command):
+    """The globs the ``pytest`` of a step's ``run`` leaves out, ``--ignore-glob``'s."""
+    words = shlex.split(re.sub(r"\$\{\{.*?\}\}", lambda m: "".join(m.group(0).split()),
+                               command))
+    globs = []
+    for i, word in enumerate(words):
+        if word == "--ignore-glob" and i + 1 < len(words):
+            globs.append(words[i + 1])
+        elif word.startswith("--ignore-glob="):
+            globs.append(word.split("=", 1)[1])
+    return globs
+
+
+def test_the_workflow_wires_jplib_s_jobs_to_jplib():
+    """The workflow runs jplib's jobs where a pull request reaches jplib, as J7 has them.
+
+    Each is a way a pull request that reaches jplib could be green with jplib's compile
+    tests, or its SEC modules, run nowhere, or run where they cannot pass:
+
+    * the ``changes`` job outputs ``jplib: ${{ steps.select.outputs.jplib }}``, the flag
+      ``tools/select_libraries.py`` writes; without it every job that reads
+      ``needs.changes.outputs.jplib`` reads an empty string, and runs on no pull request;
+    * ``cython_jp`` needs ``changes`` and runs on ``github.event_name != 'pull_request' ||
+      needs.changes.outputs.jplib == 'true'``, on a pull request that reaches jplib and on
+      any other event: on another library's flag it would run where that library is
+      selected and not where jplib is; and from M1 ``sec_jp`` does the same;
+    * ``cython_jp`` compiles on ``ubuntu-latest`` and ``windows-latest``, as ``cython_us``
+      and ``cython_uk`` do, MSVC's build being half of what the compile tests hold, and
+      its legs set ``JPLIB_SEC_FULL`` to ``'1'`` on Linux alone, where the compiled grids
+      run at full size;
+    * the ``test`` job's pytest, on every leg, leaves out ``*test_*_jp_sec.py``, jplib's SEC
+      modules, which ``sec_jp`` runs one to a leg: without the ignore, M1's first module
+      would run in every leg of the job, as uslib's ran until they took its legs to their
+      timeout.
+
+    It reads the workflow alone, and skips where the workflow or ``tools/`` is absent, as
+    from a ``lifelib.create()`` copy or from lifelib, whose CI runs none of these jobs.
+    """
+    if not (WORKFLOW.is_file() and (LIB.parents[2] / "tools").is_dir()):
+        pytest.skip("the workflow and tools/ are this repository's, and one is absent")
+    text = WORKFLOW.read_text(encoding="utf-8")
+    changes = _job(text, "changes")
+    assert changes is not None, f"{WORKFLOW.name} has no changes job"
+    given = _job_mapping(changes, "outputs").get("jplib")
+    assert _bare(given) == JPLIB_OUTPUT, (
+        f"the changes job outputs jplib {given!r}, not {JPLIB_OUTPUT!r}: jplib's jobs "
+        f"read no selection")
+    for name in (JOB, SEC_JOB):
+        job = _job(text, name)
+        if job is None and name == SEC_JOB:
+            continue
+        assert job is not None, f"{WORKFLOW.name} has no {name} job"
+        needs = _job_key(job, "needs")
+        assert needs == "changes", f"the {name} job needs {needs!r}, not changes"
+        condition = re.sub(r"\$\{\{(.*?)\}\}", r"\1", _job_key(job, "if") or "")
+        assert _bare(condition) == ON_JPLIB, (
+            f"the {name} job runs on {condition!r}, not where changes selects jplib, "
+            f"{ON_JPLIB}")
+    job = _job(text, JOB)
+    systems = _matrix_list(job, "os")
+    assert sorted(systems or []) == CYTHON_SYSTEMS, (
+        f"the {JOB} job compiles on {systems}, not {CYTHON_SYSTEMS}")
+    runs = [step for step in _steps(job) if _pytest_args(step.get("run", "")) is not None]
+    assert runs, f"no step of the {JOB} job runs pytest"
+    full = _variable(job, runs[0], "JPLIB_SEC_FULL")
+    assert _bare(full) == ON_LINUX, (
+        f"the {JOB} job runs pytest under JPLIB_SEC_FULL {full!r}, not {ON_LINUX!r}, "
+        f"'1' on Linux")
+    test = _job(text, "test")
+    assert test is not None, f"{WORKFLOW.name} has no test job"
+    every = [step for step in _steps(test)
+             if "if" not in step and _pytest_args(step.get("run", "")) is not None]
+    assert every, "no step of the test job runs pytest on every leg"
+    for step in every:
+        left = _ignored(step["run"])
+        assert JP_SEC_MODULES in left, (
+            f"the test job's pytest leaves out {left}, and not jplib's SEC modules, "
+            f"{JP_SEC_MODULES}: from M1 they would run in every leg")
 
 
 # The guard of a sum's bits in each SEC module that holds a total to sum()'s last bit: it
