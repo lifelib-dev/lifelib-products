@@ -33,21 +33,36 @@ fails the test, :data:`BACKGROUND` moves off 1 the factors that the shipped inpu
 renewal elasticity, Endowment's dynamic surrender multiplier, which no shipped point moves
 off 1, and Annuity's; and every factor of a product is fed by its case or differs from 1
 at one of its reads.  So that a cap on one branch only fails it, the reads take each
-branch a product has: Annuity's deferral and payout, each on its own table and factor.
-:data:`PREMISES` holds the reads to those branches and factors, so that a change to a
-shipped point or Reference that would leave a cap unseen fails here.  And every S model
-registered has a case or is named in :data:`NO_CAP`, as uslib's and uklib's modules hold
-theirs, so that a model registered later must say which, and a case dropped is missed.
+branch a product has: Annuity's deferral and payout, each on its own table and factor;
+and Cancer's mortality with ``net_of_cancer`` off and on, the case with it on setting the
+switch in its ``settings``.  The cap comes first and the scaling after it (§6.7), so that
+case's bound is ``1.0 - cancer_death_share``.  :data:`PREMISES` holds the reads to those
+branches and factors, so that a change to a shipped point or Reference that would leave a
+cap unseen fails here.  And every S model registered has a case or is named in
+:data:`NO_CAP`, as uslib's and uklib's modules hold theirs, so that a model registered
+later must say which, and a case dropped is missed.
+
+Where a bound is not a literal, putting it second trades one NaN for another: a NaN
+bound is lost.  Term's decline then gives the uncapped decline for a NaN ``decline_max``,
+and LTC's dementia ledger gives the carried count for a NaN in-force, a NaN that only
+inputs the SEC model refuses can give.
 
 Floors keep S's order, as uslib's and uklib's fixes kept theirs: where a value can be
 -0.0 against 0.0, or equal its bound as an int, the order is visible.  So do the clamps
-``min(cap, max(floor, x))`` of the dynamic surrender multipliers and of Cancer's sex
-factor, whose floor, bound first, reads a NaN before the cap does, so that the cap's own
-order shows in no value; and IncomeTerm's living-needs payout, ``max(0.0, min(ln_cap,
-gross))``, whose floor loses a NaN whichever order the cap inside it takes.  Endowment's
-waived strand reads its capped rate as ``1.0 - min(r, 1.0)``, so a bound written as the
-int ``1`` would show there as the float 0.0 all the same: its bound is the float 1.0,
-and its case holds the order and the cap.
+``min(cap, max(floor, x))``: Cancer's sex factor, whose bounds are literals, and the
+dynamic surrender multipliers of WholeLife, Endowment, FXWholeLife and Annuity, whose cap
+is a Reference or a row of a table.  A NaN in the clamped value is lost at the floor,
+bound first, whichever order the cap takes.  A NaN cap stays NaN in S's order and would
+be lost with the cap second; FXWholeLife's floor, a Reference too, loses a NaN at the cap
+in S's order, which returns the cap, and would keep it with the cap second.  No order of
+the cap keeps every NaN, so S's stands, and the SEC models' ``Data`` refuses a non-finite
+input wherever a cap or a floor reads it (JPLIB-SEC-PLAN.md §4).  IncomeTerm's
+living-needs payout, ``max(0.0, min(ln_cap, gross))``, keeps S's order too: in S's order
+the cap, bound first, pays ``ln_cap`` for a NaN gross, and with the cap second the floor
+would pay 0, so the NaN is lost either way.  Endowment's waived strand reads its capped
+rate as ``1.0 - min(r, 1.0)``, so a bound written as the int ``1`` would show there as the
+float 0.0 all the same: its bound is the float 1.0, and its case holds the order and the
+cap.
 """
 import csv
 import math
@@ -88,9 +103,10 @@ _ANNUITY_MORT = ((1, "mort_rate", (0,)), (1, "mort_rate_mth", (0,)),
 
 #: Each case: the S model; what it feeds, a ``Projection`` Reference by name or
 #: ``(Data filename Reference, column)``; the value that takes the product past its bound;
-#: the reads, ``(point, cell, arguments)``, each of which the feed reaches and caps; and,
+#: the reads, ``(point, cell, arguments)``, each of which the feed reaches and caps;
 #: where the bound is not 1.0, ``capped``: a ``Projection`` Reference by name, a read
-#: ``(cell, arguments)`` of the same point, or a number.
+#: ``(cell, arguments)`` of the same point, a number, or a function of the model and the
+#: point; and ``settings``, what the case sets beside :data:`BACKGROUND`, as it does.
 CASES = [
     ("Term_JP_S", "mort_be_factor", 1e6, _TERM_MORT),
     ("Term_JP_S", "decline_base", 1e6, _TERM_DECLINE, "decline_max"),
@@ -120,6 +136,9 @@ CASES = [
      ((1, "mort_rate", (0,)), (1, "mort_rate_mth", (0,)))),
     ("Cancer_JP_S", "mort_be_factor", 1e6,
      ((1, "mort_rate", (0,)), (1, "mort_rate_mth", (0,)))),
+    ("Cancer_JP_S", "mort_be_factor", 1e6, ((1, "mort_rate", (0,)),),
+     lambda model, space: 1.0 - model.Projection.cancer_death_share,
+     {"net_of_cancer": True}),
     ("LTC_JP_S", "mort_be_factor", 1e6,
      ((1, "mort_rate", (0,)), (1, "mort_rate_mth", (0,)),
       (1, "mort_rate_care", (0,)), (1, "mort_rate_care_mth", (0,)))),
@@ -141,7 +160,8 @@ POSITIVE = "> 0"
 
 #: S model -> what its reads rely on, each ``(point, cell, arguments, value)``: the
 #: branch a read takes; where ``value`` is ``None``, a factor that a case reading it does
-#: not feed and that must differ from 1 there; or :data:`POSITIVE`.
+#: not feed and that must differ from 1 there; or :data:`POSITIVE`.  A point of ``None``
+#: reads the ``Projection`` Reference named ``cell``.
 PREMISES = {
     # The decline at month 119 is 0.15 x 21,876 / 11,688: the jump, raised to the
     # elasticity BACKGROUND sets, is off 1 there.
@@ -166,6 +186,9 @@ PREMISES = {
     "FXWholeLife_JP_S": ((4, "dyn_lapse", (), True), (4, "lapse_dyn_factor", (0,), None)),
     "LTC_JP_S": (
         (6, "dementia_rider", (), True), (6, "mort_rate_care_mth", (12,), POSITIVE)),
+    # The share netted after the cap, so that the bound of the read with
+    # ``net_of_cancer`` on is off 1.
+    "Cancer_JP_S": ((None, "cancer_death_share", None, POSITIVE),),
     "Annuity_JP_S": (
         (1, "mort_table_name", (0,), "death_cover_2018"),
         (1, "mort_table_name", (420,), "annuity_payout_2007"),
@@ -223,10 +246,10 @@ def _read(tmp_path, name, feeds=()):
     return model
 
 
-def _rates(tmp_path, name, feed, value, reads, capped=1.0):
-    """The rates ``reads`` names, on ``name`` read fresh with ``feed`` set to ``value``,
-    and the bound each is capped at, as ``capped`` gives it."""
-    model = _read(tmp_path, name, [(feed, value)])
+def _rates(tmp_path, name, feed, value, reads, capped=1.0, settings=None):
+    """The rates ``reads`` names, on ``name`` read fresh with ``settings`` set and ``feed``
+    set to ``value``, and the bound each is capped at, as ``capped`` gives it."""
+    model = _read(tmp_path, name, list((settings or {}).items()) + [(feed, value)])
     try:
         rates, bounds = [], []
         for point, cell, args in reads:
@@ -236,6 +259,8 @@ def _rates(tmp_path, name, feed, value, reads, capped=1.0):
                 bounds.append(getattr(model.Projection, capped))
             elif isinstance(capped, tuple):
                 bounds.append(getattr(space, capped[0])(*capped[1]))
+            elif callable(capped):
+                bounds.append(capped(model, space))
             else:
                 bounds.append(capped)
         return rates, bounds
@@ -243,7 +268,12 @@ def _rates(tmp_path, name, feed, value, reads, capped=1.0):
         model.close()
 
 
-CASE_IDS = [f"{case[0]}-{_feed_id(case[1])}" for case in CASES]
+def _case_id(case):
+    settings = case[5] if len(case) > 5 else {}
+    return "-".join([case[0], _feed_id(case[1]), *settings])
+
+
+CASE_IDS = [_case_id(case) for case in CASES]
 
 
 def test_every_s_model_has_a_case_or_is_named_without_a_cap():
@@ -260,7 +290,8 @@ def test_every_s_model_has_a_case_or_is_named_without_a_cap():
 def test_a_nan_that_reaches_the_cap_stays_nan(tmp_path, case):
     """With a NaN fed to the product, each rate is the float NaN, not the cap's bound."""
     name, feed, _, reads = case[:4]
-    rates, _ = _rates(tmp_path, name, feed, float("nan"), reads)
+    settings = case[5] if len(case) > 5 else None
+    rates, _ = _rates(tmp_path, name, feed, float("nan"), reads, settings=settings)
     assert [type(r) is float and math.isnan(r) for r in rates] == [True] * len(rates), (
         list(zip(reads, rates)))
 
@@ -282,7 +313,10 @@ def test_the_reads_take_each_branch_with_every_unfed_factor_off_1(tmp_path, name
     model = _read(tmp_path, name)
     try:
         for point, cell, args, value in PREMISES[name]:
-            got = getattr(projection(model, point), cell)(*args)
+            if point is None:
+                got = getattr(model.Projection, cell)
+            else:
+                got = getattr(projection(model, point), cell)(*args)
             if value is None:
                 assert got != 1.0, (point, cell, args, got)
             elif value == POSITIVE:
