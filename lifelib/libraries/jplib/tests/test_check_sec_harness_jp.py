@@ -29,21 +29,25 @@ jplib's spellings where uklib's has its own:
 And what the third copy adds, which uklib's tests, holding one copy, could not show:
 
 * a copy is known by its file's name, and a name that gives no library is refused, exit 2;
+* the copy the check holds as jplib's is this library's own ``jp_sec_support.py``, read
+  with jplib's three spellings;
 * uklib's spellings in jplib's code fail too, outside the product specs and inside them,
   since a product spec of one library is written from another's;
 * with no argument, each copy is compared and reported on its own, so that a finding in
-  one, or a copy refused, hides nothing found in the other, and an absent copy is reported
-  and not compared, while a tree with no copy is refused;
+  one, or a copy refused, hides nothing found in the other, and a copy missing where the
+  check looks for it is refused, the other compared all the same;
 * a divergence may name the copies it holds for, ``{name: {library: reason}}``, and reaches
-  no other.
+  no other, and one that names no library, or a library no copy is, is a finding.
 
 The no-argument runs read synthetic files too: the tool's ``USLIB`` and ``COPIES`` are
 pointed at ``tmp_path`` under ``monkeypatch``.  Per ``CLAUDE.md`` no test here reads
 another library's file, so unlike uklib's tests none runs the check on the repository's
 harnesses: that is CI's ``test`` job's step, which ``test_compiled_conventions_jp.py``
-holds to the workflow.  The tool is the source repository's, outside the library, so it is
-loaded by its path, under a module name of its own, and every test skips, with the reason,
-where it is absent, as from a ``lifelib.create()`` copy.
+holds to the workflow.  What a test here can hold of the repository is jplib's own part of
+it: the path and the spellings the tool gives jplib's copy.  The tool is the source
+repository's, outside the library, so it is loaded by its path, under a module name of its
+own, and every test skips, with the reason, where it is absent, as from a
+``lifelib.create()`` copy.
 """
 import importlib.util
 
@@ -687,23 +691,49 @@ def test_a_refused_copy_hides_nothing_found_in_the_other(check, capsys, tmp_path
     assert f"check_sec_harness: 1 finding in {faulted}'s copy." in out, out
 
 
-def test_an_absent_copy_is_reported_and_not_compared(check, capsys, tmp_path, monkeypatch):
-    """A copy the tree does not hold is said to be absent and is not compared, and the
-    other is, its finding failing the check; with neither copy the check is refused."""
-    _tree(check, monkeypatch, tmp_path, absent=("jplib",))
-    code, out = _run(check, capsys, [])
-    assert code == 0, out
-    absent = (tmp_path / "jp_sec_support.py").resolve()
-    assert (f"check_sec_harness: {absent} is absent, so jplib's copy is not compared"
-            in out), out
-    assert _agreeing(out) == ["uklib"], out
-    _tree(check, monkeypatch, tmp_path, [("uklib", *DROP_LIMIT)], absent=("jplib",))
-    code, out = _run(check, capsys, [])
-    assert code == 1 and "1 finding in uklib's copy" in out, out
-    (tmp_path / "uk_sec_support.py").unlink()
+def _missing(tmp_path, lib):
+    """The line that refuses ``lib``'s copy, missing from ``tmp_path``."""
+    path = (tmp_path / FILE_NAMES[lib]).resolve()
+    return (f"check_sec_harness: refused: {path}, {lib}'s copy as COPIES names it, is no "
+            f"file")
+
+
+@pytest.mark.parametrize("absent, other", [("jplib", "uklib"), ("uklib", "jplib")])
+def test_a_missing_copy_is_refused_and_the_other_compared(check, capsys, tmp_path,
+                                                          monkeypatch, absent, other):
+    """A copy missing where :data:`COPIES` puts it is refused, exit 2, and not passed over:
+    every copy exists, so a path in ``COPIES`` gone wrong, or a copy renamed, is an error
+    the step must report, since no suite fails on it.  The other copy is compared all the
+    same, its agreement or its finding reported, and with both missing both are refused."""
+    _tree(check, monkeypatch, tmp_path, absent=(absent,))
     code, out = _run(check, capsys, [])
     assert code == 2, out
-    assert out.startswith("check_sec_harness: refused: the tree holds no copy of "), out
+    assert _missing(tmp_path, absent) in out, out
+    assert _agreeing(out) == [other], out
+    _tree(check, monkeypatch, tmp_path, [(other, *DROP_LIMIT)], absent=(absent,))
+    code, out = _run(check, capsys, [])
+    assert code == 2 and f"check_sec_harness: 1 finding in {other}'s copy." in out, out
+    (tmp_path / FILE_NAMES[other]).unlink()
+    code, out = _run(check, capsys, [])
+    assert code == 2, out
+    assert _missing(tmp_path, absent) in out and _missing(tmp_path, other) in out, out
+
+
+def test_the_check_holds_jplib_s_own_copy_with_its_spellings(check):
+    """The copy the tool compares as jplib's is this library's ``tests/jp_sec_support.py``,
+    read with jplib's three spellings, and the file is there.  A path gone wrong in the
+    tool, a directory misspelt or the file renamed, would otherwise leave jplib's copy
+    uncompared, or compare another file, with every suite green; and a spelling lost
+    would read a line of jplib's code as differing from uslib's, or one spelt as uslib's
+    as agreeing.  It reads the tool and no file of another library."""
+    held = check.COPIES["jplib"]
+    own = LIB / "tests" / "jp_sec_support.py"
+    assert held.library == "jplib", held
+    assert held.path.resolve() == own.resolve(), (
+        f"the tool compares {held.path} as jplib's copy, not {own}")
+    assert own.is_file(), f"{own} is absent"
+    assert tuple(held.substitutions) == JP_SPELLINGS, held.substitutions
+    assert check.copy_of(own) == held
 
 
 # DIVERGENCES of each form, with jplib's twin_mismatches changed and uklib's as written:
@@ -725,6 +755,12 @@ LIBRARY_DIVERGENCES = {
                                                "krlib": "drops the limit"}}, 1,
                           ["DIVERGENCES['twin_mismatches'] names ['krlib'], no copy's "
                            "library: the copies are uklib, jplib"]),
+    "no library": ({"twin_mismatches": {}}, 1,
+                   ["DIVERGENCES['twin_mismatches'] names no library, so it reaches no "
+                    "copy",
+                    "differs: function twin_mismatches (uslib line 10, jplib line 10)",
+                    "check_sec_harness: 2 findings in jplib's copy.",
+                    "check_sec_harness: 1 finding in uklib's copy."]),
 }
 
 
@@ -735,7 +771,8 @@ def test_a_divergence_reaches_the_copies_it_names(check, capsys, tmp_path, monke
     allowed there and stale in uklib's; ``{name: {library: reason}}`` holds for the copies
     it names alone, so jplib's entry is allowed in jplib's comparison and reaches no other,
     and uklib's leaves jplib's difference a finding and is stale in uklib's; and a library
-    that is no copy's is a finding."""
+    that is no copy's is a finding, and so is an entry that names no library, which would
+    otherwise reach no comparison and so never be stale, jplib's difference still found."""
     entry, exit_code, said = LIBRARY_DIVERGENCES[case]
     _tree(check, monkeypatch, tmp_path, [("jplib", *DROP_LIMIT)])
     monkeypatch.setattr(check, "DIVERGENCES", entry)

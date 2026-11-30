@@ -95,15 +95,18 @@ reach it.
 name each copy needs otherwise than uslib's, or ``{name: {library: reason}}`` for the
 copies it names alone, and is then reported as allowed in each comparison it reaches, with
 its reason.  An entry whose name no longer differs in a comparison it reaches is itself an
-error there, so that the dict stays the record of what differs and why.
+error there, so that the dict stays the record of what differs and why; and so is an
+entry that names a library no copy is, or names no library at all, ``{name: {}}``, which
+would reach no comparison and so never be found stale.
 
 **Each copy is reported on its own.**  With no argument the check reads uslib's harness and
-each copy of :data:`COPIES` that the tree holds, and compares each with uslib's in turn,
-reporting it whatever the other gives, so that a finding in one copy hides none in the
-other.  A copy the tree does not hold is reported as absent and not compared: a library's
-copy lands with its harness, jplib's at its M0, after the check could read it, and from
-then on the library's own suite imports it, so that a copy deleted later fails its
-library's suite at collection.  The tree must hold one copy at least.
+each copy of :data:`COPIES`, and compares each with uslib's in turn, reporting it whatever
+the other gives, so that a finding in one copy hides none in the other.  A copy the tree
+does not hold where :data:`COPIES` puts it is refused, exit 2, and the other is compared
+all the same.  Every copy exists, jplib's from its M0 on, and a copy deleted fails its
+library's suite at collection, since the suite imports it; but a path in :data:`COPIES`
+gone wrong, or a copy renamed, fails no suite, and a check that passed it would compare
+nothing of that copy while every suite stayed green.
 
 Usage::
 
@@ -116,8 +119,8 @@ harness first, and then a copy, whose library its file name gives, ``uk_sec_supp
 uklib's and ``jp_sec_support.py`` jplib's.  It exits 0 when every copy compared agrees with
 uslib's and every file's product specs keep to the rules, 1 on any finding, and 2 when a
 comparison cannot be made: a malformed command line, a copy whose name gives no library,
-no copy in the tree, or a file that is missing, does not parse, or lacks its markers.  It
-needs the standard library alone.
+or a file that is missing, does not parse, or lacks its markers.  It needs the standard
+library alone.
 """
 import argparse
 import ast
@@ -162,7 +165,8 @@ COPIES = {
 # The deliberate differences: a top-level name, as the report gives it, whose code a copy
 # needs otherwise than uslib's (K10), to its reason, for every copy, or to {library:
 # reason} for the copies it names.  Each entry is reviewed like code, and one whose name no
-# longer differs in a comparison it reaches is an error there.
+# longer differs in a comparison it reaches is an error there, as is one that names no
+# copy's library, or no library.
 DIVERGENCES = {}
 
 DIFF_LINES = 40         # the most lines of diff shown for one name
@@ -527,7 +531,8 @@ def _label(name, statement):
 
 def _reaching(divergences, library):
     """``({name: reason}, findings)``: the entries of ``divergences`` that reach
-    ``library``'s copy, and a finding for each entry that names a library no copy is.
+    ``library``'s copy, and a finding for each entry that names a library no copy is, or
+    names no library, which no comparison would find stale.
 
     An entry's reason is a string, for every copy, or ``{library: reason}``, for the
     copies it names alone.
@@ -535,6 +540,10 @@ def _reaching(divergences, library):
     reaching, findings = {}, []
     for name, reason in divergences.items():
         if isinstance(reason, collections.abc.Mapping):
+            if not reason:
+                findings.append([f"DIVERGENCES[{name!r}] names no library, so it reaches "
+                                 f"no copy: give its reason, or {{library: reason}} for "
+                                 f"the copies it holds for, {', '.join(COPIES)}"])
             unknown = sorted(str(lib) for lib in reason if lib not in COPIES)
             if unknown:
                 findings.append([f"DIVERGENCES[{name!r}] names {unknown}, no copy's "
@@ -645,25 +654,22 @@ def main(argv):
                         help=f"uslib's harness, by default {shown(USLIB)}")
     parser.add_argument("copy", nargs="?", type=pathlib.Path,
                         help="a copy of it, named as its library names it, by default "
-                             "each copy the tree holds: "
+                             "each copy COPIES names: "
                              + ", ".join(shown(held.path) for held in COPIES.values()))
     args = parser.parse_args(argv)
     if (args.uslib is None) != (args.copy is None):
         parser.error("give both files, uslib's and a copy's, or neither")
     if args.uslib is not None:
         return report(args.uslib, args.copy)
-    present = [held for held in COPIES.values() if held.path.is_file()]
-    if not present:
-        print(f"check_sec_harness: refused: the tree holds no copy of {shown(USLIB)}: "
-              f"none of {', '.join(shown(held.path) for held in COPIES.values())}")
-        return 2
     codes = []
     for held in COPIES.values():
-        if held in present:
+        if held.path.is_file():
             codes.append(report(USLIB, held.path, held))
         else:
-            print(f"check_sec_harness: {shown(held.path)} is absent, so {held.library}'s "
-                  f"copy is not compared")
+            print(f"check_sec_harness: refused: {shown(held.path)}, {held.library}'s copy "
+                  f"as COPIES names it, is no file: each copy there is compared, so a copy "
+                  f"moved or renamed is entered there anew")
+            codes.append(2)
     return 2 if 2 in codes else max(codes)
 
 
