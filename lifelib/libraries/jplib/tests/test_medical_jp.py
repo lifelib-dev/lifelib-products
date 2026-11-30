@@ -115,13 +115,19 @@ def _sandbox(tmp_path, name):
 
     Inputs are external files resolved from ``_model.path.parent``, so a test that wants
     to change an input has to move the whole arrangement rather than edit the shipped
-    one.  Copying it into ``tmp_path`` keeps the product directory untouched.
+    one.  Copying it into ``tmp_path`` keeps the product directory untouched, and the copy
+    is refused unless it reads its inputs from there, as the swap tests' copies are.
     """
     dest = tmp_path / MODEL_DIR.name
     shutil.copytree(MODEL_DIR, dest)
     for csv in MODEL_DIR.parent.glob("*.csv"):
         shutil.copy(csv, tmp_path / csv.name)
-    return mx.read_model(dest, name=name)
+    model = mx.read_model(dest, name=name)
+    where = model.Data.input_dir().resolve()
+    if where != tmp_path.resolve():
+        model.close()
+        raise AssertionError(f"{name} reads its inputs from {where}, not the copy")
+    return model
 
 
 # ---------------------------------------------------------------------------

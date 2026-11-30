@@ -143,13 +143,19 @@ def model_copy(tmp_path, name):
     Inputs are external files resolved from ``_model.path.parent``, so a test that wants
     to swap one copies the whole product directory rather than writing into the
     repository — an orphan CSV left beside the shipped model would fail the library's
-    own "every CSV is actually read" convention test.
+    own "every CSV is actually read" convention test.  The copy is refused unless it reads
+    its inputs from *tmp_path*, as the swap tests' copies are.
     """
     dest = tmp_path / MODEL_DIR.name
     shutil.copytree(MODEL_DIR, dest)
     for csv in MODEL_DIR.parent.glob("*.csv"):
         shutil.copy(csv, tmp_path / csv.name)
-    return mx.read_model(dest, name=name)
+    model = mx.read_model(dest, name=name)
+    where = model.Data.input_dir().resolve()
+    if where != tmp_path.resolve():
+        model.close()
+        raise AssertionError(f"{name} reads its inputs from {where}, not the copy")
+    return model
 
 
 # ---------------------------------------------------------------------------
