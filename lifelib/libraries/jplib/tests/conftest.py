@@ -31,9 +31,9 @@ holds its product module's compile tests and its cases of
 ``test_compiled_conventions_jp.py``, so that the model compiles once a leg (D13).
 :func:`pytest_collection_modifyitems` deselects the compile tests outside the shard, by
 ``jp_sec_support.cython_shard``, and fails a shard that selects none under
-``JPLIB_REQUIRE_CYTHON=1``.  Unset, it deselects nothing.  Until M2 compiles
-``Term_JP_SEC``, ``toolchain`` is the one shard, and ``test_cython_toolchain_jp.py`` its
-test.
+``JPLIB_REQUIRE_CYTHON=1``.  Unset, it deselects nothing.  ``toolchain``'s test is
+``test_cython_toolchain_jp.py``, and from M2, which compiles ``Term_JP_SEC``, its
+``term_life`` shard is the first product's beside it.
 
 The ``sec_full`` marker is registered here for the same reason.  It marks the cases of an
 SEC model's full splice grid beyond the core that runs by default, which skip, with the

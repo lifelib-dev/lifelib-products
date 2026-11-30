@@ -1104,6 +1104,7 @@ SUM_COMPENSATES = sum([0.1] * 10) == 1.0
 if not SUM_COMPENSATES:
     TWIN_FLOORS["Term_JP_SEC"] = {"check_lapse_pool_resid": 1e-9,
                                   "check_pols_roll_fwd_resid": 1e-9}
+# test_term_s_floors_hold_exactly_where_sum_adds_left_to_right holds the floors' scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -1159,6 +1160,29 @@ def _before_month(s_proj, last, arg_map):
         return args if arg_map is None else arg_map(name, args)
     return mapped
 
+
+# The floors Term_JP_SEC takes where sum() adds left to right, and nowhere else.
+TERM_FLOORS_3_11 = {"check_lapse_pool_resid": 1e-9, "check_pols_roll_fwd_resid": 1e-9}
+
+
+def test_term_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Term_JP_SEC``'s two residuals exactly where ``sum()`` adds
+    floats left to right, as on Python 3.11, and nowhere else.
+
+    :data:`SUM_COMPENSATES` must be ``sum()``'s own answer on this interpreter, which
+    ``math.fsum``, rounding once, gives too.  Where it compensates, from Python 3.12, the
+    twins are ``Term_JP_S``'s bit for bit and T1 holds every cell with no floor: a floor
+    there would hide a residual parted by a loop that no longer sums as ``sum`` does, and
+    T1 would pass it on every Python.  Where it does not, the two residuals take
+    :data:`TERM_FLOORS_3_11`, no more cells and no wider floor.  T1 itself fails only where
+    the condition is inverted and on Python 3.11, which one leg of CI runs; this holds the
+    scope on every Python.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "Term_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Term_JP_SEC") == TERM_FLOORS_3_11, TWIN_FLOORS
 
 @sec_family
 def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, read_log):

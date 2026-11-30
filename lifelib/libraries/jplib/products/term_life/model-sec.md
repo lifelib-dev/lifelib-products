@@ -338,20 +338,22 @@ is refused here by `Data`, `Term_JP_S` left as it is.
 
 ## The compiled model
 
-The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC`
-does, and modelx reads and runs the same formulas as before (JPLIB-SEC-PLAN.md J2, M2).
-Compiling changed how each cell reads its inputs and spells its codes, and no number: what
-its reports computed on each committed point was frozen before the change, and they still
-compute it, to 1e-12 of each column's largest value (*Tests*, below); and every value the
-in-force model cached on the committed points and on the full splice grid, 4,346,665 of
-them, was this one's, bit for bit, when the change was made, but the premium of the term
-under way on the 73 rows where it is blank, which was NaN and is 0.0 beside a flag that
-says it is blank, and which no formula reads there. Cell by cell, at every argument a full modelx
-sweep evaluates, the compiled model computes what modelx computes, bit for bit, on the
-committed points, on the points of the splice grid, which take the branches they do not,
-at the contract's longest covers and its shortest last term, on points where the caps on
-mortality and on the decline bind, and on keys written as floats. The compile tests hold
-it so on x86-64, and to 1e-12 relative elsewhere, where no run has shown it yet.
+The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
+and modelx reads and runs the same formulas as before (JPLIB-SEC-PLAN.md J2, M2). Compiling
+changed how each cell reads its inputs and spells its codes, and no number: what its reports
+computed on each committed point was frozen before the change, and they still compute it, to
+1e-12 of each column's largest value (*Tests*, below); and every value the in-force model
+cached on the committed points and on the full splice grid, 4,346,665 of them, was this
+one's, bit for bit, when the change was made, but the premium of the term under way on the
+73 rows where it is blank, which was NaN and is 0.0 beside a flag that says it is blank, and
+which no formula reads there. So it was again when the 復活 window became a float, 4,348,005
+values on the same points, all but the window's months, 36.0 where they were 36. Cell by
+cell, at every argument a full modelx sweep evaluates, the compiled model computes what
+modelx computes, bit for bit, on the committed points, on the points of the splice grid,
+which take the branches they do not, at the contract's longest covers and its shortest last
+term, on points where the caps on mortality and on the decline bind, on keys written as
+floats and at a premium anchor past the contract's caches. The compile tests hold it so on
+x86-64, and to 1e-12 relative elsewhere, where no run has shown it yet.
 
 ### Building it
 
@@ -442,7 +444,9 @@ taught first (USLIB-SEC-PLAN.md R1 to R17) and uklib's `Term_UK_SEC` after it:
   contract's, and `spec_sec.py` sizes `mort_table_mean`'s cache from them; the anchor's
   are the premium table's, an input, which the cache need not hold. So the anchor's mean
   is `mort_table_mean_anchor()`, which reads the mortality table itself at the anchor's
-  ages, refusing an age the table lacks by name, and sums them as `mort_table_mean` does.
+  ages, refusing an age the table lacks by name, either side, and sums them as
+  `mort_table_mean` does. A compile test holds it at an anchor of 61 years from 20, one
+  past the cache's width, where a read through the cache would raise `IndexError`.
 - **Codes.** A timing or a kind, which `Term_JP_S` spells as text, is an int Reference
   named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2`, `BEF_DECLINE = 3`
   and `AFT_DECR = 4`, in the order of their instants within the month, and `DEATH = 0`,
@@ -472,6 +476,24 @@ taught first (USLIB-SEC-PLAN.md R1 to R17) and uklib's `Term_UK_SEC` after it:
   point, part by at most 1.2e-16, and the twin identity compares them there at an
   absolute floor of 1e-9; no other cell moves at 1e-9, a premium's whole yen among them,
   and the bit tests skip there, naming Python 3.11.
+- **The 復活 window, a float.** `reinstate_window` is a parameter the projection computes
+  with, where the contract's bounds, `issue_age_min` and the rest, are read by
+  `proj_len()`'s refusals alone. So it ships as 3.0, a C `double` compiled, and a window
+  that is not a whole number of years, 2.5 or −0.5, is held as set and refused in both
+  engines, the message printing it as the float it is, where an int Reference would hold
+  2.5 as 2 compiled and project every point in force two years or less on that window,
+  without a word. Its months, `reinstate_window_m()`, are 36.0, compared with counts of
+  months and never converted: the pool's loops count their bounds up to the window, the
+  vintage that expires is found by counting to it, and `proj_len()` compares the pool's
+  lags with `min(W, d)` as a float, printing it as a whole number.
+- **No Python call kept** but one. No formula outside the reporting cells calls a Python
+  builtin outside its refusals but `int`, `float`, `bool`, `abs`, `min`, `max` and `range`,
+  which Cython turns into C on C numbers, and every `int` but one is of a C integer, an
+  element of an int64 vector or an int Reference. The one is `premium_mth_pp_k`'s `int`
+  of the rounded premium, `Term_JP_S`'s rounding half up to the yen, a double: compiled,
+  a Python int converted back to a C double, exact at every finite value and raising as
+  modelx raises at an infinity, once a term, the cell being cached by the term. The
+  window's months take none (above).
 - **Zero divisors, checked.** A compiled division by a C double raises Cython's
   `ZeroDivisionError: float division`, where Python's says `float division by zero`. So
   each divisor the accepted inputs can bring to 0 is checked first, and raises Python's
@@ -615,13 +637,17 @@ point the frame refuses, each module rate refused, a key read beyond a table, ei
 side, and what the vectors cannot hold, in a cell typed `long long` or `double` as in a
 Python one.
 
-A message prints each Reference as the compiled model holds it: a rate as a float, and an
-age, a term or a window as an int. So a rate written as an int, 2, or a bound written as a
-float, 31.0, gives one message in both engines, which a test holds for each Reference a
-refusal prints. An int Reference is a C `long long` compiled, and a float set on it is
-truncated as it is set: a `reinstate_window` of 2.5 years, which modelx refuses as no
-whole number of years, runs compiled as 2, and the frame refuses the pool's 36 lags as
-short of 24 instead. So set each as a whole number.
+A message prints each Reference as the compiled model holds it: a rate and the 復活 window
+as a float, and an age or a term bound as an int. So a rate written as an int, 2, a window
+written as an int, −1, or a bound written as a float, 31.0, gives one message in both
+engines, which a test holds for each Reference a refusal prints. The window is a float, so
+that 2.5 and −0.5 are refused as set in both. Each bound, `issue_age_min`,
+`issue_age_max`, `term_y_min`, `term_y_max`, `renew_ceiling_max` and `Data`'s
+`future_horizon_mth`, is an int, a C `long long` compiled, and a float set on one is
+truncated as it is set: `issue_age_min` 20.5 runs compiled as 20, which admits an issue age
+of 20 that modelx refuses. That changes which points are refused, and never a number of a
+point both engines accept, since no formula but the refusals reads a bound. So set each
+bound as a whole number.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
@@ -634,8 +660,9 @@ short of 24 instead. So set each as a whole number.
 - A key beyond a table, by the one cell that reads it, where `Term_JP_S`'s lookup raised
   `KeyError`: `point_id 1: mort_table.csv has no rate at attained age 30`, from
   `mort_rate_at_age`, on a table that starts at 31, and the same from
-  `mort_table_mean_anchor` at an anchor's age; and a lag a point's pool does not hold,
-  below 1 or past its last, from `lapse_pool_init`.
+  `mort_table_mean_anchor` at an anchor's age the table lacks, below it or above it; and a
+  lag a point's pool does not hold, below 1 or past its last, on a point holding the
+  pool's whole width or fewer lags, from `lapse_pool_init`.
 - A power past the largest float, which Python's float power refuses with
   `OverflowError` where C's `pow` gives an infinity: expense inflation and the decline's
   elastic jump each call Python's own power where theirs is infinite from a finite base,
@@ -684,18 +711,18 @@ it:
 | export | 612 | 11.6 ms (11.2–12.0) | 12.7 ms (12.3–12.7) | 92–93 MB |
 | modelx | 126 | 305 ms (292–310) | 301 ms (294–304) | 147–149 MB |
 
-On `net_cf` the compiled model runs 12.2 times its export (11.4 to 12.6 over the three),
-and on `result_cf`, where building the DataFrame takes about two fifths of its time, 8.1
-times (7.9 to 8.2); it runs 311 times modelx on `net_cf` (309 to 324) and 195 on `result_cf` (188 to
-196). A point costs more here than in uklib's `Term_UK_SEC` on every engine, its frames
+On `net_cf` the compiled model runs 12.2 times its export (11.4 to 12.6 over the three), and
+on `result_cf`, where building the DataFrame takes about two fifths of its time, 8.1 times
+(7.9 to 8.2); it runs 311 times modelx on `net_cf` (309 to 324) and 195 on `result_cf` (188
+to 196). A point costs more here than in uklib's `Term_UK_SEC` on every engine, its frames
 running to 720 months, every one of them the count's chain, the cohort's beside it and the
-pool's sums over 36 vintages; uklib's `Term_UK_SEC`, timed the same way on its own points
-on 2026-11-23, ran 12.8 and 4.5 times its export. The release keeps a block flat: the
-compiled model's peak grew by less than 0.1 MB over its 6,012 points in every run, where
-modelx's grew by 57 MB over its 126. Reading the five files and building every `Data`
-vector and array for those points took 0.10 to 0.17 s, and asking every point for its
-frame, the runner's first pass, 0.11 to 0.12 s. Every engine, loop and run summed `net_cf`
-over a copy of the table to the same 2,194,547.498, to 1e-9 relative.
+pool's sums over 36 vintages; uklib's `Term_UK_SEC`, timed the same way on its own points on
+2026-11-23, ran 12.8 and 4.5 times its export. The release keeps a block flat: the compiled
+model's peak grew by less than 0.1 MB over its 6,012 points in every run, where modelx's
+grew by 57 MB over its 126. Reading the five files and building every `Data` vector and
+array for those points took 0.10 to 0.17 s, and asking every point for its frame, the
+runner's first pass, 0.11 to 0.12 s. Every engine, loop and run summed `net_cf` over a copy
+of the table to the same 2,194,547.498, to 1e-9 relative.
 
 Measured on 2026-11-30 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), a
 1-minute load average between 0.85 and 1.24 as the runs started; Linux, Python 3.13.18 and
@@ -711,7 +738,8 @@ golden of `tests/test_term_life_jp.py` holds here with no number copied. The kin
 timings are compared as the codes of the same names, and `Term_JP_S`'s claims total,
 `claims(t)`, with `claims(t, ALL)`. On Python 3.11, whose `sum` adds left to right, the
 two residuals that are roundings about zero, the pool's and the roll-forward's, are
-compared at an absolute floor of 1e-9 (*The compiled model*). It also holds the family's
+compared at an absolute floor of 1e-9 (*The compiled model*), and a test holds that floor
+to where `sum` adds left to right, and to those two cells. It also holds the family's
 other rules: every frame opens at `t = 0`, `pols_if` is the `BEF_DECR` count, new business
 enters once, and nothing happens before issue.
 
@@ -736,11 +764,12 @@ enters once, and nothing happens before issue.
   2.5 with every switch on scaling every flow and moving no per-policy value, bit for bit,
   and the checks closing on a million policies.
 - **Validation**: each malformed table, pool or assumption table refused by name, a
-  歳満了 expiry off the contract's menu and a premium of 0 among them, each bound of the
-  contract refusing the value just past it, and a twin once the bound moves past it, the
-  年満了 term at 15 and 37 years among them, each module rate refused outside 0 to 1, a
-  non-finite decline bound among them, and every state `Term_JP_S` reaches accepted in
-  force.
+  歳満了 expiry off the contract's menu, a premium of 0 and every int column's `2**53`
+  bound, at exactly `2**53`, among them, each bound of the contract refusing the value just
+  past it, and a twin once the bound moves past it, the 年満了 term at 15 and 37 years
+  among them, each module rate refused outside 0 to 1, a non-finite decline bound among
+  them, a 復活 window that is not a whole number of years refused, and every state
+  `Term_JP_S` reaches accepted in force.
 - **Regeneration**: the committed table and pool are what the generator makes of
   `Term_JP_S` today.
 - **History**: the premium of the term under way read and not recomputed, a repriced scale
@@ -759,9 +788,12 @@ enters once, and nothing happens before issue.
   each text column can hold decodes as `Term_JP_S` reads it, each fraction above .5 so
   that a decode that rounded would part, the sex's row of the mortality table holding S's
   rate at every age; each padded array holds NaN where no file does and nothing else, and
-  its one reader refuses a key outside it on an extract labelled otherwise than by
-  position; each `Data` vector is the int64 or float64 the `Data` docstring's table
-  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
+  its one reader refuses a key outside it at both ends on an extract labelled otherwise
+  than by position, a point holding fewer lags than the pool's width and the anchor's
+  ages either side of the table among them; each `Data` vector is the int64 or float64,
+  of the shape and from the column or file, the `Data` docstring's table states, each
+  code the value the `Projection` docstring's *Codes* states, and each parameterless
+  cell returns a Python number; `spec_sec.py`'s sizes and
   `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
   place exactly when a source is newer than its build; a label the vectors cannot hold and
   a code no cell takes are refused; and each zero divisor and each power past the largest
@@ -769,13 +801,14 @@ enters once, and nothing happens before issue.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest covers
-  and its shortest last term, where the caps bind and on keys written as floats, bit for
-  bit on x86-64; it refuses what modelx refuses, message for message, every refusal of the
-  in-force suite among them, and raises `IndexError` past its caches and past the table's
-  last row; the deepest cold call of every chain at the longest cover runs on a stack of
-  1 MiB and on the main thread; a Reference set late clears no cache; and `run_sec.py
-  --cython` prints what modelx prints. A test with no compiler holds every C4 comparison's
-  `also` to the codes each cell takes in modelx, row by row.
+  and its shortest last term, where the caps bind, on keys written as floats and at a
+  premium anchor past the contract's caches, bit for bit on x86-64; it refuses what modelx
+  refuses, message for message, every refusal of the in-force suite among them, a window
+  that is not a whole number of years too, and raises `IndexError` past its caches and past
+  the table's last row; the deepest cold call of every chain at the longest cover runs on a
+  stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
+  `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
+  comparison's `also` to the codes each cell takes in modelx, row by row.
 
 The default run covers a core of the splice grid; `JPLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is

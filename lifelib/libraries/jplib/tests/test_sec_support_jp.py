@@ -38,11 +38,13 @@ regeneration round trip, generates a table from Term's nine points.
   in force reaches are not here: a derived row at that twin's own entry month, a future row
   of a point in force, and a ``duration_of`` that misreads one.  uslib's suite, on two
   new-business points, has none of the three either.
-* Toy registry entries.  jplib registers no SEC model yet, so a test that asks the
-  registry about one asks about a toy entry, put in ``jp_registry.MODELS`` under
-  ``monkeypatch``, ``Toy_JP_SEC``, as uklib's tests did at its M0.
+* Toy registry entries.  jplib registered no SEC model when these tests were written, at
+  its M0, so a test that asks the registry about one asks about a toy entry, put in
+  ``jp_registry.MODELS`` under ``monkeypatch``, ``Toy_JP_SEC``, as uklib's tests did at
+  its M0; ``Term_JP_SEC``, registered since M1 and at stage ``"EC"`` since M2, leaves them
+  as they are, each holding the harness on a shape of its own.
   :func:`labels_refusing_non_text` reads a toy model written to a temporary folder; the
-  block-sum check reads a toy runner's ``add``, since jplib has no runner yet.  The
+  block-sum check reads a toy runner's ``add``, written before Term's runner was.  The
   benchmark test finds ``tools/`` from ``Term_JP_S``'s folder.
 * Dropped: uklib's ``test_the_also_passes_over_a_single_life_s_second_life_alone``, of
   ``_ask_every_life``, which is among uklib's product specs, the ``also`` its Term and CI

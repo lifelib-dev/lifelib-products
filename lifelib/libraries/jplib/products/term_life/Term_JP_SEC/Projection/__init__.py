@@ -423,6 +423,14 @@ them, through lower-case References: an issue age from ``issue_age_min``, 20, to
 ``Data`` holds a 歳満了 expiry to the contract's menu, 60, 65, 70 or 80, as it holds each
 code to its set (``product-spec.md``).
 
+Each bound is an int, which the compiled model holds as a C ``long long``: a float set on
+one is truncated as it is set, 20.5 to 20, which changes which points are refused, an
+issue age of 20 admitted compiled where modelx refuses it, and never a number of a point
+both engines accept, since no formula but :func:`proj_len`'s refusals reads a bound. So
+each is set as a whole number. ``reinstate_window``, which the projection computes with,
+is a float instead, 3.0, so that a window that is not a whole number of years is held as
+set and refused in both engines (:func:`proj_len`).
+
 .. rubric:: Sign convention and premium timing
 
 The notes' ``CF(t)`` is already **income positive** — they write ``+ = inflow`` — which
@@ -698,7 +706,8 @@ def proj_len():
       left, and ``decline_max`` is the cap's bound, written second, so a NaN there would be
       lost without a word, the cap reading as absent, and an infinity would cap nothing;
     * ``reinstate_window`` that is not a whole number of years, 0 or more, which no window
-      of months can hold;
+      of months can hold: a float, 3.0 as shipped, as the compiled model holds it, so that
+      2.5 is refused as set in both engines, where an int Reference would hold it as 2;
     * a point in force whose pool in ``lapse_pool_sec.csv`` does not hold exactly one lag
       for each of its last ``min(reinstate_window_m(), duration_mth_init())`` months, lags
       1 to that: the window is a Reference of this Space, which ``Data`` cannot see.
@@ -772,18 +781,18 @@ def proj_len():
         if not (decline_max >= 0.0 and decline_max <= 1.0):          # noqa: F821
             raise ValueError(f"point_id {point_id()}: decline_max must be a number from "
                              f"0 to 1, not {float(decline_max)}")    # noqa: F821
-    if not (reinstate_window >= 0 and reinstate_window % 1 == 0):    # noqa: F821
+    if not (reinstate_window >= 0.0 and reinstate_window % 1.0 == 0.0):  # noqa: F821
         raise ValueError(f"point_id {point_id()}: reinstate_window must be a whole number "
-                         f"of years, 0 or more, not {reinstate_window}")  # noqa: F821
-    lags = min(reinstate_window_m(), max(duration_mth_init(), 0))
+                         f"of years, 0 or more, not {float(reinstate_window)}")  # noqa: F821
+    lags = min(reinstate_window_m(), float(max(duration_mth_init(), 0)))
     held = data.lapse_pool_count()[idx]                              # noqa: F821
     last = data.lapse_pool_last()[idx]                               # noqa: F821
     if held != lags or last != lags:
         raise ValueError(
             f"point_id {point_id()}: lapse_pool_sec.csv holds {held} lags, its last "
             f"{last}, where a point in force {max(duration_mth_init(), 0)} months holds "
-            f"one for each of its last {lags}, min(reinstate_window_m(), duration_mth), "
-            f"lags 1 to {lags}")
+            f"one for each of its last {lags:.0f}, min(reinstate_window_m(), "
+            f"duration_mth), lags 1 to {lags:.0f}")
     return n
 
 
@@ -1083,19 +1092,25 @@ def cohort_pool_frac(t):
     writes it, compensated, so that it is ``sum``'s float; the opening pool's vintages are
     added in a plain loop first, and the frame's sum after them.  It holds no count, and is
     what :func:`cohort_frac` takes its reinstatements from.  0 before :func:`t_entry` and
-    after ``proj_len()``.
+    after ``proj_len()``.  Its loops' bounds are counted to the window, a float, as
+    :func:`pols_lapse_pool`'s are.
     """
     if t < t_entry() or duration_mth(t) > end_mth():
         return 0.0
     rho = reinstate_rate_mth()
     w = reinstate_window_m()
+    top = 0
+    while top < max(duration_mth_init(), 0) and top < w - t:
+        top = top + 1
     held = 0.0
-    lags = min(w, max(duration_mth_init(), 0))
-    for k in range(min(w - t, lags), 0, -1):
+    for k in range(top, 0, -1):
         held = held + lapse_pool_init(k) * cohort_frac_init() * (1.0 - rho) ** t
+    start = t
+    while start > t_entry() and t - start < w:
+        start = start - 1
     total = 0.0
     c = 0.0
-    for s in range(max(t_entry(), t - w), t):
+    for s in range(start, t):
         x = (cohort_frac(s) * (1.0 - mort_rate_mth(s)) * lapse_rate_mth(s)
              * (1.0 - rho) ** (t - 1 - s))
         u = total + x
@@ -1288,6 +1303,12 @@ def premium_mth_pp_k(k):
     :mod:`~.Term_JP_S`'s ``premium_mth_pp`` keyed by the term.  Every term that starts
     from the valuation date on is priced at it, the first term of a point issued then
     among them, which :func:`comm_init_pp` reads.
+
+    No Python call kept but this one: the rounding is :mod:`~.Term_JP_S`'s ``int`` of a
+    float, which compiled is a Python int converted back to a C double, the one call into
+    Python a projection cell makes outside its refusals (``model-sec.md``, *No Python call
+    kept*).  It is exact at every finite value, raises as modelx raises at an infinity, and
+    runs once a term, the cell being cached by ``k``.
     """
     return float(int(policy_fee_m()
                      + prem_rate_m_k(k) * sum_assured() / 5000000.0 + 0.5))
@@ -1522,15 +1543,17 @@ def reinstate_rate_eff():
 
 
 def reinstate_window_m():
-    """W: the 復活 window in policy **months**, ``12 reinstate_window``.
+    """W: the 復活 window in policy **months**, ``12 reinstate_window``, a float.
 
-    Three years [S1], 36 months.  It is also the number of lags a point in force carries
+    Three years [S1], 36.0 months.  It is also the number of lags a point in force carries
     in ``lapse_pool_sec.csv``, up to its months in force, which :func:`proj_len` checks.
-    ``int`` of the Reference, so that a whole number of years written as a float, 3.0,
-    counts the months a ``range`` takes; :func:`proj_len` refuses a window that is not a
-    whole number of years first.
+    The Reference is a float, 3.0, as the compiled model holds it, and :func:`proj_len`
+    refuses a window that is not a whole number of years, so this is a whole number of
+    months held as a float.  No cell converts it: each compares a count of months with it,
+    ``t - s < W``, and counts a loop's bound up to it, where ``int`` of a double would be a
+    call into Python in the compiled model (``model-sec.md``, *No Python call kept*).
     """
-    return 12 * int(reinstate_window)                                # noqa: F821
+    return 12.0 * reinstate_window                                   # noqa: F821
 
 
 def lapse_pool_init(lag):
@@ -1580,18 +1603,29 @@ def pols_lapse_pool(t):
     which has no opening pool, this is :mod:`~.Term_JP_S`'s sum itself.  Renewal declines
     never enter it.  Defined to ``t = proj_len()``, which the pool's roll-forward reads; 0
     before ``t_entry()`` and after that.
+
+    The window is a float (:func:`reinstate_window_m`), so each loop's bound is counted to
+    it rather than taken as ``int`` of it: the opening pool's up from 0 while below
+    ``W - t`` and the months in force, the frame's back from ``t`` while within ``W`` of
+    it and on the books.  Each count runs no further than its loop, and each bound is
+    the integer :mod:`~.Term_JP_S`'s ``range`` takes.
     """
     if t < t_entry() or duration_mth(t) > end_mth():
         return 0.0
     rho = reinstate_rate_mth()
     w = reinstate_window_m()
+    top = 0
+    while top < max(duration_mth_init(), 0) and top < w - t:
+        top = top + 1
     held = 0.0
-    lags = min(w, max(duration_mth_init(), 0))
-    for k in range(min(w - t, lags), 0, -1):
+    for k in range(top, 0, -1):
         held = held + lapse_pool_init(k) * pols_if_init() * (1.0 - rho) ** t
+    start = t
+    while start > t_entry() and t - start < w:
+        start = start - 1
     total = 0.0
     c = 0.0
-    for s in range(max(t_entry(), t - w), t):
+    for s in range(start, t):
         x = pols_lapse(s) * (1.0 - rho) ** (t - 1 - s)
         u = total + x
         if abs(total) >= abs(x):
@@ -1633,15 +1667,22 @@ def pols_lapse_expire(t):
     that month is on the books, from :func:`t_entry`; where it is before the valuation
     date, the opening pool's vintage ``k = W - t``, ``lapse_pool_init(k) pols_if_init()
     (1 - rho_m)^(t + 1)``, the same lives carried on from the valuation instant; and zero
-    where the vintage would predate issue.
+    where the vintage would predate issue.  The window is a float
+    (:func:`reinstate_window_m`): which of the three it is is a comparison with it, and the
+    month ``t - W`` or the lag ``W - t`` is counted to it, as :func:`pols_lapse_pool`
+    counts its bounds, where ``int`` of it would be a call into Python compiled.
     """
     w = reinstate_window_m()
-    s = t - w
     rho = reinstate_rate_mth()
-    if s >= t_entry():
+    if t - t_entry() >= w:
+        s = t
+        while t - s < w:
+            s = s - 1
         return pols_lapse(s) * (1.0 - rho) ** w
-    k = w - t
-    if 1 <= k <= min(w, max(duration_mth_init(), 0)):
+    if 0 <= t < w and w - t <= max(duration_mth_init(), 0):
+        k = 0
+        while k < w - t:
+            k = k + 1
         return lapse_pool_init(k) * pols_if_init() * (1.0 - rho) ** (t + 1)
     return 0.0
 
@@ -2176,7 +2217,7 @@ wop_rec_rate = 0.0
 
 reinstate_rate = 0.1
 
-reinstate_window = 3
+reinstate_window = 3.0
 
 roll_fwd_tol = 1e-12
 
