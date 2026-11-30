@@ -167,11 +167,14 @@ jobs:
       # of 3.11: the guarded ones skip at the guard, naming 3.11; IP's cohort sums on the
       # full grid skip too, as everywhere UKLIB_SEC_FULL is unset; the rest pass. They need
       # neither modelx-cython nor docutils, which this job does not install, and take about
-      # two minutes. test_compiled_conventions_uk.py holds the step to -q, -rs and the node
-      # ids of the tests that reach the guard, so that one guarded later fails until it is
-      # added here, and pins what each asserts before its guard. On a pull request it runs
-      # whether `changes` selects uklib or not, since that test holds its condition to the
-      # leg alone.
+      # two minutes. test_compiled_conventions_uk.py holds the step to -q, -rs and its node
+      # ids under uklib's tests to the uklib tests that reach the guard, so that one guarded
+      # later fails until it is added here, and pins what each asserts before its guard;
+      # test_compiled_conventions_jp.py holds those under jplib's tests to jplib's, which
+      # join the step with the first jplib SEC module to guard a sum's bits
+      # (JPLIB-SEC-PLAN.md J7), and every node id to one of the two suites. On a pull
+      # request it runs whether `changes` selects uklib or not, since that test holds its
+      # condition to the leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
