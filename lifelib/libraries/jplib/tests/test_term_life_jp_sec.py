@@ -35,8 +35,9 @@ the rest of the plan's tests (its §5) and the product's own facts:
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
   negative month, none on the books reads a month before them, and none reads beyond
   ``t + 1``; on the committed points no recursion runs backward over the frame; the policy
-  clock is a closed form; and each chain, called cold, runs one cell a month back to
-  ``t_entry()``, at the longest cover of each term shape.
+  clock is a closed form; each chain, called cold, runs one cell a month back to
+  ``t_entry()``, at the longest cover of each term shape; and no cell a chain recurses
+  through formats a refusal.
 * T4, the count algebra: the count rolls forward through new business, decrements and
   reinstatements, ``result_pols`` is S's report with the new business beside it,
   multiplying ``policy_count`` by 2.5 with every switch that ships off switched on
@@ -1158,6 +1159,151 @@ def test_every_chain_runs_one_cell_a_month_from_a_cold_start(tmp_path):
                                  f"allowed")
             finally:
                 fresh.close()
+    assert not found, found
+
+
+# The builtins that make text of what they are given, and the methods that make text of
+# what they are called on, or join or format it (_text_faults), as uklib's have them
+# (UKLIB-SEC-PLAN.md, M10).
+TEXT_CALLS = frozenset({"str", "repr", "ascii", "format", "chr", "hex", "oct", "bin"})
+TEXT_METHODS = frozenset({"format", "format_map", "join", "hex", "__str__", "__repr__",
+                          "__format__", "__mod__", "__add__"})
+
+
+def _is_text(node):
+    """Whether ``node`` is text by its form: a string constant, an f-string, a call of
+    :data:`TEXT_CALLS` or :data:`TEXT_METHODS`, or a ``+`` or ``%`` with text either side."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, str)
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.Call):
+        func = node.func
+        return ((isinstance(func, ast.Name) and func.id in TEXT_CALLS)
+                or (isinstance(func, ast.Attribute) and func.attr in TEXT_METHODS))
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        return _is_text(node.left) or _is_text(node.right)
+    return False
+
+
+def _text_faults(cells):
+    """Each place ``cells``' formula formats text, or raises other than a constant, as
+    ``(line, what)``.
+
+    Every ``raise`` must call one exception on one string constant, ``raise
+    ValueError("invalid timing")``, nothing else: a message built anywhere, at the raise
+    or into a local before it, is code in the cell's frame.  And nothing else in the
+    formula may format text, the docstring and those constants apart: no f-string, no call
+    of :data:`TEXT_CALLS` or :data:`TEXT_METHODS` and no name of the first, and no ``+``
+    or ``%`` with text either side (:func:`_is_text`).  A ``%`` or ``+`` on numbers,
+    ``duration_mth(t) % 12``, formats none.  uklib's form also refuses every other string
+    constant.  At stage E this model's timings and kinds are strings, ``"BEF_NB"`` and
+    ``"DEATH"``, which its chain cells compare, so that half waits for the C step, which
+    makes them int codes.
+    """
+    func = ast.parse(cells.formula.source).body[0]
+    raised, faults = set(), []
+    for node in ast.walk(func):
+        if isinstance(node, ast.Raise):
+            exc = node.exc
+            if (isinstance(exc, ast.Call) and not exc.keywords and len(exc.args) == 1
+                    and isinstance(exc.args[0], ast.Constant)
+                    and isinstance(exc.args[0].value, str)):
+                raised.add(exc.args[0])
+            else:
+                faults.append((node.lineno, "raises other than one string constant"))
+    for node in ast.walk(func):
+        if node in raised:
+            continue
+        if isinstance(node, ast.JoinedStr):
+            faults.append((node.lineno, "an f-string"))
+        elif isinstance(node, ast.Name) and node.id in TEXT_CALLS:
+            faults.append((node.lineno, f"{node.id}, which makes text"))
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in TEXT_METHODS):
+            faults.append((node.lineno, f".{node.func.attr}(), which makes text"))
+        elif (isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod))
+                and (_is_text(node.left) or _is_text(node.right))):
+            faults.append((node.lineno, "a + or % on text"))
+    return sorted(set(faults))
+
+
+def _deepest_stack(proj, cell, args):
+    """The cells on modelx's stack where ``cell(*args)`` on ``proj`` runs deepest, from the
+    call down, each by name."""
+    mx.start_stacktrace(maxlen=None)
+    try:
+        proj.cells[cell](*args)
+        trace = mx.get_stacktrace(summarize=False)
+    finally:
+        mx.stop_stacktrace()
+    stack, deepest = [], []
+    for event, *rest in trace:
+        if event == "ENTER":
+            text = next(x for x in rest if isinstance(x, str))
+            stack.append(re.search(r"\.(\w+)\(", text).group(1))
+            if len(stack) > len(deepest):
+                deepest = list(stack)
+        else:
+            stack.pop()
+    return deepest
+
+
+# The cells the three chains recurse through, one a chain: the count, the cohort's share
+# and the waived share.  Each must be among those the test below checks.
+CHAIN_CELLS = frozenset({"pols_if_at", "cohort_frac", "wop_waived_frac"})
+
+
+# modelx warns as its stack trace starts and stops, which is all the test does with it.
+@pytest.mark.filterwarnings("ignore:call stack trace:UserWarning")
+def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path):
+    """No cell a cold call's deepest path holds more than once formats a refusal
+    (JPLIB-SEC-PLAN.md §0, after UKLIB-SEC-PLAN.md's M10).
+
+    A compiled cell's C frame holds the code that formats each of its messages, whether a
+    run reaches it or not, and a chain holds a frame of each cell it recurses through at
+    each level.  On CI's Ubuntu runner, a refusal formatted inside ``Term_UK_SEC``'s
+    recursive waiver cell had its cold call at the longest cover need 512 KiB to 1 MiB of C
+    stack, and 256 to 384 once the cell held none (UKLIB-SEC-PLAN.md K12).  So every
+    refusal of this model whose message is formatted sits in a cell no chain recurses
+    through: ``proj_len()``, which every report reads first, and ``mort_rate_at_age``,
+    which names an age outside the table, each held once at a chain's foot.  On a model
+    just read, at the longest cover of each term shape, issued now (:func:`_longest_rows`),
+    each of :data:`CHAIN_HEADS` is called cold in the last month, under modelx's stack
+    trace, with :data:`SWITCHED_ON` set, and the cells on the stack at its deepest point
+    are counted.  A cell held there twice or more is one a chain recurses through; none of
+    them may raise other than one exception on one string constant, nor format text
+    anywhere in its formula (:func:`_text_faults`): the frame holds a message's code
+    whether or not its branch runs.  :data:`CHAIN_CELLS` must be among the cells checked,
+    or the test would check less than it says.
+    """
+    rows, pool, frames = _longest_rows()
+    folder = _sec_inputs(tmp_path, rows, pool)
+    found, checked = [], set()
+    for label, months, entry in frames:
+        if entry != 0:
+            continue
+        for cell, timing in CHAIN_HEADS:
+            fresh = mx.read_model(folder, name=_name("deepest"))
+            try:
+                for ref, value in SWITCHED_ON.items():
+                    setattr(fresh.Projection, ref, value)
+                p = _point(fresh, label)
+                last = months - 1
+                args = (last,) if timing is None else (last, _code(p, timing))
+                stack = _deepest_stack(p, cell, args)
+                assert len(stack) > last, (label, cell, len(stack))
+                held = {name for name in stack if stack.count(name) > 1}
+                checked |= held
+                for name in sorted(held):
+                    faults = _text_faults(p.cells[name])
+                    if faults:
+                        found.append(f"point {label}: {cell}{args}: {name}, held "
+                                     f"{stack.count(name)} times on the deepest path, "
+                                     f"formats text: {faults}")
+            finally:
+                fresh.close()
+    assert CHAIN_CELLS <= checked, sorted(checked)
     assert not found, found
 
 

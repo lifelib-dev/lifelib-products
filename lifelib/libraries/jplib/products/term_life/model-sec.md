@@ -342,8 +342,10 @@ new business enters once, and nothing happens before issue.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
-  before the books open or beyond `t + 1`, the policy clock is a closed form, and each
-  chain, called cold, runs one cell a month at the longest cover of each term shape.
+  before the books open or beyond `t + 1`, the policy clock is a closed form, each chain,
+  called cold, runs one cell a month at the longest cover of each term shape, and no cell a
+  chain recurses through formats a refusal, whose code a compiled frame would hold at
+  every level of the chain.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count scaled by
   2.5 with every switch on scaling every flow and moving no per-policy value, bit for bit,
   and the checks closing on a million policies.
