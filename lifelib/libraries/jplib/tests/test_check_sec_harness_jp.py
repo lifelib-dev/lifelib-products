@@ -635,9 +635,14 @@ DROP_LIMIT = ("return [s_proj, sec_proj, limit, MODELS]",
 
 
 def _agreeing(out):
-    """The copies the report says agree with uslib's, by library, in the order reported."""
+    """The copies the report says agree with uslib's, by library, in the order reported.
+
+    A report names a file outside the repository by its path as the platform writes it, so
+    the file's name follows a slash or, on Windows, a backslash.
+    """
     return [lib for line in out.splitlines() if "agree outside their product specs" in line
-            for lib, name in FILE_NAMES.items() if f"/{name} agree" in line]
+            for lib, name in FILE_NAMES.items()
+            if f"/{name} agree" in line or f"\\{name} agree" in line]
 
 
 def test_with_no_argument_each_copy_the_tree_holds_is_compared(check, capsys, tmp_path,
