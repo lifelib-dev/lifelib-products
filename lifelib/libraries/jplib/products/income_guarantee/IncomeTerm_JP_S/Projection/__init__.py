@@ -563,8 +563,8 @@ def mort_rate(t):
     """
     if t < 0 or t > term_m() - 1:
         return 0.0
-    return min(1.0, mort_be_factor * class_factor()                  # noqa: F821
-               * mort_rate_base(t) * sel_lapse_factor(t))
+    return min(mort_be_factor * class_factor()                       # noqa: F821
+               * mort_rate_base(t) * sel_lapse_factor(t), 1.0)
 
 
 def mort_rate_mth(t):

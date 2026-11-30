@@ -672,7 +672,7 @@ def mort_rate(t):
     of deaths, so that the cancer mortality inside the table's own rates is not carried
     twice once the diagnosed excess hazard is added.
     """
-    q = min(1.0, mort_be_factor * mort_rate_at_age(age(t) + mort_age_offset))   # noqa: F821
+    q = min(mort_be_factor * mort_rate_at_age(age(t) + mort_age_offset), 1.0)   # noqa: F821
     if net_of_cancer:                                                # noqa: F821
         q = q * (1.0 - cancer_death_share)                           # noqa: F821
     return q

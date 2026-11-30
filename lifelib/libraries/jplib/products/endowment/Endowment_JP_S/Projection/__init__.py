@@ -716,7 +716,7 @@ def mort_rate(t):
     runs on **both** states: a waived policy is still insured.  This is the annual rate the
     table is stated on; :func:`mort_rate_mth` is the decrement applied to the month.
     """
-    return min(1.0, mort_rate_at_age(sex(), age(t)) * mort_be_factor())
+    return min(mort_rate_at_age(sex(), age(t)) * mort_be_factor(), 1.0)
 
 
 def mort_rate_mth(t):
@@ -740,7 +740,7 @@ def mort_rate_ph(t):
     """
     if not waiver() or t >= prem_period_months():
         return 0.0
-    return min(1.0, mort_rate_at_age(ph_sex(), age_ph(t)) * wv_load())
+    return min(mort_rate_at_age(ph_sex(), age_ph(t)) * wv_load(), 1.0)
 
 
 def mort_rate_ph_mth(t):
@@ -807,7 +807,7 @@ def lapse_rate(t):
     """
     if t >= proj_len() - 1:
         return 0.0
-    return min(1.0, lapse_rate_base(t) * dyn_lapse_factor(t))
+    return min(lapse_rate_base(t) * dyn_lapse_factor(t), 1.0)
 
 
 def lapse_rate_mth(t):
@@ -834,7 +834,7 @@ def default_rate(t):
         return 0.0
     tbl = data.lapse_table()                                         # noqa: F821
     rate = float(tbl.loc[min(policy_year(t), int(tbl.index.max())), "default_rate"])
-    return min(1.0, rate * apl_default_mult())
+    return min(rate * apl_default_mult(), 1.0)
 
 
 # --- the staged benefit schedule
@@ -1328,7 +1328,7 @@ def pols_wv_at(t, timing):
         if t < 0 or t >= proj_len() - 1:
             return 0.0
         return pols_wv_at(t, "BEF_LAPSE") * (
-            1.0 - min(1.0, wv_lapse_mult() * lapse_rate_mth(t)))
+            1.0 - min(wv_lapse_mult() * lapse_rate_mth(t), 1.0))
     raise ValueError("invalid timing: " + str(timing))
 
 

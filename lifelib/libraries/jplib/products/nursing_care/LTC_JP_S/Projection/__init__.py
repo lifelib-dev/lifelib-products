@@ -616,7 +616,7 @@ def mort_rate(t):
     and nothing more **[std]** — and is identical to the third-sector chassis's, because
     it is the same table read for the same reason.
     """
-    return min(1.0, mort_be_factor * mort_rate_base(t))                    # noqa: F821
+    return min(mort_be_factor * mort_rate_base(t), 1.0)                    # noqa: F821
 
 
 def mort_rate_mth(t):
@@ -644,7 +644,7 @@ def mort_rate_care(t):
     claims on the anchor cell by about 31%.  That coupling is the least obvious property
     of this model.
     """
-    return min(1.0, care_mort_mult * mort_rate(t))                   # noqa: F821
+    return min(care_mort_mult * mort_rate(t), 1.0)                   # noqa: F821
 
 
 def mort_rate_care_mth(t):
@@ -1125,7 +1125,7 @@ def care_dem(t):
     prev_t = t - 1
     carried = ((care_dem(prev_t) + pols_entry_dem(prev_t))
                * (1.0 - mort_rate_care_mth(prev_t)))
-    return min(pols_if(t), carried)
+    return min(carried, pols_if(t))
 
 
 def pols_entry_dem(t):

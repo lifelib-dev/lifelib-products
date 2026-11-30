@@ -681,7 +681,7 @@ def mort_rate(t):
     annual rate the tables are stated on and the notes quote; :func:`mort_rate_mth` is the
     decrement applied to the month.
     """
-    return min(1.0, mort_be_factor(t) * mort_rate_base(t))
+    return min(mort_be_factor(t) * mort_rate_base(t), 1.0)
 
 
 def mort_rate_mth(t):
@@ -752,7 +752,7 @@ def lapse_rate(t):
             return 1.0
         if apl_engaged(d):
             return 0.0
-    return min(1.0, lapse_rate_base(t) * lapse_dyn_factor(t))
+    return min(lapse_rate_base(t) * lapse_dyn_factor(t), 1.0)
 
 
 def lapse_rate_mth(t):

@@ -695,7 +695,7 @@ def mort_rate(t):
     """
     if age(t) >= omega_age():
         return 1.0
-    return min(1.0, mort_rate_base(t) * mort_be_factor())
+    return min(mort_rate_base(t) * mort_be_factor(), 1.0)
 
 
 def mort_rate_mth(t):
@@ -788,7 +788,7 @@ def lapse_rate(t):
     that does not — and keeping them apart is the same ruling this library makes for the
     renewal decline in ``Term_JP_S``.
     """
-    return min(1.0, lapse_rate_base(t) * lapse_dyn_factor(t))
+    return min(lapse_rate_base(t) * lapse_dyn_factor(t), 1.0)
 
 
 def lapse_rate_mth(t):
@@ -824,7 +824,7 @@ def lapse_spike_rate(t):
     """
     if prem_term() <= 0 or is_paid_up(t) or t != prem_period_months():
         return 0.0
-    return min(1.0, lapse_spike())
+    return min(lapse_spike(), 1.0)
 
 
 def disc_factor():

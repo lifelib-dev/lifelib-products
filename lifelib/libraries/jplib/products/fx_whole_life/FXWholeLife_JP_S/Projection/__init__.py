@@ -692,7 +692,7 @@ def mort_rate(t):
     published table's death rate already includes it, so adding a second decrement
     would double-count the benefit.
     """
-    return min(1.0, coi_rate(t) * mort_be_factor())
+    return min(coi_rate(t) * mort_be_factor(), 1.0)
 
 
 def mort_rate_mth(t):
@@ -740,7 +740,7 @@ def lapse_rate(t):
     The table rate times the dynamic multiplier.  A surrender pays :func:`cv_pp`, never
     :func:`av_pp`.
     """
-    return min(1.0, lapse_rate_base(t) * lapse_dyn_factor(t))
+    return min(lapse_rate_base(t) * lapse_dyn_factor(t), 1.0)
 
 
 def lapse_rate_mth(t):

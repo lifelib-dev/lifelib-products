@@ -623,7 +623,7 @@ def mort_rate(t):
     of mortality on a health product overstates it — a conservative error in the
     reserving direction, and a material one over a projection this long.
     """
-    return min(1.0, mort_be_factor * mort_rate_base(t))                    # noqa: F821
+    return min(mort_be_factor * mort_rate_base(t), 1.0)                    # noqa: F821
 
 
 def mort_rate_mth(t):
