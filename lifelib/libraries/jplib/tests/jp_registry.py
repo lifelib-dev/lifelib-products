@@ -130,6 +130,8 @@ MODELS = {
                                      "reporting": ("sex", "term_type", "premium_mode",
                                                    "contract_boundary")}),
     "IncomeTerm_JP_S": ("products/income_guarantee/IncomeTerm_JP_S", MONTHLY | MAN),
+    "IncomeTerm_JP_SEC": ("products/income_guarantee/IncomeTerm_JP_SEC",
+                          MONTHLY | MAN | {"twin": "IncomeTerm_JP_S", "stage": "E"}),
     # Savings
     "WholeLife_JP_S": ("products/whole_life/WholeLife_JP_S", MONTHLY | MAN),
     "Endowment_JP_S": ("products/endowment/Endowment_JP_S", MONTHLY | MAN),
@@ -173,6 +175,9 @@ INPUT_FILES = {
     "IncomeTerm_JP_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "rate_class_table.csv"},
+    "IncomeTerm_JP_SEC": {
+        "annuities_guar_sec.csv", "lapse_table.csv", "model_point_table_sec.csv",
+        "mort_table.csv", "rate_class_table.csv", "reinst_pipeline_sec.csv"},
     "LTC_JP_S": {
         "grade_share_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv", "prevalence_table.csv"},

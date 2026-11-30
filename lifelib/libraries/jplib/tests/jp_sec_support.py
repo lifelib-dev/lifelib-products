@@ -1293,6 +1293,147 @@ def _term_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _income_in_cover(s, d):
+    """``IncomeTerm_JP_S``'s policies in cover entering month ``d``, before that month's
+    reinstatements: its end-of-month count of month ``d - 1``, ``pols_if_at(d - 1,
+    "AFT_DECR")``, 0 from the expiry date on, where the survivors of the last month of cover
+    have left with nothing.
+
+    S's ``pols_if(d)`` adds month ``d``'s reinstatements to it, which return at the start of
+    month ``d`` out of the lapses of month ``d - reinst_lag_m``: the restated row's month 0's
+    event, which its pipeline holds (:func:`_income_pipeline`).
+    """
+    return s.pols_if_at(d - 1, "AFT_DECR")
+
+
+def _income_expiry_streams(s, d):
+    """``IncomeTerm_JP_S``'s streams in payment entering month ``d`` that end at the expiry
+    date: the claims of policy months ``0 .. min(d - 1, N - G)``, each of whose streams
+    makes its last instalment at policy month ``N - 1``, summed in S's order.
+
+    0 at issue, ``d = 0``, from the expiry date on, ``d >= N``, where each has made its last
+    instalment, and where the guarantee outlasts the term, ``N < G``, where no claim's
+    stream ends at expiry.
+    """
+    n, g = s.term_m(), s.guar_m()
+    if d <= 0 or d >= n:
+        return 0.0
+    return float(sum(s.annuities_open(m) for m in range(0, min(d - 1, n - g) + 1)))
+
+
+def _income_cohort_share(s, d):
+    """The share of ``IncomeTerm_JP_S``'s issued cohort in cover entering month ``d``,
+    before that month's reinstatements: :func:`_income_in_cover` over its count at issue,
+    ``pols_if_init()``, and 1 at issue, ``d = 0``, the whole cohort."""
+    if d <= 0:
+        return 1.0
+    return _income_in_cover(s, d) / s.pols_if_init()
+
+
+# IncomeTerm_JP_SEC's opening state (D6; JPLIB-SEC-PLAN.md §6.2): what IncomeTerm_JP_S
+# carries into month d, before any month-d event, month d's reinstatements among them, each
+# read as S's own formulas read it.  The streams of the claims before month d that end at
+# the expiry date, history (_income_expiry_streams); the share of the policies in force
+# whose premium is waived, S's wop_waived_frac(d); and the share of the issued cohort in
+# cover, S's end-of-month count of month d - 1 over its count at issue
+# (_income_cohort_share), which the selective-lapse loading reads.  At a twin's
+# source_mth, 0, these are what S assumes at issue: no stream, nothing waived, the whole
+# cohort.  The derived rows take the count in cover before month d's reinstatements too,
+# where the harness's default, S's pols_if(d), holds them (_income_in_cover).  The streams
+# that run past expiry and the 復活 pipeline go in companions, built by _income_streams
+# and _income_pipeline.
+_INCOME_TWIN_STATE = {
+    "annuities_expiry_init": _income_expiry_streams,
+    "wop_waived_frac_init": lambda s, d: s.wop_waived_frac(d),
+    "cohort_frac_init": _income_cohort_share,
+}
+_INCOME_STATE = {"policy_count": _income_in_cover, **_INCOME_TWIN_STATE}
+
+_INCOME_STREAMS = ("point_id", "j", "annuities_guar_init")
+_INCOME_PIPELINE = ("point_id", "lag", "reinst_pipeline_init")
+
+
+def _income_rows(s_model, table):
+    """Each in-force row of ``table`` with the ``IncomeTerm_JP_S`` point it was read from
+    and its S month: ``(row, s_proj, d)``, in the table's order.  The future rows and the
+    new-business twins are not in force.  It reads only the S cells its caller asks, and
+    releases nothing: the caller owns the S model."""
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        yield row, s_model.Projection[point_of[row["source_policy_id"]]], int(
+            row["source_mth"])
+
+
+def _income_streams(s_model, table):
+    """``annuities_guar_sec.csv``: each in-force row's streams in payment past expiry.
+
+    For each row of the table in force, in the table's order: one row for each ``j`` from
+    ``max(1, G - N, d - N + 1)`` to ``min(G - 1, d - 1 - N + G)``, ``d`` the row's
+    ``source_mth``, ``N`` S's ``term_m()`` and ``G`` its ``guar_m()``: the streams of the
+    claims at policy month ``N - G + j``, on or after issue and before month ``d``, whose
+    last instalment, at policy month ``N + j - 1``, falls at ``d`` or later, so that each is
+    still paying at the valuation instant.  ``annuities_guar_init`` is S's
+    ``annuities_open(N - G + j)``, the streams that claim opened, counted as S counts its
+    policies, never decremented.  A stream that ended before ``d`` is not carried, and the
+    streams that end at the expiry date itself are a column of the table
+    (``_income_expiry_streams``).  ``point_id`` is the only key to a point.
+    """
+    rows = []
+    for row, s, d in _income_rows(s_model, table):
+        n, g = s.term_m(), s.guar_m()
+        for j in range(max(1, g - n, d - n + 1), min(g - 1, d - 1 - n + g) + 1):
+            rows.append({"point_id": row["point_id"], "j": j,
+                         "annuities_guar_init": s.annuities_open(n - g + j)})
+    return pd.DataFrame(rows, columns=list(_INCOME_STREAMS))
+
+
+def _income_pipeline(s_model, table):
+    """``reinst_pipeline_sec.csv``: each in-force reinstatement row's 復活 pipeline.
+
+    For each row of the table in force with the module on, in the table's order: one row
+    for each of its last ``min(L, duration_mth)`` policy months, ``L`` S's
+    ``reinst_lag_m``.  ``lag`` ``k`` is S's month ``d - k``, ``d`` the row's ``source_mth``,
+    and ``reinst_pipeline_init`` that month's lapses, S's ``pols_lapse(d - k)``, per policy
+    in force at the valuation instant, :func:`_income_in_cover`: S returns ``reinst_rate``
+    of them at the start of month ``d - k + L``, the SEC row's ``t = L - k``, and nothing
+    decrements them before, so the lapses themselves are the state, measured at the instant
+    and at no rate.  Where S holds no policy in cover entering ``d``, there is no policy to
+    carry them, and each lag is 0.  A point without the module, the future rows and the
+    new-business twins hold none.  ``point_id`` is the only key to a point.
+    """
+    rows = []
+    for row, s, d in _income_rows(s_model, table):
+        if not bool(row["reinstatement"]):
+            continue
+        count = _income_in_cover(s, d)
+        for k in range(1, min(int(s.reinst_lag_m), int(row["duration_mth"])) + 1):
+            lapses = s.pols_lapse(d - k)
+            rows.append({"point_id": row["point_id"], "lag": k,
+                         "reinst_pipeline_init": lapses / count if count > 0 else 0.0})
+    return pd.DataFrame(rows, columns=list(_INCOME_PIPELINE))
+
+
+# IncomeTerm_JP_SEC's cells of a code: the count's four timings and the claims' four kinds.
+# No formula reads the count at BEF_NB but the count itself, nor at AFT_DECR in the last
+# month of cover or outside it; the reports reach every kind, and net_cf the total, which S
+# spells claims(t), its kind None.
+_INCOME_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                 "claims": ("ANNUITY", "COMMUTATION", "LIVING_NEEDS", "LAPSE")}
+
+
+def _income_c4_also(proj):
+    """What C4 compares of an ``IncomeTerm_JP_SEC`` point beyond its full sweep: every cell
+    of :data:`_INCOME_CODED` at every code it takes, in every month
+    ``t = 0 .. proj_len()``, the count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _INCOME_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
     # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
@@ -1351,6 +1492,53 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"lapse_pool_sec.csv": _term_pool},
         twin_arg_map=_term_claims_total,
         c4_also=_term_c4_also,
+    ),
+    # IncomeTerm's state is three columns (_INCOME_TWIN_STATE above), the count in cover
+    # before month d's reinstatements, and two companions, measured at the valuation
+    # instant (JPLIB-SEC-PLAN.md §6.2): the streams in payment that the guarantee carries
+    # past expiry, annuities_guar_sec.csv, keyed (point_id, j), j the months past expiry
+    # the stream's last instalment falls, built by _income_streams on every point in force
+    # that holds one; and the 復活 pipeline, reinst_pipeline_sec.csv, keyed (point_id, lag),
+    # the lapses of each of the last reinst_lag_m months per policy in force, built by
+    # _income_pipeline on the reinstatement points alone, since S tracks none elsewhere.
+    # pols_if_init becomes policy_count (the default), and every S point is new business,
+    # so duration_of is the default too.  The derived rows are the anchor cell mid-term,
+    # 130, its streams one column; at N - G + 2, 398, the first stream past expiry; in its
+    # last covered month, 419, 22 of them; at the expiry date, 420, no policy in cover and
+    # the companion at its widest, 23; and in the last month of its frame, 442, one row;
+    # the reinstatement point, whose guarantee is its term, at 7, its pipeline full and six
+    # streams past expiry, and past expiry, 61; the waiver point mid-year, 64, a share
+    # waived; point 6 at its N - G + 2, 302, a half-yearly payer with the five-year
+    # guarantee; the living-needs point in its final year, 228, the bar; and the
+    # commutation point at 100, whose S opens no stream.  The future row is the waiver
+    # point issued 13 months after the valuation date: more than a year on and off a
+    # valuation anniversary, so that the months before issue read policy years -1 and 0,
+    # where a missing guard would show.  T2's splice grid is built from this spec in a
+    # temporary table, not committed.
+    #
+    # T1 holds on IncomeTerm at any count: S charges acquisition and the initial commission
+    # on the count at t = 0, which on a point issued then is the count issued, as SEC
+    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_income_guarantee_jp_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # S's claim-month cells keep their names and keys: pay_count(m), pay_end(m) and
+    # annuity_certain_factor(n) are keyed by a policy month and a count of instalments, and
+    # check_pay_count_resid takes the policy month m where S's takes it as t, so that T2,
+    # which moves a parameter named t onto the valuation clock, reads the same claim.  C4's
+    # also, _income_c4_also, asks the count at every timing and the claims at every kind.
+    "IncomeTerm_JP_SEC": SecSpec(
+        twin="IncomeTerm_JP_S",
+        derived=((1, 130), (1, 398), (1, 419), (1, 420), (1, 442), (8, 7), (8, 61),
+                 (7, 64), (6, 302), (5, 228), (4, 100)),
+        future=((7, 13),),
+        state=_INCOME_STATE,
+        twin_state=_INCOME_TWIN_STATE,
+        exempt=frozenset({"result_pols"}),
+        companions={"annuities_guar_sec.csv": _income_streams,
+                    "reinst_pipeline_sec.csv": _income_pipeline},
+        c4_also=_income_c4_also,
     ),
 }
 

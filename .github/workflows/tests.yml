@@ -522,7 +522,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [term_life]
+        module: [term_life, income_guarantee]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

@@ -110,7 +110,7 @@ runs in force, and compiles.
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
 | [term life (定期保険)](products/term_life/index.md) | `Term_JP_S`, `Term_JP_SEC` | monthly | 平準定期保険, 無配当, 無解約返戻金型: one decrement carrying both 死亡保険金 and 高度障害保険金 at the same sum assured, and **年満了 更新型** (*nen-manryō kōshin-gata*, a fixed-year term that auto-renews) — the term renews at attained-age rates to a ceiling of 80, which is what makes the liability longer than the term |
-| [survivor income term (収入保障保険)](products/income_guarantee/index.md) | `IncomeTerm_JP_S` | monthly | A **death** benefit paid as a level 年金月額 to a fixed expiry date, so the total falls month by month, floored by the 最低支払保証期間 — which is implemented as a *term extension*, not a benefit floor, and so carries the projection past policy expiry. On the 定期保険 chassis, with 非喫煙者優良体 rate classes |
+| [survivor income term (収入保障保険)](products/income_guarantee/index.md) | `IncomeTerm_JP_S`, `IncomeTerm_JP_SEC` | monthly | A **death** benefit paid as a level 年金月額 to a fixed expiry date, so the total falls month by month, floored by the 最低支払保証期間 — which is implemented as a *term extension*, not a benefit floor, and so carries the projection past policy expiry. On the 定期保険 chassis, with 非喫煙者優良体 rate classes |
 
 **Savings**
 

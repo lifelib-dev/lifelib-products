@@ -607,6 +607,22 @@ def _income_term_ledgers_stay_non_negative(proj, df):
     assert (df["annuities_if"] >= 0.0).all()
 
 
+def _income_term_sec_ledgers_stay_non_negative(proj, df):
+    """IncomeTerm_JP_SEC: the policies in cover and the streams in payment never go
+    negative.
+
+    IncomeTerm_JP_S's fact on the valuation clock: ``annuities_if`` counts the instalments
+    still owed, so a negative value is an instalment un-owed.  With both settlement modules
+    on, every claim settled by a lump sum one way or the other, S's ledger is rounding noise
+    of either sign, to -3.7e-20 a policy issued (JPLIB-SEC-PLAN.md §6.2), which its
+    ledger check passes; so the ledger is held to -1e-15 times the count on the books, the
+    policies in cover and the streams carried in, which the model's checks scale by.
+    """
+    scale = max(proj.policy_count() + proj.annuities_if_init(), 1.0)
+    assert (df["pols_if"] >= 0.0).all()
+    assert (df["annuities_if"] >= -1e-15 * scale).all()
+
+
 def _whole_life_opens_on_one_policy(proj, df):
     """WholeLife_JP_S: the frame opens with the whole policy in force."""
     assert (df["pols_if"] >= 0.0).all()
@@ -618,8 +634,11 @@ def _whole_life_opens_on_one_policy(proj, df):
 # gives it (USLIB-SEC-PLAN.md §4, *Record — M0*, *Carried into Phase 1*).  Term_JP_SEC has
 # none: Term_JP_S has no entry to carry over, and its own facts are held in
 # test_term_life_jp_sec.py, its counts and pool against the roll-forwards on every point.
+# IncomeTerm_JP_SEC carries IncomeTerm_JP_S's fact under its own name, the ledger held to
+# a tolerance where both settlement modules make it noise.
 EXTRA_POINT_ASSERTIONS = {
     "IncomeTerm_JP_S": _income_term_ledgers_stay_non_negative,
+    "IncomeTerm_JP_SEC": _income_term_sec_ledgers_stay_non_negative,
     "WholeLife_JP_S": _whole_life_opens_on_one_policy,
 }
 
@@ -855,6 +874,9 @@ ROW_KINDS = {"twin", "derived", "future"}
 # finds its count a closing one (JPLIB-SEC-PLAN.md §6) is entered here with its E step.
 # Term_JP_SEC is not: its ``pols_if`` is the count before the month's decrements, BEF_DECR,
 # that weights row t, as Term_JP_S's is.
+# Nor is IncomeTerm_JP_SEC: its ``pols_if`` is BEF_DECR too, and its streams in payment are
+# a count of their own, ``annuities_if``, beside it and never summed with it, as
+# IncomeTerm_JP_S's are.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no jplib model's is, so jp_registry has no such key and nothing
@@ -1090,6 +1112,10 @@ def twin_model(name, tmp_path_factory):
 # its sums, the 復活 pool's, the cohort's share of it and the premium extension's means,
 # is S's sum() written out as it adds floats from Python 3.12, Neumaier's compensation,
 # over the same terms in the same order.
+# IncomeTerm_JP_SEC's twins are IncomeTerm_JP_S's floats in every cell, its seven residuals
+# among them, at stage "E" on every Python: its two sums, the streams ending at expiry and
+# the claims total, are S's own sum() over the same terms in the same order, the first
+# after an opening column of 0.0 on a twin.
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
@@ -1124,6 +1150,8 @@ if not SUM_COMPENSATES:
 # first that opens on exactly 0 or less (UKLIB-SEC-PLAN.md §6.6).  No jplib model's frame
 # ends apart from its twin's, so there is none: Term_JP_SEC's ends at end_mth(), Term_JP_S's
 # frame from issue, on every twin.
+# IncomeTerm_JP_SEC's ends at end_mth() too, IncomeTerm_JP_S's frame from issue, the end of
+# the run-off past expiry, on every twin.
 TWIN_FRAME_ENDS = {}
 
 
