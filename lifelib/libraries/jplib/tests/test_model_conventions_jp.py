@@ -1084,11 +1084,26 @@ def twin_model(name, tmp_path_factory):
 # precised at uslib's M13): twin_mismatches' default floor of 1e-9 passes any error in a
 # count below 1e-9, and uslib's twins held counts in force down to 1e-13.  A product that
 # needs a floor enters the cell here with its floor and the reason its two models round
-# apart, as uslib's DIA and RILA and uklib's Term and IP did.  jplib's need none yet:
-# Term_JP_SEC's twins are Term_JP_S's floats in every cell, its five residuals among them,
-# since each is S's own expression on the same values, the 復活 pool's sum S's generator
-# over the same vintages where no vintage predates the valuation date.
+# apart, as uslib's DIA and RILA and uklib's Term and IP did.  jplib's need none where
+# sum() compensates: Term_JP_SEC's twins are Term_JP_S's floats in every cell, its five
+# residuals among them, since each is S's own expression on the same values, and each of
+# its sums, the 復活 pool's, the cohort's share of it and the premium extension's means,
+# is S's sum() written out as it adds floats from Python 3.12, Neumaier's compensation,
+# over the same terms in the same order.
 TWIN_FLOORS = {}
+
+# Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
+# apart from Term_JP_SEC's loops in their last bits (JPLIB-SEC-PLAN.md, M2): the two
+# residuals that are roundings about zero then part, the pool's in the months of every
+# twin and the count's roll-forward on the reinstatement point, by at most 1.2e-16, and no
+# other cell T1 compares, a premium's whole yen among them, moves at 1e-9.  There they are
+# held to the floor uklib's IP takes (UKLIB-SEC-PLAN.md §6.3, Record -- M8); wherever
+# sum() compensates they are held to the bit, and test_term_life_jp_sec.py holds the sums
+# themselves by float.hex.
+SUM_COMPENSATES = sum([0.1] * 10) == 1.0
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Term_JP_SEC"] = {"check_lapse_pool_resid": 1e-9,
+                                  "check_pols_roll_fwd_resid": 1e-9}
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells

@@ -1203,6 +1203,21 @@ _TERM_STATE = {
 _TERM_POOL = ("point_id", "lag", "lapse_pool_init")
 
 
+def _term_claims_total(name, args):
+    """``Term_JP_S``'s ``claims`` keys as ``Term_JP_SEC`` takes them at stage ``"EC"`` (R9,
+    R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  Every other
+    key, and every other cell's arguments, pass as they are, SEC's own codes among them,
+    where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
 def _term_pool(s_model, table):
     """``lapse_pool_sec.csv``: each in-force row's 復活 pool, vintage by vintage.
 
@@ -1260,12 +1275,12 @@ def _code_of(proj, label):
     return value if isinstance(value, int) and not isinstance(value, bool) else label
 
 
-# Term_JP_SEC's cells of a code: the count's five timings and the claims' three kinds.  No
-# formula reads the count at AFT_DECR, nor at BEF_LAPSE or BEF_DECLINE outside cover, the
-# month after the frame and those before issue; the reports reach every kind, and net_cf
-# the total, claims(t) at stage E.
+# Term_JP_SEC's cells of a code: the count's five timings and the claims' three kinds and
+# their total.  No formula reads the count at AFT_DECR, nor at BEF_LAPSE or BEF_DECLINE
+# outside cover, the month after the frame and those before issue; the reports reach every
+# kind, and net_cf the total, ALL, which S spells claims(t), its kind None.
 _TERM_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_DECLINE", "AFT_DECR"),
-               "claims": ("DEATH", "LIVING_NEEDS", "LAPSE")}
+               "claims": ("DEATH", "LIVING_NEEDS", "LAPSE", "ALL")}
 
 
 def _term_c4_also(proj):
@@ -1304,9 +1319,27 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_term_life_jp_sec.py compares the report
     #     itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
-    # _term_c4_also, asks the count at every timing and the claims at every kind.
+    # At stage EC (M2), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DEATH to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL: the spec's twin_arg_map, _term_claims_total,
+    # maps None to "ALL", and codes maps it and the rest.  S's label accessors stay S's,
+    # called by reporting and T1 alone: sex(), term_type(), premium_mode() and
+    # contract_boundary() each return the column of its own name.  Every other S cell is
+    # SEC's, at S's arguments.  C4's also, _term_c4_also, asks the count at every timing
+    # and the claims at every kind and their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..841: a cover of 60 years from issue_age_min, 20, to renew_ceiling_max, 80,
+    #     the latest 歳満了 expiry too, issued future_horizon_mth, 120 months, after the
+    #     valuation date, a frame of 840 months, its month after, and the roll-forward's
+    #     t + 1 there;
+    #   k 1..6, the term index, six terms of term_y_min, 10 years, in 60;
+    #   lag 1..719, a vintage of the pool, fewer than the months in force;
+    #   x 20..80 and (x, m) to 79 by 60, the attained ages the mortality table is read at,
+    #     the age-basis shift's next age among them, and each term's start age and length.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a 年満了 term
+    # outside term_y_min to term_y_max and a ceiling above renew_ceiling_max, each naming
+    # the point, and Data a 歳満了 expiry off the contract's menu.
     "Term_JP_SEC": SecSpec(
         twin="Term_JP_S",
         derived=((1, 130), (1, 120), (7, 64), (8, 125), (4, 485), (9, 170), (5, 60),
@@ -1316,6 +1349,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_TERM_STATE,
         exempt=frozenset({"result_pols"}),
         companions={"lapse_pool_sec.csv": _term_pool},
+        twin_arg_map=_term_claims_total,
         c4_also=_term_c4_also,
     ),
 }

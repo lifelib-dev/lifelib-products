@@ -126,7 +126,9 @@ MODELS = {
     # Protection
     "Term_JP_S": ("products/term_life/Term_JP_S", MONTHLY | MAN),
     "Term_JP_SEC": ("products/term_life/Term_JP_SEC",
-                    MONTHLY | MAN | {"twin": "Term_JP_S", "stage": "E"}),
+                    MONTHLY | MAN | {"twin": "Term_JP_S", "stage": "EC", "param": "idx",
+                                     "reporting": ("sex", "term_type", "premium_mode",
+                                                   "contract_boundary")}),
     "IncomeTerm_JP_S": ("products/income_guarantee/IncomeTerm_JP_S", MONTHLY | MAN),
     # Savings
     "WholeLife_JP_S": ("products/whole_life/WholeLife_JP_S", MONTHLY | MAN),

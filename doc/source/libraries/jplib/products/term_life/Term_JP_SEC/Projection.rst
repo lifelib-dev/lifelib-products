@@ -8,11 +8,17 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
 .. autofunction:: term_type
+
+.. autofunction:: is_nen
 
 .. autofunction:: policy_term
 
@@ -23,6 +29,8 @@ Cells Descriptions
 .. autofunction:: premium_mode
 
 .. autofunction:: contract_boundary
+
+.. autofunction:: is_current_term
 
 .. autofunction:: living_needs
 
@@ -65,6 +73,8 @@ Cells Descriptions
 .. autofunction:: mort_rate_at_age
 
 .. autofunction:: mort_table_mean
+
+.. autofunction:: mort_table_mean_anchor
 
 .. autofunction:: mort_rate_base
 

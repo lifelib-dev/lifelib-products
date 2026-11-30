@@ -1313,9 +1313,13 @@ UK_TESTS = "lifelib/libraries/uklib/tests"
 # guard, by product: what rests on no sum, which on Python 3.11 it holds before it skips,
 # saying "the rest was held".  Pinned, so that the guard moved before one of them, or one
 # moved past the guard, fails on every Python, as a test given the guard later fails
-# until it is pinned here.  No jplib module holds a total to sum()'s bits yet, so none is
-# pinned; a product whose module does pins its tests here with its E step, as uklib's did.
-HELD_BEFORE_THE_GUARD = {}
+# until it is pinned here.  Term's are the first, from its C step (M2), whose loops write
+# sum() out as it adds from Python 3.12; a product whose module guards a sum pins its tests
+# here with the step that brings the guard.
+HELD_BEFORE_THE_GUARD = {
+    "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 2,
+                  "test_the_sums_are_s_sums_bit_for_bit": 2},
+}
 
 
 def _guarded_tests():
