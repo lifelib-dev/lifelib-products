@@ -1506,25 +1506,50 @@ def test_cython_missing_names_what_this_machine_lacks(monkeypatch):
         assert found["compiler"].endswith("'no-such-compiler-cc', which is not on PATH")
 
 
+def _outcome(call):
+    """What ``call`` raises of pytest's skip and fail, ``("skip" or "fail", message)``, or
+    ``None`` where it raises neither.
+
+    Caught here, so that a skip where a failure is wanted fails the test that asks: a skip
+    escaping ``pytest.raises(pytest.fail.Exception)`` would skip the test itself, a pass in
+    every suite.
+    """
+    try:
+        call()
+    except pytest.skip.Exception as err:
+        return "skip", str(err)
+    except pytest.fail.Exception as err:
+        return "fail", str(err)
+    return None
+
+
 def test_require_cython_skips_and_the_cython_job_fails_instead(monkeypatch):
     """Without the toolchain a compile test skips, and under ``JPLIB_REQUIRE_CYTHON=1``
     fails, saying what is missing; with it, the build tool comes back as a module: the
     library's own ``build_sec_cy.py``, at its root, which every copy of the library
-    carries."""
+    carries.  uslib's and uklib's variables, set to 1 alone, fail nothing of jplib's.
+
+    Each outcome is caught and compared (:func:`_outcome`), where uklib's test held it
+    with ``pytest.raises``: there a ``require_cython`` that read another library's variable
+    skipped where it should fail, and the skip skipped the test, which every suite passes.
+    """
     import pathlib
 
     import jp_sec_support
     monkeypatch.setattr(jp_sec_support, "cython_missing", lambda: "no compiler here")
-    monkeypatch.delenv("JPLIB_REQUIRE_CYTHON", raising=False)
-    with pytest.raises(pytest.skip.Exception, match="no compiler here"):
-        jp_sec_support.require_cython()
+    for prefix in ("JPLIB", "UKLIB", "USLIB"):
+        monkeypatch.delenv(f"{prefix}_REQUIRE_CYTHON", raising=False)
+    assert _outcome(jp_sec_support.require_cython) == ("skip", "no compiler here")
     monkeypatch.setenv("JPLIB_REQUIRE_CYTHON", "0")
-    with pytest.raises(pytest.skip.Exception, match="no compiler here"):
-        jp_sec_support.require_cython()
+    assert _outcome(jp_sec_support.require_cython) == ("skip", "no compiler here")
+    for other in ("UKLIB_REQUIRE_CYTHON", "USLIB_REQUIRE_CYTHON"):
+        with monkeypatch.context() as patch:
+            patch.setenv(other, "1")
+            assert _outcome(jp_sec_support.require_cython) == (
+                "skip", "no compiler here"), other
     monkeypatch.setenv("JPLIB_REQUIRE_CYTHON", "1")
-    with pytest.raises(pytest.fail.Exception,
-                       match="JPLIB_REQUIRE_CYTHON=1 forbids a skip, and no compiler here"):
-        jp_sec_support.require_cython()
+    assert _outcome(jp_sec_support.require_cython) == (
+        "fail", "JPLIB_REQUIRE_CYTHON=1 forbids a skip, and no compiler here")
     tool = jp_sec_support._tool()
     library = pathlib.Path(jp_sec_support.__file__).resolve().parents[1]
     assert tool == library / "build_sec_cy.py" and tool.is_file(), tool
