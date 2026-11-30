@@ -145,7 +145,8 @@ On the **monthly** index `t`:
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_if(t)` | Contracts with an obligation open at the start of month `t`; `pols_if(0) = 1` | monthly recursion |
+| `pols_if(t)` | Contracts with an obligation open at the start of month `t`; `pols_if(0) = pols_if_init()` | monthly recursion |
+| `pols_if_init()` | Contracts in force at issue, the model point's `pols_if_init` column; 1 on every shipped point | model point |
 | `lives_if(t)` | Probability the annuitant is alive at the start of month `t`; `lives_if(0) = 1` | monthly recursion |
 | `annuity_pp(t)` | Annuity instalment per contract payable at the start of month `t` — non-zero at `t = n, n + 12, …` and zero in the eleven months between | fixed from `t = n` |
 | `mort_rate(t)` | Best-estimate **annual** mortality rate applying in month `t` | assumption lookup |

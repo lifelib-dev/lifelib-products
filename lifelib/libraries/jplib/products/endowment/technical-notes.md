@@ -190,8 +190,9 @@ The first block runs on the **monthly** index `t`; the second on the **anniversa
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_if(t)` | **Total** in-force probability at the start of month t, `pols_if = pols_if_pay + pols_wv`; `pols_if(0) = 1` | sum of the two states |
-| `pols_if_pay(t)` | In-force probability in the **premium-paying** state at the start of month t; `pols_if_pay(0) = 1` | monthly recursion |
+| `pols_if(t)` | **Total** in-force probability at the start of month t, `pols_if = pols_if_pay + pols_wv`; `pols_if(0) = pols_if_init()` | sum of the two states |
+| `pols_if_pay(t)` | In-force probability in the **premium-paying** state at the start of month t; `pols_if_pay(0) = pols_if_init()` | monthly recursion |
+| `pols_if_init()` | Policies in force at issue, the model point's `pols_if_init` column; 1 on every shipped point | model point |
 | `pols_wv(t)` | In-force probability in the **waived** state at the start of month t; `pols_wv(0) = 0`; identically 0 on the 養老 cell | monthly recursion |
 | `mort_rate(t)` | 被保険者 annual mortality (incl. 高度障害) applying in month t | table lookup at `x + ⌊t/12⌋` |
 | `mort_rate_mth(t)` | The same rate per month, `1 − (1 − q)^(1/12)` | conversion **[std]** |

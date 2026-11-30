@@ -141,7 +141,7 @@ anchor value sits between the two public specimen rates for this exact specifica
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_if(t)` | In-force probability at the **start** of month `t`; `pols_if(0) = 1` | monthly recursion |
+| `pols_if(t)` | In-force probability at the **start** of month `t`; `pols_if(0) = pols_if_init()` | monthly recursion |
 | `age(t)` | Attained 満年齢 = `x + floor(t / 12)` | annually |
 | `agg_days_dis(t)` | 疾病 limb 通算 ledger: expected paid days consumed, **per surviving policy**, at the start of month `t` | monthly |
 | `agg_days_acc(t)` | 災害 limb 通算 ledger, same basis | monthly |

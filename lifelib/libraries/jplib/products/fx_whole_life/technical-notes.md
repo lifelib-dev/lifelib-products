@@ -159,7 +159,8 @@ premium for exactly this cell — male, 契約年齢40歳, the sum assured on th
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_if(t)` | In-force probability at the **start** of month `t`; `pols_if(0) = 1` | monthly recursion |
+| `pols_if(t)` | In-force probability at the **start** of month `t`; `pols_if(0) = pols_if_init()` | monthly recursion |
+| `pols_if_init()` | Policies in force at issue, the model point's `pols_if_init` column; 1 on every shipped point | model point |
 | `av_pp(t)` | `AV(t)` — the account value (*tsumitate-kin*, 積立金) at the start of month `t`, before that month's premium | monthly recursion |
 | `av0_pp(t)` | `AV0(t)` — the same fund on the assumed interest rate (*yotei riritsu*, 予定利率) basis; the benchmark the uplift is measured against | monthly recursion |
 | `idb_pp(t)` | `IDB(t)` — 増加死亡保険金額, the ratcheting death-benefit uplift | monthly recursion |
@@ -361,7 +362,7 @@ hidden.
 | `q(t)`, `w(t)` | annual mortality (incl. 高度障害) and surrender rates at month `t` — the **decrements**, so `q` carries `mort_be_factor` |
 | `qc(t)` | the **unadjusted** table rate at the same age: the cost-of-insurance *basis*, which `mort_be_factor` never touches. `qc ≡ q` wherever `mort_be_factor = 1`, as it does on every cell below |
 | `q_m(t)`, `qc_m(t)`, `w_m(t)` | `1 − (1 − q)^(1/12)` and the same conversion of `qc` and `w` — the monthly rates |
-| `l(t)` | in-force probability at the start of month `t`; `l(0) = 1` (`pols_if`) |
+| `l(t)` | in-force probability at the start of month `t`; `l(0) = pols_if_init()` (`pols_if`) |
 | `l_p(t)` | the part of `l(t)` still paying its own premium (`pols_payer`); `l_p ≡ l` without the APL |
 | `D(t)`, `S(t)`, `conv(t)` | expected deaths; expected surrenders; expected target conversions, in month `t` |
 | `AV(t)`, `AV0(t)` | 積立金 at the start of month `t`; the same fund on the `i0` basis |

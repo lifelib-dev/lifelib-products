@@ -174,7 +174,7 @@ its being a market rate.
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_healthy(t)` | In force at the start of month `t` and **never diagnosed with an 悪性新生物**; `pols_healthy(0) = 1` | monthly recursion |
+| `pols_healthy(t)` | In force at the start of month `t` and **never diagnosed with an 悪性新生物**; `pols_healthy(0) = pols_if_init()` | monthly recursion |
 | `pols_locked(t)` | In force, diagnosed, **within `C` months of the last payment trigger** | monthly recursion |
 | `pols_open(t)` | In force, diagnosed, cycle expired, eligible for a repeat payment | monthly recursion |
 | `pols_cancer(t)` | `pols_locked(t) + pols_open(t)` — the diagnosed in-force population | derived |

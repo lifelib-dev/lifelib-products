@@ -163,7 +163,7 @@ have.
 
 | Variable | Description | Updated |
 |---|---|---|
-| `l(t)` | In-force probability at the **start** of month t; `l(0) = 1`; **`l(t) = 0` for t ≥ N** | monthly recursion |
+| `l(t)` | In-force probability at the **start** of month t; `l(0) = pols_if_init()`; **`l(t) = 0` for t ≥ N** | monthly recursion |
 | `q(t)` | Best-estimate annual death-and-高度障害 rate (**one** decrement) at attained age | assumption lookup |
 | `q_m(t)` | Monthly equivalent, `1 − (1 − q(t))^(1/12)` | derived |
 | `w(t)`, `w_m(t)` | Annual and monthly ordinary lapse rate | assumption lookup |

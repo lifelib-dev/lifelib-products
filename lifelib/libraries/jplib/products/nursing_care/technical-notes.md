@@ -156,7 +156,8 @@ corroborating the first to three yen [S8].
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_if(t)` | In-force probability at the **start** of month `t`, alive, not lapsed, not terminated; `pols_if(0) = 1`. Identically `pols_act(t) + care_w(t)` | monthly |
+| `pols_if(t)` | In-force probability at the **start** of month `t`, alive, not lapsed, not terminated; `pols_if(0) = pols_if_init()`. Identically `pols_act(t) + care_w(t)` | monthly |
+| `pols_if_init()` | Policies in force at issue, the model point's `pols_if_init` column; 1 on every shipped point | model point |
 | `pols_act(t)` | **Active**: in force and not yet certified at `G_W`. The premium-paying and lapse-exposed population | monthly |
 | `care_w(t)` | In force and has entered 要介護1以上 — waiver running, premium zero, lapse suspended | monthly |
 | `care_l(t)` | In force and has entered 要介護2以上 — the lump sum has been paid to these lives | monthly |
