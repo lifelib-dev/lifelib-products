@@ -259,6 +259,7 @@ CORE_SPLICES = {
     ("derived", 11, 7): "a half-yearly 歳満了 payer with the three modules",
     ("derived", 12, 485): "the truncated final term with the three modules",
     ("derived", 13, 167): "a 歳満了 point under current_term with living needs",
+    ("derived", 14, 239): "a 20-year term's last month: the decline at its cap",
     ("derived", 14, 240): "a 20-year term renewing at t = 0",
     ("derived", 14, 241): "a 20-year term's second term, its premium carried",
 }
@@ -804,10 +805,13 @@ def _held_premium(x):
 # pool both partly and wholly filled, a renewal at t = 0 at today's scale, and the
 # commission at 更新 at t = 0.  Later in the frame, every branch and both sides of each min
 # and max the full grid reaches: the lapse table's last year, the selective-lapse
-# argument's max, the decline's cap and both kinds of jump, a pool vintage expiring from
-# the opening pool and one from the frame, reinstatements, a later renewal at today's
-# scale, the living-needs bar and its absence, each payment mode's months between premiums,
-# and the frame's end at a ceiling and at current_term.
+# argument's max, the decline below its cap and at it, both kinds of jump, a pool vintage
+# expiring from the opening pool and one from the frame, reinstatements, a later renewal at
+# today's scale, the living-needs bar and its absence, each payment mode's months between
+# premiums, and the frame's end at a ceiling and at current_term.  The decline reaches its
+# cap, decline_max, at one month of the grid alone: the 20-year variant's first renewal,
+# month 239, where the splice's beta of 1 makes it 0.15 times the premium's jump from ¥1,077
+# to ¥3,685, 0.513, which the cap takes to 0.5.
 AT_VALUATION = {
     "a premium carried": lambda x: _held_premium(x) and x.premium_held(0),
     "a share waived at t = 0": lambda x: x.wop_waived_frac_init() > 0.0,
@@ -831,6 +835,9 @@ IN_FRAME = {
     "the loading's argument past 0": lambda x, t: _excess(x, t) > 0.0,
     "a decline from a carried premium": lambda x, t: (
         x.decline_rate(t) > 0.0 and x.premium_held(t)),
+    "the decline below its cap": lambda x, t: 0.0 < x.decline_rate(t) < x.decline_max,
+    "the decline at its cap": lambda x, t: (
+        x.decline_rate(t) > 0.0 and x.decline_rate(t) == x.decline_max),
     "a decline from today's scale": lambda x, t: (
         x.decline_rate(t) > 0.0 and not x.premium_held(t)),
     "an expiry out of the opening pool": lambda x, t: (
@@ -1411,9 +1418,10 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
     argument that sweep cached.  So a flow that dropped the count, or read it as whole
     policies, which a table of counts of 1 hides from every comparison with S and a count
     doubled hides here, fails, and so does a cohort's share taken as the count over the
-    point's count, which moves the mortality it loads by an ulp in 1,337 months of the
-    committed points (USLIB-SEC-PLAN.md §5.2, T4, precised at M11).  Each counted cell but
-    the residuals is nonzero on some point.
+    point's count: JPLIB-SEC-PLAN.md §6.1's ``cohort_frac_init * pols_if(t) /
+    policy_count()``, written left to right, moves the mortality it loads by an ulp in
+    1,426 of the committed points' 5,940 months here (USLIB-SEC-PLAN.md §5.2, T4, precised
+    at M11).  Each counted cell but the residuals is nonzero on some point.
     """
     table = _committed()
     base = mx.read_model(_sec_inputs(tmp_path / "base", table), name=_name("counted"))
