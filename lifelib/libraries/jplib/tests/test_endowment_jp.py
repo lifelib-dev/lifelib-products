@@ -1797,7 +1797,11 @@ def test_the_shipped_tables_mark_their_own_provenance():
     on that file is the one asserted against here — the ratio must vary with age.
     """
     parent = MODEL_DIR.parent
-    assert {p.name for p in parent.iterdir() if p.suffix == ".csv"} == {
+    # An SEC model shares the directory and reads its own inputs beside these
+    # (JPLIB-SEC-PLAN.md J1), so the S model's must be present, as uslib's and uklib's
+    # product modules ask; that every CSV here is read by some model in the directory is
+    # the conventions suite's check.
+    assert {p.name for p in parent.iterdir() if p.suffix == ".csv"} >= {
         "model_point_table.csv", "mort_table.csv", "lapse_table.csv",
         "benefit_schedule_table.csv"}
 

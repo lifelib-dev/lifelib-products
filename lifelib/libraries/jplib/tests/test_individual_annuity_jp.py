@@ -1783,11 +1783,17 @@ def test_net_cf_carries_the_notes_own_sign(individual_annuity, jp_annuity_anchor
 
 
 def test_inputs_live_beside_the_model():
-    """The seven input CSVs sit in the model folder's parent directory."""
+    """The seven input CSVs sit in the model folder's parent directory.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (JPLIB-SEC-PLAN.md J1), so this asks that the S model's are present, as uslib's and
+    uklib's product modules do; that every CSV here is read by some model in the directory
+    is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "mort_anchor_table.csv",
                 "lapse_table.csv", "pricing_table.csv", "expense_table.csv",
                 "commute_factor_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
 
 

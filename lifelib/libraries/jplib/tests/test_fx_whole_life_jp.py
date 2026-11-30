@@ -1479,27 +1479,37 @@ def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     算出方法書 does: the back-solved charge stack drops out and the company's own rates drop
     in as a same-schema CSV, with no formula change.  Doubling the 維持費率 here must move
     the 積立金 and nothing about the model's structure.
-    """
-    src = MODEL_DIR.parent / "charge_table.csv"
-    doubled = pd.read_csv(src, index_col=["shape", "item"])
-    doubled.loc[("LEVEL", "maint_rate"), "value"] *= 2.0
 
-    model = mx.read_model(MODEL_DIR, name="FXWholeLife_JP_S_swap")
+    The model and its input tables are copied into ``tmp_path``, and the doubled table is
+    written there, beside the copy.  Written into the product folder, even for the length
+    of one test, it is a CSV beside ``FXWholeLife_JP_SEC`` too, which reads the folder's tables
+    (JPLIB-SEC-PLAN.md J1): a run of that model's tests on the same checkout meanwhile
+    would see it, and a run killed inside this test would leave it behind, failing the
+    conventions' check that every CSV there is read.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    doubled = pd.read_csv(tmp_path / "charge_table.csv", index_col=["shape", "item"])
+    doubled.loc[("LEVEL", "maint_rate"), "value"] *= 2.0
+    alt = "charge_table_doubled.csv"
+    doubled.to_csv(tmp_path / alt)
+
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="FXWholeLife_JP_S_swap")
     try:
-        alt = "charge_table_doubled.csv"
-        doubled.to_csv(model.Data.input_dir() / alt)
-        try:
-            base_maint = model.Projection[1].maint_rate()
-            base_av = model.Projection[1].av_pp(120)
-            model.Data.charge_table_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            assert model.Projection[1].maint_rate() == pytest.approx(
-                2 * base_maint, rel=1e-12)
-            assert model.Projection[1].av_pp(120) < base_av
-            assert model.Projection[1].check_av_roll_fwd() is True
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base_maint = model.Projection[1].maint_rate()
+        base_av = model.Projection[1].av_pp(120)
+        model.Data.charge_table_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        assert model.Projection[1].maint_rate() == pytest.approx(
+            2 * base_maint, rel=1e-12)
+        assert model.Projection[1].av_pp(120) < base_av
+        assert model.Projection[1].check_av_roll_fwd() is True
     finally:
         model.close()
 

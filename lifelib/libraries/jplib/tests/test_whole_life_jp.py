@@ -1323,9 +1323,15 @@ def test_the_projection_docstring_describes_the_shipped_model_points(whole_life)
 
 
 def test_inputs_live_beside_the_model():
-    """The three input CSVs sit in the model folder's parent directory."""
+    """The three input CSVs sit in the model folder's parent directory.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (JPLIB-SEC-PLAN.md J1), so this asks that the S model's are present, as uslib's and
+    uklib's product modules do; that every CSV here is read by some model in the directory
+    is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "lapse_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
 
 
@@ -1438,35 +1444,42 @@ def test_the_lapse_table_holds_no_spike():
         MODEL_DIR.parent / "model_point_table.csv").columns
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     """Point a filename Reference at a same-schema file and the projection follows.
 
     This is the property the external-file layout buys, and it is exactly what a user who
     has downloaded the IAJ PDF does with the real table: drop it in as a CSV, change no
     formula.
-    """
-    src = MODEL_DIR.parent / "mort_table.csv"
-    doubled = pd.read_csv(src, index_col=["sex", "age"])
-    doubled["mort_rate"] = (doubled["mort_rate"] * 2).clip(upper=1.0)
 
-    model = mx.read_model(MODEL_DIR, name="WholeLife_JP_S_swap")
+    The model and its input tables are copied into ``tmp_path``, and the doubled table is
+    written there, beside the copy.  Written into the product folder, even for the length
+    of one test, it is a CSV beside ``WholeLife_JP_SEC`` too, which reads the folder's tables
+    (JPLIB-SEC-PLAN.md J1): a run of that model's tests on the same checkout meanwhile
+    would see it, and a run killed inside this test would leave it behind, failing the
+    conventions' check that every CSV there is read.
+    """
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    doubled = pd.read_csv(tmp_path / "mort_table.csv", index_col=["sex", "age"])
+    doubled["mort_rate"] = (doubled["mort_rate"] * 2).clip(upper=1.0)
+    alt_name = "mort_table_doubled.csv"
+    doubled.to_csv(tmp_path / alt_name)
+
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="WholeLife_JP_S_swap")
     try:
-        alt_name = "mort_table_doubled.csv"
-        doubled.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base_q = model.Projection[1].mort_rate(0)
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # The *annual* rate doubles; the monthly decrement is its effective
-            # conversion and so does not, which is the conversion working rather than a
-            # swap that failed.
-            assert model.Projection[1].mort_rate(0) == pytest.approx(
-                2 * base_q, rel=1e-12)
-            assert model.Projection[1].mort_rate_mth(0) == pytest.approx(
-                1.0 - (1.0 - 2 * base_q) ** (1.0 / 12.0), rel=1e-12)
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base_q = model.Projection[1].mort_rate(0)
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # The *annual* rate doubles; the monthly decrement is its effective conversion
+        # and so does not, which is the conversion working rather than a swap that
+        # failed.
+        assert model.Projection[1].mort_rate(0) == pytest.approx(2 * base_q, rel=1e-12)
+        assert model.Projection[1].mort_rate_mth(0) == pytest.approx(
+            1.0 - (1.0 - 2 * base_q) ** (1.0 / 12.0), rel=1e-12)
     finally:
         model.close()
 

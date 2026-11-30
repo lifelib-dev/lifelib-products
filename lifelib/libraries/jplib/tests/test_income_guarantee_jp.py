@@ -1204,12 +1204,17 @@ def test_the_inputs_live_beside_the_model_and_mark_their_provenance():
     ``model_point_table.csv`` deliberately carries no ``provenance`` column: a model
     point table is not an assumption table, and which premiums are published and which
     are [std] is recorded in ``model.md``.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (JPLIB-SEC-PLAN.md J1), so this asks that the S model's are present, as uslib's and
+    uklib's product modules do; that every CSV here is read by some model in the directory
+    is the conventions suite's check.
     """
     import pandas as pd
 
     expected = {"model_point_table.csv", "mort_table.csv", "lapse_table.csv",
                 "rate_class_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
     for name in ("mort_table.csv", "lapse_table.csv", "rate_class_table.csv"):
         table = pd.read_csv(MODEL_DIR.parent / name)

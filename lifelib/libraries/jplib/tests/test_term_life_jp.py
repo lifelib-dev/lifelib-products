@@ -1396,10 +1396,16 @@ def test_cells_names_follow_basicterm_s(term_life):
 
 
 def test_inputs_live_beside_the_model():
-    """The four input CSVs sit in the model folder's parent directory."""
+    """The four input CSVs sit in the model folder's parent directory.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (JPLIB-SEC-PLAN.md J1), so this asks that the S model's are present, as uslib's and
+    uklib's product modules do; that every CSV here is read by some model in the directory
+    is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "lapse_table.csv",
                 "prem_rate_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
 
 
@@ -1411,34 +1417,43 @@ def test_the_input_csvs_are_utf8_without_a_bom():
         csv.read_text(encoding="utf-8")
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     """Point a filename Reference at a different file and the projection follows.
 
     This is the property the external-file layout buys, and it is what a user with a
     company mortality basis does: it drops in as a same-schema CSV, no formula change.
+
+    The model and its input tables are copied into ``tmp_path``, and the doubled table is
+    written there, beside the copy.  Written into the product folder, even for the length
+    of one test, it is a CSV beside ``Term_JP_SEC`` too, which reads the folder's tables
+    (JPLIB-SEC-PLAN.md J1): a run of that model's tests on the same checkout meanwhile
+    would see it, and a run killed inside this test would leave it behind, failing the
+    conventions' check that every CSV there is read.
     """
+    import shutil
+
     import pandas as pd
 
-    src = MODEL_DIR.parent / "mort_table.csv"
-    doubled = pd.read_csv(src, index_col=["sex", "age"])
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    doubled = pd.read_csv(tmp_path / "mort_table.csv", index_col=["sex", "age"])
     doubled["mort_rate"] = doubled["mort_rate"] * 2
+    alt_name = "mort_table_doubled.csv"
+    doubled.to_csv(tmp_path / alt_name)
 
-    model = _reread("swap")
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="Term_JP_S_swap")
     try:
-        alt_name = "mort_table_doubled.csv"
-        doubled.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base_q = model.Projection[1].mort_rate(0)
-            model.Data.mort_table_file = alt_name           # repoint the Reference
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # The *annual* rate doubles; the monthly decrement is the effective
-            # conversion of it and so does not, which is the conversion working rather
-            # than a swap that failed.
-            assert model.Projection[1].mort_rate(0) == pytest.approx(
-                2 * base_q, rel=1e-12)
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base_q = model.Projection[1].mort_rate(0)
+        model.Data.mort_table_file = alt_name               # repoint the Reference
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # The *annual* rate doubles; the monthly decrement is the effective conversion
+        # of it and so does not, which is the conversion working rather than a swap
+        # that failed.
+        assert model.Projection[1].mort_rate(0) == pytest.approx(2 * base_q, rel=1e-12)
     finally:
         model.close()
 
