@@ -67,11 +67,13 @@ the expiry date, one column, and in the companion ``annuities_guar_sec.csv`` tho
 guarantee carries past it, one row for each month past expiry a stream ends; the share of
 its policies whose premium is waived; the share of the issued cohort in cover, which loads
 mortality under selective lapsation; and, on a reinstatement point, in the companion
-``reinst_pipeline_sec.csv``, the lapses of its last six months, yet to return.  Each is
-measured at the valuation instant, the start of month 0, before any month-0 event: a lapse
-returning in the valuation month returns at today's rate.  The streams are counted as the
-policies are, a second count beside them, never a share: a point whose policies have all
-claimed holds streams alone.
+``reinst_pipeline_sec.csv``, the lapses of its last six months, yet to return, counted as
+the policies are and, beside them, per policy issued.  Each is measured at the valuation
+instant, the start of month 0, before any month-0 event: a lapse returning in the
+valuation month returns at today's rate.  The streams and the lapses are counted as the
+policies are, never as a share of them: a point in cover whose policies have all claimed
+or lapsed counts none, and still holds its streams and, on a reinstatement point, the
+lapses that come back into cover.
 
 **What is sourced and what is not.**  As in :mod:`~.IncomeTerm_JP_S`: the contractual
 mechanics are sourced — the instalment count ``max(N - m, G)``, the guarantee as a term

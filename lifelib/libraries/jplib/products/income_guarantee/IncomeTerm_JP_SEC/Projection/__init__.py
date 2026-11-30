@@ -77,8 +77,9 @@ falling due in month ``t``, beside the policies and never summed with them, as
 stream is in :func:`annuities_if` until its last instalment, which may fall up to
 ``guar_m() - 1`` months past the expiry date. A point in force opens with the streams in
 payment at the valuation instant, :func:`annuities_if_init`, counted as the policies are,
-never as a share of them: past expiry no policy is left to divide by, and a point whose
-policies have all claimed holds streams alone, with a ``policy_count`` of 0.
+never as a share of them: past expiry no policy is left to divide by, and a point in cover
+whose policies have all claimed or lapsed has a ``policy_count`` of 0 and still holds its
+streams, and, on a reinstatement point, the lapses that come back into cover.
 
 .. rubric:: The opening state
 
@@ -96,10 +97,13 @@ before any month-0 event, month 0's reinstatements among them:
 * :func:`cohort_frac_init`, the share of the issued cohort in cover, from which
   :func:`cohort_frac`, a chain that holds no count, carries on the share that loads
   mortality under selective lapsation;
-* and, in the companion ``reinst_pipeline_sec.csv``, on a reinstatement point,
-  :func:`reinst_pipeline_init`, the lapses of each of the last ``reinst_lag_m`` months
-  still to return, per policy in force: nothing decrements them, and ``reinst_rate``
-  applies when they return, a future event.
+* and, in the companion ``reinst_pipeline_sec.csv``, on a reinstatement point, the
+  lapses of each of the last ``reinst_lag_m`` months still to return:
+  :func:`reinst_pipeline_init`, counted as the policies are, which the count's
+  reinstatements read, and :func:`reinst_pipeline_frac_init`, the same lapses per policy
+  issued, which the cohort's share reads.  Neither is a ratio to the count in force, so
+  a point counting no policy in cover carries both.  Nothing decrements them, and
+  ``reinst_rate`` applies when they return, a future event.
 
 Each is read from the model point or a companion, never recomputed from a Reference, which
 is an assumption from the valuation date on: an election changed at the valuation date, a
@@ -204,6 +208,7 @@ D(t)                       pols_death(t)                   Expected new claims i
 (none)                     pols_maturity(t)                Survivors at expiry, paid nil
 (none)                     pols_reinst(t)                  復活 reinstatements
 (pipeline at t = 0)        reinst_pipeline_init(lag)       Lapses lag months before t = 0
+(per issued)               reinst_pipeline_frac_init(lag)  The same per policy issued
 (none)                     pols_payer(t)                   Policies actually paying premium
 (none)                     pols_commute(t)                 Claims settled by 一括受取
 (none)                     pols_living_needs(t)            リビング・ニーズ accelerations
@@ -510,8 +515,11 @@ def policy_count():
     month-0 event, month 0's reinstatements among them; any other point counts the policies
     it issues.  Either way the count enters the projection once: as :func:`pols_if_init`
     for the first, as :func:`pols_new_biz` in the issue month for the second.  It may be 0
-    on a point in force, whose policies have all claimed or lapsed and which holds streams
-    alone; past expiry it is 0, which :func:`proj_len` holds.
+    on a point in cover, every policy having claimed or lapsed by the valuation instant:
+    such a point still holds its streams in payment and, on a reinstatement point, the
+    lapses of its last ``reinst_lag_m`` months, which come back into cover from the
+    pipeline, counted as the policies are (:func:`reinst_pipeline_init`).  Past expiry it
+    is 0, which :func:`proj_len` holds.
     """
     return float(model_point()["policy_count"])
 
@@ -609,7 +617,14 @@ def proj_len():
     * one whose 年金現価保険金額 at issue, ``annuity_mth() * annuity_certain_factor(
       pay_count(0))``, the 年金月額 over the instalments a claim at issue makes, valued at
       ``commute_rate`` as the model values every 年金現価, exceeds ``annuity_pv_max``,
-      ¥300,000,000, the contract's one published cap (``product-spec.md``);
+      ¥300,000,000, the contract's one published cap (``product-spec.md``).  It is compared
+      in a form that cannot overflow: below a ``commute_rate`` of 0 the monthly discount
+      ``v`` is above 1 and ``a(n) = v + v^2 + ... + v^n`` is at least ``v^n``, so ``v^k`` is
+      built by multiplication, ``k`` from 1 to ``n``, and the point is refused, by the same
+      words with the bound it passed, as soon as ``annuity_mth() * v^k`` passes the cap;
+      only a point whose ``v^n`` the cap admits, and so no power past the largest float,
+      reaches the closed form.  Near -1, within about 1.6e-9 of it on the anchor cell's
+      420 instalments, ``v ** n`` would raise ``OverflowError`` naming nothing;
     * on a living-needs point, a ``ln_take_up``, a share of the decrement, outside 0 to 1,
       past which the death claims pass the claims; a ``ln_cap`` that is not a finite
       number, zero or more: the payout's clamp keeps :mod:`~.IncomeTerm_JP_S`'s order,
@@ -663,11 +678,25 @@ def proj_len():
     if not (commute_rate > -1.0 and commute_rate <= 1.7976931348623157e308):  # noqa: F821
         raise ValueError(f"point_id {pid}: commute_rate must be a finite number above -1, "
                          f"not {float(commute_rate)}")               # noqa: F821
-    value = annuity_mth() * annuity_certain_factor(pay_count(0))
+    paid = pay_count(0)
+    v = commute_disc()
+    if v > 1.0:
+        power = 1.0
+        k = 0
+        while k < paid:
+            power = power * v
+            k = k + 1
+            if annuity_mth() * power > annuity_pv_max:                  # noqa: F821
+                raise ValueError(
+                    f"point_id {pid}: the present value at issue, more than "
+                    f"{annuity_mth() * power:,.0f} JPY, of the annuity_mth over the {paid} "
+                    f"instalments a claim at issue makes, at commute_rate, exceeds "
+                    f"annuity_pv_max, {float(annuity_pv_max):,.0f}")  # noqa: F821
+    value = annuity_mth() * annuity_certain_factor(paid)
     if value > annuity_pv_max:                                       # noqa: F821
         raise ValueError(
             f"point_id {pid}: the present value at issue, {value:,.0f} JPY, of the "
-            f"annuity_mth over the {pay_count(0)} instalments a claim at issue makes, at "
+            f"annuity_mth over the {paid} instalments a claim at issue makes, at "
             f"commute_rate, exceeds annuity_pv_max, {float(annuity_pv_max):,.0f}")  # noqa: F821
     if living_needs():
         if not (ln_take_up >= 0.0 and ln_take_up <= 1.0):            # noqa: F821
@@ -834,12 +863,12 @@ def cohort_reinst_frac(t):
     times the lapses of the month ``reinst_lag_m`` before, per policy issued.  Where that
     month is on the books, from :func:`t_entry`, they are :mod:`~.IncomeTerm_JP_S`'s
     ``pols_lapse`` on the share, ``l(s)(1 - q_m(s)) w_m(s)``, in its own order; where it is
-    before the valuation date, the pipeline's lag, :func:`reinst_pipeline_init`, per policy
-    in force at the valuation instant, times :func:`cohort_frac_init`, the policies in
-    cover then per policy issued, with no division; where it is before issue, none.  It
-    holds no count.  Zero unless the module is on, and outside cover.  The lag is a float
-    (``reinst_lag_m``), so the month it reaches back to is counted to it, as
-    :func:`pols_reinst` counts it.
+    before the valuation date, the pipeline's lag per policy issued,
+    :func:`reinst_pipeline_frac_init`, read as it is, with no product with the count and
+    no division, so that a point counting no policy in cover returns its lapses to the
+    share as to the count; where it is before issue, none.  It holds no count.  Zero
+    unless the module is on, and outside cover.  The lag is a float (``reinst_lag_m``), so
+    the month it reaches back to is counted to it, as :func:`pols_reinst` counts it.
     """
     if not reinstatement() or not is_active(t):
         return 0.0
@@ -851,7 +880,7 @@ def cohort_reinst_frac(t):
     if s >= t_entry():
         return reinst_rate * (cohort_frac(s) * (1.0 - mort_rate_mth(s))  # noqa: F821
                               * lapse_rate_mth(s))
-    return reinst_rate * (reinst_pipeline_init(-s) * cohort_frac_init())  # noqa: F821
+    return reinst_rate * reinst_pipeline_frac_init(-s)               # noqa: F821
 
 
 def sel_lapse_factor(t):
@@ -1025,7 +1054,7 @@ def pols_maturity(t):
 
 def reinst_pipeline_init(lag):
     """The pipeline at the valuation instant: the lapses of the policy month ``lag`` months
-    before the valuation date, per policy in force, yet to return.
+    before the valuation date, yet to return, counted as the policies are.
 
     On a reinstatement point, :mod:`~.IncomeTerm_JP_S` returns ``reinst_rate`` of each
     month's lapses ``reinst_lag_m`` months later, reading the lapses themselves, so a point
@@ -1033,8 +1062,13 @@ def reinst_pipeline_init(lag):
     measured at the valuation instant: nothing decrements them before they return, and the
     rate applies at their return, at ``t = reinst_lag_m - lag``, a future event, at today's
     rate.  History, read from the companion ``reinst_pipeline_sec.csv``, keyed
-    ``(point_id, lag)``; the count's reinstatements are it times :func:`pols_if_init`, the
-    cohort's share's it times :func:`cohort_frac_init`.
+    ``(point_id, lag)``, its column ``reinst_pipeline_init``: lives, counted as
+    ``policy_count`` counts the policies, which :func:`pols_reinst` reads with no factor.
+    Beside it, :func:`reinst_pipeline_frac_init` carries the same lapses per policy issued,
+    for the cohort's share.  Neither is a ratio to the count in force, so a point that
+    counts no policy in cover at the valuation instant, every policy having claimed or
+    lapsed, still carries the lapses it has yet to return, and they come back into its
+    count.
 
     ``Data.reinst_pipeline`` at this point and lag, after :func:`proj_len`, which refuses a
     point whose pipeline does not hold exactly the lags it reads, naming it.  The parameter
@@ -1045,6 +1079,25 @@ def reinst_pipeline_init(lag):
                                             "reinst_pipeline_init"])
 
 
+def reinst_pipeline_frac_init(lag):
+    """The pipeline at the valuation instant per policy issued: the lapses of the policy
+    month ``lag`` months before the valuation date, yet to return, as a share of the
+    issued cohort.
+
+    :func:`reinst_pipeline_init`'s lapses measured as :func:`cohort_frac_init` measures
+    the policies in cover, per policy issued, read from the companion's column
+    ``reinst_pipeline_frac_init``; :func:`cohort_reinst_frac` reads it, with no factor, so
+    that the cohort's share takes back the lapses its count takes back, whatever the count
+    and at a count of 0.  It holds no count: scaling the policies leaves it alone.
+
+    ``Data.reinst_pipeline`` at this point and lag, after :func:`proj_len`, as
+    :func:`reinst_pipeline_init` reads it.
+    """
+    proj_len()
+    return float(data.reinst_pipeline().loc[(point_id, lag),         # noqa: F821
+                                            "reinst_pipeline_frac_init"])
+
+
 def pols_reinst(t):
     """復活 reinstatements returning to cover at the start of month t; off in the base run.
 
@@ -1053,10 +1106,12 @@ def pols_reinst(t):
     the policy clock: none while that month is before issue, ``duration_mth(t) <
     reinst_lag_m``.  Where that month is on the books, from :func:`t_entry`, the lapses are
     :func:`pols_lapse`'s, :mod:`~.IncomeTerm_JP_S`'s own product; where it is before the
-    valuation date, the pipeline's lag, :func:`reinst_pipeline_init`, times the count in
-    force at the valuation instant, :func:`pols_if_init`.  The rate class carries over
-    unchanged on reinstatement; the arrears with interest they pay are in :func:`premiums`
-    through :func:`prem_arrears_pp`.  Zero unless the module is on, and outside cover.
+    valuation date, the pipeline's lag, :func:`reinst_pipeline_init`, the lapses counted as
+    the policies are, read with no factor, so that a point counting no policy in cover at
+    the valuation instant takes them back into cover all the same.  The rate class carries
+    over unchanged on reinstatement; the arrears with interest they pay are in
+    :func:`premiums` through :func:`prem_arrears_pp`.  Zero unless the module is on, and
+    outside cover.
 
     The lag is a float, ``reinst_lag_m``, which :func:`proj_len` holds to a whole number of
     months from 1 to ``reinst_window_m``, so the month it reaches back to is counted to it,
@@ -1073,7 +1128,7 @@ def pols_reinst(t):
         return 0.0
     if s >= t_entry():
         return reinst_rate * pols_lapse(s)                           # noqa: F821
-    return reinst_rate * (reinst_pipeline_init(-s) * pols_if_init())  # noqa: F821
+    return reinst_rate * reinst_pipeline_init(-s)                    # noqa: F821
 
 
 def wop_waived_frac_init():
@@ -1157,7 +1212,10 @@ def annuity_certain_factor(n):
     ``v = 1``, a ``commute_rate`` of 0 or one whose monthly factor rounds to 1, the
     annuity-certain is ``n``, the limit of the formula, which :mod:`~.IncomeTerm_JP_S`
     divides by zero at, on every point, since every point values a lump sum
-    (:func:`commute_pp`).  0 for no instalment.
+    (:func:`commute_pp`).  0 for no instalment.  On a point :func:`proj_len` admits, the
+    power ``v ** n`` cannot overflow: the 年金現価 cap refuses, without forming it, every
+    ``commute_rate`` at which ``annuity_mth() * v^n`` passes ¥300,000,000, and ``n`` is
+    never more than ``pay_count(0)``.
     """
     if n <= 0:
         return 0.0
@@ -1519,8 +1577,13 @@ def check_pols_roll_fwd():
 
     No argument, one bool over all t.  The tolerance is ``roll_fwd_tol`` times
     ``max(policy_count() + annuities_if_init(), 1)``, the count on the books at the
-    valuation date, policies and streams, since the residual accumulates rounding on that
-    many; at one policy or fewer it is :mod:`~.IncomeTerm_JP_S`'s.
+    valuation date, policies and streams, the one scale the count's checks share.  This
+    residual holds no stream: it rounds on the policies alone.  The streams are in the
+    scale for the ledger (:func:`check_annuity_ledger`), its total
+    (:func:`check_annuity_total`) and the cash flow statement (:func:`check_net_cf`),
+    whose residuals round on the streams too, and past expiry on them alone; here they
+    only loosen the tolerance, by at most ``1 + streams / policies``.  At one policy or
+    fewer it is :mod:`~.IncomeTerm_JP_S`'s.
     """
     tol = roll_fwd_tol * max(policy_count() + annuities_if_init(), 1.0)  # noqa: F821
     return all(abs(check_pols_roll_fwd_resid(t)) <= tol for t in range(proj_len()))

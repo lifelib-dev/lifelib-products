@@ -74,12 +74,13 @@ all.
 
 **The 復活 pipeline is checked as it is read.** :func:`reinst_pipeline` refuses a row for a
 point the table lacks, at a lag that predates issue, twice for one point and lag, on a point
-without the 復活 module, or with lives that are not a number, zero or more. How many lags a
-point holds is a rule of the product, since the lag is ``Projection.reinst_lag_m``, so
-``Projection.proj_len`` checks it, from :func:`reinst_pipeline_count` and
-:func:`reinst_pipeline_last`. Whether a point is still inside its frame, whether the
-contract issues its ages, and whether a policy is in cover past expiry, are rules of the
-product too, which ``Projection.proj_len`` checks against its own References.
+without the 復活 module, or with lives, counted or per policy issued, that are not a number,
+zero or more. How many lags a point holds is a rule of the product, since the lag is
+``Projection.reinst_lag_m``, so ``Projection.proj_len`` checks it, from
+:func:`reinst_pipeline_count` and :func:`reinst_pipeline_last`. Whether a point is still
+inside its frame, whether the contract issues its ages, and whether a policy is in cover
+past expiry, are rules of the product too, which ``Projection.proj_len`` checks against
+its own References.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
@@ -439,18 +440,22 @@ def reinst_pipeline():
     force ``Projection.reinst_lag_m`` months after it, on a reinstatement point, at the
     share ``Projection.reinst_rate`` of it, so the lapses of the last ``reinst_lag_m``
     months before the valuation date are yet to return.  ``lag`` ``k`` is the policy month
-    ``k`` months before the valuation date, and ``reinst_pipeline_init`` that month's
-    lapses, per policy in force at the valuation instant: nothing decrements them, and the
-    rate applies when they return, at ``t = reinst_lag_m - k``.  ``point_id`` is the only
-    key to a point, and nothing else in the file names one.  A point without the module, or
-    not yet in force, holds no row; a reinstatement point in force holds one for each of its
+    ``k`` months before the valuation date; ``reinst_pipeline_init`` is that month's
+    lapses, counted as ``policy_count`` counts the policies, and
+    ``reinst_pipeline_frac_init`` the same lapses per policy issued, as
+    ``cohort_frac_init`` measures the policies in cover.  Neither is a ratio to the count
+    in force, so a point counting no policy in cover at the valuation instant carries both.
+    Each is measured at the valuation instant: nothing decrements them, and the rate
+    applies when they return, at ``t = reinst_lag_m - k``.  ``point_id`` is the only key to
+    a point, and nothing else in the file names one.  A point without the module, or not
+    yet in force, holds no row; a reinstatement point in force holds one for each of its
     last ``min(reinst_lag_m, duration_mth)`` months, which ``Projection.proj_len`` checks,
     since the lag is ``Projection``'s.
 
-    The checks run over the whole file at once, by 7 rules in turn, and the first that
+    The checks run over the whole file at once, by 8 rules in turn, and the first that
     fails raises ``ValueError``, naming the missing column or the lines, the header line 1:
 
-    1. the three columns are present;
+    1. the four columns are present;
     2. each of ``point_id`` and ``lag`` is a whole number, below ``2**53`` in size;
     3. each ``point_id`` is a point of :func:`model_point_table`;
     4. no ``point_id`` and ``lag`` appear together twice;
@@ -458,12 +463,15 @@ def reinst_pipeline():
        point not yet in force holds none;
     6. its point has the 復活 module on: :mod:`~.IncomeTerm_JP_S` reinstates nothing on
        any other point and tracks no pipeline there;
-    7. ``reinst_pipeline_init`` is a number, zero or more: lives per policy in force.
+    7. ``reinst_pipeline_init`` is a number, zero or more: lives, counted as the policies
+       are;
+    8. ``reinst_pipeline_frac_init`` is a number, zero or more: the same lives per policy
+       issued, held as a count is.
     """
     name = reinst_pipeline_file                                      # noqa: F821
     points = model_point_file                                        # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
-    for column in ("point_id", "lag", "reinst_pipeline_init"):
+    for column in ("point_id", "lag", "reinst_pipeline_init", "reinst_pipeline_frac_init"):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
     keys = {}
@@ -504,12 +512,15 @@ def reinst_pipeline():
     if bad:
         raise ValueError(f"{name}: a pipeline row's point must have the reinstatement "
                          f"module on; it does not on line {bad}")
-    v = pd.to_numeric(table["reinst_pipeline_init"], errors="coerce")  # noqa: F821
-    bad = (table.index[~((v >= 0) & (v < float("inf")))] + 2).tolist()
-    if bad:
-        raise ValueError(f"{name}: reinst_pipeline_init must be a number, zero or more; it "
-                         f"is not on line {bad}")
-    out = table.assign(point_id=keys["point_id"], lag=keys["lag"], reinst_pipeline_init=v)
+    lives = {}
+    for column in ("reinst_pipeline_init", "reinst_pipeline_frac_init"):
+        v = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
+        bad = (table.index[~((v >= 0) & (v < float("inf")))] + 2).tolist()
+        if bad:
+            raise ValueError(f"{name}: {column} must be a number, zero or more; it is not "
+                             f"on line {bad}")
+        lives[column] = v
+    out = table.assign(point_id=keys["point_id"], lag=keys["lag"], **lives)
     return out.set_index(["point_id", "lag"]).sort_index()
 
 

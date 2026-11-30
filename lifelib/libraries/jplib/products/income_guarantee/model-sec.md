@@ -129,7 +129,7 @@ back over no month already run (UKLIB-SEC-PLAN.md K14):
 
 | Column | Unit | Measured at | Meaning |
 |---|---|---|---|
-| `policy_count` | policies, not necessarily whole | for a point in force, the start of month 0, before its reinstatements; for any other, its issue month | the policies in cover at the valuation date, for a point already in force, `IncomeTerm_JP_S`'s end-of-month count of month −1; the policies issued, for one issued at or after it. A point in force may count 0: its policies have all claimed or lapsed, and it holds streams alone. 0 from the expiry date on |
+| `policy_count` | policies, not necessarily whole | for a point in force, the start of month 0, before its reinstatements; for any other, its issue month | the policies in cover at the valuation date, for a point already in force, `IncomeTerm_JP_S`'s end-of-month count of month −1; the policies issued, for one issued at or after it. A point in force may count 0 in cover, its policies having all claimed or lapsed: it still holds its streams in payment and, on a reinstatement point, the lapses yet to return, which come back into cover. 0 from the expiry date on |
 | `duration_mth` | whole months | the valuation date | the policy's age in months: positive in force, 0 for a policy issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
 | `annuities_expiry_init` | streams, counted as the policies are, 0 or more | the start of month 0 | the streams in payment that end at the expiry date: those of the claims at policy months 0 to `min(d − 1, N − G)`, every one of whose last instalments falls at policy month `N − 1`. History: claims already made, at the election then in force. 0 on a point not yet in force, from the expiry date on, and where the guarantee outlasts the term |
 | `wop_waived_frac_init` | a share of the policies in force, 0 to 1 | the start of month 0 | the share whose premium is waived (*hokenryō haraikomi menjo*, 保険料払込免除); 0 without the waiver. The 180-day test sits in the trigger, so there is no deferral and no pipeline |
@@ -152,14 +152,19 @@ reinstatement point in force, one row for each of its last `min(L, duration_mth)
 | Column | Unit | Measured at | Meaning |
 |---|---|---|---|
 | `lag` | whole months, 1 to `min(L, duration_mth)` | — | the lapses of the policy month `lag` months before the valuation date |
-| `reinst_pipeline_init` | lives per policy in force, 0 or more | the start of month 0 | that month's lapses, yet to return: nothing decrements them, and `reinst_rate` applies at their return, at `t = L − lag`, a future event |
+| `reinst_pipeline_init` | lives, counted as the policies are, 0 or more | the start of month 0 | that month's lapses, yet to return, counted as `policy_count` counts the policies: nothing decrements them, and `reinst_rate` applies at their return, at `t = L − lag`, a future event. The count's reinstatements read it with no factor |
+| `reinst_pipeline_frac_init` | lives per policy issued, 0 or more | the start of month 0 | the same lapses as a share of the issued cohort, as `cohort_frac_init` measures the policies in cover, which the cohort's share takes back. Scaling the policies leaves it alone |
 
 `IncomeTerm_JP_S` tracks no pipeline on a point without the reinstatement module, and none
-is carried there. The pipeline is held as the lapses, per policy in force, not as the
-returns: held as the returns, a reinstatement rate changed at the valuation date would not
-reach the lapses still to come back. The streams are counts beside `policy_count`, never a
-share of it: past expiry no policy is left to divide by, and a point whose policies have
-all claimed has a `policy_count` of 0 and streams alone (JPLIB-SEC-PLAN.md §9 item 13).
+is carried there. The pipeline is held as the lapses, not as the returns: held as the
+returns, a reinstatement rate changed at the valuation date would not reach the lapses
+still to come back. The lapses, like the streams, are counts beside `policy_count`, never a
+share of it, and their share of the issued cohort is a column of its own, so that neither
+divides by the count: past expiry no policy is left to divide by, and a point in cover can
+count 0, every policy having claimed or lapsed, while it still holds streams and, on a
+reinstatement point, lapses that come back into cover (JPLIB-SEC-PLAN.md §9 item 13; §6.1,
+*Record — M1*, *Carried*). Held per policy in force, as M15 first held them, the lapses of
+such a point were lost, and its reinstatements with them.
 
 The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which
 record where the generator took each shipped row from, it never reads, and an
@@ -188,8 +193,8 @@ outside 1 to `G − 1`, a stream whose claim fell before issue or not before the
 date, one that ended before the valuation date, a count that is not a number, zero or
 more, and a point that does not hold one row for each stream it is paying past expiry.
 `Data.reinst_pipeline()` refuses a pipeline row naming a point the table lacks, a lag twice,
-a lag that predates issue, a point without the reinstatement module, and lapses that are
-not a number, zero or more.
+a lag that predates issue, a point without the reinstatement module, and lapses, counted or
+per policy issued, that are not a number, zero or more.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
@@ -198,7 +203,11 @@ naming the point:
   `issue_age_max`, 20 to 70, a 歳満了 (*sai manryō*) expiry outside `expiry_age_min` to
   `expiry_age_max`, 45 to 90, and a 年金現価保険金額 at issue, the 年金月額 over the
   instalments a claim at issue makes valued at `commute_rate`, above `annuity_pv_max`,
-  ¥300,000,000 (`product-spec.md`), which `IncomeTerm_JP_S` does not hold;
+  ¥300,000,000 (`product-spec.md`), which `IncomeTerm_JP_S` does not hold. Below a
+  `commute_rate` of 0 the cap is compared by building `v^k` by multiplication, refusing as
+  soon as the 年金月額 times `v^k` passes it, since the annuity-certain is at least `v^n`
+  there: a rate near −1, at which `v ** n` would overflow and raise naming nothing, is
+  refused by the cap, by name;
 - a point whose frame ended at or before the valuation date, which owes nothing;
 - a point valued at or past the expiry date with a policy in cover, a count or a cohort's
   share above 0;
@@ -329,7 +338,7 @@ carried in and the claims since.
 
 Each formula that tested `t` against a contractual event now tests the policy clock, each
 claim month passed as `t` is a policy month, and each recursion opens at `t_entry()` from
-the opening state. Eighteen cells are new; none of `IncomeTerm_JP_S`'s is gone. The twin
+the opening state. Nineteen cells are new; none of `IncomeTerm_JP_S`'s is gone. The twin
 identity compares every cell the two share on the twins of `IncomeTerm_JP_S`'s points, and
 a cell of `IncomeTerm_JP_S`'s that this model lacked would fail it.
 
@@ -339,8 +348,8 @@ a cell of `IncomeTerm_JP_S`'s that this model lacked would fail it.
 | `proj_len`; `end_mth`, `is_active`, `in_frame`, new | `N + G − 1` from issue | `end_mth() − duration_mth_init()` from the valuation date; raises outside the contract's bounds, past the frame, in cover past expiry, on a Reference outside its domain and on a short pipeline | The frame starts at the valuation date |
 | `issue_age`, `expiry_age`, `guar_m`, `annuity_mth` | raise outside the envelope as first read, `int()` of the guarantee, the steps after rounding | the column; `Data` and `proj_len()` refuse a point the contract does not issue before anything is projected | A refusal names the point up front |
 | `pols_if`, `pols_if_at`, `pols_if_init` | a recursion through `"AFT_DECR"`, three cells a month, from the column's 1.0 at `t = 0` | `"BEF_DECR"`, one cell a month from `t_entry()`, the reinstatements in `"BEF_NB"`; `pols_if_init()` is 0 unless in force | Policies in force at the valuation date open the count; new business joins it in its issue month |
-| `sel_lapse_factor`; `cohort_frac`, `cohort_reinst_frac`, new | `1 + λ max(0, 1 − l(t)/l_ref)`, `l(t)` the count | `1 + λ max(1 − l(t)/l_ref, 0)`, `l(t)` the cohort's share in cover, a count-free chain from `cohort_frac_init` | The loading reads the share of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; held as a ratio to the count, it would move with the count by an ulp and divide by zero at a count of 0, which a point in cover holding streams alone can have; the `max` is written value first, so a NaN stays NaN |
-| `pols_reinst`; `reinst_pipeline_init`, new | `reinst_rate × pols_lapse(t − L)` from `t ≥ L` | the same on the books; the pipeline's lag, times the count at the valuation instant, where the lapse precedes it; 0 where it precedes issue; the lag a float counted to | The lapses still to return, carried in |
+| `sel_lapse_factor`; `cohort_frac`, `cohort_reinst_frac`, new | `1 + λ max(0, 1 − l(t)/l_ref)`, `l(t)` the count | `1 + λ max(1 − l(t)/l_ref, 0)`, `l(t)` the cohort's share in cover, a count-free chain from `cohort_frac_init` | The loading reads the share of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; held as a ratio to the count, it would move with the count by an ulp and divide by zero at a count of 0, which a point in cover can have, every policy having claimed or lapsed; its reinstatements before the valuation date are the pipeline per policy issued, `reinst_pipeline_frac_init`, read with no factor; the `max` is written value first, so a NaN stays NaN |
+| `pols_reinst`; `reinst_pipeline_init`, `reinst_pipeline_frac_init`, new | `reinst_rate × pols_lapse(t − L)` from `t ≥ L` | the same on the books; where the lapse precedes the valuation date, the pipeline's lag, counted as the policies are, with no factor; 0 where it precedes issue; the lag a float counted to | The lapses still to return, carried in, whatever the count at the valuation instant, 0 included |
 | `wop_waived_frac` | 0 at `t ≤ 0` | `wop_waived_frac_init()` at `t_entry()`; on over the frame, as S's | The waived share carried in |
 | `annuities_ended`, `annuities_if`, `annuities_cum`; `annuities_expiry_init`, `annuities_guar_init`, `annuities_guar_first`, `annuities_guar_last`, `annuities_if_init`, new | the ledger from issue, its sum at `N` from policy month 0 | the ledger from the streams carried in, the column ending at `N` with the frame's claims, the companion's row `j` at `N + j`; the instalments to date from the valuation date | The streams in payment are history (K14): a stream keeps its claim's election and its key |
 | `commute_pp`, `ln_benefit_pp` | `pay_count(t)`, `t` the claim month; `t ≥ N − 12` | `pay_count(duration_mth(t))`; the bar `duration_mth(t) ≥ N − 12`, in cover; 0 before issue, where S's count would pass `N` | The claim month is a policy month |
@@ -354,7 +363,7 @@ a cell of `IncomeTerm_JP_S`'s that this model lacked would fail it.
 | `check_annuity_ledger_resid`, `check_annuity_total_resid` | rebuilt from policy month 0 | rebuilt from the streams carried in and the claims since | The ledger and its total open at the valuation date |
 | `check_pay_count_resid` | keyed `t`, a claim month | keyed `m`, the policy month | The same claim wherever the valuation date falls |
 | `check_expired_cover_resid` | `t ≥ N` | `duration_mth(t) ≥ N` | Expiry is a policy month |
-| `check_pols_roll_fwd`, `check_annuity_ledger`, `check_annuity_total`, `check_expired_cover`, `check_net_cf` | `roll_fwd_tol` and `cash_tol` absolute | the same times `max(policy_count() + annuities_if_init(), 1)` | The residuals are rounding on the count on the books, policies and streams; at one policy or fewer, `IncomeTerm_JP_S`'s tolerances |
+| `check_pols_roll_fwd`, `check_annuity_ledger`, `check_annuity_total`, `check_expired_cover`, `check_net_cf` | `roll_fwd_tol` and `cash_tol` absolute | the same times `max(policy_count() + annuities_if_init(), 1)` | The residuals are rounding on the count on the books: the streams are in the scale for the ledger, its total and the cash flow statement, whose residuals round on them too, past expiry on them alone; the roll-forward's residual holds no stream, and they only loosen its tolerance, by at most `1 + streams / policies`; at one policy or fewer, `IncomeTerm_JP_S`'s tolerances |
 | `result_cf` | `range(proj_len())` from issue | `range(proj_len())` from the valuation date | Row 0 is the valuation month |
 | `result_pols` | — | `pols_new_biz` added; the rates 0 outside cover | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
 
@@ -403,6 +412,14 @@ issue.
   five-year guarantee, 復活 on the anchor cell, living needs and the waiver where the
   guarantee is the term, both settlement modules together, and a guarantee longer than
   the term.
+- **A point counting no policy in cover**: the reinstatement point restated at 25, 26
+  and 29 under a mortality cap binding from policy month 24, and at 13 and 15 under a
+  lapse rate of 1 in policy year 2, each counting no policy in cover and holding lapses
+  yet to return, continues its S projection in every cell, those lapses coming back into
+  cover.
+- **Another lag**: the 復活 points restated under lags of 3 and 36 months, 36 the window,
+  continue S's projection under that lag in every cell; a lag of 1, with one pipeline
+  line, and a lag equal to the window are read.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
@@ -411,12 +428,14 @@ issue.
   recurses through formats a refusal, whose code a compiled frame would hold at every level
   of the chain.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count on the
-  books, policies and streams, scaled by 2.5 with the loading on scaling every flow and
-  moving no per-policy value, bit for bit, and the checks closing on ten million policies.
+  books, policies, streams and lapses yet to return, scaled by 2.5 with the loading on
+  scaling every flow and moving no per-policy value, the pipeline per policy issued among
+  them, bit for bit, and the checks closing on ten million policies.
 - **Validation**: each malformed table, companion or assumption table refused by name, a
   guarantee off the contract's menu and a 年金月額 off its steps among them, each bound of
   the contract refusing the value just past it, and a twin once the bound moves past it,
-  each module's Reference refused outside its domain, the reinstatement lag among them, and
+  each module's Reference refused outside its domain, the reinstatement lag among them, a
+  `commute_rate` near −1 refused by the 年金現価 cap rather than by an overflow, and
   every state `IncomeTerm_JP_S` reaches accepted in force, but the streams below 0 its
   rounding reaches with both settlement modules on, set aside and shown refused by name.
 - **Regeneration**: the committed table and companions are what the generator makes of

@@ -33,7 +33,11 @@ the rest of the plan's tests (its §5) and the product's own facts:
   off is on, and seven variants of S's points, in a copy of S's table, add living needs on
   the anchor cell, the waiver and 復活 on an annual payer, the waiver on the five-year
   guarantee, 復活 on the anchor cell, living needs and the waiver where the guarantee is
-  the term, both settlement modules together, and a guarantee longer than the term.
+  the term, both settlement modules together, and a guarantee longer than the term.  And,
+  in the same form, under References and tables of their own: the reinstatement point
+  counting no policy in cover with lapses yet to return, under a cap binding mid-term and
+  with every survivor lapsing in policy year 2; and the 復活 points under lags of 3 and
+  36 months.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
@@ -44,10 +48,10 @@ the rest of the plan's tests (its §5) and the product's own facts:
   formats a refusal.
 * T4, the count algebra: the count rolls forward through new business, decrements,
   reinstatements and expiries, ``result_pols`` is S's report with the new business beside
-  it, multiplying ``policy_count`` and the streams in payment by 2.5 with the switch that
-  ships off switched on multiplies every flow and every counted cell by 2.5 and moves no
-  per-policy value, and the checks, whose tolerances scale with the count on the books,
-  close on ten million policies.
+  it, multiplying ``policy_count``, the streams in payment and the lapses yet to return by
+  2.5 with the switch that ships off switched on multiplies every flow and every counted
+  cell by 2.5 and moves no per-policy value, and the checks, whose tolerances scale with
+  the count on the books, close on ten million policies.
 * T5, validation: each malformed row of the table or of either companion is refused as it
   is read, naming its point or its line, a guarantee off the contract's menu and a
   年金月額 off its steps among them; each assumption table, malformed or holding a value
@@ -56,10 +60,11 @@ the rest of the plan's tests (its §5) and the product's own facts:
   horizon is a Reference that bounds future business; a point past its frame, one in cover
   past expiry, one the contract does not issue, one whose pipeline is not exactly its lags,
   and a point under a module rate or a lag outside its domain are refused by the frame,
-  each value just past a bound; the edges of the interface and of each bound are
-  accepted; and so is every state ``IncomeTerm_JP_S`` reaches, on each set of inputs on
-  which those states differ, but the rounding below 0 its ledger runs on with both
-  settlement modules on, which is refused by name.
+  each value just past a bound, a ``commute_rate`` near -1 by the 年金現価 cap rather than
+  an overflow; a lag of 1 and a lag at the window are read; the edges of the interface
+  and of each bound are accepted; and so is every state ``IncomeTerm_JP_S`` reaches, on
+  each set of inputs on which those states differ, but the rounding below 0 its ledger
+  runs on with both settlement modules on, which is refused by name.
 * T6, regeneration: the committed ``model_point_table_sec.csv``,
   ``annuities_guar_sec.csv`` and ``reinst_pipeline_sec.csv`` are what the generator makes
   of ``IncomeTerm_JP_S`` and its table as they stand.
@@ -345,11 +350,13 @@ RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_annuity_ledger_resid"
 DECREMENT_RATES = ("mort_rate_base", "mort_rate", "mort_rate_mth", "lapse_rate",
                    "lapse_rate_mth", "sel_lapse_factor")
 
-# The cells that scale with the count on the books, the policies and the streams in
-# payment.  Every other cell is a per-policy amount, a rate, a share, a clock or a flag,
-# and must not move when the count does.
+# The cells that scale with the count on the books, the policies, the streams in payment
+# and the lapses yet to return, counted as the policies are.  Every other cell is a
+# per-policy amount, a rate, a share, a clock or a flag, and must not move when the count
+# does: the pipeline per policy issued among them.
 COUNTED = frozenset({
     "policy_count", "pols_if_init", "pols_if", "pols_if_at", "pols_new_biz",
+    "reinst_pipeline_init",
     "pols_death", "pols_lapse", "pols_maturity", "pols_reinst", "pols_payer",
     "pols_living_needs", "pols_commute", "annuities_open", "annuities_ended",
     "annuities_if", "annuities_cum", "annuities_if_init", "annuities_expiry_init",
@@ -414,7 +421,8 @@ STATE = ("annuities_expiry_init", "wop_waived_frac_init", "cohort_frac_init")
 NEW_CELLS = ("policy_count", "duration_mth_init", "duration_mth", "t_entry", "is_active",
              "in_frame", "end_mth", "pols_new_biz", *STATE, "annuities_guar_init",
              "annuities_guar_first", "annuities_guar_last", "annuities_if_init",
-             "reinst_pipeline_init", "cohort_frac", "cohort_reinst_frac")
+             "reinst_pipeline_init", "reinst_pipeline_frac_init", "cohort_frac",
+             "cohort_reinst_frac")
 
 INFLATION = 0.01        # the shipped inflation_rate, which the inflation test reads
 
@@ -639,7 +647,7 @@ def _restarted_mismatches(s_proj, sec_proj, month):
     return found[:10]
 
 
-def _compare(s_proj, sec_proj, month, exempt, columns=None):
+def _compare(s_proj, sec_proj, month, exempt, columns=None, floors=None):
     """Where SEC's row departs from S's point from S month ``month`` on, in two passes.
 
     First the frames, ``result_cf`` (over ``columns``, or every column both hold) and
@@ -650,7 +658,11 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
     a floor of 1e-9 passes an error of 1% in any value below 1e-7, and the streams late in
     the run-off fall below 1e-4.  Then the cells of :data:`RESIDUALS` alone, at the floor of
     1e-9: their exact value is 0, and the computed one moves by an ulp of what it closes
-    when an opening state comes back from the CSV one ulp off.
+    when an opening state comes back from the CSV one ulp off.  ``floors``, ``{name:
+    floor}``, compares each frame column and cell so named to that absolute floor instead
+    of none, for a row whose every stream ends inside the frame, where the ledger's exact
+    value is 0 and S's and this model's are each rounding about it, summed in their own
+    orders (:func:`_run_off_floors`).
 
     On a row in force, two cells compare otherwise, by design (JPLIB-SEC-PLAN.md §6.2):
     ``annuities_ended`` from the row's month 1, in ``result_pols`` as cell by cell, since
@@ -659,24 +671,37 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
     ``annuities_if`` summed from the row's month (:func:`_restarted_mismatches`).  Returns
     the mismatch lines, empty when the row is S's.
     """
+    floors = dict(floors or {})
     found = []
     restart = month > 0
-    found += [f"result_cf: {line}" for line in frame_mismatches(
-        s_proj.result_cf(), sec_proj.result_cf(), t_offset=month, columns=columns,
-        atol=0.0)]
+    s_cf, sec_cf = s_proj.result_cf(), sec_proj.result_cf()
+    shared = [c for c in s_cf.columns if c in sec_cf.columns] if columns is None else columns
+    for cols, atol in ([([c for c in shared if c not in floors], 0.0)]
+                       + [([c], floors[c]) for c in shared if c in floors]):
+        found += [f"result_cf: {line}" for line in frame_mismatches(
+            s_cf, sec_cf, t_offset=month, columns=cols, atol=atol)]
     s_pols, sec_pols = s_proj.result_pols(), sec_proj.result_pols()
     whole = [c for c in s_pols.columns if c in sec_pols.columns
              and not (restart and c == ENDED)]
-    found += [f"result_pols: {line}" for line in frame_mismatches(
-        s_pols, sec_pols, t_offset=month, columns=whole, atol=0.0)]
+    for cols, atol in ([([c for c in whole if c not in floors], 0.0)]
+                       + [([c], floors[c]) for c in whole if c in floors]):
+        found += [f"result_pols: {line}" for line in frame_mismatches(
+            s_pols, sec_pols, t_offset=month, columns=cols, atol=atol)]
     if restart and len(sec_pols) > 1:
         found += [f"result_pols: {line}" for line in frame_mismatches(
             s_pols.loc[month + 1:], sec_pols.loc[1:], t_offset=month, columns=[ENDED],
-            atol=0.0)]
+            atol=floors.get(ENDED, 0.0))]
     skip = exempt | (RESTARTED if restart else frozenset())
     arg_map = _from_row_1(month)
-    found += _mismatches(s_proj, sec_proj, t_offset=month, exempt=skip | RESIDUALS,
+    floored = set(floors) & set(s_proj.cells)
+    found += _mismatches(s_proj, sec_proj, t_offset=month,
+                         exempt=skip | RESIDUALS | floored | {"result_cf", "result_pols"}
+                         if floors else skip | RESIDUALS,
                          arg_map=arg_map, atol=0.0)
+    for name in sorted(floored - skip):
+        found += _mismatches(s_proj, sec_proj, t_offset=month,
+                             exempt=set(s_proj.cells) - {name}, arg_map=arg_map,
+                             atol=floors[name])
     found += _mismatches(s_proj, sec_proj, t_offset=month,
                          exempt=skip | (set(s_proj.cells) - RESIDUALS), arg_map=arg_map)
     if restart and "annuities_cum" not in exempt:
@@ -902,7 +927,7 @@ def _lag_month(x, t):
 # in some month of its frame.  At the valuation date, every opening-state column in use,
 # streams carried to expiry and past it, a share waived, the cohort's share below 1, the
 # pipeline partly and wholly filled and a lapse of it returning at t = 0, and a point
-# whose policies are all out of cover, holding streams alone.  Later in the frame, every
+# that counts no policy and holds streams in payment.  Later in the frame, every
 # branch and both sides of each min and max the full grid reaches: the lapse table's last
 # year, the selective-lapse argument's max, a stream ending at expiry carried in and one
 # opened since, a stream past expiry ending out of the companion and one opened since, a
@@ -922,7 +947,7 @@ AT_VALUATION = {
         and x.duration_mth_init() < x.term_m()),
     "a lapse returning at t = 0": lambda x: (
         x.duration_mth_init() > 0 and x.pols_reinst(0) > 0.0),
-    "streams alone, no policy in cover": lambda x: (
+    "no policy counted, streams in payment": lambda x: (
         x.policy_count() == 0.0 and x.annuities_if_init() > 0.0),
     "the loading's argument past 0 at t = 0": lambda x: (
         x.is_active(0) and _excess(x, 0) > 0.0),
@@ -1526,23 +1551,24 @@ COUNT_FACTOR = 2.5
 CANCELLING = frozenset({"net_cf", "annuities_open", "pols_commute"})
 
 
-def _scaled(table, streams):
-    """The table and the streams with the count on the books, ``policy_count`` and the
-    streams in payment, multiplied by :data:`COUNT_FACTOR`; the pipeline, per policy in
-    force, and the shares are left as they are."""
-    return (table.assign(policy_count=COUNT_FACTOR * table["policy_count"],
-                         annuities_expiry_init=COUNT_FACTOR
-                         * table["annuities_expiry_init"]),
-            streams.assign(annuities_guar_init=COUNT_FACTOR
-                           * streams["annuities_guar_init"]))
+def _scaled(table, streams, pipeline, factor=COUNT_FACTOR):
+    """The table and its companions with the count on the books, ``policy_count``, the
+    streams in payment and the lapses yet to return, ``reinst_pipeline_init``, multiplied
+    by ``factor``, :data:`COUNT_FACTOR` unless given; the shares, the pipeline per policy
+    issued among them, are left as they are."""
+    return (table.assign(policy_count=factor * table["policy_count"],
+                         annuities_expiry_init=factor * table["annuities_expiry_init"]),
+            streams.assign(annuities_guar_init=factor * streams["annuities_guar_init"]),
+            pipeline.assign(reinst_pipeline_init=factor * pipeline["reinst_pipeline_init"]))
 
 
 def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
     """The count on the books is a weight: 2.5 times the policies and the streams, 2.5
     times every flow, the same per policy.
 
-    The committed table, and a copy with every count of policies and of streams in payment
-    multiplied by :data:`COUNT_FACTOR`, its column and its companion's, are each read with
+    The committed table, and a copy with every count of policies, of streams in payment
+    and of lapses yet to return multiplied by :data:`COUNT_FACTOR`, the table's columns
+    and the companions', are each read with
     :data:`SWITCHED_ON` set before either computes anything: the switch that ships off, so
     that the selective-lapse loading reads the cohort's share.  On every point
     ``result_cf`` and the counts of ``result_pols`` are 2.5 times the committed table's,
@@ -1554,19 +1580,20 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
     each timing, the streams opened and ended, and the claims of each kind, which no report
     shows, among them, and the residuals, a rounding about 0 on that many policies, to the
     residuals' floor of 1e-9.  And every cell outside :data:`COUNTED` (the waived share, the
-    cohort's share and its reinstatements, the pipeline, the lump sums per claim, the
-    loading and every rate, both clocks, the flags) agrees bit for bit at every argument
-    that sweep cached.  So a flow that dropped the count, or read it as whole policies,
-    which a table of counts of 1 hides from every comparison with S and a count doubled
-    hides here, fails, and so does a cohort's share taken as the count over the point's
-    count, or a stream held as a share of the count.  Each counted cell but the residuals is
-    nonzero on some point.
+    cohort's share and its reinstatements, the pipeline per policy issued, the lump sums
+    per claim, the loading and every rate, both clocks, the flags) agrees bit for bit at
+    every argument that sweep cached.  So a flow that dropped the count, or read it as
+    whole policies, which a table of counts of 1 hides from every comparison with S and a
+    count doubled hides here, fails, and so does a cohort's share taken as the count over
+    the point's count, a stream held as a share of the count, or a lapse yet to return
+    held per policy in force.  Each counted cell but the residuals is nonzero on some
+    point.
     """
-    table, streams = _committed(), _committed_streams()
+    table, streams, pipeline = _committed(), _committed_streams(), _committed_pipeline()
     base = mx.read_model(_sec_inputs(tmp_path / "base", table), name=_name("counted"))
-    many_table, many_streams = _scaled(table, streams)
-    scaled = mx.read_model(_sec_inputs(tmp_path / "scaled", many_table, many_streams),
-                           name=_name("scaled"))
+    many_table, many_streams, many_pipeline = _scaled(table, streams, pipeline)
+    scaled = mx.read_model(_sec_inputs(tmp_path / "scaled", many_table, many_streams,
+                                       many_pipeline), name=_name("scaled"))
     reports = ("result_cf", "result_pols")
     counted = sorted(COUNTED - set(reports))
     nonzero = set()
@@ -1627,24 +1654,24 @@ def test_the_checks_close_on_ten_million_policies(tmp_path):
     """The count checks scale their tolerances with the count on the books, and close at
     ten million policies issued.
 
-    A residual is rounding on that many policies and streams, so
+    A residual is rounding on the count on the books, and the ledger's, its total's and the
+    cash flow statement's on the streams as well as the policies, so
     ``check_pols_roll_fwd``, ``check_annuity_ledger``, ``check_annuity_total`` and
     ``check_expired_cover`` hold theirs to ``roll_fwd_tol``, 1e-10, times ``max(policy_count()
     + annuities_if_init(), 1)``, and ``check_net_cf`` to ``cash_tol``, 1e-6, times the same,
     where ``IncomeTerm_JP_S``'s tolerances are absolute: at the counts the other tests use,
     one policy or less, the two are one.  So every committed point is projected from a copy
-    whose counts of policies and of streams are multiplied by :data:`TEN_MILLION`: every
+    whose counts of policies, of streams and of lapses yet to return are multiplied by
+    :data:`TEN_MILLION` (:func:`_scaled`): every
     check closes on each, and on some point the largest residual of each of the four that
     round exceeds its unscaled tolerance, so the scaling is what closes it
     (USLIB-SEC-PLAN.md §5.2, T4, precised at M10).  The expired-cover residual is exactly
     0, nothing being charged past expiry, and the guarantee arithmetic and the class
     factors' norm are per contract, and keep ``IncomeTerm_JP_S``'s tolerances.
     """
-    table, streams = _committed(), _committed_streams()
-    model = mx.read_model(_sec_inputs(tmp_path, table.assign(
-        policy_count=TEN_MILLION * table["policy_count"],
-        annuities_expiry_init=TEN_MILLION * table["annuities_expiry_init"]),
-        streams.assign(annuities_guar_init=TEN_MILLION * streams["annuities_guar_init"])),
+    table = _committed()
+    model = mx.read_model(_sec_inputs(tmp_path, *_scaled(
+        table, _committed_streams(), _committed_pipeline(), TEN_MILLION)),
         name=_name("ten_million"))
     unscaled = {"check_pols_roll_fwd_resid": 1e-10, "check_annuity_ledger_resid": 1e-10,
                 "check_annuity_total_resid": 1e-10, "check_net_cf_resid": 1e-6}
@@ -1980,7 +2007,8 @@ def test_a_malformed_streams_file_is_refused_naming_its_line(tmp_path, case, edi
 MALFORMED_PIPELINE = [
     *[(f"no {column} column", _lines(lambda t, c=column: t.drop(columns=c)),
        f"{PIPELINE} has no {column} column")
-      for column in ("point_id", "lag", "reinst_pipeline_init")],
+      for column in ("point_id", "lag", "reinst_pipeline_init",
+                     "reinst_pipeline_frac_init")],
     ("a fractional point_id", _cell(0, "point_id", 15.5),
      f"{PIPELINE}: point_id must be a whole number; it is not on line [2]"),
     ("a text lag", _cell(2, "lag", "three"),
@@ -1989,23 +2017,31 @@ MALFORMED_PIPELINE = [
      f"{PIPELINE}: lag must be a whole number; it is not on line [9]"),
     ("a lag past int64", _cell(1, "lag", 1e19),
      f"{PIPELINE}: lag must be below 2**53 in size; it is not on line [3]"),
-    ("a point the table lacks", _extra(point_id=99, lag=1, reinst_pipeline_init=0.0),
+    ("a point the table lacks",
+     _extra(point_id=99, lag=1, reinst_pipeline_init=0.0,
+            reinst_pipeline_frac_init=0.0),
      f"{PIPELINE}: point_id [99] on line [14] is no point of {TABLE}"),
-    ("a lag twice", _extra(point_id=15, lag=3, reinst_pipeline_init=0.008),
+    ("a lag twice",
+     _extra(point_id=15, lag=3, reinst_pipeline_init=0.008,
+            reinst_pipeline_frac_init=0.008),
      f"{PIPELINE}: each point_id and lag must have one row; point_id 15 lag 3 is on line "
      f"[4, 14]"),
     ("a lag of 0", _cell(0, "lag", 0),
      f"{PIPELINE}: lag must be from 1 to its point's duration_mth, the months since issue "
      f"at the valuation date; it is not on line [2]"),
-    ("a lag before issue", _extra(point_id=15, lag=8, reinst_pipeline_init=0.0),
+    ("a lag before issue",
+     _extra(point_id=15, lag=8, reinst_pipeline_init=0.0,
+            reinst_pipeline_frac_init=0.0),
      f"{PIPELINE}: lag must be from 1 to its point's duration_mth, the months since issue "
      f"at the valuation date; it is not on line [14]"),
     ("a lag of a point not yet in force",
-     _extra(point_id=21, lag=1, reinst_pipeline_init=0.0),
+     _extra(point_id=21, lag=1, reinst_pipeline_init=0.0,
+            reinst_pipeline_frac_init=0.0),
      f"{PIPELINE}: lag must be from 1 to its point's duration_mth, the months since issue "
      f"at the valuation date; it is not on line [14]"),
     ("a lag of a point without the module",
-     _extra(point_id=10, lag=1, reinst_pipeline_init=0.0),
+     _extra(point_id=10, lag=1, reinst_pipeline_init=0.0,
+            reinst_pipeline_frac_init=0.0),
      f"{PIPELINE}: a pipeline row's point must have the reinstatement module on; it does "
      f"not on line [14]"),
     ("negative lapses", _cell(4, "reinst_pipeline_init", -0.01),
@@ -2020,6 +2056,20 @@ MALFORMED_PIPELINE = [
     ("text lapses", _cell(5, "reinst_pipeline_init", "few"),
      f"{PIPELINE}: reinst_pipeline_init must be a number, zero or more; it is not on line "
      f"[7]"),
+    ("negative lapses per policy issued", _cell(4, "reinst_pipeline_frac_init", -0.01),
+     f"{PIPELINE}: reinst_pipeline_frac_init must be a number, zero or more; it is not on "
+     f"line [6]"),
+    ("blank lapses per policy issued",
+     _cell(10, "reinst_pipeline_frac_init", float("nan")),
+     f"{PIPELINE}: reinst_pipeline_frac_init must be a number, zero or more; it is not on "
+     f"line [12]"),
+    ("infinite lapses per policy issued",
+     _cell(2, "reinst_pipeline_frac_init", float("inf")),
+     f"{PIPELINE}: reinst_pipeline_frac_init must be a number, zero or more; it is not on "
+     f"line [4]"),
+    ("text lapses per policy issued", _cell(6, "reinst_pipeline_frac_init", "some"),
+     f"{PIPELINE}: reinst_pipeline_frac_init must be a number, zero or more; it is not on "
+     f"line [8]"),
 ]
 
 
@@ -2353,6 +2403,7 @@ MODULE_RATES = [
       for case, value, outcome in (
           ("0.03", 0.03, "accepted"),
           ("-0.5", -0.5, "refused-pv"),
+          ("-1 + 1e-10", -1.0 + 1e-10, "refused-pv"),
           ("-1", -1.0, "refused"), ("infinity", math.inf, "refused"),
           ("NaN", math.nan, "refused"))],
 ]
@@ -2383,10 +2434,12 @@ def test_a_module_rate_outside_its_domain_is_refused(case, ref, value, module, o
     cell (:data:`MODULE_RATES`).  A point without the module reads none of them, and its
     frame takes whatever they are.  A ``commute_rate`` of -0.5, a monthly discount factor
     above 1, takes the anchor cell's annuity factor far past the cap on the 年金現価, which
-    refuses it there; within about 4e-5 of -1 the factor's power overflows, raising
-    ``OverflowError`` in both models, which the C step's form for an overflowing power
-    takes up.  The value is set in both models as each is read, before either computes
-    anything, the form that runs compiled unchanged (K7).
+    refuses it there, and so does one 1e-10 above -1, at which the power ``v ** n`` of the
+    anchor's 420 instalments would overflow, raising ``OverflowError``, naming nothing, as
+    ``IncomeTerm_JP_S``, which has no cap, raises it: the cap is compared without forming
+    the power, and refuses by its own words, naming the point and the cap.  The value is
+    set in both models as each is read, before either computes anything, the form that
+    runs compiled unchanged (K7).
     """
     sec = mx.read_model(model_path(SEC), name=_name("rates"))
     s = mx.read_model(model_path(TWIN), name=_name("rates_s"))
@@ -2408,8 +2461,11 @@ def test_a_module_rate_outside_its_domain_is_refused(case, ref, value, module, o
                 _refused(_point(sec, label).result_cf,
                          f"point_id {label}: {ref} must be {what}, not {float(value)}")
         elif outcome == "refused-pv":
-            _refused(_point(sec, MODULE_TWIN[module]).result_cf,
-                     f"point_id {MODULE_TWIN[module]}: the present value at issue, ")
+            label = MODULE_TWIN[module]
+            for words in (f"point_id {label}: the present value at issue, ",
+                          " instalments a claim at issue makes, at commute_rate, exceeds "
+                          "annuity_pv_max, 300,000,000"):
+                _refused(_point(sec, label).result_cf, words)
         else:
             for label in reads:
                 assert _point(sec, label).proj_len() > 0, label
@@ -2476,9 +2532,11 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     """A zero count in cover, whole numbers in any type, the horizon and each bound's edge
     are read.
 
-    A count of 0 in cover is a point whose policies have all claimed or lapsed, which holds
-    streams alone, with a cohort's share of 0: the anchor cell valued in its last covered
-    month, 419, projects its streams and nothing on a policy.  ``130.0`` is a whole number of
+    A count of 0 in cover is a point whose policies have all claimed or lapsed, with a
+    cohort's share of 0, which still holds its streams in payment and, on a reinstatement
+    point, the lapses yet to return (the count-0 test below): the anchor cell valued in its
+    last covered month, 419, which has no 復活, projects its streams and nothing on a
+    policy.  ``130.0`` is a whole number of
     months, read back as the int the policy clock counts in; a policy issued 120 months
     after the valuation date, the shipped ``future_horizon_mth``, is the last one the table
     admits.  The reinstatement point valued in its first month holds a pipeline of one lag,
@@ -2561,14 +2619,17 @@ def _every_state_months(start, end, term, guar):
     return sorted(m for m in months if start < m < end)
 
 
-def _states(s):
-    """Each ``(S point, month)`` of :func:`_every_state_months` on every point of ``s``."""
+def _states(s, every=False):
+    """Each ``(S point, month)`` of :func:`_every_state_months` on every point of ``s``,
+    or, with ``every``, each month of each point's frame after its first, in the default
+    run too."""
     labels = s.Data.model_point_table().index
     found = []
     for key, point_id in zip(point_keys(s), labels):
         p = projection(s, key)
-        found += [(point_id, d) for d in _every_state_months(0, p.proj_len(), p.term_m(),
-                                                              p.guar_m())]
+        months = (range(1, p.proj_len()) if every else
+                  _every_state_months(0, p.proj_len(), p.term_m(), p.guar_m()))
+        found += [(point_id, d) for d in months]
     return found
 
 
@@ -2657,19 +2718,30 @@ def _refused_in_force(folder, refs):
         model.close()
 
 
-# The cap's inputs, for the every-state test and the cap test (the caps section below):
-# the splice's References and mort_be_factor raised to 100.
+# The cap's inputs, for the cap test (the caps section below), the every-state test and
+# the test of a point counting no policy in cover: mort_be_factor raised on CAPPED_POINT,
+# the reinstatement point, 70 to 75.  At 100, under the splice's References, the cap binds
+# from its first month, every policy in cover claiming in it.  At 40, under the splice's
+# inflation of 0 and the loading off, as shipped (MIDTERM_REFS), it binds from attained
+# age 72, policy month 24, so that the count falls to 0 at 25 while the lapses of months
+# 19 to 23 have yet to return, which they do at 25 to 29 (S's count there, 2.4e-5 to
+# 9.7e-6, is those reinstatements); the loading, which raises mortality as the cohort
+# falls, would bring the cap forward to month 7.
 CAPPED_REFS = {**SPLICED_REFS, "mort_be_factor": 100.0}
+MIDTERM_REFS = {"inflation_rate": 0.0, "mort_be_factor": 40.0}
 CAPPED_POINT = 8
+MIDTERM_BINDS = 24
 
 
-def _capped_s(tmp_path):
-    """IncomeTerm_JP_S on :data:`CAPPED_POINT` alone, under :data:`CAPPED_REFS`, read from
-    a copy of S's inputs; the caller closes it."""
+def _capped_s(tmp_path, refs=CAPPED_REFS, edits=None):
+    """IncomeTerm_JP_S on :data:`CAPPED_POINT` alone, under ``refs``, :data:`CAPPED_REFS`
+    unless given, read from a copy of S's inputs, other inputs changed by ``edits``; the
+    caller closes it."""
     s = mx.read_model(temp_inputs(tmp_path, model_path(TWIN),
-                                  model_points=_s_table().loc[[CAPPED_POINT]]),
+                                  model_points=_s_table().loc[[CAPPED_POINT]],
+                                  edits=dict(edits or {})),
                       name=_name("capped_s"))
-    for ref, value in CAPPED_REFS.items():
+    for ref, value in refs.items():
         setattr(s.Projection, ref, value)
     return s
 
@@ -2687,16 +2759,23 @@ def test_every_state_s_reaches_is_accepted_in_force(s_model, spliced, tmp_path):
     loading moves three of the states S reaches in the table, the count, the cohort's share
     and the streams in payment, through mortality, and the companions with them; it leaves
     alone the waived share, which reads no count.  The cap's Reference moves the count to 0
-    from the first month on, and the cohort's share with it, and makes every policy issued
-    a stream.  Expense inflation moves no state.  So the test runs on each set of inputs on
-    which those states differ (precised at M9), and asserts which states each moves:
+    from the month it binds, and the cohort's share with it, makes every policy in cover
+    then a stream, and leaves the lapses of the months before it to return, which neither
+    other set reaches.  Expense inflation moves no state.  So the test runs on each set of
+    inputs on which those states differ (precised at M9), and asserts which states each
+    moves:
 
     * S as shipped, its nine points under its own References, the loading off, as T1 and
       the committed rows read it (``s_model``);
     * the splice's, its points and seven variants under :data:`SPLICED_REFS`, the loading
       on (``spliced``);
-    * the cap's, its point under :data:`CAPPED_REFS`, whose count falls to exactly 0 in its
-      first month, every policy claiming, which neither other set reaches.
+    * the cap's, the reinstatement point under :data:`MIDTERM_REFS`, whose cap binds from
+      policy month 24, every policy in cover claiming in it: its count is exactly 0 from
+      month 25, while the lapses of months 19 to 23 have yet to return, a point in cover
+      counting no policy that holds lapses, counted and per policy issued, as M15's review
+      found the pipeline per policy in force could not carry.  Its one point is restated
+      at every month of its frame, in the default run too, so that those months are among
+      them.
 
     But for the states the product refuses by name, set aside first and shown refused:
     streams in payment below 0, the rounding ``IncomeTerm_JP_S``'s ledger runs on with both
@@ -2705,17 +2784,18 @@ def test_every_state_s_reaches_is_accepted_in_force(s_model, spliced, tmp_path):
     the companion alone, where ``annuities_guar()`` refuses it naming the line.  They are
     the only states set aside, every one of them variant 15's and above -1e-18.
     """
-    capped = _capped_s(tmp_path / "capped")
+    capped = _capped_s(tmp_path / "capped", MIDTERM_REFS)
     try:
         sets = {"shipped": (s_model, {}), "spliced": (spliced[0], SPLICED_REFS),
-                "capped": (capped, CAPPED_REFS)}
-        found, states, aside = {}, {}, {}
+                "capped": (capped, MIDTERM_REFS)}
+        found, states, aside, pipelines = {}, {}, {}, {}
         for tag, (s, refs) in sets.items():
-            reached = _states(s)
+            reached = _states(s, every=tag == "capped")
             folder, rows, aside[tag] = _restated(tmp_path / tag, s, reached)
             assert len(rows) + len(aside[tag]) == (len(s.Data.model_point_table())
                                                    + len(reached))
             states[tag] = rows.set_index(["source_policy_id", "source_mth"])
+            pipelines[tag] = pd.read_csv(folder.parent / PIPELINE)
             refused = _refused_in_force(folder, refs)
             if refused:
                 found[tag] = f"{len(refused)} refused, first: {refused[:5]}"
@@ -2747,6 +2827,12 @@ def test_every_state_s_reaches_is_accepted_in_force(s_model, spliced, tmp_path):
     assert (count == 0.0).any() and (count > 0.0).any()
     assert (cap.loc[count == 0.0, "cohort_frac_init"] == 0.0).all()
     assert (cap.loc[count == 0.0, "annuities_expiry_init"] > 0.0).any()
+    months = cap.index.get_level_values("source_mth")
+    zero = cap.loc[(count == 0.0) & (months > MIDTERM_BINDS) & (months < 60), "point_id"]
+    held = pipelines["capped"][pipelines["capped"]["point_id"].isin(zero)]
+    assert months[count == 0.0].min() == MIDTERM_BINDS + 1, months[count == 0.0].min()
+    assert ((held["reinst_pipeline_init"] > 0.0)
+            & (held["reinst_pipeline_frac_init"] > 0.0)).any(), held
 
 
 # ---------------------------------------------------------------------------
@@ -3183,35 +3269,42 @@ def test_the_streams_ending_at_expiry_end_together(sec_model, s_model):
 
 
 def test_the_pipeline_is_measured_at_the_valuation_instant(sec_model, s_model, tmp_path):
-    """The committed pipeline is S's lapses yet to return, per policy in force, and a
-    reinstatement rate changed at the valuation date applies to every one of them (K14;
-    D6).
+    """The committed pipeline is S's lapses yet to return, counted as the policies are and
+    per policy issued, and a reinstatement rate changed at the valuation date applies to
+    every one of them (K14; D6).
 
     The reinstatement point valued at 7 opens with the lapses of its last six months: each
-    lag ``k`` S's lapses of month ``7 - k``, per policy in cover at the valuation instant,
-    S's end-of-month count of month 6; each returns at ``t = 6 - k``, ``reinst_rate`` of it,
-    on the count in force, and is S's reinstatement then, ``pols_reinst(7 + t)``.  The
-    pipeline holds the lapses, not the returns, so with ``reinst_rate`` raised from 0.15 to
-    0.30 at the valuation date each return at ``t = 0 .. 5`` is the new rate on the same
-    lapses, as a rebuild from S's lapses at the new rate says.  And a lag written 0.02, a
-    month of lapses today's lapse table does not give, returns ``0.15 x 0.02`` of the count
-    at its month, ``t = 3``, worked by hand.
+    lag ``k`` S's lapses of month ``7 - k``, counted as S counts its policies, and the same
+    over S's policies issued, its ``pols_if_init()``, each come back from the CSV within an
+    ulp (``jp_sec_support``'s module docstring); each returns at ``t = 6 - k``,
+    ``reinst_rate`` of it, with no factor, to the count and, per policy issued, to the
+    cohort's share, and is S's reinstatement then, ``pols_reinst(7 + t)``, which S's count
+    and its cohort's share both take.  The pipeline holds the lapses, not the returns, so
+    with ``reinst_rate`` raised from 0.15 to 0.30 at the valuation date each return at
+    ``t = 0 .. 5`` is the new rate on the same lapses, as a rebuild from S's lapses at the
+    new rate says.  And a lag written 0.02, a month of lapses today's lapse table does not
+    give, returns ``0.15 x 0.02`` at its month, ``t = 3``, worked by hand, to the count
+    alone: the cohort's share reads the column per policy issued, left as it was.
     """
     p, s = _row(sec_model, "derived", 8, 7), _point(s_model, 8)
-    count = s.pols_if_at(6, "AFT_DECR")
     for k in range(1, 7):
-        assert p.reinst_pipeline_init(k) == pytest.approx(s.pols_lapse(7 - k) / count,
-                                                          rel=1e-12), k
+        lapses = s.pols_lapse(7 - k)
+        assert p.reinst_pipeline_init(k) == pytest.approx(lapses, rel=1e-15), k
+        assert p.reinst_pipeline_frac_init(k) == pytest.approx(lapses / s.pols_if_init(),
+                                                               rel=1e-15), k
     for t in range(12):
         assert p.pols_reinst(t) == pytest.approx(s.pols_reinst(7 + t), rel=1e-12), t
+        assert p.cohort_reinst_frac(t) == pytest.approx(s.pols_reinst(7 + t), rel=1e-12), t
     model = mx.read_model(model_path(SEC), name=_name("reinstate"))
     try:
         model.Projection.reinst_rate = 0.3
         q = _row(model, "derived", 8, 7)
         for t in range(6):
-            assert q.pols_reinst(t) == pytest.approx(
-                0.3 * s.pols_lapse(t + 1) / count * q.pols_if_init(), rel=1e-12), t
+            assert q.pols_reinst(t) == pytest.approx(0.3 * s.pols_lapse(t + 1),
+                                                     rel=1e-15), t
             assert q.pols_reinst(t) == pytest.approx(2.0 * p.pols_reinst(t), rel=1e-15), t
+            assert q.cohort_reinst_frac(t) == pytest.approx(
+                2.0 * p.cohort_reinst_frac(t), rel=1e-15), t
     finally:
         model.close()
     row = _label(_committed(), "derived", 8, 7)
@@ -3224,10 +3317,208 @@ def test_the_pipeline_is_measured_at_the_valuation_instant(sec_model, s_model, t
     model = _read_edited(tmp_path, lambda t: t, pipeline_edit=written)
     try:
         q = _point(model, row)
-        assert q.pols_reinst(3) == pytest.approx(0.15 * 0.02 * q.policy_count(), rel=1e-15)
+        assert q.pols_reinst(3) == pytest.approx(0.15 * 0.02, rel=1e-15)
         assert q.pols_reinst(2) == p.pols_reinst(2) and q.pols_reinst(4) == p.pols_reinst(4)
+        assert q.cohort_reinst_frac(3) == p.cohort_reinst_frac(3)
     finally:
         model.close()
+
+
+# A reinstatement point in cover that counts no policy at the valuation instant, every
+# policy having claimed or lapsed, with the lapses of its last months yet to return (the
+# review of M15, finding 1).  Two states S reaches, each S point 8 restated by the
+# generator and compared with S as T2 compares, under References and tables of its own:
+# the cap binding mid-term (MIDTERM_REFS), valued at 25, 26 and 29; and every survivor
+# lapsing in policy year 2, its lapse rate 1, which Data accepts, under the splice's
+# References, the loading on, valued at 13 and 15, where the lapses of months 7 to 11 return
+# at 13 to 17 and month 12's, every survivor's, at 18.
+# Under the cap every policy in cover claims in month 24 and every reinstated life in its
+# month of return, so every stream has ended by month 88, 30 months before the frame does:
+# from there the ledger's exact value is 0, and S's is rounding about it, -3.1e-16 streams,
+# which this model, its opening sum ordered otherwise, meets to 3.4e-21.  Those columns and
+# cells compare to an absolute floor there (_run_off_floors); every other value, and the
+# second case's every value, as T2 compares, with none.
+LAPSE_YEAR_2_AT_1 = {LAPSE: lambda t: t.assign(
+    lapse_rate=t["lapse_rate"].where(t["policy_year"] != 2, 1.0))}
+COUNTING_NONE = {
+    "the cap binding mid-term": (MIDTERM_REFS, {}, (25, 26, 29), True),
+    "every survivor lapsing in policy year 2": (SPLICED_REFS, LAPSE_YEAR_2_AT_1, (13, 15),
+                                                False),
+}
+
+# The frame columns and cells the streams in payment alone make up once no policy is left
+# in cover, in streams and in yen: compared, on a row whose every stream ends inside the
+# frame, to 1e-15 times the count on the books, policies and streams, in streams, and times
+# the 年金月額 a stream pays, in yen (the review of M15, its form for a ledger rounding
+# about 0, which holds S's rounding of -3.1e-16 streams there with five orders to spare).
+RUN_OFF_STREAMS = ("annuities_if",)
+RUN_OFF_YEN = ("claims", "claims_annuity", "annuity_expenses", "net_cf")
+
+
+def _run_off_floors(p):
+    """The absolute floors :func:`_compare` holds :data:`RUN_OFF_STREAMS` and
+    :data:`RUN_OFF_YEN` to on the SEC row ``p``."""
+    streams = 1e-15 * max(p.policy_count() + p.annuities_if_init(), 1.0)
+    return {**{name: streams for name in RUN_OFF_STREAMS},
+            **{name: streams * p.annuity_mth() for name in RUN_OFF_YEN}}
+
+
+@pytest.mark.parametrize("case", list(COUNTING_NONE), ids=list(COUNTING_NONE))
+def test_a_reinstatement_point_counting_no_policy_takes_its_lapses_back(case, tmp_path):
+    """A reinstatement point in cover counting no policy at the valuation instant takes
+    back the lapses it has yet to return, as ``IncomeTerm_JP_S`` does (§6.2; D6).
+
+    The pipeline is the lapses counted as the policies are, beside the same per policy
+    issued, neither a ratio to the count in force, so a point that counts 0 in cover
+    carries both, where a pipeline per policy in force, as M15 first wrote it, held 0 there
+    and dropped S's reinstatements and every stream and premium they bring.  Each row of
+    :data:`COUNTING_NONE` is generated from S under its References and tables, read by SEC
+    under the same, and holds the state: no policy in cover, no share of the cohort, and
+    lapses yet to return in both of the pipeline's columns.  It takes them back, its count
+    above 0 in some month, and its cohort's share is S's count per policy issued in every
+    month of cover; and it continues S's projection from its month in every cell, as T2
+    compares a row (:func:`_compare`), the run-off past the last stream under the cap to
+    the floor that rounding about 0 takes (:func:`_run_off_floors`).
+    """
+    refs, edits, months, run_off = COUNTING_NONE[case]
+    s = _capped_s(tmp_path / "s", refs, edits)
+    sec = None
+    try:
+        sp = _point(s, CAPPED_POINT)
+        _sweep_s(sp)
+        spec = dataclasses.replace(SPEC, derived=tuple((CAPPED_POINT, d) for d in months),
+                                   future=())
+        rows, companions = build_sec_table(spec, s)
+        pipeline = companions[PIPELINE]
+        sec = mx.read_model(_sec_inputs(tmp_path / "sec", rows, companions[STREAMS],
+                                        pipeline, edits), name=_name("counting_none"))
+        for ref, value in refs.items():
+            setattr(sec.Projection, ref, value)
+        table = rows.set_index("point_id")
+        for d in months:
+            label = _label(table, "derived", CAPPED_POINT, d)
+            p = _point(sec, label)
+            held = pipeline[pipeline["point_id"] == label]
+            assert (p.policy_count(), p.cohort_frac_init()) == (0.0, 0.0), d
+            assert ((held["reinst_pipeline_init"] > 0.0)
+                    & (held["reinst_pipeline_frac_init"] > 0.0)).any(), (d, held)
+            assert max(p.pols_if(t) for t in range(p.proj_len())) > 0.0, d
+            for t in range(p.term_m() - d):
+                assert p.cohort_frac(t) == pytest.approx(
+                    sp.pols_if(d + t) / sp.pols_if_init(), rel=1e-12, abs=0.0), (d, t)
+            floors = _run_off_floors(p) if run_off else None
+            assert _compare(sp, p, d, SPLICE_EXEMPT, floors=floors) == [], (case, d)
+            _release(sec, _key(sec, label))
+    finally:
+        if sec is not None:
+            sec.close()
+        s.close()
+
+
+# The 復活 points restated under lags other than the shipped 6 (the review of M15,
+# finding 3): 3, and 36, the window, its upper end.  S point 8, whose guarantee is its term,
+# and variants 11 and 13, each at months either side of its lag and later, built by the
+# generator from S under that lag, the splice's References set in both models, and
+# compared with S as T2 compares.  The pipeline holds min(lag, d) lines.
+OTHER_LAGS = {3: {8: (2, 3, 4, 30), 13: (3, 100), 11: (13,)},
+              36: {8: (35, 36, 37, 59), 13: (36, 300), 11: (40,)}}
+
+
+@pytest.mark.parametrize("lag", list(OTHER_LAGS), ids=[f"lag {k}" for k in OTHER_LAGS])
+def test_a_reinstatement_point_continues_s_at_another_lag(lag, tmp_path):
+    """Restated under a 復活 lag of 3 or 36 months, a reinstatement point continues S's
+    projection under that lag, in every cell (§6.2, T2; the review of M15, finding 3).
+
+    ``reinst_lag_m`` is a computation parameter, which the count's and the cohort's
+    reinstatements count back to, and ``proj_len()`` reads against the pipeline and the
+    window; every other test projects it at the shipped 6, at which a loop counting to a
+    literal 6 passes.  So S, its 復活 points alone, and SEC are read under the splice's
+    References and the lag, an int in S, as S ships it, and a float in SEC, and each row of
+    :data:`OTHER_LAGS`, its pipeline ``min(lag, d)`` lines, is compared with S from its
+    month on (:func:`_compare`).  36 is the window, which the frame admits.
+    """
+    points = sorted({p for p in OTHER_LAGS[lag]})
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
+                                  model_points=_s_table_with_variants().loc[points]),
+                      name=_name("lag_s"))
+    sec = None
+    try:
+        refs = {**SPLICED_REFS, "reinst_lag_m": lag}
+        for ref, value in refs.items():
+            setattr(s.Projection, ref, value)
+        rows_of = [(p, d) for p, months in OTHER_LAGS[lag].items() for d in months]
+        spec = dataclasses.replace(SPEC, derived=tuple(rows_of), future=())
+        rows, companions = build_sec_table(spec, s)
+        pipeline = companions[PIPELINE]
+        sec = mx.read_model(_sec_inputs(tmp_path / "sec", rows, companions[STREAMS],
+                                        pipeline), name=_name("lag"))
+        for ref, value in {**refs, "reinst_lag_m": float(lag)}.items():
+            setattr(sec.Projection, ref, value)
+        table = rows.set_index("point_id")
+        for p_id, d in rows_of:
+            label = _label(table, "derived", p_id, d)
+            held = pipeline.loc[pipeline["point_id"] == label, "lag"].tolist()
+            assert held == list(range(1, min(lag, d) + 1)), (p_id, d, held)
+            sp = _point(s, p_id)
+            _sweep_s(sp)
+            assert _compare(sp, _point(sec, label), d, SPLICE_EXEMPT) == [], (lag, p_id, d)
+            _release(sec, _key(sec, label))
+    finally:
+        if sec is not None:
+            sec.close()
+        s.close()
+
+
+# Each end of the 復活 lag's range read (the review of M15, finding 3): a lag of 1, the
+# least whole number of months, whose pipeline holds one line, and a lag equal to the
+# window, 36, the largest the frame admits.  The committed table with its pipeline built by
+# the generator from S under that lag.
+LAG_ENDS = {"a lag of 1, one pipeline line": 1, "a lag equal to the window": 36}
+
+
+@pytest.mark.parametrize("case", list(LAG_ENDS), ids=list(LAG_ENDS))
+def test_a_lag_at_either_end_of_its_range_is_read(case, s_model, tmp_path):
+    """``proj_len()`` reads a 復活 lag of 1 and one of ``reinst_window_m``, 36 (T5).
+
+    The edges of the lag's domain, a whole number of months from 1 to the window, each
+    read with a pipeline of ``min(lag, d)`` lines, generated from S under that lag: every
+    committed point's frame is read, the reinstatement points' among them, every check
+    closes on those, and each lapse returns ``reinst_rate`` of itself at
+    ``t = lag - k``, its lag ``k``, with no factor, as S returns it then.
+    """
+    lag = LAG_ENDS[case]
+    s = mx.read_model(model_path(TWIN), name=_name("ends_s"))
+    model = None
+    try:
+        s.Projection.reinst_lag_m = lag
+        rows, companions = build_sec_table(SPEC, s)
+        pipeline = companions[PIPELINE]
+        model = mx.read_model(_sec_inputs(tmp_path, rows, companions[STREAMS], pipeline),
+                              name=_name("ends"))
+        model.Projection.reinst_lag_m = float(lag)
+        table = model.Data.model_point_table()
+        for label in table.index:
+            assert _point(model, label).proj_len() > 0, label
+        for d in (7, 61):
+            label = _label(table, "derived", 8, d)
+            p = _point(model, label)
+            held = pipeline[pipeline["point_id"] == label]
+            assert held["lag"].tolist() == list(range(1, min(lag, d) + 1)), (d, held)
+            for check in ("check_pols_roll_fwd", "check_annuity_ledger",
+                          "check_annuity_total", "check_net_cf"):
+                assert getattr(p, check)() is True, (d, check)
+            sp = _point(s, 8)
+            for k in range(1, min(lag, d) + 1):
+                t = lag - k
+                if d + t < p.term_m():
+                    assert p.pols_reinst(t) == pytest.approx(sp.pols_reinst(d + t),
+                                                             rel=1e-12), (d, k)
+                    assert p.pols_reinst(t) == pytest.approx(
+                        p.reinst_rate * p.reinst_pipeline_init(k), rel=1e-15), (d, k)
+    finally:
+        if model is not None:
+            model.close()
+        s.close()
 
 
 def test_the_waived_share_is_read_from_the_model_point(sec_model, s_model, tmp_path):
@@ -4094,7 +4385,8 @@ def test_the_core_grid_reaches_every_branch(spliced, splice_records):
     Then, on the splice's model, of some core row, each of :data:`AT_VALUATION` and
     :data:`IN_FRAME`, what no column of the table shows: every opening-state column in use,
     the streams carried to expiry and past it, the pipeline partly and wholly filled, a
-    lapse returning at ``t = 0`` and a point holding streams alone; and every branch and
+    lapse returning at ``t = 0`` and a point counting no policy that holds streams in
+    payment; and every branch and
     both sides of every ``min`` and ``max`` the full grid reaches: the lapse table's last
     year, the loading's argument either side of 0, the streams ending at expiry carried in
     and opened since, a stream past expiry ending out of the companion and out of the frame,

@@ -1350,7 +1350,7 @@ _INCOME_TWIN_STATE = {
 _INCOME_STATE = {"policy_count": _income_in_cover, **_INCOME_TWIN_STATE}
 
 _INCOME_STREAMS = ("point_id", "j", "annuities_guar_init")
-_INCOME_PIPELINE = ("point_id", "lag", "reinst_pipeline_init")
+_INCOME_PIPELINE = ("point_id", "lag", "reinst_pipeline_init", "reinst_pipeline_frac_init")
 
 
 def _income_rows(s_model, table):
@@ -1395,24 +1395,28 @@ def _income_pipeline(s_model, table):
 
     For each row of the table in force with the module on, in the table's order: one row
     for each of its last ``min(L, duration_mth)`` policy months, ``L`` S's
-    ``reinst_lag_m``.  ``lag`` ``k`` is S's month ``d - k``, ``d`` the row's ``source_mth``,
-    and ``reinst_pipeline_init`` that month's lapses, S's ``pols_lapse(d - k)``, per policy
-    in force at the valuation instant, :func:`_income_in_cover`: S returns ``reinst_rate``
-    of them at the start of month ``d - k + L``, the SEC row's ``t = L - k``, and nothing
-    decrements them before, so the lapses themselves are the state, measured at the instant
-    and at no rate.  Where S holds no policy in cover entering ``d``, there is no policy to
-    carry them, and each lag is 0.  A point without the module, the future rows and the
-    new-business twins hold none.  ``point_id`` is the only key to a point.
+    ``reinst_lag_m``.  ``lag`` ``k`` is S's month ``d - k``, ``d`` the row's ``source_mth``.
+    S returns ``reinst_rate`` of that month's lapses, ``pols_lapse(d - k)``, at the start
+    of month ``d - k + L``, the SEC row's ``t = L - k``, and nothing decrements them
+    before, so the lapses themselves are the state, measured at the instant and at no rate,
+    in two columns: ``reinst_pipeline_init``, the lapses counted as S counts its policies,
+    as ``policy_count`` is (:func:`_income_in_cover`), and ``reinst_pipeline_frac_init``,
+    the same lapses per policy issued, over S's ``pols_if_init()``, as ``cohort_frac_init``
+    is (:func:`_income_cohort_share`).  Neither is taken per policy in force, so a row that
+    counts no policy in cover entering ``d``, every survivor having claimed or lapsed,
+    carries the lapses it has yet to return, as S does.  A point without the module, the
+    future rows and the new-business twins hold none.  ``point_id`` is the only key to a
+    point.
     """
     rows = []
     for row, s, d in _income_rows(s_model, table):
         if not bool(row["reinstatement"]):
             continue
-        count = _income_in_cover(s, d)
         for k in range(1, min(int(s.reinst_lag_m), int(row["duration_mth"])) + 1):
             lapses = s.pols_lapse(d - k)
             rows.append({"point_id": row["point_id"], "lag": k,
-                         "reinst_pipeline_init": lapses / count if count > 0 else 0.0})
+                         "reinst_pipeline_init": lapses,
+                         "reinst_pipeline_frac_init": lapses / s.pols_if_init()})
     return pd.DataFrame(rows, columns=list(_INCOME_PIPELINE))
 
 
@@ -1562,8 +1566,10 @@ SEC_SPECS: dict[str, SecSpec] = {
     # past expiry, annuities_guar_sec.csv, keyed (point_id, j), j the months past expiry
     # the stream's last instalment falls, built by _income_streams on every point in force
     # that holds one; and the 復活 pipeline, reinst_pipeline_sec.csv, keyed (point_id, lag),
-    # the lapses of each of the last reinst_lag_m months per policy in force, built by
-    # _income_pipeline on the reinstatement points alone, since S tracks none elsewhere.
+    # the lapses of each of the last reinst_lag_m months, counted as the policies are and,
+    # beside them, per policy issued, so that a row counting no policy in cover carries
+    # them, built by _income_pipeline on the reinstatement points alone, since S tracks
+    # none elsewhere.
     # pols_if_init becomes policy_count (the default), and every S point is new business,
     # so duration_of is the default too.  The derived rows are the anchor cell mid-term,
     # 130, its streams one column; at N - G + 2, 398, the first stream past expiry; in its

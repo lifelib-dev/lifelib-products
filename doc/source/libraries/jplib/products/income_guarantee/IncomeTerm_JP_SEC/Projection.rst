@@ -94,6 +94,8 @@ Cells Descriptions
 
 .. autofunction:: reinst_pipeline_init
 
+.. autofunction:: reinst_pipeline_frac_init
+
 .. autofunction:: pols_reinst
 
 .. autofunction:: wop_waived_frac_init
