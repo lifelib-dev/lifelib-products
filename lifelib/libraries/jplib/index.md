@@ -103,7 +103,7 @@ each projected from its issue, an `_SEC` model reproduces its `_S` model cell by
 point restated in force at any month continues the `_S` projection from that month, opened with
 the state the `_S` model carries into it, its expenses apart, which inflate from the valuation
 date. Each `model-sec.md` says what running in force changes. `Term_JP_SEC` is the first: it
-runs in force.
+runs in force, and compiles.
 
 **Protection**
 
@@ -323,6 +323,8 @@ python -m pytest tests -q
   - The model's inputs, external to the model folder so they can be edited or swapped in place. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, such as term life's pool of lapses open to 復活 (*fukkatsu*, reinstatement), each generated from the `_S` model and its inputs and checked against them by the tests.
 * - `products/<product>/run.py`
   - Reads the model and prints its cash flow statement. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and, from the model's C step, `--cython` runs the compiled model.
+* - `products/<product>/sample_sec.py`, `spec_sec.py`
+  - mx2cy's two inputs for compiling an `_SEC` model, from its C step: the sample run that types each cell, and the size of each cell's cache.
 * - `build_sec_cy.py`
   - The build tool for the `_SEC` models, at the library's root, so that it goes wherever the library goes, into lifelib and into a `lifelib.create()` copy: it exports a model, compiles it with modelx-cython from its `sample_sec.py` and `spec_sec.py`, and checks the build. `python build_sec_cy.py <product>`, from the library's folder, builds it in place, and `run_sec.py --cython` builds with it where no build is current.
 * - `references/`
