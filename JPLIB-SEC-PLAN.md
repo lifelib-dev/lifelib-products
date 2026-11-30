@@ -246,7 +246,11 @@ neither other would be found by nothing.
   `gen_sec_points.py` and `gen_sec_fingerprint.py` serve jplib unchanged otherwise.
 - `build_sec_cy.py` at jplib's root is uklib's copy byte for byte, which is uslib's, and
   jplib's suite holds its `MODELX_CYTHON` to `requirements-cython.txt`'s pin, as each other
-  library's does. A bare product name given to it names a product of jplib.
+  library's does. A bare product name given to it names a product of jplib. Its docstring,
+  shared by the three copies, names the three libraries, changed in all three at once.
+  Nothing holds the copies to each other: `4d6ed98` removed the one test that did, and a
+  tool the `test` job runs, which CLAUDE.md asks for where copies must stay in step, is the
+  owner's to add.
 - `tools/build_sec_cy.py` and `tools/bench_sec_cy.py` keep their lookup. Two of jplib's
   slugs are uslib's, `term_life` and `whole_life` (MERGE.md §10), so from jplib's Term step
   on, a bare `term_life` names products with an SEC model in two libraries and the lookup
@@ -285,7 +289,8 @@ a module past it records why, and what a cut would cost.
   `test_*_us_sec.py` and `test_*_uk_sec.py`; jplib's SEC conventions, registry and harness
   tests stay in it, and the harness check's step holds both copies. Where a jplib module
   holds a total to `sum`'s bits, its guarded tests join the Python 3.11 step, which runs
-  them by node id.
+  them by node id. uklib's job test held every node id of that step to uklib's guarded
+  tests; from M0 it holds those under uklib's tests alone, as jplib's does.
 - `sec_jp`: a copy of `sec_uk` over jplib's SEC modules, one to a leg, the core on Windows
   and macOS and the full grid on Linux, at Python 3.13, the full-grid legs installing
   docutils and setting `JPLIB_REQUIRE_DOCUTILS=1`. It comes with M1's first module.
@@ -325,7 +330,9 @@ One milestone, before any model, in commits each reviewable on its own:
    - the product modules' CSV-set tests in uslib's subset form, and a test that writes a table
      beside its model writing it into a temporary copy instead (H6);
    - Endowment's option-name keys and `provenance` renamed by design, as uklib's M0 renamed
-     WP's `SF_prufund` (H7, §9 item 9).
+     WP's `SF_prufund` (H7, §9 item 9);
+   - each S model point table's count, `pols_if_init`, 1.0 on every point, read by the
+     model's `pols_if_init()` cell, a cell five of the nine gain, bit for bit (§9 item 14).
 1. **Tools** (J4): the `_JP_` tag in `tools/sec_libraries.py`; `tools/check_sec_harness.py`
    reading jplib's copy (J3); `tools/select_libraries.py`'s `GATED`; the bare-name examples
    in `tools/build_sec_cy.py` and `tools/bench_sec_cy.py`; `build_sec_cy.py` at jplib's root.
@@ -2345,8 +2352,9 @@ uklib's §9 items 1, 2, 3, 4 and 7 for a third library.
    table and the basis fixed at issue stay on the policy clock. *Recommended.*
 5. **S-side items in M0** (H5, H6, H7), each in a commit of its own: the caps bound second,
    bit for bit, with `test_mortality_caps_jp.py`; the product modules' CSV-set tests in subset
-   form; Endowment's option names renamed. The blank flag (H5) is refused in each SEC model's
-   `Data`, S left as it is, as uklib left PA's. *Recommended.*
+   form; Endowment's option names renamed; and, from M0, S's count as a column (item 14).
+   The blank flag (H5) is refused in each SEC model's `Data`, S left as it is, as uklib left
+   PA's. *Recommended.*
 6. **Test depth (J6).** The settled forms from each product's first commit, a core by default
    and the full grid under `JPLIB_SEC_FULL=1`. *Recommended.*
 7. **S's other defects** (H9) are refused in the SEC models only, where they are states S
@@ -2376,3 +2384,11 @@ uklib's §9 items 1, 2, 3, 4 and 7 for a third library.
 13. **A stock in payment is a count beside `policy_count`** (§6.2, §6.8), as WOL's paid-up count
     is, not a ratio to it: a point whose policies have all claimed has a `policy_count` of 0
     and streams alone. *Recommended.*
+14. **S's count is a model-point column** (M0). The harness builds each SEC table from its S
+    table, renaming S's `pols_if_init` column to `policy_count` (D5), and refuses a table
+    without one. All nineteen uslib and uklib S tables carry the column; none of jplib's
+    nine did, each counting one policy in a cell, a Reference or a literal at the base of
+    its count chain. So in M0 item 0 each jplib S table gains the column, 1.0 on every
+    point, read by a `pols_if_init()` cell, every number bit for bit; Cancer's cell takes
+    the voided share off it as S's does now. The three copies of the harness are left as
+    they are, rather than taught to take a table without a count. *Recommended*, at M0.
