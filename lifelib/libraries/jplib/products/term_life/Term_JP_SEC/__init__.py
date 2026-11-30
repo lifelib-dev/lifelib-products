@@ -3,135 +3,99 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for Japanese level term life insurance.
+"""In-force reference liability cash flow model for Japanese level term life insurance.
 
-:mod:`~.Term_JP_S` is the executable counterpart of
-``products/term_life/technical-notes.md`` in the lifelib-products library. It projects
-gross best-estimate liability cash flows for a single-policy model point of 定期保険
+:mod:`~.Term_JP_SEC` projects the policy :mod:`~.Term_JP_S` projects — 定期保険
 (*teiki hoken*, level term life) in the two term shapes the representative composite
-offers — 年満了 (*nen manryō*, a fixed number of years, automatically **renewable** at
-attained-age rates up to a ceiling) and 歳満了 (*sai manryō*, to a stated age, which
-never renews) — with 高度障害 (*kōdo shōgai*, severe disability) inside the death
-decrement, and **no tail states of any kind**: there is no 満期保険金 (maturity
-benefit), no 解約返戻金 (*kaiyaku-henreikin*, surrender value) and no paid-up value
-at any duration [S1][S4][S6][S8][S9][S10][S13][S14].
-
-This is the library's **protection chassis**: the decrement recursion, the premium
-chassis and the expense and commission structure specified here are inherited by
-``IncomeTerm_JP_S`` (収入保障保険) rather than restated.
-
-Two mechanics have no analogue in this repository's U.S. or UK term models and drive
-the shape of the answer:
-
-**更新 (*kōshin*, automatic renewal).** A 年満了 contract renews automatically at the
-end of each 保険期間 unless the policyholder declines, with **no 告知 and no fresh
-underwriting**, and the premium is recomputed on attained age at the scale then in
-force [S1][S4][S8][S12]. On the anchor cell the monthly premium multiplies by 1.87 at
-the first renewal, then 2.16, 2.28 and 2.66 — so the premium is a function of the
-*term index*, not of the policy year, and the projection horizon is the renewal
-ceiling of attained age 80 rather than the ten-year term. A UK term assurance
-guarantees its premium for the whole term; this one guarantees it only within the
-current 保険期間, which is why ``contract_boundary`` is a model point column and not a
-detail.
-
-**The renewal decline.** At each renewal boundary a proportion of survivors leave
-rather than accept the repriced contract. It is a different event from a mid-term
-lapse, it applies only in boundary years and only after mortality and ordinary lapse,
-and it dominates both: in the anchor cell's first boundary year (``t = 9``) it is
-0.08235591 of 0.11175249 total exits. A model that folds it into the lapse rate cannot
-see the boundary at all.
+offers, 年満了 (*nen manryō*, a fixed number of years, automatically **renewable** at
+attained-age rates up to a ceiling) and 歳満了 (*sai manryō*, to a stated age, which never
+renews), with 高度障害 inside the death decrement and **no tail states of any kind** —
+from a **valuation date** rather than from issue.  A model point may be a policy already
+in force at that date, in any month of any 保険期間, one issued at it, or one to be issued
+in the ten years after it, as in lifelib's ``basiclife/BasicTerm_SE``, which extends
+``basiclife/BasicTerm_S`` the same way.  Its formulas are the executable counterpart of
+``products/term_life/technical-notes.md``, and ``products/term_life/model-sec.md`` explains
+what running in force changes.
 
 **Spaces.** The model contains two:
 
-:mod:`~.Term_JP_S.Data`
-    Reads the four input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+:mod:`~.Term_JP_SEC.Data`
+    Reads the three assumption CSVs it shares with :mod:`~.Term_JP_S`, its own model point
+    table and its own 復活 pool, and holds their filename References.  It takes no
+    parameters, so each file is read **once per model**.  It checks each table before a
+    value of it is read.
 
-:mod:`~.Term_JP_S.Projection`
+:mod:`~.Term_JP_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its
-    ``data`` Reference, which resolves to the single :mod:`~.Term_JP_S.Data` Space.
+    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
+    Reference, which resolves to the single :mod:`~.Term_JP_SEC.Data` Space.
 
-The split matters for more than tidiness. Because ``Projection`` is parameterized,
-every ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers
-placed there would re-read every file for every policy. In ``Data`` they are evaluated
-once, however many policies are projected.
+The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
+``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
+would re-read every file for every policy.  In ``Data`` they are evaluated once, however
+many policies are projected.
 
-Input data is **external**: CSVs in the model folder's parent directory, read at run
-time rather than stored inside the model. The model folder itself holds no data, so
-the model and its inputs must travel together.
+Input data is **external**: CSVs in the model folder's parent directory, read at run time
+rather than stored inside the model.  The model folder itself holds no data, so the model
+and its inputs must travel together.
 
-**Projection basis.** **Monthly steps.** The projection index ``t`` is **0-based** and
-counts policy months: it runs 0, 1, ..., ``proj_len() - 1``, so ``proj_len()`` is the
-number of projected months — 600 on the anchor cell — the contractual policy year is
-``policy_year(t) = 1 + t // 12``, and ``duration(t) = t // 12`` is the completed-years
-count every contractual schedule is quoted against. Premiums and maintenance expense fall
-at the start of the month; acquisition expense and initial commission at issue; death and
-高度障害 claims and their claim expense at the end of the month; ordinary lapse at the end
-of the month after deaths; the renewal decline at the end of a boundary month after lapse.
+**Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
+date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
+for every model point, however old the policy, and the frame runs ``t = 0, 1, ...,
+proj_len() - 1``, where ``proj_len()`` counts the months from the valuation date to the end
+of cover.  ``duration_mth(t)`` counts the months the policy has been in force,
+``duration_mth_init() + t`` from the model point's ``duration_mth`` at ``t = 0``, and the
+contract runs on it: the completed policy years ``duration(t) = duration_mth(t) // 12``,
+the contractual 1-based label ``policy_year(t) = duration(t) + 1``, the lapse table's key,
+the attained age ``age_at_entry() + duration(t)``, the mortality table's, the term index
+and through it the premium of each 保険期間, the renewal decline at a term's end, the
+months a premium falls due in, renewal commission from the second policy year, the
+commission at 更新 and the living-needs bar.  Expense inflation alone runs on ``t``,
+stepping on each anniversary of the valuation date, so the maintenance charge is in
+valuation-date yen; acquisition and the initial commission are charged per policy issued,
+in the issue month, uninflated, as in ``basiclife/BasicTerm_SE``.  On a point issued at
+``t = 0`` the two clocks coincide, and the model computes what :mod:`~.Term_JP_S`
+computes, except that ``pols_if_init()`` is the count already in force at the valuation
+date, 0 for such a point, whose policies enter as new business at ``t = 0``.
 
-The contract is still quoted in years — the 保険期間, the ceiling, the rate card's own
-term basis — so the grid is finer than the guarantees, not finer than the product. What it
-buys is three things the annual grid could not do. The **premium payment mode** becomes a
-cash flow rather than a column: 月払, 半年払 and 年払 now differ, which matters because
-Japanese rate cards are quoted monthly [S2]. The **更新 boundary** is one month rather than
-one year, so the renewal decline stands alone instead of being averaged against twelve
-months of ordinary lapse — at ``t = 119`` it is better than 97% of the month's exits,
-against the 74% the annual grid could see. And the **猶予期間** (*yūyo kikan*, grace period
-of about a month) is for the first time shorter than a step rather than longer, so the
-unpaid-premium exit at a renewal is representable even though this composite still folds
-it into one decline rate for want of a take-up assumption.
+**The opening state.**  A point in force carries, beside its count and its months in
+force, the premium of the 保険期間 under way, history fixed at the term's start at the scale
+then in force; the share of its policies whose premium is waived; the share of the issued
+cohort still in force, which loads mortality under selective lapsation; and, in the
+companion ``lapse_pool_sec.csv``, the 復活 pool by vintage, the lapses still inside the
+three-year window, after the reinstatements already made.  Each is measured at the
+valuation instant, the start of month 0, before any month-0 event: a 更新 in the valuation
+month is the projection's first event, priced at today's scale.
 
-It also retires a standardization rather than restating it. The annual grid collected a
-whole year's premium in advance from lives that might exit in month two and offset the
-overstatement against claims booked at the end of the year; the notes declared the pair
-matched and warned against correcting either alone. Here a policy pays for the months it
-is in force and its claim falls in the month it arises, so there is no offset to keep
-straight — and the anchor cell's undiscounted premium falls from ¥470,348.54 to
-¥457,507.04 as a result.
+**What is sourced and what is not.**  As in :mod:`~.Term_JP_S`: the contractual mechanics
+are sourced, among them the attained-age repricing at 更新, truncation at the ceiling, the
+歳満了 shape never renewing, the absence of any 解約返戻金 and the リビング・ニーズ特約
+discount and cap, and the anchor cell's ¥974 monthly premium is a published rate card's
+[S2].  Everything else is a standardization.  **This model is a mechanics demonstration,
+not a pricing or reserving result.**  Replace the assumption tables with company data
+before drawing any conclusion from the output.
 
-**One decrement, one benefit.** 生保標準生命表2018（死亡保険用）includes 高度障害 inside
-its death rate [REG-R20], and the contract pays one sum assured and terminates on
-whichever event comes first [S1][S8]. There is therefore no ``disability_rate`` and no
-second decrement anywhere in this model; adding one would double-count the benefit.
+**Model points.**  ``model_point_table_sec.csv`` is generated from :mod:`~.Term_JP_S` and
+its table by ``tools/gen_sec_points.py``, no row typed by hand: the twin of each of
+:mod:`~.Term_JP_S`'s nine points, issued at the valuation date; eight of them restated in
+force at months that show the opening state, among them the anchor cell in its second
+term, its premium carried, and on its first renewal, the waiver point mid-year, the
+reinstatement point after its first renewal, the truncated final term, the living-needs
+bar, the current_term point mid-term and the anchor cell in its last month; and the
+waiver point issued 13 months after the valuation date.
 
-**What is sourced and what is not.** The contractual mechanics are sourced: the
-attained-age repricing at 更新 and its absence of 告知, truncation at the ceiling into
-an 80歳満了 term, the 歳満了 shape never renewing, the absence of any 解約返戻金 and
-hence of 自動振替貸付, and the リビング・ニーズ特約 discount and its per-insured cap.
-**The monthly premium is sourced too** — ¥974 for the anchor cell, from a published
-rate card [S2] — which is the sharpest documentary contrast with this repository's UK
-term model, where no premium basis is observable at all. Everything else is a
-standardization: the best-estimate mortality factor, the lapse curve, the
-renewal-decline rate, the expense and commission levels, and the premium scale beyond
-the published age-50 cell. **This model is a mechanics demonstration, not a pricing or
-reserving result.** Replace the assumption tables with company data before drawing any
-conclusion from the output.
-
-**The mortality table shipped here is a proxy, not the published table.**
-標準生命表2018 is freely readable at a stable public URL [REG-R18][R3][R4], but its
-publisher prohibits reproduction and transmission to third parties without written
-consent [REG-R21], so ``mort_table.csv`` is a **[std]** construction anchored on the
-handful of rates the worked example quotes and log-linearly interpolated between them.
-It reproduces the notes' own rates exactly and nothing else should be read from it.
-See :mod:`~.Term_JP_S.Data` for the construction.
-
-**Model points.** Nine, covering both sexes, both term shapes, the renewal ladder to
-the ceiling, truncation of the final term, both contract boundaries, all three optional
-riders, and the extremes of the issue-age and sum-assured envelopes. Model point 1 is
-the anchor cell of the worked example in the technical notes.
-
-**Verification.** ``tests/test_term_life_jp.py`` asserts the notes' worked example to
-the yen and the in-force column to six decimals: ``CF(0) = -20,658.14``,
-``l(120) = 0.466683``, the renewal ladder ¥974 → ¥1,823 → ¥3,933 → ¥8,976 → ¥23,881,
-and undiscounted totals of ¥457,507.04 of premium and +¥47,254.64 of net cash flow over
-the 600 months.
+**Verification.**  ``tests/test_model_conventions_jp.py`` holds every twin to
+:mod:`~.Term_JP_S` cell by cell, so the worked example of ``tests/test_term_life_jp.py``
+holds on this model with no number copied; ``tests/test_term_life_jp_sec.py`` holds the
+rest: each S point restated in force at months that straddle the product's events
+continues its S projection from there, in every cell, and future new business is S's
+projection moved on.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/term_life/Term_JP_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/term_life/Term_JP_SEC")
+    >>> model.Projection[10].result_cf()     # the anchor cell in force 130 months
 """
 
 from modelx.serialize.jsonvalues import *

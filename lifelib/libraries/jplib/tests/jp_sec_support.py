@@ -1160,10 +1160,165 @@ class SecSpec:
 # Each jplib SEC model's SecSpec, and the opening-state extractors it names, are entered
 # here with the model's Phase 1 step (JPLIB-SEC-PLAN.md §7).  Everything outside this block
 # is uslib's harness, held to uslib/tests/sec_support.py by tools/check_sec_harness.py
-# (JPLIB-SEC-PLAN.md J3).  None is entered yet: Term_JP_SEC's, the first, comes with M1.
+# (JPLIB-SEC-PLAN.md J3).
 
 
-SEC_SPECS: dict[str, SecSpec] = {}
+def _term_premium_held(s, d):
+    """``Term_JP_S``'s monthly premium of the 保険期間 under way entering month ``d``, where
+    that term began before month ``d``; NaN, a blank cell, elsewhere.
+
+    S prices every term from its tables as they stand, so the premium of the term under
+    way is S's ``premium_mth_pp(d)``, the same in every month of the term.  The column is
+    present only where the term began before month ``d`` (DIA's frozen-weight shape,
+    JPLIB-SEC-PLAN.md §6.1): blank on new business, ``d = 0``, and in a term's first month,
+    ``d`` a whole number of terms, ``12 n``, whose 更新 is the restated row's month 0's
+    event, priced at its own valuation date's scale.
+    """
+    if d <= 0 or d % s.term_months() == 0:
+        return float("nan")
+    return s.premium_mth_pp(d)
+
+
+def _term_cohort_share(s, d):
+    """The share of ``Term_JP_S``'s issued cohort in force entering month ``d``: its count
+    then over its count at issue, ``pols_if(d) / pols_if_init()``, 1 at issue."""
+    return s.pols_if(d) / s.pols_if_init()
+
+
+# Term_JP_SEC's opening state (D6; JPLIB-SEC-PLAN.md §6.1): what Term_JP_S carries into
+# month d, before any month-d event and after month d - 1's reinstatements, each read as
+# S's own formulas read it.  The premium of the term under way, where that term began
+# before month d, history (_term_premium_held); the share of the policies in force whose
+# premium is waived, S's wop_waived_frac(d); and the share of the issued cohort in force,
+# S's count over its count at issue (_term_cohort_share), which the selective-lapse loading
+# reads.  At a twin's source_mth, 0, these are what S assumes at issue: no premium carried,
+# nothing waived, the whole cohort in force.  The 復活 pool goes in a companion, built by
+# _term_pool.
+_TERM_STATE = {
+    "premium_mth_pp_init": _term_premium_held,
+    "wop_waived_frac_init": lambda s, d: s.wop_waived_frac(d),
+    "cohort_frac_init": _term_cohort_share,
+}
+
+_TERM_POOL = ("point_id", "lag", "lapse_pool_init")
+
+
+def _term_pool(s_model, table):
+    """``lapse_pool_sec.csv``: each in-force row's 復活 pool, vintage by vintage.
+
+    For each row of the table in force, in the table's order, with the module on or off:
+    one row for each of its last ``min(W, duration_mth)`` policy months, ``W`` S's
+    ``reinstate_window_m()``.  ``lag`` ``k`` is S's month ``d - k``, ``d`` the row's
+    ``source_mth``, and ``lapse_pool_init`` the lives of that month's lapses still in S's
+    pool at the start of month ``d``, the valuation instant: S's ``pols_lapse(d - k)``
+    after the ``k - 1`` months of reinstatement since, ``(1 - rho_m)^(k - 1)``, at S's own
+    ``reinstate_rate_mth()``, S's own product in S's order, per policy in force,
+    ``pols_if(d)``.  So the SEC row's pool at ``t``, the vintages still in the window, each
+    carried on at ``(1 - rho_m)^t``, is S's at ``d + t`` to rounding, and so are the window
+    expiries it reads.  Measured at the instant, not at incidence: a reinstatement rate
+    changed at the valuation date then reaches back over no month already run.  Where S
+    holds no policy in force at ``d``, there is no policy to carry it, and each lag is 0.
+    The future rows hold none, nor do the new-business twins.  ``point_id`` is the only key
+    to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        count = s.pols_if(d)
+        rho = s.reinstate_rate_mth()
+        for k in range(1, min(s.reinstate_window_m(), int(row["duration_mth"])) + 1):
+            lives = s.pols_lapse(d - k) * (1.0 - rho) ** (k - 1)
+            rows.append({"point_id": row["point_id"], "lag": k,
+                         "lapse_pool_init": lives / count if count > 0 else 0.0})
+    return pd.DataFrame(rows, columns=list(_TERM_POOL))
+
+
+# C4's also, each model's SecSpec c4_also (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md §0).
+# full_sweep evaluates every cell without parameters and every cell of t alone, at every
+# month of the frame and the month after it, but it reaches a cell of a code only at the
+# codes some swept cell asks of it: no formula reads the count at AFT_DECR, the end of the
+# month.  So each model's also asks every cell of a code at every code it takes, in every
+# month of the frame and the month after it, on every row.  A model's spec gives its also
+# with its E step, where the conventions ask every SEC model's spec for one; C4 passes it
+# from the C step on, which compiles the model.  The codes are S's strings at stage "E"
+# and the model's int References of the same names from "EC" (_code_of).
+
+
+def _code_of(proj, label):
+    """The argument that selects timing or kind ``label`` on ``proj``: the model's int
+    Reference of that name where it has one, as at stage ``"EC"``, else the string, as at
+    ``"E"``."""
+    value = proj.refs.get(label) if label in proj.refs else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else label
+
+
+# Term_JP_SEC's cells of a code: the count's five timings and the claims' three kinds.  No
+# formula reads the count at AFT_DECR, nor at BEF_LAPSE or BEF_DECLINE outside cover, the
+# month after the frame and those before issue; the reports reach every kind, and net_cf
+# the total, claims(t) at stage E.
+_TERM_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_DECLINE", "AFT_DECR"),
+               "claims": ("DEATH", "LIVING_NEEDS", "LAPSE")}
+
+
+def _term_c4_also(proj):
+    """What C4 compares of a ``Term_JP_SEC`` point beyond its full sweep: every cell of
+    :data:`_TERM_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``, the
+    count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _TERM_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
+SEC_SPECS: dict[str, SecSpec] = {
+    # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
+    # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
+    # valuation date of a vintage of lapses still in the window there, measured at the
+    # valuation instant, built by _term_pool, on every point in force whether the module is
+    # on or off (JPLIB-SEC-PLAN.md §6.1, §9 item 12).  pols_if_init becomes policy_count
+    # (the default), and every S point is new business, so duration_of is the default too.
+    # The derived rows are the anchor cell in its second term mid-year, 130, its premium
+    # carried and its pool full, and on its first renewal, 120, a 更新 at t = 0 at today's
+    # scale with no premium carried; the waiver point mid-year, 64, a share waived and a
+    # half-yearly premium falling at t = 2; the reinstatement point after its first
+    # renewal, 125, the pool reinstating; the truncated point in its five-year final term,
+    # 485; the oldest 歳満了 point inside the living-needs bar, 170; the current_term point
+    # mid-term, 60; and the anchor cell in its last month, 599, a one-row frame.  The future
+    # row is the waiver point issued 13 months after the valuation date: more than a year
+    # on and off a valuation anniversary, so that the months before issue read policy
+    # years -1 and 0, where a missing guard would show.  T2's splice grid is built from
+    # this spec in a temporary table, not committed.
+    #
+    # T1 holds on Term at any count: S charges acquisition and the initial commission on
+    # the count at t = 0, which on a point issued then is the count issued, as SEC charges
+    # them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_term_life_jp_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
+    # _term_c4_also, asks the count at every timing and the claims at every kind.
+    "Term_JP_SEC": SecSpec(
+        twin="Term_JP_S",
+        derived=((1, 130), (1, 120), (7, 64), (8, 125), (4, 485), (9, 170), (5, 60),
+                 (1, 599)),
+        future=((7, 13),),
+        state=_TERM_STATE,
+        twin_state=_TERM_STATE,
+        exempt=frozenset({"result_pols"}),
+        companions={"lapse_pool_sec.csv": _term_pool},
+        c4_also=_term_c4_also,
+    ),
+}
 
 
 # <<< product specs

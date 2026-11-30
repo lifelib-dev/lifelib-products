@@ -121,11 +121,12 @@ HOKEN = {"age_basis": "保険年齢"}   # insurance age, nearest birthday
 # with "param": "idx" and the "reporting" label accessors added at stage "EC", and there
 # "reporting_columns" where a label returns another column, "python_calls" where a cell
 # keeps a Python builtin and "engine" where it keeps S's cells a compiled cell does not
-# call.  Each is entered directly after its twin, with its INPUT_FILES set below.  None is
-# registered yet: Term_JP_SEC, the first, is entered at its stage "E" (M1).
+# call.  Each is entered directly after its twin, with its INPUT_FILES set below.
 MODELS = {
     # Protection
     "Term_JP_S": ("products/term_life/Term_JP_S", MONTHLY | MAN),
+    "Term_JP_SEC": ("products/term_life/Term_JP_SEC",
+                    MONTHLY | MAN | {"twin": "Term_JP_S", "stage": "E"}),
     "IncomeTerm_JP_S": ("products/income_guarantee/IncomeTerm_JP_S", MONTHLY | MAN),
     # Savings
     "WholeLife_JP_S": ("products/whole_life/WholeLife_JP_S", MONTHLY | MAN),
@@ -179,6 +180,9 @@ INPUT_FILES = {
     "Term_JP_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "prem_rate_table.csv"},
+    "Term_JP_SEC": {
+        "lapse_pool_sec.csv", "lapse_table.csv", "model_point_table_sec.csv",
+        "mort_table.csv", "prem_rate_table.csv"},
     "WholeLife_JP_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv"},
 }

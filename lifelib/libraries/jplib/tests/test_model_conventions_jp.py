@@ -615,7 +615,9 @@ def _whole_life_opens_on_one_policy(proj, df):
 
 # The key is the model's name, so an SEC model inherits no entry of its twin's; a fact that
 # holds of the SEC model too is entered under its own name, in the form the valuation clock
-# gives it (USLIB-SEC-PLAN.md §4, *Record — M0*, *Carried into Phase 1*).
+# gives it (USLIB-SEC-PLAN.md §4, *Record — M0*, *Carried into Phase 1*).  Term_JP_SEC has
+# none: Term_JP_S has no entry to carry over, and its own facts are held in
+# test_term_life_jp_sec.py, its counts and pool against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {
     "IncomeTerm_JP_S": _income_term_ledgers_stay_non_negative,
     "WholeLife_JP_S": _whole_life_opens_on_one_policy,
@@ -851,6 +853,8 @@ ROW_KINDS = {"twin", "derived", "future"}
 # the registry test at the end confines the flag to the models named here: set on any
 # other, it would switch that convention off without a word.  A product whose analysis
 # finds its count a closing one (JPLIB-SEC-PLAN.md §6) is entered here with its E step.
+# Term_JP_SEC is not: its ``pols_if`` is the count before the month's decrements, BEF_DECR,
+# that weights row t, as Term_JP_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no jplib model's is, so jp_registry has no such key and nothing
@@ -1080,7 +1084,10 @@ def twin_model(name, tmp_path_factory):
 # precised at uslib's M13): twin_mismatches' default floor of 1e-9 passes any error in a
 # count below 1e-9, and uslib's twins held counts in force down to 1e-13.  A product that
 # needs a floor enters the cell here with its floor and the reason its two models round
-# apart, as uslib's DIA and RILA and uklib's Term and IP did.  jplib's need none yet.
+# apart, as uslib's DIA and RILA and uklib's Term and IP did.  jplib's need none yet:
+# Term_JP_SEC's twins are Term_JP_S's floats in every cell, its five residuals among them,
+# since each is S's own expression on the same values, the 復活 pool's sum S's generator
+# over the same vintages where no vintage predates the valuation date.
 TWIN_FLOORS = {}
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
@@ -1099,7 +1106,8 @@ TWIN_FLOORS = {}
 # "fund": ..., "threshold": ...}}``, as uklib's ULB_UK_SEC has it, whose frame ends at the
 # first month its fund opens at or below a threshold, where its S model ends it at the
 # first that opens on exactly 0 or less (UKLIB-SEC-PLAN.md §6.6).  No jplib model's frame
-# ends apart from its twin's, so there is none.
+# ends apart from its twin's, so there is none: Term_JP_SEC's ends at end_mth(), Term_JP_S's
+# frame from issue, on every twin.
 TWIN_FRAME_ENDS = {}
 
 

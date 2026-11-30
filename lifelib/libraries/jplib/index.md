@@ -93,11 +93,23 @@ uslib takes `MYGA` and `RILA` and uklib takes `IP` and `ULB` from the trade's ow
 Japanese products have no Latin short form in circulation. So the pairing of model to product is
 written down here and in `tests/jp_registry.py` rather than inferred.
 
+Each product is to carry a second model, `<short name>_JP_SEC`, derived from its `_S` model, as
+each of [uslib](../uslib/index.md)'s and [uklib](../uklib/index.md)'s products does. `E` is for
+running **in force**: `t` counts months from a valuation date shared by every model point, and a
+model point may be a policy issued at that date, one already in force at it, in any month of its
+policy year, or one written after it, as in `basiclife/BasicTerm_SE`. `C` is for compiling, as
+`basiclife/BasicTerm_SC` does, which each model's next step adds. On the `_S` model's points,
+each projected from its issue, an `_SEC` model reproduces its `_S` model cell by cell; and a
+point restated in force at any month continues the `_S` projection from that month, opened with
+the state the `_S` model carries into it, its expenses apart, which inflate from the valuation
+date. Each `model-sec.md` says what running in force changes. `Term_JP_SEC` is the first: it
+runs in force.
+
 **Protection**
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [term life (定期保険)](products/term_life/index.md) | `Term_JP_S` | monthly | 平準定期保険, 無配当, 無解約返戻金型: one decrement carrying both 死亡保険金 and 高度障害保険金 at the same sum assured, and **年満了 更新型** (*nen-manryō kōshin-gata*, a fixed-year term that auto-renews) — the term renews at attained-age rates to a ceiling of 80, which is what makes the liability longer than the term |
+| [term life (定期保険)](products/term_life/index.md) | `Term_JP_S`, `Term_JP_SEC` | monthly | 平準定期保険, 無配当, 無解約返戻金型: one decrement carrying both 死亡保険金 and 高度障害保険金 at the same sum assured, and **年満了 更新型** (*nen-manryō kōshin-gata*, a fixed-year term that auto-renews) — the term renews at attained-age rates to a ceiling of 80, which is what makes the liability longer than the term |
 | [survivor income term (収入保障保険)](products/income_guarantee/index.md) | `IncomeTerm_JP_S` | monthly | A **death** benefit paid as a level 年金月額 to a fixed expiry date, so the total falls month by month, floored by the 最低支払保証期間 — which is implemented as a *term extension*, not a benefit floor, and so carries the projection past policy expiry. On the 定期保険 chassis, with 非喫煙者優良体 rate classes |
 
 **Savings**
@@ -258,7 +270,7 @@ or read it and take the cash flow statement:
 `Projection` takes a `point_id`; `Projection[1]` is each model's worked-example anchor cell.
 `result_cf()` returns a tidy `DataFrame` indexed by `t` with one column per cash flow line.
 
-The time index `t` is 0-based and, in every model of this library, counts **policy months**:
+The time index `t` is 0-based and, in every `_S` model of this library, counts **policy months**:
 `t = 0` is the issue month of a policy projected from issue, month `t` runs from time `t` to
 time `t + 1`, and the attained age is `age_at_entry + duration(t)` with
 `duration(t) = t // 12`. `proj_len()` is the number of months from `t = 0`, i.e. the
@@ -267,7 +279,9 @@ exclusive end of the frame: `result_cf()` covers `t = t_first, ..., proj_len() -
 point. This is lifelib's own convention (`basiclife/BasicTerm_S`,
 `savings/CashValue_SE`: `for t in range(proj_len())`). A contractual policy year is the
 1-based label `duration(t) + 1` and is derived, never indexed by;
-`tests/test_model_conventions_jp.py` asserts the frame rule for every model point.
+`tests/test_model_conventions_jp.py` asserts the frame rule for every model point. An `_SEC`
+model counts `t` from its valuation date instead, the same month for every model point, and its
+`model-sec.md` sets out the two clocks.
 
 Where a product's own construction is annual — a policy value defined at the
 年単位の契約応当日, a staged benefit schedule, a loan balance capitalised once a year — it keeps
@@ -299,18 +313,22 @@ python -m pytest tests -q
   - The liability cash flow model on paper: state variables, recursions, processing order, worked example.
 * - `products/<product>/model.md`
   - How the model implements those notes — what was standardized, what diverges, what the tests cover.
+* - `products/<product>/model-sec.md`
+  - Where the product has an `_SEC` model: how it extends the `_S` one — the in-force interface, the two clocks, the departures — and, once it compiles, the compiled model.
 * - `products/<product>/sources.md`
   - Every source the product's documents cite, with URLs, access dates and retrieval status.
 * - `products/<product>/<Model>/`
   - The modelx model itself. Formulas only — no embedded data.
 * - `products/<product>/*.csv`
-  - The model's inputs, external to the model folder so they can be edited or swapped in place.
+  - The model's inputs, external to the model folder so they can be edited or swapped in place. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, such as term life's pool of lapses open to 復活 (*fukkatsu*, reinstatement), each generated from the `_S` model and its inputs and checked against them by the tests.
 * - `products/<product>/run.py`
-  - Reads the model and prints its cash flow statement.
+  - Reads the model and prints its cash flow statement. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and, from the model's C step, `--cython` runs the compiled model.
+* - `build_sec_cy.py`
+  - The build tool for the `_SEC` models, at the library's root, so that it goes wherever the library goes, into lifelib and into a `lifelib.create()` copy: it exports a model, compiles it with modelx-cython from its `sample_sec.py` and `spec_sec.py`, and checks the build. `python build_sec_cy.py <product>`, from the library's folder, builds it in place, and `run_sec.py --cython` builds with it where no build is current.
 * - `references/`
   - The cross-product regulatory and actuarial bibliography, cited as `[REG-R#]`.
 * - `tests/`
-  - One module per model for its worked example and invariants, plus `test_model_conventions_jp.py` for the house style, and `jp_registry.py` carrying the model registry.
+  - One module per model for its worked example and invariants, plus `test_model_conventions_jp.py` for the house style, `jp_registry.py` carrying the model registry, and `jp_sec_support.py`, the comparisons and the generator the `_SEC` tests share.
 * - `_research/`
   - The raw research notes every citation traces back to. Provenance, not documentation — kept in the source repository, neither rendered nor packaged with lifelib.
 ```

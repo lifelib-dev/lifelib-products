@@ -26,8 +26,8 @@
 #
 # `cython_jp` is the `cython_uk` job over jplib's compile tests, for the same reasons
 # (JPLIB-SEC-PLAN.md J7): its `toolchain` shard compiles Term_JP_S from jplib's M0, and
-# each jplib SEC model at stage "EC" adds its shard. Its `sec_jp` copy of `sec_uk` comes
-# with the first `_JP_SEC` module, M1's: until then it would have no module to run.
+# each jplib SEC model at stage "EC" adds its shard. `sec_jp`, the `sec_uk` job over
+# jplib's `_JP_SEC` modules, came with the first of them, Term_JP_SEC's, at M1.
 #
 # A pull request runs what its change can reach, and nothing else. A job ahead of the rest,
 # `changes`, reads the paths the pull request's merge commit changes and selects the
@@ -39,10 +39,10 @@
 # deselects the tests of the libraries not selected, so that on a pull request as on main
 # every library's conftest.py, registry and test modules are imported together, and the
 # tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected,
-# `cython_uk` and `sec_uk` where uklib is, and `cython_jp` where jplib is; a pull request
-# that reaches no library runs no job but `changes`. A push to main and a manual run select
-# nothing: they run all of it, every library in every job, whatever `changes` gives, so
-# that what a pull request leaves out runs as it lands.
+# `cython_uk` and `sec_uk` where uklib is, and `cython_jp` and `sec_jp` where jplib is; a
+# pull request that reaches no library runs no job but `changes`. A push to main and a
+# manual run select nothing: they run all of it, every library in every job, whatever
+# `changes` gives, so that what a pull request leaves out runs as it lands.
 
 name: Tests
 
@@ -500,3 +500,58 @@ jobs:
       run: >-
         pytest -q --durations=10
         lifelib/libraries/uklib/tests/test_${{ matrix.module }}_uk_sec.py
+
+  sec_jp:
+    # jplib's `_JP_SEC` test modules, one to a leg, as the `sec_uk` job runs uklib's
+    # (JPLIB-SEC-PLAN.md J7). Each module runs a core of its splice grid by default, and
+    # the rest of the grid, marked `sec_full`, skips unless JPLIB_SEC_FULL is 1. The core
+    # runs on Windows and macOS, the full grid, which holds the core, on Linux; one Python,
+    # as in the `sec_us` job. A product's E step adds its module to the list.
+    name: SEC jplib ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
+    # On a pull request, where `changes` selects jplib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.jplib == 'true'
+    runs-on: ${{ matrix.os }}
+    # Measured locally under load, Term_JP_SEC's module took about four minutes over its
+    # core. The hour is the `sec_us` job's, room for the larger products to come, and fails
+    # a hung leg long before the six-hour default.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [term_life]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        grid: [core, full]
+        exclude:
+          - {os: ubuntu-latest, grid: core}
+          - {os: windows-latest, grid: full}
+          - {os: macos-latest, grid: full}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Install docutils for the docstring parse tests
+      # As in the `sec_us` job: the full-grid legs install docutils and set
+      # JPLIB_REQUIRE_DOCUTILS below, under which a skipped `docutils` test fails.
+      if: matrix.grid == 'full'
+      run: pip install docutils
+
+    - name: Run the module with pytest
+      env:
+        JPLIB_SEC_FULL: ${{ matrix.grid == 'full' && '1' || '' }}
+        JPLIB_REQUIRE_DOCUTILS: ${{ matrix.grid == 'full' && '1' || '' }}
+      run: >-
+        pytest -q --durations=10
+        lifelib/libraries/jplib/tests/test_${{ matrix.module }}_jp_sec.py

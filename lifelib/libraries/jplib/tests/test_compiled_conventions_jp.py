@@ -831,13 +831,19 @@ def test_every_c4_comparison_passes_the_model_s_own_also():
     passes, and the module may use one only by calling it by its name.  And C4 on the
     committed points here must pass ``spec_c4_also`` of the model under test, which
     :func:`test_c4_on_the_committed_points_passes_the_spec_s_also` holds to the spec's.
-    Read statically, so it needs no compiler.
+    Every SEC model's spec gives its ``also`` from its E step; a model at stage ``"E"``
+    compiles nothing, and its module, which has no C4 comparison yet, is held from the
+    step that moves it to ``"EC"``.  A compile test in its module would run in the
+    toolchain shard and fail the build for want of the model's ``sample_sec.py``
+    (``jp_sec_support.cython_shard``).  Read statically, so it needs no compiler.
     """
     harness = ast.parse(HARNESS.read_text(encoding="utf-8"))
     found = []
     for name in SEC_MODELS:
         spec = SEC_SPECS.get(name)
         assert spec is not None and spec.c4_also is not None, f"{name} gives C4 no also"
+        if name not in EC_MODELS:
+            continue
         module = LIB / "tests" / f"test_{model_path(name).parent.name}_jp_sec.py"
         found += _also_faults(module, spec.c4_also.__name__, harness)
     found += _also_faults(pathlib.Path(__file__), None, harness)
