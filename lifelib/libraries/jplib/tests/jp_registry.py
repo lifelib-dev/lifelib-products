@@ -134,6 +134,8 @@ MODELS = {
                           MONTHLY | MAN | {"twin": "IncomeTerm_JP_S", "stage": "E"}),
     # Savings
     "WholeLife_JP_S": ("products/whole_life/WholeLife_JP_S", MONTHLY | MAN),
+    "WholeLife_JP_SEC": ("products/whole_life/WholeLife_JP_SEC",
+                         MONTHLY | MAN | {"twin": "WholeLife_JP_S", "stage": "E"}),
     "Endowment_JP_S": ("products/endowment/Endowment_JP_S", MONTHLY | MAN),
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
     # Third sector (第三分野)
@@ -197,6 +199,9 @@ INPUT_FILES = {
         "mort_table.csv", "prem_rate_table.csv"},
     "WholeLife_JP_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv"},
+    "WholeLife_JP_SEC": {
+        "apl_cohort_sec.csv", "lapse_table.csv", "model_point_table_sec.csv",
+        "mort_table.csv"},
 }
 
 

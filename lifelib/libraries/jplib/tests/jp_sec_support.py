@@ -1438,6 +1438,120 @@ def _income_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _whole_life_loan_prev(s, d):
+    """``WholeLife_JP_S``'s 契約者貸付 at the anniversary on or before month ``d``,
+    ``loan_pp(d // 12)``: the balance S nets the year's benefits off, before that
+    anniversary's draw."""
+    return s.loan_pp(d // 12)
+
+
+def _whole_life_loan_init(s, d):
+    """``WholeLife_JP_S``'s 契約者貸付 entering month ``d``: the year-opening balance plus
+    the draw made at that anniversary, ``loan_pp(d0) + pol_loan_draw(d0)``, S's own sum,
+    where month ``d`` is after it; the balance itself on an anniversary, whose draw is the
+    restated row's month 0's event."""
+    d0 = d // 12
+    if d % 12 == 0:
+        return s.loan_pp(d0)
+    return s.loan_pp(d0) + s.pol_loan_draw(d0)
+
+
+def _whole_life_pua(s, d):
+    """``WholeLife_JP_S``'s 払済保険金額 where its conversion, at anniversary ``pua_year -
+    1``, was made before month ``d``; NaN, a blank cell, elsewhere, where the conversion
+    is month ``d``'s event or later, or none is elected."""
+    p = s.pua_year()
+    if p > 0 and d > 12 * (p - 1):
+        return s.pua_sum_assured()
+    return float("nan")
+
+
+# WholeLife_JP_SEC's columns (D6; JPLIB-SEC-PLAN.md §6.3, §9 item 11): first the basis
+# fixed at issue, S's References i_cv, acq_dedn_rate and i_std, which every generated row
+# carries at S's values, set on the twins and copied to the rows derived from them, as a
+# quantity fixed at issue is; then the opening state, what WholeLife_JP_S carries into
+# month d before any month-d event, each read as S's own formulas read it: the 契約者貸付
+# at the anniversary on or before d and entering d, and the 払済保険金額 where the
+# conversion preceded d.  At a twin's source_mth, 0, these are what S assumes at issue:
+# no loan and no conversion.  The paying count, policy_count, is S's pols_if_pay(d), the
+# APL cohorts being counted beside it in a companion, built by _whole_life_cohorts.
+_WHOLE_LIFE_STATE = {
+    "loan_pp_prev_anniv_init": _whole_life_loan_prev,
+    "loan_pp_init": _whole_life_loan_init,
+    "pua_sum_assured_init": _whole_life_pua,
+}
+
+_WHOLE_LIFE_TWIN = {
+    "i_cv": lambda s, d: float(s.i_cv),
+    "acq_dedn_rate": lambda s, d: float(s.acq_dedn_rate),
+    "i_std": lambda s, d: float(s.i_std),
+    **_WHOLE_LIFE_STATE,
+}
+
+_WHOLE_LIFE_COHORT = ("point_id", "s", "pols_apl_init", "loan_apl_pp_prev_anniv_init",
+                      "loan_apl_pp_init")
+
+
+def _whole_life_cohorts(s_model, table):
+    """``apl_cohort_sec.csv``: each in-force row's 自動振替貸付 cohorts, entry by entry.
+
+    For each row of the table in force, in the table's order, where S can hold a cohort
+    (its ``apl_active()``, the APL elected and a default rate above 0): one row for each
+    entry anniversary ``s`` the row had reached before its month ``d``, ``12 s < d``, up to
+    the last a premium is due, ``s`` from 0 to ``min(ceil(d / 12), prem_end()) - 1``, a
+    cohort already exhausted among them, its count 0.  ``pols_apl_init`` is S's
+    ``pols_apl_in(d, s)``, the cohort carried into month ``d`` before its test, a count
+    beside the row's ``policy_count``; ``loan_apl_pp_prev_anniv_init`` S's
+    ``loan_apl_pp(d0, s)``, the balance at the anniversary on or before ``d``, before its
+    advance; and ``loan_apl_pp_init`` that balance plus the advance S made at ``d0``,
+    ``apl_advance_due(d0)`` where ``apl_fires(d0, s)``, S's own sum, where month ``d`` is
+    after it, and the balance itself on an anniversary, whose advance is the restated
+    row's month 0's event.  So the SEC row's balance at ``d0 + 1`` is S's to rounding.  The
+    future rows hold none, nor do the new-business twins.  ``point_id`` is the only key to
+    a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        if not s.apl_active():
+            continue
+        d = int(row["source_mth"])
+        d0 = d // 12
+        for k in range(min(-(-d // 12), s.prem_end())):
+            prev = s.loan_apl_pp(d0, k)
+            init = prev
+            if d % 12 != 0:
+                init = prev + (s.apl_advance_due(d0) if s.apl_fires(d0, k) else 0.0)
+            rows.append({"point_id": row["point_id"], "s": k,
+                         "pols_apl_init": s.pols_apl_in(d, k),
+                         "loan_apl_pp_prev_anniv_init": prev, "loan_apl_pp_init": init})
+    return pd.DataFrame(rows, columns=list(_WHOLE_LIFE_COHORT))
+
+
+# WholeLife_JP_SEC's cells of a code: the count's five timings and the claims' two kinds.
+# No formula reads the count at AFT_DECR, nor at BEF_LAPSE or BEF_SPIKE outside cover;
+# the reports reach every kind, and net_cf the total, claims(t) at stage E.
+_WHOLE_LIFE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_SPIKE",
+                                    "AFT_DECR"),
+                     "claims": ("DEATH", "LAPSE")}
+
+
+def _whole_life_c4_also(proj):
+    """What C4 compares of a ``WholeLife_JP_SEC`` point beyond its full sweep: every cell
+    of :data:`_WHOLE_LIFE_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``, the count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _WHOLE_LIFE_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 def _medical_cohort_share(s, d):
     """The share of ``Medical_JP_S``'s issued cohort in force entering month ``d``: its
     count then over its count at issue, ``pols_if(d) / pols_if_init()``, 1 at issue."""
@@ -1608,6 +1722,53 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"annuities_guar_sec.csv": _income_streams,
                     "reinst_pipeline_sec.csv": _income_pipeline},
         c4_also=_income_c4_also,
+    ),
+    # WholeLife's columns are the basis fixed at issue and three of opening state
+    # (_WHOLE_LIFE_TWIN and _WHOLE_LIFE_STATE above), and its 自動振替貸付 cohorts a long
+    # companion, apl_cohort_sec.csv, keyed (point_id, s), s each entry anniversary a point
+    # in force had reached, a vector whose length the point decides, built by
+    # _whole_life_cohorts on every point in force that can hold a cohort
+    # (JPLIB-SEC-PLAN.md §6.3).  pols_if_init becomes policy_count (the default), the
+    # paying cohort, S's pols_if_pay(d) on a derived row, the cohorts counted beside it;
+    # and every S point is new business, so duration_of is the default too.  The derived
+    # rows are the anchor cell mid-year in its last premium year, 175, the cliff and its
+    # surge at t = 5, and on its 払込満了 anniversary, 180, both at t = 0; the suppressed
+    # APL point at 30, its first cohort to advance exhausted and its next in force, and
+    # mid-year at 167, its cohorts carried; the ordinary APL point on an anniversary, 168,
+    # a cohort exhausting and the last premium's default at t = 0; the loan point mid-year
+    # in its draw's policy year, 474, and on the anniversary its loan outgrows the value,
+    # 624, its paying cohort leaving at t = 0; the conversion point on its conversion
+    # anniversary, 108, the conversion at t = 0, and after it, 115, its 払済保険金額 carried;
+    # the dividend point in a dividend month, 59; the dynamic-surrender point before its
+    # cliff, 178; and the anchor cell in its last covered month, 948, a one-row frame.  The
+    # future row is the ordinary APL point issued 13 months after the valuation date.  T2's
+    # splice grid is built from this spec in a temporary table, not committed.
+    #
+    # T1 holds on WholeLife at any count: S charges acquisition and the initial commission
+    # on the count at t = 0, which on a point issued then is the count issued, as SEC
+    # charges them on pols_new_biz.  It skips two S cells besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_whole_life_jp_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    #   apl_entry_years: S's returns a range, which no comparison here reads (_value_diffs)
+    #     and no compiled cell can return (R10); SEC's apl_entry_count(t) returns how many
+    #     there are, and every sum over the cohorts runs over range(apl_entry_count(t)),
+    #     the same anniversaries in S's order, so T1 reaches the count through every sum
+    #     it bounds, pols_apl, pols_apl_exit and the claims, at every month.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
+    # _whole_life_c4_also, asks the count at every timing and the claims at every kind.
+    "WholeLife_JP_SEC": SecSpec(
+        twin="WholeLife_JP_S",
+        derived=((1, 175), (1, 180), (5, 30), (5, 167), (6, 168), (7, 474), (7, 624),
+                 (4, 108), (4, 115), (9, 59), (8, 178), (1, 948)),
+        future=((6, 13),),
+        state={"policy_count": lambda s, d: s.pols_if_pay(d), **_WHOLE_LIFE_STATE},
+        twin_state=_WHOLE_LIFE_TWIN,
+        exempt=frozenset({"result_pols", "apl_entry_years"}),
+        companions={"apl_cohort_sec.csv": _whole_life_cohorts},
+        c4_also=_whole_life_c4_also,
     ),
     # Medical's state is nine columns (_MEDICAL_STATE above) and no companion
     # (JPLIB-SEC-PLAN.md §6.6).  pols_if_init becomes policy_count (the default), and every

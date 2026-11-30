@@ -629,6 +629,15 @@ def _whole_life_opens_on_one_policy(proj, df):
     assert df["pols_if"].iloc[0] == 1.0
 
 
+def _whole_life_sec_opens_on_its_count(proj, df):
+    """WholeLife_JP_SEC: the frame opens, at ``t_entry()``, with the point's whole count in
+    force, its paying policies and every APL cohort carried in, or the policies it issues
+    then."""
+    assert (df["pols_if"] >= 0.0).all()
+    carried = sum(proj.pols_apl_init(s) for s in range(proj.apl_cohorts_held()))
+    assert df["pols_if"].iloc[proj.t_entry()] == proj.policy_count() + carried
+
+
 # The key is the model's name, so an SEC model inherits no entry of its twin's; a fact that
 # holds of the SEC model too is entered under its own name, in the form the valuation clock
 # gives it (USLIB-SEC-PLAN.md §4, *Record — M0*, *Carried into Phase 1*).  Term_JP_SEC has
@@ -636,12 +645,15 @@ def _whole_life_opens_on_one_policy(proj, df):
 # test_term_life_jp_sec.py, its counts and pool against the roll-forwards on every point.
 # IncomeTerm_JP_SEC carries IncomeTerm_JP_S's fact under its own name, the ledger held to
 # a tolerance where both settlement modules make it noise.
+# WholeLife_JP_SEC carries WholeLife_JP_S's: its frame opens on the count on the books, at
+# t_entry(), the paying cohort and each APL cohort carried in.
 # Medical_JP_SEC has none: Medical_JP_S has no entry, and test_medical_jp_sec.py
 # holds its counts and ledgers against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {
     "IncomeTerm_JP_S": _income_term_ledgers_stay_non_negative,
     "IncomeTerm_JP_SEC": _income_term_sec_ledgers_stay_non_negative,
     "WholeLife_JP_S": _whole_life_opens_on_one_policy,
+    "WholeLife_JP_SEC": _whole_life_sec_opens_on_its_count,
 }
 
 
@@ -879,6 +891,9 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is IncomeTerm_JP_SEC: its ``pols_if`` is BEF_DECR too, and its streams in payment are
 # a count of their own, ``annuities_if``, beside it and never summed with it, as
 # IncomeTerm_JP_S's are.
+# Nor is WholeLife_JP_SEC: its ``pols_if`` is BEF_DECR too, the paying cohort and every APL
+# cohort entered at an earlier anniversary, with the month's new business, as
+# WholeLife_JP_S's is.
 # Nor is Medical_JP_SEC: its ``pols_if`` is BEF_DECR, as Medical_JP_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
@@ -1119,6 +1134,9 @@ def twin_model(name, tmp_path_factory):
 # among them, at stage "E" on every Python: its two sums, the streams ending at expiry and
 # the claims total, are S's own sum() over the same terms in the same order, the first
 # after an opening column of 0.0 on a twin.
+# WholeLife_JP_SEC's twins are WholeLife_JP_S's floats in every cell, its six residuals among
+# them, on every Python: its cohort sums are S's own sum() over the same terms in the same
+# order, and its value loops S's recursions' products in S's order.
 # Medical_JP_SEC's twins are Medical_JP_S's floats in every cell under either sum(): its
 # sums, a stay band's expectations and the claims' total, are Medical_JP_S's own
 # expressions, unchanged, over the same terms.
@@ -1158,6 +1176,8 @@ if not SUM_COMPENSATES:
 # frame from issue, on every twin.
 # IncomeTerm_JP_SEC's ends at end_mth() too, IncomeTerm_JP_S's frame from issue, the end of
 # the run-off past expiry, on every twin.
+# WholeLife_JP_SEC's ends at end_mth() too, WholeLife_JP_S's frame from issue, the first
+# month of the terminal age, on every twin.
 # Medical_JP_SEC's ends at end_mth() too, Medical_JP_S's frame from issue, on every
 # twin.
 TWIN_FRAME_ENDS = {}

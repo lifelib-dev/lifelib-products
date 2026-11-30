@@ -3,125 +3,103 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for Japanese whole life assurance (終身保険).
+"""In-force reference liability cash flow model for Japanese whole life assurance (終身保険).
 
-:mod:`~.WholeLife_JP_S` is the executable counterpart of
-``products/whole_life/technical-notes.md`` in the lifelib-products library. It projects
-gross best-estimate liability cash flows for a single-policy model point of the
-standardized composite 終身保険 (*shūshin hoken*) — level premium for a stated
-保険料払込期間, a death and 高度障害 benefit level for life, no maturity date and no
-満期保険金, and therefore a 保険料積立金 and a 解約返戻金 that carry the whole economics of
-the product.
-
-This is the library's **savings chassis**. Four mechanics are specified once here and
-inherited by ``Endowment_JP_S`` and ``FXWholeLife_JP_S``: the closed-form policy value,
-the 解約返戻金 built from it, the 低解約返戻金型 (*tei-kaiyaku-henreikin-gata*)
-suppression and its **cliff** at 払込満了, and the 自動振替貸付 (*jidō furikae
-kashitsuke*, automatic premium loan, APL) that makes lapse on this chassis a funded
-event rather than a behavioural one.
-
-Two structural facts separate it from the protection models in the same library. There
-are **no tail states and no expiry**: the projection runs to the terminal age of the
-mortality table, ω = 109 (M) / 113 (F), every remaining life dies in the final period, and
-nothing is paid at the horizon but the death benefit. And **premiums stop at 払込満了
-while nothing else does** — maintenance expense, death claims, surrender benefits and
-the cash value all continue for life, so a projection truncated at the end of the
-premium term misses the majority of the liability.
+:mod:`~.WholeLife_JP_SEC` projects the policy :mod:`~.WholeLife_JP_S` projects — the
+standardized composite 終身保険 (*shūshin hoken*), level premium for a stated
+保険料払込期間 or for life, a death and 高度障害 benefit level for life, no maturity date,
+the 低解約返戻金型 suppression and its cliff at 払込満了, the 自動振替貸付 (APL), the
+契約者貸付, the 払済保険 conversion and the 5年ごと利差配当 — from a **valuation date** rather
+than from issue.  A model point may be a policy already in force at that date, in any month
+of any policy year, one issued at it, or one to be issued in the ten years after it, as in
+lifelib's ``basiclife/BasicTerm_SE``, which extends ``basiclife/BasicTerm_S`` the same
+way.  Its formulas are the executable counterpart of
+``products/whole_life/technical-notes.md``, and ``products/whole_life/model-sec.md``
+explains what running in force changes.
 
 **Spaces.** The model contains two:
 
-:mod:`~.WholeLife_JP_S.Data`
-    Reads the three input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+:mod:`~.WholeLife_JP_SEC.Data`
+    Reads the two assumption CSVs it shares with :mod:`~.WholeLife_JP_S`, its own model
+    point table and its own APL cohorts, and holds their filename References.  It takes no
+    parameters, so each file is read **once per model**.  It checks each table before a
+    value of it is read.
 
-:mod:`~.WholeLife_JP_S.Projection`
+:mod:`~.WholeLife_JP_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1, the technical notes' worked-example anchor
-    cell. It reaches the input tables through its ``data`` Reference, which resolves to
-    the single :mod:`~.WholeLife_JP_S.Data` Space.
+    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
+    Reference, which resolves to the single :mod:`~.WholeLife_JP_SEC.Data` Space.
 
-The split matters for more than tidiness. Because ``Projection`` is parameterized, every
+The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
 ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
-would re-read every file for every policy. In ``Data`` they are evaluated once, however
+would re-read every file for every policy.  In ``Data`` they are evaluated once, however
 many policies are projected.
 
-Input data is **external**: CSVs in the model folder's parent directory, read at run
-time rather than stored inside the model. The model folder itself holds no data, so the
-model and its inputs must travel together.
+Input data is **external**: CSVs in the model folder's parent directory, read at run time
+rather than stored inside the model.  The model folder itself holds no data, so the model
+and its inputs must travel together.
 
-**Projection basis.** **Monthly steps.** The time index ``t`` is **0-based** and counts
-policy months: ``t = 0`` is the first policy month, month ``t`` runs from time ``t`` to
-time ``t + 1``, the frame is ``range(proj_len())`` so the last index is
-``proj_len() - 1``, and the contractual policy year is the derived 1-based label
-``policy_year(t) = 1 + t // 12``. Premium, maintenance expense and renewal commission fall
-at the start of the month; acquisition expense and initial commission at issue; death
-claims and claim expense at the end of the month of death; surrenders at the end of the
-month, **after** deaths, on the surrender value at that instant.
+**Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
+date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
+for every model point, however old the policy, and the frame runs ``t = 0, 1, ...,
+proj_len() - 1``, where ``proj_len()`` counts the months from the valuation date to the
+first month of the terminal age.  ``duration_mth(t)`` counts the months the policy has been
+in force, ``duration_mth_init() + t`` from the model point's ``duration_mth`` at ``t = 0``,
+and the contract runs on it: the completed policy years ``duration(t) = duration_mth(t) //
+12``, the anniversary that keys every contractual value, the 1-based ``policy_year(t)``,
+the lapse table's key, the attained age, the mortality table's, the month each annual
+premium and each default falls in, the cliff, the dividend, the conversion, the draw and
+every continuation test.  Expense inflation alone runs on ``t``, stepping on each
+anniversary of the valuation date, so the maintenance charge is in valuation-date yen;
+acquisition and the initial commission are charged per policy issued, in the issue month,
+uninflated, as in ``basiclife/BasicTerm_SE``.  On a point issued at ``t = 0`` the two
+clocks coincide, and the model computes what :mod:`~.WholeLife_JP_S` computes, except that
+``pols_if_init()`` is the count already in force at the valuation date, 0 for such a point,
+whose policies enter as new business at ``t = 0``.
 
-**The contractual values stayed annual, and that is the point of the split.** Everything
-this product guarantees is defined at a 年単位の契約応当日 — the 解約返戻金, the 解約控除,
-the 責任準備金, the 保険料払込期間, the loan rate's capitalisation — so ``pol_val_pp``,
-``cv_pp``, ``surr_charge_pp``, ``reserve_pp`` and ``loan_pp`` keep a second index, the
-anniversary ``d = 0 … proj_years()`` with ``d = 0`` at issue, and **none of their numbers
-moved**. The cash-value construction is calibrated to one carrier's published *annual*
-surrender-value run, so re-deriving it monthly would have moved a fitted number rather
-than a modelled one. What the monthly grid adds is ``cv_at_m(u)``, the value at an
-elapsed month, by linear interpolation between those anniversaries **[std]**.
+**The opening state.**  A point in force carries, beside its paying count and its months
+in force, the cash-value basis fixed at its issue, ``i_cv``, ``acq_dedn_rate`` and
+``i_std``, its own; the 契約者貸付 at two instants, the anniversary on or before the
+valuation date and the start of month 0; the 払済保険金額 where its conversion came before
+the valuation month; and, in the companion ``apl_cohort_sec.csv``, each APL cohort by
+entry anniversary, its count and its balance at the same two instants.  Each balance is
+history, read and never recompounded at today's loan rate, and a continuation test made at
+an anniversary before the valuation month is not made again.  An anniversary at the
+valuation date is the projection's first event, made at today's References.
 
-Three things the finer grid buys on this product. The premium is 年払, so it now falls in
-**one month out of twelve** instead of being smeared across a year: the statement is a
-sawtooth of one inflow a year against expense and claims every month, which is what a 年払
-contract is. The 払込満了 **cliff is one month wide** rather than one year — the surrender
-value steps up by ``1 / k`` at the anniversary and the 15% behavioural surge lands in the
-month after the last premium, beside the step that provokes it. And the **[std ordering]**
-the annual grid needed is retired: it had to pay every surrender in policy year ``m`` the
-post-step value because the step and the grid landed on the same year, and here eleven of
-those twelve months are inside the 保険料払込期間 and are paid the suppressed value, which
-is what the contract says.
+**What is sourced and what is not.**  As in :mod:`~.WholeLife_JP_S`: the contractual
+mechanics are sourced, among them the level whole-of-life benefit, the 0.70 suppression
+factor and the step at 払込満了, the APL continuation test and the loans' interest ceiling,
+and the 契約者貸付 fractions; the quantitative basis is a standardization, the cash-value
+construction calibrated to one carrier's published surrender table.  **This model is a
+mechanics demonstration, not a pricing or reserving result.**  Replace the assumption
+tables with company data, and the policy value with a real 算出方法書, before drawing any
+conclusion from the output.
 
-What did **not** change is survivorship at the anniversaries. Mortality and surrender
-convert to the month on the effective convention ``r_m = 1 - (1 - r)^(1/12)``, so twelve
-months compound back to the annual rate exactly and ``pols_if(12 j)`` reproduces the
-annual model's ``pols_if(j)``. Every difference between the two runs is a timing
-difference or the cliff ruling above, and never a change of decrement basis.
+**Model points.**  ``model_point_table_sec.csv`` and ``apl_cohort_sec.csv`` are generated
+from :mod:`~.WholeLife_JP_S` and its table by ``tools/gen_sec_points.py``, no row typed by
+hand: the twin of each of :mod:`~.WholeLife_JP_S`'s ten points, issued at the valuation
+date; twelve of them restated in force at months that show the opening state, among them
+the anchor cell five months before its cliff and on it, the suppressed APL point with its
+cohorts carried, mid-year and in the month before a cohort exhausts, the ordinary APL point
+on the anniversary its first cohort exhausts, the loan point in its draw's year and at its
+loan excess, the conversion point on its conversion anniversary and after it, the
+dividend point at a declaration, the dynamic-surrender point before its cliff and the
+anchor cell in its terminal month; and the ordinary APL point issued 13 months after the
+valuation date.
 
-**What is sourced and what is not.** The contractual mechanics are sourced: the level
-whole-of-life benefit, 高度障害 paid at the same amount and inside the same decrement,
-the 0.70 suppression factor and its identity with the premium-paying period, the step at
-払込満了, the APL continuation test and its interest ceiling, the 契約者貸付 fractions and
-the clawback that keeps the suppressed basis in force where low-period premiums went
-unpaid. The quantitative basis is not. The 予定利率, 予定死亡率 and 予定事業費率 live in
-the filed but unpublished 算出方法書, so the cash-value construction is calibrated to one
-carrier's published surrender table instead; no carrier publishes an expense basis at
-all; and no carrier publishes a lapse curve by duration. **This model is a mechanics
-demonstration, not a pricing or reserving result.** Replace the assumption tables with
-company data, and ``pol_val_pp`` with a real 算出方法書, before drawing any conclusion
-from the output.
-
-**Mortality.** ``mort_table.csv`` is a **[std]** construction, not the published table.
-生保標準生命表2018（死亡保険用）is free to read at a stable public URL, but the publisher's
-terms restrict reproduction and transmission, so the shipped file quotes the individual
-rates the worked example needs and fills the rest by log-linear interpolation between
-them, tagging every row in its ``provenance`` column. See
-:mod:`~.WholeLife_JP_S.Data` for what that costs.
-
-**Model points.** Ten, covering the suppressed and ordinary forms, a 終身払 point on
-which the cliff cannot happen, a female short-pay point with a 払済保険 election, the
-premium-default and APL module in both the suppressed and the ordinary configuration, a
-契約者貸付 drawdown, dynamic surrender with the cliff spike switched off, a 5年ごと利差配当
-variant with a mortality adjustment, and the oldest issue age in the envelope. Model
-point 1 is the anchor cell of the worked example in the technical notes.
-
-**Verification.** ``tests/test_whole_life_jp.py`` asserts the notes' worked example to
-the yen and the in-force column to six decimals, the exact ``1 / k`` ratio at the cliff,
-the APL advance counts on both forms, and every ``check_*`` roll-forward identity on
-every shipped model point.
+**Verification.**  ``tests/test_model_conventions_jp.py`` holds every twin to
+:mod:`~.WholeLife_JP_S` cell by cell, so the worked example of
+``tests/test_whole_life_jp.py`` holds on this model with no number copied;
+``tests/test_whole_life_jp_sec.py`` holds the rest: each S point restated in force at
+months that straddle the product's events continues its S projection from there, in every
+cell, and future new business is S's projection moved on.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/whole_life/WholeLife_JP_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/whole_life/WholeLife_JP_SEC")
+    >>> model.Projection[11].result_cf()     # the anchor cell in force 175 months
 """
 
 from modelx.serialize.jsonvalues import *
