@@ -924,8 +924,8 @@ def proj_len():
     model rebuilt, or a report runs past the caches in the compiled model alone, raising
     ``IndexError`` where modelx projects.  A point without a module reads none of its
     other References, and projects whatever they are.  A refusal prints a Reference as
-    the compiled model holds it, a rate or a computation parameter as a float and a bound
-    as an int, so that the message is the same in both.
+    the compiled model holds it, a rate, a share, a tolerance or a computation parameter as
+    a float and a bound as an int, so that the message is the same in both.
     """
     x = issue_age()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
@@ -1074,7 +1074,7 @@ def proj_len():
     if not abs(s_dis + s_acc - 1.0) <= limb_split_tol:               # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: s_dis and s_acc must sum to 1, within "
-            f"{limb_split_tol!r}; they sum to {float(s_dis + s_acc)!r}")        # noqa: F821
+            f"{float(limb_split_tol)!r}; they sum to {float(s_dis + s_acc)!r}")  # noqa: F821
     peak = (data.inc_rate_max()                                      # noqa: F821
             * (1.0 + sel_lapse_lambda * (1.0 - sel_lapse_ref)) / 12.0  # noqa: F821
             * max(s_dis, s_acc))                                     # noqa: F821

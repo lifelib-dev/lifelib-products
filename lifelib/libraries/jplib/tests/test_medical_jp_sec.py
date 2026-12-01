@@ -52,9 +52,12 @@ the rest of the plan's tests (its §5) and the product's own facts:
   refused naming the point; the future horizon is a Reference that bounds future business;
   a point past its cover, one the contract does not issue, a frame that would outrun the
   contract's longest cover, a ledger past its rider's cap, flagged or not, a Reference
-  outside its domain and a loading that would take a day ledger past its limit are refused
-  by the frame, each value one float past a bound, the menu's and the projection's
-  References refused when not whole; the edges of the interface and of each bound are
+  outside its domain, a rider's Reference every point reads that is not finite, and a
+  loading that would take a day ledger past its limit are refused by the frame, each value
+  one float past a bound, the menu's and the projection's References refused when not
+  whole, each Reference a refusal prints written as the compiled model does not hold it,
+  each refusal naming its point on a table labelled otherwise than by position; the edges
+  of the interface and of each bound are
   accepted, one limb at its limit and the other one float short among them; and so is
   every state ``Medical_JP_S`` reaches, on each set of inputs on which those states
   differ.
@@ -583,6 +586,30 @@ def _read_edited(tmp_path, edit, edits=None):
     return mx.read_model(folder, name=_name("edited"))
 
 
+def _extract_label(point):
+    """The label committed point ``point`` takes in an extract labelled
+    :data:`EXTRACT_LABELS`, otherwise than by position."""
+    return dict(zip(_committed().index, EXTRACT_LABELS))[point]
+
+
+def _read_extract(tmp_path, edit=None, edits=None):
+    """Medical_JP_SEC read from a copy whose SEC table is ``edit(_committed())``, edited by
+    its own labels and then labelled :data:`EXTRACT_LABELS`, so that a refusal naming a
+    point by its position, ``idx + 1``, names another (:func:`_on_extract`)."""
+    table = edit(_committed()) if edit is not None else _committed()
+    labels = dict(zip(_committed().index, EXTRACT_LABELS))
+    folder = _sec_inputs(tmp_path, table.rename(index=labels), edits)
+    return mx.read_model(folder, name=_name("extract"))
+
+
+def _on_extract(message, point):
+    """``message``, a refusal naming committed point ``point``, as it names the point on
+    the extract :func:`_read_extract` reads, by its label there."""
+    prefix = f"point_id {point}: "
+    assert message.startswith(prefix), (message, point)
+    return f"point_id {_extract_label(point)}: " + message[len(prefix):]
+
+
 def _set(column, points, value):
     """An edit of the table that writes ``value`` into ``column`` at ``points`` alone.
 
@@ -606,15 +633,17 @@ def _then(*edits):
 
 
 def _refused(call, message):
-    """``call()`` raises ``ValueError`` with ``message``, inside modelx's wrapper.
+    """``call()`` raises ``ValueError`` with ``message``, whole, inside modelx's wrapper.
 
     modelx re-raises an error inside a formula as ``FormulaError``, with the original type
-    and message in its text, so the text is asserted rather than a modelx class.
+    and message on a line of its text (:func:`_raised`), so that line is asserted, whole,
+    rather than a modelx class: a message that only begins with ``message``, a bound
+    printed ``79.0`` where the compiled model prints ``79`` among them, fails (M10's review,
+    its finding 4).
     """
     with pytest.raises(Exception) as excinfo:
         call()
-    text = str(excinfo.value)
-    assert "ValueError" in text and message in text, text
+    assert _raised(excinfo.value) == f"ValueError: {message}", str(excinfo.value)
 
 
 def _raised(err):
@@ -1222,10 +1251,17 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # (USLIB-SEC-PLAN.md D5).  Any chain of two cells a month runs a frame's length beyond.
 CHAIN_OVERHEAD = 16
 
-# The contract's longest cover of each chassis (product-spec.md, held by proj_len()):
-# issued at issue_age_min, 20, a female 終身 point to the terminal age 118, 99 years, 1,188
-# months; and a 定期 point renewing to 80, 60 years, 720 months.
+# The contract's longest cover (product-spec.md, held by proj_len()), from issue_age_min,
+# 20, to omega_age_max + 1, 119, 99 years, 1,188 months, on either chassis: a female 終身
+# point to her terminal age, 118, and a 定期 point renewing every year to 119, under
+# TEIKI_LONGEST.  Beside them the 定期 point as shipped, renewing every ten years to 80,
+# 60 years, 720 months.
 YOUNGEST = 20
+
+# The References a 定期 point at the contract's longest cover is read under: renewing every
+# year to omega_age_max + 1, the latest expiry proj_len() admits.  Product-wide, so a row
+# under them is read on a model of its own.
+TEIKI_LONGEST = {"teiki_expiry_age": 119.0, "teiki_renewal_term": 1.0}
 
 # Each chain of the model and the cell that heads it, called cold in the last month of the
 # frame, each on an ItemSpace made afresh: (cell, the timing it takes, or None).  The
@@ -1239,26 +1275,31 @@ CHAIN_HEADS = (("net_cf", None), ("pols_if_at", "BEF_NB"), ("cohort_frac", None)
 
 
 def _longest_rows():
-    """The two chassis at their longest cover, every rider, 特則 and switch on, and each
-    row's frame and ``t_entry()``.
+    """Each chassis at the contract's longest cover, and the 定期 point as shipped, every
+    rider, 特則 and switch on, and each row's frame, ``t_entry()`` and the References it is
+    read under beside :data:`SWITCHED_ON`.
 
     S point 2's twin, the female 終身 point, and S point 6's twin, the 定期 point, each
     issued at 20 with the five-day floor, both riders, the 三大疾病 特則 and the waiver
-    switched on, and issued now and 120 months on, the shipped ``future_horizon_mth``:
-    frames of 1,188 and 1,308 months on the 終身 chassis, 720 and 840 on the 定期, whose
-    chains stop at ``t_entry()``.  The shipped tables serve both: the mortality table runs
-    from 20.  Returns ``(rows, frames)``.
+    switched on, and issued now and 120 months on, the shipped ``future_horizon_mth``: the
+    終身 point to her terminal age, frames of 1,188 and 1,308 months; the 定期 point
+    renewing every year to 119 under :data:`TEIKI_LONGEST`, 1,188 and 1,308 months, the
+    deepest chains of all (M10's review, its finding 2); and the 定期 point renewing every
+    ten years to 80, as shipped, 720 and 840 months.  Each chain stops at ``t_entry()``.
+    The shipped tables serve them all: the mortality table runs from 20.  Returns ``(rows,
+    frames)``, each frame ``(label, proj_len(), t_entry(), References)``.
     """
     committed = _committed()
     shushin, teiki = _label(committed, "twin", 2, 0), _label(committed, "twin", 6, 0)
     top = committed.index.max()
-    rows = committed.loc[[shushin, shushin, teiki, teiki]].assign(
+    rows = committed.loc[[shushin, shushin, teiki, teiki, teiki, teiki]].assign(
         issue_age=YOUNGEST, min_days_5=True, adv_rider=True, lump_rider=True,
         tokusoku_3dis=True, waiver_3dis=True,
-    ).set_axis([shushin, top + 1, teiki, top + 2]).rename_axis("point_id")
-    rows = _set("duration_mth", [top + 1, top + 2], -120)(rows)
-    frames = ((shushin, 1188, 0), (top + 1, 1308, 120), (teiki, 720, 0),
-              (top + 2, 840, 120))
+    ).set_axis([shushin, top + 1, teiki, top + 2, top + 3, top + 4]).rename_axis("point_id")
+    rows = _set("duration_mth", [top + 1, top + 2, top + 4], -120)(rows)
+    frames = ((shushin, 1188, 0, {}), (top + 1, 1308, 120, {}),
+              (top + 3, 1188, 0, TEIKI_LONGEST), (top + 4, 1308, 120, TEIKI_LONGEST),
+              (teiki, 720, 0, {}), (top + 2, 840, 120, {}))
     return rows, frames
 
 
@@ -1290,8 +1331,9 @@ def cold_calls(tmp_path_factory):
     t_entry, args, stack)}``, ``stack`` the cells on the call's deepest path, from the call
     down (:func:`_deepest_stack`).
 
-    One model is read for each row, with :data:`SWITCHED_ON` set before it computes
-    anything, and each call is made on an ItemSpace of its own, made afresh and released
+    One model is read for each row, with :data:`SWITCHED_ON` and the row's own References
+    set before it computes anything, and each call is made on an ItemSpace of its own, made
+    afresh and released
     once called (:func:`_release`), so that nothing of the row is cached as the call
     starts and its chain runs its whole length; the first call on each model pays Data's
     first reads of its tables too, which :data:`CHAIN_OVERHEAD` allows.  The two tests
@@ -1303,10 +1345,10 @@ def cold_calls(tmp_path_factory):
     with warnings.catch_warnings():
         # modelx warns as its stack trace starts and stops, which is all this does with it.
         warnings.filterwarnings("ignore", "call stack trace", UserWarning)
-        for label, _, _ in frames:
+        for label, _, _, refs in frames:
             model = mx.read_model(folder, name=_name("cold"))
             try:
-                for ref, value in SWITCHED_ON.items():
+                for ref, value in {**SWITCHED_ON, **refs}.items():
                     setattr(model.Projection, ref, value)
                 key = _key(model, label)
                 for cell, timing in CHAIN_HEADS:
@@ -1332,13 +1374,14 @@ def test_every_chain_runs_one_cell_a_month_from_a_cold_start(cold_calls):
     cached, so modelx's stack trace counts how deep a call runs, against one cell a month
     back to ``t_entry()`` and :data:`CHAIN_OVERHEAD` more: each of :data:`CHAIN_HEADS` in
     the last month of the frame, each on an ItemSpace of its own, with :data:`SWITCHED_ON`
-    set, at the longest cover of each chassis, issued at 20, now and 120 months on, every
-    rider on (:func:`_longest_rows`, :func:`cold_calls`), each row's frame asserted first,
-    as uslib's §7.5 *Record — M5* and uklib's M1 ask.
+    set, at the contract's longest cover on each chassis and on the 定期 point as shipped,
+    issued at 20, now and 120 months on, every rider on (:func:`_longest_rows`,
+    :func:`cold_calls`), each row's frame asserted first, as uslib's §7.5 *Record — M5* and
+    uklib's M1 ask.
     """
     _, frames = _longest_rows()
     found = []
-    for label, months, entry in frames:
+    for label, months, entry, _ in frames:
         for cell, _ in CHAIN_HEADS:
             frame, first, args, stack = cold_calls[label, cell]
             assert (frame, first) == (months, entry), label
@@ -1442,7 +1485,7 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(cold_calls, sec_mode
     refusal of this model whose message is formatted sits in a cell no chain recurses
     through: ``proj_len()``, which every report reads first, and ``mort_rate_at_age``,
     ``inc_band_index`` and ``los_band_index``, which name an age below their table, each
-    held once at a chain's foot.  At the longest cover of each chassis, issued now, each of
+    held once at a chain's foot.  On each row of :func:`_longest_rows` issued now, each of
     :data:`CHAIN_HEADS` is called cold in the last month, under modelx's stack trace, with
     :data:`SWITCHED_ON` set (:func:`cold_calls`), and the cells on the stack at its deepest
     point are counted.  A cell held there twice or more is one a chain recurses through;
@@ -1453,7 +1496,7 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(cold_calls, sec_mode
     """
     _, frames = _longest_rows()
     found, checked = [], set()
-    for label, _, entry in frames:
+    for label, _, entry, _ in frames:
         if entry != 0:
             continue
         for cell, _ in CHAIN_HEADS:
@@ -2157,6 +2200,43 @@ NOT_ISSUED = [
      {"limit_agg_long": 1094.0}, 1,
      "point_id 1: the aggregate limit, 1095.0 days, is neither limit_agg_short nor "
      "limit_agg_long, 1000 or 1094", 924),
+    ("an issue age above a bound lowered to 79, written as a float", None, None,
+     {"issue_age_max": 79.0}, 8,
+     "point_id 8: the issue age, 80, is outside issue_age_min to issue_age_max, 20 to 79",
+     468),
+    ("the long limit at 0, written as a float", None, None, {"limit_agg_long": 0.0}, 1,
+     "point_id 1: limit_agg_long must be a whole number of days, 1 or more, not 0.0", 924),
+    ("the long limit at 0", None, None, {"limit_agg_long": 0}, 1,
+     "point_id 1: limit_agg_long must be a whole number of days, 1 or more, not 0.0", 924),
+    # And each age, term and premium end the frame prints, which the compiled model holds
+    # as a float, written as an int, printed as it will (JPLIB-SEC-PLAN.md §4, *Settled
+    # by IncomeTerm's C step*): at each refusal that prints it.
+    ("a teiki expiry of -1, written as an int", None, None, {"teiki_expiry_age": -1}, 6,
+     "point_id 6: teiki_expiry_age must be a whole number of years, 0 or more, not -1.0",
+     480),
+    ("a teiki expiry past omega_age_max + 1, written as an int", None, None,
+     {"teiki_expiry_age": 120}, 6,
+     "point_id 6: teiki_expiry_age, 120.0, is above omega_age_max + 1, 119: a teiki frame "
+     "would outrun the contract's longest cover", 480),
+    ("a teiki expiry lowered to 44, written as an int", None, None,
+     {"teiki_expiry_age": 44}, 6,
+     "point_id 6: a teiki point issued at 35 leaves no complete renewal term of 10.0 years "
+     "before teiki_expiry_age, 44.0", 480),
+    ("a teiki renewal term of 0, written as an int", None, None,
+     {"teiki_renewal_term": 0}, 6,
+     "point_id 6: teiki_renewal_term must be a whole number of years, 1 or more, not 0.0",
+     480),
+    ("a teiki renewal term of 50, written as an int", None, None,
+     {"teiki_renewal_term": 50}, 6,
+     "point_id 6: a teiki point issued at 35 leaves no complete renewal term of 50.0 years "
+     "before teiki_expiry_age, 80.0", 480),
+    ("a premium end of -1, written as an int", None, None, {"prem_period_end_age": -1}, 4,
+     "point_id 4: prem_period_end_age must be a whole number of years, 0 or more, not -1.0",
+     864),
+    ("a premium end lowered to 45, written as an int", None, None,
+     {"prem_period_end_age": 45}, 4,
+     "point_id 4: a to_65 point issued at 45 pays no premium before prem_period_end_age, "
+     "45.0", 864),
 ]
 
 
@@ -2176,14 +2256,16 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(
     bound, and each bound moved past a committed twin, whose frame at the shipped bound is
     its cover, on a model read afresh.  A bound off by one, or a refusal lost, lets a point
     through.  The table reads either way.  Every Reference is set on a model just read,
-    before its projection computes anything (K7).
+    before its projection computes anything (K7).  The table is the committed one, edited by
+    its own labels and then labelled otherwise than by position (:func:`_read_extract`), so
+    that a refusal naming its point by ``idx + 1`` names another and fails.
     """
-    model = _read_edited(tmp_path, edit or (lambda t: t), edits)
+    model = _read_extract(tmp_path, edit, edits)
     try:
         for ref, value in refs.items():
             setattr(model.Projection, ref, value)
         assert len(model.Data.model_point_table()) == len(_committed())
-        _refused(_point(model, point).result_cf, message)
+        _refused(_point(model, _extract_label(point)).result_cf, _on_extract(message, point))
     finally:
         model.close()
     if frame is not None:
@@ -2217,12 +2299,19 @@ LEDGER_CAPS = [
      {"lump_max_count": math.nextafter(2.0, 0.0)}, 20,
      f"point_id 20: lump_count_init, 2.0, is above lump_max_count, "
      f"{math.nextafter(2.0, 0.0)}"),
+    # Each cap written as an int, which the compiled model holds as a float, printed as it
+    # will.
+    ("a 先進医療 ledger past a cap of 299, written as an int", {"adv_cap": 299}, 10,
+     "point_id 10: adv_paid_init, 300.0, is above adv_cap, 299.0"),
+    ("a 入院一時金 count past a limit of 1, written as an int", {"lump_max_count": 1}, 11,
+     f"point_id 11: lump_count_init, {_LUMP}, is above lump_max_count, 1.0"),
 ]
 
 
 @pytest.mark.parametrize("case, refs, point, message", LEDGER_CAPS,
                          ids=[c[0] for c in LEDGER_CAPS])
-def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(case, refs, point, message):
+def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(tmp_path, case, refs, point,
+                                                               message):
     """``proj_len()`` refuses a rider's opening ledger past the rider's cap (§6.6).
 
     ``adv_paid_init`` is yen toward ``adv_cap``, ``lump_count_init`` payments toward
@@ -2230,13 +2319,14 @@ def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(case, refs, point,
     its cap; past it ``Medical_JP_S``'s ledger check, which adds the overflow above the cap,
     would fail every month.  So the frame refuses it, naming the point, the ledger and the
     cap, one float past and on a rider flagged exhausted too, and at the cap exactly the
-    point projects, its room 0 and its ledger check closing (:data:`LEDGER_CAPS`).
+    point projects, its room 0 and its ledger check closing (:data:`LEDGER_CAPS`).  On an
+    extract labelled otherwise than by position (:func:`_read_extract`).
     """
-    model = mx.read_model(model_path(SEC), name=_name("caps"))
+    model = _read_extract(tmp_path)
     try:
         for ref, value in refs.items():
             setattr(model.Projection, ref, value)
-        p = _point(model, point)
+        p = _point(model, _extract_label(point))
         if message is None:
             assert len(p.result_cf()) == p.proj_len()
             if "adv_cap" in refs:
@@ -2244,7 +2334,7 @@ def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(case, refs, point,
             else:
                 assert p.lump_claims_pp(0) == 0.0 and p.check_lump_ledger()
         else:
-            _refused(p.result_cf, message)
+            _refused(p.result_cf, _on_extract(message, point))
     finally:
         model.close()
 
@@ -2284,7 +2374,8 @@ DOMAINS = [
                                ("lump_max_count", "lump_rider", 1e6))
       for case, value, outcome in (
           ("a large value", high, "accepted"), ("the float below 0", _BELOW, "refused"),
-          ("NaN", math.nan, "refused"), ("infinity", math.inf, "refused"))],
+          ("the int -1", -1, "refused"), ("NaN", math.nan, "refused"),
+          ("infinity", math.inf, "refused"))],
     *[(f"{ref} at {case}", {ref: value}, reads, outcome)
       for ref, reads in (("age_basis_offset", "all"), ("sel_lapse_ref", "all"),
                          ("share_3dis", "tokusoku_3dis"))
@@ -2301,7 +2392,8 @@ DOMAINS = [
           ("0", 0.0, "accepted"), ("12", 12.0, "accepted"),
           ("the float below 0", _BELOW, "refused"),
           ("the float above 12", math.nextafter(12.0, 13.0), "refused"),
-          ("NaN", math.nan, "refused"), ("infinity", math.inf, "refused"))],
+          ("the int 13", 13, "refused"), ("NaN", math.nan, "refused"),
+          ("infinity", math.inf, "refused"))],
     # The two limbs' shares, each from 0 to 1 and together 1, to limb_split_tol, 1e-12:
     # pinned from both sides, at half the tolerance and twice it.
     ("the limbs at 1 and 0", {"s_dis": 1.0, "s_acc": 0.0}, "all", "accepted"),
@@ -2309,8 +2401,12 @@ DOMAINS = [
     ("s_dis at the float below 0", {"s_dis": _BELOW, "s_acc": 1.0}, "all", "refused"),
     ("s_acc at the float above 1", {"s_dis": 0.0, "s_acc": _ABOVE}, "all", "refused"),
     ("s_dis at NaN", {"s_dis": math.nan}, "all", "refused"),
+    ("s_dis at the int 2", {"s_dis": 2}, "all", "refused"),
+    ("s_acc at the int -1", {"s_acc": -1}, "all", "refused"),
     ("the limbs half the tolerance apart", {"s_acc": 0.08 + 5e-13}, "all", "accepted"),
     ("the limbs twice the tolerance apart", {"s_acc": 0.08 + 2e-12}, "all", "refused"),
+    ("the limbs apart under a tolerance of the int 0",
+     {"s_acc": 0.08 + 2e-12, "limb_split_tol": 0}, "all", "refused"),
 ]
 
 # The riders' References every point reads: a point without the 先進医療 rider reads the
@@ -2339,10 +2435,12 @@ DOMAIN_CORE = frozenset({"mort_be_factor at 0", "adv_freq at 0", "lump_amount at
 
 # The refused cases the default run asks, by the value's case: each Reference at the float
 # next outside its range, at NaN and at infinity, which the finiteness clause alone refuses
-# where the range has no upper edge, and the limbs twice the tolerance apart.  Its other
-# refused value, an int outside its range, is asked on the full grid.
+# where the range has no upper edge, the limbs twice the tolerance apart, and each written
+# as an int outside its range, which the compiled model holds as a float: every refused
+# value.
 DOMAIN_REFUSED_CORE = ("the float below 0", "the float above 1", "the float above 12",
-                       "NaN", "infinity", "the limbs twice the tolerance apart")
+                       "NaN", "infinity", "the limbs twice the tolerance apart",
+                       "the int -1", "the int 2", "the int 13", "of the int 0")
 
 
 def _domain_params():
@@ -2384,6 +2482,8 @@ def _domain_message(refs, point_id):
     for ref, value in refs.items():
         if ref in ("s_dis", "s_acc") and value == value and 0.0 <= value <= 1.0:
             continue
+        if ref == "limb_split_tol":
+            continue
         if ref in EVERY_POINT and not math.isfinite(value):
             return (f"point_id {point_id}: {ref} must be a finite number, not "
                     f"{float(value)}")
@@ -2396,12 +2496,12 @@ def _domain_message(refs, point_id):
         return (f"point_id {point_id}: {ref} must be a finite number, 0 or more, not "
                 f"{float(value)}")
     total = 0.92 + refs.get("s_acc", 0.08) if "s_dis" not in refs else None
-    return (f"point_id {point_id}: s_dis and s_acc must sum to 1, within 1e-12; they sum "
-            f"to {total!r}")
+    return (f"point_id {point_id}: s_dis and s_acc must sum to 1, within "
+            f"{float(refs.get('limb_split_tol', 1e-12))!r}; they sum to {total!r}")
 
 
 @pytest.mark.parametrize("case, refs, reads, outcome", _domain_params())
-def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
+def test_a_reference_outside_its_domain_is_refused(tmp_path, case, refs, reads, outcome):
     """A Reference outside its domain is refused on the points that read it, and inside it
     every such point projects (§6.6, T5).
 
@@ -2409,16 +2509,20 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
     that runs compiled unchanged (K7).  Outside the domain the frame refuses every point
     whose module reads the Reference, naming the point and the Reference, the float next
     outside either edge, NaN and, where the domain has no upper edge, infinity among them
-    (:data:`DOMAINS`); one of :data:`EVERY_POINT` not finite is refused on every point,
-    which every point reads; and a point without the module reads none of its other
-    References, and its frame takes whatever the Reference is.  Inside it, at each edge, no such point is refused, and the twin of
-    S's point that reads it, the shortest such frame (:data:`DOMAIN_TWIN`), is S's in every
-    column of ``result_cf``, ``result_pols`` and ``result_days``, frames ending together:
-    the Reference reaches the cells it should, in both models alike.  The default run asks
-    each Reference at its edge, at NaN and at infinity, and compares an edge on each such
-    twin so, and the full grid every value of every Reference (:func:`_domain_params`).
+    (:data:`DOMAINS`), each written as an int too, which the compiled model holds as a
+    float; one of :data:`EVERY_POINT` not finite is refused on every point, which every
+    point reads; and a point without the module reads none of its other References, and its
+    frame takes whatever the Reference is.  Inside it, at each edge, no such point is
+    refused, and the twin of S's point that reads it, the shortest such frame
+    (:data:`DOMAIN_TWIN`), is S's in every column of ``result_cf``, ``result_pols`` and
+    ``result_days``, frames ending together: the Reference reaches the cells it should, in
+    both models alike.  The default run asks each Reference at its edge, at NaN, at
+    infinity and written as an int, and compares an edge on each such twin so, and the full
+    grid every value of every Reference (:func:`_domain_params`).  The SEC table is labelled
+    otherwise than by position (:func:`_read_extract`), so that a refusal naming its point
+    by ``idx + 1`` names another and fails.
     """
-    sec = mx.read_model(model_path(SEC), name=_name("domain"))
+    sec = _read_extract(tmp_path)
     s = (mx.read_model(model_path(TWIN), name=_name("domain_s"))
          if outcome == "accepted" else None)
     try:
@@ -2436,7 +2540,7 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
             for label in points:
                 assert _point(sec, label).proj_len() > 0, label
             twin = DOMAIN_TWIN[reads]
-            mine, theirs = _point(sec, twin), _point(s, twin)
+            mine, theirs = _point(sec, _extract_label(twin)), _point(s, twin)
             for report in REPORTS:
                 assert frame_mismatches(theirs.cells[report](), mine.cells[report](),
                                         atol=0.0) == [], (case, report)
@@ -2471,7 +2575,7 @@ RIDER_OF = {"adv_sev": "adv_rider", "adv_topup_rate": "adv_rider",
 @pytest.mark.parametrize("case, refs, point, message", OFF_THE_RIDER,
                          ids=[c[0] for c in OFF_THE_RIDER])
 def test_a_rider_s_reference_is_refused_not_finite_on_a_point_without_the_rider(
-        case, refs, point, message):
+        tmp_path, case, refs, point, message):
     """A rider's Reference that every point reads is refused, not finite, on a point without
     the rider (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*; M10's review).
 
@@ -2482,14 +2586,15 @@ def test_a_rider_s_reference_is_refused_not_finite_on_a_point_without_the_rider(
     of NaN or of minus infinity fails on every point.  So ``proj_len()`` refuses each of
     :data:`EVERY_POINT` at NaN, infinity and minus infinity on every point, naming the
     point, before the ranges it holds on the points with the rider, and every report with
-    it (:data:`OFF_THE_RIDER`): on a point without the rider, the message asserted whole.
+    it (:data:`OFF_THE_RIDER`): on a point without the rider, the message asserted whole, on
+    an extract labelled otherwise than by position (:func:`_read_extract`).
     """
-    model = mx.read_model(model_path(SEC), name=_name("off_rider"))
+    model = _read_extract(tmp_path)
     try:
         (ref, value), = refs.items()
         assert not bool(_committed().at[point, RIDER_OF[ref]]), (point, ref)
         setattr(model.Projection, ref, value)
-        _refused(_point(model, point).result_cf, message)
+        _refused(_point(model, _extract_label(point)).result_cf, _on_extract(message, point))
     finally:
         model.close()
 
@@ -2509,7 +2614,7 @@ def _loading_refusal(point_id, lam, peak):
             f"month on the larger limb, past 1, where a day ledger would outrun its limit")
 
 
-def test_a_loading_that_would_take_a_day_ledger_past_its_limit_is_refused():
+def test_a_loading_that_would_take_a_day_ledger_past_its_limit_is_refused(tmp_path):
     """``proj_len()`` refuses a loading under which a month's incidence on a limb could pass
     1, naming the point and the loading (JPLIB-SEC-PLAN.md §4, §6.6).
 
@@ -2522,7 +2627,9 @@ def test_a_loading_that_would_take_a_day_ledger_past_its_limit_is_refused():
     larger limb's share, 0.92 (:func:`_loading_peak`): at the shipped tables the largest
     loading it admits is 24.021160741192464, whose bound is exactly 1, found here one float
     at a time.  At it every point projects, and that row's ledger check closes; one float
-    above it every point is refused by name; and at 50, that row.
+    above it every point is refused by name; and at 50, that row, at 50 written as an int
+    too, which the compiled model holds as a float, each on an extract labelled otherwise
+    than by position (:func:`_read_extract`).
     """
     model = mx.read_model(model_path(SEC), name=_name("loading"))
     try:
@@ -2535,20 +2642,21 @@ def test_a_loading_that_would_take_a_day_ledger_past_its_limit_is_refused():
     finally:
         model.close()
     row = _under(_committed(), 3, 600)
-    for value, refused in ((lam, None), (math.nextafter(lam, 100.0), "all"), (50.0, [row])):
-        model = mx.read_model(model_path(SEC), name=_name("loading"))
+    for i, (value, refused) in enumerate(((lam, None), (math.nextafter(lam, 100.0), "all"),
+                                          (50.0, [row]), (50, [row]))):
+        model = _read_extract(tmp_path / f"loading{i}")
         try:
             model.Projection.sel_lapse_lambda = value
-            table = model.Data.model_point_table()
             peak = _loading_peak(model, value)
-            for label in (table.index if refused in (None, "all") else refused):
+            for point in (_committed().index if refused in (None, "all") else refused):
+                label = _extract_label(point)
                 if refused is None:
                     assert _point(model, label).proj_len() > 0, label
                 else:
                     _refused(_point(model, label).result_cf,
                              _loading_refusal(label, value, peak))
             if refused is None:
-                assert _point(model, row).check_agg_days()
+                assert _point(model, _extract_label(row)).check_agg_days()
         finally:
             model.close()
 
@@ -2856,9 +2964,22 @@ YEARS = (f"{LAPSE}: the policy years must run from 1, one row a year, without a 
 
 def _probs(band):
     """The message of a stay band whose probabilities do not sum to 1, up to the sum, whose
-    last digits depend on how the sum is taken, and on the CSV's round trip."""
+    last digits depend on how the sum is taken, and on the CSV's round trip: the test
+    completes it from the file as written (:func:`_band_sum`)."""
     return (f"{LOS}: each band's probabilities must sum to 1, within 1e-12; band_start "
             f"{band} sums to ")
+
+
+def _band_sum(folder, message):
+    """``message`` completed, where it ends at a stay band's sum, with the sum ``Data``
+    takes of that band's probabilities as the copy's file holds them, Python's ``sum``
+    over them in the file's order, so that the message is asserted whole on any Python."""
+    if not message.endswith(" sums to "):
+        return message
+    band = int(message.split("band_start ")[-1].split()[0])
+    table = pd.read_csv(folder.parent / LOS)
+    probs = pd.to_numeric(table["prob"])[table["band_start"] == band]
+    return message + repr(sum(float(p) for p in probs))
 
 
 # A table a reader cannot read, or whose value is not a number in its range, as (case, the
@@ -2998,7 +3119,9 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(
     each, naming the file, the column and its lines (:data:`UNREADABLE`), and so does a
     projection of a point that reads the table.
     """
-    model = _read_edited(tmp_path, lambda t: t, edits={file: edit})
+    folder = _sec_inputs(tmp_path, _committed(), {file: edit})
+    message = _band_sum(folder, message)
+    model = mx.read_model(folder, name=_name("edited"))
     try:
         _refused(model.Data.cells[cell], message)
         _refused(_point(model, point).result_cf, message)
@@ -3799,24 +3922,56 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
             model.close()
 
 
+def _check_args(p, check):
+    """The arguments ``check`` reads its residual at on ``p``: every check of this model
+    runs over the frame, ``t = 0 … proj_len() - 1``."""
+    return [(t,) for t in range(p.proj_len())]
+
+
+def _nan_at_the_first_month(t):
+    """A residual NaN at ``t = 0``, the first month of a check over the frame, and 0 at
+    every other: one of the formulas a test puts in place of a residual's, each read in the
+    Space's namespace."""
+    return float("nan") if t == 0 else 0.0
+
+
+def _nan_in_the_last_month(t):
+    """A residual NaN in the frame's last month, ``proj_len() - 1``, and 0 elsewhere."""
+    return float("nan") if t == proj_len() - 1 else 0.0              # noqa: F821
+
+
 @pytest.mark.parametrize("check, resid", CHECKS, ids=[c[0] for c in CHECKS])
 def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid):
-    """Each check returns False where its residual is NaN (USLIB-SEC-PLAN.md §7.1, item 11).
+    """Each check returns False where its residual is NaN at one index of its range,
+    either end (USLIB-SEC-PLAN.md §7.1, *Precised at M3*, item 11; JPLIB-SEC-PLAN.md §4,
+    *Settled by Medical's E step*; M10's review, its finding 6).
 
     A check is ``abs(resid) <= tolerance`` over the frame, which no NaN passes; but no
     input the frame accepts gives every residual a NaN, so the residual's formula is
-    replaced, on a model read for the test, by one that returns NaN in every month.  Then
-    the check is the bool False on every committed point, where with its own formula it is
-    True.  A check that asked whether any residual was past its tolerance, ``not abs(r) >
-    tol``, would pass NaN.
+    replaced, on a model read for the test, by one that is NaN at one index and 0 at every
+    other: the first of the check's own range, then its last (:func:`_check_args`), as
+    ``IncomeTerm_JP_SEC``'s and ``WholeLife_JP_SEC``'s tests do.  On every committed point
+    the residual is NaN at that index and at no other of the range, and the check is the
+    bool False each time, where with its own formula it is True.  A check that asked
+    whether any residual was past its tolerance, ``not abs(r) > tol``, would pass NaN, and
+    a loop that stopped a month short, or started a month late, would pass the month it
+    skips, on every point whose frame is longer than a month: NaN in every month, the
+    module's first form, held those two through the one-month row alone.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
     try:
-        model.Projection.cells[resid].formula = lambda t: float("nan")
-        for key in point_keys(model):
-            p, shipped = projection(model, key), projection(sec_model, key)
-            assert math.isnan(p.cells[resid](0)), key
-            assert shipped.cells[check]() is True and p.cells[check]() is False, key
+        for formula in (_nan_at_the_first_month, _nan_in_the_last_month):
+            model.Projection.cells[resid].formula = formula
+            for key in point_keys(model):
+                p, shipped = projection(model, key), projection(sec_model, key)
+                args = _check_args(p, check)
+                index = args[0] if formula is _nan_at_the_first_month else args[-1]
+                where = (key, formula.__name__, index)
+                assert math.isnan(p.cells[resid](*index)), where
+                assert sum(math.isnan(p.cells[resid](*a)) for a in args) == 1, where
+                assert shipped.cells[check]() is True, where
+                assert p.cells[check]() is False, where
+                _release(model, key)
     finally:
         model.close()
 
@@ -4491,6 +4646,14 @@ def _plain(terms):
     return total
 
 
+# A row on which the kinds' order shows, as (the References, the S point whose twin it
+# is, the month): under a 先進医療 severity of 1e-23, finite and 0 or more, which the frame
+# accepts, the 先進医療 claim is about 1e-32 of the others, and in month 655 of S point 3's
+# twin a compensated sum of the five kinds in reverse parts from one in S's order by an ulp,
+# as in its months 665 and 674 (M10's review, its point 4).
+TOTAL_ORDER = ({"adv_sev": 1e-23}, 3, 655)
+
+
 def test_the_all_total_is_s_total_bit_for_bit(sec_model, s_model, tmp_path):
     """``claims(t, ALL)`` is ``Medical_JP_S``'s ``claims(t)``, its ``sum``, to the last bit.
 
@@ -4509,7 +4672,11 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, s_model, tmp_path):
     the final test of the carried error, which keeps an infinite or a NaN total from
     turning into another, by ``repr``, against S's on a twin under an infinite 入院一時金
     amount and under a NaN 先進医療 severity, two inputs the frame refuses on every point,
-    read here past it.
+    read here past it.  And one row on which the kinds' order shows (:data:`TOTAL_ORDER`),
+    where the shipped rows cannot show it, their kinds within a ratio of 2.2e-4 of each
+    other: there a compensated sum in reverse parts from one in S's order, and the total
+    must be :func:`_neumaier` of the kinds in S's order, which a loop over them in another
+    order fails.
 
     Then, on every twin of S's new business, whose kinds are S's to the last bit, the total
     is compared with S's ``claims(t)`` itself.  T1 compares the totals to 1e-9; this
@@ -4537,6 +4704,18 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, s_model, tmp_path):
     assert counts[5] == 0 and all(counts[n] > 0 for n in (0, 2, 3, 4)), counts
     assert plain_apart and larger, (plain_apart, larger)
     assert not found, found[:10]
+    refs, s_point, month = TOTAL_ORDER
+    model = mx.read_model(model_path(SEC), name=_name("total_order"))
+    try:
+        for ref, value in refs.items():
+            setattr(model.Projection, ref, value)
+        p = _row(model, "twin", s_point, 0)
+        values = [p.claims(month, kind) for kind in kinds]
+        want = float(_neumaier(values)).hex()
+        assert float(_neumaier(values[::-1])).hex() != want, values
+        assert p.claims(month, total).hex() == want, (p.claims(month, total), want)
+    finally:
+        model.close()
     for ref, value, s_point in (("lump_amount", math.inf, 3), ("adv_sev", math.nan, 6)):
         outcomes = []
         for twin in (TWIN, SEC):
@@ -4713,6 +4892,40 @@ def test_the_stay_tables_and_sums_are_s_bit_for_bit(sec_model, s_model, tmp_path
             for tag, cell, label, t, mine, want in rows if mine.hex() != float(want).hex()]
     assert not bits, f"{len(bits)} sums apart, first: {bits[:10]}"
     assert apart, "a plain sum of S's terms is S's on every value, so nothing can fail"
+
+
+def test_the_incidence_bands_are_read_in_any_row_order(tmp_path):
+    """The incidence band is the largest edge at or below the attained age, whatever order
+    the table's rows are in, as ``Medical_JP_S`` takes it (M10's review, its finding 3).
+
+    ``Medical_JP_S``'s band is ``max`` over the table's keys at or below the age, and this
+    model's position, :func:`Projection.inc_band_index`, a scan of ``Data``'s edges that
+    keeps the largest it meets, in any order; ``Data`` holds the edges in the file's order.
+    With the table's rows in descending order, twins read as :func:`_twins` reads them, the
+    anchor cell from 40 and the point issued at 20, which between them reach every band,
+    hold ``inc_band`` and ``inc_rate_base`` to S's in every month of their frames, ``Data``'s
+    edges in the file's order: a scan that kept the last edge it met at or below the age
+    would read the anchor's band at 20, not 40.
+    """
+    def descending(table):
+        return table.iloc[::-1].reset_index(drop=True)
+
+    s, sec = _twins(tmp_path, {p: (p, {}) for p in (1, 9)}, {INC: descending}, "inc_order")
+    try:
+        edges = list(sec.Data.inc_age_start())
+        assert edges == sorted(edges, reverse=True), edges
+        found = []
+        for label in (1, 9):
+            p, sp = _point(sec, label), _point(s, label)
+            for t in range(p.proj_len()):
+                for cell in ("inc_band", "inc_rate_base"):
+                    mine, want = p.cells[cell](t), sp.cells[cell](t)
+                    if mine != want:
+                        found.append(f"point {label}, t = {t}: {cell} {mine!r}, S {want!r}")
+        assert not found, found[:10]
+    finally:
+        sec.close()
+        s.close()
 
 
 # One S point per value a decoded column can hold, as (the S point it changes, the columns
@@ -7027,9 +7240,9 @@ def _tables_past_the_contract(table, file):
     """Each assumption table reshaped past what the contract reads, an edit of ``file``:
     the mortality table from age 0, each sex's ages below 20 at its rate at 20; the lapse
     table to policy year 40, every year past 21 at its rate; the incidence table with a band
-    from 0, below every issue age, and one from 125, above every attained age; and the stay
-    table reshaped (:func:`_reshaped_los`), its bands of four and six stays and one out of
-    order."""
+    from 0, below every issue age, and one from 125, above every attained age, its rows out
+    of order, the band from 125 first and the rest descending; and the stay table reshaped
+    (:func:`_reshaped_los`), its bands of four and six stays and one out of order."""
     if file == MORT:
         young = []
         for sex in ("M", "F"):
@@ -7043,7 +7256,7 @@ def _tables_past_the_contract(table, file):
     if file == INC:
         low = table[table["age_start"] == 20].assign(age_start=0, age_end=19)
         high = table[table["age_start"] == 90].assign(age_start=125, age_end=150)
-        return pd.concat([low, table, high], ignore_index=True)
+        return pd.concat([high, table.iloc[::-1], low], ignore_index=True)
     return _reshaped_los(table)
 
 
@@ -7055,13 +7268,14 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_con
 
     The mortality table from age 0 and to the terminal ages, past the ``x`` cache's start
     of reads at 20; the lapse table to policy year 40; the incidence table with a band below
-    every issue age and one above every attained age, which the scan of the bands' edges
-    must pass over; and the stay table reshaped, a band of four stays, one of six, which
-    widens the arrays, and one out of order (:func:`_tables_past_the_contract`).  The
-    incidence and stay bands are a table's keys, which no rule of the contract bounds, so
-    the model scans them rather than sizing a cache by them.  The committed points go
-    beside the build with those tables, and the compiled model must agree with modelx
-    everywhere, every ``Data`` array, its padding among them, included.
+    every issue age and one above every attained age, its rows out of order, which the scan
+    of the bands' edges must pass over; and the stay table reshaped, a band of four stays,
+    one of six, which widens the arrays, and one out of order
+    (:func:`_tables_past_the_contract`).  The incidence and stay bands are a table's keys,
+    which no rule of the contract bounds, so the model scans them rather than sizing a cache
+    by them.  The committed points go beside the build with those tables, and the compiled
+    model must agree with modelx everywhere, every ``Data`` array, its padding among them,
+    included.
     """
     build = sec_build(SEC)
     edits = {file: (lambda t, f=file: _tables_past_the_contract(t, f))
@@ -7311,6 +7525,8 @@ def _refusal_cases():
                   [(at(p), "result_cf", ()) for p in committed.index], ()))
     cases.append(("a loading of 50 on the row whose 疾病 room binds", extract(), None,
                   {"sel_lapse_lambda": 50.0}, [(at(row), "result_cf", ())], ()))
+    cases.append(("a loading of 50 written as an int", extract(), None,
+                  {"sel_lapse_lambda": 50}, [(at(row), "result_cf", ())], ()))
     moved = _label(committed, "derived", 6, 479)
     cases.append(("past its cover", extract(_set("duration_mth", [moved], 480)), None, {},
                   [(at(moved), "result_cf", ()), (at(moved), "proj_len", ())], ()))
@@ -7604,27 +7820,29 @@ BRACKET_TIMEOUT, ASSERTED_TIMEOUT = 120, 300
 
 
 def _every_shape_rows():
-    """Each chassis at its longest cover, and each chain head on a row of its own.
+    """Each chassis at the contract's longest cover, the 定期 point as shipped, and each
+    chain head on a row of its own.
 
-    The rows of :func:`_longest_rows`, the female 終身 point from 20 to her terminal age,
-    1,188 months, and the 定期 point from 20 renewing to 80, every rider, 特則 and switch on,
+    The rows of :func:`_longest_rows`: the female 終身 point from 20 to her terminal age and
+    the 定期 point from 20 renewing every year to 119, 1,188 months each, and the 定期 point
+    renewing every ten years to 80, as shipped, 720 months, every rider, 特則 and switch on,
     each issued now and 120 months on, each copied once for each of :data:`CHAIN_HEADS`
     under a label of its own, so that each head runs cold on an ItemSpace of its own: the
     count's chain, the cohort's share and the lapse ratio beside it, the two day ledgers,
     the 先進医療 ledger, the 入院一時金 count and the waived share, and ``net_cf`` over
     them.  Returns ``(rows, heads)``, each head ``(label, cell, its timing or None, the
-    row's proj_len(), its t_entry())``.
+    row's proj_len(), its t_entry(), the References its row is read under)``.
     """
     rows, frames = _longest_rows()
     top = int(_committed().index.max()) + 100
     copies, heads = [], []
-    for label, months, entry in frames:
+    for label, months, entry, refs in frames:
         for cell, timing in CHAIN_HEADS:
             top += 1
             row = rows.loc[[label]]
             row.index = pd.Index([top], name="point_id")
             copies.append(row)
-            heads.append((top, cell, timing, months, entry))
+            heads.append((top, cell, timing, months, entry, refs))
     return pd.concat(copies), heads
 
 
@@ -7632,9 +7850,11 @@ def _every_shape_rows():
 def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path):
     """The deepest calls the contract allows run compiled on a 1 MiB stack (F7, K15).
 
-    On the rows of :func:`_every_shape_rows`: the female 終身 point from 20 to her terminal
-    age, the contract's longest cover, 1,188 months, and the 定期 point from 20 renewing to
-    80, every rider, 特則 and switch on, each issued now and 120 months on.  Each chain head
+    On the rows of :func:`_every_shape_rows`: the contract's longest cover, 1,188 months,
+    on either chassis, the female 終身 point from 20 to her terminal age and the 定期 point
+    from 20 renewing every year to 119 under :data:`TEIKI_LONGEST`, whose chains are the
+    deepest, and the 定期 point renewing every ten years to 80, as shipped, every rider,
+    特則 and switch on, each issued now and 120 months on.  Each chain head
     of :data:`CHAIN_HEADS`, cold in the last month, on a row of its own, runs its chain one
     cell a month from the end of the frame back to ``t_entry()``, as many cells deep and at
     most :data:`CHAIN_OVERHEAD` more in modelx on a model just read
@@ -7650,7 +7870,10 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     A stack too small kills the child, and the test fails naming the stack.  The thread's
     stack is read back too, from Windows or from glibc, and must be at most 1 MiB and a
     page: a stand-in larger than asked for would stand for nothing.  And the calls run again
-    on the child's main thread, which is what ``run_sec.py --cython`` runs on.
+    on the child's main thread, which is what ``run_sec.py --cython`` runs on.  The 定期
+    rows at the longest cover take References of their own, which a compiled ItemSpace
+    takes when it is made, so their calls run in a child of their own, beside the other
+    rows', at each size.
 
     The calls run first at each size of :data:`STACK_KIB`, before anything is asserted,
     and every size's outcome goes into a warning, which the job's summary shows, and into
@@ -7664,30 +7887,48 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     build = sec_build(SEC)
     rows, heads = _every_shape_rows()
     folder = compiled_case(build, tmp_path / "longest", model_points=rows)
-    model = mx.read_model(folder, name=_name("longest"))
-    try:
-        for ref, value in SWITCHED_ON.items():
-            setattr(model.Projection, ref, value)
-        calls, want = {}, {}
-        for label, cell, timing, months, entry in heads:
-            key = _key(model, label)
-            proj = projection(model, key)
-            assert (proj.proj_len(), proj.t_entry()) == (months, entry), label
-            args = (months - 1,) if timing is None else (months - 1, _code(proj, timing))
-            calls[key] = [(cell, args)]
-            want[key] = proj.cells[cell](*args)
-            _release(model, key)
-    finally:
-        model.close()
+    groups = {}
+    for head in heads:
+        groups.setdefault(tuple(sorted(head[5].items())), []).append(head)
+    jobs, want = [], {}
+    for extra, group in groups.items():
+        refs = {**SWITCHED_ON, **dict(extra)}
+        model = mx.read_model(folder, name=_name("longest"))
+        try:
+            for ref, value in refs.items():
+                setattr(model.Projection, ref, value)
+            calls = {}
+            for label, cell, timing, months, entry, _ in group:
+                key = _key(model, label)
+                proj = projection(model, key)
+                assert (proj.proj_len(), proj.t_entry()) == (months, entry), label
+                args = (months - 1,) if timing is None else (months - 1, _code(proj, timing))
+                calls[key] = [(cell, args)]
+                want[key] = proj.cells[cell](*args)
+                _release(model, key)
+        finally:
+            model.close()
+        jobs.append({"refs": refs, "calls": calls})
     assert {cell for _, cell, *_ in heads} == {cell for cell, _ in CHAIN_HEADS}
-    job = {"refs": SWITCHED_ON, "calls": calls}
+    assert len(jobs) == 2 and {1188, 1308} <= {head[3] for head in groups[
+        tuple(sorted(TEIKI_LONGEST.items()))]}
 
     def child(timeout, **where):
-        try:
-            return run_compiled(folder.parent, build.package.name, job, timeout=timeout,
-                                **where)
-        except subprocess.TimeoutExpired:
-            return {"exit": f"none, timed out after {timeout} s", "stderr": ""}
+        """Each job in a child of its own, at one stack; the first that fails, or all
+        joined."""
+        got = {"exit": 0, "stderr": "", "compiled": {}, "values": {}, "stacks": []}
+        for job in jobs:
+            try:
+                one = run_compiled(folder.parent, build.package.name, job, timeout=timeout,
+                                   **where)
+            except subprocess.TimeoutExpired:
+                return {"exit": f"none, timed out after {timeout} s", "stderr": ""}
+            if one["exit"] != 0:
+                return one
+            got["compiled"].update(one["compiled"])
+            got["values"].update(one["values"])
+            got["stacks"].append(one["stack"]["reserved"])
+        return got
 
     runs = {f"a {kib} KiB thread": child(ASSERTED_TIMEOUT if kib == 1024
                                          else BRACKET_TIMEOUT, stack_kib=kib)
@@ -7712,10 +7953,10 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
             assert got["values"][key][0][0] == "ok", (where, got["values"][key])
             have = got["values"][key][0][1]
             assert _as_modelx(have, value), (where, have, value)
-        reserved = got["stack"]["reserved"]
-        if where == "a 1024 KiB thread" and reserved is not None:
-            assert reserved <= (1 << 20) + 4096, (
-                f"the thread has {reserved} bytes of stack, not 1 MiB")
+        for reserved in got["stacks"]:
+            if where == "a 1024 KiB thread" and reserved is not None:
+                assert reserved <= (1 << 20) + 4096, (
+                    f"the thread has {reserved} bytes of stack, not 1 MiB")
 
 
 # A compiled model's Reference set after it has computed, in a child of its own: what the

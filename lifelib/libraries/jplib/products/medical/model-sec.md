@@ -503,9 +503,11 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   and reads each table at that edge, a label. This model keeps both edges, which the twin
   identity compares, and adds each band's position in `Data`'s vectors,
   `inc_band_index(t)` and `los_band_index(t)`, found by the same rule in a loop over the
-  edges, so that the two tables are read by position; each refuses an attained age below
-  its table's first band, naming the point. Outside cover an edge is 0 and a position −1,
-  and no table is read.
+  edges, which keeps the largest edge it meets at or below the age, whatever order the
+  table's rows are in, as a test holds on an incidence table in descending order; so the
+  two tables are read by position. Each refuses an attained age below its table's first
+  band, naming the point. Outside cover an edge is 0 and a position −1, and no table is
+  read.
 - **The stay table, as arrays.** `Medical_JP_S` returns a band's stay lengths and their
   probabilities as tuples, `los_days(band)` and `los_probs(band)`, which no C type holds,
   so they are gone: `Data`'s `los_stay_days` and `los_prob` hold them band by band, and
@@ -530,7 +532,11 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   Python 3.12. So the total is a loop over the five kinds in `Medical_JP_S`'s order,
   compensated as `sum` compensates floats, Neumaier's improvement of Kahan's summation, and
   a test holds it to `Medical_JP_S`'s by its bits in every month of every twin, on months
-  where none, two, three and four kinds are paid.
+  where none, two, three and four kinds are paid. The order of the kinds shows only where
+  one is about 1e-30 of the total, as under a 先進医療 severity of 1e-23, which the frame
+  accepts, in three months of `Medical_JP_S` point 3's twin; the test holds the total
+  there to the kinds' compensated sum in `Medical_JP_S`'s order, which a sum in another
+  order parts from by an ulp.
 - **The sums, written out.** `Medical_JP_S` takes each of the four stay sums with `sum`
   over a generator, a band's stays weighted by their probabilities, which a compiled cell
   would run as a Python object. Each is now a loop over the band's stays in the file's
@@ -667,24 +673,28 @@ base alive after each collection.
 **Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
 which the interpreter's recursion limit does not count, so the compiled model needs no
 limit raised: the deepest call the contract allows runs under a limit of 25. What it needs
-is stack. That call, a cold `net_cf` in the last month of the longest cover, the female
-終身 point issued at 20 and covered to her terminal age, 1,188 months, every rider, 特則 and
-switch that ships off on, now or 120 months on, runs the chains back to `t_entry()`, 1,200
-cells deep in modelx, one cell a month and 12 more, which a test holds, and compiled with
-gcc it needs between 296 and 304 KiB: it ran on a thread of 304 KiB and not of 296, and so
-does the count's own head. Each other head, called cold on its own, needs less: the lapsed
-share and the 先進医療 ledger between 224 and 232 KiB, the cohort's share between 216 and
-224, and the day ledgers, the 入院一時金 count and the waived share between 208 and 216; on
-the 定期 point from 20 renewing to 80, 720 months, `net_cf` and the count need between 192
-and 200 KiB, and the rest between 136 and 152. That leaves the stack below more than three
-times what the deepest chain needs, where JPLIB-SEC-PLAN.md K15 asks for twice. A test runs
-every chain head of both chassis at the longest cover in a thread of 1 MiB, the stack
-Windows gives a program's main thread unless the program is linked for more, and again on
-the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger
-than gcc's, and the `cython_jp` CI job, which runs the test on Windows too, is the check on
-them. The export recurses in Python instead: the same call needs a recursion limit of
-2,420 there, as does a 定期 point issued at 20 renewing yearly to 119, and the reports and
-checks, which run in ascending `t`, need 128, so `sample_sec.py` sets 10,000.
+is stack. That call, a cold `net_cf` in the last month of the contract's longest cover,
+1,188 months from issue at 20, every rider, 特則 and switch that ships off on, now or 120
+months on, runs the chains back to `t_entry()`, 1,200 cells deep in modelx, one cell a
+month and 12 more, which a test holds. Compiled with gcc it needs the most on the 定期
+point renewing every year to 119, between 304 and 312 KiB: it ran on a thread of 312 KiB
+and not of 304, and so does the count's own head; there the cohort's share and the lapsed
+share need between 224 and 232 KiB, the 先進医療 ledger between 216 and 224, and the day
+ledgers, the 入院一時金 count and the waived share between 208 and 216. On the female 終身
+point to her terminal age, `net_cf` and the count need between 296 and 304 KiB, the lapsed
+share and the 先進医療 ledger between 224 and 232, the cohort's share between 216 and 224,
+and the rest between 208 and 216; and on the 定期 point renewing every ten years to 80, as
+shipped, 720 months, `net_cf` and the count between 192 and 200 KiB, and the rest between
+136 and 152. That leaves 1 MiB 3.28 times what the deepest chain needs, where
+JPLIB-SEC-PLAN.md K15 asks for twice. A test runs every chain head of the three at the end
+of its frame in a thread of 1 MiB, the stack Windows gives a program's main thread unless
+the program is linked for more, and again on the main thread, which is where `run_sec.py
+--cython` runs. MSVC's frames may be larger than gcc's, and the `cython_jp` CI job, which
+runs the test on Windows too, is the check on them; CI's Ubuntu runners have taken two to
+three times this machine's stack, which a dispatched run of the job will bracket. The
+export recurses in Python instead: the same call needs a recursion limit of 2,420 there, on
+either chassis, and the reports and checks, which run in ascending `t`, need 128, so
+`sample_sec.py` sets 10,000.
 
 ### What it refuses
 
@@ -692,14 +702,17 @@ The compiled model refuses what modelx refuses, with the same message. modelx ra
 `FormulaError`, which quotes the error; compiled, the `ValueError` itself propagates. A
 test holds the in-force suite's refusals to modelx's, compiled, message for message: each
 malformed row of the table, each assumption table a reader cannot read, each point the
-frame refuses, each Reference refused outside its domain, a rider's ledger past its cap, a
-key read below a table, and what the vectors cannot hold, in a cell typed `long long` or
-`double` as in a Python one.
+frame refuses, each Reference refused outside its domain, a rider's Reference every point
+reads refused not finite, a rider's ledger past its cap, a key read below a table, and what
+the vectors cannot hold, in a cell typed `long long` or `double` as in a Python one. Its
+table is labelled otherwise than by position, as the module's tests of the frame's
+refusals are in modelx, so that a refusal naming its point by its position names another.
 
-A message prints each Reference as the compiled model holds it: a rate, a share, a cap and
-the 定期 and premium-period ages and term as a float, and an age bound or an aggregate limit
-as an int. So a rate written as an int, 2, or a bound written as a float, 21.0, gives one
-message in both engines, which a test holds for each Reference a refusal prints. Each
+A message prints each Reference as the compiled model holds it: a rate, a share, a cap, the
+limbs' tolerance and the 定期 and premium-period ages and term as a float, and an age bound
+or an aggregate limit as an int. So a rate written as an int, 2, or a bound written as a
+float, 21.0, gives one message in both engines, which a test holds for each Reference a
+refusal prints, at each refusal that prints it, the message asserted whole. Each
 bound, `issue_age_min`, `issue_age_max`, `omega_age_max`, `limit_agg_short`,
 `limit_agg_long` and `Data`'s `future_horizon_mth`, is an int, a C `long long` compiled,
 and a float set on one is truncated as it is set: `limit_agg_long` 1094.5 runs compiled as
@@ -740,10 +753,11 @@ both against modelx.
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` caps the
 product at 1, as `Medical_JP_S` does, and the compile tests hold the two engines equal
 where the cap binds, on the committed anchor cell at its terminal age and in the last year
-of the contract's longest covers. Every check fails a
-residual that is not a number, compiled as in modelx: an input that makes the residuals
-NaN refuses every check by name, and each residual replaced by NaN at the first and the
-last index of its check's range makes its check False, which two compile tests hold.
+of the contract's longest covers. Every check fails a residual that is not a number,
+compiled as in modelx: an input that makes the residuals NaN refuses every check by name,
+and each residual replaced by NaN makes its check False, compiled in every month, as a
+compile test holds, and in modelx at the first and at the last month of the check's range
+on every committed point, as a test of the module holds.
 
 ### Speed
 
@@ -819,9 +833,13 @@ count, new business enters once, and nothing happens before issue.
   among them, so that no frame outruns the contract's longest cover; a rider's ledger one
   float past its cap, a flagged one among them; each Reference refused outside its domain,
   NaN and infinity among it, and a loading that would take a day ledger past its limit,
-  one float past its edge; each check failing a residual that is NaN; and every state
-  `Medical_JP_S` reaches accepted in force, on each set of inputs on which those states
-  differ.
+  one float past its edge; the riders' six References every point reads refused at NaN,
+  infinity and minus infinity on a point without the rider; each Reference a refusal
+  prints written as an int, and each bound as a whole float, printed as the compiled model
+  holds it; every refusal of the frame naming its point on a table labelled otherwise than
+  by position; each check failing a residual that is NaN at the first and at the last
+  month of its range, on every committed point; and every state `Medical_JP_S` reaches
+  accepted in force, on each set of inputs on which those states differ.
 - **Regeneration**: the committed table is what the generator makes of `Medical_JP_S` today.
 - **History**: each opening column read and not recomputed, worked by hand where it departs
   from what the References give: the lapsed share and the cohort's share, each limb's ledger
@@ -836,10 +854,13 @@ count, new business enters once, and nothing happens before issue.
   core of the splice grid reaches.
 - **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
   `Medical_JP_S`'s total by its bits in every month of every twin, on months where none,
-  two, three and four kinds are paid, and the four stay sums are `Medical_JP_S`'s by their
-  bits on every twin, on the point with the five-day floor and on a reshaped table, each
-  band's stay arrays `Medical_JP_S`'s tuples, each bit test skipped on Python 3.11, whose
-  `sum` adds left to right; every value each text column can hold decodes as
+  two, three and four kinds are paid, and the kinds' compensated sum in `Medical_JP_S`'s
+  order on a row where their order shows, under a 先進医療 severity of 1e-23; the four stay
+  sums are `Medical_JP_S`'s by their bits on every twin, on the point with the five-day
+  floor and on a reshaped table, each band's stay arrays `Medical_JP_S`'s tuples, each bit
+  test skipped on Python 3.11, whose `sum` adds left to right; the incidence bands are read
+  as `Medical_JP_S` reads them with the table's rows in descending order; every value each
+  text column can hold decodes as
   `Medical_JP_S` reads it, each fraction of an issue age above .5 so that a decode that
   rounded would part; each padded array holds NaN or 0 where no file does and nothing else,
   and its one reader refuses a key below it, a band narrower than the stay table's width
