@@ -2313,6 +2313,16 @@ DOMAINS = [
     ("the limbs twice the tolerance apart", {"s_acc": 0.08 + 2e-12}, "all", "refused"),
 ]
 
+# The riders' References every point reads: a point without the 先進医療 rider reads the
+# first four in its reimbursement, times a frequency of 0, and in its ledger's residual,
+# and a point without the 入院一時金 rider the last two in its claim, times a count of 0,
+# and in its count's residual.  NaN or an infinity times 0 is NaN, and a cap of NaN or of
+# minus infinity fails the ledger's check, so proj_len() refuses each not finite on every
+# point, its range on the points with the rider (JPLIB-SEC-PLAN.md §4, *Settled by
+# WholeLife's E step*).
+EVERY_POINT = ("adv_sev", "adv_topup_rate", "adv_topup_cap", "adv_cap", "lump_amount",
+               "lump_max_count")
+
 # The S point whose twin each domain's accepted case is compared on: the shortest frame
 # that reads the Reference, the F80 point's 468 months for those every point reads and the
 # 先進医療 rider's, the waiver point's 552 for the 入院一時金 rider's and the waiver's, and
@@ -2356,11 +2366,27 @@ def _domain_params():
             for case in DOMAINS]
 
 
+def _domain_points(table, refs, reads):
+    """The points of ``table`` that read ``refs``: every point where one of
+    :data:`EVERY_POINT` is not finite, which every point refuses; else those ``reads``
+    names, "all" every point, "to_65" the 65歳払済 points and a flag column the points that
+    carry it."""
+    if reads == "all" or any(ref in EVERY_POINT and not math.isfinite(value)
+                             for ref, value in refs.items()):
+        return list(table.index)
+    if reads == "to_65":
+        return [p for p in table.index if table.at[p, "prem_period"] == "to_65"]
+    return [p for p in table.index if bool(table.at[p, reads])]
+
+
 def _domain_message(refs, point_id):
     """What ``proj_len()`` says of point ``point_id`` under ``refs``, the first refused."""
     for ref, value in refs.items():
         if ref in ("s_dis", "s_acc") and value == value and 0.0 <= value <= 1.0:
             continue
+        if ref in EVERY_POINT and not math.isfinite(value):
+            return (f"point_id {point_id}: {ref} must be a finite number, not "
+                    f"{float(value)}")
         if ref in ("age_basis_offset", "sel_lapse_ref", "share_3dis", "s_dis", "s_acc"):
             return (f"point_id {point_id}: {ref} must be a number from 0 to 1, not "
                     f"{float(value)}")
@@ -2383,8 +2409,9 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
     that runs compiled unchanged (K7).  Outside the domain the frame refuses every point
     whose module reads the Reference, naming the point and the Reference, the float next
     outside either edge, NaN and, where the domain has no upper edge, infinity among them
-    (:data:`DOMAINS`); a point without the module reads none, and its frame takes whatever
-    the Reference is.  Inside it, at each edge, no such point is refused, and the twin of
+    (:data:`DOMAINS`); one of :data:`EVERY_POINT` not finite is refused on every point,
+    which every point reads; and a point without the module reads none of its other
+    References, and its frame takes whatever the Reference is.  Inside it, at each edge, no such point is refused, and the twin of
     S's point that reads it, the shortest such frame (:data:`DOMAIN_TWIN`), is S's in every
     column of ``result_cf``, ``result_pols`` and ``result_days``, frames ending together:
     the Reference reaches the cells it should, in both models alike.  The default run asks
@@ -2399,12 +2426,7 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
             for ref, value in (refs.items() if model is not None else ()):
                 setattr(model.Projection, ref, value)
         table = sec.Data.model_point_table()
-        if reads == "all":
-            points = list(table.index)
-        elif reads == "to_65":
-            points = [p for p in table.index if table.at[p, "prem_period"] == "to_65"]
-        else:
-            points = [p for p in table.index if bool(table.at[p, reads])]
+        points = _domain_points(table, refs, reads)
         others = [p for p in table.index if p not in points]
         assert points
         if outcome == "refused":
@@ -2424,6 +2446,52 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
         sec.close()
         if s is not None:
             s.close()
+
+
+# Each of :data:`EVERY_POINT` not finite on a point without its rider, as (case, the
+# References set, the point, the message): the 定期 twin, 6, and the 定期 point in its last
+# month, 14, which hold no 先進医療 rider, and the anchor cell, 1, one of the 13 that hold
+# no 入院一時金 rider (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*).
+OFF_THE_RIDER = [
+    (f"{ref} at {name} on a point without the rider", {ref: value}, point,
+     f"point_id {point}: {ref} must be a finite number, not {float(value)}")
+    for ref, point, rider in (("adv_sev", 6, "adv_rider"), ("adv_topup_rate", 14, "adv_rider"),
+                              ("adv_topup_cap", 6, "adv_rider"), ("adv_cap", 14, "adv_rider"),
+                              ("lump_amount", 1, "lump_rider"),
+                              ("lump_max_count", 1, "lump_rider"))
+    for name, value in (("NaN", math.nan), ("infinity", math.inf),
+                        ("minus infinity", -math.inf))]
+
+# The rider each of OFF_THE_RIDER's points lacks, by Reference.
+RIDER_OF = {"adv_sev": "adv_rider", "adv_topup_rate": "adv_rider",
+            "adv_topup_cap": "adv_rider", "adv_cap": "adv_rider",
+            "lump_amount": "lump_rider", "lump_max_count": "lump_rider"}
+
+
+@pytest.mark.parametrize("case, refs, point, message", OFF_THE_RIDER,
+                         ids=[c[0] for c in OFF_THE_RIDER])
+def test_a_rider_s_reference_is_refused_not_finite_on_a_point_without_the_rider(
+        case, refs, point, message):
+    """A rider's Reference that every point reads is refused, not finite, on a point without
+    the rider (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*; M10's review).
+
+    ``adv_claim_pp`` is the 先進医療 reimbursement times the month's frequency, 0 without
+    the rider, and ``claims(t, LUMP)`` the 入院一時金 amount times the month's count, 0
+    without it; NaN or an infinity times 0 is NaN, so the cash flows were NaN on a point the
+    frame accepted.  And each ledger's residual adds its overflow above the cap, which a cap
+    of NaN or of minus infinity fails on every point.  So ``proj_len()`` refuses each of
+    :data:`EVERY_POINT` at NaN, infinity and minus infinity on every point, naming the
+    point, before the ranges it holds on the points with the rider, and every report with
+    it (:data:`OFF_THE_RIDER`): on a point without the rider, the message asserted whole.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("off_rider"))
+    try:
+        (ref, value), = refs.items()
+        assert not bool(_committed().at[point, RIDER_OF[ref]]), (point, ref)
+        setattr(model.Projection, ref, value)
+        _refused(_point(model, point).result_cf, message)
+    finally:
+        model.close()
 
 
 def _loading_peak(model, lam):
@@ -4440,8 +4508,8 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, s_model, tmp_path):
     total before it, which takes the ``else`` with an error to carry, in some month; and
     the final test of the carried error, which keeps an infinite or a NaN total from
     turning into another, by ``repr``, against S's on a twin under an infinite 入院一時金
-    amount and under a NaN 先進医療 severity, two inputs the frame refuses on the points
-    that read them, read here past it.
+    amount and under a NaN 先進医療 severity, two inputs the frame refuses on every point,
+    read here past it.
 
     Then, on every twin of S's new business, whose kinds are S's to the last bit, the total
     is compared with S's ``claims(t)`` itself.  T1 compares the totals to 1e-9; this
@@ -7220,18 +7288,14 @@ def _refusal_cases():
     for case, refs, point, message in LEDGER_CAPS:
         if message is not None:
             cases.append((case, extract(), None, refs, [(at(point), "result_cf", ())], ()))
-    table = committed
     for case, refs, reads, outcome in DOMAINS:
         if outcome != "refused":
             continue
-        if reads == "all":
-            points = list(table.index)
-        elif reads == "to_65":
-            points = [p for p in table.index if table.at[p, "prem_period"] == "to_65"]
-        else:
-            points = [p for p in table.index if bool(table.at[p, reads])]
+        points = _domain_points(committed, refs, reads)
         cases.append((case, extract(), None, refs,
                       [(at(p), "result_cf", ()) for p in points], ()))
+    for case, refs, point, _ in OFF_THE_RIDER:
+        cases.append((case, extract(), None, refs, [(at(point), "result_cf", ())], ()))
     row = _under(committed, 3, 600)
     model = mx.read_model(model_path(SEC), name=_name("loading_bound"))
     try:

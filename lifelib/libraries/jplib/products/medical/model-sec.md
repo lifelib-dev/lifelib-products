@@ -231,6 +231,15 @@ naming the point:
   and zero or more. A cap that bounds a `min` second, the top-up's, the lifetime cap and
   the count limit, would lose a NaN there without a word, `min(x, nan)` being `x`, and an
   infinity would bound nothing;
+- a rider's Reference that every point reads, not a finite number, on every point, before
+  its range above: `adv_sev`, `adv_topup_rate`, `adv_topup_cap` and `adv_cap`, which a
+  point without the 先進医療 rider reads in its reimbursement, times a frequency of 0, and
+  in its ledger's residual; and `lump_amount` and `lump_max_count`, which a point without
+  the 入院一時金 rider reads in its claim, times a count of 0, and in its count's residual.
+  NaN or an infinity times 0 is NaN, and a cap of NaN or of minus infinity fails the
+  ledger's check, so each made a point the frame accepted project NaN or fail a check
+  (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*; M10's review). A point without a
+  module reads none of its other References;
 - a loading under which a month's incidence on a limb could pass 1: the incidence table's
   largest rate, `Data.inc_rate_max()`, loaded at a lapse ratio of 1, `1 +
   sel_lapse_lambda (1 − sel_lapse_ref)`, a twelfth of it a month, times the larger limb's
@@ -353,7 +362,7 @@ any other cell of `Medical_JP_S`'s that this model lacked would fail it.
 | Cells | `Medical_JP_S` | `Medical_JP_SEC` | Why |
 |---|---|---|---|
 | `age`, `policy_year`; `duration_mth_init`, `duration_mth`, new | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
-| `proj_len`; `end_mth`, `t_entry`, `is_active`, new | `12 (ω − x + 1)` on 終身, `12 (expiry − x)` on 定期, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, a menu or computation Reference not whole, a 定期 expiry past `omega_age_max + 1`, past cover, on a Reference outside its domain, on a loading that would take a day ledger past its limit and on a rider's ledger past its cap | The frame starts at the valuation date, and no frame outruns the contract's longest cover |
+| `proj_len`; `end_mth`, `t_entry`, `is_active`, new | `12 (ω − x + 1)` on 終身, `12 (expiry − x)` on 定期, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, a menu or computation Reference not whole, a 定期 expiry past `omega_age_max + 1`, past cover, on a Reference outside its domain, on a rider's Reference every point reads that is not finite, on a loading that would take a day ledger past its limit and on a rider's ledger past its cap | The frame starts at the valuation date, and no frame outruns the contract's longest cover |
 | `expiry_age`, `omega_age` | `expiry_age` raises on 終身 and on a 定期 point with no renewal term; `omega_age` the table's last age | `expiry_age` the end of cover's age on either chassis, a float; the 定期 refusal in `proj_len()`, by name; `omega_age` read off the checked table | A refusal names its point, and sits where no chain recurses |
 | `prem_end_month` | `min(12 (65 − x), proj_len())`, an int, raising on a 65歳払済 point issued at 65 or more | `min(12 (prem_period_end_age − x), end_mth())`, a float; the refusal in `proj_len()`, by name | `prem_period_end_age` is a float the projection computes with, held to whole years by `proj_len()`; the frame's end is the policy month cover ends at |
 | `pols_if`, `pols_if_at`, `pols_if_init`; `policy_count`, `pols_new_biz`, new | a recursion through `"AFT_DECR"`, three cells a month, from the column's 1.0 at `t = 0` | `BEF_DECR`, one cell a month from `t_entry()`; `pols_if_init()` is 0 unless in force; `BEF_NB` added | Policies in force at the valuation date open the count; new business joins it in its issue month |

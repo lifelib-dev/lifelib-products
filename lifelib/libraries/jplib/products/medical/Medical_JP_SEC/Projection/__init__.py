@@ -898,7 +898,15 @@ def proj_len():
       ``cv_mult_short_pay`` on a 65歳払済 point, zero or more.  Each refuses NaN and
       infinity with its range: ``adv_topup_cap``, ``adv_cap`` and ``lump_max_count`` bound
       a ``min`` second, where a NaN would be lost without a word, ``min(x, nan)`` being
-      ``x``, and an infinity would bound nothing;
+      ``x``, and an infinity would bound nothing.  Six of them every point reads, and on
+      every point each must be a finite number, checked before the ranges (JPLIB-SEC-PLAN.md
+      §4, *Settled by WholeLife's E step*): ``adv_sev``, ``adv_topup_rate``,
+      ``adv_topup_cap`` and ``adv_cap``, which a point without the 先進医療 rider reads in
+      its reimbursement and its ledger's residual, the reimbursement times a frequency of
+      0; and ``lump_amount`` and ``lump_max_count``, which a point without the 入院一時金
+      rider reads in its claim and its count's residual, the claim times a count of 0.
+      NaN or an infinity times 0 is NaN, and a cap of NaN or of minus infinity fails the
+      ledger's check, on a point the frame would otherwise accept;
     * a loading under which a month's incidence on a limb could pass 1, where a day ledger
       would outrun its limit: the table's largest rate, ``Data.inc_rate_max``, loaded at a
       lapse ratio of 1, ``1 + sel_lapse_lambda (1 - sel_lapse_ref)``, a twelfth of it a
@@ -915,7 +923,7 @@ def proj_len():
     or the horizon, or lowering ``issue_age_min``, needs the spec's sizes raised and the
     model rebuilt, or a report runs past the caches in the compiled model alone, raising
     ``IndexError`` where modelx projects.  A point without a module reads none of its
-    References, and projects whatever they are.  A refusal prints a Reference as
+    other References, and projects whatever they are.  A refusal prints a Reference as
     the compiled model holds it, a rate or a computation parameter as a float and a bound
     as an int, so that the message is the same in both.
     """
@@ -1003,6 +1011,24 @@ def proj_len():
             and surg_op_per_hosp - surg_op_per_hosp == 0.0):         # noqa: F821
         raise ValueError(f"point_id {point_id()}: surg_op_per_hosp must be a finite "
                          f"number, 0 or more, not {float(surg_op_per_hosp)}")  # noqa: F821
+    if not adv_sev - adv_sev == 0.0:                                 # noqa: F821
+        raise ValueError(f"point_id {point_id()}: adv_sev must be a finite number, not "
+                         f"{float(adv_sev)}")                        # noqa: F821
+    if not adv_topup_rate - adv_topup_rate == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: adv_topup_rate must be a finite number, "
+                         f"not {float(adv_topup_rate)}")             # noqa: F821
+    if not adv_topup_cap - adv_topup_cap == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: adv_topup_cap must be a finite number, "
+                         f"not {float(adv_topup_cap)}")              # noqa: F821
+    if not adv_cap - adv_cap == 0.0:                                 # noqa: F821
+        raise ValueError(f"point_id {point_id()}: adv_cap must be a finite number, not "
+                         f"{float(adv_cap)}")                        # noqa: F821
+    if not lump_amount - lump_amount == 0.0:                         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: lump_amount must be a finite number, "
+                         f"not {float(lump_amount)}")                # noqa: F821
+    if not lump_max_count - lump_max_count == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: lump_max_count must be a finite number, "
+                         f"not {float(lump_max_count)}")             # noqa: F821
     if tokusoku_3dis():
         if not (share_3dis >= 0.0 and share_3dis <= 1.0):            # noqa: F821
             raise ValueError(f"point_id {point_id()}: share_3dis must be a number from 0 "
