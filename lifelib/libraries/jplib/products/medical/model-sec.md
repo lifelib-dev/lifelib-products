@@ -386,7 +386,7 @@ any other cell of `Medical_JP_S`'s that this model lacked would fail it.
 | `inc_band`, `los_band`; `inc_band_index`, `los_band_index`, new | the largest edge at or below the attained age, the key each table is read at | the same edge, from the band's position, which the incidence's and the stay table's vectors are read at, found by a loop over the edges | A compiled cell reads an array by an integer position, not by a label |
 | `mort_rate_at_age`, `lapse_rate`, `inc_rate_base`; `sex_code`, `is_teiki`, `is_short_pay`, new | `mort_table().loc[(sex(), a)]`, the lapse and incidence tables by key; `sex()`, `chassis() == "teiki"`, `prem_period_type() == "to_65"` | `Data`'s arrays by integer index; `Data`'s decodes of the three columns, read as numbers | A compiled cell holds no DataFrame and no text |
 | `mort_rate_base` | the lower age `int(a // 1)` | the attained age counted up while the next is at or below `a`, the same age | An `int` of a C double held in a local compiles as a Python object |
-| `expense_maint_pp` | Python's power, which raises `OverflowError` past the largest float | the same power, and Python's own called where it is infinite from a finite base | Compiled, C's `pow` gives an infinity where Python's raises (uslib's *Record — M22*) |
+| `expense_maint_pp` | Python's power, which raises `OverflowError` past the largest float | the same power, and Python's own called where it is infinite from a finite base; from a NaN or an infinite one the power carried on, as Python's gives it | Compiled, C's `pow` gives an infinity where Python's raises (uslib's *Record — M22*) |
 
 Every `max` that `Medical_JP_S` writes bound first, `max(0.0, …)`, is written value first,
 in the projection's cells and in its checks' residuals alike, so that a NaN reaches what
@@ -566,9 +566,14 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   `250 × (1 + inflation_rate)^(t // 12)`, calls Python's own power where C's is infinite
   from a finite base, so that the compiled model raises the platform's message as modelx
   does (uslib's *Record — M22* form), rather than carry an infinity on. Only an input far
-  outside the product reaches it, an inflation of 1e20 a year; a test reaches it. The
-  monthly rates' powers, `1 − (1 − q)^(1/12)`, cannot pass it, each rate being at most 1,
-  and no formula divides by an input that can be 0.
+  outside the product reaches it, an inflation of 1e20 a year; a test reaches it. From a
+  base that is not a finite number, an inflation of NaN or of infinity, which no refusal
+  reads, Python's power gives the NaN or the infinity C's does and raises nothing, so the
+  cell calls it only from a finite base and otherwise carries the power on, as
+  `Medical_JP_S`'s does: the expense is NaN or infinite from the valuation date's first
+  anniversary and the cash flow statement's check fails, in both engines, as tests hold.
+  The monthly rates' powers, `1 − (1 − q)^(1/12)`, cannot pass it, each rate being at most
+  1, and no formula divides by an input that can be 0.
 - **Reporting cells stay Python.** `model_point()`, the label accessors `chassis()`,
   `sex()`, `prem_period_type()` and `prem_mode()`, and the three reports return a table
   row, text and DataFrames, for a reader, for `run_sec.py` and for the comparison with
@@ -757,7 +762,10 @@ of the contract's longest covers. Every check fails a residual that is not a num
 compiled as in modelx: an input that makes the residuals NaN refuses every check by name,
 and each residual replaced by NaN makes its check False, compiled in every month, as a
 compile test holds, and in modelx at the first and at the last month of the check's range
-on every committed point, as a test of the module holds.
+on every committed point, as a test of the module holds. A NaN or an infinite expense
+inflation, which the frame accepts, makes the cash flow statement's residual NaN from the
+valuation date's first anniversary, and its check False, every other check True, compiled
+as in modelx.
 
 ### Speed
 
@@ -838,8 +846,11 @@ count, new business enters once, and nothing happens before issue.
   prints written as an int, and each bound as a whole float, printed as the compiled model
   holds it; every refusal of the frame naming its point on a table labelled otherwise than
   by position; each check failing a residual that is NaN at the first and at the last
-  month of its range, on every committed point; and every state `Medical_JP_S` reaches
-  accepted in force, on each set of inputs on which those states differ.
+  month of its range, on every committed point; a NaN and an infinite expense inflation
+  failing the cash flow statement's check alone, compiled as in modelx, the expense
+  Python's power of the base, and the infinite one returning `Medical_JP_S`'s values in
+  the cell and the report; and every state `Medical_JP_S` reaches accepted in force, on each set
+  of inputs on which those states differ.
 - **Regeneration**: the committed table is what the generator makes of `Medical_JP_S` today.
 - **History**: each opening column read and not recomputed, worked by hand where it departs
   from what the References give: the lapsed share and the cohort's share, each limb's ledger

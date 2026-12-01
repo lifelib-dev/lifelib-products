@@ -3890,6 +3890,22 @@ CHECKS = (("check_pols_roll_fwd", "check_pols_roll_fwd_resid"),
           ("check_waiver_roll_fwd", "check_waiver_roll_fwd_resid"),
           ("check_net_cf", "check_net_cf_resid"))
 
+# Inputs the frame accepts that make a residual NaN, as (case, the References, the S point
+# whose twin is read, the checks whose residual is then NaN in some month of their own): a
+# NaN and an infinite expense inflation, which no refusal reads.  From the valuation date's
+# first anniversary each makes the maintenance expense NaN or infinite, Python's power and
+# C's alike from a base that is not a finite number, and so the cash flow statement's
+# residual NaN, inf - inf where the expense is infinite; every other check holds.  Before
+# it the power is 1, NaN to the power 0 among them.  Term's NAN_INPUTS holds the NaN since
+# its pool step.  expense_maint_pp calls Python's own power only where its own is infinite
+# from a finite base (OVERFLOWS): from these it carries the NaN or the infinity on, as E
+# did, where without the finite-base half it would raise the float Python's power returns,
+# which is no exception (USLIB-SEC-PLAN.md, *Record -- M22*).
+NAN_INPUTS = [
+    ("a NaN expense inflation", {"inflation_rate": math.nan}, 1, ("check_net_cf",)),
+    ("an infinite expense inflation", {"inflation_rate": math.inf}, 1, ("check_net_cf",)),
+]
+
 
 def test_no_check_passes_a_residual_that_is_not_a_number():
     """No check passes a residual that is NaN (USLIB-SEC-PLAN.md §7.1, *Precised at M3*,
@@ -3903,6 +3919,12 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
     so that the NaN reaches it; and each of the seven checks, asking ``proj_len()`` for the
     frame, is refused the Reference, by name, before it compares one.  On the shipped
     References each residual is a number and each check the bool True.
+
+    And two inputs the frame accepts make a residual NaN (:data:`NAN_INPUTS`), a NaN and an
+    infinite expense inflation, each set on a model read for the test: on the twin of S's
+    anchor cell the cash flow statement's residual is NaN in some month of the frame
+    (:func:`_check_args`) and its check the bool False, and every other check, whose
+    residual the input does not reach, stays the bool True.
     """
     for share, closes in ((math.nan, False), (0.3, True)):
         model = mx.read_model(model_path(SEC), name=_name("nan_check"))
@@ -3918,6 +3940,19 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
                 else:
                     _refused(p.cells[check], "point_id 4: share_3dis must be a number "
                                              "from 0 to 1, not nan")
+        finally:
+            model.close()
+    for case, refs, s_point, failing in NAN_INPUTS:
+        model = mx.read_model(model_path(SEC), name=_name("nan_input"))
+        try:
+            for ref, value in refs.items():
+                setattr(model.Projection, ref, value)
+            p = _row(model, "twin", s_point, 0)
+            for check, resid in CHECKS:
+                nan = any(math.isnan(p.cells[resid](*args))
+                          for args in _check_args(p, check))
+                assert nan == (check in failing), (case, check)
+                assert p.cells[check]() is (check not in failing), (case, check)
         finally:
             model.close()
 
@@ -5481,32 +5516,64 @@ OVERFLOWS = [
      "expense_maint_pp", (192,)),
 ]
 
+# A power from a base already infinite, which no refusal reads, given as OVERFLOWS gives
+# each: expense inflation at infinity, (1 + inf)^16 at t = 192, infinite in Python's power
+# as in C's, so no overflow.  The cell calls Python's own power only from a finite base,
+# the finite-base half of M22's test, and returns E's values, the infinity Medical_JP_S's
+# power gives; without that half it would raise the float Python's power returns, which is
+# no exception, a TypeError in both engines.
+INFINITE_BASES = [
+    ("expense inflation at infinity", {"inflation_rate": math.inf}, 1, "expense_maint_pp",
+     (192,)),
+]
 
-@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS,
-                         ids=[c[0] for c in OVERFLOWS])
+
+@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS + INFINITE_BASES,
+                         ids=[c[0] for c in OVERFLOWS + INFINITE_BASES])
 def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_point, cell,
                                                                  args):
     """Each power an accepted input pushes past the largest float raises what
     ``Medical_JP_S`` raises: Python's ``OverflowError``, on the twin of the S point,
     through the same call (:data:`OVERFLOWS`), and through its report.  The compiled
     refusal test holds the compiled model, whose C power gives an infinity there, to the
-    same."""
+    same.
+
+    A power from an infinite base passes no float (:data:`INFINITE_BASES`): there the call
+    and the report each return E's values, ``Medical_JP_S``'s on the twin, the infinity its
+    power gives and a report whose every column is S's to T1's 1e-9, each infinity and NaN
+    in S's place.  The compiled NaN-input test holds the compiled model to E's values from
+    an infinite base and from a NaN one (:data:`NAN_INPUTS`).
+    """
     s = mx.read_model(model_path(TWIN), name=_name("overflow_s"))
     sec = mx.read_model(model_path(SEC), name=_name("overflow"))
     try:
         for model in (s, sec):
             for ref, value in refs.items():
                 setattr(model.Projection, ref, value)
-        outcomes = []
+        outcomes, values = [], []
         for proj in (_point(s, s_point), _row(sec, "twin", s_point, 0)):
             for call in (lambda: proj.cells[cell](*args), proj.result_cf):
                 try:
-                    call()
+                    values.append(call())
                     outcomes.append("returned")
                 except Exception as err:            # the outcome compared
+                    values.append(None)
                     outcomes.append(_raised(err))
-        assert outcomes[0].startswith("OverflowError") and len(set(outcomes)) == 1, (
-            outcomes)
+        if case not in {c[0] for c in INFINITE_BASES}:
+            assert outcomes[0].startswith("OverflowError") and len(set(outcomes)) == 1, (
+                outcomes)
+            return
+        assert outcomes == ["returned"] * 4, outcomes
+        s_value, s_report, sec_value, sec_report = values
+        assert repr(sec_value) == repr(s_value) == "inf", (s_value, sec_value)
+        assert list(sec_report.columns) == list(s_report.columns), sec_report.columns
+        assert sec_report.index.equals(s_report.index), sec_report.index
+        apart = [column for column in s_report.columns
+                 if not np.isclose(sec_report[column].to_numpy(dtype=float),
+                                   s_report[column].to_numpy(dtype=float),
+                                   rtol=1e-9, atol=0.0, equal_nan=True).all()]
+        assert not apart, apart
+        assert np.isinf(sec_report["expenses"].to_numpy(dtype=float)).any()
     finally:
         sec.close()
         s.close()
@@ -7717,6 +7784,14 @@ def test_no_compiled_check_passes_a_residual_that_is_not_a_number(sec_build, tmp
     model as in modelx, each ``max`` in them written value first, and each of the seven
     compiled checks, a ``bint``, asking ``proj_len()`` for the frame, is refused the
     Reference with modelx's words, before it compares one.
+
+    And each input of :data:`NAN_INPUTS`, a NaN and an infinite expense inflation, which
+    the frame accepts: on the twin of S's anchor cell the maintenance expense is E's in
+    the last month before the valuation date's first anniversary and in that month, the
+    shipped ¥250 and then NaN or an infinity, Python's power of the base, in the compiled
+    model as in modelx; each residual is NaN in the months modelx's is, the cash flow
+    statement's alone in some month; and each compiled check is modelx's bool, the cash
+    flow statement's False and every other True.
     """
     build = sec_build(SEC)
     folder = compiled_case(build, tmp_path / "nan")
@@ -7742,6 +7817,41 @@ def test_no_compiled_check_passes_a_residual_that_is_not_a_number(sec_build, tmp
             assert compiled_did == modelx_did == (
                 "raised", "ValueError: point_id 4: share_3dis must be a number from 0 to "
                           "1, not nan"), (cell, compiled_did, modelx_did)
+    for case, refs, s_point, failing in NAN_INPUTS:
+        model = mx.read_model(folder, name=_name("nan_input_compiled"))
+        try:
+            for ref, value in refs.items():
+                setattr(model.Projection, ref, value)
+            maint, rate = float(model.Projection.expense_maint), refs["inflation_rate"]
+            key = _row_key(model, "twin", s_point, 0)
+            p = projection(model, key)
+            calls = ([("expense_maint_pp", (t,)) for t in (11, 12)]
+                     + [(resid, args) for check, resid in CHECKS
+                        for args in _check_args(p, check)]
+                     + [(check, ()) for check, _ in CHECKS])
+            want = [_did(lambda: p.cells[cell](*args)) for cell, args in calls]
+        finally:
+            model.close()
+        got = run_compiled(folder.parent, build.package.name,
+                           {"refs": refs, "calls": {key: calls}})
+        assert got["exit"] == 0, got["stderr"]
+        nan = dict.fromkeys((resid for _, resid in CHECKS), False)
+        for (cell, args), modelx_did, compiled_did in zip(calls, want, got["values"][key],
+                                                          strict=True):
+            assert modelx_did[0] == compiled_did[0] == "ok", (case, cell, args, modelx_did,
+                                                              compiled_did)
+            m, c = modelx_did[1], compiled_did[1]
+            if cell == "expense_maint_pp":
+                e = maint * (1.0 + rate) ** (args[0] // 12)
+                assert repr(c) == repr(m) == repr(e), (case, args, m, c, e)
+            elif cell in nan:
+                assert math.isnan(c) == math.isnan(m), (case, cell, args, m, c)
+                nan[cell] = nan[cell] or math.isnan(c)
+            else:
+                assert type(c) is bool and c == m == (cell not in failing), (case, cell, m,
+                                                                            c)
+        assert [check for check, resid in CHECKS if nan[resid]] == list(failing), (case,
+                                                                                   nan)
 
 
 @pytest.fixture(scope="module")
