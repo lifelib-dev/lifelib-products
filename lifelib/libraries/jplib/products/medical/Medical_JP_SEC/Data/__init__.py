@@ -733,7 +733,7 @@ def los_age_first():
                          f"{bad}")
     if not los_prob_tol - los_prob_tol == 0.0:                       # noqa: F821
         raise ValueError(f"los_prob_tol must be a finite number, not "
-                         f"{los_prob_tol!r}")                        # noqa: F821
+                         f"{float(los_prob_tol)}")                   # noqa: F821
     faults = []
     for b in sorted(set(keys["band_start"])):
         at = (keys["band_start"] == b).to_numpy()

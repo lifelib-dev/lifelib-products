@@ -2387,10 +2387,13 @@ NONFINITE_DOMAINS = [
                         ("minus infinity", -math.inf))]
 
 # The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
-# at every one (JPLIB-SEC-PLAN.md J6).
+# at every one (JPLIB-SEC-PLAN.md J6): each tolerance at infinity, the value the W1 probe
+# found made its test vacuous, where NaN and minus infinity were refused or failed every
+# check already.
 NONFINITE_CORE = frozenset({"issue_age_min at NaN", "issue_age_max at infinity",
-                            "omega_age_max at minus infinity", "limb_split_tol at NaN",
-                            "roll_fwd_tol at infinity", "cash_tol at minus infinity"})
+                            "omega_age_max at minus infinity",
+                            "limb_split_tol at infinity", "roll_fwd_tol at infinity",
+                            "cash_tol at infinity"})
 
 DOMAINS = [
     *[(f"{ref} at {case}", {ref: value}, reads, outcome)
@@ -3282,7 +3285,7 @@ def test_a_band_s_probabilities_are_held_to_1_within_the_tolerance(tmp_path):
         for _, value in LOS_PROB_TOLS:
             model.Data.los_prob_tol = value
             _refused(model.Data.los_age_first,
-                     f"los_prob_tol must be a finite number, not {value!r}")
+                     f"los_prob_tol must be a finite number, not {float(value)}")
         model.Data.los_prob_tol = 1e-12
         assert model.Data.los_age_first() == 0
     finally:
