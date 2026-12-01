@@ -7,10 +7,10 @@
 
 The five input CSVs are read here, **once per model**, and referenced from
 :mod:`~.Medical_JP_SEC.Projection` as ``data``. :mod:`~.Medical_JP_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with
-its own cells cache; if the readers lived there, every model point would re-read every
-file. Holding them in an unparameterized Space reads each file once no matter how many
-policies are projected.
+parameterized by ``idx``, the position of a model point in the table, so each
+``Projection[i]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file. Holding them in an unparameterized
+Space reads each file once no matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/medical/``, rather than data stored inside the model. The model folder
@@ -60,6 +60,11 @@ below ``2**53`` in size; a per-hospitalization limit or a daily amount off the c
 menu (``product-spec.md``), held to its set as a code is; an aggregate limit, a premium
 or a surgery multiple that is not a number in its range. The checks run in turn, and the
 first that fails raises, naming the missing column or every point that fails it.
+A frame longer than the contract's longest cover and the horizon projects in modelx, but
+the compiled model's caches are sized for the shipped 120 months (``spec_sec.py``): a
+longer horizon needs ``t`` there raised to 12 x 99 + the horizon + 2 and a rebuild, or a
+frame longer than 1,308 months raises ``IndexError`` compiled, naming nothing, at the
+first month past the caches.
 
 Whether the contract issues a point's age, chassis and premium period, whether its
 aggregate limit is one the contract writes, whether the riders' ledgers lie inside the
@@ -84,6 +89,101 @@ table; and :func:`los_age_first` for the length-of-stay table. A read below the 
 of the mortality, incidence or length-of-stay table is refused by the one ``Projection``
 cell that reads it, naming the point, where :mod:`~.Medical_JP_S`'s lookup raised
 ``KeyError`` or an empty ``max``.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.Medical_JP_SEC.Projection` cell but ``model_point``, a reporting cell, reads them.
+The others read the arrays below instead, one element at a time, a model point's attribute
+being the element at its position, ``data.issue_age()[idx]``. That is what lets the model
+compile to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of
+int64 or float64, which compiles to a typed memoryview, never one of bools, objects or
+text, and each count, extent or bound is an int or a float.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.Medical_JP_S` reads each value: the sex into the row of the mortality
+table and of the incidence's sex factors it selects, M 0 and F 1; the chassis and the
+premium-paying period into a flag each; and each flag column, True or False or 0 or 1 as
+read, into an int, ``bool`` of the value as :mod:`~.Medical_JP_S` reads it. The premium
+mode stays text: no formula reads it (``Projection.prem_mode``). And each table keyed by
+more than a number becomes an integer-indexed array: the mortality table, keyed by sex and
+age, is tabled by sex and padded from age 0, so that the index is the attained age, each
+sex's terminal age beside it; the lapse table is a vector by policy year; the incidence
+table is held band by band, in its rows' order, each column a vector and the sex factors a
+table by sex; and the length-of-stay table is held by band, in the order the bands first
+appear, each band's stay lengths and their probabilities a row of a table, in the file's
+order, beside the band's lower edge and its number of stays:
+
+==============================  =======  ==================  ==============================
+Cells                           dtype    Shape               From
+==============================  =======  ==================  ==============================
+point_id()                      int64    [point]             the table's index
+issue_age()                     int64    [point]             ``issue_age``
+sex_code()                      int64    [point]             ``sex``: 0 for M, 1 for F
+is_teiki()                      int64    [point]             ``chassis``, 1 where ``teiki``
+is_short_pay()                  int64    [point]             ``prem_period``, 1 where
+                                                             ``to_65``
+daily_amount()                  float64  [point]             ``daily_amount``
+limit_per_hosp()                int64    [point]             ``limit_per_hosp``
+limit_agg()                     float64  [point]             ``limit_agg``
+premium()                       float64  [point]             ``premium``
+surg_mult_ih()                  float64  [point]             ``surg_mult_ih``
+surg_mult_op()                  float64  [point]             ``surg_mult_op``
+min_days_5()                    int64    [point]             ``min_days_5``, 0/1
+adv_rider()                     int64    [point]             ``adv_rider``, 0/1
+lump_rider()                    int64    [point]             ``lump_rider``, 0/1
+tokusoku_3dis()                 int64    [point]             ``tokusoku_3dis``, 0/1
+waiver_3dis()                   int64    [point]             ``waiver_3dis``, 0/1
+surg_after_limit()              int64    [point]             ``surg_after_limit``, 0/1
+policy_count()                  float64  [point]             ``policy_count``
+duration_mth()                  int64    [point]             ``duration_mth``
+lapse_cum_init()                float64  [point]             ``lapse_cum_init``
+cohort_frac_init()              float64  [point]             ``cohort_frac_init``
+agg_days_dis_init()             float64  [point]             ``agg_days_dis_init``
+agg_days_acc_init()             float64  [point]             ``agg_days_acc_init``
+adv_paid_init()                 float64  [point]             ``adv_paid_init``
+adv_exhausted_init()            int64    [point]             ``adv_exhausted_init``, 0/1
+lump_count_init()               float64  [point]             ``lump_count_init``
+lump_exhausted_init()           int64    [point]             ``lump_exhausted_init``, 0/1
+waived_init()                   float64  [point]             ``waived_init``
+mort_age_first()                int      scalar              *mort_table.csv*, checked
+mort_age_last()                 int64    [sex]               *mort_table.csv*
+mort_table_array()              float64  [sex, age]          *mort_table.csv*
+lapse_last_year()               int      scalar              *lapse_table.csv*, checked
+lapse_table_array()             float64  [policy year]       *lapse_table.csv*
+inc_age_first()                 int      scalar              *incidence_table.csv*,
+                                                             checked
+inc_rate_max()                  float    scalar              *incidence_table.csv*
+inc_band_count()                int      scalar              *incidence_table.csv*
+inc_age_start()                 int64    [band]              ``age_start``
+inc_juryoritsu_per_100k()       float64  [band]              ``juryoritsu_per_100k``
+inc_alos_days()                 float64  [band]              ``alos_days``
+inc_factor()                    float64  [sex, band]         ``inc_factor_m`` and
+                                                             ``inc_factor_f``
+los_age_first()                 int      scalar              *los_table.csv*, checked
+los_band_count()                int      scalar              *los_table.csv*
+los_band_start()                int64    [stay band]         ``band_start``
+los_stay_count()                int64    [stay band]         *los_table.csv*
+los_stay_max()                  int      scalar              *los_table.csv*
+los_stay_days()                 int64    [stay band, stay]   ``stay_days``
+los_prob()                      float64  [stay band, stay]   ``prob``
+==============================  =======  ==================  ==============================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.Medical_JP_SEC.Projection`. The compiler types an array cell as a memoryview only
+once it has seen that every use of it, in either Space, is an element read: one ``len()``,
+slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
+So an array derived here reads the table's column, never another cell's array, and a width
+comes from a table or a count cell.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53``
+in size, when :func:`point_id` is first read, as a refusal reads it; and an issue age or a
+duration that is not below ``2**53`` in size, by :func:`model_point_table` itself, which
+numpy would otherwise cast to the least int64 without a word. A fraction of a year of an
+issue age truncates, as :mod:`~.Medical_JP_S`'s ``int`` truncates it. Each padded array
+pads what no file holds, NaN where it holds floats and 0 where it holds ints, and its
+readers read inside what the file holds alone: the mortality rates below the table's first
+age and past a sex's terminal age, the lapse rate of policy year 0, and a band's stays past
+its number of them.
 
 .. rubric:: The mortality table is a proxy, and deliberately so
 
@@ -440,17 +540,23 @@ def mort_age_first():
 
 
 def mort_age_last():
-    """The last attained age *mort_table.csv* gives a rate for, by sex: a Series indexed
-    by ``sex``, read once :func:`mort_age_first` has checked the table.
+    """The last attained age *mort_table.csv* gives a rate for, by sex: int64 [sex], M 0
+    and F 1, read once :func:`mort_age_first` has checked the table.
 
-    ``Projection.omega_age`` reads it, :mod:`~.Medical_JP_S`'s ``index.max()`` of the
-    point's sex: 116 male and 118 female as shipped, the terminal ages that close each
-    sex's frame.
+    ``Projection.omega_age`` reads the element of the point's sex,
+    :mod:`~.Medical_JP_S`'s ``index.max()`` of the point's sex: 116 male and 118 female as
+    shipped, the terminal ages that close each sex's frame.  At stage ``E`` it was a
+    Series by sex; it is a vector here, read at the sex's code, as every vector is.
+    :func:`mort_age_first` has checked that each sex holds a row.
     """
     mort_age_first()
     tbl = mort_table().reset_index()
     ages = pd.to_numeric(tbl["age"], errors="coerce").astype("int64")  # noqa: F821
-    return ages.groupby(tbl["sex"]).max()
+    last = ages.groupby(tbl["sex"]).max()
+    out = np.zeros(2, dtype="int64")                                 # noqa: F821
+    for s in range(2):
+        out[s] = int(last.loc[("M", "F")[s]])
+    return out
 
 
 def lapse_last_year():
@@ -628,6 +734,446 @@ def los_age_first():
         raise ValueError(f"{name}: each band's probabilities must sum to 1, within "
                          f"{los_prob_tol!r}; " + "; ".join(faults))  # noqa: F821
     return int(keys["band_start"].min())
+
+
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes
+    it.  Read by value, so that a label written ``3.0`` is 3, and refused when it is first
+    read, naming every label at fault, where one is not a whole number, text and a blank
+    among them, or is ``2**53`` or more in size.  A projection that names no point reads no
+    label, and runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def issue_age():
+    """The 契約年齢 of every model point: int64 [point].
+
+    Read as :mod:`~.Medical_JP_S` reads it, ``int`` of the number, which truncates a
+    fraction; :func:`model_point_table` has refused one that is not a finite number below
+    ``2**53`` in size.
+    """
+    ages = pd.to_numeric(model_point_table()["issue_age"])           # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality table and of the incidence's sex factors each model point's
+    sex selects: int64 [point], 0 for M and 1 for F.
+
+    The key :mod:`~.Medical_JP_S` reads *mort_table.csv* and *incidence_table.csv*'s
+    factor columns by, numbered as :func:`mort_table_array`, :func:`mort_age_last` and
+    :func:`inc_factor` number the two sexes.  :func:`model_point_table` has refused any
+    other sex, and :func:`mort_age_first` holds every sex to a whole run of ages.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def is_teiki():
+    """1 where a model point's ``chassis`` is ``teiki``, the ten-year renewable 定期 flag,
+    else 0: int64 [point].
+
+    :mod:`~.Medical_JP_S`'s comparison, ``chassis() == "teiki"``, made element by element,
+    exactly; :func:`model_point_table` has refused a chassis other than ``shushin`` and
+    ``teiki``.
+    """
+    chassis = model_point_table()["chassis"].tolist()
+    out = np.zeros(len(chassis), dtype="int64")                      # noqa: F821
+    for i in range(len(chassis)):
+        out[i] = 1 if chassis[i] == "teiki" else 0
+    return out
+
+
+def is_short_pay():
+    """1 where a model point's ``prem_period`` is ``to_65``, the 65歳払済 variant, else 0:
+    int64 [point].
+
+    :mod:`~.Medical_JP_S`'s comparison, ``prem_period_type() == "to_65"``, made element by
+    element, exactly; :func:`model_point_table` has refused a period other than
+    ``whole_life`` and ``to_65``.
+    """
+    periods = model_point_table()["prem_period"].tolist()
+    out = np.zeros(len(periods), dtype="int64")                      # noqa: F821
+    for i in range(len(periods)):
+        out[i] = 1 if periods[i] == "to_65" else 0
+    return out
+
+
+def daily_amount():
+    """The 入院給付金日額 of every model point, JPY per day: float64 [point]."""
+    return pd.to_numeric(model_point_table()["daily_amount"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def limit_per_hosp():
+    """The 1入院の支払限度日数 of every model point: int64 [point].
+
+    Read as :mod:`~.Medical_JP_S` reads it, ``int`` of the number;
+    :func:`model_point_table` has held it to the contract's 60 or 120 days, so it is a
+    whole number.
+    """
+    limits = pd.to_numeric(model_point_table()["limit_per_hosp"])    # noqa: F821
+    return limits.to_numpy(dtype="int64")
+
+
+def limit_agg():
+    """The 通算支払限度日数 of every model point, days per limb: float64 [point]."""
+    return pd.to_numeric(model_point_table()["limit_agg"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def premium():
+    """The monthly office premium of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["premium"]).to_numpy(   # noqa: F821
+        dtype="float64")
+
+
+def surg_mult_ih():
+    """The in-hospital 手術給付金 multiple of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["surg_mult_ih"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def surg_mult_op():
+    """The outpatient 手術給付金 multiple of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["surg_mult_op"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def min_days_5():
+    """Whether each model point has the five-day minimum: int64 [point], 1 or 0.
+
+    The column :func:`model_point_table` has held to True or False, or 0 or 1, as an int:
+    1 exactly where :mod:`~.Medical_JP_S`'s ``bool`` of the value is True.
+    """
+    flags = pd.to_numeric(model_point_table()["min_days_5"])                # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def adv_rider():
+    """Whether each model point has the 先進医療特約: int64 [point], 1 or 0.
+    Read as :func:`min_days_5` is."""
+    flags = pd.to_numeric(model_point_table()["adv_rider"])                # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def lump_rider():
+    """Whether each model point has the 入院一時金特約: int64 [point], 1 or 0.
+    Read as :func:`min_days_5` is."""
+    flags = pd.to_numeric(model_point_table()["lump_rider"])                # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def tokusoku_3dis():
+    """Whether each model point has the 三大疾病無制限 特則: int64 [point], 1 or 0.
+    Read as :func:`min_days_5` is."""
+    flags = pd.to_numeric(model_point_table()["tokusoku_3dis"])                # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def waiver_3dis():
+    """Whether each model point has the 特定三疾病保険料払込免除特則: int64 [point], 1 or 0.
+    Read as :func:`min_days_5` is."""
+    flags = pd.to_numeric(model_point_table()["waiver_3dis"])                # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def surg_after_limit():
+    """Whether each model point pays in-hospital surgery once ``L1`` is exhausted: int64
+    [point], 1 or 0.  Read as :func:`min_days_5` is."""
+    flags = pd.to_numeric(model_point_table()["surg_after_limit"])                # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, zero or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size,
+    so a duration written as ``60.0`` is the int 60.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def lapse_cum_init():
+    """The issued cohort's lapsed share at the valuation date: float64 [point]."""
+    return pd.to_numeric(model_point_table()["lapse_cum_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def cohort_frac_init():
+    """The issued cohort's share in force at the valuation date: float64 [point]."""
+    return pd.to_numeric(model_point_table()["cohort_frac_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def agg_days_dis_init():
+    """The 疾病 limb's 通算 ledger at the valuation date, days per surviving
+    policy: float64 [point]."""
+    return pd.to_numeric(model_point_table()["agg_days_dis_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def agg_days_acc_init():
+    """The 災害 limb's 通算 ledger at the valuation date, days per surviving
+    policy: float64 [point]."""
+    return pd.to_numeric(model_point_table()["agg_days_acc_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def adv_paid_init():
+    """The 先進医療 reimbursements paid toward the cap at the valuation date, JPY
+    per surviving policy: float64 [point]."""
+    return pd.to_numeric(model_point_table()["adv_paid_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def adv_exhausted_init():
+    """Whether each point's 先進医療特約 was exhausted before the valuation date,
+    1 or 0, as :func:`model_point_table` holds the column: int64 [point]."""
+    return pd.to_numeric(model_point_table()["adv_exhausted_init"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def lump_count_init():
+    """The 入院一時金 payments made toward the count at the valuation date, per
+    surviving policy: float64 [point]."""
+    return pd.to_numeric(model_point_table()["lump_count_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def lump_exhausted_init():
+    """Whether each point's 入院一時金 count was used up before the valuation date,
+    1 or 0, as :func:`model_point_table` holds the column: int64 [point]."""
+    return pd.to_numeric(model_point_table()["lump_exhausted_init"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def waived_init():
+    """The share of the policies in force on 保険料払込免除 at the valuation date: float64 [point]."""
+    return pd.to_numeric(model_point_table()["waived_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def mort_table_array():
+    """The **[std]** mortality rates by sex and attained age, from *mort_table.csv*:
+    float64 [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
+    ``a`` the attained age ``a``: padded from age 0, as ``basiclife.BasicTerm_SC``'s
+    ``mort_table_array`` pads its table, so that the index **is** the age, and the table's
+    last age plus one wide, 119 as shipped.  The ages below the table's first, 0 to 19 as
+    shipped, and past a sex's own terminal age, 117 and 118 for M as shipped, hold NaN,
+    which no formula reads: ``Projection.mort_rate_at_age`` refuses an age below the first,
+    naming the point, and reads every age past the sex's terminal age at it, as
+    :mod:`~.Medical_JP_S` does.  Asks :func:`mort_age_first` first, which checks the table:
+    each sex runs from the first age to its own last, one row an age, so no cell between
+    them is padding, and each rate is a number from 0 to 1.  The width is the table's own,
+    read from its ages, not :func:`mort_age_last`'s vector, which a Data cell reads by
+    element alone.
+    """
+    mort_age_first()
+    tbl = mort_table().reset_index()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, int(ages.max()) + 1), np.nan)                  # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i]] = rates[i]
+    return out
+
+
+def lapse_table_array():
+    """The annual lapse rate by policy year, from *lapse_table.csv*: float64 [policy
+    year].
+
+    Element ``y`` is the rate of policy year ``y``, from 1 to :func:`lapse_last_year`,
+    which checks the table first: the years run from 1 without a gap.  Element 0, no
+    policy year, holds NaN, which no formula reads: ``Projection.lapse_rate`` reads a
+    policy year of cover, 1 or more, at most the last, which it reads every later year at,
+    as :mod:`~.Medical_JP_S` does.
+    """
+    last = lapse_last_year()
+    tbl = lapse_table().reset_index()
+    years = pd.to_numeric(tbl["policy_year"]).to_numpy(dtype="int64")  # noqa: F821
+    rates = pd.to_numeric(tbl["lapse_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(last + 1, np.nan)                                  # noqa: F821
+    out[years] = rates
+    return out
+
+
+def inc_band_count():
+    """The number of five-year bands *incidence_table.csv* holds, its rows: an int.
+
+    The incidence table's count: it asks :func:`inc_age_first` first, which checks the
+    table, so that ``Projection.inc_band_index``, which scans the bands from it, refuses a
+    table it cannot read before it reads a band.  The bands are held row by row, each
+    column a vector of this length, in the rows' order: a band's edge is a key the table
+    gives, and an array indexed by it would be sized by the largest edge a row names,
+    which no rule bounds.
+    """
+    inc_age_first()
+    return int(len(incidence_table()))
+
+
+def inc_age_start():
+    """The lower edge of each band of *incidence_table.csv*, in its rows' order, read by
+    value: int64 [band].
+
+    :func:`inc_age_first` has checked that each is a whole number below ``2**53`` in size
+    and that none repeats, so an edge written ``40.0`` is 40, as :mod:`~.Medical_JP_S`'s
+    ``max`` over the index finds it.
+    """
+    inc_age_first()
+    edges = pd.to_numeric(incidence_table().reset_index()["age_start"])  # noqa: F821
+    return edges.to_numpy(dtype="int64")
+
+
+def inc_juryoritsu_per_100k():
+    """The 入院受療率 per 100,000 of each band, in the rows' order: float64 [band]."""
+    inc_age_first()
+    return pd.to_numeric(incidence_table()["juryoritsu_per_100k"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def inc_alos_days():
+    """The 平均在院日数 each band's prevalence is divided by, in the rows' order: float64
+    [band]."""
+    inc_age_first()
+    return pd.to_numeric(incidence_table()["alos_days"]).to_numpy(   # noqa: F821
+        dtype="float64")
+
+
+def inc_factor():
+    """The **[std]** sex factors on incidence, by sex and band: float64 [sex, band].
+
+    Row 0 is ``inc_factor_m`` and row 1 ``inc_factor_f``, M 0 and F 1, as :func:`sex_code`
+    numbers each point's sex, each band in the rows' order: :mod:`~.Medical_JP_S` reads the
+    column of the point's sex at its band.
+    """
+    inc_age_first()
+    tbl = incidence_table()
+    out = np.zeros((2, len(tbl)), dtype="float64")                   # noqa: F821
+    for s in range(2):
+        column = ("inc_factor_m", "inc_factor_f")[s]
+        out[s, :] = pd.to_numeric(tbl[column]).to_numpy(dtype="float64")  # noqa: F821
+    return out
+
+
+def los_band_count():
+    """The number of bands *los_table.csv* holds: an int.
+
+    The length-of-stay table's count: it asks :func:`los_age_first` first, which checks
+    the table, so that ``Projection.los_band_index``, which scans the bands from it,
+    refuses a table it cannot read before it reads a band.
+    """
+    los_age_first()
+    starts = pd.to_numeric(los_table().reset_index()["band_start"])  # noqa: F821
+    return int(starts.nunique())
+
+
+def los_band_start():
+    """The lower edge of each band of *los_table.csv*, in the order the bands first
+    appear, read by value: int64 [stay band].
+
+    :func:`los_age_first` has checked that each is a whole number below ``2**53`` in size.
+    :mod:`~.Medical_JP_S` reads a band as ``los_table().loc[band]``, its rows wherever the
+    file holds them, so a band is one edge however its rows lie.
+    """
+    los_age_first()
+    starts = pd.to_numeric(los_table().reset_index()["band_start"])  # noqa: F821
+    return pd.unique(starts.to_numpy(dtype="int64"))                 # noqa: F821
+
+
+def los_stay_count():
+    """The number of stay lengths each band of *los_table.csv* holds: int64 [stay band].
+
+    Five in every band as shipped.  The projection's stay sums read a band's stays to its
+    count alone, so that a band holding fewer than the widest reads none of the padding
+    :func:`los_stay_days` and :func:`los_prob` hold past them.
+    """
+    los_age_first()
+    starts = pd.to_numeric(los_table().reset_index()["band_start"])  # noqa: F821
+    starts = starts.to_numpy(dtype="int64")
+    order = pd.unique(starts)                                        # noqa: F821
+    out = np.zeros(len(order), dtype="int64")                        # noqa: F821
+    for b in range(len(order)):
+        out[b] = int((starts == order[b]).sum())
+    return out
+
+
+def los_stay_max():
+    """The most stay lengths any band of *los_table.csv* holds: an int, the width of
+    :func:`los_stay_days` and :func:`los_prob`, 5 as shipped."""
+    los_age_first()
+    starts = pd.to_numeric(los_table().reset_index()["band_start"])  # noqa: F821
+    return int(starts.value_counts().max())
+
+
+def los_stay_days():
+    """The stay lengths of each band of *los_table.csv*, in days: int64 [stay band, stay].
+
+    Row ``b`` is the band :func:`los_band_start` holds at ``b``, and its first
+    :func:`los_stay_count` columns its stay lengths in the file's order, ``int`` of
+    ``stay_days`` as :mod:`~.Medical_JP_S`'s ``los_days`` reads them: (2, 8, 20, 45, 160)
+    in every band as shipped.  :func:`los_stay_max` wide; a band holding fewer stays holds
+    0 past them, which no formula reads: the stay sums read each band to its own count.
+    """
+    los_age_first()
+    tbl = los_table().reset_index()
+    starts = pd.to_numeric(tbl["band_start"]).to_numpy(dtype="int64")  # noqa: F821
+    days = pd.to_numeric(tbl["stay_days"]).to_numpy(dtype="int64")  # noqa: F821
+    order = pd.unique(starts)                                        # noqa: F821
+    out = np.zeros((len(order), los_stay_max()), dtype="int64")      # noqa: F821
+    for b in range(len(order)):
+        held = days[starts == order[b]]
+        out[b, :len(held)] = held
+    return out
+
+
+def los_prob():
+    """The probabilities of each band's stay lengths: float64 [stay band, stay].
+
+    Laid out as :func:`los_stay_days` is, each the ``prob`` of its row, as
+    :mod:`~.Medical_JP_S`'s ``los_probs`` reads them; NaN past a band's own stays, which no
+    formula reads.  :func:`los_age_first` holds each band's sum to 1.
+    """
+    los_age_first()
+    tbl = los_table().reset_index()
+    starts = pd.to_numeric(tbl["band_start"]).to_numpy(dtype="int64")  # noqa: F821
+    probs = pd.to_numeric(tbl["prob"]).to_numpy(dtype="float64")     # noqa: F821
+    order = pd.unique(starts)                                        # noqa: F821
+    out = np.full((len(order), los_stay_max()), np.nan)              # noqa: F821
+    for b in range(len(order)):
+        held = probs[starts == order[b]]
+        out[b, :len(held)] = held
+    return out
 
 
 # ---------------------------------------------------------------------------

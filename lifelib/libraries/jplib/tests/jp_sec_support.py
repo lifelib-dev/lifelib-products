@@ -1612,12 +1612,27 @@ _MEDICAL_STATE = {
     "waived_init": lambda s, d: s.waived(d),
 }
 
-# Medical_JP_SEC's cells of a code: the count's four timings and the claims' five kinds.
-# No formula reads the count at AFT_DECR in the frame's last month, nor at BEF_LAPSE or
-# AFT_DECR outside cover; the reports reach every kind, and net_cf the total, claims(t)
-# at stage E, which the C step turns into a code of its own.
+def _medical_claims_total(name, args):
+    """``Medical_JP_S``'s ``claims`` keys as ``Medical_JP_SEC`` takes them at stage ``"EC"``
+    (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``check_net_cf_resid`` does: SEC's code ``ALL``, so ``None`` is mapped to
+    ``"ALL"``, which :func:`codes` then turns into the int, as it turns S's kinds and
+    timings.  Every other key, and every other cell's arguments, pass as they are, SEC's
+    own codes among them, where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# Medical_JP_SEC's cells of a code: the count's four timings and the claims' five kinds and
+# their total.  No formula reads the count at AFT_DECR in the frame's last month, nor at
+# BEF_LAPSE or AFT_DECR outside cover; the reports reach every kind, and
+# check_net_cf_resid the total, ALL, which S spells claims(t), its kind None.
 _MEDICAL_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-                  "claims": ("HOSP", "SURGERY", "ADVANCED", "LUMP", "LAPSE")}
+                  "claims": ("HOSP", "SURGERY", "ADVANCED", "LUMP", "LAPSE", "ALL")}
 
 
 def _medical_c4_also(proj):
@@ -1837,26 +1852,51 @@ SEC_SPECS: dict[str, SecSpec] = {
     #
     # T1 holds on Medical at any count: S charges acquisition and the initial commission on
     # the count at t = 0, which on a point issued then is the count issued, as SEC charges
-    # them on pols_new_biz.  It skips one S cell besides the default three:
+    # them on pols_new_biz.  It skips three S cells besides the default three:
     #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_medical_jp_sec.py compares the report
     #     itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
-    # _medical_c4_also, asks the count at every timing and the claims at every kind.
+    #   los_days and los_probs: S's return a band's stay lengths and probabilities as
+    #     tuples, which no compiled cell can return (R10); from stage EC (M10) SEC's Data
+    #     holds them as arrays by band and stay, los_stay_days and los_prob, which the four
+    #     stay sums read stay by stay, so T1 reaches them through every sum, d_raw,
+    #     d_pay_capped, d_ben_capped and d_ben_raw, at every month, and
+    #     test_medical_jp_sec.py holds each band's to S's, on the shipped table and on one
+    #     reshaped.
+    # At stage EC (M10), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # HOSP to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its check_net_cf_resid caches, are SEC's code ALL: the spec's twin_arg_map,
+    # _medical_claims_total, maps None to "ALL", and codes maps it and the rest.  S's label
+    # accessors stay S's, called by reporting and T1 alone: chassis(), sex(),
+    # prem_period_type() and prem_mode() each return their column, prem_period_type()
+    # prem_period's.  Every other S cell is SEC's, at S's arguments.  C4's also,
+    # _medical_c4_also, asks the count at every timing and the claims at every kind and
+    # their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1309: a cover of 99 years from issue_age_min, 20, to omega_age_max + 1, 119,
+    #     the female shushin point's to its terminal age and a teiki point's to its final
+    #     expiry alike, issued future_horizon_mth, 120 months, after the valuation date, a
+    #     frame of 1,308 months, its month after, and the residuals' t + 1 there;
+    #   x 20..119, the attained ages the mortality table is read at, the age-basis
+    #     offset's next age among them.
+    # proj_len() refuses an issue age below issue_age_min, a terminal age above
+    # omega_age_max and a teiki_expiry_age above omega_age_max + 1, each naming the point.
+    # The bands and the stays are Data's vectors and arrays, read by no cell's parameter.
     "Medical_JP_SEC": SecSpec(
         twin="Medical_JP_S",
         derived=((1, 60), (3, 120), (7, 60), (4, 240), (6, 479), (9, 180), (1, 912)),
         future=((7, 13),),
         state=_MEDICAL_STATE,
         twin_state=_MEDICAL_STATE,
-        exempt=frozenset({"result_pols"}),
+        exempt=frozenset({"result_pols", "los_days", "los_probs"}),
         derived_refs={(3, 590): {"s_dis": 0.0, "s_acc": 1.0, "sel_lapse_lambda": 3.0},
                       (1, 133): {"adv_freq": 12.0},
                       (3, 200): {"lump_max_count": 2.0},
                       (3, 600): {"sel_lapse_lambda": 3.0},
                       (3, 450): {"s_dis": 0.5, "s_acc": 0.5, "sel_lapse_lambda": 20.0}},
+        twin_arg_map=_medical_claims_total,
         c4_also=_medical_c4_also,
     ),
 }

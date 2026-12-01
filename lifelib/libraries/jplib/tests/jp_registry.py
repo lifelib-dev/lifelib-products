@@ -144,7 +144,12 @@ MODELS = {
     # Third sector (第三分野)
     "Medical_JP_S": ("products/medical/Medical_JP_S", MONTHLY | MAN),
     "Medical_JP_SEC": ("products/medical/Medical_JP_SEC",
-                       MONTHLY | MAN | {"twin": "Medical_JP_S", "stage": "E"}),
+                       MONTHLY | MAN | {"twin": "Medical_JP_S", "stage": "EC",
+                                        "param": "idx",
+                                        "reporting": ("chassis", "sex", "prem_period_type",
+                                                      "prem_mode"),
+                                        "reporting_columns": {
+                                            "prem_period_type": "prem_period"}}),
     "Cancer_JP_S": ("products/cancer/Cancer_JP_S", MONTHLY | MAN),
     "LTC_JP_S": ("products/nursing_care/LTC_JP_S", MONTHLY | MAN),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
