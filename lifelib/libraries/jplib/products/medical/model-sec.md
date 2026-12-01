@@ -144,12 +144,20 @@ run (UKLIB-SEC-PLAN.md K14):
 A value standing for an event is carried with a flag beside it (UKLIB-SEC-PLAN.md §6.2,
 *Record — M3*): read off the ledger alone, a rider exhausted before the valuation date would
 reopen under a cap or a count limit raised at it, where `Medical_JP_S`'s room, `max(0, cap −
-V)`, reads room again. An expected-value ledger approaches its cap and never reaches it, so
-no `Medical_JP_S` run sets the 先進医療 flag, and only an extract does; the 入院一時金
-count reaches its limit exactly, once the room left is less than a month's incidence. Two
-ledgers both at the point's `limit_agg` are a state the contract ends: cover ceases when
-both limbs are exhausted [S9], and the model reads it as `Medical_JP_S`'s timing reads it,
-month 0 the last month of cover and the policies leaving at its close.
+V)`, reads room again. An expected-value ledger reaches its cap only where a month's
+frequency is 1, `adv_freq` at the 12 a year `proj_len()` allows, and otherwise approaches
+it and never reaches it, so no `Medical_JP_S` run at the shipped frequency sets the 先進医療
+flag; the 入院一時金 count reaches its limit exactly, once the room left is less than a
+month's incidence. Two ledgers both at the point's `limit_agg` are a state the contract
+ends: cover ceases when both limbs are exhausted [S9], and the model reads it as
+`Medical_JP_S`'s timing reads it, month 0 the last month of cover and the policies leaving
+at its close. [S9], read strictly, would end cover a month earlier: the contract is
+extinguished when the second limit is reached, which under S's spell convention is by a stay
+begun in month −1, so that at the valuation instant the contract would be gone and month 0's
+premium and surgery not due. The model keeps S's month, as the technical notes' step 5
+does, accepting a distortion confined to the termination's boundary, because the twin
+identity and the splice compare the two models month by month. One limb at its limit ends
+nothing, [S9] needing both.
 
 The model reads every column; `row_kind`, `source_policy_id`, `source_mth` and
 `source_refs`, which record where the generator took each shipped row from, it never reads,
@@ -181,14 +189,22 @@ number in its range, and each length-of-stay band's probabilities summing to 1 w
 naming the point:
 
 - a point the contract does not issue: an issue age outside `issue_age_min` to
-  `issue_age_max`, 20 to 80; a terminal age of the point's sex above `omega_age_max`, 118,
-  which would project a frame longer than the contract's; an aggregate limit other than
-  `limit_agg_short` or `limit_agg_long`, 1,000 or 1,095 days; a 定期 point that leaves no
-  complete renewal term before `teiki_expiry_age`, issued above 70 as shipped; and a
-  65歳払済 point issued at or above `prem_period_end_age`, which pays no premium.
-  `Medical_JP_S` projects an issue age of 85 and an aggregate limit of 30 days, and refuses
-  the last two deep in a formula, naming no point. T2 moves the two aggregate limits to 5
-  and 30 for its variants whose rooms bind from issue;
+  `issue_age_max`, 20 to 80; a terminal age of the point's sex above `omega_age_max`, 118;
+  an aggregate limit other than `limit_agg_short` or `limit_agg_long`, 1,000 or 1,095 days,
+  each of the two first refused by name unless it is a whole number of days, 1 or more; on
+  a 定期 point, a `teiki_expiry_age` above `omega_age_max + 1`, 119, and an issue age that
+  leaves no complete renewal term before it, above 70 as shipped; and a 65歳払済 point
+  issued at or above `prem_period_end_age`, which pays no premium. So no frame on either
+  chassis runs past age `omega_age_max + 1`, the 終身 point's to its terminal age and the
+  定期 point's to its final expiry: from an issue age of `issue_age_min` or more, at most
+  1,188 months, the contract's longest cover, which the compiled model's `t` cache is sized
+  from. The 定期 bound is `omega_age_max + 1` and not the contract's 80, so that
+  `teiki_expiry_age` stays a parameter the projection computes with, which a sensitivity can
+  move within the mortality basis, under the one bound that sizes every frame.
+  `Medical_JP_S` projects an issue age of 85, an aggregate limit of 30 days and a 定期
+  expiry of 200, and refuses the last two of the contract's points deep in a formula, naming
+  no point. T2 moves the two aggregate limits to 5 and 30 for its variants whose rooms bind
+  from issue;
 - a `teiki_expiry_age`, `teiki_renewal_term` or `prem_period_end_age` that is not a whole
   number of years, the second 1 or more: the projection computes with them, and a value not
   whole would move a frame or a premium end without a word;
@@ -197,13 +213,21 @@ naming the point:
   `sel_lapse_lambda` and the surgery frequencies, finite and zero or more; the age basis
   offset, the two limbs' shares, `sel_lapse_ref` and, on a 特則 point, `share_3dis`, from 0
   to 1, the limbs' shares summing to 1 within `limb_split_tol`; on a 先進医療 point, the
-  frequency, the severity, the top-up's rate and cap and the lifetime cap, finite and zero
-  or more; on a 入院一時金 point, the lump sum and the count limit, finite and zero or
-  more; on a waiver point, `waiver_inc_mult` from 0 to 12, so that the monthly incidence is
-  a probability; and on a 65歳払済 point, `cv_mult_short_pay`, finite and zero or more. A
-  cap that bounds a `min` second, the top-up's, the lifetime cap and the count limit, would
-  lose a NaN there without a word, `min(x, nan)` being `x`, and an infinity would bound
-  nothing;
+  frequency from 0 to 12, so that a month's frequency is at most 1 and the reimbursements
+  never pass the room left, and the severity, the top-up's rate and cap and the lifetime
+  cap, finite and zero or more; on a 入院一時金 point, the lump sum and the count limit,
+  finite and zero or more; on a waiver point, `waiver_inc_mult` from 0 to 12, so that the
+  monthly incidence is a probability; and on a 65歳払済 point, `cv_mult_short_pay`, finite
+  and zero or more. A cap that bounds a `min` second, the top-up's, the lifetime cap and
+  the count limit, would lose a NaN there without a word, `min(x, nan)` being `x`, and an
+  infinity would bound nothing;
+- a loading under which a month's incidence on a limb could pass 1: the incidence table's
+  largest rate, `Data.inc_rate_max()`, loaded at a lapse ratio of 1, `1 +
+  sel_lapse_lambda (1 − sel_lapse_ref)`, a twelfth of it a month, times the larger limb's
+  share, must be 1 or less. A day ledger steps by `i s min(d_pay, room)`, which stays within
+  its room while `i s` is 1 or less; past it, at `sel_lapse_lambda` 50, the 疾病 ledger of
+  the row read at 600 under a loading of 3 reaches 1,097.17 days against 1,095. At the
+  shipped tables and limbs the largest loading admitted is 24.021160741192464;
 - a rider's opening ledger past its cap: `adv_paid_init` above `adv_cap`, or
   `lump_count_init` above `lump_max_count`, each a product-wide Reference.
 
@@ -226,10 +250,11 @@ row reaches it or fails the suite. In the source repository,
 | 15 | derived | S point 9 at S month 180 | the point issued at 20, its stay band moving to the 35–64 row at `t = 0` |
 | 16 | derived | S point 1 at S month 912 | the anchor cell at its mortality cap: every policy dies in month 0 |
 | 17 | future | S point 7, 13 months on | to be issued at `t = 13` |
-| 18 | derived, under `share_3dis` 1 | S point 4 at S month 60 | every benefit day outside the 通算 count: no day consumes a ledger |
-| 19 | derived, under `adv_cap` ¥151,000 | S point 1 at S month 240 | its 先進医療 room binding, from S month 201 |
+| 18 | derived, under `s_dis` 0, `s_acc` 1 and `sel_lapse_lambda` 3 | S point 3 at S month 590 | its 災害 ledger 1,093.79 days, its room binding in every month in force; its 疾病 ledger 0 |
+| 19 | derived, under `adv_freq` 12 | S point 1 at S month 133 | its 先進医療 ledger ¥19,950,000, its room of ¥50,000 binding in every month in force |
 | 20 | derived, under `lump_max_count` 2 | S point 3 at S month 200 | its 入院一時金 count used up at S month 189, and flagged |
-| 21 | derived, under `sel_lapse_lambda` 3 | S point 3 at S month 600 | its 疾病 room binding, from S month 590 |
+| 21 | derived, under `sel_lapse_lambda` 3 | S point 3 at S month 600 | its 疾病 ledger 1,086.66 days, its room binding in every month in force |
+| 22 | derived, under `s_dis` and `s_acc` 0.5 and `sel_lapse_lambda` 20 | S point 3 at S month 450 | both ledgers 1,094.89 days, both rooms binding in every month in force; its count used up and flagged |
 
 A derived row's `policy_count` is the count `Medical_JP_S` carries into that month, its
 `pols_if(d)`, and its state what S carries there, so the row continues the S projection
@@ -239,13 +264,14 @@ reimbursements. Its `policy_id` is the S row's with the month appended, `MED-JP-
 and a future row's carries the months to issue, `MED-JP-0007-F13`. Row `t` of a generated
 point is month `t + source_mth` of its S point.
 
-At the shipped References no ledger binds, so a ledger lost at the valuation date would move
-no cash flow on rows 10 to 17. Rows 18 to 21 are read from `Medical_JP_S` under References
-of their own, which `source_refs` records, so that the model's fingerprint holds a path on
-which a ledger decides the benefit (UKLIB-SEC-PLAN.md §6.2, *Record — M3*); projected at
-the shipped References, each is a policy whose history ran under another assumption. The
-aggregate limit is a column, which a Reference cannot set, so the 災害 limb's binding and
-both limbs' are the splice's, on variants of S's table.
+At the shipped References no ledger binds on rows 10 to 17, so a ledger lost at the
+valuation date would move no cash flow there. Rows 18 to 22 are read from `Medical_JP_S`
+under References of their own, which `source_refs` records, each at a month where its path
+binds, so that the model's fingerprint, which projects the committed rows at the shipped
+References, holds every path on which a ledger decides the benefit: the 災害 room, the
+先進医療 room, a count used up and flagged, the 疾病 room, and both rooms (UKLIB-SEC-PLAN.md
+§6.2, *Record — M3*). Projected at the shipped References, each is a policy whose history
+ran under another assumption, and each room, once binding, binds in every month after.
 
 ## Counts and timings
 
@@ -313,12 +339,12 @@ it.
 | Cells | `Medical_JP_S` | `Medical_JP_SEC` | Why |
 |---|---|---|---|
 | `age`, `policy_year`; `duration_mth_init`, `duration_mth`, new | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
-| `proj_len`; `end_mth`, `t_entry`, `is_active`, new | `12 (ω − x + 1)` on 終身, `12 (expiry − x)` on 定期, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, on a computation Reference not whole, past cover, on a Reference outside its domain and on a rider's ledger past its cap | The frame starts at the valuation date |
+| `proj_len`; `end_mth`, `t_entry`, `is_active`, new | `12 (ω − x + 1)` on 終身, `12 (expiry − x)` on 定期, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, a menu or computation Reference not whole, a 定期 expiry past `omega_age_max + 1`, past cover, on a Reference outside its domain, on a loading that would take a day ledger past its limit and on a rider's ledger past its cap | The frame starts at the valuation date, and no frame outruns the contract's longest cover |
 | `expiry_age`, `omega_age` | `expiry_age` raises on 終身 and on a 定期 point with no renewal term; `omega_age` the table's last age | `expiry_age` the end of cover's age on either chassis, a float; the 定期 refusal in `proj_len()`, by name; `omega_age` read off the checked table | A refusal names its point, and sits where no chain recurses |
 | `prem_end_month` | `min(12 (65 − x), proj_len())`, an int, raising on a 65歳払済 point issued at 65 or more | `min(12 (prem_period_end_age − x), end_mth())`, a float; the refusal in `proj_len()`, by name | `prem_period_end_age` is a float the projection computes with, held to whole years by `proj_len()`; the frame's end is the policy month cover ends at |
 | `pols_if`, `pols_if_at`, `pols_if_init`; `policy_count`, `pols_new_biz`, new | a recursion through `"AFT_DECR"`, three cells a month, from the column's 1.0 at `t = 0` | `"BEF_DECR"`, one cell a month from `t_entry()`; `pols_if_init()` is 0 unless in force; `"BEF_NB"` added | Policies in force at the valuation date open the count; new business joins it in its issue month |
 | `lapse_cum`; `cohort_frac`, `lapse_cum_init`, `cohort_frac_init`, new | `lapse_cum(t − 1) + pols_lapse(t − 1) / pols_if_init()`, from 0 at `t = 0` | `lapse_cum(t − 1) + l(t − 1)(1 − q)(w)`, `l` the cohort's share in force, a count-free chain from `cohort_frac_init`; from `lapse_cum_init` at `t_entry()` | The loading reads the lapses of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; the chains hold no count |
-| `sel_lapse_factor`, `room_dis`, `room_acc` | `max(0.0, …)` | `max(…, 0.0)`, value first | A NaN stays NaN; the value is never `−0.0`, so no number moves |
+| `sel_lapse_factor`, `room_dis`, `room_acc`, the five checks' residuals with an overflow term | `max(0.0, …)` | `max(…, 0.0)`, value first | A NaN stays NaN, and fails the check it reaches; the two agree in value, a zero's sign apart |
 | `agg_days_dis`, `agg_days_acc`, `adv_paid`, `lump_count`, `waived`; their `_init` cells, new | from 0 at `t = 0` | from the column at `t_entry()` | The ledgers and the waived share carried in (K14) |
 | `adv_pay_pp`, `lump_claims_pp`; `adv_exhausted_init`, `lump_exhausted_init`, new | the room against today's cap or count limit | 0 once the rider was exhausted before the valuation date, whatever today's cap; 0 outside cover | An exhausted rider stays closed under a cap raised at the valuation date |
 | `premiums`, `cv_pp`, `waiver_inc_mth` | `t >= prem_end_month()` | `duration_mth(t) >= prem_end_month()`; 0 outside cover | The premium end is a policy month |
@@ -328,15 +354,19 @@ it.
 | `mort_rate_base`, `lapse_rate`, `inc_band`, `inc_rate_base`, `inc_rate`, `los_band`, `d_raw`, `d_pay_capped`, `d_ben_capped`, `d_ben_raw`, `term_rate`, `surg_ih_eff`, `pols_*`, `pols_payer`, `claims`, `claim_expenses` | unguarded: no `Medical_JP_S` frame has a month outside cover | zero outside cover, before any table or rate is read | Before issue `Medical_JP_S`'s lapse lookup raises `KeyError` at policy year 0, and its age reads fall below its tables |
 | `check_pols_roll_fwd_resid` | `pols_if(t + 1)` | `pols_if_at(t + 1, "BEF_NB")` | The next month's new business is no part of month `t`'s movement |
 | `check_agg_days_resid`, `check_day_limits_resid` | read at every `t` of the frame | 0 outside cover | No incidence or stay is read before issue |
+| `Data.inc_rate_max`, new | — | the incidence table's largest rate, as `inc_rate_base` computes it | The loading's bound in `proj_len()` |
 | `check_pols_roll_fwd`, `check_net_cf` | `roll_fwd_tol` and `cash_tol` absolute | the same times `max(policy_count(), 1)` | The residuals are rounding on that many policies; at one policy or fewer, `Medical_JP_S`'s tolerances |
 | `result_cf`, `result_days` | `range(proj_len())` from issue | `range(proj_len())` from the valuation date; the days per hospitalization 0 outside cover | Row 0 is the valuation month |
 | `result_pols` | — | `pols_new_biz` added; the rates 0 outside cover | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
 
-The selective-lapse loading's `max` and each room's, written value first, change no number:
-each value is a float that is never `−0.0`. The mortality cap keeps `Medical_JP_S`'s form,
-`min(q, 1.0)`, its bound second since M0. Each other `min` takes a bound that is not a
-literal second — a limb's room, the 先進医療 room and top-up cap, the 入院一時金 room — and
-`proj_len()` holds every input of each to a finite number.
+Every `max` that `Medical_JP_S` writes bound first, `max(0.0, …)`, is written value first,
+in the projection's cells and in its checks' residuals alike, so that a NaN reaches what
+reads it: a check's residual then fails the check. The two forms agree in value; they can
+differ in the sign of a zero, as where a cap of `−0.0`, which the domain admits, gives
+`adv_pay_pp` `−0.0` where `Medical_JP_S` gives 0.0. The mortality cap keeps
+`Medical_JP_S`'s form, `min(q, 1.0)`, its bound second since M0. Each other `min` takes a
+bound that is not a literal second — a limb's room, the 先進医療 room and top-up cap, the
+入院一時金 room — and `proj_len()` holds every input of each to a finite number.
 
 `los_days(band)` and `los_probs(band)` are `Medical_JP_S`'s, reading the stay table at a
 band an input keys at every call; the C step turns them into arrays (JPLIB-SEC-PLAN.md
@@ -375,18 +405,22 @@ count, new business enters once, and nothing happens before issue.
   2.5 with every switch on scaling every flow and moving no per-policy value, bit for bit,
   the ledgers among them, and the checks closing on a million policies.
 - **Validation**: each malformed table or assumption table refused by name, a limit or a
-  daily amount off the contract's menu among them, each bound of the contract refusing the
-  value just past it, and a twin once the bound moves past it, a rider's ledger past its
-  cap, each Reference refused outside its domain, NaN among it, and every state
+  daily amount off the contract's menu among them, each range held one float past its edge;
+  each bound of the contract refusing the value just past it, and a twin once the bound
+  moves past it, a menu Reference not whole and a 定期 expiry past `omega_age_max + 1`
+  among them, so that no frame outruns the contract's longest cover; a rider's ledger one
+  float past its cap, a flagged one among them; each Reference refused outside its domain,
+  NaN and infinity among it, and a loading that would take a day ledger past its limit,
+  one float past its edge; each check failing a residual that is NaN; and every state
   `Medical_JP_S` reaches accepted in force, on each set of inputs on which those states
   differ.
 - **Regeneration**: the committed table is what the generator makes of `Medical_JP_S` today.
 - **History**: each opening column read and not recomputed, worked by hand where it departs
   from what the References give: the lapsed share and the cohort's share, each limb's ledger
   binding its room from `t = 0`, both limbs at their limit ending cover at the close of
-  month 0, the 先進医療 ledger and the flag that keeps an exhausted rider closed under a
-  raised cap, the 入院一時金 count and its flag, and the waived share, the base waiver's
-  among it.
+  month 0 and one limb at its limit, the other one float short, ending nothing, the
+  先進医療 ledger and the flag that keeps an exhausted rider closed under a raised cap, the
+  入院一時金 count and its flag, and the waived share, the base waiver's among it.
 - The policy clock under the premium end, the surrender value, the waiver's close, renewal
   commission and the 定期 final expiry; the mortality cap binding in both models and a NaN
   that reaches a bound staying NaN; the values outside cover; the block; an in-force extract

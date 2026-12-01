@@ -552,6 +552,24 @@ def inc_age_first():
     return int(keys.min())
 
 
+def inc_rate_max():
+    """The largest annual incidence *incidence_table.csv* gives, over every band and both
+    sexes, the table checked first (:func:`inc_age_first`).
+
+    Each band's rate as ``Projection.inc_rate_base`` computes it, ``(juryoritsu / 100,000)
+    x 365 / alos x f_sex``, in its order, so that no point's unloaded incidence passes it:
+    the 90+ band's male rate, 0.6452 a year as shipped.
+    ``Projection.proj_len`` reads it to refuse a loading under which a month's incidence
+    on a limb could pass 1, where a day ledger would outrun its limit.
+    """
+    inc_age_first()
+    tbl = incidence_table()
+    factor = tbl[["inc_factor_m", "inc_factor_f"]].astype(float).max(axis=1)
+    rate = (tbl["juryoritsu_per_100k"].astype(float) / 100000.0 * 365.0
+            / tbl["alos_days"].astype(float) * factor)
+    return float(rate.max())
+
+
 def los_age_first():
     """The lowest band edge *los_table.csv* holds, the table checked first.
 

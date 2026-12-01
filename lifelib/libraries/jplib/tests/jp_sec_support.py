@@ -1561,8 +1561,8 @@ def _medical_cohort_share(s, d):
 def _medical_adv_exhausted(s, d):
     """Whether ``Medical_JP_S``'s 先進医療 rider is exhausted entering month ``d``, 1 or 0:
     its reimbursements at or past ``adv_cap``, on a point with the rider.  S's
-    expected-value ledger approaches the cap and never reaches it, so on S's rows this is
-    0; an extract sets it."""
+    expected-value ledger reaches the cap only where a month's frequency is 1, ``adv_freq``
+    12, so on S's rows at the shipped frequency this is 0; an extract may set it."""
     return 1 if s.adv_rider() and s.adv_paid(d) >= s.adv_cap else 0
 
 
@@ -1784,17 +1784,19 @@ SEC_SPECS: dict[str, SecSpec] = {
     # future row is the waiver point issued 13 months after the valuation date, more than a
     # year on and off a valuation anniversary.
     #
-    # At the shipped References no ledger binds, so four rows are read from S under
-    # References of their own (derived_refs), so that C2 freezes each path (UKLIB-SEC-PLAN.md
-    # §6.2, *Record — M3*): the 65歳払済 point at 60 under share_3dis = 1, where no day
-    # consumes a ledger and every benefit day is outside the count, d_pay = 0; the anchor
-    # cell at 240 under adv_cap = 151,000, its 先進医療 room binding from month 201; the
-    # 入院一時金 point at 200 under lump_max_count = 2, its count used up at month 189 and
-    # flagged; and the same point at 600 under sel_lapse_lambda = 3, its 疾病 limb's room
-    # binding from month 590.  The aggregate limit is a column, which derived_refs cannot
-    # set, so the 災害 limb's binding and both limbs' are T2's, on variants of S's table, and
-    # no committed row freezes them.  T2's splice grid is built from this spec in a
-    # temporary table, not committed.
+    # At the shipped References no ledger binds on those rows, so five more are read from S
+    # under References of their own (derived_refs), each at a month where its path binds,
+    # so that C2, which projects the committed rows at the shipped References, freezes it
+    # (UKLIB-SEC-PLAN.md §6.2, *Record — M3*): the 入院一時金 point at 590 under s_dis = 0,
+    # s_acc = 1 and sel_lapse_lambda = 3, its 災害 room binding in every month in force, its
+    # 疾病 ledger 0; the anchor cell at 133 under adv_freq = 12, its 先進医療 ledger
+    # ¥19,950,000, its room binding in every month in force; the 入院一時金 point at 200
+    # under lump_max_count = 2, its count used up at month 189 and flagged; the same point
+    # at 600 under sel_lapse_lambda = 3, its 疾病 room binding in every month in force; and
+    # at 450 under s_dis = s_acc = 0.5 and sel_lapse_lambda = 20, both rooms binding in
+    # every month in force, its count used up and flagged.  Each holds at the shipped
+    # References a state S reaches only under its own.  T2's splice grid is built from this
+    # spec in a temporary table, not committed.
     #
     # T1 holds on Medical at any count: S charges acquisition and the initial commission on
     # the count at t = 0, which on a point issued then is the count issued, as SEC charges
@@ -1813,9 +1815,11 @@ SEC_SPECS: dict[str, SecSpec] = {
         state=_MEDICAL_STATE,
         twin_state=_MEDICAL_STATE,
         exempt=frozenset({"result_pols"}),
-        derived_refs={(4, 60): {"share_3dis": 1.0}, (1, 240): {"adv_cap": 151000.0},
+        derived_refs={(3, 590): {"s_dis": 0.0, "s_acc": 1.0, "sel_lapse_lambda": 3.0},
+                      (1, 133): {"adv_freq": 12.0},
                       (3, 200): {"lump_max_count": 2.0},
-                      (3, 600): {"sel_lapse_lambda": 3.0}},
+                      (3, 600): {"sel_lapse_lambda": 3.0},
+                      (3, 450): {"s_dis": 0.5, "s_acc": 0.5, "sel_lapse_lambda": 20.0}},
         c4_also=_medical_c4_also,
     ),
 }

@@ -26,4 +26,6 @@ Cells Descriptions
 
 .. autofunction:: inc_age_first
 
+.. autofunction:: inc_rate_max
+
 .. autofunction:: los_age_first

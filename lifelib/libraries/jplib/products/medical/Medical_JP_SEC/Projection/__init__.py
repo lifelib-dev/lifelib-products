@@ -313,15 +313,18 @@ cohort's share are carried on every point in force, the loading on or off.
 leaves a complete renewal term and a 65歳払済 issue age below 65. :func:`proj_len` holds a
 point to the rest, through lower-case References: an issue age from ``issue_age_min``,
 20, to ``issue_age_max``, 80; a terminal age of the mortality table no later than
-``omega_age_max``, 118, from which the frames' lengths follow; and an aggregate limit that
-is ``limit_agg_short``, 1,000 days, or ``limit_agg_long``, 1,095, the contract's menu,
-which a test variant moves. ``Data`` holds the per-hospitalization limit and the daily
-amount to the contract's menus, as it holds each code to its set (``product-spec.md``).
-Each bound is an int that only a refusal reads, and is set as a whole number. The three
-References the projection computes with, ``prem_period_end_age``, ``teiki_expiry_age``
-and ``teiki_renewal_term``, are floats, refused by :func:`proj_len` where read when not a
-whole number of years, as a non-whole value would change the premium-paying period or the
-定期 cover without a word.
+``omega_age_max``, 118, and a 定期 expiry no later than ``omega_age_max + 1``, so that no
+frame on either chassis runs past that age, at most 1,188 months from an issue age of 20,
+the contract's longest cover, from which the compiled model's caches are sized; and an
+aggregate limit that is ``limit_agg_short``, 1,000 days, or ``limit_agg_long``, 1,095,
+the contract's menu, which a test variant moves, each of the two refused by name unless it
+is a whole number of days, 1 or more. ``Data`` holds the per-hospitalization limit and the
+daily amount to the contract's menus, as it holds each code to its set
+(``product-spec.md``). Each bound is an int that only a refusal reads, and is set as a
+whole number. The three References the projection computes with, ``prem_period_end_age``,
+``teiki_expiry_age`` and ``teiki_renewal_term``, are floats, refused by :func:`proj_len`
+where read when not a whole number of years, as a non-whole value would change the
+premium-paying period or the 定期 cover without a word.
 
 .. rubric:: Sign convention
 
@@ -702,14 +705,18 @@ def proj_len():
 
     * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
       above ``issue_age_max``, 80; a terminal age of the point's sex later than
-      ``omega_age_max``, 118, which would project a frame longer than the contract's; an
-      aggregate limit other than ``limit_agg_short``, 1,000 days, or ``limit_agg_long``,
-      1,095; on a 定期 point, ``teiki_expiry_age`` or ``teiki_renewal_term`` that is not a
-      whole number of years, the second above 0, and an issue age that leaves no complete
-      renewal term before ``teiki_expiry_age``, above 70 as shipped, as
-      :mod:`~.Medical_JP_S` refuses; and on a 65歳払済 point, ``prem_period_end_age`` that
-      is not a whole number of years, and an issue age at or above it, which pays no
-      premium, as :mod:`~.Medical_JP_S` refuses;
+      ``omega_age_max``, 118; ``limit_agg_short`` or ``limit_agg_long`` that is not a whole
+      number of days, 1 or more, and then an aggregate limit other than the two, 1,000 or
+      1,095 days; on a 定期 point, ``teiki_expiry_age`` or ``teiki_renewal_term`` that is
+      not a whole number of years, the second above 0, a ``teiki_expiry_age`` above
+      ``omega_age_max + 1``, 119, and an issue age that leaves no complete renewal term
+      before ``teiki_expiry_age``, above 70 as shipped, as :mod:`~.Medical_JP_S` refuses;
+      and on a 65歳払済 point, ``prem_period_end_age`` that is not a whole number of years,
+      and an issue age at or above it, which pays no premium, as :mod:`~.Medical_JP_S`
+      refuses.  So no frame on either chassis runs past age ``omega_age_max + 1``, the 終身
+      point's to its terminal age and the 定期 point's to its final expiry, from an issue
+      age of ``issue_age_min`` or more: at most 1,188 months from issue, the contract's
+      longest cover;
     * one whose cover ended at or before the valuation date, which an in-force extract
       should not carry;
     * a Reference outside its domain, on the points that read it: ``mort_be_factor``, a
@@ -717,15 +724,23 @@ def proj_len():
       each from 0 to 1, summing to 1 within ``limb_split_tol``; ``sel_lapse_lambda``, zero
       or more, and ``sel_lapse_ref``, from 0 to 1; ``surg_ih_per_hosp`` and
       ``surg_op_per_hosp``, zero or more; ``share_3dis`` on a 特則 point, from 0 to 1;
-      ``adv_freq``, ``adv_sev``, ``adv_topup_rate``, ``adv_topup_cap`` and ``adv_cap`` on a
-      先進医療 point, each zero or more, the point's ``adv_paid_init`` no more than
-      ``adv_cap``; ``lump_amount`` and ``lump_max_count`` on a 入院一時金 point, each zero
-      or more, its ``lump_count_init`` no more than ``lump_max_count``;
-      ``waiver_inc_mult`` on a waiver point, from 0 to 12, so that the monthly incidence
-      ``mult q / 12`` is a probability; and ``cv_mult_short_pay`` on a 65歳払済 point, zero
-      or more.  Each refuses NaN and infinity with its range: ``adv_topup_cap``,
-      ``adv_cap`` and ``lump_max_count`` bound a ``min`` second, where a NaN would be lost
-      without a word, ``min(x, nan)`` being ``x``, and an infinity would bound nothing.
+      ``adv_freq`` on a 先進医療 point, from 0 to 12, so that a month's frequency is at most
+      1 and the reimbursements it pays never pass the room left; ``adv_sev``,
+      ``adv_topup_rate``, ``adv_topup_cap`` and ``adv_cap`` there, each zero or more, the
+      point's ``adv_paid_init`` no more than ``adv_cap``; ``lump_amount`` and
+      ``lump_max_count`` on a 入院一時金 point, each zero or more, its ``lump_count_init`` no
+      more than ``lump_max_count``; ``waiver_inc_mult`` on a waiver point, from 0 to 12,
+      so that the monthly incidence ``mult q / 12`` is a probability; and
+      ``cv_mult_short_pay`` on a 65歳払済 point, zero or more.  Each refuses NaN and
+      infinity with its range: ``adv_topup_cap``, ``adv_cap`` and ``lump_max_count`` bound
+      a ``min`` second, where a NaN would be lost without a word, ``min(x, nan)`` being
+      ``x``, and an infinity would bound nothing;
+    * a loading under which a month's incidence on a limb could pass 1, where a day ledger
+      would outrun its limit: the table's largest rate, ``Data.inc_rate_max``, loaded at a
+      lapse ratio of 1, ``1 + sel_lapse_lambda (1 - sel_lapse_ref)``, a twelfth of it a
+      month, times the larger of ``s_dis`` and ``s_acc``, must be 1 or less.  A ledger
+      steps by ``i s min(d_pay, room)``, which stays within its room while ``i s`` is 1 or
+      less; ``sel_lapse_lambda`` above about 24 passes it at the shipped tables.
 
     Every report reads this cell first, so no point outside them is projected.  A point
     without a module reads none of its References, and projects whatever they are.
@@ -740,6 +755,12 @@ def proj_len():
         raise ValueError(
             f"point_id {pid}: mort_table.csv's terminal age for sex {sex()}, "
             f"{omega_age()}, is above omega_age_max, {int(omega_age_max)}")  # noqa: F821
+    if not (limit_agg_short >= 1.0 and limit_agg_short % 1.0 == 0.0):  # noqa: F821
+        raise ValueError(f"point_id {pid}: limit_agg_short must be a whole number of days, "
+                         f"1 or more, not {float(limit_agg_short)}")  # noqa: F821
+    if not (limit_agg_long >= 1.0 and limit_agg_long % 1.0 == 0.0):  # noqa: F821
+        raise ValueError(f"point_id {pid}: limit_agg_long must be a whole number of days, "
+                         f"1 or more, not {float(limit_agg_long)}")  # noqa: F821
     la = limit_agg()
     if not (la == limit_agg_short or la == limit_agg_long):          # noqa: F821
         raise ValueError(
@@ -751,6 +772,11 @@ def proj_len():
             raise ValueError(
                 f"point_id {pid}: teiki_expiry_age must be a whole number of years, 0 or "
                 f"more, not {float(teiki_expiry_age)}")              # noqa: F821
+        if teiki_expiry_age > omega_age_max + 1:                     # noqa: F821
+            raise ValueError(
+                f"point_id {pid}: teiki_expiry_age, {float(teiki_expiry_age)}, is above "
+                f"omega_age_max + 1, {int(omega_age_max) + 1}: a teiki frame would "
+                f"outrun the contract's longest cover")              # noqa: F821
         if not (teiki_renewal_term >= 1.0                            # noqa: F821
                 and teiki_renewal_term % 1.0 == 0.0):                # noqa: F821
             raise ValueError(
@@ -808,9 +834,9 @@ def proj_len():
             raise ValueError(f"point_id {pid}: share_3dis must be a number from 0 to "
                              f"1, not {float(share_3dis)}")          # noqa: F821
     if adv_rider():
-        if not (adv_freq >= 0.0 and adv_freq - adv_freq == 0.0):     # noqa: F821
-            raise ValueError(f"point_id {pid}: adv_freq must be a finite number, 0 "
-                             f"or more, not {float(adv_freq)}")      # noqa: F821
+        if not (adv_freq >= 0.0 and adv_freq <= 12.0):               # noqa: F821
+            raise ValueError(f"point_id {pid}: adv_freq must be a number from 0 to 12, "
+                             f"not {float(adv_freq)}")               # noqa: F821
         if not (adv_sev >= 0.0 and adv_sev - adv_sev == 0.0):        # noqa: F821
             raise ValueError(f"point_id {pid}: adv_sev must be a finite number, 0 "
                              f"or more, not {float(adv_sev)}")       # noqa: F821
@@ -846,6 +872,15 @@ def proj_len():
         raise ValueError(
             f"point_id {pid}: s_dis and s_acc must sum to 1, within {limb_split_tol!r}; "
             f"they sum to {float(s_dis + s_acc)!r}")                 # noqa: F821
+    peak = (data.inc_rate_max()                                      # noqa: F821
+            * (1.0 + sel_lapse_lambda * (1.0 - sel_lapse_ref)) / 12.0  # noqa: F821
+            * max(s_dis, s_acc))                                     # noqa: F821
+    if peak > 1.0:
+        raise ValueError(
+            f"point_id {pid}: sel_lapse_lambda, {float(sel_lapse_lambda)}, loads the "
+            f"incidence table's largest rate, at a lapse ratio of 1, to {peak!r} "
+            f"hospitalizations a month on the larger limb, past 1, where a day ledger "
+            f"would outrun its limit")                               # noqa: F821
     if adv_rider() and adv_paid_init() > adv_cap:                    # noqa: F821
         raise ValueError(
             f"point_id {pid}: adv_paid_init, {adv_paid_init()}, is above adv_cap, "
@@ -1037,9 +1072,10 @@ def sel_lapse_factor(t):
     where it returns 1 in every month.  Healthy lives lapse first, so the persisting block
     is progressively impaired on the *morbidity* basis.  The ``max`` is written value
     first, ``max(w_cum - w_ref, 0.0)``, so that a NaN stays NaN, where
-    :mod:`~.Medical_JP_S`'s ``max(0.0, ...)`` would read it as 0; the value is a float, and
-    ``w_cum - w_ref`` is never ``-0.0`` from the shares ``Data`` and :func:`proj_len`
-    accept, so the order changes no number.
+    :mod:`~.Medical_JP_S`'s ``max(0.0, ...)`` would read it as 0.  The order changes no
+    value: where the two differ, it is in the sign of a zero, ``-0.0`` from a lapsed share
+    written ``-0.0`` against a reference of 0, equal in value, and the loading of either is
+    1.
     """
     return 1.0 + sel_lapse_lambda * max(                             # noqa: F821
         lapse_cum(t) - sel_lapse_ref, 0.0)                           # noqa: F821
@@ -1341,8 +1377,9 @@ def agg_days_dis(t):
     ``A_dis(t+1) = A_dis(t) + i(t) s_dis d_pay_dis(t)``, unweighted by ``pols_if``, from
     :func:`agg_days_dis_init` at :func:`t_entry`, 0 on a point issued at or after the
     valuation date.  Weighting it by the in-force probability would measure the block's
-    consumption rather than the policyholder's and defer the limit forever.  It approaches
-    ``LA`` geometrically once the room binds, ``i(t) s_dis < 1`` in every month.  0 before
+    consumption rather than the policyholder's and defer the limit forever.  Once the room
+    binds it approaches ``LA`` geometrically, and reaches it only in a month where
+    ``i(t) s_dis`` is 1, the most :func:`proj_len` allows; it never passes it.  0 before
     :func:`t_entry`.
     """
     if t < t_entry():
@@ -1372,11 +1409,13 @@ def agg_days_acc(t):
 def term_rate(t):
     """term(t): the benefit-driven termination indicator, 0 or 1.
 
-    Cover ceases when **both** the 疾病 and 災害 aggregate limits are exhausted [S9].  On
-    an expected-value projection a ledger approaches ``LA`` and never reaches it, so the
-    indicator is reached only from an opening state that holds both limbs at ``LA``: then
-    month 0 is :mod:`~.Medical_JP_S`'s last month of cover, and the policies leave at its
-    close.  0 outside cover.
+    Cover ceases when **both** the 疾病 and 災害 aggregate limits are exhausted [S9]; one
+    limb at its limit ends nothing.  An expected-value ledger reaches ``LA`` only in a
+    month whose incidence times its limb's share is exactly 1, the most :func:`proj_len`
+    allows, and otherwise approaches it and never reaches it; so the indicator is reached
+    from an opening state that holds both limbs at ``LA``, or where both reach it at that
+    bound.  The month it is 1 is :mod:`~.Medical_JP_S`'s last month of cover, and the
+    policies leave at its close: from such an opening state, month 0.  0 outside cover.
     """
     if not is_active(t):
         return 0.0
@@ -1416,8 +1455,11 @@ def adv_exhausted_init():
     M3*): read off :func:`adv_paid_init` alone, an exhausted rider would reopen under a
     cap raised at the valuation date, where :mod:`~.Medical_JP_S`'s ``max(0, cap - V)``
     reads room again.  ``bool`` of the column, which ``Data`` holds to 0 or 1, and to 0
-    without the rider and on a point not yet in force.  An expected-value ledger
-    approaches the cap and never reaches it, so only an extract sets it.
+    without the rider and on a point not yet in force.  An expected-value ledger reaches
+    the cap only where a month's frequency is 1, ``adv_freq`` at the 12 a year
+    :func:`proj_len` allows, its reimbursement then the whole room; below that it
+    approaches the cap and never reaches it.  So :mod:`~.Medical_JP_S`'s state sets the
+    flag at that frequency alone, and an extract may set it at any.
     """
     return bool(model_point()["adv_exhausted_init"])
 
@@ -1898,9 +1940,10 @@ def check_agg_days_resid(t):
 
     Two terms per limb: the recursion restated — each ledger advances by exactly the
     month's ledger-consuming paid days, **unweighted by** ``pols_if`` — and
-    ``max(0, A(t+1) - LA)``, the overflow above the aggregate limit.
-    :mod:`~.Medical_JP_S`'s residual, per surviving policy; 0 outside cover, where no
-    ledger moves and no incidence is read.
+    ``max(A(t+1) - LA, 0)``, the overflow above the aggregate limit.
+    :mod:`~.Medical_JP_S`'s residual, per surviving policy, each ``max`` written value
+    first, so that a NaN reaches the residual and fails the check; 0 outside cover, where
+    no ledger moves and no incidence is read.
     """
     if not is_active(t):
         return 0.0
@@ -1910,8 +1953,8 @@ def check_agg_days_resid(t):
     acc = (agg_days_acc(t + 1) - agg_days_acc(t)
            - inc_rate_mth(t) * s_acc * d_pay_acc(t))                 # noqa: F821
     return (dis + acc
-            + max(0.0, agg_days_dis(t + 1) - la)
-            + max(0.0, agg_days_acc(t + 1) - la))
+            + max(agg_days_dis(t + 1) - la, 0.0)
+            + max(agg_days_acc(t + 1) - la, 0.0))
 
 
 def check_agg_days():
@@ -1926,17 +1969,19 @@ def check_agg_days():
 def check_day_limits_resid(t):
     """The day-limit ordering residual in month t; zero everywhere.
 
-    Three non-negative violations summed: ``max(0, d_pay_capped(t) - L1)``,
-    ``max(0, d_pay(t) - d_ben(t))``, and ``max(0, d_pay_dis(t) - room_dis(t))`` with the
-    same on the 災害 limb.  :mod:`~.Medical_JP_S`'s residual; 0 outside cover, where no
-    stay is read.
+    Three non-negative violations summed: ``max(d_pay_capped(t) - L1, 0)``,
+    ``max(d_pay(t) - d_ben(t), 0)``, and ``max(d_pay_dis(t) - room_dis(t), 0)`` with the
+    same on the 災害 limb.  :mod:`~.Medical_JP_S`'s residual, each ``max`` written value
+    first, so that a NaN in the days reaches the residual and fails the check, where
+    :mod:`~.Medical_JP_S`'s ``max(0.0, ...)`` reads it as no violation; 0 outside cover,
+    where no stay is read.
     """
     if not is_active(t):
         return 0.0
-    return (max(0.0, d_pay_capped(t) - limit_per_hosp())
-            + max(0.0, d_pay(t) - d_ben(t))
-            + max(0.0, d_pay_dis(t) - room_dis(t))
-            + max(0.0, d_pay_acc(t) - room_acc(t)))
+    return (max(d_pay_capped(t) - limit_per_hosp(), 0.0)
+            + max(d_pay(t) - d_ben(t), 0.0)
+            + max(d_pay_dis(t) - room_dis(t), 0.0)
+            + max(d_pay_acc(t) - room_acc(t), 0.0))
 
 
 def check_day_limits():
@@ -1949,11 +1994,11 @@ def check_day_limits():
 def check_adv_ledger_resid(t):
     """The 先進医療 ledger residual in month t; zero everywhere.
 
-    ``V(t+1) - V(t) - f_adv pay(t)`` plus ``max(0, V(t+1) - LV)``, the overflow above the
-    lifetime cap.  :mod:`~.Medical_JP_S`'s residual.
+    ``V(t+1) - V(t) - f_adv pay(t)`` plus ``max(V(t+1) - LV, 0)``, the overflow above the
+    lifetime cap.  :mod:`~.Medical_JP_S`'s residual, the ``max`` written value first.
     """
     return (adv_paid(t + 1) - adv_paid(t) - adv_freq_mth() * adv_pay_pp(t)
-            + max(0.0, adv_paid(t + 1) - adv_cap))                   # noqa: F821
+            + max(adv_paid(t + 1) - adv_cap, 0.0))                   # noqa: F821
 
 
 def check_adv_ledger():
@@ -1967,10 +2012,10 @@ def check_lump_ledger_resid(t):
     """The 入院一時金 count-ledger residual in month t; zero everywhere.
 
     ``count(t+1) - count(t) - claims_pp(t)`` plus the overflow above the 通算 count
-    limit.  :mod:`~.Medical_JP_S`'s residual.
+    limit.  :mod:`~.Medical_JP_S`'s residual, the ``max`` written value first.
     """
     return (lump_count(t + 1) - lump_count(t) - lump_claims_pp(t)
-            + max(0.0, lump_count(t + 1) - lump_max_count))          # noqa: F821
+            + max(lump_count(t + 1) - lump_max_count, 0.0))          # noqa: F821
 
 
 def check_lump_ledger():
@@ -1982,12 +2027,12 @@ def check_lump_ledger():
 def check_waiver_roll_fwd_resid(t):
     """The 保険料払込免除 state residual in month t; zero everywhere.
 
-    ``u(t+1) - u(t) - (1 - u(t)) inc(t)`` plus ``max(0, u(t+1) - 1)``.
-    :mod:`~.Medical_JP_S`'s residual.
+    ``u(t+1) - u(t) - (1 - u(t)) inc(t)`` plus ``max(u(t+1) - 1, 0)``.
+    :mod:`~.Medical_JP_S`'s residual, the ``max`` written value first.
     """
     u = waived(t)
     return (waived(t + 1) - u - (1.0 - u) * waiver_inc_mth(t)
-            + max(0.0, waived(t + 1) - 1.0))
+            + max(waived(t + 1) - 1.0, 0.0))
 
 
 def check_waiver_roll_fwd():

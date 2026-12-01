@@ -49,11 +49,14 @@ the rest of the plan's tests (its §5) and the product's own facts:
   each assumption table, malformed or holding a value that is not a number in its range,
   is refused before a value of it is read, naming its lines, and a read below a table is
   refused naming the point; the future horizon is a Reference that bounds future business;
-  a point past its cover, one the contract does not issue, a ledger past its rider's cap
-  and a Reference outside its domain are refused by the frame, each value just past a
-  bound, the three References the projection computes with refused when not whole; the
-  edges of the interface and of each bound are accepted; and so is every state
-  ``Medical_JP_S`` reaches, on each set of inputs on which those states differ.
+  a point past its cover, one the contract does not issue, a frame that would outrun the
+  contract's longest cover, a ledger past its rider's cap, flagged or not, a Reference
+  outside its domain and a loading that would take a day ledger past its limit are refused
+  by the frame, each value one float past a bound, the menu's and the projection's
+  References refused when not whole; the edges of the interface and of each bound are
+  accepted, one limb at its limit and the other one float short among them; and so is
+  every state ``Medical_JP_S`` reaches, on each set of inputs on which those states
+  differ.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``Medical_JP_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the committed rows
@@ -66,9 +69,10 @@ the rest of the plan's tests (its §5) and the product's own facts:
   waived share, the base waiver's among it; expense inflation on the valuation clock;
   acquisition and the initial commission on new business, renewal commission on the policy
   clock; the premium end, the surrender value and the waiver's close on the policy clock;
-  the 定期 cover ending at its final renewal; the mortality cap at the terminal age and a
-  NaN that reaches a bound; the values outside cover; the block; an in-force extract; the
-  runner; the docstrings; the shared input tables; and what the default grid reaches.
+  the 定期 cover ending at its final renewal; the mortality cap at the terminal age, a NaN
+  that reaches a bound, and each check failing a residual that is NaN; the values outside
+  cover; the block; an in-force extract; the runner; the docstrings; the shared input
+  tables; and what the default grid reaches.
 * C4's also: the spec's ``c4_also``, which C4 passes from the C step on, asks the count at
   every timing and the claims at every kind in every month, which the full sweep leaves
   partly unasked (UKLIB-SEC-PLAN.md, M15).
@@ -911,8 +915,9 @@ def _excess(x, t):
 # not, the top-up below its cap, the 入院一時金 count's room binding and not, the waiver's
 # incidence and its close at the premium end, the surrender value, the mortality cap
 # binding, a 定期 maturity and a 終身 frame's end with no policy left.  The adv_exhausted
-# flag is never 1 on S's rows, an expected ledger never reaching the cap, and the
-# termination is never reached from S's state; both are held by the K14 tests.
+# flag is never 1 on the splice's rows, the ledger reaching the cap only at a monthly
+# frequency of 1, and the termination is never reached from their state; both are held by
+# the K14 tests.
 AT_VALUATION = {
     "a lapse ratio carried": lambda x: x.lapse_cum_init() > 0.0,
     "the cohort's share below 1": lambda x: x.cohort_frac_init() < 1.0,
@@ -1501,21 +1506,22 @@ def test_result_pols_is_s_report_with_the_new_business_beside_it(sec_model, s_mo
 # not be one, so that a flow which read the count as whole policies would not follow it.
 COUNT_FACTOR = 2.5
 
-# What T4 sets on the committed table: the splice's switches, but the 入院一時金 count limit
-# at 40, just above the 39.70 payments the row read at month 600 under a loading of 3 opens
-# with, whose room then binds within months; the splice's 2 is below that count, which
-# proj_len() refuses.  The row read under a count limit of 2, its count used up and flagged,
-# stays closed under 40.
-COUNT_REFS = {**SWITCHED_ON, "lump_max_count": 40.0}
+# What T4 sets on the committed table: the splice's two switches, the loading and the age
+# offset, and no cap.  The committed rows read under References of their own hold each room
+# binding at the shipped caps, the 先進医療 room, each limb's and both, and two counts used
+# up and flagged; a cap lowered to the splice's would refuse their ledgers, as proj_len()
+# refuses a ledger past its cap.
+COUNT_REFS = {ref: value for ref, value in SWITCHED_ON.items()
+              if ref in ("sel_lapse_lambda", "age_basis_offset")}
 
 # The rows T4 scales by default, as (row_kind, S point, source_mth), between them nonzero
 # in every counted cell: the 定期 twin, issued at the valuation date and maturing; the F80
 # twin, the floor and the 先進医療 rider; the waiver point in force, a share waived and the
 # 入院一時金 count under way; the 定期 point in its last month; the anchor cell at its
-# mortality cap; and the waiver point issued 13 months on.  The 入院一時金 point's two rows
-# read under References of their own, its count used up and flagged at 200 and binding
-# under 40 at 600, and the terminated row join them (:func:`_scaled_tables`); every other
-# row is scaled on the full grid.
+# mortality cap; and the waiver point issued 13 months on.  The 入院一時金 point's three
+# rows read under References of their own, its count used up and flagged at 200, its 疾病
+# room binding at 600 and both rooms at 450, and the terminated row join them
+# (:func:`_scaled_tables`); every other row is scaled on the full grid.
 COUNT_CORE = (("twin", 6, 0), ("twin", 8, 0), ("derived", 7, 60), ("derived", 6, 479),
               ("derived", 1, 912), ("future", 7, -13))
 
@@ -1524,12 +1530,13 @@ def _scaled_tables():
     """The table T4 scales: the committed one, with one row more, the 定期 point in its last
     month with both its ledgers at their limit, whose survivors of month 0 then terminate
     rather than mature, since no S run reaches the termination (K14); and the labels of the
-    core, the rows of :data:`COUNT_CORE`, the 入院一時金 point's rows at 200 and 600, read
-    under References of their own, and the terminated row.  Returns ``(table, core)``."""
+    core, the rows of :data:`COUNT_CORE`, the 入院一時金 point's rows at 200, 600 and 450,
+    read under References of their own, and the terminated row.  Returns ``(table,
+    core)``."""
     table = _committed()
     top = table.index.max() + 1
     core = {*_rows_of(table, COUNT_CORE, "core"), _under(table, 3, 200),
-            _under(table, 3, 600), top}
+            _under(table, 3, 600), _under(table, 3, 450), top}
     ended = table.loc[[_label(table, "derived", 6, 479)]].assign(
         agg_days_dis_init=1095.0, agg_days_acc_init=1095.0)
     return pd.concat([table, ended.set_axis(pd.Index([top], name="point_id"))]), core
@@ -1548,27 +1555,27 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path, g
 
     The committed table, and a copy with every count multiplied by :data:`COUNT_FACTOR`, are
     each read with :data:`COUNT_REFS` set before either computes anything: the switches that
-    ship off and the caps lowered, at the splice's values but the 入院一時金 count limit, so that
-    every flow is nonzero on some point, the loading reads the lapse ratio, and the riders'
-    rooms bind.  On every point ``result_cf`` and the counts of ``result_pols`` and
-    ``result_days`` are 2.5 times the committed table's, element by element, to 1e-12
-    relative: a scaled count is a computed float, which may come back from the CSV within
-    two ulps (``jp_sec_support``'s module docstring).  The per-policy columns,
-    :data:`PER_POLICY`, are the committed table's exactly: the rates, the waived share, the
-    benefit days and every ledger.  So is every other cell of :data:`COUNTED`, at every
-    argument the sweep of the committed table's point cached, :data:`CANCELLING`'s
-    ``net_cf`` to 1e-12 of its largest magnitude on the point, where it crosses 0: the count
-    at each timing and the claims of each kind, which no report shows, among them, and the
-    residuals, a rounding about 0 on that many policies, to the residuals' floor of 1e-9.
-    And every cell outside :data:`COUNTED` (the ledgers, the lapse ratio, the cohort's
-    share, the loading and every rate, both clocks, the flags) agrees bit for bit at every
-    argument that sweep cached.  So a flow that dropped the count, or read it as whole
-    policies, which a table of counts of 1 hides from every comparison with S and a count
-    doubled hides here, fails, and so does a lapse ratio taken as the lapses over the
-    point's count, S's form, which a count of 2.5 would move.  Each counted cell but the
-    residuals is nonzero on some point of the core: so the table holds one row more, whose
-    policies terminate (:func:`_scaled_tables`).  The default run scales the core's rows
-    and ``JPLIB_SEC_FULL=1`` every other (:data:`GRIDS`).
+    ship off, at the splice's values, so that every flow is nonzero on some point and the
+    loading reads the lapse ratio, and the shipped caps, at which the rows read under
+    References of their own hold each room binding and two counts used up.  On every point
+    ``result_cf`` and the counts of ``result_pols`` and ``result_days`` are 2.5 times the
+    committed table's, element by element, to 1e-12 relative: a scaled count is a computed
+    float, which may come back from the CSV within two ulps (``jp_sec_support``'s module
+    docstring).  The per-policy columns, :data:`PER_POLICY`, are the committed table's
+    exactly: the rates, the waived share, the benefit days and every ledger.  So is every
+    other cell of :data:`COUNTED`, at every argument the sweep of the committed table's
+    point cached, :data:`CANCELLING`'s ``net_cf`` to 1e-12 of its largest magnitude on the
+    point, where it crosses 0: the count at each timing and the claims of each kind, which
+    no report shows, among them, and the residuals, a rounding about 0 on that many
+    policies, to the residuals' floor of 1e-9.  And every cell outside :data:`COUNTED` (the
+    ledgers, the lapse ratio, the cohort's share, the loading and every rate, both clocks,
+    the flags) agrees bit for bit at every argument that sweep cached.  So a flow that
+    dropped the count, or read it as whole policies, which a table of counts of 1 hides from
+    every comparison with S and a count doubled hides here, fails, and so does a lapse ratio
+    taken as the lapses over the point's count, S's form, which a count of 2.5 would move.
+    Each counted cell but the residuals is nonzero on some point of the core: so the table
+    holds one row more, whose policies terminate (:func:`_scaled_tables`).  The default run
+    scales the core's rows and ``JPLIB_SEC_FULL=1`` every other (:data:`GRIDS`).
     """
     table, core = _scaled_tables()
     rows = [label for label in table.index if (label in core) == (grid == "core")]
@@ -1691,13 +1698,24 @@ def test_the_checks_close_on_a_million_policies(tmp_path, grid):
 # the 65歳払済 point at 240, on the 1,000-day limit; 14, the 定期 point in its last month,
 # 479, without the 先進医療 rider; 15, the point issued at 20, at 180; 16, the anchor cell
 # at 912; 17, the waiver point issued 13 months on; then the rows read under References of
-# their own: 18, the 65歳払済 point at 60 under share_3dis = 1; 19, the anchor cell at 240
-# under adv_cap = 151,000; 20, the 入院一時金 point at 200 under lump_max_count = 2, its
-# count used up; 21, the same at 600 under sel_lapse_lambda = 3.  A {file} in a message is
-# the table's filename: every case is read by one model, from a file of its own (the
-# malformed fixture).
+# their own: 18, the 入院一時金 point at 590, its 災害 room binding; 19, the anchor cell at
+# 133, its 先進医療 room binding; 20, the 入院一時金 point at 200, its count used up and
+# flagged; 21, the same at 600, its 疾病 room binding; 22, the same at 450, both rooms
+# binding, its count used up and flagged.  A {file} in a message is the table's filename:
+# every case is read by one model, from a file of its own (the malformed fixture).  Each
+# range is held one float past its edge, ``math.nextafter``, but where pandas' default
+# parser cannot read that float back: a ledger one float past the 1,000-day limit,
+# 1000.0000000000001, reads as 1,000, so that case is two floats past, the first it reads.
 
-ALL_POINTS = list(range(1, 22))
+ALL_POINTS = list(range(1, 23))
+
+# The float next below 0 and next above 1, the first values outside a share's range or a
+# domain from 0, and the first past the 1,095-day limit and past 2**53 (the parser reads
+# each back exactly).
+_BELOW = math.nextafter(0.0, -1.0)
+_ABOVE = math.nextafter(1.0, 2.0)
+_PAST_LONG = math.nextafter(1095.0, 2000.0)
+_PAST_SHORT = math.nextafter(math.nextafter(1000.0, 2000.0), 2000.0)
 
 
 def _drop(column):
@@ -1724,7 +1742,7 @@ def _rider(column, rider, points):
 
 
 MALFORMED = [
-    ("a negative count", _set("policy_count", [10], -0.1),
+    ("a negative count", _set("policy_count", [10], _BELOW),
      "{file}: policy_count must be a number, zero or more; it is not at point_id [10]"),
     ("a blank count", _set("policy_count", [11], float("nan")),
      "{file}: policy_count must be a number, zero or more; it is not at point_id [11]"),
@@ -1809,41 +1827,47 @@ MALFORMED = [
      _state("premium", "a number above 0", [1])),
     ("a text premium", _set("premium", [2], "1700 yen"),
      _state("premium", "a number above 0", [2])),
-    ("a negative surgery multiple", _set("surg_mult_ih", [1], -20),
+    ("a negative surgery multiple", _set("surg_mult_ih", [1], _BELOW),
      _state("surg_mult_ih", "a number, zero or more", [1])),
     ("a text surgery multiple", _set("surg_mult_op", [6], "none"),
      _state("surg_mult_op", "a number, zero or more", [6])),
-    ("a negative lapse ratio", _set("lapse_cum_init", [10], -0.1),
+    ("a negative lapse ratio", _set("lapse_cum_init", [10], _BELOW),
      _state("lapse_cum_init", "a number from 0 to 1", [10])),
-    ("a lapse ratio past 1", _set("lapse_cum_init", [11], 1.01),
+    ("a lapse ratio past 1", _set("lapse_cum_init", [11], _ABOVE),
      _state("lapse_cum_init", "a number from 0 to 1", [11])),
     ("a text lapse ratio", _set("lapse_cum_init", [12], "x"),
      _state("lapse_cum_init", "a number from 0 to 1", [12])),
-    ("a negative cohort's share", _set("cohort_frac_init", [10], -0.1),
+    ("a negative cohort's share", _set("cohort_frac_init", [10], _BELOW),
      _state("cohort_frac_init", "a number from 0 to 1", [10])),
-    ("a cohort's share past 1", _set("cohort_frac_init", [13], 1.01),
+    ("a cohort's share past 1", _set("cohort_frac_init", [13], _ABOVE),
      _state("cohort_frac_init", "a number from 0 to 1", [13])),
     ("a blank cohort's share", _set("cohort_frac_init", [14], float("nan")),
      _state("cohort_frac_init", "a number from 0 to 1", [14])),
-    ("a negative waived share", _set("waived_init", [12], -0.1),
+    ("a negative waived share", _set("waived_init", [12], _BELOW),
      _state("waived_init", "a number from 0 to 1", [12])),
-    ("a waived share past 1", _set("waived_init", [12], 1.5),
+    ("a waived share past 1", _set("waived_init", [12], _ABOVE),
      _state("waived_init", "a number from 0 to 1", [12])),
-    ("a negative 疾病 ledger", _set("agg_days_dis_init", [10], -0.5),
+    ("a negative 疾病 ledger", _set("agg_days_dis_init", [10], _BELOW),
      _state("agg_days_dis_init", "a number from 0 to the point's limit_agg", [10])),
-    ("a 疾病 ledger past its limit", _set("agg_days_dis_init", [10], 1095.5),
+    ("a 疾病 ledger past its limit", _set("agg_days_dis_init", [10], _PAST_LONG),
      _state("agg_days_dis_init", "a number from 0 to the point's limit_agg", [10])),
-    ("a 災害 ledger past the 1,000-day limit", _set("agg_days_acc_init", [13], 1000.5),
+    ("a 災害 ledger past the 1,000-day limit", _set("agg_days_acc_init", [13], _PAST_SHORT),
      _state("agg_days_acc_init", "a number from 0 to the point's limit_agg", [13])),
+    ("a 災害 ledger past the 1,095-day limit", _set("agg_days_acc_init", [12], _PAST_LONG),
+     _state("agg_days_acc_init", "a number from 0 to the point's limit_agg", [12])),
+    ("a negative 災害 ledger", _set("agg_days_acc_init", [12], _BELOW),
+     _state("agg_days_acc_init", "a number from 0 to the point's limit_agg", [12])),
     ("a blank 災害 ledger", _set("agg_days_acc_init", [15], float("nan")),
      _state("agg_days_acc_init", "a number from 0 to the point's limit_agg", [15])),
-    ("a negative 先進医療 ledger", _set("adv_paid_init", [10], -1.0),
+    ("a negative 先進医療 ledger", _set("adv_paid_init", [10], _BELOW),
      _state("adv_paid_init", "a number, zero or more", [10])),
     ("an infinite 先進医療 ledger", _set("adv_paid_init", [11], float("inf")),
      _state("adv_paid_init", "a number, zero or more", [11])),
-    ("a negative 入院一時金 count", _set("lump_count_init", [11], -1.0),
+    ("a negative 入院一時金 count", _set("lump_count_init", [11], _BELOW),
      _state("lump_count_init", "a number, zero or more", [11])),
     ("an exhausted flag of 2", _set("adv_exhausted_init", [10], 2),
+     _state("adv_exhausted_init", "0 or 1", [10])),
+    ("an exhausted flag one float past 1", _set("adv_exhausted_init", [10], _ABOVE),
      _state("adv_exhausted_init", "0 or 1", [10])),
     ("a blank exhausted flag", _set("adv_exhausted_init", [10], float("nan")),
      _state("adv_exhausted_init", "0 or 1", [10])),
@@ -2036,6 +2060,18 @@ NOT_ISSUED = [
     ("the short limit moved to 999", None, None, {"limit_agg_short": 999}, 4,
      "point_id 4: the aggregate limit, 1000.0 days, is neither limit_agg_short nor "
      "limit_agg_long, 999 or 1095", 864),
+    # A menu Reference that is not a whole number of days, 1 or more, is refused by name
+    # before the menu is compared, as the computation References are, rather than raising
+    # another error while the menu's message is formatted.
+    ("the short limit at NaN", None, None, {"limit_agg_short": math.nan}, 4,
+     "point_id 4: limit_agg_short must be a whole number of days, 1 or more, not nan", 864),
+    ("the long limit at infinity", None, None, {"limit_agg_long": math.inf}, 1,
+     "point_id 1: limit_agg_long must be a whole number of days, 1 or more, not inf", 924),
+    ("the long limit at 1,094.5", None, None, {"limit_agg_long": 1094.5}, 1,
+     "point_id 1: limit_agg_long must be a whole number of days, 1 or more, not 1094.5",
+     924),
+    ("the short limit at 0", None, None, {"limit_agg_short": 0}, 4,
+     "point_id 4: limit_agg_short must be a whole number of days, 1 or more, not 0.0", 864),
     ("a teiki point issued at 71", _set("issue_age", [6], 71), None, {}, 6,
      "point_id 6: a teiki point issued at 71 leaves no complete renewal term of 10.0 years "
      "before teiki_expiry_age, 80.0", None),
@@ -2045,6 +2081,15 @@ NOT_ISSUED = [
     ("a teiki expiry of 80.5", None, None, {"teiki_expiry_age": 80.5}, 6,
      "point_id 6: teiki_expiry_age must be a whole number of years, 0 or more, not 80.5",
      480),
+    # No frame may outrun the contract's longest cover, which M10's caches are sized from:
+    # a 定期 frame ends at its final expiry, held to omega_age_max + 1, where a 終身 frame
+    # ends at its terminal age plus one, held to omega_age_max.
+    ("a teiki expiry past omega_age_max + 1", None, None, {"teiki_expiry_age": 120.0}, 6,
+     "point_id 6: teiki_expiry_age, 120.0, is above omega_age_max + 1, 119: a teiki frame "
+     "would outrun the contract's longest cover", 480),
+    ("a teiki expiry of 10**6", None, None, {"teiki_expiry_age": 1e6}, 6,
+     "point_id 6: teiki_expiry_age, 1000000.0, is above omega_age_max + 1, 119: a teiki "
+     "frame would outrun the contract's longest cover", 480),
     ("a teiki renewal term of 10.5", None, None, {"teiki_renewal_term": 10.5}, 6,
      "point_id 6: teiki_renewal_term must be a whole number of years, 1 or more, not 10.5",
      480),
@@ -2087,17 +2132,16 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(
     """``proj_len()`` refuses a point outside the contract's bounds, naming it (§6.6).
 
     ``Medical_JP_S`` projects any issue age its tables hold, an aggregate limit off the
-    contract's menu and a terminal age that runs past the contract's frames; it refuses a
-    定期 point that leaves no renewal term and a 65歳払済 point issued at 65 deep in a
-    formula, as ``ValueError`` naming nothing.  The contract does not write them, and the
+    contract's menu, and a terminal age or a 定期 expiry that runs past the contract's frames;
+    it refuses a 定期 point that leaves no renewal term and a 65歳払済 point issued at 65 deep in
+    a formula, as ``ValueError`` naming nothing.  The contract does not write them, and the
     compiled model's caches will be sized from the contract: a frame of at most 1,188 months
     and the horizon.  So the frame refuses such a point, naming it, as it refuses a point
     past its cover, and every report with it (:data:`NOT_ISSUED`): each value just past a
     bound, and each bound moved past a committed twin, whose frame at the shipped bound is
     its cover, on a model read afresh.  A bound off by one, or a refusal lost, lets a point
-    through.
-    The table reads either way.  Every Reference is set on a model just read, before its
-    projection computes anything (K7).
+    through.  The table reads either way.  Every Reference is set on a model just read,
+    before its projection computes anything (K7).
     """
     model = _read_edited(tmp_path, edit or (lambda t: t), edits)
     try:
@@ -2117,14 +2161,27 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(
 
 # A rider's ledger past its cap, refused by proj_len(), since each cap is a Reference that
 # Data cannot read, as (case, the References set, the point, the message, or None for one
-# that projects).  Point 10 is the anchor cell at 60, its 先進医療 ledger ¥300; point 11 the
-# 入院一時金 point at 120, its count 1.31092822.  At the cap exactly each projects.
+# that projects).  Point 10 is the anchor cell at 60, its 先進医療 ledger ¥300; point 11
+# the 入院一時金 point at 120, its count 1.3109282178217843; point 20 the same point at
+# 200, its count of 2 used up and flagged, which is refused past its cap as a clear one is:
+# a flag keeps the rider closed, and a ledger past its cap fails the ledger check in every
+# month.  Each cap is held one float below the ledger, and at the ledger exactly each point
+# projects, its room 0.
+_ADV, _LUMP = 300.0, 1.3109282178217843
 LEDGER_CAPS = [
-    ("a 先進医療 ledger past a cap lowered below it", {"adv_cap": 299.99}, 10,
-     "point_id 10: adv_paid_init, 300.0, is above adv_cap, 299.99"),
-    ("a 先進医療 ledger at a cap lowered to it", {"adv_cap": 300.0}, 10, None),
-    ("a 入院一時金 count past a limit lowered below it", {"lump_max_count": 1.3}, 11,
-     "point_id 11: lump_count_init, 1.3109282178217843, is above lump_max_count, 1.3"),
+    ("a 先進医療 ledger past a cap lowered below it",
+     {"adv_cap": math.nextafter(_ADV, 0.0)}, 10,
+     f"point_id 10: adv_paid_init, 300.0, is above adv_cap, {math.nextafter(_ADV, 0.0)}"),
+    ("a 先進医療 ledger at a cap lowered to it", {"adv_cap": _ADV}, 10, None),
+    ("a 入院一時金 count past a limit lowered below it",
+     {"lump_max_count": math.nextafter(_LUMP, 0.0)}, 11,
+     f"point_id 11: lump_count_init, {_LUMP}, is above lump_max_count, "
+     f"{math.nextafter(_LUMP, 0.0)}"),
+    ("a 入院一時金 count at a limit lowered to it", {"lump_max_count": _LUMP}, 11, None),
+    ("a flagged count past a limit lowered below it",
+     {"lump_max_count": math.nextafter(2.0, 0.0)}, 20,
+     f"point_id 20: lump_count_init, 2.0, is above lump_max_count, "
+     f"{math.nextafter(2.0, 0.0)}"),
 ]
 
 
@@ -2137,7 +2194,8 @@ def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(case, refs, point,
     ``lump_max_count``, both product-wide References, so ``Data`` cannot hold the ledger to
     its cap; past it ``Medical_JP_S``'s ledger check, which adds the overflow above the cap,
     would fail every month.  So the frame refuses it, naming the point, the ledger and the
-    cap, and at the cap exactly the point projects, its room 0 (:data:`LEDGER_CAPS`).
+    cap, one float past and on a rider flagged exhausted too, and at the cap exactly the
+    point projects, its room 0 and its ledger check closing (:data:`LEDGER_CAPS`).
     """
     model = mx.read_model(model_path(SEC), name=_name("caps"))
     try:
@@ -2146,7 +2204,10 @@ def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(case, refs, point,
         p = _point(model, point)
         if message is None:
             assert len(p.result_cf()) == p.proj_len()
-            assert p.adv_pay_pp(0) == 0.0 and p.check_adv_ledger()
+            if "adv_cap" in refs:
+                assert p.adv_pay_pp(0) == 0.0 and p.check_adv_ledger()
+            else:
+                assert p.lump_claims_pp(0) == 0.0 and p.check_lump_ledger()
         else:
             _refused(p.result_cf, message)
     finally:
@@ -2163,13 +2224,10 @@ def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(case, refs, point,
 # refused, and, where the domain has no upper edge, infinity.  A Reference written as an
 # int, which the compiled model will hold as a float, is refused in the same words.  "all"
 # reads every point; "to_65" the 65歳払済 points; a flag column the points that carry it.
-_BELOW = math.nextafter(0.0, -1.0)
-_ABOVE = math.nextafter(1.0, 2.0)
 DOMAINS = [
     *[(f"{ref} at {case}", {ref: value}, reads, outcome)
-      for ref, reads in (("mort_be_factor", "all"), ("sel_lapse_lambda", "all"),
-                         ("surg_ih_per_hosp", "all"), ("surg_op_per_hosp", "all"),
-                         ("adv_freq", "adv_rider"), ("adv_sev", "adv_rider"),
+      for ref, reads in (("mort_be_factor", "all"), ("surg_ih_per_hosp", "all"),
+                         ("surg_op_per_hosp", "all"), ("adv_sev", "adv_rider"),
                          ("adv_topup_rate", "adv_rider"), ("adv_topup_cap", "adv_rider"),
                          ("lump_amount", "lump_rider"),
                          ("cv_mult_short_pay", "to_65"))
@@ -2177,6 +2235,13 @@ DOMAINS = [
           ("0", 0.0, "accepted"), ("a large value", 1e9, "accepted"),
           ("the float below 0", _BELOW, "refused"), ("the int -1", -1, "refused"),
           ("NaN", math.nan, "refused"), ("infinity", math.inf, "refused"))],
+    # The loading has an upper edge of its own, where the table's largest incidence,
+    # loaded, takes a day ledger past its limit; the loading test holds it.
+    *[(f"sel_lapse_lambda at {case}", {"sel_lapse_lambda": value}, "all", outcome)
+      for case, value, outcome in (
+          ("0", 0.0, "accepted"), ("the float below 0", _BELOW, "refused"),
+          ("the int -1", -1, "refused"), ("NaN", math.nan, "refused"),
+          ("infinity", math.inf, "refused"))],
     # The caps hold every committed ledger below them, so their lower edge is the largest
     # ledger they cap; the ledger tests hold that edge.
     *[(f"{ref} at {case}", {ref: value}, reads, outcome)
@@ -2193,12 +2258,15 @@ DOMAINS = [
           ("the float below 0", _BELOW, "refused"),
           ("the float above 1", _ABOVE, "refused"),
           ("the int 2", 2, "refused"), ("NaN", math.nan, "refused"))],
-    *[(f"waiver_inc_mult at {case}", {"waiver_inc_mult": value}, "waiver_3dis", outcome)
+    # A month's frequency or incidence of at most 1: the 先進医療 reimbursements then never
+    # pass the room left, and the waiver's incidence is a probability.
+    *[(f"{ref} at {case}", {ref: value}, reads, outcome)
+      for ref, reads in (("adv_freq", "adv_rider"), ("waiver_inc_mult", "waiver_3dis"))
       for case, value, outcome in (
           ("0", 0.0, "accepted"), ("12", 12.0, "accepted"),
           ("the float below 0", _BELOW, "refused"),
           ("the float above 12", math.nextafter(12.0, 13.0), "refused"),
-          ("NaN", math.nan, "refused"))],
+          ("NaN", math.nan, "refused"), ("infinity", math.inf, "refused"))],
     # The two limbs' shares, each from 0 to 1 and together 1, to limb_split_tol, 1e-12:
     # pinned from both sides, at half the tolerance and twice it.
     ("the limbs at 1 and 0", {"s_dis": 1.0, "s_acc": 0.0}, "all", "accepted"),
@@ -2225,10 +2293,11 @@ DOMAIN_CORE = frozenset({"mort_be_factor at 0", "adv_freq at 0", "lump_amount at
                          "waiver_inc_mult at 12", "the limbs half the tolerance apart"})
 
 # The refused cases the default run asks, by the value's case: each Reference at the float
-# next outside its range and at NaN, and the limbs twice the tolerance apart.  Its other
-# refused values, an int below its range and infinity, are asked on the full grid.
+# next outside its range, at NaN and at infinity, which the finiteness clause alone refuses
+# where the range has no upper edge, and the limbs twice the tolerance apart.  Its other
+# refused value, an int outside its range, is asked on the full grid.
 DOMAIN_REFUSED_CORE = ("the float below 0", "the float above 1", "the float above 12",
-                       "NaN", "the limbs twice the tolerance apart")
+                       "NaN", "infinity", "the limbs twice the tolerance apart")
 
 
 def _domain_params():
@@ -2237,9 +2306,9 @@ def _domain_params():
     other case on the full grid.
 
     Each case reads a model, and an accepted one projects a twin in both models, which
-    costs a second or more, so the default run asks each Reference at its range's edge and
-    at NaN, and compares an edge on each twin with S, and ``JPLIB_SEC_FULL=1`` asks every
-    value of every Reference (JPLIB-SEC-PLAN.md J6).
+    costs a second or more, so the default run asks each Reference at its range's edge, at
+    NaN and at infinity, and compares an edge on each twin with S, and
+    ``JPLIB_SEC_FULL=1`` asks every value of every Reference (JPLIB-SEC-PLAN.md J6).
     """
     assert DOMAIN_CORE <= {case[0] for case in DOMAINS if case[3] == "accepted"}
 
@@ -2260,7 +2329,7 @@ def _domain_message(refs, point_id):
         if ref in ("age_basis_offset", "sel_lapse_ref", "share_3dis", "s_dis", "s_acc"):
             return (f"point_id {point_id}: {ref} must be a number from 0 to 1, not "
                     f"{float(value)}")
-        if ref == "waiver_inc_mult":
+        if ref in ("waiver_inc_mult", "adv_freq"):
             return (f"point_id {point_id}: {ref} must be a number from 0 to 12, not "
                     f"{float(value)}")
         return (f"point_id {point_id}: {ref} must be a finite number, 0 or more, not "
@@ -2284,8 +2353,8 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
     S's point that reads it, the shortest such frame (:data:`DOMAIN_TWIN`), is S's in every
     column of ``result_cf``, ``result_pols`` and ``result_days``, frames ending together:
     the Reference reaches the cells it should, in both models alike.  The default run asks
-    each Reference at its edge and at NaN, and compares an edge on each such twin so, and
-    the full grid every value of every Reference (:func:`_domain_params`).
+    each Reference at its edge, at NaN and at infinity, and compares an edge on each such
+    twin so, and the full grid every value of every Reference (:func:`_domain_params`).
     """
     sec = mx.read_model(model_path(SEC), name=_name("domain"))
     s = (mx.read_model(model_path(TWIN), name=_name("domain_s"))
@@ -2322,6 +2391,89 @@ def test_a_reference_outside_its_domain_is_refused(case, refs, reads, outcome):
             s.close()
 
 
+def _loading_peak(model, lam):
+    """``proj_len()``'s bound on the loading, stated as it states it: the incidence table's
+    largest rate, loaded at a lapse ratio of 1 by ``lam``, a twelfth of it a month, times
+    the larger limb's share."""
+    proj = model.Projection
+    return (model.Data.inc_rate_max() * (1.0 + lam * (1.0 - proj.sel_lapse_ref)) / 12.0
+            * max(proj.s_dis, proj.s_acc))
+
+
+def _loading_refusal(point_id, lam, peak):
+    return (f"point_id {point_id}: sel_lapse_lambda, {float(lam)}, loads the incidence "
+            f"table's largest rate, at a lapse ratio of 1, to {peak!r} hospitalizations a "
+            f"month on the larger limb, past 1, where a day ledger would outrun its limit")
+
+
+def test_a_loading_that_would_take_a_day_ledger_past_its_limit_is_refused():
+    """``proj_len()`` refuses a loading under which a month's incidence on a limb could pass
+    1, naming the point and the loading (JPLIB-SEC-PLAN.md §4, §6.6).
+
+    A day ledger steps by ``i s min(d_pay, room)``, which stays within its room while the
+    month's incidence times the limb's share is 1 or less; past it the ledger outruns its
+    limit and the ledger check fails, as at ``sel_lapse_lambda`` 50 on the row read at 600
+    under a loading of 3, whose 疾病 ledger reached 1,097.17 against 1,095.  So the frame
+    bounds the loading by the table's largest rate, ``Data.inc_rate_max``, the 90+ band's
+    male 0.645 a year, loaded at a lapse ratio of 1, a twelfth of it a month, times the
+    larger limb's share, 0.92 (:func:`_loading_peak`): at the shipped tables the largest
+    loading it admits is 24.021160741192464, whose bound is exactly 1, found here one float
+    at a time.  At it every point projects, and that row's ledger check closes; one float
+    above it every point is refused by name; and at 50, that row.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("loading"))
+    try:
+        lam = (12.0 / (model.Data.inc_rate_max() * 0.92) - 1.0) / 0.8
+        while _loading_peak(model, lam) > 1.0:
+            lam = math.nextafter(lam, 0.0)
+        while _loading_peak(model, math.nextafter(lam, 100.0)) <= 1.0:
+            lam = math.nextafter(lam, 100.0)
+        assert lam == 24.021160741192464 and _loading_peak(model, lam) == 1.0
+    finally:
+        model.close()
+    row = _under(_committed(), 3, 600)
+    for value, refused in ((lam, None), (math.nextafter(lam, 100.0), "all"), (50.0, [row])):
+        model = mx.read_model(model_path(SEC), name=_name("loading"))
+        try:
+            model.Projection.sel_lapse_lambda = value
+            table = model.Data.model_point_table()
+            peak = _loading_peak(model, value)
+            for label in (table.index if refused in (None, "all") else refused):
+                if refused is None:
+                    assert _point(model, label).proj_len() > 0, label
+                else:
+                    _refused(_point(model, label).result_cf,
+                             _loading_refusal(label, value, peak))
+            if refused is None:
+                assert _point(model, row).check_agg_days()
+        finally:
+            model.close()
+
+
+def test_no_frame_outruns_the_contract_s_longest_cover(tmp_path):
+    """No frame on either chassis runs past age ``omega_age_max + 1`` (§6.6, M10's caches).
+
+    A 終身 frame ends at its sex's terminal age plus one, which ``proj_len()`` holds to
+    ``omega_age_max``, 118, and a 定期 frame at its final expiry, which it holds to
+    ``omega_age_max + 1``; from an issue age of ``issue_age_min``, 20, each is 1,188 months
+    at the most, the contract's longest cover, from which M10 sizes the ``t`` cache.  So
+    the 定期 point issued at 20, renewing every year to an expiry raised to 119, has the
+    female 終身 point's frame, 1,188 months, and no more; and an expiry of 120 is refused
+    (:data:`NOT_ISSUED`).
+    """
+    committed = _committed()
+    teiki, shushin = _label(committed, "twin", 6, 0), _label(committed, "twin", 2, 0)
+    model = _read_edited(tmp_path, _set("issue_age", [teiki, shushin], YOUNGEST))
+    try:
+        model.Projection.teiki_expiry_age = float(model.Projection.omega_age_max + 1)
+        model.Projection.teiki_renewal_term = 1.0
+        long_teiki, long_shushin = _point(model, teiki), _point(model, shushin)
+        assert (long_teiki.expiry_age(), long_teiki.proj_len()) == (119.0, 1188)
+        assert long_shushin.proj_len() == 1188
+    finally:
+        model.close()
+
+
 def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     """A zero count, whole numbers in any type, the horizon and each bound's edge are read.
 
@@ -2331,11 +2483,13 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     the shipped ``future_horizon_mth``, is the last one the table admits.  Flags written 0
     and 1 throughout their columns read as True and False do.  A ledger at its limit, a
     rider flagged exhausted and a share waived on a point without the 特則, by the base
-    waiver, are states a policy in force can hold, and read; one limb at its limit, the
-    other not, ends no cover.  And each bound of the contract
-    at its edge has its frame: an issue age of 20 and of 80, a female terminal age of 118,
-    the aggregate limits of 1,000 and 1,095 days, and a 定期 point issued at 70, its one term
-    to 80.  The 65歳払済 twin and the waiver twin, which between them hold every flag True,
+    waiver, are states a policy in force can hold, and read.  One limb at its limit ends no
+    cover, the other at 0.28 days or one float short of its limit, ``math.nextafter(LA,
+    0)``, each way round: [S9] ends cover when both limits are reached, and the
+    termination is 0 and the policies run on.  And each bound of the contract at its edge
+    has its frame: an issue age of 20 and of 80, a female terminal age of 118, the
+    aggregate limits of 1,000 and 1,095 days, and a 定期 point issued at 70, its one term to
+    80.  The 65歳払済 twin and the waiver twin, which between them hold every flag True,
     project with their flags written as 0 and 1 what the committed table projects, exactly.
     """
     committed = _committed()
@@ -2343,6 +2497,9 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     future = _label(committed, "future", 7, -13)
     anchor = _label(committed, "derived", 1, 60)
     teiki = _label(committed, "twin", 6, 0)
+    short = math.nextafter(1095.0, 0.0)
+    acc_short, dis_short = (_label(committed, "derived", 7, 60),
+                            _label(committed, "derived", 9, 180))
     flags = ("min_days_5", "adv_rider", "lump_rider", "tokusoku_3dis", "waiver_3dis",
              "surg_after_limit")
 
@@ -2355,6 +2512,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         table = _set("agg_days_dis_init", [anchor], 1095.0)(table)
         table = _set("adv_exhausted_init", [anchor], 1)(table)
         table = _set("waived_init", [anchor], 0.25)(table)
+        table = _then(_set("agg_days_dis_init", [acc_short], 1095.0),
+                      _set("agg_days_acc_init", [acc_short], short),
+                      _set("agg_days_dis_init", [dis_short], short),
+                      _set("agg_days_acc_init", [dis_short], 1095.0))(table)
         return _set("issue_age", [teiki], 70)(table)
 
     model = _read_edited(tmp_path, edit)
@@ -2371,6 +2532,12 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         assert p.premiums(0) == pytest.approx(0.75 * p.premium_mth_pp() * p.pols_if(0),
                                               rel=1e-15)
         assert p.check_agg_days() and p.check_adv_ledger() and p.check_waiver_roll_fwd()
+        for label, limb in ((acc_short, "acc"), (dis_short, "dis")):
+            q = _point(model, label)
+            assert q.cells[f"agg_days_{limb}_init"]() == short, label
+            assert q.term_rate(0) == 0.0 and q.pols_if(1) > 0.0, label
+            assert 0.0 < q.cells[f"room_{limb}"](0) < 1e-12, label
+            assert q.check_pols_roll_fwd() and q.check_agg_days(), label
         late = _point(model, future)
         assert (late.t_entry(), late.proj_len(), late.pols_new_biz(120)) == (120, 684, 1.0)
         one = _point(model, teiki)
@@ -2493,8 +2660,8 @@ def test_every_state_s_reaches_is_accepted_in_force(s_model, spliced, tmp_path):
       :data:`SPLICED_REFS` and :data:`BOUND_REFS`, whose ledgers reach their limits.
 
     ``Medical_JP_SEC`` refuses no state ``Medical_JP_S`` reaches on these inputs, so none is
-    set aside.  No state S reaches flags the 先進医療 rider exhausted: an expected ledger
-    approaches its cap and never reaches it.
+    set aside.  No state S reaches on them flags the 先進医療 rider exhausted: its ledger
+    reaches the cap only where a month's frequency is 1, and theirs is 0.0004 a year.
     """
     s = spliced[0]
     menu = [p for p in s.Data.model_point_table().index if p not in BOUND]
@@ -2868,10 +3035,11 @@ def test_the_two_clocks_on_the_shipped_points(sec_model):
 
 
 # The rows read under References of their own that the default run compares with S, by
-# (S point, source_mth): the 65歳払済 point with every benefit day outside the count, and the
-# 入院一時金 point with its count used up and flagged.  The other two, whose rooms bind as
-# the splice's variants' do, are compared on the full grid.
-UNDER_CORE = frozenset({(4, 60), (3, 200)})
+# (S point, source_mth): the 入院一時金 point at 450, both rooms binding and its count used
+# up and flagged.  The other four, the 災害 room's, the 先進医療 room's, the 疾病 room's
+# and the count used up at 200, whose paths the K14 tests, T2 and C2 hold too, are compared
+# on the full grid.
+UNDER_CORE = frozenset({(3, 450)})
 
 
 @pytest.mark.parametrize("grid", GRIDS)
@@ -2882,13 +3050,14 @@ def test_the_committed_rows_continue_their_s_points(sec_model, s_model, grid):
     each committed row is compared with its S point frame by frame and cell by cell
     (USLIB-SEC-PLAN.md §7.1, *Precised at M3*, item 11): the seven derived rows from their
     months, and the row issued 13 months on from S's issue month, at the shipped
-    assumptions; and each of the four rows read under References of their own, its
+    assumptions; and each of the five rows read under References of their own, its
     ``source_refs``, from its month with those References set in both models, as
     ``CI_UK_SEC``'s row under a review change of its own is compared (UKLIB-SEC-PLAN.md
     §6.2, *Record — M3*).  All to 1e-9 relative with no absolute floor but on the
     residuals, every cell but those expense inflation moves (:func:`_continues_s`), which
-    the inflation test holds.  The default run compares every row but two of those read
-    under References of their own (:data:`UNDER_CORE`), and ``JPLIB_SEC_FULL=1`` those two.
+    the inflation test holds.  The default run compares every row but four of those read
+    under References of their own (:data:`UNDER_CORE`), and ``JPLIB_SEC_FULL=1`` those
+    four.
     """
     table = sec_model.Data.model_point_table()
     s_table = s_model.Data.model_point_table()
@@ -2923,8 +3092,8 @@ def test_the_committed_rows_continue_their_s_points(sec_model, s_model, grid):
             continue
         found += [f"point {point_id}: {line}" for line in _continues_s(
             _point(s_model, s_point), _point(sec_model, point_id), month)]
-    assert len(SPEC.derived_refs) == 4 and UNDER_CORE <= set(SPEC.derived_refs)
-    assert under == (len(UNDER_CORE) if grid == "core" else 4 - len(UNDER_CORE))
+    assert len(SPEC.derived_refs) == 5 and UNDER_CORE <= set(SPEC.derived_refs)
+    assert under == (len(UNDER_CORE) if grid == "core" else 5 - len(UNDER_CORE))
     assert not found, found[:20]
 
 
@@ -3065,9 +3234,12 @@ def test_both_limbs_exhausted_end_cover_at_the_close_of_month_0(tmp_path):
     """Both limbs at their limit is ``Medical_JP_S``'s last month of cover (§6.6).
 
     Cover ceases when both the 疾病 and 災害 limits are exhausted [S9].  An expected-value
-    ledger approaches its limit and never reaches it, so no S run reaches the termination;
-    an opening state does, and ``Data`` reads it as S's timing reads it: month 0 is the
-    last month of cover, and the policies leave at its close.  The anchor cell valued at
+    ledger reaches its limit only in a month whose incidence times its limb's share is 1,
+    which no S run here reaches, so no S run reaches the termination; an opening state
+    does, and ``Data`` reads it as S's timing reads it: month 0 is the last month of cover,
+    and the policies leave at its close.  [S9], read strictly, would have ended cover with
+    the stay that reached the second limit, before the valuation instant; the model keeps
+    S's month, which the twin identity and the splice need.  The anchor cell valued at
     60 is projected with both ledgers at 1,095: ``term_rate(0)`` is 1; month 0's premium is
     paid, and its surgery claims, but no hospital day, each room being 0; every policy
     surviving month 0's deaths and lapses terminates at its close, ``pols_term(0)``, and
@@ -3466,7 +3638,7 @@ def test_a_nan_that_reaches_a_bound_stays_nan(bound, ref, s_point, calls):
     holds, so with its bound first each would turn a NaN into the bound.  Each is written
     with its bound second (:data:`NAN_BOUNDS`): the mortality cap as ``Medical_JP_S`` writes
     it since M0, and the loading's and each room's ``max``, which ``Medical_JP_S`` writes
-    bound first, here value first, their values floats that are never ``-0.0``.  The
+    bound first, here value first, equal in value to S's, a zero's sign apart.  The
     Reference that feeds it is set to NaN on a model read for the test, and every call must
     give the float NaN.
     """
@@ -3478,6 +3650,69 @@ def test_a_nan_that_reaches_a_bound_stays_nan(bound, ref, s_point, calls):
                 for value in [p.cells[name](*args)]
                 if not (type(value) is float and math.isnan(value))]
         assert not lost, f"{bound} loses a NaN {ref}: {lost}"
+    finally:
+        model.close()
+
+
+# The seven checks, each with its residual.
+CHECKS = (("check_pols_roll_fwd", "check_pols_roll_fwd_resid"),
+          ("check_agg_days", "check_agg_days_resid"),
+          ("check_day_limits", "check_day_limits_resid"),
+          ("check_adv_ledger", "check_adv_ledger_resid"),
+          ("check_lump_ledger", "check_lump_ledger_resid"),
+          ("check_waiver_roll_fwd", "check_waiver_roll_fwd_resid"),
+          ("check_net_cf", "check_net_cf_resid"))
+
+
+def test_no_check_passes_a_residual_that_is_not_a_number():
+    """No check passes a residual that is NaN (USLIB-SEC-PLAN.md §7.1, *Precised at M3*,
+    item 11; UKLIB-SEC-PLAN.md §6.2, CI's *Carried*).
+
+    A check is ``abs(resid) <= tolerance`` over the frame, and no comparison with NaN
+    holds, so a NaN residual would fail it; and the frame comes first.  With ``share_3dis``
+    NaN, set on a model read for the test before it computes anything, the 65歳払済 twin's
+    days per hospitalization are NaN, and so are the residuals that read them, the
+    ledgers', the day limits' and the cash flow's, each ``max`` in them written value first
+    so that the NaN reaches it; and each of the seven checks, asking ``proj_len()`` for the
+    frame, is refused the Reference, by name, before it compares one.  On the shipped
+    References each residual is a number and each check the bool True.
+    """
+    for share, closes in ((math.nan, False), (0.3, True)):
+        model = mx.read_model(model_path(SEC), name=_name("nan_check"))
+        try:
+            model.Projection.share_3dis = share
+            p = _row(model, "twin", 4, 0)
+            for resid in ("check_agg_days_resid", "check_day_limits_resid",
+                          "check_net_cf_resid"):
+                assert math.isnan(p.cells[resid](0)) != closes, (share, resid)
+            for check, _ in CHECKS:
+                if closes:
+                    assert p.cells[check]() is True, check
+                else:
+                    _refused(p.cells[check], "point_id 4: share_3dis must be a number "
+                                             "from 0 to 1, not nan")
+        finally:
+            model.close()
+
+
+@pytest.mark.parametrize("check, resid", CHECKS, ids=[c[0] for c in CHECKS])
+def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid):
+    """Each check returns False where its residual is NaN (USLIB-SEC-PLAN.md §7.1, item 11).
+
+    A check is ``abs(resid) <= tolerance`` over the frame, which no NaN passes; but no
+    input the frame accepts gives every residual a NaN, so the residual's formula is
+    replaced, on a model read for the test, by one that returns NaN in every month.  Then
+    the check is the bool False on every committed point, where with its own formula it is
+    True.  A check that asked whether any residual was past its tolerance, ``not abs(r) >
+    tol``, would pass NaN.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
+    try:
+        model.Projection.cells[resid].formula = lambda t: float("nan")
+        for key in point_keys(model):
+            p, shipped = projection(model, key), projection(sec_model, key)
+            assert math.isnan(p.cells[resid](0)), key
+            assert shipped.cells[check]() is True and p.cells[check]() is False, key
     finally:
         model.close()
 
@@ -3601,14 +3836,14 @@ def test_the_points_sum_row_by_row_into_a_block(spliced):
 
 
 # The labels an extract carries in the test below: the committed points' in reverse, from
-# 121 down, so that a label is neither a position plus one nor in the order of the rows.
-EXTRACT_LABELS = tuple(range(121, 100, -1))
+# 122 down, so that a label is neither a position plus one nor in the order of the rows.
+EXTRACT_LABELS = tuple(range(122, 100, -1))
 
 # The rows of the extract the test projects, as (row_kind, S point, source_mth), a row of
 # each kind: two twins, the 定期 one among them; three rows in force, the 定期 point in its
 # last month and the anchor cell at its mortality cap among them; and the point issued 13
 # months on.  And the row read under a count limit of 2, its count used up and flagged.
-EXTRACT_ROWS = (("twin", 1, 0), ("twin", 6, 0), ("derived", 1, 60), ("derived", 6, 479),
+EXTRACT_ROWS = (("twin", 8, 0), ("twin", 6, 0), ("derived", 7, 60), ("derived", 6, 479),
                 ("derived", 1, 912), ("future", 7, -13))
 
 
@@ -3700,7 +3935,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
     point 10, restated in force at S's month 60, with its ledgers at ``t = 0``; and point
     17, to be issued 13 months on: each with the lines that say where its row came from and
     where it stands, which only the committed table's generator columns can say.  And the
-    block: a line for each of the 21 points, in table order, its first twelve rows, which
+    block: a line for each of the 22 points, in table order, its first twelve rows, which
     must be the committed points' frames summed row by row, as this test sums them, and
     those frames summed into projection years, each year's count the one in force in its
     first month.  Nothing else runs the runner on the committed table.  The default run

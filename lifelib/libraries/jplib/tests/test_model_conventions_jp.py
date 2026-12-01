@@ -1137,9 +1137,10 @@ def twin_model(name, tmp_path_factory):
 # WholeLife_JP_SEC's twins are WholeLife_JP_S's floats in every cell, its six residuals among
 # them, on every Python: its cohort sums are S's own sum() over the same terms in the same
 # order, and its value loops S's recursions' products in S's order.
-# Medical_JP_SEC's twins are Medical_JP_S's floats in every cell under either sum(): its
-# sums, a stay band's expectations and the claims' total, are Medical_JP_S's own
-# expressions, unchanged, over the same terms.
+# Medical_JP_SEC's twins equal Medical_JP_S's in value in every cell under either sum(),
+# each float to the bit, prem_end_month and expiry_age floats where S's are ints: its sums,
+# a stay band's expectations and the claims' total, are Medical_JP_S's own expressions,
+# unchanged, over the same terms.
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
