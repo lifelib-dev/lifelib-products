@@ -104,11 +104,14 @@ the maintenance charge is in valuation-date yen, for every point alike. Acquisit
 premium, are charged in the issue month and not inflated, as in `basiclife/BasicTerm_SE`.
 
 Because row `t` is the same month for every point, the frames of a block line up and sum
-row by row, which is what `run_sec.py --block` prints:
+row by row, which is what `run_sec.py --block` prints. `Projection` takes a point's
+position in the table, from 0, and not its `point_id`, which the table's index holds from
+1 (above), so the loop runs over the positions of the rows:
 
 ```python
 import pandas as pd
-frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+points = range(len(model.Data.model_point_table()))
+frames = [model.Projection[i].result_cf() for i in points]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 

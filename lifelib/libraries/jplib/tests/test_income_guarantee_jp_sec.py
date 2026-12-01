@@ -7882,6 +7882,98 @@ def _refusal_cases():
     return cases
 
 
+# A point a refusal names, as each message writes it: a projection names the row it
+# projects, ``point_id 111: ...``, and Data the rows at fault, ``point_id [111, 113]``.
+NAMED = re.compile(r"point_id (\[[-\d, ]*\]|-?\d+)")
+
+
+def _refusals_named(cases, tmp_path, read):
+    """Run ``cases``, (the case, the table, the inputs ``read`` writes beside it, the
+    References, the calls), in modelx, each table and inputs read once for every case that
+    differs from another in its References alone, and return each refusal of a call that
+    names a point, as (the case, the position called, the labels of the table, the error's
+    text).  A companion keys its group by its text, an edit by itself."""
+    groups = {}
+    for case, table, inputs, refs, calls in cases:
+        key = tuple(v.to_csv() if isinstance(v, pd.DataFrame) else repr(v)
+                    for v in (table, *inputs))
+        groups.setdefault(key, (table, inputs, []))[2].append((case, refs, calls))
+    named = []
+    for i, (table, inputs, members) in enumerate(groups.values()):
+        model = mx.read_model(read(tmp_path / f"case{i:03d}", table, inputs),
+                              name=_name("named"))
+        try:
+            for case, refs, calls in members:
+                kept = {ref: getattr(model.Projection, ref) for ref in refs}
+                for ref, value in refs.items():
+                    setattr(model.Projection, ref, value)
+                for idx, cell, args in calls:
+                    did, text = _did(lambda: model.Projection[idx].cells[cell](*args))
+                    if did == "raised" and NAMED.search(text):
+                        named.append((case, idx, list(table.index), text))
+                for ref, value in kept.items():
+                    setattr(model.Projection, ref, value)
+        finally:
+            model.close()
+    return named
+
+
+# The two parts of the test below: the frame's and the readers' refusals, the cases of
+# _refusal_cases with no Data cell to read, by default; and Data's, which name the rows at
+# fault from the file's own labels and take most of the time, on the full grid.  Each with
+# the refusals its cases raise that name a point, and of those the ones naming the row a
+# projection was called on.
+REFUSALS_NAMED = [
+    pytest.param(False, (430, 430), id="the frame's and the readers'"),
+    pytest.param(True, (70, 0), id="Data's", marks=FULL_ONLY),
+]
+
+
+@pytest.mark.parametrize("data, counts", REFUSALS_NAMED)
+def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path, data, counts):
+    """Every refusal naming a point names its label, in modelx, on an extract whose labels
+    are no row's position plus one (Medical's C review).
+
+    The compiled refusal test runs :func:`_refusal_cases` on such an extract, but holds the
+    compiled model to modelx alone, both running this source, and the tests of each refusal
+    read the committed table, whose labels are its positions plus one.  So a refusal that
+    named its point by ``idx + 1``, the position ``Projection`` is keyed by, and not by
+    :func:`point_id`, would pass both.  Here modelx runs every case of
+    :func:`_refusal_cases` whose table is the extract, :data:`EXTRACT_LABELS`, cases that
+    differ in their References alone on one model read for them; :data:`NOT_HELD`'s,
+    whose labels are the vectors' bounds, are another test's.  Every refusal of a call that
+    names the point it projects, ``point_id 111: ...``, from :func:`proj_len`, the streams'
+    and the pipeline's accessors and the mortality table's reader, names that row's label,
+    and every refusal naming points, ``Data``'s ``point_id [111, ...]``, names no position
+    plus one.  The frame's and the readers' cases run by default, ``Data``'s on the full
+    grid (:data:`REFUSALS_NAMED`, which counts the refusals each names a point in).
+    """
+    committed = _committed()
+    positions = set(range(1, len(committed) + 1))
+    assert not positions & set(EXTRACT_LABELS)
+    cases = [(case, table, (streams, pipeline, edits), refs, calls)
+             for case, table, streams, pipeline, edits, refs, calls, cells
+             in _refusal_cases()
+             if set(table.index) <= set(EXTRACT_LABELS) and bool(cells) == data]
+
+    def read(folder, table, inputs):
+        streams, pipeline, edits = inputs
+        return temp_inputs(folder, model_path(SEC), model_points=table,
+                           model_point_file=TABLE,
+                           edits={**(edits or {}), STREAMS: streams, PIPELINE: pipeline})
+
+    named = _refusals_named(cases, tmp_path, read)
+    by_row = 0
+    for case, idx, labels, text in named:
+        ids = {int(n) for found in NAMED.findall(text) for n in re.findall(r"-?\d+", found)}
+        assert not ids & positions, (case, idx, text)
+        head = re.match(r"\w+: point_id (-?\d+): ", text)
+        if head:
+            by_row += 1
+            assert int(head.group(1)) == labels[idx], (case, idx, text)
+    assert (len(named), by_row) == counts, (len(named), by_row)
+
+
 @pytest.mark.cython
 def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     """Compiled, the model refuses what modelx refuses, with modelx's error and message.
