@@ -176,14 +176,16 @@ premium term off the contract's menu, 終身払, 5, 10, 15, 20 years to an issue
 to an age from 50 to 80 at least 10 years on, a 5-year term below ¥10,000,000
 (`product-spec.md`); a suppression factor outside 0 to 1, or other than 1 on the ordinary
 form; a default rate, a loan utilization or a cliff surge outside 0 to 1, and a mortality
-factor that is not a finite number, 0 or more; a basis rate not above −1 or an
-acquisition deduction outside 0 to 1; a balance that is not a finite number, 0 or more; a
-point not yet in force carrying a balance, a pair apart on a point valued on an
-anniversary, a 契約者貸付 before its draw, a year-opening balance in the draw's year other
-than 0, or a pair apart after it; a 払済保険金額 missing where the conversion came before
-the valuation month, or present elsewhere; and a 契約者貸付 drawn before a 払済保険
-conversion, which the conversion would buy net of, and which would then be tested again
-against a value already net of it, `WholeLife_JP_S`'s own defect (JPLIB-SEC-PLAN.md §6.3).
+factor that is not a finite number, 0 or more; a basis rate that is not a finite number,
+0 or more, since no 算出方法書 of the product's took a negative rate and at one the value can
+pass the sum assured, or an acquisition deduction outside 0 to 1; a balance that is not a
+finite number, 0 or more; a point not yet in force carrying a balance, a pair apart on a
+point valued on an anniversary, a 契約者貸付 before its draw, a year-opening balance in the
+draw's year other than 0, or a pair apart after it; a 払済保険金額 missing where the
+conversion came before the valuation month, or present elsewhere; and a 契約者貸付 drawn
+before a 払済保険 conversion, which the conversion would buy net of, and which would then be
+tested again against a value already net of it, `WholeLife_JP_S`'s own defect
+(JPLIB-SEC-PLAN.md §6.3).
 `Data.apl_cohort()` refuses a cohort without one of its columns, a key that is not a whole
 number, a point the table lacks or that does not elect the APL, a cohort twice, an entry
 anniversary below 0 or at or after the valuation month, a value that is not a finite
@@ -197,25 +199,31 @@ rules, which `Data` cannot read, naming the point:
   `issue_age_max`, 15 to 80 [S5]. `WholeLife_JP_S` projects an issue age of 81, and below
   the table's first age raises `KeyError`;
 - a point whose cover ended at or before the valuation date;
-- a Reference off its domain, on the points that read it: `i_loan` outside 0 to
-  `i_loan_max`, the 年8% the 約款 caps it at, on a point with the APL or a loan; a loan cap
-  outside 0 to 1 on a loan point; a non-finite `lapse_beta` or `lapse_dyn_cap` on a
-  dynamic-surrender point, whose clamp keeps no NaN in either order; and a `div_period`
-  that is not a whole number of years above 0, or a `div_spread` outside 0 to 1, on a
-  dividend point. `div_period` is a float, so that 2.5 is refused rather than read as a
-  five-year period cut short;
+- a Reference off its domain, on the points that read it: `i_loan` not a finite number,
+  on every point, since every point reads it (the 契約者貸付's roll reads it at a balance of
+  0, which a NaN or an infinity turns to NaN past the first anniversary the projection
+  makes, and every benefit net of the balance with it, where `WholeLife_JP_S`'s floors read
+  each as 0); `i_loan` outside 0 to `i_loan_max`, the 年8% the 約款 caps it at, on a point
+  with the APL or a loan; a loan cap outside 0 to 1 on a loan point; a non-finite
+  `lapse_beta` or `lapse_dyn_cap` on a dynamic-surrender point, whose clamp keeps no NaN in
+  either order; and a `div_period` that is not a whole number of years above 0, or a
+  `div_spread` outside 0 to 1, on a dividend point. `div_period` is a float, so that 2.5 is
+  refused rather than read as a five-year period cut short;
 - APL cohorts other than one for each entry anniversary the point reached on which a
   premium was due, `0 … min(anniv_first(), prem_end()) − 1`, on a point in force that can
   hold a cohort, and none elsewhere: `prem_end()` is a rule of the product;
 - a mid-year history the contract does not give: an APL cohort in force whose balance
   entering month 0 is not, to a cent, the year-opening balance plus the premium advanced at
-  that anniversary; a cohort entered at that anniversary whose year-opening balance is not
-  0; a draw at that anniversary above the elected share of the value there, to a cent,
-  since the cap it was made under is history no Reference gives; and a paying cohort in
-  force whose 契約者貸付 at that anniversary exceeds the value there, which the loan-excess
-  test made there would have ended. The rate the balances grew at before, and the
-  continuation tests already made, are history too, and are not checked against today's
-  References;
+  that anniversary; an APL cohort in force whose year-opening balance and that advance
+  together pass the unsuppressed value at the next anniversary by more than a cent, which
+  the continuation test it passed at that anniversary would have refused at any loan rate
+  from 0 to 8%, under the clawback or without it; a cohort entered at that anniversary
+  whose year-opening balance is not 0; a draw at that anniversary above the elected share
+  of the value there, to a cent, since the cap it was made under is history no Reference
+  gives; and a paying cohort in force whose 契約者貸付 at that anniversary exceeds the value
+  there, which the loan-excess test made there would have ended. The rate the balances
+  grew at before, and the continuation tests already made, are history too, and are not
+  checked against today's References;
 - a 払済保険金額 carried that is not, to a cent, the value the conversion buys on the point's
   own basis, `CV(p − 1) / A(x + p − 1)`.
 
@@ -233,7 +241,7 @@ repository, `python tools/gen_sec_points.py WholeLife_JP_SEC` writes them.
 | 11 | derived | S point 1 at S month 175 | the anchor cell five months before 払込満了: the step and the cliff's surge in the frame |
 | 12 | derived | S point 1 at S month 180 | the anchor cell at 払込満了: the cliff's surge at `t = 0` |
 | 13 | derived | S point 5 at S month 30 | the suppressed APL point mid-year, three cohorts carried, the third entered at the anniversary opening the year |
-| 14 | derived | S point 5 at S month 167 | the same in the month before an exhaustion: fourteen cohorts carried, nine in force |
+| 14 | derived | S point 5 at S month 167 | the same late in its premium term: fourteen cohorts carried, nine in force |
 | 15 | derived | S point 6 at S month 168 | the ordinary APL point on the anniversary its first cohort exhausts, at `t = 0` |
 | 16 | derived | S point 7 at S month 474 | the loan point mid-year in its draw's year: ¥3,147,761 drawn at anniversary 39, carried |
 | 17 | derived | S point 7 at S month 624 | the loan point on the anniversary its loan outgrows the value: the paying cohort leaves at `t = 0` |
@@ -333,6 +341,7 @@ compares every cell the two share on the twins of `WholeLife_JP_S`'s points.
 | `result_val` | from `d = 0` | from `d0` | No anniversary before the valuation date is read |
 | `result_pols` | — | `pols_new_biz` added; the rates 0 outside cover | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
 | `div_period` | the int 5 | the float 5.0, refused where not a whole number above 0 | A count of years read as a float by the compiled model |
+| `pol_val_pp`, `pol_val_base_pp`, `pua_sum_assured`, `claims`, `check_reserve_identity_resid` | each floor at 0 written `max(0.0, x)`, and the reserve identity's cap `min(SC, x)` | `max(x, 0.0)` and `min(x, SC)`, the value first | A NaN reaches the checks, where `max(0.0, NaN)` is 0; the order moves no number. The death benefits' floors bind nowhere the model accepts: at a basis rate of 0 or more the value never passes the sum assured, and every balance is held within the value, by the loan-excess and continuation tests and, carried in, by the history rules; the tests hold them with the sum assured in force put to 0 |
 
 `WholeLife_JP_S`'s own defects are kept rather than fixed, so that the twin identity and the
 splice hold without exemptions (JPLIB-SEC-PLAN.md §6.3): a draw or an advance goes

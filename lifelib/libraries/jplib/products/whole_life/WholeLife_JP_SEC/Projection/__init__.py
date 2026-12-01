@@ -686,9 +686,13 @@ def proj_len():
       the contract does not write, as it refuses a code outside its set;
     * one whose cover ended at or before the valuation date, which an in-force extract
       should not carry;
-    * a References' value off its domain, on the points that read it: ``i_loan`` outside
-      0 to ``i_loan_max``, the 年8% the 約款 caps the rate at [S1] [S7] [S10], on a point
-      with the APL or a 契約者貸付; ``loan_cap_pay`` or ``loan_cap_paidup`` outside 0 to 1
+    * a References' value off its domain, on the points that read it: ``i_loan`` not a
+      finite number on any point, since every point reads it, the 契約者貸付's roll reading it
+      at a balance of 0, which a NaN or an infinity turns to NaN past the first anniversary
+      the projection makes, and every benefit net of the balance with it, where
+      :mod:`~.WholeLife_JP_S`'s floors, their bound first, read each as 0; ``i_loan``
+      outside 0 to ``i_loan_max``, the 年8% the 約款 caps the rate at [S1] [S7] [S10], on a
+      point with the APL or a 契約者貸付; ``loan_cap_pay`` or ``loan_cap_paidup`` outside 0 to 1
       on a point that draws a loan; ``lapse_beta`` or ``lapse_dyn_cap`` not finite on a
       dynamic-surrender point, whose clamp, ``min(cap, max(1, ...))``, keeps no NaN in
       either order; and ``div_period`` not a whole number of years above 0, or
@@ -701,8 +705,13 @@ def proj_len():
       which ``Data`` cannot see;
     * a mid-year history the contract does not give: an APL cohort in force entering month
       0 with a balance other than the year-opening balance plus that anniversary's
-      advance, :func:`apl_advance_due`, the premium then due, to a cent; a cohort entered
-      at that anniversary whose year-opening balance is not 0; a 契約者貸付 drawn at that
+      advance, :func:`apl_advance_due`, the premium then due, to a cent; an APL cohort in
+      force whose year-opening balance and that advance together pass the value at the
+      next anniversary, ``cv_pp(d_0 + 1)``, by more than a cent, which the continuation
+      test it passed at ``d_0`` would have refused at any loan rate from 0 to 8%, read on
+      the unsuppressed value, the larger the test can run on, so that the clawback
+      switched at the valuation date refuses no history; a cohort entered at that
+      anniversary whose year-opening balance is not 0; a 契約者貸付 drawn at that
       anniversary above the elected share of the value there, ``pol_loan_util() CV(d_0)``,
       to a cent, the most a draw can be under any cap, since the cap it was made under is
       history no Reference gives; and a paying cohort in force whose 契約者貸付 at that
@@ -726,6 +735,9 @@ def proj_len():
         raise ValueError(
             f"point_id {pid}: duration_mth {duration_mth_init()} is at or past the end of "
             f"cover, policy month {end_mth()}")
+    if not (i_loan > -float("inf") and i_loan < float("inf")):        # noqa: F821
+        raise ValueError(f"point_id {pid}: i_loan must be a finite number, not "
+                         f"{float(i_loan)}")                         # noqa: F821
     loan = pol_loan_util() > 0.0 and pol_loan_year() > 0
     if apl_active() or loan:
         if not (i_loan >= 0.0 and i_loan <= i_loan_max):             # noqa: F821
@@ -777,6 +789,13 @@ def proj_len():
                     f"{init}, where its balance at anniversary {d0}, {prev}, and the "
                     f"premium advanced there, {apl_advance_due(d0)}, give "
                     f"{prev + apl_advance_due(d0)}")
+            if count > 0.0 and not prev + apl_advance_due(d0) <= cv_pp(d0 + 1) + 0.01:
+                raise ValueError(
+                    f"point_id {pid}: APL cohort s = {s} is in force with a balance at "
+                    f"anniversary {d0}, {prev}, and the premium advanced there, "
+                    f"{apl_advance_due(d0)}, together {prev + apl_advance_due(d0)}, above "
+                    f"the value at anniversary {d0 + 1}, {cv_pp(d0 + 1)}, which the "
+                    f"continuation test made at {d0} would have refused")
         prev, init = loan_pp_prev_anniv_init(), loan_pp_init()
         if loan and d0 == pol_loan_year() - 1:
             most = pol_loan_util() * cv_pp(d0)
@@ -793,7 +812,7 @@ def proj_len():
                 f"loan-excess test made there would have ended")
     if pua_held():
         p = pua_year()
-        due = max(0.0, cv_base_pp(p - 1)) / epv_death(age_at_entry() + p - 1)
+        due = max(cv_base_pp(p - 1), 0.0) / epv_death(age_at_entry() + p - 1)
         if not abs(pua_sum_assured_init() - due) <= 0.01:
             raise ValueError(
                 f"point_id {pid}: the 払済保険金額 carried, {pua_sum_assured_init()}, is not "
@@ -1059,7 +1078,8 @@ def i_cv():
     values, so read from the model point (JPLIB-SEC-PLAN.md H3, §9 item 11), where
     :mod:`~.WholeLife_JP_S` holds one Reference, ``i_cv``, of which every generated row
     carries the value.  **[std]** and derived rather than asserted: calibrated to one
-    carrier's complete published surrender-value run.  ``Data`` holds it above -1.
+    carrier's complete published surrender-value run.  ``Data`` holds it at 0 or more,
+    where the value never passes the sum assured.
     """
     return float(model_point()["i_cv"])
 
@@ -1069,7 +1089,8 @@ def i_std():
 
     Its ``i_std`` column, fixed at issue as :func:`i_cv` is, and equal to it on every
     generated row, as :mod:`~.WholeLife_JP_S`'s Reference is to its ``i_cv`` **[std]**,
-    which is what makes the reserve identity exactly testable.  ``Data`` holds it above -1.
+    which is what makes the reserve identity exactly testable.  ``Data`` holds it at 0 or
+    more, as :func:`i_cv`.
     """
     return float(model_point()["i_std"])
 
@@ -1214,14 +1235,15 @@ def pua_sum_assured():
     on the insurer's own single-premium net basis and the point's: on a point issued at
     or after the valuation date, on one valued on its conversion anniversary, the
     conversion being month 0's event, and on one whose conversion is still to come.  The
-    conversion is made on the **suppressed** value.
+    conversion is made on the **suppressed** value, floored at 0 with the value first, so
+    that a NaN reaches the checks.
     """
     p = pua_year()
     if p <= 0:
         return 0.0
     if pua_held():
         return pua_sum_assured_init()
-    return (max(0.0, cv_base_pp(p - 1) - loan_pp(p - 1))
+    return (max(cv_base_pp(p - 1) - loan_pp(p - 1), 0.0)
             / epv_death(age_at_entry() + p - 1))
 
 
@@ -1266,15 +1288,19 @@ def surr_charge_pp(d):
 def pol_val_pp(d):
     """V(d): the ordinary, **unsuppressed** surrender value at anniversary d.
 
-    ``max(0, W(d) - SC(d))``: the one policy value from which the suppressed value, the
+    ``max(W(d) - SC(d), 0)``: the one policy value from which the suppressed value, the
     払済保険 conversion amount, the 契約者貸付 limit and the APL headroom are all derived.
+    :mod:`~.WholeLife_JP_S`'s floor, written with the value first, so that a NaN value
+    reaches the checks where ``max(0.0, ...)`` would read it as 0; the order moves no
+    number.
     """
-    return max(0.0, prosp_val_pp(d) - surr_charge_pp(d))
+    return max(prosp_val_pp(d) - surr_charge_pp(d), 0.0)
 
 
 def pol_val_base_pp(d):
-    """V(d) on the premium-paying construction, before any 払済保険 conversion."""
-    return max(0.0, prosp_val_base_pp(d) - surr_charge_base_pp(d))
+    """V(d) on the premium-paying construction, before any 払済保険 conversion; floored
+    with the value first, as :func:`pol_val_pp`."""
+    return max(prosp_val_base_pp(d) - surr_charge_base_pp(d), 0.0)
 
 
 def cv_mult(d):
@@ -1957,7 +1983,17 @@ def claims(t, kind=None):
         **start** of the month it happens in, on the anniversary that opens it,
         net of the balance that broke the test.
 
-    Every one of these is floored at zero.  A kind other than these raises; each is 0
+    Every one of these is floored at zero, the value first, so that a NaN reaches
+    :func:`check_net_cf` where :mod:`~.WholeLife_JP_S`'s ``max(0.0, ...)`` would read it as
+    0; the order moves no number.  The death benefits' floors bind nowhere the model
+    accepts: at a basis rate of 0 or more, which ``Data`` holds, the value never passes the
+    sum assured in force, and every balance is held within the value, the paying
+    cohort's by the loan-excess test at each anniversary and, carried in, by its history
+    rule, and each APL cohort's by its continuation test and, carried in, by the rule that
+    its year-opening balance and advance lie within the value its last test was made
+    against (:func:`proj_len`).  The surrender's floor binds where a cohort's value at an
+    elapsed month falls below its balance, and the settlement's where it exhausts owing
+    more than its value.  A kind other than these raises, in every month; each is 0
     outside cover.
     """
     if kind is None:
@@ -1968,25 +2004,25 @@ def claims(t, kind=None):
         return 0.0
     d = duration(t)
     if kind == "DEATH":
-        pay = max(0.0, sum_assured_at(t) - loan_pp(d)) * (
+        pay = max(sum_assured_at(t) - loan_pp(d), 0.0) * (
             pols_pay_bef_decr(t) * mort_rate_mth(t))
-        apl = sum(max(0.0, sum_assured_at(t) - loan_apl_pp(d, s))
+        apl = sum(max(sum_assured_at(t) - loan_apl_pp(d, s), 0.0)
                   * pols_if_apl(t, s) * mort_rate_mth(t)
                   for s in range(apl_entry_count(t)) if pols_if_apl(t, s) != 0.0)
         return pay + apl
     u = duration_mth(t) + 1
     surv = 1.0 - mort_rate_mth(t)
     exit_rate = 1.0 - (1.0 - lapse_rate_mth(t)) * (1.0 - lapse_spike_rate(t))
-    pay = max(0.0, cv_at_m(u) - loan_pp(d)) * (
+    pay = max(cv_at_m(u) - loan_pp(d), 0.0) * (
         pols_pay_bef_decr(t) * surv * exit_rate)
-    apl = sum(max(0.0, apl_test_val_m(u) - loan_apl_pp(d, s))
+    apl = sum(max(apl_test_val_m(u) - loan_apl_pp(d, s), 0.0)
               * pols_if_apl(t, s) * surv * exit_rate
               for s in range(apl_entry_count(t)) if pols_if_apl(t, s) != 0.0)
-    exhausted = sum(max(0.0, apl_test_val(d) - loan_apl_pp(d, s))
+    exhausted = sum(max(apl_test_val(d) - loan_apl_pp(d, s), 0.0)
                     * pols_apl_exit_at(t, s)
                     for s in range(apl_entry_count(t))
                     if pols_apl_exit_at(t, s) != 0.0)
-    excess = max(0.0, cv_pp(d) - loan_pp(d)) * pols_loan_exit(t)
+    excess = max(cv_pp(d) - loan_pp(d), 0.0) * pols_loan_exit(t)
     return pay + apl + exhausted + excess
 
 
@@ -2171,13 +2207,15 @@ def check_pol_val_roll_fwd():
 def check_reserve_identity_resid(d):
     """The 責任準備金-to-解約返戻金 residual at anniversary d; zero everywhere.
 
-    ``reserve_pp(d) - pol_val_pp(d) - SC(d)``, with the deduction floored at the reserve
-    itself.  Zero **by definition** where the point's two basis rates differ.
+    ``reserve_pp(d) - pol_val_pp(d) - SC(d)``, with the deduction capped at the reserve
+    itself, floored at 0; the reserve is written first in the floor and the floored reserve
+    first in the cap, so that a NaN reaches the check, and the order moves no number.  Zero
+    **by definition** where the point's two basis rates differ.
     """
     if i_std() != i_cv():
         return 0.0
     return (reserve_pp(d) - pol_val_pp(d)
-            - min(surr_charge_pp(d), max(0.0, reserve_pp(d))))
+            - min(max(reserve_pp(d), 0.0), surr_charge_pp(d)))
 
 
 def check_reserve_identity():

@@ -81,7 +81,7 @@ from :mod:`~.WholeLife_JP_S` and its table by ``tools/gen_sec_points.py``, no ro
 hand: the twin of each of :mod:`~.WholeLife_JP_S`'s ten points, issued at the valuation
 date; twelve of them restated in force at months that show the opening state, among them
 the anchor cell five months before its cliff and on it, the suppressed APL point with its
-cohorts carried, mid-year and in the month before a cohort exhausts, the ordinary APL point
+cohorts carried, mid-year early in its premium term and late in it, the ordinary APL point
 on the anniversary its first cohort exhausts, the loan point in its draw's year and at its
 loan excess, the conversion point on its conversion anniversary and after it, the
 dividend point at a declaration, the dynamic-surrender point before its cliff and the

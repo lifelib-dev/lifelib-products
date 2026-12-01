@@ -161,8 +161,10 @@ def model_point_table():
         :mod:`~.WholeLife_JP_S` reads a default rate past 1 as a negative paying count, a
         negative one as off, a negative surge as lives returning, and a blank as NaN;
         ``mort_adj`` is a finite number, 0 or more;
-    14. ``i_cv`` and ``i_std`` are finite numbers above -1, ``1 + i`` being the discount
-        factor's divisor, and ``acq_dedn_rate`` a number from 0 to 1;
+    14. ``i_cv`` and ``i_std`` are finite numbers, 0 or more: no 算出方法書 of the
+        product's took a negative rate, and at one the value can pass the sum assured, so
+        that the death benefit net of a loan within the value would be floored, a state
+        no contract reaches; and ``acq_dedn_rate`` is a number from 0 to 1;
     15. ``loan_pp_prev_anniv_init`` and ``loan_pp_init`` are finite numbers, 0 or more;
     16. a point not yet in force, ``duration_mth`` 0 or less, holds no 契約者貸付, and a
         point valued on an anniversary holds its two balances equal, that anniversary's
@@ -253,8 +255,8 @@ def model_point_table():
     refuse(~((v >= 0) & (v < float("inf"))), "mort_adj must be a finite number, 0 or more")
     for column in ("i_cv", "i_std"):
         v = number(column)
-        refuse(~((v > -1) & (v < float("inf"))),
-               f"{column} must be a finite number above -1")
+        refuse(~((v >= 0) & (v < float("inf"))),
+               f"{column} must be a finite number, 0 or more")
     v = number("acq_dedn_rate")
     refuse(~((v >= 0) & (v <= 1)), "acq_dedn_rate must be a number from 0 to 1")
     prev, init = number("loan_pp_prev_anniv_init"), number("loan_pp_init")
