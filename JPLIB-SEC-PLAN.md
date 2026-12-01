@@ -2,7 +2,8 @@
 
 **Status:** In progress: M0 done 2026-11-30 (§3, *Record — M0* and *Record — M0 item 0*);
 M1 and M2, Term's E and C steps, done 2026-11-30 (§6.1, *Record — M1* and *Record — M2*);
-M3 to M18, the three streams, under way.
+M15, IncomeTerm's E step, done 2026-12-01 (§6.2, *Record — M15*); the rest of M3 to M18, the
+three streams, under way, the income stream holding a Term step after M16 (§7).
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -1131,8 +1132,15 @@ Phase 2 template; and every item §0 lists. In short:
     opened from a per-issued column (`cohort_frac_init`) and holding no count, as Term's
     `cohort_frac(t)` is. It is never a ratio to the count: the ratio moved Term's mortality
     by an ulp in 1,426 of 5,940 months under T4's 2.5× and divides by zero at a count of
-    0. A pool or pipeline the share reads is written per policy in force, so that the
-    share's is it times the column, with no division.
+    0.
+  - *A pool or pipeline of lapses awaiting reinstatement is carried twice,* neither
+    dividing: counted as the policies are, which the count reads with no factor and T4
+    scales, and per policy issued, which the share reads and T4 leaves alone. A point in
+    cover can count 0 and still hold lapses to take back, which a pool written per policy
+    in force loses. This list said "per policy in force" from M1 until M15's review found
+    IncomeTerm losing them (finding 1), as *Record — M1*'s *Carried* list foresaw.
+    IncomeTerm's pipeline takes the form from M15's rework, and Term's pool from a Term step
+    after M16 (§7).
   - *A bound written second* that is not a literal is refused when not finite, outside
     every chain cell, as Term's `decline_max` is in `proj_len()`.
   - *SEC refuses a point the contract does not issue.* A menu or a code set is a literal
@@ -2378,13 +2386,13 @@ before any month-0 event:
   it as a chain of its own, Term's `cohort_frac(t)`, opened from the column and holding no
   count (§4, *Settled by Term's E step*), not as the ratio `pols_if(t) × cohort_frac_init /
   policy_count`, which Term measured an ulp off under T4 and which divides by zero at a count
-  of 0. The chain's reinstatements read the pool below per policy issued, so that pool is
-  written per policy in force, as Term's is, and the share's is it times the column: a point
-  in cover can count 0. 1 at issue.
+  of 0. The chain's reinstatements read the pipeline below per policy issued, from a column of
+  its own, since a point in cover can count 0 and still hold lapses. 1 at issue.
 - **The reinstatement pool.** `pols_reinst(t)` reads `pols_lapse(t − 6)`. Companion
   `reinst_pipeline_sec.csv` keyed `(point_id, lag)`, `lag = 1 .. min(reinst_lag_m, d)`: the lapses
-  `lag` months before the valuation date, per policy in force as Term's pool is (the count's
-  are them times `policy_count`, the share's them times `cohort_frac_init`), returning at
+  `lag` months before the valuation date, in two columns, counted as the policies are, which
+  the count reads, and per policy issued, which the share reads, neither dividing (§4; this
+  note had them per policy in force until M15's review, finding 1), returning at
   `t = reinst_lag_m − lag`. A Reference sets its length (Term's pipeline, G3), so `proj_len()`
   checks it. At the valuation instant it is the lapses (nothing decrements them), and
   `reinst_rate` applies when they return, a future event.
@@ -2524,6 +2532,408 @@ pandas 3.0.5, every run on a scratch copy of the product; nothing under `lifelib
   lost; cohort share at 1, deaths −0.43 % to −17.7 %.
 - *Probes:* the defects above, each on a private copy; `commute_rate = 0` raises on all nine
   points. *Names:* 4 files, 81 terms, no hit.
+
+#### Record — M15, done 2026-12-01
+
+Built in three commits, as J2 and §7 ask: `IncomeTerm_JP_S` copied with only `_name` changed
+(`a096680`), the enhancement (`82853e8`), and the Phase 1 fingerprint frozen alone (`46fc575`), on
+branch `jp-sec/income`, on `claude/sharp-galileo-4xqc1l` at `c2ac08d`, which had not moved
+when the gate ran (the rebase was a no-op). Reviewed, and reworked in two commits more, the
+rework (`fe26a57`) and the fingerprint refrozen alone (`5675dda`), rebased onto
+`claude/sharp-galileo-4xqc1l` at `9eaf182`, after Medical's E step (*Review and rework*).
+- One agent built it, after §6.2, §4's *Settled by Term's E step* and *C step*, and every
+  *Carried* list (§3, M0 and M0 item 0; §6.1, M1 and M2), injecting 31 faults.
+- A second agent reviewed it, injecting 38 faults; it found four things, a defect in the
+  numbers among them, which the builder reworked, injecting 13 faults more.
+- WholeLife (M3) and Medical (M9) were built beside it; every heavy run here ran alone.
+
+**What exists now.**
+- *`IncomeTerm_JP_SEC` at stage E*, on Term's chassis with the streams in payment beside the
+  count.
+  - `Projection` keeps all 73 of `IncomeTerm_JP_S`'s cells: 4 unchanged (`sex`,
+    `commute_disc`, `pols_commute`, `check_class_factor_norm`), 23 with a new docstring
+    only, and 46 rewritten. None is dropped.
+  - It adds 19: `policy_count`, `duration_mth_init`, `duration_mth`, `t_entry`, `end_mth`,
+    `is_active`, `in_frame` and `pols_new_biz`; `cohort_frac_init`, `cohort_frac` and
+    `cohort_reinst_frac`; `reinst_pipeline_init` and `reinst_pipeline_frac_init`;
+    `wop_waived_frac_init`; and the streams' five, `annuities_expiry_init`,
+    `annuities_guar_first`, `annuities_guar_last`, `annuities_guar_init` and
+    `annuities_if_init`.
+  - Two clocks: `t` from the valuation date, `duration_mth(t) = duration_mth_init() + t`.
+    Two ends: cover, `is_active(t)`, `0 <= duration_mth(t) < N`, and the frame,
+    `in_frame(t)`, `0 <= duration_mth(t) < end_mth() = N + G - 1`; `proj_len() = end_mth()
+    - duration_mth_init()`.
+  - The count is `BEF_NB`, one cell a month, reinstatements joining it there, with
+    `pols_new_biz(t)` beside it; `BEF_DECR = BEF_NB + NB` exactly, as the conventions ask.
+    The waived share and the ledger are one cell a month, the issued cohort's share a chain
+    of its own holding no count (§4).
+  - References: five lower-case bounds that only refusals read, `issue_age_min` 20,
+    `issue_age_max` 70, `expiry_age_min` 45, `expiry_age_max` 90 (ints) and
+    `annuity_pv_max` ¥300,000,000; `reinst_lag_m` and `ln_defer_m` now 6.0, floats.
+    `reinst_window_m` 36 stays S's int. `Data` gains the two companions' file names and
+    `future_horizon_mth` 120.
+  - `Data` keeps S's five cells (one rewritten, four with a new docstring) and adds eight:
+    `annuities_guar`, `reinst_pipeline`, `reinst_pipeline_count`, `reinst_pipeline_last`,
+    `class_factors`, `mort_age_first`, `mort_age_last` and `lapse_last_year`.
+- *The opening state* (D6), each value at the start of month 0, before any month-0 event,
+  month-0 reinstatements included. Each is documented in `model-sec.md`.
+  - `policy_count`, the policies in cover before month d's reinstatements, S's
+    `pols_if_at(d - 1, "AFT_DECR")`: 0 past expiry, and 0 in cover where every policy has
+    claimed or lapsed, a point that still holds its streams and, on a reinstatement point,
+    the lapses yet to return.
+  - `annuities_expiry_init`, the streams of the claims at policy months 0 to
+    `min(d - 1, N - G)`, which end at the expiry date: one column, 0 from `d = N` and where
+    `G > N`. History (K14).
+  - `wop_waived_frac_init`, S's `wop_waived_frac(d)`, count-free, 0 at issue.
+  - `cohort_frac_init`, the issued cohort's share in cover, `AFT_DECR(d - 1)` per policy
+    issued, 1 at issue.
+  - `annuities_guar_sec.csv`, keyed `(point_id, j)`: the streams of the claim at policy
+    month `N - G + j` still paying at d, `j` from `max(1, G - N, d - N + 1)` to
+    `min(G - 1, d - 1 - N + G)`, each S's `annuities_open(N - G + j)`. A stream keeps its
+    key at every valuation date. `annuities_ended(t)` reads row `duration_mth(t) - N`.
+  - `reinst_pipeline_sec.csv`, keyed `(point_id, lag)`: the lapses `lag` months before the
+    valuation date, lags 1 to `min(reinst_lag_m, d)`, on the reinstatement points alone, in
+    two columns: `reinst_pipeline_init`, S's `pols_lapse(d - lag)`, counted as the policies
+    are, which `pols_reinst` reads with no factor; and `reinst_pipeline_frac_init`, the
+    same over S's policies issued, which `cohort_reinst_frac` reads. Neither divides, so a
+    point counting 0 in cover carries both. They return at `t = reinst_lag_m - lag`, at
+    the rate then. (As built, it held the lapses per policy in force, finding 1.)
+  - The streams and the lapses are a count strand beside `policy_count`, never a ratio to
+    it: T4 scales the count, both stream inputs and the counted pipeline by 2.5, the shares
+    and the pipeline per policy issued not at all.
+- *`model_point_table_sec.csv`*, 21 rows generated from IncomeTerm's `SecSpec`.
+  - S's nine points are twins.
+  - Eleven rows are derived: the anchor cell at 130 (its streams one column), 398 (the
+    companion's first row), 419 (its last covered month, 22 rows), 420 (the expiry date, no
+    policy in cover, 23 rows) and 442 (a one-row frame); the reinstatement point, whose
+    guarantee is its term, at 7 (a full pipeline, six streams past expiry) and 61 (past
+    expiry, 58 rows); the waiver point at 64 (a share waived); point 6 at 302 (the
+    five-year guarantee's first stream past expiry); the living-needs point at 228 (the
+    bar); the commutation point at 100.
+  - One row is future, S point 7 issued at `t = 13`.
+  - `annuities_guar_sec.csv` holds 123 rows on eight points, `reinst_pipeline_sec.csv` 12
+    on two, the reinstatement point at 7 and past expiry at 61, whose lags hold S's lapses
+    though none can return.
+  - All three files are ASCII. Each was searched, every cell and header, case-insensitively
+    after NFKC, for 132 publishers, brands, product and rider names, hosts, file stems and
+    document and print codes that `income_guarantee/sources.md` cites (S1–S17, R1–R11),
+    with their Latin words: no hit.
+- *`tests/test_income_guarantee_jp_sec.py`*, in the settled forms: T2 on a core of 32 cases
+  and a grid of 253 (nine points at the plan's months and their own, seven variants), and
+  in T2's form under References and tables of their own, a reinstatement point counting no
+  policy in cover (5 rows, two states) and the 復活 points under lags of 3 and 36 (14
+  rows); T3 on 8 and 27; T4 at 2.5; T5 (71 malformed rows, 22 malformed stream lines, 22
+  malformed pipeline lines, 29 unreadable tables, 12 points the contract does not issue,
+  14 short pipelines, 40 module-rate cases, a lag of 1 and one at the window, the horizon,
+  past the frame, in cover past expiry, the edges, the every-state test); T6; the rules
+  test; the cold-depth bound; the chain-refusal test; K14 for the streams, a stream's key,
+  the pipeline, the waived share and the cohort's share; the caps and NaN; the runner; the
+  docstrings; C4's also; and the fingerprint. 307 tests pass and 241 skip by default;
+  548 pass on the full grid (295, 241 and 536 before the rework).
+- *The rest:*
+  - `run_sec.py`, for one point or `--block`, ASCII alone; `--cython` stops at stage E
+    saying why;
+  - `model-sec.md`, uklib's sections;
+  - the registry entry, directly after `IncomeTerm_JP_S`, with its `INPUT_FILES`;
+  - the generated pages (the product's landing page, the `model-sec.md` stub and three
+    autodoc pages); jplib's `index.md` row;
+  - the conventions' ledger assertion for the SEC model, `EXTRA_POINT_ASSERTIONS`, and a
+    sentence each in the three comments that say why a model needs no entry, Term's lines
+    left byte for byte;
+  - the `sec_jp` job's module list, `[term_life, income_guarantee]`.
+
+**Departures and precisions.**
+- *S's rounding below 0 is refused, and set aside.* With both settlement modules on,
+  `IncomeTerm_JP_S` opens `D - (D - LN) - LN` streams a month, 0 but for rounding of either
+  sign (±3.4e-21), so its ledger runs on rounding to -3.7e-20, which §6.2 lists among S's
+  defects. This model keeps S's formulas, so T2 reproduces the rounding, to 1e-9 relative
+  with no floor, but `Data` refuses an opening count of streams below 0, rounding
+  included, in the column and in a companion row, as it refuses any count below 0. The
+  orchestrator kept the refusal, and the module gains no clamped case: the review restated
+  variant 15's 165 months below 0 with every stream count clamped at 0, and every count,
+  premium and rate agreed with S to 1e-9, the stream columns, `net_cf` and the claims
+  total within 1e-15 times the count on the books (in yen, times the 年金月額).
+  - The every-state test sets those states aside and shows one of each refused by name
+    (the column by `model_point_table()`, naming the point; a companion row alone by
+    `annuities_guar()`, naming the line). They are the only states set aside, every one the
+    splice's variant 15's (commutation and living needs on S point 4), each above -1e-18.
+    UKLIB's ULB and USLIB's ULSG set aside a state their S reaches in the same form.
+  - Variant 15's T2 months were moved to months at which S's rounding leaves every stream
+    it restates at 0 or more: 1, 24, 100, 336 to 338, 370 and 382. At λ = 0.25, 165 of its
+    382 months restate below 0, 339 to 369 among them, so the final-year bar and the
+    expiry date are spliced on variant 10 and S's points but not on variant 15.
+  - The conventions' ledger assertion holds `annuities_if` to -1e-15 times the count on the
+    books for the same reason, as §6.2 foresaw.
+- *The PV cap.* `proj_len()` refuses a point whose 年金現価 at issue, `annuity_mth ×
+  a(pay_count(0))` at the commutation basis, passes `annuity_pv_max` (¥300,000,000, [S8]),
+  which S omits, compared in a form that cannot overflow (finding 2): below a rate of 0,
+  `v^k` built by multiplication and refused in the cap's words once `annuity_mth × v^k`
+  passes it, since `a(n) >= v^n` there. A `commute_rate` of -0.5 is refused there, and one
+  1e-10 above -1, at which `v ** n` would raise `OverflowError` naming nothing, as S does.
+- *The zero discount.* `annuity_certain_factor(n)` is `n` at `v = 1`, Term's M2 departure;
+  `proj_len()` refuses a `commute_rate` not finite above -1.
+- *The contract's menus refused in `Data`.* `guar_m` in {24, 60}; `annuity_mth` a whole
+  number of ¥10,000 steps from ¥50,000; `expiry_age` whole; `premium_monthly` whole yen
+  above 0; S truncates a non-whole guarantee and accepts ¥150,000.4.
+- *Every int Reference classified.* `reinst_lag_m` and `ln_defer_m` are computation
+  parameters: floats, refused when not whole, the loops counting to them (`while t - s <
+  reinst_lag_m`). The age bounds, `reinst_window_m` and `future_horizon_mth` are bounds,
+  read only by refusals, and stay ints; the page says to set them whole.
+- *Parameter names fit their ranges.* `t` is the valuation month; `m` a policy month
+  (`pay_count`, `pay_end`, `check_pay_count_resid`, which S keys by `t`); `n` a count of
+  instalments; `j` the months past expiry; `lag` the pipeline's.
+- *The pipeline in counts, beside a column per policy issued* (finding 1): §6.1's
+  *Record — M1*, *Carried*, against §6.2's and §4's text, which wrote it per policy in force
+  and which the orchestrator corrects. The form is the one a Term step after M16 takes for
+  Term's lapse pool: the lives counted as the policies are, read by the count with no
+  factor, and the same per policy issued, read by the cohort's share, `<pool>_init` and
+  `<pool>_frac_init` by lag. `Data` holds each as a count, a number, zero or more, the
+  per-issued column not bounded at 1, as the orchestrator asked.
+- *The pipeline only on reinstatement points*, and `Data` refuses a row on a point without
+  the module. Past expiry a reinstatement point holds its lags, S's lapses, though none
+  returns: `pols_reinst` is 0 outside cover.
+- *The companion's completeness.* `Data` refuses a point that holds a stream row more or
+  fewer than its live range, naming the point and its range, so a point read without a
+  stream it owes cannot pass.
+- *`policy_count` is measured before month d's reinstatements*, which `pols_reinst(t_entry)`
+  adds from the pipeline: the plan's "before any month-0 event".
+- *The waived share runs on past cover* over the frame, as S's does, so T1 holds there.
+- *The checks' tolerances scale by `max(policy_count() + annuities_if_init(), 1)`*, the
+  count on the books, policies and streams, which is the scale the ledger, its total and
+  the cash flow statement need, their residuals rounding on the streams too, past expiry
+  on them alone; the roll-forward's residual holds no stream, and the streams only loosen
+  its tolerance, by at most `1 + streams / policies`, as its docstring and `model-sec.md`
+  now say (finding 4). The checks' test runs at ten million, as uklib's
+  WOL does: at a million the ledger's residual reached 6.6e-11, inside its unscaled 1e-10,
+  so an unscaled tolerance would still pass; at ten million it reaches 3.5e-10, the
+  roll-forward 1.9e-9, the instalments to date 6.0e-8 and the cash flow 1.2e-4, each past
+  its unscaled tolerance.
+- *`annuities_ended` is compared from row 1 and `annuities_cum` restarts* at the valuation
+  date, against S's `annuities_if` summed from d (§6.2). Streams that ended in month d - 1
+  are not carried, so `annuities_ended(t_entry())` is 0 by design.
+- *The bounds a NaN can reach are written second:* mortality's `min(q, 1.0)`, S's since M0,
+  and `sel_lapse_factor`'s `max(1 - cohort_frac(t) / sel_lapse_ref, 0.0)`, which S writes
+  bound first; the NaN test holds both. Living needs' `max(0.0, min(ln_cap, gross))` stays
+  S's, bound first on money, a NaN paying the cap, as §6.2 says. `sel_lapse_factor`'s
+  early return at λ = 0 is S's, kept for T1. `prem_mode_months` is an if-chain where S's
+  is a dict literal (the decode C takes).
+- *A ledger that runs to 0 inside the frame compares to a floor.* Under the cap binding
+  mid-term every stream has ended by policy month 88, 30 months before the frame ends, and
+  from there the ledger's exact value is 0, S's rounding about it, -3.1e-16 streams, which
+  this model, its opening sum ordered otherwise, meets to 3.4e-21. The count-0 test holds
+  the stream columns and cells made of them, `annuities_if`, `claims`, `claims_annuity`,
+  `annuity_expenses` and `net_cf`, to 1e-15 times the count on the books there, in
+  streams and in the yen a stream pays (the review's form for a ledger rounding about 0),
+  and every other value as T2 does, with no floor; its second state, and every other T2
+  row, take no floor.
+- *`result_pols`' rates are 0 outside cover*, so that T3 reads no rate before issue; T1
+  exempts `result_pols` as a frame (it gains `pols_new_biz`), and the module compares it
+  with S column by column.
+- *S's defects refused, not fixed* (§6.2): a blank flag, a blank or negative premium, a
+  blank mortality rate, a lapse rate past 1, each module Reference outside its domain, a
+  `reinst_lag_m` of 0, -3 or 7.5, `sel_lapse_ref` of 0 (when λ is not 0), and the rounding
+  below 0 above.
+
+**Measured.** On the shared 4-CPU Linux machine, Python 3.13, modelx 0.33.0, pandas 3.0.5,
+times and peaks by `wait4`, the one-minute load beside each.
+- *The module by default* at `46fc575`: 295 passed and 241 skipped in 3 min 2.5 s (182.5 s
+  wall), peak 2.31 GiB, load 2.6 to 2.9, inside J6's five minutes. At `82853e8`, the
+  fingerprint failing on its empty block: 294 passed, 1 failed, in 188.5 s, peak 2.33 GiB,
+  load 1.5 to 1.7.
+- *The full grid*, `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, at `46fc575`: 536 passed in
+  5 min 52 s (351.9 s wall), peak 2.40 GiB, load 2.9 to 1.5.
+- *jplib's suite without the SEC modules* (`-m "not cython"`): 1,256 passed and 11 skipped
+  in 7 min 16 s (435.8 s wall), peak 1.70 GiB, load 2.4 to 2.2, on `82853e8`'s tree, which
+  differs from `46fc575`'s only in the fingerprint block, a file the suite does not
+  collect.
+- *`doccheck.py`*: 557 pages, 0 warnings, in 3 min 46 s (226.0 s wall), peak 1.44 GiB,
+  load 1.4 to 2.5, on the documentation `82853e8` commits, which `46fc575` leaves as it is.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC` and
+  `IncomeTerm_JP_SEC`, clean; `check_sec_harness.py`, clean (149 statements compared with
+  uslib's, 22 set aside as jplib's own); the scaffolding's dry run, 0 files; the names
+  search, 132 terms in the three CSVs, no hit.
+- *Cold depths*, at the contract's longest cover (20 to 90 under the five-year guarantee,
+  frames 899 and 1,019, the second issued 120 months on), the loading on: `net_cf` at the
+  frame's last month 910 deep over a chain of 898, at the last covered month 849 over 839;
+  `pols_if_at(BEF_NB)` and `cohort_frac` 844 over 839; `wop_waived_frac` 901 over 898;
+  `annuities_if` 907 and `annuities_cum` 908 over 898. The excess is 3 to 12 cells, against
+  16 allowed; the same on the point issued later. `IncomeTerm_JP_S`'s cold `net_cf` at the
+  last covered month runs 2,524 deep there (§6.2).
+- *The rounding below 0*, measured on variant 15: `annuities_open` within ±3.4e-21 in every
+  month, the stream count to -3.7e-20 (λ = 0) and -2.2e-20 (λ = 0.25); at λ = 0.25, 165 of
+  its 382 restated months hold a stream below 0, at λ = 0, 297.
+
+**Faults.** Each fault was injected into a scratch copy of the tree, one at a time, its file
+restored after; each run was held to the tests meant for it. 31 were injected, 30 before
+the enhancement was committed and one after the fingerprint: 30 were caught by the test
+meant for them, and one, sized inside the tolerance its test documents, by the fingerprint
+once frozen.
+- *An opening state ignored* (5): the streams ending at expiry (`annuities_if_init` from
+  0), T2 at the anchor's month 1; the companion (its streams never ending), T2 at 398; the
+  waived share, T2 on the waiver point at 49; the cohort's share (1 at `t_entry()`), T2
+  under the loading; the pipeline, T2 on the reinstatement point at 2.
+- *The state's form* (2): the pipeline read as returns, the rate applied at the instant,
+  the pipeline test at a rate changed to 0.30; the streams read as a ratio to the count,
+  T4.
+- *A site left on `t`* (4): the commutation value's `pay_count(t)`, T2; renewal commission
+  on `t >= 12`, its test; the living-needs bar on `t`, T2; expense inflation from issue,
+  the inflation test.
+- *A bound first* (1): mortality's `min(1.0, q)`, the NaN test (`mort_rate(0)` 1.0).
+- *A refusal removed or misplaced* (6): `proj_len()`'s PV cap, the issue test; `Data`'s
+  guarantee menu, the malformed rows; a missing stream row accepted, the malformed streams;
+  the shares' rule NaN-blind, the malformed rows; rounding below 0 accepted in the column,
+  the every-state test's refusal shown; a cohort's share of 0, a state S reaches, refused,
+  the every-state test.
+- *A chain made two cells a month* (2): the count through `AFT_DECR`, five cells a month
+  (`net_cf(839)` cold 4,203 deep against 839 + 16), and the waived share through
+  `pols_payer`, each the cold-depth test.
+- *History recomputed* (1): the streams in payment dropped on a commutation point from
+  today's flag, the streams' K14 test.
+- *A chain cell formatting a refusal* (1), the chain-refusal test.
+- *The count* (4): the roll-forward's tolerance unscaled, the ten-million test; a month read
+  before the books open (`cohort_frac(t_entry() - 1)`, times 0), the rules test; new
+  business entered on `t`, T3; the survivors kept a month past expiry, T2.
+- *Regeneration* (5): a committed policy id, a committed stream row and a committed column
+  moved by 1e-11, each T6. The same column moved by 1e-13 passed T6, whose float tolerance,
+  1e-12 relative or absolute, is the shared harness's for parsers that differ by platform;
+  re-injected after `46fc575`, the frozen fingerprint refuses it on point 10, at 1e-12
+  relative.
+
+**Carried into the C step and after.**
+- *§6.2's C list stands*, and the E step is written for it: each lookup an input keys reads
+  its table through `Data` (`mort_table` by `(sex, age)` with its first and last age,
+  `lapse_table` with its last year, `class_factors()` a value per code, its normalization
+  residual one call), so each becomes an array; `prem_mode_months` is already an if-chain;
+  the timings and kinds are four and four codes plus `kind=None`, which C makes `ALL`.
+- *`commute_pp`'s power.* `annuity_certain_factor`'s `v ** n` cannot overflow on a point
+  `proj_len()` admits, since the cap, compared without it, refuses every rate at which
+  `annuity_mth × v^n` passes ¥300,000,000 (finding 2). The C step still guards the power in
+  a projection cell in uslib M22's form, Python's own message in both engines, with a case
+  of the compiled refusal test (M16).
+- *The pipeline's form, for Term's pool.* A Term step after M16 carries Term's 復活 pool the
+  same way: the lives counted as the policies are, which the count reads with no factor,
+  beside the same per policy issued, which the cohort's share reads, neither dividing, so
+  that a point counting 0 in cover keeps its pool.
+- *The rounding below 0 must compile to the same bits.* T2 compares variant 15's ledger,
+  rounding of either sign, to 1e-9 relative with no floor, which holds only while
+  `annuities_open` is S's `pols_death(t) - pols_commute(t) - pols_living_needs(t)` in that
+  order and the claims total and `annuities_ended(N)`'s sum are Neumaier loops in S's
+  order (§6.2's C list); a reordered or contracted subtraction fails those rows. The
+  states set aside stay refused compiled, by the same `Data` rules.
+- *The cache bounds* are §6.2's: `t` to 1,021 at the shipped `future_horizon_mth`, the
+  frames 899 (issued now at 20 to 90 under the five-year guarantee) and 1,019 (issued 120
+  months on); `m` 0 to 898; `n` 0 to 840; the companions 59 wide by `j` and, in two
+  columns, `reinst_window_m` by `lag`, since the lag may be any whole number up to the
+  window. The bounds a C spec sizes from are ints (set whole); the two computation
+  parameters are floats that the loops count to.
+- *C2*: the fingerprint `5675dda` refroze, to 1e-12 relative.
+
+**Review and rework.**
+- *The review.* A second agent reviewed `c2ac08d..46fc575` against the briefs, the plan
+  (§0, §2, §4, §5, §6.2, §7's M15 row and every *Carried* list) and uslib's R1, R1a, R2 and
+  D3–D8, injecting 38 faults into copies of jplib.
+  - It re-derived the committed inputs from a plain-Python `IncomeTerm_JP_S` by §6.2's
+    definitions, bit for bit, and restated 214 rows of its own off the grid, under both
+    sets of References, 2.1 million values against S, the worst 2.65e-13 relative: no
+    committed number was wrong. It confirmed the cells' counts, the cold depths, the
+    inflation clock, the cap and the menus against the sources, the int References'
+    classes, the names search (216 terms of its own) and the gate's figures.
+  - Its four findings: one defect in the numbers, of a state S reaches and the interface
+    accepts; one in what the model refuses; one gap in what the tests hold; one in prose.
+    33 of its faults were caught and 5 missed: W7, W13 and W14 under finding 3, and W6 and
+    T6a, benign; and C5, an equivalent change, its probe of the roll-forward's scale.
+  - Of the builder's points it held the refusal of streams below 0, the int References'
+    classes and the checks' scale, and not the overflowing power as carried.
+- *The decisions* (the orchestrator's):
+  - fix each finding as the review states it, the pipeline in counts after M1's *Carried*
+    item, the plan's §4 and §6.2, which wrote it per policy in force, the orchestrator's to
+    correct; a T2 row at such a state; the every-state test's cap moved mid-term; the form
+    written so that Term's pool can take it after M16;
+  - the PV cap compared in a form that cannot overflow, with a T5 case at -1 + 1e-10;
+    `commute_pp`'s power carried to M16 in uslib M22's form;
+  - the lag restated at 3 and 36 and read at 1 and at the window;
+  - the streams below 0 still refused, with no clamped case, the review's experiment
+    recorded (*Departures*); W6 and T6a need no change; the shared harness's T6 comment,
+    uslib's file held byte for byte, carried by the orchestrator to the close.
+- *How each finding was closed*, all in `fe26a57`.
+  - *Finding 1.* `reinst_pipeline_sec.csv` holds the lapses counted as the policies are,
+    `reinst_pipeline_init`, which `pols_reinst` reads with no factor and T4 scales, beside
+    the same per policy issued, `reinst_pipeline_frac_init`, a new cell, which
+    `cohort_reinst_frac` reads with no factor and T4 leaves alone; neither divides. The
+    generator writes both from S's `pols_lapse` and its `pols_if_init()`; `Data` refuses
+    each as a count, the malformed pipeline gaining five cases. T4 and the ten-million test
+    scale the counted pipeline with the count. A new test,
+    `test_a_reinstatement_point_counting_no_policy_takes_its_lapses_back`, restates S point
+    8 under the cap binding at policy month 24 (`mort_be_factor` 40, the loading off,
+    inflation 0) at 25, 26 and 29, and with a lapse rate of 1 in policy year 2 under the
+    splice's References at 13 and 15: each counts no policy and no share, holds lapses in
+    both columns, takes them back, its cohort's share S's count per policy issued in every
+    month of cover, and continues S in every cell as T2 compares, the cap's run-off past
+    its last stream to the floor of a ledger rounding about 0 (*Departures*). The
+    every-state test's cap set is that mid-term cap, its point restated at every month, and
+    asserts a state counting 0 at 25 with lapses held. `policy_count`'s docstring, the
+    interface table, `model-sec.md` and the module's docstrings no longer say such a point
+    holds streams alone. Three of the fingerprint's 3,718 floats moved by an ulp (point
+    15's `pols_reinst`, 1.9e-16 relative at most, 6.9e-18 absolute), inside C2's 1e-12; the
+    fingerprint is refrozen alone in `5675dda`.
+  - *Finding 2.* `proj_len()` builds `v^k` by multiplication below a rate of 0 and refuses
+    in the cap's words, "more than" the bound passed, once `annuity_mth × v^k` passes the
+    cap; only a `v^n` the cap admits reaches the closed form. `MODULE_RATES` gains -1 +
+    1e-10 on the anchor, refused by the cap, and the refusal is asserted by both halves of
+    its message. `annuity_certain_factor`'s docstring says the power cannot overflow on an
+    admitted point.
+  - *Finding 3.* `test_a_reinstatement_point_continues_s_at_another_lag` restates S point 8
+    and variants 11 and 13 under lags of 3 and 36, 14 rows, each pipeline `min(lag, d)`
+    lines, generated from S at that lag and compared as T2 compares;
+    `test_a_lag_at_either_end_of_its_range_is_read` reads a lag of 1, one pipeline line,
+    and a lag of 36, the window, on the committed design, every frame read, the checks
+    closing on the reinstatement rows and each lapse returning `reinst_rate` of itself at
+    `t = lag - k`, as S does.
+  - *Finding 4.* `check_pols_roll_fwd`'s docstring says its residual holds no stream and
+    the streams are in the scale for the ledger, its total and the cash flow statement;
+    `model-sec.md`'s checks row and the ten-million test's docstring say the same.
+- *The rework's faults*, 13, each in a scratch copy, one at a time, each run held to the
+  tests meant for it. 12 were caught, and one is an equivalent change:
+  - *The review's misses, re-injected* (3): W7, the window at `>=`, by the restatement
+    under a lag of 36 (36.0 "is past reinst_window_m, 36"); W13, a lag of 1 refused, by
+    the lag-of-1 case; W14, the count's loop counting to a literal 6, by the restatement
+    under a lag of 3.
+  - *The pipeline's form* (6): the count's pipeline read per policy in force again, by the
+    count-0 test (no count above 0 at 25); the cohort's likewise, by the count-0 test (the
+    share 0 against S's 2.37e-5); the cohort's reinstatements read from the counted
+    column, by T4; the generator's pipeline per policy in force again, by T6; `Data`'s rule
+    for the column per policy issued dropped, by the malformed pipeline; T4's own scaling
+    leaving the counted pipeline alone, by T4.
+  - *Old faults on the new form* (2): the pipeline ignored, by T2 on point 8 at 2; the
+    pipeline read as returns, by the pipeline test.
+  - *The cap* (2): its loop dropped, the closed form alone, by the module-rate case at
+    -1 + 1e-10 (`OverflowError` where the cap's words are asserted); its loop stopping a
+    power short, passed by every test: an equivalent change, since a `v^(n-1)` the cap
+    admits leaves `v^n` within 21.5 times it, finite, and the closed form then refuses by
+    the same words.
+- *The gate on `5675dda`*, rebased onto `claude/sharp-galileo-4xqc1l` at `9eaf182`,
+  Medical's E step landed:
+  - the module by default: 307 passed and 241 skipped in 3 min 20 s (199.9 s wall), within
+    J6's five minutes, peak 2.27 GiB, load 2.2 to 2.1;
+  - on the full grid, under `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`: 548 passed in 6 min
+    10 s (369.5 s wall), peak 2.34 GiB, load 2.1 to 2.6;
+  - jplib's suite without the SEC modules (`-m "not cython"`), since `jp_sec_support.py`
+    changed: 1,292 passed, 12 skipped and 4 deselected in 8 min 36 s (515.5 s wall), peak
+    2.16 GiB, load 2.6 to 3.0, Medical's entries among them;
+  - `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+    `IncomeTerm_JP_SEC` and `Medical_JP_SEC`: current, each reproducing its fingerprint;
+    `check_sec_harness.py`: clean, jplib's copy over 149 statements, 77 and 28 set aside;
+  - `doccheck.py`: 561 pages, 0 warnings, in 3 min 58 s (238.1 s wall), peak 1.45 GiB, load
+    2.3 to 3.5; before the new cell's autodoc entry, 3, its references unresolved, which
+    the entry, amended into `fe26a57`, closes; the scaffolding's dry run: 0 files;
+  - the names search over the changed CSV, `reinst_pipeline_sec.csv`, every cell and header,
+    NFKC and casefold, 132 terms: no name, and it is ASCII.
+
+  The module, its full grid and the suite ran on the rebased rework before its amend, a
+  tree that differs from `5675dda`'s only in that autodoc page, which none of them reads;
+  `doccheck.py`, the scaffolding's dry run and the fingerprint's check ran on `5675dda`.
+  The branch's head is `5675dda`, on `9eaf182`; the base had not moved again when the gate
+  ended.
 
 ### 6.3 Whole life (終身保険) — `WholeLife_JP_SEC` (E: L, C: M)
 
@@ -3967,7 +4377,9 @@ record, under *Carried into M3 and after*.
   Cancer adds the locked pipeline, a companion a Reference sizes; LTC the annuity cohorts, one
   the point sizes.
 - **Income:** IncomeTerm → Annuity (M15–M18). IncomeTerm stands on Term's chassis with streams
-  in payment; Annuity, the largest at E, goes last.
+  in payment; Annuity, the largest at E, goes last. After M16 the stream holds a Term step,
+  *Term's pool*: Term's 復活 pool carried in counts and per policy issued, as M15's rework
+  carries IncomeTerm's pipeline (§4), at E and at C.
 
 **Landing** is uklib's (§7 there). A product adds what it needs to the shared files
 (`jp_sec_support.py`, `jp_registry.py`, `conftest.py`, the two conventions suites, jplib's
@@ -3987,6 +4399,7 @@ rebased tree before it lands.
 | M11, M12 | Cancer E, C | as M1, M2; the locked pipeline's companion | as M1, M2 |
 | M13, M14 | LTC E, C | as M1, M2; the annuity cohorts' companion | as M1, M2 |
 | M15, M16 | IncomeTerm E, C | as M1, M2; the streams in payment and their companion | as M1, M2 |
+| Term's pool | Term E and C | the 復活 pool in counts and per policy issued, after M16 | as M1, M2 |
 | M17, M18 | Annuity E, C | as M1, M2; the two phases' opening states; the basis per point | as M1, M2 |
 | M19 | Close | jplib's `index.md` speed table, README and MERGE lines; the carried items settled | every gate of §7 on the final tree |
 
