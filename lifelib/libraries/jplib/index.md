@@ -103,9 +103,9 @@ each projected from its issue, an `_SEC` model reproduces its `_S` model cell by
 point restated in force at any month continues the `_S` projection from that month, opened with
 the state the `_S` model carries into it, its expenses apart, which inflate from the valuation
 date. Each `model-sec.md` says what running in force changes. `Term_JP_SEC` is the first: it
-runs in force, and compiles, as `IncomeTerm_JP_SEC` and `Medical_JP_SEC` do after it.
-`WholeLife_JP_SEC` runs in force, carrying each 自動振替貸付 cohort and every loan balance as
-history, and compiles from its next step.
+runs in force, and compiles, as `IncomeTerm_JP_SEC`, `Medical_JP_SEC` and `WholeLife_JP_SEC`
+do after it, `WholeLife_JP_SEC` carrying each 自動振替貸付 cohort and every loan balance as
+history.
 
 **Protection**
 
