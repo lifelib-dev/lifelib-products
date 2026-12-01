@@ -2,9 +2,9 @@
 
 **Status:** In progress: M0 done 2026-11-30 (§3, *Record — M0* and *Record — M0 item 0*);
 M1 and M2, Term's E and C steps, done 2026-11-30 (§6.1, *Record — M1* and *Record — M2*);
-M15 and M9, IncomeTerm's and Medical's E steps, done 2026-12-01 (§6.2, *Record — M15*, and
-§6.6, *Record — M9*); the rest of M3 to M18, the three streams, under way, the income stream
-holding a Term step after M16 (§7).
+M15, M9 and M3, the E steps of IncomeTerm, Medical and WholeLife, done 2026-12-01 (§6.2,
+*Record — M15*; §6.6, *Record — M9*; §6.3, *Record — M3*); the rest of M3 to M18, the three
+streams, under way, the income stream holding a Term step after M16 (§7).
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -185,7 +185,8 @@ reach, and S is left as it is (§9 item 7):
   bounds on ages and terms.
 - Some checks have no caller (`currency()` in FXWholeLife, `tax_rider()` in Annuity,
   `prem_period_type()` in LTC); FXWholeLife's, Endowment's and WholeLife's ledger checks scale
-  their tolerance by the sum assured, not the count, and fail at 10⁸ policies.
+  their tolerance by the sum assured, not the count, and fail at 10⁸ policies, WholeLife's
+  only from about 10⁹, where its count checks fail at 10⁸ (*Record — M3*).
 - A terminal rate of 1 converts to a monthly 1, so the last 11 rows of every frame to the
   terminal age hold nobody.
 
@@ -1220,6 +1221,29 @@ Phase 2 template; and every item §0 lists. In short:
   - *Rates are read in cover alone,* by the reports and the checks as well as the cells.
   - *The every-state test runs on each set of inputs on which the states differ,* and on no
     set whose states another set repeats.
+- **Settled by WholeLife's E step** (*Record — M3*, its review and rework), for every later
+  product:
+  - *A Reference every point reads is held on every point.* Not finite, it is refused on
+    every point, its range on the points that read it as a rate, as WholeLife's `i_loan`
+    is; `REFERENCE_READERS` says which points read each.
+  - *A balance carried in is held to the test its being in force records,* to a cent,
+    naming it: an APL cohort's year-opening balance and advance within the value its last
+    test ran on; a draw within the elected share of the value it was drawn against, under
+    every cap, the cap it was drawn under being history no Reference gives.
+  - *A floor no accepted input reaches* has its inputs bounded where only an input no
+    history took would reach it, as WholeLife's basis rates are held to 0 or more, and is
+    held by a test that sets the cell it floors so as to reach it, on a model read for the
+    test (`sum_assured_at` put to 0).
+  - *Each refusal's message is asserted whole,* its values computed from the edited row.
+  - *A tolerance scaled by a count is tested where the counts part:* T4 takes a row whose
+    payers have left beside the cohorts it carries.
+  - *On an annual chassis, the full grid's every-state test restates at months 11, 0 and 1
+    of each policy year,* where every rule's outcome changes, not at every month: WholeLife's
+    took 2 min 54 s where every month took 30 min.
+  - *A module's models are scoped to classes, each fixture releasing its points as it
+    closes,* since pytest holds a fixture's value through its teardown: WholeLife's default
+    run peaks at 2.77 GiB this way, where it peaked at 5.36 GiB holding every model to the
+    module's end.
 
 ---
 
@@ -3165,6 +3189,470 @@ Every jplib S model caps bound first and reads bools with `bool()`.
 - **Checks catch:** a blank `sum_assured`, which fails four checks; a blank premium or default
   rate, which gives NaN.
 
+#### Record — M3, done 2026-12-01
+
+Built in three commits on `jp-sec/savings`, as J2 and §7 ask: `WholeLife_JP_S` copied with
+only `_name` changed, the enhancement, and the Phase 1 fingerprint frozen alone, made as
+`bbad998`, `f588afb` and `088208e` on IncomeTerm_JP_SEC's E step and landed on
+`claude/sharp-galileo-4xqc1l` as `2f4802e`, `91e552d` and `46b836c`. One agent built it. A
+second agent reviewed it, and one commit reworks it on the review's twenty findings
+(*Review and rework*), made on `79a9a39`, Medical_JP_SEC's refrozen fingerprint, and rebased
+onto `ebb1739`, IncomeTerm_JP_SEC's C step and its docs, without a conflict. The committed
+table, the companion and the fingerprint do not move, so nothing is refrozen. Each commit
+was pushed as it was.
+
+| Step | Commits |
+|---|---|
+| The copy | `2f4802e` |
+| The enhancement | `91e552d` |
+| The fingerprint | `46b836c` |
+| The review's rework | `8f84ff4` |
+
+**What exists now.**
+- *`WholeLife_JP_SEC` at stage E.*
+  - `Projection` keeps 118 of `WholeLife_JP_S`'s 119 cells: 4 unchanged (`sex`,
+    `prem_end`, `prem_net_level_std_pp`, `cv_base_pp`), 51 with a new docstring only, and 63
+    rewritten, `pol_val_pp` and `pol_val_base_pp` among them since the rework wrote their
+    floors value first. `apl_entry_years`, which returned a `range`, gives way to
+    `apl_entry_count`, its length.
+  - It adds 21 cells:
+    - the clocks: `policy_count`, `duration_mth_init`, `duration_mth`, `duration_init` (the
+      anniversary `d0` on or before the valuation date), `anniv_first` (the first
+      anniversary the projection makes: `d0` on an anniversary or for new business, `d0 +
+      1` mid-year), `t_entry`, `is_active`, `end_mth` (S's frame from issue) and
+      `pols_new_biz`;
+    - the basis fixed at issue, read from the point: `i_cv`, `acq_dedn_rate`, `i_std`, each
+      a cell in place of S's Reference of its name;
+    - the opening state's accessors: `loan_pp_prev_anniv_init`, `loan_pp_init`,
+      `pua_sum_assured_init`, `pols_apl_init(s)`, `loan_apl_pp_prev_anniv_init(s)`,
+      `loan_apl_pp_init(s)`, with `pua_held()` and `apl_cohorts_held()`;
+    - `apl_entry_count(t)`.
+  - Lower-case References hold the contract's bounds, which `proj_len()` checks:
+    `issue_age_min` 15 and `issue_age_max` 80, ints, bounds; and `i_loan_max` 0.08, the
+    年8% the 約款 caps the loans' rate at, on the points with the APL or a loan; `i_loan`
+    itself, which every point reads, is refused on every point where it is not a finite
+    number. `div_period` is the float 5.0, a computation parameter, refused where it is not
+    a whole number above 0. `Data` holds the premium term and the sum assured to the
+    contract's menu, as it holds a code to its set, and the two basis rates to 0 or more.
+  - `Data` keeps S's four cells, `model_point_table` rewritten with 19 rules, and adds five:
+    `apl_cohort` (7 rules), `apl_cohort_count` and `apl_cohort_last` for the companion,
+    and `mort_age_first` and `lapse_last_year`, which check their tables before a
+    projection cell reads them. It reads `model_point_table_sec.csv` and
+    `apl_cohort_sec.csv`, and holds `future_horizon_mth`, 120.
+- *The opening state* (D6), each column documented in `model-sec.md` with its instant, S's
+  state entering month `d`, before any month-0 event:
+  - `policy_count`, S's `pols_if_pay(d)`: the paying cohort alone, the APL cohorts beside
+    it in the companion, as uklib's WOL_UK_SEC counts its paid-up policies beside its count.
+  - `i_cv`, `acq_dedn_rate` and `i_std`: S's References on every generated row (K17, §9
+    item 11). The 2018 mortality table stays the one file both models read.
+  - `loan_pp_prev_anniv_init`, S's `loan_pp(d0)`, the balance at the anniversary on or
+    before the valuation date, before its draw, which S nets the year's benefits off; and
+    `loan_pp_init`, that plus the draw made at `d0` where `d` is mid-year in the draw's
+    year. On an anniversary the two are one, and the draw there is month 0's.
+  - `pua_sum_assured_init`, S's `pua_sum_assured()`, present exactly where the conversion
+    came before the valuation month, `d > 12 (pua_year − 1)`, and blank elsewhere.
+  - `apl_cohort_sec.csv`, keyed `(point_id, s)`: on each point in force that can hold a
+    cohort (S's `apl_active()`), one row for each entry anniversary `s` from 0 to
+    `min(ceil(d / 12), prem_end()) − 1`, an exhausted cohort among them at a count of 0 and
+    S's inert balances. `pols_apl_init` is S's `pols_apl_in(d, s)`;
+    `loan_apl_pp_prev_anniv_init` S's `loan_apl_pp(d0, s)`; `loan_apl_pp_init` that plus
+    the advance S made at `d0` where its test passed, mid-year. `proj_len()` refuses a
+    point whose companion holds other than exactly those cohorts.
+- *The two strands and the searches.* The paying cohort runs one cell a month from
+  `t_entry()`, reading the month before first, where S's runs two. A carried cohort opens at
+  `t_entry()` from the companion; one entering in the frame opens at `12 s −
+  duration_mth_init()` from the month's defaults. The balances roll forward from `d0`, a
+  year's interest on `loan_pp_init` to `anniv_first()` mid-year; the searches for an
+  exhaustion and for the loan excess start at `anniv_first()`, so a test already made is
+  history, and one at the valuation date is month 0's, at today's References.
+- *`model_point_table_sec.csv`*, 23 rows generated from WholeLife's `SecSpec`, and
+  *`apl_cohort_sec.csv`*, 31 rows.
+  - S's ten points are twins, every one new business.
+  - Twelve rows are derived: the anchor cell at 175, five months before 払込満了, and at
+    180, the cliff's surge at `t = 0`; the suppressed APL point at 30, three cohorts, the
+    third entered at the anniversary opening the year, and at 167, fourteen cohorts, nine
+    in force; the ordinary APL point at 168, its first cohort exhausting at `t = 0`; the
+    loan point at 474, mid-year in its draw's year, ¥3,147,760.62 carried, and at 624, its
+    loan excess at `t = 0`; the conversion point at 108, the conversion at `t = 0`, and at
+    115, ¥4,700,513.07 carried; the dividend point at 59, a declaration at `t = 0`; the
+    dynamic-surrender point at 178; and the anchor cell in its terminal month, 948.
+  - One row is future: the ordinary APL point issued at `t = 13`.
+  - The companion holds three cohorts for the APL point at 30 and fourteen each for the two
+    at 167 and 168.
+  - The names search (*Departures*) finds none in either file.
+- *`tests/test_whole_life_jp_sec.py`*, 53 tests and 500 cases in the settled forms: T2 on a
+  core of 16 splices and a full grid of 215 (`sec_full`), with six variants of S's points in
+  a copy of S's table; T3 on 3 futures of 38; T4 at 2.5 with every module on in the points
+  that switch it on, and at ten billion policies, variant 13 at 421 among them; T5,
+  table-driven (80 malformed rows, 22 companion lines, 6 points the contract does not
+  issue, 6 cohort sets, 14 histories, 35 References at their edges, 22 unreadable table
+  lines), with the every-state test; T6; the rules test; the clock; the cold chains and the
+  refusal scan; K14's history tests; the caps and NaN tests, the six checks each failing a
+  NaN residual at both ends of its range; the death benefits' floors; the clawback; the
+  outside-cover guards; the block, the extract and the runner; the docstrings; core reach;
+  C4's also; and C2's fingerprint. The tests that read the splice's models are a class,
+  `TestTheSplice`, first, and those that read S as shipped another, `TestBesideS`, each
+  class's fixture scoped to it.
+- *The rest:* the spec in `jp_sec_support.py` between the markers, after Term's: the state
+  extractors (`_whole_life_loan_prev`, `_whole_life_loan_init`, `_whole_life_pua`), the
+  basis as twin state, the companion's builder (`_whole_life_cohorts`), `c4_also`
+  (`_whole_life_c4_also`: the count at five timings and the claims at two kinds in every
+  month `t = 0 .. proj_len()`) and the exemptions, `result_pols` and `apl_entry_years`;
+  the registry entry after `WholeLife_JP_S`, `MONTHLY | MAN` with the twin and stage "E",
+  and its four input files; `run_sec.py`, Term's runner with WholeLife's lines, the opening
+  state printed where the point holds it, ASCII alone; `model-sec.md`; the conventions'
+  entry carrying S's opening fact on the valuation clock (`EXTRA_POINT_ASSERTIONS`) and a
+  sentence each beside Term's and IncomeTerm's under `CLOSING_POLS_IF`, `TWIN_FLOORS` and
+  `TWIN_FRAME_ENDS`; the `sec_jp` leg; the scaffolding's five pages; jplib's index row and
+  a sentence after Term's in the SEC paragraph.
+
+**Departures and precisions.**
+- *A balance is history, and so is a test already made* (§6.3, K14, D6). The balances roll
+  forward from `d0`, and the searches start at `anniv_first()`. Variant 11's cohort entered
+  at anniversary 2 passes its test at anniversary 3 by ¥714.38 at the shipped 2.75%, where
+  the 約款's 8% would fail it by ¥1,360.78. Restated mid-year at 42 from S at 2.75% and run at
+  8%, the test at 3 is history: the cohort is carried through months 0 to 5 and leaves at
+  its next test, at anniversary 4, `t = 6`, which it fails by ¥18,064.34 (S at 2.75%
+  fails it too, by ¥11,781.77); restated on anniversary 3 itself, the test is month 0's
+  and the cohort exhausts at `t = 0`. Searched from `d0`, as the prototype did, the
+  mid-year cohort is counted at `t = 0` and dropped at `t = 1` with no exit.
+- *The mid-year history is held to the contract, not to today's References.* `proj_len()`
+  holds a live cohort's balance entering month 0 to the year-opening balance plus the
+  premium advanced at `d0` (a column), to a cent; a live cohort's year-opening balance and
+  that advance together to the unsuppressed value at `d0 + 1`, to a cent, which the test it
+  passed at `d0` would have refused at any rate from 0 to 8%; a cohort entered at `d0` to a
+  year-opening balance of 0; a paying cohort in force to a loan within the value at `d0`;
+  and a draw made at `d0` to at most the elected share of the value there,
+  `pol_loan_util() CV(d0)`, to a cent. The draw's cap, `loan_cap_paidup` or
+  `loan_cap_pay`, is a Reference, and the cap the draw was made under is history no
+  Reference gives: held to today's cap, a sensitivity of 0 refused the loan point at 474
+  (the domain test's accepted case). The rate the balances grew at before is history too,
+  so there is no envelope on the interest.
+  The orchestrator decided that the draw's envelope stands, and carries the review's lines
+  for Endowment and FXWholeLife into §6.4 and §6.5.
+- *The 払済保険金額 is held to the value bought, to a cent, in `proj_len()`*, not in
+  `Data`: the value is the projection's, `max(0, CV(p − 1)) / A(x + p − 1)` on the point's
+  basis. A loan drawn before a conversion, S's double netting, is refused by `Data`.
+- *The companion is dense.* A point that holds any cohort holds every one it reached, an
+  exhausted cohort at a count of 0 with S's inert balances, so a cohort dropped from an
+  extract is refused rather than read as no lives. `apl_active()` counts a carried cohort,
+  so a point whose defaults stop at the valuation date still carries its cohorts.
+- *`apl_entry_years` becomes `apl_entry_count`.* §6.3's C list has `apl_entry_years(t)`
+  return a `range` (R10); here the E step returns its length, an int, so the C step need not
+  restructure the cell. The cohort sums iterate `range(apl_entry_count(t))`, and
+  `pols_apl` and `pols_apl_exit` start at the float 0.0, so that each returns a float in
+  every month, bit for bit S's values.
+- *The value recursions are loops in one cell*, `epv_death`, `annuity_due` and their `_std`
+  forms, S's products in S's order, bit for bit (§6.3's C list, R2), so that no chain of a
+  hundred calls sits under the first value read. `annuity_due` keeps its two parameters;
+  its re-keying is the C step's.
+- *`pols_exit_cum` counts from `t_entry()`*, and `result_val` reads from `d0`. T2 holds the
+  first by its increments, each S's to 1e-9 relative, floored at 1e-12 of S's running total,
+  which S's increment subtracts out of, and the second from `d0` on.
+- *The checks' tolerances scale with the count on the books*, `max(pols_if(t_entry()), 1)`,
+  the paying cohort and every cohort carried. H9 says WholeLife's ledger checks fail at
+  10⁸ policies; on the committed points the roll-forward's and the decrement sum's worst
+  residuals pass S's tolerances 283 and 4,723 times at 10⁸, but the ledger's reaches 0.195 of
+  its tolerance there, 1.3 times it at 10⁹ and 14 times at 10¹⁰. T4 runs at 10¹⁰, where each
+  of the three passes its unscaled tolerance on some core point and closes scaled, and on
+  the splice's variant 13 at 421, a paying count of 0 beside cohorts, where a tolerance
+  scaled by the paying count would refuse what the roll-forward's closes. H9's sentence
+  holds of the count checks, and of the ledger only from about 10⁹.
+- *The T2 comparison's argument map* (`_splice_map`): S's keys of the anniversary-keyed
+  state before `d0` are skipped, a history the row does not carry, and so are the loan
+  roll's residual before `anniv_first()`, S's exhaustion keys of a cohort or loan S
+  exhausted before `anniv_first()`, and S's advance count of a carried cohort, which the row
+  counts from `anniv_first()` (`apl_advances`).
+- *Outside cover*, every cell S gets wrong before issue holds 0, `lapse_dyn_factor` 1, the
+  rates of `result_pols()` 0; `mort_rate` is guarded with the rest, and renewal commission
+  reads the policy year only in cover. An unknown kind of claim raises before the guard, so
+  a bad code is refused in every month, which the guard test asks outside cover.
+- *The death benefits' floors bind nowhere the model accepts.* At a basis rate of 0 or
+  more, which `Data` holds, the value never passes the sum assured, and each balance is
+  held within the value: the paying cohort's by the loan-excess test and, carried in, its
+  history rule; each APL cohort's by its continuation test and, carried in, the rule that
+  its year-opening balance and advance lie within the value its last test was made
+  against. So no input reaches them, and a test holds them with the sum assured in force,
+  `sum_assured_at`, which only they read, put to 0 on a model read for it. Every floor is
+  written with the value first, so that a NaN reaches the checks, where S's bound-first
+  floors read it as 0; no number moves. The surrender's floor on an APL cohort binds, the
+  settlement's on an exhausting cohort binds and is passed, and the core reaches all three.
+- *J6: the default run takes a core of the whole-table tests* (`GRIDS`, uklib IP's form):
+  scaling, ten billion policies, C4's also and the outside-cover scan of the committed
+  points on `CORE_POINTS`, four committed rows among which every flow and counted cell is
+  nonzero; the float keys and the extract on `KEYED_POINTS`, two of them, which read every
+  key a table holds; the cold chains on the 終身払 shape issued 120 months on, and the
+  refusal scan on 終身払 issued now; the runner on point 14 and on the block of a copy of the
+  table holding `CORE_POINTS`; the clawback on one row; the domain test's refusals, its
+  accepted cases with the full grid; and the every-state test on the ceiling's inputs, on
+  the four points whose state is more than a count, at the edges of each window. T2's core
+  is 16 splices and T3's 3 futures, the fewest among which the reach test finds every
+  property and branch the full grid reaches. The full grid runs the rest, the committed
+  table's block among it, and the every-state test on two sets of inputs at every
+  anniversary and the months either side of it, the edges of every window.
+- *What the module holds.* The splice's two models are read for `TestTheSplice` and closed
+  as it ends, before the committed model is swept; S as shipped is read for `TestBesideS`
+  and closed as it ends; each fixture releases its points as it closes its models, so that
+  their memory serves the tests after it though the models are frozen out of the collector.
+  The splice's S points are swept as the cases first need them, and the committed model's
+  points are released once the cold sweep is recorded, each test recomputing the points it
+  reads.
+- *Names.* M0's names search, 83 terms drawn from `whole_life/sources.md` (publishers,
+  brands, products, document codes, hosts and file stems), and 25 more written by hand in
+  kana, kanji and Latin, find none in the product's five CSVs, the two SEC files among them.
+  Both SEC files are ASCII.
+
+**Measured.** On the shared 4-CPU Linux machine, Python 3.13, each of this stream's heavy
+runs alone but beside the other streams' (the 1-minute load 1.9 to 3.0), so each time is an
+upper bound; each figure is `wait4`'s on the pytest process, its children's among it, on
+`8f84ff4`:
+- the default module, 244 passed and 256 skipped, took 4 min 8 s (248.4 s wall, 247.3 s of
+  CPU), its peak 2.77 GiB, the load 2.19 at its start and 1.95 at its end: inside the
+  orchestrator's 260 s of CPU and 4.5 GiB, where the review measured the built tree at
+  5 min 26 s (331 s of CPU) and 5.36 GiB;
+- the full grid, under `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, 500 passed, took 17 min
+  7 s (1,027.2 s wall, 1,020.3 s of CPU), its peak 4.83 GiB, the load 1.96 at its start and
+  2.94 at its end; the every-state test took 2 min 54 s of it, where it took 30 min 15 s of
+  the built tree's 45 min;
+- jplib's suite without the SEC modules, 1,334 passed, 13 skipped and 7 deselected, took
+  9 min 16 s (556.2 s wall), its peak 2.76 GiB, the load 2.94 to 3.00; `doccheck.py`, 565
+  pages and 0 warnings, 3 min 33 s, its peak 1.46 GiB, the load 2.86 to 2.34.
+
+Each fixture, built alone in a fresh process, adds: the splice's two models, its core
+table generated, 1.27 GiB, and its twelve core points swept, 0.20 GiB more; the committed
+model swept cold, 1.70 GiB, of which 1.28 GiB come back once its points are released; S,
+its seven points swept, 0.64 GiB; and the every-state test's ceiling, 82 states of four
+points, 0.27 GiB. The default run holds the splice through `TestTheSplice` alone, the
+committed model's cold sweep until it is recorded, and S through `TestBesideS`, so that
+none stands beside another; a run logging each test's memory found its peak in
+`TestBesideS`, S beside the committed points the tests had recomputed. The built tree held
+the committed model swept, S swept and the splice's S with its variants swept through the
+whole run, beside the every-state ceiling's 1.22 GiB.
+
+Every check of the gate is clean on `8f84ff4`: `gen_sec_points.py --check` and
+`gen_sec_fingerprint.py --check` for Term_JP_SEC, IncomeTerm_JP_SEC, WholeLife_JP_SEC and
+Medical_JP_SEC; `check_sec_harness.py`, both pairs agreeing; the scaffolding's dry run, 0
+files; and the conventions' twins against S, in the suite. No CSV changed, so no names
+search was due.
+
+Cold, by modelx's stack trace on a fresh read, at the longest cover of each premium shape,
+1,177 months from issue at 15 to the female terminal age, 終身払 and to 80, issued now and
+120 months on, the APL on:
+- `net_cf` in the last month and the paying cohort run 9 cells beyond their chain, the count
+  before new business 10 and the cumulative exits 12, on either shape; an APL cohort's own
+  chain, from its last month in force back to its entry month, 3, over 1,091 months on the
+  終身払 shape and 695 on the other;
+- all inside the module's 16. `WholeLife_JP_S`'s cold `net_cf` runs 2,359 deep at the
+  longest cover, its paying cohort two cells a month.
+
+**Faults.** Each fault was injected into a scratch copy of the repository's tools and jplib,
+the worktree never touched, and each run was held to the tests meant to catch it, by a
+script of the builder's. 52 were injected, and 51 are caught:
+- *An opening column ignored* (4): the draw entering month 0 dropped (T2 at 474, the
+  committed rows against S); an APL cohort's count read as 0 (T2 at 167); the 払済保険金額
+  recomputed from the formula (the paid-up test); the basis read as S's Reference (the
+  basis test).
+- *History recomputed from References* (4): the 契約者貸付 recompounded from issue at
+  today's rate (the K14 loan test); a test made before the valuation month searched again
+  from `d0` (the flip test); an anniversary valuation's events taken as history (T2 at 168,
+  the flip test); `apl_active()` blind to the cohorts carried (the cohort test).
+- *A contractual test on the wrong clock* (11): the premium, default and dividend months,
+  the cliff's surge and a cohort's entry month on `t` (T2, the policy-clock test); the
+  surrender value and the dynamic factor read at `t + 1` (T2); the loan's no-excess sentinel
+  at `proj_len()` (T2 at 179 and 180); acquisition at `t = 0` on the count in force, S's
+  form (T2, the new-business test); inflation on the policy clock (the inflation test);
+  `result_val` from issue (*below*).
+- *A bound first* (3): mortality's, the lapse rate's and the cliff's caps, each caught by
+  the NaN test.
+- *A refusal removed, off by one or too strict* (11): the issue-age bound removed and off by
+  one (T5's points not issued); the companion's last anniversary unchecked (the cohort-set
+  case only it refuses, added while the faults were written, the other cases refused by the
+  count alone); the APL advance's history unchecked (T5's histories); the draw held to
+  today's cap (the domain test's accepted cap of 0); the loan rate's ceiling off by one
+  (its accepted 8%); a read below the mortality table unchecked (its test); `Data`'s
+  paid-up rule removed and its mortality-rate rule blind to NaN (T5's tables); the
+  companion's anniversary pair unchecked (T5's companion); a state S reaches refused, a
+  paying count of 0 (the every-state and edges tests).
+- *A chain* (2): the paying cohort two cells a month (the cold-depth test); a refusal
+  formatted inside an APL cohort's chain (the refusal scan).
+- *The count* (5): a carried cohort dropped (T2, the roll-forward); the roll-forward's
+  tolerance unscaled (ten billion policies); the exits counted from month 0 (the rules
+  test); maintenance on whole policies (T4's scaling); `result_pols` without the new
+  business (its test).
+- *Outside cover* (2): the table rate read before issue, and renewal commission's guard
+  removed (the outside-cover test).
+- *The rest* (10): a docstring on the issue clock and a symbol-map row into a column gap
+  (the docstring tests); the block summed plainly and a currency sign printed (the runner
+  tests); a cell reading a generator column (the extract test); the table stale by 1e-9 of
+  a count, and in a count's last digit (*below*), and the companion stale (T6); C4's also
+  short of `AFT_DECR` (its test); the companion's builder dropping the exhausted cohorts
+  (T6).
+
+The first run, of 51, caught 49. It missed two, and a third was caught only by T2:
+- `result_val` read from issue, its rows before `d0` holding the anniversary's balances.
+  T2 compared the rows both frames hold, from `d0`, and so passed it. Its comparison now
+  holds `result_val`'s anniversaries to S's from `d0` (`_compare`), and T2 at 115 catches
+  it.
+- A count of the committed table moved in its last digit, about 1e-16 of itself. T6 holds
+  a computed float to 1e-12, by design (§5), and passes it; the same count moved by 1e-9 of
+  itself, injected beside it as the 52nd, T6 catches. This one is below the tolerance the
+  test states, and is not counted as caught.
+- An APL cohort's count read as 0, which T2 at 167 caught, passed the cohort test, since 0
+  doubled is 0. That test now holds the count to the companion's, nonzero and in force at
+  `t = 0`, and catches it too.
+Each change was folded into the enhancement commit, and the three faults run again on the
+final tree.
+
+*The rework's faults.* The review's twenty missed faults were injected again, each into a
+scratch copy of `8f84ff4`'s tools and jplib, and each run on the default run's tests meant
+to catch it, without `JPLIB_SEC_FULL`, stopping at the first failure, beside three on the
+rework's own rules: 23 of 23 are caught. Each of five checks passing a NaN (H1 to H5), and
+the decrement sum's first month, the value roll's last anniversary, the ledger's last month
+and the loan roll's first anniversary skipped (H6, H2b, H7, H8), by the NaN test; both death
+floors removed (I1, I2), by the floor test; the deduction rate read as S's (M1), by the
+basis test; four refusals printing a wrong total, value or due (F1 to F4), by HISTORY; the
+roll-forward scaled by the paying count (K3), by ten billion policies on variant 13; an
+unknown kind refused in cover alone (K7), by the guard test; 歳満了 terms of six years and
+up (N3), by T5; a formatted refusal in `loan_pp` (J1), by the refusal scan; and a
+non-finite `i_loan` accepted without the APL or a loan, a carried cohort held to its value
+to three cents, and the basis rates held above −1 as before, by the domain test, HISTORY
+and T5.
+
+**Carried into the C step and after.**
+- *M4, §6.3's C list* as written: `mort_table` an `[sex, age]` array padded 0 to 114, ω an
+  int `Data` cell per sex, read where `omega_age()` reads the table now; `lapse_table` a
+  `[policy_year]` array, its last year an int cell (`lapse_last_year` is one already);
+  `sex`, `dividend_type` and the three flags decoded, the flags to int64; the timings as
+  codes, `BEF_NB` 0 to `AFT_DECR` 4, and the kinds, `claims` totalling `DEATH` and `LAPSE`
+  left to right; the cohort sums compensated and held to S by `float.hex` (here S's own
+  `sum()`, so no test joins the 3.11 step); `annuity_due` and its `_std` form re-keyed to
+  `y` (R15); the caches at the longest cover, `t` to 1,299, `u` to 1,177, `d` 0 to 99 and
+  `s` 0 to 98, three `[t, s]` cells and two `[d, s]`.
+- *What the E step leaves the C step to type.* `apl_entry_count` is an int; `pols_apl` and
+  `pols_apl_exit` return floats in every month; `div_period` is a float; `issue_age_min`,
+  `issue_age_max` and `future_horizon_mth` are int bounds; `i_loan_max` a float bound. The
+  companion is read by `(point_id, s)` through `data.apl_cohort()`, and its count and last
+  anniversary through two `Data` Series, each a lookup the C step makes an array.
+  `model_point()` still returns S's Series. The formatted refusals sit in `proj_len()`,
+  which every report reads first, and `mort_rate_at_age`, at a chain's foot; the refusal
+  scan holds every cell a chain recurses through free of formatted text.
+- *C4's also* is given (`_whole_life_c4_also`); C4 passes it from the C step on.
+- *The history tests' S runs* (the loan and the APL at 4%, the flip at 8%) build their rows
+  in the test from S under a Reference of its own. The C step's compiled comparison under
+  References of their own will want them as rows of the spec's `derived_refs`, or the
+  committed rows under the References the tests set.
+- *For Endowment (M5) and FXWholeLife (M7):* the two instants of every balance and a dense
+  cohort companion keyed `(point_id, s)`, exhausted cohorts at 0; the searches from
+  `anniv_first()` and an anniversary at the valuation date as month 0's event; a draw held
+  to at most the elected share of the value, its cap history; the basis a column per
+  point; the value recursions as loops in one cell; a count where S returns a `range`; the
+  tolerances scaled by the count on the books, and T4 at a count where each check's
+  unscaled tolerance fails, on a row whose payers have left among them; the whole-table
+  tests on a core of points (`GRIDS`), and the every-state test by default at the edges of
+  each event's window on the points whose state is more than a count, on the full grid at
+  every anniversary and the months either side; the splice's tests and S's each in a class
+  whose fixture releases its points as it closes; a carried cohort's balance held to the
+  value its last test ran on; the basis rates held to 0 or more, so that the death
+  benefit's floors bind nowhere the model accepts, held by a test with the sum assured put
+  to 0; and every floor and cap written with the value first.
+- *For M4, from the review:* the issue-age bounds made whole, as int Reference classes,
+  or the page says to set them whole, since `int()` in `proj_len()`'s message misprints a
+  fractional one; the `KeyError` a cohort cell raises at an `s` below `anniv_first()` on a
+  point that holds no companion row, where S returns 0, which no formula asks (C4);
+  `C4_CHUNK` lowered, each chunk released from the start, and the compiled shard's memory
+  measured, which on Term took the module's 2.3 GB to 4.0 GB.
+
+**Review and rework.** The review (2026-12-01) ran 61 faults; the default run missed 20,
+none of which the full grid could catch, S reaching none of their states. It found twenty
+defects and gaps, and no committed number wrong. Each is reworked as its *Fix* says, or as
+the orchestrator decided (F1, F3, F16, F18 to F20), in one commit on `jp-sec/savings`
+after `79a9a39`, rebased onto `ebb1739`. The committed table, the companion and the
+fingerprint do not move.
+
+1. *A non-finite `i_loan` was accepted on every point without the APL or a loan.*
+   `proj_len()` refuses a non-finite `i_loan` on every point, by name ("i_loan must be a
+   finite number, not nan"); its range, 0 to `i_loan_max`, stays on the points that read
+   it as a rate, those with the APL or a loan. T5's References gain NaN, ∞ and −∞ on point
+   2's twin, which holds neither module, `REFERENCE_READERS` gains `every`, and the
+   docstring and `model-sec.md` say every point reads it. The audit of the other
+   References `REFERENCE_READERS` lists found none read on a point without its module: the
+   loan caps are read by `pol_loan_draw` alone, after its early return on a point without
+   a loan; `lapse_beta` and `lapse_dyn_cap` behind `dyn_lapse()`; `div_period` and
+   `div_spread` behind the dividend type; `i_loan_max` by the refusal alone.
+2. *An APL cohort carried mid-year was not held to the test its being in force records.*
+   The mid-year block refuses a cohort in force whose year-opening balance and the
+   advance at `d0` together pass `cv_pp(d0 + 1)` by more than a cent, naming the cohort,
+   the balance, the advance, their sum and the value; HISTORY's point 14, cohort 5 written
+   two cents past is refused, 0.9 of a cent past accepted. The every-state test holds S's
+   states to it.
+3. *The death benefits' floors bound on accepted inputs.* The orchestrator chose the
+   first fix: `Data` refuses `i_cv` and `i_std` below 0 ("must be a finite number, 0 or
+   more"), T5 refusing the float below 0 of each and the edges test accepting 0 for both on
+   point 10, where it holds the value within the sum assured at every anniversary. The
+   floors' docstrings and `model-sec.md` say they bind nowhere the model accepts, and
+   why: at a rate of 0 or more the value never passes the sum assured, and each balance is
+   held within the value by the loan-excess and continuation tests and, carried in, by the
+   history rules, finding 2's among them. No negative-rate variant. Since no accepted input
+   reaches them, a test holds the two floors with `sum_assured_at`, which only the death
+   benefits read, put to 0 on a model read for it: the loan row at 474 from its draw's
+   next anniversary and the APL row at 167 pay no death benefit in any month of a year
+   (I1 and I2 now caught).
+4. to 8. *No check was held to fail a NaN residual, nor four at the ends of their ranges.*
+   The NaN test is parametrized over the six pairs, each residual replaced by NaN at the
+   first and at the last index of its own check's range on point 10's twin, each check
+   then False where it is True with its own formula. Every floor a residual reads is
+   written value first, `max(x, 0.0)`: `pol_val_pp`, `pol_val_base_pp`,
+   `pua_sum_assured`, the five in `claims` and the paid-up due in `proj_len()`; and the
+   reserve identity's residual takes its floor and its cap, `min(x, SC)`, value first. No
+   number moves.
+9. *The deduction rate's column was unheld.* The basis test's second vintage takes 1.2%,
+   S's three References set to match, and point 1 beside it keeps 0.9%.
+10. *The history refusals were held by their openings.* HISTORY asserts each refusal
+    whole, its values computed from the edited row.
+11. *The scaling by the count on the books was not told from the paying count.* The
+    ten-billion test's core takes variant 13 at 421, built from S and scaled by 10¹⁰: a
+    paying count of 0 beside cohorts, both count checks closing, the roll-forward's worst
+    residual past a tolerance scaled by the paying count.
+12. *An unknown kind outside cover was unheld.* The guard test asks
+    `claims(t, "MATURITY")` in every month outside cover, which must raise.
+13. *The 歳満了 minimum was unheld.* T5 refuses a 7-year term at 43, to 50, on
+    ¥10,000,000.
+14. *The refusal scan did not reach `loan_pp`.* It calls `loan_pp` cold at the last
+    anniversary of the loan point's twin, and `loan_pp` is in `CHAIN_CELLS`.
+15. *Two sides were missing from the core-reach list.* `IN_FRAME` names an APL cohort's
+    surrender floored at 0 and an exhaustion's settlement paid; the core reaches both.
+16. *J6.* The three cuts the finding measured, and the lazy splice S: T2's core from 31
+    cases to 16 and T3's from 7 to 3, the nineteen it listed, the reach test holding;
+    the domain test's eleven accepted cases to the full grid; the every-state default
+    on the four points whose state is more than a count, S's points 4 to 7, without the
+    variants; and the splice's S points swept as the cases first need them, twelve by
+    default and never variant 11. The scaling test compares with the committed model
+    the module holds, not a copy of its own, and S's fixture sweeps only the seven
+    points the committed rows continue. The default run, with the tests this rework
+    adds, took 247.3 s of CPU (248.4 s wall), the load 2.19 at its start and 1.95 at
+    its end.
+17. *Prose.* The flip paragraph (*Departures*), the model's docstring and
+    `model-sec.md`'s row for point 14 ("late in its premium term"), and `CHAIN_CELLS`'
+    comment are corrected.
+18. *Memory.* The four cuts the finding lists: the every-state default's 82 states of four
+    points, 0.27 GiB where the ceiling's 285 states of sixteen took 1.22; the splice's S
+    swept lazily; the committed model's points released once its cold sweep is
+    recorded, 1.28 GiB coming back; and S scoped to `TestBesideS`. With those alone the
+    run still peaked at 4.52 GiB, the splice's 1.5 GiB held to the end, so the splice's
+    tests are a class too, `TestTheSplice`, as uslib's ULSG module holds them, and its
+    models are closed before the cold sweep. A class's fixture releases its points as it
+    closes its models: pytest holds a fixture's value while its teardown runs, so a
+    model closed and collected there is still reachable, and the freeze then keeps it to
+    the module's end, as a first attempt showed at 4.12 GiB. The default run peaks at
+    2.77 GiB; the fixtures' sizes are under *Measured*.
+19. *Months 11 and 178.* T2's full grid restates every point at §6.3's months 11 and 178
+    too, 215 splices in all, each passing on the full grid; the review's own restatement
+    at 11 agreed, worst 4.8e-16.
+20. *The full grid.* The every-state test's `shipped` set is dropped, its states the
+    splice's on S's ten points, as M3's full run asserted, and the two other sets are
+    restated at every month with `m % 12` in {11, 0, 1}: 2 min 54 s of the full grid's
+    17 min 7 s, where every month of three sets took 30 min 15 s of 45 min.
+
 ### 6.4 Endowment (養老保険, with the 学資保険 cell) — `Endowment_JP_SEC` (E: M, C: M)
 
 *Today:* the policy clock from issue: `duration(t) = t // 12`, frame `0 .. 12n − 1`,
@@ -3208,7 +3696,11 @@ month `d − 1`:
   both are the year before's, and month 0 capitalises them at today's `i_loan` (D6). Both
   are history (K14): S rebuilds the loan at today's `i_loan`, but the 契約貸付利率 rose from
   2.00 % to 2.40 % in 2025 [S9], and at 2.00 % point 9's loan is 3.8 % lower at year 10.
-  Only points 8 (the APL) and 9 (the policy loan) carry them.
+  Only points 8 (the APL) and 9 (the policy loan) carry them. M3's review gives them
+  WholeLife's envelope: a draw is held to at most the elected share of the value it was
+  drawn against, `pol_loan_util() × CV`, to a cent, under every cap, the cap it was drawn
+  under being history; here on the annual `loan_pp(k)`, the year's advance held apart,
+  unnetted (*Record — M3*, *Departures*).
 - **Derivable, no column.**
   - The staged benefits already paid, at `k ≤ d // 12`, and the death benefit's
     `G(duration)`. The schedule is fixed at issue [S7], and S models no 自動すえ置, 復活 or
@@ -3403,7 +3895,10 @@ every value read from before month `d` by a cell at `d` or later. Each read is a
   (`pols_payer`), and `pols_if_apl_init`, the 自動振替貸付 cohort, both scaled by T4.
   `loan_pp_init` is the cohort's average advance, count-free, so `loan_total` starts at its
   product with the cohort. S lets the loan pass CV (point 6, month 10 on), so `Data` accepts that,
-  and refuses a loan below 0 or off `apl_on`.
+  and refuses a loan below 0 or off `apl_on`. The loan is monthly, against an account value
+  whose level at each advance the opening state does not carry, so M3's review would hold
+  only what that state shows: an advance within what a value the model can compute allows.
+  M7 says which such bound S's states admit (*Record — M3*, *Departures*).
 - **`av_pp_init`, AV(d) before the premium (BEF_PREM).** S folds the 特別積立金 into AV(120), the
   end of month 119. Under the owner's D6 decision the 10th and 20th anniversaries at the
   valuation date are month 0's first event, at today's σ. So at `d` = 120 and 240 the column
