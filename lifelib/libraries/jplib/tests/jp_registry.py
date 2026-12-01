@@ -131,7 +131,10 @@ MODELS = {
                                                    "contract_boundary")}),
     "IncomeTerm_JP_S": ("products/income_guarantee/IncomeTerm_JP_S", MONTHLY | MAN),
     "IncomeTerm_JP_SEC": ("products/income_guarantee/IncomeTerm_JP_SEC",
-                          MONTHLY | MAN | {"twin": "IncomeTerm_JP_S", "stage": "E"}),
+                          MONTHLY | MAN | {"twin": "IncomeTerm_JP_S", "stage": "EC",
+                                           "param": "idx",
+                                           "reporting": ("sex", "rate_class",
+                                                         "premium_mode")}),
     # Savings
     "WholeLife_JP_S": ("products/whole_life/WholeLife_JP_S", MONTHLY | MAN),
     "WholeLife_JP_SEC": ("products/whole_life/WholeLife_JP_SEC",

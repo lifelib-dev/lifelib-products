@@ -1314,11 +1314,14 @@ UK_TESTS = "lifelib/libraries/uklib/tests"
 # saying "the rest was held".  Pinned, so that the guard moved before one of them, or one
 # moved past the guard, fails on every Python, as a test given the guard later fails
 # until it is pinned here.  Term's are the first, from its C step (M2), whose loops write
-# sum() out as it adds from Python 3.12; a product whose module guards a sum pins its tests
-# here with the step that brings the guard.
+# sum() out as it adds from Python 3.12, and IncomeTerm's follow from its own (M16); a
+# product whose module guards a sum pins its tests here with the step that brings the
+# guard.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 2,
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
+    "income_guarantee": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 3,
+                         "test_the_sums_are_s_sums_bit_for_bit": 2},
 }
 
 

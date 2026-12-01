@@ -33,7 +33,8 @@ holds its product module's compile tests and its cases of
 ``jp_sec_support.cython_shard``, and fails a shard that selects none under
 ``JPLIB_REQUIRE_CYTHON=1``.  Unset, it deselects nothing.  ``toolchain``'s test is
 ``test_cython_toolchain_jp.py``, and from M2, which compiles ``Term_JP_SEC``, its
-``term_life`` shard is the first product's beside it.
+``term_life`` shard is the first product's beside it, and from M16 ``IncomeTerm_JP_SEC``'s
+``income_guarantee`` the second.
 
 The ``sec_full`` marker is registered here for the same reason.  It marks the cases of an
 SEC model's full splice grid beyond the core that runs by default, which skip, with the

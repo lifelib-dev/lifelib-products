@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -21,6 +25,8 @@ Cells Descriptions
 .. autofunction:: annuity_mth
 
 .. autofunction:: rate_class
+
+.. autofunction:: rate_class_code
 
 .. autofunction:: class_factor
 

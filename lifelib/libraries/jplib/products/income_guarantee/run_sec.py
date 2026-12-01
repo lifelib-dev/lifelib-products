@@ -9,24 +9,23 @@
 point, so row ``t`` of one point's frame is the same month as row ``t`` of any other's, and
 a block is the frames summed row by row.  Points are named by their ``point_id``.  The
 runner takes ``Projection``'s key from the model: the label where ``Projection`` takes
-``point_id``, as an SEC model does before it compiles, as this one does at its stage
-``"E"``, and the position where it takes ``idx``, as basiclife's BasicTerm_SC is indexed,
-and as every compiled model is.
+``point_id``, as an SEC model does before it compiles, as this one did at its stage
+``"E"``, and the position where it takes ``idx``, as this one does from its C step, as
+basiclife's BasicTerm_SC is indexed, and as every compiled model is.
 
 ``--cython`` runs the compiled model instead of modelx, and prints the same lines.  It is
 ``IncomeTerm_JP_SEC_nomx_cy`` beside the model, which the library's ``build_sec_cy.py``, at
 its root, builds there the first time, and again whenever it is not built for this
 interpreter or the model, ``sample_sec.py``, ``spec_sec.py`` or the tool is newer than it.
-The model compiles from its C step on (JPLIB-SEC-PLAN.md J2, milestone M16), which brings
-``sample_sec.py`` and ``spec_sec.py``; until then the tool stops, saying the model has none,
-and so does the runner.  The build is never committed, and ``.gitignore`` covers
-everything it leaves.  The tool goes wherever the library goes, into lifelib and into a
-``lifelib.create()`` copy, so the runner builds wherever the library is; a product
+The model compiles from its C step on (JPLIB-SEC-PLAN.md J2, milestone M16), which brought
+``sample_sec.py`` and ``spec_sec.py``.  The build is never committed, and ``.gitignore``
+covers everything it leaves.  The tool goes wherever the library goes, into lifelib and into
+a ``lifelib.create()`` copy, so the runner builds wherever the library is; a product
 directory taken out of its library has no tool above it, and there ``--cython`` stops,
 saying so, where it would build.  ``--build DIR`` runs the package a build put in ``DIR``
-instead, on the CSVs the build copied there, and never builds.  Either way the runner
-stops, saying why, if the package imports without its extension modules, which would
-compute the same numbers uncompiled.
+instead, on the CSVs the build copied there, and never builds.  Either way the runner stops,
+saying why, if the package imports without its extension modules, which would compute the
+same numbers uncompiled.
 
 A block run releases each point's ItemSpace once it is read, so that it holds one point's
 cells at a time.  Deleting the ItemSpace is not enough, because it sits in reference

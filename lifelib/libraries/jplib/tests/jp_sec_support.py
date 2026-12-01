@@ -1420,12 +1420,27 @@ def _income_pipeline(s_model, table):
     return pd.DataFrame(rows, columns=list(_INCOME_PIPELINE))
 
 
-# IncomeTerm_JP_SEC's cells of a code: the count's four timings and the claims' four kinds.
-# No formula reads the count at BEF_NB but the count itself, nor at AFT_DECR in the last
-# month of cover or outside it; the reports reach every kind, and net_cf the total, which S
-# spells claims(t), its kind None.
+def _income_claims_total(name, args):
+    """``IncomeTerm_JP_S``'s ``claims`` keys as ``IncomeTerm_JP_SEC`` takes them at stage
+    ``"EC"`` (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  Every other
+    key, and every other cell's arguments, pass as they are, SEC's own codes among them,
+    where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# IncomeTerm_JP_SEC's cells of a code: the count's four timings and the claims' four kinds
+# and their total.  No formula reads the count at AFT_DECR, the end of the month; the
+# reports reach every kind, and net_cf the total, ALL, which S spells claims(t), its kind
+# None.
 _INCOME_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-                 "claims": ("ANNUITY", "COMMUTATION", "LIVING_NEEDS", "LAPSE")}
+                 "claims": ("ANNUITY", "COMMUTATION", "LIVING_NEEDS", "LAPSE", "ALL")}
 
 
 def _income_c4_also(proj):
@@ -1709,8 +1724,29 @@ SEC_SPECS: dict[str, SecSpec] = {
     # S's claim-month cells keep their names and keys: pay_count(m), pay_end(m) and
     # annuity_certain_factor(n) are keyed by a policy month and a count of instalments, and
     # check_pay_count_resid takes the policy month m where S's takes it as t, so that T2,
-    # which moves a parameter named t onto the valuation clock, reads the same claim.  C4's
-    # also, _income_c4_also, asks the count at every timing and the claims at every kind.
+    # which moves a parameter named t onto the valuation clock, reads the same claim.
+    # At stage EC (M16), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # ANNUITY to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL: the spec's twin_arg_map, _income_claims_total,
+    # maps None to "ALL", and codes maps it and the rest.  S's label accessors stay S's,
+    # called by reporting and T1 alone: sex(), rate_class() and premium_mode() each return
+    # the column of its own name.  Every other S cell is SEC's, at S's arguments.  C4's
+    # also, _income_c4_also, asks the count at every timing and the claims at every kind
+    # and their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1,020: a cover of 70 years from issue_age_min, 20, to expiry_age_max, 90, and
+    #     the run-off of the longer guarantee on Data's menu, 59 months, issued
+    #     future_horizon_mth, 120 months, after the valuation date, a frame of 1,019
+    #     months, its month after, and the roll-forward's t + 1 there;
+    #   m 0..898, the policy months a claim's lump sum is valued at, over the frame from
+    #     issue; n 0..840, the instalments a claim makes, at most the cover's months;
+    #   j 1..59, a stream's months past expiry, below the longer guarantee;
+    #   lag 1..36, a lapse's months before the valuation date in the pipeline, at most
+    #     reinst_window_m.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, an expiry
+    # outside expiry_age_min to expiry_age_max and a reinst_lag_m past reinst_window_m,
+    # each naming the point, and Data a guarantee off the contract's menu.
     "IncomeTerm_JP_SEC": SecSpec(
         twin="IncomeTerm_JP_S",
         derived=((1, 130), (1, 398), (1, 419), (1, 420), (1, 442), (8, 7), (8, 61),
@@ -1721,6 +1757,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols"}),
         companions={"annuities_guar_sec.csv": _income_streams,
                     "reinst_pipeline_sec.csv": _income_pipeline},
+        twin_arg_map=_income_claims_total,
         c4_also=_income_c4_also,
     ),
     # WholeLife's columns are the basis fixed at issue and three of opening state
