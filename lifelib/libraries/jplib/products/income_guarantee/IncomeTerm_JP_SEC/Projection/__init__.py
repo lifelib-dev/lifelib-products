@@ -746,11 +746,13 @@ def proj_len():
     * ``commute_rate`` that is not a finite number above -1, at which the monthly discount
       ``(1 + i_c) ** (-1/12)`` has no real value or is infinite: every point values a lump
       sum at it (:func:`commute_pp`), the module on or off;
-    * ``reinst_int_rate`` that is not a finite number above -1, at which the arrears'
-      growth ``(1 + i) ** (reinst_lag_m / 24)`` has no real value: every point values its
-      復活 arrears at it (:func:`prem_arrears_pp`), through :func:`premiums`, the module on
-      or off, and :mod:`~.IncomeTerm_JP_S` projects a complex premium on every point there,
-      which the compiled model would carry as NaN;
+    * ``reinst_int_rate`` that is not a finite number above -1, an interest rate's own
+      range, as ``commute_rate``'s is: every point values its 復活 arrears at it
+      (:func:`prem_arrears_pp`), through :func:`premiums`, the module on or off.  The bound
+      is a domain chosen, not one a real result asks for: at -1 the arrears' growth
+      ``(1 + i) ** (reinst_lag_m / 24)`` is 0.0 in both engines, and below -1 it is real
+      at a whole power, a lag of 24 months, and complex in :mod:`~.IncomeTerm_JP_S` at a
+      fractional one, the shipped 6, which the compiled model would carry as NaN;
     * one whose 年金現価保険金額 at issue, ``annuity_mth() * annuity_certain_factor(
       pay_count(0))``, the 年金月額 over the instalments a claim at issue makes, valued at
       ``commute_rate`` as the model values every 年金現価, exceeds ``annuity_pv_max``,
@@ -1668,8 +1670,9 @@ def prem_arrears_pp():
     lag.  復活 requires the arrears *with interest*; the interest rate is nowhere
     published, so it is standardized at the commutation basis.  Every point reads it,
     through :func:`premiums`, the module on or off, so :func:`proj_len` refuses on every
-    point a ``reinst_int_rate`` that is not a finite number above -1, below which the
-    growth has no real value.  The growth's power passes the largest float only where the
+    point a ``reinst_int_rate`` that is not a finite number above -1, an interest rate's
+    own range: at -1 the growth is 0.0, and below it real at a whole power and complex at
+    a fractional one.  The growth's power passes the largest float only where the
     rate is far outside the product, above about 3e205 at the 36-month window, or the lag
     far out of the window, on a point without the module, which reads the arrears but not
     the lag's refusal; Python's float power raises

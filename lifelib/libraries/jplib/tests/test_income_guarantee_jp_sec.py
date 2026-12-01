@@ -2440,8 +2440,13 @@ def test_a_pipeline_the_frame_does_not_read_whole_is_refused_by_proj_len(
 # lump sum at it with the module on or off, and sel_lapse_ref on every point while the
 # loading is on, a divisor.  reinst_int_rate is read on every point too, whose premiums
 # carry the 復活 arrears' growth, (1 + i)^(reinst_lag_m / 24), with the module on or off:
-# from the C step its frame refuses a rate that is not a finite number above -1, below
-# which IncomeTerm_JP_S's premium is complex on every point and a compiled one NaN.
+# from the C step its frame refuses a rate that is not a finite number above -1, an
+# interest rate's own range, as commute_rate's is, a domain chosen: at -1 the growth is
+# 0.0, and below it real at a whole power and complex in IncomeTerm_JP_S at a fractional
+# one, the shipped lag's, where a compiled one would be NaN.  Each Reference a refusal
+# prints, the four rates, commute_rate, reinst_int_rate, ln_cap and ln_defer_m, is refused
+# once written as an int, which the compiled model holds as a C double, in the words
+# float() prints in both engines: "not -2.0" for an int -2.
 RATE_EDGES = (("0", 0.0, "accepted"), ("1", 1.0, "accepted"),
               ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
               ("the float above 1", math.nextafter(1.0, 2.0), "refused"),
@@ -2456,23 +2461,26 @@ MODULE_RATES = [
       for case, value, outcome in (
           ("0", 0.0, "accepted"), ("100,000,000", 1e8, "accepted"),
           ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
+          ("-1, written as an int", -1, "refused"),
           ("infinity", math.inf, "refused"), ("NaN", math.nan, "refused"))],
     *[(f"ln_defer_m at {case}", "ln_defer_m", value, "living_needs", outcome)
       for case, value, outcome in (
           ("0", 0.0, "accepted"), ("12", 12.0, "accepted"), ("6.5", 6.5, "refused"),
-          ("-1", -1.0, "refused"), ("NaN", math.nan, "refused"))],
+          ("-1", -1.0, "refused"), ("-1, written as an int", -1, "refused"),
+          ("NaN", math.nan, "refused"))],
     *[(f"commute_rate at {case}", "commute_rate", value, "every", outcome)
       for case, value, outcome in (
           ("0.03", 0.03, "accepted"),
           ("-0.5", -0.5, "refused-pv"),
           ("-1 + 1e-10", -1.0 + 1e-10, "refused-pv"),
-          ("-1", -1.0, "refused"), ("infinity", math.inf, "refused"),
-          ("NaN", math.nan, "refused"))],
+          ("-1", -1.0, "refused"), ("-2, written as an int", -2, "refused"),
+          ("infinity", math.inf, "refused"), ("NaN", math.nan, "refused"))],
     *[(f"reinst_int_rate at {case}", "reinst_int_rate", value, "every", outcome)
       for case, value, outcome in (
           ("0.03", 0.03, "accepted"), ("-1 + 1e-10", -1.0 + 1e-10, "accepted"),
           ("1e10", 1e10, "accepted"), ("-1", -1.0, "refused"),
           ("the float below -1", math.nextafter(-1.0, -2.0), "refused"),
+          ("-2, written as an int", -2, "refused"),
           ("infinity", math.inf, "refused"), ("NaN", math.nan, "refused"))],
 ]
 
@@ -2507,10 +2515,13 @@ def test_a_module_rate_outside_its_domain_is_refused(case, ref, value, module, o
     ``IncomeTerm_JP_S``, which has no cap, raises it: the cap is compared without forming
     the power, and refuses by its own words, naming the point and the cap.  A
     ``reinst_int_rate`` at or below -1, or not finite, is refused on every point, whose
-    premiums read the arrears' growth with the 復活 module on or off: below -1
-    ``IncomeTerm_JP_S`` projects a complex premium on every point, where a compiled one
-    would be NaN (the C step).  The value is set in both models as each is read, before
-    either computes anything, the form that runs compiled unchanged (K7).
+    premiums read the arrears' growth with the 復活 module on or off: an interest rate's
+    own range, as ``commute_rate``'s is, chosen from the C step, below which
+    ``IncomeTerm_JP_S`` projects a complex premium at the shipped lag, where a compiled one
+    would be NaN.  Each Reference written as an int is refused in the words ``float()``
+    prints, so that the compiled model, which holds it as a C double, prints the same.  The
+    value is set in both models as each is read, before either computes anything, the form
+    that runs compiled unchanged (K7).
     """
     sec = mx.read_model(model_path(SEC), name=_name("rates"))
     s = mx.read_model(model_path(TWIN), name=_name("rates_s"))
@@ -2552,8 +2563,8 @@ def test_a_module_rate_outside_its_domain_is_refused(case, ref, value, module, o
         s.close()
 
 
-SEL_LAPSE_REFS = [("0", 0.0, "refused"), ("the float below 0", math.nextafter(0.0, -1.0),
-                                          "refused"),
+SEL_LAPSE_REFS = [("0", 0.0, "refused"), ("0, written as an int", 0, "refused"),
+                  ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
                   ("NaN", math.nan, "refused"), ("infinity", math.inf, "refused"),
                   ("2", 2.0, "accepted"), ("the smallest float above 0", 5e-324,
                                            "accepted")]
@@ -2568,8 +2579,10 @@ def test_a_loading_reference_outside_its_domain_is_refused(case, value, outcome)
     ``IncomeTerm_JP_S`` divides by zero at ``sel_lapse_ref = 0``, and reads no reference at
     all while the loading is off, ``sel_lapse_lambda = 0``, as this model does: there the
     frame takes whatever it is.  With the loading on at 0.25, the frame refuses a
-    reference of 0, below it, NaN and infinity on every point, naming the Reference, and at
-    2 and at the smallest float above 0 the twin of S's anchor cell is S's in every cell.
+    reference of 0, below it, NaN and infinity on every point, naming the Reference, 0
+    written as an int among them, printed as ``float()`` prints it, which the compiled
+    model, holding the Reference as a C double, prints alike; and at 2 and at the smallest
+    float above 0 the twin of S's anchor cell is S's in every cell.
     """
     sec = mx.read_model(model_path(SEC), name=_name("ref"))
     s = mx.read_model(model_path(TWIN), name=_name("ref_s"))
@@ -4019,7 +4032,7 @@ def test_no_check_passes_a_residual_that_is_not_a_number(case, refs, s_point, fa
     guarantee's arithmetic and the class factors' normalization, which no input the frame
     accepts reaches, among them, and so does every check on the shipped References.
     :func:`test_a_check_fails_a_residual_that_is_not_a_number` holds every check with its
-    residual made NaN, those two among them.
+    residual NaN at the first and at the last index of its range, those two among them.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_check"))
     shipped = mx.read_model(model_path(SEC), name=_name("nan_check_shipped"))
@@ -4038,31 +4051,95 @@ def test_no_check_passes_a_residual_that_is_not_a_number(case, refs, s_point, fa
         model.close()
 
 
-@pytest.mark.parametrize("check, resid", CHECKS, ids=[c[0] for c in CHECKS])
-def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid):
-    """Each check returns False where its residual is NaN (USLIB-SEC-PLAN.md §7.1,
-    *Precised at M3*, item 11; Medical's review, M9).
+def _nan_at_the_first_month(t):
+    """A residual NaN at ``t = 0``, the first month of a check over the frame, and 0 at
+    every other: one of the formulas a test puts in place of a residual's, each read in the
+    Space's namespace."""
+    return float("nan") if t == 0 else 0.0
 
-    A check is ``abs(resid) <= tolerance`` over its months, which no NaN passes, as
+
+def _nan_in_the_last_month(t):
+    """A residual NaN in the frame's last month, ``proj_len() - 1``, and 0 elsewhere."""
+    return float("nan") if t == proj_len() - 1 else 0.0              # noqa: F821
+
+
+def _nan_at_expiry(t):
+    """A residual NaN in the first month of what is charged past expiry, the expiry date
+    or ``t = 0`` on a point valued past it, and 0 elsewhere."""
+    first = max(0, term_m() - duration_mth_init())                   # noqa: F821
+    return float("nan") if t == first else 0.0
+
+
+def _nan_at_the_first_policy_month(m):
+    """A residual NaN at policy month 0, the first of the guarantee's arithmetic, and 0 at
+    every other."""
+    return float("nan") if m == 0 else 0.0
+
+
+def _nan_at_the_last_policy_month(m):
+    """A residual NaN at ``term_m() - 1``, the last policy month of cover, and 0
+    elsewhere."""
+    return float("nan") if m == term_m() - 1 else 0.0               # noqa: F821
+
+
+# Each check, its residual, and the formulas that make the residual NaN at the first and
+# at the last index of the check's own range (_check_args): the four over the frame from
+# t = 0 to proj_len() - 1; what is charged past expiry from the expiry date, or t = 0 past
+# it, to proj_len() - 1; the guarantee's arithmetic over cover's policy months, 0 to
+# term_m() - 1; and the class factors' normalization, read at t = 0 alone, its first index
+# and its last (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+NAN_CHECKS = [
+    ("check_pols_roll_fwd", "check_pols_roll_fwd_resid", _nan_at_the_first_month,
+     _nan_in_the_last_month),
+    ("check_annuity_ledger", "check_annuity_ledger_resid", _nan_at_the_first_month,
+     _nan_in_the_last_month),
+    ("check_annuity_total", "check_annuity_total_resid", _nan_at_the_first_month,
+     _nan_in_the_last_month),
+    ("check_pay_count", "check_pay_count_resid", _nan_at_the_first_policy_month,
+     _nan_at_the_last_policy_month),
+    ("check_expired_cover", "check_expired_cover_resid", _nan_at_expiry,
+     _nan_in_the_last_month),
+    ("check_class_factor_norm", "check_class_factor_norm_resid", _nan_at_the_first_month,
+     _nan_at_the_first_month),
+    ("check_net_cf", "check_net_cf_resid", _nan_at_the_first_month, _nan_in_the_last_month),
+]
+
+
+@pytest.mark.parametrize("check, resid, first, last", NAN_CHECKS,
+                         ids=[c[0] for c in NAN_CHECKS])
+def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, first, last):
+    """Each check returns False where its residual is NaN at one index of its range,
+    either end (USLIB-SEC-PLAN.md §7.1, *Precised at M3*, item 11; JPLIB-SEC-PLAN.md §4,
+    *Settled by Medical's E step*; Medical's review, M9).
+
+    A check is ``abs(resid) <= tolerance`` over its range, which no NaN passes, as
     ``IncomeTerm_JP_S``'s is; but no input the frame accepts gives the guarantee's
     arithmetic or the class factors' normalization a NaN residual, so each residual's
-    formula is replaced, on a model read for the test, by one that returns NaN at every
-    argument, as ``CI_UK_SEC``'s test does (UKLIB-SEC-PLAN.md §6.2).  Then the check is the
-    bool False on every committed point, where with its own formula it is True.  A check
-    that asked whether any residual was past its tolerance, ``not abs(r) > tol``, would
-    pass NaN.
+    formula is replaced, on a model read for the test, by one that is NaN at one index and
+    0 at every other: the first of the check's own range, then its last
+    (:data:`NAN_CHECKS`, the range :func:`_check_args`'s), as ``WholeLife_JP_SEC``'s test
+    does.  On every committed point the residual is NaN at that index and at no other of
+    the range, and the check is the bool False each time, where with its own formula it
+    is True.  A check that asked whether any residual was past its tolerance,
+    ``not abs(r) > tol``, would pass NaN, and a loop that stopped an index short, or
+    started one late, would pass the index it skips: the guarantee's arithmetic over
+    cover's policy months among them, which no committed point's frame empties.  NaN at
+    every index, M16's first form, holds nothing the two ends on every point do not.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
     try:
-        cells = model.Projection.cells[resid]
-        if tuple(cells.parameters) == ("m",):
-            cells.formula = lambda m: float("nan")
-        else:
-            cells.formula = lambda t: float("nan")
-        for key in point_keys(model):
-            p, shipped = projection(model, key), projection(sec_model, key)
-            assert math.isnan(p.cells[resid](0)), key
-            assert shipped.cells[check]() is True and p.cells[check]() is False, key
+        for formula in (first, last):
+            model.Projection.cells[resid].formula = formula
+            for key in point_keys(model):
+                p, shipped = projection(model, key), projection(sec_model, key)
+                args = _check_args(p, check)
+                index = args[0] if formula is first else args[-1]
+                where = (key, formula.__name__, index)
+                assert math.isnan(p.cells[resid](*index)), where
+                assert sum(math.isnan(p.cells[resid](*a)) for a in args) == 1, where
+                assert shipped.cells[check]() is True, where
+                assert p.cells[check]() is False, where
+                _release(model, key)
     finally:
         model.close()
 

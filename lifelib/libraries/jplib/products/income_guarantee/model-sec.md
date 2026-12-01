@@ -399,13 +399,13 @@ negative one, which projects; a blank mortality rate, certain death under its ol
 lapse rate past 1, which makes the counts complex; each Reference S projects outside its
 domain, the reinstatement lag, the waiver's rates, the living-needs take-up and the
 selective-lapse reference among them, and, from the C step, the 復活 arrears' interest at or
-below −1, at which `IncomeTerm_JP_S`'s premium is complex on every point; and streams in
-payment below 0. With both settlement modules on, `IncomeTerm_JP_S` opens
-`D - (D - LN) - LN` streams a month, 0 but for rounding of either sign, so its ledger runs
-on rounding as low as -3.7e-20, which its ledger check passes. This model computes the same
-rounding from the same formulas, so the splice reproduces it, but an opening state holding
-streams below 0 is refused by name: a count of streams below 0 is no state a policy holds,
-rounding or not. Set it to 0.
+below −1, outside an interest rate's range, where `IncomeTerm_JP_S`'s premium is complex at
+the shipped lag; and streams in payment below 0. With both settlement modules on,
+`IncomeTerm_JP_S` opens `D - (D - LN) - LN` streams a month, 0 but for rounding of either
+sign, so its ledger runs on rounding as low as -3.7e-20, which its ledger check passes. This
+model computes the same rounding from the same formulas, so the splice reproduces it, but an
+opening state holding streams below 0 is refused by name: a count of streams below 0 is no
+state a policy holds, rounding or not. Set it to 0.
 
 ## The compiled model
 
@@ -567,11 +567,15 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   both engines, as `IncomeTerm_JP_S` raises them. Every other division is by a constant, by
   `1 − v` where the annuity-certain returns `n` at `v = 1`, or, in `Data`, by the mix
   weights' sum, which `Data` refuses at 0.
-- **A domain the C step closes.** `reinst_int_rate`, the 復活 arrears' interest, is read on
-  every point, whose premiums carry the arrears' growth, `(1 + i)^(reinst_lag_m / 24)`, with
-  the module on or off. Below −1 `IncomeTerm_JP_S` projects a complex premium on every
-  point, where a compiled one would be NaN, so `proj_len()` refuses a rate that is not a
-  finite number above −1, on every point, naming it, in both engines.
+- **A domain the C step chooses.** `reinst_int_rate`, the 復活 arrears' interest, is read
+  on every point, whose premiums carry the arrears' growth, `(1 + i)^(reinst_lag_m / 24)`,
+  with the module on or off. `proj_len()` refuses a rate that is not a finite number above
+  −1, on every point, naming it, in both engines: an interest rate's own range, as
+  `commute_rate`'s is. It is a domain chosen, not one a real result asks for, wider than
+  uslib's rule of refusing only where Python has no real result: at −1 the growth is 0.0
+  in both engines, and below −1 it is real at a whole power, at a lag of 24 months, and
+  complex in `IncomeTerm_JP_S` only at a fractional one, at the shipped 6, where a
+  compiled one would be NaN.
 - **Reporting cells stay Python.** `model_point()`, the label accessors `sex()`,
   `rate_class()` and `premium_mode()`, and the two reports return a table row, text and
   DataFrames, for a reader, for `run_sec.py` and for the comparison with
@@ -709,16 +713,18 @@ read, each point the frame refuses, each module rate refused, a key read beyond 
 either side, and what the vectors cannot hold, in a cell typed `long long` or `double` as
 in a Python one.
 
-A message prints each Reference as the compiled model holds it: a rate, the 復活 lag and
-the living-needs deferral as a float, and an age bound or the window as an int. So a rate
-or a lag written as an int, 2 or 7, or a bound written as a float, 31.0, gives one message
-in both engines, which a test holds for each Reference a refusal prints. Each bound,
-`issue_age_min`, `issue_age_max`, `expiry_age_min`, `expiry_age_max`, `reinst_window_m`
-and `Data`'s `future_horizon_mth`, is an int, a C `long long` compiled, and a float set on
-one is truncated as it is set: `issue_age_min` 20.5 runs compiled as 20, which admits an
-issue age of 20 that modelx refuses. That changes which points are refused, and never a
-number of a point both engines accept, since no formula but the refusals reads a bound. So
-set each bound as a whole number.
+A message prints each Reference as the compiled model holds it: a rate, the 復活 lag and the
+living-needs deferral as a float, and an age bound or the window as an int. So a rate or a
+lag written as an int, 2 or 7, or a bound written as a float, 31.0, gives one message in
+both engines, which a test holds for each Reference a refusal prints: the four module rates,
+`commute_rate`, `reinst_int_rate`, `ln_cap`, `ln_defer_m`, `sel_lapse_ref` and the lag each
+refused once written as an int, printed as `float()` prints it. Each bound, `issue_age_min`,
+`issue_age_max`, `expiry_age_min`, `expiry_age_max`, `reinst_window_m` and `Data`'s
+`future_horizon_mth`, is an int, a C `long long` compiled, and a float set on one is
+truncated as it is set: `issue_age_min` 20.5 runs compiled as 20, which admits an issue age
+of 20 that modelx refuses. That changes which points are refused, and never a number of a
+point both engines accept, since no formula but the refusals reads a bound. So set each
+bound as a whole number.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
@@ -767,31 +773,34 @@ companions repeated with it, each copy's rows under its own points. `net_cf` is 
 summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is timed on its
 `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a DataFrame for
 each point. Each run of the tool takes the fastest of three runs of each engine and loop.
-The tool was run three times, on one build of the model, `--build`, and each time below is
-the median of its three, with the range of the three beside it:
+The tool was run on one build of the model, `--build`, until three of its runs had every
+engine's run start at a 1-minute load below 2, as the tool's own line reports it, and each
+time below is the median of those three, with the range of the three beside it:
 
 | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
 |---|---|---|---|---|
-| compiled | 6,006 | 0.229 ms (0.229–0.231) | 0.765 ms (0.744–0.765) | 87–88 MB |
-| export | 609 | 2.36 ms (2.35–2.36) | 2.87 ms (2.86–2.92) | 87–88 MB |
-| modelx | 126 | 74.5 ms (73.4–75.2) | 78.5 ms (77.7–79.6) | 110–111 MB |
+| compiled | 6,006 | 0.171 ms (0.157–0.181) | 0.735 ms (0.729–0.791) | 88 MB |
+| export | 609 | 2.14 ms (2.13–2.15) | 2.64 ms (2.60–2.72) | 88 MB |
+| modelx | 126 | 70.0 ms (69.7–73.8) | 74.5 ms (73.8–76.2) | 110–111 MB |
 
-On `net_cf` the compiled model runs 10.3 times its export (10.2 to 10.3 over the three),
-and on `result_cf`, where building the DataFrame takes about seven tenths of its time, 3.8
-times (3.7 to 3.8); it runs 325 times modelx on `net_cf` (321 to 325) and 104 on
-`result_cf` (103 to 104). A point costs a quarter to a fifth of one of `Term_JP_SEC`'s on
+On `net_cf` the compiled model runs 12.6 times its export (11.8 to 13.5 over the three),
+and on `result_cf`, where building the DataFrame takes about three quarters of its time,
+3.6 times (3.3 to 3.7); it runs 409 times modelx on `net_cf` (385 to 470) and 101 on
+`result_cf` (96 to 101). A point costs a fifth to a quarter of one of `Term_JP_SEC`'s on
 every engine: the committed points' frames average 196 months, where Term's average 330,
-and a month here carries no sum over a pool's 36 vintages. The release keeps a block flat: the
-compiled model's peak grew by less than 0.1 MB over its 6,006 points in every run, where
-modelx's grew by 22.5 to 22.9 MB over its 126. Reading the six files and building every
-`Data` vector and array for those points took 0.09 to 0.10 s, and asking every point for
-its frame, the runner's first pass, 0.11 s. Every engine, loop and run summed `net_cf` over
-a copy of the table to the same −1,399,652.223, to 1e-9 relative.
+and a month here carries no sum over a pool's 36 vintages. The release keeps a block flat:
+the compiled model's peak grew by less than 0.1 MB over its 6,006 points in every run,
+where modelx's grew by 22.5 to 23.1 MB over its 126. Reading the six files and building
+every `Data` vector and array for those points took 0.08 to 0.09 s, and asking every point
+for its frame, the runner's first pass, 0.08 to 0.10 s. Every engine, loop and run summed
+`net_cf` over a copy of the table to the same −1,399,652.223, to 1e-9 relative.
 
-Measured on 2026-12-01 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), a
-1-minute load average between 1.68 and 2.80 as the runs started, other work running beside
-them; Linux, Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0,
-Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, on one build of the model, `--build`.
+Measured on 2026-12-01 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), each
+engine's run starting at a 1-minute load between 1.45 and 1.96, other agents' work beside
+it, a fourth run of the tool set aside for a start at 2.25; Linux, Python 3.13.18 and gcc
+13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas
+3.0.5, on one build of the model, `--build`. The times are upper bounds: other work shared
+the machine throughout.
 
 ## Tests
 
@@ -851,10 +860,10 @@ issue.
   instant, a reinstatement or incidence rate changed at the valuation date reaching back
   over no month already run.
 - The run-off past expiry; the zero discount; the cap on mortality binding through the
-  product in both models, and a NaN that reaches a bound staying NaN; every check failing
-  a residual that is not a number; the values outside cover and outside the frame; the
-  block; an in-force extract without the generator's columns; the runner; the docstrings;
-  and what the default run's core of the splice grid reaches.
+  product in both models, and a NaN that reaches a bound staying NaN; every check failing a
+  residual that is not a number, at either end of its own range; the values outside cover
+  and outside the frame; the block; an in-force extract without the generator's columns; the
+  runner; the docstrings; and what the default run's core of the splice grid reaches.
 - **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
   `IncomeTerm_JP_S`'s total by its bits on every twin's month, on months where none, one,
   two and three kinds are paid, and the streams ending together at expiry are
