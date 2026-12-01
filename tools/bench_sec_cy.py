@@ -1,9 +1,10 @@
-"""Time a compiled uslib or uklib SEC model against its export and modelx (C6).
+"""Time a compiled uslib, uklib or frlib SEC model against its export and modelx (C6).
 
 Phase 2 of USLIB-SEC-PLAN.md makes each ``<Name>_US_SEC`` model compile, and its C6 asks
 what that buys: the same block run, timed on three engines, with peak memory beside each
 time (§8.1, K2).  This script is that benchmark, and each uklib product's C step, which
-makes its ``<Name>_UK_SEC`` compile, takes C6 from it too (UKLIB-SEC-PLAN.md U2, §5).  It
+makes its ``<Name>_UK_SEC`` compile, takes C6 from it too (UKLIB-SEC-PLAN.md U2, §5), as
+each frlib product's does for its ``<Name>_FR_SEC`` (FRLIB-SEC-PLAN.md V2, V4).  It
 is a script, not a test, because what it measures depends on the machine and on what else
 the machine is doing, so it reports both, and what it prints goes into the product's
 ``model-sec.md`` with them.
@@ -84,7 +85,7 @@ Usage::
         --modelx-copies 2                                     # a quick look
 
 The product is named as ``tools/build_sec_cy.py`` names it: a product directory, or a
-uslib or uklib product, ``<lib>/<product>`` or its folder name alone where only one
+uslib, uklib or frlib product, ``<lib>/<product>`` or its folder name alone where only one
 library's product of that name holds a ``*_SEC`` model.  The script prints a Markdown
 table, with the machine, the versions, the load and the command, and exits 0.  It exits 1
 when a run fails or the engines disagree, and 2 when it cannot start.
@@ -424,10 +425,10 @@ def report(name, results, engines, loops, copies, argv, collect, loads):
 def main(argv):
     parser = argparse.ArgumentParser(
         prog="python tools/bench_sec_cy.py",
-        description="Time a compiled uslib or uklib SEC model against its export and "
-                    "modelx (USLIB-SEC-PLAN.md C6).")
+        description="Time a compiled uslib, uklib or frlib SEC model against its "
+                    "export and modelx (USLIB-SEC-PLAN.md C6).")
     parser.add_argument(
-        "product", help="a product directory, or a uslib or uklib product: "
+        "product", help="a product directory, or a uslib, uklib or frlib product: "
                         "<lib>/<product>, or its folder name where only one library's "
                         "product of that name holds a *_SEC model")
     parser.add_argument(
