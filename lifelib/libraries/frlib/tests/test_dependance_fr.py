@@ -127,13 +127,36 @@ def lifetime_claims(proj):
     return df["claims_rente"].sum() + df["claims_capital"].sum()
 
 
-def read_variant(name):
-    """A fresh copy of the model, for a test that edits formulas or References."""
-    return mx.read_model(MODEL_DIR, name="Dep_FR_S_" + name)
+def read_variant(name, folder=MODEL_DIR):
+    """A fresh copy of the model, for a test that edits formulas or References.
+
+    Read from ``folder``, the model itself by default, or the copy :func:`_copied_into`
+    makes for a test that writes a table of its own.
+    """
+    return mx.read_model(folder, name="Dep_FR_S_" + name)
+
+
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
 
 
 def write_csv(path, header, rows):
-    """Write a throwaway input file for an input-swap test."""
+    """Write a throwaway input file for an input-swap test, beside a copy of the model."""
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(header)
@@ -640,19 +663,21 @@ def test_premiums_are_never_carried_on_the_whole_in_force_block(dependance):
     assert all(dependance.Projection[11].pols_lapse(t) == 0.0 for t in (0, 12, 200))
 
 
-def test_turning_lapse_off_raises_both_sides(fr_dep_anchor):
+def test_turning_lapse_off_raises_both_sides(fr_dep_anchor, tmp_path):
     """+78.1% claims and +56.8% premiums: persistency is a first-order assumption.
 
     Doubles as the input-swap test: pointing a filename Reference at a different file
     changes the projection with no formula change at all, which is what a production user
-    does with a portfolio persistency study.
+    does with a portfolio persistency study.  The zero table is written beside a copy of
+    the model in ``tmp_path``, never into the product folder (:func:`_copied_into`).
     """
     base = lifetime_claims(fr_dep_anchor)
     base_prem = fr_dep_anchor.result_cf()["premiums"].sum()
-    model = read_variant("nolapse")
-    alt = model.Data.input_dir() / "lapse_table_zero.csv"
+    model = read_variant("nolapse", _copied_into(tmp_path))
     try:
-        write_csv(alt, ["policy_year", "lapse_rate", "provenance"],
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        write_csv(tmp_path / "lapse_table_zero.csv",
+                  ["policy_year", "lapse_rate", "provenance"],
                   [[1, "0.00", "test only"]])
         model.Data.lapse_table_file = "lapse_table_zero.csv"
         model.Data.clear_all()
@@ -664,7 +689,6 @@ def test_turning_lapse_off_raises_both_sides(fr_dep_anchor):
             0.568, abs=0.002)
         assert proj.result_cf()["pols_red"].max() == 0.0
     finally:
-        alt.unlink(missing_ok=True)
         model.close()
 
 
@@ -862,19 +886,22 @@ def test_the_premium_mode_and_the_couple_discount(dependance):
 
 
 def test_raising_the_severity_shares_raises_claims_and_lowers_premiums(
-        fr_dep_anchor, dependance):
+        fr_dep_anchor, dependance, tmp_path):
     """A tenth more prevalence read as insured moves claims +8.06% and premiums -1%.
 
     The shares are the whole of the public-to-insured translation and they are [std]
     against two indirect anchors, so this is the sensitivity the notes rank third.
-    They are also the only route by which the trigger grid reaches the chain.
+    They are also the only route by which the trigger grid reaches the chain.  The
+    raised shares are written beside a copy of the model in ``tmp_path``, never into the
+    product folder (:func:`_copied_into`).
     """
     base = lifetime_claims(fr_dep_anchor)
     base_prem = fr_dep_anchor.result_cf()["premiums"].sum()
-    model = read_variant("shares")
-    alt = model.Data.input_dir() / "severity_share_alt.csv"
+    model = read_variant("shares", _copied_into(tmp_path))
     try:
-        write_csv(alt, ["trigger_grid", "share_partial", "share_total", "provenance"],
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        write_csv(tmp_path / "severity_share_alt.csv",
+                  ["trigger_grid", "share_partial", "share_total", "provenance"],
                   [["avq5", "0.165", "0.330", "test only"]])
         model.Data.severity_share_file = "severity_share_alt.csv"
         model.Data.clear_all()
@@ -884,7 +911,6 @@ def test_raising_the_severity_shares_raises_claims_and_lowers_premiums(
         assert proj.result_cf()["premiums"].sum() / base_prem - 1 == pytest.approx(
             -0.0096, abs=0.0005)
     finally:
-        alt.unlink(missing_ok=True)
         model.close()
     # Three grids are three definitions of the same two states, and one lookup
     # stands between them and the chain.
@@ -979,15 +1005,18 @@ def test_the_population_identities_close_on_every_model_point(dependance):
         assert getattr(p, name)(100) == pytest.approx(0.0, abs=1e-13), name
 
 
-def test_check_model_point_rejects_a_policy_that_could_not_be_written(fr_dep_anchor):
+def test_check_model_point_rejects_a_policy_that_could_not_be_written(
+        fr_dep_anchor, tmp_path):
     """A validation of the input, not an identity of the projection.
 
     A cause mix that does not sum to one would silently scale every claim on the block.
+    The short mix is written beside a copy of the model in ``tmp_path``, never into the
+    product folder (:func:`_copied_into`).
     """
-    model = read_variant("badpoint")
-    alt = model.Data.input_dir() / "cause_mix_alt.csv"
+    model = read_variant("badpoint", _copied_into(tmp_path))
     try:
-        write_csv(alt, ["cause", "share", "provenance"],
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        write_csv(tmp_path / "cause_mix_alt.csv", ["cause", "share", "provenance"],
                   [["accident", 0.10, "test only"], ["illness", 0.55, "test only"],
                    ["neuro", 0.20, "test only"]])
         model.Data.cause_mix_file = "cause_mix_alt.csv"
@@ -995,7 +1024,6 @@ def test_check_model_point_rejects_a_policy_that_could_not_be_written(fr_dep_anc
         model.Projection.clear_all()
         assert model.Projection[1].check_model_point() is False
     finally:
-        alt.unlink(missing_ok=True)
         model.close()
 
 
@@ -1127,11 +1155,17 @@ def test_cells_names_follow_the_library_vocabulary(dependance):
 
 
 def test_inputs_live_beside_the_model_and_are_read_once(dependance):
-    """Eight external CSVs in the parent directory, and one Data Space behind them."""
+    """Eight external CSVs in the parent directory, and one Data Space behind them.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's eight are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "prevalence_table.csv",
                 "severity_share_table.csv", "lapse_table.csv", "cause_mix_table.csv",
                 "reduction_table.csv", "revision_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
     assert {p.name for p in MODEL_DIR.iterdir() if p.is_file()} == {
         "__init__.py", "_system.json"}

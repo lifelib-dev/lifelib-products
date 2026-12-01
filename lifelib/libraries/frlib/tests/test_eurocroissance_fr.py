@@ -1177,9 +1177,15 @@ def test_the_docstrings_describe_the_current_structure(eurocroissance):
 
 
 def test_inputs_live_beside_the_model_and_mark_their_own_provenance(eurocroissance):
-    """Five CSVs, two of them scenario files; the decrement tables say what they are."""
+    """Five CSVs, two of them scenario files; the decrement tables say what they are.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's five are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
+    """
     assert {"model_point_table.csv", "mort_table.csv", "lapse_table.csv",
-            "scenario_table.csv", "tec_curve.csv"} == {
+            "scenario_table.csv", "tec_curve.csv"} <= {
                 p.name for p in MODEL_DIR.parent.iterdir() if p.suffix == ".csv"}
     mort = pd.read_csv(MODEL_DIR.parent / "mort_table.csv")
     assert len(set(mort["provenance"])) == 1
@@ -1213,30 +1219,48 @@ def test_inputs_live_beside_the_model_and_mark_their_own_provenance(eurocroissan
     assert w.wd_rate_base(12) == 0.06 and w.wd_rate_base(24) == 0.03
 
 
-def test_a_tec_curve_can_be_swapped_without_touching_formulas():
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_a_tec_curve_can_be_swapped_without_touching_formulas(tmp_path):
     """This is what a production user does with a real published TEC term structure.
 
     A lower curve raises the provision mathematique, which is the product's dominant risk
     and the reason the curve is a table with a maturity dimension rather than a Reference.
+    The lower curve is written beside a copy of the model in ``tmp_path``, never into the
+    product folder (:func:`_copied_into`).
     """
-    lower = pd.read_csv(MODEL_DIR.parent / "tec_curve.csv",
+    copy = _copied_into(tmp_path)
+    lower = pd.read_csv(tmp_path / "tec_curve.csv",
                         index_col=["scenario", "year", "maturity"])
     lower["tec_rate"] = lower["tec_rate"] * 0.5
+    alt_name = "tec_curve_low.csv"
+    lower.to_csv(tmp_path / alt_name)
 
-    model = mx.read_model(MODEL_DIR, name="EC_FR_S_swap")
+    model = mx.read_model(copy, name="EC_FR_S_swap")
     try:
-        alt_name = "tec_curve_low.csv"
-        lower.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].pm(0)
-            model.Data.tec_curve_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            assert model.Projection[1].pm(0) > base
-            # And the guarantee still lands exactly on the PM at the echeance.
-            assert model.Projection[1].check_guarantee_funding() is True
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].pm(0)
+        model.Data.tec_curve_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        assert model.Projection[1].pm(0) > base
+        # And the guarantee still lands exactly on the PM at the echeance.
+        assert model.Projection[1].check_guarantee_funding() is True
     finally:
         model.close()
 

@@ -461,26 +461,46 @@ def test_the_reversion_coefficient_is_definitive_and_applies_once(rente_viagere)
     assert rente_viagere.Projection[5].option_coeff() == 1.0
 
 
-def test_a_taux_de_reversion_off_the_published_grid_raises(rente_viagere):
-    """The [S6] table publishes 60%, 80% and 100%; the model refuses to guess the rest."""
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_a_taux_de_reversion_off_the_published_grid_raises(rente_viagere, tmp_path):
+    """The [S6] table publishes 60%, 80% and 100%; the model refuses to guess the rest.
+
+    The trimmed table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    model = mx.read_model(MODEL_DIR, name="Rente_FR_S_revcoeff")
+    model = mx.read_model(_copied_into(tmp_path), name="Rente_FR_S_revcoeff")
     try:
-        src = model.Data.input_dir() / "reversion_coeff_table.csv"
-        trimmed = pd.read_csv(src)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        trimmed = pd.read_csv(tmp_path / "reversion_coeff_table.csv")
         trimmed = trimmed[trimmed["reversion_pct"] != 0.60]
         alt = "reversion_coeff_table_trimmed.csv"
-        trimmed.to_csv(model.Data.input_dir() / alt, index=False)
-        try:
-            assert model.Projection[1].reversion_coeff() == 0.76
-            model.Data.reversion_coeff_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            with pytest.raises(FormulaError):
-                model.Projection[1].reversion_coeff()
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        trimmed.to_csv(tmp_path / alt, index=False)
+        assert model.Projection[1].reversion_coeff() == 0.76
+        model.Data.reversion_coeff_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        with pytest.raises(FormulaError):
+            model.Projection[1].reversion_coeff()
     finally:
         model.close()
 
@@ -845,9 +865,15 @@ def test_cells_names_follow_the_payout_chassis(rente_viagere):
 
 
 def test_inputs_live_beside_the_model():
-    """Three CSVs: the model points, the generational table, the [S6] coefficient table."""
+    """Three CSVs: the model points, the generational table, the [S6] coefficient table.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's three are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "reversion_coeff_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
     assert {p.name for p in MODEL_DIR.iterdir() if p.is_file()} == {
         "__init__.py", "_system.json"}
@@ -889,29 +915,32 @@ def test_the_reversion_coefficient_table_marks_its_own_provenance():
     assert band.loc[0.60, "reversion_coeff"] > band.loc[1.00, "reversion_coeff"]
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """This is what a production user does with a licensed TGH05/TGF05 file."""
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a production user does with a licensed TGH05/TGF05 file.
+
+    The lighter table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    src = MODEL_DIR.parent / "mort_table.csv"
-    lighter = pd.read_csv(src, index_col=["sex", "birth_year", "age"])
+    copy = _copied_into(tmp_path)
+    lighter = pd.read_csv(tmp_path / "mort_table.csv",
+                          index_col=["sex", "birth_year", "age"])
     lighter["mort_rate"] = lighter["mort_rate"] * 0.5
+    alt_name = "mort_table_light.csv"
+    lighter.to_csv(tmp_path / alt_name)
 
-    model = mx.read_model(MODEL_DIR, name="Rente_FR_S_swap")
+    model = mx.read_model(copy, name="Rente_FR_S_swap")
     try:
-        alt_name = "mort_table_light.csv"
-        lighter.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[2].result_cf()["liability_cf"].sum()
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # Lighter mortality lengthens every annuity stream, so the liability rises,
-            # and the tariff the same table implies falls.  No formula changed.
-            assert model.Projection[2].result_cf()["liability_cf"].sum() > base
-            assert model.Projection[2].taux_rente_tariff() < 0.0330
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[2].result_cf()["liability_cf"].sum()
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # Lighter mortality lengthens every annuity stream, so the liability rises,
+        # and the tariff the same table implies falls.  No formula changed.
+        assert model.Projection[2].result_cf()["liability_cf"].sum() > base
+        assert model.Projection[2].taux_rente_tariff() < 0.0330
     finally:
         model.close()
 

@@ -1163,11 +1163,16 @@ def test_the_inputs_live_beside_the_model_and_mark_their_own_provenance():
     The statutory tables annexed to the arrêté du 1er août 2006 are cited in the documents
     and not redistributed here, so the shipped mortality table is INSEE-shaped and anchored
     so that ``mort_be_factor`` reproduces the notes' ``q = 0.0060`` at male age 60.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's four are present, as uslib's
+    and uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
     """
     import pandas as pd
 
     assert {"model_point_table.csv", "mort_table.csv", "lapse_table.csv",
-            "fin_rate_table.csv"} == {p.name for p in MODEL_DIR.parent.iterdir()
+            "fin_rate_table.csv"} <= {p.name for p in MODEL_DIR.parent.iterdir()
                                       if p.suffix == ".csv"}
     assert not list(MODEL_DIR.rglob("*.csv"))
     assert {p.name for p in MODEL_DIR.iterdir() if p.is_file()} == {
@@ -1193,25 +1198,47 @@ def test_the_inputs_live_beside_the_model_and_mark_their_own_provenance():
         assert list(fin[fin["scenario_id"] == scenario]["y"]) == list(range(40))
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
-    """This is what a production user does with a permitted TGH05/TGF05 basis."""
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a production user does with a permitted TGH05/TGF05 basis.
+
+    The lighter table is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
     import pandas as pd
 
-    lighter = pd.read_csv(MODEL_DIR.parent / "mort_table.csv", index_col=["sex", "age"])
+    copy = _copied_into(tmp_path)
+    lighter = pd.read_csv(tmp_path / "mort_table.csv", index_col=["sex", "age"])
     lighter["mort_rate"] = lighter["mort_rate"] * 0.5
-    model = mx.read_model(MODEL_DIR, name="Euro_FR_S_swap")
+    alt_name = "mort_table_light.csv"
+    lighter.to_csv(tmp_path / alt_name)
+    model = mx.read_model(copy, name="Euro_FR_S_swap")
     try:
-        alt_name = "mort_table_light.csv"
-        lighter.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].result_cf()["claims_death"].sum()
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # Lighter mortality means fewer deaths and later releases of the account.
-            assert model.Projection[1].result_cf()["claims_death"].sum() < base
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].result_cf()["claims_death"].sum()
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # Lighter mortality means fewer deaths and later releases of the account.
+        assert model.Projection[1].result_cf()["claims_death"].sum() < base
     finally:
         model.close()
 

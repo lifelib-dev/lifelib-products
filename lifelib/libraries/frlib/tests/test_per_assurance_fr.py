@@ -137,13 +137,36 @@ def model_files(folder):
             if p.is_file() and "__pycache__" not in p.parts}
 
 
+def _copied_into(tmp_path):
+    """The model and its input tables copied into ``tmp_path``: the copy's folder.
+
+    A test that needs a table of its own writes it there, beside the copy, and reads the
+    copy.  Written into the product folder, even for the length of one test, it would be
+    a CSV beside the product's SEC model too, which reads the folder's tables
+    (FRLIB-SEC-PLAN.md V1): a run of that model's tests on the same checkout meanwhile
+    would see it, two runs of this one would race for it, and a run killed inside the
+    test would leave it behind, failing the CSV-set tests for both models.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for src in PRODUCT_DIR.glob("*.csv"):
+        shutil.copy(src, tmp_path / src.name)
+    return tmp_path / MODEL_DIR.name
+
+
 def alt_model_point_file(model, rows, name):
     """Write a one-row model point table beside the model and point the model at it.
 
     The only way to assert that an invalid model point *raises* is to build one, and the
-    shipped table cannot hold one — every row in it has to project.  The caller is
-    responsible for deleting the file.
+    shipped table cannot hold one — every row in it has to project.  ``model`` is read
+    from a copy of the model (:func:`_copied_into`), so the table is written beside the
+    copy in ``tmp_path``; a model read from the product folder is refused, since the table
+    would be written beside the product's SEC model too.
     """
+    assert model.Data.input_dir().resolve() != PRODUCT_DIR.resolve(), (
+        "read the model from a copy (_copied_into) before writing a table beside it")
     path = model.Data.input_dir() / name
     pd.DataFrame(rows).to_csv(path, index=False)
     model.Data.model_point_file = name
@@ -910,7 +933,7 @@ def test_the_projection_stops_at_the_declared_horizon(per_assurance):
         assert p.check_horizon() is True, point_id
 
 
-def test_the_deduction_election_is_carried_and_inert(per_assurance):
+def test_the_deduction_election_is_carried_and_inert(per_assurance, tmp_path):
     """It changes what the holder keeps, never what the insurer pays.
 
     The anchor cell with the election flipped produces the identical cash flow table, to
@@ -924,17 +947,14 @@ def test_the_deduction_election_is_carried_and_inert(per_assurance):
     assert set(per_assurance.Data.model_point_table()["deduction_elected"]) == {
         True, False}
 
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_ded")
+    model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_ded")
     try:
-        path = alt_model_point_file(
+        alt_model_point_file(
             model, [anchor_row(deduction_elected=False)],
             "model_point_table_ded.csv")
-        try:
-            p = model.Projection[1]
-            assert p.deduction_elected() is False
-            flipped = p.result_cf()
-        finally:
-            path.unlink(missing_ok=True)
+        p = model.Projection[1]
+        assert p.deduction_elected() is False
+        flipped = p.result_cf()
     finally:
         model.close()
 
@@ -945,34 +965,28 @@ def test_the_deduction_election_is_carried_and_inert(per_assurance):
 # Model points the shipped tables must refuse
 
 
-def test_a_c3_cell_electing_capital_raises():
+def test_a_c3_cell_electing_capital_raises(tmp_path):
     """The compartment rule is enforced, not assumed - and the table cannot hold the row."""
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_c3")
+    model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_c3")
     try:
-        path = alt_model_point_file(
+        alt_model_point_file(
             model, [anchor_row(compartment="c3", exit_form="mixed")],
             "model_point_table_c3.csv")
-        try:
-            with pytest.raises(FormulaError):
-                model.Projection[1].exit_form()
-        finally:
-            path.unlink(missing_ok=True)
+        with pytest.raises(FormulaError):
+            model.Projection[1].exit_form()
     finally:
         model.close()
 
 
-def test_an_annuity_share_contradicting_the_exit_form_raises():
+def test_an_annuity_share_contradicting_the_exit_form_raises(tmp_path):
     """capital_single with a 30% annuity share is two statements, not one."""
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_share")
+    model = mx.read_model(_copied_into(tmp_path), name="PER_FR_S_share")
     try:
-        path = alt_model_point_file(
+        alt_model_point_file(
             model, [anchor_row(exit_form="capital_single", annuity_share=0.30)],
             "model_point_table_share.csv")
-        try:
-            with pytest.raises(FormulaError):
-                model.Projection[1].annuity_share()
-        finally:
-            path.unlink(missing_ok=True)
+        with pytest.raises(FormulaError):
+            model.Projection[1].annuity_share()
     finally:
         model.close()
 
@@ -1285,36 +1299,45 @@ def test_pols_if_is_the_start_of_period_count(per_assurance):
 
 
 def test_inputs_live_beside_the_model():
-    """Five external CSVs, and the glide path is one of them."""
+    """Five external CSVs, and the glide path is one of them.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (FRLIB-SEC-PLAN.md V1), so this asks that the S model's are present, as uslib's and
+    uklib's product modules do; that every CSV here is read by some model in the
+    directory is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "allocation_grid.csv", "mort_table.csv",
                 "exit_table.csv", "annuity_factor.csv"}
-    assert expected == {p.name for p in PRODUCT_DIR.iterdir() if p.suffix == ".csv"}
+    assert expected <= {p.name for p in PRODUCT_DIR.iterdir() if p.suffix == ".csv"}
     assert model_files(MODEL_DIR) == {"__init__.py", "_system.json"}
 
 
-def test_the_glide_path_can_be_swapped_without_touching_formulas():
-    """This is what a user does with an insurer's own twenty-band ladder."""
-    src = PRODUCT_DIR / "allocation_grid.csv"
-    grid = pd.read_csv(src, index_col=["allocation_profile", "years_to_horizon"])
+def test_the_glide_path_can_be_swapped_without_touching_formulas(tmp_path):
+    """This is what a user does with an insurer's own twenty-band ladder.
+
+    The harder ladder is written beside a copy of the model in ``tmp_path``, never into
+    the product folder (:func:`_copied_into`).
+    """
+    copy = _copied_into(tmp_path)
+    grid = pd.read_csv(tmp_path / "allocation_grid.csv",
+                       index_col=["allocation_profile", "years_to_horizon"])
     # A ladder that de-risks harder: 10 points more euro everywhere, capped at 1.
     harder = grid.copy()
     harder["euro_share"] = (harder["euro_share"] + 0.10).clip(upper=1.0)
     harder["uc_share"] = 1.0 - harder["euro_share"]
+    alt = "allocation_grid_hard.csv"
+    harder.to_csv(tmp_path / alt)
 
-    model = mx.read_model(MODEL_DIR, name="PER_FR_S_grid")
+    model = mx.read_model(copy, name="PER_FR_S_grid")
     try:
-        alt = "allocation_grid_hard.csv"
-        harder.to_csv(model.Data.input_dir() / alt)
-        try:
-            base = model.Projection[1].av_pp(143)
-            model.Data.allocation_grid_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            # More euro support means less of the 5.00% UC return, so a smaller balance.
-            assert model.Projection[1].av_pp(143) < base
-            assert model.Projection[1].check_euro_share_min() is True
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].av_pp(143)
+        model.Data.allocation_grid_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        # More euro support means less of the 5.00% UC return, so a smaller balance.
+        assert model.Projection[1].av_pp(143) < base
+        assert model.Projection[1].check_euro_share_min() is True
     finally:
         model.close()
 
