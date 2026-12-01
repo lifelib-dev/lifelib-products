@@ -106,9 +106,11 @@ previous month's reinstatements and before any month-0 event:
 * :func:`cohort_frac_init`, the share of the issued cohort still in force, from which
   :func:`cohort_frac`, a chain that holds no count, carries on the share that loads
   mortality under selective lapsation;
-* and, in the companion ``lapse_pool_sec.csv``, :func:`lapse_pool_init`, the 復活 pool by
-  vintage: the lives of each month's lapses still inside the window at the valuation
-  instant, per policy in force, after the reinstatements already made.
+* and, in the companion ``lapse_pool_sec.csv``, the 復活 pool by vintage, the lives of
+  each month's lapses still inside the window at the valuation instant, after the
+  reinstatements already made, in two columns: :func:`lapse_pool_init`, counted as the
+  policies are, and :func:`lapse_pool_frac_init`, per policy issued, neither dividing by
+  the count, so that a point counting no policy in force keeps its pool.
 
 Each is read from the model point or the companion, never recomputed from a Reference,
 which is an assumption from the valuation date on. An event that falls at the valuation
@@ -152,7 +154,8 @@ and arrays, one element at a time: a model point's attribute at its position,
 ``data.issue_age()[idx]``, decoded already into the number the formula needs; the
 mortality table at the sex's row and the attained age,
 ``data.mort_table_array()[sex_code(), x]``; the lapse table at the policy year; the pool at
-the point and the lag, ``data.lapse_pool_init()[idx, lag]``; and the premium scale's
+the point and the lag, ``data.lapse_pool_init()[idx, lag]``, and per policy issued beside
+it; and the premium scale's
 published cells row by row, and its anchor at the sex. ``Data``'s docstring lists them.
 
 .. rubric:: Codes
@@ -289,6 +292,7 @@ D(t)                       pols_death(t)                   Expected claims in mo
 (none)                     pols_decline(t)                 Renewal declines
 lap(t)                     pols_lapse_pool(t)              Reinstatable population
 (lap at t = 0, by lag)     lapse_pool_init(lag)            Pool vintage lag at t = 0
+(the same per issued)      lapse_pool_frac_init(lag)       The same, per policy issued
 rho                        reinstate_rate                  Reinstatement rate, annual
 rho_m                      reinstate_rate_mth()            The same, per month
 W                          reinstate_window                3 years [S1]
@@ -696,18 +700,24 @@ def proj_len():
       renews, so that :mod:`~.Term_JP_S`'s bar on the frame's last twelve months would bar
       a year of a renewable term, where the clause bars only the year before a
       non-renewable expiry [S1][S7][S8]; and a living-needs point while ``ln_take_up``, a
-      share of the decrement, is outside 0 to 1;
+      share of the decrement, is outside 0 to 1, a domain chosen, a share's range: below
+      0 the death claims would pass the sum assured, and past 1 the accelerations would
+      pass the decrement;
     * a waiver point while ``wop_inc_rate`` or ``wop_rec_rate``, an annual rate, is outside
       0 to 1 or not a number: past 1 the monthly rate ``1 - (1 - r)^(1/12)`` has no real
-      value, which :mod:`~.Term_JP_S` projects as a complex number;
+      value, which :mod:`~.Term_JP_S` projects as a complex number, and below 0 it is real
+      and negative, a domain chosen, a probability's range;
     * a reinstatement point while ``reinstate_rate`` is outside 0 to 1, likewise;
     * a 年満了 point while ``decline_base`` or ``decline_max``, a share of the survivors, is
-      outside 0 to 1 or not a finite number: past 1 the decline takes more lives than are
-      left, and ``decline_max`` is the cap's bound, written second, so a NaN there would be
-      lost without a word, the cap reading as absent, and an infinity would cap nothing;
-    * ``reinstate_window`` that is not a whole number of years, 0 or more, which no window
-      of months can hold: a float, 3.0 as shipped, as the compiled model holds it, so that
-      2.5 is refused as set in both engines, where an int Reference would hold it as 2;
+      outside 0 to 1, a domain chosen, a share's range, or not a finite number: past 1 the
+      decline would take more lives than are left and below 0 it would add lives, and
+      ``decline_max`` is the cap's bound, written second, so a NaN there would be lost
+      without a word, the cap reading as absent, and an infinity would cap nothing;
+    * ``reinstate_window`` that is not a whole number of years, 0 or more: a domain
+      chosen, the contract's window being whole years [S1], where a window of whole months,
+      2.5 years, would project, and below 0 no pool could hold its lags.  It is a float,
+      3.0 as shipped, as the compiled model holds it, so that 2.5 is refused as set in both
+      engines, where an int Reference would hold it as 2;
     * a point in force whose pool in ``lapse_pool_sec.csv`` does not hold exactly one lag
       for each of its last ``min(reinstate_window_m(), duration_mth_init())`` months, lags
       1 to that: the window is a Reference of this Space, which ``Data`` cannot see.
@@ -803,8 +813,9 @@ def policy_count():
     month-0 event; any other point counts the policies it issues.  Either way the count
     enters the projection once: as :func:`pols_if_init` for the first, as
     :func:`pols_new_biz` in the issue month for the second.  It is the one weight on every
-    flow: every opening-state column is per policy in force, or a share.  From
-    ``Data.policy_count``.
+    flow from the policies in force: every other opening-state column is a premium or a
+    share, but for the 復活 pool's lives, :func:`lapse_pool_init`, counted as it counts the
+    policies.  From ``Data.policy_count``.
     """
     return float(data.policy_count()[idx])                           # noqa: F821
 
@@ -1083,9 +1094,10 @@ def cohort_pool_frac(t):
     """The 復活 pool per policy issued at the start of month t: lap(t) per policy issued.
 
     :func:`pols_lapse_pool`'s sum on :func:`cohort_frac` rather than on the count: the
-    opening pool's vintages, :func:`lapse_pool_init` per policy in force at the valuation
-    date, times :func:`cohort_frac_init`, the policies in force then per policy issued,
-    carried on at ``(1 - rho_m)^t``; then the lapses of each month on the books still in
+    opening pool's vintages per policy issued, :func:`lapse_pool_frac_init`, read as they
+    are, with no product with a count and no division, so that a point counting no policy
+    in force at the valuation date returns its lapses to the share as to the count, carried
+    on at ``(1 - rho_m)^t``; then the lapses of each month on the books still in
     the window, ``l(s)(1 - q_m(s)) w_m(s)``, :mod:`~.Term_JP_S`'s ``pols_lapse`` in its own
     order, carried on at ``(1 - rho_m)^(t - 1 - s)``.  The second sum is
     :mod:`~.Term_JP_S`'s ``sum`` over its vintages, written out as :func:`mort_table_mean`
@@ -1104,7 +1116,7 @@ def cohort_pool_frac(t):
         top = top + 1
     held = 0.0
     for k in range(top, 0, -1):
-        held = held + lapse_pool_init(k) * cohort_frac_init() * (1.0 - rho) ** t
+        held = held + lapse_pool_frac_init(k) * (1.0 - rho) ** t
     start = t
     while start > t_entry() and t - start < w:
         start = start - 1
@@ -1191,7 +1203,8 @@ def lapse_rate_mth(t):
     """w_m(t): the monthly ordinary lapse rate, ``1 - (1 - w(t))^(1/12)`` **[std]**.
 
     The same effective convention as :func:`mort_rate_mth`.  ``Data`` holds the table's
-    rates to 0 to 1, outside which this has no real value.
+    rates to 0 to 1, a probability's range: past 1 this has no real value, and below 0 it
+    is negative.
     """
     return 1.0 - (1.0 - lapse_rate(t)) ** (1.0 / 12.0)
 
@@ -1213,7 +1226,7 @@ def decline_rate(t):
     cap is :mod:`~.Term_JP_S`'s, with its bound second, so a NaN jump stays NaN; a NaN
     bound it would lose, ``min(x, nan)`` being ``x``, so :func:`proj_len` refuses a
     ``decline_max`` that is not a finite number from 0 to 1 on every 年満了 point, before
-    this is read.
+    this is read; 0 to 1 is a domain chosen, a share's range, and so is ``decline_base``'s.
 
     A premium of 0 at today's scale, which a premium table with no policy fee can give,
     divides by zero: that raises Python's own ``ZeroDivisionError``, checked before the
@@ -1558,8 +1571,8 @@ def reinstate_window_m():
 
 def lapse_pool_init(lag):
     """Pool vintage ``lag`` at the valuation instant: the lives of the lapses of the
-    policy month ``lag`` months before the valuation date still in the 復活 window, per
-    policy in force.
+    policy month ``lag`` months before the valuation date still in the 復活 window, counted
+    as the policies are.
 
     :mod:`~.Term_JP_S`'s pool at the start of the month a point is valued at holds each
     month's lapses, ``L``, less the reinstatements made out of them since, at the rates of
@@ -1568,7 +1581,14 @@ def lapse_pool_init(lag):
     so that a reinstatement rate changed at the valuation date reaches back over no month
     already run.  History, read from the companion ``lapse_pool_sec.csv``, keyed
     ``(point_id, lag)``, carried on every point in force with the module on or off, since
-    :mod:`~.Term_JP_S` tracks the pool either way.
+    :mod:`~.Term_JP_S` tracks the pool either way: its column ``lapse_pool_init``, lives
+    counted as ``policy_count`` counts the policies, which :func:`pols_lapse_pool` and
+    :func:`pols_lapse_expire` read with no factor.  Beside it,
+    :func:`lapse_pool_frac_init` carries the same lives per policy issued, for the
+    cohort's share.  Neither is a ratio to the count in force, so a point that counts no
+    policy in force at the valuation instant, every policy having died, lapsed or
+    declined, still carries the lapses it may yet take back, and they come back into its
+    count (JPLIB-SEC-PLAN.md §4, *Settled by Term's E step*).
 
     ``Data.lapse_pool_init`` at this point and lag, after :func:`proj_len`, which refuses a
     point whose pool does not hold exactly the lags it reads, naming it.  Then a lag below
@@ -1584,6 +1604,27 @@ def lapse_pool_init(lag):
     return float(data.lapse_pool_init()[idx, lag])                   # noqa: F821
 
 
+def lapse_pool_frac_init(lag):
+    """Pool vintage ``lag`` at the valuation instant per policy issued: the lives of the
+    lapses of the policy month ``lag`` months before the valuation date still in the 復活
+    window, as a share of the issued cohort.
+
+    :func:`lapse_pool_init`'s lives measured as :func:`cohort_frac_init` measures the
+    policies in force, per policy issued, read from the companion's column
+    ``lapse_pool_frac_init``; :func:`cohort_pool_frac` reads it, with no factor, so that
+    the cohort's share takes back the lapses its count takes back, whatever the count and
+    at a count of 0.  It holds no count: scaling the policies leaves it alone.
+
+    ``Data.lapse_pool_frac_init`` at this point and lag, an array of the shape of
+    ``Data.lapse_pool_init``'s, after :func:`proj_len`, and refusing a lag the point does
+    not hold, as :func:`lapse_pool_init` reads and refuses.
+    """
+    proj_len()
+    if lag < 1 or lag > data.lapse_pool_last()[idx]:                 # noqa: F821
+        raise ValueError(f"point_id {point_id()}: lapse_pool_sec.csv holds no lag {lag}")
+    return float(data.lapse_pool_frac_init()[idx, lag])              # noqa: F821
+
+
 def pols_lapse_pool(t):
     """lap(t): lapsed lives still inside the three-year 復活 window at the start of month t.
 
@@ -1594,7 +1635,8 @@ def pols_lapse_pool(t):
 
     with ``W = reinstate_window_m() = 36`` months [S1].  The vintages are of two kinds.
     Those that lapsed before the valuation date are the opening pool: vintage ``k``,
-    :func:`lapse_pool_init`, on the count in force at the valuation date, carried on at
+    :func:`lapse_pool_init`, the lives themselves, read with no factor, so that a point
+    counting no policy in force at the valuation date keeps its pool, carried on at
     ``(1 - rho_m)^t``, while it is in the window, ``k <= W - t``, added first, oldest
     first, in a plain loop.  Those of the months on the books from :func:`t_entry`, ``s``
     from ``max(t_entry(), t - W)`` to ``t - 1``, are :mod:`~.Term_JP_S`'s sum, oldest
@@ -1619,7 +1661,7 @@ def pols_lapse_pool(t):
         top = top + 1
     held = 0.0
     for k in range(top, 0, -1):
-        held = held + lapse_pool_init(k) * pols_if_init() * (1.0 - rho) ** t
+        held = held + lapse_pool_init(k) * (1.0 - rho) ** t
     start = t
     while start > t_entry() and t - start < w:
         start = start - 1
@@ -1642,7 +1684,8 @@ def reinstate_rate_mth():
     """rho_m: the monthly reinstatement rate, ``1 - (1 - rho)^(1/12)`` **[std]**.
 
     Zero unless the module is on.  :func:`proj_len` holds ``reinstate_rate`` to 0 to 1 on
-    a reinstatement point, outside which this has no real value.
+    a reinstatement point, a probability's range: past 1 this has no real value, and below
+    0 it is negative.
     """
     return 1.0 - (1.0 - reinstate_rate_eff()) ** (1.0 / 12.0)
 
@@ -1665,7 +1708,7 @@ def pols_lapse_expire(t):
     The vintage that lapsed ``W`` months before month t, net of the reinstatements taken
     out of it along the way: :mod:`~.Term_JP_S`'s ``pols_lapse(t - W) (1 - rho_m)^W`` where
     that month is on the books, from :func:`t_entry`; where it is before the valuation
-    date, the opening pool's vintage ``k = W - t``, ``lapse_pool_init(k) pols_if_init()
+    date, the opening pool's vintage ``k = W - t``, ``lapse_pool_init(k)
     (1 - rho_m)^(t + 1)``, the same lives carried on from the valuation instant; and zero
     where the vintage would predate issue.  The window is a float
     (:func:`reinstate_window_m`): which of the three it is is a comparison with it, and the
@@ -1683,7 +1726,7 @@ def pols_lapse_expire(t):
         k = 0
         while k < w - t:
             k = k + 1
-        return lapse_pool_init(k) * pols_if_init() * (1.0 - rho) ** (t + 1)
+        return lapse_pool_init(k) * (1.0 - rho) ** (t + 1)
     return 0.0
 
 
@@ -1801,7 +1844,8 @@ def ln_share(t):
 
     A split of the existing death-and-高度障害 decrement, not an additional incidence.
     ``ln_take_up = 0.10`` is an **arbitrary placeholder**, which :func:`proj_len` holds to
-    0 to 1 on a living-needs point: below 0 the death claims would pass the sum assured.
+    0 to 1 on a living-needs point, a domain chosen: below 0 the death claims would pass
+    the sum assured, and past 1 the accelerations would pass the decrement.
     ``float`` of the Reference, as the compiled model holds it.
     """
     return float(ln_take_up) if ln_available(t) else 0.0            # noqa: F821
@@ -1993,10 +2037,14 @@ def check_pols_roll_fwd():
     """True when the in-force roll-forward closes in every month of the frame.
 
     No argument, one bool over all t.  The tolerance is ``roll_fwd_tol`` times
-    ``max(policy_count(), 1)``, since the residual accumulates rounding on that many
-    policies; at one policy or fewer it is :mod:`~.Term_JP_S`'s.
+    ``max(policy_count() + pols_lapse_pool(t_entry()), 1)``, the lives on the books at
+    the valuation instant, the policies in force and the lapses the pool holds, since the
+    residual accumulates rounding on that many lives, the pool's taken back into the count;
+    at one life or fewer it is :mod:`~.Term_JP_S`'s.  A point counting no policy in force
+    still carries its pool, and closes on it (JPLIB-SEC-PLAN.md §4, *Settled by
+    WholeLife's E step*).
     """
-    tol = roll_fwd_tol * max(policy_count(), 1.0)                    # noqa: F821
+    tol = roll_fwd_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_pols_roll_fwd_resid(t)) <= tol for t in range(proj_len()))
 
 
@@ -2012,8 +2060,9 @@ def check_lapse_pool_resid(t):
 
 def check_lapse_pool():
     """True when the 復活 pool ledger closes in every month of the frame, to
-    ``roll_fwd_tol`` times ``max(policy_count(), 1)``."""
-    tol = roll_fwd_tol * max(policy_count(), 1.0)                    # noqa: F821
+    ``roll_fwd_tol`` times ``max(policy_count() + pols_lapse_pool(t_entry()), 1)``, the
+    lives on the books at the valuation instant, as :func:`check_pols_roll_fwd`'s."""
+    tol = roll_fwd_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_lapse_pool_resid(t)) <= tol for t in range(proj_len()))
 
 
@@ -2027,8 +2076,10 @@ def check_pols_payer_resid(t):
 
 def check_pols_payer():
     """True when payers and waived lives partition the in-force in every month of the
-    frame, to ``roll_fwd_tol`` times ``max(policy_count(), 1)``."""
-    tol = roll_fwd_tol * max(policy_count(), 1.0)                    # noqa: F821
+    frame, to ``roll_fwd_tol`` times ``max(policy_count() + pols_lapse_pool(t_entry()),
+    1)``, the lives on the books at the valuation instant, as
+    :func:`check_pols_roll_fwd`'s."""
+    tol = roll_fwd_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_pols_payer_resid(t)) <= tol for t in range(proj_len()))
 
 
@@ -2074,11 +2125,13 @@ def check_net_cf_resid(t):
 def check_net_cf():
     """True when the published cash flow statement adds up in every month of the frame.
 
-    Tested against ``cash_tol`` times ``max(policy_count(), 1)``: yen amounts on that many
-    policies, re-read out of the ``result_cf()`` DataFrame; at one policy or fewer it is
-    :mod:`~.Term_JP_S`'s tolerance.
+    Tested against ``cash_tol`` times ``max(policy_count() + pols_lapse_pool(t_entry()),
+    1)``: yen amounts on that many lives, the policies in force and the lapses the pool
+    holds at the valuation instant, which come back into cover and pay premiums, re-read
+    out of the ``result_cf()`` DataFrame; at one life or fewer it is :mod:`~.Term_JP_S`'s
+    tolerance.
     """
-    tol = cash_tol * max(policy_count(), 1.0)                        # noqa: F821
+    tol = cash_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_net_cf_resid(t)) <= tol for t in range(proj_len()))
 
 

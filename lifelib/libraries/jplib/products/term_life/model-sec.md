@@ -144,13 +144,20 @@ months, 36 as shipped:
 | Column | Unit | Measured at | Meaning |
 |---|---|---|---|
 | `lag` | whole months, 1 to `min(W, duration_mth)` | — | the vintage: the lapses of the policy month `lag` months before the valuation date |
-| `lapse_pool_init` | lives per policy in force, 0 or more | the start of month 0 | that vintage's lives still in the 復活 window, after the reinstatements of the `lag − 1` months since, `L(d − lag)(1 − ρ_m)^(lag − 1)` |
+| `lapse_pool_init` | lives, counted as the policies are, 0 or more | the start of month 0 | that vintage's lives still in the 復活 window, after the reinstatements of the `lag − 1` months since, `L(d − lag)(1 − ρ_m)^(lag − 1)`, `L` the lapses as `policy_count` counts the policies |
+| `lapse_pool_frac_init` | lives per policy issued, 0 to 1 | the start of month 0 | the same lives per policy issued, a share of the issued cohort as `cohort_frac_init` is |
 
 Every point in force carries its pool, whether the reinstatement module is on or off, as
 `Term_JP_S` tracks and publishes the pool either way, and a Reference can switch the module
 on at the valuation date (JPLIB-SEC-PLAN.md §9 item 12). The pool is measured at the
 valuation instant, not at each vintage's lapse: held as the lapses, the months already run
 would be run again at today's reinstatement rate.
+
+Neither column is a ratio to the count (JPLIB-SEC-PLAN.md §4). The count reads the lives
+counted with no factor, and a count scaled scales them; the cohort's share reads the lives
+per policy issued, which a count scaled leaves alone, as it leaves `cohort_frac_init`. So
+a point in cover that counts no policy in force keeps the lapses its pool can take back,
+and reinstates them, where a pool written per policy in force would hold none.
 
 The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which
 record where the generator took each shipped row from, it never reads, and an
@@ -173,8 +180,9 @@ share waived without the waiver; and a premium of the term under way that is mis
 it is read, not a whole number of yen above 0, or present where it is not. Every premium
 holds the ¥248 policy fee [S2], and the decline at the end of the term under way divides
 by this one, so a premium of 0 is no state a policy can hold. `Data.lapse_pool()` refuses a pool row naming a point the table
-lacks, a lag twice, a lag that predates issue, and lives that are not a number, zero or
-more.
+lacks, a lag twice, a lag that predates issue, lives counted that are not a number, zero
+or more, and lives per policy issued that are not a number from 0 to 1, a share of the
+issued cohort as `cohort_frac_init` is.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
@@ -192,13 +200,18 @@ naming the point:
   out of scope, where `Term_JP_S` raises only when `ln_amount()` is first reached; a
   年満了 point under `current_term`, where the frame's last twelve months, which
   `Term_JP_S` bars, are the last year of a term the contract renews; and a `ln_take_up`
-  outside 0 to 1;
+  outside 0 to 1, a domain chosen, a share's range: below 0 the death claims would pass
+  the sum assured, and past 1 the accelerations would pass the decrement;
 - on a waiver point, `wop_inc_rate` or `wop_rec_rate` outside 0 to 1, and on a
   reinstatement point, `reinstate_rate`: past 1, the monthly rate `1 − (1 − r)^(1/12)` has
-  no real value, which `Term_JP_S` projects as a complex number;
-- on a 年満了 point, `decline_base` or `decline_max` outside 0 to 1, a share of the
-  survivors past which the decline would take more lives than are left;
-- a `reinstate_window` that is not a whole number of years, 0 or more;
+  no real value, which `Term_JP_S` projects as a complex number, and below 0 it is real
+  and negative, refused as a domain chosen, a probability's range;
+- on a 年満了 point, `decline_base` or `decline_max` outside 0 to 1, a domain chosen, a
+  share's range: past 1 the decline would take more lives than are left, and below 0 it
+  would add lives;
+- a `reinstate_window` that is not a whole number of years, 0 or more: a domain chosen,
+  the contract's window being whole years [S1], where a window of whole months, 2.5
+  years, would project, and below 0 no pool could hold its lags;
 - a point in force whose pool does not hold exactly one lag for each of its last
   `min(W, duration_mth)` months.
 
@@ -257,9 +270,10 @@ chain of calls from month `t` back to `t_entry()` is one cell a month, where `Te
 `pols_if` chain runs four. The share of the issued cohort in force, `cohort_frac(t)`, which
 loads mortality under selective lapsation, is a chain of its own beside it, one cell a
 month too: `Term_JP_S`'s count recursion on its one policy issued, opening from
-`cohort_frac_init`, with its reinstatements out of a pool per policy issued,
-`cohort_pool_frac(t)`. It holds no count, so a count scaled moves none of it, nor the
-mortality it loads. On a model just read, a cold `net_cf` in the last month runs 9 cells
+`cohort_frac_init`, with its reinstatements out of the pool per policy issued,
+`cohort_pool_frac(t)`, which opens from `lapse_pool_frac_init`. It holds no count, so a
+count scaled moves none of it, nor the mortality it loads. On a model just read, a cold
+`net_cf` in the last month runs 9 cells
 deeper than one a month on the 年満了 point and 10 on the 歳満了 point, at the longest cover
 of each term shape, 60 years from issue age 20, issued now and 120 months on, with every
 module and switch on; `Term_JP_S`'s runs 2,885 deep on its 720 months.
@@ -294,7 +308,7 @@ table or rate is read.
 Each formula that tested `t` against a contractual event now tests the policy clock, each
 read of a contractual schedule at a month passed as `t` is a read keyed by the term or at
 the policy month, and each recursion opens at `t_entry()` from the opening state.
-Sixteen cells are new with running in force, and five more with compiling, `point_id`,
+Seventeen cells are new with running in force, and five more with compiling, `point_id`,
 `sex_code`, `is_nen`, `is_current_term` and `mort_table_mean_anchor` (*The compiled
 model*); none of `Term_JP_S`'s is gone. The twin identity compares every cell the two share
 on the twins of `Term_JP_S`'s points, and a cell of `Term_JP_S`'s that this model lacked
@@ -305,7 +319,7 @@ would fail it.
 | `duration`, `policy_year`, `age` | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
 | `proj_len`; `end_mth`, new | `12 N`, or `12 min(N, n)` under `current_term`, from issue | `end_mth() − duration_mth_init()`, from the valuation date; under `current_term` the term in force at the valuation date, `12 min(N, k0 n)`; raises outside the contract's bounds, past cover, on a living-needs point the clause does not fit, on a module rate outside 0 to 1 and on a short pool | The frame starts at the valuation date |
 | `pols_if`, `pols_if_at`, `pols_if_init` | a recursion through `"AFT_DECR"`, four cells a month, from the column's 1.0 at `t = 0`; `pols_if_at` 0 from `proj_len()` | `BEF_DECR`, one cell a month from `t_entry()`; `pols_if_init()` is 0 unless in force; `BEF_NB` carried into `proj_len()` | Policies in force at the valuation date open the count; new business joins it in its issue month |
-| `sel_lapse_factor`; `cohort_frac`, `cohort_pool_frac`, new | `1 + λ max(0, 1 − l(t)/l_ref)`, `l(t)` the count | `1 + λ max(1 − l(t)/l_ref, 0)`, `l(t)` the cohort's share in force, a count-free chain from `cohort_frac_init` | The loading reads the share of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; held as JPLIB-SEC-PLAN.md §6.1's `cohort_frac_init × pols_if(t) / policy_count()`, written left to right, the share moves the mortality it loads in 1,426 of the committed points' 5,940 months under T4's 2.5 times the count with its switches on, and divides by zero at a count of 0, where the chain moves none; the `max` is written value first, so a NaN stays NaN |
+| `sel_lapse_factor`; `cohort_frac`, `cohort_pool_frac`, new | `1 + λ max(0, 1 − l(t)/l_ref)`, `l(t)` the count | `1 + λ max(1 − l(t)/l_ref, 0)`, `l(t)` the cohort's share in force, a count-free chain from `cohort_frac_init` and the pool's lives per policy issued, `lapse_pool_frac_init` | The loading reads the share of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; held as JPLIB-SEC-PLAN.md §6.1's `cohort_frac_init × pols_if(t) / policy_count()`, written left to right, the share moves the mortality it loads in 1,426 of the committed points' 5,940 months under T4's 2.5 times the count with its switches on, and divides by zero at a count of 0, where the chain moves none; the `max` is written value first, so a NaN stays NaN |
 | `premium_mth_pp`; `premium_mth_pp_k`, `premium_held`, new | the scale of today's tables in every term | the term under way's `premium_mth_pp_init` where that term began before the valuation month, and today's scale in every later term | The premium of the term under way was fixed at its start, at the scale then in force, and rate cards are repriced (K14) |
 | `prem_rate_m`; `prem_rate_m_k`, new | keyed by `t` | keyed by the term, read at `term_index(t)`; 0 outside cover | A term priced without a month passed as `t`; on the ceiling `Term_JP_S`'s `prem_rate_m(proj_len())` divides by zero |
 | `comm_init_pp` | `comm_init_rate × prem_pp(0)` | `comm_init_rate × 12 P_m(1)`, term 1's premium at today's scale | S's month 0 is not the issue month on a point in force; the commission is charged on new business alone, and never clawed back |
@@ -313,7 +327,7 @@ would fail it.
 | `prem_due_pp` | `t % p == 0`, from `t = 0` | `duration_mth(t) % p == 0`; 0 outside cover | The payment clock runs from issue |
 | `ln_available` | `t < proj_len() − 12` | `duration_mth(t) < end_mth() − 12`, in cover | The bar is the year before the non-renewable expiry |
 | `comm_new_term` | `t == (k − 1) 12n` | `duration_mth(t) == (k − 1) 12n`, in cover | A renewed term's first month is a policy month |
-| `pols_lapse_pool`, `pols_lapse_expire`; `lapse_pool_init`, new | vintages from month 0, none before | the opening pool's vintages, `lapse_pool_init(k) pols_if_init() (1 − ρ_m)^t` while `k ≤ W − t`, then the frame's from `t_entry()`; a vintage expiring before the valuation date the opening pool's | The 復活 pool carried in, at the valuation instant |
+| `pols_lapse_pool`, `pols_lapse_expire`; `lapse_pool_init`, `lapse_pool_frac_init`, new | vintages from month 0, none before | the opening pool's vintages, `lapse_pool_init(k) (1 − ρ_m)^t` while `k ≤ W − t`, the lives counted with no factor, then the frame's from `t_entry()`; a vintage expiring before the valuation date the opening pool's; the cohort's share's pool the same from `lapse_pool_frac_init(k)` | The 復活 pool carried in, at the valuation instant, in counts and per policy issued, neither divided by the count, so that a point counting no policy keeps its pool |
 | `wop_waived_frac` | 0 at `t ≤ 0` | `wop_waived_frac_init()` at `t_entry()`; 0 outside cover | The waived share carried in |
 | `inflation_factor` | `1.01^(policy_year(t) − 1)`, from issue | `1.01^(t // 12)`, from the valuation date | Unit costs in valuation-date yen |
 | `expenses`, `commissions` | acquisition and the initial commission on `pols_if(t)` at `t = 0`; renewal from `t ≥ 12` | on `pols_new_biz(t)`; renewal from `duration_mth(t) ≥ 12` | A point in force bears no acquisition, one issued later bears it in its issue month, per policy issued and not inflated, as in `basiclife/BasicTerm_SE` |
@@ -322,7 +336,7 @@ would fail it.
 | `check_pols_roll_fwd_resid` | `pols_if(t + 1)` | `pols_if_at(t + 1, BEF_NB)` | The next month's new business is no part of month `t`'s movement |
 | `check_prem_level_resid` | 0 at `t ≤ 0` | 0 at `t ≤ t_entry()` | No month before the books open is read |
 | `check_net_cf_resid` | raises at `t = proj_len()`, a row `result_cf()` lacks | 0 at and past `proj_len()` | Every cell of `t` answers in the month after the frame |
-| `check_pols_roll_fwd`, `check_lapse_pool`, `check_pols_payer`, `check_net_cf` | `roll_fwd_tol` and `cash_tol` absolute | the same times `max(policy_count(), 1)` | The residuals are rounding on that many policies; at one policy or fewer, `Term_JP_S`'s tolerances |
+| `check_pols_roll_fwd`, `check_lapse_pool`, `check_pols_payer`, `check_net_cf` | `roll_fwd_tol` and `cash_tol` absolute | the same times `max(policy_count() + pols_lapse_pool(t_entry()), 1)`, the lives on the books at the first month, the policies and the pool's | The residuals are rounding on that many lives, and a point counting no policy can carry a pool; at one life or fewer, `Term_JP_S`'s tolerances |
 | `claims` | `claims(t, kind=None)`, the kinds by name and, with no kind, their total by `sum` | `claims(t, kind)`, no default: the codes `DEATH`, `LIVING_NEEDS` and `LAPSE`, and the total `ALL`, written left to right | A default and `None` do not compile, and the total is `sum`'s to the last bit (*The compiled model*); the twin identity compares `Term_JP_S`'s `claims(t)` with `claims(t, ALL)` |
 | `pols_lapse_pool`, `cohort_pool_frac`, `mort_table_mean`; `mort_table_mean_anchor`, new | `sum` of a generator; the anchor's mean `mort_table_mean` at the premium table's anchor | the same terms in the same order, summed in a loop compensated as `sum` compensates them from Python 3.12, Neumaier's; the anchor's mean a cell of its own, which reads the mortality table at the anchor's ages, each checked against the table's | A compiled cell cannot run a generator, and the loop is `sum`'s float to the last bit; the anchor's ages are the premium table's, an input's, which `mort_table_mean`'s cache, sized from the contract, need not hold |
 | `premium_mode` | the column as read | the column, refusing a mode other than monthly, semiannual or annual, as `Term_JP_S`'s `prem_mode_months` does | A label compiles to `str` where it returns text or raises, as the other three do |
@@ -412,7 +426,7 @@ taught first (USLIB-SEC-PLAN.md R1 to R17) and uklib's `Term_UK_SEC` after it:
   int64 or float64, one element a point, and a cell reads its point's element:
   `policy_term()` is `int(data.policy_term()[idx])`. Compiled, the vector is a typed
   memoryview, and the read is a load from memory. The three columns of opening state are
-  vectors too, and so is the 復活 pool, by point and lag.
+  vectors too, and so are the 復活 pool's two columns, by point and lag.
 - **Text, decoded once.** A C cell holds no text, so `Data` decodes each text column into
   the number it selects, for every point at once: the sex into the row of the mortality
   table, of the premium cells and of the anchors it selects, `sex_code`, M 0 and F 1; the
@@ -426,16 +440,18 @@ taught first (USLIB-SEC-PLAN.md R1 to R17) and uklib's `Term_UK_SEC` after it:
   holds on every value a column can hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
   attained age, padded from age 0 so that the index is the age; the lapse rates
-  `lapse_table_array`, by policy year, padded at year 0; and the pool `lapse_pool_init`, by
-  point and lag, padded at lag 0 and past each point's last lag, beside each point's count
-  of lags and its last. The padding holds NaN, and nothing reads it. The premium table's
+  `lapse_table_array`, by policy year, padded at year 0; and the pool's two columns,
+  `lapse_pool_init` and `lapse_pool_frac_init`, each by point and lag, padded at lag 0 and
+  past each point's last lag, beside each point's count of lags and its last. The
+  padding holds NaN, and nothing reads it. The premium table's
   published cells are held row by row, the sex, the issue age, the term and the rate each a
   vector, and `prem_rate_m_k(k)` looks its term's cell up by scanning them, as
   `Term_JP_S`'s lookup does by key; each sex's anchor, from which the **[std]** extension
   prices the cells no carrier publishes, is held by sex, its rate, issue age, term and
   policy fee. The one cell that reads each table checks its key against the table's
   extent first: `mort_rate_at_age` either side, `mort_table_mean_anchor` at each of the
-  anchor's ages, and `lapse_pool_init` from lag 1 to the point's last. `lapse_rate` holds
+  anchor's ages, and `lapse_pool_init` and `lapse_pool_frac_init` from lag 1 to the
+  point's last. `lapse_rate` holds
   the policy year at the table's last above, as `Term_JP_S` does, and reads in cover
   alone, where the year is 1 or more.
 - **The anchor's mean, a cell of its own.** The extension prices a term at the anchor's
@@ -509,10 +525,10 @@ taught first (USLIB-SEC-PLAN.md R1 to R17) and uklib's `Term_UK_SEC` after it:
   does the fourth, so each returns text or raises, and compiles to `str`. The five checks
   compile to C, each a `bint`.
 
-The `Data` docstring lists its 36 vectors, arrays, extents and counts, each with the
+The `Data` docstring lists its 37 vectors, arrays, extents and counts, each with the
 column or file it comes from. The seven readers stay Python, returning DataFrames and a
 path, and no `Projection` cell but `model_point()` reads them. Every other cell of
-`Projection`, 94 of its 101, returns a C `bint`, `long long` or `double`, and caches a
+`Projection`, 95 of its 102, returns a C `bint`, `long long` or `double`, and caches a
 single value, or a C array the spec sizes from the contract:
 
 | Compiled to | Cells |
@@ -520,7 +536,7 @@ single value, or a C array the spec sizes from the contract:
 | a C array of 842 by `t`, of `double`, `long long` or `bint` | the 46 cells of `t` alone: every count, rate, factor, premium and cash flow; the policy clock, its years and the term index; the checks' residuals; and the flags `is_active`, `premium_held` and `ln_available` |
 | a C array of 842 by 5 | `pols_if_at(t, timing)` and `claims(t, kind)` |
 | a C array of 7 by term | `term_start_age(k)`, `term_len(k)`, `prem_rate_m_k(k)` and `premium_mth_pp_k(k)` |
-| a C array of 720 by lag | `lapse_pool_init(lag)` |
+| a C array of 720 by lag | `lapse_pool_init(lag)` and `lapse_pool_frac_init(lag)` |
 | a C array of 81 by attained age | `mort_rate_at_age(x)` |
 | a C array of 80 by 61 | `mort_table_mean(x, m)`, by a term's start age and its length in years |
 | one `bint`, `long long` or `double` | the 39 other cells without a parameter: the point's numbers, flags and opening state, the ends of its frame, the module rates a month, the anchor's mean, and the five checks |
@@ -561,7 +577,7 @@ tests' full sweep evaluates every monthly cell at; plus one because the index st
 | `t` | 842 | 841. The longest cover is 60 years, from `issue_age_min`, 20, to `renew_ceiling_max`, 80, on either shape, a 年満了 point renewing to the ceiling or a 歳満了 point to the latest expiry on the contract's menu, 80; issued 120 months after the valuation date, the furthest ahead `Data.future_horizon_mth` admits as shipped, its frame is 12 × 60 + 120 = 840 months, `t = 0 … 839`, and the month after, 840, whose roll-forward residual reads the count carried into 841 |
 | `t`, `timing`; `t`, `kind` | 842 by 5 | `t` as above, by the five timings, and by the three kinds and their total, widened to the timings' 5: every 2-D cache of one outer size shares one inner width, since Cython's unpickle code converts them with one function, and two widths are refused by gcc 14, as uslib's `WholeLife_US_SEC` found (USLIB-SEC-PLAN.md §7.2). So the kind 4, inside the width, is a code `claims` refuses, in either engine |
 | `k` | 7 | 6: six terms of `term_y_min`, 10 years, in the 60 from 20 to 80 on a 年満了 point; a 歳満了 point has one. The decline reads the next term's premium only where the cover renews |
-| `lag` | 720 | 719: a vintage of the pool, below the months in force, which are below the 720 months of the longest cover, at any window |
+| `lag` | 720 | 719: a vintage of the pool, in either column, below the months in force, which are below the 720 months of the longest cover, at any window |
 | `x` | 81 | 80: the attained ages of cover, 20 to 79, and with the age-basis shift the next age, 80 |
 | `x`, `m` | 80 by 61 | 79 by 60: a term starts at an attained age from 20 to 79 and runs 1 to 60 years, the 歳満了 point from 20 to 80 the longest. Its outer size is no other cache's, so its inner width is its own |
 
@@ -599,7 +615,7 @@ what an `idx` outside the table reads.
 
 ### What a compiled run needs
 
-**Memory, and the release.** A compiled `Projection` ItemSpace is a C struct of 625,320
+**Memory, and the release.** A compiled `Projection` ItemSpace is a C struct of 633,960
 bytes, the type's basic size, which holds every cell's cache, and deleting it,
 `del model.Projection[idx]`, frees nothing by itself: an ItemSpace sits in reference
 cycles, and only Python's cyclic collector frees it. That is why `run_sec.py --block`
@@ -662,7 +678,8 @@ bound as a whole number.
   `mort_rate_at_age`, on a table that starts at 31, and the same from
   `mort_table_mean_anchor` at an anchor's age the table lacks, below it or above it; and a
   lag a point's pool does not hold, below 1 or past its last, on a point holding the
-  pool's whole width or fewer lags, from `lapse_pool_init`.
+  pool's whole width, fewer lags or none, from `lapse_pool_init` and from
+  `lapse_pool_frac_init`.
 - A power past the largest float, which Python's float power refuses with
   `OverflowError` where C's `pow` gives an infinity: expense inflation and the decline's
   elastic jump each call Python's own power where theirs is infinite from a finite base,
@@ -677,8 +694,9 @@ bound as a whole number.
 An argument outside a cache raises `IndexError` in the compiled model alone:
 `net_cf(842)` or `net_cf(-1)`, which modelx answers with 0, the month being outside
 cover; `pols_if_at(t, 5)` and `claims(t, 5)`, which modelx refuses as a timing and a kind
-it does not take; `lapse_pool_init(720)` and `mort_rate_at_age(81)`, which modelx refuses
-as a lag the pool does not hold and an age past the table; and `premium_mth_pp_k(7)`,
+it does not take; `lapse_pool_init(720)`, `lapse_pool_frac_init(720)` and
+`mort_rate_at_age(81)`, which modelx refuses as lags the pool does not hold and an age past
+the table; and `premium_mth_pp_k(7)`,
 `mort_table_mean(80, 1)` and `mort_table_mean(20, 61)`, which modelx computes. An `idx`
 past the last row is refused in both, with an `IndexError` at the first read of a vector,
 and `Projection[-1]` reads every vector at its last element in both, so it is the table's
@@ -760,16 +778,22 @@ enters once, and nothing happens before issue.
   called cold, runs one cell a month at the longest cover of each term shape, and no cell a
   chain recurses through formats a refusal, whose code a compiled frame would hold at
   every level of the chain.
-- **The count algebra**: the roll-forward, `result_pols` against S's, the count scaled by
-  2.5 with every switch on scaling every flow and moving no per-policy value, bit for bit,
-  and the checks closing on a million policies.
+- **The count algebra**: the roll-forward, `result_pols` against S's, the count and the
+  pool's lives counted scaled by 2.5 with every switch on, scaling every flow and moving
+  no per-policy value, the pool's lives per policy issued among them, bit for bit; the
+  checks closing on a million policies, and on a pool carried at a count of 0, which only
+  the pool's lives in their tolerance close; and a reinstatement point counting no policy
+  in force taking its lapses back, and continuing its S projection in every cell.
 - **Validation**: each malformed table, pool or assumption table refused by name, a
   歳満了 expiry off the contract's menu, a premium of 0 and every int column's `2**53`
-  bound, at exactly `2**53`, among them, each bound of the contract refusing the value just
-  past it, and a twin once the bound moves past it, the 年満了 term at 15 and 37 years
-  among them, each module rate refused outside 0 to 1, a non-finite decline bound among
-  them, a 復活 window that is not a whole number of years refused, and every state
-  `Term_JP_S` reaches accepted in force.
+  bound, at exactly `2**53`, among them, and each range read at its edge and refused one
+  float past it and at an infinity, the pool's two columns and the tables' rates among
+  them; each bound of the contract refusing the value just past it, and a twin once the
+  bound moves past it, the 年満了 term at 15 and 37 years among them; each module rate
+  refused one float outside 0 to 1, at NaN, at an infinity and written as the int 2, and
+  `ln_cap` written as an int, each message printing the float the compiled model holds; a
+  復活 window refused one float below 0 or past a whole number of years, at NaN and at an
+  infinity; and every state `Term_JP_S` reaches accepted in force.
 - **Regeneration**: the committed table and pool are what the generator makes of
   `Term_JP_S` today.
 - **History**: the premium of the term under way read and not recomputed, a repriced scale
@@ -778,7 +802,10 @@ enters once, and nothing happens before issue.
   cohort's share read at the valuation instant, a reinstatement or incidence rate changed
   at the valuation date reaching back over no month already run.
 - The caps on mortality and on the decline, binding through the product in both models,
-  and a NaN that reaches a bound staying NaN; the values outside cover; `current_term` in a
+  each held at its bound and one float either side of it, and a NaN that reaches a bound
+  staying NaN; each check failing a residual that is not a number, at the first and the
+  last month of its range on every committed point, and on the inputs the frame accepts
+  that make one NaN; the values outside cover; `current_term` in a
   later term; the block; an in-force extract without the generator's columns; the runner;
   the docstrings; and what the default run's core of the splice grid reaches.
 - **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
@@ -801,11 +828,12 @@ enters once, and nothing happens before issue.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest covers
-  and its shortest last term, where the caps bind, on keys written as floats and at a
-  premium anchor past the contract's caches, bit for bit on x86-64; it refuses what modelx
-  refuses, message for message, every refusal of the in-force suite among them, a window
-  that is not a whole number of years too, and raises `IndexError` past its caches and past
-  the table's last row; the deepest cold call of every chain at the longest cover runs on a
+  and its shortest last term, where the caps bind, on a point counting no policy in cover,
+  on keys written as floats and at a premium anchor past the contract's caches, bit for
+  bit on x86-64; it refuses what modelx refuses, message for message, every refusal of the
+  in-force suite among them, a window that is not a whole number of years too, and both of
+  the pool's columns at a lag outside them, and raises `IndexError` past its caches and
+  past the table's last row; the deepest cold call of every chain at the longest cover runs on a
   stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
   `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
   comparison's `also` to the codes each cell takes in modelx, row by row.

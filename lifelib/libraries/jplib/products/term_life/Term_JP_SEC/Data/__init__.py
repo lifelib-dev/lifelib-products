@@ -71,8 +71,10 @@ policy fee [S2]. The checks run in turn, and the first that fails raises, naming
 missing column or every point that fails it.
 
 **The 復活 pool is checked as it is read.** :func:`lapse_pool` refuses a companion row for
-a point the table lacks, at a lag that predates issue, twice for one point and lag, or with
-lives that are not a number, zero or more. How many lags a point holds is a rule of the
+a point the table lacks, at a lag that predates issue, twice for one point and lag, with
+lives counted that are not a number, zero or more, or with lives per policy issued that
+are not a number from 0 to 1, a share of the issued cohort as ``cohort_frac_init`` is.
+How many lags a point holds is a rule of the
 product, since the window is ``Projection.reinstate_window``, so ``Projection.proj_len``
 checks it, from :func:`lapse_pool_count` and :func:`lapse_pool_last`. Whether a point is
 still in cover at the valuation date, and whether the contract issues its age, term and
@@ -147,6 +149,7 @@ lapse_pool_count()              int64    [point]           *lapse_pool_sec.csv*
 lapse_pool_last()               int64    [point]           *lapse_pool_sec.csv*
 lapse_pool_max()                int      scalar            *lapse_pool_sec.csv*, checked
 lapse_pool_init()               float64  [point, lag]      *lapse_pool_sec.csv*
+lapse_pool_frac_init()          float64  [point, lag]      *lapse_pool_sec.csv*
 mort_age_first()                int      scalar            *mort_table.csv*, checked
 mort_age_last()                 int      scalar            *mort_table.csv*
 mort_table_array()              float64  [sex, age]        *mort_table.csv*
@@ -388,30 +391,35 @@ def lapse_pool():
     Indexed by ``point_id`` and ``lag``, both read by value as ints.  One row per vintage
     of lapses still inside the 復活 window at the valuation instant, for each point in
     force, with the module on or off, as :mod:`~.Term_JP_S` tracks its pool either way:
-    ``lag`` ``k`` is the policy month ``k`` months before the valuation date, and
+    ``lag`` ``k`` is the policy month ``k`` months before the valuation date,
     ``lapse_pool_init`` the lives of that month's lapses still in the pool at the start of
-    month 0, after the reinstatements of the ``k - 1`` months since, per policy in force.
-    ``point_id`` is the only key to a point, and nothing else in the file names one.  A
+    month 0, after the reinstatements of the ``k - 1`` months since, counted as the policies
+    are, as ``policy_count`` counts them, and ``lapse_pool_frac_init`` the same lives per
+    policy issued, as ``cohort_frac_init`` measures the policies in force.  Neither is a
+    ratio to the count in force, so a point that counts no policy in force at the valuation
+    instant still carries the lapses it may yet take back.  ``point_id`` is the only key to
+    a point, and nothing else in the file names one.  A
     point not yet in force holds no row; a point in force holds one for each of its last
     ``min(reinstate_window_m(), duration_mth)`` months, which ``Projection.proj_len``
     checks, since the window is ``Projection.reinstate_window``.
 
-    The checks run over the whole file at once, by 6 rules in turn, and the first that
+    The checks run over the whole file at once, by 7 rules in turn, and the first that
     fails raises ``ValueError``, naming the missing column or the lines, the header line 1:
 
-    1. the three columns are present;
+    1. the four columns are present;
     2. each of ``point_id`` and ``lag`` is a whole number, below ``2**53`` in size;
     3. each ``point_id`` is a point of :func:`model_point_table`;
     4. no ``point_id`` and ``lag`` appear together twice;
     5. ``lag`` is from 1 to its point's ``duration_mth``: no lapse predates issue, and a
        point not yet in force holds none;
-    6. ``lapse_pool_init`` is a number, zero or more: lives per policy in force, which a
-       pool may hold more of than one, the window running three years.
+    6. ``lapse_pool_init`` is a number, zero or more: lives counted as the policies are;
+    7. ``lapse_pool_frac_init`` is a number from 0 to 1: a month's lapses per policy issued
+       are a share of the issued cohort, held to 1 as ``cohort_frac_init`` is.
     """
     name = lapse_pool_file                                           # noqa: F821
     points = model_point_file                                        # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
-    for column in ("point_id", "lag", "lapse_pool_init"):
+    for column in ("point_id", "lag", "lapse_pool_init", "lapse_pool_frac_init"):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
     keys = {}
@@ -452,7 +460,13 @@ def lapse_pool():
     if bad:
         raise ValueError(f"{name}: lapse_pool_init must be a number, zero or more; it is "
                          f"not on line {bad}")
-    out = table.assign(point_id=keys["point_id"], lag=keys["lag"], lapse_pool_init=v)
+    issued = pd.to_numeric(table["lapse_pool_frac_init"], errors="coerce")  # noqa: F821
+    bad = (table.index[~((issued >= 0) & (issued <= 1))] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: lapse_pool_frac_init must be a number from 0 to 1; it "
+                         f"is not on line {bad}")
+    out = table.assign(point_id=keys["point_id"], lag=keys["lag"], lapse_pool_init=v,
+                       lapse_pool_frac_init=issued)
     return out.set_index(["point_id", "lag"]).sort_index()
 
 
@@ -500,7 +514,8 @@ def lapse_pool_max():
 
 
 def lapse_pool_init():
-    """The 復活 pool at the valuation instant, by point and lag: float64 [point, lag].
+    """The 復活 pool at the valuation instant, counted as the policies are, by point and
+    lag: float64 [point, lag].
 
     Row ``i`` is the table's point at position ``i`` and column ``k`` its lag ``k`` of
     *lapse_pool_sec.csv*, the column ``lapse_pool_init``, so that the lag is the index:
@@ -521,6 +536,28 @@ def lapse_pool_init():
     held = lags <= n
     out = np.full((len(table), n + 1), np.nan)                       # noqa: F821
     out[rows[held], lags[held]] = pool["lapse_pool_init"].to_numpy(
+        dtype="float64")[held]
+    return out
+
+
+def lapse_pool_frac_init():
+    """The 復活 pool at the valuation instant per policy issued, by point and lag: float64
+    [point, lag].
+
+    :func:`lapse_pool_init`'s array, of the column ``lapse_pool_frac_init``: the same lives
+    as a share of the issued cohort, which ``Projection.cohort_pool_frac`` reads through
+    ``Projection.lapse_pool_frac_init``.  The same shape and the same padding, NaN at lag 0
+    and where the point holds no row, which no reader reads, the same checks before a read.
+    Asks :func:`lapse_pool_max` first, which checks the file.
+    """
+    n = lapse_pool_max()
+    table = model_point_table()
+    pool = lapse_pool().reset_index()
+    rows = table.index.get_indexer(pool["point_id"])
+    lags = pool["lag"].to_numpy(dtype="int64")
+    held = lags <= n
+    out = np.full((len(table), n + 1), np.nan)                       # noqa: F821
+    out[rows[held], lags[held]] = pool["lapse_pool_frac_init"].to_numpy(
         dtype="float64")[held]
     return out
 

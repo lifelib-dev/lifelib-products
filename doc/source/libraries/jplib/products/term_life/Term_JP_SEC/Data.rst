@@ -20,6 +20,8 @@ Cells Descriptions
 
 .. autofunction:: lapse_pool_init
 
+.. autofunction:: lapse_pool_frac_init
+
 .. autofunction:: mort_table
 
 .. autofunction:: lapse_table

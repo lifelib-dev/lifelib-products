@@ -1200,7 +1200,7 @@ _TERM_STATE = {
     "cohort_frac_init": _term_cohort_share,
 }
 
-_TERM_POOL = ("point_id", "lag", "lapse_pool_init")
+_TERM_POOL = ("point_id", "lag", "lapse_pool_init", "lapse_pool_frac_init")
 
 
 def _term_claims_total(name, args):
@@ -1224,17 +1224,20 @@ def _term_pool(s_model, table):
     For each row of the table in force, in the table's order, with the module on or off:
     one row for each of its last ``min(W, duration_mth)`` policy months, ``W`` S's
     ``reinstate_window_m()``.  ``lag`` ``k`` is S's month ``d - k``, ``d`` the row's
-    ``source_mth``, and ``lapse_pool_init`` the lives of that month's lapses still in S's
-    pool at the start of month ``d``, the valuation instant: S's ``pols_lapse(d - k)``
-    after the ``k - 1`` months of reinstatement since, ``(1 - rho_m)^(k - 1)``, at S's own
-    ``reinstate_rate_mth()``, S's own product in S's order, per policy in force,
-    ``pols_if(d)``.  So the SEC row's pool at ``t``, the vintages still in the window, each
-    carried on at ``(1 - rho_m)^t``, is S's at ``d + t`` to rounding, and so are the window
+    ``source_mth``, and the lives of that month's lapses still in S's pool at the start of
+    month ``d``, the valuation instant, S's ``pols_lapse(d - k)`` after the ``k - 1`` months
+    of reinstatement since, ``(1 - rho_m)^(k - 1)``, at S's own ``reinstate_rate_mth()``,
+    S's own product in S's order, in two columns: ``lapse_pool_init``, the lives counted as
+    S counts its policies, as ``policy_count`` is, and ``lapse_pool_frac_init``, the same
+    lives per policy issued, over S's ``pols_if_init()``, as ``cohort_frac_init`` is
+    (:func:`_term_cohort_share`).  So the SEC row's pool at ``t``, the vintages still in the
+    window, each carried on at ``(1 - rho_m)^t``, is S's at ``d + t``, and so are the window
     expiries it reads.  Measured at the instant, not at incidence: a reinstatement rate
-    changed at the valuation date then reaches back over no month already run.  Where S
-    holds no policy in force at ``d``, there is no policy to carry it, and each lag is 0.
-    The future rows hold none, nor do the new-business twins.  ``point_id`` is the only key
-    to a point.
+    changed at the valuation date then reaches back over no month already run.  Neither
+    column is taken per policy in force, so a row that counts no policy in force entering
+    ``d``, every policy having died, lapsed or declined, carries the lapses it may yet take
+    back, as S does (JPLIB-SEC-PLAN.md §4, *Settled by Term's E step*).  The future rows
+    hold none, nor do the new-business twins.  ``point_id`` is the only key to a point.
 
     It reads only the S cells it needs, and releases nothing: the caller owns the S model,
     and one T6 passes in may be one it still compares against.
@@ -1247,12 +1250,11 @@ def _term_pool(s_model, table):
             continue
         s = s_model.Projection[point_of[row["source_policy_id"]]]
         d = int(row["source_mth"])
-        count = s.pols_if(d)
         rho = s.reinstate_rate_mth()
         for k in range(1, min(s.reinstate_window_m(), int(row["duration_mth"])) + 1):
             lives = s.pols_lapse(d - k) * (1.0 - rho) ** (k - 1)
-            rows.append({"point_id": row["point_id"], "lag": k,
-                         "lapse_pool_init": lives / count if count > 0 else 0.0})
+            rows.append({"point_id": row["point_id"], "lag": k, "lapse_pool_init": lives,
+                         "lapse_pool_frac_init": lives / s.pols_if_init()})
     return pd.DataFrame(rows, columns=list(_TERM_POOL))
 
 
@@ -1683,8 +1685,10 @@ SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
     # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
     # valuation date of a vintage of lapses still in the window there, measured at the
-    # valuation instant, built by _term_pool, on every point in force whether the module is
-    # on or off (JPLIB-SEC-PLAN.md §6.1, §9 item 12).  pols_if_init becomes policy_count
+    # valuation instant, in two columns, the lives counted and the same per policy issued,
+    # built by _term_pool, on every point in force whether the module is on or off
+    # (JPLIB-SEC-PLAN.md §6.1, §9 item 12; §4, *Settled by Term's E step*, from Term's pool
+    # step after M16).  pols_if_init becomes policy_count
     # (the default), and every S point is new business, so duration_of is the default too.
     # The derived rows are the anchor cell in its second term mid-year, 130, its premium
     # carried and its pool full, and on its first renewal, 120, a 更新 at t = 0 at today's

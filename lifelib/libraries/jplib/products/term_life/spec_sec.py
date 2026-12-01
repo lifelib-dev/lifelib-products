@@ -35,9 +35,10 @@
 # 70 to 80 on a 年満了 point issued at 20, and a 歳満了 point's one term 1: 7, which is
 # ceil((renew_ceiling_max - issue_age_min) / term_y_min) + 1.  The decline reads the next
 # term's premium only where the cover renews, so the term after the last is never read.
-# lag, a vintage of the 復活 pool, alone in lapse_pool_init: 1 .. min(reinstate_window_m(),
-# duration_mth_init()), below the months in force, so below the months of cover at any
-# window: 1 .. 719, 720, which is 12 * (renew_ceiling_max - issue_age_min).
+# lag, a vintage of the 復活 pool, alone in its two columns, lapse_pool_init and
+# lapse_pool_frac_init: 1 .. min(reinstate_window_m(), duration_mth_init()), below the
+# months in force, so below the months of cover at any window: 1 .. 719, 720, which is
+# 12 * (renew_ceiling_max - issue_age_min).
 # x, an attained age, alone in mort_rate_at_age: the ages of cover, issue_age_min, 20, to
 # the ceiling's 79, and with the age-basis shift the next age, 80: 81, which is
 # renew_ceiling_max + 1.  The anchor cell's ages, the premium table's, read the mortality

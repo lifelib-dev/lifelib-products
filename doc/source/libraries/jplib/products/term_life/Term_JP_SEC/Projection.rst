@@ -136,6 +136,8 @@ Cells Descriptions
 
 .. autofunction:: lapse_pool_init
 
+.. autofunction:: lapse_pool_frac_init
+
 .. autofunction:: pols_lapse_pool
 
 .. autofunction:: reinstate_rate_mth

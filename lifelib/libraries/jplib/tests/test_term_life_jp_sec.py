@@ -367,8 +367,8 @@ DECREMENT_RATES = ("mort_rate_base", "mort_rate", "mort_rate_mth", "lapse_rate",
 COUNTED = frozenset({
     "policy_count", "pols_if_init", "pols_if", "pols_if_at", "pols_new_biz",
     "pols_death", "pols_lapse", "pols_decline", "pols_lapse_pool", "pols_reinstate",
-    "pols_lapse_expire", "pols_waived", "pols_payer", "premiums", "claims",
-    "claim_expenses", "expenses", "comm_new_term", "commissions", "net_cf",
+    "pols_lapse_expire", "lapse_pool_init", "pols_waived", "pols_payer", "premiums",
+    "claims", "claim_expenses", "expenses", "comm_new_term", "commissions", "net_cf",
     "check_pols_roll_fwd_resid", "check_lapse_pool_resid", "check_pols_payer_resid",
     "check_net_cf_resid", "result_cf", "result_pols"})
 
@@ -417,8 +417,9 @@ IN_COVER_ONLY = ("duration", "policy_year", "age", "mort_rate", "mort_rate_mth",
 # mean, each of which the symbol map must name.
 STATE = ("premium_mth_pp_init", "wop_waived_frac_init", "cohort_frac_init")
 NEW_CELLS = ("policy_count", "duration_mth_init", "duration_mth", "t_entry", "is_active",
-             "end_mth", "pols_new_biz", *STATE, "lapse_pool_init", "premium_held",
-             "premium_mth_pp_k", "prem_rate_m_k", "cohort_frac", "cohort_pool_frac",
+             "end_mth", "pols_new_biz", *STATE, "lapse_pool_init", "lapse_pool_frac_init",
+             "premium_held", "premium_mth_pp_k", "prem_rate_m_k", "cohort_frac",
+             "cohort_pool_frac",
              "point_id", "sex_code", "is_nen", "is_current_term", "mort_table_mean_anchor")
 
 INFLATION = 0.01        # the shipped inflation_rate, which the inflation test reads
@@ -1443,33 +1444,40 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
     """``policy_count`` is a weight: 2.5 times the count, 2.5 times every flow, the same per
     policy.
 
-    The committed table, and a copy with every count multiplied by :data:`COUNT_FACTOR`,
-    are each read with :data:`SWITCHED_ON` set before either computes anything: the
-    switches that ship off, at the splice's values, so that every flow is nonzero on some
-    point, the selective-lapse loading reads the cohort's share and the commission at 更新
-    falls.  On every point ``result_cf`` and the counts of ``result_pols`` are 2.5 times the
-    committed table's, element by element, to 1e-12 relative: a scaled count is a computed
-    float, which may come back from the CSV within two ulps (``jp_sec_support``'s module
-    docstring).  ``result_pols``'s rates, term index and premiums are the committed table's
-    exactly.  So is every other cell of :data:`COUNTED`, at every argument the sweep of the
-    committed table's point cached, :data:`CANCELLING`'s ``net_cf`` to 1e-12 of its largest
-    magnitude on the point, where it crosses 0: the count at each timing, the pool's
-    expiries and the claims of each kind, which no report shows, among them, and the
-    residuals, a rounding about 0 on that many policies, to the residuals' floor of 1e-9.  And every cell outside
-    :data:`COUNTED` (the premium of each term, the waived share, the cohort's share and its
-    pool, the loading and every rate, both clocks, the flags) agrees bit for bit at every
-    argument that sweep cached.  So a flow that dropped the count, or read it as whole
+    The committed table, and a copy with every count multiplied by :data:`COUNT_FACTOR`, the
+    復活 pool's lives counted, ``lapse_pool_init``, with it and its lives per policy issued,
+    ``lapse_pool_frac_init``, left alone, are each read with :data:`SWITCHED_ON` set before
+    either computes anything: the switches that ship off, at the splice's values, so that
+    every flow is nonzero on some point, the selective-lapse loading reads the cohort's
+    share and the commission at 更新 falls.  On every point ``result_cf`` and the counts of
+    ``result_pols`` are 2.5 times the committed table's, element by element, to 1e-12
+    relative: a scaled count is a computed float, which may come back from the CSV within
+    two ulps (``jp_sec_support``'s module docstring).  ``result_pols``'s rates, term index
+    and premiums are the committed table's exactly.  So is every other cell of
+    :data:`COUNTED`, at every argument the sweep of the committed table's point cached,
+    :data:`CANCELLING`'s ``net_cf`` to 1e-12 of its largest magnitude on the point, where it
+    crosses 0: the count at each timing, the pool's expiries and the claims of each kind,
+    which no report shows, among them, and the residuals, a rounding about 0 on that many
+    policies, to the residuals' floor of 1e-9.  And every cell outside :data:`COUNTED` (the
+    premium of each term, the waived share, the cohort's share and its pool, the pool per
+    policy issued, the loading and every rate, both clocks, the flags) agrees bit for bit at
+    every argument that sweep cached.  So a flow that dropped the count, or read it as whole
     policies, which a table of counts of 1 hides from every comparison with S and a count
     doubled hides here, fails, and so does a cohort's share taken as the count over the
-    point's count: JPLIB-SEC-PLAN.md §6.1's ``cohort_frac_init * pols_if(t) /
-    policy_count()``, written left to right, moves the mortality it loads by an ulp in
-    1,426 of the committed points' 5,940 months here (USLIB-SEC-PLAN.md §5.2, T4, precised
-    at M11).  Each counted cell but the residuals is nonzero on some point.
+    point's count: JPLIB-SEC-PLAN.md §6.1's
+    ``cohort_frac_init * pols_if(t) / policy_count()``, written left to right, moves the
+    mortality it loads by an ulp in 1,426 of the committed points' 5,940 months here
+    (USLIB-SEC-PLAN.md §5.2, T4, precised at M11).  Each counted cell but the residuals is
+    nonzero on some point.
     """
     table = _committed()
+    # The pool's lives per policy issued go back as the committed file writes them, text
+    # for text, so that the scaled copy reads the very floats the committed table reads.
+    pool = pd.read_csv(model_path(SEC).parent / POOL, dtype={"lapse_pool_frac_init": str})
     base = mx.read_model(_sec_inputs(tmp_path / "base", table), name=_name("counted"))
     scaled = mx.read_model(_sec_inputs(tmp_path / "scaled", table.assign(
-        policy_count=COUNT_FACTOR * table["policy_count"])), name=_name("scaled"))
+        policy_count=COUNT_FACTOR * table["policy_count"]), pool.assign(
+        lapse_pool_init=COUNT_FACTOR * pool["lapse_pool_init"])), name=_name("scaled"))
     reports = ("result_cf", "result_pols")
     counted = sorted(COUNTED - set(reports))
     nonzero = set()
@@ -1520,19 +1528,22 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
 def test_the_checks_close_on_a_million_policies(tmp_path):
     """The count checks scale their tolerances with the count, and close at 1e6.
 
-    A residual is rounding on that many policies, so ``check_pols_roll_fwd``,
+    A residual is rounding on that many lives, so ``check_pols_roll_fwd``,
     ``check_lapse_pool`` and ``check_pols_payer`` hold theirs to ``roll_fwd_tol``, 1e-12,
-    times ``max(policy_count(), 1)``, and ``check_net_cf`` to ``cash_tol``, 1e-8, times the
-    same, where ``Term_JP_S``'s tolerances are absolute: at the counts the other tests use,
-    one policy or less, the two are one.  So every committed point is projected from a copy
-    where each counts a million policies: every check closes on each, and on some point the
-    largest residual of each of the four exceeds its unscaled tolerance, so the scaling is
+    times ``max(policy_count() + pols_lapse_pool(t_entry()), 1)``, the policies in force
+    and the lapses the pool holds at the valuation instant, and ``check_net_cf`` to
+    ``cash_tol``, 1e-8, times the same, where ``Term_JP_S``'s tolerances are absolute: at
+    the counts the other tests use, one policy or less, the two are one.  So every committed
+    point is projected from a copy where each counts a million policies, its pool's lives
+    counted with them: every check closes on each, and on some point the largest residual
+    of each of the four exceeds its unscaled tolerance, so the scaling is
     what closes it (USLIB-SEC-PLAN.md §5.2, T4, precised at M10).  The premium-level check
     holds a per-policy amount, and keeps ``Term_JP_S``'s tolerance.
     """
-    table = _committed()
-    model = mx.read_model(_sec_inputs(tmp_path, table.assign(policy_count=1e6)),
-                          name=_name("million"))
+    table, pool = _committed(), _committed_pool()
+    per_policy = (1e6 / table["policy_count"]).reindex(pool["point_id"]).to_numpy()
+    model = mx.read_model(_sec_inputs(tmp_path, table.assign(policy_count=1e6), pool.assign(
+        lapse_pool_init=pool["lapse_pool_init"] * per_policy)), name=_name("million"))
     unscaled = {"check_pols_roll_fwd_resid": 1e-12, "check_lapse_pool_resid": 1e-12,
                 "check_pols_payer_resid": 1e-12, "check_net_cf_resid": 1e-8}
     past = set()
@@ -1551,6 +1562,41 @@ def test_the_checks_close_on_a_million_policies(tmp_path):
     finally:
         model.close()
     assert past == set(unscaled), past
+
+
+def test_the_count_checks_close_on_a_pool_carried_at_a_count_of_0(tmp_path):
+    """The count checks' tolerances scale with the lives the pool holds, where the counts
+    part (§4, *Settled by WholeLife's E step*).
+
+    A point counting no policy in force carries its pool, and the residuals of the count,
+    the pool, the payers and the cash flows then round on the pool's lives, taken back into
+    the count, where ``max(policy_count(), 1)`` is 1.  So each check's tolerance is scaled
+    by the lives on the books at the valuation instant, the policies in force and the
+    pool's, ``policy_count() + pols_lapse_pool(t_entry())``.  The row of the count-0 test
+    (:func:`_counting_none`) at S's month 1, its pool's lives multiplied by a million and
+    its count left at 0, is read under :data:`SPLICED_REFS` on that table: every check
+    closes, and the pool's largest residual exceeds the unscaled ``roll_fwd_tol``, 1e-12,
+    so the pool's lives in the scale are what close it.
+    """
+    s, rows, pool = _counting_none(tmp_path / "s")
+    s.close()
+    row = rows[rows["source_mth"] == 1]
+    label = row["point_id"].iloc[0]
+    held = pool[pool["point_id"] == label]
+    model = mx.read_model(_sec_inputs(tmp_path / "sec", row, held.assign(
+        lapse_pool_init=1e6 * held["lapse_pool_init"]), LAPSE_YEAR_1_AT_1),
+        name=_name("pool_at_0"))
+    try:
+        for ref, value in SPLICED_REFS.items():
+            setattr(model.Projection, ref, value)
+        p = _point(model, label)
+        assert p.policy_count() == 0.0 and p.pols_lapse_pool(0) > 1e5
+        for check in ("check_pols_roll_fwd", "check_lapse_pool", "check_pols_payer",
+                      "check_prem_level", "check_net_cf"):
+            assert p.cells[check]() is True, check
+        assert max(abs(p.check_lapse_pool_resid(t)) for t in range(p.proj_len())) > 1e-12
+    finally:
+        model.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1595,6 +1641,8 @@ def _premium_blank(points):
 MALFORMED = [
     ("a negative count", _set("policy_count", [10], -0.1),
      "{file}: policy_count must be a number, zero or more; it is not at point_id [10]"),
+    ("a count one float below 0", _set("policy_count", [11], math.nextafter(0.0, -1.0)),
+     "{file}: policy_count must be a number, zero or more; it is not at point_id [11]"),
     ("a blank count", _set("policy_count", [11], float("nan")),
      "{file}: policy_count must be a number, zero or more; it is not at point_id [11]"),
     ("two bad counts", _set("policy_count", [10, 12], -1.0),
@@ -1688,6 +1736,17 @@ MALFORMED = [
     ("a negative waived share", _set("wop_waived_frac_init", [12], -0.1),
      "{file}: wop_waived_frac_init must be a number from 0 to 1; it is not at point_id "
      "[12]"),
+    ("a waived share one float below 0",
+     _set("wop_waived_frac_init", [12], math.nextafter(0.0, -1.0)),
+     "{file}: wop_waived_frac_init must be a number from 0 to 1; it is not at point_id "
+     "[12]"),
+    ("a waived share one float past 1",
+     _set("wop_waived_frac_init", [12], math.nextafter(1.0, 2.0)),
+     "{file}: wop_waived_frac_init must be a number from 0 to 1; it is not at point_id "
+     "[12]"),
+    ("an infinite waived share", _set("wop_waived_frac_init", [12], float("inf")),
+     "{file}: wop_waived_frac_init must be a number from 0 to 1; it is not at point_id "
+     "[12]"),
     ("a waived share past 1", _set("wop_waived_frac_init", [12], 1.5),
      "{file}: wop_waived_frac_init must be a number from 0 to 1; it is not at point_id "
      "[12]"),
@@ -1697,6 +1756,14 @@ MALFORMED = [
     ("a negative cohort's share", _set("cohort_frac_init", [10], -0.1),
      "{file}: cohort_frac_init must be a number from 0 to 1; it is not at point_id [10]"),
     ("a cohort's share past 1", _set("cohort_frac_init", [13], 1.01),
+     "{file}: cohort_frac_init must be a number from 0 to 1; it is not at point_id [13]"),
+    ("a cohort's share one float below 0",
+     _set("cohort_frac_init", [10], math.nextafter(0.0, -1.0)),
+     "{file}: cohort_frac_init must be a number from 0 to 1; it is not at point_id [10]"),
+    ("a cohort's share one float past 1",
+     _set("cohort_frac_init", [13], math.nextafter(1.0, 2.0)),
+     "{file}: cohort_frac_init must be a number from 0 to 1; it is not at point_id [13]"),
+    ("an infinite cohort's share", _set("cohort_frac_init", [13], float("inf")),
      "{file}: cohort_frac_init must be a number from 0 to 1; it is not at point_id [13]"),
     ("a blank cohort's share", _set("cohort_frac_init", [14], float("nan")),
      "{file}: cohort_frac_init must be a number from 0 to 1; it is not at point_id [14]"),
@@ -1787,7 +1854,7 @@ def _extra(**row):
 MALFORMED_POOL = [
     *[(f"no {column} column", _lines(lambda t, c=column: t.drop(columns=c)),
        f"{POOL} has no {column} column")
-      for column in ("point_id", "lag", "lapse_pool_init")],
+      for column in ("point_id", "lag", "lapse_pool_init", "lapse_pool_frac_init")],
     ("a fractional point_id", _cell(0, "point_id", 10.5),
      f"{POOL}: point_id must be a whole number; it is not on line [2]"),
     ("a text lag", _cell(2, "lag", "three"),
@@ -1816,12 +1883,29 @@ MALFORMED_POOL = [
      f"the valuation date; it is not on line [290]"),
     ("negative lives", _cell(4, "lapse_pool_init", -0.01),
      f"{POOL}: lapse_pool_init must be a number, zero or more; it is not on line [6]"),
+    ("lives one float below 0", _cell(4, "lapse_pool_init", math.nextafter(0.0, -1.0)),
+     f"{POOL}: lapse_pool_init must be a number, zero or more; it is not on line [6]"),
     ("blank lives", _cell(9, "lapse_pool_init", float("nan")),
      f"{POOL}: lapse_pool_init must be a number, zero or more; it is not on line [11]"),
     ("infinite lives", _cell(3, "lapse_pool_init", float("inf")),
      f"{POOL}: lapse_pool_init must be a number, zero or more; it is not on line [5]"),
     ("text lives", _cell(40, "lapse_pool_init", "many"),
      f"{POOL}: lapse_pool_init must be a number, zero or more; it is not on line [42]"),
+    # The same lives per policy issued are a share of the issued cohort, held to 1 as the
+    # cohort's share in force is: the float above 1 is refused, and 1 itself is read
+    # (test_the_edges_of_the_in_force_interface_are_accepted).
+    ("lives per policy issued one float past 1",
+     _cell(5, "lapse_pool_frac_init", math.nextafter(1.0, 2.0)),
+     f"{POOL}: lapse_pool_frac_init must be a number from 0 to 1; it is not on line [7]"),
+    ("lives per policy issued one float below 0",
+     _cell(6, "lapse_pool_frac_init", math.nextafter(0.0, -1.0)),
+     f"{POOL}: lapse_pool_frac_init must be a number from 0 to 1; it is not on line [8]"),
+    ("blank lives per policy issued", _cell(8, "lapse_pool_frac_init", float("nan")),
+     f"{POOL}: lapse_pool_frac_init must be a number from 0 to 1; it is not on line [10]"),
+    ("infinite lives per policy issued", _cell(10, "lapse_pool_frac_init", float("inf")),
+     f"{POOL}: lapse_pool_frac_init must be a number from 0 to 1; it is not on line [12]"),
+    ("text lives per policy issued", _cell(41, "lapse_pool_frac_init", "most"),
+     f"{POOL}: lapse_pool_frac_init must be a number from 0 to 1; it is not on line [43]"),
 ]
 
 
@@ -2037,7 +2121,10 @@ def _short(point, held, last, months, lags):
 # its count, and one with lags 1 to 35 and 37, as many lags as it should hold, by its last.
 # The window is a float, 3.0, as the compiled model holds it, so that one that is not a
 # whole number of years, 2.5 or -0.5, is refused as set in both engines, the message
-# printing it as the float it is; a whole number written as an int, 4, reads as 4.0.
+# printing it as the float it is; a whole number written as an int, 4, reads as 4.0.  Its
+# domain is held at its edges (§4, *Settled by Medical's E step*): 0 years passes the
+# window's rule and leaves the pool's, a point in force then holding no lag, and one float
+# below 0 or past a whole number of years, NaN and infinity are refused as the window.
 SHORT_POOL = [
     ("a point in force with no pool", _lines(lambda t: t[t["point_id"] != 10]), {}, 10,
      _short(10, 0, 0, 130, 36)),
@@ -2058,6 +2145,20 @@ SHORT_POOL = [
      "point_id 10: reinstate_window must be a whole number of years, 0 or more, not 2.5"),
     ("a window of -0.5 years", lambda t: t, {"reinstate_window": -0.5}, 10,
      "point_id 10: reinstate_window must be a whole number of years, 0 or more, not -0.5"),
+    ("a window of 0 years", lambda t: t, {"reinstate_window": 0.0}, 10,
+     _short(10, 36, 36, 130, 0)),
+    ("a window one float below 0", lambda t: t,
+     {"reinstate_window": math.nextafter(0.0, -1.0)}, 10,
+     "point_id 10: reinstate_window must be a whole number of years, 0 or more, not "
+     "-5e-324"),
+    ("a window one float past 3 years", lambda t: t,
+     {"reinstate_window": math.nextafter(3.0, 4.0)}, 10,
+     "point_id 10: reinstate_window must be a whole number of years, 0 or more, not "
+     "3.0000000000000004"),
+    ("a NaN window", lambda t: t, {"reinstate_window": math.nan}, 10,
+     "point_id 10: reinstate_window must be a whole number of years, 0 or more, not nan"),
+    ("an infinite window", lambda t: t, {"reinstate_window": math.inf}, 10,
+     "point_id 10: reinstate_window must be a whole number of years, 0 or more, not inf"),
     ("a window lengthened to 4 years, written as a float", lambda t: t,
      {"reinstate_window": 4.0}, 10, _short(10, 36, 36, 130, 48)),
 ]
@@ -2073,8 +2174,8 @@ def test_a_pool_the_frame_does_not_read_whole_is_refused_by_proj_len(
     duration_mth)`` in the frame's first months, and a sparse companion would read as a
     ``KeyError`` there, naming nothing.  So the frame refuses it first, naming the point,
     the lags held and the last held, and so does every report and the pool's accessor,
-    which asks the frame first (:data:`SHORT_POOL`).  ``Data`` reads the companion either
-    way.
+    which asks the frame first, the pool's two accessors (:data:`SHORT_POOL`).  ``Data``
+    reads the companion either way.
     """
     model = _read_edited(tmp_path, lambda t: t, edit)
     try:
@@ -2084,6 +2185,7 @@ def test_a_pool_the_frame_does_not_read_whole_is_refused_by_proj_len(
         p = _point(model, point)
         _refused(p.result_cf, message)
         _refused(lambda: p.lapse_pool_init(1), message)
+        _refused(lambda: p.lapse_pool_frac_init(1), message)
     finally:
         model.close()
 
@@ -2099,6 +2201,11 @@ LIVING_NEEDS = [
      "acceleration, which leaves a reduced contract in force at a reduced premium, is out "
      "of scope"),
     ("ln_cap lowered below the sum assured", None, {"ln_cap": 29000000.0}, 9,
+     "point_id 9: the sum assured, 30000000.0, exceeds ln_cap, 29000000.0: a partial "
+     "acceleration, which leaves a reduced contract in force at a reduced premium, is out "
+     "of scope"),
+    ("ln_cap lowered below the sum assured, written as an int", None,
+     {"ln_cap": 29000000}, 9,
      "point_id 9: the sum assured, 30000000.0, exceeds ln_cap, 29000000.0: a partial "
      "acceleration, which leaves a reduced contract in force at a reduced premium, is out "
      "of scope"),
@@ -2163,14 +2270,16 @@ MODULE_RATES = [
           ("0", 0.0, "accepted"), ("1", 1.0, "accepted"),
           ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
           ("the float above 1", math.nextafter(1.0, 2.0), "refused"),
-          ("the int 2", 2, "refused"), ("NaN", math.nan, "refused"))],
+          ("the int 2", 2, "refused"), ("NaN", math.nan, "refused"),
+          ("infinity", math.inf, "refused"))],
     *[(f"{ref} at {case}", ref, value, "nen", outcome)
       for ref in ("decline_base", "decline_max")
       for case, value, outcome in (
           ("0", 0.0, "accepted"), ("1", 1.0, "accepted"),
           ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
           ("the float above 1", math.nextafter(1.0, 2.0), "refused"),
-          ("NaN", math.nan, "refused"), ("infinity", math.inf, "refused"))],
+          ("the int 2", 2, "refused"), ("NaN", math.nan, "refused"),
+          ("infinity", math.inf, "refused"))],
 ]
 
 # The S point whose twin each module's rate is compared on.
@@ -2190,9 +2299,11 @@ def test_a_module_rate_outside_its_domain_is_refused(case, ref, value, module, o
     past the sum assured or a negative one.  ``decline_base`` and ``decline_max`` are
     shares of the survivors.  This model keeps S's formulas, and its frame refuses such a
     value on every point whose module reads it, naming the point and the Reference; the
-    float next outside either edge is refused, and so is NaN, which no comparison passes,
-    and, for the decline's two, infinity.  Inside it, at 0 and 1, the frame refuses no such
-    point, and the twin of S's point is S's in every cell (:data:`MODULE_RATES`).  A point
+    float next outside either edge is refused, and so are the int 2, which the message
+    prints as the float the compiled model holds (§4, *Settled by IncomeTerm's C step*),
+    NaN, which no comparison passes, and infinity.  Inside it, at 0 and 1, the frame
+    refuses no such point, and the twin of S's point is S's in every cell
+    (:data:`MODULE_RATES`).  A point
     without the module reads none of them, and its frame takes whatever they are.  The
     value is set in both models as each is read, before either computes anything, the form
     that runs compiled unchanged (K7).
@@ -2232,11 +2343,16 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     """A zero count, whole numbers in any type, the horizon and each bound's edge are read.
 
     A count of 0 is a point that projects zeros, and a cohort's share of 0 with it, a
-    point whose lives have all left; ``130.0`` is a whole number of months, read back as
+    point whose lives have all left, here in the last month of cover, where its pool has no
+    month left to return lives into; ``130.0`` is a whole number of months, read back as
     the int the policy clock counts in; a policy issued 120 months after the valuation date,
     the shipped ``future_horizon_mth``, is the last one the table admits.  A row valued in
     its first month, 1, holds a pool of one lag and a premium carried, the state a policy in
-    force holds where one not yet in force holds none.  A row valued in a 歳満了 point's
+    force holds where one not yet in force holds none, its lives per policy issued at 1,
+    the column's top, read.  A waived share of 1, the whole of the waiver point's count,
+    and a lag of the pool holding no lives in either column are read too: each range's
+    edge, as one float past it is refused (:data:`MALFORMED`, :data:`MALFORMED_POOL`; §4,
+    *Settled by Medical's E step*).  A row valued in a 歳満了 point's
     first month carries its premium, its one term having begun at issue.  The column a term
     is read from is read on its own shape alone: a 歳満了 point's ``term_y`` and a 年満了
     point's ``expiry_age`` may hold anything, here a text and a blank.  And each bound of
@@ -2249,8 +2365,11 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     second = _label(committed, "derived", 1, 130)
     mid = _label(committed, "derived", 8, 125)
     sai = _label(committed, "derived", 9, 170)
+    waived = _label(committed, "derived", 7, 64)
+    empty = _label(committed, "derived", 5, 60)
 
     def edit(table):
+        table = _set("wop_waived_frac_init", [waived], 1.0)(table)
         table = _set("policy_count", [last], 0.0)(table)
         table = _set("cohort_frac_init", [last], 0.0)(table)
         table = table.assign(duration_mth=table["duration_mth"].astype(float))
@@ -2265,7 +2384,11 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
 
     def pool(t):
         keep = (~t["point_id"].isin([mid, sai])) | (t["lag"] == 1)
-        return t[keep]
+        t = t[keep].copy()
+        t.loc[t["point_id"] == mid, "lapse_pool_frac_init"] = 1.0
+        at = (t["point_id"] == empty) & (t["lag"] == 5)
+        t.loc[at, ["lapse_pool_init", "lapse_pool_frac_init"]] = 0.0
+        return t
 
     model = _read_edited(tmp_path, edit, _lines(pool))
     try:
@@ -2283,6 +2406,13 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         assert (one.duration_mth_init(), one.proj_len(), one.premium_held(0)) == (
             1, 719, True)
         assert one.lapse_pool_init(1) > 0.0 and one.check_lapse_pool()
+        assert one.lapse_pool_frac_init(1) == 1.0 and one.cohort_pool_frac(0) == 1.0
+        whole = _point(model, waived)
+        assert (whole.wop_waived_frac(0), whole.pols_payer(0)) == (1.0, 0.0)
+        assert whole.check_pols_payer()
+        none = _point(model, empty)
+        assert none.lapse_pool_init(5) == 0.0 == none.lapse_pool_frac_init(5)
+        assert none.check_lapse_pool()
         first = _point(model, sai)
         assert (first.proj_len(), first.premium_held(0), first.premium_held(178)) == (
             179, True, True)
@@ -2382,9 +2512,9 @@ def test_every_state_s_reaches_is_accepted_in_force(s_model, spliced, tmp_path):
     one table and one pool beside the twins: ``Data`` reads both, and no row's
     ``proj_len()`` refuses it (USLIB-SEC-PLAN.md §5.2, T5, precised at M10).  The splice's
     switches move two of the states S reaches in the table, the count and the cohort's
-    share, through the loading, the elasticity and the age shift, and the pool's lives per
-    policy in force; they leave alone the premium of the term under way, which reads no
-    count, and the waived share.  The caps' References move the count, to 0 once the cap
+    share, through the loading, the elasticity and the age shift, and the pool's lives,
+    counted and per policy issued; they leave alone the premium of the term under way,
+    which reads no count, and the waived share.  The caps' References move the count, to 0 once the cap
     binds, and the cohort's share with it.  Expense inflation moves no state.  So the test
     runs on each set of inputs on which those states differ (precised at M9), and asserts
     which states each moves:
@@ -2497,6 +2627,12 @@ UNREADABLE = [
      "mort_age_first", RATE + "[22]", 1),
     ("a mortality rate past 1", MORT, _written("mort_rate", 1.5, _mort("M", 60)),
      "mort_age_first", RATE + "[103]", 1),
+    ("a mortality rate one float past 1", MORT,
+     _written("mort_rate", math.nextafter(1.0, 2.0), _mort("M", 60)),
+     "mort_age_first", RATE + "[103]", 1),
+    ("a mortality rate one float below 0", MORT,
+     _written("mort_rate", math.nextafter(0.0, -1.0), _mort("F", 40)),
+     "mort_age_first", RATE + "[22]", 1),
     ("two lines at fault", MORT, _then(
         _written("mort_rate", float("nan"), _mort("F", 20)),
         _written("mort_rate", float("nan"), _mort("M", 20))),
@@ -2532,6 +2668,15 @@ UNREADABLE = [
      "lapse_last_year", LAPSE_RATE + "[4]", 1),
     ("a lapse rate past 1", LAPSE, _written("lapse_rate", 1.5, _key_is("policy_year", 5)),
      "lapse_last_year", LAPSE_RATE + "[6]", 1),
+    ("a lapse rate one float past 1", LAPSE,
+     _written("lapse_rate", math.nextafter(1.0, 2.0), _key_is("policy_year", 5)),
+     "lapse_last_year", LAPSE_RATE + "[6]", 1),
+    ("a lapse rate one float below 0", LAPSE,
+     _written("lapse_rate", math.nextafter(0.0, -1.0), _key_is("policy_year", 1)),
+     "lapse_last_year", LAPSE_RATE + "[2]", 1),
+    ("an infinite lapse rate", LAPSE,
+     _written("lapse_rate", float("inf"), _key_is("policy_year", 4)),
+     "lapse_last_year", LAPSE_RATE + "[5]", 1),
     ("a negative lapse rate", LAPSE, _written("lapse_rate", -0.1, _key_is("policy_year", 1)),
      "lapse_last_year", LAPSE_RATE + "[2]", 1),
     ("a text lapse rate", LAPSE, _written("lapse_rate", "high", _key_is("policy_year", 2)),
@@ -2609,6 +2754,45 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
     try:
         _refused(model.Data.cells[cell], message)
         _refused(_point(model, point).result_cf, message)
+    finally:
+        model.close()
+
+
+# A table's rate at either edge of its range, as (case, the file, its edit, the Data cell
+# that reads it, the point that projects on it): each refused one float past the edge
+# (:data:`UNREADABLE`).  The male rate at 60 is read by point 1, issued at 30 and covered
+# to 80, and the female rate at 40 by point 2, issued at 30; point 1 reads every year of
+# the lapse table.
+TABLE_EDGES = [
+    ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _mort("F", 40)),
+     "mort_age_first", 2),
+    ("a mortality rate of 1", MORT, _written("mort_rate", 1.0, _mort("M", 60)),
+     "mort_age_first", 1),
+    ("a lapse rate of 0", LAPSE, _written("lapse_rate", 0.0, _key_is("policy_year", 1)),
+     "lapse_last_year", 1),
+    ("a lapse rate of 1", LAPSE, _written("lapse_rate", 1.0, _key_is("policy_year", 5)),
+     "lapse_last_year", 1),
+]
+
+
+@pytest.mark.parametrize("case, file, edit, cell, point", TABLE_EDGES,
+                         ids=[c[0] for c in TABLE_EDGES])
+def test_a_table_rate_at_the_edge_of_its_range_is_read(tmp_path, case, file, edit, cell,
+                                                       point):
+    """A mortality or lapse rate of 0 or of 1 is read, and a point projects on it (§4,
+    *Settled by Medical's E step*).
+
+    Each range :data:`UNREADABLE` refuses one float past its edge is held at the edge too:
+    the cell that checks the table reads a copy of it holding the edge's rate, and the
+    point of :data:`TABLE_EDGES` that reads that row projects on it, every number finite
+    and every check closing.
+    """
+    model = _read_edited(tmp_path, lambda t: t, edits={file: edit})
+    try:
+        model.Data.cells[cell]()
+        p = _point(model, point)
+        assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all()
+        assert all(p.cells[check]() for check, _ in CHECKS)
     finally:
         model.close()
 
@@ -2873,14 +3057,14 @@ def test_the_pool_is_measured_at_the_valuation_instant(sec_model, s_model):
 
     The reinstatement point valued at 125 opens with S's pool of the 36 months before it:
     each vintage ``k`` the lapses of S month ``125 - k`` after the ``k - 1`` months of
-    reinstatement since, per policy in force; summed, at ``t = 0``, on the count in force,
-    they are S's pool at 125, its reinstatements S's, and as each vintage leaves the window,
-    at ``t = 36 - k``, its expiry is S's.  The vintages are history, not recomputed from the
-    rate: with ``reinstate_rate`` raised from 0.10 to 0.30 at the valuation date, the pool
-    at ``t = 0`` is the same lives, and from it on each vintage is carried at the new rate
-    alone, ``(1 - rho_m')^t``, as a rebuild from S's lapses, the old rate before 125 and
-    the new from it, says; held as the incidence, the months already run would be run again
-    at 0.30.
+    reinstatement since, counted as S counts its policies, and the same per policy issued
+    beside it; summed, at ``t = 0``, they are S's pool at 125, its reinstatements S's, and
+    as each vintage leaves the window, at ``t = 36 - k``, its expiry is S's.  The vintages
+    are history, not recomputed from the rate: with ``reinstate_rate`` raised from 0.10 to
+    0.30 at the valuation date, the pool at ``t = 0`` is the same lives, and from it on each
+    vintage is carried at the new rate alone, ``(1 - rho_m')^t``, as a rebuild from S's
+    lapses, the old rate before 125 and the new from it, says; held as the incidence, the
+    months already run would be run again at 0.30.
     """
     p, s = _row(sec_model, "derived", 8, 125), _point(s_model, 8)
     assert p.pols_lapse_pool(0) == pytest.approx(s.pols_lapse_pool(125), rel=1e-12)
@@ -2890,8 +3074,9 @@ def test_the_pool_is_measured_at_the_valuation_instant(sec_model, s_model):
                                                        rel=1e-12), t
     rho = s.reinstate_rate_mth()
     for k in (1, 2, 36):
-        assert p.lapse_pool_init(k) == pytest.approx(
-            s.pols_lapse(125 - k) * (1.0 - rho) ** (k - 1) / s.pols_if(125), rel=1e-12), k
+        lives = s.pols_lapse(125 - k) * (1.0 - rho) ** (k - 1)
+        assert p.lapse_pool_init(k) == lives, k
+        assert p.lapse_pool_frac_init(k) == lives / s.pols_if_init(), k
     model = mx.read_model(model_path(SEC), name=_name("reinstate"))
     try:
         model.Projection.reinstate_rate = 0.3
@@ -2905,6 +3090,82 @@ def test_the_pool_is_measured_at_the_valuation_instant(sec_model, s_model):
             assert q.pols_lapse_pool(t) == pytest.approx(held + frame, rel=1e-12), t
     finally:
         model.close()
+
+
+# Every survivor lapsing in policy year 1: the lapse table's first year at 1, on S's
+# reinstatement point, under the splice's References.  Month 0's survivors all lapse, so
+# entering month 1 S counts no policy and no share of the cohort in force and holds every
+# one of them in its pool: the one month a reinstatement point counts none while its pool
+# holds lives, since from month 2 its reinstatements, a share of the pool every month,
+# bring lives back into the count.  The rows of S's month 1 and month 2, the second
+# counting only the lives the first takes back.
+LAPSE_YEAR_1_AT_1 = {LAPSE: _written("lapse_rate", 1.0, _key_is("policy_year", 1))}
+COUNTING_NONE_POINT = 8
+COUNTING_NONE_MTHS = (1, 2)
+
+
+def _counting_none(tmp_path):
+    """S on :data:`COUNTING_NONE_POINT` alone, on :data:`LAPSE_YEAR_1_AT_1`'s table under
+    :data:`SPLICED_REFS`, and the rows the generator builds of it at
+    :data:`COUNTING_NONE_MTHS`, with their pool: ``(s, rows, pool)``, S for the caller to
+    close."""
+    s = mx.read_model(temp_inputs(tmp_path, model_path(TWIN),
+                                  model_points=_s_table().loc[[COUNTING_NONE_POINT]],
+                                  edits=LAPSE_YEAR_1_AT_1), name=_name("counting_none_s"))
+    for ref, value in SPLICED_REFS.items():
+        setattr(s.Projection, ref, value)
+    spec = dataclasses.replace(
+        SPEC, derived=tuple((COUNTING_NONE_POINT, d) for d in COUNTING_NONE_MTHS),
+        future=())
+    rows, companions = build_sec_table(spec, s)
+    return s, rows, companions[POOL]
+
+
+def test_a_reinstatement_point_counting_no_policy_takes_its_lapses_back(tmp_path):
+    """A point counting no policy in force at the valuation instant takes back the lapses
+    its 復活 pool holds, as ``Term_JP_S`` does (§4, *Settled by Term's E step*; D6).
+
+    The pool is the lives counted as the policies are, beside the same per policy issued,
+    neither a ratio to the count in force, so a point that counts 0 carries both, where a
+    pool per policy in force, as Term's E step wrote it, held 0 there and dropped S's
+    reinstatements and every premium and claim they bring.  The row of S's reinstatement
+    point restated at month 1 under :data:`LAPSE_YEAR_1_AT_1`, generated from S and read by
+    SEC on the same table under :data:`SPLICED_REFS`, holds that state: no policy and no
+    share of the cohort in force, and month 0's lapses in both of the pool's columns.  It
+    takes them back, its count above 0 from ``t = 1``, and its cohort's share is S's count
+    per policy issued in every month of cover, the selective-lapse loading reading it; and
+    it continues S's projection from month 1 in every cell, as T2 compares a row
+    (:func:`_compare`), and so does the row of month 2, which counts only the lives month 1
+    takes back.
+    """
+    s, rows, pool = _counting_none(tmp_path / "s")
+    sec = None
+    try:
+        sp = _point(s, COUNTING_NONE_POINT)
+        _sweep_s(sp)
+        sec = mx.read_model(_sec_inputs(tmp_path / "sec", rows, pool, LAPSE_YEAR_1_AT_1),
+                            name=_name("counting_none"))
+        for ref, value in SPLICED_REFS.items():
+            setattr(sec.Projection, ref, value)
+        table = rows.set_index("point_id")
+        for d in COUNTING_NONE_MTHS:
+            label = _label(table, "derived", COUNTING_NONE_POINT, d)
+            p = _point(sec, label)
+            if d == 1:
+                held = pool[pool["point_id"] == label]
+                assert (p.policy_count(), p.cohort_frac_init()) == (0.0, 0.0)
+                assert len(held) == 1 and (held["lapse_pool_init"] > 0.0).all() and (
+                    held["lapse_pool_frac_init"] > 0.0).all(), held
+                assert p.pols_reinstate(0) > 0.0 and p.pols_if(1) > 0.0
+            for t in range(p.proj_len()):
+                assert p.cohort_frac(t) == pytest.approx(
+                    sp.pols_if(d + t) / sp.pols_if_init(), rel=1e-12, abs=0.0), (d, t)
+            assert _compare(sp, p, d, SPLICE_EXEMPT) == [], d
+            _release(sec, _key(sec, label))
+    finally:
+        if sec is not None:
+            sec.close()
+        s.close()
 
 
 def test_the_waived_share_is_read_from_the_model_point(sec_model, s_model, tmp_path):
@@ -3244,6 +3505,53 @@ def test_an_annual_mortality_past_1_and_a_decline_past_its_cap_are_capped_in_bot
         s.close()
 
 
+# Each cap at its bound and one float either side of it, as (the cap, the table's edits,
+# the Reference moved, the call on the twin of S point 1, and (the Reference's value, the
+# call's) one float inside the cap, at it and one float past it).  The mortality cap: the
+# male rate at attained age 30, point 1's at issue, written at 0.5, so that mort_be_factor
+# at 2.0 takes the product to exactly 1.0, the loading being 1.0 at the shipped lambda of 0,
+# and one float either side of 2.0 takes it one float either side of 1.0, a product by 0.5
+# being exact.  The decline's cap: at the shipped decline_beta of 0 the elastic decline is
+# decline_base times 1.0, 0.15, at the end of point 1's first term, policy month 119, and
+# decline_max is put one float above 0.15, at it, and one float below it.
+CAP_EDGES = [
+    ("the mortality cap, min(q, 1.0)", {MORT: _written("mort_rate", 0.5, _mort("M", 30))},
+     "mort_be_factor", ("mort_rate", (0,)),
+     ((math.nextafter(2.0, 0.0), math.nextafter(1.0, 0.0)), (2.0, 1.0),
+      (math.nextafter(2.0, 3.0), 1.0))),
+    ("the decline's cap, min(d_0 jump^beta, d_max)", None, "decline_max",
+     ("decline_rate", (119,)),
+     ((math.nextafter(0.15, 1.0), 0.15), (0.15, 0.15),
+      (math.nextafter(0.15, 0.0), math.nextafter(0.15, 0.0)))),
+]
+
+
+@pytest.mark.parametrize("cap, edits, ref, call, cases", CAP_EDGES,
+                         ids=[c[0] for c in CAP_EDGES])
+def test_each_cap_is_held_at_its_bound_and_one_float_either_side(tmp_path, cap, edits, ref,
+                                                                 call, cases):
+    """A cap keeps a value one float inside it, and gives its bound at the bound and one
+    float past it (§4, *Settled by Medical's E step*).
+
+    On :data:`CAP_EDGES`' inputs, the value each cap bounds is one float inside the bound,
+    exactly the bound, and one float past it, as the Reference moves, set on a model read
+    for the test before each read: the mortality rate is the product one float below 1.0,
+    and 1.0 at and one float past it; the decline is 0.15 below a cap one float above it,
+    and the cap at and one float past it.  Each is the float.  A cap compared with an
+    offset, or one that kept the value at the bound only by a strict test that returns
+    another number past it, would part at one of the three.
+    """
+    model = _read_edited(tmp_path, lambda t: t, edits=edits)
+    try:
+        cell, args = call
+        for value, want in cases:
+            setattr(model.Projection, ref, value)
+            got = _point(model, 1).cells[cell](*args)
+            assert (type(got), got) == (float, want), (value, got)
+    finally:
+        model.close()
+
+
 # A NaN sent to each bound written with its bound second, as (the bound, the Reference that
 # feeds it, set to NaN on a model read for the test before it computes anything, the S
 # point whose twin reads it, and the calls that must give the float NaN).  The mortality
@@ -3341,6 +3649,117 @@ def _outside_cover_faults(p, where):
     if read:
         faults.append(f"{where}: evaluated outside cover: {read}")
     return faults
+
+
+# Each check, its residual, and the formulas that make the residual NaN at the first and
+# at the last index of the check's own range: each of the five reads its residual over the
+# frame, t = 0 to proj_len() - 1 (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+CHECKS = (("check_pols_roll_fwd", "check_pols_roll_fwd_resid"),
+          ("check_lapse_pool", "check_lapse_pool_resid"),
+          ("check_pols_payer", "check_pols_payer_resid"),
+          ("check_prem_level", "check_prem_level_resid"),
+          ("check_net_cf", "check_net_cf_resid"))
+
+# Inputs the frame accepts that make a residual NaN, as (case, the References, the S point
+# whose twin is read, the checks whose residual is then NaN in some month of their own): a
+# NaN best-estimate factor, which the mortality cap keeps NaN (NAN_BOUNDS), so that every
+# count is NaN and every check of the counts and the cash flows with it; and a NaN expense
+# inflation, which reaches the expenses alone, so that the cash flow statement's residual
+# is NaN and every check of the counts holds.  No input the frame accepts reaches the
+# premium level's residual, a per-policy premium the tables give.
+NAN_INPUTS = [
+    ("a NaN mortality factor", {"mort_be_factor": math.nan}, 1,
+     ("check_pols_roll_fwd", "check_lapse_pool", "check_pols_payer", "check_net_cf")),
+    ("a NaN expense inflation", {"inflation_rate": math.nan}, 1, ("check_net_cf",)),
+]
+
+
+def _check_args(p, check):
+    """The arguments ``check`` reads its residual at on ``p``: every month of the frame,
+    ``t = 0`` to ``proj_len() - 1``, for each of the five."""
+    return [(t,) for t in range(p.proj_len())]
+
+
+@pytest.mark.parametrize("case, refs, s_point, failing", NAN_INPUTS,
+                         ids=[c[0] for c in NAN_INPUTS])
+def test_no_check_passes_a_residual_that_is_not_a_number(case, refs, s_point, failing):
+    """No check passes a residual that is NaN (USLIB-SEC-PLAN.md §7.1, *Precised at M3*,
+    item 11; JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+
+    A check is ``abs(resid) <= tolerance`` over its months, and no comparison with NaN
+    holds, so a NaN residual fails it, as ``Term_JP_S``'s does; none writes a bound first,
+    ``max(0.0, ...)``, that would lose a NaN before it.  Two inputs the frame accepts make
+    a residual NaN (:data:`NAN_INPUTS`), each set on a model read for the test before it
+    computes anything.  On the twin of S's point, each check named there finds its residual
+    NaN in some month it reads (:func:`_check_args`) and is the bool False; every other
+    check, whose residual the input does not reach, stays the bool True, the premium
+    level's, which no input the frame accepts reaches, among them, and so does every check
+    on the shipped References.  :func:`test_a_check_fails_a_residual_that_is_not_a_number`
+    holds every check with its residual NaN at the first and at the last index of its
+    range, the premium level's among them.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("nan_check"))
+    shipped = mx.read_model(model_path(SEC), name=_name("nan_check_shipped"))
+    try:
+        for name, value in refs.items():
+            setattr(model.Projection, name, value)
+        p = _row(model, "twin", s_point, 0)
+        q = _row(shipped, "twin", s_point, 0)
+        for check, resid in CHECKS:
+            assert q.cells[check]() is True, check
+            nan = any(math.isnan(p.cells[resid](*args)) for args in _check_args(p, check))
+            assert nan == (check in failing), (case, check)
+            assert p.cells[check]() is (check not in failing), (case, check)
+    finally:
+        shipped.close()
+        model.close()
+
+
+def _nan_at_the_first_month(t):
+    """A residual NaN at ``t = 0``, the first month of a check's range, and 0 at every
+    other: one of the formulas a test puts in place of a residual's, each read in the
+    Space's namespace."""
+    return float("nan") if t == 0 else 0.0
+
+
+def _nan_in_the_last_month(t):
+    """A residual NaN in the frame's last month, ``proj_len() - 1``, and 0 elsewhere."""
+    return float("nan") if t == proj_len() - 1 else 0.0              # noqa: F821
+
+
+@pytest.mark.parametrize("check, resid", CHECKS, ids=[c[0] for c in CHECKS])
+def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid):
+    """Each check returns False where its residual is NaN at one index of its range,
+    either end (USLIB-SEC-PLAN.md §7.1, *Precised at M3*, item 11; JPLIB-SEC-PLAN.md §4,
+    *Settled by Medical's E step*).
+
+    A check is ``abs(resid) <= tolerance`` over its range, which no NaN passes, as
+    ``Term_JP_S``'s is; but no input the frame accepts gives the premium level a NaN
+    residual, so each residual's formula is replaced, on a model read for the test, by one
+    that is NaN at one index and 0 at every other: the first of the check's own range,
+    ``t = 0``, then its last, ``proj_len() - 1`` (the range :func:`_check_args`'s), as
+    ``WholeLife_JP_SEC``'s test does.  On every committed point the residual is NaN at
+    that index and at no other of the range, and the check is the bool False each time,
+    where with its own formula it is True.  A check that asked whether any residual was
+    past its tolerance, ``not abs(r) > tol``, would pass NaN, and a loop that stopped a
+    month short, or started one late, would pass the month it skips.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
+    try:
+        for formula in (_nan_at_the_first_month, _nan_in_the_last_month):
+            model.Projection.cells[resid].formula = formula
+            for key in point_keys(model):
+                p, shipped = projection(model, key), projection(sec_model, key)
+                args = _check_args(p, check)
+                index = args[0] if formula is _nan_at_the_first_month else args[-1]
+                where = (key, formula.__name__, index)
+                assert math.isnan(p.cells[resid](*index)), where
+                assert sum(math.isnan(p.cells[resid](*a)) for a in args) == 1, where
+                assert shipped.cells[check]() is True, where
+                assert p.cells[check]() is False, where
+                _release(model, key)
+    finally:
+        model.close()
 
 
 def test_every_guarded_cell_holds_its_outside_cover_value(spliced):
@@ -4141,13 +4560,15 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, s_model,
     and pads what no file holds with NaN, as its docstring says, so that a read past a
     check, were one lost, would make every number after it NaN rather than another key's
     value: each sex's ages below the table's first, 20 as shipped, and year 0.  The pool,
-    by point and lag, holds NaN at lag 0, past a point's last lag and on a point not in
-    force.  Inside, nothing is NaN.
+    by point and lag, in each of its two columns, the lives counted and per policy issued,
+    holds NaN at lag 0, past a point's last lag and on a point not in force.  Inside,
+    nothing is NaN.
 
     And on the extract labelled otherwise than by position (:func:`_extract`), where a
     label read as ``idx + 1`` would name another point, each reader refuses a key outside
     its array before it reads it, at both ends, naming the point and the key: a lag the
-    point's pool does not hold, below 1 or past its last, on a point holding the pool's
+    point's pool does not hold, below 1 or past its last, in either column, on a point
+    holding the pool's
     whole width, 36 lags, and on one holding fewer, :data:`YOUNG_POOL`, 20, whose lag 21
     lies inside the width, where the array holds NaN; an attained age below the mortality
     table's first and past its last; and an age of the anchor cell's term the table lacks
@@ -4162,11 +4583,12 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, s_model,
     lapse = data.lapse_table_array()
     assert lapse.shape == (data.lapse_last_year() + 1,) and np.isnan(lapse[0])
     assert not np.isnan(lapse[1:]).any()
-    pool, held = data.lapse_pool_init(), data.lapse_pool_count()
-    assert pool.shape == (len(_committed()), data.lapse_pool_max() + 1) == (18, 37)
-    for i in range(pool.shape[0]):
-        assert np.isnan(pool[i, 0]) and np.isnan(pool[i, held[i] + 1:]).all(), i
-        assert not np.isnan(pool[i, 1:held[i] + 1]).any(), i
+    held = data.lapse_pool_count()
+    for pool in (data.lapse_pool_init(), data.lapse_pool_frac_init()):
+        assert pool.shape == (len(_committed()), data.lapse_pool_max() + 1) == (18, 37)
+        for i in range(pool.shape[0]):
+            assert np.isnan(pool[i, 0]) and np.isnan(pool[i, held[i] + 1:]).all(), i
+            assert not np.isnan(pool[i, 1:held[i] + 1]).any(), i
     extract, moved = _extract()
     young, young_pool = _young_pool_row(s_model)
     assert YOUNG_LABEL not in extract.index and len(young_pool) == YOUNG_POOL[1]
@@ -4182,15 +4604,17 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, s_model,
         width = model.Data.lapse_pool_max() + 1
         row = list(extract.index).index(YOUNG_LABEL)
         assert width == 37 and np.isnan(model.Data.lapse_pool_init()[row, 21:]).all()
-        for point, lags in ((p, (0, 37)), (q, (0, 21))):
-            for lag in lags:
-                _refused(lambda: point.lapse_pool_init(lag),
-                         f"point_id {point.point_id()}: lapse_pool_sec.csv holds no lag "
-                         f"{lag}")
-        for point, lag in ((p, 36), (q, 20)):
-            want = moved.loc[(moved["point_id"] == point.point_id()) & (moved["lag"] == lag),
-                             "lapse_pool_init"]
-            assert point.lapse_pool_init(lag) == pytest.approx(want.item(), rel=1e-15)
+        assert np.isnan(model.Data.lapse_pool_frac_init()[row, 21:]).all()
+        for column in ("lapse_pool_init", "lapse_pool_frac_init"):
+            for point, lags in ((p, (0, 37)), (q, (0, 21))):
+                for lag in lags:
+                    _refused(lambda: point.cells[column](lag),
+                             f"point_id {point.point_id()}: lapse_pool_sec.csv holds no "
+                             f"lag {lag}")
+            for point, lag in ((p, 36), (q, 20)):
+                want = moved.loc[(moved["point_id"] == point.point_id())
+                                 & (moved["lag"] == lag), column]
+                assert point.cells[column](lag) == pytest.approx(want.item(), rel=1e-15)
         for age in (19, 81):
             _refused(lambda: p.mort_rate_at_age(age),
                      f"point_id {renewed}: mort_table.csv has no rate at attained age {age}")
@@ -6340,6 +6764,33 @@ def test_the_compiled_model_computes_what_modelx_computes_where_the_caps_bind(se
     assert not found, _mismatch_lines(found)
 
 
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_counting_no_policy(sec_build,
+                                                                            tmp_path):
+    """C4 on a point counting no policy in force: compiled, its pool's two columns bring
+    its lapses back as modelx's do.
+
+    The rows of the count-0 test (:func:`_counting_none`), S's reinstatement point restated
+    where it counts no policy and no share of the cohort in force and holds month 0's
+    lapses in both of the pool's columns, and the row of the month after, built by the
+    generator from S on :data:`LAPSE_YEAR_1_AT_1`'s table under :data:`SPLICED_REFS`, go
+    beside the build with that table.  The counted column brings the lapses back into the
+    count and the column per policy issued into the cohort's share, which the
+    selective-lapse loading reads, neither dividing.  modelx sweeps every row fully, and
+    the compiled model must agree everywhere.
+    """
+    build = sec_build(SEC)
+    s, rows, pool = _counting_none(tmp_path / "s")
+    s.close()
+    held = rows[rows["source_mth"] == 1]
+    assert (held["policy_count"] == 0.0).all() and (held["cohort_frac_init"] == 0.0).all()
+    assert ((pool["lapse_pool_init"] > 0.0) & (pool["lapse_pool_frac_init"] > 0.0)).any()
+    folder = compiled_case(build, tmp_path / "none", model_points=rows,
+                           edits={**LAPSE_YEAR_1_AT_1, POOL: pool})
+    found = compiled_mismatches(build, folder, refs=SPLICED_REFS, also=_term_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
 # The premium table's male anchor moved to an issue age of 20 and a term of 61 years: a
 # cell the contract does not write, no term running past the 60 years from 20 to 80, and
 # a key past mort_table_mean's cache, sized from the contract to (x, m) 80 by 61.  The
@@ -6411,8 +6862,9 @@ def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_buil
     """C4 on keys written as floats: the compiled model reads 60.0 as 60, as modelx does.
 
     The committed table with its labels written ``1.0`` to ``18.0`` and its whole numbers
-    as floats (:data:`FLOAT_COLUMNS`), the pool's labels and lags as floats, and the three
-    assumption tables' keys as floats (:data:`FLOAT_KEYS`).  ``Data`` reads each by value,
+    as floats (:data:`FLOAT_COLUMNS`), the pool's labels and lags as floats, its lives as
+    the committed file writes them, and the three assumption tables' keys as floats
+    (:data:`FLOAT_KEYS`).  ``Data`` reads each by value,
     so first, in seconds, modelx's ``Data`` on the floats is held to its ``Data`` on the
     same rows as written: every array of the same dtype and values, and every check of the
     same type, so that a key read as a float fails here, naming its cell, and not in the
@@ -6424,7 +6876,11 @@ def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_buil
     as_written = mx.read_model(_sec_inputs(tmp_path / "ints", rows), name=_name("ints"))
     floats = rows.assign(**{c: rows[c].astype(float) for c in FLOAT_COLUMNS})
     floats.index = pd.Index(rows.index.astype(float), name="point_id")
-    pool = _committed_pool()
+    # The pool's lives go back as the committed file writes them, text for text, so that
+    # the copy reads the very floats the committed pool reads: pandas' default parser can
+    # read a float, written again, to the float an ulp away (T4 keeps them so too).
+    pool = pd.read_csv(model_path(SEC).parent / POOL,
+                       dtype={"lapse_pool_init": str, "lapse_pool_frac_init": str})
     pool = pool.assign(point_id=pool["point_id"].astype(float),
                        lag=pool["lag"].astype(float))
     folder = compiled_case(build, tmp_path / "floats", model_points=floats,
@@ -6536,10 +6992,10 @@ IDX_EDGES = [(18, "point_id", ()), (18, "result_cf", ()), (-1, "point_id", ()),
 # Calls past the caches spec_sec.py sizes, which raise IndexError in the compiled model
 # alone, as (call, arguments, what modelx does): a month either side of the t cache; a
 # timing and a kind past their codes; a term index past the k cache; a lag past the lag
-# cache; an attained age past the x cache; and a start age and a length past the (x, m)
-# cache.  modelx answers a month outside cover with zero, refuses a code it does not take,
-# a lag the pool does not hold and an age past the table, and computes a premium and a
-# mean at any term.  None is a number modelx computes.
+# cache, in each of the pool's columns; an attained age past the x cache; and a start age
+# and a length past the (x, m) cache.  modelx answers a month outside cover with zero,
+# refuses a code it does not take, a lag the pool does not hold and an age past the table,
+# and computes a premium and a mean at any term.  None is a number modelx computes.
 COMPILED_ONLY = [
     ("net_cf", (842,), ("ok", 0.0)), ("net_cf", (-1,), ("ok", 0.0)),
     ("pols_if_at", (0, 5), ("raised", "ValueError: invalid timing")),
@@ -6547,6 +7003,9 @@ COMPILED_ONLY = [
     ("premium_mth_pp_k", (7,), None),
     ("lapse_pool_init", (720,), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
                                            f"lapse_pool_sec.csv holds no lag 720")),
+    ("lapse_pool_frac_init", (720,), ("raised", f"ValueError: point_id "
+                                                f"{EXTRACT_LABELS[0]}: lapse_pool_sec.csv "
+                                                f"holds no lag 720")),
     ("mort_rate_at_age", (81,), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
                                            f"mort_table.csv has no rate at attained age "
                                            f"81")),
@@ -6597,8 +7056,8 @@ def _refusal_cases():
                       [(at(point), cell, ()) for cell in ("result_cf", "proj_len")], ()))
     for case, edit, refs, point, _ in SHORT_POOL:
         cases.append((case, extract(), lags(edit), None, refs,
-                      [(at(point), "result_cf", ()), (at(point), "lapse_pool_init", (1,))],
-                      ()))
+                      [(at(point), "result_cf", ()), (at(point), "lapse_pool_init", (1,)),
+                       (at(point), "lapse_pool_frac_init", (1,))], ()))
     for case, edit, refs, point, message in LIVING_NEEDS:
         if message is not None:
             cases.append((case, extract(edit), lags(), None, refs,
@@ -6624,8 +7083,9 @@ def _refusal_cases():
                   {}, [(at(1), "mort_table_mean_anchor", ())], ()))
     renewed = _label(committed, "derived", 1, 130)
     cases.append(("a lag the pool does not hold", extract(), lags(), None, {},
-                  [(at(renewed), "lapse_pool_init", (k,)) for k in (0, 37)]
-                  + [(at(1), "lapse_pool_init", (1,))], ()))
+                  [(at(point), cell, (k,))
+                   for cell in ("lapse_pool_init", "lapse_pool_frac_init")
+                   for point, k in ((renewed, 0), (renewed, 37), (1, 0), (1, 1))], ()))
     for case, edit, cell, args, _ in NOT_HELD:
         if edit is not None:
             cases.append((case, edit(committed), _not_held_pool(pool), None, {},
@@ -6640,6 +7100,96 @@ def _refusal_cases():
         cases.append((case, extract(), lags(), None, refs,
                       [(at(s_point), cell, args), (at(s_point), "result_cf", ())], ()))
     return cases
+
+
+# A point a refusal names, as each message writes it: a projection names the row it
+# projects, ``point_id 108: ...``, and Data the rows at fault, ``point_id [108, 110]``.
+NAMED = re.compile(r"point_id (\[[-\d, ]*\]|-?\d+)")
+
+
+def _refusals_named(cases, tmp_path, read):
+    """Run ``cases``, (the case, the table, the inputs ``read`` writes beside it, the
+    References, the calls), in modelx, each table and inputs read once for every case that
+    differs from another in its References alone, and return each refusal of a call that
+    names a point, as (the case, the position called, the labels of the table, the error's
+    text).  A companion keys its group by its text, an edit by itself."""
+    groups = {}
+    for case, table, inputs, refs, calls in cases:
+        key = tuple(v.to_csv() if isinstance(v, pd.DataFrame) else repr(v)
+                    for v in (table, *inputs))
+        groups.setdefault(key, (table, inputs, []))[2].append((case, refs, calls))
+    named = []
+    for i, (table, inputs, members) in enumerate(groups.values()):
+        model = mx.read_model(read(tmp_path / f"case{i:03d}", table, inputs),
+                              name=_name("named"))
+        try:
+            for case, refs, calls in members:
+                kept = {ref: getattr(model.Projection, ref) for ref in refs}
+                for ref, value in refs.items():
+                    setattr(model.Projection, ref, value)
+                for idx, cell, args in calls:
+                    did, text = _did(lambda: model.Projection[idx].cells[cell](*args))
+                    if did == "raised" and NAMED.search(text):
+                        named.append((case, idx, list(table.index), text))
+                for ref, value in kept.items():
+                    setattr(model.Projection, ref, value)
+        finally:
+            model.close()
+    return named
+
+
+# The two parts of the test below: the frame's and the readers' refusals, the cases of
+# _refusal_cases with no Data cell to read, by default; and Data's, which name the rows at
+# fault from the file's own labels and take most of the time, on the full grid.  Each with
+# the refusals its cases raise that name a point, and of those the ones naming the row a
+# projection was called on.
+REFUSALS_NAMED = [
+    pytest.param(False, (291, 291), id="the frame's and the readers'"),
+    pytest.param(True, (69, 0), id="Data's", marks=FULL_ONLY),
+]
+
+
+@pytest.mark.parametrize("data, counts", REFUSALS_NAMED)
+def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path, data, counts):
+    """Every refusal naming a point names its label, in modelx, on an extract whose labels
+    are no row's position plus one (Medical's C review).
+
+    The compiled refusal test runs :func:`_refusal_cases` on such an extract, but holds the
+    compiled model to modelx alone, both running this source, and the tests of each refusal
+    read the committed table, whose labels are its positions plus one.  So a refusal that
+    named its point by ``idx + 1``, the position ``Projection`` is keyed by, and not by
+    :func:`point_id`, would pass both.  Here modelx runs every case of
+    :func:`_refusal_cases` whose table is the extract, :data:`EXTRACT_LABELS`, cases that
+    differ in their References alone on one model read for them; :data:`NOT_HELD`'s,
+    whose labels are the vectors' bounds, are another test's.  Every refusal of a call that
+    names the point it projects, ``point_id 108: ...``, from :func:`proj_len`, the pool's
+    accessors and the mortality table's readers, names that row's label, and every refusal
+    naming points, ``Data``'s ``point_id [108, ...]``, names no position plus one.  The
+    frame's and the readers' cases run by default, ``Data``'s on the full grid
+    (:data:`REFUSALS_NAMED`, which counts the refusals each names a point in).
+    """
+    committed = _committed()
+    positions = set(range(1, len(committed) + 1))
+    assert not positions & set(EXTRACT_LABELS)
+    cases = [(case, table, (pool, edits), refs, calls)
+             for case, table, pool, edits, refs, calls, cells in _refusal_cases()
+             if set(table.index) <= set(EXTRACT_LABELS) and bool(cells) == data]
+
+    def read(folder, table, inputs):
+        pool, edits = inputs
+        return temp_inputs(folder, model_path(SEC), model_points=table,
+                           model_point_file=TABLE, edits={**(edits or {}), POOL: pool})
+
+    named = _refusals_named(cases, tmp_path, read)
+    by_row = 0
+    for case, idx, labels, text in named:
+        ids = {int(n) for found in NAMED.findall(text) for n in re.findall(r"-?\d+", found)}
+        assert not ids & positions, (case, idx, text)
+        head = re.match(r"\w+: point_id (-?\d+): ", text)
+        if head:
+            by_row += 1
+            assert int(head.group(1)) == labels[idx], (case, idx, text)
+    assert (len(named), by_row) == counts, (len(named), by_row)
 
 
 @pytest.mark.cython
@@ -6660,7 +7210,7 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     frame on every point that reads it; a point past its cover; an age outside the
     mortality table, either side, and the anchor cell's ages on either side of it, the
     female anchor below a table that starts at 31 and the male above one cut at 55; a lag
-    the pool does not hold; a label the vectors cannot hold, by
+    the pool does not hold, in each of its two columns; a label the vectors cannot hold, by
     ``Data.point_id`` (:data:`NOT_HELD`); and the kind of :data:`CODES_IN_CACHE`, inside
     the caches, which ``claims`` refuses by its own formula.
 
@@ -6673,7 +7223,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
 
     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): a month
     past the ``t`` cache either side, a timing and a kind past their codes, a term index
-    past the ``k`` cache, a lag past the ``lag`` cache, an age past the ``x`` cache and a
+    past the ``k`` cache, a lag past the ``lag`` cache in either of the pool's columns, an
+    age past the ``x`` cache and a
     start age and a length past the ``(x, m)`` cache, each raising ``IndexError``
     compiled, beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
     (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
