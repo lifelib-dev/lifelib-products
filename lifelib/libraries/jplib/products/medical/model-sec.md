@@ -736,6 +736,43 @@ residual that is not a number, compiled as in modelx: an input that makes the re
 NaN refuses every check by name, and each residual replaced by NaN at the first and the
 last index of its check's range makes its check False, which two compile tests hold.
 
+### Speed
+
+`python tools/bench_sec_cy.py jplib/medical` builds the model into a temporary directory and
+times one block run on three engines: modelx, the export and the compiled model. Each
+engine runs the committed table repeated, in a process of its own, as `run_sec.py --block`
+runs a block, each point projected and then released. `net_cf` is `net_cf(t)` summed over
+the frame, the projection alone, as `basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`;
+`result_cf` is the report `run_sec.py` prints, which builds a DataFrame for each point.
+Each run of the tool takes the fastest of three runs of each engine and loop. The tool was
+run three times, on one build of the model, `--build`, and each time below is the median
+of its three, with the range of the three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,006 | 2.70 ms (2.66–2.77) | 3.45 ms (3.41–3.48) | 89 MB |
+| export | 616 | 25.4 ms (25.3–25.6) | 25.2 ms (25.1–25.3) | 89 MB |
+| modelx | 132 | 560 ms (558–563) | 581 ms (575–586) | 173–178 MB |
+
+On `net_cf` the compiled model runs 9.4 times its export (9.2 to 9.6 over the three), and
+on `result_cf`, where building the DataFrame takes about a fifth of its time, 7.3 times (7.2
+to 7.4); it runs 208 times modelx on `net_cf` (204 to 210) and 168 on `result_cf` (168 to
+169). A point costs about twice one of `Term_JP_SEC`'s in modelx and three times compiled:
+the committed points' frames average 606 months, where Term's average 330, and each month
+carries the two limbs' rooms and ledgers, the four stay sums over a band's stays and the
+riders' ledgers. The release keeps a block flat: the compiled model's peak grew by less than
+0.1 MB over its 6,006 points in every run, where modelx's grew by 84 to 89 MB over its 132.
+Reading the five files and building every `Data` vector and array for those points took
+0.04 to 0.08 s, and asking every point for its frame, the runner's first pass, 0.13 to
+0.19 s. Every engine, loop and run summed `net_cf` over a copy of the table to the same
+767,756.299, to 1e-9 relative.
+
+Measured on 2026-12-01 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), a
+1-minute load average between 1.83 and 1.91 as each run of the tool started, and between
+1.18 and 3.16 as each engine's run started, other work running beside them; Linux, Python
+3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3
+and pandas 3.0.5, on one build of the model, `--build`.
+
 ## Tests
 
 `tests/test_model_conventions_jp.py` holds the twin identity: on the twin of each of
