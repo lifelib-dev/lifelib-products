@@ -1303,6 +1303,21 @@ def _longest_rows():
     return rows, frames
 
 
+# The rows of _longest_rows() called cold by default, by position: the 終身 point issued
+# now, the 定期 point renewing every year to 119 issued 120 months on, the deepest chain of
+# all, its chains stopping at t_entry() 120, and the 定期 point as shipped issued now; every
+# row with JPLIB_SEC_FULL=1 (J6).  Each chain's depth is its frame less t_entry(), the same
+# 1,188 months now and 120 months on.
+COLD_CORE = (0, 3, 4)
+
+
+def _cold_frames():
+    """The frames of :func:`_longest_rows` this run calls cold: :data:`COLD_CORE` by
+    default, and every one with ``JPLIB_SEC_FULL=1``."""
+    _, frames = _longest_rows()
+    return [frame for i, frame in enumerate(frames) if SEC_FULL or i in COLD_CORE]
+
+
 def _deepest_stack(proj, cell, args):
     """The cells on modelx's stack where ``cell(*args)`` on ``proj`` runs deepest, from the
     call down, each by name: as many as the call runs deep."""
@@ -1331,21 +1346,21 @@ def cold_calls(tmp_path_factory):
     t_entry, args, stack)}``, ``stack`` the cells on the call's deepest path, from the call
     down (:func:`_deepest_stack`).
 
-    One model is read for each row, with :data:`SWITCHED_ON` and the row's own References
-    set before it computes anything, and each call is made on an ItemSpace of its own, made
-    afresh and released
-    once called (:func:`_release`), so that nothing of the row is cached as the call
-    starts and its chain runs its whole length; the first call on each model pays Data's
-    first reads of its tables too, which :data:`CHAIN_OVERHEAD` allows.  The two tests
-    below read the same calls, which are made once.
+    One model is read for each row the run calls (:func:`_cold_frames`), with
+    :data:`SWITCHED_ON` and the row's own References set before it computes anything, and
+    each call is made on an ItemSpace of its own, made afresh and released once called
+    (:func:`_release`), so that nothing of the row is cached as the call starts and its
+    chain runs its whole length; the first call on each model pays Data's first reads of its
+    tables too, which :data:`CHAIN_OVERHEAD` allows.  The two tests below read the same
+    calls, which are made once.
     """
-    rows, frames = _longest_rows()
+    rows, _ = _longest_rows()
     folder = _sec_inputs(tmp_path_factory.mktemp("cold"), rows)
     calls = {}
     with warnings.catch_warnings():
         # modelx warns as its stack trace starts and stops, which is all this does with it.
         warnings.filterwarnings("ignore", "call stack trace", UserWarning)
-        for label, _, _, refs in frames:
+        for label, _, _, refs in _cold_frames():
             model = mx.read_model(folder, name=_name("cold"))
             try:
                 for ref, value in {**SWITCHED_ON, **refs}.items():
@@ -1377,11 +1392,11 @@ def test_every_chain_runs_one_cell_a_month_from_a_cold_start(cold_calls):
     set, at the contract's longest cover on each chassis and on the 定期 point as shipped,
     issued at 20, now and 120 months on, every rider on (:func:`_longest_rows`,
     :func:`cold_calls`), each row's frame asserted first, as uslib's §7.5 *Record — M5* and
-    uklib's M1 ask.
+    uklib's M1 ask.  By default three rows, the 終身 point now, the deepest chain 120 months
+    on and the 定期 point as shipped now (:data:`COLD_CORE`); every row on the full grid.
     """
-    _, frames = _longest_rows()
     found = []
-    for label, months, entry, _ in frames:
+    for label, months, entry, _ in _cold_frames():
         for cell, _ in CHAIN_HEADS:
             frame, first, args, stack = cold_calls[label, cell]
             assert (frame, first) == (months, entry), label
@@ -1485,7 +1500,7 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(cold_calls, sec_mode
     refusal of this model whose message is formatted sits in a cell no chain recurses
     through: ``proj_len()``, which every report reads first, and ``mort_rate_at_age``,
     ``inc_band_index`` and ``los_band_index``, which name an age below their table, each
-    held once at a chain's foot.  On each row of :func:`_longest_rows` issued now, each of
+    held once at a chain's foot.  On each row of :func:`_cold_frames` issued now, each of
     :data:`CHAIN_HEADS` is called cold in the last month, under modelx's stack trace, with
     :data:`SWITCHED_ON` set (:func:`cold_calls`), and the cells on the stack at its deepest
     point are counted.  A cell held there twice or more is one a chain recurses through;
@@ -1494,9 +1509,8 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(cold_calls, sec_mode
     or not its branch runs.  :data:`CHAIN_CELLS` must be among the cells checked, or the
     test would check less than it says.
     """
-    _, frames = _longest_rows()
     found, checked = [], set()
-    for label, _, entry, _ in frames:
+    for label, _, entry, _ in _cold_frames():
         if entry != 0:
             continue
         for cell, _ in CHAIN_HEADS:
@@ -2674,8 +2688,19 @@ RIDER_OF = {"adv_sev": "adv_rider", "adv_topup_rate": "adv_rider",
             "lump_amount": "lump_rider", "lump_max_count": "lump_rider"}
 
 
-@pytest.mark.parametrize("case, refs, point, message", OFF_THE_RIDER,
-                         ids=[c[0] for c in OFF_THE_RIDER])
+# The value of each of OFF_THE_RIDER's References the default run asks, and the full grid
+# every one (J6).
+OFF_THE_RIDER_CORE = {"adv_sev": "NaN", "adv_topup_rate": "infinity",
+                      "adv_topup_cap": "minus infinity", "adv_cap": "NaN",
+                      "lump_amount": "infinity", "lump_max_count": "minus infinity"}
+
+
+@pytest.mark.parametrize(
+    "case, refs, point, message",
+    [pytest.param(*case, id=case[0],
+                  marks=() if case[0].startswith(f"{ref} at {OFF_THE_RIDER_CORE[ref]} on")
+                  else FULL_ONLY)
+     for case in OFF_THE_RIDER for ref in case[1]])
 def test_a_rider_s_reference_is_refused_not_finite_on_a_point_without_the_rider(
         tmp_path, case, refs, point, message):
     """A rider's Reference that every point reads is refused, not finite, on a point without
