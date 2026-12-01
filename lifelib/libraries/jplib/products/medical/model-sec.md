@@ -193,11 +193,20 @@ other than 0 on a point without the rider. `Data` also checks each assumption ta
 a value of it is read: each key whole, below `2**53` in size and unique, the mortality
 table's ages running one row an age from its first to each sex's terminal age, every rate a
 number in its range, and each length-of-stay band's probabilities summing to 1 within
-`los_prob_tol`, `1e-12`.
+`los_prob_tol`, `1e-12`. Each of its two References is refused by name where it is not a
+finite number, which every point reads alike: `future_horizon_mth`, which at NaN or
+infinity would admit a policy issued any time and at minus infinity break its own message,
+and `los_prob_tol`, which at infinity would pass any band and at NaN or minus infinity fail
+every one.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
 
+- on every point, a bound of the contract that is not a finite number, `issue_age_min`,
+  `issue_age_max` or `omega_age_max`: no comparison with NaN holds, so at NaN a bound
+  bounds nothing, and at an infinity it bounds nothing or its message's `int()` raises
+  `OverflowError` in the message's place (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of
+  M10, M4 and Term's pool*);
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 20 to 80; a terminal age of the point's sex above `omega_age_max`, 118;
   an aggregate limit other than `limit_agg_short` or `limit_agg_long`, 1,000 or 1,095 days,
@@ -228,8 +237,11 @@ naming the point:
   cap, finite and zero or more; on a 入院一時金 point, the lump sum and the count limit,
   finite and zero or more; on a waiver point, `waiver_inc_mult` from 0 to 12, so that the
   monthly incidence is a probability; and on a 65歳払済 point, `cv_mult_short_pay`, finite
-  and zero or more. A cap that bounds a `min` second, the top-up's, the lifetime cap and
-  the count limit, would lose a NaN there without a word, `min(x, nan)` being `x`, and an
+  and zero or more; and on every point the three tolerances, `limb_split_tol`,
+  `roll_fwd_tol` and `cash_tol`, each a finite number: at infinity the limbs' sum test and
+  every check would pass whatever they compare, and at NaN or minus infinity fail whatever
+  they compare. A cap that bounds a `min` second, the top-up's, the lifetime cap and the
+  count limit, would lose a NaN there without a word, `min(x, nan)` being `x`, and an
   infinity would bound nothing;
 - a rider's Reference that every point reads, not a finite number, on every point, before
   its range above: `adv_sev`, `adv_topup_rate`, `adv_topup_cap` and `adv_cap`, which a
@@ -249,6 +261,15 @@ naming the point:
   shipped tables and limbs the largest loading admitted is 24.021160741192464;
 - a rider's opening ledger past its cap: `adv_paid_init` above `adv_cap`, or
   `lump_count_init` above `lump_max_count`, each a product-wide Reference.
+
+Every other Reference every point reads stays accepted at NaN and at either infinity, and
+shows where it reaches a number. The three expenses and the two commission rates reach the
+cash flow statement in every month of cover, the acquisition expense and the initial
+commission times a count issued of 0 on a point in force, so that its residual is NaN and
+`check_net_cf` fails on every committed point; the expense inflation reaches no month
+before the valuation date's first anniversary, NaN or an infinity to the power 0 being 1,
+so the two points whose frames end before it, 14 and 16, change no number, and every other
+fails the same check. A test holds each value so on every committed point.
 
 ## The model points
 
@@ -837,20 +858,22 @@ count, new business enters once, and nothing happens before issue.
 - **Validation**: each malformed table or assumption table refused by name, a limit or a
   daily amount off the contract's menu among them, each range held one float past its edge;
   each bound of the contract refusing the value just past it, and a twin once the bound
-  moves past it, a menu Reference not whole and a 定期 expiry past `omega_age_max + 1`
-  among them, so that no frame outruns the contract's longest cover; a rider's ledger one
-  float past its cap, a flagged one among them; each Reference refused outside its domain,
-  NaN and infinity among it, and a loading that would take a day ledger past its limit,
-  one float past its edge; the riders' six References every point reads refused at NaN,
-  infinity and minus infinity on a point without the rider; each Reference a refusal
-  prints written as an int, and each bound as a whole float, printed as the compiled model
-  holds it; every refusal of the frame naming its point on a table labelled otherwise than
-  by position; each check failing a residual that is NaN at the first and at the last
-  month of its range, on every committed point; a NaN and an infinite expense inflation
-  failing the cash flow statement's check alone, compiled as in modelx, the expense
-  Python's power of the base, and the infinite one returning `Medical_JP_S`'s values in
-  the cell and the report; and every state `Medical_JP_S` reaches accepted in force, on each set
-  of inputs on which those states differ.
+  moves past it, a menu Reference not whole and a 定期 expiry past `omega_age_max + 1` among
+  them, so that no frame outruns the contract's longest cover; a rider's ledger one float
+  past its cap, a flagged one among them; each Reference refused outside its domain, NaN and
+  infinity among it, and a loading that would take a day ledger past its limit, one float
+  past its edge; the riders' six References every point reads refused at NaN, infinity and
+  minus infinity on a point without the rider; each Reference a refusal prints written as an
+  int, and each bound as a whole float, printed as the compiled model holds it; every
+  refusal of the frame naming its point on a table labelled otherwise than by position; each
+  bound and tolerance not finite refused by name on every point, and each value no point
+  refuses of the other References every point reads failing a check, or changing no number,
+  on every committed point; each check failing a residual that is NaN at the first and at
+  the last month of its range, on every committed point; a NaN and an infinite expense
+  inflation failing the cash flow statement's check alone, compiled as in modelx, the
+  expense Python's power of the base, and the infinite one returning `Medical_JP_S`'s values
+  in the cell and the report; and every state `Medical_JP_S` reaches accepted in force, on
+  each set of inputs on which those states differ.
 - **Regeneration**: the committed table is what the generator makes of `Medical_JP_S` today.
 - **History**: each opening column read and not recomputed, worked by hand where it departs
   from what the References give: the lapsed share and the cohort's share, each limb's ledger

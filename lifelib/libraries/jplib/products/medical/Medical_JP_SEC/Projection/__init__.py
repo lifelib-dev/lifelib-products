@@ -867,6 +867,12 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
+    * on every point, a bound of the contract that is not a finite number,
+      ``issue_age_min``, ``issue_age_max`` or ``omega_age_max``, which only refusals read:
+      no comparison with NaN holds, so at NaN each would bound nothing, and at an infinity
+      it bounds nothing, or its refusal's ``int()`` raises ``OverflowError`` in place of
+      the message (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+      pool*).  The compiled model holds each as an int, and raises as either is set;
     * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
       above ``issue_age_max``, 80; a terminal age of the point's sex later than
       ``omega_age_max``, 118; ``limit_agg_short`` or ``limit_agg_long`` that is not a whole
@@ -895,18 +901,21 @@ def proj_len():
       ``lump_max_count`` on a 入院一時金 point, each zero or more, its ``lump_count_init`` no
       more than ``lump_max_count``; ``waiver_inc_mult`` on a waiver point, from 0 to 12,
       so that the monthly incidence ``mult q / 12`` is a probability; and
-      ``cv_mult_short_pay`` on a 65歳払済 point, zero or more.  Each refuses NaN and
-      infinity with its range: ``adv_topup_cap``, ``adv_cap`` and ``lump_max_count`` bound
-      a ``min`` second, where a NaN would be lost without a word, ``min(x, nan)`` being
-      ``x``, and an infinity would bound nothing.  Six of them every point reads, and on
-      every point each must be a finite number, checked before the ranges (JPLIB-SEC-PLAN.md
-      §4, *Settled by WholeLife's E step*): ``adv_sev``, ``adv_topup_rate``,
-      ``adv_topup_cap`` and ``adv_cap``, which a point without the 先進医療 rider reads in
-      its reimbursement and its ledger's residual, the reimbursement times a frequency of
-      0; and ``lump_amount`` and ``lump_max_count``, which a point without the 入院一時金
-      rider reads in its claim and its count's residual, the claim times a count of 0.
-      NaN or an infinity times 0 is NaN, and a cap of NaN or of minus infinity fails the
-      ledger's check, on a point the frame would otherwise accept;
+      ``cv_mult_short_pay`` on a 65歳払済 point, zero or more; and on every point the three
+      tolerances, ``limb_split_tol``, ``roll_fwd_tol`` and ``cash_tol``, each a finite
+      number: at infinity the limbs' sum test and every check would pass whatever they
+      compare, and at NaN or minus infinity each would fail whatever they compare.  Each
+      Reference with a range refuses NaN and infinity with it: ``adv_topup_cap``,
+      ``adv_cap`` and ``lump_max_count`` bound a ``min`` second, where a NaN would be lost
+      without a word, ``min(x, nan)`` being ``x``, and an infinity would bound nothing.
+      Six of them every point reads, and on every point each must be a finite number,
+      checked before the ranges (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*):
+      ``adv_sev``, ``adv_topup_rate``, ``adv_topup_cap`` and ``adv_cap``, which a point
+      without the 先進医療 rider reads in its reimbursement and its ledger's residual, the
+      reimbursement times a frequency of 0; and ``lump_amount`` and ``lump_max_count``,
+      which a point without the 入院一時金 rider reads in its claim and its count's residual, the
+      claim times a count of 0.  NaN or an infinity times 0 is NaN, and a cap of NaN or of
+      minus infinity fails the ledger's check, on a point the frame would otherwise accept;
     * a loading under which a month's incidence on a limb could pass 1, where a day ledger
       would outrun its limit: the table's largest rate, ``Data.inc_rate_max``, loaded at a
       lapse ratio of 1, ``1 + sel_lapse_lambda (1 - sel_lapse_ref)``, a twelfth of it a
@@ -927,6 +936,15 @@ def proj_len():
     the compiled model holds it, a rate, a share, a tolerance or a computation parameter as
     a float and a bound as an int, so that the message is the same in both.
     """
+    if not issue_age_min - issue_age_min == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a finite number, "
+                         f"not {float(issue_age_min)}")              # noqa: F821
+    if not issue_age_max - issue_age_max == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a finite number, "
+                         f"not {float(issue_age_max)}")              # noqa: F821
+    if not omega_age_max - omega_age_max == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: omega_age_max must be a finite number, "
+                         f"not {float(omega_age_max)}")              # noqa: F821
     x = issue_age()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
@@ -1071,6 +1089,15 @@ def proj_len():
             raise ValueError(f"point_id {point_id()}: cv_mult_short_pay must be a finite "
                              f"number, 0 or more, not "
                              f"{float(cv_mult_short_pay)}")  # noqa: F821
+    if not limb_split_tol - limb_split_tol == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: limb_split_tol must be a finite number, "
+                         f"not {float(limb_split_tol)}")             # noqa: F821
+    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, "
+                         f"not {float(roll_fwd_tol)}")               # noqa: F821
+    if not cash_tol - cash_tol == 0.0:                               # noqa: F821
+        raise ValueError(f"point_id {point_id()}: cash_tol must be a finite number, not "
+                         f"{float(cash_tol)}")                       # noqa: F821
     if not abs(s_dis + s_acc - 1.0) <= limb_split_tol:               # noqa: F821
         raise ValueError(
             f"point_id {point_id()}: s_dis and s_acc must sum to 1, within "

@@ -253,7 +253,8 @@ def model_point_table():
     5. no policy is issued more than ``future_horizon_mth`` months after the valuation
        date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
        no future new business, and the message says so; a negative horizon is itself
-       refused;
+       refused, and so is one that is not a finite number, at which no comparison would
+       hold, or the message's ``int()`` raise;
     6. each of ``min_days_5``, ``adv_rider``, ``lump_rider``, ``tokusoku_3dis``,
        ``waiver_3dis`` and ``surg_after_limit`` is True or False, or 0 or 1, as read.
        :mod:`~.Medical_JP_S` reads each with ``bool``, and ``bool`` of a blank, NaN, is
@@ -316,6 +317,9 @@ def model_point_table():
         raise ValueError(f"{name}: duration_mth must be below 2**53 months; it is not at "
                          f"point_id {bad}")
     horizon = future_horizon_mth                                     # noqa: F821
+    if not horizon - horizon == 0.0:
+        raise ValueError(f"future_horizon_mth must be a finite number of months, not "
+                         f"{float(horizon)}")
     if horizon < 0:
         raise ValueError(f"future_horizon_mth must be 0 months or more, not "
                          f"{int(horizon)}")
@@ -692,6 +696,9 @@ def los_age_first():
     5. each band's probabilities sum to 1, to ``los_prob_tol``, 1e-12, as
        :mod:`~.Medical_JP_S`'s notes say they do: every expected stay, and through it every
        hospital claim and every day a ledger counts, weights the stay lengths by them.
+       ``los_prob_tol`` must itself be a finite number, refused by name before the sums are
+       compared: at infinity no band could fail the rule, and at NaN or minus infinity
+       every band would.
     """
     name = los_table_file                                            # noqa: F821
     tbl = los_table().reset_index()
@@ -724,6 +731,9 @@ def los_age_first():
     if bad:
         raise ValueError(f"{name}: prob must be a number from 0 to 1; it is not on line "
                          f"{bad}")
+    if not los_prob_tol - los_prob_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"los_prob_tol must be a finite number, not "
+                         f"{los_prob_tol!r}")                        # noqa: F821
     faults = []
     for b in sorted(set(keys["band_start"])):
         at = (keys["band_start"] == b).to_numpy()

@@ -2017,7 +2017,11 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     120 months and at 13, the shortest horizon that admits it, and is refused at 12, by
     name.  At 0 the model takes no future new business, D4's fallback for a product that
     cannot support it, and the message says so.  A negative horizon is itself refused.
-    Setting the Reference clears the table, so each value is read afresh.
+    Setting the Reference clears the table, so each value is read afresh.  A horizon that
+    is not a finite number is refused by name, which every point reads alike: at NaN or
+    infinity no point would be refused, and at minus infinity the message's ``int()``
+    would raise ``OverflowError`` in its place (JPLIB-SEC-PLAN.md §4, *Decided at the
+    reviews of M10, M4 and Term's pool*).
     """
     future = _label(_committed(), "future", 7, -13)
     later = (f"{TABLE}: duration_mth must be -12 or more, a policy issued at most 12 "
@@ -2028,8 +2032,12 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     try:
         assert model.Data.future_horizon_mth == 120
         negative = "future_horizon_mth must be 0 months or more, not -1"
+        nonfinite = "future_horizon_mth must be a finite number of months, not {}"
         for horizon, refusal in ((13, None), (12, later), (0, no_future), (-1, negative),
-                                 (12.0, later), (-1.0, negative), (120, None)):
+                                 (12.0, later), (-1.0, negative),
+                                 *[(value, nonfinite.format(value))
+                                   for value in (math.nan, math.inf, -math.inf)],
+                                 (120, None)):
             model.Data.future_horizon_mth = horizon
             if refusal is None:
                 assert len(model.Data.model_point_table()) == len(_committed()), horizon
@@ -2349,6 +2357,27 @@ def test_a_ledger_past_its_rider_s_cap_is_refused_by_proj_len(tmp_path, case, re
 # refused, and, where the domain has no upper edge, infinity.  A Reference written as an
 # int, which the compiled model will hold as a float, is refused in the same words.  "all"
 # reads every point; "to_65" the 65歳払済 points; a flag column the points that carry it.
+#
+# The contract's bounds and the three tolerances not finite, which every point reads alike
+# and so every point refuses, by name (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of
+# M10, M4 and Term's pool*): at NaN a bound bounds nothing, no comparison with NaN holding,
+# and at an infinity it bounds nothing or its refusal's int() raises OverflowError; and a
+# tolerance at infinity passes whatever its test compares, the limbs' sum or a check's
+# residual, and at NaN or minus infinity fails whatever it compares.  The compiled model
+# holds each bound as an int and raises as it is set (UNHELD).
+NONFINITE_DOMAINS = [
+    (f"{ref} at {case}", {ref: value}, "all", "refused")
+    for ref in ("issue_age_min", "issue_age_max", "omega_age_max", "limb_split_tol",
+                "roll_fwd_tol", "cash_tol")
+    for case, value in (("NaN", math.nan), ("infinity", math.inf),
+                        ("minus infinity", -math.inf))]
+
+# The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
+# at every one (JPLIB-SEC-PLAN.md J6).
+NONFINITE_CORE = frozenset({"issue_age_min at NaN", "issue_age_max at infinity",
+                            "omega_age_max at minus infinity", "limb_split_tol at NaN",
+                            "roll_fwd_tol at infinity", "cash_tol at minus infinity"})
+
 DOMAINS = [
     *[(f"{ref} at {case}", {ref: value}, reads, outcome)
       for ref, reads in (("mort_be_factor", "all"), ("surg_ih_per_hosp", "all"),
@@ -2407,6 +2436,7 @@ DOMAINS = [
     ("the limbs twice the tolerance apart", {"s_acc": 0.08 + 2e-12}, "all", "refused"),
     ("the limbs apart under a tolerance of the int 0",
      {"s_acc": 0.08 + 2e-12, "limb_split_tol": 0}, "all", "refused"),
+    *NONFINITE_DOMAINS,
 ]
 
 # The riders' References every point reads: a point without the 先進医療 rider reads the
@@ -2454,8 +2484,12 @@ def _domain_params():
     ``JPLIB_SEC_FULL=1`` asks every value of every Reference (JPLIB-SEC-PLAN.md J6).
     """
     assert DOMAIN_CORE <= {case[0] for case in DOMAINS if case[3] == "accepted"}
+    nonfinite = {case[0] for case in NONFINITE_DOMAINS}
+    assert NONFINITE_CORE <= nonfinite
 
     def core(case):
+        if case[0] in nonfinite:
+            return case[0] in NONFINITE_CORE
         if case[3] == "accepted":
             return case[0] in DOMAIN_CORE
         return any(case[0].endswith(value) for value in DOMAIN_REFUSED_CORE)
@@ -2482,8 +2516,11 @@ def _domain_message(refs, point_id):
     for ref, value in refs.items():
         if ref in ("s_dis", "s_acc") and value == value and 0.0 <= value <= 1.0:
             continue
-        if ref == "limb_split_tol":
+        if ref == "limb_split_tol" and math.isfinite(value):
             continue
+        if ref in ("issue_age_min", "issue_age_max", "omega_age_max", "limb_split_tol",
+                   "roll_fwd_tol", "cash_tol"):
+            return f"point_id {point_id}: {ref} must be a finite number, not {float(value)}"
         if ref in EVERY_POINT and not math.isfinite(value):
             return (f"point_id {point_id}: {ref} must be a finite number, not "
                     f"{float(value)}")
@@ -2550,6 +2587,71 @@ def test_a_reference_outside_its_domain_is_refused(tmp_path, case, refs, reads, 
         sec.close()
         if s is not None:
             s.close()
+
+
+# The References every point reads that no point refuses not finite, as (case, the
+# Reference, the value, the committed points whose numbers it leaves as they are): the
+# three expenses and the two commission rates reach the cash flow statement in every
+# month of cover, the acquisition expense and the initial commission times a count issued
+# of 0 on a point in force, so that its residual is NaN, NaN itself or inf - inf, and
+# check_net_cf fails on every committed point; the inflation reaches no month before the
+# valuation date's first anniversary, NaN or an infinity to the power 0 being 1, so the
+# two points whose frames end before it, 14 and 16, change no number, and every other
+# fails check_net_cf (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+# pool*; the W1 probe in M10's record).  The default run asks each Reference at NaN, and
+# the full grid at both infinities too (J6).
+HELD_NONFINITE = [
+    (f"{ref} at {name}", ref, value, (14, 16) if ref == "inflation_rate" else ())
+    for ref in ("expense_acq", "expense_maint", "expense_claim", "inflation_rate",
+                "comm_init_rate", "comm_renewal_rate")
+    for name, value in (("NaN", math.nan), ("infinity", math.inf),
+                        ("minus infinity", -math.inf))]
+
+
+def _same_report(a, b):
+    """Whether two reports hold the same numbers, NaN for NaN, under the same labels."""
+    return (list(a.columns) == list(b.columns) and a.index.equals(b.index)
+            and np.array_equal(a.to_numpy(dtype=float), b.to_numpy(dtype=float),
+                               equal_nan=True))
+
+
+@pytest.mark.parametrize(
+    "case, ref, value, unchanged",
+    [pytest.param(*case, id=case[0], marks=() if case[0].endswith(" NaN") else FULL_ONLY)
+     for case in HELD_NONFINITE])
+def test_a_value_no_point_refuses_fails_a_check_or_changes_no_number(
+        sec_model, case, ref, value, unchanged):
+    """Each value of a Reference every point reads that no point refuses fails a check, or
+    changes no number, on every committed point (JPLIB-SEC-PLAN.md §4, *Decided at the
+    reviews of M10, M4 and Term's pool*).
+
+    A Reference every point reads is held alike on every point: where any point refuses a
+    value every point refuses it, and a value no point refuses must show where it reaches a
+    number.  One model is read for each value of :data:`HELD_NONFINITE`, the Reference set
+    before it computes anything; on each committed point ``check_net_cf`` is the bool
+    False, or else every check is True and every report, ``result_cf``, ``result_pols``
+    and ``result_days``, is the shipped model's, NaN for NaN: on the points
+    :data:`HELD_NONFINITE` names and no other.  So a value read silently as a number on a
+    point, a check made vacuous, or a refusal of it on some points alone fails here.  The
+    default run asks each Reference at NaN, and the full grid at both infinities too.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("held"))
+    left = []
+    try:
+        setattr(model.Projection, ref, value)
+        for key, label in zip(point_keys(model), _committed().index):
+            p = projection(model, key)
+            if p.check_net_cf() is False:
+                continue
+            assert all(p.cells[check]() is True for check, _ in CHECKS), (case, label)
+            q = projection(sec_model, key)
+            for report in REPORTS:
+                assert _same_report(q.cells[report](), p.cells[report]()), (case, label,
+                                                                            report)
+            left.append(label)
+    finally:
+        model.close()
+    assert left == list(unchanged), (case, left)
 
 
 # Each of :data:`EVERY_POINT` not finite on a point without its rider, as (case, the
@@ -3129,13 +3231,22 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(
         model.close()
 
 
+# los_prob_tol not a finite number, as (case, value): at infinity no band could fail the
+# sum's rule, and at NaN or minus infinity every band would, so each is refused by name
+# before the sums are compared (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4
+# and Term's pool*).
+LOS_PROB_TOLS = [("NaN", math.nan), ("infinity", math.inf), ("minus infinity", -math.inf)]
+
+
 def test_a_band_s_probabilities_are_held_to_1_within_the_tolerance(tmp_path):
     """A band's probabilities summing to 1 within ``Data.los_prob_tol`` are read (T5).
 
     The tolerance is pinned from both sides: a band off 1 by twice the tolerance is refused
     in :data:`UNREADABLE`, and one off by half of it is read here, its projection the
     shipped table's but for that band's expected stays, each the probabilities weighted as
-    written.
+    written.  And the tolerance is a finite number (:data:`LOS_PROB_TOLS`): each value
+    not finite is refused by name, which every point reads alike; the compiled refusal
+    test asks the same of the compiled ``Data``.
     """
     edit = {LOS: _written("prob", 0.050 + 5e-13, _los(35, 160))}
     model = _read_edited(tmp_path, lambda t: t, edits=edit)
@@ -3143,6 +3254,12 @@ def test_a_band_s_probabilities_are_held_to_1_within_the_tolerance(tmp_path):
         assert model.Data.los_prob_tol == 1e-12
         assert model.Data.los_age_first() == 0
         assert _point(model, 1).check_day_limits()
+        for _, value in LOS_PROB_TOLS:
+            model.Data.los_prob_tol = value
+            _refused(model.Data.los_age_first,
+                     f"los_prob_tol must be a finite number, not {value!r}")
+        model.Data.los_prob_tol = 1e-12
+        assert model.Data.los_age_first() == 0
     finally:
         model.close()
 
@@ -7455,7 +7572,10 @@ for files, refs, calls, data in cases:
     for ref, path in files.items():
         setattr(model.Data, ref, path)
     for ref, value in refs.items():
-        setattr(model.Projection, ref, value)
+        if ref.startswith("Data."):
+            setattr(model.Data, ref[len("Data."):], value)
+        else:
+            setattr(model.Projection, ref, value)
     values = [did(lambda: getattr(model.Projection[idx], cell)(*args))
               for idx, cell, args in calls]
     read = [did(lambda: getattr(model.Data, name)()) for name in data]
@@ -7488,6 +7608,15 @@ def _named(outcome, files):
 # compiled model does with each such value (UNHELD), and compares every other case.
 INT_REFERENCES = ("issue_age_min", "issue_age_max", "omega_age_max", "limit_agg_short",
                   "limit_agg_long")
+
+
+def _set_reference(model, ref, value):
+    """Set ``ref`` on ``model``'s ``Projection``, or, named ``"Data.<name>"``, on its
+    ``Data``, as the compiled refusals' child sets it."""
+    if ref.startswith("Data."):
+        setattr(model.Data, ref[len("Data."):], value)
+    else:
+        setattr(model.Projection, ref, value)
 
 
 def _held_compiled(refs):
@@ -7570,7 +7699,7 @@ def _refusal_cases():
         if message is not None:
             cases.append((case, extract(), None, refs, [(at(point), "result_cf", ())], ()))
     for case, refs, reads, outcome in DOMAINS:
-        if outcome != "refused":
+        if outcome != "refused" or not _held_compiled(refs):
             continue
         points = _domain_points(committed, refs, reads)
         cases.append((case, extract(), None, refs,
@@ -7613,6 +7742,10 @@ def _refusal_cases():
     for case, refs, s_point, cell, args in OVERFLOWS:
         cases.append((case, extract(), None, refs,
                       [(at(s_point), cell, args), (at(s_point), "result_cf", ())], ()))
+    for case, value in LOS_PROB_TOLS:
+        cases.append((f"los_prob_tol at {case}", extract(), None,
+                      {"Data.los_prob_tol": value}, [(0, "result_cf", ())],
+                      ("los_age_first",)))
     return cases
 
 
@@ -7623,6 +7756,13 @@ UNHELD = [("limit_agg_long", 1094.5, ("ok", 1094)),
           ("limit_agg_short", math.nan, ("raised",
                                          "ValueError: cannot convert float NaN to integer")),
           ("limit_agg_long", math.inf, ("raised", "OverflowError: cannot convert float "
+                                                  "infinity to integer")),
+          # The bounds not finite of NONFINITE_DOMAINS, which modelx refuses by name.
+          ("issue_age_min", math.nan, ("raised",
+                                       "ValueError: cannot convert float NaN to integer")),
+          ("issue_age_max", math.inf, ("raised", "OverflowError: cannot convert float "
+                                                 "infinity to integer")),
+          ("omega_age_max", -math.inf, ("raised", "OverflowError: cannot convert float "
                                                   "infinity to integer"))]
 
 UNHELD_CHILD = '''\
@@ -7653,7 +7793,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     modelx cell refuses; every case of :data:`NOT_ISSUED` the compiled model can hold, by
     ``result_cf`` and ``proj_len``, each bound written as a float among them; every ledger
     past its cap of :data:`LEDGER_CAPS`; every Reference of :data:`DOMAINS` outside its
-    domain, by the frame on every point that reads it; the loading one float past its
+    domain that the compiled model can hold, by the frame on every point that reads it,
+    the three tolerances not finite on every point among them, the bounds not finite held
+    by :data:`UNHELD` instead; ``Data``'s ``los_prob_tol`` not finite
+    (:data:`LOS_PROB_TOLS`), by a projection and by the ``Data`` cell that reads it, the
+    ``Data`` Reference set as a ``Projection`` one is; the loading one float past its
     bound on every point and at 50 on the row whose 疾病 room binds; a point past its cover;
     a read below each table, by the one cell that reads it; a label the vectors cannot hold,
     by ``Data.point_id`` (:data:`NOT_HELD`); the timings of :data:`CODES_IN_CACHE`, inside
@@ -7694,7 +7838,7 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
         model = mx.read_model(folder, name=_name("refused"))
         try:
             for ref, value in refs.items():
-                setattr(model.Projection, ref, value)
+                _set_reference(model, ref, value)
             want = [_did(lambda: model.Projection[idx].cells[cell](*args))
                     for idx, cell, args in calls]
             want_data = [_did(model.Data.cells[name]) for name in data]
