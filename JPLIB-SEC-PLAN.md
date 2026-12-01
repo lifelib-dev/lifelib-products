@@ -1,11 +1,13 @@
 # Plan — `*_JP_SEC`: jplib models that run in force, then compile
 
-**Status:** In progress: M0 done 2026-11-30 (§3, *Record — M0* and *Record — M0 item 0*);
-M1 and M2, Term's E and C steps, done 2026-11-30 (§6.1, *Record — M1* and *Record — M2*);
-M15, M9 and M3, the E steps of IncomeTerm, Medical and WholeLife, and M16, IncomeTerm's C
-step, done 2026-12-01 (§6.2, *Record — M15* and *Record — M16*; §6.6, *Record — M9*; §6.3,
-*Record — M3*); the rest of M3 to M18, the three streams, under way, the income stream's
-Term step next (§7).
+**Status:** Paused 2026-12-01 at the owner's instruction (§7, *Paused*). Done: M0, 2026-11-30
+(§3, *Record — M0* and *Record — M0 item 0*); M1 and M2, Term's E and C steps, 2026-11-30
+(§6.1, *Record — M1* and *Record — M2*); M15, M9 and M3, the E steps of IncomeTerm, Medical
+and WholeLife, and M16, IncomeTerm's C step, 2026-12-01 (§6.2, *Record — M15* and *Record —
+M16*; §6.6, *Record — M9*; §6.3, *Record — M3*). Landed and reviewed, their reworks open:
+M10, Medical's C step, its rework landed but C6 and the W1 probe (§6.6, *Record — M10*); M4,
+WholeLife's C step (§6.3, *Record — M4*); Term's pool step (§6.1, *Record — Term's pool*).
+Not started: M5 to M8, M11 to M14, M17 to M19.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -1262,6 +1264,55 @@ Phase 2 template; and every item §0 lists. In short:
     line reports; a run that starts above is set aside and run again.
   - *The stack is measured where each head's chain runs deepest,* at the end of cover as
     well as of the frame where a chain changes past cover, each bisected.
+- **Decided at the reviews of M10, M4 and Term's pool** (2026-12-01; *Record — M10*, *Record —
+  M4* and *Record — Term's pool*, their reworks open at the pause), for those reworks and
+  every later step:
+  - *A Reference every point reads is held alike on every point.* Where any point refuses a
+    value, every point refuses it. A non-finite value no point refuses either changes no
+    number on a committed point or fails a check there, and one test over every committed
+    point holds it. It is refused instead, by name on every point, wherever a cap, floor or
+    switch would read it as another value (an infinity a cap absorbs, NaN read as no cap or
+    a switch read as on), wherever it would make a check vacuous (a tolerance at +inf), and
+    wherever its refusal could not be formed (a bound's `int()` of an infinity). NaN sent
+    through a Reference stays the route of the cap and NaN-input tests, as uslib's cap tests
+    send theirs through `mort_ae_factor`. This restates the first item of *Settled by
+    WholeLife's E step*, which Term's pool review found read two ways.
+  - *The deepest chain lies on the longest frame `proj_len()` admits on each shape,* not on
+    the committed points' longest: Medical's on a 定期 point renewing yearly to 119, 312 KiB;
+    WholeLife's on a 終身払 row whose earliest cohort lives to the end, 280 KiB. The stack and
+    cold-depth tests run it.
+  - *A refusal naming its point is held in modelx on an extract whose labels are not
+    positions.* The compiled refusal test compares two engines running one source, and the
+    committed tables' labels are their positions plus one, so neither sees `idx + 1` for
+    `point_id()`. T5's malformed-table fixture is relabelled so, and `Data`'s refusals are
+    held by default.
+  - *A table `Data` accepts out of order is read out of order by a test* wherever a scan's
+    result depends on its rows' order.
+  - *A compensated sum's order can show on terms of 0 or more* (1, 2⁻⁵³, 2⁻¹⁰⁶, 2⁻¹⁰⁶). Where
+    an accepted input makes a sum's or a total's order show, a test holds one such row
+    against S's order; and each compensated sum is held on a row where a plain sum parts,
+    asserted sum by sum.
+  - *`C4_CHUNK` counts both processes,* the pytest process and its child each holding a chunk
+    at once.
+  - *A refusal ending in a bound's number is asserted whole,* each bound with a whole-float
+    case: a substring passes the float printed as set.
+  - *M22's finite-base half is held* by a NaN and an infinite expense inflation in the
+    NaN-input test and +inf in the overflow test.
+  - *An input that lengthens cover is bounded by a Reference at the E step,* a table's
+    terminal age among them, as Medical's E step bounded its table: *Settled by Medical's E
+    step*'s "a Reference that lengthens cover" extends to any input that does. WholeLife sets
+    `omega_age_max` at its C step, narrowing E's domain (*Record — M4*); FXWholeLife, Cancer,
+    LTC and Annuity set theirs at their E steps.
+  - *Two columns describing the same lives,* counted and per policy issued, are held to one
+    count issued per point: Term's pool, IncomeTerm's pipeline.
+  - *A tolerance scaled by a count counts every count its residual's terms carry:* Term's
+    four checks scale by `max(policy_count() + pols_lapse_pool(t_entry()), 1)` since its pool
+    step, where *Settled by Term's E step* writes `max(policy_count(), 1)`; IncomeTerm's take
+    its streams.
+  - *The page's block snippet runs over positions at EC,*
+    `range(len(model.Data.model_point_table()))`, since `Projection` is keyed by `idx`.
+  - *One C6 bench runs at a time on the machine,* across the streams: benches run together
+    push each other's engine starts past 2.
 
 ---
 
@@ -2405,6 +2456,385 @@ Term found that the plan does not say.
   - `doccheck.py`: 553 pages, 0 warnings, in 4 min 53 s, peak 1.49 GB; the scaffolding's
     dry run: 0 files; `md_lint.py` over jplib: 0;
   - the names search: not run, since no CSV changed (`be72ac1..23e8e46`).
+
+#### Record — Term's pool, 2026-12-01, paused with its rework open
+
+Built on `jp-sec/income` after M16, as §7's Term step asks, at stage EC in both engines:
+the change (`94372a4`), the fingerprint refrozen alone (`e67d0d6`), the docs with C6
+(`64614e9`), and, in a commit of its own as the orchestrator asked, IncomeTerm's page's
+block snippet keyed by position with IncomeTerm's test of refusals on an extract
+(`f6d4a8f`). The branch was rebased onto `bb8ba48`, Medical's C step, without a conflict,
+and the gate ran on the rebased tree. Medical's C review then reached the change and
+IncomeTerm's commit: each was remade with its extract test, the fingerprint's commit
+replayed between them unchanged, and the gate's parts the tests reach ran again. One agent
+built it, injecting 21 faults, all 21 caught, none on a build (*Faults*).
+Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the four commits below.
+
+| Step | Commits |
+|---|---|
+| The pool in counts and per policy issued, the NaN tests and the audit's fixes | `3dfc20f` (built as `94372a4`) |
+| The fingerprint, refrozen | `0643e34` (built as `e67d0d6`) |
+| IncomeTerm's block snippet, and its refusals held on an extract | `e92c705` (built as `f6d4a8f`) |
+| The docs, with C6 | `13f323e` (built as `64614e9`) |
+
+**What exists now.**
+- *The 復活 pool in two columns, neither a ratio to the count* (§4, *Settled by Term's E
+  step*). `lapse_pool_sec.csv` holds, for each point in force and each of its last
+  `min(W, duration_mth)` lags, `lapse_pool_init`, the lives counted as `policy_count`
+  counts the policies, and `lapse_pool_frac_init`, the same lives per policy issued, a
+  share of the issued cohort as `cohort_frac_init` is. The generator, `_term_pool` in
+  Term's product spec, writes S's `pols_lapse(d − k)(1 − ρ_m)^(k − 1)` as it stands and
+  over S's `pols_if_init()`; it wrote the lives over S's count in force, and 0 where S
+  counted none.
+  - `Data.lapse_pool()` takes seven rules, the fourth column among the required:
+    counted lives refused unless a number, zero or more; lives per policy issued refused
+    unless a number from 0 to 1, where `cohort_frac_init` is bounded. Two float64 arrays
+    `[point, lag]`, `lapse_pool_init()` and `lapse_pool_frac_init()`, padded with NaN at
+    lag 0 and past each point's last, beside the count of lags, the last lag and the
+    widest. `Data` has 44 cells: 37 vectors, arrays, extents and counts in its docstring's
+    table, and the seven readers.
+  - `Projection` has 102 cells, `lapse_pool_frac_init(lag)` the new one, an accessor of
+    `lapse_pool_init(lag)`'s form: it asks `proj_len()` first, then refuses a lag below 1
+    or past the point's last, naming the point and the lag. `pols_lapse_pool` and
+    `pols_lapse_expire` read `lapse_pool_init(k)` with no factor, where they multiplied it
+    by `pols_if_init()`; `cohort_pool_frac` reads `lapse_pool_frac_init(k)` with no
+    factor, where it multiplied `lapse_pool_init(k)` by `cohort_frac_init()`. 95 cells
+    compile to `bint`, `long long` or `double`, the new one a C array of 720 doubles by
+    `lag`; a compiled `Projection` ItemSpace is 633,960 bytes, 8,640 more, its cache and
+    flags.
+  - The four count checks scale their tolerances by `max(policy_count() +
+    pols_lapse_pool(t_entry()), 1)`, the lives on the books at the first month, the
+    policies and the pool's, where they scaled by `max(policy_count(), 1)`: a point
+    counting no policy can carry a pool, and its residuals round on the pool's lives.
+- *Tests.* The module gains 49 test ids, 497 to 546, and loses none: eight tests, 18 ids,
+  one of them compiled, and 31 cases of existing tables, 7 in-force rows, 7 pool rows, 6
+  module rates, 5 windows, 5 assumption tables and 1 living-needs point. By default 336
+  pass and 200 skip, the compile tests deselected; on the full grid 536 pass; the
+  `term_life` shard runs 13.
+  - The pool: a reinstatement point counting no policy in force, S's point 8 restated at
+    months 1 and 2 on a lapse table whose first year is 1, takes its lapses back and
+    continues S in every cell (`_compare`), the cohort's share S's count per policy issued
+    in every month; the count checks close on that row with its pool's lives a million
+    times, and only the pool's lives in the tolerance close them; C4 compiles the two rows;
+    T4 scales the counted column with the count and leaves the other alone, read back as
+    the file writes it; the instant test holds both columns against S, the edges test reads
+    the per-issued column at 1 and a lag holding no lives in either column, the padding test
+    holds both arrays and both readers at both ends, and the compiled refusal test both
+    readers at lags 0 and past the last on a point holding the pool, on one holding fewer
+    lags and on one holding none, and on a short pool.
+  - Term's NaN-residual tests in §4's form: each of the five checks is the bool False with
+    its residual's formula replaced by one NaN at the first month of its range, then at the
+    last, `proj_len() − 1`, and 0 at every other, on every committed point, where the
+    shipped model's is True; and two inputs the frame accepts fail the checks they reach, a
+    NaN mortality factor four, a NaN expense inflation the cash flow statement's alone, the
+    premium level's True. No residual takes a `max` or `min`; the tolerance's `max` is
+    written value first.
+  - The audit's tests (*Departures and precisions*): each range, cap and Reference domain
+    at its edge and one float past it, with infinity beside NaN; three refusals written as
+    ints.
+  - From Medical's C review, every refusal naming a point held in modelx on an extract
+    whose labels are no row's position plus one, in two parts: the frame's and the
+    readers', 291 refusals each naming the row projected, by default, 5 s; `Data`'s, 69
+    naming no position plus one, on the full grid, 22 s.
+- *Docs.* `model-sec.md`: the interface's pool table in two columns and why neither
+  divides; `Data`'s pool rules; the departures' rows for the pool's cells and the checks'
+  tolerance; the compiled section's arrays, accessors, counts (37 vectors, 95 of 102
+  cells), the `lag` cache's two cells, the struct's size and the refusals; each domain
+  chosen said so; the tests; *Speed* rerun. The scaffolding's `Data.rst` and
+  `Projection.rst` gain the new cells. `spec_sec.py`'s comment names both cells of `lag`.
+- *IncomeTerm's page* loops over the positions of the rows in its block snippet,
+  `range(len(model.Data.model_point_table()))`, where it looped over the `point_id`s,
+  from 1, which at EC read each row one off and failed past the last (M10's builder found
+  it). Every other code line of the page keys by position, as do Term's page's; Term's
+  snippet already looped over positions, and Medical's and WholeLife's pages loop over
+  positions since their C steps. The commit also holds IncomeTerm's refusals naming
+  a point in modelx on its extract, labels 121 down to 101, in the same two parts: 430
+  refusals of the frame and the readers by default, 3 s, and 70 of `Data`'s on the full
+  grid, 20 s.
+
+**Departures and precisions.**
+- *Numbers moved by an ulp, the pool's alone.* Swept before and after, every cell at
+  every argument on the committed points and the full splice grid, 4,348,005 values
+  compared bit for bit: `lapse_pool_init` in all its 6,343, now the lives counted where it
+  held them per policy in force; `pols_lapse_pool` and `cohort_pool_frac` in 719,
+  `pols_lapse_expire` in 1,188 and `pols_reinstate` in 152, by one or two ulps, the lives
+  being read with no factor where the generator divided them by S's count and the model
+  multiplied them by it; the pool's and the roll-forward's residuals, roundings about
+  zero; and `result_pols` on 144 rows. No count, cash flow or `result_cf` value moved: the
+  reinstatements' ulps are absorbed where they join the count. The new cell's 6,343 values
+  are the only keys added.
+- *The fingerprint moved, and is refrozen alone* (`e67d0d6`): `result_pols`'s
+  `pols_lapse_pool` on two committed rows, by one ulp, point 15's largest value and its
+  values at months 0 and 9, point 16's sum and its value at month 14, each a pool with the
+  module off. The old block reproduced to 1e-12 too.
+- *The per-issued column is bounded at 1 exactly where `cohort_frac_init` is:* `Data`
+  refuses it outside 0 to 1, naming the line, the float past 1 and the float below 0 T5
+  cases, infinity, text and a blank refused, and 1 read by the edges test.
+- *The `lag` cache stays 720, derived from the longest cover at any window,* not from the
+  window's months plus one, which M16's carried shape wrote for IncomeTerm, whose window is
+  a bound of the contract: Term's `reinstate_window` is a Reference no bound caps, so a
+  point's lags are bounded by its months in force, below the 720 months of the longest
+  cover. The derivation test holds 720 and both cells' parameter.
+- *The compiled float-keys test keeps the pool's lives as their text:* rewritten through
+  pandas' default parser, two of the new values came back an ulp away, as T4's did, and
+  `Data`'s arrays parted from the committed ones. The shard found it, the default run
+  being blind to it; both tests now write the lives back as the committed file writes
+  them.
+- *Every refusal naming a point is held on an extract* (Medical's C review). The compiled
+  refusal tests of both models ran their cases on an extract labelled otherwise than by
+  position, but compared the compiled model with modelx alone, both running the same
+  source, and the T5 tests read the committed tables, whose labels are their positions
+  plus one; so a refusal naming its point by `idx + 1` passed every test of both. Each
+  model's cases now also run in modelx, grouped so that cases differing only in their
+  References share one model read: each refusal of a call that names the point it
+  projects names that row's label, and every refusal naming points names no position plus
+  one. `Data`'s, which name the rows at fault from the file's own labels, take four
+  fifths of the time and run on the full grid. No refusal of either model named a
+  position. The stack and cold-depth tests of Term already run the longest frame
+  `proj_len()` admits on each shape: the rows of `_longest_rows()`, each shape from 20 to
+  80, issued now and 120 months on, 720 and 840 months, no committed point's.
+- *The NaN tests hold at both stages:* all 7 cases pass on a scratch copy of jplib at
+  Term's E step (`e5d044c`), its module given the block, as here.
+- *The audit, rule by rule.*
+  - Settled by Medical's E step:
+    - *Every check held to fail a NaN residual:* gap fixed, the NaN tests above.
+    - *A ledger that would outrun its cap refused at its inputs:* holds; Term has no
+      ledger a cap bounds, its decrements being rates `Data` and `proj_len()` hold to 0 to
+      1, and its caps binding on the product, as the caps' test shows.
+    - *A menu a binding variant must leave held by References:* holds; the one bound a
+      variant moves, `term_y_max`, is a Reference refused in `proj_len()`, and T2's
+      20-year variant reads on its own model; no variant leaves the 歳満了 menu.
+    - *C2 freezes a path only where the shipped References bind it:* holds; Term's spec
+      has no `derived_refs` row.
+    - *Each threshold at equality and one float past it, infinity beside NaN:* gaps
+      fixed. `Data`'s ranges one float past with `math.nextafter`, the count, the waived
+      and cohort's shares, the pool's two columns and the tables' mortality and lapse
+      rates, with infinity; at equality, a count and a cohort's share of 0, a waived share
+      of 1, the per-issued column at 1, a lag of no lives, and the tables' rates at 0 and 1
+      (a new test); each cap at its bound and one float either side (a new test); the
+      module rates one float past either end, NaN and infinity, infinity new for the four
+      rates; the window at 0, one float below it, one float past 3 years, NaN and infinity.
+      pandas read every such float back; no case needed the first float it could.
+    - *Every frame bounded by the bound its caches are sized from:* holds; the ceiling,
+      the term's bounds, the menu and the horizon bound the frame, and the pool's lags the
+      months in force.
+    - *Rates read in cover alone, by the reports and the checks:* holds; the outside-cover
+      test runs the reports and checks, and `result_pols`'s rates are 0 outside cover.
+    - *The every-state test on each set of inputs whose states differ:* holds; it asserts
+      which states each set moves, the pool's two columns among them.
+  - Settled by WholeLife's E step:
+    - *A Reference every point reads held on every point:* gap left. The References every
+      point reads, `mort_be_factor`, `sel_lapse_lambda`, `sel_lapse_ref`, the expenses,
+      `inflation_rate`, the commission rates and the tolerances, are not refused when not
+      finite. The NaN-bound and NaN-input tests set three of them, `mort_be_factor`,
+      `sel_lapse_ref` and `inflation_rate`, to NaN as inputs the frame accepts, to show a
+      NaN reaching a cap or a check stays NaN; refusing them changes what those tests
+      hold, a decision for the orchestrator (*Carried*).
+    - *A balance carried in held to the test its being in force records:* holds as far as
+      Term carries state: the shares and the per-issued pool to 0 to 1, the pool's lags to
+      `min(W, d)`, the premium of the term under way to a whole number of yen above 0
+      where it is read.
+    - *A floor no accepted input reaches:* holds; Term's floors and caps are reached by
+      accepted inputs, the loading's at a `sel_lapse_ref` below the share, the tolerance's
+      at a count below 1, the caps by the caps' test.
+    - *Each refusal's message asserted whole:* holds; every `_refused` call passes the
+      whole message, `invalid timing` being S's whole message.
+    - *A tolerance scaled by a count tested where the counts part:* gap fixed, the pool
+      carried at a count of 0.
+    - *The annual chassis's every-state months:* does not apply; Term is monthly.
+    - *Models scoped to classes:* gap left, a restructuring the module's peak does not
+      need, 2.12 GB by default (*Carried*).
+  - Settled by IncomeTerm's C step:
+    - *The sample can hide a spec's size:* holds; the derivation test asserts the spec's
+      whole dict, the inner widths among them, and catches the `lag` fault at 719, where
+      the sample reaches 36, without a build.
+    - *Each Reference a refusal prints has a refused int case:* gaps fixed,
+      `decline_base` and `decline_max` at the int 2 and `ln_cap` at 29,000,000, in T5
+      and in the compiled refusal test; the four module rates, the window and the bounds
+      had theirs.
+    - *A domain chosen is said to be chosen:* gaps fixed in `proj_len()`'s docstring, the
+      cells' and the page: the module rates below 0, the decline's and `ln_take_up`'s
+      both ends, a share's range, and the window's whole years, the contract's [S1],
+      where 2.5 years of whole months would project.
+    - *C6 with each engine's run starting below a load of 2:* holds, rerun so
+      (*Measured*).
+    - *The stack where each chain runs deepest:* holds; Term's frame ends with its cover,
+      so each head's deepest call is at the frame's end, rebisected on this step's build
+      (*Measured*): no head moved.
+
+**Measured.** On the shared 4-CPU Linux machine, Python 3.13.18, gcc 13.3.0, modelx 0.33.0,
+modelx-cython 0.1.0, beside other agents' runs, the 1-minute load 1.5 to 4 through the gate:
+- A build takes 82 s with gcc, its peak 650 MB (load 2.3 at its start).
+- *C6*, rerun as §4 settles since IncomeTerm's C step: `python tools/bench_sec_cy.py
+  jplib/term_life` on one build of this step's model, run until three of its runs had every
+  engine's run start at a 1-minute load below 2, as the tool's own line reports it: 1.09 to
+  1.71, 1.15 to 1.73 and 1.02 to 1.76. Eight others, whose engines started at 2.06 to 3.31
+  beside other agents' builds and benches, were set aside, and a ninth was stopped while
+  another agent's bench ran; after it, each run waited for no other bench to be running.
+  Each figure the median of the three, the range beside it:
+
+  | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak |
+  |---|---|---|---|---|
+  | compiled | 6,012 | 0.819 ms (0.758–0.831) | 1.42 ms (1.30–1.50) | 97 MB |
+  | export | 612 | 11.3 ms (11.0–11.4) | 12.0 ms (11.6–12.6) | 97 MB |
+  | modelx | 126 | 274 ms (264–279) | 273 ms (266–284) | 149–150 MB |
+
+  - On `net_cf` the compiled model runs 13.9 times its export (13.2 to 14.9) and 341 times
+    modelx (330 to 348); on `result_cf` 8.4 (8.2 to 9.2) and 189 (187 to 210). M2's
+    figures before the step were 0.956 and 1.56 ms compiled, 12.2 and 8.1 times its
+    export; the step trades a product by the count for an array read in three cells, and
+    the difference is no more than the shared machine moves a run.
+  - The compiled peak grows by less than 0.1 MB over 6,012 points; modelx's by 52.5 to
+    52.7 MB over 126. `Data` takes 0.10 to 0.11 s, the frames 0.07 to 0.09 s; every run
+    sums `net_cf` to 2,194,547.498 a copy, as before the step.
+  - The tool warned that the model's files were newer than the build: the rebase had
+    rewritten them unchanged. The model exported afresh is the build's export, file for
+    file.
+- *Stack.* Each head cold on a row of its own at the longest cover of each shape, issued
+  now and 120 months on, every switch that ships off on, by bisection in steps of 8 KiB on
+  this step's build: `net_cf` and the count's head ran on 192 KiB and not on 184, the
+  cohort's share on 160 and not 152, the waived share on 144 and not 136, every head in one
+  child on 192: M2's figures, which the page keeps. The test's bracket: 192 KiB ran and
+  160 not, and the 1 MiB thread and the main thread ran.
+- *Times and peaks*, each `wait4`'s peak of the largest process, on the rebased tree, the
+  modules on the final one:
+  - the module without the compile tests, by default, 336 passed and 200 skipped, in 4 min
+    23 s (263 s; 269 s wall, 265 s CPU), its peak 2.16 GB, the load 2.70 at its start and
+    3.20 at its end: within J6's five minutes, an upper bound beside other work; before the
+    extract test, 335 and 199 in 4 min 24 s at a load of 1.51 to 3.33;
+  - on the full grid, `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, 536 passed, in 7 min
+    54 s (474 s; 474 s CPU), its peak 2.34 GB, the load 2.5 to 3.2;
+  - IncomeTerm's module, its extract test added: by default 357 passed and 242 skipped in
+    3 min 28 s (208 s), its peak 2.42 GB, and on the full grid 599 passed in 6 min 17 s
+    (378 s), its peak 2.35 GB, the load 2.5 to 3.2;
+  - the `term_life` shard, 13 tests, by default 5 min 6 s (307 s), its peak 3.36 GB, and
+    under `JPLIB_SEC_FULL=1` 6 min 55 s (415 s), its peak 3.59 GB, the load about 3, on
+    the tree before the extract tests, which add no compile test;
+  - the `toolchain` shard, 1 test, 43 s on either grid, its peak 368 MB;
+  - the conventions suites with the harness's and the support's tests, 591 passed and 13
+    skipped, in 7 min 27 s, its peak 2.93 GB;
+  - `doccheck.py`, 565 pages and 0 warnings or errors, in 4 min 7 s, its peak 1.49 GB.
+- *Python 3.11* (a venv here, 3.11.18): Term's three guarded tests, the guard's passing
+  and the other two skipping at the guard, naming 3.11.
+
+**Gate.** Every item of the orchestrator's, on the rebased tree, `bb8ba48` and the three
+commits before C6's as they stood before Medical's C review reached them; then, on the
+final commits, the parts the extract tests reach: both modules by default and on the full
+grid, and the conventions' tests that parse the SEC modules:
+- the module by default and on the full grid, and both grids of the `term_life` and
+  `toolchain` shards under `JPLIB_REQUIRE_CYTHON=1`, as *Measured*, all passing;
+- the conventions suites, `test_compiled_conventions_jp.py` and
+  `test_model_conventions_jp.py` with `test_sec_support_jp.py` and
+  `test_check_sec_harness_jp.py`, and Term's three tests on Python 3.11, as *Measured*;
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC` and `Medical_JP_SEC`: each "the generated files
+  are current" and "reproduces its fingerprint";
+- `check_sec_harness.py`: jplib's harness agrees with uslib's outside the product specs,
+  149 statements compared, 77 and 39 set aside; uklib's too;
+- `doccheck.py` 0, and again on the docs' commit with C6, 565 pages, in 3 min 47 s;
+  `gen_scaffolding.py lifelib/libraries/jplib --dry-run` 0 files after the two pages it
+  regenerated; `md_lint.py` over jplib 0;
+- the names search on `lapse_pool_sec.csv`, the one CSV changed, case-insensitive, for 55
+  terms, every publisher, short name, product and document code `term_life/sources.md`
+  cites, Japanese and romanized: no hit; `model_point_table_sec.csv`, regenerated
+  unchanged, none either;
+- the rebase onto `bb8ba48` met no conflict: this step adds nothing to the workflow, the
+  registry or the conventions, and its harness lines are Term's product spec's; the
+  `cython_jp` matrix stays the base's, `[toolchain, term_life, income_guarantee,
+  medical]`. The base has since moved to `905cfa2`, WholeLife's C step, after the gate;
+  `git merge-tree` merges the four commits onto it without a conflict, and they were not
+  rebased again.
+
+**Faults.** Each fault was injected into a scratch copy of the tree, one at a time, by a
+script of the builder's, and each run held to the test meant to catch it; 21 were injected
+and 21 caught.
+- *The pool written per policy in force again,* the generator dividing by S's count, 0 at
+  a count of 0, the CSV regenerated, and the three cells multiplying back by the count and
+  by `cohort_frac_init()`: the count-0 test, its row's pool 0 in both columns, and the
+  pool-at-0 check test, its pool 0.
+- *The cohort's share reading the counted column,* and *the count's pool reading the
+  per-issued one:* T4, each.
+- *The per-issued bound dropped:* T5's case of the float past 1. *Made strict, 1
+  refused:* the edges test.
+- *The per-issued reader's check below lag 1 dropped,* and *past the last:* the padding
+  test, each.
+- *The pool's tolerance back to `max(policy_count(), 1)`:* the pool-at-0 check test.
+- *A check's loop a month late,* `check_pols_roll_fwd` from `t = 1`: the NaN test at the
+  first month. *A month short,* `check_net_cf` to `proj_len() − 2`: the NaN test at the
+  last month.
+- *A check written `not any(abs(r) > tol)`,* `check_pols_payer`: the NaN test at either
+  end and the NaN mortality factor.
+- *`decline_max`'s refusal printing the Reference as set:* T5's int 2. *`ln_cap`'s:* the
+  living-needs case written as an int.
+- *The mortality cap compared with an offset,* and *the decline's:* the caps' edge test,
+  one float past each.
+- *The window's rule passing NaN and infinity:* T5's two cases, the pool's message where
+  the window's is due.
+- *A mortality rate of 1 refused:* the tables' edge test.
+- *Term's `point_id()` written as `idx + 1`,* and *the window's refusal naming its point
+  by `idx + 1`:* the extract test, its frame's part; T5's window case passes under both,
+  the gap it closes. *IncomeTerm's `point_id()` as `idx + 1`:* its extract test.
+- *The spec's `lag` one short, 719,* where the sample does not reach, its largest lag 36,
+  so that mx2cy would keep 719: the spec's derivation test, without a build. C4 at the
+  contract's extremes reads lag 719 under the 60-year window, and would meet it on a
+  build; that build was not made.
+
+**Carried into later products.**
+- *A Reference every point reads, held on every point* (WholeLife's E step), for Term:
+  refuse the non-finite References every point reads in `proj_len()`, or record why not.
+  It conflicts with the NaN-bound and NaN-input tests, which set `mort_be_factor`,
+  `sel_lapse_ref` and `inflation_rate`, read by every point, and `decline_beta` to NaN as
+  inputs the frame accepts; decided at the review by §4's
+  restated rule, and open at the pause (*Open at the pause*, item 1).
+- *Models scoped to classes* for Term's module, at M19, if a later gate's peak needs it.
+- *One C6 bench at a time across the streams.* Two agents' benches running at once push
+  each other's engine starts past 2, and both set their runs aside: eight of this step's
+  were. Its last three runs each waited for no other bench to be running, and two of the
+  three were accepted; a stream's C6 may do the same by rule.
+
+*The review, and what is open at the pause.* The review, at `13f323e`, found no number wrong:
+478,118 values on the committed points and 5,824,826 on the full splice grid, compared with
+`905cfa2`'s model bit for bit; the pool's cells alone moved, by rounding, up to 4 ulps (18
+values past 2); no count, cohort share, cash flow or `result_cf` value moved; the refreeze is
+the tool's own output, byte for byte. The lag cache, the NaN tests at E and EC, the shard,
+the full grid, 3.11 and doccheck stand, and C6 matches a bench of its own (0.807 ms). It
+found eight findings, none in the numbers, and injected 18 faults: 12 caught by default, 2
+only on the full grid or a build (L1, P4), 1 equivalent on the shipped data (P5) and 3 missed
+(T1, T2, B1). The owner paused the work before the rework landed anything. Its tree at the
+pause, which held findings 2 to 6 done and 1 and 8 in part, was not kept; on it Term's module
+by default took 4 min 43 s (286 s of CPU), so the rework moves cases to the full grid to keep
+J6. Open, as decided:
+1. *W1* (finding 1; §4's rule). Refuse ±inf of `mort_be_factor`, `sel_lapse_lambda`,
+   `sel_lapse_ref`, `decline_beta` and `comm_new_term_rate`, each with an infinity a cap, a
+   floor or `<= 0.0` absorbs; non-finite `roll_fwd_tol`, `cash_tol` and `ln_cap`;
+   `mort_age_shift` but 0 or 1; the bounds `issue_age_min`, `issue_age_max`,
+   `renew_ceiling_max`, `term_y_min` and `term_y_max` not finite or not whole, by name,
+   before any `int()` in a message; and, not finite, on every point, the module References
+   the points reading them refuse. The rest stay accepted, held by one test over the 18
+   committed points, a failing check or no number changed on each: rows 15 and 17 for
+   inflation within a year, the rows with no renewal in frame for the commission and the
+   decline. The NaN-bound and NaN-input cases that set a value now refused become T5 cases.
+2. *One count issued* (finding 2). A rule naming the line, `lapse_pool_init(k) = N ×
+   lapse_pool_frac_init(k)` with one `N` for every lag and `N = policy_count /
+   cohort_frac_init` where the share is above 0, to a stated tolerance; T5 cases, point 13's
+   per-issued column doubled among them, on which every check passes and the cohort's share
+   is 2.4 % off.
+3. *The tolerances' pool lives* (finding 3). A count-0 row with the waiver and living needs on
+   (variant 10 or 12, its lives times a million), each scaled residual past its unscaled
+   tolerance (T1, T2); or the pool dropped from the two tolerances, saying why.
+4. *`Data`'s labels by default* (finding 4). T5's malformed-table fixture relabelled off its
+   positions, as `EXTRACT_LABELS` is (L1), and the extract test's Data part dropped.
+5. *`issue_age_max`* (finding 5). `{"issue_age_max": 64.0}` in `NOT_ISSUED` (B1).
+6. *S's count issued* (finding 6). A T6-like case generating from S with `pols_if_init` 2.0 on
+   one point (P5).
+7. *The tolerance's scale* (finding 7). A *Departures* line for `max(policy_count() +
+   pols_lapse_pool(t_entry()), 1)`, which §4 notes.
+8. *The record* (finding 8). The pool's moves up to 4 ulps; the derivation test made to hold
+   the cells' parameters (P4 by default); `_states_apart` made to compare the pool's two
+   columns; the window line, the wholeness edge; C6's 14.8.
+9. *IncomeTerm*, in a commit of its own: M22's finite-base half held (a NaN and an infinite
+   expense inflation, +inf in the overflow test); the W1 probe and §4's rule; finding 2's
+   rule for its pipeline.
 
 ### 6.2 Survivor income term (収入保障保険) — `IncomeTerm_JP_SEC` (E: M, C: M)
 
@@ -3561,7 +3991,9 @@ age 15, beneath any chain whose first month first reads a value: a cold `pols_ex
 chain plus 90, or plus 110 at the longest cover. Written as loops in one cell (R2), they keep
 that overhead small. Caches at the longest cover (female, 15, 終身払, 1,177 months): `t` to 1,299
 (1,177 + 120 + 2), `u` to 1,177, `d` 0..99 and `s` 0..98. Three `[t, s]` cells are 1,299 × 99,
-about 1 MB each; two are `[d, s]`. S enforces no spec bound: issue age 15–80 (81 projects), the
+about 1 MB each; two are `[d, s]`. The caches are sized from `omega_age_max`, 113, a
+Reference bounding the table's terminal age, which `proj_len()` refuses past (*Record — M4*;
+§4). S enforces no spec bound: issue age 15–80 (81 projects), the
 term (−5 projects as 終身払), the sum assured's band. `proj_len()` refuses each. `apl_advances` and
 `cum_prem_pp` are never reached.
 
@@ -4106,6 +4538,446 @@ fingerprint do not move.
     splice's on S's ten points, as M3's full run asserted, and the two other sets are
     restated at every month with `m % 12` in {11, 0, 1}: 2 min 54 s of the full grid's
     17 min 7 s, where every month of three sets took 30 min 15 s of 45 min.
+
+#### Record — M4, 2026-12-01, paused with its rework open
+
+Built in two commits on `jp-sec/savings`, after the Phase 1 fingerprint, which M3 froze
+before its C step, as J2 and §6.3 ask: the C step (`ebf846a`) and its docs with C6
+(`905cfa2`), on `bb8ba48`, Medical's C step. The branch base moved twice during the work,
+to `cbbacbe`, M16's record, without a conflict, and to `bb8ba48`, whose shared lists were
+merged as the union in registry order, and the gate ran on the rebased tree. One agent
+built it, injecting 32 faults: 31 caught, one of them once its test was fixed, and one
+equivalent (*Faults*). Both commits are on `origin`, landed as built.
+
+| Step | Commits |
+|---|---|
+| The C step | `ebf846a` |
+| Its docs, with C6 | `905cfa2` |
+
+The C step's commit carries `model-sec.md`'s *The compiled model* but its *Speed*, as Term's
+and IncomeTerm's did: `test_the_runner_and_its_page_build_with_the_library_s_own_tool`
+holds a page at stage EC to `python build_sec_cy.py whole_life`. The second commit adds C6
+and `index.md`'s line, text that no test but `doccheck.py` reads.
+
+**What exists now.**
+- *`WholeLife_JP_SEC` at stage EC*, compiled under modelx-cython and checked against modelx.
+  - `Projection` has 142 cells, keyed by `idx`: stage E's 139, and `point_id` and the
+    decoded `sex_code` and `is_five_year`.
+  - 136 compile to `bint`, `long long` or `double`. The six that stay Python are
+    `model_point`, the two label accessors, `sex` and `dividend_type`, each `str`, and the
+    three reports. The six checks compile, `bint`.
+  - Codes: timings `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2, `BEF_SPIKE` 3 and `AFT_DECR`
+    4; kinds `DEATH` 0 and `LAPSE` 1, and `ALL` 2, the total, which S spelt `claims(t)`.
+  - The contract's bounds are int References, compiled `long long`: `issue_age_min` 15,
+    `issue_age_max` 80, the new `omega_age_max` 113, and `Data`'s `future_horizon_mth`
+    120. `div_period` stays the float M3 made it, compiled `double`, as do the rates and
+    `i_loan_max`.
+  - `Data` has 42 cells: the five readers, `input_dir`, `model_point_table`, `apl_cohort`,
+    `mort_table` and `lapse_table`, and 37 others, which its docstring tables: 28 int64 or
+    float64 vectors by point, the opening state, the 払済保険金額's flag
+    `has_pua_sum_assured_init` and each point's count and last entry anniversary of APL
+    cohorts among them; the cohorts' three columns `[point, s]`, padded with NaN past each
+    point's last, as wide as the most a point holds, `apl_cohort_max`, 14 as shipped; the
+    mortality table `[sex, age]`, padded from age 0 and as wide as the larger terminal age
+    and one, with its first age and each sex's terminal age; and the lapse rates by policy
+    year, padded at year 0, with the last year.
+  - A compiled `Projection` ItemSpace is 5,730,912 bytes, 8.3 times IncomeTerm's: the three
+    caches of 1,298 months by 99 entry anniversaries hold 3.1 MB of it, their flags, C ints, 1.54 MB.
+- *Beside the model:*
+  - `sample_sec.py`, which runs the three reports and the six checks on every committed
+    point, then `model_point`, the labels and `point_id`, the count at `AFT_DECR` in every
+    month of the frame and the month after it, `cum_prem_pp` at every anniversary and
+    `apl_advances` at every cohort the frame can hold; its recursion limit 10,000, four
+    times the export's measured 2,384, rounded up;
+  - `spec_sec.py`: `t` 1,299, `(t, timing)` and `(t, kind)` 1,299 × 5, `(t, s)` 1,298 ×
+    99, `u` 1,178, `d` 100, `s` 99, `(d, s)` 99 × 99 and `y` 115, each derived in its
+    comment from `issue_age_min`, `omega_age_max` and `future_horizon_mth`, and held there
+    by a test;
+  - `run_sec.py`'s docstring saying the model compiles; `--cython` and `--build` were there
+    from M3;
+  - in `model-sec.md`, *The compiled model*, in seven subsections, C6 among them, and the
+    page's codes, `Projection[13]`, the block's example, the departures and the tests
+    brought to stage EC; the model's package docstring likewise.
+- *Tests.* The module collects 543, 530 without the compile tests, where M3 left 500.
+  - A representation section, 14 tests, 19 cases, before the fingerprint: the sums' guard
+    and its test; `claims(t, ALL)` against its row's own two kinds, left to right and
+    compensated, by `float.hex`, in every month of the frame and the month after, none, one
+    and two kinds paid each counted, and against S's `claims(t)` on the twins without the
+    APL; the cohorts' three sums and the claims built of them against `_neumaier` of their
+    own terms on the committed APL rows, a plain sum shown parting, and against S's `sum`
+    on the twins of the two APL points behind the guard; every decode on every value, each
+    fraction above .5; the NaN padding and each padded array's one reader, at both ends, on
+    an extract labelled otherwise; the vectors' dtypes against the docstring's table; the
+    docstring table's shapes and sources and the *Codes* table's values; every
+    parameterless cell a Python number; the spec's sizes and the sample's limit against
+    their comments; the runner's rebuild; what the vectors cannot hold and a code no cell
+    takes; the zero divisor and the overflow, each against S's own error. The all-total and
+    the sums take the core by default and the rest with the full grid (`GRIDS`).
+  - A compiled section, 12 tests marked `cython`, 13 cases, after the fingerprint: C4 on the
+    splice grid in chunks of 8, at the contract's extremes a row at a time, where the cap
+    binds, on the history tests' rows under their own References and the committed points
+    at 8%, on float keys and on assumption tables past the contract, every comparison of
+    more than one row in chunks (`_chunked_mismatches`) and each passing
+    `_whole_life_c4_also`; each 2-D cache unpickled through a temporary of its own shape,
+    read from the generated C; the checks on two inputs that make a residual NaN; the
+    refusals message for message, the compiled-only `IndexError`s and the `idx` edges; each
+    chain head cold on a thread of 1 MiB and on the main thread, the bracket from 128 to
+    2,048 KiB recorded; a Reference set late; the runner compiled, and its refusal of a
+    directory with no build. With C3, C4 and the release of
+    `test_compiled_conventions_jp.py`, the `whole_life` shard runs 16.
+  - With no compiler: the also's codes, derived in modelx row by row, in the splice's
+    class, in place of stage E's also test; each kind of the frame's refusals naming its
+    point's label on an extract; each input read out of order. T5 gains the terminal age's
+    four cases, an int-written refused case for each Reference a refusal prints, five in
+    `REFERENCES` and `i_loan_max`'s, and `NOT_HELD`'s four; the bounds' refusals, the
+    issue ages', the terminal age's and the horizon's, are held by their whole message.
+- *Shared files, added to in place:*
+  - `jp_sec_support.py`'s product specs: `_whole_life_twin_args`, S's `claims(t, None)` to
+    `ALL` and `annuity_due(y, n)` to `(y,)`, the spec's `twin_arg_map`;
+    `_WHOLE_LIFE_CODED`'s claims gain `ALL`; `_whole_life_c4_also` asks `cum_prem_pp` at
+    every anniversary and `apl_advances` at every cohort the frame can hold; and the spec's
+    comment the stage-EC paragraph and the caches. No shared helper changed;
+  - `jp_registry.py`: WholeLife at `EC`, `param` `idx`, its two labels under `"reporting"`;
+  - `test_model_conventions_jp.py`: on Python 3.11 alone T1's floor of 1e-9 on WholeLife's
+    three residuals that round about zero (*Departures*), its comment, and a test that
+    holds the floor to where `sum` adds left to right;
+  - `test_compiled_conventions_jp.py`: `HELD_BEFORE_THE_GUARD` pins WholeLife's two guarded
+    tests, 1 and 2;
+  - the workflow: `cython_jp`'s matrix `[toolchain, term_life, income_guarantee,
+    whole_life, medical]`, and the `test` job's 3.11 step runs WholeLife's two guarded
+    tests by node id;
+  - `conftest.py`'s docstring: the fourth product's shard;
+  - jplib's `index.md`: "as `IncomeTerm_JP_SEC`, `Medical_JP_SEC` and `WholeLife_JP_SEC` do
+    after it";
+  - the scaffolding's `Data.rst` and `Projection.rst`, regenerated.
+
+**Departures and precisions.**
+- *No number moved.* The E step's model (`70b7665`) and this one were swept by C4's
+  expectation, the full sweep and the also, every code of each cell among them, on the
+  committed points and on the full splice grid, 292 rows, and every value compared bit
+  for bit, on the final tree: 1,157,419 on the committed points and 13,517,760 on the
+  grid, 14,675,179 in all. One cell differs, by design: `pua_sum_assured_init()` on the
+  276 rows whose column is blank, NaN at E and 0.0 now, beside the new flag
+  `has_pua_sum_assured_init`, which `pua_held()` reads (R8), since a compiled double read
+  as NaN is no number to branch on; no formula reads the blank's value. The only keys
+  either side lacks are the three new cells', on each row. The fingerprint is
+  reproduced; T1, T2 and T3 hold as at E.
+- *The caches* are the plan's, derived in `spec_sec.py`'s comment from `issue_age_min`,
+  `omega_age_max` and `future_horizon_mth` and held by the derivation test, which reads the
+  three References from the model's own files and holds every size, the inner widths among
+  them: `t` 1,299, `u` 1,178, `d` 100, `s` 99, `y` 115, three `[t, s]` cells and two `[d,
+  s]`. The `[t, s]` cells take the outer size 1,298, one month fewer than `t`'s, which is
+  as far as the frame's month after reads them: Cython's unpickle code pools its C-array
+  temporaries by outer size, so at 1,299 they would share the codes' temporary, gcc
+  refusing the build and MSVC only warning, and a test reads the generated C to hold each
+  2-D cache to a temporary of its own shape. The sample reaches `y` whole, through the
+  female twins, and no other size, so a `y` one too small builds the shipped model, which
+  the derivation test alone sees (*Faults*), as M16's `j` did.
+- *The cohort sums are compensated* and held to S by `float.hex`: the cohorts carried into
+  a month, those exposed to its decrements and those that exhaust at its start, and inside
+  `claims` the cohorts' deaths, surrenders and settlements, each a Neumaier loop over S's
+  cohorts in S's order. A plain sum parts from S's on the committed APL rows, so the bit
+  test can fail. The claims total is `0.0 + DEATH + LAPSE` left to right, `sum`'s float on
+  any Python for two terms.
+  - On Python 3.11 S's `sum` adds left to right, and T1 parts at atol 0 on the twins of S's
+    APL points, 5 and 6: three residuals that rebuild the decrements, the count and the cash
+    flow statement out of the cohort sums, each a rounding about zero, by at most 1.1e-16,
+    1.1e-16 and 9.1e-13. No other cell moves at 1e-9. So `TWIN_FLOORS["WholeLife_JP_SEC"]`
+    floors the three at 1e-9 under `if not SUM_COMPENSATES`, held by a test. At E both
+    models summed with `sum`.
+  - Where S's own `sum()` is the reference on every Python, the claims total of two kinds,
+    no test joins the 3.11 step: the all-total test holds it to S's `claims(t)` by
+    `float.hex` behind no guard. Two tests join the step, by node id, pinned in the
+    conventions: the guard's own, 1 assertion before the guard, and the cohort sums', 2,
+    which holds the sums to `_neumaier` of their own terms before the guard and to S's
+    `sum` after it.
+- *The issue-age bounds are whole*, int References, compiled `long long`, and so is the new
+  `omega_age_max`: the Projection docstring's *The contract's bounds* and the page's *What
+  it refuses* say to set each as a whole number, since a float set on one is truncated as
+  it is set, compiled, and `proj_len()`'s message prints each as the int the compiled model
+  holds. T5's cases at 31.0, 79.0 and 112.0 are refused in both engines with one message,
+  held whole: `_refused`'s substring test passed "112.0" where "112" was meant (*Faults*).
+- *A terminal age past the contract is refused, so EC refuses mortality tables E
+  projected.* Cover runs to the mortality table's terminal age for the point's sex, so the
+  table bounds the frame, and the caches are sized from `omega_age_max`, 113, the shipped
+  female terminal age. `proj_len()` refuses a point whose sex's terminal age passes it,
+  naming the point, the age and the bound, in both engines (`TERMINAL_AGES`). This narrows
+  the model's domain at the C step: on a table whose terminal age for a sex passes 113,
+  which `Data` reads, the E model projected each point of that sex to it, and EC refuses
+  each (the review's point 2, points 4, 18 and 19 on a female table to 115). It is not
+  new: Medical's E step bounded its table the same way (`92f79ea`), and here the C step
+  narrows the domain to the contract's bound, no cache being able to follow an input table.
+  §4 and §6.3 now say so (§4, *Decided at the reviews of M10, M4 and Term's pool*).
+- *C4's also asks no cohort the frame cannot hold* (the decided item). A cohort cell asked
+  below `anniv_first()` on a point with no companion row reads the companion, which holds
+  none, where S returns 0: at E pandas raised `KeyError`, here the reader refuses it by
+  name. No formula asks one. Of the two ways offered, the also avoids it and no cell
+  changed: `_whole_life_c4_also` asks `apl_advances(s)` only at the entry
+  anniversaries some month of the frame sums over, none on a point that can hold no
+  cohort, and the codes test holds it to exactly those, each computed in modelx, row by
+  row.
+- *Memory.* `C4_CHUNK` is 8, and every compiled comparison of more than one row goes
+  through `_chunked_mismatches`, which removes and collects each chunk before the next; the
+  extremes' rows go a row at a time, each holding a value for every month and each of up
+  to 98 cohorts. Before the chunking the default shard peaked at 4,312 MiB, the extremes
+  compared whole, its process tree at 4,624 MiB; after it, 2,281 MiB and 2,636 MiB by
+  default, 2,291 MiB and 2,658 MiB on the full grid, the largest process the conventions' C4 on the
+  committed points. The tree's peak counts the pytest process and its child together, as
+  each holds a chunk at once, against the runner's 7 GB.
+- *The history tests' S runs stay the tests' own.* The compiled test builds the K14 rows,
+  the loan point at 500 and the suppressed APL point at 167 read from S at 4%, and the flip
+  rows, variant 11 at 42 and 36, as their tests build them, and compares each set under the
+  References its test sets, and the committed points at the 約款's 8%. The committed table
+  is unchanged, so the fingerprint is not refrozen.
+- *The NaN-residual tests hold at EC.* The modelx tests in §4's form, each check's residual
+  NaN at the first and the last index of its own range on every committed point, pass at
+  EC as at E. Compiled, the two inputs the model accepts that make a residual NaN, a NaN
+  maintenance expense and counts past the largest float, fail `check_net_cf`, the second
+  `check_pols_roll_fwd` and `check_decrement_sum` too, each compiled verdict modelx's, C4
+  comparing every residual; the other three checks hold per-policy values, which no
+  accepted input makes NaN.
+- *J6.* The default run, `-m "not cython"`, 273 passed and 257 skipped in 4 min 25 s
+  (265.5 s wall, 262.6 s of CPU), the load 2.62 at its start and 2.81 at its end, its peak
+  2,821 MiB: within five minutes. M3's own module on the E model, run here the same morning
+  at a load of 1.7 to 3.1, took 279 s, where it took 247 s at M3: the shared machine's
+  speed moved by a tenth between runs. A first measure at the C step, 325 s, found the
+  representation tests releasing the committed model's points, which the fingerprint test
+  then recomputed, 25 s of it; they no longer release them, and the all-total and the sums
+  take the core by default and the rest with the full grid.
+- *Three Python objects in C locals,* which the first build's C3 found: `v = int(...)` in
+  `pua_year` and `pol_loan_year`, `int()` of a C integer being a Python int, and
+  `loan = a > 0 and b > 0` in `proj_len`, which Cython types as a Python bool. Each element
+  is now held as read and converted on return, and the condition is written where it is
+  tested.
+- *A cohort's accessor at `s = −1` is a compiled-only refusal.* The `s` cache refuses a
+  negative index before the formula runs, so compiled it raises `IndexError` where modelx
+  refuses the cohort by name; the compiled refusal test holds it among the compiled-only
+  calls, and `pols_apl_init`'s docstring says so.
+- *The coordinator's lessons from IncomeTerm's and Medical's reviews*, each held where
+  WholeLife has the case:
+  1. §4's *Settled by IncomeTerm's C step*: the derivation test holds every size and
+     width; each Reference a refusal prints has an int-written refused case, `i_loan` at
+     −1, `loan_cap_pay` and `loan_cap_paidup` at 2, `div_period` at 0, `div_spread` at 2
+     and `i_loan_max` at 0, each refused in the words `float()` prints, and each bound a
+     whole-float case, `issue_age_min` 31.0, `issue_age_max` 79.0, `omega_age_max` 112.0
+     and the horizon's 12.0 and −1.0; C6 with every engine's run starting below a load of 2;
+     the stack bisected for every head. Not applying: `lapse_beta` and `lapse_dyn_cap` are
+     refused only where not finite, which no int is; and the C step chooses no domain, the
+     E step's being the 約款's loan ceiling, a share's range and a whole number of years,
+     each stated with its reason in `proj_len()`'s docstring.
+  2. The deepest chain lies on the longest frame `proj_len()` admits, the female 終身払
+     point issued at 15, 120 months on, which no committed point reaches: the stack test
+     and the cold-depth test run there, on both premium shapes, the cover being the
+     table's and so the same on every shape.
+  3. The frame's refusals naming their point: a test raises each kind on an extract whose
+     labels are neither positions plus one nor in order, and holds each message to the
+     row's own label; a refusal printing `idx + 1` fails it, where the compiled refusal
+     test, both engines printing the same, passes it (*Faults*).
+  4. A scan by row order: `Data` accepts the cohorts, the mortality table and the lapse
+     table in any order, and a test reads each reversed, every array the same; the model
+     point table's order is the extract test's.
+  5. A total in S's order: it applies, where this record first said it did not (the
+     review's finding 3). A compensated sum of terms of 0 or more is not free of their
+     order: 1, 2⁻⁵³, 2⁻¹⁰⁶ and 2⁻¹⁰⁶ sum to 1 forward and to 1 + 2⁻⁵² in reverse, as
+     Python's `sum` gives them, and a companion counting so at s = 1 to 4, which `Data`
+     and `proj_len()` accept, shows it in `pols_apl_carried(0)`. The builder's search, on
+     every committed APL row, in 20,000 rescalings of the suppressed point's cohorts and in
+     260,000 random sets of 3 to 98 terms across up to forty orders of magnitude, found no
+     such set: the order shows only on terms about 2⁻⁵³ and 2⁻¹⁰⁶ of each other. The
+     reversed loop is a real fault, which the sums test is to catch on that companion, the
+     cell held to `_neumaier` in S's order as Medical's `TOTAL_ORDER` holds its total
+     (*Open at the pause*). The claims total's two terms commute.
+  6. `C4_CHUNK`: counted against the runner as the process tree's peak (above).
+- *The block's example on the page* looped over the `point_id`s, one off at EC, where
+  `Projection` takes positions; it loops over the rows now, and the page says why (the
+  coordinator's note), every other code line on the page checked. The same snippet
+  stands on IncomeTerm's page, found at M10, and on uklib's `income_protection` and
+  `whole_of_life` pages, whose `Projection` takes `idx` too.
+
+**Measured.** On the shared 4-CPU Linux machine, Python 3.13.18, gcc 13.3.0, modelx 0.33.0,
+modelx-cython 0.1.0, Cython 3.3.2, beside other agents' runs, the 1-minute load 1.4 to 3.4:
+- A build takes 115 s with gcc, its peak 753 MiB (load 1.52 at its start).
+- *C6*: `python tools/bench_sec_cy.py jplib/whole_life` on one build of the committed model,
+  run until three of its runs had every engine's run start at a 1-minute load below 2, as
+  the tool's own line reports it: 1.00 to 1.51, 1.00 to 1.22 and 1.00 to 1.29; two earlier
+  runs, whose engines started at up to 3.24 and 2.89 beside other agents' work, set aside.
+  Each figure the median of the three, the range beside it:
+
+  | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak |
+  |---|---|---|---|---|
+  | compiled | 6,003 | 1.43 ms (1.43–1.48) | 2.25 ms (2.23–2.26) | 87 MB |
+  | export | 621 | 20.2 ms (19.4–20.4) | 19.8 ms (19.5–19.8) | 87 MB |
+  | modelx | 138 | 662 ms (657–679) | 696 ms (682–700) | 224–226 MB |
+
+  - On `net_cf` the compiled model runs 13.8 times its export (13.6 to 14.1) and 458 times
+    modelx (447 to 476); on `result_cf`, whose DataFrame takes a third of the compiled
+    time, 8.8 and 312 (301 to 312). Compiled, a point costs 8.4 times one of IncomeTerm's on
+    `net_cf` and 3.1 on `result_cf`: the committed frames average 735 months, IncomeTerm's
+    196, and each point's 5.7 MB ItemSpace is allocated, cleared and freed in turn.
+  - The compiled peak grows by less than 0.1 MB over 6,003 points; modelx's by 136 to 139
+    MB over 138. `Data` takes 0.05 to 0.07 s, the frames 1.6 to 1.9 s compiled, each
+    `proj_len()` checking its point's history; every run sums `net_cf` to
+    −36,637,709.205 a copy.
+- *Stack.* Each head cold on a row of its own at the longest cover of both premium shapes,
+  issued now and 120 months on alike, by bisection in steps of 8 KiB: on the 終身払 rows
+  `net_cf`, the count before new business and the latest-entering APL cohort ran on 248
+  KiB and not on 240, the paying cohort and the cumulative exits on 240 and not 232; on the
+  歳満了 rows every head on 240 and not 232 but the cohort's, whose chain starts at its
+  entry month, 480 or 600, on 160 and not 152; every head in one child, `Data` read by the
+  first, on 248 and not 240. The test's bracket: 256 KiB ran and 192 not. 1 MiB leaves
+  more than four times the deepest need, so nothing is blocked by policy year (K15).
+  Compiled, the deepest call needs a recursion limit of 126; the export needs 2,384 for a
+  cold `net_cf` at the end of either frame, and the sample's calls, in ascending `t`, 128.
+- *Times and peaks*, each `wait4`'s peak of the largest process, and the process tree's,
+  sampled, in MiB, which this record first printed as GB:
+  - the `whole_life` shard, 16 tests, by default 11 min 35 s (695 s), its peak 2,281 MiB,
+    its tree's 2,636 MiB, the build and C3 128 s of it; under `JPLIB_SEC_FULL=1` 17 min 40 s
+    (1,060 s), its peak 2,291 MiB, its tree's 2,658 MiB, the splice grid's C4 487 s of it;
+  - the `toolchain` shard, 1 test, 53 s by default and 47 s on the full grid, its peak
+    368 MiB;
+  - the module without the compile tests, by default, 273 passed and 257 skipped, in 4 min
+    25 s (265.5 s; 262.6 s of CPU), its peak 2,821 MiB, within J6's five minutes;
+  - on the full grid, under `JPLIB_SEC_FULL=1`, 530 passed, in 15 min 50 s (950 s), its peak
+    4,683 MiB, under 5 GiB;
+  - jplib's suite without the SEC modules, 1,346 passed and 13 skipped, in 10 min 54 s
+    (654 s), its peak 2,858 MiB;
+  - `doccheck.py`, 565 pages and 0 warnings or errors, in 3 min 42 s, its peak 1,502 MiB.
+- *Python 3.11* (a venv here, 3.11.18): `test_model_conventions_jp.py`'s WholeLife cases
+  and its sums' tests, 84 passed and 3 skipped, T1 with the floors; the two guarded tests:
+  the guard's passes, and the sums' core case skips at the guard, naming 3.11, its full
+  case skipped as everywhere `JPLIB_SEC_FULL` is unset.
+
+**Gate.** Every item of the brief's, on `905cfa2`:
+- `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=whole_life python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`: 16 passed, and with `JPLIB_SEC_FULL=1`, 16 passed;
+  the same with `JPLIB_CYTHON_SHARD=toolchain`: 1 passed, twice.
+- The module by default and on the full grid, `-m "not cython"`, and jplib's suite without
+  the SEC modules, as *Measured*.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC` and `Medical_JP_SEC`: each "the generated files
+  are current" and "reproduces its fingerprint".
+- `check_sec_harness.py`: uslib's and jplib's harnesses agree outside the product specs,
+  149 statements compared, 77 and 40 set aside; uklib's too.
+- `doccheck.py` 0, on the second commit's tree; `gen_scaffolding.py
+  lifelib/libraries/jplib --dry-run` 0 files after the two pages it regenerated;
+  `md_lint.py` over jplib 0.
+- No CSV changed, so no names search was due. The module writes CSVs only into temporary
+  directories, under policy ids of the `WL-JP-` form.
+
+**Faults.** Each fault was injected into a scratch copy of the tree, one at a time,
+by a script of the builder's, and each run was held to the test meant to catch it. 32 were
+injected, six of them on a build of their own; 31 were caught, one at first missed and
+caught once its test was fixed, and one is equivalent.
+- *A dict cache:* `cum_prem_pp` left out of the sample. C3, the typing guard, on a build.
+- *A Python object in a cell's C locals:* `v = int(data.pua_year()[idx])`, as the first
+  build had it. C3, on a build.
+- *A refusal's message differing between engines:* `pua_sum_assured`'s divisor unguarded.
+  The compiled refusal test: compiled "float division", modelx "float division by zero",
+  on a build.
+- *A power past the largest float unguarded:* `inflation_factor` without M22's raise. The
+  compiled refusal test, on a build.
+- *A cache one too small the sample does not reach,* `s` 98 with its derivation left alone:
+  C4 at the contract's extremes, compiled `IndexError` at the cohort entering at 98, on a
+  build; and the derivation test without one.
+- *A cache one too small the sample reaches,* `y` 114: the build raises it to 115, mx2cy
+  raising a spec's size to the largest argument the sample passes, the female twins' 114,
+  and C4 at the extremes passes; the spec's derivation test fails it.
+- *A cache one too small, its derivation left alone,* `u` 1,177: the derivation test.
+- *A sum's compensation dropped:* `pols_apl_carried` adding its cohorts plainly. The sums
+  test, before its guard, on the core's APL row.
+- *A total of the wrong kinds:* `claims(t, ALL)` adding `DEATH` twice. The all-total test.
+- *A decode by rounding:* `Data`'s issue age rounded. The decode test.
+- *An array read unchecked on one side:* `pols_apl_init` without `s < 0`, which numpy reads
+  as the last column. The padding test.
+- *A vector of another dtype,* `low_cv` as float64. The dtype test.
+- *A numpy scalar returned,* `point_id()` unconverted. The parameterless test.
+- *The sample's limit off its comment,* 9,000. The sample's test.
+- *The runner blind to a newer tool.* The rebuild test.
+- *`point_id`'s `2**53` bound dropped.* The label test, at exactly `2**53`.
+- *A check that passes NaN,* `check_net_cf` written `not abs(r) > tol`. The NaN-residual
+  test, at both ends of its range.
+- *The also dropped from a C4 call,* the NaN test's comparison. The conventions' static
+  test.
+- *A code the also leaves out,* `ALL` dropped from `_WHOLE_LIFE_CODED`, and *a cohort too
+  many*, `apl_advances` asked to one past the frame's: the codes test, each.
+- *The guard inverted.* The guard's own test.
+- *A guarded test's node id dropped from the 3.11 step,* and *an assertion moved past the
+  guard*: the conventions' 3.11 test, each.
+- *WholeLife's shard missing from `cython_jp`.* The conventions' shard test.
+- *WholeLife's 3.11 floors taken on every Python.* The floors' scope test.
+- *The terminal age's bound dropped.* The terminal-age test.
+- *A refusal naming `idx + 1` for `point_id()`,* the issue age's. The label test on the
+  extract; the compiled refusal test, both engines printing the same, would pass it.
+- *A scan by row order,* the mortality table's first age its first row's. The order test,
+  the table reversed.
+- *A float Reference printed as set,* `loan_cap_pay`. T5's case written as an int,
+  "not 2" where "not 2.0" is meant.
+- *A bound printed as set,* `omega_age_max`, and *another*, `issue_age_max`: missed at first
+  by the float-written cases, which held the message by substring, "112" being in "112.0";
+  each is held whole since (`_refused_exactly`), and both are caught.
+- *A sum's order,* `pols_apl_carried` over its cohorts from the last: taken here for
+  equivalent, every row reached giving the same sum in either order; the review showed it
+  real (F4, its finding 3), which the rework is to catch (*Open at the pause*,
+  lesson 5).
+
+**Carried into later products.**
+- *`and` and `int()` make Python objects of C locals.* Under `infer_types=True`,
+  `loan = a > 0 and b > 0` is a Python bool and `v = int(element)` a Python int; hold an
+  element as read and convert on return, and test a condition where it is written. C3's
+  check of the C locals finds both, on a build.
+- *A 2-D cache whose width differs from the codes' takes an outer size of its own,* here
+  1,298 beside `t`'s 1,299, since Cython's unpickle code pools temporaries by outer size;
+  the generated-C test holds it on every compiler.
+- *A wide 2-D cache makes the ItemSpace large,* 5.7 MB here: chunk every comparison of
+  more than one row, the longest rows one at a time, and count the pytest process and its
+  child together.
+- *A negative key into a cache of its own raises `IndexError` before the formula's
+  refusal,* which the compiled refusal test then holds among the compiled-only calls.
+- *An also asks a companion's cell only where the frame holds the companion's key,* as
+  `apl_advances` here.
+- *A frame that runs to a table's terminal age needs that age bounded by a Reference,*
+  as Medical's E step bounded its table: `omega_age_max` here, set at the C step, for the
+  caches to be sized from the contract, which refuses tables the E model projected. The
+  bound belongs at each E step framed to a table's terminal age, as §4 now says.
+- *A refusal whose message ends in a bound's number is held by its whole message;* a
+  substring test passes the float printed as set.
+- *J6 counts the order of the module's tests:* a test that releases a shared model's points
+  makes a later test recompute them.
+
+*The review, and what is open at the pause.* The review, at `905cfa2`, re-ran the gate and
+moved no number: 9,804,117 values of the E and EC models identical under six settings of its
+own but `pua_sum_assured_init()`'s blank, which is sound; the compiled model modelx's on four
+of them, 102 rows; the splice identity at EC on eleven rows of its own. Of the nine points
+put to it: the one cell is sound; the terminal-age refusal belongs, but narrows E's domain at
+the C step (above); the caches and gcc's refusal of the cohorts at 1,299 are confirmed, with
+the generated-C test; memory has room on a 7 GB runner, both processes counted; the 3.11
+floors stand; `s = −1` is reached by nothing accepted; J6 holds with half a minute to spare
+(268 s). It found six findings, none in the numbers, and injected 23 faults: 18 caught, 4
+missed (F2, F3, F4, F23) and 1 equivalent (F25). The owner paused the work before the rework
+landed anything, and its tree at the pause was not kept. Open, as decided:
+1. *The stack* (finding 1). The "終身払" rows of the stack and cold-depth tests keep S point
+   5's 15-year term. Make them 終身払 (`prem_term` 0) and add a row whose earliest cohort
+   lives to the end, which needs 280 KiB on the cohort's head and 272 on `net_cf`, 3.66
+   times under the 1 MiB; the page and *Measured* say so. Nothing is blocked by policy year;
+   the dispatched run before M12 and M14 is carried, as Medical's is (§7, *Paused*).
+2. *Two sums held on no row* (finding 2). Add a companion on which a plain sum parts for the
+   exits, `pols_apl_exit`, and for the settlements in `claims(t, LAPSE)`: point 14's eight
+   live cohorts each exhausting at `t = 1` with a settlement, at a year-opening balance of
+   ¥1,658,251.63, where the settlements part here; assert the plain sum's parting sum by
+   sum (F2, F3).
+3. *The cohort sums' order* (finding 3). Add point 15's companion counting 1, 2⁻⁵³, 2⁻¹⁰⁶ and
+   2⁻¹⁰⁶ at s = 1 to 4, `pols_apl_carried(0)` held to `_neumaier` in S's order (F4).
+4. *M22's finite-base half* (finding 4). A NaN and an infinite expense inflation in
+   `NAN_INPUTS`, modelx and compiled, and +inf in the overflow test, each returning E's
+   values (F23). Medical's is landed (`0abf441`); IncomeTerm's is open with Term's pool.
+5. *The terminal-age refusal* (finding 5). Kept; this record and §4 say what it narrows.
+6. *The page's prose* (finding 6): the stack's 280 KiB and 3.66 times, and the flags' 1.54
+   MB. This record's are corrected above, but the stack's.
+7. *The W1 probe* (§4): each Reference every point reads at NaN, +inf and −inf over every
+   committed point, refused or held as the rule says; `inflation_rate` stays accepted and
+   held (item 4). Begun at the pause; its table was not kept.
+
+The fixes keep J6: the stack rows go to the compiled tests.
 
 ### 6.4 Endowment (養老保険, with the 学資保険 cell) — `Endowment_JP_SEC` (E: M, C: M)
 
@@ -5211,6 +6083,577 @@ test meant to catch it.
   - the names search over the changed CSV, `model_point_table_sec.csv`, every cell and
     header, NFKC and casefold, 182 terms: no name, and it is ASCII.
 
+#### Record — M10, 2026-12-01, paused with its rework open
+
+Built in two commits on `jp-sec/third`, after the Phase 1 fingerprint, which M9's rework
+refroze (`79a9a39`), as J2 and §7 ask: the C step and its docs with C6, built as `e7c845e`
+and `b64ac65` on `70b7665` and landed, rebased onto `cbbacbe` without a conflict, as
+`defd664` and `bb8ba48`. Two steps landed on `claude/sharp-galileo-4xqc1l` while it was
+built: IncomeTerm's C step (M16, `ebb1739`), to which the branch was brought up before the
+shared files were added to, their lists then held as unions in the registry's order; and
+WholeLife's rework and M3's record (`8f84ff4`, `70b7665`), touching no file of Medical's or
+a shared one. One agent built it, injecting 15 faults, 14 caught and the one missed no fault
+on the committed terms (*Faults*). The review (M10's, 36 faults) found ten findings, none in
+the numbers; the rework, in three commits, answers each but finding 8 as the coordinator decided
+(*Review and rework*), and injected 26 faults more, every one caught; the third holds an
+item the coordinator added from WholeLife's C review. Its first two were built on
+`bb8ba48` and rebased onto `13f323e`, where WholeLife's C step (M4, `ebf846a`,
+`905cfa2`) and Term's pool step (`3dfc20f` to `13f323e`) had landed, with one conflict,
+`HELD_BEFORE_THE_GUARD`'s pins in `test_compiled_conventions_jp.py`, where M4 added
+WholeLife's line beside Medical's: held as the union, in the registry's order.
+The owner's pause stopped the rework before its C6 and the W1 probe (*Open at the
+pause*); its three commits are pushed.
+
+| Step | Commits |
+|---|---|
+| The C step | `defd664` (built as `e7c845e`) |
+| Its docs, with C6 | `bb8ba48` (built as `b64ac65`) |
+| The riders' References every point reads, refused not finite (the review's finding 9) | `951f230` (built as `2589617`) |
+| The review's rework, its findings 1 to 7 and 10 | `8a5888d` (built as `725c04f`) |
+| The inflation power's finite-base half held (the coordinator's item, from WholeLife's C review) | `0abf441` |
+| C6 rerun (finding 8) | open at the pause |
+
+The C step's commit carries `model-sec.md`'s *The compiled model* but its *Speed*, as Term's
+and IncomeTerm's did: `test_the_runner_and_its_page_build_with_the_library_s_own_tool`
+holds a page at stage EC to `python build_sec_cy.py medical`. The second adds C6 and
+`index.md`'s line, text no test but `doccheck.py` reads.
+
+**What exists now.**
+- *`Medical_JP_SEC` at stage EC*, compiled under modelx-cython and checked against modelx.
+  - `Projection` has 121 cells, keyed by `idx`: stage E's 117, less `los_days` and
+    `los_probs`, whose tuples no C type holds, and six new: `point_id`, the decodes
+    `sex_code`, `is_teiki` and `is_short_pay`, and the bands' positions `inc_band_index`
+    and `los_band_index`.
+  - 113 compile to `bint`, `long long` or `double`: 65 cells of `t` alone in C arrays of
+    1,310, `pols_if_at` and `claims` in 1,310 × 6, `mort_rate_at_age` in 120, and 45
+    without a parameter, the seven checks among them, each a `bint`. The eight that stay
+    Python are `model_point`, the three reports and the four label accessors, `chassis`,
+    `sex`, `prem_period_type` and `prem_mode`, each `str` and each validating its column.
+  - Codes: timings `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2 and `AFT_DECR` 3; kinds `HOSP`
+    0, `SURGERY` 1, `ADVANCED` 2, `LUMP` 3 and `LAPSE` 4, and `ALL` 5, the total, which S
+    spelt `claims(t)`.
+  - The contract's bounds stay ints, compiled `long long`: `issue_age_min`,
+    `issue_age_max`, `omega_age_max`, the menu's `limit_agg_short` and `limit_agg_long`, and
+    `Data`'s `future_horizon_mth`. The 定期 ages and term and the premium end's age stay the
+    floats M9 made them.
+  - `Data` has 53 cells: `input_dir`, the five readers, and 47 that its docstring tables:
+    28 int64 or float64 vectors by point, the nine columns of opening state among them; the
+    mortality table `[sex, age]`, padded from age 0 with NaN, with its first age and each
+    sex's terminal age; the lapse rates by policy year, padded at year 0, with the last
+    year; the incidence table by band, its edges, its two columns and the sex factors
+    `[sex, band]`, with the band count, the first age and the largest rate; and the stay
+    table by band in the order the bands first appear, its edges and each band's number of
+    stays, the stays' lengths `[band, stay]`, padded with 0, and their probabilities, padded
+    with NaN, each row in the file's order, with the band count, the first age and the
+    widest band's count.
+  - A compiled `Projection` ItemSpace is 1,207,840 bytes.
+- *Beside the model:*
+  - `sample_sec.py`, which runs the three reports and the seven checks on every committed
+    point, then `model_point`, the four labels and `point_id`, and in every month of the
+    frame and the month after it the count at `AFT_DECR` and the bands' edges, `inc_band`
+    and `los_band`, which no formula reads since the tables are read by position; its
+    recursion limit 10,000, four times the export's measured 2,420, rounded up;
+  - `spec_sec.py`: `t` 1,310, `(t, timing)` and `(t, kind)` 1,310 × 6 and `x` 120, each
+    derived in its comment from `issue_age_min`, `omega_age_max` and `future_horizon_mth`,
+    every frame bounded by age `omega_age_max + 1`, and held there by a test;
+  - `run_sec.py`'s docstring saying the model compiles; `--cython` and `--build` were
+    there from M9;
+  - the model's docstring's *Compiled* paragraph and `Projection[9]`; in `model-sec.md`,
+    *The compiled model*, in seven subsections, C6 among them, and the page's codes,
+    `Projection[9]`, the block's snippet by position, the departures, the cell count and
+    the tests brought to stage EC.
+- *Tests.* The module gains a representation section, 14 tests since the rework, 17 cases,
+  before the fingerprint, and a compiled section after it, 12 tests marked `cython` and one
+  that needs no compiler, C4's also's, moved there from stage E. T5's lists gain, in the
+  rework, each Reference a refusal prints written as the compiled model does not hold it,
+  at each refusal that prints it, and the riders' References every point reads at NaN and
+  both infinities on a point without the rider (*Review and rework*). With C3, C4 and the
+  release of `test_compiled_conventions_jp.py`, the `medical` shard runs 15.
+  - The representation section: the sums' guard and its test; `claims(t, ALL)` against
+    S's `claims(t)` by `float.hex` in every month of every twin, months where none, two,
+    three and four kinds are paid each counted, and against its row's own kinds; the four
+    stay sums against S's by `float.hex` in every month of every twin, of the point issued
+    at 20 with the five-day floor, whose 15–34 band a plain sum rounds apart, and of three
+    twins on a reshaped stay table, its bands of four and six stays and one out of order,
+    each band's stay arrays against S's tuples there; the incidence bands read with the
+    table's rows descending, against S's (the rework); every decode on every value, each
+    fraction of an issue age above .5; the padding and each padded array's one reader,
+    below each table, a band narrower than the stay table's width among them; the vectors'
+    dtypes against the docstring's table; the table's shapes and sources and the *Codes*
+    table's values; every parameterless cell a Python number; the spec's sizes and the
+    sample's limit against their comments; the runner's rebuild; what the vectors cannot
+    hold and a code no cell takes; the power past the largest float against S's own error.
+  - The compiled section: C4 on the splice grid in chunks of 10 and on its bound variants,
+    the menu's two References set before any ItemSpace is made; at the contract's
+    extremes, each chassis at the longest cover, 1,188 months, now, 120 months on and in
+    its last month, so that `t` reaches 1,309 and the attained age 119; where both limbs
+    end cover; on float keys; and on assumption tables past the contract, the incidence
+    table's rows out of order since the rework, each passing `_medical_c4_also`; the
+    refusals message for message, the compiled-only `IndexError`s, the `idx` edges and the
+    int References the compiled model cannot hold; the two NaN-residual tests compiled,
+    the residual NaN in every month; the deepest cold call of each chain head on a 1 MiB
+    thread and on the main thread, on the 終身 point and on the 定期 point renewing every
+    year to 119 at the contract's longest cover and on the 定期 point as shipped; a
+    Reference set late; the runner compiled, and its refusal of a directory outside a
+    library. And, with no compiler, the also's codes derived in modelx row by row.
+- *Shared files, added to in place:*
+  - `jp_sec_support.py`'s product specs: `_MEDICAL_CODED`'s claims gain `ALL`, the spec
+    gains `twin_arg_map`, `_medical_claims_total`, S's `claims(t, None)` to `ALL`, and
+    exempts `los_days` and `los_probs` beside `result_pols`, and its comment the stage-EC
+    paragraph and the caches;
+  - `jp_registry.py`: Medical at `EC`, `param` `idx`, its four labels under
+    `"reporting"`, and `prem_period_type`'s column under `"reporting_columns"`;
+  - `test_model_conventions_jp.py`: on Python 3.11 alone T1's floor of 1e-9 on
+    `check_net_cf_resid` (*Departures*), its comment, Medical's twins' comment at EC, and a
+    test that holds the floor to where `sum` adds left to right;
+  - `test_compiled_conventions_jp.py`: `HELD_BEFORE_THE_GUARD` pins Medical's three
+    guarded tests, 1, 6 and 4 since the rework (4 for the all-total test before it), after
+    IncomeTerm's;
+  - the workflow: `cython_jp`'s matrix `[toolchain, term_life, income_guarantee, medical]`,
+    and the `test` job's 3.11 step runs Medical's three guarded tests by node id after
+    IncomeTerm's;
+  - `conftest.py`'s docstring: the third product's shard;
+  - jplib's `index.md`: "as `IncomeTerm_JP_SEC` and `Medical_JP_SEC` do after it";
+  - the scaffolding's `Data.rst` and `Projection.rst`, regenerated.
+
+**Departures and precisions.**
+- *No number moved.* The E step's model (`79a9a39`) and this one were swept by C4's
+  expectation, the full sweep and the also, every code of each cell among them, and every
+  value compared bit for bit, zeros' signs and NaNs included, and every refusal by its
+  error's line: 977,800 values on the 22 committed points; 11,542,024 on the full splice
+  grid's 259 rows at the splice's References, 242 projected and the bound variants' 17
+  refused alike; and 781,091 on those 17 at the bound References, the other 242 refused
+  alike; 13,300,915 in all, every one identical. The only keys either side lacks are the
+  cells that came and went: the six new cells on this side, and `los_days` and `los_probs`
+  on E's. The fingerprint is reproduced; T1, T2 and T3 hold as at E.
+- *`t` is 1,310, as §6.6 says: the frame, the horizon and 2.* The longest frame is the
+  contract's longest cover, 1,188 months from `issue_age_min` 20 to `omega_age_max + 1` 119
+  (the female 終身 point to her terminal age 118, or a 定期 point renewing every year to 119,
+  the furthest `proj_len()` admits), issued `future_horizon_mth` 120 months on: 1,308
+  months, `t = 0 … 1,307`. C4's full sweep evaluates every cell of `t` at the month after,
+  1,308, where four residuals with no cover guard read the month after that, 1,309: the
+  roll-forward's `pols_if_at(1309, BEF_NB)` and the 先進医療, 入院一時金 and waiver ledgers'
+  `adv_paid`, `lump_count` and `waived` at 1,309. So the cache runs to 1,309 and holds 1,310,
+  `12 × (omega_age_max + 1 − issue_age_min) + future_horizon_mth + 2`, jplib's convention,
+  Term's 842 and IncomeTerm's 1,021, which `spec_sec.py`'s comment derives and a test holds;
+  the C4 extremes test reaches 1,309 in modelx first, and a cache of 1,309 fails it compiled
+  (*Faults*). M9's record's "`t` to 1,308" was short by the residuals' `t + 1` at 1,308: by
+  two read as a size, as the plan writes sizes, by one read as its own words, the frame and
+  the month after it. No report or check reads past 1,308, so 1,310's last element serves
+  C4's sweep alone, as Term's and IncomeTerm's do. `x` is 120, ages to 119, the offset's
+  next age in the last year of the longest cover.
+- *Every frame is bounded by age `omega_age_max + 1`*: M9's rework (`de7814d`) put the 定期
+  expiry under `omega_age_max + 1` in `proj_len()`, beside the terminal age's
+  `omega_age_max`, so both chassis share the one bound the spec derives from.
+- *The claims total is a compensated loop*, not left to right: as many as four kinds are
+  paid in one month. Of the 13,363 months of the committed points' frames and the month
+  after each, 255 pay no kind, 481 two, 8,182 three and 4,445 four, none one or five; a plain
+  total parts from `sum`'s on some, so the bit test can fail.
+- *The four stay sums are Neumaier loops* over a band's stays in the file's order, so
+  each is S's `sum` to the bit wherever `sum` compensates. On the committed twins a plain
+  sum of the same terms is S's on every month; the point issued at 20 with the five-day
+  floor parts on its 15–34 band, which is why the stay test holds it.
+  - On Python 3.11, S's `sum` adds left to right, and T1 parts at atol 0 on
+    `check_net_cf_resid` alone: the claims total parts from S's in its last bits in 131 to
+    285 months of eight of the nine twins (23 to 33% of each frame; none on the 定期
+    point), and with it the residual that rebuilds the cash flow statement out of it, a
+    rounding about zero, by at most 1.82e-12, 1,425 values. The stay sums part on no twin.
+    No other cell moves at 1e-9. So `TWIN_FLOORS["Medical_JP_SEC"]` floors that residual
+    at 1e-9 under `if not SUM_COMPENSATES`, as Term's two and IncomeTerm's three are, held
+    by a test: the floor clears the largest difference, 1.82e-12, 550 times over, and the
+    review found it stands. At E both models summed with `sum`, so this is the C step's.
+  - Three tests are guarded and run on 3.11 by node id: the guard's own, 1 assertion
+    before the guard; the all-total, 6 since the rework; the stays, 4.
+- *The stay table's tuples are gone*, `los_days(band)` and `los_probs(band)`: no C type
+  holds a tuple. `Data` holds the table by band and stay, and the spec exempts the two
+  from T1, which reaches them through the four sums in every month; the stay test holds
+  each band's row to S's tuples on the shipped table and on a reshaped one (UKLIB §6.2,
+  *Record — M4*).
+- *The bands are found by position.* `inc_band(t)` and `los_band(t)`, the edges, stay
+  for T1; `inc_band_index(t)` and `los_band_index(t)`, new, loop over `Data`'s edges for
+  the largest at or below the attained age, the rule S's `max(...)` over the table's keys
+  applies, and the tables are read at the position. Each refuses an age below its table's
+  first band, naming the point, as M9's `inc_band` and `los_band` did; outside cover the
+  position is −1 and nothing is read.
+- *A Cython inference found by C3*: in a loop, `float(p) * g` with `g` an element of an
+  int64 memoryview makes the loop's running total and its compensation Python objects,
+  though the cell is typed `double`; `float(p) * float(g)` keeps them C. The stay sums
+  take the second form. And `int()` of a C double held in a local compiles as a Python
+  object, so `mort_rate_base` counts its lower age up from the attained age, where S
+  takes `int(a // 1)`: the same integer at every offset from 0 to 1.
+- *The premium mode is not decoded.* The carried list asked for the premium period and
+  mode decoded; the period is, `is_short_pay`, but no formula of S's or of this model reads
+  the mode (S's `prem_mode` is inert, every point projected monthly), so it stays a label,
+  validated as the other three are, which S's is not. A decode no cell reads would be a
+  vector C3 cannot see used.
+- *C4 on the bound variants* sets the menu's two References, 5 and 30, on the base
+  `Projection` in the child before any ItemSpace is made, as decided; the committed rows
+  stay at the shipped References, which C2 holds.
+- *The int References the compiled model cannot hold as set*: a float on one is
+  truncated, 1,094.5 to 1,094, which modelx refuses as not whole; a NaN or an infinity
+  raises as it is set. The refusal test holds the three, and the Projection docstring and
+  the page say to set each bound whole. Only refusals read a bound, so no number of a
+  point both engines accept changes.
+- *The representation's decode and stay tests read twins from committed rows* (J6): the
+  committed twin of each S point with the same columns changed, which is the row the
+  generator makes, a twin opening on its issue values whatever those columns hold, as T6
+  holds of every committed twin. Generated, each row cost an S projection, 20 s and 17 s
+  of the section's calls and a gigabyte of the module's peak; read so, 2 s and 0.3 s.
+- *The NaN-residual tests hold at EC*: an input that makes the residuals NaN refuses every
+  check by name, in modelx and compiled. Each residual replaced by NaN makes its check
+  False: in modelx at the first and at the last month of the check's range on every
+  committed point, §4's form since the rework (finding 6), where the C step's first form
+  put NaN in every month; compiled, on a build of its own, in every month, which the
+  review let stand.
+- *The riders' References every point reads are refused not finite on every point* (the
+  rework, finding 9). A point without the 先進医療 rider read `adv_sev`, `adv_topup_rate`,
+  `adv_topup_cap` and `adv_cap` in its reimbursement, times a frequency of 0, and in its
+  ledger's residual; a point without the 入院一時金 rider `lump_amount` and `lump_max_count`
+  in its claim, times a count of 0, and in its count's residual. At NaN or an infinity the
+  cash flows of the 2 and the 13 committed points without the rider came out NaN, or their
+  ledger's check failed, on points `proj_len()` accepted; S's cells have the same shape.
+  `proj_len()` now refuses the six at NaN, +inf and −inf on every point, before the ranges,
+  which stay on the points with the rider (§4, *Settled by WholeLife's E step*). At a
+  finite value below 0, which the rider's range refuses, a point without the rider still
+  reads the cap in its residual: a cap of −1 makes that residual 1 in every month, and the
+  ledger's check fails there; the decision kept the ranges on the points with the rider,
+  so the record notes it (*Carried*).
+
+**Measured.**
+On the shared 4-CPU Linux machine, Python 3.13.18, gcc 13.3.0, modelx 0.33.0, modelx-cython
+0.1.0, beside other agents' runs, the 1-minute load 1.0 to 3.5 throughout; each peak is
+`wait4`'s of the largest process, in MiB as `peak.py` reports it:
+- A build takes 107 s with gcc (106.6 s wall), its peak 733 MiB, the load 1.79 at its start.
+- *C6*, three runs of `python tools/bench_sec_cy.py jplib/medical` on one build, `--build`,
+  each figure the median of the three, the range beside it. Each run waited for a 1-minute
+  load below 2 and started at 1.83, 1.91 and 1.88; other agents' work beside it took the
+  load to 1.18 to 3.16 as each engine's run started:
+
+  | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak |
+  |---|---|---|---|---|
+  | compiled | 6,006 | 2.70 ms (2.66–2.77) | 3.45 ms (3.41–3.48) | 89 MB |
+  | export | 616 | 25.4 ms (25.3–25.6) | 25.2 ms (25.1–25.3) | 89 MB |
+  | modelx | 132 | 560 ms (558–563) | 581 ms (575–586) | 173–178 MB |
+
+  - On `net_cf` the compiled model runs 9.4 times its export (9.2 to 9.6) and 208 times
+    modelx (204 to 210); on `result_cf`, whose DataFrame takes a fifth of the compiled
+    time, 7.3 (7.2 to 7.4) and 168 (168 to 169). A point costs about twice one of Term's
+    in modelx and three times compiled: the committed frames average 606 months, Term's
+    330, IncomeTerm's 196.
+  - The compiled peak grows by less than 0.1 MB over 6,006 points; modelx's by 84 to 89 MB
+    over 132. `Data` takes 0.04 to 0.08 s, the frames 0.13 to 0.19 s; every run sums
+    `net_cf` to 767,756.299 a copy. Each run took 11 to 11.5 minutes.
+- *Stack.* Each head cold on a row of its own at the longest cover, with every rider,
+  特則 and switch that ships off on, by bisection in steps of 8 KiB, the same issued now and
+  120 months on:
+  - the female 終身 point from 20, 1,188 and 1,308 months: `net_cf` and the count's head
+    ran on 304 KiB and not on 296; the lapse ratio and the 先進医療 ledger on 232 and not
+    224; the cohort's share on 224 and not 216; the two day ledgers, the 入院一時金 count
+    and the waived share on 216 and not 208;
+  - the 定期 point from 20 renewing to 80, 720 and 840 months: `net_cf` and the count on
+    200 and not 192; the cohort's share and the lapse ratio on 152 and not 144; the
+    ledgers and the waived share on 144 and not 136.
+  - the 定期 point from 20 renewing every year to 119 under `teiki_expiry_age` 119.0 and
+    `teiki_renewal_term` 1.0, 1,188 and 1,308 months, which the C step's stack test did
+    not run (the review's finding 2; measured again in the rework, on a build of its own):
+    `net_cf` and the count ran on 312 KiB and not on 304, the deepest chains of all; the
+    cohort's share and the lapse ratio on 232 and not 224; the 先進医療 ledger on 224 and
+    not 216; the day ledgers, the 入院一時金 count and the waived share on 216 and not 208.
+  - The test's bracket, in every shard run, the rework's with the 定期 rows at 119 among
+    them: 320 KiB ran and 288 not. 1 MiB is 3.28 times the deepest chain's 312 KiB, K15's
+    factor of 2 met locally, so nothing is blocked by policy year (the coordinator's
+    decision on the review's judgment); but these are jplib's deepest chains yet, and K12's
+    factor of two to three on CI's Ubuntu legs would put them at 620 to 940 KiB against the
+    1 MiB asserted (*Carried*).
+  - Compiled, the deepest call needs a recursion limit of 25 cold and 22 once `Data` is
+    read, on an ItemSpace made afresh; the export needs 2,420, the sample's reports and
+    checks 128.
+  - In modelx, cold at the longest cover, beyond one cell a month: `net_cf` 12, the
+    count's head and the cohort's share 6, the lapse ratio 5, each day ledger 7, the
+    入院一時金 count 9, the waived share 4, the 先進医療 ledger 3, on both chassis, now and
+    120 months on; at M9 the count's head, the cohort's share and the lapse ratio ran 7 and
+    the count 11, before the tables were read through `Data`'s arrays. The test's bound is
+    16; the page and the test's comment carry the new figures.
+- *Times and peaks:*
+  - the `medical` shard, 15 tests, by default 8 min 3 s (483.2 s; 483.9 s wall), its peak
+    2,912 MiB, the build and C3 107 s of it, the NaN-residual build 102 s; under
+    `JPLIB_SEC_FULL=1` 13 min 37 s (816.8 s; 817.5 s wall), its peak 2,918 MiB, the splice
+    grid's C4 356 s of it, in chunks of 10. `C4_CHUNK` stays 10: a chunk's values are held
+    twice at once, in the pytest process and in its child, which run together, about
+    1.2 GB each for 10 rows of the longest frames (the review measured 1,194 MB and
+    1,175 MB, and 2,289 and 2,250 for 20, which saves no time), beside the module's own
+    2.9 GB, so 10 keeps the shard clear of a 7 GB runner with both processes counted;
+  - the gate's runs, on `b64ac65`: the `medical` shard by default again 8 min 13 s (492.7 s)
+    and on the full grid 13 min 38 s (817.9 s), peaks 2,919 and 2,918 MiB; the `toolchain`
+    shard, 1 test, 45 s by default and 44 s on the full grid, its peak 368 MiB;
+  - the module without the compile tests, by default, 323 passed and 259 skipped, in 4 min
+    1 s (241.5 s; 247.1 s wall) at a load of 1.25 to 1.79 before the rebase, and in 4 min 0
+    s (240.0 s) at 3.09 to 2.79 in the gate, beside other agents' runs: within J6's five
+    minutes, where M9's gate took 4 min 22 s over 307 passed. Its peak 3,480 MiB, M9's
+    3.45 GiB. The representation section's 16 cases take about 10 s of calls, its longest
+    the stay test, 3 s; before its decode and stay tests read twins from committed rows,
+    the module took 4 min 38 s at a load of 2.6, its peak 4,593 MiB;
+  - on the full grid, under `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, 582 passed, in
+    12 min 2 s (721.9 s), its peak 3,471 MiB, the load 2.8 to 2.4;
+  - jplib's suite without the SEC modules, 1,340 passed, 13 skipped and 10 deselected, in
+    10 min 11 s (611.2 s), its peak 2,510 MiB;
+  - `doccheck.py`, 565 pages and 0 warnings or errors, in 3 min 49 s, its peak 1,485 MiB.
+- *The rework's runs*, on `725c04f` and, rebased, on `8a5888d`: under *Review and
+  rework*.
+- *Python 3.11* (a venv here, 3.11.18): T1 on Medical's twins with no floor parts on
+  `check_net_cf_resid` alone, 1,425 values on eight twins, at most 1.82e-12, the claims
+  total in 131 to 285 months of each (*Departures*); `test_model_conventions_jp.py`'s
+  Medical cases and the floors' scope tests, 35 passed and 1 skipped, with the floor; the
+  three guarded tests: the guard's passes, the other two skip at the guard, naming 3.11
+  (36.6 s, 45.6 s wall).
+
+**Gate.**
+The C step's: every item of the brief's, on `b64ac65`, the tree of both commits rebased
+onto `70b7665` (the rework's, under *Review and rework*):
+- `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=medical python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`: 15 passed, and with `JPLIB_SEC_FULL=1`, 15 passed; the
+  same with `JPLIB_CYTHON_SHARD=toolchain`: 1 passed, twice. The stack test's warning names
+  its bracket, 320 KiB ran and 288 not.
+- The module by default and on the full grid, `-m "not cython"`, and jplib's suite without
+  the SEC modules, as *Measured*.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `Medical_JP_SEC` and `WholeLife_JP_SEC`: each "the generated files
+  are current" and "reproduces its fingerprint".
+- `check_sec_harness.py`: uslib's and jplib's harnesses agree outside the product specs,
+  149 statements compared, 77 and 39 set aside; uklib's too, 77 and 76.
+- `doccheck.py` 0; `gen_scaffolding.py lifelib/libraries/jplib --dry-run` 0 files after the
+  two pages it regenerated; `md_lint.py` over jplib 0.
+- Within the suite, `test_compiled_conventions_jp.py` holds the workflow's shard list, the
+  3.11 step's node ids and `HELD_BEFORE_THE_GUARD`'s pins, and `test_model_conventions_jp.py`
+  T1 and the floors' scope on Python 3.13.
+- No CSV changed, so no names search was due. The module writes CSVs only into temporary
+  directories.
+
+**Faults.**
+Each fault was injected into a scratch copy of the tree, jplib, the workflow, `tools/` and the
+requirements laid out as the repository holds them, one at a time, by a script of the
+builder's, and each run was held to the test meant to catch it. 15 were injected, four of
+them on a build of their own and one run twice; 14 were caught, and the one missed is no
+fault on these terms.
+- *A dict cache:* `inc_band(t)` left out of the sample. C3, the typing guard, 3 faults:
+  `inc_band` returns and takes an object and caches its values in a dict, on a build.
+- *A Python object in a cell's C locals:* `lo = int(a // 1)` in `mort_rate_base`, S's form.
+  C3, "keeps Python objects in its C locals: lo", on a build.
+- *A refusal's message differing between engines:* `issue_age_min` printed as set, without
+  `int()`. The compiled refusal test, on the case of the bound written as a float:
+  compiled "21 to 80", modelx "21.0 to 80", on a build.
+- *A cache one too small,* `t` 1,309 with its derivation left alone: the spec's derivation
+  test, without a build; and C4 at the contract's extremes, 18 mismatches, the first
+  `duration_mth(1309)` on the female 終身 row issued 120 months on, compiled `IndexError`
+  where modelx returns 1,189, on a build. The sample reaches `t` 1,164 at most, so mx2cy
+  leaves the size as given.
+- *A Python builtin in a cell:* the band count as `len(data.inc_age_start())` in
+  `inc_band_index`. C5's static test: `len()`, and the array used other than by one
+  element.
+- *An array read unchecked on one side:* `mort_rate_at_age` without its lower bound. The
+  read-below test: the NaN padding read, no refusal.
+- *A padding that reads as a value:* the stay probabilities padded with 0. The padding
+  test.
+- *A decode by rounding:* the issue age rounded in `Data`. The decode test: 30.7 read as
+  31 where S reads 30, the frames and premium ends apart with it.
+- *A total's compensation dropped:* the claims total added left to right. The all-total
+  test, against its row's own kinds, before the guard.
+- *A sum's compensation dropped:* `d_raw` added left to right. The stay test, 1,872 sums
+  apart, on the reshaped table and on the point with the floor.
+- *A total's order, not caught:* the claims total compensated over the kinds in reverse.
+  No fault on these terms: compensated, the five kinds sum to the same bits in either order
+  in every month of every committed point and twin, as Term's terms did (§4, *Settled by
+  Term's C step*: a total's order stays a fault to inject).
+- *The also dropped from a C4 call:* the bound variants' comparison without it. The
+  conventions' static test.
+- *An assertion moved past the guard:* `_hold_the_sums_bits()` moved up in the stay test.
+  The conventions' 3.11 test: 1 assertion before the guard where 4 are pinned.
+- *A check that passes NaN:* `check_net_cf` written `not abs(r) > tol`. The NaN-residual
+  test.
+- *Two codes of one value:* `LAPSE` 3. The docstring tables' test, against the *Codes*
+  table.
+
+**Carried into later products.**
+- *A dispatched `cython_jp` run shows the stack's bracket before M12 and M14.* Medical's
+  deepest chain, the 定期 point renewing every year to 119, needs 312 KiB here, jplib's
+  deepest yet: 1 MiB is 3.28 times it, K15 met, but K12's two to three times on CI's Ubuntu
+  legs would take it to 620 to 940 KiB. Cancer's and LTC's C steps (M12, M14) frame to the
+  terminal age on this chassis; the stack test names its bracket in its warning on each
+  leg, Ubuntu's and Windows', and a dispatched run should show it before those steps
+  settle their chains.
+- *A rider's cap read off the rider at a finite value below 0.* The rework refuses the six
+  References every point reads at NaN and both infinities on every point; their ranges
+  stay on the points with the rider, as decided. A point without the rider still reads
+  `adv_cap` and `lump_max_count` in its ledger's residual, so a cap of −1, which the rider's
+  range refuses, makes that residual 1 and fails the ledger's check on a point the frame
+  accepts. Holding the caps to 0 or more on every point would close it.
+- *Bands by position.* A table keyed by a band's lower edge is held by band in `Data`,
+  edges and columns as vectors, and read at the band's position, found by a loop over the
+  edges; no cell takes a band, so the spec sizes none.
+- *A tuple cell S returns is exempt, and its array held to it* on the shipped table and on
+  one reshaped, as `los_days` and `los_probs` are here; T1 reaches the array through the
+  cells that read it.
+- *In a loop, multiply an int64 element as a float,* `float(p) * float(g)`: with the bare
+  element in the product Cython infers the loop's running sums Python objects, which C3
+  sees; and count an integer up rather than take `int()` of a double held in a local.
+- *A label no formula reads is not decoded.* The premium mode stays a label here.
+- *Measure the chains' overheads again at the C step.* Reading the tables through `Data`'s
+  arrays moved them, 7 to 6 and 5, 11 to 9; the depth test bounds them at 16, so only a
+  measurement keeps the page's figures true.
+- *A representation test can read twins from committed rows,* the generator's twins with
+  the same columns changed, where generating each row would project S: Medical's decode
+  and stay tests went from 37 s to 2.3 s that way, and the module's peak with them.
+- *IncomeTerm's page* built its block from `model.Projection[p]` over the table's
+  `point_id`s, which on a model keyed by `idx` reads the second row first and fails past
+  the last; Term's page has the form by position. Carried at the C step for IncomeTerm's
+  next step, and done before the rework landed: `e92c705` loops over the positions.
+
+**Review and rework.** The review, in a worktree of its own, re-ran and re-derived every
+figure on `bb8ba48`: no number moved, 8,123,396 values of E and EC identical under eight
+settings, the compiled model modelx's on seven. It found ten findings, none in the numbers,
+and injected 36 faults, 2 of 17 and a batch of 19 missed. The coordinator decided each; the
+rework answers each so, in `951f230` (finding 9; built as `2589617`), `8a5888d` (findings
+1 to 7 and 10; built as `725c04f`), finding 8 open at the pause, and no number moved: the
+fingerprint, T1, T2, T3 and C4 hold as before.
+- *Finding 1, the limbs' refusal printed `limb_split_tol` as set.* It prints
+  `{float(limb_split_tol)!r}`, as the compiled model holds it; a domain case of the limbs
+  apart under a tolerance written as the int 0 asserts "within 0.0". The old form fails it.
+- *Finding 2, the deepest chain was run by no test.* `_longest_rows` gains the 定期 point
+  from 20 renewing every year to 119, under `teiki_expiry_age` 119.0 and
+  `teiki_renewal_term` 1.0 (`TEIKI_LONGEST`), issued now and 120 months on, 1,188 and
+  1,308 months, so the cold-depth test, the chains' text test and the 1 MiB stack test run
+  it, the stack test's rows under those References in a child of their own at each size;
+  the comments that called the 定期 point renewing to 80 the chassis's longest cover say
+  what it is. Measured: 312 KiB, not 304, on `net_cf` and the count; 3.28 times under
+  1 MiB. Not blocked by policy year, as decided; the dispatched run is carried.
+- *Finding 3, the incidence scan held on no table out of order.* A modelx test reads the
+  incidence table with its rows descending, twins read from committed rows, and holds
+  `inc_band` and `inc_rate_base` to S's in every month of the anchor cell's frame and of
+  the point issued at 20, which reach every band; the compiled tables-past case takes the
+  table's rows out of order too. F3, the scan keeping the last edge at or below the age,
+  fails the modelx test.
+- *Finding 4, eleven printed References without an int-written case, two bounds without a
+  whole float.* T5's lists gain, each in the default run and in the compiled refusal test's
+  cases: `teiki_expiry_age` at −1, 120 and 44, `teiki_renewal_term` at 0 and 50 and
+  `prem_period_end_age` at −1 and 45, written as ints, at each refusal that prints them;
+  `issue_age_max` at 79.0 and `limit_agg_long` at 0.0, written as floats, and
+  `limit_agg_long` at the int 0; `adv_cap` and `lump_max_count` at the int −1 and as caps
+  of 299 and 1 written as ints; `adv_freq` and `waiver_inc_mult` at the int 13; `s_dis` at
+  the int 2 and `s_acc` at the int −1; the limbs under a tolerance of the int 0; and the
+  loading at 50 written as an int. And `_refused` asserts the error's own line whole: as a
+  substring, "20 to 79" passed a message printing "20 to 79.0" (M1a in the rework's
+  faults). Each of batch M1's 18 print-as-set faults, injected one at a time, now fails a
+  modelx test of the default run.
+- *Finding 5, a refusal naming its point by position passed.* The frame's refusal tests in
+  modelx, the bounds', the ledger caps', the domains', the riders' References' and the
+  loading's, read the committed table labelled `EXTRACT_LABELS`, 122 down to 101, each
+  expected message naming the point's label there. F6, the issue-age refusal naming
+  `idx + 1`, fails six cases.
+- *Finding 6, the NaN-residual tests not §4's form.* The modelx test puts NaN at the first
+  and at the last month of each check's range, `_check_args`, on every committed point, as
+  IncomeTerm's and WholeLife's do; F1 and F2 fail it on every point but 14. The compiled
+  test stays every month, which the page and this record say.
+- *Finding 7, the claims total's order.* A case in the all-total test, `TOTAL_ORDER`: under
+  `adv_sev` 1e-23, in month 655 of S point 3's twin, where the reversed sum parts by an ulp
+  (`0x1.0a70d0c00efccp+0` against `…cdp+0`, as in its months 665 and 674), the total is
+  `_neumaier` of the kinds in S's order. F11 fails it. `HELD_BEFORE_THE_GUARD` pins the
+  all-total test's 6.
+- *Finding 8, C6.* Open: beside the other builders' work no run of three had every
+  engine's run start below a load of 2, so the page's figures stand as first measured,
+  the engines starting at 1.18 to 3.16 (*Open at the pause*).
+- *Finding 9, the E-step defect.* Fixed in `951f230`: the six References every point reads
+  refused at NaN, +inf and −inf on every point (*Departures*); 18 cases on a point without
+  the rider (points 6 and 14 for the 先進医療 rider's four, the anchor cell for the
+  入院一時金 rider's two), the message asserted whole, in modelx and in the compiled
+  refusal test, and the domain test's NaN and infinity of the six refused on every point.
+- *The coordinator's later item, from WholeLife's C review: M22's finite-base half.*
+  `expense_maint_pp` calls Python's own power only where its own is infinite and the base
+  finite. No refusal reads `inflation_rate`, so a NaN or an infinite rate projects in both
+  engines, the maintenance expense NaN or infinite from the valuation date's first
+  anniversary and the cash flow statement's check False; with the finite-base term,
+  `base - base == 0.0`, dropped, the cell raises the float Python's power returns, a
+  `TypeError` in both engines, which no test saw, none setting the rate to anything but a
+  finite number. `0abf441` adds `NAN_INPUTS`, a NaN and an infinite expense inflation, as
+  Term's holds the NaN since its pool step, to the NaN-input tests: in modelx, on the twin
+  of S's anchor cell, the cash flow statement's residual NaN in some month and its check
+  False, every other check True; compiled, each residual NaN where modelx's is, each check
+  modelx's bool, and the expense E's at `t` 11 and 12, ¥250 and then Python's power of the
+  base. And `INFINITE_BASES` to the overflow test: from the infinite base the cell and the
+  report return E's values, `Medical_JP_S`'s on the twin, the infinity its power gives and
+  every column of the report within T1's 1e-9, each infinity and NaN in S's place. The
+  page says so. The fault, the term dropped, fails the modelx NaN-input test and the
+  overflow test's infinite case in the default run, and the compiled NaN-input test on a
+  build of the faulted copy, each on the `TypeError` (compiled, `TypeError: raise:
+  exception class must be a subclass of BaseException`, modelx `TypeError: exceptions must
+  derive from BaseException`). The model is unchanged.
+- *Finding 10, the record's prose.* `t` (*Departures*), the stack's 312 KiB and 3.28 times
+  (*Measured*), `C4_CHUNK`'s memory, a chunk held twice (*Measured*), the 3.11 floor's
+  550 times (*Departures*), and the E-step defect, fixed and not carried.
+
+*The rework's faults*, each into a scratch copy of the tree, one at a time, by a script of
+the builder's, each held to the tests named; 26, every one caught:
+- the six every-point refusals removed: the 18 cases of the riders' References;
+- `limb_split_tol` printed as set: the limbs' int-tolerance case;
+- F1 `check_net_cf` a month short and F2 `check_adv_ledger` from month 1: the NaN-residual
+  test, on every point whose frame is longer than a month;
+- F3 the incidence scan keeping the last edge it meets: the incidence order test;
+- F6 the issue-age refusal naming `idx + 1`: six cases of the bounds' test on the extract;
+- F11 the claims total in reverse: the all-total test's order case;
+- M1a to M1l, the 18 refusals each printing a Reference as set, each caught by one case:
+  `issue_age_max`'s whole float (M1a); `limit_agg_long`'s int 0 (M1b); the 定期 expiry's
+  and term's and the premium end's ints at each of their seven refusals (M1c1 to M1e2);
+  `s_dis`'s, `s_acc`'s, `adv_freq`'s, the caps' and `waiver_inc_mult`'s ints in the domain
+  test (M1f, M1g, M1h, M1i1, M1j1, M1k); the caps' ints in the ledger test (M1i2, M1j2);
+  and the loading's int 50 (M1l);
+- M22, `expense_maint_pp`'s finite-base term dropped: the modelx NaN-input test and the
+  overflow test's infinite case, by default, and the compiled NaN-input test on a build of
+  the faulted copy.
+
+*The rework's gate*, on `8a5888d`, the rework rebased onto `13f323e`, its tree but the
+page's *Speed*, one run at a time beside other builders' runs, the 1-minute load 1.1 to 3.1;
+each run's figures on `725c04f`, before the rebase, beside it:
+- The module by default, `-m "not cython"`: 373 passed and 247 skipped in 4 min 35 s
+  (275.3 s; 280.8 s wall, 278.8 s CPU), peak 3,467 MiB, the load 1.88 to 2.72: within J6's
+  five minutes. On `725c04f` the same counts in 4 min 29 s (269.2 s; 274.9 s wall, 271.3 s
+  CPU), peak 3,471 MiB, the load 2.28 to 3.21. The rework adds 50 cases, among them the
+  定期 rows' cold calls, which take the depth tests' fixture from 16 to 28 s.
+- Medical's compiled shard under `JPLIB_SEC_FULL=1`: 15 passed in 15 min 25 s (925.4 s;
+  926.2 s wall, 923.6 s CPU), peak 2,928 MiB, the load 2.72 to 3.04; the splice grid's C4
+  407 s of it, the stack test 31 s with the 定期 rows at 119 in a child of their own, its
+  bracket 320 KiB ran and 288 not; the compiled refusal test 57 s, the new cases among
+  them. On `725c04f` 14 min 31 s (871.3 s; 871.9 s wall), peak 2,914 MiB, C4 374 s.
+- `test_compiled_conventions_jp.py` without the compile tests: 45 passed, the pins
+  `HELD_BEFORE_THE_GUARD` holds among them, Medical's all-total at 6 beside M4's
+  WholeLife line (40 on `725c04f`, before M4's cases); `test_model_conventions_jp.py`'s
+  Medical cases and the floors' tests: 60 passed and 2 skipped (59 and 2 before, M4's
+  WholeLife floor test the one more).
+- Python 3.11 (3.11.18), the three guarded tests: the guard's passes and the other two skip
+  at the guard, naming 3.11, the all-total's six assertions before it held, the order case
+  among them; 40.5 s (50.6 s wall), and 39.3 s on `725c04f`.
+- `check_sec_harness.py`: 149 statements compared, 77 and 40 set aside (39 before M4),
+  uklib's 77 and 76; `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for
+  the four jplib SEC models, each current and reproducing its fingerprint; `md_lint.py`
+  over jplib 0; `gen_scaffolding.py --dry-run` 0 files; `doccheck.py` 565 pages, 0 warnings or errors, in 229 s, peak 1,506 MiB.
+- A build of the rebased model, 111 s (110.3 s CPU), peak 735 MiB; of the reworked model
+  before the rebase, 106 and 109 s.
+- No CSV changed.
+- On `0abf441`, the coordinator's later item: the module by default, 280.8 s wall, peak
+  3,469 MiB, and its new tests, the compiled ones among them; at landing,
+  `check_sec_harness.py`, the points' and fingerprints' checks for the four models,
+  `md_lint.py` over jplib and `doccheck.py`, each clean, the docs 565 pages and 0 warnings or errors.
+
+*Open at the pause.* The owner paused the work on 2026-12-01 before the rework's end; its
+tree held nothing more that was kept. Open, as decided:
+- *Finding 8:* C6 rerun, three runs with every engine's run starting below a load of 2, one
+  bench at a time on the machine (§4).
+- *The W1 probe* (§4, *Decided at the reviews of M10, M4 and Term's pool*): each Reference
+  every point reads at NaN, +inf and −inf over every committed point, refused or held as
+  the rule says. Stopped midway at the pause, the probe had found the bounds and
+  `limb_split_tol` against the rule; its table and drafted refusals were not kept.
+- *Carried:* the owner's dispatched run of the Tests workflow, its `cython_jp` shards among
+  them, gives the stack's bracket on CI for Medical's deepest chain, 312 KiB here, before
+  M12 and M14 (§7, *Paused*).
+
 ### 6.7 Cancer (がん保険) — `Cancer_JP_SEC` (E: M, C: L)
 
 *Today:* the policy clock from issue, `t = 0` the 契約日, `age(t) = x + t // 12`,
@@ -5859,6 +7302,20 @@ and on the full grid, its shard under `JPLIB_REQUIRE_CYTHON=1`, jplib's suite wi
 modules, the generators' and fingerprints' checks, the harness check, doccheck and the
 scaffolding. A dispatch of the workflow is the owner's to make, and each run made is recorded
 where it falls.
+
+**Paused, 2026-12-01.** The owner paused the work at a stopping point inside three steps. The
+branch holds every step landed, through M10's rework but its C6 (`0abf441`). Each open
+step's record ends with what is open, as decided at its review; no rework's tree at the pause
+was kept:
+- M10, Medical's C step: C6, its review's finding 8, and the W1 probe (§4);
+- M4, WholeLife's C step: its review's six findings and the W1 probe;
+- Term's pool step: its review's eight findings, and IncomeTerm's three items.
+
+Resume with those three, each reviewed as a step is, then the three streams' next steps, M5,
+M11 and M17. Before M12 and M14, the owner's dispatched run of the Tests workflow, its
+`cython_jp` shards among them, would give the stack's bracket on CI: the deepest chains are
+Medical's at 312 KiB here and WholeLife's at 280, 3.28 and 3.66 times under the 1 MiB the
+tests assert.
 
 ---
 
