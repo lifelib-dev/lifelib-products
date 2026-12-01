@@ -719,33 +719,36 @@ runs a block, each point projected and then released, and the 復活 pool repeat
 each copy's rows under its own points. `net_cf` is `net_cf(t)` summed over the frame, the
 projection alone, as `basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`; `result_cf`
 is the report `run_sec.py` prints, which builds a DataFrame for each point. Each run of the
-tool takes the fastest of three runs of each engine and loop. The tool was run three
-times, and each time below is the median of its three, with the range of the three beside
-it:
+tool takes the fastest of three runs of each engine and loop. The tool was run on one build
+of the model, `--build`, until three of its runs had every engine's run start at a
+1-minute load below 2, as the tool's own line reports it, and each time below is the
+median of those three, with the range of the three beside it:
 
 | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
 |---|---|---|---|---|
-| compiled | 6,012 | 0.956 ms (0.943–0.979) | 1.56 ms (1.50–1.60) | 92–93 MB |
-| export | 612 | 11.6 ms (11.2–12.0) | 12.7 ms (12.3–12.7) | 92–93 MB |
-| modelx | 126 | 305 ms (292–310) | 301 ms (294–304) | 147–149 MB |
+| compiled | 6,012 | 0.819 ms (0.758–0.831) | 1.42 ms (1.30–1.50) | 97 MB |
+| export | 612 | 11.3 ms (11.0–11.4) | 12.0 ms (11.6–12.6) | 97 MB |
+| modelx | 126 | 274 ms (264–279) | 273 ms (266–284) | 149–150 MB |
 
-On `net_cf` the compiled model runs 12.2 times its export (11.4 to 12.6 over the three), and
-on `result_cf`, where building the DataFrame takes about two fifths of its time, 8.1 times
-(7.9 to 8.2); it runs 311 times modelx on `net_cf` (309 to 324) and 195 on `result_cf` (188
-to 196). A point costs more here than in uklib's `Term_UK_SEC` on every engine, its frames
+On `net_cf` the compiled model runs 13.9 times its export (13.2 to 14.9 over the three), and
+on `result_cf`, where building the DataFrame takes about two fifths of its time, 8.4 times
+(8.2 to 9.2); it runs 341 times modelx on `net_cf` (330 to 348) and 189 on `result_cf` (187
+to 210). A point costs more here than in uklib's `Term_UK_SEC` on every engine, its frames
 running to 720 months, every one of them the count's chain, the cohort's beside it and the
 pool's sums over 36 vintages; uklib's `Term_UK_SEC`, timed the same way on its own points on
 2026-11-23, ran 12.8 and 4.5 times its export. The release keeps a block flat: the compiled
 model's peak grew by less than 0.1 MB over its 6,012 points in every run, where modelx's
-grew by 57 MB over its 126. Reading the five files and building every `Data` vector and
-array for those points took 0.10 to 0.17 s, and asking every point for its frame, the
-runner's first pass, 0.11 to 0.12 s. Every engine, loop and run summed `net_cf` over a copy
-of the table to the same 2,194,547.498, to 1e-9 relative.
+grew by 52.5 to 52.7 MB over its 126. Reading the five files and building every `Data`
+vector and array for those points took 0.10 to 0.11 s, and asking every point for its
+frame, the runner's first pass, 0.07 to 0.09 s. Every engine, loop and run summed `net_cf`
+over a copy of the table to the same 2,194,547.498, to 1e-9 relative.
 
-Measured on 2026-11-30 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), a
-1-minute load average between 0.85 and 1.24 as the runs started; Linux, Python 3.13.18 and
-gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas
-3.0.5, on one build of the model, `--build`.
+Measured on 2026-12-01 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), each
+engine's run starting at a 1-minute load between 1.02 and 1.76, other agents' work beside
+it, eight runs of the tool set aside for a start at 2.06 to 3.31; Linux, Python 3.13.18
+and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and
+pandas 3.0.5, on one build of the model, `--build`. The times are upper bounds: other work
+shared the machine throughout.
 
 ## Tests
 
