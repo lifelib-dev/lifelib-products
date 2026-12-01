@@ -1,0 +1,1879 @@
+# Plan — `*_FR_SEC`: frlib models that run in force, then compile
+
+**Status:** Drafted 2026-12-01. §9's decisions await the owner's confirmation, and no
+milestone has started. Like USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both
+the specification and the record: each milestone records what it actually did, including
+where the implementation departed from the plan.
+
+Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
+the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
+each is given with the experiment that produced it.
+
+**Goal.** For each of the nine frlib products, add a model `<Name>_FR_SEC`, derived from
+its `<Name>_FR_S`, with the two enhancements USLIB-SEC-PLAN.md made to uslib's twelve and
+UKLIB-SEC-PLAN.md to uklib's seven, done in sequence:
+
+1. **E — in force at time 0.** Besides new-business model points, the model projects model
+   points already in force at the valuation date `t = 0`, as lifelib's
+   `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`.
+2. **C — compilable.** The model's exported pure-Python form compiles under modelx-cython
+   into C-typed code, as `basiclife/BasicTerm_SC` is derived from `basiclife/BasicTerm_S`:
+   `Projection` indexed by `idx`, inputs as numpy vectors read by element, and projection
+   logic in C scalars and C arrays.
+
+The `_S` models are not touched, but for the S-side fixes §9 asks about. They remain the
+reference: their worked-example goldens pin the SEC models through the twin identity (T1).
+
+---
+
+## 0. How this plan relates to USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md
+
+uslib finished the two steps on 2026-11-15 (USLIB-SEC-PLAN.md §6.4, Tests run 33), and
+uklib on 2026-11-25 (UKLIB-SEC-PLAN.md §7, *Record — M15*, Tests run 61). The two plans are
+the precedent, and this one **adopts both by reference** rather than restating them.
+Everything they settled binds here, in its final form, unless this plan says otherwise:
+
+- uslib's findings F1–F8, decisions D1–D13 and the rules R1–R17 of D11; its recipes (§5.1
+  and §6.1), Term's two templates (§7.1, *Record — M1* and *Record — M14*), the list its M14
+  carried into Phase 1, and the tests T1–T6 and C1–C6 with every precision its records
+  made, those of its M13 and M26 among them;
+- uklib's decisions U1–U8, as §2 below carries them to a third library; its recipe (§4)
+  and tests (§5); and what each of its records carried into the products after it, above
+  all Term's *Carried into M3 and after* (history as opening state, each column with a K14
+  test; a pipeline or cohort companion measured at the valuation instant; a computed value
+  S lets leave its range refused in its cell, naming the References; the cold-depth test
+  run at every chain's own longest cover), Term's compile template (*Record — M2*,
+  *Carried into M3 and after*), the month-0 rule of 2026-11-23 (an anniversary or a review
+  falling at the valuation date is the projection's first event, made at today's
+  References, each opening column holding the state before it), and M15's close (the test
+  job's step that runs the tests of a sum's bits on Python 3.11).
+
+Where either plan names an artefact of its library, read frlib's counterpart:
+
+| uklib | frlib |
+|---|---|
+| `<Name>_UK_S`, `<Name>_UK_SEC` | `<Name>_FR_S`, `<Name>_FR_SEC` |
+| `tests/uk_registry.py` | `tests/fr_registry.py` |
+| `tests/uk_sec_support.py` | `tests/fr_sec_support.py` (V3) |
+| `tests/test_sec_support_uk.py` | `tests/test_sec_support_fr.py` |
+| `tests/test_model_conventions_uk.py` | `tests/test_model_conventions_fr.py` |
+| `tests/test_compiled_conventions_uk.py` | `tests/test_compiled_conventions_fr.py` |
+| `tests/test_cython_toolchain_uk.py` | `tests/test_cython_toolchain_fr.py` |
+| `tests/test_conftest_uk.py` | `tests/test_conftest_fr.py` |
+| `tests/test_mortality_caps_uk.py` | `tests/test_mortality_caps_fr.py` |
+| `tests/test_<product>_uk_sec.py` | `tests/test_<product>_fr_sec.py` |
+| `UKLIB_SEC_FULL`, `UKLIB_REQUIRE_CYTHON`, `UKLIB_CYTHON_SHARD`, `UKLIB_REQUIRE_DOCUTILS` | `FRLIB_SEC_FULL`, `FRLIB_REQUIRE_CYTHON`, `FRLIB_CYTHON_SHARD`, `FRLIB_REQUIRE_DOCUTILS` |
+| the `sec_uk` and `cython_uk` jobs | the `sec_fr` and `cython_fr` jobs (V7) |
+| uklib's `build_sec_cy.py`, `index.md`, the README's uklib lines | frlib's |
+
+The tools stay one set for the three libraries (V4): `tools/gen_sec_points.py`,
+`gen_sec_fingerprint.py`, `build_sec_cy.py` and `bench_sec_cy.py` learn frlib from the
+model's country tag, `_FR_`, as they learnt uklib from `_UK_`.
+
+A milestone this plan names bare, M0 to M19, is frlib's (§7). One of uslib's or uklib's is
+always named with its library, as in "uklib's M2".
+
+**What this plan adds** is what the two before it could not know: the shared files a third
+library needs (§3), nine per-product notes (§6), the order (§7), and what is new in frlib's
+products (§1): the calendar as a contractual clock, a vector of PPB vintages whose length a
+statute fixes, two products whose healthy policies S cannot hold in force, discretionary
+revalorisation as history in three products, pricing inside the projection on a clock of
+its own, and three chains long enough to be blocked by policy year when they compile.
+
+**Why adopt the final form from the start.** uklib's reason holds unchanged: uslib found
+its rules while it built its products and took each later precision back into the products
+already landed, and uklib built each product to the settled form once. frlib does the same,
+so it needs no retrofit milestone.
+
+---
+
+## 1. Findings that shape this plan
+
+Each product note in §6 comes from a survey of its S model, notes and tests: a run of every
+shipped point with every check, the caches harvested; cold depths from modelx's stack
+trace; and S points restated in force at chosen months and compared with S from there,
+through S's own in-force mechanism where it has one and through a scratch prototype
+carrying §6's opening state otherwise. The nine surveys ran on 2026-12-01; their scripts
+and prototypes were not kept, and their measurements are quoted where they are used.
+
+**H1 — Four time axes: uslib's three, and the calendar.**
+- Four products project new business only, on the policy clock from issue: `TD_FR_S`,
+  `Obseques_FR_S`, `UC_FR_S` and `Rente_FR_S`.
+- Two represent in force only as in claim, and restart every clock at the valuation date
+  on such a row, as `IP_UK_S` does: `ADE_FR_S`, on a row in ITT or IPT, and `Dep_FR_S`, on
+  a row in partial or total dependence or reduced. Neither can hold a healthy policy months
+  after issue.
+- `EC_FR_S` opens an in-force frame late, on an anniversary only, `proj_start() = 12 ×
+  duration_inforce()`, as `WholeLife_US_S`, `FIA_US_S`, `Term_UK_S` and `WP_UK_S` do.
+- `Euro_FR_S` and `PER_FR_S` already put `t = 0` at the valuation date, the policy clock
+  an offset in whole years (`duration(t) = duration_init() + t // 12`), the shape of
+  uslib's UL family (F1).
+- And the calendar, which neither earlier library met as a contractual clock. `Euro_FR_S`
+  declares its *taux servi* for the financial year and credits it at 31 December, and
+  counts the PPB's eight years in financial years; S makes the valuation date, the
+  31 December and every policy anniversary one instant. `Rente_FR_S` credits its
+  revalorisation at each 31 December, which it dates per point from `effective_year` and
+  `effective_month`. `PER_FR_S` reads [S3]'s 31 December rebalancing as the plan
+  anniversary's month. V10 settles how each keeps its calendar.
+
+So E re-clocks one product, adds running in force to four, adds a healthy policy in force
+to two that cannot express one, and for the two on the valuation clock adds a valuation off
+the anniversary and future new business.
+
+**H2 — Where S has in-force rows, they are incomplete.** Each was reopened through S's own
+mechanism and compared with S from issue:
+- `EC_FR_S`, 107 rows at anniversaries: S to 2.4e-13 but for two states. `pcdd` restarts
+  at 0, so a lost *apport* leaves `pgt` up to 971.10 high, and `premium_regular_years`
+  counts from the frame's start, paying up to five versements more. It cannot open
+  mid-year at all; without the year's performance to date, the next anniversary's levy is
+  up to 91.8 % short.
+- `Euro_FR_S`, 110 rows at whole years 1 to 30: it loses the guarantee floor, reseeded at
+  the account; the levy and PB ledgers, restarted at 0; and the PPB's vintage profile,
+  re-split equally, which moves the forced releases. On 36 rows the cash flows part,
+  `ts_net` by up to 28.5 % and `net_cf` by 17 %.
+- `ADE_FR_S`, a healthy row, one row per live ITT cohort and an IPT row, 38 rows from
+  `d = 36`: month 0 is exact, but the lapse year restarts, so `net_cf`'s value at 2.5 % is
+  8.2 to 13.8 % off from `d` = 12 to 120; mid-year the age step, the cover end and the CRD
+  premium also fall late, 14 to 35 % off.
+- `Dep_FR_S`, 2,974 rows: month 0's counts to 2.1e-13, but the refund base, the lapse
+  select period, the years of premiums paid (no reduction for eight years), the revision
+  schedule and the instalment phase restart: `pols_if` 6 to 23 % low 60 months on, and
+  `net_cf` 8 to 59 % off.
+- `PER_FR_S`, 150 rows at every anniversary: complete, to 1.4e-15.
+
+With the states §6 lists carried in, every prototype reproduced S from the restated month:
+Euro on 110 rows to 1.0e-13; EC on 1,394 rows opened in any month to 7.1e-13; PER on 1,944
+rows at every month to 1.8e-15; Obsèques on 666 rows to 3.6e-13; UC on 217 rows to
+1.7e-11, the social levy's gain, a difference of near-equal amounts, and 3.4e-13 elsewhere;
+and Dep in 304 splices to 7.7e-13.
+
+**H3 — History the contract has already given, in eight of nine** (K14). Each is a fact of
+the contract that S rebuilds from today's References, or restarts at 0:
+- TD: the tariff drift already given, the cotisation of the year under way and of the year
+  before, the cotisations a waiting-period refund returns, and the selective-lapse ratios.
+- Obsèques: the capital revalorised so far, the premium uprated with it, the premiums paid,
+  and the paid-up strand.
+- Rente: the revalorisation index credited so far, and the payments to date.
+- Dep: the guaranteed rente and the premium reached, each claim cohort's rente in payment,
+  the reduced lives' frozen rente, and the premiums paid inside a carence.
+- Euro: the guarantee floor, the levy and PB ledgers, and the PPB's vintages.
+- UC: the unit count, the floor's base and its indexed or ratcheted level, the social
+  levy's cost basis, and the fund's returns before the valuation date.
+- EC: S's four opening balances, the year's investment income to date, and the *apports*.
+- PER: S's three balances, the death floor's among them.
+
+ADE alone carries none: its loan and both premium bases rebuild from data fixed at issue.
+Three products consume a discretionary revalorisation out of the participation, which S
+re-derives from one flat rate: Obsèques' capital, Rente's annuity, and Dep's rente and
+premium. T2 cannot see a missing history column, since S and the splice recompute it alike,
+so each column gets a K14 test, as uklib's did.
+
+**H4 — Opening states of shapes neither library met.**
+- A vector whose length a statute fixes: `Euro_FR_S`'s PPB, eight financial-year vintages
+  (art. A. 132-16). S's `ppb_vintages_init` is a generator of equal vintages, not a state:
+  S accepts 9 or 12, and then fails its own `check_ppb_clock`.
+- Vectors whose length the point decides: `ADE_FR_S`'s ITT cohorts, at most 36 at
+  1,095 days, and `Dep_FR_S`'s claim cohorts, up to 839 under the product's bounds, with its
+  franchise a pipeline inside them, measured at the valuation instant as uklib Term's
+  waiver pipeline is.
+- A second count strand: Obsèques' paid-up policies, WOL's shape, and Dep's reduced
+  policies (*mise en réduction*).
+- A market's history before the valuation date: `UC_FR_S`'s trailing twelve-month return
+  reads twelve unit prices back.
+- Columns present on one basis alone: UC's indexed floor and its ratchet, each on its own
+  floor basis, DIA's shape.
+
+**H5 — Long chains, and three past the stack's margin.** S's cold depth in the last month
+at the product's longest cover, with the deepest chain's cells a month:
+
+| Model | Cold depth | Cover | Cells a month |
+|---|---|---|---|
+| TD | 2,058 | 684 months | 3, the count |
+| ADE | 1,684 | 420 months | 4, IPT's count |
+| Obsèques | 1,147 | 1,140 months | 1 |
+| Dep | 2,524 | 840 months | 3, the count |
+| Euro | 1,930 | 480 months | 4, the account |
+| UC | 6,127 | 1,224 months | 5, the euro leg |
+| EC | 3,855 | 480 months | 8, the assets |
+| PER | 3,852 | 744 months | 5, the euro support |
+| Rente | 850 | 840 months | 1 |
+
+D5's one-cell form takes each chain to its cover from issue plus an overhead: Euro's
+prototype runs 490 where S runs 1,930. Three covers stay long enough to pass the 256 KiB at
+which uklib blocked a compiled chain by policy year (its M6 and M10): Obsèques' 1,140
+months, UC's 1,224, and, by an estimate not yet measured, Rente's 852 cells. Each C step
+measures first, on CI's Ubuntu leg as well as here (K12, K18).
+
+**H6 — Every frlib S model caps with the bound first,** `min(1.0, q)`, which reads a NaN
+as certain death, the form uslib's §8.2 item 4 and uklib's M0 moved their S models off:
+TD's mortality and lapse, ADE's IPT mortality, the mortality of Obsèques, Euro, UC, EC and
+PER, EC's lapse and partial surrender, and Dep's lapse; Dep's two incidence rates floor
+`max(0.0, i)` bound first. Some rates of a mortality or morbidity kind are not capped at
+all: TD's PTIA rate and its decrement `q_d + q_p`, ADE's PTIA and ITT inception, PER's flat
+mortality rate, and Rente's rates, its `mix` weight θ unchecked. In each, a blank or
+out-of-range input projects certain death or complex counts while every check passes:
+`ptia_ratio = 200` makes TD's counts complex in 168 months, and θ = −2 takes Rente's
+survival above 1 at 278 time points.
+
+**H7 — Totals of three kinds or more.** S's `claims(t, kind=None)` sums three or more
+non-zero kinds in a month in ADE (four kinds in 2,169 of 2,748 committed months), Obsèques
+(three in 743) and PER (three in 1,933 of 1,944, four in the other 11), where a total
+written left to right misses S's compensated `sum` in 601, 159 and 363 months. ADE's seven
+cohort sums miss in 1,478, and Euro's average balance of the year (twelve movements), its
+PPB ledger (eight) and its FIFO draw (four), and TD's two tariff sums and closure residual,
+are `sum`s of floats too. Each takes R12's Neumaier loop, held to S by `float.hex`, and
+each guarded test joins the 3.11 step (uklib's M15). TD's, EC's, UC's, Rente's and Dep's
+claims totals meet at most two non-zero kinds in a month (TD: two in 1,692 of 2,904, never
+three) and are written left to right.
+
+**H8 — The tools, harness and conventions know two SEC libraries, and frlib's suites
+assume S alone** (G6's form):
+- `tools/sec_libraries.py` knows `_US_` and `_UK_`; `check_sec_harness.py` compares two
+  files; `select_libraries.py`'s `GATED` holds two.
+- `test_model_conventions_fr.py` is the form uklib's had before its M0: the `_S` suffix,
+  the `point_id` parameter, every CSV beside a model read by that model, and frlib's own
+  first-row test, `pols_if(t_first) == pols_if_init()`, which an SEC point issued at
+  `t = 0` fails, its count entering through `pols_new_biz(0)`.
+- All nine product modules pin the exact set of CSVs beside the model, so an SEC table
+  beside it fails each.
+- All nine write a CSV into the product folder while they run, the race uklib's product
+  steps moved beside a copy (its WOL, IP, PA and WP steps).
+- frlib has no caps test and no `CHECK_EXEMPTIONS`.
+
+**H9 — Input files and docstrings.** No input file names a company or product: every CSV
+beside the nine models was searched, case-insensitively, for every publisher, distributor,
+product and document code its `sources.md` cites, and none holds one. Three S models'
+docstrings do name carriers, outside CLAUDE.md's rule, which covers input files, but
+against the rule jplib's and krlib's `sources.md` state, that a docstring cites a carrier
+by its tag alone: `Euro_FR_S`'s `Projection` (three carriers), `UC_FR_S`'s `Data` and
+`Projection` (four) and `Dep_FR_S`'s (two). Euro's test module asserts one of its phrases.
+A copy under V1 inherits them all (§9 item 12).
+
+**H10 — S's own defects, met on the way.** Each is refused in the SEC model's `Data` or
+`proj_len()`, and S is left as it is, unless §9 asks otherwise:
+- `Data` validates almost nothing in any of the nine: a blank, negative or out-of-range
+  rate, an unknown text code or a negative balance projects, mostly with every check
+  passing.
+- No model enforces its product's bounds on ages, terms and options (§6 lists each).
+- Four refusals have no caller: EC's of the *rente viagère* option, which frlib's
+  `index.md` and EC's `model.md` say S makes; Euro's of an *avance*; TD's `benefit_shape`,
+  whose docstring says a decreasing shape fails; and Obsèques' `cell()` and
+  `issue_month()`.
+- A blank flag reads as True through `bool(nan)` in Obsèques, UC, EC and Dep: UC's point 7,
+  which declined the floor, pays 3,010.60 of charges for it.
+- Product defects: ADE's zero-rate loan divides 0 by 0; Dep charges acquisition again on
+  its in-claim rows at the valuation date; UC keeps a contract in force with its account
+  emptied, its floor all at risk and uncharged; Rente projects a palier with a réversion
+  or with *annuités garanties*, against its notes' pitfall 14; and PER's transfer
+  indemnity runs 48 months where L. 224-6 [R3] sets five years from the first versement
+  (§9 item 8).
+
+**H11 — Pricing inside the projection keeps its own clock.** Two S models price at issue
+inside `Projection`, and each reads a policy month passed as `t` (R1a) where no twin can
+see it: TD's level-premium equivalence reads `mort_rate_base(12 × (y − 1))` and
+`prem_tariff_pp(12 × y)`, and Rente's `tariff_lives` passes a pricing month counted from
+conversion to the policy-clock `age(t − 1, 1)`. Read 60 months on, Rente's point 4's
+starting income moves 1.7 %. Each becomes a cell on its own clock (§6.1, §6.9).
+
+**H12 — One model calls `math`.** `Dep_FR_S` calls `math.log` and `math.exp` in six
+projection cells, which R16 forbids outside `"python_calls"`, and keeps three
+float-parameter calibration cells that S's tests call and no report reaches.
+
+---
+
+## 2. Decisions
+
+Each departs from, or adds to, UKLIB-SEC-PLAN.md's decision of the same subject (U1–U8),
+and through it USLIB-SEC-PLAN.md's. V10 is new.
+
+### V1 — Name, place, derivation (U1, unchanged)
+
+`<Name>_FR_SEC` lives in `products/<product>/` beside `<Name>_FR_S`. Its first commit is
+the S folder copied without `__pycache__`, with `_name` changed and nothing else. It reads
+the S model's assumption CSVs in place, and its own `model_point_table_sec.csv` and any
+`*_sec.csv` companion, every row generated (D8). `tools/gen_scaffolding.py` already pairs
+`<Name>_S` with `<Name>_SEC` in any library and refuses an SEC folder without its
+`model-sec.md`, so the doc pages need no tool change.
+
+### V2 — Sequence: E then C, product by product (U2, unchanged)
+
+Each product runs its own two steps back to back, as uklib's did: the S copy and the
+enhancement at `stage: "E"`; the Phase 1 fingerprint frozen alone; then the representation
+change at `stage: "EC"`. The template goes first, through both steps (§7). A step lands as
+uklib's did: rebased onto the branch as it stands, with frlib's full suite, doccheck,
+`gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for every registered frlib
+SEC model run on the rebased tree before it is pushed.
+
+### V3 — The harness is a third copy, and the check holds each copy to uslib's
+
+frlib needs the harness inside its own `tests/`, for U3's reasons: lifelib copies one
+library at a time, and two modules of one name collide in `sys.modules` when the suites
+share a process. It gets `fr_sec_support.py`:
+
+- uslib's harness, as it stands at the commit M0 copies, without uslib's product specs
+  (between the markers `# >>> product specs` and `# <<< product specs`), with U3's three
+  substitutions spelt for frlib, `us_registry` → `fr_registry`, `USLIB_` → `FRLIB_` and
+  `_us_sec` → `_fr_sec`, its module docstring's opening paragraph rewritten, and an empty
+  `SEC_SPECS` between the markers.
+- `test_sec_support_fr.py`: uklib's harness tests, re-pointed at `TD_FR_S` where they read
+  a real model, every expectation re-derived by running it.
+- `tools/check_sec_harness.py` holds each copy to uslib's file. It compares a pair today,
+  uklib's spellings read back as uslib's; it learns frlib's three spellings, and with no
+  argument checks both copies, reporting each copy's findings under its name. A pair given
+  on the command line keeps its meaning, uklib's, so that uklib's 89 tests of the check
+  pass unchanged; an frlib pair is named by an option. `DIVERGENCES` is kept per copy. The
+  tool's tests stay in uklib's `test_check_sec_harness_uk.py`, which writes synthetic
+  pairs and reads no library's harness, and frlib gains `test_check_sec_harness_fr.py`
+  for its spellings (CLAUDE.md: a library's tests read no other library's files).
+
+*Why a copy, again:* the name must be the library's own (U3).
+
+*Rejected:* a registry-agnostic core imported by three libraries: it would ship in all
+three, which is three copies again.
+
+### V4 — One set of tools for the three libraries (U4)
+
+- `tools/sec_libraries.py`'s `TAGS` gains `"_FR_": ("frlib", "fr_sec_support",
+  "fr_registry")`, the line its docstring says a library that gains SEC models gains.
+- `gen_sec_points.py`, `gen_sec_fingerprint.py` and `bench_sec_cy.py` read it; their
+  docstrings and help name frlib beside uslib and uklib. Their uslib and uklib behaviour is
+  unchanged: both `--check` tools exit 0 on all nineteen uslib and uklib models, with the
+  same output byte for byte.
+- frlib's root gets `build_sec_cy.py`, the third copy of the one file uslib and uklib each
+  hold (USLIB-SEC-PLAN.md D12, *Moved into the libraries*). Its docstring names frlib, a
+  change made to the three copies alike. frlib's suite holds its copy's `MODELX_CYTHON` to
+  `requirements-cython.txt`, as uslib's and uklib's suites hold theirs.
+- Since lifelib-dev/lifelib-products PR 54, no test holds the copies to each other, and
+  under CLAUDE.md none may. A step of the `test` job does instead: a check under `tools/`
+  that the three copies are one file, byte for byte (§9 item 9).
+- `tools/build_sec_cy.py`'s lookup takes `frlib/<product>`. frlib's product folder names
+  are its own, so a bare frlib name is unambiguous.
+- `tools/select_libraries.py`'s `GATED` gains `frlib`, and the `changes` job an `frlib`
+  output, which gates frlib's two jobs (V7).
+
+### V5 — Registry and conventions (U5)
+
+`fr_registry.py` gains uslib's `meta`, `is_sec`, `point_keys` and `projection` and the SEC
+keys `twin`, `stage`, `param`, `reporting`, `reporting_columns`, `python_calls` and
+`engine`. Of the count-semantics keys, `closing_pols_if` marks `Rente_FR_SEC`, whose
+`pols_if` is the notes' `IF(t)`, the probability that a payment obligation remains, as
+`PA_UK_S`'s and `SPIA_US_S`'s are (§6.9); the registry test confines it there. Dep's C step
+uses `"python_calls"` for its `math` and `"engine"` for its calibration cells (H12).
+
+`test_model_conventions_fr.py` takes uklib's generalization and SEC section, with
+`CHECK_EXEMPTIONS` and `EXTRA_POINT_ASSERTIONS` keyed by model name and empty until a
+product needs one. frlib's convention suite has one test uklib's lacks,
+`test_pols_if_is_the_start_of_period_count`, which asserts row 0's `pols_if` is
+`pols_if_init()`. On an SEC model a point issued at `t = 0` enters through
+`pols_new_biz(0)`, so for an SEC model the test asserts D5's count before decrements on
+the first row of the frame, `pols_if_init() + pols_new_biz(0)`, and it keeps skipping the
+obligation-probability `pols_if` by docstring, as it does `Rente_FR_S`'s.
+`test_compiled_conventions_fr.py` takes uklib's compiled conventions, the four of uslib's
+M26 included, its job tests reading `cython_fr`, `sec_fr` and the two checks' steps.
+
+### V6 — Tests: the settled forms, a core by default (U6, unchanged)
+
+Every product module holds T1–T6 and, at its C step, C1–C6 with the release, stack,
+refusal and Reference tests, in the forms the two plans' records settled. Each module runs
+a **core** of its splice grid by default and the rest under `sec_full`, which skips unless
+`FRLIB_SEC_FULL=1`, from its first commit; a test asserts the core reaches every branch,
+opening-state column, kind of valuation month and side of every `min` and `max` the full
+grid reaches. The default run of a module is budgeted at five minutes; a module past it
+records why, and what a cut would cost.
+
+### V7 — CI: two more jobs for frlib (U7)
+
+- `test`: every library in one process, as upstream runs it, now leaving out
+  `test_*_fr_sec.py` beside the uslib and uklib modules. frlib's SEC conventions, registry
+  and harness tests stay in it; the harness check's step covers frlib's copy; and the
+  build tool's check (V4) is a step of it. Where an frlib module holds a total to `sum`'s
+  last bit (H7), its guarded tests join the step that runs them on Python 3.11.
+- `sec_fr`: a copy of `sec_uk` over frlib's SEC modules, one to a leg, the core on Windows
+  and macOS and the full grid on Linux, Python 3.13, the full-grid legs installing docutils
+  and setting `FRLIB_REQUIRE_DOCUTILS=1`. It comes with M1's first module.
+- `cython_fr`: a copy of `cython_uk` over frlib's shards, `toolchain` and one per frlib
+  model at stage `"EC"`, each leg setting `FRLIB_REQUIRE_CYTHON=1`, `FRLIB_CYTHON_SHARD`
+  and, on Linux, `FRLIB_SEC_FULL=1`, and collecting `lifelib/libraries/frlib/tests` alone.
+- Both run where the `changes` job selects frlib, and on every push to `main` and manual
+  run.
+
+*Why two jobs:* U7's reasons: each library's shard test reads its own job, and a leg takes
+one library's variables.
+
+### V8 — Documentation (U8)
+
+Each product gets `model-sec.md` (D9), with the H1 *In-Force Implementation Notes* and
+uklib Term's sections, and at its C step *The compiled model*. frlib's `index.md` gains the
+SEC paragraph, a second model in each row of its models tables, a sentence in its
+time-index convention for the SEC family (the valuation clock, D3), and at the close a
+compiled speed table in uslib's form. `README.md`'s status and organization lines and
+`MERGE.md`'s model-page note name frlib's SEC models beside uslib's and uklib's.
+
+### V9 — How each step is built
+
+As uklib's (its §7): one agent builds a step; a second reviews it against this plan, the two
+before it and the tests, and injects faults to check that the tests catch them; the builder
+reworks; the reviewer verifies the rework. Each step's record is appended to its product's
+note. Agents work in worktrees of their own, each brief checking its base first (uklib's
+M0, *Departures*), and every heavy run on this machine is one of at most two at once (§8,
+K19).
+
+### V10 — The calendar: each product keeps S's reading of it
+
+H1's calendar is three readings, one per product, and each SEC model keeps its S model's,
+enforcing that reading's limits rather than generalizing it:
+
+- **Euro's valuation date is a 31 December close.** `t = 0` opens a financial year on
+  every point: the crediting layer, the PPB's eight years, the rate path and expense
+  inflation stay on `y = t // 12`, and only `duration(t)` moves to the policy clock,
+  `duration_mth(t) // 12`. A point may be valued in any month of its policy year, the
+  anniversary being its own; a future point is issued on a 1 January alone, `Data`
+  refusing a negative `duration_mth` that is not a multiple of 12, since S has no partial
+  first financial year (§6.5).
+- **Rente's calendar is the point's own,** from `effective_year` and `effective_month`; the
+  valuation month follows from them and `duration_mth`, and expense inflation counts the
+  31 Decembers since the valuation month (§6.9).
+- **PER rebalances at the plan year's start,** its reading of [S3]'s 31 December (§6.8).
+
+No model takes a block valuation date as a Reference. The committed tables are test
+points: Rente's twins imply five valuation months, from their effective dates, and no
+`Data` rule ties them to one.
+
+*Rejected:* for Euro, crediting at each contract's anniversary, which would reproduce S at
+any month with MYGA's `_prev_anniv_init` but makes every `12 × y` read an R1a site, credits
+a block in twelve months and counts the PPB in policy years: the wrong product. And a
+valuation-month Reference with year-to-date state, which needs a partial-year form of the
+crediting rule, the 4.5 % limb and the withdrawal cap that neither S nor its notes give;
+it is the fallback if one is specified (K15).
+
+---
+
+## 3. Phase 0 — shared infrastructure (M0)
+
+One milestone, before any model, in commits each reviewable on its own:
+
+0. **S-side items**, if §9 items 7, 8 and 12 are confirmed, each in a commit of its own and
+   first, so that every SEC copy inherits them: the caps and the uncapped rates;
+   `test_mortality_caps_fr.py`; the product modules' CSV-set tests in uslib's subset form,
+   and each test that writes a CSV into a product folder writing it beside a copy; EC's
+   and Euro's unwired refusals; PER's indemnity window, with its notes, tests and goldens;
+   and the docstrings' carriers.
+1. **Tools** (V4): `_FR_` in `tools/sec_libraries.py`; the gen, bench and build tools'
+   lookup and text; `tools/check_sec_harness.py` over both copies (V3); frlib's
+   `build_sec_cy.py` and the check that the three copies are one file; `GATED` in
+   `tools/select_libraries.py`.
+2. **Registry** (V5): `fr_registry.py`'s helpers and SEC keys, no SEC model registered.
+3. **Harness** (V3): `fr_sec_support.py`, with an empty `SEC_SPECS`, and
+   `test_sec_support_fr.py`.
+4. **Conventions** (V5): `test_model_conventions_fr.py` generalized, every S model passing
+   unchanged and the SEC section inert until M1; `test_compiled_conventions_fr.py`, inert
+   until M2; `test_cython_toolchain_fr.py`, which compiles `TD_FR_S` and holds it to
+   modelx, so that `cython_fr`'s `toolchain` shard has a test from the start.
+5. **Configuration**: frlib's `conftest.py` registers `cython`, `sec_full` and `docutils`,
+   its `sec_build` fixture, and uklib's two hooks, scoped to frlib's directory and reading
+   `FRLIB_*`; `test_conftest_fr.py` runs them on probes. `.gitignore` already covers every
+   library's build output.
+6. **CI** (V7): `test`'s third ignore and the two checks' steps; `cython_fr` with its
+   `toolchain` shard; the `changes` job's `frlib` output; `sec_fr` comes with M1.
+
+*Exit:* every S model of every library passes, unchanged but for item 0; uslib's and
+uklib's suites, their SEC modules, and `gen_sec_points.py --check` and
+`gen_sec_fingerprint.py --check` on all nineteen of their SEC models, are unchanged; the
+harness check passes on both copies, and the build tool's check on three; doccheck reports
+zero; a dispatched run of the workflow is green, `cython_fr`'s `toolchain` legs on Linux
+and Windows among it.
+
+---
+
+## 4. Per product: the recipe
+
+Each product follows the recipes as the two plans' records settled them: Phase 1 by
+USLIB-SEC-PLAN.md §5.1, uslib Term's template and *Precised at M3*, and the *Carried into
+Phase 1* list of uslib's M14; Phase 2 by its §6.1 and Term's Phase 2 template; and both as
+UKLIB-SEC-PLAN.md §4 and uklib's records carried them. The items that most often cost a
+product a fix stage are uklib's §4 list, unchanged: the clocks; no policy month as `t`
+(R1a); one cell a month for every chain; caps and refusals; the valuation-clock inputs
+(D7); and compile-neutral writing. frlib's products add:
+
+- **Annual terms on a monthly grid.** frlib's S models key the contract year by
+  `duration(t) = t // 12` and test its events by `t % 12`, `(t + 1) % step` and
+  `12 × duration(t)`. Every such test becomes a test of `duration_mth(t)` or
+  `policy_year(t)` (R1a), and no `%` reaches a month before issue, where Python's `%` makes
+  policy month −12 an anniversary: re-clocked alone, PER took a versement at `t = 3` on a
+  row issued at `t = 15`.
+- **Pricing on its own clock** (H11). A policy-year equivalence or a conversion's tariff
+  read inside `Projection` becomes a `_py(y)` cell or a cell on the pricing clock, never a
+  policy month passed as `t`.
+- **frlib's inflation by policy year** moves onto `t` (D7), `(1 + i)^(t // 12)`, as uklib
+  Term's did; Rente's counts the 31 Decembers since the valuation month (V10); Euro's and
+  PER's already run on `t`.
+- **Revalorisation as history** (H3). A discretionary rate is a flat Reference from the
+  valuation date, the steps already credited an opening column with a K14 test.
+- **In-claim rows** (ADE, Dep). The twins take the generator's clock, `duration_mth = 12n`,
+  `n` the least whole year holding the claim, IP's form (UKLIB-SEC-PLAN.md §9 item 11); a
+  twin's loan or guarantee is restated to match.
+- **Totals and sums** (H7). Neumaier's loop wherever three kinds or more can be non-zero,
+  held to S by `float.hex`, the guarded tests joining the 3.11 step.
+
+---
+
+## 5. Tests
+
+Each product's `tests/test_<product>_fr_sec.py` holds what UKLIB-SEC-PLAN.md §5 lists, in
+the settled forms, with `FRLIB_SEC_FULL=1` for uklib's variable: T1 in the conventions
+suite; T2 on the splice grid, a core by default; T3; T4 at 2.5 with every zero-shipped
+assumption on; T5, its every-state test at the windows' edges by default and every month
+on the full grid; T6; the product's own facts, the rules test, the cold depth bound at each
+chain's longest cover, the caps and NaN tests, the runner's block and the committed derived
+and future rows compared with S frame by frame; C2, the fingerprint frozen at V2's step;
+and at the C step C1, C3–C5 through the compiled conventions, C4 on the splice grid in
+chunks and at the contract's extremes, the compiled refusals, the 1 MiB stack and the main
+thread at the longest cover, a Reference set late, the compiled runner and its refusal
+leg, and C6 by `bench_sec_cy.py`, recorded in `model-sec.md`.
+
+Two of frlib's own forms bind every module that meets them: each history column of H3 has a
+K14 test whose column departs from what the References give; and where an economic path
+ships flat in time, as three of EC's five do, T2 runs on copies on which every field steps,
+since a clock error is invisible on a flat path (uslib's RILA).
+
+---
+
+## 6. Per-product notes
+
+Each note follows USLIB-SEC-PLAN.md §7's form, as uklib's did: what S does today, what E
+needs (the opening state, the rebase of every policy month read as `t`, the inputs' clocks,
+counts and caps, the splice months), and what C needs. **S**, **M** and **L** are small,
+medium and large; "never reached" lists cells no report or check evaluates, which
+`sample_sec.py` must call. Every figure was measured by the product's survey (§1).
+
+| Model | S clock today | In force in S | E | C | The crux |
+|---|---|---|---|---|---|
+| TD | policy | — | M | S | the revisable cotisation's history; a three-cell count chain; `q_d + q_p` refused past 1 |
+| ADE | policy; in-claim rows restart it | in claim only | M | M | a healthy policy in force; 36 ITT cohorts as companion, `[t, 37]` at C; a Neumaier total |
+| Obsèques | policy | — | M | M | the paid-up strand; the revalorised capital's history; chains blocked by year at C |
+| Dep | policy; in-claim rows restart it | in claim or reduced only | L | L | five ledgers; cohorts pooled past the franchise; `math` |
+| Euro | valuation, whole years | at a 31 December close; four states lost | M | M | the calendar; eight PPB vintages; three Neumaier sums |
+| UC | policy | — | M | M | two coupled legs; the path re-based per row; nine chains blocked by year |
+| EC | policy, late frame | anniversaries; two states lost | M | M | opening in any month; two economic paths as monthly companions; an eight-cell chain |
+| PER | valuation, whole years | complete at anniversaries | S | M | the off-anniversary clock; the indemnity window; a Neumaier total |
+| Rente | policy | — | M | M | SPIA's chassis; the revalorisation's history; the tariff's clock; the stack at age 50 |
+
+### 6.1 Temporaire décès — `TD_FR_SEC` (E: M, C: S)
+
+*Today:* the policy clock from issue, `duration_mth(t) = t`, frame `0 .. proj_len() − 1`,
+`proj_len() = 12 × (cover_end_age − issue_age)`. No in-force column: all twelve points are
+new business, frames of 120 to 420 months; the sweep caches 142,007 values and all 48
+checks hold. `pols_if(proj_len())` is the expiring cohort, 0.27886852 on point 1, read by
+the closure check alone. S recomputes everything but the count from static data on the
+policy clock, so at the shipped References the count alone would reopen it, inflation
+aside (D7). An in-force point's history is no assumption, though (K14): five of the seven
+columns below matter only with a module on that ships off.
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. S could rebuild each
+from issue at unchanged References; none survives those References moving at the valuation
+date, and the three lapse columns are the block's experience, which S can only replace with
+its expected path. Every state is a scalar; no companion.
+- `lapse_cum_init`: the cumulative lapse ratio entering month 0, a ratio to the issued
+  cohort, count-free.
+- `lapse_cum_prev_anniv_init`: the ratio at the anniversary that opened the year under way,
+  which that year's selective-lapse loading reads (S's `lapse_cum(12 × duration(t))`):
+  point 1 at λ = 0.25 valued at 54 reads 0.312452 there, 0.332823 at the instant. Equal to
+  `lapse_cum_init` on an anniversary, which `Data` checks; 0 in policy year 1.
+- `cohort_frac_init`: the issued cohort's share in force entering month 0 (0.647387
+  there), turning later lapses into shares of the issued cohort, as `Term_UK_SEC`'s
+  `cohort_frac` does. A β of 1.5 set at the valuation date moves S's `lapse_cum(60)` 6.60 %
+  at λ = 0.25.
+- The *cotisation révisable par âge*, struck at each anniversary on the card in force:
+  - `tariff_factor_init`: the card's drift already given, for the year under way, later
+    anniversaries stepping at today's `tariff_drift` from month 0, as `Term_UK_SEC`'s
+    `idx_factor_init`. S compounds `(1 + d)^duration(t)` from issue: 2 % set at month 66
+    lifts point 1's cotisation of the year under way from 2,955.00 to 3,262.56.
+  - `prem_pp_init`: that year's annual cotisation, fee included, read for its remaining
+    instalments and by the shock at the next renewal; on an anniversary, the closing
+    year's, the anniversary at `t = 0` repricing at today's card and References (the
+    month-0 rule).
+  - `prem_pp_prev_init`: the year before's, read only by `shock_lapse_factor` mid-year
+    from policy year 2, blank elsewhere. At β = 1.5 a 2 % drift moves point 1's year-3
+    factor from 1.420796 to 1.462212.
+- `prem_refund_pp_init`: the cotisations collected before month 0, read while
+  `duration_mth(t) < 12 × waiting_period_y()`; a two-year window on a monthly payer
+  refunds 672.48 at month 23, 679.05 under a 2 % drift.
+- `level_premium`, S's column, required above 0 on a `constante` point in force: S
+  re-strikes it, and point 2's 3,914.39 moves −1.00 % at a `tech_rate` of 1 %.
+- None for PTIA, the suicide void or the waiting period's edge, read off `duration_mth`
+  and the age.
+
+*E — rebase* (R1a), sixteen sites:
+- the frame, base and expiry tests: `pols_if`'s `t < 0 or t > proj_len()` and `t == 0`,
+  `pols_if_at`'s `AFT_DECR`, the bases of `lapse_cum` and `prem_refund_pp`, and
+  acquisition on `t == 0`;
+- policy months passed as `t`: `lapse_cum(12 × duration(t))`, and the level-premium
+  equivalence's `mort_rate_base(12 × (y − 1))`, `ptia_rate_base(12 × (y − 1))` and
+  `prem_tariff_pp(12 × y)`, to `_py(y)` cells (H11);
+- the one look-back across `t`, `shock_lapse_factor`'s `prem_pp(t − 12)`, to a
+  policy-year cotisation `prem_pp_py(y)` that reads the two history columns before month 0;
+- the drift's and inflation's exponents from issue; the checks' roll-forward and closure;
+  and `result_cf_annual()`, whose first row on an in-force point is a partial year.
+
+Before issue S raises in 9 cells and is silently wrong in the rest: at `t = −1` on point 1,
+`prem_rate` and `mort_rate_base` read age 57 and `in_waiting` is true. At `t = proj_len()`
+20 cells raise, age 75 being in neither table. Each rate and flow goes behind
+`is_active(t)`, the count alone running on to the expiring cohort.
+
+*E — inputs, counts and caps.* No economic path; `tech_rate` is flat. Expense inflation
+steps by policy year from issue, frlib's house form; D7 puts it on `t`,
+`(1 + i)^(t // 12)`: point 1 restated at 60 pays 2.30 of maintenance a month in S against
+2.08, so T2 sets it to 0. Counts: S names `BEF_DECR`, `BEF_LAPSE` and `AFT_DECR`; SEC adds
+`BEF_NB` and keeps S's expiring cohort. Acquisition on `pols_new_biz(t)`; the 40 % initial
+commission is a year-1 rate on instalments collected. Caps (H6): `mort_rate = min(1.0,
+base × sel)`; `ptia_rate = ptia_ratio × mort_rate` and `decr_rate = q_d + q_p` uncapped,
+though the notes require `q_d + q_p < 1`. A blank table rate at age 60 reads as certain
+death, `decr_rate(24)` 1.2 and `pols_if(25)` complex, all four checks holding. SEC caps
+`min(q, 1.0)`; `decr_rate` refuses `q_d + q_p > 1`, naming the point, the month and
+`ptia_ratio`; `proj_len()` a negative or non-finite `ptia_ratio`; `Data` a blank, text,
+negative, infinite or above-1 rate. No cap binds as shipped (largest rate 0.0159).
+`lapse_rate`'s `min(1.0, ·)` keeps S's order.
+
+*Splice months:* 1, 3, 6 (on and between instalments); 11, 12, 13 (the first renewal; the
+suicide year, the 40 % commission and point 9's waiting period); the renewal at age 60,
+where the card steps 38 % and at β = 1.5 the shock bites (24, 96, 180, 240 and 360 on the
+points that reach it), and 30 mid-year, reading two cotisations already struck; the young
+card's steps (point 7's 12 to 60, point 10's 60 to 168); 36 (ultimate lapse); 47, 48, 49
+and 54, since at λ = 0.25 the lapse ratio passes 0.30 at the fourth anniversary on every
+point; the PTIA gate, 83 to 85; the final year's zero lapse; each last month. Each with
+λ 0.25, β 1.5, drift 2 % and `acc_share` 0.1, inflation 0, mid-year and on an anniversary.
+Variants: a two-year window on a monthly payer; `constante` fractionated; the caps binding,
+on a scaled table and at a large β.
+
+*C:*
+- To arrays: `premium_rate_table` to `[card, age]` and `mort_table` to `[age]`, both padded
+  from age 0; `lapse_table` to `[policy_year]` and `benefit_schedule` to `[schedule,
+  policy_year]`, each last year an int cell; `freq_loading_table` per point to
+  `prem_cycle`, `prem_instalments`, `prem_freq_load` and `prem_freq_fee`.
+- Decoded: `premium_form`; the three keys; `level_premium`'s 0 to a value and a flag (R8);
+  `sex`, `smoker`, `policy_id`, `issue_date` and the keys' labels as `"reporting"`;
+  `benefit_shape` refused unless `constant` (H10).
+- Codes: `BEF_NB` 0 to `AFT_DECR` 3; `DEATH`, `PTIA`, `LAPSE` and `ALL`, written left to
+  right (H7). `tariff_annuity`, `tariff_prem_pv` and `check_decrement_closure_resid` are
+  Neumaier loops, the last from `t_entry()`.
+- Per-`t` pandas in `prem_rate`, `mort_rate_base`, `lapse_rate_base` and
+  `benefit_factor`; 17 `model_point()` accessors.
+- Caches: `t` to 12 × 57 + 120 + 2 = 806, issue at 18 and cover to 75; the policy-year
+  cells to 57; `pols_if_at` and `claims` `[806][4]`. No `life`, no `k`.
+- Bounds S does not enforce: entry 18 to 65 (issue age 70 projects 60 rows), cover to 75,
+  and a frame of a month or more (cover to 75 issued at 75 projects nothing, every check
+  holding). `proj_len()` refuses each through `issue_age_min` 18, `issue_age_max` 65 and
+  `cover_end_age_max` 75, and a cover ended by the valuation date.
+- Never reached by a report: `benefit_shape`, `issue_date`, `lapse_cum` (read only under
+  λ ≠ 0), `policy_id`, `sex`, `smoker`; by one point alone, `prem_refund_pp` and the
+  level-premium cells. `sample_sec.py` calls each, with λ on.
+- Cold depth: S's count runs three cells a month (`pols_if(t)` →
+  `pols_if_at(t − 1, "AFT_DECR")` → `pols_if_at(t − 1, "BEF_LAPSE")` → `pols_if(t − 1)`):
+  cold `net_cf(419)` on point 10 runs 1,266 deep, 3 × 419 + 9, and at the longest cover,
+  684 months, 2,058. D5's form makes it one cell a month, and `cohort_frac` and `lapse_cum`
+  read no count, so the compiled cold call runs at most 684 months of chain and its
+  overhead, under the 932 levels `Term_US_SEC` ran in 232 to 236 KiB (F7).
+
+TD settles for ADE and Obsèques, which take its decrement, exclusion and expense cells: the
+revisable cotisation as a policy-year path, its last two years history and an anniversary
+at `t = 0` repriced at today's card; PTIA with no state and `q_d + q_p` refused past 1; the
+suicide void and the waiting period on the policy clock, guarded before issue; the refund
+history; and the selective lapse count-free from its year-opening ratio, the shock's
+`t − 12` gone.
+
+### 6.2 Assurance emprunteur — `ADE_FR_SEC` (E: M, C: M)
+
+*Today:* the policy clock, `duration(t) = t // 12`, `proj_len() = loan_term_months()`:
+every shipped frame is `0 .. T − 1`, 84 to 300 months, and all twelve points pass all five
+checks. Three more clocks keep an index of their own: the loan's time point `k`
+(`crd(k)`), the claim duration `z` (1 to `itt_max_months()`, 36 at 1,095 days), and the
+attained age that ends each guarantee. In force means in claim: `status = itt` seeds
+`pols_if_init()` in cohort `claim_duration_months + 1`, `status = ipt` in IPT, and on such
+a row every clock restarts at `t = 0`: the loan at `capital_initial`, the age, the lapse
+year, inflation. Points 9 (ITT, cohort 19) and 10 (IPT) are such rows; the other ten are
+new business.
+
+Restated through those rows (a healthy row on the loan as at month `d`, one `itt` row per
+live cohort and one `ipt` row: 38 rows from `d = 36`), month 0 is exact, but the lapse year
+restarts: `net_cf`'s value at 2.5 % is 8.2, 9.7 and 13.8 % off from `d` = 12, 60 and 120 on
+point 1. Under a flat lapse table and inflation at 0 the same rows reproduce S at every
+anniversary tried to 1.2e-12: an anniversary loses the lapse year alone. Mid-year the age
+step, the cover end and the CRD premium's anniversaries also fall late, 14.1 to 34.5 % off.
+S's one-row form, the whole count healthy, drops the claims in payment: from `d = 60` it
+values point 1's `net_cf` at 432.42 against −683.35.
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`, which replace
+`pols_if_init`, `status` and `claim_duration_months`:
+- `pols_healthy_init`, the healthy share, S's `pols_healthy_close(d − 1)` over
+  `pols_if(d)`, count-free, as IP's `pols_active_init`.
+- **The ITT cohorts**, S's `itt_cohorts_raw(d)`, element `z − 1` over `pols_if(d)`,
+  measured at the valuation instant. The point decides the length, at most
+  `itt_max_months()` and at most `duration_mth`; every point but the IPT row reaches 36
+  live cohorts. A sparse companion, `inforce_cohorts_sec.csv`, keyed `(point_id, z)`,
+  share `pols_itt_dur_init`, IP's shape (D8, R7). *Rejected:* 36 columns, which would
+  write the cap into the table's schema. `Data` refuses a `z` below 1 or past
+  `min(itt_max_months(), duration_mth)`, a share outside 0 to 1, a cohort on a point not
+  yet in force, and shares that with the healthy and IPT shares miss 1 by more than a
+  stated tolerance.
+- `pols_ipt_init`, S's `pols_ipt_raw(d)` over `pols_if(d)`: one share, since IPT has no
+  recovery and its mortality reads the attained age. `Data` refuses a share on the `crd`
+  IPT basis, where IPT is no state, and below `duration_mth` 2, the first S reaches.
+- No other history (H3): both premium bases rebuild from static data fixed at issue, and
+  the loan is the closed form `crd(duration_mth(t) + 1)`. A substitute contract adhering
+  mid-loan (*loi Lemoine*) is new business on the loan as at adhesion. A partial
+  prepayment would need the balance and a rebased premium; S holds the schedule fixed, and
+  so does SEC.
+- A point valued on its ITT or IPT cover-end anniversary holds the claims before the
+  transfer, month 0's first event, which `pols_healthy`'s base at `t_entry()` adds where
+  S's base drops it (H10). `pols_exit_cum` restarts at `t_entry()`, IP's form.
+
+*E — rebase* (R1a), about 28 sites in 24 cells: frame and expiry tests on `proj_len()` in
+eleven cells, to `is_active(t)` or `duration_mth(t)` against `loan_term_months() − 1`; four
+bases at `t == 0`, seeded from `status`, and `t <= 0` in `pols_exit_cum`; the loan's time
+point passed as `t` (`crd(t + 1)` in `benefit_deces_pp`, `result_cf`'s `crd` column and
+`check_crd_resid`); `pols_if(t + 1)` in `AFT_DECR` and the roll-forward, which would count
+next month's new business, to `BEF_NB` at `t + 1`; inflation's policy year; and
+`pols_if_init()` as `check_states_resid`'s base count and three checks' tolerance scale. No
+acquisition or commission; nothing looks back across `t`. Before issue S raises in
+`lapse_rate_base` and is silently wrong elsewhere (`crd` the capital, `prem_pp` 140 at
+`t = −1`): `is_active(t)` guards each. Three chains run more than one cell a month, and each
+becomes one (D5), its month formed inline from its own value at `t − 1`: IPT's four,
+`pols_ipt_raw → pols_ipt_close → pols_ipt_stay → pols_ipt`; the healthy count's three; and
+the cohort list's two, merged into `itt_cohorts_raw`.
+
+*E — inputs, counts and caps.* Expense inflation, `1.018^(y − 1)` on the policy year, moves
+onto `t // 12`, which S's in-claim rows already equal; derived rows splice at 0. `disc_rate`
+discounts on `t` already. `market_prem_ratio`, `selection_load` and `claim_admission` are
+flat References. On the policy clock: the lapse table by policy year; mortality, PTIA,
+inception, the CRD tariff and the three cover ends by attained age; the ITT exits on `z`.
+Counts: S's `BEF_DECR` and `AFT_DECR` gain `BEF_NB`; `pols_if`, healthy plus ITT plus IPT,
+is the row weight (D5, no exception), and premiums fall on the healthy count alone. Caps
+(H6): IPT mortality is capped bound first, so a NaN `ipt_mort_factor` reads as certain
+death; PTIA (`ptia_ratio ×`) and inception (`× franchise_factor × (1 + selection_load)`) are
+uncapped, and `ptia_ratio` 300 makes point 1's counts complex from month 1, all five checks
+passing. SEC caps the three `min(q, 1.0)`; healthy mortality and the three ITT exits carry
+no factor, and `Data` refuses a table rate outside 0 to 1. No cap binds as shipped: the
+largest annual rates are mortality 0.0414, PTIA 0.00414, inception 0.0425 and IPT mortality
+0.124. The lapse bound, `min(lapse_rate_max, ·)`, keeps S's order; `prem_gap`'s
+`max(0.0, ·)` reads a NaN `market_prem_ratio` as no gap, so `proj_len()` refuses it off its
+domain, above 0.
+
+*Splice months:* 1 and 2 (the first cohort; IPT first reachable); 11 to 13 (lapse 4 % to
+12 %, the age step, the CRD premium re-read, claim year 2); 24, 25; 35 to 37 (the vector
+fills); 59 to 61; 66 (mid-year); 215 to 217 (PTIA and ITT/IPT end at 70, the transfer month
+0's event at 216), 83 to 85 on point 8; the last two months; point 9 at 5 to 7 and 16 to
+18. The in-claim twins: S points 9 and 10 have no policy clock and a loan that starts with
+the claim, so each takes the generator's clock, `duration_mth = 12n`, `n` the least whole
+year holding the claim (2 for cohort 19), issue age `52 − n`, and the loan restated so that
+its balance at `12n` is S's capital with 240 months left (§4). Point 9's recovered lives
+lapse at the twin's policy year, not S's restarted one, so it is compared under a flat
+lapse table. Variants: the substitution uplift on and bound; `selection_load` and
+`claim_admission` off neutral; the CRD basis valued mid-year; the `crd` IPT basis with
+cohorts in force; each cap binding, on a factor.
+
+*C:*
+- To arrays: `mort_table` and `itt_inception_table`, by sex at pivot ages, interpolated
+  linearly and held flat outside, become `[sex, age]` built in `Data` element by element
+  as S interpolates, ages 0 to 98; `crd_rate_table` `[age]` likewise;
+  `itt_termination_table`'s three rates by claim year and `lapse_table` by policy year,
+  each clamped at its last row by an int cell.
+- Decoded: `sex`; `premium_basis` and `ipt_benefit_basis` to flags; `indemnity_basis` with
+  `income_loss_ratio` to `indemnity_ratio`; `itt_max_days` to `itt_max_months`, S's
+  `round` moved to `Data` (R16); `status` a label.
+- Codes: timings `BEF_NB` 0, `BEF_DECR` 1, `AFT_DECR` 2; kinds `DEATH` 0, `PTIA` 1, `ITT` 2,
+  `IPT` 3, `LAPSE` 4, `MATURITY` 5 and `ALL` 6, S's `claims(t)`, a Neumaier loop (H7).
+- **The cohort restructure, C's crux.** `itt_cohorts(t)` and `itt_cohorts_raw(t)` return
+  lists, `itt_rate_vectors()` a tuple of four. They become `pols_itt_dur_raw(t, z)`, at
+  `z = 1` from `pols_itt_inception(t − 1)`, else `pols_itt_dur(t − 1, z − 1)` times
+  `itt_surv_step(z − 1)`, based at `t_entry()` on the companion's `[idx, z]` array, and
+  `pols_itt_dur(t, z)`, gated by `cover_itt(t)`. The seven cohort sums become Neumaier
+  loops in `z` order. Prototyped: bit for bit with S on all 12 points, 193,452 cached
+  values and 99,360 cohort elements; in modelx 19.8 s against S's 4.2 s, with 389,880
+  cache entries against 199,020. So it belongs to C, as IP's did; compiled, its cache is 37
+  wide where IP's was 626.
+- Caches: `t` to 12 × 35 + 120 + 2 = 542; `k` to 422; `z` 0..36; policy years 35, ages 99,
+  seven kinds, three timings.
+- Bounds S does not enforce, refused by `proj_len()` through lower-case References:
+  `issue_age_min` 18 and `issue_age_max` 64 ("before the 65th birthday"), `loan_term_min`
+  12 and `loan_term_max` 420, `itt_max_days_max` 1,095, which sizes `z`; and a loan
+  outliving its death cover, which S projects with no cover at all (issued at 64 over 420
+  months, 168 months from age 85 carry EUR 2,279.06 of expected premium per policy and no
+  claim, every check passing). In `Data`: a capital above 0, `income_loss_ratio` 0 to 1, a
+  finite loan rate of 0 or more.
+- Never reached by a report: `disc_factor`, `duration_mth`, `itt_annuity_months`,
+  `itt_benefit_per_inception`, `itt_surv`, `loan_interest_total`, `policy_id`,
+  `pols_if_at` and the four `pv_*`.
+- Cold depth: S's cold `net_cf(T − 1)` runs the IPT chain, four cells a month: 942 on
+  points 1, 9 and 10, 1,204 on point 6 (300 months), and 1,684 at the contract's longest,
+  420 months. D5's one cell a month bounds it by the cover from issue plus an overhead.
+
+### 6.3 Contrat obsèques — `Obseques_FR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from issue, new business only: `duration_mth(t) = t`,
+`duration(t) = t // 12`, and `proj_len() = 12 × (omega_age − entry_age + 1)`, a limiting
+age of 112 at which `mort_rate` is forced to 1, so every frame ends in 11 rows of zeros (756
+months at entry 50, 516 at 70). Twelve points on the three premium forms (`single`,
+`temporary`, `lifetime`). No formula reads an in-force column, so everything an in-force
+point needs is new. Every point's `result_cf`, `result_pols` and five checks pass.
+
+*E — the opening state* (D6), each column the state before month 0's events. Four cells
+read month `t − 1` and base at `t == 0` (`pols_if`, `pols_paid_up`, `capital_paid_up`,
+`cum_prem_pp`); two closed forms count anniversaries from issue at the point's one flat
+`reval_rate` (`capital_pp`, and `prem_ann` on a `reval_prem_linked` point).
+- `pols_paid_up_init` and `capital_paid_up_pp_init`: the *réduit* strand in WOL's shape,
+  the count beside `policy_count` and the aggregate capital per paid-up policy, so that T4
+  scales both counts. History: each conversion fixed `V(m) / u(x(m))` in its month. 0 on a
+  *prime unique* and at `duration_mth` 0; a point may be all paid-up.
+- `cum_prem_pp_init`: the premiums collected to the end of month −1, the carence's refund
+  base in the first twelve months, and after them the left side of the overrun stress and
+  of the crossover. Exactly the schedule on a level point, between that and the latest
+  premium on a linked one; `Data` holds both, to a cent.
+- `capital_pp_init`: the revalorisations already credited out of the participation,
+  discretionary at five of the seven insurers surveyed, which S rebuilds from issue at
+  today's flat rate and the splice cannot see (K14). An anniversary at the valuation date
+  is month 0's, at `reval_rate`. `capital_0` while `duration_mth ≤ 12`, at least
+  `capital_0` after.
+- `prem_ann_init`: on a linked point the annual premium, uprated "*d'un taux équivalent*"
+  [S9], so `Data` holds it to `annual_premium × capital_pp_init / capital_0`, to a cent;
+  `annual_premium` elsewhere.
+- `crossover_mth_init` for each basis, `ISSUE` and `CURRENT`: the policy month before the
+  valuation date in which the premiums collected first passed the capital, at issue or in
+  force, else −1, WOL's template.
+- No companion and no vector state. `surr_value_pp` reads `capital_0`, the scale and the
+  penalty, all static, and by S's design never `capital_pp`.
+
+A prototype in scratch, with the closed-form clock, bases at `t_entry()`, these columns and
+the rewrites below, restated each of S's twelve points at up to 51 policy months, with
+twins and future rows at −1, −12, −13 and −120: on 666 rows every column of both reports
+matched S from the restated month to 3.6e-13, exactly 0 where S is 0; with the overrun dial
+at 0.5, 312 rows to 4.5e-13. The twins match S bit for bit but point 11, whose simple
+uprating the prototype re-associated (1.6e-16): T1 needs S's form there.
+
+*E — rebase* (R1a), about twenty sites: the clock and `proj_len()`; five event tests on `t`
+(`is_premium_mth`'s `t % step`, `in_paying_period`'s `t == 0` and `t < 12 ×
+prem_term_y()`, `in_carence` and `surr_penalty`); the four bases at `t == 0`; the exponent
+`policy_year(t) − 1` from issue in `capital_pp` and `prem_ann`; acquisition at `t == 0`,
+per policy, so that `pols_new_biz(t)` keeps T1; `crossover_mth`, which loops frame months
+as policy months and becomes, as WOL's did, one loop over the contractual schedule from the
+opening columns; and four checks. `check_surv_annual_resid` reads `pols_if(t + 12)`, past
+R2's `t + 1`, and is read back, R2's M12 form. `check_lapse_gate_resid` passes policy
+months as `t` to `prem_due_pp`; rebased to the frame, it cannot see a premium paid before
+the valuation date and fails on 306 of the 666 rows, exactly the mid-year rows of
+annual-premium points still paying; restated on the schedule by policy month, it holds on
+all. The three count checks scale by `policy_count() + pols_paid_up_init()`. Before issue S
+raises (`select_uplift` and `lapse_rate_base` at policy year 0, `surr_scale_pp` dividing by
+zero) or is silently wrong: `is_active(t)` guards each.
+
+*E — inputs, counts and caps.* Expense inflation, `(1 + i)^(policy_year(t) − 1)`, ships at
+1.8 % and moves onto `t // 12`; the splice runs it at 0. Mortality improvement,
+`(1 − r)^(policy_year(t) − 1)` from issue, ships at 0 and moves onto `t // 12`, as WOL's
+did. At 0.8 % it splits the policy years of every point valued off an anniversary, and S's
+survivorship identity then fails on 96 of 132 rows, so the identity compounds each run of a
+split year at its own rates, the form point 12's year needs under the overrun dial too
+(§9 item 4). `reval_rate` and `carence_refund_rate` stay per-point columns on the policy
+clock: the declared rate from the valuation date (S consumes a declared rate and reads
+nothing of `Euro_FR_S`), and the refund's interest. Counts keep S's `BEF_DECR`,
+`BEF_LAPSE` and `AFT_DECR` and add `BEF_NB`, maintenance weighted by `pols_all`.
+`mort_rate`'s `min(1.0, q)` is bound first (H6); it binds on no shipped point below the
+limiting age (at most 0.9594, point 1 at 111), and a load of 1.31 caps point 1's twelve
+months at 111. `lapse_rate`'s `min(1.0, w)` keeps S's order; the accidental cap,
+`min(k × C, 20000)`, is bound second, binding at a `capital_0` of 10,000. No rate of a
+mortality kind is uncapped.
+
+*Splice months:* 1, 5, 6; 11 to 13 (the carence's end, the first anniversary's steps); 23,
+24, 35, 36 (select); 59 to 61 (ultimate lapse, the scale's first anchor); the crossovers,
+83 to 85, 95, 96, 155, 156, 167 to 169, 173 to 175, 191, 192 and 203 to 206; 119 to 121
+and 299 to 301 (the terms, the 25-year scale's peak); 359 to 361 (cessation at 80); 539 to
+541 (the scale's last anchor); 600; 503, 504, 743 and 744 (age 112). Future rows at −1,
+−12, −13 and −120. Variants: the overrun dial on, a refund rate above 0, the accidental cap
+binding, a linked point with simple uprating, `prem_freq` 2 and 4, a temporary point paying
+monthly, `reduction_share` 1, a 24-month carence, and entry at 18 and 84.
+
+*C:*
+- Arrays: `mort_table` to `[sex, age]` padded from 0; `select_table` and `lapse_table` to
+  `[policy_year]` with last-year int cells; `single_prem_table` to `[age]` with S's clamp;
+  `surr_scale_table` to `[scale, k]` months and values, six scales of ten anchors, refusing
+  a scale without a month-0 anchor (S divides by zero), a repeat or a blank.
+- Decoded: `sex`; `premium_form` to a paying period's end on the policy clock and a
+  premium-stop flag (R6); `carence_refund_basis`; `surr_scale`; the two flags to int64,
+  refusing a blank (H10); `cell` and `issue_month` as labels.
+- Codes: timings `BEF_NB` 0 to `AFT_DECR` 3; `benefit_pp`'s `ILL`, `ACC`, `DEATH` and
+  `PAID_UP` and `claims`' `DEATH`, `DEATH_PAID_UP` and `LAPSE`, one `DEATH` in both; the
+  crossover's `ISSUE` and `CURRENT`. The claims total is a Neumaier loop (H7).
+- Loops: `surr_scale_anchors`' list of tuples, iterated by `surr_scale_pp`, becomes a loop
+  over the scale's anchors.
+- Caches: `t` to 1,262, `12 × (112 − 18 + 1) + 120 + 2`, entry at 18 the spec's youngest
+  (1,274 at an `omega_age_max` of 113); `[t][4]` for `benefit_pp`, `claims` and
+  `pols_if_at`; ages to 113. `proj_len()` refuses through lower-case References what S does
+  not: an entry age outside 18 to 84, `omega_age` past `omega_age_max`, a point at or past
+  the limit, a lifetime cessation age at or below the entry age, a temporary term below a
+  year, a single premium in instalments, and a carence outside 0 to 24 months.
+- Never reached by a report: `crossover_mth`, the claims total, `AFT_DECR`, `cell`,
+  `issue_month`, and `lapse_rate_base` on a *prime unique*.
+- Depth: every S chain is one cell a month. On point 1 a cold `net_cf(755)` runs 763 deep;
+  at the longest cover, entry 18 and 1,140 months, 1,147. SEC keeps four chains back to
+  `t_entry()`: the count's `BEF_NB`, the paid-up count and capital, and the premiums
+  collected. Scaled from WOL's 292 KiB for 1,236 months (UKLIB-SEC-PLAN.md, *Record —
+  M6*), about 270 KiB, past the 256 KiB a C step allows: all four block by policy year in
+  uklib M10's `_py(y)` form, `y` to 95 (H5, K18).
+
+### 6.4 Dépendance — `Dep_FR_SEC` (E: L, C: L)
+
+*Today:* the policy clock from issue, `duration_mth(t) = t`,
+`proj_len() = 12 × (terminal_age − age_at_entry())`, a [std] terminal age of 110 (cover is
+*viagère*): frames of 360 to 660 months from `t = 0`, both reports and all five checks
+passing on all 11 points. Five ledgers: `pols_auto`; the paid-up `pols_red` and its value
+`red_rente_value`; and `dep_cohorts(t)`, a tuple of four lists by claim duration `z`
+(*partielle*, *totale*, *totale* on a reduced rente, and that ledger's value). In force is
+one state a row, the clock restarting at the valuation date [std]: `status` partial or
+total seeds cohort `claim_duration_months + 1` at `rente_total_mth`, reduced seeds
+`pols_red` at `rente_total_mth × c(years_paid)` (points 9–11), and autonomous is always at
+issue. A policy autonomous months after issue cannot be represented.
+
+Restated the only way S allows (an autonomous row at the attained age with the premium,
+rente and capital reached and the carence left, a reduced row, and a row per live cohort:
+2,974 rows for points 1, 2 and 4 at `d` = 6, 30, 60, 120 and 200), the block reproduces
+month 0's counts to 2.1e-13, but the refund base restarts (`refunds_carence` −86 % at
+`d = 6`), as do the lapse select period, the years of premiums paid (no reduction for eight
+years: `pols_red` −100 % 36 months after `d = 60`), the revision schedule and the
+instalment phase; a reduced-rente claim has no status. Point 1's `pols_if` is 6.1 % low 60
+months after `d = 30` and 23 % after `d = 120`; `net_cf` 8 to 59 % off.
+
+*E — the opening state* (D6), at the start of month 0, before any month-0 event; an
+anniversary at the valuation date is month 0's own event, so each amount is month −1's:
+- `pols_auto_init` and `pols_red_init`: shares of `policy_count`, summing to 1 with the
+  cohort shares (IP's form: `pols_if` is all five ledgers, D5 with no exception);
+- `red_rente_pp_init`, the paid-up lives' mean frozen rente: each reduction froze
+  `G(y) × c(n)` at its own date (WOL's `pu_benefit_pp_init`);
+- **the claim cohorts**, S's `dep_cohorts(d)`, and each vintage's full rente in payment, S's
+  `rente_pay_pp(d − 1, z − 1)`: history, the guarantee at recognition and every
+  revalorisation in service since, which S rebuilds from flat rates. A companion,
+  `inforce_cohorts_sec.csv`, keyed `(point_id, z)`, IP's shape: `pols_part_dur_init`,
+  `pols_tot_dur_init`, `pols_totr_dur_init`, `rente_dur_init` and `totr_value_dur_init`,
+  up to 839 rows under the product's bounds;
+- **the franchise is a pipeline inside it**: rows `z ≤ franchise_months` are recognised,
+  exonerated and unpaid, measured at the valuation instant as uklib Term's waiver pipeline
+  is, three rows or none as shipped;
+- `rente_total_pp_init` and `premium_mth_pp_init`: the guaranteed rente and the monthly
+  premium of month −1 (K14: the revalorisations declared, the tariff revisions made), from
+  which `rente_total_pp`, `capital_pp` and `premium_mth_pp` step at each anniversary at
+  today's References, `premium_factor(y)` based at the valuation's year;
+- `cum_prem_pp_init`, the premiums paid per policy to month −1, the refund base, read only
+  while a carence runs (`duration_mth` below the longest, 36 as shipped), and present
+  exactly there.
+
+The carence factor, the lapse year, the reduction's qualification and barème, and the
+instalment phase follow from `duration_mth`. A prototype, S with 23 formulas replaced in
+memory, is S bit for bit at `d = 0`, and from these columns reproduces S from `d` on in 152
+splices of points 1–8, every `result_cf` and `result_states` cell, to 6.6e-13, inflation at
+0; with recovery at 5 %, in 152 more, to 7.7e-13.
+
+*E — rebase* (R1a), about thirty sites: the clock and frame (`duration`, `duration_mth`,
+`proj_len`, `max_dur`, `cohort_len`, `seed_dur`); eight bases at `t == 0` or `t <= 0`, and
+`premium_factor`'s at `y <= 1`; events tested against `t` (`premium_due`'s
+`t % premium_months()`, `carence_factor`, `years_premiums_paid`'s `(t + 1) // 12`,
+`dep_cohorts`' `t % 12 == 0`); policy months passed as `t` (`premium_factor` reads
+`revision_rate(12 × (y − 1))`, and `rente_pay_pp` `policy_year(t − z)`, down to −19 on
+point 9); the issue bases of `rente_total_pp`, `capital_pp` and `premium_mth_pp`;
+acquisition at `t == 0`; `pols_if_at`'s `AFT_DECR` and the roll-forward's `pols_if(t + 1)`;
+and the checks' `pols_if_init()` scale. No `t − 12`. Before issue S raises (`mort_rate`
+below age 40, `lapse_rate_base` and `revision_rate` at policy year 0) or is silently wrong:
+each is guarded by `is_active(t)`.
+
+*E — inputs, counts and caps.* No economic path. Expense inflation, `(1 + i)^duration(t)`
+from issue, moves onto `t // 12`, as S's in-force rows have it. The two revalorisations and
+the revision schedule stay a flat Reference each and a policy-year table, the history in
+the columns above, as PA's RPI did. Mortality and prevalence by attained age, lapse by
+policy year. `pols_if`, the five ledgers, is the row weight; new business enters
+autonomous; premium on `pols_prem`, acquisition on `pols_new_biz`. Caps: S caps no rate of
+a mortality or morbidity kind and needs none on valid inputs (each monthly rate is
+`1 − (1 − q)^(k/12)` or `1 − exp(−i/12)`, and the additive exit from autonomy is at most
+0.107), but nothing checks those domains, and S's bound-first `max(0.0, i)` on both
+incidence rates and `min(1.0, w)` on lapse read a NaN as no incidence and as certain lapse:
+a blank `prev_ceil` projects no claim at all, and a blank lapse rate lapses every policy in
+month 0, each passing every check. SEC keeps S's forms and order, none binding on accepted
+inputs; `Data` refuses blank, text, infinite and out-of-range table values and shares
+summing past 1, and `proj_len()` the multiples, `aggravation_rate`, `recovery_rate` and the
+two revalorisations off their domains.
+
+*Splice months:* 1 and 3 to 5 (month 0's recognitions first paid at 4); 11 to 13 (the
+rente, capital and premium step, the rentes in payment revalue, the age step, the illness
+carence ends, lapse year 2); 35 to 37 (the neurological carence ends); 59 to 61 (the
+revision starts); 94 to 97 (the first reduction at 95, point 4's at 59); 120; 194
+(`pols_red`'s peak); mid-year months on points 4 and 8 (the instalment phase); the last
+month. Points 9 and 10 are in-claim twins on the generator's clock (§4), and point 11 a
+paid-up twin at 144. The month-0 rule makes the anniversary at their valuation date month
+0's event, where S's clock has none, so each twin's amount is S's over `1 + reval_rente`;
+with acquisition at 0 the prototype's twins match S to 4.3e-16, point 11's bit for bit, in
+every column but the `lapse_rate` and `carence_factor` S reads off its restarted clock.
+Variants: recovery on; the premium-shock lapse (a revision above 2 %); a franchise past
+three months; a `total_only` point with cohorts in its pipeline; point 10's twin, where the
+floor binds.
+
+*C:*
+- Arrays: `mort_table` to `[sex, age]` padded from 0; `prevalence_table` to three per-sex
+  vectors; `severity_share_table` to two shares per point; `lapse_table` and
+  `revision_table` to `[policy_year]` with an int last year; `reduction_table` to
+  `[years_paid]`; `cause_mix_table` to the carence's three steps.
+- Decoded: `sex`, `cover_type`, `trigger_grid` and `premium_mode`; `status` a label; the two
+  flags to int64 (H10). Codes: timings `BEF_NB`, `BEF_DECR` and `AFT_DECR`; kinds `RENTE`,
+  `CAPITAL`, `LAPSE` and `ALL`, the total left to right, `LAPSE` being 0.0.
+- Sums and objects: generators in `carence_factor` and `claims(t, None)`; a `sum` of a list
+  in `pols_part`, `pols_tot`, `pols_totr` and `totr_rente_value`; a comprehension in
+  `dep_cohorts` and a dict in each `claims(t, "RENTE")`. Per-`t` pandas in `mort_rate`,
+  `lapse_rate_base`, `revision_rate` and `carence_factor`.
+- `math` in six projection cells (H12): `log` in `mort_force`, `exp` in `prev_rate`, the
+  two monthly incidence rates, `aggravation_rate_mth` and `recovery_rate_mth`, admitted by
+  cell through `"python_calls"`, RILA's precedent (§9 item 11). The float-parameter
+  calibration cells `mort_force_at(x)`, `sojourn_total(x0)` and `sojourn_partial(x0)`,
+  which S's tests call and no report reaches, are `"engine"` cells.
+- **The restructure.** Kept by `z`, `dep_cohorts`' four lists become four `(t, z)` caches
+  of `[962][842]`, about 26 MB a compiled ItemSpace against IP's 5.6 MB, and at the longest
+  cover a triangle of about 1.4 million modelx cache entries a point. No transition reads
+  `z`: mortality is by attained age, aggravation and recovery are flat, and `z` decides only
+  whether a cohort is past its franchise and its rente's vintage, which a value ledger
+  carries, as S's reduced-rente ledger does. Re-run so on S's flows (a pipeline of
+  `franchise_months` cohorts, then one population and one value a ledger, revalued at each
+  anniversary), every point's ledger totals, `claims(t, "RENTE")` and the instalments match
+  S in every month to 5.3e-15, 4.5e-15 with recovery on. So the ledgers are pooled past the
+  franchise at E (§9 item 11), the companion keeping IP's shape, a claims extract's form,
+  folded at `t_entry()`; C has no wide cache; T1 exempts `dep_cohorts`, as IP's tuples.
+  Pooling at C instead would change numbers in the step that changes none (D2).
+- Caches: `t` 962 (12 × (110 − 40) + 120 + 2); policy and premium years 71; ages 111.
+  `proj_len()` refuses, through lower-case References, issue ages outside 40 to 75, a
+  `terminal_age` past the table, a franchise past the pipeline, a cover past 840 months and
+  a frame past 960.
+- Never reached by a report: `duration_mth`, `policy_id`, `pols_if_at`, the three duration
+  accessors, `premium_pp`, `rente_partial_pp`, `rente_pay_partial_pp`, `totr_rente_value`
+  (under recovery only), and the calibration cells.
+- Cold depth: the count chain runs three cells a month, `pols_auto` → `pols_base` →
+  `pols_surv`: a cold `net_cf` at the last month runs 1,984 on point 5 (3 × 659 + 7) and
+  2,524 at the longest cover (entry at 40). One a month: `dep_cohorts` 847, `cum_prem_pp`
+  843, and `pols_red` and `red_rente_value` 1,037. An ascending sweep runs 103, the first
+  reduction opening `red_rente_value` cold (R2's conditional first reader). D5's one cell a
+  month takes the deepest to about 850, some 215 KiB at Term's 255 bytes a level.
+
+*Least certain*, in order: the pooling, without which C carries four 842-wide caches (K17);
+the amount on an aggregated point (one `rente_dur_init` a `z`, shared by *partielle* and
+*totale*, exact while a point's policies share one guarantee history); the in-claim twins'
+amounts, exact but not bit for bit; and the premium history's bound, one contract's 10 % a
+year beyond the revalorisation [S7 §4.4], to which `proj_len()` would hold
+`premium_mth_pp_init`.
+
+### 6.5 Assurance vie — fonds en euros — `Euro_FR_SEC` (E: M, C: M)
+
+*Today:* S already opens every frame at the valuation date. `t` counts months from it, the
+frame is `0 .. 479` on every point (`proj_len() = 12 × proj_years`), and the policy clock
+is whole years, `duration(t) = duration_init() + t // 12`. The annual layer is keyed by
+`y = proj_year(t) = t // 12` and lands at `is_anniv(t)`, `t % 12 == 11`, which S calls the
+31 December and, "on this model's convention", the policy anniversary: the valuation date,
+the financial year's opening and every anniversary are one instant. Its formulas read four
+in-force columns, `duration_init`, `av_pp_init`, `ppb_pp_init` and `ppb_vintages_init`.
+Points 1–8 and 11 are in force at year 5, point 10 at year 12, and point 9 is new business;
+all eleven pass every report and all eight checks, in 6.4 s.
+
+Restated in force through S's own mechanism at ten years from 1 to 30 (110 rows, inflation
+at 0), S loses four states at month 0: the guarantee floor, which S reseeds at the account
+(point 1 at year 5: 124,357.08, where S's own run has 108,674.44); the levy and PB ledgers,
+restarted at 0; and the PPB's vintage profile, re-split equally, which moves the forced
+releases. On 36 rows the cash flows part (`ts_net` by up to 28.5 %, `int_credited` 29 %,
+`claims_lapse` 23 %, `net_cf` 17 %). With the four carried in, by five formula changes on a
+scratch copy, all 110 reproduce S to 1.0e-13, the PPB cells after exhaustion to 2.2e-11
+absolute; the twins in that form reproduce S bit for bit, 0 of 120,681 values.
+
+*The crux: three dates S makes one* (H1, V10). The *taux servi* is declared for the
+financial year and credited at 31 December, a calendar date every point shares, and the
+PPB's eight years are the insurer's financial years; the anniversary is each contract's
+own. In S only `age(t)`, for mortality, and `policy_year(t)`, for the lapse table's tax
+step, are policy-clock facts; the crediting layer, the scenario path and expense inflation
+already run on `y` from the valuation date, D7's clock. So `t = 0` is a 31 December close
+on every point, and only `duration(t)` moves, to `duration_mth(t) // 12`. On a scratch
+copy, rows valued 1, 6 and 11 months into a policy year (points 1, 7, 9 and 10) keep S's
+per-policy path bit for bit, and their monthly rates, age and policy year equal, bit for
+bit in all 480 months, those of S's rows valued at `d` before the anniversary and `d + 1`
+after it. The close cannot issue off 1 January: `pm_avg_pp(y)` takes the year's opening
+balance before issue, so the initial account would earn nothing in its first year, and
+neither the 4.5 % limb nor the withdrawal cap has a partial-year form in S or its notes.
+
+*E — the opening state* (D6), at month 0's `BEF_NB` instant, after the 31 December
+crediting and levy that closed year −1:
+- `av_pp_init` and `ppb_pp_init`, S's columns; on new business, the issue account and the
+  PPB attributed at issue (point 9: 5,000 and 200), which `Data`'s no-opening-state check
+  exempts. An account in force is above 0: S projects −1,000 with every check true. A PPB
+  within a cent below 0 is accepted, since S's aggregate closes on −4.5e-13 after
+  exhaustion (point 1, from year 11), though no vintage falls below 0.
+- **The vintage ledger**, the state's crux: the open vintages by age, 1 to 8 years after
+  their dotation's financial year, the age-8 one due in year 0. Eight is
+  art. A. 132-16's, not the point's (H4). S's `ppb_vintages_init` generates equal vintages,
+  and the generator expands it on the twins. A companion, `ppb_vintages_sec.csv`, keyed
+  `(point_id, age)`, IUL's ladder shape (§9 item 11), the vintages' sum held to
+  `ppb_pp_init` to a cent.
+- `guar_floor_pp_init`: the versements net of entry charges, less the rachats and the frais
+  de gestion to date, history S seeds at the account [std]. Of either sign: point 10's gross
+  floor falls 6,000 a year and turns negative inside the frame of its rows restated at year
+  5 or later.
+- `soc_levy_cum_pp_init` and `pb_cum_pp_init`, the ledgers S restarts at 0 (2,566.93 and
+  18,249.57 on point 1 at year 5); the levy ledger meets the floor in `check_guar_floor`.
+  The PB ledger, read only as a year's difference, is carried as WP's cumulants were,
+  rather than exempted from T2.
+- `wd_start_year` is on the financial-year clock: the generator re-bases it per row, the
+  98 sentinel past every frame. Derived and future rows take re-based paths in
+  `fin_rate_table_sec.csv` (D8), ids from S's id and the offset.
+- No `_prev_anniv_init`, `_ytd_init` or declared-rate column: year 0 opens at the valuation
+  date, and no cell reads the rate last declared.
+
+*E — rebase* (R1a), eleven sites: `duration_mth(t)` becomes the clock and `duration(t)`
+`duration_mth(t) // 12`, taking `age` and `policy_year` with it; the five monthly bases at
+`t == 0` (`av_pp`, `pols_if`, `guar_floor_pp`, `soc_levy_cum_pp`, `pb_cum_pp`) and the two
+annual at `y == 0` (`ppb_pp`, `ppb_vintage_pp`) move to `t_entry()` and its year;
+`ppb_vintage_first()` gives way to the vector; and `check_decrements_compound`, which
+samples financial years where the rates now also step at the anniversary. The eight
+`12 × y` reads in `pm_avg_pp`, `withdrawals_pp`, `check_cliquet_resid` and `result_pb` are
+valuation months under V10, and stay. Before issue S is silently wrong (the year's base,
+the fixed EUR 24 expense, the PPB running from month 0): `is_active(t)` guards each monthly
+flow, and its year being on the books each annual statement.
+
+*E — inputs, counts and caps.* `fin_rate_table` is an annual path keyed by `y` from the
+valuation date, read at `min(y, 39)`: the twins are exact, and derived and future rows need
+re-based paths. Expense inflation, `(1 + i)^y`, is on `y` too, but the maintenance expense
+enters the *compte technique*, so a derived row parts from S in every column (point 9 at
+year 5 by 7.2e-02 in `net_cf`); the splice and T3 run at inflation 0. Mortality by age and
+the lapse table by policy year move to the policy clock. S's `BEF_DECR`, `BEF_LAPSE` and
+`AFT_DECR` and the account's `BEF_PREM`, `AFT_PREM`, `AFT_WD` and `AFT_INT` stay, and
+`BEF_NB` is added. No maturity: the frame is a truncation. `lapse_dyn_add(t)` reads
+`ts_net(proj_year(t))`, the rate the year's 31 December will declare, up to 11 months
+ahead: R2's anniversary read, admitted by reader and cell. Caps, both bound first (H6):
+`mort_rate`, which never binds as shipped and reads a NaN factor as certain death, and
+`lapse_rate`, `min(lapse_cap, base + dyn)`, which keeps S's order. No rate of a mortality
+kind is uncapped. The crediting rule's `max(0.0, ·)` and `min` lose a NaN: a blank
+`ts_target` projects with every check true, so `Data` refuses it.
+
+*Splice months.* Rows open at a 31 December close, so derived rows are restated at whole
+years and every crediting, levy and floor step falls in month 11 of a year: years 1 to 3
+(the tax step at year 2; the dotations of years 0 to 2); 4 (point 6's first forced
+release); 5 and 6 (the withdrawals start; point 3's PPB runs out); 7 to 9 (exhaustion on
+point 7, then 1, 2, 10 and 11, then 4 and 6; point 1's dynamic lapse at 8); 8, 9 and 16 on
+point 8, whose dotations fall due every year; 35, 36 and 39 on point 10; and 20 and 30 (the
+PPB's dust). Mid-year rows at months 1, 6 and 11 of a policy year against S's rows at `d`
+and `d + 1`; future rows at 12 and 24 months (T3). T2 takes an absolute floor on the PPB
+cells, for dust of 2.2e-11. Variants: a TMG of 2 %; a withdrawal of 1e6 (the cap binds); a
+`lapse_dyn_a` of 60; `mort_be_factor` above 1 on point 10.
+
+*C:*
+- Arrays: `mort_table` to `[sex, age]` padded from 0, read at `min(age, omega_age)`;
+  `lapse_table` to `[policy_year]`, its last key an int cell; `fin_rate_table` and its
+  companion to `[scenario, y]`, a scenario index per point; the vintages to `[idx, age]`.
+- Decoded: `sex`, `guarantee_form`, `scenario_id` and `avance_on`, refused unless 0 (H10).
+  Codes: the count's `BEF_NB` 0 to `AFT_DECR` 3 and the account's `BEF_PREM` 4 to `AFT_INT`
+  7, one family as UL's; kinds `DEATH` and `LAPSE`.
+- Sums (H7): `pm_avg_pp`'s twelve movements, `ppb_ledger_pp`'s eight and the FIFO draw's
+  four in `ppb_vintage_release_pp` take Neumaier's loop; `ppb_forced_pp` and
+  `check_ppb_clock_resid` a plain loop.
+- The ledger: S caches `ppb_vintage_pp(y, v)` at `y` 0..39 and `v` −8..38, negative keys
+  (R1); it and the release re-key by age, `(y, y − v)`, R15's band, ages 1 to 9, the
+  spec's `twin_arg_map` carrying S's keys.
+- Caches: `t` 0..480, so 482 on the frame `12 × proj_years` from the valuation date, the
+  horizon adding nothing; `y` 0..40; `k` 0..11. `proj_len()` refuses an issue age below 18
+  through `issue_age_min` (S raises the table's `KeyError` at 10), a frame past the caches,
+  and a future issue off 1 January or past the horizon.
+- Never reached by a report: `av_at`, `avance_on`, `check_ppb_roll_fwd_resid`, `policy_id`,
+  and the keys `claims(t, None)`, `av_pp_at(t, "BEF_PREM")` and
+  `pols_if_at(t, "BEF_DECR")`.
+- Depth: S's cold `net_cf(479)` runs 1,930 cells on every point, the account's four a
+  month, and its cold `pols_if(480)` 1,457, three a month. With the account and the count
+  each one cell a month, bit for bit S's on all eleven points, a cold `net_cf(479)` runs
+  490 and `pols_if(480)` 491, about 122 KiB at 255 bytes a level.
+
+### 6.6 Assurance vie — unités de compte — `UC_FR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from issue, `duration_mth(t) = t`, new business only. The frame
+is a per-point horizon column: `proj_len()` is 12, 360, 12, 12, 12, 12, 360, 12, 120, 240
+and 360 on points 1–11, and all six checks hold on all. No formula reads an in-force
+column. The state is a fund of two legs coupled within each month, units at an exogenous
+price and a euro balance, joined by the arbitrage capped at the euro balance, the pro-rata
+split of a withdrawal and the euro-first levy of the floor's charge; beside it, the floor
+by basis and the social levy's cost basis.
+
+*E — the opening state* (D6), each column S's state entering policy month `d`, and each a
+history S's issue rules cannot rebuild once the contract has had an event (K14):
+- `units_init`, S's `units_open(d)`. S's cell computes the issue purchase; it becomes the
+  in-force accessor, the purchase moving into the issue month (MYGA's `av_pp_init`), T1
+  exempting it. Arbitrages buy at past prices and withdrawals split on past values, so the
+  count is market-dependent after any event.
+- `unit_price_init`, S's issue column; on a point in force, the value entering month 0.
+- `av_euro_pp_init`, S's `av_euro_open_pp(d)`: all the euro leg carries, since S credits a
+  flat net `euro_credit_rate` per point, with no PB, PPB, cliquet or anniversary state.
+  0 or more within a cent (VA's rule; H10).
+- `cum_prem_net_init`, the floor base, any finite value (point 2's falls to −26,443.33),
+  and beside it `wd_cum_pp_init`, the withdrawals since issue, read only by
+  `check_floor_base`, which reads the issue base by a cell of its own; `Data` ties the two
+  columns to a cent through it.
+- `plancher_amount_init` on the `indexee` basis (the floor indexed since issue, each
+  withdrawal from its own date) and `plancher_ratchet_init` on `cliquet` (the level locked
+  at past ratchet dates, reduced pro rata), each blank on the other bases and checked
+  present where read (DIA's shape).
+- `uc_cost_basis_init`, the prélèvements sociaux base: the net premium allocated to units
+  and each arbitrage in, less each withdrawal's pro-rata cost.
+- The trailing return's history. `return_12m(t)` is
+  `unit_price_open(t) / unit_price_open(t − 12) − 1` from policy month 12, so a point in
+  force reads prices before the valuation date in its first twelve months. They are held in
+  the valuation-clock path, its twelve months before `t = 0`, shared by every point on it
+  and read as R1 admits ULSG's improvement (§9 item 4); a per-point vector keyed by lag
+  reproduces S equally (2.7e-14 on 161 dynamic rows each way). Set to the reference
+  instead, the lapse rates move up to 25 % and the counts 4.6 %.
+
+A prototype that rewrote S's clock, nine bases, the issue flows, three event tests and
+`return_12m`, and read these columns, reproduced S from the restated month on 217 rows (the
+11 points and six variants on a 600-month path alternating +1.2 % and −1.05 % a month),
+over 4,794,384 values, to 1.7e-11 relative, every check true. Rebuilt from the issue
+columns instead, each column moves S: the cost basis is 69,011.25 against S's 22,397.44 on
+point 2 at month 359, and a floor base without the 5,000 withdrawal puts 4,511.66 at risk on
+the anchor at month 6, where S has none.
+
+*E — rebase* (R1a), 21 sites in 17 cells: nine recursion bases at `t <= 0`; three event
+tests of `t` (`arb_sched_pp`'s `t == arb_month`, `wd_sched_pp`'s `t == wd_month`, and
+`plancher_ratchet`'s date `(t + 1) % n == 0`); `return_12m`'s gate and look-back, the one
+read across `t`; the issue flows on `t == 0`, the 1 % premium charge and the 400 of
+acquisition, onto `pols_new_biz(t)`; and the clock and the horizon from issue. Left on `t`,
+the anchor restated at month 1 takes S's withdrawal a month late, and a 12-month `cliquet`
+ratchets at the wrong month-ends, its level 10.7 % under S's. Before issue every base
+returns the issue values, `lapse_rate_base` raises at policy year 0, and `mort_rate` and
+`plancher_rate` raise below age 12 and silently read a younger age above it: each is
+guarded by `is_active(t)`.
+
+*E — inputs, counts and caps.* `uc_scenario_table`'s segments are S's policy months; on the
+valuation clock (D7) a restated or future row reads its own copy moved by its
+`duration_mth`, as VA's scenarios do, in a companion `uc_scenario_table_sec.csv` with ids
+`<id>-M<d>` and `<id>-F<k>`, generated from S's table and shared by rows moved alike (67
+copies for the prototype's 217 rows). `euro_credit_rate` and `uc_return_ref` are flat;
+expenses are level, with no inflation; the lapse table, mortality, the tariff, the
+cessation age and the event months stay on the policy clock. S's start-of-month `pols_if`
+is D5's `BEF_DECR`, beside `BEF_LAPSE` and `AFT_DECR`; SEC adds `BEF_NB`; there is no
+maturity, the frame stopping at the horizon with survivors. `check_pols_roll_fwd`'s
+absolute 1e-12 scales with `policy_count`, as ULB's does. Mortality is capped bound first
+(H6) and never binds (largest 0.2042); no rate of a mortality kind is uncapped.
+`lapse_rate_cap` and `perf_factor_cap` keep S's order and cannot bind as shipped; `nar`'s
+`min(plancher_cap, max(0, F − AV))` binds on point 10 for 89 months.
+
+*Splice months:* 1, 2, 3, 5, 6, 7, 8 and 11 on the 12-month points (the arbitrage at 2, the
+withdrawal at 5, the floor biting from 7, from 5 on `indexee`, the first 12-month ratchet at
+the end of 11); 11, 12 and 13, where the trailing return starts reading history; 47, 48,
+83, 84, 95 and 96, the lapse steps; 23 and 24 on point 9, the cessation at 75; 30 and 31 on
+point 10, where the cap binds, and 119 and 120, its cessation; 55 and 56 on point 2, where
+the arbitrage empties the euro leg; each frame's last month. Variants: the dynamics on a
+varying path (the shipped dynamic points run on constant paths); `indexee` and `cliquet`
+over a long frame with withdrawals; `euro_first` with the euro leg emptied, so that the
+levy falls on units; `uc_units` with events after year 1; a floor cap binding below
+300,000; the lapse cap bound by a raised `perf_factor_cap`; the mortality cap bound at ages
+107 and over.
+
+*C:*
+- To arrays: `mort_table` to `[sex, age]` padded from 0; `lapse_table` to `[policy_year]`,
+  its last year an int cell; the tariff to `[age]`, both extents int cells; the path to
+  `[scenario, t]` step-filled, its twelve months before `t = 0` included, a scenario index
+  per point.
+- Decoded to int codes: `sex`, `plancher_basis`, `plancher_levy_source`, `wd_pattern`,
+  `arb_pattern`, `lapse_dynamic` and `uc_return_scenario`, which S compares as text per
+  `t`; the flags `plancher_flag` and `plancher_gross_basis` to int64, a blank refused
+  (H10).
+- Codes: the count's `BEF_NB` 0 to `AFT_DECR` 3; the account value's `OPENING`, `BEF_FEE`,
+  `BEF_WD` and `BEF_LEVY` as 4 to 7, its end-of-month instant, which S also spells
+  `BEF_DECR`, sharing code 1 (R10's ULSG precedent): an inner width of 8. `claims`' `DEATH`
+  and `LAPSE` with an explicit total, left to right, S's `sum` bit for bit in all 1,512
+  months.
+- Per-`t` pandas in `uc_return_mth`, `mort_rate`, `lapse_rate_base` and `plancher_rate`,
+  and `model_point()` reads in `arb_sched_pp` and `wd_sched_pp`, which become accessors.
+- Caches: every cell takes `t` alone, to 1,346: whole of life from issue at 18 to ω 120,
+  1,224 months, plus 120 plus 2. `proj_len()` refuses an issue age outside 18 to 85; a
+  horizon past ω, where S clamps the age and runs on at q = 0.8 (issued at 100 for 360
+  months, it reaches age 129); a horizon past the path; and a cover ended by the valuation
+  date.
+- Never reached by a report: `av_at`, `av_uc_at`, `av_euro_at`, `policy_id`, and the keys
+  `BEF_FEE` of `av_pp_at` and `BEF_DECR` of `pols_if_at`.
+- The chains. S's euro leg runs five cells a month, its units four, the price and the cost
+  basis two, and the count, floor base, withdrawals, indexed floor and ratchet one each.
+  At the longest cover, issue at 18 and 1,224 months under point 2's events, `av_euro_pp`
+  runs 6,127 deep cold, `units` 4,902, `uc_cost_basis` 2,457, `net_cf` 2,167 and `pols_if`
+  1,241. No cell may return the two legs together (R10), so each closing cell reads its own
+  previous month first, D5's form. Then uklib's M10 binds: ULB's one cell a month at 1,224
+  months needed 288 KiB compiled, over 256, and was blocked by policy year. Here nine
+  coupled chains need it, one year's walk touching each every month (H5, K18).
+
+### 6.7 Eurocroissance — `EC_FR_SEC` (E: M, C: M)
+
+*Today:* the policy clock, `duration_mth(t) = t`, opened late on an anniversary only:
+`proj_start() = 12 × duration_inforce()`, `proj_len() = 12 × policy_term()`. Ten of the
+eleven shipped points are new business; point 7 is in force at policy year 4, frame
+48..119. All 1,476 rows run and all nine checks hold on every point. The opening reads
+`duration_ifo`, `own_assets_ifo`, `parts_ifo`, `mg_ifo`, `cum_prem_net_ifo` and
+`pols_if_init`, and re-strikes both provisions from them,
+`pm_at(t, "BOM") = mg_init() × disc_factor(t)` and
+`prov_div_at(t, "BOM") = max(A − pm, N × u_min)`; the part value, the L. 134-3
+contribution and the PGT follow. `pm_ifo` is read by `check_pm_restruck` alone.
+
+The opening is almost complete. Each new-business point restated through S's own columns at
+every anniversary, 107 rows, reproduces S from issue to 2.4e-13 in every `result_cf()`
+column and 22 other cells, with two exceptions (H2): `pcdd` restarts at 0, so point 4
+reopened in years 6 to 9 loses the 989.92 *apport* of month 71 and its `pgt` comes out up
+to 971.10 high; and S counts `premium_regular_years` from the frame's start, as its
+`model.md` says, so point 9 reopened at an anniversary pays up to five more versements of
+1,200.00.
+
+Mid-year, S cannot open at all. A scratch copy whose `proj_start` reads a month, whose
+`invest_income_ytd` and `pcdd` base on two new columns and whose schedule counts from issue
+reopened every new-business point at every month, 1,394 rows, and reproduced S from issue
+to 7.1e-13 over 5,599,026 values, every check holding. With both columns at 0, as S's
+opening has them, the next anniversary's levy falls short by up to 91.8 % (point 1 valued in
+month 11 levies 3.32 instead of 39.14), and the assets and the maturity value then run up to
+0.52 % off, on every mid-year row of a year with positive performance.
+
+*E — the opening state* (D6), at month 0's `BEF_NB` instant, S's `"BOM"`:
+- S's four, renamed from `_ifo` to its accessors' names: `own_assets_init` (excluding any
+  outstanding contribution), `parts_init`, `mg_init` and `cum_prem_net_init`, each S's value
+  at `d − 1`. Each is history no static column rebuilds (net versements, partial
+  surrenders, levies, returns), so each takes a K14 test. `mg(t) = guarantee_rate() ×
+  cum_prem_net(t)` holds exactly in all 1,476 shipped months, so `Data` ties the two to a
+  cent.
+- The two S lacks: `invest_income_ytd_init`, the policy year's performance through
+  `d − 1`, which the anniversary's base levy reads, read only where `d` is mid-year and
+  required 0 where `d` opens a policy year; and `pcdd_init`, the *apports* made, 0 or more,
+  read by `pcdd` and through it by `pgt` alone.
+- Re-struck, not carried: the PM, the provision de diversification, the part value, the
+  contribution and the PGT, at the valuation date's curve, as S does (R. 134-2). `pm_init`
+  stays a check column for `check_pm_restruck` at `t_entry()`.
+- Issue values keep their meaning (MYGA's `tax_basis_initial`, WP's `unit_price_init`):
+  `part_value_init`, the inception denomination, and `premium_gross`, 0 on S's in-force
+  row. `Data` refuses by point, in force, a blank or non-finite column, assets below 0,
+  parts or guarantee at or below 0, and a PCDD below 0; not in force, any opening column but
+  these two.
+
+*E — rebase* (R1a), about 60 sites, none reading further back than one month:
+`proj_start()` is read 49 times (25 `t < proj_start()` guards; seven opening bases; five
+`t == proj_start()` tests, among them the initial versement and the acquisition commission,
+which go onto `pols_new_biz(t)`; eleven ranges in the checks and reports), and
+`duration_inforce()` at nine sites; `rem_term(m) = (proj_len() − m) / 12` stays the
+policy-clock maturity, `(12n − duration_mth_init() − m) / 12`. No `t − 12`. Before issue,
+behind guards, `wd_rate_base`, `lapse_rate_base` and `asset_return` raise; unguarded cells
+are silently wrong (`premium_gross_pp(−12)` is 1,200.00 on point 9, `is_anniv(−1)` true):
+each takes `is_active(t)`.
+
+*E — inputs, counts and caps.* S reads both economic paths on the policy clock: the return
+at row `duration(t) + 1`, the TEC curve at row `m // 12`. Both move to `t` (D7). A mid-year
+splice on a stepped path, or a future row issued 13 months on, shifts a path by part of a
+year, which annual rows cannot hold, so both become monthly companions, step-filled as
+FIA's `rate_scenario_sec.csv` is (D8): `scenario_table_sec.csv` keyed `(scenario, t)` and
+`tec_curve_sec.csv` keyed `(scenario, t, maturity)`, S's paths under their own ids for the
+twins and `-M{d}` and `-F{k}` copies for derived and future rows. The remaining maturity
+stays on the policy clock, so "the rate effect lands whole on the anniversary" becomes
+"where the curve steps", mid-year on a point valued mid-year, a departure by design. Three
+of the five paths, `base`, `sloped` and `zero_rate`, are flat in time, so T2 runs on copies
+on which every field steps (§5). No expense inflation. Counts keep `BEF_DECR`, `BEF_LAPSE`
+and `AFT_DECR` and add `BEF_NB`; maturity takes `BEF_LAPSE`. Caps: three bound first,
+`mort_rate`'s becoming `min(q, 1.0)` (H6) and `lapse_rate`'s and `wd_rate`'s keeping S's
+order; none binds as shipped. A bound first reads a NaN as 1: a blank `wd_factor` on
+point 5 withdraws the whole provision in month 0, leaving assets of −22.32.
+
+*Splice months:* 1, 5 and 11, mid-year, the last where the carried performance is most of
+the levy; 12 and 13; 35 and 36, the free versement; 47 to 49, point 9's last versement and
+the lock-up's end; 65 to 72 (point 1's floor and contribution at 66, the PGT on points 2 and
+4 at 68, point 3's floor at 70, the losing anniversary and point 4's *apport* at 71, the
+PCDD carried at 72); 87 and 88, point 4's PGT ending; 75 and 83, point 6's PGT and losing
+year; 84 and 95, the duration-8 spike; 108, point 6's guarantee-imminent suppression; the
+échéance year's first month and the one before; the échéance month, a one-row frame, with
+point 6, the only Chassis B whose maturity guarantee bites, at 142 and 143; point 10's
+maturity crossing its 10- and 5-year nodes; and S's in-force row at 48. Variants:
+decrements with the free versement and the *apport*; a partial surrender under the exit
+charge; an indemnity past year 10; versements, a lock-up and partial surrenders on Chassis
+B; the death floor off and the sloped curve on Chassis A; a 40-year term; the caps.
+
+*C:*
+- Arrays: `mort_table` to `[sex, age]` padded from 0; `lapse_table` to two `[policy_year]`
+  vectors with an int last year; returns to `[scenario, t]`; the curve to `[scenario, t,
+  node]`, its maturities an int vector, `tec_rate`'s comprehension and `zip` one loop.
+- Decoded: `engagement_modality`, `sex`, `decrement_basis` and `scenario`, which four cells
+  return as strings today; the two flags to int64, since S's `bool()` reads a blank as True
+  (H10).
+- Codes: the count's four timings, then the provisions' eight (`BOM`, `AFT_LEVY`,
+  `AFT_EXIT`, `AFT_PREM`, `AFT_RETURN`, `AFT_PERF`, `AFT_STRIKE` and `AFT_TOP_UP`) over
+  nine `*_at` cells; kinds `DEATH`, `LAPSE` and `MATURITY` and an explicit total, left to
+  right (H7).
+- Five per-`t` pandas readers; six `**` of doubles (`cpow=True`); 32 `model_point()`
+  subscripts.
+- Caches: `t` and the boundary `m` to 12 × 40 + 120 + 2 = 602, from [S7]'s 40-year term;
+  policy years 41, ages 121, six nodes. `proj_len()` refuses a term above
+  `policy_term_max`, 40; an issue below `issue_age_min`, 17, the table's first age less
+  one, since mortality is read at `x + 1`; maturity past `omega_age`; a point at or past its
+  échéance, where S projects no rows and every check is vacuously true; a lock-up above
+  `min(n, lock_up_cap)`; a free versement, *apport* or schedule past the term; and the
+  *rente viagère* option, whose refusal S never calls (H10).
+- Never reached by a report: `annuity_option_flag`, `anniv_mth`, `age`, `gate_revalue_ok`
+  and `conversion_headroom`; five in-force accessors are reached on point 7 alone.
+- Cold depth: S's cold last-month `net_cf` runs 8 cells a month plus 11 on Chassis B and 15
+  on Chassis A: 1,931 on point 10's 240 months, and 3,855 at a 40-year term. The chains:
+  `own_assets` and its seven timings, 8 a month; `parts`, 6; `mg`, 5; `pols_if_at`, 3, or
+  7.3 on Chassis B, whose last two years' lapse reads the parts, part value and guarantee;
+  `cum_prem_net`, 2. D5's form and MYGA's inline month take all to one a month, so the
+  chain runs the cover from `t_entry()`, 480 months at most, 600 issued 120 months on;
+  Term's 932 levels ran in 232 to 236 KiB (F7), and WP's blocking by year is in reserve.
+
+### 6.8 PER assurantiel — `PER_FR_SEC` (E: S, C: M)
+
+*Today:* the valuation clock, with the policy clock an offset in whole years. `t = 0` is
+the valuation date on every point: `duration_mth(t) = t`, `duration(t) = duration_ifo +
+t // 12`, `age(t) = age + t // 12` (`age` at the valuation date), `years_to_horizon(t) =
+max(0, proj_years() − t // 12)`, and the frame `0 .. proj_len() − 1` with `proj_len() =
+12 × (retirement_age − age)`: 48 to 384 months, every report and all seven checks passing.
+In force is S's own mechanism, as UL's and VA's are in uslib (F1): `duration_ifo`
+(completed years since the first versement) and `av_euro_init`, `av_uc_init`,
+`death_floor_init` and `pols_if_init`, on which the balances and the count base at
+`t <= 0`. Nine points are in force at 1 to 12 years; points 3, 11 and 12 open at duration 0
+already holding 5,000, 30,000 and 2,000. Each point reopened through those columns at every
+anniversary (150 rows, 1,057,593 values) reproduces S, inflation at 0, to 1.4e-15 relative,
+and `switch_pp`, a difference of two balances, to 1.8e-13. So S loses nothing at its
+frame's start. It cannot value off the plan anniversary, `duration_ifo` being an int, nor
+issue a point after `t = 0`.
+
+*E — the opening state* (D6) is S's own, renamed, and nothing more:
+- `duration_mth`, months since the first versement, for `duration_ifo`: the plan year, its
+  two event months, the exit table, the indemnity and the age read it, so it counts from
+  the first versement, L. 224-6's origin.
+- `age_at_entry`, S's `age − duration_ifo`, so that `age(t) = age_at_entry + duration(t)`
+  is S's `age + t // 12` on every twin.
+- `av_euro_pp_init` and `av_uc_pp_init`: S's `av_*_init`, the `BEF_REBAL` balances, before
+  month 0's rebalancing and versement. That is D6's instant, and on an anniversary it makes
+  the rebalancing month 0's first event at today's References: the month-0 rule is already
+  S's convention.
+- `death_floor_pp_init`, S's `death_floor_init`: the garantie plancher's base entering
+  month 0, every versement net of loading less every arbitrage and management charge since
+  the first, history S cannot rebuild (point 10's 19,000 against 16,600 is its K14 shape).
+- A point not yet in force keeps S's meaning of the three balances, its money at adhesion
+  (points 3, 11 and 12's twins), as MYGA's `tax_basis_initial` keeps its issue meaning,
+  and `Data`'s no-opening-state check exempts them (§9 item 11).
+
+S with its clock alone changed (`duration_mth(t) = duration_mth_init() + t`, `proj_len()`
+from the valuation date), fed these columns at every month of every point (1,944 rows,
+13,491,966 values, inflation at 0), reproduces S from the restated month: flows to 9.8e-16,
+balances to 1.8e-15, `switch_pp` to 1.8e-13 and residuals to 3.6e-12 absolute. That residue
+is the table's text round trip: pandas' default parser reads 213 to 337 of the 1,944 values
+of each opening column off the float written. Nothing else is history: no declared rate,
+PPB, revalorisation, index or vintage, and no companion.
+
+*The three compartments:* one per point, a static text column that selects the exit
+table's row and forces c3's annuity; the balances are per support, not per compartment. A
+plan holding two is two rows sharing `duration_mth`, the horizon and the profile, exact but
+for `max(A, g)` and the arbitrage's `|m|`, which do not add across rows. S has no other
+form, and SEC adds none.
+
+*E — rebase* (R1a), about 20 sites, all small: the clock, the three cells adding
+`duration_ifo` or the valuation age to `t // 12`, and `proj_len()`; the four bases at
+`t <= 0`, to `t_entry()`; `premium_pp`'s frame test, to `is_active(t)`;
+`result_cf_annual`, grouped by the completed plan year, which keys on the projection year
+`t // 12` instead (S's labels on every twin, summable across a block), and
+`result_state_annual`, which reads `12y` and `12y + 11` as `t`, right on every twin and
+wrong off the anniversary, one row per plan year starting on the frame instead (§9 item
+11); the five checks' ranges; and `check_pols_roll_fwd`'s tolerance on `pols_if_init()`,
+0 on new business. No `t − 12`, and nothing on `t == 0`: no acquisition or commission.
+Before issue S's formulas, re-clocked, are silently wrong or raise: a row issued at
+`t = 15` takes a versement at `t = 3` (§4). Each is guarded by `is_active(t)`.
+
+*E — inputs, counts and caps.* Both returns are flat annual References credited
+geometrically each month: economic inputs on `t` (D7), so neither T2 nor T3 re-bases
+anything. The euro credit is the asset return, with no PPB **[std]**, so the euro support's
+one state is its balance. Inflation is `(1 + i)^(t / 12)` on `t` already. Schedules are on
+the policy clock: the exit table and the indemnity at the plan year, mortality and the
+floor's cessation at `age`, the annuity factor at `retirement_age`. The glide path is on the
+policy clock too: `years_to_horizon(t)` is constant through a plan year and read only at
+its start. The rebalancing stays annual at the plan year's start **[std]** (V10). Nothing
+runs past the horizon: `annuity_factor()` is read once, and the annuity is handed to
+`Rente_FR_S` or commuted. Counts keep S's `BEF_DECR` (S's `pols_if`), `BEF_RELEASE`,
+`BEF_TRANSFER` and `AFT_DECR`, and add `BEF_NB`. The two exits are decrements, not lapses.
+Caps (H6): table mortality is `min(1.0, q × mort_be_factor)`, bound first, binding from a
+factor of 37.7, and a NaN factor reads as certain death with six of seven checks passing.
+The flat rate and both exit rates are uncapped: a flat rate of 1.5 makes the counts
+complex, six checks passing. SEC caps `min(q, 1.0)`, and `Data` refuses rates outside
+[0, 1]. The floor's cap is bound second and never binds.
+
+*The transfer indemnity's window* (H10, §9 item 8). L. 224-6 [R3] makes the 1 % nil
+"à l'issue d'une période de cinq ans à compter du premier versement".
+`transfer_indemnity_rate` charges while `plan_year(t) < 5`, policy months 0 to 47, which
+`test_a_new_plan_carries_the_indemnity_for_four_projected_years` pins; the notes say both
+"under five years old" and "under four completed years". Charging plan year 5 too lowers
+eight points' `claims_transfer` by 1.66 to 3.19, the worked example's from 4,211.07 to
+4,208.48. The splice months follow the window chosen, 47 and 48 or 59 and 60.
+
+*Splice months:* each plan year valued in its anniversary month (the charge is month 0's),
+at its start (the versement and the rebalancing are month 0's first event), the month after
+and mid-year; either side of the glide path's steps; either side of the indemnity's end;
+point 10 at 25 and 26, the floor's last bite, and point 9 at 35 and 36, the cover ceasing at
+70; the last versement, and the last two months, a one-row frame settling at `t = 0`. The
+prototype splice ran every month of every point in 523 s, so the full grid can be every
+month, the core the months above. No Reference ships at zero. Variants: a fall in units
+(`return_uc` −30 %: reverse switches at seven plan-year starts, the floor biting 143 of 144
+months); the floor's cap binding; mortality's cap; the grid's and the exit table's clamps
+(issue at 18, horizon 80); retirement at the annuity table's ends, 55 and 80. T5 pins the
+commutation test from both sides.
+
+*C:*
+- To arrays: the grid `[profile, k]`, `k` 1 to 45 padded at 0, the clamp an int cell;
+  mortality `[sex, age]` padded from 0 to 120; the exit table `[compartment, duration]`,
+  two arrays, its last duration an int cell; the annuity factors `[sex, age]` padded from
+  0, ages 55 to 80, the extents int cells by sex.
+- Decoded (R6): `sex`, `compartment`, `allocation_profile`, `exit_form` (four) and
+  `mort_basis`; `death_floor_flag` and `deduction_elected` to int64; `policy_id` a label.
+  S checks texts and rules lazily, 11 raises in 8 cells, and `Data` nothing: an opening
+  balance of −100 projects with every check passing.
+- Codes, one inner width of 9: `BEF_NB` 0, `BEF_DECR` 1, `BEF_RELEASE` 2, `BEF_TRANSFER` 3,
+  `AFT_DECR` 4, then the balances' `BEF_REBAL` 5, `BOM` 6, `BEF_CHARGE` 7 and `EOM` 8; kinds
+  `DEATH`, `EARLY_RELEASE`, `TRANSFER` and `MATURITY` and `ALL`, a Neumaier loop (H7).
+- Per-`t` pandas in five cells, nine `.loc` and four `.index.max()` a call; six powers,
+  each base's domain refused, since C's `pow` gives NaN where Python gives a complex
+  number, inflation with uslib M22's guard.
+- Caches: `t` to 866, 744 months from issue at 18 [R4 L. 224-28] to a horizon of 80 [S1],
+  `annuity_factor.csv`'s last age, plus 120 and 2. `proj_len()` refuses an issue below
+  `issue_age_min` 18; a horizon above `retirement_age_max` 80 or off the annuity table by
+  sex, where S raises `KeyError` at the horizon month; a cover ended by the valuation date;
+  and each Reference off its domain.
+- Never reached by a report: `av_at`, `deduction_elected`, `policy_id`, and the keys
+  `pols_if_at(t, BEF_DECR)` and `av_pp_at(t, BEF_CHARGE)`.
+- Depth: S's cold `net_cf(L − 1)` runs the euro support's chain, five cells a month and two
+  more at each plan-year start: 1,992 deep on point 12's 384 months and 3,852 at the
+  744-month cover; the count runs four a month, the floor three. E writes each support
+  inline, one cell a month as `MYGA_US_SEC`'s `av_pp` does, the two meeting only at the
+  switch: about 760 cells at 744 months, about 190 KiB at Term's 255 bytes a level, under
+  256 KiB; C measures it on CI's Ubuntu leg first (K12). Cold reports read the horizon
+  month first (`result_settlement()` 1,987 deep), so the runner and the sample sweep
+  ascending first.
+
+### 6.9 Rente viagère immédiate — `Rente_FR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from the effective date, the first civil month of service,
+`duration_mth(t) = t`, new business only: `pols_if_init` is a constant weight, 1.0 on all
+eleven points. `proj_len() = max(12 × (120 − youngest entry age), guarantee_mths())`, 600 to
+708 months. Every point opens at `t_first = 0`, and all nine checks hold on all eleven.
+Income is `A(t) = A0 R(t) Π(t)`, `A0 = C ρ κ` derived, κ from the [S6] table or the tariff
+table. 40 of the 82 `Projection` cells share a name with both `PA_UK_SEC` and
+`SPIA_US_SEC`: SPIA's chassis, with no value protection, ratchet, overlap gate, far read or
+improvement factor. Restated at months 9 and 26 on eight points, exactly three chains cross
+the month, `lives_if` on the table basis, `revalo_factor` with `cal_year_index(t − 1)`, and
+`cum_annuity_pp`, and one check's sum.
+
+*E — the opening state* (D6), at the start of month 0, before any month-0 event:
+- `lives_if_init_1` and `lives_if_init_2`, SPIA's: 1 or 0 on a record, so that a réversion
+  in payment is (0, 1) and a predeceased reversionary (1, 0); on a splice, S's
+  `lives_if(d, i)`.
+- `revalo_factor_init`, the index the month before the valuation date carried: the uplifts
+  credited at past 31 Decembers, each a discretionary declared rate. History, which S
+  rebuilds from today's flat `revalo_rate` and its pro rata (K14). `Data` holds it to
+  exactly 1 before the first 31 December, and to 1 or more after, the zero floor.
+- `cum_annuity_all_init`, S's `cum_annuity_pp(d − 1, "ALL")`, the payments to date that
+  `result_pols()` publishes.
+- `cum_annuity_pp_init`, S's `cum_annuity_pp(d − 1, "ANNUITANT")`: the as-if-alive
+  instalments to date, which followed the revalorisation actually credited, so that no loop
+  on today's rate re-derives them, PA's RPI-linked case.
+- The scenario death months stay policy months, each life's status checked against them.
+
+The rest follows from `duration_mth` and static data: the guarantee left, the palier step,
+the months since a payment, the 31 Decembers to come and the first one's pro rata, the ages,
+and `A0`. S's `annual_income_init()`, A0, becomes `annual_income_first()`, as PA's and
+SPIA's did. No companion, no vector state.
+
+*E — rebase* (R1a), about 30 sites in 24 cells: tests of `t` against the contract in
+`duration_mth`, `cal_year_index`, `calendar_year`, `civil_month`, `palier_factor`,
+`is_payment_mth`, `mths_since_payment`, `certain_floor`, the scenario step and the frame;
+bases at `t == 0` in `lives_if`, `cum_annuity_pp` and `revalo_factor`, which move to
+`t_entry()` on the opening state, `revalo_factor` re-keyed by the 31-December count,
+SPIA's `annual_income(y)` form (R2). A policy month passed as `t` (H11):
+`tariff_lives(t, table_sex)` reads `age(t − 1, 1)` with a pricing month counted from
+conversion. Silent on twins; read 60 months on, point 4's κ moves from 0.982002 to
+0.965016 and A0 from 6,481.21 to 6,369.11, and on a future row it raises `KeyError` below
+50. The tariff keeps its own clock, `age_at_entry(1) + (t − 1) // 12`. The checks each
+become a rebuild from `t_entry()` over the opening state, and `pols_if_init()`, weighting
+`annuity_payments`, `claims` and `pols_if`, becomes `pols_if_at(t, BEF_DECR)`. No premium,
+acquisition, commission or `t − 12`. Before issue S is silently wrong (`certain_floor` 1,
+`lives_if` 1), and only `mort_rate_at_age` raises, below 50: `is_active(t)` guards each.
+
+*E — inputs, counts and caps.* `revalo_rate` is a flat Reference, the rate declared from
+the valuation date on. Expense inflation, `(1 + π)^k(t)` with `k` the 31 Decembers since the
+effective date, moves onto `t` as `(1 + π)^(calendar_year(t) − calendar_year(0))`, the 31
+Decembers since each point's valuation month (V10), S's `k(t)` on new business. The
+paliers, the guarantee, the payment months, the revalorisation's calendar and pro rata, and
+the ages stay on the policy clock. The generational table, keyed by sex, *millésime* and
+attained age, is dated by the calendar through the birth year, so it stays on the policy
+clock, as SPIA's improvement did (D7); the splice neutralizes inflation alone. The count is
+SPIA's, as `PA_UK_SEC` took it: `stop_mth()`, `t_entry()`, `is_active(t)` on every cell,
+`BEF_NB` a closed form, the count never decremented. `pols_if` is the closing obligation
+measure, 0.99961 at `t = 0` on points 2, 7 and 11, so the registry marks the model
+`closing_pols_if` (V5). No mortality rate is capped, and the `mix` blend
+`θ q_M + (1 − θ) q_F` leaves θ unchecked (H6): at θ = −2, point 9's survival exceeds 1 at
+278 time points, every check passing, and a table rate above 1 makes survival complex. SEC
+refuses θ and table rates outside [0, 1] rather than cap a pure lookup. `revalo_rate` and π
+are both 1.5 %, so a formula reading one for the other passes every shipped point: a core
+row parts them, as uklib's PA template asks.
+
+*Splice months:* 1, 2, 3 (quarterly arrears) and 0, 1 (in advance); the first January step,
+at months 8 to 10, 2 to 4, 5 to 7 and 11 to 13 on points whose effective months differ, and
+the second, 20 and 21, each also under a revalorisation of −2 % and with a K14 index; 25, 26
+and 27 around the scenario death; the paliers, 59 to 61 and 119 to 121; 179 and 180, the
+guarantee's end; 659 to 661, where point 2's annuitant reaches ω and the réversion opens;
+527 and 528, point 9's older reversionary at ω; each frame's last. States owing nothing are
+refused, as SPIA's are. Variants: semi-annual and annual, in arrears and in advance;
+quarterly in advance; a réversion paid quarterly; the reversionary dying first; a `mix`
+reversionary; a réversion in payment and a guarantee with the annuitant dead, as records; a
+guarantee at a non-zero rate; `effective_month` 12; three-level schemes.
+
+*C:*
+- Tables: `mort_table`, keyed by sex, birth year 1940–1980 and age 50–120, becomes
+  `[schedule, age]`, a schedule per sex and *millésime*, 82 × 121, padded from age 0, read
+  through one age reader per life. The birth year must not be a cache key:
+  `mort_rate_at_age(table_sex, gen, x)` would size a C cache about 2,000 wide by
+  *millésime* for 1,080 keys used. The reversion table's per-point pandas band filter
+  becomes a `Data` vector, refused by point where an elected réversion matches no single
+  row.
+- Decoded: the two sexes (M, F, mix) to schedules and a mix flag; `palier_scheme` to its
+  step factors, ending `palier_factor`'s tuple and `len`; `payment_timing` to `is_arrears`;
+  `mort_basis` to `is_scenario`; the blank réversion columns and death months to a value, a
+  flag and a −1 sentinel (R8). The four label accessors stay reporting cells, `sex(life)`
+  through `"reporting_columns"`.
+- Codes: `BEF_NB` 0 and `BEF_DECR` 1; one kind family, `PRORATA`, `ANNUITANT` and `ALL`, for
+  `claims` and `cum_annuity_pp` (`0.0 + claims(t, PRORATA)` equals S's one-kind `sum` bit
+  for bit in all 7,200 committed months); the table sex, `M`, `F` and `MIX` (R9).
+- Loops: the generators of `annuity_factor` (up to 840 terms), `certain_excess_years` (up
+  to 300), `claims(t, None)` and `check_cum_annuity_roll_fwd_resid`.
+- Caches, under the product's entry ages of 50 to 85: `t` 962 (12 × 70 + 120 + 2);
+  `(t, life)` 962 × 3; `tariff_lives` 841 × 3, on the conversion clock with no horizon; the
+  age readers 120 × 3; the 31-December count 71.
+- Bounds S does not enforce: age 10 projects 1,320 months on the scenario basis, every check
+  passing but one; a 50-year guarantee projects; a palier with either option projects, every
+  check passing, and with a réversion its step reaches the réversion stream (δ × A0 × R ×
+  2.0 at month 81, against the notes' pitfall 14); an `omega_age` of 120.0 raises a
+  `TypeError` in `result_cf`. `proj_len()` refuses, through lower-case References,
+  `issue_age_min` 50 and `issue_age_max` 85 on both lives; a guarantee above 25 years or off
+  the 5-year grid; both option pairs; `omega_age` whole and within the table; θ in [0, 1];
+  and SPIA's two, past the stop and owing nothing. `Data` refuses S's truncations: an age of
+  65.7 read as 65, 15.9 guarantee years as 15, a death month of 25.5 as 25, and −5 as a life
+  that never dies.
+- Never reached by a report: `civil_month`, `policy_year`, `taux_rente_own_table`,
+  `unisex_gap`, and `annuity_factor` and `tariff_lives` at `M` and `mix`.
+- Depth: every chain is one cell a month. A cold `net_cf` in the last month runs 718 on
+  point 2 (708 `lives_if` plus 10), and at the product's longest cover, age 50, 850. In SEC
+  the year-keyed revalorisation leaves `lives_if` and `cum_annuity_pp` as the frame-long
+  chains back to `t_entry()`: about 852 cells, issued now or 120 months on. On compiled
+  Term's and PA's bytes a level that is about 150 to 220 KiB, under the 256 KiB rule with
+  little margin: the C step measures it first, and blocks both by policy year if over, as
+  it must from age 0 (about 1,452 cells).
+
+---
+
+## 7. Order and milestones
+
+**The template first.** TD goes through both of its steps before any other product starts
+(M1, M2). It has BasicTerm_SE's frame, one cohort, one count, and the frlib monthly-grid
+idioms every model must rebase: annual terms read by `duration`, a `12 × duration(t)` read,
+a `t − 12` look-back, a policy-year equivalence, and a cohort past the frame. Its C is
+small. It has no account value, ledger, vector state, economic path or companion, so the
+épargne stream takes a template of its own, Euro, first in its stream.
+
+**Then two streams,** one product at a time in each, each product E then C (V2):
+
+- **Prévoyance and payout:** ADE → Obsèques → Rente → Dep (M3–M10). ADE is on TD's chassis
+  and brings the cohort companion at a width of 36 before Dep needs one; Obsèques brings the
+  second count strand and the first chain blocked by year; Rente stands on SPIA's chassis,
+  as PA did; Dep, the largest and least certain (K17), goes last.
+- **Épargne and retraite:** Euro → PER → UC → EC (M11–M18). Euro is the participating
+  chassis and settles the calendar and the vintage companion; PER, already on the valuation
+  clock, is the smallest E; UC brings the re-based path and nine coupled chains; EC, the
+  largest S model, with two economic companions, goes last.
+
+**Landing** is uklib's (§7 there). A product adds what it needs to the shared files
+(`fr_sec_support.py`, `fr_registry.py`, `conftest.py`, the two conventions suites, frlib's
+`index.md`, the workflow) where it belongs, and reformats nothing already there. Each step
+is rebased onto the branch as it stands, and the gate is run on the rebased tree before the
+step is pushed.
+
+**How each step is built** is V9's: a builder and a reviewer, the rework and its
+verification. Each step's record is appended to its product's note: what exists now, the
+departures and precisions, what was measured (K6) and the faults injected.
+
+| # | Milestone | Content | Gate |
+|---|---|---|---|
+| M0 | Phase 0 | §3: tools, registry, harness and its check, conventions, configuration, CI; the S-side items of §9 items 7, 8 and 12 | every S model of every library green, unchanged but for item 0; uslib's and uklib's SEC modules and `--check` tools unchanged; the two checks; doccheck zero; a dispatched run green, `cython_fr`'s `toolchain` legs among it |
+| M1 | TD E | §4, §5; `TD_FR_SEC` at stage `"E"`; the fingerprint frozen after | T1–T6 and the conventions green; frlib's suite; doccheck zero; `gen_sec_points.py --check`; `sec_fr`'s TD legs green |
+| M2 | TD C | stage `"EC"`, `sample_sec.py`, `spec_sec.py`, the compile tests, TD's `cython_fr` shard | C1–C5 green on Windows and Linux; C6 in `model-sec.md`; `gen_sec_fingerprint.py --check` |
+| M3, M4 | ADE E, C | as M1, M2; the cohort companion, and at C the `[t, 37]` cohorts | as M1, M2 |
+| M5, M6 | Obsèques E, C | as M1, M2; at C the chains blocked by policy year | as M1, M2 |
+| M7, M8 | Rente E, C | as M1, M2; the stack measured first at C | as M1, M2 |
+| M9, M10 | Dep E, C | as M1, M2; the pooled ledgers and the cohort companion; `math` admitted at C | as M1, M2 |
+| M11, M12 | Euro E, C | as M1, M2; the vintage companion and the re-based path | as M1, M2 |
+| M13, M14 | PER E, C | as M1, M2 | as M1, M2 |
+| M15, M16 | UC E, C | as M1, M2; the path companion; at C the chains blocked by policy year | as M1, M2 |
+| M17, M18 | EC E, C | as M1, M2; the two step-filled companions | as M1, M2 |
+| M19 | Close | frlib's `index.md` speed table, the README and MERGE lines; the matrix measured (K6); the carried items settled | a dispatched run green over every job |
+
+M1 and M2 run alone. M3–M10 and M11–M18 run as the two streams, each step one of at most two
+heavy runs on the machine at once (K19). This machine compiles with MSVC, so a C step's gate
+met here is met on Windows, and the milestone stays open until `cython_fr` has run its
+tests on Linux, under gcc, whose stack has run two to four times this machine's (uklib's
+K12).
+
+---
+
+## 8. Risks
+
+uslib's K1–K9 and uklib's K10–K14 hold as written. K1 (modelx-cython 0.1.0, pinned), K2
+(memory), K3 (knife edges), K7 (tests that need modelx) and K8 (packaging) need nothing new.
+The tests that need modelx are many here too: every frlib S module reassigns References
+after a call, swaps `Data`'s file References and expects `FormulaError`. They stay in C1,
+and every SEC test sets its References on a model just read (K7). What frlib changes or
+adds:
+
+- **K4 — Future new business.** Euro's is issued on a 1 January alone (V10). EC's and UC's
+  paths need re-based copies for future rows, which their companions carry, and Euro's
+  annual path its own. Rente's future rows are annuities commencing later. D4's fallback, a
+  horizon of 0 with its own message, stands for any product where future new business
+  proves disproportionate.
+- **K5 — Wide interfaces.** TD opens on seven columns, Obsèques on seven, Dep on seven and
+  a cohort companion, Euro on six and a vintage companion, UC on eight and a path
+  companion. Each is documented in `model-sec.md` with the instant it is measured at, and
+  an extract carrying every amount to the cent is read (D6).
+- **K6 — CI time and concurrency.** uklib's close was 111 jobs. V7 adds 27 legs to
+  `sec_fr` (nine modules on three systems) and 20 to `cython_fr` (ten shards on two): 158
+  jobs at the close, against a concurrency limit that queues the rest. Each step records
+  its module's default and full-grid times against V6's five minutes, and its legs' times
+  in CI.
+- **K10 — Three harnesses drift.** V3's check holds both copies to uslib's. What it cannot
+  stop is a fix one library needs and the others do not; such a divergence is listed in
+  the tool, per copy, with its reason, and reviewed like code.
+- **K12 — The stack on CI's Ubuntu runner.** Term_UK_SEC's cold call needed two to four
+  times this machine's stack there. frlib's long chains (H5) are measured on CI's Ubuntu
+  leg as well as here before each is settled.
+- **K14 — History the splice cannot see** (H3). Each history column gets a K14 test.
+- **K15 — The calendar** (V10). `Euro_FR_SEC` projects a block valued at a 31 December
+  close and nothing else, so an extract valued at 30 June cannot be projected. The fallback
+  is a valuation-month Reference with year-to-date state, which waits on the notes
+  specifying the partial year first.
+- **K16 — The PPB's eight years.** The vintage companion is held to `ppb_pp_init` to a
+  cent, each vintage 0 or more within a cent, S's own `check_ppb_clock` its guard; T2 takes
+  an absolute floor on the PPB cells for S's dust of 2.2e-11.
+- **K17 — Dep's cohorts.** Pooled at E (§9 item 11). If pooling meets a case S's
+  representation reaches and the pooled one cannot, C carries four `[962][842]` caches,
+  about 26 MB a compiled point against IP's 5.6 MB.
+- **K18 — Chains past the stack's margin** (H5). Obsèques', UC's and possibly Rente's
+  compiled chains are blocked by policy year at C, in uklib M10's form, measured first.
+- **K19 — The machine.** This plan runs on the owner's Windows PC: MSVC 14.37 and the 1 MiB
+  main-thread stack here, gcc only in CI. Three heavy pytest runs at once made Windows fail
+  to start child processes (0xC0000142), so at most two run at once, which bounds the two
+  streams; long paths are off, so scratch paths stay short; and the Tests workflow runs
+  only when the owner dispatches it, each time.
+- **K20 — Cost.** The nine surveys took 4.9M subagent tokens, 0.52 to 0.61M each. uslib's
+  single-reviewer compile steps cost 3.2 to 3.4M each, and a large one 4 to 5M; at that
+  rate the eighteen product steps, M0 and the close come to roughly 50 to 70M.
+- **K21 — S changes move goldens.** An S-side fix the owner confirms (§9 item 8) moves
+  S's worked example in its own commit, before the SEC model's fingerprint is frozen, as
+  uklib's waiver fix was made before Term's refreeze.
+
+---
+
+## 9. Decisions to confirm
+
+Each has a recommendation. The two earlier plans settled most of these questions for their
+libraries, and where an item adopts their answer it says so.
+
+1. **Sequence (V2).** Each product E then C, back to back; TD first through both steps as
+   the template; then two streams, Euro first in the épargne stream as its template (§7).
+   *Recommended.*
+2. **The harness (V3).** A third copy, `fr_sec_support.py`, held to uslib's by
+   `tools/check_sec_harness.py`, which checks both copies. *Recommended*, as uklib's U3.
+3. **Future new business (D4).** On all nine, with a horizon of 120 months and D4's
+   per-product fallback; Euro's issued on a 1 January alone (V10). *Recommended.*
+4. **The clocks of inputs (D7).**
+   - Expense inflation moves to the valuation clock on the five products that inflate from
+     issue: TD, ADE, Obsèques and Dep by `t // 12`, and Rente by the 31 Decembers since
+     the valuation month. Euro's and PER's already run on it.
+   - EC's return path and TEC curve, and UC's unit-price path, move to `t` as monthly
+     step-filled companions re-based per row, FIA's and VA's form, UC's twelve months
+     before `t = 0` held in the path.
+   - Obsèques' mortality improvement moves to `t // 12`, as WOL's did, and its
+     survivorship check compounds each split year at its own rates.
+   - TD's tariff drift and the three revalorisations stay flat References, stepped at the
+     policy anniversaries or 31 Decembers from the valuation date, the steps already given
+     carried as opening state (item 6).
+   - Rente's generational table, dated by the calendar through the birth year, stays on
+     the policy clock, as SPIA's improvement did.
+
+   *Recommended.*
+5. **The calendar (V10).** Euro keeps S's 31 December close as its valuation date and
+   refuses future issue off 1 January; Rente keeps its per-point calendar; PER its
+   rebalancing at the plan year's start; and no model takes a block valuation date as a
+   Reference. *Recommended.*
+6. **History as opening state** (H3, K14). Every column §6 lists, each with a K14 test, so
+   that a real extract's amounts in force are projected, rather than recomputed from issue
+   at today's References as S does. *Recommended*, as uklib's §9 item 5.
+7. **S-side fixes, in M0, in commits of their own** (H6, H8, H10):
+   - every frlib S model's caps on mortality and morbidity put their bound second,
+     `min(q, 1.0)`;
+   - S's uncapped rates of those kinds (TD's PTIA and `q_d + q_p`, ADE's PTIA and
+     inception, PER's flat rate) are capped wherever that changes no shipped number, each
+     change shown by a test of every cached value, bit for bit;
+   - `tests/test_mortality_caps_fr.py`, uklib's test, on frlib's models;
+   - lapse, surrender and exit bounds keep S's order;
+   - each product module's CSV-set test takes uslib's subset form, and each test that
+     writes a CSV into a product folder writes it beside a copy instead;
+   - EC's *rente viagère* refusal and Euro's *avance* refusal are wired where S's own
+     pages say they are made, which moves no shipped number.
+
+   The other S defects (H10) are fixed in the SEC models only. *Recommended*, as uklib's
+   §9 item 6.
+8. **PER's transfer indemnity window** (H10, §6.8). Fix `PER_FR_S` to charge the 1 %
+   through five years from the first versement, as L. 224-6 sets, in a commit of its own
+   in M0, with its notes and tests: eight points' transfer claims fall by 1.66 to 3.19, the
+   worked example's from 4,211.07 to 4,208.48. Or leave S's 48 months, which
+   `PER_FR_SEC` inherits and its `model-sec.md` records. *Recommended: the fix*, as the
+   owner had `Term_UK_S`'s waiver base fixed.
+9. **The build tool's copies** (V4). A step of the `test` job holds the three libraries'
+   `build_sec_cy.py` to one file, byte for byte, under CLAUDE.md's rule for libraries that
+   must stay in step. *Recommended.*
+10. **Test depth and CI** (V6, V7). The settled forms from each product's first commit, a
+    core by default and the full grid under `FRLIB_SEC_FULL=1`; two new jobs, `sec_fr` and
+    `cython_fr`. *Recommended*, as uklib's §9 items 7 and 8.
+11. **The products' own representations**, each its note's recommendation (§6):
+    - *TD:* the drift steps at policy anniversaries from month 0, carried by
+      `tariff_factor_init`; a card changed at the valuation date applies from the next
+      renewal, through `prem_pp_init`; S's expiring cohort at `pols_if(proj_len())` stays;
+      `level_premium` is required on a `constante` point in force.
+    - *ADE:* the cohorts restructured at C as `[t, 37]`, E merging S's two-cell list
+      chain; the in-claim twins on the generator's clock with the loan restated; a
+      zero-rate loan by its limit, `C / T` and a linear CRD where `1 + i == 1`, tested at
+      1e-17 and the least rate where it is not, as `Term_UK_SEC`'s zero discount; a loan
+      past 420 months, and one outliving its death cover, refused.
+    - *Obsèques:* S's surrender value on the capital at issue and its per-point
+      revalorisation rate kept; `omega_age_max` 113.
+    - *Dep:* the dependent ledgers pooled past the franchise at E, the companion keeping
+      IP's claims-extract shape and folded at `t_entry()`, T1 exempting S's cohort tuples;
+      `math.exp` and `math.log` admitted by cell through `"python_calls"`, the calibration
+      cells through `"engine"`.
+    - *Euro:* the PPB vintages as a companion keyed `(point_id, age)`, IUL's ladder shape,
+      rather than eight columns; the frame `12 × proj_years` from the valuation date, its
+      `t` cache 482; the PB ledger carried, as WP's cumulants were; T2's absolute floor on
+      the PPB cells.
+    - *UC:* S's horizon column kept, refused past ω and past the path; one code, 1, for
+      `BEF_DECR` in both timing families; a point in force with its account at or below a
+      cent refused, since the contract ends the floor at total surrender.
+    - *EC:* `premium_regular_years` counted from issue, a recorded departure no twin
+      exercises.
+    - *PER:* a point not yet in force keeps S's opening balances as its money at
+      adhesion, exempt from `Data`'s no-opening-state check; `result_cf_annual` keyed by
+      projection year, and `result_state_annual` by the plan years starting on the frame.
+    - *Rente:* issue ages refused below the product's 50, so that `t` is 962; a
+      31 December uplift falling at month 0 is the projection's first event, at today's
+      rate; a palier with a réversion or with *annuités garanties* refused; θ and table
+      rates refused outside [0, 1] rather than capped; `cum_annuity_pp_init` carried.
+
+    *Recommended*, each.
+12. **The docstrings' carriers** (H9). In M0, a commit of its own rewrites the three S
+    models' docstrings to cite each carrier by its `[S#]` tag, as jplib's and krlib's
+    `sources.md` say a docstring does, and Euro's test of one phrase with them, so that the
+    SEC copies inherit tagged citations. It moves no number. *Recommended*, as uklib's M0
+    renamed WP's chassis key; or the SEC copies alone are rewritten, S left as it is.
+13. **Process (V9).** One builder and one reviewer a step, with the rework and its
+    verification, as uklib's; K20's cost. *Recommended*; a lighter review on the products
+    after each stream's first is the alternative, at the owner's choice.
