@@ -1549,22 +1549,56 @@ def _whole_life_cohorts(s_model, table):
     return pd.DataFrame(rows, columns=list(_WHOLE_LIFE_COHORT))
 
 
-# WholeLife_JP_SEC's cells of a code: the count's five timings and the claims' two kinds.
-# No formula reads the count at AFT_DECR, nor at BEF_LAPSE or BEF_SPIKE outside cover;
-# the reports reach every kind, and net_cf the total, claims(t) at stage E.
+def _whole_life_twin_args(name, args):
+    """``WholeLife_JP_S``'s keys as ``WholeLife_JP_SEC`` takes them at stage ``"EC"`` (R9,
+    R12, R15).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  S's
+    ``annuity_due(y, n)`` and ``annuity_due_std(y, n)``, each a recursion down one band of
+    keys, ``y + n = x + m`` or ``n = 0`` past the premium term, are SEC's cells of the age
+    alone, which form ``n`` from it, so ``(y, n)`` is mapped to ``(y,)``.  Every other key,
+    and every other cell's arguments, pass as they are, SEC's own codes among them, where a
+    comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name in ("annuity_due", "annuity_due_std") and len(args) == 2:
+        return (args[0],)
+    return args
+
+
+# WholeLife_JP_SEC's cells of a code: the count's five timings and the claims' two kinds
+# and their total.  No formula reads the count at AFT_DECR, nor at BEF_LAPSE or BEF_SPIKE
+# outside cover; the reports reach every kind, and net_cf the total, ALL, which S spells
+# claims(t), its kind None.
 _WHOLE_LIFE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_SPIKE",
                                     "AFT_DECR"),
-                     "claims": ("DEATH", "LAPSE")}
+                     "claims": ("DEATH", "LAPSE", "ALL")}
 
 
 def _whole_life_c4_also(proj):
     """What C4 compares of a ``WholeLife_JP_SEC`` point beyond its full sweep: every cell
     of :data:`_WHOLE_LIFE_CODED` at every code it takes, in every month ``t = 0 ..
-    proj_len()``, the count at ``AFT_DECR`` among them."""
+    proj_len()``, the count at ``AFT_DECR`` among them; and the two cells no formula reads,
+    ``cum_prem_pp(d)`` at every anniversary ``d = 0 .. proj_years()``, and
+    ``apl_advances(s)`` at every entry anniversary of a cohort the frame can hold, ``s``
+    below the most ``apl_entry_count(t)`` takes in a month of the frame: none where no
+    cohort can be in force, and on a point in force only anniversaries it holds a
+    companion row for, so that the also asks no cohort the point does not hold, which the
+    cohort's readers refuse."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _WHOLE_LIFE_CODED.items():
             for name in names:
                 proj.cells[cell](t, _code_of(proj, name))
+    for d in range(proj.proj_years() + 1):
+        proj.cum_prem_pp(d)
+    held = 0
+    for t in range(proj.proj_len() + 1):
+        held = max(held, proj.apl_entry_count(t))
+    for s in range(held):
+        proj.apl_advances(s)
 
 
 def _medical_cohort_share(s, d):
@@ -1808,9 +1842,30 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     there are, and every sum over the cohorts runs over range(apl_entry_count(t)),
     #     the same anniversaries in S's order, so T1 reaches the count through every sum
     #     it bounds, pols_apl, pols_apl_exit and the claims, at every month.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
-    # _whole_life_c4_also, asks the count at every timing and the claims at every kind.
+    # Every other S cell is SEC's, at S's arguments.  At stage EC (M4), S's timings and
+    # kinds are SEC's int codes, BEF_NB to AFT_DECR and DEATH to LAPSE, which codes maps,
+    # and S's claims(t, None) keys, the kind=None total its net_cf caches, are SEC's code
+    # ALL; S's annuity_due(y, n) and annuity_due_std(y, n), each one band of keys, are
+    # SEC's cells of the age alone: the spec's twin_arg_map, _whole_life_twin_args, maps
+    # None to "ALL" and (y, n) to (y,), and codes maps the rest.  S's label accessors stay
+    # S's, called by reporting and T1 alone: sex() and dividend_type() each return the
+    # column of its own name.  C4's also, _whole_life_c4_also, asks the count at every
+    # timing, the claims at every kind and their total, and the two cells no formula reads,
+    # cum_prem_pp at every anniversary and apl_advances at every cohort the frame can hold.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1,298: a cover of 1,177 months from issue_age_min, 15, to omega_age_max, 113,
+    #     the shipped table's female terminal age, issued future_horizon_mth, 120 months,
+    #     after the valuation date, a frame of 1,297 months, its month after, and the
+    #     roll-forward's t + 1 there; (t, s) 0..1,297 by 0..98, the cohorts in every month
+    #     of the frame and the month after it, an outer size of its own;
+    #   u 0..1,177, an elapsed policy month, the end of a month of cover;
+    #   d 0..99, an anniversary, to proj_years() at the longest cover, and (d, s) 0..98 by
+    #     0..98, the loans and tests of a cohort;
+    #   s 0..98, an entry anniversary, below prem_end() at the longest 終身払 cover;
+    #   y 0..114, an attained age, to omega_age_max + 1, where A(omega + 1) is 0.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max and a
+    # mortality table whose terminal age passes omega_age_max, each naming the point.
     "WholeLife_JP_SEC": SecSpec(
         twin="WholeLife_JP_S",
         derived=((1, 175), (1, 180), (5, 30), (5, 167), (6, 168), (7, 474), (7, 624),
@@ -1820,6 +1875,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_WHOLE_LIFE_TWIN,
         exempt=frozenset({"result_pols", "apl_entry_years"}),
         companions={"apl_cohort_sec.csv": _whole_life_cohorts},
+        twin_arg_map=_whole_life_twin_args,
         c4_also=_whole_life_c4_also,
     ),
     # Medical's state is nine columns (_MEDICAL_STATE above) and no companion

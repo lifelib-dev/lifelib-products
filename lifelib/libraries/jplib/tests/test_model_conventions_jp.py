@@ -1135,9 +1135,12 @@ def twin_model(name, tmp_path_factory):
 # and the claims total, are S's sum() written out as it adds floats from Python 3.12,
 # Neumaier's compensation, over the same terms in the same order, the first after an
 # opening column of 0.0 on a twin (the C step, M16; at stage "E" they were S's own sum()).
-# WholeLife_JP_SEC's twins are WholeLife_JP_S's floats in every cell, its six residuals among
-# them, on every Python: its cohort sums are S's own sum() over the same terms in the same
-# order, and its value loops S's recursions' products in S's order.
+# WholeLife_JP_SEC's twins are WholeLife_JP_S's floats in every cell where sum()
+# compensates, its six residuals among them: its cohort sums are S's sum() written out as it
+# adds floats from Python 3.12, Neumaier's compensation, over the same terms in the same
+# order, and its claims total S's two kinds left to right, sum()'s float on any Python (the
+# C step, M4; at stage "E" the cohort sums were S's own sum()); and its value loops S's
+# recursions' products in S's order.
 # Medical_JP_SEC's twins equal Medical_JP_S's in value in every cell where sum()
 # compensates, each float to the bit, prem_end_month and expiry_age floats where S's are
 # ints, its seven residuals among them: its sums, a stay band's four expectations and the
@@ -1170,6 +1173,17 @@ if not SUM_COMPENSATES:
                                         "check_annuity_total_resid": 1e-9,
                                         "check_net_cf_resid": 1e-9}
 # test_income_term_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
+# WholeLife_JP_S's cohort sums part from WholeLife_JP_SEC's loops there too
+# (JPLIB-SEC-PLAN.md, M4): on the twins of S's two APL points, 5 and 6, and with them the
+# three residuals that rebuild the decrements, the count and the cash flow statement out of
+# those sums, each a rounding about zero, by at most 1.1e-16, 1.1e-16 and 9.1e-13; no other
+# cell T1 compares moves at 1e-9.  They take Term's floor, and test_whole_life_jp_sec.py
+# holds the sums themselves by float.hex.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["WholeLife_JP_SEC"] = {"check_decrement_sum_resid": 1e-9,
+                                       "check_net_cf_resid": 1e-9,
+                                       "check_pols_roll_fwd_resid": 1e-9}
+# test_whole_life_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
 # Medical_JP_S's claims' total parts from Medical_JP_SEC's loop there too (JPLIB-SEC-PLAN.md,
 # M10), in its last bits, in a quarter to a third of the months of eight of the nine twins,
 # and with it the residual that rebuilds the cash flow statement out of it, a rounding about
@@ -1284,6 +1298,27 @@ def test_income_term_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "IncomeTerm_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("IncomeTerm_JP_SEC") == INCOME_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floors WholeLife_JP_SEC takes where sum() adds left to right, and nowhere else.
+WHOLE_LIFE_FLOORS_3_11 = {"check_decrement_sum_resid": 1e-9, "check_net_cf_resid": 1e-9,
+                          "check_pols_roll_fwd_resid": 1e-9}
+
+
+def test_whole_life_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``WholeLife_JP_SEC``'s three residuals exactly where
+    ``sum()`` adds floats left to right, as on Python 3.11, and nowhere else.
+
+    As :func:`test_term_s_floors_hold_exactly_where_sum_adds_left_to_right` holds Term's:
+    where ``sum()`` compensates, from Python 3.12, the twins are ``WholeLife_JP_S``'s bit
+    for bit and T1 holds every cell with no floor, and where it does not, the three
+    residuals take :data:`WHOLE_LIFE_FLOORS_3_11`, no more cells and no wider floor.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "WholeLife_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("WholeLife_JP_SEC") == WHOLE_LIFE_FLOORS_3_11, TWIN_FLOORS
 
 
 # The floor Medical_JP_SEC takes where sum() adds left to right, and nowhere else.

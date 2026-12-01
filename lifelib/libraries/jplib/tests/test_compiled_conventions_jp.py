@@ -1316,12 +1316,15 @@ UK_TESTS = "lifelib/libraries/uklib/tests"
 # until it is pinned here.  Term's are the first, from its C step (M2), whose loops write
 # sum() out as it adds from Python 3.12, and IncomeTerm's follow from its own (M16), and
 # Medical's from its (M10); a product whose module guards a sum pins its tests here with
-# the step that brings the guard.
+# the step that brings the guard.  WholeLife's follow from its C step (M4): its claims
+# total, two kinds left to right, is sum()'s float on any Python, and its test takes no
+# guard.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 2,
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
     "income_guarantee": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 3,
                          "test_the_sums_are_s_sums_bit_for_bit": 2},
+    "whole_life": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 2},
     "medical": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                 "test_the_stay_tables_and_sums_are_s_bit_for_bit": 4},
 }

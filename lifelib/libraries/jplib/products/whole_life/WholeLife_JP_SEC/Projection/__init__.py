@@ -5,22 +5,43 @@
 
 """The by-policy projection of the :mod:`~.WholeLife_JP_SEC` model.
 
-The Space is parameterized by ``point_id``, so ``Projection[1]`` is an ItemSpace
-projecting model point 1, the twin of :mod:`~.WholeLife_JP_S`'s anchor cell, issued at the
-valuation date::
+The Space is parameterized by ``idx``, the position of a model point in the table and in
+every :mod:`~.WholeLife_JP_SEC.Data` vector, as ``basiclife.BasicTerm_SC`` is:
+``Projection[10]`` is an ItemSpace projecting the table's eleventh row, model point 11,
+:mod:`~.WholeLife_JP_S`'s anchor cell restated in force 175 months, and :func:`point_id`
+is its label::
 
-    >>> Projection[1].result_cf()          # one row per month from the valuation date
-    >>> Projection[1].result_pols()        # the counts behind it
-    >>> Projection.point_id = 11           # or switch the default
+    >>> Projection[10].result_cf()         # one row per month from the valuation date
+    >>> Projection[10].result_pols()       # the counts behind it
+    >>> Projection[10].point_id()          # 11, the row's point_id
+    >>> Projection.idx = 1                 # or switch the default, before it computes
+
+Compiled, no cache is ever cleared: set ``idx``, like every Reference, on a model just
+imported, before anything is computed, or project through ``Projection[i]``. modelx
+recomputes what a Reference reaches when it is set; a compiled ItemSpace takes the
+References when it is made and keeps every value it has computed until it is deleted, and
+the base ``Projection`` and ``Data`` keep theirs for good.
+
+Any ``idx`` makes an ItemSpace, and none is refused here. ``Projection[-1]`` reads every
+vector at its last element, as numpy and a compiled memoryview both do, so it is the
+table's last point, under that point's own :func:`point_id`; an ``idx`` past the last row
+raises ``IndexError`` at its first read of a vector, which modelx reports inside its
+``FormulaError``.
 
 This is :mod:`~.WholeLife_JP_S` taught to run in force at a valuation date, as lifelib's
-``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (JPLIB-SEC-PLAN.md §6.3). A
-formula of :mod:`~.WholeLife_JP_S` is rewritten where it depends on where the projection
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (JPLIB-SEC-PLAN.md §6.3), and
+then made to compile, as ``basiclife.BasicTerm_SC`` is made from ``basiclife.BasicTerm_S``.
+A formula of :mod:`~.WholeLife_JP_S` is rewritten where it depends on where the projection
 starts, where it must answer for a month outside cover, where it read a policy month as
 ``t``, or where it read the anniversary key back to issue; every other formula is
 :mod:`~.WholeLife_JP_S`'s own, the caps on mortality, on the lapse rate and on the cliff
 surge, each with its bound second, among them. ``products/whole_life/model-sec.md`` lists
-the rewritten cells with the reason for each.
+the rewritten cells with the reason for each. Making it compile changed how each cell
+reads its inputs and spells its codes, and no number: every model point attribute a
+projection cell uses is read as a number from a ``Data`` vector, every table as an array
+indexed by integers, every timing and kind is an int code (*Codes*, below), every text
+column is decoded into the number a formula branches on, every sum Python's ``sum`` took
+is written out as the loop ``sum`` runs, and the annuity-due is keyed by the age alone.
 
 .. rubric:: Two clocks
 
@@ -71,8 +92,8 @@ already in force at the valuation date, ``model_point``, a row of another table,
 Two strands carry the count, as in :mod:`~.WholeLife_JP_S`: the **paying cohort**,
 :func:`pols_if_pay`, and the **自動振替貸付 (APL) cohorts**, :func:`pols_apl_in`, one for
 each anniversary ``s`` a premium default moved policies at. ``pols_if(t)`` is the count
-that weights row ``t``: ``pols_if_at(t, "BEF_DECR")``, the count carried in from ``t - 1``
-(``"BEF_NB"``), the paying cohort and every APL cohort entered at an earlier anniversary,
+that weights row ``t``: ``pols_if_at(t, BEF_DECR)``, the count carried in from ``t - 1``
+(``BEF_NB``), the paying cohort and every APL cohort entered at an earlier anniversary,
 plus the month's new business, :func:`pols_new_biz`, before the month's decrements. A
 point in force at the valuation date opens its paying cohort with :func:`pols_if_init`,
 its ``policy_count``, and each APL cohort it carries with :func:`pols_apl_init`; one issued
@@ -81,8 +102,8 @@ paying cohort as new business in its issue month. Each chain is based at :func:`
 the first month on the books, and runs **one cell a month**: the paying cohort's reads the
 month before first, so that :mod:`~.WholeLife_JP_S`'s two cells a month fold to one.
 Nothing is counted before issue: there every count, and so every cash flow, is zero.
-:mod:`~.WholeLife_JP_S`'s four timings are kept, ``"BEF_DECR"``, ``"BEF_LAPSE"``,
-``"BEF_SPIKE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is the one running in force adds. The
+:mod:`~.WholeLife_JP_S`'s four timings are kept, ``BEF_DECR``, ``BEF_LAPSE``,
+``BEF_SPIKE`` and ``AFT_DECR``, and ``BEF_NB`` is the one running in force adds. The
 count carried into ``t = proj_len()``, the month after the frame, is the survivors of the
 terminal month, which the table's rate of 1 at ``omega`` makes 0, as
 :mod:`~.WholeLife_JP_S`'s ``pols_if(proj_len())`` is; every flow and every other count is
@@ -142,27 +163,93 @@ mort_table_file         data.mort_table()               mort_table.csv
 lapse_table_file        data.lapse_table()              lapse_table.csv
 ======================  ==============================  ==========================
 
+No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
+the label accessors read through it. Every other reads :mod:`~.WholeLife_JP_SEC.Data`'s
+vectors and arrays, one element at a time: a model point's attribute at its position,
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the
+mortality table at the sex's row and the attained age,
+``data.mort_table_array()[sex_code(), y]``, and each sex's terminal age at its row; the
+lapse table at the policy year; and the APL cohorts at the point and the entry
+anniversary, ``data.pols_apl_init()[idx, s]`` and the two balances beside it.
+``Data``'s docstring lists them.
+
+.. rubric:: Codes
+
+What :mod:`~.WholeLife_JP_S` spells as text, a timing or a kind, is here an int Reference
+named as the text it replaces, so that every cell takes and returns C numbers. A call site
+reads as it did, less the quotes: ``pols_if_at(t, BEF_DECR)``, ``claims(t, DEATH)``.
+
+=============  =====  ===========================================================
+Reference      Value  Meaning
+=============  =====  ===========================================================
+BEF_NB         0      :func:`pols_if_at`: the count carried in, before the month's
+                      new business
+BEF_DECR       1      :func:`pols_if_at`: that count plus month t's new business
+BEF_LAPSE      2      :func:`pols_if_at`: after the month's exits and deaths, before
+                      its surrenders
+BEF_SPIKE      3      :func:`pols_if_at`: after the ordinary surrenders, before the
+                      cliff's surge
+AFT_DECR       4      :func:`pols_if_at`: the end of the month, after its decrements
+DEATH          0      :func:`claims`: the death and 高度障害 benefit
+LAPSE          1      :func:`claims`: the surrender value, the exhaustion and the
+                      loan-excess settlements
+ALL            2      :func:`claims`: the two kinds' total
+=============  =====  ===========================================================
+
+A code a cell takes indexes that cell's cache, a C array of five codes a month for
+:func:`pols_if_at` and as wide for :func:`claims`, whose three kinds share the width, so
+codes are numbered densely from 0. Timings are numbered in the order of their instants
+within the month, ``BEF_NB`` before ``BEF_DECR``, as in every SEC model, then
+:mod:`~.WholeLife_JP_S`'s three others in its processing order; kinds in :func:`result_cf`'s
+order, the order :mod:`~.WholeLife_JP_S` adds them in its total, and then ``ALL``, which
+is :mod:`~.WholeLife_JP_S`'s ``kind=None``. A code a cell does not take raises,
+``invalid timing`` or ``invalid kind``: the kinds 3 and 4, inside the width, among them.
+They are References, not cells, so the symbol map below does not list them.
+
+.. rubric:: Reporting cells
+
+:func:`model_point`, the label accessors :func:`sex` and :func:`dividend_type`, and the
+reports :func:`result_cf`, :func:`result_pols` and :func:`result_val` return Python values,
+a table row, text and DataFrames, for a reader and for the comparison with
+:mod:`~.WholeLife_JP_S`, which has every one of them but :func:`result_pols`. No cell but
+these calls a label accessor or a report: every other reads the number ``Data`` decoded
+from the same column instead, the sex's row and the participation basis's flag. So they
+stay Python when the model compiles, and every other cell returns a C ``bint``,
+``long long`` or ``double``. Each label validates its column, as
+:mod:`~.WholeLife_JP_S`'s do, so each returns text or raises. The six checks,
+:func:`check_pols_roll_fwd`, :func:`check_decrement_sum`, :func:`check_pol_val_roll_fwd`,
+:func:`check_reserve_identity`, :func:`check_loan_roll_fwd` and :func:`check_net_cf`, are
+reporting cells too, which no cell calls, and each compiles to a ``bint``, a verdict over
+residual cells that compile.
+
 .. rubric:: Naming
 
-Cells names follow lifelib's ``basiclife.BasicTerm_S`` and ``savings.CashValue_SE``
-wherever those models have an analogue — ``pols_*`` for policy counts, plural nouns for
-cash flows, ``*_rate`` for rates, ``*_pp`` for per-policy amounts, ``claims(t, kind)``
-with an uppercase ``kind`` string, ``pols_if_at(t, timing)`` for the within-month
-in-force reads, ``cv_pp`` rather than ``av_pp`` because this is a cash surrender value
-and not an account value. What running in force adds is named as
-``basiclife.BasicTerm_SE`` names it: ``duration_mth`` read from the model point,
-``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``"BEF_NB"`` timing, ``is_active``
-and ``result_pols``'s new column. ``duration_mth_init``, the policy months completed at
-the valuation date, takes ``UL_US_S``'s name; ``t_entry`` and ``end_mth`` are uslib's and
-uklib's, and ``duration_init`` uklib's; each opening-state cell is the cell it opens with
-``_init`` added, and one at the anniversary on or before the valuation date takes
-``_prev_anniv_init`` before it, as uslib's ``WholeLife_US_SEC``'s do. The technical notes
-use compact actuarial symbols instead. The mapping is:
+Cells names follow lifelib's ``basiclife.BasicTerm_S`` and ``savings.CashValue_SE`` wherever
+those models have an analogue — ``pols_*`` for policy counts, plural nouns for cash flows,
+``*_rate`` for rates, ``*_pp`` for per-policy amounts, ``claims(t, kind)`` with a ``kind``
+code, ``pols_if_at(t, timing)`` for the within-month in-force reads, ``cv_pp`` rather than
+``av_pp`` because this is a cash surrender value and not an account value. What running in
+force adds is named as ``basiclife.BasicTerm_SE`` names it: ``duration_mth`` read from the
+model point, ``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``BEF_NB`` timing,
+``is_active`` and ``result_pols``'s new column. ``duration_mth_init``, the policy months
+completed at the valuation date, takes ``UL_US_S``'s name; ``t_entry`` and ``end_mth`` are
+uslib's and uklib's, and ``duration_init`` uklib's; each opening-state cell is the cell it
+opens with ``_init`` added, and one at the anniversary on or before the valuation date takes
+``_prev_anniv_init`` before it, as uslib's ``WholeLife_US_SEC``'s do. A cell keyed by an
+attained age takes ``y``, by an anniversary ``d``, by an elapsed policy month ``u`` and by
+an APL cohort's entry anniversary ``s``, each its own name, so that no two parameters of
+different ranges share one: the compiled model sizes each cache by its parameter's name.
+What compiling adds is named as ``basiclife.BasicTerm_SC`` names it: ``idx``, ``point_id``
+and the ``Data`` vectors under their columns' names; a decoded text column is the number it
+selects, ``sex_code`` the sex's row of the mortality table and ``is_five_year`` the
+participation basis's flag. The technical notes use compact actuarial symbols instead. The
+mapping is:
 
 =========================  ===================================  ============================
 Notes symbol               Cells                                Meaning
 =========================  ===================================  ============================
 (row label)                model_point()                        The selected model point row
+(none)                     point_id()                           The model point's label
 t                          (the index of result_cf)             Month from valuation, 0-based
 (none)                     duration_mth_init()                  Policy months at t = 0
 (none)                     duration_mth(t)                      Policy months at month t
@@ -170,6 +257,7 @@ t                          (the index of result_cf)             Month from valua
 (none)                     is_active(t)                         Whether month t is in cover
 (none)                     end_mth()                            Policy month cover ends at
 x                          age_at_entry()                       契約年齢 at issue, 満年齢
+(sex decoded)              sex_code()                           The sex's row of the table
 x + floor(d_m/12)          age(t)                               Attained age in month t
 floor(d_m/12)              duration(t)                          Completed policy years
 y(t) = 1 + floor(d_m/12)   policy_year(t)                       Contractual policy year
@@ -225,7 +313,7 @@ i_L                        i_loan                               APL / 契約者�
 alpha                      acq_dedn_rate()                      Acquisition-deduction rate
 (none)                     disc_factor(), disc_factor_std()     1 / (1 + i)
 A(y)                       epv_death(y)                         Whole-life EPV of 1 at age y
-a-double-dot(y, n)         annuity_due(y, n)                    n-year annuity-due at age y
+a-double-dot(y, n)         annuity_due(y)                       To 払込満了, n = x + m - y
 A*(y), a*(y, n)            epv_death_std(y), annuity_due_std    The same on i_std
 pi                         prem_net_level_pp()                  Net level premium on i_cv
 pi*                        prem_net_level_std_pp()              Net level premium on i_std
@@ -264,6 +352,7 @@ ec D(t)                    claim_expenses(t)                    Claim expense
 E0, e_m(t)                 expenses(t)                          Acquisition and maintenance
 (none)                     inflation_factor(t)                  Expense inflation factor
 c0, c_r                    commissions(t)                       Commission outgo
+(basis decoded)            is_five_year()                       Whether 5年ごと利差配当
 (dividend)                 dividends(t)                         5年ごと利差配当 outgo
 CF(t)                      net_cf(t)                            Net cash flow, income positive
 (none)                     result_pols()                        The counts, month by month
@@ -350,9 +439,21 @@ state in force, so a point valued at any month continues as it would have from i
 .. rubric:: The contract's bounds
 
 :mod:`~.WholeLife_JP_S` enforces none of the product's bounds. :func:`proj_len` holds a
-point to an issue age from ``issue_age_min``, 15, to ``issue_age_max``, 80, through
-lower-case References, and ``Data`` holds the premium term and the sum assured to the
-contract's menus (``product-spec.md``), as it holds each code to its set.
+point to an issue age from ``issue_age_min``, 15, to ``issue_age_max``, 80, and the
+mortality table to a terminal age of at most ``omega_age_max``, 113, through lower-case
+References, and ``Data`` holds the premium term and the sum assured to the contract's
+menus (``product-spec.md``), as it holds each code to its set. Cover runs to the table's
+terminal age, so ``omega_age_max`` bounds the frame as ``issue_age_min`` does: the two are
+the contract the compiled model's caches are sized from (``spec_sec.py``).
+
+Each of the three is an int, which a compiled model holds as a C ``long long``: a float set
+on one would be truncated as it is set, 15.5 to 15, which changes which points are
+refused, and never a number of a point both engines accept, since no formula but
+:func:`proj_len`'s refusals reads a bound, and its message prints each as an int; so each
+is set as a whole number, as ``Data.future_horizon_mth`` is. ``div_period``, which the
+projection computes with, is a float, 5.0, so that a period that is not a whole number of
+years is held as set and refused, where an int Reference would hold 2.5 as 2 without a
+word (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*).
 
 .. rubric:: 責任準備金 is not 解約返戻金
 
@@ -370,7 +471,7 @@ commission — which is the library-wide sign of :func:`net_cf`, so there is no
 
 from modelx.serialize.jsonvalues import *
 
-_formula = lambda point_id: None
+_formula = lambda idx: None
 
 _bases = []
 
@@ -384,18 +485,45 @@ _spaces = []
 def model_point():
     """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
 
-    This model's own table, which carries the in-force interface beside
-    :mod:`~.WholeLife_JP_S`'s columns, checked as :mod:`~.WholeLife_JP_SEC.Data` reads it.
+    Row ``idx`` of this model's own table, which carries the in-force interface beside
+    :mod:`~.WholeLife_JP_S`'s columns, checked as :mod:`~.WholeLife_JP_SEC.Data` reads
+    it, for a reader who wants every column at once: a reporting cell (the Space
+    docstring), which no projection cell reads.  Each attribute a formula reads has an
+    accessor below, which reads its own ``Data`` vector instead.
     """
-    return data.model_point_table().loc[point_id]                    # noqa: F821
+    return data.model_point_table().iloc[idx]                        # noqa: F821
+
+
+def point_id():
+    """The label of the selected model point, its ``point_id``, from ``Data.point_id``.
+
+    ``Projection`` is indexed by position, ``idx``, as ``basiclife.BasicTerm_SC`` is; the
+    label is what a reader finds in the table, so every refusal names it.
+    """
+    return int(data.point_id()[idx])                                 # noqa: F821
 
 
 def sex():
-    """The sex of the insured, M or F; the two are rated and tabulated separately."""
+    """The sex of the insured, M or F; the two are rated and tabulated separately.
+
+    A reporting cell (the Space docstring), :mod:`~.WholeLife_JP_S`'s, which returns the
+    column as read, refusing any other value: no projection cell reads it here, and each
+    reads ``Data``'s decode of the same column instead, :func:`sex_code`.
+    """
     v = model_point()["sex"]
     if v not in ("M", "F"):
         raise ValueError("invalid sex")
     return v
+
+
+def sex_code():
+    """The row of the mortality table the sex selects, from ``Data.sex_code``: 0 for M, 1
+    for F.
+
+    ``Data`` decodes the ``sex`` column into the row ``Data.mort_table_array`` and
+    ``Data.mort_age_last`` number the sexes by, and refuses a sex other than the two.
+    """
+    return int(data.sex_code()[idx])                                 # noqa: F821
 
 
 def age_at_entry():
@@ -409,9 +537,10 @@ def age_at_entry():
     a 保険年齢 (nearest-birthday) basis, and the table is read here at the 満年齢 attained
     age with no adjustment **[std]**, because no public mapping between the two exists.
     :func:`proj_len` refuses an issue age outside ``issue_age_min`` to ``issue_age_max``,
-    15 to 80 [S5].
+    15 to 80 [S5].  From ``Data.issue_age``, ``int`` of the column as
+    :mod:`~.WholeLife_JP_S` reads it.
     """
-    return int(model_point()["issue_age"])
+    return int(data.issue_age()[idx])                                # noqa: F821
 
 
 def sum_assured():
@@ -420,9 +549,9 @@ def sum_assured():
     One amount pays two benefits — 死亡保険金 on death and 高度障害保険金 on the disability
     state defined in the 約款's 別表 — and paying the second extinguishes the contract.
     They are one decrement on one amount, never two.  ``Data`` holds it to the contract's
-    band, ¥2,000,000 to ¥50,000,000 in ¥1,000,000 units [S5].
+    band, ¥2,000,000 to ¥50,000,000 in ¥1,000,000 units [S5].  From ``Data.sum_assured``.
     """
-    return float(model_point()["sum_assured"])
+    return float(data.sum_assured()[idx])                            # noqa: F821
 
 
 def prem_term():
@@ -431,9 +560,10 @@ def prem_term():
     On a 終身払 contract there is no 払込満了 date, the 低解約払戻期間 runs for life and the
     cliff never occurs.  Use :func:`prem_period` for the effective number of years.
     ``Data`` holds it to the contract's menu: 終身払, a 年満了 term of 5, 10, 15 or 20 years,
-    or a 歳満了 term to 50, 55, 60, 65, 70, 75 or 80 of ten years or more [S5].
+    or a 歳満了 term to 50, 55, 60, 65, 70, 75 or 80 of ten years or more [S5].  From
+    ``Data.prem_term``, ``int`` of the column as :mod:`~.WholeLife_JP_S` reads it.
     """
-    return int(model_point()["prem_term"])
+    return int(data.prem_term()[idx])                                # noqa: F821
 
 
 def prem_period():
@@ -474,9 +604,10 @@ def premium_pp():
     right, and fixed at issue: the model point's ``premium_annual``, as in
     :mod:`~.WholeLife_JP_S`, on every point, in force or not.  On the anchor cell the value
     is **sourced**: ¥14,580 a month is published for exactly that cell, and the annual
-    figure is 12 times it **[std]**.  ``Data`` holds it above 0.
+    figure is 12 times it **[std]**.  ``Data`` holds it above 0.  From
+    ``Data.premium_annual``.
     """
-    return float(model_point()["premium_annual"])
+    return float(data.premium_annual()[idx])                         # noqa: F821
 
 
 def low_cv():
@@ -485,10 +616,10 @@ def low_cv():
     A model point flag rather than a modelling switch: the suppressed and ordinary forms
     are separately priced products, and the suppression buys a materially cheaper
     premium in exchange for a 30% haircut on the value during the premium-paying period.
-    ``bool`` of the column, which ``Data`` holds to True or False, 1 or 0: ``bool`` of a
-    blank is True, and of any text, ``"False"`` among it, True too.
+    ``bool`` of ``Data.low_cv``, the column ``Data`` holds to 0 or 1: ``bool`` of a blank
+    is True, and of any text, ``"False"`` among it, True too.
     """
-    return bool(model_point()["low_cv"])
+    return bool(data.low_cv()[idx])                                  # noqa: F821
 
 
 def low_cv_rate():
@@ -497,9 +628,9 @@ def low_cv_rate():
     Stated identically at four carriers.  It is a **multiplier on one common policy
     value**, not a second reserve basis.  ``Data`` refuses, naming the points, what this
     cell refuses on first read, as :mod:`~.WholeLife_JP_S` does: a rate other than 1.0 on
-    the ordinary form, and one outside 0 (excluded) to 1.
+    the ordinary form, and one outside 0 (excluded) to 1.  From ``Data.low_cv_rate``.
     """
-    k = float(model_point()["low_cv_rate"])
+    k = float(data.low_cv_rate()[idx])                               # noqa: F821
     if not low_cv() and k != 1.0:
         raise ValueError("low_cv_rate must be 1.0 when low_cv is not elected")
     if not 0.0 < k <= 1.0:
@@ -511,10 +642,10 @@ def apl_elected():
     """Whether the 自動振替貸付 is elected; the default at four of the seven carriers.
 
     Election varies more than any other feature in the source set — opt-out at four,
-    opt-in at one, absent at two — so this is a genuine product variable.  ``bool`` of the
-    column, which ``Data`` holds to True or False, 1 or 0.
+    opt-in at one, absent at two — so this is a genuine product variable.  ``bool`` of
+    ``Data.apl_elected``, the column ``Data`` holds to 0 or 1.
     """
-    return bool(model_point()["apl_elected"])
+    return bool(data.apl_elected()[idx])                             # noqa: F821
 
 
 def default_rate(t):
@@ -530,12 +661,12 @@ def default_rate(t):
     *particular* premium on a *particular* date, so the annual rate is applied once, at the
     anniversary the premium falls due, and never converted to a monthly equivalent.  On a
     point valued on an anniversary that is month 0, at today's rate.  ``Data`` holds the
-    column from 0 to 1.
+    column from 0 to 1: ``Data.default_rate``.
     """
     if (not apl_elected() or not is_active(t) or duration_mth(t) % 12 != 0
             or policy_year(t) > prem_end()):
         return 0.0
-    return float(model_point()["default_rate"])
+    return float(data.default_rate()[idx])                           # noqa: F821
 
 
 def apl_active():
@@ -547,7 +678,7 @@ def apl_active():
     rate is now.  It keeps :func:`apl_entry_count` at 0 on the points that can have no
     cohort, which is exact — no cohort can be non-empty without it.
     """
-    return apl_elected() and (float(model_point()["default_rate"]) > 0.0
+    return apl_elected() and (float(data.default_rate()[idx]) > 0.0  # noqa: F821
                               or apl_cohorts_held() > 0)
 
 
@@ -559,7 +690,7 @@ def apl_cohorts_held():
     :func:`proj_len` holds a point that carries any to every entry anniversary it can have
     reached.
     """
-    return int(data.apl_cohort_count().get(point_id, 0))             # noqa: F821
+    return int(data.apl_cohort_count()[idx])                         # noqa: F821
 
 
 def pol_loan_util():
@@ -567,21 +698,35 @@ def pol_loan_util():
 
     There is no public take-up data of any kind, so the level is a **[std]** model point
     input.  The contractual caps in :func:`loan_cap_rate` bind it whatever it is set to.
-    ``Data`` holds it from 0 to 1.
+    ``Data`` holds it from 0 to 1.  From ``Data.pol_loan_util``.
     """
-    return float(model_point()["pol_loan_util"])
+    return float(data.pol_loan_util()[idx])                          # noqa: F821
 
 
 def dividend_type():
     """The participation basis: ``none`` (the composite) or ``five_year``.
 
     無配当 is the composite default; ``five_year`` is the 5年ごと利差配当 variant, declared
-    out of investment margin every fifth policy year; see :func:`dividends`.
+    out of investment margin every fifth policy year; see :func:`dividends`.  A reporting
+    cell (the Space docstring), :mod:`~.WholeLife_JP_S`'s, which returns the column as
+    read, refusing any other value: no projection cell reads it here, and each reads
+    ``Data``'s decode of the same column instead, :func:`is_five_year`.
     """
     v = model_point()["dividend_type"]
     if v not in ("none", "five_year"):
         raise ValueError("invalid dividend_type")
     return v
+
+
+def is_five_year():
+    """Whether the participation basis is the 5年ごと利差配当, ``five_year``, from
+    ``Data.is_five_year``.
+
+    ``Data`` decodes the ``dividend_type`` column as :mod:`~.WholeLife_JP_S`'s
+    ``dividend_type() == "five_year"`` compares it, and refuses a basis other than ``none``
+    and ``five_year``.
+    """
+    return bool(data.is_five_year()[idx])                            # noqa: F821
 
 
 def lapse_spike():
@@ -590,17 +735,17 @@ def lapse_spike():
     The step in :func:`cv_pp` at 払込満了 is contractual; the surge in surrenders at the
     step is a behavioural assumption and nothing in any retrieved document quantifies it.
     ``Data`` holds it from 0 to 1: a blank read here would be NaN, and a negative surge
-    would raise the count in force.
+    would raise the count in force.  From ``Data.lapse_spike``.
     """
-    return float(model_point()["lapse_spike"])
+    return float(data.lapse_spike()[idx])                            # noqa: F821
 
 
 def dyn_lapse():
     """Whether the dynamic-surrender module is on; off in the base run.
 
-    ``bool`` of the column, which ``Data`` holds to True or False, 1 or 0.
+    ``bool`` of ``Data.dyn_lapse``, the column ``Data`` holds to 0 or 1.
     """
-    return bool(model_point()["dyn_lapse"])
+    return bool(data.dyn_lapse()[idx])                               # noqa: F821
 
 
 def mort_be_factor():
@@ -608,10 +753,10 @@ def mort_be_factor():
 
     1.00 is a choice, not a default: it means the base run is a **valuation-table run,
     not a best estimate**.  Read from the model point's ``mort_adj`` column, which keeps
-    that spelling; the cells carries the library-wide name for the factor.  ``Data`` holds
-    it to a finite number, 0 or more.
+    that spelling, ``Data.mort_adj``; the cells carries the library-wide name for the
+    factor.  ``Data`` holds it to a finite number, 0 or more.
     """
-    return float(model_point()["mort_adj"])
+    return float(data.mort_adj()[idx])                               # noqa: F821
 
 
 def pua_year():
@@ -619,11 +764,14 @@ def pua_year():
 
     Off on every model point but one.  The conversion is made at the anniversary
     ``pua_year() - 1``, so the earliest meaningful value is 2, and ``Data`` refuses 1.
+    From ``Data.pua_year``, ``int`` of the column as :mod:`~.WholeLife_JP_S` reads it.  The
+    element is held in a local as read, a C integer compiled, where ``int()`` of it would
+    be a Python object.
     """
-    v = int(model_point()["pua_year"])
+    v = data.pua_year()[idx]                                         # noqa: F821
     if v == 1:
         raise ValueError("pua_year must be 0 or at least 2")
-    return v
+    return int(v)
 
 
 def is_paid_up(t):
@@ -640,12 +788,12 @@ def omega_age():
     """omega: the terminal age of the mortality table, the first age at which q = 1.
 
     109 for males and 113 for females on 生保標準生命表2018（死亡保険用）.  It is a hard model
-    parameter and not a rounding.  ``Data.mort_age_first`` checks the table first, which
-    holds each sex to one rate of 1, at its last age.
+    parameter and not a rounding.  ``Data.mort_age_last`` of the point's sex, which checks
+    the table first, holding each sex to one rate of 1, at its last age.
+    :func:`proj_len` refuses one past ``omega_age_max``, 113, the contract the compiled
+    model's caches are sized from.
     """
-    data.mort_age_first()                                            # noqa: F821
-    tbl = data.mort_table().loc[sex()]                               # noqa: F821
-    return int(tbl.index[tbl["mort_rate"] >= 1.0][0])
+    return int(data.mort_age_last()[sex_code()])                     # noqa: F821
 
 
 def proj_years():
@@ -684,6 +832,9 @@ def proj_len():
     * a point the contract does not issue: an issue age below ``issue_age_min``, 15, or
       above ``issue_age_max``, 80 [S5].  ``Data`` refuses a premium term or a sum assured
       the contract does not write, as it refuses a code outside its set;
+    * a mortality table whose terminal age for the point's sex is past ``omega_age_max``,
+      113, the shipped table's female terminal age, the last age the compiled model's
+      caches are sized from: a longer table would project a frame past them;
     * one whose cover ended at or before the valuation date, which an in-force extract
       should not carry;
     * a References' value off its domain, on the points that read it: ``i_loan`` not a
@@ -722,101 +873,125 @@ def proj_len():
       the 契約者貸付 that alone could make it history is refused before a conversion
       (``Data``).
 
-    Every report reads this cell first, so no point outside them is projected.
+    Every report reads this cell first, so no point outside them is projected, in modelx
+    as compiled.  They are the contract the compiled model's caches are sized from
+    (``spec_sec.py``): a cover of at most 1,177 months from issue, from ``issue_age_min``,
+    15, to the terminal age ``omega_age_max``, 113, and ``Data.future_horizon_mth``, 120
+    months, so a frame of 1,297 months; and at most 99 entry anniversaries.  Raising
+    ``omega_age_max`` or the horizon, or lowering ``issue_age_min``, needs the spec's sizes
+    raised and the model rebuilt, or a report runs past the caches in the compiled model
+    alone, raising ``IndexError`` where modelx projects.  The cohorts' three columns are
+    read here, at the cohorts 0 to the count less one, only once the count and the last
+    anniversary are held to them, so that no read meets ``Data``'s padding.  A refusal
+    prints a Reference as the compiled model holds it, a rate as a float and an age or a
+    bound as an int, so that the message is the same in both.
     """
-    pid = point_id                                                   # noqa: F821
     x = age_at_entry()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
-            f"point_id {pid}: the issue age, {x}, is outside issue_age_min to "
+            f"point_id {point_id()}: the issue age, {x}, is outside issue_age_min to "
             f"issue_age_max, {int(issue_age_min)} to {int(issue_age_max)}")  # noqa: F821
+    if omega_age() > omega_age_max:                                  # noqa: F821
+        raise ValueError(
+            f"point_id {point_id()}: mort_table.csv's terminal age for the point's sex, "
+            f"{omega_age()}, is past omega_age_max, {int(omega_age_max)}")  # noqa: F821
     n = end_mth() - duration_mth_init()
     if n <= 0:
         raise ValueError(
-            f"point_id {pid}: duration_mth {duration_mth_init()} is at or past the end of "
-            f"cover, policy month {end_mth()}")
-    if not (i_loan > -float("inf") and i_loan < float("inf")):        # noqa: F821
-        raise ValueError(f"point_id {pid}: i_loan must be a finite number, not "
+            f"point_id {point_id()}: duration_mth {duration_mth_init()} is at or past the "
+            f"end of cover, policy month {end_mth()}")
+    if not (i_loan >= -1.7976931348623157e308                        # noqa: F821
+            and i_loan <= 1.7976931348623157e308):                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: i_loan must be a finite number, not "
                          f"{float(i_loan)}")                         # noqa: F821
-    loan = pol_loan_util() > 0.0 and pol_loan_year() > 0
-    if apl_active() or loan:
+    if apl_active() or (pol_loan_util() > 0.0 and pol_loan_year() > 0):
         if not (i_loan >= 0.0 and i_loan <= i_loan_max):             # noqa: F821
-            raise ValueError(f"point_id {pid}: i_loan must be a number from 0 to "
+            raise ValueError(f"point_id {point_id()}: i_loan must be a number from 0 to "
                              f"i_loan_max, {float(i_loan_max)}, not {float(i_loan)}")  # noqa: F821
-    if loan:
-        for name, value in (("loan_cap_pay", loan_cap_pay),          # noqa: F821
-                            ("loan_cap_paidup", loan_cap_paidup)):   # noqa: F821
-            if not (value >= 0.0 and value <= 1.0):
-                raise ValueError(f"point_id {pid}: {name} must be a number from 0 to 1, "
-                                 f"not {float(value)}")
+    if pol_loan_util() > 0.0 and pol_loan_year() > 0:
+        if not (loan_cap_pay >= 0.0 and loan_cap_pay <= 1.0):        # noqa: F821
+            raise ValueError(f"point_id {point_id()}: loan_cap_pay must be a number from 0 "
+                             f"to 1, not {float(loan_cap_pay)}")     # noqa: F821
+        if not (loan_cap_paidup >= 0.0 and loan_cap_paidup <= 1.0):  # noqa: F821
+            raise ValueError(f"point_id {point_id()}: loan_cap_paidup must be a number "
+                             f"from 0 to 1, not {float(loan_cap_paidup)}")  # noqa: F821
     if dyn_lapse():
-        for name, value in (("lapse_beta", lapse_beta),              # noqa: F821
-                            ("lapse_dyn_cap", lapse_dyn_cap)):       # noqa: F821
-            if not (value > -float("inf") and value < float("inf")):
-                raise ValueError(f"point_id {pid}: {name} must be a finite number, not "
-                                 f"{float(value)}")
-    if dividend_type() == "five_year":
+        if not (lapse_beta >= -1.7976931348623157e308                # noqa: F821
+                and lapse_beta <= 1.7976931348623157e308):           # noqa: F821
+            raise ValueError(f"point_id {point_id()}: lapse_beta must be a finite number, "
+                             f"not {float(lapse_beta)}")             # noqa: F821
+        if not (lapse_dyn_cap >= -1.7976931348623157e308             # noqa: F821
+                and lapse_dyn_cap <= 1.7976931348623157e308):        # noqa: F821
+            raise ValueError(f"point_id {point_id()}: lapse_dyn_cap must be a finite "
+                             f"number, not {float(lapse_dyn_cap)}")  # noqa: F821
+    if is_five_year():
         if not (div_period > 0 and div_period % 1 == 0):             # noqa: F821
-            raise ValueError(f"point_id {pid}: div_period must be a whole number of "
+            raise ValueError(f"point_id {point_id()}: div_period must be a whole number of "
                              f"years above 0, not {float(div_period)}")  # noqa: F821
         if not (div_spread >= 0.0 and div_spread <= 1.0):            # noqa: F821
-            raise ValueError(f"point_id {pid}: div_spread must be a number from 0 to 1, "
-                             f"not {float(div_spread)}")             # noqa: F821
+            raise ValueError(f"point_id {point_id()}: div_spread must be a number from 0 "
+                             f"to 1, not {float(div_spread)}")       # noqa: F821
     dm = duration_mth_init()
     held = apl_cohorts_held()
-    last = int(data.apl_cohort_last().get(pid, -1))                  # noqa: F821
+    last = data.apl_cohort_last()[idx]                               # noqa: F821
     want = min(anniv_first(), prem_end()) if apl_active() and dm > 0 else 0
     if held != want or last != want - 1:
         raise ValueError(
-            f"point_id {pid}: apl_cohort_sec.csv holds {held} cohorts, its last at s = "
-            f"{last}, where this point holds one for each entry anniversary s from 0 to "
-            f"{want - 1}, min(anniv_first(), prem_end()) - 1 on a point in force that can "
-            f"hold a cohort, and none on any other")
+            f"point_id {point_id()}: apl_cohort_sec.csv holds {held} cohorts, its last at "
+            f"s = {last}, where this point holds one for each entry anniversary s from 0 "
+            f"to {want - 1}, min(anniv_first(), prem_end()) - 1 on a point in force that "
+            f"can hold a cohort, and none on any other")
     d0 = duration_init()
     if dm > 0 and anniv_first() > d0:
-        cohorts = data.apl_cohort()                                  # noqa: F821
         for s in range(held):
-            count = float(cohorts.loc[(pid, s), "pols_apl_init"])
-            prev = float(cohorts.loc[(pid, s), "loan_apl_pp_prev_anniv_init"])
-            init = float(cohorts.loc[(pid, s), "loan_apl_pp_init"])
+            count = data.pols_apl_init()[idx, s]                     # noqa: F821
+            prev = data.loan_apl_pp_prev_anniv_init()[idx, s]        # noqa: F821
+            init = data.loan_apl_pp_init()[idx, s]                   # noqa: F821
             if s == d0 and prev != 0.0:
                 raise ValueError(
-                    f"point_id {pid}: APL cohort s = {s} entered at the anniversary that "
-                    f"opened the year under way, so its balance there is 0, not {prev}")
+                    f"point_id {point_id()}: APL cohort s = {s} entered at the anniversary "
+                    f"that opened the year under way, so its balance there is 0, not "
+                    f"{prev}")
             if count > 0.0 and not abs(init - prev - apl_advance_due(d0)) <= 0.01:
                 raise ValueError(
-                    f"point_id {pid}: APL cohort s = {s} enters month 0 with a balance of "
-                    f"{init}, where its balance at anniversary {d0}, {prev}, and the "
-                    f"premium advanced there, {apl_advance_due(d0)}, give "
+                    f"point_id {point_id()}: APL cohort s = {s} enters month 0 with a "
+                    f"balance of {init}, where its balance at anniversary {d0}, {prev}, "
+                    f"and the premium advanced there, {apl_advance_due(d0)}, give "
                     f"{prev + apl_advance_due(d0)}")
             if count > 0.0 and not prev + apl_advance_due(d0) <= cv_pp(d0 + 1) + 0.01:
                 raise ValueError(
-                    f"point_id {pid}: APL cohort s = {s} is in force with a balance at "
-                    f"anniversary {d0}, {prev}, and the premium advanced there, "
+                    f"point_id {point_id()}: APL cohort s = {s} is in force with a balance "
+                    f"at anniversary {d0}, {prev}, and the premium advanced there, "
                     f"{apl_advance_due(d0)}, together {prev + apl_advance_due(d0)}, above "
                     f"the value at anniversary {d0 + 1}, {cv_pp(d0 + 1)}, which the "
                     f"continuation test made at {d0} would have refused")
-        prev, init = loan_pp_prev_anniv_init(), loan_pp_init()
-        if loan and d0 == pol_loan_year() - 1:
+        prev = loan_pp_prev_anniv_init()
+        init = loan_pp_init()
+        if pol_loan_util() > 0.0 and pol_loan_year() > 0 and d0 == pol_loan_year() - 1:
             most = pol_loan_util() * cv_pp(d0)
             if not init - prev <= most + 0.01:
                 raise ValueError(
-                    f"point_id {pid}: the 契約者貸付 enters month 0 at {init}, where its "
-                    f"balance at anniversary {d0}, {prev}, and the draw made there, at most "
-                    f"the elected {pol_loan_util()} of the value, {cv_pp(d0)}, give at most "
-                    f"{prev + most}")
+                    f"point_id {point_id()}: the 契約者貸付 enters month 0 at {init}, where "
+                    f"its balance at anniversary {d0}, {prev}, and the draw made there, at "
+                    f"most the elected {pol_loan_util()} of the value, {cv_pp(d0)}, give "
+                    f"at most {prev + most}")
         if prev > 0.0 and policy_count() > 0.0 and prev > cv_pp(d0):
             raise ValueError(
-                f"point_id {pid}: a paying cohort is in force with a 契約者貸付 of {prev} at "
-                f"anniversary {d0}, above the value there, {cv_pp(d0)}, which the "
-                f"loan-excess test made there would have ended")
+                f"point_id {point_id()}: a paying cohort is in force with a 契約者貸付 of "
+                f"{prev} at anniversary {d0}, above the value there, {cv_pp(d0)}, which "
+                f"the loan-excess test made there would have ended")
     if pua_held():
         p = pua_year()
-        due = max(cv_base_pp(p - 1), 0.0) / epv_death(age_at_entry() + p - 1)
+        value = max(cv_base_pp(p - 1), 0.0)
+        a = epv_death(age_at_entry() + p - 1)
+        if a == 0.0:
+            raise ZeroDivisionError("float division by zero")
+        due = value / a
         if not abs(pua_sum_assured_init() - due) <= 0.01:
             raise ValueError(
-                f"point_id {pid}: the 払済保険金額 carried, {pua_sum_assured_init()}, is not "
-                f"the {due} the conversion at anniversary {p - 1} buys on the point's basis")
+                f"point_id {point_id()}: the 払済保険金額 carried, {pua_sum_assured_init()}, "
+                f"is not the {due} the conversion at anniversary {p - 1} buys on the "
+                f"point's basis")
     return n
 
 
@@ -829,8 +1004,9 @@ def policy_count():
     ``WOL_UK_SEC`` counts its paid-up policies beside its count, so that a point whose
     payers have all left holds its cohorts alone.  Any other point counts the policies it
     issues, which enter the paying cohort as :func:`pols_new_biz` in the issue month.
+    From ``Data.policy_count``.
     """
-    return float(model_point()["policy_count"])
+    return float(data.policy_count()[idx])                           # noqa: F821
 
 
 def duration_mth_init():
@@ -839,9 +1015,10 @@ def duration_mth_init():
     The policy's age in months at ``t = 0``: 168 for the APL point valued in its fifteenth
     policy year, 0 for a point issued at the valuation date, and -13 for one to be issued
     13 months after it, which ``Data`` admits up to ``future_horizon_mth`` months ahead.
-    It is the one fact the policy clock takes from the model point.
+    It is the one fact the policy clock takes from the model point.  Its element of
+    ``Data.duration_mth``.
     """
-    return int(model_point()["duration_mth"])
+    return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
@@ -936,16 +1113,20 @@ def mort_rate_at_age(y):
     Read from ``mort_table.csv``, a **[std]** construction anchored on quoted rates of
     生保標準生命表2018（死亡保険用）rather than a copy of it; see
     :mod:`~.WholeLife_JP_SEC.Data`.  The rate already **includes 高度障害**.  This is the
-    rate the contractual cash-value construction uses, unadjusted.  ``Data.mort_age_first``
-    checks the table first, and an age outside the table, below its first age or past the
-    sex's terminal age, is refused, naming the point and the age, where
-    :mod:`~.WholeLife_JP_S`'s lookup raised ``KeyError``.
+    rate the contractual cash-value construction uses, unadjusted.  The one cell that
+    reads ``Data.mort_table_array``, at its row :func:`sex_code` and the age, the array's
+    index.  ``Data.mort_age_first`` checks the table first, and an age outside the table,
+    below its first age or past the sex's terminal age, :func:`omega_age`, is refused,
+    naming the point and the age, where :mod:`~.WholeLife_JP_S`'s lookup raised
+    ``KeyError``, rather than reading the array's padding.  The parameter is ``y``, an
+    attained age, a range of its own, so that the compiled model sizes its cache by the
+    ages a table can run to, at most ``omega_age_max`` plus one, apart from the months of
+    the frame.
     """
-    a = int(y)
-    if a < data.mort_age_first() or a > omega_age():                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: mort_table.csv has no rate at attained "
-                         f"age {a}")                                 # noqa: F821
-    return float(data.mort_table().loc[(sex(), a), "mort_rate"])     # noqa: F821
+    if y < data.mort_age_first() or y > omega_age():                 # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
+                         f"age {y}")
+    return float(data.mort_table_array()[sex_code(), y])             # noqa: F821
 
 
 def mort_rate_base(t):
@@ -992,12 +1173,13 @@ def lapse_rate_base(t):
     ``lapse_table.csv`` is keyed by the **contractual** ``policy_year``, a 1-based label,
     read at :func:`policy_year` on the policy clock; policy years beyond the table take its
     last row, ``Data.lapse_last_year``, which checks the table first.  0 outside cover,
-    where the month has no policy year.
+    where the month has no policy year.  The one cell that reads
+    ``Data.lapse_table_array``, at the policy year, its index.
     """
     if not is_active(t):
         return 0.0
     y = min(policy_year(t), data.lapse_last_year())                  # noqa: F821
-    return float(data.lapse_table().loc[y, "lapse_rate"])            # noqa: F821
+    return float(data.lapse_table_array()[y])                        # noqa: F821
 
 
 def cum_prem_pp(d):
@@ -1079,9 +1261,9 @@ def i_cv():
     :mod:`~.WholeLife_JP_S` holds one Reference, ``i_cv``, of which every generated row
     carries the value.  **[std]** and derived rather than asserted: calibrated to one
     carrier's complete published surrender-value run.  ``Data`` holds it at 0 or more,
-    where the value never passes the sum assured.
+    where the value never passes the sum assured.  From ``Data.i_cv``.
     """
-    return float(model_point()["i_cv"])
+    return float(data.i_cv()[idx])                                   # noqa: F821
 
 
 def i_std():
@@ -1090,9 +1272,9 @@ def i_std():
     Its ``i_std`` column, fixed at issue as :func:`i_cv` is, and equal to it on every
     generated row, as :mod:`~.WholeLife_JP_S`'s Reference is to its ``i_cv`` **[std]**,
     which is what makes the reserve identity exactly testable.  ``Data`` holds it at 0 or
-    more, as :func:`i_cv`.
+    more, as :func:`i_cv`.  From ``Data.i_std``.
     """
-    return float(model_point()["i_std"])
+    return float(data.i_std()[idx])                                  # noqa: F821
 
 
 def acq_dedn_rate():
@@ -1100,9 +1282,9 @@ def acq_dedn_rate():
 
     Its ``acq_dedn_rate`` column, 0.90% of the sum assured **[std]** on every generated
     row, :mod:`~.WholeLife_JP_S`'s Reference, fixed at issue with the rest of the basis.
-    ``Data`` holds it from 0 to 1.
+    ``Data`` holds it from 0 to 1.  From ``Data.acq_dedn_rate``.
     """
-    return float(model_point()["acq_dedn_rate"])
+    return float(data.acq_dedn_rate()[idx])                          # noqa: F821
 
 
 def disc_factor():
@@ -1136,13 +1318,20 @@ def epv_death(y):
     return value
 
 
-def annuity_due(y, n):
+def annuity_due(y):
     """a-double-dot(y, n): the n-year annuity-due of 1 per year at age y, on ``i_cv``.
 
     ``1 + v p(y) a(y + 1, n - 1)``, zero for ``n <= 0``.  Measured in years of premium.
     One loop in this cell, from the last year inward, :mod:`~.WholeLife_JP_S`'s products
-    in its order, as :func:`epv_death` is.
+    in its order, as :func:`epv_death` is.  Keyed by the age alone (USLIB-SEC-PLAN.md
+    R15): every annuity the value construction reads runs to the end of the premium term,
+    ``n = x + m - y`` years, or none once it is past, so ``n`` is
+    ``max(age_at_entry() + prem_period() - y, 0)``, which the cell forms, where
+    :mod:`~.WholeLife_JP_S`'s took ``(y, n)``, a cache of every age by every term, nearly
+    all of it never read.  The twin identity maps :mod:`~.WholeLife_JP_S`'s keys onto this
+    one through the spec's ``twin_arg_map``.
     """
+    n = age_at_entry() + prem_period() - y
     if n <= 0:
         return 0.0
     v = disc_factor()
@@ -1164,8 +1353,10 @@ def epv_death_std(y):
     return value
 
 
-def annuity_due_std(y, n):
-    """a*(y, n): :func:`annuity_due` on the reference valuation rate ``i_std``, one loop."""
+def annuity_due_std(y):
+    """a*(y, n): :func:`annuity_due` on the reference valuation rate ``i_std``, one loop,
+    keyed by the age alone as :func:`annuity_due` is."""
+    n = age_at_entry() + prem_period() - y
     if n <= 0:
         return 0.0
     v = disc_factor_std()
@@ -1179,16 +1370,15 @@ def prem_net_level_pp():
     """pi = SA A(x) / a(x, m): the net level premium of the cash-value construction.
 
     **This is not the priced net premium and must not be read as one.**  It reproduces the
-    contractual **value** on the point's basis; it is not a pricing model.
+    contractual **value** on the point's basis; it is not a pricing model.  The annuity
+    is at least 1, its first year's payment, so the division meets no zero.
     """
-    return sum_assured() * epv_death(age_at_entry()) / annuity_due(
-        age_at_entry(), prem_period())
+    return sum_assured() * epv_death(age_at_entry()) / annuity_due(age_at_entry())
 
 
 def prem_net_level_std_pp():
     """pi*: the net level premium of the 平準純保険料式 reserve, on ``i_std``."""
-    return sum_assured() * epv_death_std(age_at_entry()) / annuity_due_std(
-        age_at_entry(), prem_period())
+    return sum_assured() * epv_death_std(age_at_entry()) / annuity_due_std(age_at_entry())
 
 
 def prosp_val_base_pp(d):
@@ -1199,8 +1389,7 @@ def prosp_val_base_pp(d):
     anniversary, which carries no state.
     """
     return (sum_assured() * epv_death(age_at_entry() + d)
-            - prem_net_level_pp() * annuity_due(
-                age_at_entry() + d, max(prem_period() - d, 0)))
+            - prem_net_level_pp() * annuity_due(age_at_entry() + d))
 
 
 def pua_held():
@@ -1209,9 +1398,11 @@ def pua_held():
     True on a point in force whose conversion, at anniversary ``pua_year() - 1``, was made
     before the valuation month, ``duration_mth_init() > 12 (pua_year() - 1)``: history.
     False where no conversion is elected, where it is month 0's event, on a point valued
-    on its conversion anniversary, and where it is still to come.
+    on its conversion anniversary, and where it is still to come.  ``Data``'s flag beside
+    the column, ``Data.has_pua_sum_assured_init``, which ``Data`` holds present exactly
+    there, so that no NaN reaches a formula.
     """
-    return bool(pua_year() > 0 and duration_mth_init() > 12 * (pua_year() - 1))
+    return bool(data.has_pua_sum_assured_init()[idx])                # noqa: F821
 
 
 def pua_sum_assured_init():
@@ -1221,9 +1412,10 @@ def pua_sum_assured_init():
     History, read and not recomputed: :func:`pua_sum_assured` returns it where
     :func:`pua_held`.  ``Data`` holds it present exactly there, and blank on every other
     point, and :func:`proj_len` to the value the conversion buys on the point's own basis,
-    to a cent.  NaN where blank, which no formula reads.
+    to a cent.  0.0 where blank, ``Data.pua_sum_assured_init``'s, beside the flag
+    :func:`pua_held` reads, so that no NaN reaches a formula and the 0.0 is never read.
     """
-    return float(model_point()["pua_sum_assured_init"])
+    return float(data.pua_sum_assured_init()[idx])                   # noqa: F821
 
 
 def pua_sum_assured():
@@ -1236,15 +1428,22 @@ def pua_sum_assured():
     or after the valuation date, on one valued on its conversion anniversary, the
     conversion being month 0's event, and on one whose conversion is still to come.  The
     conversion is made on the **suppressed** value, floored at 0 with the value first, so
-    that a NaN reaches the checks.
+    that a NaN reaches the checks.  The annuity's divisor, ``A(x + p - 1)``, is above 0
+    on any table a policy reaches, and 0 only where its products underflow, at a basis
+    rate past about 10**162 beside a rate of 0; there it raises Python's own words,
+    ``float division by zero``, checked first, since a compiled division by a C double
+    says ``float division``.
     """
     p = pua_year()
     if p <= 0:
         return 0.0
     if pua_held():
         return pua_sum_assured_init()
-    return (max(cv_base_pp(p - 1) - loan_pp(p - 1), 0.0)
-            / epv_death(age_at_entry() + p - 1))
+    value = max(cv_base_pp(p - 1) - loan_pp(p - 1), 0.0)
+    a = epv_death(age_at_entry() + p - 1)
+    if a == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    return value / a
 
 
 def sum_assured_at(t):
@@ -1348,7 +1547,8 @@ def pol_val_at_m(u):
     ``u`` is a policy month, which a caller in month ``t`` reads as ``duration_mth(t) +
     1``, the end of the month.
     """
-    d, r = u // 12, u % 12
+    d = u // 12
+    r = u % 12
     if r == 0:
         return pol_val_pp(d)
     f = r / 12.0
@@ -1402,8 +1602,7 @@ def reserve_pp(d):
     if pua_year() > 0 and d >= pua_year() - 1:
         return pua_sum_assured() * epv_death_std(age_at_entry() + d)
     return (sum_assured() * epv_death_std(age_at_entry() + d)
-            - prem_net_level_std_pp() * annuity_due_std(
-                age_at_entry() + d, max(prem_period() - d, 0)))
+            - prem_net_level_std_pp() * annuity_due_std(age_at_entry() + d))
 
 
 def loan_cap_rate(d):
@@ -1418,13 +1617,15 @@ def loan_cap_rate(d):
 def pol_loan_year():
     """The policy year at which the 契約者貸付 is drawn, or 0 for no drawdown.
 
-    A model point column.  ``Data`` refuses 1, as this cell does on first read, and a
-    draw before a 払済保険 conversion, which :mod:`~.WholeLife_JP_S` nets twice.
+    A model point column, ``Data.pol_loan_year``, ``int`` of it as
+    :mod:`~.WholeLife_JP_S` reads it.  ``Data`` refuses 1, as this cell does on first read,
+    and a draw before a 払済保険 conversion, which :mod:`~.WholeLife_JP_S` nets twice.  The
+    element is held in a local as read, as :func:`pua_year` holds its own.
     """
-    v = int(model_point()["pol_loan_year"])
+    v = data.pol_loan_year()[idx]                                    # noqa: F821
     if v == 1:
         raise ValueError("pol_loan_year must be 0 or at least 2")
-    return v
+    return int(v)
 
 
 def pol_loan_draw(d):
@@ -1449,9 +1650,10 @@ def loan_pp_prev_anniv_init():
     year under way is netted off, interest to ``d_0`` capitalised.  History, read from the
     model point: :mod:`~.WholeLife_JP_S` compounds it from issue at today's ``i_loan``,
     which carriers revise on existing loans [S7] [S11].  0 on a point not yet in force,
-    and equal to :func:`loan_pp_init` on an anniversary, which ``Data`` requires.
+    and equal to :func:`loan_pp_init` on an anniversary, which ``Data`` requires.  From
+    ``Data.loan_pp_prev_anniv_init``.
     """
-    return float(model_point()["loan_pp_prev_anniv_init"])
+    return float(data.loan_pp_prev_anniv_init()[idx])                # noqa: F821
 
 
 def loan_pp_init():
@@ -1461,9 +1663,10 @@ def loan_pp_init():
     ``d_0`` where the valuation month is after it, history: the balance the next
     anniversary capitalises a year's interest on.  On an anniversary the draw is month 0's
     event and the two are one.  ``Data`` holds it to 0 on a point not yet in force, and
-    :func:`proj_len` to the year-opening balance plus the draw, to a cent.
+    :func:`proj_len` to the year-opening balance plus the draw, to a cent.  From
+    ``Data.loan_pp_init``.
     """
-    return float(model_point()["loan_pp_init"])
+    return float(data.loan_pp_init()[idx])                           # noqa: F821
 
 
 def loan_pp(d):
@@ -1562,12 +1765,20 @@ def pols_apl_init(s):
     point is valued at, a count beside :func:`policy_count`, not a share of it.  History,
     read from the companion ``apl_cohort_sec.csv``, keyed ``(point_id, s)``, which holds
     each entry anniversary a point in force can have reached, ``12 s`` before the
-    valuation month, a cohort already exhausted at 0.  ``Data.apl_cohort`` at this point
+    valuation month, a cohort already exhausted at 0.  ``Data.pols_apl_init`` at this point
     and ``s``, after :func:`proj_len`, which refuses a point whose companion does not hold
-    exactly the cohorts it reads.
+    exactly the cohorts it reads.  Then an ``s`` below 0 or past the point's last,
+    ``Data.apl_cohort_last``, is refused, naming the point and the anniversary, where stage
+    ``E``'s ``.loc`` raised pandas' ``KeyError``, so that no read meets ``Data``'s padding;
+    no formula asks for one.  Compiled, an ``s`` below 0 meets the cache first, which
+    raises ``IndexError``.  The parameter is ``s``, an entry anniversary, a range of its
+    own, at most 98.
     """
     proj_len()
-    return float(data.apl_cohort().loc[(point_id, s), "pols_apl_init"])  # noqa: F821
+    if s < 0 or s > data.apl_cohort_last()[idx]:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: apl_cohort_sec.csv holds no cohort "
+                         f"s = {s}")
+    return float(data.pols_apl_init()[idx, s])                       # noqa: F821
 
 
 def loan_apl_pp_prev_anniv_init(s):
@@ -1575,11 +1786,15 @@ def loan_apl_pp_prev_anniv_init(s):
     date, before that anniversary's advance.
 
     :mod:`~.WholeLife_JP_S`'s ``loan_apl_pp(d_0, s)``, which the year's benefits of the
-    cohort are netted off.  History, from the companion, after :func:`proj_len`.
+    cohort are netted off.  History, from the companion,
+    ``Data.loan_apl_pp_prev_anniv_init`` at this point and ``s``, after :func:`proj_len`,
+    refusing an ``s`` the point does not hold as :func:`pols_apl_init` does.
     """
     proj_len()
-    return float(data.apl_cohort().loc[                              # noqa: F821
-        (point_id, s), "loan_apl_pp_prev_anniv_init"])               # noqa: F821
+    if s < 0 or s > data.apl_cohort_last()[idx]:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: apl_cohort_sec.csv holds no cohort "
+                         f"s = {s}")
+    return float(data.loan_apl_pp_prev_anniv_init()[idx, s])         # noqa: F821
 
 
 def loan_apl_pp_init(s):
@@ -1587,11 +1802,16 @@ def loan_apl_pp_init(s):
 
     The year-opening balance plus the premium advanced at ``d_0`` where the valuation
     month is after it; on an anniversary the advance is month 0's event and the two are
-    one, which ``Data`` requires.  History, from the companion, after :func:`proj_len`,
-    which holds it to the year-opening balance plus the advance, to a cent.
+    one, which ``Data`` requires.  History, from the companion, ``Data.loan_apl_pp_init``
+    at this point and ``s``, after :func:`proj_len`, which holds it to the year-opening
+    balance plus the advance, to a cent, refusing an ``s`` the point does not hold as
+    :func:`pols_apl_init` does.
     """
     proj_len()
-    return float(data.apl_cohort().loc[(point_id, s), "loan_apl_pp_init"])  # noqa: F821
+    if s < 0 or s > data.apl_cohort_last()[idx]:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: apl_cohort_sec.csv holds no cohort "
+                         f"s = {s}")
+    return float(data.loan_apl_pp_init()[idx, s])                    # noqa: F821
 
 
 def loan_apl_pp(d, s):
@@ -1655,10 +1875,14 @@ def apl_advances(s):
     issued at or after the valuation date; on one in force, of those from
     :func:`anniv_first` on, the earlier ones being history the balance carries.  On the
     anchor cell a default at ``s = 1`` buys **one** advance on the suppressed form and
-    **thirteen** on the ordinary one.  No report reads it.
+    **thirteen** on the ordinary one.  No report reads it.  Counted by a loop, where
+    :mod:`~.WholeLife_JP_S` summed a generator of ones: the same int.
     """
-    return sum(1 for d in range(max(s, anniv_first()), min(apl_fail_year(s), prem_end()))
-               if apl_fires(d, s))
+    count = 0
+    for d in range(max(s, anniv_first()), min(apl_fail_year(s), prem_end())):
+        if apl_fires(d, s):
+            count = count + 1
+    return count
 
 
 def pols_default(t):
@@ -1813,27 +2037,72 @@ def pols_apl_carried(t):
     anniversary ``s`` enters in policy month ``12 s``, so the cohorts carried in are those
     with ``12 s < duration_mth(t)``, the ones a point in force carries among them.  It
     runs to ``t = proj_len()``, as the paying cohort does, and is 0 before issue.
+
+    :mod:`~.WholeLife_JP_S` sums the cohorts with Python's ``sum``, which compensates from
+    Python 3.12, Neumaier's improvement of Kahan's summation, and a compiled cell cannot
+    call it; so the loop is written out, over the cohorts in :mod:`~.WholeLife_JP_S`'s
+    order, from 0.0: the error of each addition carried and added back at the end where it
+    is a finite number other than zero, ``abs(c) <= 1.7976931348623157e308``, the largest
+    double, so that the sum is ``sum``'s float, bit for bit, and compiled it is C on
+    doubles, added in the order written.  Up to 44 cohorts are in force at once, and a
+    plain sum parts from ``sum``'s.
     """
     if (not apl_active() or t < t_entry() or duration_mth(t) > end_mth()
             or duration_mth(t) <= 0):
         return 0.0
-    return sum(pols_apl_in(t, s)
-               for s in range(min((duration_mth(t) - 1) // 12, prem_end() - 1) + 1))
+    total = 0.0
+    c = 0.0
+    for s in range(min((duration_mth(t) - 1) // 12, prem_end() - 1) + 1):
+        x = pols_apl_in(t, s)
+        z = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - z) + x)
+        else:
+            c = c + ((x - z) + total)
+        total = z
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def pols_apl(t):
     """The APL cohorts exposed to the month-t decrements, summed over entry anniversaries.
 
     The float 0.0 where no cohort can be in force, the sum's start, so the cell returns a
-    float in every month.
+    float in every month.  ``sum``'s loop written out, as :func:`pols_apl_carried`'s is.
     """
-    return sum((pols_if_apl(t, s) for s in range(apl_entry_count(t))), 0.0)
+    total = 0.0
+    c = 0.0
+    for s in range(apl_entry_count(t)):
+        x = pols_if_apl(t, s)
+        z = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - z) + x)
+        else:
+            c = c + ((x - z) + total)
+        total = z
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def pols_apl_exit(t):
     """Policies terminating at the start of month t because the APL exhausted; the float
-    0.0 where no cohort can be in force, as :func:`pols_apl`."""
-    return sum((pols_apl_exit_at(t, s) for s in range(apl_entry_count(t))), 0.0)
+    0.0 where no cohort can be in force, as :func:`pols_apl`, and ``sum``'s loop written
+    out, as :func:`pols_apl_carried`'s is."""
+    total = 0.0
+    c = 0.0
+    for s in range(apl_entry_count(t)):
+        x = pols_apl_exit_at(t, s)
+        z = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - z) + x)
+        else:
+            c = c + ((x - z) + total)
+        total = z
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def pols_loan_exit(t):
@@ -1850,19 +2119,19 @@ def pols_loan_exit(t):
 def pols_if(t):
     """l(t): the number of policies in force at time t, the count that weights row t.
 
-    ``pols_if_at(t, "BEF_DECR")``: the paying cohort and every APL cohort carried in from
-    an earlier month, plus month t's new business, before month t's decrements.  On a
-    point issued at ``t = 0`` that is exactly :mod:`~.WholeLife_JP_S`'s ``pols_if``.  At
+    ``pols_if_at(t, BEF_DECR)``: the paying cohort and every APL cohort carried in from an
+    earlier month, plus month t's new business, before month t's decrements.  On a point
+    issued at ``t = 0`` that is exactly :mod:`~.WholeLife_JP_S`'s ``pols_if``.  At
     ``t = proj_len()`` it is the survivors of the terminal month, 0, as
     :mod:`~.WholeLife_JP_S`'s is; 0 before issue and after that.
     """
-    return pols_if_at(t, "BEF_DECR")
+    return pols_if_at(t, BEF_DECR)                                   # noqa: F821
 
 
 def pols_if_at(t, timing):
     """The number of policies in force at a point inside month t.
 
-    ``"BEF_NB"``
+    ``BEF_NB``
         The count carried in from month t - 1, before month t's new business: the paying
         cohort, :func:`pols_if_pay` or, at :func:`t_entry`, :func:`pols_if_init` (0 on a
         point issued at or after the valuation date), plus every APL cohort carried in,
@@ -1870,43 +2139,45 @@ def pols_if_at(t, timing):
         survivors of the terminal month, 0, and is 0 before ``t_entry()`` and after
         ``proj_len()``.
 
-    ``"BEF_DECR"``
-        ``"BEF_NB"`` plus :func:`pols_new_biz`: l(t), the start of the month, before
+    ``BEF_DECR``
+        ``BEF_NB`` plus :func:`pols_new_biz`: l(t), the start of the month, before
         anything happens; the count that weights month t, which :func:`pols_if` returns.
 
-    ``"BEF_LAPSE"``
+    ``BEF_LAPSE``
         after the APL and loan-excess terminations and after deaths, before surrenders —
         the notes' processing order is **death before lapse** **[std order]**.
 
-    ``"BEF_SPIKE"``
+    ``BEF_SPIKE``
         after ordinary surrender, before the one-off cliff surge.  Equal to
-        ``"AFT_DECR"`` in every month but the one 払込満了 falls in.
+        ``AFT_DECR`` in every month but the one 払込満了 falls in.
 
-    ``"AFT_DECR"``
+    ``AFT_DECR``
         l(t+1) before month t + 1's new business, the end-of-month state, and zero in the
         terminal month because the table's rate there is 1.
 
-    The last three are 0 outside cover, before any rate is read.  Any other timing raises.
+    These are int References, 0 to 4, named as :mod:`~.WholeLife_JP_S`'s strings (the
+    Space docstring's *Codes*).  The last three are 0 outside cover, before any rate is
+    read.  Any other timing raises.
     """
-    if timing == "BEF_NB":
+    if timing == BEF_NB:                                             # noqa: F821
         if t < t_entry() or duration_mth(t) > end_mth():
             return 0.0
         pay = pols_if_init() if t == t_entry() else pols_if_pay(t)
         return pay + pols_apl_carried(t)
-    if timing == "BEF_DECR":
-        return pols_if_at(t, "BEF_NB") + pols_new_biz(t)
-    if timing == "BEF_LAPSE":
+    if timing == BEF_DECR:                                           # noqa: F821
+        return pols_if_at(t, BEF_NB) + pols_new_biz(t)                 # noqa: F821
+    if timing == BEF_LAPSE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
         return (pols_pay_bef_decr(t) + pols_apl(t)) * (1.0 - mort_rate_mth(t))
-    if timing == "BEF_SPIKE":
+    if timing == BEF_SPIKE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
-        return pols_if_at(t, "BEF_LAPSE") * (1.0 - lapse_rate_mth(t))
-    if timing == "AFT_DECR":
+        return pols_if_at(t, BEF_LAPSE) * (1.0 - lapse_rate_mth(t))    # noqa: F821
+    if timing == AFT_DECR:                                           # noqa: F821
         if not is_active(t):
             return 0.0
-        return pols_if_at(t, "BEF_SPIKE") * (1.0 - lapse_spike_rate(t))
+        return pols_if_at(t, BEF_SPIKE) * (1.0 - lapse_spike_rate(t))  # noqa: F821
     raise ValueError("invalid timing")
 
 
@@ -1929,7 +2200,7 @@ def pols_lapse_base(t):
     """
     if not is_active(t):
         return 0.0
-    return pols_if_at(t, "BEF_LAPSE") * lapse_rate_mth(t)
+    return pols_if_at(t, BEF_LAPSE) * lapse_rate_mth(t)                # noqa: F821
 
 
 def pols_lapse_spike(t):
@@ -1940,7 +2211,7 @@ def pols_lapse_spike(t):
     """
     if not is_active(t):
         return 0.0
-    return pols_if_at(t, "BEF_SPIKE") * lapse_spike_rate(t)
+    return pols_if_at(t, BEF_SPIKE) * lapse_spike_rate(t)              # noqa: F821
 
 
 def pols_lapse(t):
@@ -1967,21 +2238,28 @@ def premiums(t):
     return premium_pp() * pols_pay_bef_decr(t)
 
 
-def claims(t, kind=None):
-    """Benefit outgo in month t, by kind; the total when kind is omitted.
+def claims(t, kind):
+    """Benefit outgo in month t, by kind, and their total.
 
-    ``"DEATH"``
+    ``DEATH``
         the 死亡保険金 / 高度障害保険金 paid at the end of the month of death,
         ``(SA - L) D(t)`` floored at zero, cohort by cohort because each APL
         cohort carries its own balance.
 
-    ``"LAPSE"``
+    ``LAPSE``
         the 解約返戻金 paid on voluntary surrender, ``(CV - L) S(t)`` floored at
         zero, CV the value at the **end of the month**, elapsed policy month
         ``duration_mth(t) + 1`` — **plus** the residual value paid where an APL
         cohort exhausts or a loan outgrows the value, which is settled at the
         **start** of the month it happens in, on the anniversary that opens it,
         net of the balance that broke the test.
+
+    ``ALL``
+        the two kinds' total, :mod:`~.WholeLife_JP_S`'s ``claims(t)``, whose
+        ``kind=None`` sums the two with Python's ``sum``, which compiles to no C:
+        here ``0.0 + DEATH + LAPSE``, left to right, which is ``sum``'s float, bit for
+        bit, since a compensated sum of two terms is their rounded sum, on every
+        Python, 3.11's left-to-right ``sum`` among them.
 
     Every one of these is floored at zero, the value first, so that a NaN reaches
     :func:`check_net_cf` where :mod:`~.WholeLife_JP_S`'s ``max(0.0, ...)`` would read it as
@@ -1993,35 +2271,73 @@ def claims(t, kind=None):
     its year-opening balance and advance lie within the value its last test was made
     against (:func:`proj_len`).  The surrender's floor binds where a cohort's value at an
     elapsed month falls below its balance, and the settlement's where it exhausts owing
-    more than its value.  A kind other than these raises, in every month; each is 0
+    more than its value.
+
+    The cohorts' three sums, the deaths of the APL cohorts, their surrenders and their
+    settlements, are :mod:`~.WholeLife_JP_S`'s ``sum`` written out, each over the cohorts
+    in its order, as :func:`pols_apl_carried`'s is, so that each is ``sum``'s float, bit
+    for bit; the kinds' own parts are added left to right, as :mod:`~.WholeLife_JP_S` adds
+    them.  These are int References, 0 to 2, named as :mod:`~.WholeLife_JP_S`'s strings
+    (the Space docstring's *Codes*), and any other raises, in every month; each is 0
     outside cover.
     """
-    if kind is None:
-        return sum(claims(t, k) for k in ("DEATH", "LAPSE"))
-    if kind != "DEATH" and kind != "LAPSE":
+    if kind == ALL:                                                  # noqa: F821
+        return 0.0 + claims(t, DEATH) + claims(t, LAPSE)               # noqa: F821
+    if kind != DEATH and kind != LAPSE:                              # noqa: F821
         raise ValueError("invalid kind")
     if not is_active(t):
         return 0.0
     d = duration(t)
-    if kind == "DEATH":
+    if kind == DEATH:                                                # noqa: F821
         pay = max(sum_assured_at(t) - loan_pp(d), 0.0) * (
             pols_pay_bef_decr(t) * mort_rate_mth(t))
-        apl = sum(max(sum_assured_at(t) - loan_apl_pp(d, s), 0.0)
-                  * pols_if_apl(t, s) * mort_rate_mth(t)
-                  for s in range(apl_entry_count(t)) if pols_if_apl(t, s) != 0.0)
+        apl = 0.0
+        c = 0.0
+        for s in range(apl_entry_count(t)):
+            if pols_if_apl(t, s) != 0.0:
+                x = (max(sum_assured_at(t) - loan_apl_pp(d, s), 0.0)
+                     * pols_if_apl(t, s) * mort_rate_mth(t))
+                z = apl + x
+                if abs(apl) >= abs(x):
+                    c = c + ((apl - z) + x)
+                else:
+                    c = c + ((x - z) + apl)
+                apl = z
+        if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+            apl = apl + c
         return pay + apl
     u = duration_mth(t) + 1
     surv = 1.0 - mort_rate_mth(t)
     exit_rate = 1.0 - (1.0 - lapse_rate_mth(t)) * (1.0 - lapse_spike_rate(t))
     pay = max(cv_at_m(u) - loan_pp(d), 0.0) * (
         pols_pay_bef_decr(t) * surv * exit_rate)
-    apl = sum(max(apl_test_val_m(u) - loan_apl_pp(d, s), 0.0)
-              * pols_if_apl(t, s) * surv * exit_rate
-              for s in range(apl_entry_count(t)) if pols_if_apl(t, s) != 0.0)
-    exhausted = sum(max(apl_test_val(d) - loan_apl_pp(d, s), 0.0)
-                    * pols_apl_exit_at(t, s)
-                    for s in range(apl_entry_count(t))
-                    if pols_apl_exit_at(t, s) != 0.0)
+    apl = 0.0
+    c = 0.0
+    for s in range(apl_entry_count(t)):
+        if pols_if_apl(t, s) != 0.0:
+            x = (max(apl_test_val_m(u) - loan_apl_pp(d, s), 0.0)
+                 * pols_if_apl(t, s) * surv * exit_rate)
+            z = apl + x
+            if abs(apl) >= abs(x):
+                c = c + ((apl - z) + x)
+            else:
+                c = c + ((x - z) + apl)
+            apl = z
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        apl = apl + c
+    exhausted = 0.0
+    c = 0.0
+    for s in range(apl_entry_count(t)):
+        if pols_apl_exit_at(t, s) != 0.0:
+            x = max(apl_test_val(d) - loan_apl_pp(d, s), 0.0) * pols_apl_exit_at(t, s)
+            z = exhausted + x
+            if abs(exhausted) >= abs(x):
+                c = c + ((exhausted - z) + x)
+            else:
+                c = c + ((x - z) + exhausted)
+            exhausted = z
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        exhausted = exhausted + c
     excess = max(cv_pp(d) - loan_pp(d), 0.0) * pols_loan_exit(t)
     return pay + apl + exhausted + excess
 
@@ -2045,8 +2361,21 @@ def inflation_factor(t):
     date, in annual steps as :mod:`~.WholeLife_JP_S`'s does.  :mod:`~.WholeLife_JP_S`
     inflates from issue, ``(1 + pi)^(policy_year(t) - 1)``; on a point issued at ``t = 0``
     the two are the same.
+
+    The exponent is a whole number of years, so the power is real whatever the base.  It
+    passes the largest float within the longest frame only where ``inflation_rate`` is
+    above about 714 a year in size; Python's float power raises ``OverflowError`` past the
+    largest float, where C's ``pow`` gives an infinity, so where the power is infinite
+    from a finite base the cell calls Python's own, which raises the platform's message in
+    the compiled model as in modelx (USLIB-SEC-PLAN.md, *Record -- M22*); modelx never
+    reaches the call, its own power raising first.
     """
-    return (1.0 + inflation_rate) ** (t // 12)                       # noqa: F821
+    base = 1.0 + inflation_rate                                      # noqa: F821
+    n = t // 12
+    factor = base ** n
+    if factor - factor != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, n)
+    return factor
 
 
 def expenses(t):
@@ -2092,12 +2421,12 @@ def dividends(t):
     ``d = policy_year(t)``: ``div_spread`` times ``div_period`` years of that value, on the
     policies surviving mortality.  Zero outside cover.
     """
-    if (dividend_type() != "five_year" or not is_active(t)
+    if (not is_five_year() or not is_active(t)
             or (duration_mth(t) + 1) % 12 != 0
             or policy_year(t) % div_period != 0):                    # noqa: F821
         return 0.0
     return (div_spread * div_period * pol_val_pp(policy_year(t))     # noqa: F821
-            * pols_if_at(t, "BEF_LAPSE"))
+            * pols_if_at(t, BEF_LAPSE))                              # noqa: F821
 
 
 def net_cf(t):
@@ -2108,7 +2437,7 @@ def net_cf(t):
     force the cliff at 払込満了 falls where the policy clock puts it, a single violent
     negative month, if it is still to come.
     """
-    return (premiums(t) - claims(t) - claim_expenses(t) - expenses(t)
+    return (premiums(t) - claims(t, ALL) - claim_expenses(t) - expenses(t)  # noqa: F821
             - commissions(t) - dividends(t))
 
 
@@ -2117,13 +2446,13 @@ def check_pols_roll_fwd_resid(t):
 
     ``l(t) - l'(t+1)`` less deaths, surrenders, APL exhaustions and loan-excess
     terminations, where ``l'(t+1)`` is the count carried into month t + 1 before its new
-    business, ``pols_if_at(t + 1, "BEF_NB")``, which is no part of month t's movement: a
+    business, ``pols_if_at(t + 1, BEF_NB)``, which is no part of month t's movement: a
     point issued in month t + 1 would otherwise appear to gain lives in month t from
     nowhere.  On a point issued at the valuation date it is :mod:`~.WholeLife_JP_S`'s
     residual.
     """
-    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB") - pols_death(t) - pols_lapse(t)
-            - pols_apl_exit(t) - pols_loan_exit(t))
+    return (pols_if(t) - pols_if_at(t + 1, BEF_NB) - pols_death(t)    # noqa: F821
+            - pols_lapse(t) - pols_apl_exit(t) - pols_loan_exit(t))
 
 
 def check_pols_roll_fwd():
@@ -2157,12 +2486,12 @@ def check_decrement_sum_resid(t):
     The count on the books in its first month, ``pols_if(t_entry())``, the paying cohort
     and every APL cohort carried in or the policies issued, less every exit up to and
     including month t less the count carried into ``t + 1``, ``pols_if_at(t + 1,
-    "BEF_NB")``.  At ``t = proj_len() - 1`` it is the notes' statement that the decrements
+    BEF_NB)``.  At ``t = proj_len() - 1`` it is the notes' statement that the decrements
     sum to the count: every policy leaves by one of them.  0 before ``t_entry()``.
     """
     if t < t_entry():
         return 0.0
-    return pols_if(t_entry()) - pols_exit_cum(t) - pols_if_at(t + 1, "BEF_NB")
+    return pols_if(t_entry()) - pols_exit_cum(t) - pols_if_at(t + 1, BEF_NB)  # noqa: F821
 
 
 def check_decrement_sum():
@@ -2269,7 +2598,7 @@ def check_net_cf_resid(t):
     :func:`net_cf` less the cells of the published ``result_cf()`` columns of the same
     row, as in :mod:`~.WholeLife_JP_S`.  0 outside cover, where every term is.
     """
-    return (net_cf(t) - premiums(t) + claims(t, "DEATH") + claims(t, "LAPSE")
+    return (net_cf(t) - premiums(t) + claims(t, DEATH) + claims(t, LAPSE)  # noqa: F821
             + claim_expenses(t) + expenses(t) + commissions(t) + dividends(t))
 
 
@@ -2301,8 +2630,8 @@ def result_cf():
         {
             "pols_if": [pols_if(t) for t in ts],
             "premiums": [premiums(t) for t in ts],
-            "claims_death": [claims(t, "DEATH") for t in ts],
-            "claims_lapse": [claims(t, "LAPSE") for t in ts],
+            "claims_death": [claims(t, DEATH) for t in ts],            # noqa: F821
+            "claims_lapse": [claims(t, LAPSE) for t in ts],            # noqa: F821
             "claim_expenses": [claim_expenses(t) for t in ts],
             "expenses": [expenses(t) for t in ts],
             "commissions": [commissions(t) for t in ts],
@@ -2375,11 +2704,29 @@ def result_val():
 
 data = ("Interface", ("..", "Data"), "auto")
 
-point_id = 1
+idx = 0
+
+BEF_NB = 0
+
+BEF_DECR = 1
+
+BEF_LAPSE = 2
+
+BEF_SPIKE = 3
+
+AFT_DECR = 4
+
+DEATH = 0
+
+LAPSE = 1
+
+ALL = 2
 
 issue_age_min = 15
 
 issue_age_max = 80
+
+omega_age_max = 113
 
 i_loan = 0.0275
 

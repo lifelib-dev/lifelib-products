@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
@@ -39,6 +43,8 @@ Cells Descriptions
 .. autofunction:: pol_loan_util
 
 .. autofunction:: dividend_type
+
+.. autofunction:: is_five_year
 
 .. autofunction:: lapse_spike
 

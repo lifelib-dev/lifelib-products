@@ -34,7 +34,8 @@ holds its product module's compile tests and its cases of
 ``JPLIB_REQUIRE_CYTHON=1``.  Unset, it deselects nothing.  ``toolchain``'s test is
 ``test_cython_toolchain_jp.py``, and from M2, which compiles ``Term_JP_SEC``, its
 ``term_life`` shard is the first product's beside it, from M16 ``IncomeTerm_JP_SEC``'s
-``income_guarantee`` the second, and from M10 ``Medical_JP_SEC``'s ``medical`` the third.
+``income_guarantee`` the second, from M10 ``Medical_JP_SEC``'s ``medical`` the third, and
+from M4 ``WholeLife_JP_SEC``'s ``whole_life`` the fourth.
 
 The ``sec_full`` marker is registered here for the same reason.  It marks the cases of an
 SEC model's full splice grid beyond the core that runs by default, which skip, with the

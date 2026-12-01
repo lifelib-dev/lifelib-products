@@ -138,7 +138,9 @@ MODELS = {
     # Savings
     "WholeLife_JP_S": ("products/whole_life/WholeLife_JP_S", MONTHLY | MAN),
     "WholeLife_JP_SEC": ("products/whole_life/WholeLife_JP_SEC",
-                         MONTHLY | MAN | {"twin": "WholeLife_JP_S", "stage": "E"}),
+                         MONTHLY | MAN | {"twin": "WholeLife_JP_S", "stage": "EC",
+                                          "param": "idx",
+                                          "reporting": ("sex", "dividend_type")}),
     "Endowment_JP_S": ("products/endowment/Endowment_JP_S", MONTHLY | MAN),
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
     # Third sector (第三分野)
