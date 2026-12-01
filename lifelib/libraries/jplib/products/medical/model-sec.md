@@ -802,28 +802,28 @@ of its three, with the range of the three beside it:
 
 | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
 |---|---|---|---|---|
-| compiled | 6,006 | 2.70 ms (2.66–2.77) | 3.45 ms (3.41–3.48) | 89 MB |
-| export | 616 | 25.4 ms (25.3–25.6) | 25.2 ms (25.1–25.3) | 89 MB |
-| modelx | 132 | 560 ms (558–563) | 581 ms (575–586) | 173–178 MB |
+| compiled | 6,006 | 2.97 ms (2.75–3.06) | 3.81 ms (3.52–3.88) | 89 MB |
+| export | 616 | 27.6 ms (25.9–28.4) | 27.3 ms (24.4–29.6) | 89 MB |
+| modelx | 132 | 616 ms (561–637) | 635 ms (587–675) | 173–178 MB |
 
-On `net_cf` the compiled model runs 9.4 times its export (9.2 to 9.6 over the three), and
-on `result_cf`, where building the DataFrame takes about a fifth of its time, 7.3 times (7.2
-to 7.4); it runs 208 times modelx on `net_cf` (204 to 210) and 168 on `result_cf` (168 to
-169). A point costs about twice one of `Term_JP_SEC`'s in modelx and three times compiled:
-the committed points' frames average 606 months, where Term's average 330, and each month
-carries the two limbs' rooms and ledgers, the four stay sums over a band's stays and the
-riders' ledgers. The release keeps a block flat: the compiled model's peak grew by less than
-0.1 MB over its 6,006 points in every run, where modelx's grew by 84 to 89 MB over its 132.
-Reading the five files and building every `Data` vector and array for those points took
-0.04 to 0.08 s, and asking every point for its frame, the runner's first pass, 0.13 to
-0.19 s. Every engine, loop and run summed `net_cf` over a copy of the table to the same
+On `net_cf` the compiled model runs 9.3 times its export (9.3 to 9.4 over the three), and on
+`result_cf`, where building the DataFrame takes about a fifth of its time, 7.0 times (6.9 to
+7.8); it runs 207 times modelx on `net_cf` (204 to 208) and 167 on `result_cf` (164 to 177).
+A point costs about twice one of `Term_JP_SEC`'s in modelx and three and a half times
+compiled: the committed points' frames average 606 months, where Term's average 330, and
+each month carries the two limbs' rooms and ledgers, the four stay sums over a band's stays
+and the riders' ledgers. The release keeps a block flat: the compiled model's peak grew by
+less than 0.1 MB over its 6,006 points in every run, where modelx's grew by 84 to 90 MB over
+its 132. Reading the five files and building every `Data` vector and array for those points
+took 0.05 to 0.10 s, and asking every point for its frame, the runner's first pass, 0.14 to
+0.32 s. Every engine, loop and run summed `net_cf` over a copy of the table to the same
 767,756.299, to 1e-9 relative.
 
-Measured on 2026-12-01 on a shared machine: 4 CPUs (an Intel Xeon at 2.10 GHz), a
-1-minute load average between 1.83 and 1.91 as each run of the tool started, and between
-1.18 and 3.16 as each engine's run started, other work running beside them; Linux, Python
-3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3
-and pandas 3.0.5, on one build of the model, `--build`.
+Measured on 2026-12-01 on a shared machine with no other work running: 4 CPUs (an Intel Xeon
+at 2.10 GHz), a 1-minute load average between 0.37 and 0.41 as each run of the tool started,
+and between 0.37 and 1.11 as each engine's run started; Linux, Python 3.13.18 and gcc
+13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5,
+on one build of the model, `--build`.
 
 ## Tests
 
