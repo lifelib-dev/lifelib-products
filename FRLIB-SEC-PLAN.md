@@ -1,7 +1,8 @@
 # Plan — `*_FR_SEC`: frlib models that run in force, then compile
 
-**Status:** Drafted 2026-12-01. §9's decisions await the owner's confirmation, and no
-milestone has started. Like USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both
+**Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
+drafted the same day. Phase 0 (M0) has begun (§3). Like USLIB-SEC-PLAN.md and
+UKLIB-SEC-PLAN.md, this document is both
 the specification and the record: each milestone records what it actually did, including
 where the implementation departed from the plan.
 
