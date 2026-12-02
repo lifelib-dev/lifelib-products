@@ -59,17 +59,21 @@ cold call on a 1 MiB stack, and its runner compiled.
 The ``cython_fr`` CI job runs these with the product module's in the model's own leg, one
 shard to a leg (``fr_sec_support.cython_shards``), and
 :func:`test_the_cython_job_runs_every_shard`, which needs no compiler, holds the job's
-matrix to the registry, so that no model at stage ``"EC"`` is left out of it (V7).  Six
+matrix to the registry, so that no model at stage ``"EC"`` is left out of it (V7).  Seven
 more read the workflow the same way, each for a job or a step that could otherwise go
-green and prove nothing: the ``cython_fr`` job fails a skip and collects frlib's suite
-alone, and it and the ``sec_fr`` job run where the ``changes`` job selects frlib; the
-``test`` job runs ``tools/check_sec_harness.py`` and ``tools/check_build_sec_cy.py``, and
-on Python 3.11 every frlib SEC test that guards a sum's bits; and the ``sec_fr`` job runs
-every SEC model's module, which the ``test`` job leaves out.
+green and prove nothing: the ``cython_fr`` job fails a skip, runs on Linux and Windows,
+and collects frlib's suite alone, every compile test of its shard; it and the ``sec_fr``
+job run where the ``changes`` job selects frlib; the ``test`` job leaves out frlib's SEC
+modules and nothing else of frlib's, and runs ``tools/check_sec_harness.py`` and
+``tools/check_build_sec_cy.py``, and on Python 3.11 every frlib SEC test that guards a
+sum's bits; and the ``sec_fr`` job runs every SEC model's module, which the ``test`` job
+leaves out.
 """
 import ast
 import builtins
+import fnmatch
 import itertools
+import os
 import pathlib
 import re
 import shlex
@@ -1096,6 +1100,35 @@ def _pytest_args(command):
     return marks, paths
 
 
+# What sets FRLIB_SEC_FULL on a cython_fr leg: '1' on Linux alone, as the cython_us job
+# sets uslib's, with its whitespace taken out.
+ON_LINUX = "${{matrix.os=='ubuntu-latest'&&'1'||''}}"
+
+
+def _words(command):
+    """The words of ``command`` after ``pytest``, an expression ``${{ ... }}`` kept whole,
+    as :func:`_pytest_args` reads them."""
+    words = shlex.split(re.sub(r"\$\{\{.*?\}\}", lambda m: "".join(m.group(0).split()),
+                               command))
+    return words[words.index("pytest") + 1:]
+
+
+def _options_beyond_the_run(command):
+    """The options of the ``pytest`` ``command`` runs beyond what says how it reports and
+    which mark it selects, ``-q``, ``-v``, ``-r...``, ``--durations`` and ``-m``, each as
+    written: those that could leave a test out, ``-k``, ``--deselect``, ``--ignore``,
+    ``--ignore-glob``, ``--lf``, or run none, ``--collect-only``, or drop ``conftest.py``'s
+    hooks, ``--noconftest``, and any other, which a leg has no need of."""
+    beyond, rest = [], iter(_words(command))
+    for word in rest:
+        if word in ("-m", "--durations"):
+            next(rest, None)
+        elif not (re.fullmatch(r"-[qv]+|-r\w+|-m\S+|--durations=\d+", word)
+                  or not word.startswith("-")):
+            beyond.append(word)
+    return beyond
+
+
 def test_the_cython_job_fails_a_skip_and_collects_frlib_alone():
     """The ``cython_fr`` job runs pytest under ``FRLIB_REQUIRE_CYTHON: '1'``, with ``-m
     cython``, over ``lifelib/libraries/frlib/tests`` and no other library's tests (V7).
@@ -1106,7 +1139,17 @@ def test_the_cython_job_fails_a_skip_and_collects_frlib_alone():
     spent on what the ``test`` job runs already.  Over another library's tests it runs that
     library's compile tests under frlib's variables, which govern none of them, and none of
     frlib's.  The variable is read as the step that runs pytest sees it, the job's or its
-    own.  It skips as :func:`test_the_cython_job_runs_every_shard` does.
+    own.
+
+    And three ways a leg could leave out what M0's exit and V7 ask of it.  The legs run on
+    Linux and Windows, ``os: [ubuntu-latest, windows-latest]``, gcc and MSVC each the
+    other's check; and ``FRLIB_SEC_FULL`` is ``'1'`` on Linux alone, as the step sees it,
+    so that the compiled grids run at full size there.  pytest takes no option beyond
+    those that say how it reports and ``-m`` (:func:`_options_beyond_the_run`), ``-k``,
+    ``--deselect`` and ``--ignore`` among them, since a leg that left a compile test out
+    would be green; and no ``PYTEST_ADDOPTS`` or ``PYTEST_PLUGINS``, the workflow's, the
+    job's or the step's, which could do the same unseen, as the 3.11 step is held.  It
+    skips as :func:`test_the_cython_job_runs_every_shard` does.
     """
     tool = LIB.parents[2] / "tools" / "build_sec_cy.py"
     if not (WORKFLOW.is_file() and tool.is_file()):
@@ -1132,6 +1175,25 @@ def test_the_cython_job_fails_a_skip_and_collects_frlib_alone():
     assert paths and not other, (
         f"the {JOB} job's pytest collects {paths or 'the repository'}, not {FR_TESTS} "
         f"alone: {step['run']}")
+    systems = _matrix_list(job, "os")
+    assert systems == ["ubuntu-latest", "windows-latest"], (
+        f"the {JOB} job runs on {systems}, not on [ubuntu-latest, windows-latest]: each "
+        f"shard compiles under gcc and under MSVC")
+    full = _variable(job, step, "FRLIB_SEC_FULL")
+    assert full is not None and "".join(full.split()) == ON_LINUX, (
+        f"the {JOB} job runs pytest under FRLIB_SEC_FULL {full!r}, not "
+        f"${{{{ matrix.os == 'ubuntu-latest' && '1' || '' }}}}: the compiled grids run at "
+        f"full size on Linux")
+    beyond = _options_beyond_the_run(step["run"])
+    assert not beyond, (
+        f"the {JOB} job runs pytest with {beyond}, beyond -q, -r, --durations and -m: "
+        f"a leg that left a compile test out would be green: {step['run']}")
+    everywhere = _workflow_env(WORKFLOW.read_text(encoding="utf-8"))
+    for variable in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
+        given = _variable(job, step, variable)
+        assert given is None, f"the {JOB} job runs pytest under {variable} {given!r}"
+        assert not re.search(rf"(?<!\w){variable}\s*:", everywhere), (
+            f"the workflow runs every step under {variable}: env: {everywhere}")
 
 
 # What runs each of frlib's own jobs on a pull request, as uslib's and uklib's run on
@@ -1248,6 +1310,77 @@ def test_the_test_job_runs_the_build_tool_check():
     assert runs, "no step of the test job runs python tools/check_build_sec_cy.py"
     assert any(_runs_on_every_leg(step) for step in runs), (
         f"the test job runs tools/check_build_sec_cy.py only conditionally: {runs}")
+
+
+def _ignores(command):
+    """``(option, value)`` for each ``--ignore-glob`` and ``--ignore`` the ``pytest``
+    ``command`` runs gives, in either form, ``--ignore-glob=X`` or ``--ignore-glob X``."""
+    found, rest = [], iter(_words(command))
+    for word in rest:
+        option, _, value = word.partition("=")
+        if option in ("--ignore-glob", "--ignore"):
+            found.append((option, value if _ else next(rest, "")))
+    return found
+
+
+def _left_out(path, ignores, root):
+    """Whether pytest, run from ``root`` with ``ignores``, leaves ``path`` out of its
+    collection, as pytest's ``pytest_ignore_collect`` decides it: a glob made absolute from
+    ``root``, matching by ``fnmatch`` the path or a folder above it below ``root``, or an
+    ``--ignore`` naming either."""
+    places = [path] + [folder for folder in path.parents if root in folder.parents]
+    for option, value in ignores:
+        target = os.path.abspath(os.path.join(root, value))
+        if option == "--ignore-glob":
+            if any(fnmatch.fnmatch(str(place), target) for place in places):
+                return True
+        elif any(os.path.normcase(str(place)) == os.path.normcase(target)
+                 for place in places):
+            return True
+    return False
+
+
+def test_the_test_job_leaves_out_frlib_s_sec_modules_and_nothing_else():
+    """CI's ``test`` job leaves out frlib's SEC test modules, ``test_<product>_fr_sec.py``,
+    and nothing else of frlib's (FRLIB-SEC-PLAN.md V7).
+
+    The job runs every library's suite in one process, and leaves each library's SEC
+    modules to its own job, ``sec_fr`` frlib's, whose grids would take its legs past their
+    timeout: its pytest step passes an ``--ignore-glob`` for each library's.  An ignore
+    that reached further, ``*test_*_fr*.py`` say, would leave frlib's suite out of the job
+    with every leg green, its compile and harness tests among it; one that fell short would
+    run a SEC module's whole grid there.  So each ``--ignore-glob`` and ``--ignore`` of the
+    step that runs pytest on every leg is read as pytest reads it, made absolute from the
+    repository's root, where the job runs it, and matched against every file of frlib's
+    ``tests/`` and the folders above it (:func:`_left_out`): none may be left out but a
+    ``test_<product>_fr_sec.py``, and the module each product of frlib's has or will have,
+    ``test_<product>_fr_sec.py``, must be.  It skips where the workflow is absent, as from
+    a ``lifelib.create()`` copy.
+    """
+    if not WORKFLOW.is_file():
+        pytest.skip("the test job's workflow is this repository's, and it is absent")
+    job = _job(WORKFLOW.read_text(encoding="utf-8"), "test")
+    assert job is not None, f"{WORKFLOW.name} has no test job"
+    runs = [step for step in _steps(job)
+            if _pytest_args(step.get("run", "")) is not None and _runs_on_every_leg(step)]
+    assert len(runs) == 1, (
+        f"the test job has {len(runs)} steps that run pytest on every leg, not one")
+    ignores, root = _ignores(runs[0]["run"]), LIB.parents[2]
+    tests = LIB / "tests"
+    wrongly = [path.name for path in sorted(tests.glob("*.py"))
+               if _left_out(path, ignores, root)
+               and not re.fullmatch(r"test_\w+_fr_sec\.py", path.name)]
+    assert not wrongly, (
+        f"the test job's ignores {ignores} leave out frlib's {wrongly}, which no other job "
+        f"runs: they may leave out the test_*_fr_sec.py modules alone")
+    products = [folder.name for folder in sorted((LIB / "products").iterdir())
+                if folder.is_dir() and not folder.name.startswith(("_", "."))]
+    assert products, f"{LIB / 'products'} holds no product"
+    kept = [f"test_{product}_fr_sec.py" for product in products
+            if not _left_out(tests / f"test_{product}_fr_sec.py", ignores, root)]
+    assert not kept, (
+        f"the test job's ignores {ignores} keep {kept}: a SEC module's grid runs in the "
+        f"sec_fr job, and the test job's legs would run it whole")
 
 
 # The guard of a sum's bits in each SEC module that holds a total to sum()'s last bit: it
