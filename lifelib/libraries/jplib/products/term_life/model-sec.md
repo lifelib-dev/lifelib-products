@@ -720,7 +720,10 @@ number of a point both engines accept. So set each bound as a whole number.
   so that the compiled model raises the platform's message as modelx does (uslib's
   *Record — M22* form), rather than carry an infinity on. Only an input far outside the
   product reaches one: an inflation above about 25,000 a year, or an elasticity above
-  about 1,000 at a jump of 2; a test reaches each.
+  about 1,000 at a jump of 2; a test reaches each. From a base that is not finite, an
+  inflation of NaN or infinity, the power carries the NaN or the infinity on in both
+  engines, as `Term_JP_S`'s does, and the cash flow statement's check fails; tests hold
+  both, the infinity against `Term_JP_S`.
 - A divisor of 0, by the cell that divides, in Python's words (above).
 - A timing or a kind no cell takes, by the cell, as `Term_JP_S`'s are: `invalid timing`,
   `invalid kind`.
@@ -853,9 +856,10 @@ enters once, and nothing happens before issue.
   each held at its bound and one float either side of it, and a NaN that reaches a bound
   staying NaN; each check failing a residual that is not a number, at the first and the
   last month of its range on every committed point, and on the inputs the frame accepts
-  that make one NaN; the values outside cover; `current_term` in a
-  later term; the block; an in-force extract without the generator's columns; the runner;
-  the docstrings; and what the default run's core of the splice grid reaches.
+  that make one NaN, a NaN mortality factor and a NaN and an infinite expense inflation;
+  the values outside cover; `current_term` in a later term; the block; an in-force extract
+  without the generator's columns; the runner; the docstrings; and what the default run's
+  core of the splice grid reaches.
 - **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is `Term_JP_S`'s
   total by its bits on every twin's month, and the four sums, the pool's, the cohort's
   share of it, `qbar` and the anchor's, are `Term_JP_S`'s by their bits on every twin, each
@@ -872,7 +876,8 @@ enters once, and nothing happens before issue.
   recursion limit are what their comments derive; the runner rebuilds in place exactly when
   a source is newer than its build; a label the vectors cannot hold and a code no cell
   takes are refused; and each zero divisor and each power past the largest float raises
-  what `Term_JP_S` raises.
+  what `Term_JP_S` raises, and a power from an infinite base returns what it returns, its
+  report `Term_JP_S`'s.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest covers
@@ -881,12 +886,13 @@ enters once, and nothing happens before issue.
   on x86-64; it refuses what modelx refuses, message for message, every refusal of the
   in-force suite among them, a window that is not a whole number of years too, both of the
   pool's columns at a lag outside them and every float Reference not finite, and raises
-  `IndexError` past its caches and past the table's last row, and as an int Reference is
-  set to NaN or an infinity, where it truncates a bound that is not whole; the deepest cold
-  call of every chain at the longest cover runs on a stack of 1 MiB and on the main thread;
-  a Reference set late clears no cache; and `run_sec.py --cython` prints what modelx
-  prints. A test with no compiler holds every C4 comparison's `also` to the codes each cell
-  takes in modelx, row by row.
+  `IndexError` past its caches and past the table's last row; an int Reference set to NaN
+  raises `ValueError`, and one set to an infinity `OverflowError`, as it is set, naming
+  nothing, and a bound set to a value that is not whole is truncated; the deepest cold call
+  of every chain at the longest cover runs on a stack of 1 MiB and on the main thread; a
+  Reference set late clears no cache; and `run_sec.py --cython` prints what modelx prints.
+  A test with no compiler holds every C4 comparison's `also` to the codes each cell takes
+  in modelx, row by row.
 
 The default run covers a core of the splice grid; `JPLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is

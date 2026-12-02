@@ -3999,15 +3999,26 @@ CHECKS = (("check_pols_roll_fwd", "check_pols_roll_fwd_resid"),
 # Inputs the frame accepts that make a residual NaN, as (case, the References, the S point
 # whose twin is read, the checks whose residual is then NaN in some month of their own): a
 # NaN best-estimate factor, which the mortality cap keeps NaN (NAN_BOUNDS), so that every
-# count is NaN and every check of the counts and the cash flows with it; and a NaN expense
-# inflation, which reaches the expenses alone, so that the cash flow statement's residual
-# is NaN and every check of the counts holds.  No input the frame accepts reaches the
-# premium level's residual, a per-policy premium the tables give.
+# count is NaN and every check of the counts and the cash flows with it; and a NaN and an
+# infinite expense inflation, which no refusal reads and which reach the expenses alone:
+# from the valuation date's first anniversary each makes the maintenance expense NaN or
+# infinite, Python's power and C's alike from a base that is not a finite number, and so
+# the cash flow statement's residual NaN, inf - inf where the expense is infinite, and
+# every check of the counts holds.  Before it the power is 1, NaN to the power 0 among
+# them.  inflation_factor calls Python's own power only where its own is infinite from a
+# finite base (OVERFLOWS): from these it carries the NaN or the infinity on, as E did,
+# where without the finite-base half it would raise the float Python's power returns,
+# which is no exception (USLIB-SEC-PLAN.md, *Record -- M22*; JPLIB-SEC-PLAN.md §4).  No
+# input the frame accepts reaches the premium level's residual, a per-policy premium the
+# tables give.  The infinite inflation, the second value of the inflation whose NaN runs
+# by default, runs on the full grid (J6).
 NAN_INPUTS = [
     ("a NaN mortality factor", {"mort_be_factor": math.nan}, 1,
      ("check_pols_roll_fwd", "check_lapse_pool", "check_pols_payer", "check_net_cf")),
     ("a NaN expense inflation", {"inflation_rate": math.nan}, 1, ("check_net_cf",)),
+    ("an infinite expense inflation", {"inflation_rate": math.inf}, 1, ("check_net_cf",)),
 ]
+NAN_INPUTS_FULL = frozenset({"an infinite expense inflation"})
 
 
 def _check_args(p, check):
@@ -4016,23 +4027,27 @@ def _check_args(p, check):
     return [(t,) for t in range(p.proj_len())]
 
 
-@pytest.mark.parametrize("case, refs, s_point, failing", NAN_INPUTS,
-                         ids=[c[0] for c in NAN_INPUTS])
+@pytest.mark.parametrize(
+    "case, refs, s_point, failing",
+    [pytest.param(*c, id=c[0], marks=FULL_ONLY if c[0] in NAN_INPUTS_FULL else ())
+     for c in NAN_INPUTS])
 def test_no_check_passes_a_residual_that_is_not_a_number(case, refs, s_point, failing):
     """No check passes a residual that is NaN (USLIB-SEC-PLAN.md §7.1, *Precised at M3*,
     item 11; JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
 
     A check is ``abs(resid) <= tolerance`` over its months, and no comparison with NaN
     holds, so a NaN residual fails it, as ``Term_JP_S``'s does; none writes a bound first,
-    ``max(0.0, ...)``, that would lose a NaN before it.  Two inputs the frame accepts make
-    a residual NaN (:data:`NAN_INPUTS`), each set on a model read for the test before it
-    computes anything.  On the twin of S's point, each check named there finds its residual
-    NaN in some month it reads (:func:`_check_args`) and is the bool False; every other
-    check, whose residual the input does not reach, stays the bool True, the premium
-    level's, which no input the frame accepts reaches, among them, and so does every check
-    on the shipped References.  :func:`test_a_check_fails_a_residual_that_is_not_a_number`
-    holds every check with its residual NaN at the first and at the last index of its
-    range, the premium level's among them.
+    ``max(0.0, ...)``, that would lose a NaN before it.  Three inputs the frame accepts
+    make a residual NaN (:data:`NAN_INPUTS`), a NaN mortality factor and a NaN and an
+    infinite expense inflation, the last on the full grid, each set on a model read for the
+    test before it computes anything.  On the twin of S's point, each check named there
+    finds its residual NaN in some month it reads (:func:`_check_args`) and is the bool
+    False; every other check, whose residual the input does not reach, stays the bool True,
+    the premium level's, which no input the frame accepts reaches, among them, and so does
+    every check on the shipped References.
+    :func:`test_a_check_fails_a_residual_that_is_not_a_number` holds every check with its
+    residual NaN at the first and at the last index of its range, the premium level's among
+    them.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_check"))
     shipped = mx.read_model(model_path(SEC), name=_name("nan_check_shipped"))
@@ -5485,30 +5500,69 @@ OVERFLOWS = [
      "decline_rate", (119,)),
 ]
 
+# A power from a base already infinite, which no refusal reads, given as OVERFLOWS gives
+# each: expense inflation at infinity, (1 + inf)^16 at t = 192, infinite in Python's power
+# as in C's, so no overflow.  inflation_factor calls Python's own power only from a finite
+# base, the finite-base half of M22's test (USLIB-SEC-PLAN.md, *Record -- M22*;
+# JPLIB-SEC-PLAN.md §4), and returns E's value, the infinity Term_JP_S's power gives;
+# without that half it would raise the float Python's power returns, which is no exception,
+# a TypeError in both engines.  It runs on the full grid, the NaN inflation of NAN_INPUTS
+# holding the half by default (J6).
+INFINITE_BASES = [
+    ("expense inflation at infinity", {"inflation_rate": math.inf}, 1, "inflation_factor",
+     (192,)),
+]
 
-@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS,
-                         ids=[c[0] for c in OVERFLOWS])
+
+@pytest.mark.parametrize(
+    "case, refs, s_point, cell, args",
+    [*[pytest.param(*c, id=c[0]) for c in OVERFLOWS],
+     *[pytest.param(*c, id=c[0], marks=FULL_ONLY) for c in INFINITE_BASES]])
 def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_point, cell,
                                                                  args):
     """Each power an accepted input pushes past the largest float raises what
     ``Term_JP_S`` raises: Python's ``OverflowError``, on the twin of the S point, through
     the same call (:data:`OVERFLOWS`).  The compiled refusal test holds the compiled model,
-    whose C power gives an infinity there, to the same."""
+    whose C power gives an infinity there, to the same.
+
+    A power from an infinite base passes no float (:data:`INFINITE_BASES`): there the call
+    and the report each return, ``Term_JP_S``'s values on the twin, the infinity its power
+    gives and a report whose every column is S's to T1's 1e-9 over the months of cover,
+    which are the frame's, each infinity and NaN in S's place, the expenses infinite from
+    the first anniversary.  On the full grid; the NaN inflation of :data:`NAN_INPUTS` holds
+    the finite-base half by default.
+    """
     s = mx.read_model(model_path(TWIN), name=_name("overflow_s"))
     sec = mx.read_model(model_path(SEC), name=_name("overflow"))
     try:
         for model in (s, sec):
             for ref, value in refs.items():
                 setattr(model.Projection, ref, value)
-        outcomes = []
+        outcomes, values = [], []
         for proj in (_point(s, s_point), _row(sec, "twin", s_point, 0)):
-            try:
-                proj.cells[cell](*args)
-                outcomes.append("returned")
-            except Exception as err:            # the outcome compared
-                outcomes.append(_raised(err))
-        assert outcomes[0].startswith("OverflowError") and outcomes[1] == outcomes[0], (
-            outcomes)
+            for call in (lambda: proj.cells[cell](*args), proj.result_cf):
+                try:
+                    values.append(call())
+                    outcomes.append("returned")
+                except Exception as err:            # the outcome compared
+                    values.append(None)
+                    outcomes.append(_raised(err))
+        if case not in {c[0] for c in INFINITE_BASES}:
+            assert outcomes[0].startswith("OverflowError") and outcomes[2] == outcomes[0], (
+                outcomes)
+            return
+        assert outcomes == ["returned"] * 4, outcomes
+        s_value, s_report, sec_value, sec_report = values
+        assert repr(sec_value) == repr(s_value) == "inf", (s_value, sec_value)
+        assert list(sec_report.columns) == list(s_report.columns), sec_report.columns
+        assert sec_report.index.equals(s_report.index), sec_report.index
+        assert len(sec_report) == _row(sec, "twin", s_point, 0).proj_len()
+        apart = [column for column in s_report.columns
+                 if not np.isclose(sec_report[column].to_numpy(dtype=float),
+                                   s_report[column].to_numpy(dtype=float),
+                                   rtol=1e-9, atol=0.0, equal_nan=True).all()]
+        assert not apart, apart
+        assert np.isinf(sec_report["expenses"].to_numpy(dtype=float)[12:]).all()
     finally:
         sec.close()
         s.close()
