@@ -301,9 +301,11 @@ so the chain of calls from month `t` back to `t_entry()` is one cell a month, wh
 construction's age recursions, `epv_death(y)` and `WholeLife_JP_S`'s `annuity_due(y, n)`,
 are loops in one cell, the same products in the same order, the annuity keyed by the age
 alone. On a model just read, at the longest cover the contract writes, 1,177 months from
-issue at 15 to the female terminal age, a cold `net_cf` in the last month runs 9 cells
-deeper than one a month back to `t_entry()`, the cumulative exits 12, and an APL cohort's
-chain 3; `WholeLife_JP_S`'s cold `net_cf` runs 2,359 deep.
+issue at 15 to the female terminal age, a cold `net_cf` in the last month runs 8 or 9
+cells deeper than one a month back to `t_entry()`, the cumulative exits 13 or 14, and an
+APL cohort's chain 3 to 5, the longest, of a cohort entering at issue and in force to the
+month before the terminal one, 1,175 cells; `WholeLife_JP_S`'s cold `net_cf` runs 2,359
+deep.
 
 The roll-forward closes as
 
@@ -632,7 +634,8 @@ future point's `policy_year(t)` and `age(t)` before issue, and `boundscheck=Fals
 
 **Memory, and the release.** A compiled `Projection` ItemSpace is a C struct of
 5,730,912 bytes, the type's basic size, which holds every cell's cache, the
-cohorts' three caches of 1,298 by 99 most of it, and deleting it,
+cohorts' three caches of 1,298 by 99 most of it, 3.1 MB of doubles and 1.54 MB of their
+flags, C ints, and deleting it,
 `del model.Projection[idx]`, frees nothing by itself: an ItemSpace sits in reference
 cycles, and only Python's cyclic collector frees it. That is why `run_sec.py --block`
 collects after each release, in its frame pass and in its projections (*Run it*, above),
@@ -642,23 +645,26 @@ base alive after each collection.
 **Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
 which the interpreter's recursion limit does not count, so the compiled model needs no limit
 raised: the deepest call the contract allows runs under a limit of 126. What it needs is
-stack. A cold `net_cf` at the contract's longest cover, a female 終身払 point issued at 15 and
-covered to the first month of her terminal year, now or 120 months on, with the APL on, runs
-the chains back to `t_entry()`, 1,185 cells deep in modelx, one cell a month and 9 more,
-which a test holds, and the latest-entering APL cohort in force in the last month runs its
-own back to its entry month. Compiled with gcc, the deepest needs between 240 and 248 KiB:
-`net_cf`, the count before new business and that cohort each ran on a thread of 248 KiB and
-not of 240, the paying cohort and the cumulative exits on one of 240 and not 232, and every
-head in one child on 248 and not 240; paying to 80, 歳満了, every head needs 240 KiB or less,
-the cohort's 160, its chain starting later. That leaves the stack below more than four times
+stack. At the contract's longest cover, a female point issued at 15 and covered to the first
+month of her terminal year, now or 120 months on, with the APL on, a cold `net_cf` runs the
+chains back to `t_entry()`, 1,184 cells deep in modelx on a 終身払 point, one cell a month
+and 8 more, which a test holds, and an APL cohort runs its own back to its entry month: the
+longest on a 終身払 point whose first cohort, entering at issue, is in force to the month
+before the terminal one, 1,175 cells, a premium of ¥1,000 on the ordinary form, every value
+accepted. Compiled with gcc, that cohort's head needs 280 KiB, on a thread of 280 and not of
+272, `net_cf` there 272 and the count before new business 264; every other head, there, on
+the 終身払 points and paying to 80, 歳満了, 240 KiB or less, the latter's cohorts 144 and 160,
+their chains starting later; and every head in one child 272. That leaves 1 MiB 3.66 times
 what the deepest chain needs, where JPLIB-SEC-PLAN.md K15 asks for twice, so no chain is
-blocked by policy year. A test runs every chain head at the longest cover of both premium
-shapes in a thread of 1 MiB, the stack Windows gives a program's main thread unless the
-program is linked for more, and again on the main thread, which is where
-`run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the `cython_jp` CI
-job, which runs the test on Windows too, is the check on them. The export recurses in Python
-instead: the same calls need a recursion limit of 2,384 there, and the reports and checks,
-which run in ascending `t`, need 128, so `sample_sec.py` sets 10,000.
+blocked by policy year; at uklib's CI factors of 1.6 to 3.2 it would need 450 to 900 KiB
+there, which a dispatched `cython_jp` run is to show. A test runs every chain head at the
+longest cover of both premium shapes, and on that point, in a thread of 1 MiB, the stack
+Windows gives a program's main thread unless the program is linked for more, and again on
+the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger than
+gcc's, and the `cython_jp` CI job, which runs the test on Windows too, is the check on them.
+The export recurses in Python instead: the same calls need a recursion limit of 2,384 there,
+paying to 80, and the reports and checks, which run in ascending `t`, need 128, so
+`sample_sec.py` sets 10,000.
 
 ### What it refuses
 
@@ -781,8 +787,9 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
   before the books open or beyond `t + 1`, the policy clock is a closed form, each chain,
-  called cold, runs one cell a month at the longest cover of each premium shape, and no cell
-  a chain recurses through formats a refusal.
+  called cold, runs one cell a month at the longest cover of each premium shape and on the
+  row whose first APL cohort lives to the end, and no cell a chain recurses through formats
+  a refusal.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count and every
   cohort's scaled by 2.5 scaling every flow and moving no per-policy value, and the checks
   closing on ten billion policies.
@@ -803,7 +810,10 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   `WholeLife_JP_S`'s total by its bits on every twin without the APL, in every month, where
   none, one and two kinds are paid, and the APL cohorts' sums and the claims built of them
   are `WholeLife_JP_S`'s sums by their bits on the twins of the two APL points, the bit
-  test skipped on Python 3.11, whose `sum` adds left to right; every value each text column
+  test skipped on Python 3.11, whose `sum` adds left to right, and each of the six sums
+  parts from a plain sum somewhere, on two companions that show what no committed row can:
+  eight cohorts exhausting in one month with a settlement, and counts of 1, 2⁻⁵³, 2⁻¹⁰⁶
+  and 2⁻¹⁰⁶ on which the cohorts' order shows; every value each text column
   can hold decodes as `WholeLife_JP_S` reads it, each fraction of an issue age or a year
   above .5, so that a decode that rounded would part; each padded array holds NaN where no
   file does and nothing else, and its one reader refuses a key outside it at both ends, the
@@ -814,14 +824,16 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   their comments derive; the runner rebuilds in place exactly when a source is newer than
   its build; a label the vectors cannot hold and a code no cell takes are refused; a
   terminal age past `omega_age_max` is refused; and the zero divisor and the power past the
-  largest float raise what `WholeLife_JP_S` raises.
+  largest float raise what `WholeLife_JP_S` raises, the power from an infinite base
+  returning its infinity, as `WholeLife_JP_S`'s does.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest
   cover, where the cap on mortality binds, on the history tests' rows under their own
   References, on keys written as floats and on assumption tables longer than the contract,
   bit for bit on x86-64; each 2-D cache is unpickled through a temporary of its own shape;
-  every check fails a residual that is not a number as in modelx; it refuses what modelx
+  every check fails a residual that is not a number as in modelx, a NaN and an infinite
+  expense inflation among the inputs that make one; it refuses what modelx
   refuses, message for message, every refusal of the in-force suite among them, and raises
   `IndexError` past its caches and past the table's last row; the deepest cold call of
   every chain at the longest cover runs on a stack of 1 MiB and on the main thread; a

@@ -34,12 +34,14 @@ compiles to ``str``; none needs a trace on anything but text.
 import sys
 
 # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
-# contract allows, a cold net_cf in the last month of the longest cover, a female 終身払
-# point issued at 15 and covered to the first month of her terminal year, now or 120 months
-# on, with the APL on, needs a limit of 2,384 in the export, and the calls below, which run
-# in ascending t, need 128 from a script's top level (measured at M4).  So the build itself
-# needs 128, and the rest is margin for an edit that calls a cell cold.  The limit is four
-# times the first, rounded up to the thousand, 10,000, which a test holds to this comment.
+# contract allows, a cold net_cf in the last month of the longest cover, a female point
+# issued at 15 and covered to the first month of her terminal year, paying to 80, now or 120
+# months on, with the APL on, needs a limit of 2,384 in the export, 2,382 paying for life
+# and the first APL cohort's head 2,374 where it lives to the end, and the calls below,
+# which run in ascending t, need 128 from a script's top level (measured at M4 and at its
+# rework).  So the build itself needs 128, and the rest is margin for an edit that calls a
+# cell cold.  The limit is four times the first, rounded up to the thousand, 10,000, which a
+# test holds to this comment.
 sys.setrecursionlimit(10_000)
 
 from WholeLife_JP_SEC_nomx import mx_model  # noqa: E402

@@ -1324,7 +1324,7 @@ HELD_BEFORE_THE_GUARD = {
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
     "income_guarantee": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 3,
                          "test_the_sums_are_s_sums_bit_for_bit": 2},
-    "whole_life": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 2},
+    "whole_life": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 4},
     "medical": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 6,
                 "test_the_stay_tables_and_sums_are_s_bit_for_bit": 4},
 }

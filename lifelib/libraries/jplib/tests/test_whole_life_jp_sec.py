@@ -341,6 +341,10 @@ CORE_ROWS = (("derived", 5, 30), ("derived", 7, 624), ("derived", 9, 59),
              ("future", 6, -13))
 GRIDS = [pytest.param("core", id="core"), pytest.param("full", id="full", marks=FULL_ONLY)]
 
+# The full grid alone, for the modelx tests that run _longest_rows cold, each row ten
+# seconds and more, which the compiled stack test runs in its shard by default (J6).
+FULL_GRID = [pytest.param("full", id="full", marks=FULL_ONLY)]
+
 # What the splice sets in both models, S and SEC alike, before either evaluates anything.
 # Expense inflation is the one input WholeLife reads on the valuation clock (D7): S
 # inflates from issue and SEC from the valuation date, so at the shipped 1% the expenses of
@@ -1618,14 +1622,16 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # How deep a cold call may run beyond its chain, one cell a month from its month back to
 # its base (D5): the cells above the chain and those below it, the first month's rates,
 # the anniversary searches, the value's age loops and Data's first reads of its tables.
-# Measured at M3 on a model just read, at the longest cover of each premium shape, 1,176
+# Measured at M4's rework on a model just read, on the rows of _longest_rows, 1,176
 # months from issue at 15 to the terminal month, issued now and 120 months on, the APL on:
-# a cold net_cf in the last month and the paying cohort run 9 cells beyond their chain,
-# the count before new business 10 and the cumulative exits 12, on either shape; an APL
-# cohort's own chain, from its last month in force back to its entry month, 3, over 1,091
-# months on the 終身払 shape and 695 on the 歳満了 one.  WholeLife_JP_S's cold net_cf runs
-# 2,359 deep at the longest cover, its paying cohort two cells a month.  Any chain of two
-# cells a month runs a frame's length beyond.
+# a cold net_cf in the last month runs 8 cells beyond its chain on the 終身払 shape and 9
+# on the 歳満了 one, the paying cohort 10, the count before new business 11 and the
+# cumulative exits 13; an APL cohort's own chain, from its last month in force back to its
+# entry month, 3, over 527 months on the 終身払 shape and 695 on the 歳満了 one.  On the
+# row whose first cohort lives to the end, the paying cohort, the count and the exits run
+# a cell more, and the cohort's chain, over 1,175 months, 5.  WholeLife_JP_S's cold net_cf
+# runs 2,359 deep at the longest cover, its paying cohort two cells a month.  Any chain of
+# two cells a month runs a frame's length beyond.
 CHAIN_OVERHEAD = 16
 
 # The contract's longest cover (product-spec.md, held by proj_len() and Data): issued at
@@ -1636,10 +1642,22 @@ YOUNGEST = 15
 # Each chain of the model and the cell that heads it, called cold in the last month of the
 # frame, each on a read of its own: (cell, the timing it takes, or None).  The paying
 # cohort, the count's two strands summed before decrements, the cumulative exits, and
-# net_cf over them; and an APL cohort's own chain, the latest-entering cohort still in
-# force in the last month, which pols_apl_in heads from its entry month (_cohort_head).
+# net_cf over them; and an APL cohort's own chain, the cohort's whose chain runs longest,
+# which pols_apl_in heads from its last month in force back to its entry month
+# (_cohort_head).
 CHAIN_HEADS = (("net_cf", None), ("pols_if_pay", None), ("pols_if_at", "BEF_NB"),
                ("pols_exit_cum", None))
+
+# What makes the first APL cohort live to the end of the longest cover, beside the two
+# premium shapes there (_longest_rows): the 終身払 row issued 120 months on, on the ordinary
+# form, its low_cv_rate 1, as Data holds the ordinary form, with no acquisition deduction,
+# a premium of ¥1,000 and a default rate of 0.5 (M4's review, finding 1).  Its advances
+# stay far inside the value at the shipped i_loan, the clawback reading the value itself on
+# the ordinary form, so that the cohort entering at issue, s = 0, is in force to the month
+# before the terminal one: its chain, 1,175 cells from there back to issue, is the longest
+# a cohort's runs, every value accepted.
+FIRST_COHORT_TO_THE_END = {"low_cv": False, "low_cv_rate": 1.0, "acq_dedn_rate": 0.0,
+                           "premium_annual": 1000, "default_rate": 0.5}
 
 
 def _cold_depth(proj, cell, args):
@@ -1658,54 +1676,67 @@ def _cold_depth(proj, cell, args):
 
 
 def _longest_rows():
-    """The two premium shapes at their longest cover, the APL on, and each row's frame and
-    ``t_entry()``.
+    """The two premium shapes at their longest cover, the APL on, a row whose first cohort
+    lives to the end beside them, and each row's frame and ``t_entry()``.
 
     S point 5's twin, the APL on the suppressed form, issued female at 15 at the [std]
-    premium of variant 11, ¥39,527, paying for life, 終身払, and to 80, 歳満了, a premium
-    term of 65 years, each issued now and 120 months on, the shipped
+    premium of variant 11, ¥39,527, paying for life, 終身払, ``prem_term`` 0, and to 80,
+    歳満了, a premium term of 65 years, each issued now and 120 months on, the shipped
     ``future_horizon_mth``: frames of 1,177 and 1,297 months, whose chains stop at
-    ``t_entry()``.  Returns ``(rows, cohorts, frames)``, each frame ``(label, months,
-    t_entry(), the grid it runs on)``: 終身払 issued 120 months on by default, its chains the
-    longest, and the other three with the full grid.
+    ``t_entry()``.  On these the cohort whose chain runs longest enters late, at 54 on
+    the 終身払 rows and 40 on the 歳満了 ones, an earlier one's advances outgrowing its
+    value; so beside them the 終身払 row issued 120 months on is changed by
+    :data:`FIRST_COHORT_TO_THE_END`, whose first cohort lives to the end.  Returns
+    ``(rows, cohorts, frames)``, each frame ``(label, months, t_entry(), whether its first
+    cohort lives to the end)``.  The modelx tests that run these rows cold, the cold-depth
+    test and the chains' text test, run them with the full grid alone (:data:`FULL_GRID`),
+    and the compiled stack test runs every one in its shard (J6).
     """
     committed = _committed()
     apl = _label(committed, "twin", 5, 0)
     top = committed.index.max()
-    labels = [apl, top + 1, top + 2, top + 3]
-    rows = committed.loc[[apl] * 4].assign(
-        sex="F", issue_age=YOUNGEST, premium_annual=39527).set_axis(labels).rename_axis(
-        "point_id")
+    labels = [apl, top + 1, top + 2, top + 3, top + 4]
+    rows = committed.loc[[apl] * 5].assign(
+        sex="F", issue_age=YOUNGEST, premium_annual=39527, prem_term=0).set_axis(
+        labels).rename_axis("point_id")
     rows = _set("prem_term", [top + 2, top + 3], 65)(rows)
-    rows = _set("duration_mth", [top + 1, top + 3], -120)(rows)
+    rows = _set("duration_mth", [top + 1, top + 3, top + 4], -120)(rows)
+    for column, value in FIRST_COHORT_TO_THE_END.items():
+        rows.loc[top + 4, column] = value
     empty = _committed_cohorts().iloc[0:0]
-    frames = ((apl, 1177, 0, "full"), (top + 1, 1297, 120, "core"),
-              (top + 2, 1177, 0, "full"), (top + 3, 1297, 120, "full"))
+    frames = ((apl, 1177, 0, False), (top + 1, 1297, 120, False), (top + 2, 1177, 0, False),
+              (top + 3, 1297, 120, False), (top + 4, 1297, 120, True))
     return rows, empty, frames
 
 
 def _cohort_head(folder, label, last):
     """The APL cohort of row ``label`` whose chain runs longest, from its entry month to
     its last month in force at or before ``last``: ``(s, entry, its last month)``, from a
-    read of its own."""
+    read of its own.
+
+    Each cohort's months come from its entry and its exhaustion, which read no count, and
+    the cohorts are tried longest first, the first in force in its last month taken, so
+    that a row with a cohort entering at every anniversary computes one cohort's counts,
+    not every one's."""
     probe = mx.read_model(folder, name=_name("probe"))
     try:
         p = _point(probe, label)
-        lives = []
+        spans = []
         for s in range(p.apl_entry_count(last)):
             entry = 12 * s - p.duration_mth_init()
             end = min(p.apl_fail_month(s) - p.duration_mth_init() - 1, last)
+            spans.append((end - entry, s, entry, end))
+        for _, s, entry, end in sorted(spans, reverse=True):
             if p.pols_apl_in(end, s) > 0.0:
-                lives.append((end - entry, s, entry, end))
-        _, s, entry, end = max(lives)
-        return s, entry, end
+                return s, entry, end
+        raise AssertionError(f"point {label}: no APL cohort is in force")
     finally:
         probe.close()
 
 
 # modelx warns as its stack trace starts and stops, which is all the test does with it.
 @pytest.mark.filterwarnings("ignore:call stack trace:UserWarning")
-@pytest.mark.parametrize("grid", GRIDS)
+@pytest.mark.parametrize("grid", FULL_GRID)
 def test_every_chain_runs_one_cell_a_month_from_a_cold_start(tmp_path, grid):
     """Called cold, each chain runs one cell a month back to its base, no more (D5).
 
@@ -1716,21 +1747,24 @@ def test_every_chain_runs_one_cell_a_month_from_a_cold_start(tmp_path, grid):
     more under the first month that reads a value.  On a model just read, nothing is
     cached, so modelx's stack trace counts how deep a call runs, against one cell a month
     back to ``t_entry()`` and :data:`CHAIN_OVERHEAD` more: each of :data:`CHAIN_HEADS` in
-    the last month of the frame, and the latest-entering APL cohort still in force there
-    back to its entry month (:func:`_cohort_head`), each on a read of its own, at the
-    longest cover of each premium shape, 1,177 months from issue at 15, issued now and 120
-    months on, the APL on (:func:`_longest_rows`), each row's frame asserted first, as
-    uslib's §7.5 *Record — M5* and uklib's M1 ask: the 終身払 row issued 120 months on by
-    default, and the other three with the full grid.
+    the last month of the frame, and the APL cohort whose chain runs longest from its last
+    month in force back to its entry month (:func:`_cohort_head`), each on a read of its
+    own, at the longest cover of each premium shape, 1,177 months from issue at 15, issued
+    now and 120 months on, the APL on, and on the row whose first cohort lives to the end
+    (:func:`_longest_rows`), each row's frame asserted first, as uslib's §7.5 *Record —
+    M5* and uklib's M1 ask, and on that row the cohort the first, entering at issue and in
+    force to the month before the terminal one.  Every row with the full grid
+    (:data:`FULL_GRID`): each costs ten seconds and more, and the compiled stack test runs
+    them in its shard by default.
     """
     rows, cohorts, frames = _longest_rows()
     folder = _sec_inputs(tmp_path, rows, cohorts)
     found = []
-    for label, months, entry, on in frames:
-        if on != grid:
-            continue
+    for label, months, entry, lives in frames:
         heads = [(cell, timing, entry, months - 1) for cell, timing in CHAIN_HEADS]
         s, opens, end = _cohort_head(folder, label, months - 1)
+        if lives:
+            assert (s, opens, end) == (0, entry, months - 2), (label, s, opens, end)
         heads.append(("pols_apl_in", s, opens, end))
         for cell, arg, base, last in heads:
             fresh = mx.read_model(folder, name=_name("cold"))
@@ -1858,7 +1892,7 @@ CHAIN_CELLS = frozenset({"pols_if_pay", "pols_apl_in", "pols_exit_cum", "loan_ap
 
 # modelx warns as its stack trace starts and stops, which is all the test does with it.
 @pytest.mark.filterwarnings("ignore:call stack trace:UserWarning")
-@pytest.mark.parametrize("grid", GRIDS)
+@pytest.mark.parametrize("grid", FULL_GRID)
 def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
     """No cell a cold call's deepest path holds more than once formats a refusal
     (JPLIB-SEC-PLAN.md §0, after UKLIB-SEC-PLAN.md's M10).
@@ -1873,22 +1907,23 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
     which names an age outside the table, each held once at a chain's foot.  On a model
     just read, at the longest cover of each premium shape, issued now
     (:func:`_longest_rows`), each of :data:`CHAIN_HEADS` is called cold in the last month,
-    the latest-entering APL cohort in force there too, and an APL cohort's balance at the
-    last anniversary, and on the loan point's twin the 契約者貸付 at its last anniversary,
-    under modelx's stack trace, and the cells on the stack at its deepest point are
-    counted.  A cell held there twice or more is one a chain recurses through;
+    the APL cohort whose chain runs longest from its last month in force
+    (:func:`_cohort_head`), the paying cohort of its entry month read first, as the
+    cold-depth test reads it, and that cohort's balance at the last anniversary, and on the
+    loan point's twin the 契約者貸付 at its last anniversary, under modelx's stack trace,
+    and the cells on the stack at its deepest point are counted.  A cell held there twice
+    or more is one a chain recurses through;
     none of them may raise other than one exception on one string constant, nor format text
     anywhere in its formula (:func:`_text_faults`).  :data:`CHAIN_CELLS` must be among the
-    cells checked, or the test would check less than it says.  The default run takes the
-    終身払 shape, and the full grid the 歳満了 one.
+    cells checked, or the test would check less than it says.  Both shapes run with the
+    full grid (:data:`FULL_GRID`).
     """
     rows, cohorts, frames = _longest_rows()
     folder = _sec_inputs(tmp_path, rows, cohorts)
     found, checked = [], set()
-    shape = 0 if grid == "core" else 2         # the frames' order: 終身払 first, 歳満了 third
-    for label, months, entry, _ in frames[shape:shape + 1]:
+    for label, months, entry, _ in (frames[0], frames[2]):    # 終身払 and 歳満了 issued now
         last = months - 1
-        s, _, end = _cohort_head(folder, label, last)
+        s, opens, end = _cohort_head(folder, label, last)
         heads = [(cell, (last,) if timing is None else (last, timing))
                  for cell, timing in CHAIN_HEADS]
         heads += [("pols_apl_in", (end, s)), ("loan_apl_pp", ((last - 1) // 12, s))]
@@ -1897,6 +1932,11 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
             try:
                 p = _point(fresh, label)
                 args = tuple(_code(p, a) if isinstance(a, str) else a for a in args)
+                if cell == "pols_apl_in":
+                    # The cohort opens on the paying cohort of its entry month, whose
+                    # chain, read first, is the paying cohort's head's to hold: so the
+                    # deepest path is the cohort's own, as the cold-depth test reads it.
+                    p.pols_if_pay(opens)
                 stack = _deepest_stack(p, cell, args)
                 held = {name for name in stack if stack.count(name) > 1}
                 checked |= held
@@ -2482,10 +2522,13 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     The committed table's one future point is issued 13 months on.  It reads at the shipped
     120 months and at 13, the shortest horizon that admits it, and is refused at 12, by
     name.  At 0 the model takes no future new business, D4's fallback for a product that
-    cannot support it, and the message says so.  A negative horizon is itself refused.
-    Each refusal is held by its whole message, the horizon written as an int and as a
-    float, which a compiled model holds as an int and the message prints as one.  Setting
-    the Reference clears the table, so each value is read afresh.
+    cannot support it, and the message says so.  A negative horizon is itself refused, and
+    so is one that is not finite, which every point reads: at NaN no comparison would refuse
+    a point, and an infinity no message could print as the int a compiled model holds,
+    which cannot hold one at all.  Each refusal is held by its whole message, the horizon
+    written as an int and as a float, which a compiled model holds as an int and the
+    message prints as one.  Setting the Reference clears the table, so each value is read
+    afresh.
     """
     future = _label(_committed(), "future", 6, -13)
     later = (f"{TABLE}: duration_mth must be -12 or more, a policy issued at most 12 months "
@@ -5106,6 +5149,7 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, grid):
 # them (_claims_terms).
 COHORT_SUMS = {"pols_apl_carried": "pols_apl_in", "pols_apl": "pols_if_apl",
                "pols_apl_exit": "pols_apl_exit_at"}
+CLAIMS_SUMS = ("deaths", "surrenders", "settlements")
 
 
 def _cohort_terms(p, cell, t):
@@ -5147,12 +5191,16 @@ def _claims_terms(p, t):
     return {"DEATH": (pay, deaths), "LAPSE": (paid, lapses, settled, excess)}
 
 
-def _claims_of(parts, add):
-    """``claims(t, kind)`` of :func:`_claims_terms`'s parts, each list summed by ``add``."""
+def _claims_of(parts, add, plain=None):
+    """``claims(t, kind)`` of :func:`_claims_terms`'s parts, each list summed by ``add``
+    but the one of :data:`CLAIMS_SUMS` named ``plain``, added left to right."""
+    def total(name, terms):
+        return float(_plain(terms)) if name == plain else add(terms)
     pay, deaths = parts["DEATH"]
     paid, lapses, settled, excess = parts["LAPSE"]
-    return {"DEATH": pay + add(deaths),
-            "LAPSE": paid + add(lapses) + add(settled) + excess}
+    return {"DEATH": pay + total("deaths", deaths),
+            "LAPSE": (paid + total("surrenders", lapses) + total("settlements", settled)
+                      + excess)}
 
 
 # The rows the sums' bit test reads: the committed points that hold APL cohorts, the twins
@@ -5164,9 +5212,54 @@ APL_ROWS = (("twin", 5, 0), ("twin", 6, 0), ("derived", 5, 30), ("derived", 5, 1
             ("derived", 6, 168), ("future", 6, -13))
 APL_TWINS = {"core": (5,), "full": (6,)}
 
+# A companion beside them on which the exits and the settlements part from a plain sum,
+# which no committed row's do, no month of theirs holding three cohorts that exhaust (M4's
+# review, finding 2), as (the row, its cohorts' counts by entry anniversary, their
+# balance): the suppressed APL point at 167, its eight cohorts carried with a balance, s =
+# 5 to 12, counting these, each with a year-opening balance of ¥1,658,251.63 at
+# anniversary 13 and so ¥1,833,211.63 entering month 0, with the year's advance, ¥174,960,
+# within the value its test there was made against.  At the anniversary that opens month
+# 1 every one fails its test and exhausts, owing less than its value: in month 1 the exits
+# and the settlements each part from a plain sum by an ulp, and claims(1, LAPSE) with the
+# settlements, every check True.  Both runs read it, which takes a second and a half.
+EXHAUSTING = (("derived", 5, 167),
+              dict(zip(range(5, 13), (0.006557, 0.00214, 0.001016, 0.008843, 0.002885,
+                                      0.002939, 0.009842, 0.008852))),
+              1658251.63)
+
+# A companion on which the cohorts' order shows, which the shipped rows cannot show (M4's
+# review, finding 3), as (the row, the sum, the month, its cohorts' counts by entry
+# anniversary, the rest 0): on the ordinary APL point at 168, counts of 1, 2**-53, 2**-106
+# and 2**-106 at s = 1 to 4, which Data and proj_len() accept, so that the cohorts carried
+# into month 0 sum, compensated, to 1 in S's order and to 1 + 2**-52 in reverse, as
+# Python's sum() gives them.  Compensated sums of terms of 0 or more part with their order
+# only where the terms are this far apart, about 2**-53 and 2**-106 of each other.
+COHORT_ORDER = (("derived", 6, 168), "pols_apl_carried", 0,
+                {1: 1.0, 2: 2.0 ** -53, 3: 2.0 ** -106, 4: 2.0 ** -106})
+
+
+def _sums_companions(tmp_path):
+    """The SEC folder of a copy whose companion holds :data:`EXHAUSTING`'s cohorts and
+    :data:`COHORT_ORDER`'s, every other row as committed: each cohort's count, and the
+    first's two balances, the year-opening one and that plus the advance due at
+    anniversary 13, the premium, to a cent."""
+    committed, cohorts = _committed(), _committed_cohorts().copy()
+    (row, counts, balance), (order_row, *_, order) = EXHAUSTING, COHORT_ORDER
+    point = cohorts["point_id"] == _label(committed, *row)
+    advance = float(committed.at[_label(committed, *row), "premium_annual"])
+    for s, count in counts.items():
+        at = point & (cohorts["s"] == s)
+        cohorts.loc[at, "pols_apl_init"] = count
+        cohorts.loc[at, "loan_apl_pp_prev_anniv_init"] = balance
+        cohorts.loc[at, "loan_apl_pp_init"] = round(balance + advance, 2)
+    point = cohorts["point_id"] == _label(committed, *order_row)
+    cohorts.loc[point, "pols_apl_init"] = [order.get(s, 0.0)
+                                           for s in cohorts.loc[point, "s"]]
+    return _sec_inputs(tmp_path, committed, cohorts)
+
 
 @pytest.mark.parametrize("grid", GRIDS)
-def test_the_sums_are_s_sums_bit_for_bit(grid):
+def test_the_sums_are_s_sums_bit_for_bit(grid, tmp_path):
     """The APL cohorts' sums are ``WholeLife_JP_S``'s ``sum`` to the last bit.
 
     S sums its cohorts with Python's ``sum``, which compensates from Python 3.12,
@@ -5180,27 +5273,36 @@ def test_the_sums_are_s_sums_bit_for_bit(grid):
     JPLIB-SEC-PLAN.md §6.3's analysis.
 
     First, what rests on no ``sum``: on the committed rows that hold cohorts
-    (:data:`APL_ROWS`), in every month of the frame and the month after it, each of the
-    three cells of :data:`COHORT_SUMS` is :func:`_neumaier` of its own cohort cell's terms
-    in its order (:func:`_cohort_terms`), and each of ``claims(t, DEATH)`` and
-    ``claims(t, LAPSE)`` is its parts with each cohort sum :func:`_neumaier`'s
-    (:func:`_claims_terms`), all by ``float.hex``, that sum written out in Python, which no
-    interpreter's ``sum`` decides; and a plain sum of the same terms must part from it in
-    some month, so that the comparison can fail.  Then, where ``sum()`` adds left to right,
-    on Python 3.11 (:data:`SUM_COMPENSATES`), S's sums are plain and these are not, and the
-    bits skip, naming Python 3.11 (:data:`SUM_311`).  Elsewhere, on the twins of S's APL
-    points, every month's sum of each cell and each kind of claim must be S's own, by
-    ``float.hex``.  The default run takes the rows of :data:`APL_ROWS` among
-    :data:`CORE_ROWS` and the twin of S point 5, and the full grid the other rows and the
-    twin of S point 6 (:data:`APL_TWINS`).
+    (:data:`APL_ROWS`), and on the companion of :data:`EXHAUSTING`
+    (:func:`_sums_companions`), in every month of the frame and the month after it, each
+    of the three cells of :data:`COHORT_SUMS` is :func:`_neumaier` of its own cohort
+    cell's terms in its order (:func:`_cohort_terms`), and each of ``claims(t, DEATH)``
+    and ``claims(t, LAPSE)`` is its parts with each cohort sum :func:`_neumaier`'s
+    (:func:`_claims_terms`), all by ``float.hex``, that sum written out in Python, which
+    no interpreter's ``sum`` decides.
+    Each of the six sums, the three cells and the claims' three (:data:`CLAIMS_SUMS`), must
+    part in some month from the same terms added left to right, the claims with that sum
+    alone so added, so that each comparison can fail: the exits and the settlements part
+    on the companion alone.  And on the companion of :data:`COHORT_ORDER`, where a
+    compensated sum of the cohorts in reverse parts from one in S's order, the cell must be
+    :func:`_neumaier` of them in S's order, which a loop over them in another order fails.
+    Then, where ``sum()`` adds left to right, on Python 3.11 (:data:`SUM_COMPENSATES`),
+    S's sums are plain and these are not, and the bits skip, naming Python 3.11
+    (:data:`SUM_311`).  Elsewhere, on the twins of S's APL points, every month's sum of
+    each cell and each kind of claim must be S's own, by ``float.hex``.  The default run
+    takes the rows of :data:`APL_ROWS` among :data:`CORE_ROWS` and the twin of S point 5,
+    and the full grid the other rows and the twin of S point 6 (:data:`APL_TWINS`); each
+    takes both companions.
     """
     model = mx.read_model(model_path(SEC), name=_name("sums"))
-    found, plain_apart, months = [], 0, 0
+    companions = mx.read_model(_sums_companions(tmp_path), name=_name("sums_companions"))
+    found, months = [], 0
+    plain_apart = dict.fromkeys([*COHORT_SUMS, *CLAIMS_SUMS], 0)
     try:
-        for row in APL_ROWS:
-            if (row in CORE_ROWS) != (grid == "core"):
-                continue
-            p = _row(model, *row)
+        rows = [(row, _row(model, *row)) for row in APL_ROWS
+                if (row in CORE_ROWS) == (grid == "core")]
+        rows.append(("the companion exhausting", _row(companions, *EXHAUSTING[0])))
+        for row, p in rows:
             for t in range(p.proj_len() + 1):
                 for cell in COHORT_SUMS:
                     terms = _cohort_terms(p, cell, t)
@@ -5208,19 +5310,25 @@ def test_the_sums_are_s_sums_bit_for_bit(grid):
                     if p.cells[cell](t).hex() != want.hex():
                         found.append(f"{row}, {cell}({t}): {p.cells[cell](t)!r}, the terms "
                                      f"compensated {want!r}")
-                    plain_apart += float(_plain(terms)) != want
+                    plain_apart[cell] += float(_plain(terms)) != want
                 parts = _claims_terms(p, t)
-                for kind, want in _claims_of(parts, _neumaier).items():
+                wants = _claims_of(parts, _neumaier)
+                for kind, want in wants.items():
                     got = p.claims(t, _code(p, kind))
                     if got.hex() != want.hex():
                         found.append(f"{row}, claims({t}, {kind}): {got!r}, the parts "
                                      f"compensated {want!r}")
-                plain = _claims_of(parts, lambda terms: float(_plain(terms)))
-                plain_apart += any(plain[k] != v for k, v in
-                                   _claims_of(parts, _neumaier).items())
+                for name in CLAIMS_SUMS:
+                    plain_apart[name] += _claims_of(parts, _neumaier, plain=name) != wants
                 months += 1
         assert months > 1800 and not found, (months, found[:10])
-        assert plain_apart, "no month's plain sum parts from sum's"
+        assert all(plain_apart.values()), f"no month's plain sum parts: {plain_apart}"
+        row, cell, t, _ = COHORT_ORDER
+        p = _row(companions, *row)
+        terms = _cohort_terms(p, cell, t)
+        want = _neumaier(terms).hex()
+        assert _neumaier(terms[::-1]).hex() != want, terms
+        assert p.cells[cell](t).hex() == want, (p.cells[cell](t), want)
         _hold_the_sums_bits()
         s = mx.read_model(model_path(TWIN), name=_name("sums_s"))
         bits, compared = [], 0
@@ -5241,6 +5349,7 @@ def test_the_sums_are_s_sums_bit_for_bit(grid):
             s.close()
         assert compared and not bits, bits[:10]
     finally:
+        companions.close()
         model.close()
 
 
@@ -5670,14 +5779,14 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
 
     The export does not raise the recursion limit as modelx does (F7), so the sample sets
     it, and its comment records the measured need: a cold ``net_cf`` in the last month of
-    the longest cover, a female 終身払 point issued at 15 and covered to the first month of
-    her terminal year, needs the limit the comment states in the export, and the calls the
-    sample runs in ascending ``t`` less, from a script's top level (measured at M4).  The
-    limit is four times the first, rounded up to the thousand.  No build can tell a lower
-    limit above the calls' need: a limit of 1,000 builds the same model.  So this holds the
-    limit, read from the sample's code, to the value derived from its comment's need, and
-    holds the call before the import of the export.  A change to the need is measured again
-    and written in the comment.
+    the longest cover, a female point issued at 15 and covered to the first month of her
+    terminal year, paying to 80, needs the limit the comment states in the export, and the
+    calls the sample runs in ascending ``t`` less, from a script's top level (measured at
+    M4 and at its rework).  The limit is four times the first, rounded up to the thousand.
+    No build can tell a lower limit above the calls' need: a limit of 1,000 builds the same
+    model.  So this holds the limit, read from the sample's code, to the value derived from
+    its comment's need, and holds the call before the import of the export.  A change to the
+    need is measured again and written in the comment.
     """
     source, comment = _comment("sample_sec.py")
     need = re.search(r"needs a limit of ([\d,]+) in the export", comment)
@@ -5895,15 +6004,29 @@ OVERFLOWS = [
      "inflation_factor", (192,)),
 ]
 
+# The same powers from a base that is not finite, as OVERFLOWS's cases, with what the call
+# returns: expense inflation of +inf, which no refusal reads, whose power Python's float
+# power returns as an infinity, raising nothing, as WholeLife_JP_S's and the E step's do,
+# so that the expenses are infinite from month 12 and check_net_cf fails; M22's raise is
+# for a power past the largest float from a finite base alone (M4's review, finding 4).
+INFINITE_BASES = [
+    ("expense inflation of +inf", {"inflation_rate": math.inf}, 1, "inflation_factor",
+     (192,), math.inf),
+]
 
-@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS,
-                         ids=[c[0] for c in OVERFLOWS])
+
+@pytest.mark.parametrize("case, refs, s_point, cell, args, returns",
+                         [(*c, None) for c in OVERFLOWS] + INFINITE_BASES,
+                         ids=[c[0] for c in OVERFLOWS + INFINITE_BASES])
 def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_point, cell,
-                                                                 args):
+                                                                 args, returns):
     """Each power an input pushes past the largest float raises what ``WholeLife_JP_S``
     raises: Python's ``OverflowError``, on the twin of the S point, through the same call
     (:data:`OVERFLOWS`).  The compiled refusal test holds the compiled model, whose C power
-    gives an infinity there, to the same."""
+    gives an infinity there, to the same.  And a power from an infinite base returns what
+    ``WholeLife_JP_S`` returns, the infinity Python's power gives (:data:`INFINITE_BASES`),
+    where a raise that took the infinite base for a finite one would raise no exception
+    but a ``TypeError``."""
     s = mx.read_model(model_path(TWIN), name=_name("overflow_s"))
     sec = mx.read_model(model_path(SEC), name=_name("overflow"))
     try:
@@ -5913,12 +6036,15 @@ def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_p
         outcomes = []
         for proj in (_point(s, s_point), _row(sec, "twin", s_point, 0)):
             try:
-                proj.cells[cell](*args)
-                outcomes.append("returned")
+                outcomes.append(f"returned {proj.cells[cell](*args)!r}")
             except Exception as err:            # the outcome compared
                 outcomes.append(_raised(err))
-        assert outcomes[0].startswith("OverflowError") and outcomes[1] == outcomes[0], (
-            outcomes)
+        if returns is None:
+            assert outcomes[0].startswith("OverflowError") and outcomes[1] == outcomes[0], (
+                outcomes)
+        else:
+            assert outcomes == [f"returned {returns!r}"] * 2, outcomes
+            assert _row(sec, "twin", s_point, 0).check_net_cf() is False
     finally:
         sec.close()
         s.close()
@@ -8037,16 +8163,25 @@ def test_each_2d_cache_is_unpickled_through_a_temporary_of_its_shape(sec_build):
 # (case, the References set, the table's edit, the cohorts' edit, the checks that must
 # fail): a NaN maintenance expense, a Reference with no domain, which every month's
 # net_cf reads, so that the cash-flow statement's residual is NaN in every month in
-# cover; and the suppressed APL point at 167 counting the largest finite float of paying
-# policies beside a cohort counting as many, which Data accepts, each a number, zero or
-# more, so that the count weighting a month passes the largest float and every residual
-# of the count, an infinity less another, is NaN.  The other three checks hold per-policy
-# values, which no accepted input makes NaN: their verdicts are compiled from the same
-# formulas, which the modelx test holds against a residual made NaN at both ends of each
-# check's range (test_a_check_fails_a_residual_that_is_not_a_number).
+# cover; a NaN expense inflation, which no refusal reads either and whose power is NaN
+# from month 12, where inflation_factor raises nothing, its base not finite (M22), so that
+# the residual is NaN from there, as at stage E (M4's review, finding 4; Term's case), and
+# an infinite one, whose power is infinite there, the expenses with it, and the residual
+# an infinity less another (INFINITE_BASES, in modelx); and the suppressed APL point at
+# 167 counting the largest finite float of paying policies beside a cohort counting as
+# many, which Data accepts, each a number, zero or more, so that the count weighting a
+# month passes the largest float and every residual of the count, an infinity less
+# another, is NaN.  The other three checks hold per-policy values, which no accepted input
+# makes NaN: their verdicts are compiled from the same formulas, which the modelx test
+# holds against a residual made NaN at both ends of each check's range
+# (test_a_check_fails_a_residual_that_is_not_a_number).
 NAN_ROW = ("derived", 5, 167)
 NAN_INPUTS = [
     ("a NaN maintenance expense", {"expense_maint": math.nan}, None, None,
+     {"check_net_cf"}),
+    ("a NaN expense inflation", {"inflation_rate": math.nan}, None, None,
+     {"check_net_cf"}),
+    ("an infinite expense inflation", {"inflation_rate": math.inf}, None, None,
      {"check_net_cf"}),
     ("counts past the largest float", {},
      lambda t: _set("policy_count", [_label(t, *NAN_ROW)], 1.7e308)(t),
@@ -8469,19 +8604,20 @@ def _every_shape_rows(tmp_path):
     """The contract's longest cover, and each chain head on a row of its own.
 
     The rows of :func:`_longest_rows`, S point 5's twin made a female issued at 15 with the
-    APL, 終身払 and to 80, each issued now and 120 months on, each copied once for each of
-    :data:`CHAIN_HEADS` and once for the latest-entering APL cohort in force in the last
-    month (:func:`_cohort_head`), under a label of its own, so that each head runs cold on
-    an ItemSpace of its own: the paying cohort, the count before new business, the
-    cumulative exits, ``net_cf`` over them, and the cohort's own chain.  Returns ``(rows,
-    cohorts, heads)``, each head ``(label, cell, its timing or entry anniversary or None,
-    the month it is called at, the month its chain starts at, the row's proj_len())``.
+    APL, 終身払 and to 80, each issued now and 120 months on, and the row whose first
+    cohort lives to the end, each copied once for each of :data:`CHAIN_HEADS` and once for
+    the APL cohort whose chain runs longest (:func:`_cohort_head`), under a label of its
+    own, so that each head runs cold on an ItemSpace of its own: the paying cohort, the
+    count before new business, the cumulative exits, ``net_cf`` over them, and the cohort's
+    own chain.  Returns ``(rows, cohorts, heads)``, each head ``(label, cell, its timing or
+    entry anniversary or None, the month it is called at, the month its chain starts at,
+    the row's proj_len())``.
     """
     rows, cohorts, frames = _longest_rows()
     folder = _sec_inputs(tmp_path / "probe", rows, cohorts)
     top = int(_committed().index.max()) + 100
     copies, heads = [], []
-    for label, months, entry, _ in frames:
+    for label, months, entry, *_ in frames:
         s, opens, end = _cohort_head(folder, label, months - 1)
         for cell, arg, base, last in [*((cell, timing, entry, months - 1)
                                         for cell, timing in CHAIN_HEADS),
@@ -8500,16 +8636,19 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
 
     On the rows of :func:`_every_shape_rows`: the contract's longest cover, a female issued
     at 15 to her terminal year, 1,177 months, with the APL, 終身払 and paying to 80, issued
-    now and 120 months on, frames of 1,177 and 1,297 months.  Each chain head of
-    :data:`CHAIN_HEADS`, cold in the last month of the frame, and the latest-entering APL
-    cohort in force there, cold from its last month in force, each on a row of its own,
-    runs its chain one cell a month back to its base, as many cells deep and at most
+    now and 120 months on, frames of 1,177 and 1,297 months, and the 終身払 row issued 120
+    months on whose first cohort lives to the end.  Each chain head of
+    :data:`CHAIN_HEADS`, cold in the last month of the frame, and the APL cohort whose
+    chain runs longest, cold from its last month in force, each on a row of its own, runs
+    its chain one cell a month back to its base, as many cells deep and at most
     :data:`CHAIN_OVERHEAD` more in modelx on a model just read
     (:func:`test_every_chain_runs_one_cell_a_month_from_a_cold_start`): the paying
     cohort, the count before new business, the cumulative exits and ``net_cf`` over them,
     1,176 cells back to ``t_entry()``, and the cohort's own chain back to its entry month,
-    whose base reads the paying cohort's chain there.  Compiled each runs on the C stack,
-    which the interpreter's recursion limit does not count.  1 MiB is the stack MSVC gives
+    whose base reads the paying cohort's chain there, 1,175 cells on the row whose first
+    cohort, entering at issue, is in force to the month before the terminal one, the
+    deepest chain the contract admits.  Compiled each runs on the C stack, which the
+    interpreter's recursion limit does not count.  1 MiB is the stack MSVC gives
     an executable's main thread unless the executable asks for more: a host that embeds
     Python, where python.exe itself asks for 2,000,000 bytes.  A thread whose stack is
     reserved at 1 MiB stands in for it on every platform (``jp_sec_support.run_compiled``),
@@ -8552,6 +8691,8 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
         "pols_apl_in"}
     assert max(last - base for _, cell, _, last, base, _ in heads
                if cell != "pols_apl_in") == 1176, heads
+    assert max(last - base for _, cell, _, last, base, _ in heads
+               if cell == "pols_apl_in") == 1175, heads
     job = {"refs": {}, "calls": calls}
 
     def child(timeout, **where):
