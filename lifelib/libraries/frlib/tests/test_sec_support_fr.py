@@ -1565,7 +1565,12 @@ def test_require_cython_skips_and_the_cython_job_fails_instead(monkeypatch):
     """Without the toolchain a compile test skips, and under ``FRLIB_REQUIRE_CYTHON=1``
     fails, saying what is missing; with it, the build tool comes back as a module: the
     library's own ``build_sec_cy.py``, at its root, which every copy of the library
-    carries."""
+    carries.
+
+    Under the variable the outcome is caught whether it fails or skips, and must be a
+    failure: a skip escaping a ``pytest.raises`` that waits for a failure would skip this
+    test, so that a harness reading another library's variable would pass it.
+    """
     import pathlib
 
     import fr_sec_support
@@ -1577,9 +1582,11 @@ def test_require_cython_skips_and_the_cython_job_fails_instead(monkeypatch):
     with pytest.raises(pytest.skip.Exception, match="no compiler here"):
         fr_sec_support.require_cython()
     monkeypatch.setenv("FRLIB_REQUIRE_CYTHON", "1")
-    with pytest.raises(pytest.fail.Exception,
-                       match="FRLIB_REQUIRE_CYTHON=1 forbids a skip, and no compiler here"):
+    with pytest.raises((pytest.fail.Exception, pytest.skip.Exception)) as outcome:
         fr_sec_support.require_cython()
+    assert outcome.type is pytest.fail.Exception, f"it skipped: {outcome.value}"
+    assert "FRLIB_REQUIRE_CYTHON=1 forbids a skip, and no compiler here" in str(
+        outcome.value)
     tool = fr_sec_support._tool()
     library = pathlib.Path(fr_sec_support.__file__).resolve().parents[1]
     assert tool == library / "build_sec_cy.py" and tool.is_file(), tool
