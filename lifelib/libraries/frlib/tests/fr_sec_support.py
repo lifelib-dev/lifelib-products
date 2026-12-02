@@ -200,8 +200,8 @@ def sweep(proj):
     That is ``result_cf()`` first, then every other ``result_*`` cells, then every
     ``check_*`` cells except the per-``t`` ``*_resid`` ones.  It is the conventions sweep,
     the ``result_cf()`` and checks that
-    ``test_model_conventions.test_every_model_point_projects`` calls on every point, plus
-    every other ``result_*`` report, such as ``result_cf_annual()``.
+    ``test_model_conventions_fr.test_every_model_point_projects`` calls on every point,
+    plus every other ``result_*`` report, such as ``result_cf_annual()``.
 
     It exists for T1.  :func:`twin_mismatches` enumerates the argument tuples each S cell
     has cached, so what the S sweep evaluates inside its frame is what T1 covers.  A cell
