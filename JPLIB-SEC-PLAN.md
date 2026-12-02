@@ -1,13 +1,14 @@
 # Plan — `*_JP_SEC`: jplib models that run in force, then compile
 
 **Status:** Paused 2026-12-01 at the owner's instruction, M10 resumed and finished the same
-day (§7, *Paused*). Done: M0, 2026-11-30 (§3, *Record — M0* and *Record — M0 item 0*); M1
-and M2, Term's E and C steps, 2026-11-30 (§6.1, *Record — M1* and *Record — M2*); M15, M9
-and M3, the E steps of IncomeTerm, Medical and WholeLife, and M16 and M10, the C steps of
-IncomeTerm and Medical, 2026-12-01 (§6.2, *Record — M15* and *Record — M16*; §6.6, *Record
-— M9* and *Record — M10*; §6.3, *Record — M3*). Landed and reviewed, their reworks open: M4,
-WholeLife's C step (§6.3, *Record — M4*); Term's pool step (§6.1, *Record — Term's pool*).
-Not started: M5 to M8, M11 to M14, M17 to M19.
+day and M4 on 2026-12-02 (§7, *Paused*). Done: M0, 2026-11-30 (§3, *Record — M0* and
+*Record — M0 item 0*); M1 and M2, Term's E and C steps, 2026-11-30 (§6.1, *Record — M1* and
+*Record — M2*); M15, M9 and M3, the E steps of IncomeTerm, Medical and WholeLife, and M16
+and M10, the C steps of IncomeTerm and Medical, 2026-12-01 (§6.2, *Record — M15* and
+*Record — M16*; §6.6, *Record — M9* and *Record — M10*; §6.3, *Record — M3*); M4,
+WholeLife's C step, 2026-12-02 (§6.3, *Record — M4*). Landed and reviewed, its rework open:
+Term's pool step (§6.1, *Record — Term's pool*). Not started: M5 to M8, M11 to M14, M17 to
+M19.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -4539,7 +4540,7 @@ fingerprint do not move.
     restated at every month with `m % 12` in {11, 0, 1}: 2 min 54 s of the full grid's
     17 min 7 s, where every month of three sets took 30 min 15 s of 45 min.
 
-#### Record — M4, 2026-12-01, paused with its rework open
+#### Record — M4, done 2026-12-02
 
 Built in two commits on `jp-sec/savings`, after the Phase 1 fingerprint, which M3 froze
 before its C step, as J2 and §6.3 ask: the C step (`ebf846a`) and its docs with C6
@@ -4547,12 +4548,18 @@ before its C step, as J2 and §6.3 ask: the C step (`ebf846a`) and its docs with
 to `cbbacbe`, M16's record, without a conflict, and to `bb8ba48`, whose shared lists were
 merged as the union in registry order, and the gate ran on the rebased tree. One agent
 built it, injecting 32 faults: 31 caught, one of them once its test was fixed, and one
-equivalent (*Faults*). Both commits are on `origin`, landed as built.
+taken for equivalent, which the review showed real (*Faults*). Both commits are on
+`origin`, landed as built. The review's rework, resumed after the owner's pause, landed in
+`4f6af3b`, `dc8c79d` and `b20f865` on `8bafa9a` (*Review and rework*), with the W1 probe
+of §4.
 
 | Step | Commits |
 |---|---|
 | The C step | `ebf846a` |
 | Its docs, with C6 | `905cfa2` |
+| The review's rework, findings 1 to 6, and J6 | `4f6af3b` |
+| The W1 probe | `dc8c79d` |
+| The stack test's memory | `b20f865` |
 
 The C step's commit carries `model-sec.md`'s *The compiled model* but its *Speed*, as Term's
 and IncomeTerm's did: `test_the_runner_and_its_page_build_with_the_library_s_own_tool`
@@ -4582,7 +4589,8 @@ and `index.md`'s line, text that no test but `doccheck.py` reads.
     and one, with its first age and each sex's terminal age; and the lapse rates by policy
     year, padded at year 0, with the last year.
   - A compiled `Projection` ItemSpace is 5,730,912 bytes, 8.3 times IncomeTerm's: the three
-    caches of 1,298 months by 99 entry anniversaries hold 3.1 MB of it, their flags, C ints, 1.54 MB.
+    caches of 1,298 months by 99 entry anniversaries hold 3.1 MB of it, and their flags, C
+    ints, 1.54 MB.
 - *Beside the model:*
   - `sample_sec.py`, which runs the three reports and the six checks on every committed
     point, then `model_point`, the labels and `point_id`, the count at `AFT_DECR` in every
@@ -4721,9 +4729,9 @@ and `index.md`'s line, text that no test but `doccheck.py` reads.
   extremes' rows go a row at a time, each holding a value for every month and each of up
   to 98 cohorts. Before the chunking the default shard peaked at 4,312 MiB, the extremes
   compared whole, its process tree at 4,624 MiB; after it, 2,281 MiB and 2,636 MiB by
-  default, 2,291 MiB and 2,658 MiB on the full grid, the largest process the conventions' C4 on the
-  committed points. The tree's peak counts the pytest process and its child together, as
-  each holds a chunk at once, against the runner's 7 GB.
+  default, 2,291 MiB and 2,658 MiB on the full grid, the largest process the conventions'
+  C4 on the committed points. The tree's peak counts the pytest process and its child
+  together, as each holds a chunk at once, against the runner's 7 GB.
 - *The history tests' S runs stay the tests' own.* The compiled test builds the K14 rows,
   the loan point at 500 and the suppressed APL point at 167 read from S at 4%, and the flip
   rows, variant 11 at 42 and 36, as their tests build them, and compares each set under the
@@ -4765,10 +4773,13 @@ and `index.md`'s line, text that no test but `doccheck.py` reads.
      refused only where not finite, which no int is; and the C step chooses no domain, the
      E step's being the 約款's loan ceiling, a share's range and a whole number of years,
      each stated with its reason in `proj_len()`'s docstring.
-  2. The deepest chain lies on the longest frame `proj_len()` admits, the female 終身払
-     point issued at 15, 120 months on, which no committed point reaches: the stack test
-     and the cold-depth test run there, on both premium shapes, the cover being the
-     table's and so the same on every shape.
+  2. The deepest chain lies on the longest frame `proj_len()` admits, the female point
+     issued at 15, 120 months on, which no committed point reaches: the stack test and the
+     cold-depth test ran there, on two premium shapes, the cover being the table's and so
+     the same on every shape. But the rows this record called 終身払 kept S point 5's
+     15-year term, and the deepest chain is a cohort's, the first cohort living to the end
+     of a true 終身払 row (the review's finding 1): the rework runs it (*Review and
+     rework*, item 1).
   3. The frame's refusals naming their point: a test raises each kind on an extract whose
      labels are neither positions plus one nor in order, and holds each message to the
      row's own label; a refusal printing `idx + 1` fails it, where the compiled refusal
@@ -4784,9 +4795,9 @@ and `index.md`'s line, text that no test but `doccheck.py` reads.
      every committed APL row, in 20,000 rescalings of the suppressed point's cohorts and in
      260,000 random sets of 3 to 98 terms across up to forty orders of magnitude, found no
      such set: the order shows only on terms about 2⁻⁵³ and 2⁻¹⁰⁶ of each other. The
-     reversed loop is a real fault, which the sums test is to catch on that companion, the
+     reversed loop is a real fault, which the sums test catches on that companion, the
      cell held to `_neumaier` in S's order as Medical's `TOTAL_ORDER` holds its total
-     (*Open at the pause*). The claims total's two terms commute.
+     (*Review and rework*, item 3). The claims total's two terms commute.
   6. `C4_CHUNK`: counted against the runner as the process tree's peak (above).
 - *The block's example on the page* looped over the `point_id`s, one off at EC, where
   `Projection` takes positions; it loops over the rows now, and the page says why (the
@@ -4818,16 +4829,23 @@ modelx-cython 0.1.0, Cython 3.3.2, beside other agents' runs, the 1-minute load 
     MB over 138. `Data` takes 0.05 to 0.07 s, the frames 1.6 to 1.9 s compiled, each
     `proj_len()` checking its point's history; every run sums `net_cf` to
     −36,637,709.205 a copy.
-- *Stack.* Each head cold on a row of its own at the longest cover of both premium shapes,
-  issued now and 120 months on alike, by bisection in steps of 8 KiB: on the 終身払 rows
-  `net_cf`, the count before new business and the latest-entering APL cohort ran on 248
-  KiB and not on 240, the paying cohort and the cumulative exits on 240 and not 232; on the
-  歳満了 rows every head on 240 and not 232 but the cohort's, whose chain starts at its
-  entry month, 480 or 600, on 160 and not 152; every head in one child, `Data` read by the
-  first, on 248 and not 240. The test's bracket: 256 KiB ran and 192 not. 1 MiB leaves
-  more than four times the deepest need, so nothing is blocked by policy year (K15).
-  Compiled, the deepest call needs a recursion limit of 126; the export needs 2,384 for a
-  cold `net_cf` at the end of either frame, and the sample's calls, in ascending `t`, 128.
+- *Stack*, as measured at the rework on a build of `8bafa9a`'s tree with the rework's
+  changes (the first measure, on rows called 終身払 that kept a 15-year term, is replaced; the
+  review's finding 1). Each head cold on a row of its own, by bisection in steps of 8 KiB:
+  on the 終身払 rows and the 歳満了 rows, issued now and 120 months on, `net_cf`, the paying
+  cohort, the count before new business and the cumulative exits each on 240 KiB and not on
+  232, the cohort whose chain runs longest on 144 on the 終身払 rows, s = 54 from policy
+  month 648, and on 160 on the 歳満了 rows, s = 40 from 480, their chains starting late; on
+  the row whose first cohort lives to the end, the cohort's head, `pols_apl_in(1295, 0)`,
+  1,175 cells, on 280 and not 272, `net_cf` on 272, the count before new business on 264,
+  the paying cohort and the exits on 240; every head in one child, `Data` read by the
+  first, on 272. The review's figures, each. 1 MiB is 3.66 times the deepest need, K15's
+  twice met, so nothing is blocked by policy year; at uklib's CI factors of 1.6 to 3.2 the
+  deepest would need 450 to 900 KiB, which a dispatched run is to show (*Carried*).
+  Compiled, every deepest call needs a recursion limit of 126; the export needs 2,384 for a
+  cold `net_cf` at the end of a frame paying to 80, 2,382 paying for life, and 2,374 for
+  the first cohort's head, and the sample's calls, in ascending `t`, 128, which
+  `sample_sec.py`'s comment now says, where it called the deepest point 終身払.
 - *Times and peaks*, each `wait4`'s peak of the largest process, and the process tree's,
   sampled, in MiB, which this record first printed as GB:
   - the `whole_life` shard, 16 tests, by default 11 min 35 s (695 s), its peak 2,281 MiB,
@@ -4917,10 +4935,17 @@ caught once its test was fixed, and one is equivalent.
   each is held whole since (`_refused_exactly`), and both are caught.
 - *A sum's order,* `pols_apl_carried` over its cohorts from the last: taken here for
   equivalent, every row reached giving the same sum in either order; the review showed it
-  real (F4, its finding 3), which the rework is to catch (*Open at the pause*,
-  lesson 5).
+  real (F4, its finding 3), which the sums test now catches (lesson 5; *Review and
+  rework*, item 3).
 
 **Carried into later products.**
+- *A dispatched `cython_jp` run shows the stack's bracket before M12 and M14* (§7,
+  *Paused*), as Medical's record carries it. WholeLife's deepest chain, the first APL cohort
+  of a 終身払 point living to the month before the terminal one, needs 280 KiB here
+  with gcc: 1 MiB is 3.66 times it, K15's twice met, but uklib's CI factors of 1.6
+  to 3.2 would take it to 450 to 900 KiB. The stack test names its bracket in its warning on
+  each leg, Ubuntu's and Windows', and a dispatched run should show it before Cancer's and
+  LTC's C steps settle their chains.
 - *`and` and `int()` make Python objects of C locals.* Under `infer_types=True`,
   `loan = a > 0 and b > 0` is a Python bool and `v = int(element)` a Python int; hold an
   element as read and convert on return, and test a condition where it is written. C3's
@@ -4944,40 +4969,218 @@ caught once its test was fixed, and one is equivalent.
 - *J6 counts the order of the module's tests:* a test that releases a shared model's points
   makes a later test recompute them.
 
-*The review, and what is open at the pause.* The review, at `905cfa2`, re-ran the gate and
-moved no number: 9,804,117 values of the E and EC models identical under six settings of its
-own but `pua_sum_assured_init()`'s blank, which is sound; the compiled model modelx's on four
-of them, 102 rows; the splice identity at EC on eleven rows of its own. Of the nine points
-put to it: the one cell is sound; the terminal-age refusal belongs, but narrows E's domain at
-the C step (above); the caches and gcc's refusal of the cohorts at 1,299 are confirmed, with
-the generated-C test; memory has room on a 7 GB runner, both processes counted; the 3.11
-floors stand; `s = −1` is reached by nothing accepted; J6 holds with half a minute to spare
-(268 s). It found six findings, none in the numbers, and injected 23 faults: 18 caught, 4
-missed (F2, F3, F4, F23) and 1 equivalent (F25). The owner paused the work before the rework
-landed anything, and its tree at the pause was not kept. Open, as decided:
-1. *The stack* (finding 1). The "終身払" rows of the stack and cold-depth tests keep S point
-   5's 15-year term. Make them 終身払 (`prem_term` 0) and add a row whose earliest cohort
-   lives to the end, which needs 280 KiB on the cohort's head and 272 on `net_cf`, 3.66
-   times under the 1 MiB; the page and *Measured* say so. Nothing is blocked by policy year;
-   the dispatched run before M12 and M14 is carried, as Medical's is (§7, *Paused*).
-2. *Two sums held on no row* (finding 2). Add a companion on which a plain sum parts for the
-   exits, `pols_apl_exit`, and for the settlements in `claims(t, LAPSE)`: point 14's eight
-   live cohorts each exhausting at `t = 1` with a settlement, at a year-opening balance of
-   ¥1,658,251.63, where the settlements part here; assert the plain sum's parting sum by
-   sum (F2, F3).
-3. *The cohort sums' order* (finding 3). Add point 15's companion counting 1, 2⁻⁵³, 2⁻¹⁰⁶ and
-   2⁻¹⁰⁶ at s = 1 to 4, `pols_apl_carried(0)` held to `_neumaier` in S's order (F4).
-4. *M22's finite-base half* (finding 4). A NaN and an infinite expense inflation in
-   `NAN_INPUTS`, modelx and compiled, and +inf in the overflow test, each returning E's
-   values (F23). Medical's is landed (`0abf441`); IncomeTerm's is open with Term's pool.
-5. *The terminal-age refusal* (finding 5). Kept; this record and §4 say what it narrows.
-6. *The page's prose* (finding 6): the stack's 280 KiB and 3.66 times, and the flags' 1.54
-   MB. This record's are corrected above, but the stack's.
-7. *The W1 probe* (§4): each Reference every point reads at NaN, +inf and −inf over every
-   committed point, refused or held as the rule says; `inflation_rate` stays accepted and
-   held (item 4). Begun at the pause; its table was not kept.
+**Review and rework.** The review, at `905cfa2`, re-ran the gate and moved no number:
+9,804,117 values of the E and EC models identical under six settings of its own but
+`pua_sum_assured_init()`'s blank, which is sound; the compiled model modelx's on four of
+them, 102 rows; the splice identity at EC on eleven rows of its own. Of the nine points put
+to it: the one cell is sound; the terminal-age refusal belongs, but narrows E's domain at the
+C step (above); the caches and gcc's refusal of the cohorts at 1,299 are confirmed, with the
+generated-C test; memory has room on a 7 GB runner, both processes counted; the 3.11 floors
+stand; `s = −1` is reached by nothing accepted; J6 held with half a minute to spare (268 s).
+It found six findings, none in the numbers, and injected 23 faults: 18 caught, 4 missed (F2,
+F3, F4, F23) and 1 equivalent (F25). The owner paused the work before the rework landed;
+resumed, the rework answers each item as decided, in `4f6af3b` (findings 1 to 6, and
+J6), `dc8c79d` (the W1 probe) and `b20f865` (the stack test's memory), on `8bafa9a`,
+landed as built, by fast-forward, and no number moved: the fingerprint is reproduced, and
+T1, T2, T3 and C4 hold as before.
 
-The fixes keep J6: the stack rows go to the compiled tests.
+1. *The stack* (finding 1). `_longest_rows`'s 終身払 pair is 終身払, `prem_term` 0, where it
+   kept S point 5's 15-year term, and beside the two shapes stands a fifth row, the 終身払 row
+   issued 120 months on changed by `FIRST_COHORT_TO_THE_END`: the ordinary form, its
+   `low_cv_rate` 1 as `Data` holds the ordinary form, no acquisition deduction, a premium of
+   ¥1,000 and a default rate of 0.5, the review's row but its References. Its first cohort,
+   s = 0, entering at issue, lives to the month before the terminal one at the shipped
+   `i_loan` and with the clawback on as with the review's `i_loan` 0 and the clawback off,
+   the clawback reading the value itself on the ordinary form and the advances staying far
+   inside the value, so it runs in the one child the stack test runs, no References set.
+   The cold-depth test asserts that row's cohort head, `(0, 120, 1295)`, 1,175 cells, and the
+   stack test that the deepest cohort chain it runs is 1,175 and every other head's 1,176.
+   `_cohort_head` takes the cohort whose chain runs longest, as it did, trying the cohorts
+   longest first, and the docstrings and this record say so, where they said the
+   latest-entering one (the review's prose item); it reads one cohort's counts, not 98. The
+   chains' text test reads the paying cohort at the cohort's entry month first, as the
+   cold-depth test does, so that its cohort head's deepest path is the cohort's own: on a
+   true 終身払 row the cohort that lives longest enters at 54, and the paying cohort's chain
+   to its entry, 648 months, ran deeper than its own 527. Measured on a build of the
+   reworked tree, by bisection: the first cohort's head needs 280 KiB, `net_cf` there 272
+   and the count before new business 264, every other head 240 or less, so 1 MiB is 3.66
+   times the deepest need and nothing is blocked by policy year (*Measured*); the dispatched
+   run before M12 and M14 is carried (*Carried*). The page's *Stack, not recursion limit*
+   says so, and `sample_sec.py`'s comment names the deepest `net_cf` in the export, 2,384,
+   on the point paying to 80, where it said 終身払, which needs 2,382; its limit stands.
+   The cold-depth and text tests run the five rows with the full grid alone (*J6*).
+2. *Two sums held on no row* (finding 2). `EXHAUSTING`: point 14's eight cohorts carried with
+   a balance, s = 5 to 12, at the review's counts and a year-opening balance of
+   ¥1,658,251.63, each exhausting at `t = 1` with a settlement, every check True, read on a
+   copy of the companion (`_sums_companions`) by both runs of the sums test. At the review's
+   ¥1,658,251.70 the exits part from a plain sum here and the settlements do not, so the
+   balance is seven sen lower, where both part and `claims(1, LAPSE)` with the settlements
+   (the review's `pols_apl_exit(1)` is reproduced, `0x1.60396ac847fe7p-5` against the plain
+   `…fe8p-5`). The plain sum's parting is asserted sum by sum, the claims' three each alone
+   added left to right (`CLAIMS_SUMS`); the exits and the settlements part on the companion
+   alone. F2 and F3 fail it.
+3. *The cohort sums' order* (finding 3). `COHORT_ORDER`: point 15's companion counting 1,
+   2⁻⁵³, 2⁻¹⁰⁶ and 2⁻¹⁰⁶ at s = 1 to 4, the rest 0, `pols_apl_carried(0)` held to `_neumaier`
+   in S's order, `0x1.0p+0`, the reversed sum asserted apart, `0x1.0000000000001p+0`, as
+   Medical's `TOTAL_ORDER` holds its total. F4 fails it. Lesson 5 and the fault are
+   corrected above. `HELD_BEFORE_THE_GUARD` pins the sums test's 4 assertions before the
+   guard, where it pinned 2.
+4. *M22's finite-base half* (finding 4). `NAN_INPUTS` gains a NaN and an infinite expense
+   inflation, each failing `check_net_cf` alone on the suppressed APL point at 167, in
+   modelx and compiled, C4 comparing every value; and the overflow test +inf
+   (`INFINITE_BASES`), S and SEC each returning the infinity, `check_net_cf` False. F23 fails
+   the overflow test's +inf case by default.
+5. *The terminal-age refusal* (finding 5). Kept; *Departures* says it narrows the domain E
+   projected, as Medical's E step bounded its table, and §4 says so.
+6. *Prose* (finding 6). The page's *Stack, not recursion limit* and this record's *Measured*
+   at the figures above; the flags, C ints, 1.54 MB, on the page and here; both commits
+   pushed; the peaks in MiB, `wait4`'s unit, where this record printed GB; lesson 5 as in
+   item 3; the stack rows' "終身払" as what they were.
+7. *The W1 probe* (§4, *Decided at the reviews of M10, M4 and Term's pool*, item 1). Every
+   Reference WholeLife's points read, `Data`'s horizon among them, at NaN, +inf and −inf, on a
+   model read for the setting, every committed point projected and its reports and checks
+   read (a probe of the builder's, adapted from the Term review's): each point refused,
+   raising, failing a check, or every check True with every report the shipped model's, bit
+   for bit, or not; 63 settings. Before the rework, the thirteen References every point
+   reads, then the eight some points read, on how many of the 23 points; what breaks the
+   rule in bold:
+
+   | Reference | NaN | +inf | −inf |
+   |---|---|---|---|
+   | `issue_age_min` | **bounds nothing, 23** | **`OverflowError` from the message's `int()`, 23** | **bounds nothing, 23** |
+   | `issue_age_max` | **bounds nothing, 23** | **bounds nothing, 23** | **`OverflowError` from the message's `int()`, 23** |
+   | `omega_age_max` | **bounds nothing, 23** | **bounds nothing, 23** | **`OverflowError` from the message's `int()`, 23** |
+   | `i_loan` | refused by name, 23 | refused by name, 23 | refused by name, 23 |
+   | `expense_acq` | `check_net_cf` False, 23 | `check_net_cf` False, 23 | `check_net_cf` False, 23 |
+   | `expense_maint` | `check_net_cf` False, 23 | `check_net_cf` False, 23 | `check_net_cf` False, 23 |
+   | `expense_claim` | `check_net_cf` False, 23 | `check_net_cf` False, 23 | `check_net_cf` False, 23 |
+   | `inflation_rate` | `check_net_cf` False, 22; no number changes, 1 (22) | `check_net_cf` False, 22; no number changes, 1 (22) | `check_net_cf` False, 22; no number changes, 1 (22) |
+   | `comm_init_rate` | `check_net_cf` False, 23 | `check_net_cf` False, 23 | `check_net_cf` False, 23 |
+   | `comm_renewal_rate` | `check_net_cf` False, 17; no number changes, 6 (12, 16, 17, 18, 19, 22) | `check_net_cf` False, 17; no number changes, 6 (12, 16, 17, 18, 19, 22) | `check_net_cf` False, 17; no number changes, 6 (12, 16, 17, 18, 19, 22) |
+   | `roll_fwd_tol` | 2 checks False, 23 | **every check True, 23** | 2 checks False, 23 |
+   | `val_tol` | 4 checks False, 23 | **every check True, 23** | 4 checks False, 23 |
+   | `Data.future_horizon_mth` | **`ValueError` from the message's `int()`, 23** | **`OverflowError` from the message's `int()`, 23** | **`OverflowError` from the message's `int()`, 23** |
+   | `i_loan_max` | no number changes, 14; refused by name, 9 | no number changes, 23 | no number changes, 14; refused by name, 9 |
+   | `lapse_beta` | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 |
+   | `lapse_dyn_cap` | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 |
+   | `apl_clawback` | no number changes, 23 | no number changes, 23 | no number changes, 23 |
+   | `loan_cap_pay` | no number changes, 20; refused by name, 3 | no number changes, 20; refused by name, 3 | no number changes, 20; refused by name, 3 |
+   | `loan_cap_paidup` | no number changes, 20; refused by name, 3 | no number changes, 20; refused by name, 3 | no number changes, 20; refused by name, 3 |
+   | `div_spread` | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 |
+   | `div_period` | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 | no number changes, 21; refused by name, 2 |
+
+   Against the rule: the three bounds, which only refusals read, bounding nothing at NaN and
+   at one infinity and raising `OverflowError` from the message's `int()` at the other; the
+   two tolerances at +inf, every check True on every point whatever it compares; and `Data`'s
+   horizon, whose refusal could not be formed at any of the three, the message's `int()`
+   raising. Every other Reference every point reads was refused by name on every point
+   (`i_loan`) or failed `check_net_cf` on each point it reached: the three expenses and the
+   initial commission on all 23 committed points, the renewal commission on all but the six
+   past their premiums, 12, 16, 17, 18, 19 and 22, and the inflation on all but 22, whose
+   frame is one month, before the valuation date's first anniversary; on those points no
+   number changes. The References some points read are refused on the points that read them
+   and read by no other, but two noted below.
+
+   The model: `proj_len()` refuses, first, on every point, the three bounds and the two
+   tolerances not finite, each by name, `if not x - x == 0.0`, the message `point_id …:
+   {ref} must be a finite number, not {float(x)}`; the three checks over the anniversaries
+   read `proj_len()` first, as the three over the months did through their range, so that no
+   check answers under a tolerance the frame refuses; `Data` refuses the horizon not finite.
+   After it, each of the eighteen is refused by name on all 23 points (the probe again), and
+   no number moves on a point the frame accepts. The tests: `NONFINITE_DOMAINS`, the
+   fifteen, each on the extract labelled otherwise than by position, each message whole and
+   each check refused under a tolerance, by default one value of each (`NONFINITE_CORE`: the
+   bounds at NaN, +inf and −inf, one each, at which each breaks, the tolerances at +inf) and
+   every value on the full grid; the horizon's test takes the three; the compiled refusal
+   test takes the tolerances' six, by a report and a check over the anniversaries on every
+   point, and `UNHELD` the twelve int values, which the compiled model raises on as each is
+   set, `ValueError` at NaN and `OverflowError` at an infinity; and
+   `test_a_value_no_point_refuses_fails_a_check_or_changes_no_number` holds the eighteen
+   values no point refuses, one model read each, `check_net_cf` False on each point or every
+   check True and every report the shipped model's, NaN for NaN, on the points named, the
+   six References at NaN by default and both infinities on the full grid.
+
+   Noted, outside the rule, which covers the References every point reads: `apl_clawback`,
+   a switch the APL points read, takes NaN and either infinity as on, its shipped value, as
+   `WholeLife_JP_S` reads it, with no number changing; and `i_loan_max` at +inf, a ceiling,
+   bounds nothing on the nine points that read it, no number changing at the shipped rate.
+   The coordinator left both as they are, the rule being decided for the References every
+   point reads.
+
+*The rework's faults*, each into a scratch copy of the tree, one at a time, by a script of
+the builder's, each held to the test named, by default unless stated; 14, every one caught:
+- the review's four missed: F2, the settlements' compensation dropped, and F3, the exits',
+  each by the sums test on the exhausting companion; F4, `pols_apl_carried` over its
+  cohorts from the last, by the sums test's order companion; F23, M22's finite-base test
+  dropped, by the overflow test's +inf case, which raises `TypeError` where it returned the
+  infinity;
+- each new refusal dropped, by its `NONFINITE_CORE` case: `issue_age_min` at NaN,
+  `issue_age_max` at +inf, `omega_age_max` at −inf, `roll_fwd_tol` at +inf and `val_tol` at
+  +inf; and `Data`'s horizon not finite, by the horizon's test;
+- `check_pol_val_roll_fwd` not reading `proj_len()` first, by `val_tol` at +inf's case, the
+  check then answering True under a tolerance the frame refuses;
+- `min(1e12, expense_acq)`, a cap that reads an accepted NaN as the cap, by the held test at
+  NaN: every point in force then passes `check_net_cf`, its numbers the shipped model's, and
+  is no point the test names;
+- the row whose first cohort lives to the end given the 終身払 rows' premium, ¥39,527, its
+  first cohort then exhausting, and `_cohort_head` taking the latest-entering cohort in
+  force, each by the cold-depth test with the full grid, which asserts that row's cohort
+  head.
+
+*J6.* After the restart the machine runs about a tenth slower than when the C step was
+measured, and with the rework's cases the module by default took 301.4 s (302.1 s wall,
+300.9 s CPU) at a load of 1.2, past J6's five minutes. So the stack rows go to the compiled
+tests, as item 1 has it: the cold-depth test and the chains' text test run
+`_longest_rows`'s rows with the full grid alone (`FULL_GRID`), where by default they had run
+a row each, 10.1 and 11.7 s, and the compiled stack test runs all five rows in its shard by
+default, as before. Nothing else moved: by default the held test asks each of its six
+References at NaN, `NONFINITE_CORE` each of the five at one value, and the sums test both
+companions. The module by default then: 283 passed and 279 skipped in 4 min 17 s (257.2 s;
+257.9 s wall, 259.7 s CPU), its peak 2,841 MiB, the load 0.51 to 1.00, within J6's five
+minutes.
+
+*The rework's gate*, on `b20f865`, the final tree, one run at a time on a machine otherwise
+idle after a restart, the 1-minute load 0.4 to 1.2; the runs the restart lost made again:
+- The module by default, `-m "not cython"`: 283 passed and 279 skipped in 4 min 20 s (259.9
+  s; 260.7 s wall, 260.7 s CPU), its peak 2,838 MiB, the load 0.56 to 1.00: within J6's five
+  minutes. The reworked tests with the full grid, the cold-depth test's five rows and the
+  text test's two among them, 41 passed in 2 min 39 s, on `dc8c79d`'s tree.
+- The `whole_life` shard under `JPLIB_REQUIRE_CYTHON=1` and `JPLIB_SEC_FULL=1`: 18 passed,
+  `NAN_INPUTS`' two new cases among them, in 17 min 7 s (1,027.4 s; 1,028.1 s wall, 1,051.0
+  s CPU), its peak 2,293 MiB, its tree's 2,666 MiB, the C step's; the splice grid's C4
+  467 s of it. The stack test's bracket: "ran on a thread of [320, 384, 512, 768, 1024,
+  2048] KiB and not of [128, 192, 256] KiB; on the main thread they ran", the 280 KiB need
+  between. On `dc8c79d` the same 18 passed, but the stack test's modelx side held its
+  twenty-five rows' caches together, each row with up to 98 cohorts, and took the peak to
+  3,403 MiB and the tree's to 3,629 MiB, the stack test alone 3,370; `b20f865` releases
+  each row once its value is read, and the stack test alone peaks at 754 MiB, the build's.
+- `test_compiled_conventions_jp.py` without the compile tests, on `b20f865`: 45 passed
+  (53.7 s wall, peak 1,553 MiB), `HELD_BEFORE_THE_GUARD`'s pins among them, WholeLife's sums
+  test at 4 beside Medical's all-total at 6. The rest on `dc8c79d`'s tree, which `b20f865`
+  changes in the body of one compiled test alone: `test_model_conventions_jp.py`,
+  WholeLife's cases and every case no other SEC model parametrizes, 253 passed and 10
+  skipped (154.7 s wall, peak 2,925 MiB);
+- Python 3.11 (3.11.18, in a venv made afresh after the restart): the two guarded tests, the
+  guard's passing and the sums test's core case skipping at the guard, naming 3.11, after
+  its four assertions, the companions and the order among them, its full case skipped as
+  wherever `JPLIB_SEC_FULL` is unset (13.8 s wall); the conventions' WholeLife and floors'
+  cases, 84 passed and 3 skipped.
+- `check_sec_harness.py`: jplib's harness agrees with uslib's outside the product specs,
+  149 statements compared, 77 and 40 set aside; uklib's too.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC` and `Medical_JP_SEC`: each current, each
+  fingerprint reproduced.
+- `md_lint.py` over jplib, 0; `gen_scaffolding.py lifelib/libraries/jplib --dry-run`, 0
+  files; `doccheck.py`, 565 pages and 0 warnings or errors (233.1 s wall, peak 1,512 MiB).
+- No CSV changed, so no names search was due.
+- At landing, `b20f865` fast-forwarded onto `claude/sharp-galileo-4xqc1l`:
+  `check_sec_harness.py`, 149 statements compared, 77 and 40 set aside;
+  `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the four jplib SEC
+  models, each current and reproducing its fingerprint; `md_lint.py` over jplib 0; jplib's
+  tests collected, 3,775; the reworked tests by default, the bounds' and the tolerances'
+  cases, the held test's, the horizon's, the sums test's and the overflow test's, 15
+  passed and 23 left to the full grid, in 50 s; `doccheck.py` 565 pages, 0 warnings or
+  errors; each commit's trailers present.
 
 ### 6.4 Endowment (養老保険, with the 学資保険 cell) — `Endowment_JP_SEC` (E: M, C: M)
 
@@ -7430,18 +7633,19 @@ where it falls.
 
 **Paused, 2026-12-01.** The owner paused the work at a stopping point inside three steps,
 the branch then holding every step landed through M10's rework but its C6 (`0abf441`); no
-rework's tree at the pause was kept. M10, Medical's C step, was resumed the same day at the
-owner's instruction and is done, its C6 and the W1 probe landed in `7fff80e` to `ab458ba`
-(§6.6, *Record — M10*). The other two stay paused, each record ending with what is open, as
-decided at its review:
-- M4, WholeLife's C step: its review's six findings and the W1 probe;
-- Term's pool step: its review's eight findings, and IncomeTerm's three items.
+rework's tree at the pause was kept. Two were resumed at the owner's instruction and are
+done, each finished by its builder and checked at landing: M10, Medical's C step, the same
+day, its C6 and the W1 probe landed in `7fff80e` to `ab458ba` (§6.6, *Record — M10*); and
+M4, WholeLife's C step, on 2026-12-02, its review's six findings and the W1 probe landed in
+`4f6af3b` to `b20f865` (§6.3, *Record — M4*). The third, Term's pool step, stays paused,
+its record ending with what is open, as decided at its review: its review's eight findings,
+and IncomeTerm's three items.
 
-Resume with those two, each finished by its builder and checked at landing as M10's was,
-then the three streams' next steps, M5, M11 and M17. Before M12 and M14, the owner's
-dispatched run of the Tests workflow, its `cython_jp` shards among them, would give the
-stack's bracket on CI: the deepest chains are Medical's at 312 KiB here and WholeLife's at
-280, 3.28 and 3.66 times under the 1 MiB the tests assert.
+Resume with it, finished by its builder and checked at landing as M10's and M4's were, then
+the three streams' next steps, M5, M11 and M17. Before M12 and M14, the owner's dispatched
+run of the Tests workflow, its `cython_jp` shards among them, would give the stack's bracket
+on CI: the deepest chains are Medical's at 312 KiB here and WholeLife's at 280, 3.28 and
+3.66 times under the 1 MiB the tests assert.
 
 ---
 
