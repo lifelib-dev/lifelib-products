@@ -1,14 +1,14 @@
 # Plan — `*_JP_SEC`: jplib models that run in force, then compile
 
-**Status:** Paused 2026-12-01 at the owner's instruction, M10 resumed and finished the same
-day and M4 on 2026-12-02 (§7, *Paused*). Done: M0, 2026-11-30 (§3, *Record — M0* and
+**Status:** Paused 2026-12-01 at the owner's instruction; the three steps it stopped inside
+were each resumed at the owner's instruction and are done, M10 the same day and M4 and
+Term's pool step on 2026-12-02 (§7, *Paused*). Done: M0, 2026-11-30 (§3, *Record — M0* and
 *Record — M0 item 0*); M1 and M2, Term's E and C steps, 2026-11-30 (§6.1, *Record — M1* and
 *Record — M2*); M15, M9 and M3, the E steps of IncomeTerm, Medical and WholeLife, and M16
 and M10, the C steps of IncomeTerm and Medical, 2026-12-01 (§6.2, *Record — M15* and
 *Record — M16*; §6.6, *Record — M9* and *Record — M10*; §6.3, *Record — M3*); M4,
-WholeLife's C step, 2026-12-02 (§6.3, *Record — M4*). Landed and reviewed, its rework open:
-Term's pool step (§6.1, *Record — Term's pool*). Not started: M5 to M8, M11 to M14, M17 to
-M19.
+WholeLife's C step, and Term's pool step, 2026-12-02 (§6.3, *Record — M4*; §6.1, *Record —
+Term's pool*). Not started: M5 to M8, M11 to M14, M17 to M19.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -2458,7 +2458,7 @@ Term found that the plan does not say.
     dry run: 0 files; `md_lint.py` over jplib: 0;
   - the names search: not run, since no CSV changed (`be72ac1..23e8e46`).
 
-#### Record — Term's pool, 2026-12-01, paused with its rework open
+#### Record — Term's pool, done 2026-12-02
 
 Built on `jp-sec/income` after M16, as §7's Term step asks, at stage EC in both engines:
 the change (`94372a4`), the fingerprint refrozen alone (`e67d0d6`), the docs with C6
@@ -2469,7 +2469,13 @@ and the gate ran on the rebased tree. Medical's C review then reached the change
 IncomeTerm's commit: each was remade with its extract test, the fingerprint's commit
 replayed between them unchanged, and the gate's parts the tests reach ran again. One agent
 built it, injecting 21 faults, all 21 caught, none on a build (*Faults*).
-Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the four commits below.
+Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the four
+commits below. Its review's eight findings, and IncomeTerm's items with them, were reworked
+as decided at the review: paused on 2026-12-01 and resumed at the owner's instruction on
+2026-12-02, the rework was built on `51e532a`, after M10 and M4 landed, as the last five
+commits below, the last two from a second round the coordinator's check asked for, and
+landed as built, by fast-forward, no number moving and nothing refrozen (*The review and
+its rework*).
 
 | Step | Commits |
 |---|---|
@@ -2477,6 +2483,11 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
 | The fingerprint, refrozen | `0643e34` (built as `e67d0d6`) |
 | IncomeTerm's block snippet, and its refusals held on an extract | `e92c705` (built as `f6d4a8f`) |
 | The docs, with C6 | `13f323e` (built as `64614e9`) |
+| The review's rework, its findings 2 to 8 | `5af9406` |
+| The W1 probe, each every-point Reference held alike | `200ec45` |
+| IncomeTerm: one count issued, M22's finite base and the W1 probe | `2a87c4d` |
+| Term: M22's finite-base half held, and the page's compiled sentence | `981f9e6` |
+| IncomeTerm's page: what the compiled model raises as an int is set | `5e94fe1` |
 
 **What exists now.**
 - *The 復活 pool in two columns, neither a ratio to the count* (§4, *Settled by Term's E
@@ -2489,7 +2500,8 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
   counted none.
   - `Data.lapse_pool()` takes seven rules, the fourth column among the required:
     counted lives refused unless a number, zero or more; lives per policy issued refused
-    unless a number from 0 to 1, where `cohort_frac_init` is bounded. Two float64 arrays
+    unless a number from 0 to 1, where `cohort_frac_init` is bounded; and since the rework
+    an eighth, the two columns one count issued for each point. Two float64 arrays
     `[point, lag]`, `lapse_pool_init()` and `lapse_pool_frac_init()`, padded with NaN at
     lag 0 and past each point's last, beside the count of lags, the last lag and the
     widest. `Data` has 44 cells: 37 vectors, arrays, extents and counts in its docstring's
@@ -2536,7 +2548,8 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
   - From Medical's C review, every refusal naming a point held in modelx on an extract
     whose labels are no row's position plus one, in two parts: the frame's and the
     readers', 291 refusals each naming the row projected, by default, 5 s; `Data`'s, 69
-    naming no position plus one, on the full grid, 22 s.
+    naming no position plus one, on the full grid, 22 s. Since the rework the first part
+    alone, 413 refusals, `Data`'s held to their labels by T5's tables, relabelled.
 - *Docs.* `model-sec.md`: the interface's pool table in two columns and why neither
   divides; `Data`'s pool rules; the departures' rows for the pool's cells and the checks'
   tolerance; the compiled section's arrays, accessors, counts (37 vectors, 95 of 102
@@ -2551,15 +2564,16 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
   positions since their C steps. The commit also holds IncomeTerm's refusals naming
   a point in modelx on its extract, labels 121 down to 101, in the same two parts: 430
   refusals of the frame and the readers by default, 3 s, and 70 of `Data`'s on the full
-  grid, 20 s.
+  grid, 20 s; since the rework 627 and 70.
 
 **Departures and precisions.**
 - *Numbers moved by an ulp, the pool's alone.* Swept before and after, every cell at
   every argument on the committed points and the full splice grid, 4,348,005 values
   compared bit for bit: `lapse_pool_init` in all its 6,343, now the lives counted where it
   held them per policy in force; `pols_lapse_pool` and `cohort_pool_frac` in 719,
-  `pols_lapse_expire` in 1,188 and `pols_reinstate` in 152, by one or two ulps, the lives
-  being read with no factor where the generator divided them by S's count and the model
+  `pols_lapse_expire` in 1,188 and `pols_reinstate` in 152, by up to four ulps, 18 values
+  past two, as the review counted, the lives being read with no factor where the generator
+  divided them by S's count and the model
   multiplied them by it; the pool's and the roll-forward's residuals, roundings about
   zero; and `result_pols` on 144 rows. No count, cash flow or `result_cf` value moved: the
   reinstatements' ulps are absorbed where they join the count. The new cell's 6,343 values
@@ -2575,7 +2589,14 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
   window's months plus one, which M16's carried shape wrote for IncomeTerm, whose window is
   a bound of the contract: Term's `reinstate_window` is a Reference no bound caps, so a
   point's lags are bounded by its months in force, below the 720 months of the longest
-  cover. The derivation test holds 720 and both cells' parameter.
+  cover. The derivation test holds 720, and since the rework each cell's parameters, read
+  from the model's source, by default.
+- *The count checks' tolerance counts the pool's lives,* `max(policy_count() +
+  pols_lapse_pool(t_entry()), 1)`, where §4's *Settled by Term's E step* writes
+  `max(policy_count(), 1)`: a point counting no policy can carry a pool, whose lives return
+  into the count, and the residuals round on them; at one life or fewer the tolerance is
+  `Term_JP_S`'s. The page's *Departures* holds the row, and §4 notes the rule (*Decided at
+  the reviews of M10, M4 and Term's pool*).
 - *The compiled float-keys test keeps the pool's lives as their text:* rewritten through
   pandas' default parser, two of the new values came back an ulp away, as T4's did, and
   `Data`'s arrays parted from the committed ones. The shard found it, the default run
@@ -2614,23 +2635,20 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
       of 1, the per-issued column at 1, a lag of no lives, and the tables' rates at 0 and 1
       (a new test); each cap at its bound and one float either side (a new test); the
       module rates one float past either end, NaN and infinity, infinity new for the four
-      rates; the window at 0, one float below it, one float past 3 years, NaN and infinity.
+      rates; the window at 0, one float below it, and one float past 3 years, its
+      wholeness edge, the window having no upper bound, NaN and infinity.
       pandas read every such float back; no case needed the first float it could.
     - *Every frame bounded by the bound its caches are sized from:* holds; the ceiling,
       the term's bounds, the menu and the horizon bound the frame, and the pool's lags the
       months in force.
     - *Rates read in cover alone, by the reports and the checks:* holds; the outside-cover
       test runs the reports and checks, and `result_pols`'s rates are 0 outside cover.
-    - *The every-state test on each set of inputs whose states differ:* holds; it asserts
-      which states each set moves, the pool's two columns among them.
+    - *The every-state test on each set of inputs whose states differ:* holds since the
+      rework; it asserts which states each set moves, and `_states_apart` compares the
+      pool's two columns lag by lag, which at the review it did not.
   - Settled by WholeLife's E step:
-    - *A Reference every point reads held on every point:* gap left. The References every
-      point reads, `mort_be_factor`, `sel_lapse_lambda`, `sel_lapse_ref`, the expenses,
-      `inflation_rate`, the commission rates and the tolerances, are not refused when not
-      finite. The NaN-bound and NaN-input tests set three of them, `mort_be_factor`,
-      `sel_lapse_ref` and `inflation_rate`, to NaN as inputs the frame accepts, to show a
-      NaN reaching a cap or a check stays NaN; refusing them changes what those tests
-      hold, a decision for the orchestrator (*Carried*).
+    - *A Reference every point reads held on every point:* gap left at the step, and fixed
+      by the rework under §4's restated rule (*The review and its rework*, item 1).
     - *A balance carried in held to the test its being in force records:* holds as far as
       Term carries state: the shares and the per-issued pool to 0 to 1, the pool's lags to
       `min(W, d)`, the premium of the term under way to a whole number of yen above 0
@@ -2638,8 +2656,10 @@ Landed rebased onto `905cfa2`, M4's docs, without a conflict, and pushed as the 
     - *A floor no accepted input reaches:* holds; Term's floors and caps are reached by
       accepted inputs, the loading's at a `sel_lapse_ref` below the share, the tolerance's
       at a count below 1, the caps by the caps' test.
-    - *Each refusal's message asserted whole:* holds; every `_refused` call passes the
-      whole message, `invalid timing` being S's whole message.
+    - *Each refusal's message asserted whole:* held in part: every `_refused` call passes
+      the whole message, `invalid timing` being S's whole message, but `_refused` is a
+      substring test, so a bound printed as set passed where the message ends in it; since
+      the rework `NOT_ISSUED` asserts each message whole, and the W1 tests theirs.
     - *A tolerance scaled by a count tested where the counts part:* gap fixed, the pool
       carried at a count of 0.
     - *The annual chassis's every-state months:* does not apply; Term is monthly.
@@ -2680,7 +2700,7 @@ modelx-cython 0.1.0, beside other agents' runs, the 1-minute load 1.5 to 4 throu
   | export | 612 | 11.3 ms (11.0–11.4) | 12.0 ms (11.6–12.6) | 97 MB |
   | modelx | 126 | 274 ms (264–279) | 273 ms (266–284) | 149–150 MB |
 
-  - On `net_cf` the compiled model runs 13.9 times its export (13.2 to 14.9) and 341 times
+  - On `net_cf` the compiled model runs 13.9 times its export (13.2 to 14.8) and 341 times
     modelx (330 to 348); on `result_cf` 8.4 (8.2 to 9.2) and 189 (187 to 210). M2's
     figures before the step were 0.956 and 1.56 ms compiled, 12.2 and 8.1 times its
     export; the step trades a product by the count for an array read in three cells, and
@@ -2781,20 +2801,17 @@ and 21 caught.
   build; that build was not made.
 
 **Carried into later products.**
-- *A Reference every point reads, held on every point* (WholeLife's E step), for Term:
-  refuse the non-finite References every point reads in `proj_len()`, or record why not.
-  It conflicts with the NaN-bound and NaN-input tests, which set `mort_be_factor`,
-  `sel_lapse_ref` and `inflation_rate`, read by every point, and `decline_beta` to NaN as
-  inputs the frame accepts; decided at the review by §4's
-  restated rule, and open at the pause (*Open at the pause*, item 1).
 - *Models scoped to classes* for Term's module, at M19, if a later gate's peak needs it.
 - *One C6 bench at a time across the streams.* Two agents' benches running at once push
   each other's engine starts past 2, and both set their runs aside: eight of this step's
   were. Its last three runs each waited for no other bench to be running, and two of the
   three were accepted; a stream's C6 may do the same by rule.
+- *J6's margin on Term's module,* 9 to 29 s by default after the rework, which took 271 to
+  291 s on the shared machine: a case later added to its default run takes its time from
+  the default core, as the rework's W1 cases ran one value of each Reference by default.
 
-*The review, and what is open at the pause.* The review, at `13f323e`, found no number wrong:
-478,118 values on the committed points and 5,824,826 on the full splice grid, compared with
+*The review and its rework.* The review, at `13f323e`, found no number wrong: 478,118
+values on the committed points and 5,824,826 on the full splice grid, compared with
 `905cfa2`'s model bit for bit; the pool's cells alone moved, by rounding, up to 4 ulps (18
 values past 2); no count, cohort share, cash flow or `result_cf` value moved; the refreeze is
 the tool's own output, byte for byte. The lag cache, the NaN tests at E and EC, the shard,
@@ -2802,40 +2819,252 @@ the full grid, 3.11 and doccheck stand, and C6 matches a bench of its own (0.807
 found eight findings, none in the numbers, and injected 18 faults: 12 caught by default, 2
 only on the full grid or a build (L1, P4), 1 equivalent on the shipped data (P5) and 3 missed
 (T1, T2, B1). The owner paused the work before the rework landed anything. Its tree at the
-pause, which held findings 2 to 6 done and 1 and 8 in part, was not kept; on it Term's module
-by default took 4 min 43 s (286 s of CPU), so the rework moves cases to the full grid to keep
-J6. Open, as decided:
-1. *W1* (finding 1; §4's rule). Refuse ±inf of `mort_be_factor`, `sel_lapse_lambda`,
-   `sel_lapse_ref`, `decline_beta` and `comm_new_term_rate`, each with an infinity a cap, a
-   floor or `<= 0.0` absorbs; non-finite `roll_fwd_tol`, `cash_tol` and `ln_cap`;
-   `mort_age_shift` but 0 or 1; the bounds `issue_age_min`, `issue_age_max`,
-   `renew_ceiling_max`, `term_y_min` and `term_y_max` not finite or not whole, by name,
-   before any `int()` in a message; and, not finite, on every point, the module References
-   the points reading them refuse. The rest stay accepted, held by one test over the 18
-   committed points, a failing check or no number changed on each: rows 15 and 17 for
-   inflation within a year, the rows with no renewal in frame for the commission and the
-   decline. The NaN-bound and NaN-input cases that set a value now refused become T5 cases.
-2. *One count issued* (finding 2). A rule naming the line, `lapse_pool_init(k) = N ×
-   lapse_pool_frac_init(k)` with one `N` for every lag and `N = policy_count /
-   cohort_frac_init` where the share is above 0, to a stated tolerance; T5 cases, point 13's
-   per-issued column doubled among them, on which every check passes and the cohort's share
-   is 2.4 % off.
-3. *The tolerances' pool lives* (finding 3). A count-0 row with the waiver and living needs on
-   (variant 10 or 12, its lives times a million), each scaled residual past its unscaled
-   tolerance (T1, T2); or the pool dropped from the two tolerances, saying why.
-4. *`Data`'s labels by default* (finding 4). T5's malformed-table fixture relabelled off its
-   positions, as `EXTRACT_LABELS` is (L1), and the extract test's Data part dropped.
-5. *`issue_age_max`* (finding 5). `{"issue_age_max": 64.0}` in `NOT_ISSUED` (B1).
-6. *S's count issued* (finding 6). A T6-like case generating from S with `pols_if_init` 2.0 on
-   one point (P5).
-7. *The tolerance's scale* (finding 7). A *Departures* line for `max(policy_count() +
-   pols_lapse_pool(t_entry()), 1)`, which §4 notes.
-8. *The record* (finding 8). The pool's moves up to 4 ulps; the derivation test made to hold
-   the cells' parameters (P4 by default); `_states_apart` made to compare the pool's two
-   columns; the window line, the wholeness edge; C6's 14.8.
-9. *IncomeTerm*, in a commit of its own: M22's finite-base half held (a NaN and an infinite
-   expense inflation, +inf in the overflow test); the W1 probe and §4's rule; finding 2's
-   rule for its pipeline.
+pause, which held findings 2 to 6 done and 1 and 8 in part, stayed uncommitted in the
+builder's worktree, off the branch, and at the resume was carried onto `51e532a` without a
+conflict; on it Term's module by default had taken 4 min 43 s (286 s of CPU). Each item, as
+decided, and how it was answered:
+
+1. *W1* (finding 1; §4's rule), `200ec45`, in the shape Medical (`7fff80e`, `ab458ba`) and
+   WholeLife (`dc8c79d`) landed. The probe came first, on `51e532a`'s model (*The probes*,
+   below). `proj_len()` refuses, first, on every point, each by name, the float printed, the
+   values it found against the rule: the five bounds not finite, `x - x == 0.0`, then not
+   whole, before any `int()` in a message; `mort_age_shift` other than 0 or 1; an infinity
+   of `mort_be_factor`, `sel_lapse_lambda`, `sel_lapse_ref`, `decline_beta` and
+   `comm_new_term_rate`, as "a finite number or NaN", NaN in each staying accepted, the cap
+   and NaN-input tests' route; and `roll_fwd_tol`, `cash_tol`, `ln_cap`, `ln_take_up`, the
+   waiver's two rates, `reinstate_rate`, `decline_base` and `decline_max` not finite.
+   Every check reads `proj_len()` first; `Data` refuses the horizon not finite.
+   `NONFINITE_DOMAINS`, 62 values on the extract, each message whole on every point and
+   each check refused under a tolerance, runs 20 by default (`NONFINITE_CORE`: each bound
+   where the probe found it breaking, the tolerances and the infinity-only five at +inf,
+   the flag and the rest at NaN) and every value on the full grid; the horizon's test
+   takes the three; the compiled refusal test takes the 42 float values, and `UNHELD` the
+   bounds' and the horizon's 18 non-finite values, on which the compiled model raises as
+   each is set, `ValueError` at NaN and `OverflowError` at an infinity, and the bounds'
+   five non-whole ones, which it truncates. `HELD_NONFINITE`, the 26 values no point
+   refuses, is held by `test_a_value_no_point_refuses_fails_a_check_or_changes_no_number`
+   over the 18 committed points, check_net_cf False or every check True and both reports
+   the shipped model's bit for bit on the points named: the inflation on 15 and 17, the
+   commission at 更新 and the decline's elasticity at NaN on the eight with no renewal in
+   frame, 3, 5, 6, 9, 14, 15, 16 and 17, the living-needs discount rate on the fifteen
+   without living needs; each Reference at NaN by default, both infinities on the full
+   grid. No NaN-bound or NaN-input case set a value now refused; `MODULE_RATES`' NaN and
+   infinity rows became `NONFINITE_DOMAINS`'.
+2. *One count issued* (finding 2), `5af9406`. `Data.lapse_pool()`'s eighth rule, naming the
+   lines: on every lag `lapse_pool_init` is `N` times `lapse_pool_frac_init`, `N` the
+   point's `policy_count` over its `cohort_frac_init` where that share is above 0, and
+   otherwise the ratio at the lag of its largest lives per policy issued, to `1e-12` of the
+   larger of the two. `POOL_ISSUED`'s six cases: point 13's per-issued column doubled,
+   refused on lines 110 to 145; a lag 3e-12 above refused and 5e-13 above read; a count
+   and its lives doubled read; a point counting none read, and a lag of it halved refused.
+3. *The tolerances' pool lives* (finding 3), `5af9406`. The pool-at-0 check test's row is
+   variant 10's, the waiver and living needs on, its pool a million lives, and each of the
+   four residuals the scale serves is asserted past its unscaled tolerance, so that only
+   the pool's lives in each tolerance close it: T1 and T2 are caught by default.
+4. *`Data`'s labels by default* (finding 4), `5af9406`. T5's malformed-table fixture is
+   relabelled off its positions, as `EXTRACT_LABELS` is, its messages relabelled with it;
+   the extract test's `Data` part is dropped, its frame's part 413 refusals at the end of
+   the rework (293 at `5af9406`, before W1's cases). L1 is caught by default.
+5. *`issue_age_max`* (finding 5), `5af9406`. `{"issue_age_max": 64.0}` is in `NOT_ISSUED`,
+   and the test asserts each message whole: a substring would pass "64.0" for "64", the
+   message ending in the bound (§4). B1 is caught by default.
+6. *S's count issued* (finding 6), `5af9406`. Generated from S counting 2.0 policies issued
+   on point 8, restated at 125, committed point 13, the counted columns are twice S's at 1
+   and the per-issued ones the same. P5 is caught by default.
+7. *The tolerance's scale* (finding 7). The line is in *Departures and precisions* above;
+   the page's *Departures* has carried the row since the pool step.
+8. *The record* (finding 8). Corrected above: the pool's moves up to 4 ulps, 18 values past
+   2; the derivation test, which now holds each cell's parameters by default (P4); the
+   every-state test, whose `_states_apart` now compares the pool's two columns; the
+   window's line, its wholeness edge; C6's export ratio, 13.2 to 14.8. And the tree at the
+   pause was kept, as said above.
+9. *IncomeTerm*, `2a87c4d`, a commit of its own. Finding 2's rule for its pipeline,
+   `Data.reinst_pipeline()`'s ninth, with `PIPELINE_ISSUED`'s five cases, the edges test's
+   first-month row and the instant test's written lag keeping the two columns one count
+   issued. M22's finite-base half: `NAN_INPUTS` gains a NaN and an infinite expense
+   inflation, check_net_cf False and every other check True on the anchor's twin; the
+   overflow test takes +inf, the cell and the report E's values, every column S's in
+   cover and, past expiry, the expense its guard's 0 where S's, no policy times infinity,
+   is NaN; a compiled test holds both inputs cell by cell on the anchor's twin. The W1
+   probe and §4's rule in Medical's and WholeLife's shape: `proj_len()` refuses, first, on
+   every point, the four age bounds, `annuity_pv_max` and `reinst_window_m` not finite, an
+   infinity of `mort_be_factor` or `sel_lapse_lambda`, and the tolerances and the seven
+   module References not finite; every check reads `proj_len()` first, the guarantee's
+   arithmetic and the class factors' check among them, whose ranges are not the frame's;
+   `Data` refuses the horizon not finite. `NONFINITE_DOMAINS` 49 values, 17 by default;
+   the compiled refusal test the 34 float ones, `UNHELD` the int References' 18;
+   `HELD_NONFINITE` 26 values, unchanged on points 13, 14 and 16, valued at or past
+   expiry, for the mortality factor, the loading and the acquisition and maintenance
+   expenses, on those and 12 and 19 for the inflation, and on every point for the
+   loading's reference, which the loading reads only while it is on. The NaN lag of
+   `NAN_INPUTS` and `SHORT_PIPELINE`, and `MODULE_RATES`' NaN rows, became T5 cases.
+   `NOT_ISSUED` asserts each message whole, each of the four bounds written as a float.
+10. *M22's finite-base half for Term*, `981f9e6`, a second round, the §4 item applying to
+    every rework. `NAN_INPUTS` gains an infinite expense inflation beside the NaN one,
+    check_net_cf False and every other check True on the anchor's twin, and the overflow
+    test takes `INFINITE_BASES`, the inflation at +inf: the cell and the report return,
+    S's and SEC's alike, the infinity S's power gives, every column of the report S's to
+    T1's 1e-9 over the frame, which is cover. Both run on the full grid, the second values
+    of the inflation whose NaN runs by default. And both pages' compiled sentence, which
+    read as `IndexError` for an int Reference set to NaN or an infinity, names
+    `ValueError` and `OverflowError`, raised as it is set, naming nothing (`981f9e6`,
+    `5e94fe1`), Term's keeping the truncation of a bound that is not whole.
+
+Decided without asking: `mort_age_shift` became a float, 0.0, refused unless 0 or 1 in both
+engines, as Medical made `los_prob_tol` one; the bounds stay ints, refused in modelx, held
+compiled by `UNHELD`; the five whose infinities alone are refused say "a finite number or
+NaN"; IncomeTerm's age bounds are refused not finite alone, WholeLife's shape, where Term's
+item 1 refuses them not whole too, and its mortality factor and loading at both
+infinities, though the probe found only +inf absorbed, as Term's five; and IncomeTerm's
+`NOT_ISSUED` asserts whole, §4's rule, with two float cases more. At landing the
+coordinator decided the builder's two questions: IncomeTerm's bounds stay refused not
+finite alone, §4's rule being about values that are not finite and its page saying to set
+each bound as a whole number, as WholeLife's and Medical's do, where Term's refusal of a
+bound that is not whole is its own review's item 1; and J6 stands, Term's module taking
+271 to 291 s by default on the shared machine, its margin carried (*Carried into later
+products*).
+
+*The probes*, each Reference at NaN, +inf and −inf on `51e532a`'s model read for the
+setting, every committed point projected, its reports and checks read. "Read": every check
+True and every number finite; "fails": some check False; "refused": by name;
+"OverflowError": the message's `int()` raising, naming nothing. A number alone counts
+points; "points" names them by `point_id`.
+
+Term, 29 References, 87 settings, 18 points, 11 minutes. The 年満了 points are all but 3,
+6, 9 and 15, the 歳満了 ones:
+
+| Reference | NaN | +inf | −inf |
+|---|---|---|---|
+| `issue_age_min` | read, 18 | OverflowError, 18 | read, 18 |
+| `issue_age_max` | read, 18 | read, 18 | OverflowError, 18 |
+| `term_y_min` | read, 18 | OverflowError, 14 年満了; read, 4 | read, 18 |
+| `term_y_max`, `renew_ceiling_max` | read, 18 | read, 18 | OverflowError, 14 年満了; read, 4 |
+| `mort_be_factor` | fails, 18 | read, 18 | fails, 18 |
+| `mort_age_shift` | read, 18 | read, 18 | read, 18 |
+| `sel_lapse_lambda` | fails, 18 | fails, 10; read, 8 | fails, 18 |
+| `sel_lapse_ref` | fails, 18 | read, 18 | read, 18 |
+| `decline_base`, `decline_max` | refused, 14 年満了; read, 4 | the same | the same |
+| `decline_beta` | fails, 10; read, 8 | read, 18 | read, 18 |
+| `comm_new_term_rate` | fails, 10; read, 8 | fails, 10; read, 8 | read, 18 |
+| the three expenses, `comm_init_rate`, `comm_renewal_rate` | fails, 18 | fails, 18 | fails, 18 |
+| `inflation_rate` | fails, 16; read, points 15 and 17 | the same | the same |
+| `ln_cap` | read, 18 | read, 18 | refused, points 6, 9 and 15; read, 15 |
+| `ln_interest_rate` | fails, points 6, 9 and 15; read, 15 | the same | the same |
+| `ln_take_up` | refused, points 6, 9 and 15; read, 15 | the same | the same |
+| `wop_inc_rate`, `wop_rec_rate` | refused, points 7, 12 and 18; read, 15 | the same | the same |
+| `reinstate_rate` | refused, points 8 and 13; read, 16 | the same | the same |
+| `reinstate_window` | refused, 18 | refused, 18 | refused, 18 |
+| `roll_fwd_tol`, `cash_tol` | fails, 18 | read, 18 | fails, 18 |
+| `Data.future_horizon_mth` | read, 18 | read, 18 | OverflowError, `Data` |
+
+The eight read at `sel_lapse_lambda` +inf and at NaN of `decline_beta` and
+`comm_new_term_rate` are the points with no renewal in frame. After the rework each value
+against the rule, and both infinities of the five whose infinities a cap or floor absorbed,
+is refused by name on all 18; the rest fail a check on every point they reach and change no
+number on the points the held test names. In IncomeTerm likewise on all 21, `commute_rate`
+and `reinst_int_rate` as before.
+
+IncomeTerm, 28 References, 84 settings, 21 points, 9 minutes:
+
+| Reference | NaN | +inf | −inf |
+|---|---|---|---|
+| `issue_age_min`, `expiry_age_min` | read, 21 | OverflowError, 21 | read, 21 |
+| `issue_age_max`, `expiry_age_max` | read, 21 | read, 21 | OverflowError, 21 |
+| `annuity_pv_max` | read, 21 | read, 21 | refused by the cap's words, 21 |
+| `mort_be_factor` | fails, 18; read, points 13, 14 and 16 | read, 21 | fails, 18; read, 3 |
+| `sel_lapse_lambda` | fails, 18; read, points 13, 14 and 16 | fails, 10; read, 11 | fails, 18; read, 3 |
+| `sel_lapse_ref` | read, 21 | read, 21 | read, 21 |
+| `expense_acq`, `expense_maint` | fails, 18; read, points 13, 14 and 16 | the same | the same |
+| `expense_claim`, `expense_annuity`, `comm_init_rate`, `comm_renewal_rate` | fails, 21 | fails, 21 | fails, 21 |
+| `inflation_rate` | fails, 16; read, points 12, 13, 14, 16 and 19 | the same | the same |
+| `commute_rate`, `reinst_int_rate` | refused, 21 | refused, 21 | refused, 21 |
+| `ln_take_up`, `ln_cap`, `ln_defer_m` | refused, points 5 and 19; read, 19 | the same | the same |
+| `wop_inc_rate`, `wop_rec_rate` | refused, points 7, 17 and 21; read, 18 | the same | the same |
+| `reinst_rate` | refused, points 8, 15 and 16; read, 18 | the same | the same |
+| `reinst_lag_m` | refused, points 8, 15 and 16; fails, 18 | the same | the same |
+| `reinst_window_m` | read, 21 | read, 21 | OverflowError, points 8, 15 and 16; read, 18 |
+| `roll_fwd_tol`, `cash_tol` | fails, 21 | read, 21 | fails, 21 |
+| `Data.future_horizon_mth` | read, 21 | read, 21 | OverflowError, `Data` |
+
+*Measured in the rework*, on the shared 4-CPU machine, the 1-minute load 0.3 to 1.2:
+- J6. Term's module without the compile tests, by default, 364 passed and 255 skipped in
+  4 min 40 s (279.6 s; 285.7 s wall, 286.3 s CPU), its peak 2.07 GB, at a load of 0.32 to
+  1.14, the W1 tests in it and no case moved to the full grid: within five minutes, as the
+  pause's 4 min 43 s was; at `5af9406`, 344 and 199 in 263.4 s. IncomeTerm's, by default,
+  385 passed and 290 skipped in 3 min 51 s (231.1 s; 237.4 s wall, 238.0 s CPU), its peak
+  2.42 GB. After the second round, whose two cases run on the full grid, Term's by default
+  364 passed and 257 skipped in 291.2 s (296.8 s wall, 298.1 s CPU) and, run again, 271.2 s
+  (276.7 s wall, 278.5 s CPU), its peak 2.13 GB: the shared machine's spread about the first
+  round's 279.6 s, no case having joined the default run.
+- No timed cell moves, and C6 was not rerun: the reports' cells are unchanged but for
+  `proj_len()`, which every report reads first, its value cached for the point, and which
+  gains up to 25 comparisons of References, once per point.
+
+*Faults in the rework*, each injected into a scratch copy of the tree, one at a time, and
+each run held to the test meant to catch it: 60 injected and 60 caught, 55 by default and 5
+on the full grid, none on a build.
+- Term, 35. Rule 8 dropped: its three refused cases. The pool dropped from the roll-forward's
+  tolerance (T1), and from the cash flow statement's (T2): the pool-at-0 test. A `Data`
+  refusal naming positions (L1): six malformed cases. `issue_age_max` printed as set (B1):
+  the 64.0 case. The per-issued column not divided by S's count issued (P5): the
+  count-issued test. A pool accessor's parameter renamed off its cache (P4): the
+  derivation test. The generated pool blind to S's lapses: the every-state test, its pool
+  columns no longer apart. Each of the 25 W1 refusals dropped: its case, the five not-whole
+  ones on the full grid, their cases being the full grid's. The horizon's: its test.
+  `min(1e12, expense_acq)`, reading an accepted NaN as the cap: the held test at NaN. Each
+  of the five checks already ranged over `proj_len()`, so one not reading it first is no
+  fault here.
+- Term, in the second round. The finite-base term dropped from `inflation_factor`: the NaN
+  inflation's case of the NaN-input test by default, on the `TypeError`; on the full grid
+  it, the infinite inflation's and the overflow test's infinite base.
+- IncomeTerm, 24. Rule 9 dropped: its three refused cases. The finite-base term dropped:
+  the NaN-input test's two inflation cases and the overflow test's infinite base, each on
+  the `TypeError`. `expiry_age_max` printed as set: its float case. Each of the 17 W1
+  refusals dropped: its case. The horizon's: its test. The guarantee's arithmetic and the
+  class factors' check each not reading `proj_len()` first: `roll_fwd_tol` at +inf's case.
+  `min(1e12, expense_acq)`: the held test at NaN.
+
+*Gate of the rework*, on the first round's tree, `2a87c4d`, one heavy run at a time:
+- Term's module without the compile tests by default, as *Measured*, and on the full grid,
+  `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, 619 passed in 8 min 24 s (504.1 s; 511.9 s
+  wall), its peak 2.16 GB; IncomeTerm's by default, as *Measured*, and on the full grid 675
+  passed in 6 min 58 s (418.2 s; 424.7 s wall), its peak 2.40 GB;
+- the `term_life` shard under `JPLIB_REQUIRE_CYTHON=1 JPLIB_SEC_FULL=1`, 13 passed in 6 min
+  59 s (418.8 s; 422.2 s wall), its peak 3.37 GB, the compiled refusal test with its
+  non-finite cases and `UNHELD` among them; the `income_guarantee` shard, 17 passed, the two
+  cases of a base not finite among them, in 6 min 4 s (364.4 s; 370.0 s wall), its peak
+  2.37 GB;
+- `test_compiled_conventions_jp.py`, its `HELD_BEFORE_THE_GUARD` pins among it, 57 passed
+  in 8 min 44 s; `test_model_conventions_jp.py`'s cases of the two models, 64 passed and 2
+  skipped;
+- on Python 3.11 (3.11.18), each model's three guarded tests: the guard's passing and the
+  other two skipping at the guard, naming 3.11;
+- `check_sec_harness.py`: jplib's harness agrees with uslib's outside the product specs,
+  149 statements compared, 77 and 40 set aside, and uklib's, 77 and 76;
+  `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC` and `Medical_JP_SEC`: each "the generated files
+  are current" and "reproduces its fingerprint", so no number moved and nothing was
+  refrozen;
+- `md_lint.py` over jplib 0; `gen_scaffolding.py lifelib/libraries/jplib --dry-run` 0
+  files; `doccheck.py` 565 pages and 0 warnings or errors, in 3 min 44 s;
+- no CSV changed, so no names search was due.
+
+And on `5e94fe1`, after the second round: Term's module by default, as *Measured*, and on
+the full grid 621 passed in 8 min 21 s (501.2 s; 507.1 s wall), its peak 2.19 GB;
+`gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC` and
+`IncomeTerm_JP_SEC`, each current and reproducing its fingerprint; `md_lint.py` over jplib
+0; `doccheck.py` 565 pages and 0 warnings or errors.
+
+At landing, `5e94fe1` fast-forwarded onto `claude/sharp-galileo-4xqc1l`:
+`check_sec_harness.py`, 149 statements compared, 77 and 40 set aside;
+`gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the four jplib SEC
+models, each current and reproducing its fingerprint; `md_lint.py` over jplib 0; jplib's
+tests collected, 3,938; the reworked tests of both modules by default, the W1 probe's
+cases, the held test's, the horizon's, one count issued's, the bounds', the NaN-input,
+NaN-residual and overflow tests', the pool at a count of 0, the generator's count issued,
+the malformed pool and pipeline and the extract, 179 passed and 107 left to the full grid,
+in 99 s; `doccheck.py` 565 pages, 0 warnings or errors, in 225 s; each commit's trailers
+present.
 
 ### 6.2 Survivor income term (収入保障保険) — `IncomeTerm_JP_SEC` (E: M, C: M)
 
@@ -7632,20 +7861,20 @@ scaffolding. A dispatch of the workflow is the owner's to make, and each run mad
 where it falls.
 
 **Paused, 2026-12-01.** The owner paused the work at a stopping point inside three steps,
-the branch then holding every step landed through M10's rework but its C6 (`0abf441`); no
-rework's tree at the pause was kept. Two were resumed at the owner's instruction and are
-done, each finished by its builder and checked at landing: M10, Medical's C step, the same
-day, its C6 and the W1 probe landed in `7fff80e` to `ab458ba` (§6.6, *Record — M10*); and
-M4, WholeLife's C step, on 2026-12-02, its review's six findings and the W1 probe landed in
-`4f6af3b` to `b20f865` (§6.3, *Record — M4*). The third, Term's pool step, stays paused,
-its record ending with what is open, as decided at its review: its review's eight findings,
-and IncomeTerm's three items.
+the branch then holding every step landed through M10's rework but its C6 (`0abf441`); what
+each rework had not committed stayed in its builder's worktree, off the branch. Each was
+resumed at the owner's instruction and is done, finished by its builder and checked at
+landing: M10, Medical's C step, the same day, its C6 and the W1 probe landed in `7fff80e` to
+`ab458ba` (§6.6, *Record — M10*); M4, WholeLife's C step, on 2026-12-02, its review's six
+findings and the W1 probe landed in `4f6af3b` to `b20f865` (§6.3, *Record — M4*); and
+Term's pool step on 2026-12-02, its review's eight findings, the W1 probe and IncomeTerm's
+three items landed in `5af9406` to `5e94fe1` (§6.1, *Record — Term's pool*).
 
-Resume with it, finished by its builder and checked at landing as M10's and M4's were, then
-the three streams' next steps, M5, M11 and M17. Before M12 and M14, the owner's dispatched
-run of the Tests workflow, its `cython_jp` shards among them, would give the stack's bracket
-on CI: the deepest chains are Medical's at 312 KiB here and WholeLife's at 280, 3.28 and
-3.66 times under the 1 MiB the tests assert.
+Nothing is running. The three streams' next steps, M5, M11 and M17, start at the owner's
+instruction. Before M12 and M14, the owner's dispatched run of the Tests workflow, its
+`cython_jp` shards among them, would give the stack's bracket on CI: the deepest chains are
+Medical's at 312 KiB here and WholeLife's at 280, 3.28 and 3.66 times under the 1 MiB the
+tests assert.
 
 ---
 
