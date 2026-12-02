@@ -929,12 +929,12 @@ issue.
   assumption tables longer than the contract and from an expense inflation that is NaN or
   infinite, bit for bit on x86-64; it refuses what modelx refuses, message for message,
   every refusal of the in-force suite among them and every float Reference not finite, and
-  raises `IndexError` past its caches and past the table's last row, and as an int
-  Reference is set to NaN or an infinity; the deepest cold call of every chain at the
-  longest cover runs on a stack of 1 MiB and on the main thread; a Reference set late
-  clears no cache; and `run_sec.py --cython` prints what modelx prints. A test with no
-  compiler holds every C4 comparison's `also` to the codes each cell takes in modelx, row
-  by row.
+  raises `IndexError` past its caches and past the table's last row; an int Reference set
+  to NaN raises `ValueError`, and one set to an infinity `OverflowError`, as it is set,
+  naming nothing; the deepest cold call of every chain at the longest cover runs on a stack
+  of 1 MiB and on the main thread; a Reference set late clears no cache; and
+  `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
+  comparison's `also` to the codes each cell takes in modelx, row by row.
 
 The default run covers a core of the splice grid; `JPLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
