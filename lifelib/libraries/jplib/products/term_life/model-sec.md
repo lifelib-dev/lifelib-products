@@ -181,8 +181,13 @@ it is read, not a whole number of yen above 0, or present where it is not. Every
 holds the ¥248 policy fee [S2], and the decline at the end of the term under way divides
 by this one, so a premium of 0 is no state a policy can hold. `Data.lapse_pool()` refuses a pool row naming a point the table
 lacks, a lag twice, a lag that predates issue, lives counted that are not a number, zero
-or more, and lives per policy issued that are not a number from 0 to 1, a share of the
-issued cohort as `cohort_frac_init` is.
+or more, lives per policy issued that are not a number from 0 to 1, a share of the
+issued cohort as `cohort_frac_init` is, and a point whose two columns are not the same
+lives over one count issued: on every lag `lapse_pool_init` is `N` times
+`lapse_pool_frac_init`, `N` the point's `policy_count` over its `cohort_frac_init` where
+that share is above 0, and otherwise the ratio at its largest lag, to `1e-12` of the
+larger of the two, many times the rounding a file written in full carries, naming the
+lines that part.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
@@ -784,21 +789,28 @@ enters once, and nothing happens before issue.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count and the
   pool's lives counted scaled by 2.5 with every switch on, scaling every flow and moving
   no per-policy value, the pool's lives per policy issued among them, bit for bit; the
-  checks closing on a million policies, and on a pool carried at a count of 0, which only
-  the pool's lives in their tolerance close; and a reinstatement point counting no policy
-  in force taking its lapses back, and continuing its S projection in every cell.
-- **Validation**: each malformed table, pool or assumption table refused by name, a
-  歳満了 expiry off the contract's menu, a premium of 0 and every int column's `2**53`
-  bound, at exactly `2**53`, among them, and each range read at its edge and refused one
+  checks closing on a million policies, and on a pool carried at a count of 0 on a point
+  with every module on, where each of the four residuals the scale serves passes its
+  unscaled tolerance, so that only the pool's lives in each tolerance close it; and a
+  reinstatement point counting no policy in force taking its lapses back, and continuing
+  its S projection in every cell.
+- **Validation**: each malformed table, pool or assumption table refused by name, a 歳満了
+  expiry off the contract's menu, a premium of 0 and every int column's `2**53` bound, at
+  exactly `2**53`, among them, each table relabelled off its positions so that each refusal
+  names the rows at fault by their labels, and each range read at its edge and refused one
   float past it and at an infinity, the pool's two columns and the tables' rates among
-  them; each bound of the contract refusing the value just past it, and a twin once the
-  bound moves past it, the 年満了 term at 15 and 37 years among them; each module rate
-  refused one float outside 0 to 1, at NaN, at an infinity and written as the int 2, and
-  `ln_cap` written as an int, each message printing the float the compiled model holds; a
-  復活 window refused one float below 0 or past a whole number of years, at NaN and at an
-  infinity; and every state `Term_JP_S` reaches accepted in force.
+  them; the pool's two columns held to one count issued for each point, a point's lives per
+  policy issued doubled and a lag 3e-12 off refused, 5e-13 off and a count doubled with its
+  lives read; each bound of the contract refusing the value just past it, written as an int
+  and as a float, the message whole, and a twin once the bound moves past it, the 年満了 term
+  at 15 and 37 years among them; each module rate refused one float outside 0 to 1, at NaN,
+  at an infinity and written as the int 2, and `ln_cap` written as an int, each message
+  printing the float the compiled model holds; a 復活 window refused one float below 0 or
+  past a whole number of years, at NaN and at an infinity; and every state `Term_JP_S`
+  reaches accepted in force, the pool's two columns among the states compared.
 - **Regeneration**: the committed table and pool are what the generator makes of
-  `Term_JP_S` today.
+  `Term_JP_S` today, and a point S counts 2 policies issued on gives counted columns twice
+  S's at 1 and the per-issued ones the same.
 - **History**: the premium of the term under way read and not recomputed, a repriced scale
   reaching back over no month of it, and the elastic decline at its end dividing by it; a
   renewal at the valuation date priced at today's scale; the pool, the waived share and the
@@ -811,23 +823,23 @@ enters once, and nothing happens before issue.
   that make one NaN; the values outside cover; `current_term` in a
   later term; the block; an in-force extract without the generator's columns; the runner;
   the docstrings; and what the default run's core of the splice grid reaches.
-- **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
-  `Term_JP_S`'s total by its bits on every twin's month, and the four sums, the pool's, the
-  cohort's share of it, `qbar` and the anchor's, are `Term_JP_S`'s by their bits on every
-  twin, each bit test skipped on Python 3.11, whose `sum` adds left to right; every value
-  each text column can hold decodes as `Term_JP_S` reads it, each fraction above .5 so
-  that a decode that rounded would part, the sex's row of the mortality table holding S's
-  rate at every age; each padded array holds NaN where no file does and nothing else, and
-  its one reader refuses a key outside it at both ends on an extract labelled otherwise
-  than by position, a point holding fewer lags than the pool's width and the anchor's
-  ages either side of the table among them; each `Data` vector is the int64 or float64,
-  of the shape and from the column or file, the `Data` docstring's table states, each
-  code the value the `Projection` docstring's *Codes* states, and each parameterless
-  cell returns a Python number; `spec_sec.py`'s sizes and
-  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
-  place exactly when a source is newer than its build; a label the vectors cannot hold and
-  a code no cell takes are refused; and each zero divisor and each power past the largest
-  float raises what `Term_JP_S` raises.
+- **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is `Term_JP_S`'s
+  total by its bits on every twin's month, and the four sums, the pool's, the cohort's
+  share of it, `qbar` and the anchor's, are `Term_JP_S`'s by their bits on every twin, each
+  bit test skipped on Python 3.11, whose `sum` adds left to right; every value each text
+  column can hold decodes as `Term_JP_S` reads it, each fraction above .5 so that a decode
+  that rounded would part, the sex's row of the mortality table holding S's rate at every
+  age; each padded array holds NaN where no file does and nothing else, and its one reader
+  refuses a key outside it at both ends on an extract labelled otherwise than by position,
+  a point holding fewer lags than the pool's width and the anchor's ages either side of the
+  table among them; each `Data` vector is the int64 or float64, of the shape and from the
+  column or file, the `Data` docstring's table states, each code the value the `Projection`
+  docstring's *Codes* states, and each parameterless cell returns a Python number;
+  `spec_sec.py`'s sizes, and each cell's parameters they size it by, and `sample_sec.py`'s
+  recursion limit are what their comments derive; the runner rebuilds in place exactly when
+  a source is newer than its build; a label the vectors cannot hold and a code no cell
+  takes are refused; and each zero divisor and each power past the largest float raises
+  what `Term_JP_S` raises.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest covers

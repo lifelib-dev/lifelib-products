@@ -72,15 +72,16 @@ missing column or every point that fails it.
 
 **The 復活 pool is checked as it is read.** :func:`lapse_pool` refuses a companion row for
 a point the table lacks, at a lag that predates issue, twice for one point and lag, with
-lives counted that are not a number, zero or more, or with lives per policy issued that
-are not a number from 0 to 1, a share of the issued cohort as ``cohort_frac_init`` is.
-How many lags a point holds is a rule of the
-product, since the window is ``Projection.reinstate_window``, so ``Projection.proj_len``
-checks it, from :func:`lapse_pool_count` and :func:`lapse_pool_last`. Whether a point is
-still in cover at the valuation date, and whether the contract issues its age, term and
-ceiling, are rules of the product too, which ``Projection.proj_len`` checks against its own
-References, the contract the compiled model's caches are sized from as they are from the
-horizon.
+lives counted that are not a number, zero or more, with lives per policy issued that are
+not a number from 0 to 1, a share of the issued cohort as ``cohort_frac_init`` is, or with
+the two not the same lives over one count issued for the point, its ``policy_count`` over
+its ``cohort_frac_init`` where that share is above 0.  How many lags a point holds is a
+rule of the product, since the window is ``Projection.reinstate_window``, so
+``Projection.proj_len`` checks it, from :func:`lapse_pool_count` and
+:func:`lapse_pool_last`. Whether a point is still in cover at the valuation date, and
+whether the contract issues its age, term and ceiling, are rules of the product too, which
+``Projection.proj_len`` checks against its own References, the contract the compiled
+model's caches are sized from as they are from the horizon.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
@@ -403,7 +404,7 @@ def lapse_pool():
     ``min(reinstate_window_m(), duration_mth)`` months, which ``Projection.proj_len``
     checks, since the window is ``Projection.reinstate_window``.
 
-    The checks run over the whole file at once, by 7 rules in turn, and the first that
+    The checks run over the whole file at once, by 8 rules in turn, and the first that
     fails raises ``ValueError``, naming the missing column or the lines, the header line 1:
 
     1. the four columns are present;
@@ -414,7 +415,14 @@ def lapse_pool():
        point not yet in force holds none;
     6. ``lapse_pool_init`` is a number, zero or more: lives counted as the policies are;
     7. ``lapse_pool_frac_init`` is a number from 0 to 1: a month's lapses per policy issued
-       are a share of the issued cohort, held to 1 as ``cohort_frac_init`` is.
+       are a share of the issued cohort, held to 1 as ``cohort_frac_init`` is;
+    8. the two columns count the same lives, over one count issued for each point: on
+       every lag of a point ``lapse_pool_init`` is ``N`` times ``lapse_pool_frac_init``,
+       ``N`` the point's ``policy_count`` over its ``cohort_frac_init`` where that share is
+       above 0, and otherwise the ratio at the lag of its largest lives per policy issued,
+       each lag within ``1e-12`` of the larger of the two, many times the rounding a file
+       written in full carries.  A point that counts no policy in force still has a count
+       issued, which its pool states.
     """
     name = lapse_pool_file                                           # noqa: F821
     points = model_point_file                                        # noqa: F821
@@ -465,6 +473,23 @@ def lapse_pool():
     if bad:
         raise ValueError(f"{name}: lapse_pool_frac_init must be a number from 0 to 1; it "
                          f"is not on line {bad}")
+    count = pd.to_numeric(model_points["policy_count"], errors="coerce")  # noqa: F821
+    share = pd.to_numeric(model_points["cohort_frac_init"], errors="coerce")  # noqa: F821
+    stated = (count / share).where(share > 0)
+    lives = pd.DataFrame({"point": keys["point_id"], "counted": v,   # noqa: F821
+                          "issued": issued})
+    largest = lives.loc[lives.groupby("point")["issued"].idxmax()].set_index("point")
+    own = (largest["counted"] / largest["issued"]).where(largest["issued"] > 0, 0.0)
+    n = stated.reindex(lives["point"]).to_numpy()
+    n = np.where(np.isnan(n), own.reindex(lives["point"]).to_numpy(), n)  # noqa: F821
+    want = n * lives["issued"].to_numpy()
+    got = lives["counted"].to_numpy()
+    close = np.abs(got - want) <= 1e-12 * np.maximum(got, want)     # noqa: F821
+    bad = (table.index[~close] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: lapse_pool_init must be lapse_pool_frac_init times one "
+                         f"count issued for each point, policy_count over cohort_frac_init "
+                         f"where that share is above 0, to 1e-12; it is not on line {bad}")
     out = table.assign(point_id=keys["point_id"], lag=keys["lag"], lapse_pool_init=v,
                        lapse_pool_frac_init=issued)
     return out.set_index(["point_id", "lag"]).sort_index()
