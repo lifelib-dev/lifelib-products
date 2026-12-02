@@ -102,6 +102,7 @@ those in `product-spec.md`. Cells names, model-point columns and CSV headers are
 | `waiting_period_y` | int (*délai d'attente*, years) | 0 |
 | `accident_multiplier` | float (additional accidental capital, 1.00 = option off) | 1.00 |
 | `issue_date` | date | — |
+| `pols_if_init` | float, policies the model point represents | 1.0 |
 
 `premium_form` is the column a UK or US reader is most likely to get wrong, and it is the
 first entry in Known modeling pitfalls. `sex` is carried but **must not** enter pricing:

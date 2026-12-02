@@ -640,12 +640,13 @@ def issue_date():
 
 
 def pols_if_init():
-    """The number of policies in force at issue: 1.0, a single-policy model point.
+    """The number of policies in force at issue; 1.0 on a single-policy model point.
 
-    The library's projections are per policy, so this is 1 everywhere; it is named rather
-    than written as a literal because it is the scale of the roll-forward tolerances.
+    Read from the model point's ``pols_if_init`` column, as the library's other models
+    read theirs.  Every shipped point holds 1.0, the library's projections being per
+    policy; it is also the scale of the roll-forward tolerances.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 def proj_len_y():
