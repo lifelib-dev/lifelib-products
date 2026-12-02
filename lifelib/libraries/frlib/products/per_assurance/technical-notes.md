@@ -287,7 +287,7 @@ payment formula to half the exits.
 | `q(t)` | `mort_rate`, the **annual** rate of the plan year containing month `t`, read on a table basis at `age(t) = age(0) + t // 12`, the age the plan year opens at |
 | `w_e(t)`, `w_r(t)` | `early_release_rate`, `transfer_out_rate`, the **annual** rates of the plan year, read at `y(t)` |
 | `q_m(t)`, `w_e,m(t)`, `w_r,m(t)` | the monthly rates actually applied, `1 − (1 − ·)^(1/12)`; `mort_rate_mth`, `early_release_rate_mth`, `transfer_out_rate_mth` |
-| `ι(t)` | transfer indemnity rate: 1 % while `y(t) ≤ 5` — the plan is under five completed *ancienneté* years at the month's EOM exit date, i.e. `12·duration_ifo + t < 60` — else 0 |
+| `ι(t)` | transfer indemnity rate: 1 % while `y(t) ≤ 5` — the month of exit opens inside the plan's first five years from the first *versement*, i.e. `12·duration_ifo + t < 60` — else 0 |
 | `l(t)` | in force at the **end** of month `t`. In cells names `pols_if_at(t, "AFT_DECR")` |
 | `l⁻(t)` | in force at the **start** of month `t`: `l⁻(0) = 1` and `l⁻(t) = l(t−1)` afterwards. In cells names `pols_if(t)` |
 | `a_x` | annuity conversion factor at the horizon, 22,0000 **[std]**, product-spec (17); an undiscounted count of **annual** instalments |

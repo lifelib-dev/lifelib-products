@@ -424,8 +424,10 @@ every quantity that is one value per plan year.
 
 **The cash flows do not, and that is the point.** Claims now fall at the end of the month
 of exit and are valued on the balance held then, so `claims_death` falls 2.49 %,
-`claims_early_release` 1.54 % and `claims_transfer` 0.35 % on the anchor cell; maintenance
-expense accrues monthly on a decrementing block, so the aggregate falls 0.61 % while the
+`claims_early_release` 1.54 % and `claims_transfer` 0.35 % on the anchor cell, the last
+with both grids on the four-year indemnity window the model charged until it took the five
+years of [R3 L. 224-6](#frlib-per_assurance-r3), whose fifth year takes 2.59 more off the
+monthly figure; maintenance expense accrues monthly on a decrementing block, so the aggregate falls 0.61 % while the
 per-policy total rises 0.82 % on the monthly-compounded inflation factor; and the split
 between the three decrements moves — deaths −1.19 %, releases −0.23 %, transfers +0.98 %
 over the first plan year — while their total, and so the in force at every anniversary, is
