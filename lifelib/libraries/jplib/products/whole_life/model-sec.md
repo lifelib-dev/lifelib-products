@@ -178,7 +178,8 @@ administration extract need not carry them.
 or every point at fault: a table without one of the eight in-force columns; a `point_id`
 twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
 number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a flag, `low_cv`, `apl_elected` or
+`future_horizon_mth` months after the valuation date, a horizon that is not a finite number
+of months refused first, since at NaN no point would be; a flag, `low_cv`, `apl_elected` or
 `dyn_lapse`, that is not 0 or 1, since `WholeLife_JP_S` reads each with `bool`, and `bool`
 of a blank is True; a `sex` or a `dividend_type` it does not know; an issue age, a premium
 term, a conversion year or a loan year that is not a finite number below `2**53` in size; a
@@ -207,9 +208,17 @@ table is checked before a value of it is read.
 `proj_len()` refuses what depends on the projection's References or on the product's
 rules, which `Data` cannot read, naming the point:
 
+- first, on every point, a Reference every point reads that is not a finite number: a
+  bound of the contract, `issue_age_min`, `issue_age_max` or `omega_age_max`, at NaN, which
+  no comparison refuses, or at an infinity, which bounds nothing or whose message's `int()`
+  raises; or a tolerance, `roll_fwd_tol` or `val_tol`, at infinity, which every check
+  would pass whatever it compares, or at NaN or −inf, which every check would fail. Every
+  check reads `proj_len()` first;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 15 to 80 [S5]. `WholeLife_JP_S` projects an issue age of 81, and below
   the table's first age raises `KeyError`;
+- a mortality table whose terminal age for the point's sex passes `omega_age_max`, 113
+  (*The compiled model*, below);
 - a point whose cover ended at or before the valuation date;
 - a Reference off its domain, on the points that read it: `i_loan` not a finite number,
   on every point, since every point reads it (the 契約者貸付's roll reads it at a balance of
@@ -238,6 +247,14 @@ rules, which `Data` cannot read, naming the point:
   checked against today's References;
 - a 払済保険金額 carried that is not, to a cent, the value the conversion buys on the point's
   own basis, `CV(p − 1) / A(x + p − 1)`.
+
+A Reference every point reads that the frame accepts at a value that is not finite changes
+a number only on a point where `check_net_cf` then fails: an expense, the inflation or a
+commission rate at NaN or either infinity makes the cash-flow statement's residual NaN
+wherever it reaches. Where it reaches no month nothing changes: the renewal commission on
+the six points past their premiums, and the inflation on the point whose frame is one
+month, before the valuation date's first anniversary. A test holds each such value on every
+committed point, naming those points.
 
 ## The model points
 
@@ -684,7 +701,9 @@ refusal prints. Each bound, `issue_age_min`, `issue_age_max`, `omega_age_max` an
 truncated as it is set: `issue_age_min` 15.5 runs compiled as 15, which admits an issue age
 of 15 that modelx refuses. That changes which points are refused, and never a number of a
 point both engines accept, since no formula but the refusals reads a bound. So set each
-bound as a whole number.
+bound as a whole number. A bound that is not finite cannot be set compiled at all: NaN
+raises `ValueError` and an infinity `OverflowError` as it is set, where modelx refuses it by
+name on every point (a test holds both). A tolerance not finite is refused alike in both.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
@@ -795,8 +814,11 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   closing on ten billion policies.
 - **Validation**: each malformed table, companion or assumption table refused by name, each
   bound of the contract refusing the value just past it, cohorts not whole, a history the
-  contract does not give, each Reference off its domain, and every state `WholeLife_JP_S`
-  reaches accepted in force, at the shipped rate, the splice's and the 約款's 8% ceiling.
+  contract does not give, each Reference off its domain, a bound or a tolerance not finite
+  refused on every point, each value of a Reference every point reads that no point refuses
+  failing `check_net_cf` or changing no number on every committed point, and every state
+  `WholeLife_JP_S` reaches accepted in force, at the shipped rate, the splice's and the
+  約款's 8% ceiling.
 - **Regeneration**: the committed table and companion are what the generator makes of
   `WholeLife_JP_S` today.
 - **History**: the 契約者貸付 and each APL balance read and not recompounded, at another loan
@@ -835,8 +857,9 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   every check fails a residual that is not a number as in modelx, a NaN and an infinite
   expense inflation among the inputs that make one; it refuses what modelx
   refuses, message for message, every refusal of the in-force suite among them, and raises
-  `IndexError` past its caches and past the table's last row; the deepest cold call of
-  every chain at the longest cover runs on a stack of 1 MiB and on the main thread; a
+  `IndexError` past its caches and past the table's last row, and raises as a bound not
+  finite is set; the deepest cold call of every chain at the longest cover, the first
+  cohort's living to the end among them, runs on a stack of 1 MiB and on the main thread; a
   Reference set late clears no cache; and `run_sec.py --cython` prints what modelx prints.
   A test with no compiler holds every C4 comparison's `also` to the codes each cell takes
   in modelx, row by row.

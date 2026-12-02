@@ -450,7 +450,9 @@ Each of the three is an int, which a compiled model holds as a C ``long long``: 
 on one would be truncated as it is set, 15.5 to 15, which changes which points are
 refused, and never a number of a point both engines accept, since no formula but
 :func:`proj_len`'s refusals reads a bound, and its message prints each as an int; so each
-is set as a whole number, as ``Data.future_horizon_mth`` is. ``div_period``, which the
+is set as a whole number, as ``Data.future_horizon_mth`` is. Not one may be NaN or an
+infinity, which a compiled model raises on as it is set, and modelx refuses by name on
+every point, :func:`proj_len` the three and ``Data`` the horizon. ``div_period``, which the
 projection computes with, is a float, 5.0, so that a period that is not a whole number of
 years is held as set and refused, where an int Reference would hold 2.5 as 2 without a
 word (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*).
@@ -829,6 +831,15 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
+    * on every point, first, a Reference every point reads that is not a finite number:
+      a bound of the contract, ``issue_age_min``, ``issue_age_max`` or ``omega_age_max``,
+      which only refusals read, at NaN bounding nothing, no comparison with NaN holding,
+      and at an infinity bounding nothing, or its refusal's ``int()`` raising
+      ``OverflowError`` in place of the message; and a tolerance, ``roll_fwd_tol`` or
+      ``val_tol``, at infinity passing every check whatever it compares, and at NaN or
+      minus infinity failing it whatever it compares, every check reading this cell first
+      (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*).  The
+      compiled model holds each bound as an int, and raises as either is set;
     * a point the contract does not issue: an issue age below ``issue_age_min``, 15, or
       above ``issue_age_max``, 80 [S5].  ``Data`` refuses a premium term or a sum assured
       the contract does not write, as it refuses a code outside its set;
@@ -886,6 +897,21 @@ def proj_len():
     prints a Reference as the compiled model holds it, a rate as a float and an age or a
     bound as an int, so that the message is the same in both.
     """
+    if not issue_age_min - issue_age_min == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a finite number, "
+                         f"not {float(issue_age_min)}")              # noqa: F821
+    if not issue_age_max - issue_age_max == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a finite number, "
+                         f"not {float(issue_age_max)}")              # noqa: F821
+    if not omega_age_max - omega_age_max == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: omega_age_max must be a finite number, "
+                         f"not {float(omega_age_max)}")              # noqa: F821
+    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, "
+                         f"not {float(roll_fwd_tol)}")               # noqa: F821
+    if not val_tol - val_tol == 0.0:                                 # noqa: F821
+        raise ValueError(f"point_id {point_id()}: val_tol must be a finite number, not "
+                         f"{float(val_tol)}")                        # noqa: F821
     x = age_at_entry()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
@@ -2526,8 +2552,10 @@ def check_pol_val_roll_fwd_resid(d):
 def check_pol_val_roll_fwd():
     """True when the policy value rolls forward on its own basis in every policy year.
 
-    A per-policy value, so :mod:`~.WholeLife_JP_S`'s tolerance.
+    A per-policy value, so :mod:`~.WholeLife_JP_S`'s tolerance.  It reads
+    :func:`proj_len` first, as every check does, which refuses ``val_tol`` not finite.
     """
+    proj_len()
     tol = val_tol * max(sum_assured(), 1.0)                          # noqa: F821
     return all(abs(check_pol_val_roll_fwd_resid(d)) <= tol
                for d in range(proj_years()))
@@ -2551,8 +2579,10 @@ def check_reserve_identity():
     """True when the reserve exceeds the surrender value by exactly the 解約控除.
 
     Swept over every anniversary of the contract, ``d = 0 … proj_years()``, a statement
-    about a value at a point in time.
+    about a value at a point in time.  It reads :func:`proj_len` first, as every check
+    does, which refuses ``val_tol`` not finite.
     """
+    proj_len()
     tol = val_tol * max(sum_assured(), 1.0)                          # noqa: F821
     return all(abs(check_reserve_identity_resid(d)) <= tol
                for d in range(proj_years() + 1))
@@ -2585,8 +2615,10 @@ def check_loan_roll_fwd():
     the first anniversary the projection makes.
 
     Stops one year short of the end because the residual reads ``loan_pp(d + 1)``.  A
-    per-policy balance, so :mod:`~.WholeLife_JP_S`'s tolerance.
+    per-policy balance, so :mod:`~.WholeLife_JP_S`'s tolerance.  It reads
+    :func:`proj_len` first, as every check does, which refuses ``val_tol`` not finite.
     """
+    proj_len()
     tol = val_tol * max(sum_assured(), 1.0)                          # noqa: F821
     return all(abs(check_loan_roll_fwd_resid(d)) <= tol
                for d in range(anniv_first(), proj_years() - 1))

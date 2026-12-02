@@ -222,7 +222,8 @@ def model_point_table():
     5. no policy is issued more than ``future_horizon_mth`` months after the valuation
        date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
        no future new business, and the message says so; a negative horizon is itself
-       refused;
+       refused, and so is one that is not a finite number, at which no comparison would
+       hold, or the message's ``int()`` raise;
     6. each of ``low_cv``, ``apl_elected`` and ``dyn_lapse`` is True or False, 1 or 0.
        :mod:`~.WholeLife_JP_S` reads each with ``bool``, and ``bool`` of a blank, NaN, is
        True, and of any text, ``"False"`` among it, True too, so one bad cell would switch
@@ -289,6 +290,9 @@ def model_point_table():
     refuse(~(months % 1 == 0), "duration_mth must be a whole number of months")
     refuse(~(months.abs() < 2.0 ** 53), "duration_mth must be below 2**53 months")
     horizon = future_horizon_mth                                     # noqa: F821
+    if not horizon - horizon == 0.0:
+        raise ValueError(f"future_horizon_mth must be a finite number of months, not "
+                         f"{float(horizon)}")
     if horizon < 0:
         raise ValueError(f"future_horizon_mth must be 0 months or more, not "
                          f"{int(horizon)}")
