@@ -1,12 +1,18 @@
-"""Compile a uslib or uklib SEC model with modelx-cython: export, trace, translate, build.
+"""Compile an SEC model with modelx-cython: export, trace, translate, build.
 
-USLIB-SEC-PLAN.md's Phase 2 makes each ``<Name>_US_SEC`` model compile (its D12), and each
-uklib product's C step its ``<Name>_UK_SEC`` (UKLIB-SEC-PLAN.md U2).  This is the tool that
-compiles them.  It sits at the root of each library that holds SEC models,
-``uslib/build_sec_cy.py`` and ``uklib/build_sec_cy.py``, one file in both, so that it goes
-wherever the library goes: into lifelib, which takes a library and not the source
-repository's ``tools/``, and into every ``lifelib.create()`` copy made from it.  Each
-product's ``run_sec.py --cython`` builds with it, and so do the compile tests.
+USLIB-SEC-PLAN.md's Phase 2 makes each ``<Name>_US_SEC`` model compile (its D12), each
+uklib product's C step its ``<Name>_UK_SEC`` (UKLIB-SEC-PLAN.md U2), and each frlib
+product's its ``<Name>_FR_SEC`` (FRLIB-SEC-PLAN.md V2), the first of them
+``temporaire_deces``'s ``TD_FR_SEC``, which comes at frlib's M1 and compiles from its M2.
+This is the tool that compiles them.  It sits at the root of each library that holds SEC
+models, ``uslib/build_sec_cy.py``, ``uklib/build_sec_cy.py`` and ``frlib/build_sec_cy.py``,
+frlib's there before its first SEC model, so that it goes wherever the library goes: into
+lifelib, which takes a library and not the source repository's ``tools/``, and into every
+``lifelib.create()`` copy made from it.  The three are one file, and the source repository
+holds them so, byte for byte, by ``tools/check_build_sec_cy.py``, a step of its CI's
+``test`` job, since no library's tests read another library's files: a change to one copy
+is made to all three.  Each product's ``run_sec.py --cython`` builds with it, and so do
+the compile tests.
 
 The compiler is mx2cy, the command modelx-cython installs, and it does not compile a modelx
 model: it compiles the model's **export**, the self-contained Python package that
@@ -150,6 +156,7 @@ Usage, from the library's folder::
     python build_sec_cy.py term_life                  # uslib's Term_US_SEC, in place
     python build_sec_cy.py term_life --out /tmp/term  # elsewhere, with the CSVs
     python build_sec_cy.py term_assurance             # uklib's Term_UK_SEC, in place
+    python build_sec_cy.py temporaire_deces           # frlib's TD_FR_SEC, from its M2
     python build_sec_cy.py products/term_life \\
         --model Term_US_S --sample my_sample.py --spec my_spec.py
 
@@ -493,8 +500,9 @@ def product_directory(arg):
 
     An existing directory is taken as it is.  Anything else names one of this library's
     products by its folder name, from any working directory: ``term_life`` in uslib,
-    ``term_assurance`` in uklib.  Anything else raises ``ValueError``, listing the
-    library's products that hold a ``*_SEC`` model (:func:`sec_models`).
+    ``term_assurance`` in uklib, ``temporaire_deces`` in frlib.  Anything else raises
+    ``ValueError``, listing the library's products that hold a ``*_SEC`` model
+    (:func:`sec_models`).
     """
     path = pathlib.Path(arg)
     if path.is_dir():

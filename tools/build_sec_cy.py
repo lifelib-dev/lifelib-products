@@ -2,8 +2,9 @@
 
 The build tool ships with each library that holds SEC models, at the library's root:
 ``lifelib/libraries/uslib/build_sec_cy.py``, ``lifelib/libraries/uklib/build_sec_cy.py``
-and ``lifelib/libraries/frlib/build_sec_cy.py``, one file in all three, frlib's there
-before its first SEC model (FRLIB-SEC-PLAN.md V4).  It lives there, and not here,
+and ``lifelib/libraries/frlib/build_sec_cy.py``, frlib's there before its first SEC model
+(FRLIB-SEC-PLAN.md V4).  The three are one file, and ``tools/check_build_sec_cy.py``, a
+step of CI's ``test`` job, holds them so, byte for byte.  It lives there, and not here,
 because lifelib takes a library and not this repository's ``tools/``: while the tool lived
 here, the libraries' ``run_sec.py --cython`` and the build commands their ``model-sec.md``
 pages give named a script that lifelib does not have, and nothing in lifelib could build a
@@ -27,7 +28,7 @@ Usage::
     python tools/build_sec_cy.py term_life                  # Term_US_SEC, in place
     python tools/build_sec_cy.py term_life --out /tmp/term  # elsewhere, with the CSVs
     python tools/build_sec_cy.py uklib/term_assurance       # the product, by its library
-    python tools/build_sec_cy.py frlib/temporaire_deces     # TD_FR_SEC, from frlib's M1
+    python tools/build_sec_cy.py frlib/temporaire_deces     # TD_FR_SEC, from frlib's M2
     python tools/build_sec_cy.py lifelib/libraries/uslib/products/term_life \\
         --model Term_US_S --sample my_sample.py --spec my_spec.py
 
