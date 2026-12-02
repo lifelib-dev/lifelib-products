@@ -171,7 +171,7 @@ insurer's current discretionary scale; class (c) is the modeler's view of experi
 | UC guarantee | None; the number of units is guaranteed, not their value | [S1] [S2] |
 | Glide-path minimum (équilibré) | euro share 0 % / 20 % / 50 % / 70 % by band; band edges **[std]** (product-spec footnote 7) | [R6 art. 1](#frlib-per_assurance-r6) [S2] [S7] |
 | Right to release early | Only on the seven L. 224-4 cases, no surrender right otherwise; paid as a single payment of all or part of the eligible rights, no charge | [R3 L. 224-4](#frlib-per_assurance-r3) [R5 D. 224-4](#frlib-per_assurance-r5) [S2] [S3] [S4] [S7] |
-| Transfer-out indemnity | 1 % of acquired rights while the plan is under five years old at the exit date, `y(t) < 5`, nil thereafter; plus an optional reduction of up to 15 % of euro-denominated rights, **off** in the base | [R3 L. 224-6](#frlib-per_assurance-r3) [R5 R. 224-6](#frlib-per_assurance-r5) [S1]–[S8] |
+| Transfer-out indemnity | 1 % of acquired rights while the plan is under five years old at the exit date, `y(t) ≤ 5`, nil thereafter; plus an optional reduction of up to 15 % of euro-denominated rights, **off** in the base | [R3 L. 224-6](#frlib-per_assurance-r3) [R5 R. 224-6](#frlib-per_assurance-r5) [S1]–[S8] |
 | Death closes the plan | Benefit = account value, floored by the *garantie plancher* to the 70th birthday, capped €762 245 | [R3 L. 224-4 II](#frlib-per_assurance-r3) [S1] [S3] |
 | Exit menu | Capital in one payment or *fractionné*, annuity, or a mix; c3 annuity only | [R3 L. 224-5](#frlib-per_assurance-r3) |
 | Annuity basis | Technical rate **0 %**; TGF05 / TGH05 or a certified experience table that may not be cheaper | [R9 A. 142-1](#frlib-per_assurance-r9) [R11] [R12] [REG-R21] [REG-R23] |
@@ -287,7 +287,7 @@ payment formula to half the exits.
 | `q(t)` | `mort_rate`, the **annual** rate of the plan year containing month `t`, read on a table basis at `age(t) = age(0) + t // 12`, the age the plan year opens at |
 | `w_e(t)`, `w_r(t)` | `early_release_rate`, `transfer_out_rate`, the **annual** rates of the plan year, read at `y(t)` |
 | `q_m(t)`, `w_e,m(t)`, `w_r,m(t)` | the monthly rates actually applied, `1 − (1 − ·)^(1/12)`; `mort_rate_mth`, `early_release_rate_mth`, `transfer_out_rate_mth` |
-| `ι(t)` | transfer indemnity rate: 1 % while `y(t) < 5` — the plan is under four completed *ancienneté* years at the month's EOM exit date, i.e. `12·duration_ifo + t < 48` — else 0 |
+| `ι(t)` | transfer indemnity rate: 1 % while `y(t) ≤ 5` — the plan is under five completed *ancienneté* years at the month's EOM exit date, i.e. `12·duration_ifo + t < 60` — else 0 |
 | `l(t)` | in force at the **end** of month `t`. In cells names `pols_if_at(t, "AFT_DECR")` |
 | `l⁻(t)` | in force at the **start** of month `t`: `l⁻(0) = 1` and `l⁻(t) = l(t−1)` afterwards. In cells names `pols_if(t)` |
 | `a_x` | annuity conversion factor at the horizon, 22,0000 **[std]**, product-spec (17); an undiscounted count of **annual** instalments |
@@ -629,11 +629,14 @@ A monthly run can be checked against an annual one on those columns alone.
 **Nothing else agrees, and nothing else should.** Claims fall at the end of the month of
 exit and are valued on the balance held then, so on the anchor cell `claims_death` falls
 2,49 % (2 160,30 → 2 106,52), `claims_early_release` 1,54 % (6 878,40 → 6 772,42) and
-`claims_transfer` 0,35 % (4 225,92 → 4 211,07); maintenance expense accrues monthly on a
-decrementing block, so the aggregate falls 0,61 % (334,87 → 332,82) while the per-policy
-total rises 0,82 % (397,87 → 401,14) on the monthly-compounded inflation factor; and the
-split between the three decrements moves while their total does not. `liability_cf` and
-`net_cf` follow. The cash flows are where the finer grid does its work.
+`claims_transfer` 0,35 % (4 225,92 → 4 211,07, both on the four-year indemnity window the
+model charged until it was brought to the five years of
+[R3 L. 224-6](#frlib-per_assurance-r3), on which the monthly figure is 4 208,48);
+maintenance expense accrues monthly on a decrementing block, so the aggregate falls 0,61 %
+(334,87 → 332,82) while the per-policy total rises 0,82 % (397,87 → 401,14) on the
+monthly-compounded inflation factor; and the split between the three decrements moves
+while their total does not. `liability_cf` and `net_cf` follow. The cash flows are where
+the finer grid does its work.
 
 ### Known modeling pitfalls
 
@@ -689,10 +692,12 @@ a test.
 7. **Getting the transfer indemnity window wrong.** It is measured from the **first
    *versement***, not from the projection start [R3 L. 224-6](#frlib-per_assurance-r3).
    Assert `claims_transfer(t) / (d_transfer(t) · av_pp(t))` equals 0,99 while
-   `y(t) = duration_ifo + t // 12 + 1 < 5` and 1,00 afterwards. The window is measured in
-   the plan's own 1-based year, not in the projection index, and on the monthly grid it is
-   **exactly** a month test: `y(t) < 5` if and only if `12·duration_ifo + t < 48`, because
-   `duration_ifo` is a whole number of years. Nothing about it changes with the grid.
+   `y(t) = duration_ifo + t // 12 + 1 ≤ 5` and 1,00 afterwards: the indemnity is nil at the
+   end of five years from the first *versement*, so it is charged through the plan's fifth
+   year. The window is measured in the plan's own 1-based year, not in the projection index,
+   and on the monthly grid it is **exactly** a month test: `y(t) ≤ 5` if and only if
+   `12·duration_ifo + t < 60`, because `duration_ifo` is a whole number of years. Nothing
+   about it changes with the grid.
 8. **Double-counting exits.** Assert `d_death(t) + d_release(t) + d_transfer(t) + l(t) =
    l⁻(t)` exactly, every **month** — in cells names, `pols_if(t)` less the three decrements
    equals `pols_if_at(t, "AFT_DECR")`. Reading `pols_if` as the *end*-of-period count here
@@ -792,8 +797,8 @@ months `t = 0, 12, …, 132` — `V_net = 2 925,00` after the 2,50 % loading [S8
 `r_eu = 3,38 %` [S9] carried flat **[std]**, `c_eu = c_uc = 0,70 %` [S8] [S9],
 `r_uc = 5,00 %` **[std]**, `arb_rate = 0,30 %`
 [S1], `q = 0,00500` flat **[std]**, `w_e = 1,60 %` and `w_r = 1,00 %` **[std]**, transfer
-indemnity 1 % while `y(t) < 5` [R3 L. 224-6](#frlib-per_assurance-r3). Account columns are **per policy**, in
-euros, to the cent; `l(t)` to six decimals.
+indemnity 1 % while `y(t) ≤ 5` [R3 L. 224-6](#frlib-per_assurance-r3). Account columns are
+**per policy**, in euros, to the cent; `l(t)` to six decimals.
 
 The four annual rates above are converted at the constant force to the rates the recursion
 applies:
@@ -888,11 +893,16 @@ changed, and the annual grid's numbers are kept beside them as the comparison.
 |---|---|---|
 | `claims_death` | 2 160.30 | **2 106.52** (−2,49 %) |
 | `claims_early_release` | 6 878.40 | **6 772.42** (−1,54 %) |
-| `claims_transfer` | 4 225.92 | **4 211.07** (−0,35 %) |
+| `claims_transfer` | 4 225.92 | **4 208.48** (−0,41 %) |
 | `expenses`, aggregate | 334.87 | **332.82** (−0,61 %) |
 | `expenses`, per policy before survivorship | 397.87 | **401.14** (+0,82 %) |
 | `claims_maturity` | 47 987.47 | 47 987.47 (unchanged) |
 | `premiums` | 30 500.77 | 30 500.77 (unchanged) |
+
+The annual grid's `claims_transfer` was struck on a four-year indemnity window, plan years 1
+to 4. On that window the monthly grid gives 4 211.07 (−0,35 %); the five years of
+[R3 L. 224-6](#frlib-per_assurance-r3) charge the 1 % through plan year 5 as well, the
+anchor cell's months 24 to 35, which takes 2.59 more off it.
 
 Two effects, both of them the point of the exercise. A mid-year exit is now settled on the
 balance it actually holds in the month of exit rather than at the year end, which takes all

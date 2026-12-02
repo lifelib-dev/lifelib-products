@@ -242,7 +242,7 @@ def test_the_worked_example_settlement(fr_per_anchor):
 
 
 def test_the_aggregate_benefits_over_the_twelve_years(fr_per_anchor):
-    """claims_death 2,106.52, claims_early_release 6,772.42, claims_transfer 4,211.07.
+    """claims_death 2,106.52, claims_early_release 6,772.42, claims_transfer 4,208.48.
 
     These are the three figures the monthly grid **moved**, and they are recomputed
     goldens rather than the annual model's.  The annual grid produced 2,160.30, 6,878.40
@@ -252,12 +252,15 @@ def test_the_aggregate_benefits_over_the_twelve_years(fr_per_anchor):
     the annual grid paid it on; and the *split* between the three decrements moves as the
     ordered chain is walked twelve times with small steps instead of once with large ones,
     which takes deaths and releases down and transfers up.  The two effects partly cancel
-    on the transfer line, which is why it moves least.
+    on the transfer line, which is why it moves least on the grid: to 4,211.07 on the
+    annual grid's four-year indemnity window.  The five years of art. L. 224-6 charge the
+    1% through plan year 5 as well, months 24 to 35 on this cell, which takes 2.59 more
+    off it.
     """
     df = fr_per_anchor.result_cf()
     assert df["claims_death"].sum() == pytest.approx(2106.52, abs=CENT)
     assert df["claims_early_release"].sum() == pytest.approx(6772.42, abs=CENT)
-    assert df["claims_transfer"].sum() == pytest.approx(4211.07, abs=CENT)
+    assert df["claims_transfer"].sum() == pytest.approx(4208.48, abs=CENT)
     # Each is below the annual grid's figure, and by how much.
     assert df["claims_death"].sum() < 2160.30
     assert df["claims_early_release"].sum() < 6878.40
@@ -601,8 +604,10 @@ def test_an_early_release_pays_the_whole_account_value(fr_per_anchor):
 
 
 def test_the_transfer_indemnity_window_runs_from_the_first_versement(fr_per_anchor):
-    """duration_ifo = 2, so the window covers t = 0 and t = 1 and nothing after.
+    """duration_ifo = 2, so the window covers projected years 0 to 2 and nothing after.
 
+    Art. L. 224-6 makes the indemnity nil at the end of five years from the first
+    *versement*, so it is charged through plan year 5; this cell opens in plan year 3.
     Measuring it from the projection start instead would charge the indemnity for five
     projected years on a plan that is already three years old.
     """
@@ -611,35 +616,38 @@ def test_the_transfer_indemnity_window_runs_from_the_first_versement(fr_per_anch
     # duration(t) is the 0-based elapsed count the plan year opens with; plan_year(t) is
     # the 1-based label the ancienneté schedules are written in.  Both step at the
     # anniversary, not monthly.
-    assert [p.duration(t) for t in (0, 12, 24)] == [2, 3, 4]
-    assert [p.plan_year(t) for t in (0, 12, 24)] == [3, 4, 5]
+    assert [p.duration(t) for t in (0, 12, 24, 36)] == [2, 3, 4, 5]
+    assert [p.plan_year(t) for t in (0, 12, 24, 36)] == [3, 4, 5, 6]
     assert [p.duration(t) for t in (0, 11)] == [2, 2]
     # The plan-year test is EXACTLY a month test on the monthly grid, not an
     # approximation of one, because duration_ifo is a whole number of years: the window
-    # runs to 12 x (transfer_indemnity_years - 1) = 48 months from the first versement,
-    # which on this cell is months 0 to 23 and nothing after.  Identical on either grid.
-    window = 12 * (5 - 1)                        # transfer_indemnity_years - 1, in years
+    # runs to 12 x transfer_indemnity_years = 60 months from the first versement, which
+    # on this cell is months 0 to 35 and nothing after.  Identical on either grid.
+    window = 12 * 5                              # transfer_indemnity_years, in months
     for t in range(p.proj_len()):
-        assert (p.plan_year(t) < 5) == (12 * p.duration_ifo() + t < window), t
-    assert window == 48
-    for t in (0, 11, 12, 23):
+        assert (p.plan_year(t) <= 5) == (12 * p.duration_ifo() + t < window), t
+    assert window == 60
+    for t in (0, 11, 12, 23, 24, 35):
         assert p.transfer_indemnity_rate(t) == 0.01
         assert p.claims(t, "TRANSFER") / (p.pols_transfer(t) * p.av_pp(t)) == (
             pytest.approx(0.99, rel=1e-12))
-    for t in (24, 84, 143):
+    for t in (36, 84, 143):
         assert p.transfer_indemnity_rate(t) == 0.0
         assert p.claims(t, "TRANSFER") / (p.pols_transfer(t) * p.av_pp(t)) == (
             pytest.approx(1.00, rel=1e-12))
 
 
-def test_a_new_plan_carries_the_indemnity_for_four_projected_years(per_assurance):
-    """Model point 3 opens at duration 0, so its window closes at month 48."""
+def test_a_new_plan_carries_the_indemnity_for_five_projected_years(per_assurance):
+    """Model point 3 opens at duration 0, so its window closes at month 60.
+
+    Five years from the first *versement*, art. L. 224-6: plan years 1 to 5.
+    """
     p = per_assurance.Projection[3]
     assert p.duration_ifo() == 0
-    assert [p.transfer_indemnity_rate(bom(y)) for y in range(6)] == [
-        0.01, 0.01, 0.01, 0.01, 0.0, 0.0]
-    # To the month: the last covered month is 47 and the first uncovered one is 48.
-    assert [p.transfer_indemnity_rate(t) for t in (0, 36, 47, 48, 60)] == [
+    assert [p.transfer_indemnity_rate(bom(y)) for y in range(7)] == [
+        0.01, 0.01, 0.01, 0.01, 0.01, 0.0, 0.0]
+    # To the month: the last covered month is 59 and the first uncovered one is 60.
+    assert [p.transfer_indemnity_rate(t) for t in (0, 48, 59, 60, 72)] == [
         0.01, 0.01, 0.01, 0.0, 0.0]
 
 

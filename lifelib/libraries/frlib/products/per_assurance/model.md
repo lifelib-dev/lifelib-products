@@ -71,7 +71,7 @@ Three clocks run beside `t` and none of them is it:
   less: there is no `proj_start()` here and no month of the frame that is not projected.
 - `plan_year(t) = duration(t) + 1` is the plan's own **1-based** *ancienneté* year, the
   contractual label the *ancienneté* schedules are written in. It keys `exit_table.csv`
-  and the transfer indemnity window (`plan_year(t) < 5`), and it is the only place a
+  and the transfer indemnity window (`plan_year(t) ≤ 5`), and it is the only place a
   1-based year appears in a formula.
 
 All three step at the plan **anniversary** and are constant through the twelve months in
@@ -102,8 +102,8 @@ and none of them shifts with it:
 Every key in that table is a whole year or an age, which is why the finer grid needed no
 input change: each is read at the plan year containing the month. The transfer-indemnity
 window is the one that looks like it might have moved and provably has not — because
-`duration_ifo` is a whole number of years, `plan_year(t) < 5` holds exactly when
-`12 × duration_ifo + t < 48`, so the window is the same to the month on either grid.
+`duration_ifo` is a whole number of years, `plan_year(t) ≤ 5` holds exactly when
+`12 × duration_ifo + t < 60`, so the window is the same to the month on either grid.
 
 ## Accumulation with a two-way exit
 
@@ -124,7 +124,7 @@ pay the same amount:
 |---|---|---|
 | What it is | *Déblocage anticipé* on one of the seven `L. 224-4` cases [R3] | Transfer of acquired rights to another PER [R3 L. 224-6](#frlib-per_assurance-r3) |
 | Trigger | A listed event — death of a spouse, invalidity, serious illness of a dependent child, over-indebtedness, exhaustion of unemployment rights, business liquidation, purchase of the main residence | The holder's election, at any time |
-| Charge | **None** [S2] [S3] [S7] | 1 % of acquired rights while `plan_year(t) < 5`, nil after [R3 L. 224-6](#frlib-per_assurance-r3) |
+| Charge | **None** [S2] [S3] [S7] | 1 % of acquired rights while `plan_year(t) ≤ 5`, nil after [R3 L. 224-6](#frlib-per_assurance-r3) |
 | Pays | The **whole** account value | `A(t) · (1 − ι(t))` |
 | Compartment 3 | Reduced — the main-residence limb is closed to it [R3 L. 224-4 I 6°](#frlib-per_assurance-r3) | Unchanged |
 | Where the money goes | Out of the regime | Stays in the regime: the *blocage*, the compartments and the exit conditions travel with it |

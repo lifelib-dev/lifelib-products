@@ -139,7 +139,7 @@ w_e(t)                     early_release_rate(t)               ANNUAL deblocage 
 w_e,m(t)                   early_release_rate_mth(t)           The monthly rate applied
 w_r(t)                     transfer_out_rate(t)                ANNUAL transfer-out decrement
 w_r,m(t)                   transfer_out_rate_mth(t)            The monthly rate applied
-iota(t)                    transfer_indemnity_rate(t)          1% while y(t) < 5
+iota(t)                    transfer_indemnity_rate(t)          1% while y(t) <= 5
 l-(t)                      pols_if(t)                          In force at the START of month t
 l(t)                       pols_if_at(t, "AFT_DECR")           In force at the END of month t
 (intra-month l)            pols_if_at(t, timing)               BEF_DECR / BEF_RELEASE /
@@ -413,10 +413,12 @@ value per plan year — ``years_to_horizon``, ``alloc_euro``, ``switch_pp``,
 
 The cash flows are not identical and are not meant to be. Claims now fall at the end of
 the month of exit and are valued on the balance held then, so on the anchor cell
-``claims_death`` falls 2.49%, ``claims_early_release`` 1.54% and ``claims_transfer`` 0.35%;
-maintenance expense accrues monthly on a decrementing block, so the aggregate falls 0.61%
-while the per-policy total rises 0.82% on the monthly-compounded inflation factor; and the
-**split** between the three decrements moves — deaths −1.19%, releases −0.23%, transfers
+``claims_death`` falls 2.49%, ``claims_early_release`` 1.54% and ``claims_transfer`` 0.35%,
+the last on the four-year indemnity window both grids charged until it was brought to the
+five years of art. L. 224-6, which takes 2.59 more off it; maintenance expense accrues
+monthly on a decrementing block, so the aggregate falls 0.61% while the per-policy total
+rises 0.82% on the monthly-compounded inflation factor; and the **split** between the
+three decrements moves — deaths −1.19%, releases −0.23%, transfers
 +0.98% over the anchor's first plan year — while their total does not, because the chain is
 walked twelve times with small steps instead of once with large ones. ``liability_cf`` and
 ``net_cf`` follow. Those timing differences are the reason for the finer grid.
@@ -556,7 +558,7 @@ def duration_ifo():
     Not the same thing as elapsed projection years, and the distinction is the whole
     content of the transfer indemnity window: the 1% indemnity runs to the fifth
     anniversary of the first *versement*, not of the projection start.  The anchor cell
-    carries 2, so its window closes after two projected years rather than five.
+    carries 2, so its window closes after three projected years rather than five.
     """
     return int(model_point()["duration_ifo"])
 
@@ -806,7 +808,7 @@ def plan_year(t):
 
     It is what ``exit_table.csv`` is keyed by — that file's ``duration`` column runs
     ``1, 2, …`` and its first row is the plan's first year — and what the transfer
-    indemnity window is measured in.
+    indemnity window is measured in, its first five plan years.
     """
     return duration(t) + 1
 
@@ -1403,17 +1405,20 @@ def transfer_out_rate_mth(t):
 def transfer_indemnity_rate(t):
     """iota(t): the transfer indemnity, 1% of acquired rights and then nil.
 
-    The fee "ne peuvent excéder 1 % des droits acquis" and is nil **five years after the
-    first *versement* in the plan** — not five years after the projection starts.  That
-    is what :func:`plan_year` is for, and the anchor cell shows the difference: it carries
-    ``duration_ifo = 2``, so it is already in its third plan year at ``t = 0`` and the
-    window covers only its first two projected plan years, months ``t = 0 … 23``.
+    The fee "ne peuvent excéder 1 % des droits acquis" and is nil "à l'issue d'une période
+    de cinq ans à compter du premier versement" (art. L. 224-6): **five years after the
+    first *versement* in the plan** — not five years after the projection starts.  So it
+    is charged through plan year ``transfer_indemnity_years``, ``plan_year(t) <= 5``:
+    plan years 1 to 5, the plan's first 60 months.  That is what :func:`plan_year` is
+    for, and the anchor cell shows why it is measured from the first *versement*: it
+    carries ``duration_ifo = 2``, so it is already in its third plan year at ``t = 0`` and
+    the window covers only its first three projected plan years, months ``t = 0 … 35``.
 
     The plan-year test is **exactly** a month test on the monthly grid, not an
     approximation of one: because ``duration_ifo`` is a whole number of years,
-    ``plan_year(t) < transfer_indemnity_years`` if and only if
-    ``12 duration_ifo + t < 12 (transfer_indemnity_years - 1)`` — 48 months from the first
-    *versement* at the shipped setting, which on the anchor cell is months ``t = 0 … 23``.
+    ``plan_year(t) <= transfer_indemnity_years`` if and only if
+    ``12 duration_ifo + t < 12 transfer_indemnity_years`` — 60 months from the first
+    *versement* at the shipped setting, which on the anchor cell is months ``t = 0 … 35``.
     The window is therefore the same on either grid, to the month, and there is nothing
     for the conversion to decide here.  It would stop being equivalent only for a model
     point carrying a part-year *ancienneté*, which the column's integer type forbids.
@@ -1423,7 +1428,7 @@ def transfer_indemnity_rate(t):
     a management action conditional on a market state the base scenario does not produce,
     and in a rising-rate scenario it dominates this 1% by an order of magnitude.
     """
-    if plan_year(t) < transfer_indemnity_years:                      # noqa: F821
+    if plan_year(t) <= transfer_indemnity_years:                     # noqa: F821
         return transfer_indemnity                                    # noqa: F821
     return 0.0
 
