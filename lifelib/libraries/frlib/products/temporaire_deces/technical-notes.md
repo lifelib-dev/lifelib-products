@@ -132,10 +132,10 @@ art. L. 111-7 forbids sex-based premium and benefit differences for contracts wr
 | `benefit_pp(t)` | Capital payable on a month-t death or PTIA claim | annual, on the anniversary (schedule) |
 | `mort_rate(t)` | **Annual** dependent rate of the death decrement at `age(t)` | annual, on the anniversary |
 | `ptia_rate(t)` | **Annual** dependent rate of the PTIA decrement; **0** once `age(t) ≥ ptia_end_age` | annual, on the anniversary |
-| `decr_rate(t)` | The combined annual insured decrement `mort_rate(t) + ptia_rate(t)` | annual, on the anniversary |
+| `decr_rate(t)` | The combined annual insured decrement `min(mort_rate(t) + ptia_rate(t), 1)` | annual, on the anniversary |
 | `decr_rate_mth(t)` | `1 − (1 − decr_rate(t))^(1/12)`, the monthly insured decrement applied | monthly |
-| `mort_rate_mth(t)` | `decr_rate_mth(t) × mort_rate(t) / decr_rate(t)`, the monthly death rate applied | monthly |
-| `ptia_rate_mth(t)` | `decr_rate_mth(t) × ptia_rate(t) / decr_rate(t)`, the monthly PTIA rate applied | monthly |
+| `mort_rate_mth(t)` | `decr_rate_mth(t) × mort_rate(t) / (mort_rate(t) + ptia_rate(t))`, the monthly death rate applied | monthly |
+| `ptia_rate_mth(t)` | `decr_rate_mth(t) × ptia_rate(t) / (mort_rate(t) + ptia_rate(t))`, the monthly PTIA rate applied | monthly |
 | `lapse_rate(t)` | **Annual** lapse rate of month t's policy year; **0** through the final policy year | annual, on the anniversary |
 | `lapse_rate_mth(t)` | `1 − (1 − lapse_rate(t))^(1/12)`, applied at EOM after the insured decrements | monthly |
 | `suicide_factor(t)` | Death-benefit exclusion factor; < 1 through policy year 1 only, never applied to PTIA | annual, on the anniversary |
@@ -378,7 +378,7 @@ applying it to PTIA, or applying it beyond the first year, both of which are pit
 | `B(t)` | `benefit_pp(t)`, the capital payable on a month-t claim |
 | `q_d(t)` | `mort_rate(t)`, dependent **annual** rate of the death decrement of month t's policy year |
 | `q_p(t)` | `ptia_rate(t)`, dependent **annual** rate of the PTIA decrement of the same year |
-| `q(t)` | `decr_rate(t) = q_d(t) + q_p(t)`, the combined annual insured decrement; `q_m(t)` is the monthly rate applied |
+| `q(t)` | `decr_rate(t) = min(q_d(t) + q_p(t), 1)`, the combined annual insured decrement; `q_m(t)` is the monthly rate applied |
 | `q_dm(t)`, `q_pm(t)` | `mort_rate_mth(t)`, `ptia_rate_mth(t)`: `q_m(t)` split in the ratio `q_d : q_p` — see *Monthly rates from annual assumptions* |
 | `w(t)` | `lapse_rate(t)`, the **annual** lapse rate of month t's policy year; `w = 0` through the final projected policy year **[std]** |
 | `w_m(t)` | `lapse_rate_mth(t) = 1 − (1 − w(t))^(1/12)`, applied at EOM after both insured decrements **[std order]** |
@@ -400,7 +400,7 @@ mortality proxy is an annual table by attained age, the PTIA rate is a ratio on 
 vector is by policy year. The monthly rates the recursion applies are derived from them at the
 constant-force conversion, so that twelve months compound back to **exactly** the annual rate:
 
-    q_m(t)  = 1 − (1 − q_d(t) − q_p(t))^(1/12)
+    q_m(t)  = 1 − (1 − min(q_d(t) + q_p(t), 1))^(1/12)
     q_dm(t) = q_m(t) × q_d(t) / (q_d(t) + q_p(t))          zero-safe: 0 when q_d + q_p = 0
     q_pm(t) = q_m(t) × q_p(t) / (q_d(t) + q_p(t))          ( = ptia_ratio × q_dm(t) )
     w_m(t)  = 1 − (1 − w(t))^(1/12)
@@ -415,7 +415,10 @@ at the very first anniversary and 1,0 × 10⁻⁵ by month 204, which would brea
 anniversary equivalence and the closure split. The proportional split also keeps
 `q_pm / q_dm = ptia_ratio` exactly, so the acceleration ratio the product is built on survives
 the conversion untouched; and where the PTIA gate has closed, `q_p = 0` and the formula
-degenerates to the plain `1 − (1 − q_d)^(1/12)`.
+degenerates to the plain `1 − (1 − q_d)^(1/12)`. The sum is capped at 1 in `q_m` and not in
+the split: where loaded rates take `q_d + q_p` past 1, against the recursion's requirement
+that it stay below 1, every life in force leaves through a claim in the month, shared
+between death and PTIA in the ratio `q_d : q_p`, so that `q_dm + q_pm = q_m` still holds.
 
 **No exception is made for any rate.** Unlike `uslib`'s `Term_US_S`, this product carries no
 shock lapse tied to a named date inside a policy year, so there is nothing to leave unspread;

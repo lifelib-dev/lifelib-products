@@ -694,13 +694,17 @@ def mort_rate_mth(t):
 
 
 def ptia_rate(t):
-    """The annual PTIA incidence rate: ``ptia_ratio x mort_rate``.
+    """The annual PTIA incidence rate: ``ptia_ratio x mort_rate``, capped at 1.
 
     **No public French PTIA incidence rate exists.**  PTIA pays the same capital as Décès
     and is a subset of severe morbidity, so it is carried as a fixed fraction of the death
     rate **[std]**.  The ratio matters mainly through the different cover-end ages.
+
+    The cap puts its bound second, ``min(q, 1.0)``, so that a missing input, a NaN, stays
+    NaN, where ``min(1.0, q)`` would read it as 1; past 1 the monthly rate would be
+    complex.
     """
-    return ptia_ratio * mort_rate(t)                                 # noqa: F821
+    return min(ptia_ratio * mort_rate(t), 1.0)                       # noqa: F821
 
 
 def ptia_rate_mth(t):
@@ -719,6 +723,12 @@ def itt_inception_rate(t):
     real disability basis publishes per deferred period - so the *franchise* needs no
     state of its own.  Every value is **[std]**: nothing in the retrieved corpus gives a
     French ITT inception rate.
+
+    The table rate is floored at 0 and the product capped at 1,
+    ``min(max(r, 0.0) x franchise_factor x (1 + selection_load), 1.0)``, each bound
+    second, so that a missing input, a NaN, stays NaN, where ``max(0.0, r)`` would read a
+    blank table rate as no claim and ``min(1.0, q)`` a NaN factor as a certain one; past 1
+    the monthly rate would be complex.
     """
     sub = data.itt_inception_table().loc[sex()]                      # noqa: F821
     ages = sorted(int(a) for a in sub.index)
@@ -733,7 +743,8 @@ def itt_inception_rate(t):
         r_lo = float(sub.loc[lo, "itt_inception_rate"])
         r_hi = float(sub.loc[hi, "itt_inception_rate"])
         r = r_lo + (r_hi - r_lo) * (x - lo) / (hi - lo)
-    return r * franchise_factor() * (1.0 + selection_load)           # noqa: F821
+    return min(max(r, 0.0) * franchise_factor()
+               * (1.0 + selection_load), 1.0)                       # noqa: F821
 
 
 def itt_inception_rate_mth(t):
@@ -927,9 +938,11 @@ def mort_rate_ipt(t):
     """The annual mortality of a life in IPT: ``ipt_mort_factor x mort_rate``, capped at 1.
 
     A third mortality rate, on the policy-month clock rather than the claim-duration one.
-    The x3.0 factor is **[std]** and has no French anchor.
+    The x3.0 factor is **[std]** and has no French anchor.  The cap puts its bound second,
+    ``min(q, 1.0)``, so that a missing input, a NaN, stays NaN, where ``min(1.0, q)``
+    would read it as 1.
     """
-    return min(1.0, ipt_mort_factor * mort_rate(t))                  # noqa: F821
+    return min(ipt_mort_factor * mort_rate(t), 1.0)                  # noqa: F821
 
 
 def mort_rate_ipt_mth(t):

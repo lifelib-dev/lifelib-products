@@ -1320,11 +1320,13 @@ def mort_rate(t):
 
     Mortality here is a **timing** assumption, not an amount assumption: the death
     benefit is the `épargne acquise`, so the basis affects only *when* the account is
-    released - far less than in any protection product.
+    released - far less than in any protection product.  Capped at 1, the bound second,
+    ``min(q, 1.0)``, so that a missing input, a NaN, stays NaN, where ``min(1.0, q)``
+    would read it as 1.
     """
     x = min(age(t), omega_age)                                       # noqa: F821
-    return min(1.0, float(data.mort_table().loc[                     # noqa: F821
-        (sex(), x), "mort_rate"]) * mort_be_factor)                  # noqa: F821
+    return min(float(data.mort_table().loc[                          # noqa: F821
+        (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
 
 
 def mort_rate_mth(t):

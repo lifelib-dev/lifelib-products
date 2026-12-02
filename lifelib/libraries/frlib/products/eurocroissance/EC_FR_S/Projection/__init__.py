@@ -1985,13 +1985,14 @@ def mort_rate(t):
     permits an insurer's own certified table besides, and the proxy is INSEE-shaped
     population mortality with a factor for insured lives being lighter than the population.
     Nil where the model point switches the decrements off, which is the worked example's
-    configuration.
+    configuration.  Capped at 1, the bound second, ``min(q, 1.0)``, so that a missing
+    input, a NaN, stays NaN, where ``min(1.0, q)`` would read it as 1.
     """
     if decrement_basis() == "none" or t < proj_start():
         return 0.0
     x = min(age_anniv(t), omega_age)                                 # noqa: F821
-    return min(1.0, float(data.mort_table().loc[                     # noqa: F821
-        (sex(), x), "mort_rate"]) * mort_be_factor)                  # noqa: F821
+    return min(float(data.mort_table().loc[                          # noqa: F821
+        (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
 
 
 def mort_rate_mth(t):

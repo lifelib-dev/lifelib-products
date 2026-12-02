@@ -1222,11 +1222,13 @@ def mort_rate(t):
     **assumption** and the plancher tariff is a **price**; their difference is the rider's
     margin, and because no insurer publishes the mortality, the loading or the margin
     behind a tariff, the sign of that margin at any age is genuinely unknown.  Sensitivity
-    test the two independently, never as a single "plancher basis".
+    test the two independently, never as a single "plancher basis".  Capped at 1, the
+    bound second, ``min(q, 1.0)``, so that a missing input, a NaN, stays NaN, where
+    ``min(1.0, q)`` would read it as 1.
     """
     x = min(age(t), omega_age)                                       # noqa: F821
-    return min(1.0, float(data.mort_table().loc[                     # noqa: F821
-        (sex(), x), "mort_rate"]) * mort_be_factor)                  # noqa: F821
+    return min(float(data.mort_table().loc[                          # noqa: F821
+        (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
 
 
 def mort_rate_mth(t):

@@ -1298,17 +1298,19 @@ def mort_rate(t):
 
     On a ``flat`` cell the model point's own placeholder; on a ``table`` cell the shipped
     **[std]** proxy at ``age(t)`` — the attained age the plan year opens at — times
-    ``mort_be_factor``.
+    ``mort_be_factor``.  Either is capped at 1, the bound second, ``min(q, 1.0)``, so that
+    a missing input, a NaN, stays NaN, where ``min(1.0, q)`` would read it as 1; past 1
+    the monthly rate would be complex.
 
     Both are placeholders.  TH 00-02 and TF 00-02 govern the death benefit during
     accumulation and are cited rather than shipped, their *décalage d'âge* age shifts are
     not reproduced, and no sampled contract publishes a mortality basis at all.
     """
     if mort_basis() == "flat":
-        return mort_rate_flat()
+        return min(mort_rate_flat(), 1.0)
     x = min(age(t), omega_age)                                       # noqa: F821
-    return min(1.0, float(data.mort_table().loc[                     # noqa: F821
-        (sex(), x), "mort_rate"]) * mort_be_factor)                  # noqa: F821
+    return min(float(data.mort_table().loc[                          # noqa: F821
+        (sex(), x), "mort_rate"]) * mort_be_factor, 1.0)             # noqa: F821
 
 
 def mort_rate_mth(t):

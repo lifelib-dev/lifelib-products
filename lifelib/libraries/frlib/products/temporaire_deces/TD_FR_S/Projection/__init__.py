@@ -170,14 +170,14 @@ a behavioural loading that depends on the lapse path that depends on the premium
 
 ``q_d`` and ``q_p`` being additive is also why they are converted to the month
 **together** and split afterwards rather than converted apart. :func:`decr_rate` is their
-sum, :func:`decr_rate_mth` is ``1 - (1 - q_d - q_p)^(1/12)``, and :func:`mort_rate_mth` /
-:func:`ptia_rate_mth` are that rate split in the two rates' own proportion. Converting
-each rate separately and adding the results gives a twelve-month insured survival of
-0.9952029339 against the annual model's 0.9952000000 at the anchor cell — an error of
-2.6e-6 at the very first anniversary and 1.0e-5 in ``pols_if`` over the run, which is
-what would break the anniversary equivalence. The proportional split also keeps
-``ptia_rate_mth / mort_rate_mth = ptia_ratio`` exactly, so the acceleration ratio the
-product is built on survives the conversion untouched.
+sum, capped at 1, :func:`decr_rate_mth` is ``1 - (1 - q_d - q_p)^(1/12)``, and
+:func:`mort_rate_mth` / :func:`ptia_rate_mth` are that rate split in the two rates' own
+proportion. Converting each rate separately and adding the results gives a twelve-month
+insured survival of 0.9952029339 against the annual model's 0.9952000000 at the anchor
+cell — an error of 2.6e-6 at the very first anniversary and 1.0e-5 in ``pols_if`` over
+the run, which is what would break the anniversary equivalence. The proportional split
+also keeps ``ptia_rate_mth / mort_rate_mth = ptia_ratio`` exactly, so the acceleration
+ratio the product is built on survives the conversion untouched.
 
 ``B(t)`` is the *contractual* capital. What a claim actually pays is not always ``B(t)``:
 inside a *délai d'attente* an illness-caused death pays back the cotisations collected
@@ -990,8 +990,11 @@ def mort_rate(t):
     0.00480000 in the first year of the worked configuration.  That additivity is also
     why the two rates are converted to the month **together** rather than apart; see
     :func:`decr_rate_mth`.
+
+    The cap puts its bound second, ``min(q, 1.0)``, so that a missing input, a NaN,
+    stays NaN, where ``min(1.0, q)`` would read it as 1.
     """
-    return min(1.0, mort_rate_base(t) * sel_lapse_factor(t))
+    return min(mort_rate_base(t) * sel_lapse_factor(t), 1.0)
 
 
 def ptia_rate_base(t):
@@ -1000,6 +1003,9 @@ def ptia_rate_base(t):
     ``ptia_ratio x mort_rate_base(t)`` while the cover is on, and **exactly zero** from
     the first period with ``age(t) >= ptia_end_age()``.  Used by :func:`pols_tariff`,
     so that the ``constante`` equivalence is struck on the tariff decrements alone.
+
+    Left uncapped, unlike :func:`ptia_rate`: it feeds the pricing survivorship
+    :func:`pols_tariff` alone, and no decrement of the projection reads it.
     """
     if age(t) >= ptia_end_age():
         return 0.0
@@ -1020,10 +1026,13 @@ def ptia_rate(t):
     PTIA at all is an underwriting-outcome statistic that says nothing about incidence.
     It is the assumption in this model most in need of a real source, and it moves 7,2 %
     of total claims on the worked configuration.
+
+    Capped at 1, the bound second, ``min(q, 1.0)``, as :func:`mort_rate` is, so that a
+    NaN ``ptia_ratio`` stays NaN and a ratio that takes the product past 1 gives 1.
     """
     if age(t) >= ptia_end_age():
         return 0.0
-    return ptia_ratio * mort_rate(t)                                 # noqa: F821
+    return min(ptia_ratio * mort_rate(t), 1.0)                       # noqa: F821
 
 
 def decr_rate(t):
@@ -1033,8 +1042,16 @@ def decr_rate(t):
     the additive dependent-rate convention needs somewhere to live on a monthly grid: it
     is this sum, and not either rate alone, that the annual recursion applies and that the
     monthly conversion must reproduce.  See :func:`decr_rate_mth`.
+
+    Capped at 1, the bound second, ``min(q_d + q_p, 1.0)``, so that a NaN stays NaN.
+    Each rate is capped at 1 on its own, so their sum can still pass 1, where the notes
+    require it below 1; the cap keeps the decrement a probability there, every life in
+    force leaving through a claim in the month, and :func:`mort_rate_mth` and
+    :func:`ptia_rate_mth` share it in the uncapped proportion ``q_d : q_p``, so that the
+    death and PTIA flows still add up to it.  Where the sum is at most 1 the cap returns
+    it as it is, to the bit.
     """
-    return mort_rate(t) + ptia_rate(t)
+    return min(mort_rate(t) + ptia_rate(t), 1.0)
 
 
 def decr_rate_mth(t):
@@ -1068,8 +1085,12 @@ def mort_rate_mth(t):
     the product is built on — while twelve months of ``q_dm + q_pm`` still compound back
     to the year's ``q_d + q_p``.  Where the PTIA gate has closed, ``q_p = 0`` and this
     degenerates to the house form ``1 - (1 - q_d)^(1/12)``.
+
+    The denominator is the uncapped sum ``q_d + q_p``, not :func:`decr_rate`: the two are
+    the same float wherever the sum is at most 1, and where :func:`decr_rate`'s cap binds
+    the two shares still add up to the capped decrement.
     """
-    d = decr_rate(t)
+    d = mort_rate(t) + ptia_rate(t)
     return 0.0 if d == 0.0 else decr_rate_mth(t) * mort_rate(t) / d
 
 
@@ -1080,9 +1101,10 @@ def ptia_rate_mth(t):
     decrement is — in particular exactly zero from the first month at or beyond
     ``ptia_end_age()``, because :func:`ptia_rate` is.  Identically
     ``ptia_ratio * mort_rate_mth(t)`` while the cover is on, which is the acceleration
-    ratio surviving the conversion untouched.
+    ratio surviving the conversion untouched.  The denominator is the uncapped sum, as in
+    :func:`mort_rate_mth`.
     """
-    d = decr_rate(t)
+    d = mort_rate(t) + ptia_rate(t)
     return 0.0 if d == 0.0 else decr_rate_mth(t) * ptia_rate(t) / d
 
 
