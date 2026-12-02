@@ -409,7 +409,9 @@ Each age bound is an int, which a compiled model holds as a C ``long long``: a f
 one would be truncated as it is set, 20.5 to 20, which changes which points are refused,
 and never a number of a point both engines accept, since no formula but
 :func:`proj_len`'s refusals reads a bound; so each is set as a whole number, and so is
-``reinst_window_m``, the 復活 window, which only a refusal reads. ``reinst_lag_m`` and
+``reinst_window_m``, the 復活 window, which only a refusal reads. Not one may be NaN or an
+infinity, which a compiled model raises on as it is set, and modelx refuses by name on
+every point, :func:`proj_len` the five and ``Data`` the horizon. ``reinst_lag_m`` and
 ``ln_defer_m``, which the projection computes with, are floats, 6.0, so that a lag or a
 deferral that is not a whole number of months is held as set and refused, where an int
 Reference would hold 6.5 as 6 without a word (JPLIB-SEC-PLAN.md §4, *Settled by Term's C
@@ -735,6 +737,21 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
+    * on every point alike, first, a Reference set to a value some point would read as
+      another, by which a check would pass whatever its residual, or whose refusal could
+      not be formed (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+      pool*): a bound of the contract, which only refusals read, ``issue_age_min``,
+      ``issue_age_max``, ``expiry_age_min``, ``expiry_age_max``, ``annuity_pv_max`` or the
+      復活 window ``reinst_window_m``, not a finite number, at NaN bounding nothing and at
+      an infinity bounding nothing or its refusal's ``int()`` raising ``OverflowError`` in
+      place of the message; an infinity in ``mort_be_factor`` or ``sel_lapse_lambda``,
+      which the mortality cap would read as certain death, where NaN in each fails a check
+      on every point that reads it and moves no number on the others; ``roll_fwd_tol`` or
+      ``cash_tol`` not finite, at which the checks would pass every residual or fail them
+      all; and ``ln_take_up``, ``ln_cap``, ``ln_defer_m``, ``wop_inc_rate``,
+      ``wop_rec_rate``, ``reinst_rate`` or ``reinst_lag_m`` not finite, on every point,
+      where their ranges are refused below on the points that read them.  The compiled
+      model holds each age bound and the window as an int, and raises as one is set;
     * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
       above ``issue_age_max``, 70; a 歳満了 expiry below ``expiry_age_min``, 45, or above
       ``expiry_age_max``, 90.  ``Data`` refuses a guarantee off the menu and a 年金月額 off
@@ -795,10 +812,66 @@ def proj_len():
     lowering ``issue_age_min``, needs the spec's sizes raised and the model rebuilt, or a
     report runs past the caches in the compiled model alone, raising ``IndexError`` where
     modelx projects.  A point without a module reads none of the References that only the
-    module reads, and projects whatever they are.  A refusal prints a Reference as the
+    module reads, and projects whatever finite numbers they are, the first rule refusing
+    the rest on every point.  A refusal prints a Reference as the
     compiled model holds it, a rate or a month count held as a float as a float, and an
     age as an int, so that the message is the same in both.
     """
+    # The References are held alike on every point, before any point's own rule: a value
+    # one point would refuse, every point refuses (JPLIB-SEC-PLAN.md §4).
+    if not issue_age_min - issue_age_min == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a finite number, "
+                         f"not {float(issue_age_min)}")              # noqa: F821
+    if not issue_age_max - issue_age_max == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a finite number, "
+                         f"not {float(issue_age_max)}")              # noqa: F821
+    if not expiry_age_min - expiry_age_min == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: expiry_age_min must be a finite number, "
+                         f"not {float(expiry_age_min)}")             # noqa: F821
+    if not expiry_age_max - expiry_age_max == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: expiry_age_max must be a finite number, "
+                         f"not {float(expiry_age_max)}")             # noqa: F821
+    if not annuity_pv_max - annuity_pv_max == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: annuity_pv_max must be a finite number, "
+                         f"not {float(annuity_pv_max)}")             # noqa: F821
+    if not reinst_window_m - reinst_window_m == 0.0:                 # noqa: F821
+        raise ValueError(f"point_id {point_id()}: reinst_window_m must be a finite "
+                         f"number, not {float(reinst_window_m)}")    # noqa: F821
+    if (mort_be_factor - mort_be_factor != 0.0                       # noqa: F821
+            and mort_be_factor == mort_be_factor):                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_be_factor must be a finite number "
+                         f"or NaN, not {float(mort_be_factor)}")     # noqa: F821
+    if (sel_lapse_lambda - sel_lapse_lambda != 0.0                   # noqa: F821
+            and sel_lapse_lambda == sel_lapse_lambda):               # noqa: F821
+        raise ValueError(f"point_id {point_id()}: sel_lapse_lambda must be a finite "
+                         f"number or NaN, not {float(sel_lapse_lambda)}")  # noqa: F821
+    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, "
+                         f"not {float(roll_fwd_tol)}")               # noqa: F821
+    if not cash_tol - cash_tol == 0.0:                               # noqa: F821
+        raise ValueError(f"point_id {point_id()}: cash_tol must be a finite number, "
+                         f"not {float(cash_tol)}")                   # noqa: F821
+    if not ln_take_up - ln_take_up == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: ln_take_up must be a finite number, "
+                         f"not {float(ln_take_up)}")                 # noqa: F821
+    if not ln_cap - ln_cap == 0.0:                                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: ln_cap must be a finite number, "
+                         f"not {float(ln_cap)}")                     # noqa: F821
+    if not ln_defer_m - ln_defer_m == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: ln_defer_m must be a finite number, "
+                         f"not {float(ln_defer_m)}")                 # noqa: F821
+    if not wop_inc_rate - wop_inc_rate == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: wop_inc_rate must be a finite number, "
+                         f"not {float(wop_inc_rate)}")               # noqa: F821
+    if not wop_rec_rate - wop_rec_rate == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: wop_rec_rate must be a finite number, "
+                         f"not {float(wop_rec_rate)}")               # noqa: F821
+    if not reinst_rate - reinst_rate == 0.0:                         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: reinst_rate must be a finite number, "
+                         f"not {float(reinst_rate)}")                # noqa: F821
+    if not reinst_lag_m - reinst_lag_m == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: reinst_lag_m must be a finite number, "
+                         f"not {float(reinst_lag_m)}")               # noqa: F821
     x = issue_age()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
@@ -1858,8 +1931,11 @@ def check_pols_roll_fwd():
     (:func:`check_annuity_total`) and the cash flow statement (:func:`check_net_cf`),
     whose residuals round on the streams too, and past expiry on them alone; here they
     only loosen the tolerance, by at most ``1 + streams / policies``.  At one policy or
-    fewer it is :mod:`~.IncomeTerm_JP_S`'s.
+    fewer it is :mod:`~.IncomeTerm_JP_S`'s.  It reads :func:`proj_len` first, as every
+    check does, which refuses ``roll_fwd_tol`` and ``cash_tol`` not finite, so that no
+    check answers under a tolerance the frame refuses.
     """
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + annuities_if_init(), 1.0)  # noqa: F821
     return all(abs(check_pols_roll_fwd_resid(t)) <= tol for t in range(proj_len()))
 
@@ -1893,7 +1969,9 @@ def check_annuity_ledger_resid(t):
 
 def check_annuity_ledger():
     """True when the in-payment ledger closes in every projected month, to
-    ``roll_fwd_tol`` times ``max(policy_count() + annuities_if_init(), 1)``."""
+    ``roll_fwd_tol`` times ``max(policy_count() + annuities_if_init(), 1)``, reading
+    :func:`proj_len` first, as :func:`check_pols_roll_fwd` does."""
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + annuities_if_init(), 1.0)  # noqa: F821
     return all(abs(check_annuity_ledger_resid(t)) <= tol for t in range(proj_len()))
 
@@ -1926,7 +2004,9 @@ def check_annuity_total_resid(t):
 
 def check_annuity_total():
     """True when the instalments due to date reconcile in every projected month, to
-    ``roll_fwd_tol`` times ``max(policy_count() + annuities_if_init(), 1)``."""
+    ``roll_fwd_tol`` times ``max(policy_count() + annuities_if_init(), 1)``, reading
+    :func:`proj_len` first, as :func:`check_pols_roll_fwd` does."""
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + annuities_if_init(), 1.0)  # noqa: F821
     return all(abs(check_annuity_total_resid(t)) <= tol for t in range(proj_len()))
 
@@ -1946,8 +2026,11 @@ def check_pay_count():
     of cover.
 
     A rule of the contract, per claim, with ``roll_fwd_tol`` unscaled, as in
-    :mod:`~.IncomeTerm_JP_S`.
+    :mod:`~.IncomeTerm_JP_S`.  Its months are cover's, not the frame's, and it reads
+    :func:`proj_len` first all the same, as every check does, which refuses
+    ``roll_fwd_tol`` not finite.
     """
+    proj_len()
     return all(abs(check_pay_count_resid(m)) <= roll_fwd_tol         # noqa: F821
                for m in range(term_m()))
 
@@ -1967,8 +2050,10 @@ def check_expired_cover():
     """True when nothing is charged to the in-force population past the policy term.
 
     Over the frame's months from the expiry date on, to ``roll_fwd_tol`` times
-    ``max(policy_count() + annuities_if_init(), 1)``.
+    ``max(policy_count() + annuities_if_init(), 1)``, reading :func:`proj_len` first, as
+    every check does.
     """
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + annuities_if_init(), 1.0)  # noqa: F821
     return all(abs(check_expired_cover_resid(t)) <= tol
                for t in range(max(0, term_m() - duration_mth_init()), proj_len()))
@@ -1987,7 +2072,13 @@ def check_class_factor_norm_resid(t):
 
 
 def check_class_factor_norm():
-    """True when the mix-weighted mean of the rate class factors is 1.000."""
+    """True when the mix-weighted mean of the rate class factors is 1.000.
+
+    A statement about ``Data``'s table, read at ``t = 0`` alone, and it reads
+    :func:`proj_len` first all the same, as every check does, which refuses
+    ``roll_fwd_tol`` not finite.
+    """
+    proj_len()
     return abs(check_class_factor_norm_resid(0)) <= roll_fwd_tol     # noqa: F821
 
 
@@ -2010,8 +2101,10 @@ def check_net_cf():
 
     Tested against ``cash_tol`` times ``max(policy_count() + annuities_if_init(), 1)``:
     yen amounts on that many policies and streams; at one policy or fewer it is
-    :mod:`~.IncomeTerm_JP_S`'s tolerance.
+    :mod:`~.IncomeTerm_JP_S`'s tolerance.  It reads :func:`proj_len` first, as every check
+    does.
     """
+    proj_len()
     tol = cash_tol * max(policy_count() + annuities_if_init(), 1.0)  # noqa: F821
     return all(abs(check_net_cf_resid(t)) <= tol for t in range(proj_len()))
 

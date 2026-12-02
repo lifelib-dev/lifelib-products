@@ -612,6 +612,14 @@ def _raised(err):
     return f"{type(err).__name__}: {lines[0] if lines else ''}"
 
 
+def _refused_exactly(call, message):
+    """``call()`` raises ``ValueError`` with exactly ``message``, modelx's ``FormulaError``
+    unwrapped to the line that names it."""
+    with pytest.raises(Exception) as excinfo:
+        call()
+    assert _raised(excinfo.value) == f"ValueError: {message}", _raised(excinfo.value)
+
+
 def _sweep_s(proj):
     """Evaluate on an S point what the splice compares: the sweep, and one cell more.
 
@@ -2146,13 +2154,80 @@ def test_a_malformed_pipeline_is_refused_naming_its_line(tmp_path, case, edit, m
         model.close()
 
 
+def _pipeline_scaled(point, column, factor, lags=None):
+    """An edit of the pipeline that multiplies ``column`` by ``factor`` on ``point``'s rows,
+    at every lag or at ``lags``."""
+    def edit(table):
+        at = table["point_id"] == point
+        if lags is not None:
+            at &= table["lag"].isin(lags)
+        table.loc[at, column] = table.loc[at, column] * factor
+        return table
+    return edit
+
+
+ONE_COUNT = (f"{PIPELINE}: reinst_pipeline_init must be reinst_pipeline_frac_init times one "
+             f"count issued for each point, policy_count over cohort_frac_init where that "
+             f"share is above 0, to 1e-12; it is not on line {{lines}}")
+
+# The pipeline's two columns, the lives counted and the same per policy issued, held to
+# one count issued for each point (Data.reinst_pipeline's ninth rule, the review of Term's
+# pool, its finding 2), as (case, the table's edit, the pipeline's, the lines refused, or
+# None where the pipeline is read).  The committed pipeline holds point 15's six lags on
+# lines 2 to 7, its count 0.938 and its share the same, a count issued of 1, and point
+# 16's on lines 8 to 13, a point counting none whose count issued its pipeline states.
+PIPELINE_ISSUED = [
+    ("point 15's lives per policy issued doubled", None,
+     _pipeline_scaled(15, "reinst_pipeline_frac_init", 2.0), list(range(2, 8))),
+    ("a lag's lives counted 3e-12 above", None,
+     _pipeline_scaled(15, "reinst_pipeline_init", 1.0 + 3e-12, lags=[3]), [4]),
+    ("a lag's lives counted 5e-13 above", None,
+     _pipeline_scaled(15, "reinst_pipeline_init", 1.0 + 5e-13, lags=[3]), None),
+    ("a count and its lives doubled together",
+     lambda t: t.assign(policy_count=t["policy_count"].where(t.index != 15,
+                                                             2.0 * t["policy_count"])),
+     _pipeline_scaled(15, "reinst_pipeline_init", 2.0), None),
+    ("the point counting none, a lag's lives per policy issued halved", None,
+     _pipeline_scaled(16, "reinst_pipeline_frac_init", 0.5, lags=[4]), [11]),
+]
+
+
+@pytest.mark.parametrize("case, edit, pipeline_edit, lines", PIPELINE_ISSUED,
+                         ids=[c[0] for c in PIPELINE_ISSUED])
+def test_the_pipeline_s_two_columns_hold_one_count_issued(tmp_path, case, edit,
+                                                          pipeline_edit, lines):
+    """The lives counted are the lives per policy issued times one count issued for each
+    point, on every lag (the review of Term's pool, its finding 2).
+
+    The two columns describe the same lives, the count reading the first and the cohort's
+    share the second.  ``Data.reinst_pipeline`` reads each of :data:`PIPELINE_ISSUED`'s
+    pipelines, or refuses it naming the lines whose two columns do not keep one count
+    issued for their point, ``policy_count`` over ``cohort_frac_init`` where that share is
+    above 0, to 1e-12, and a projection of the point refuses it too.
+    """
+    model = _read_edited(tmp_path, edit or (lambda t: t),
+                         pipeline_edit=_lines(pipeline_edit))
+    try:
+        if lines is None:
+            model.Data.reinst_pipeline()
+            assert _row(model, "derived", 8, 7).check_net_cf()
+        else:
+            _refused(model.Data.reinst_pipeline, ONE_COUNT.format(lines=lines))
+            _refused(_row(model, "derived", 8, 7).result_cf, ONE_COUNT.format(lines=lines))
+    finally:
+        model.close()
+
+
 def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path):
     """``Data.future_horizon_mth`` refuses a policy issued later than it, and 0 refuses all.
 
     The committed table's one future point is issued 13 months on.  It reads at the shipped
     120 months and at 13, the shortest horizon that admits it, and is refused at 12, by
     name.  At 0 the model takes no future new business, D4's fallback for a product that
-    cannot support it, and the message says so.  A negative horizon is itself refused.
+    cannot support it, and the message says so.  A negative horizon is itself refused, and
+    so is one that is not a finite number, at NaN or plus infinity admitting any issue date
+    and at minus infinity raising ``OverflowError`` from the message's ``int()``, as the W1
+    probe found (JPLIB-SEC-PLAN.md §4): refused by name, printed as ``float()`` prints it.
     Setting the Reference clears the table, so each value is read afresh.
     """
     future = _label(_committed(), "future", 7, -13)
@@ -2164,8 +2239,11 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     try:
         assert model.Data.future_horizon_mth == 120
         negative = "future_horizon_mth must be 0 months or more, not -1"
-        for horizon, refusal in ((13, None), (12, later), (0, no_future), (-1, negative),
-                                 (12.0, later), (-1.0, negative), (120, None)):
+        cases = [(13, None), (12, later), (0, no_future), (-1, negative), (12.0, later),
+                 (-1.0, negative)]
+        cases += [(v, f"future_horizon_mth must be a finite number of months, not "
+                      f"{float(v)}") for v in (math.nan, math.inf, -math.inf)]
+        for horizon, refusal in (*cases, (120, None)):
             model.Data.future_horizon_mth = horizon
             if refusal is None:
                 assert len(model.Data.model_point_table()) == len(_committed()), horizon
@@ -2292,11 +2370,20 @@ NOT_ISSUED = [
      "420 instalments a claim at issue makes, at commute_rate, exceeds annuity_pv_max, "
      "56,000,000", 443),
     # Each bound written as a float, which the compiled model will hold as an int, printed
-    # as it will.
+    # as it will: a refusal printing a bound as set would print 69.0 where the message ends
+    # 69, which only a message asserted whole catches (JPLIB-SEC-PLAN.md §4).
     ("an issue age below a bound raised to 31, written as a float", None,
      {"issue_age_min": 31.0}, 1,
      "point_id 1: the issue age, 30, is outside issue_age_min to issue_age_max, 31 to 70",
      443),
+    ("an issue age above a bound lowered to 69, written as a float", None,
+     {"issue_age_max": 69.0}, 8,
+     "point_id 8: the issue age, 70, is outside issue_age_min to issue_age_max, 20 to 69",
+     119),
+    ("an expiry below a bound raised to 61, written as a float", None,
+     {"expiry_age_min": 61.0}, 4,
+     "point_id 4: the expiry age, 60, is outside expiry_age_min to expiry_age_max, 61 to "
+     "90", 383),
     ("an expiry above a bound lowered to 74, written as a float", None,
      {"expiry_age_max": 74.0}, 8,
      "point_id 8: the expiry age, 75, is outside expiry_age_min to expiry_age_max, 45 to "
@@ -2318,15 +2405,17 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
     a point past its frame, and every report with it (:data:`NOT_ISSUED`): each value just
     past a bound, and each bound moved past a committed twin, which projects at the shipped
     bound, on a model read afresh.  A bound off by one, or a refusal lost, lets a point
-    through.  The table reads either way.  Every Reference is set on a model just read,
-    before its projection computes anything (K7).
+    through.  The table reads either way.  Each message is asserted whole, each bound
+    written as a float among them, so that a bound printed as set, ``69.0`` where the
+    message ends ``69``, fails, as a substring would not (JPLIB-SEC-PLAN.md §4).  Every
+    Reference is set on a model just read, before its projection computes anything (K7).
     """
     model = _read_edited(tmp_path, edit or (lambda t: t))
     try:
         for ref, value in refs.items():
             setattr(model.Projection, ref, value)
         assert len(model.Data.model_point_table()) == len(_committed())
-        _refused(_point(model, point).result_cf, message)
+        _refused_exactly(_point(model, point).result_cf, message)
     finally:
         model.close()
     if frame is not None:
@@ -2385,8 +2474,6 @@ SHORT_PIPELINE = [
      "point_id 15: reinst_lag_m must be a whole number of months, 1 or more, not 0.0"),
     ("a negative lag", lambda t: t, {"reinst_lag_m": -3}, 15,
      "point_id 15: reinst_lag_m must be a whole number of months, 1 or more, not -3.0"),
-    ("a NaN lag", lambda t: t, {"reinst_lag_m": math.nan}, 15,
-     "point_id 15: reinst_lag_m must be a whole number of months, 1 or more, not nan"),
     ("a lag past the window", lambda t: t, {"reinst_lag_m": 37.0}, 15,
      "point_id 15: reinst_lag_m, 37.0, is past reinst_window_m, 36, the reinstatement "
      "window"),
@@ -2431,12 +2518,13 @@ def test_a_pipeline_the_frame_does_not_read_whole_is_refused_by_proj_len(
 # factor, which IncomeTerm_JP_S leaves uncapped, so that past 1 its monthly rate,
 # 1 - (1 - r)^(1/12), is complex there, and below 0 negative; a take-up or a reinstatement
 # share past 1 settles more claims, or returns more lapses, than there are: 0 and 1 are in
-# the range, the float next outside each and NaN are not.  A rate written as an int, which
-# the compiled model will hold as a float, is refused in the same words.  ln_cap and
-# ln_defer_m are read by the living-needs payout's clamp, max(0.0, min(ln_cap, gross)),
-# which keeps IncomeTerm_JP_S's order and so loses a NaN at one bound or the other: a cap
-# that is not a finite number, zero or more, and a deferral that is not a whole number of
-# months, zero or more, are refused.  commute_rate is read on every point, which values a
+# the range, the float next outside each is not.  A rate written as an int, which the
+# compiled model will hold as a float, is refused in the same words.  ln_cap and ln_defer_m
+# are read by the living-needs payout's clamp, max(0.0, min(ln_cap, gross)), which keeps
+# IncomeTerm_JP_S's order and so loses a NaN at one bound or the other: a cap below zero
+# and a deferral that is not a whole number of months, zero or more, are refused.  NaN and
+# the infinities of each module's References are refused on every point, whether it reads
+# them or not (NONFINITE_DOMAINS).  commute_rate is read on every point, which values a
 # lump sum at it with the module on or off, and sel_lapse_ref on every point while the
 # loading is on, a divisor.  reinst_int_rate is read on every point too, whose premiums
 # carry the 復活 arrears' growth, (1 + i)^(reinst_lag_m / 24), with the module on or off:
@@ -2450,7 +2538,7 @@ def test_a_pipeline_the_frame_does_not_read_whole_is_refused_by_proj_len(
 RATE_EDGES = (("0", 0.0, "accepted"), ("1", 1.0, "accepted"),
               ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
               ("the float above 1", math.nextafter(1.0, 2.0), "refused"),
-              ("the int 2", 2, "refused"), ("NaN", math.nan, "refused"))
+              ("the int 2", 2, "refused"))
 MODULE_RATES = [
     *[(f"{ref} at {case}", ref, value, module, outcome)
       for ref, module in (("wop_inc_rate", "wop"), ("wop_rec_rate", "wop"),
@@ -2461,13 +2549,11 @@ MODULE_RATES = [
       for case, value, outcome in (
           ("0", 0.0, "accepted"), ("100,000,000", 1e8, "accepted"),
           ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
-          ("-1, written as an int", -1, "refused"),
-          ("infinity", math.inf, "refused"), ("NaN", math.nan, "refused"))],
+          ("-1, written as an int", -1, "refused"))],
     *[(f"ln_defer_m at {case}", "ln_defer_m", value, "living_needs", outcome)
       for case, value, outcome in (
           ("0", 0.0, "accepted"), ("12", 12.0, "accepted"), ("6.5", 6.5, "refused"),
-          ("-1", -1.0, "refused"), ("-1, written as an int", -1, "refused"),
-          ("NaN", math.nan, "refused"))],
+          ("-1", -1.0, "refused"), ("-1, written as an int", -1, "refused"))],
     *[(f"commute_rate at {case}", "commute_rate", value, "every", outcome)
       for case, value, outcome in (
           ("0.03", 0.03, "accepted"),
@@ -2505,23 +2591,23 @@ def test_a_module_rate_outside_its_domain_is_refused(case, ref, value, module, o
     ``ln_take_up = 1.5`` takes point 5's ledger to -0.0052, every check passing
     (JPLIB-SEC-PLAN.md §6.2).  This model keeps S's formulas, and its frame refuses such a
     value on every point whose module reads it, naming the point and the Reference; the
-    float next outside either edge is refused, and so is NaN, which no comparison passes.
-    Inside it the frame refuses no such point, and the twin of S's point is S's in every
-    cell (:data:`MODULE_RATES`).  A point without the module reads none of them, and its
-    frame takes whatever they are.  A ``commute_rate`` of -0.5, a monthly discount factor
-    above 1, takes the anchor cell's annuity factor far past the cap on the 年金現価, which
-    refuses it there, and so does one 1e-10 above -1, at which the power ``v ** n`` of the
-    anchor's 420 instalments would overflow, raising ``OverflowError``, naming nothing, as
-    ``IncomeTerm_JP_S``, which has no cap, raises it: the cap is compared without forming
-    the power, and refuses by its own words, naming the point and the cap.  A
-    ``reinst_int_rate`` at or below -1, or not finite, is refused on every point, whose
-    premiums read the arrears' growth with the 復活 module on or off: an interest rate's
-    own range, as ``commute_rate``'s is, chosen from the C step, below which
-    ``IncomeTerm_JP_S`` projects a complex premium at the shipped lag, where a compiled one
-    would be NaN.  Each Reference written as an int is refused in the words ``float()``
-    prints, so that the compiled model, which holds it as a C double, prints the same.  The
-    value is set in both models as each is read, before either computes anything, the form
-    that runs compiled unchanged (K7).
+    float next outside either edge is refused, and NaN and the infinities on every point
+    (:data:`NONFINITE_DOMAINS`).  Inside it the frame refuses no such point, and the twin
+    of S's point is S's in every cell (:data:`MODULE_RATES`).  A point without the module
+    reads none of them, and its frame takes whatever finite numbers they are.  A
+    ``commute_rate`` of -0.5, a monthly discount factor above 1, takes the anchor cell's
+    annuity factor far past the cap on the 年金現価, which refuses it there, and so does one
+    1e-10 above -1, at which the power ``v ** n`` of the anchor's 420 instalments would
+    overflow, raising ``OverflowError``, naming nothing, as ``IncomeTerm_JP_S``, which has
+    no cap, raises it: the cap is compared without forming the power, and refuses by its
+    own words, naming the point and the cap.  A ``reinst_int_rate`` at or below -1, or not
+    finite, is refused on every point, whose premiums read the arrears' growth with the 復活
+    module on or off: an interest rate's own range, as ``commute_rate``'s is, chosen from
+    the C step, below which ``IncomeTerm_JP_S`` projects a complex premium at the shipped
+    lag, where a compiled one would be NaN.  Each Reference written as an int is refused in
+    the words ``float()`` prints, so that the compiled model, which holds it as a C double,
+    prints the same.  The value is set in both models as each is read, before either
+    computes anything, the form that runs compiled unchanged (K7).
     """
     sec = mx.read_model(model_path(SEC), name=_name("rates"))
     s = mx.read_model(model_path(TWIN), name=_name("rates_s"))
@@ -2612,6 +2698,169 @@ def test_a_loading_reference_outside_its_domain_is_refused(case, value, outcome)
         off.close()
 
 
+# The References every point reads, and those a module's points read, refused by name on
+# every point, first in the frame, at each value the W1 probe found read as another, a
+# check vacuous at, or a refusal unformable at (JPLIB-SEC-PLAN.md §4, *Decided at the
+# reviews of M10, M4 and Term's pool*; the probe in Term's pool's record), as (case, the
+# Reference, the value, the message after the point's label).  A bound of the contract,
+# which only refusals read, not finite: the four age bounds and the 復活 window at NaN
+# bounding nothing, and at an infinity bounding nothing or its refusal's int() raising
+# OverflowError, and the cap on the 年金現価 at NaN and infinity bounding nothing; a
+# tolerance not finite, at infinity passing every check and at NaN or minus infinity
+# failing each; an infinity of the mortality factor or the loading, which the mortality
+# cap reads as certain death, NaN in each staying accepted, the cap and NaN-input tests'
+# route (HELD_NONFINITE); and the module References whose ranges the points that read
+# them refuse, not finite, on every point.  The compiled model holds each age bound and
+# the window as an int, and raises as it is set (UNHELD); the rest are doubles, which the
+# compiled refusal test takes.  commute_rate and reinst_int_rate, every point's, were
+# refused by name on every point at all three before the rule (MODULE_RATES), and Data's
+# horizon not finite is Data's, in the horizon's own test.
+_INTS = ("issue_age_min", "issue_age_max", "expiry_age_min", "expiry_age_max",
+         "reinst_window_m")
+_FINITE = ("annuity_pv_max", "roll_fwd_tol", "cash_tol", "ln_take_up", "ln_cap",
+           "ln_defer_m", "wop_inc_rate", "wop_rec_rate", "reinst_rate", "reinst_lag_m")
+_INFINITE_ONLY = ("mort_be_factor", "sel_lapse_lambda")
+_VALUES = (("NaN", math.nan), ("infinity", math.inf), ("minus infinity", -math.inf))
+NONFINITE_DOMAINS = [
+    *[(f"{ref} at {name}", ref, value, f"{ref} must be a finite number, not {float(value)}")
+      for ref in (*_INTS, *_FINITE) for name, value in _VALUES],
+    *[(f"{ref} at {name}", ref, value,
+       f"{ref} must be a finite number or NaN, not {float(value)}")
+      for ref in _INFINITE_ONLY for name, value in _VALUES[1:]],
+]
+
+# The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
+# at every one (J6): each bound at a value at which the probe found it bounding nothing or
+# its refusal unformable, each tolerance at infinity, the value at which it was vacuous,
+# the mortality factor and the loading at infinity, which the cap absorbed, and the module
+# References at NaN, which only the points reading them refused.
+NONFINITE_CORE = frozenset({
+    "issue_age_min at infinity", "issue_age_max at NaN", "expiry_age_min at minus infinity",
+    "expiry_age_max at minus infinity", "reinst_window_m at NaN",
+    "annuity_pv_max at infinity", "roll_fwd_tol at infinity", "cash_tol at infinity",
+    *[f"{ref} at NaN" for ref in _FINITE[3:]],
+    *[f"{ref} at infinity" for ref in _INFINITE_ONLY]})
+
+
+@pytest.mark.parametrize(
+    "case, ref, value, message",
+    [pytest.param(*c, id=c[0], marks=() if c[0] in NONFINITE_CORE else FULL_ONLY)
+     for c in NONFINITE_DOMAINS])
+def test_a_reference_not_finite_is_refused_on_every_point(tmp_path, case, ref, value,
+                                                         message):
+    """A value of a Reference that some point would read as another, a check would pass
+    every residual at, or a refusal could not be formed at, is refused by name on every
+    point, before anything else the frame refuses (T5; JPLIB-SEC-PLAN.md §4).
+
+    On a model read for the value, on the extract labelled otherwise than by position
+    (:func:`_extract`), every point's report is refused, naming the point by its label and
+    the Reference, its value printed as ``float()`` prints it, by the whole message
+    (:data:`NONFINITE_DOMAINS`), whether the point reads the Reference or not: the points
+    without a module its References, the points past expiry the mortality factor.  Under a
+    tolerance each of the seven checks of every point is refused with the same message,
+    each reading ``proj_len()`` first, the guarantee's arithmetic and the class factors'
+    normalization among them, whose ranges are not the frame's, so that no check answers
+    on a point whose reports are refused.  By default each Reference at one value
+    (:data:`NONFINITE_CORE`), and every value with the full grid.
+    """
+    extract, streams, pipeline = _extract()
+    model = mx.read_model(_sec_inputs(tmp_path, extract, streams, pipeline),
+                          name=_name("nonfinite"))
+    try:
+        setattr(model.Projection, ref, value)
+        for position, label in enumerate(extract.index):
+            assert label != position + 1, label
+            p = _point(model, label)
+            _refused_exactly(p.result_cf, f"point_id {label}: {message}")
+            for check in ([check for check, _ in CHECKS] if ref.endswith("_tol") else ()):
+                _refused_exactly(p.cells[check], f"point_id {label}: {message}")
+    finally:
+        model.close()
+
+
+# The values of the References every point reads, or a module's points read, that no
+# point refuses, as (case, the Reference, the value, the committed points whose numbers it
+# leaves as they are): NaN of the mortality factor and of the loading, whose infinities are
+# refused, the route of the cap and NaN-input tests; NaN and the infinities of the
+# loading's reference, which the loading reads only while it is on, shipped off; and NaN
+# and the infinities of the expense inflation, the four expenses and the initial and
+# renewal commission rates (JPLIB-SEC-PLAN.md §4; the W1 probe in Term's pool's record).
+# Each fails a check on every committed point it reaches, and changes no number on the
+# rest: the mortality factor, the loading, the acquisition and the maintenance expense on
+# points 13, 14 and 16, valued at or past expiry, which carry their streams alone; the
+# inflation on those and on points 12 and 19, whose cover ends within a year, raising
+# 1 + i to the power 0 on every month a policy is in cover; the loading's reference on
+# every point.  No cap, floor or switch reads any of them as another value.  The default
+# run asks each Reference at NaN, and the full grid at both infinities too (J6).
+_PAST_EXPIRY = (13, 14, 16)
+HELD_NONFINITE = [
+    *[(f"{ref} at NaN", ref, math.nan, _PAST_EXPIRY) for ref in _INFINITE_ONLY],
+    *[(f"{ref} at {name}", ref, value,
+       {"sel_lapse_ref": tuple(range(1, 22)), "inflation_rate": (12, 13, 14, 16, 19),
+        "expense_acq": _PAST_EXPIRY, "expense_maint": _PAST_EXPIRY}.get(ref, ()))
+      for ref in ("sel_lapse_ref", "inflation_rate", "expense_acq", "expense_maint",
+                  "expense_claim", "expense_annuity", "comm_init_rate",
+                  "comm_renewal_rate")
+      for name, value in _VALUES],
+]
+
+# The checks in the order the held test asks them, the cash flow statement's first, which
+# every value above but the loading's reference reaches, so that a point stops at its
+# first failing month.
+CHECKS_FIRST_CASH = ("check_net_cf", "check_pols_roll_fwd", "check_annuity_ledger",
+                     "check_annuity_total", "check_pay_count", "check_expired_cover",
+                     "check_class_factor_norm")
+
+
+@pytest.fixture(scope="module")
+def held_model():
+    """IncomeTerm_JP_SEC read once for :data:`HELD_NONFINITE`, each case setting its
+    Reference and restoring the shipped value after it, modelx clearing every value as each
+    is set."""
+    model = mx.read_model(model_path(SEC), name=_name("held"))
+    yield model
+    model.close()
+
+
+@pytest.mark.parametrize(
+    "case, ref, value, unchanged",
+    [pytest.param(*c, id=c[0], marks=() if c[0].endswith(" NaN") else FULL_ONLY)
+     for c in HELD_NONFINITE])
+def test_a_value_no_point_refuses_fails_a_check_or_changes_no_number(
+        held_model, sec_model, case, ref, value, unchanged):
+    """Each value of a Reference that no point refuses fails a check, or changes no number,
+    on every committed point (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and
+    Term's pool*).
+
+    A Reference is held alike on every point: where any point refuses a value every point
+    refuses it (:data:`NONFINITE_DOMAINS`), and a value no point refuses must show where it
+    reaches a number.  On the model read once, each value of :data:`HELD_NONFINITE` is
+    set; on each committed point some check is the bool False, the cash flow statement's
+    asked first (:data:`CHECKS_FIRST_CASH`), or else every check is True and ``result_cf``
+    and ``result_pols`` are the shipped model's, bit for bit, on the points the case names
+    and no other.  So a value read silently as a number on a point, by a cap that absorbs
+    an infinity or a switch that reads NaN as on, a check made vacuous, or a refusal of it
+    on some points alone fails here.  The shipped value is then restored.  The default run
+    asks each Reference at NaN, and the full grid at both infinities too.
+    """
+    model = held_model
+    shipped = getattr(model.Projection, ref)
+    setattr(model.Projection, ref, value)
+    try:
+        left = []
+        for label in _committed().index:
+            p = _point(model, label)
+            if all(p.cells[check]() is True for check in CHECKS_FIRST_CASH):
+                q = _point(sec_model, label)
+                for report in ("result_cf", "result_pols"):
+                    assert frame_mismatches(q.cells[report](), p.cells[report](), rtol=0,
+                                            atol=0) == [], (case, label, report)
+                left.append(label)
+        assert left == list(unchanged), (case, left)
+    finally:
+        setattr(model.Projection, ref, shipped)
+
+
 def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     """A zero count in cover, whole numbers in any type, the horizon and each bound's edge
     are read.
@@ -2626,7 +2875,8 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     admits.  The reinstatement point valued in its first month holds a pipeline of one lag,
     the state a policy in force holds where one not yet in force holds none, its lapses per
     policy issued written at 1, the most a share of the issued cohort can be, which ``Data``
-    holds the column to (the C step).  And each bound
+    holds the column to (the C step), and its lapses counted one count issued times that,
+    as ``Data`` holds the two columns (the review of Term's pool, finding 2).  And each bound
     of the contract at its edge projects: an issue age of 20 and of 70, a 歳満了 expiry of 45
     and of 90, a guarantee longer than the term, 70 to 71 under the five-year guarantee, and
     an income of ¥790,000 on the anchor cell, its 年金現価 at issue ¥296,789,211, inside the
@@ -2655,11 +2905,14 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     def streams(t):
         return t[t["point_id"] != early]
 
+    issued = committed.at[early, "policy_count"] / committed.at[early, "cohort_frac_init"]
+
     def pipeline(t):
         kept = t[(t["point_id"] != early) | (t["lag"] == 1)]
         at = (kept["point_id"] == early) & (kept["lag"] == 1)
-        return kept.assign(reinst_pipeline_frac_init=kept["reinst_pipeline_frac_init"].where(
-            ~at, 1.0))
+        return kept.assign(
+            reinst_pipeline_frac_init=kept["reinst_pipeline_frac_init"].where(~at, 1.0),
+            reinst_pipeline_init=kept["reinst_pipeline_init"].where(~at, issued))
 
     model = _read_edited(tmp_path, edit, streams, pipeline)
     try:
@@ -2677,7 +2930,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         assert (late.t_entry(), late.proj_len(), late.pols_new_biz(120)) == (120, 263, 1.0)
         one = _point(model, early)
         assert (one.duration_mth_init(), one.proj_len(), one.reinst_pipeline_init(1)) == (
-            1, 118, _committed_pipeline().iloc[0]["reinst_pipeline_init"])
+            1, 118, issued)
         assert one.reinst_pipeline_frac_init(1) == 1.0
         assert one.check_pols_roll_fwd() and one.check_annuity_ledger()
         short = _point(model, 8)
@@ -3388,9 +3641,11 @@ def test_the_pipeline_is_measured_at_the_valuation_instant(sec_model, s_model, t
     and its cohort's share both take.  The pipeline holds the lapses, not the returns, so
     with ``reinst_rate`` raised from 0.15 to 0.30 at the valuation date each return at
     ``t = 0 .. 5`` is the new rate on the same lapses, as a rebuild from S's lapses at the
-    new rate says.  And a lag written 0.02, a month of lapses today's lapse table does not
-    give, returns ``0.15 x 0.02`` at its month, ``t = 3``, worked by hand, to the count
-    alone: the cohort's share reads the column per policy issued, left as it was.
+    new rate says.  And a lag written 0.02 lapses counted, and per policy issued the same
+    over the point's one count issued, as ``Data`` holds the two columns (the review of
+    Term's pool, finding 2), a month of lapses today's lapse table does not give, returns
+    ``0.15 x 0.02`` at its month, ``t = 3``, worked by hand, to the count, and to the
+    cohort's share over the count issued, each column read by its own.
     """
     p, s = _row(sec_model, "derived", 8, 7), _point(s_model, 8)
     for k in range(1, 7):
@@ -3413,19 +3668,24 @@ def test_the_pipeline_is_measured_at_the_valuation_instant(sec_model, s_model, t
                 2.0 * p.cohort_reinst_frac(t), rel=1e-15), t
     finally:
         model.close()
-    row = _label(_committed(), "derived", 8, 7)
+    committed = _committed()
+    row = _label(committed, "derived", 8, 7)
+    issued = committed.at[row, "policy_count"] / committed.at[row, "cohort_frac_init"]
 
     def written(pipeline):
         at = (pipeline["point_id"] == row) & (pipeline["lag"] == 3)
-        return pipeline.assign(reinst_pipeline_init=pipeline["reinst_pipeline_init"].where(
-            ~at, 0.02))
+        return pipeline.assign(
+            reinst_pipeline_init=pipeline["reinst_pipeline_init"].where(~at, 0.02),
+            reinst_pipeline_frac_init=pipeline["reinst_pipeline_frac_init"].where(
+                ~at, 0.02 / issued))
 
     model = _read_edited(tmp_path, lambda t: t, pipeline_edit=written)
     try:
         q = _point(model, row)
         assert q.pols_reinst(3) == pytest.approx(0.15 * 0.02, rel=1e-15)
         assert q.pols_reinst(2) == p.pols_reinst(2) and q.pols_reinst(4) == p.pols_reinst(4)
-        assert q.cohort_reinst_frac(3) == p.cohort_reinst_frac(3)
+        assert q.cohort_reinst_frac(3) == pytest.approx(0.15 * 0.02 / issued, rel=1e-15)
+        assert q.cohort_reinst_frac(2) == p.cohort_reinst_frac(2)
     finally:
         model.close()
 
@@ -3989,15 +4249,22 @@ CHECKS = (("check_pols_roll_fwd", "check_pols_roll_fwd_resid"),
 # Inputs the frame accepts that make a residual NaN, as (case, the References, the S point
 # whose twin is read, the checks whose residual is then NaN in some month of their own): a
 # NaN best-estimate factor, which the mortality cap keeps NaN (NAN_BOUNDS), so that every
-# count and stream is NaN; and a NaN 復活 lag on a point without the module, which reads
-# no lag but its premiums' arrears, NaN times no reinstatement in every month, so that the
-# premiums are NaN, and with them the cash flow statement and what is charged past expiry.
+# count and stream is NaN; and a NaN and an infinite expense inflation, which no refusal
+# reads.  From the valuation date's first anniversary each makes the maintenance expense
+# NaN or infinite, Python's power and C's alike from a base that is not a finite number,
+# and so the cash flow statement's residual NaN, inf - inf where the expense is infinite;
+# every other check holds.  Before it the power is 1, NaN to the power 0 among them.
+# inflation_factor calls Python's own power only where its own is infinite from a finite
+# base (OVERFLOWS): from these it carries the NaN or the infinity on, where without the
+# finite-base half it would raise the float Python's power returns, which is no exception
+# (USLIB-SEC-PLAN.md, *Record -- M22*; JPLIB-SEC-PLAN.md §4).  A NaN 復活 lag, an input
+# of this table before the W1 rule, is refused on every point (NONFINITE_DOMAINS).
 NAN_INPUTS = [
     ("a NaN mortality factor", {"mort_be_factor": math.nan}, 1,
      ("check_pols_roll_fwd", "check_annuity_ledger", "check_annuity_total",
       "check_net_cf")),
-    ("a NaN lag on a point without the module", {"reinst_lag_m": math.nan}, 1,
-     ("check_expired_cover", "check_net_cf")),
+    ("a NaN expense inflation", {"inflation_rate": math.nan}, 1, ("check_net_cf",)),
+    ("an infinite expense inflation", {"inflation_rate": math.inf}, 1, ("check_net_cf",)),
 ]
 
 
@@ -4024,13 +4291,14 @@ def test_no_check_passes_a_residual_that_is_not_a_number(case, refs, s_point, fa
 
     A check is ``abs(resid) <= tolerance`` over its months, and no comparison with NaN
     holds, so a NaN residual fails it, as ``IncomeTerm_JP_S``'s does; none writes a bound
-    first, ``max(0.0, ...)``, that would lose a NaN before it.  Two inputs the frame accepts
-    make a residual NaN (:data:`NAN_INPUTS`), each set on a model read for the test before
-    it computes anything.  On the twin of S's point, each check named there finds its
-    residual NaN in some month it reads (:func:`_check_args`) and is the bool False; every
-    other check, whose residual the input does not reach, stays the bool True, the
-    guarantee's arithmetic and the class factors' normalization, which no input the frame
-    accepts reaches, among them, and so does every check on the shipped References.
+    first, ``max(0.0, ...)``, that would lose a NaN before it.  Three inputs the frame
+    accepts make a residual NaN (:data:`NAN_INPUTS`), a NaN mortality factor and a NaN and
+    an infinite expense inflation, each set on a model read for the test before it computes
+    anything.  On the twin of S's point, each check named there finds its residual NaN in
+    some month it reads (:func:`_check_args`) and is the bool False; every other check,
+    whose residual the input does not reach, stays the bool True, the guarantee's
+    arithmetic and the class factors' normalization, which no input the frame accepts
+    reaches, among them, and so does every check on the shipped References.
     :func:`test_a_check_fails_a_residual_that_is_not_a_number` holds every check with its
     residual NaN at the first and at the last index of its range, those two among them.
     """
@@ -5660,29 +5928,75 @@ OVERFLOWS = [
 ]
 
 
-@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS,
-                         ids=[c[0] for c in OVERFLOWS])
+# A power from a base already infinite, which no refusal reads, given as OVERFLOWS gives
+# each: expense inflation at infinity, (1 + inf)^16 at t = 192, infinite in Python's power
+# as in C's, so no overflow.  inflation_factor calls Python's own power only from a finite
+# base, the finite-base half of M22's test (USLIB-SEC-PLAN.md, *Record -- M22*; WholeLife's
+# C review, its finding 4), and returns E's value, the infinity IncomeTerm_JP_S's power
+# gives; without that half it would raise the float Python's power returns, which is no
+# exception, a TypeError in both engines.
+INFINITE_BASES = [
+    ("expense inflation at infinity", {"inflation_rate": math.inf}, 1, "inflation_factor",
+     (192,)),
+]
+
+
+@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS + INFINITE_BASES,
+                         ids=[c[0] for c in OVERFLOWS + INFINITE_BASES])
 def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_point, cell,
                                                                  args):
     """Each power an input pushes past the largest float raises what ``IncomeTerm_JP_S``
     raises: Python's ``OverflowError``, on the twin of the S point, through the same call
     (:data:`OVERFLOWS`).  The compiled refusal test holds the compiled model, whose C power
-    gives an infinity there, to the same."""
+    gives an infinity there, to the same.
+
+    A power from an infinite base passes no float (:data:`INFINITE_BASES`): there the call
+    and the report each return, ``IncomeTerm_JP_S``'s values on the twin, the infinity its
+    power gives and a report whose every column is S's to T1's 1e-9 over the months of
+    cover, each infinity and NaN in S's place.  Past the expiry date, where the streams
+    alone remain, the expense is 0, its guard's value (:data:`PAST_COVER`), where S's, no
+    policy times an infinite factor, is NaN, and so is S's ``net_cf``; every other column
+    is S's there too.  The compiled test of a base not finite holds the compiled model to
+    modelx from an infinite base and from a NaN one (:data:`NAN_INPUTS`).
+    """
     s = mx.read_model(model_path(TWIN), name=_name("overflow_s"))
     sec = mx.read_model(model_path(SEC), name=_name("overflow"))
     try:
         for model in (s, sec):
             for ref, value in refs.items():
                 setattr(model.Projection, ref, value)
-        outcomes = []
+        outcomes, values = [], []
         for proj in (_point(s, s_point), _row(sec, "twin", s_point, 0)):
-            try:
-                proj.cells[cell](*args)
-                outcomes.append("returned")
-            except Exception as err:            # the outcome compared
-                outcomes.append(_raised(err))
-        assert outcomes[0].startswith("OverflowError") and outcomes[1] == outcomes[0], (
-            outcomes)
+            for call in (lambda: proj.cells[cell](*args), proj.result_cf):
+                try:
+                    values.append(call())
+                    outcomes.append("returned")
+                except Exception as err:            # the outcome compared
+                    values.append(None)
+                    outcomes.append(_raised(err))
+        if case not in {c[0] for c in INFINITE_BASES}:
+            assert outcomes[0].startswith("OverflowError") and outcomes[2] == outcomes[0], (
+                outcomes)
+            return
+        assert outcomes == ["returned"] * 4, outcomes
+        s_value, s_report, sec_value, sec_report = values
+        assert repr(sec_value) == repr(s_value) == "inf", (s_value, sec_value)
+        assert list(sec_report.columns) == list(s_report.columns), sec_report.columns
+        assert sec_report.index.equals(s_report.index), sec_report.index
+        cover = _row(sec, "twin", s_point, 0).term_m()
+        past = {"expenses", "net_cf"}
+        apart = [(column, months) for column in s_report.columns
+                 for months in (slice(None, cover), slice(cover, None))
+                 if (months.start is None or column not in past)
+                 and not np.isclose(sec_report[column].to_numpy(dtype=float)[months],
+                                    s_report[column].to_numpy(dtype=float)[months],
+                                    rtol=1e-9, atol=0.0, equal_nan=True).all()]
+        assert not apart, apart
+        assert (sec_report["expenses"].to_numpy(dtype=float)[cover:] == 0.0).all()
+        for column in past:
+            assert np.isnan(s_report[column].to_numpy(dtype=float)[cover:]).all(), column
+            assert np.isfinite(sec_report[column].to_numpy(dtype=float)[cover:]).all()
+        assert np.isinf(sec_report["expenses"].to_numpy(dtype=float)).any()
     finally:
         sec.close()
         s.close()
@@ -7507,6 +7821,33 @@ def test_the_compiled_model_computes_what_modelx_computes_counting_no_policy(cas
 
 
 @pytest.mark.cython
+@pytest.mark.parametrize("case, refs, s_point, failing", NAN_INPUTS[1:],
+                         ids=[c[0] for c in NAN_INPUTS[1:]])
+def test_the_compiled_model_computes_what_modelx_computes_from_a_base_not_finite(
+        case, refs, s_point, failing, sec_build, tmp_path):
+    """C4 from an expense inflation that is not a finite number: compiled, every cell is
+    modelx's (M22's finite-base half; JPLIB-SEC-PLAN.md §4).
+
+    The twin of S's anchor cell alone, with no stream and no pipeline beside it, goes
+    beside the build, and each input of :data:`NAN_INPUTS` that sets the inflation, NaN and
+    infinity, is set in both engines.  From the valuation date's first anniversary
+    ``inflation_factor`` is NaN or infinite, C's power and Python's alike from such a base,
+    and the cell calls Python's own power only where its own is infinite from a finite
+    base, so that both engines carry the NaN or the infinity on.  modelx sweeps the row
+    fully, and the compiled model must agree at every argument, each NaN meeting NaN and
+    each infinity its own, the checks' bools among them, the cash flow statement's False.
+    """
+    build = sec_build(SEC)
+    committed = _committed()
+    twin = _label(committed, "twin", s_point, 0)
+    folder = compiled_case(build, tmp_path / "base", model_points=committed.loc[[twin]],
+                           edits={STREAMS: _committed_streams().iloc[0:0],
+                                  PIPELINE: _committed_pipeline().iloc[0:0]})
+    found = compiled_mismatches(build, folder, refs=refs, also=_income_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
 def test_the_compiled_model_computes_what_modelx_computes_where_three_kinds_meet(sec_build,
                                                                                  tmp_path):
     """C4 where three kinds of claim and the ledger's rounding meet: compiled, every cell is
@@ -7816,6 +8157,11 @@ def _refusal_cases():
     for case, edit, _ in MALFORMED_PIPELINE:
         cases.append((case, extract(), keyed(streams), keyed(pipeline, edit), None, {},
                       [(at(full), "result_cf", ())], ("reinst_pipeline",)))
+    for case, edit, pipeline_edit, lines in PIPELINE_ISSUED:
+        if lines is not None:
+            cases.append((case, extract(edit), keyed(streams),
+                          keyed(pipeline, _lines(pipeline_edit)), None, {},
+                          [(at(full), "result_cf", ())], ("reinst_pipeline",)))
     for case, file, edit, cell, _, point in UNREADABLE:
         cases.append((case, extract(), keyed(streams), keyed(pipeline), {file: edit}, {},
                       [(at(point), "result_cf", ())], (cell,)))
@@ -7840,6 +8186,13 @@ def _refusal_cases():
                           keyed(pipeline), None,
                           {"sel_lapse_lambda": 0.25, "sel_lapse_ref": value},
                           [(at(p), "result_cf", ()) for p in every], ()))
+    for case, ref, value, _ in NONFINITE_DOMAINS:
+        if ref not in _INTS:
+            calls = [(at(p), "result_cf", ()) for p in (1, 5, 10, 14, 21)]
+            if ref.endswith("_tol"):
+                calls += [(at(10), check, ()) for check, _ in CHECKS]
+            cases.append((case, extract(), keyed(streams), keyed(pipeline), None,
+                          {ref: value}, calls, ()))
     moved = _label(committed, "derived", 1, 442)
     cases.append(("past its frame", extract(_set("duration_mth", [moved], 443)),
                   keyed(streams), keyed(pipeline), None, {},
@@ -7924,7 +8277,7 @@ def _refusals_named(cases, tmp_path, read):
 # the refusals its cases raise that name a point, and of those the ones naming the row a
 # projection was called on.
 REFUSALS_NAMED = [
-    pytest.param(False, (430, 430), id="the frame's and the readers'"),
+    pytest.param(False, (627, 627), id="the frame's and the readers'"),
     pytest.param(True, (70, 0), id="Data's", marks=FULL_ONLY),
 ]
 
@@ -7974,25 +8327,58 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path, da
     assert (len(named), by_row) == counts, (len(named), by_row)
 
 
+# The int References set as the compiled model cannot hold them, as (Reference, value,
+# what the compiled model does as it is set): each age bound and the 復活 window of
+# NONFINITE_DOMAINS and Data's horizon at NaN and at either infinity, which modelx refuses
+# by name on every point and a C long long cannot hold, so that each raises as it is set,
+# before anything computes.
+UNHELD = [
+    (ref, value, ("raised", "ValueError: cannot convert float NaN to integer"
+                  if math.isnan(value) else
+                  "OverflowError: cannot convert float infinity to integer"))
+    for ref in (*_INTS, "Data.future_horizon_mth")
+    for value in (math.nan, math.inf, -math.inf)]
+
+UNHELD_CHILD = '''\
+import pickle, sys
+sys.path.insert(0, sys.argv[1])
+model = __import__(sys.argv[2]).mx_model
+results = []
+for ref, value in pickle.loads(bytes.fromhex(sys.argv[3])):
+    space, name = ((model.Data, ref[len("Data."):]) if ref.startswith("Data.")
+                   else (model.Projection, ref))
+    try:
+        setattr(space, name, value)
+        results.append(("ok", getattr(space, name)))
+    except Exception as err:
+        results.append(("raised", f"{type(err).__name__}: {err}"))
+print(pickle.dumps(results).hex())
+'''
+
+
 @pytest.mark.cython
 def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     """Compiled, the model refuses what modelx refuses, with modelx's error and message.
 
     A ``ValueError`` raised in a cell typed ``long long`` or ``double`` propagates out of
     the compiled model as out of modelx.  So, each on its own inputs and References
-    (:func:`_refusal_cases`), on an extract labelled otherwise than by position: every
-    case of :data:`MALFORMED`, :data:`MALFORMED_STREAMS` and :data:`MALFORMED_PIPELINE`,
-    refused by a projection and by the ``Data`` reader that checks the file, the pipeline
-    per policy issued above 1 among them; every case of :data:`UNREADABLE`, by a projection
-    and by the ``Data`` cell that checks the table, so that a compiled ``Data`` cell refuses
-    each value its modelx cell refuses; every case of :data:`NOT_ISSUED`, by ``result_cf``
-    and ``proj_len``, each bound written as a float among them; every case of
-    :data:`SHORT_PIPELINE`, by ``result_cf`` and the pipeline's accessor, the lag of 6.5
-    months among them, which the float lag holds as set; every module rate of
-    :data:`MODULE_RATES` and every ``sel_lapse_ref`` of :data:`SEL_LAPSE_REFS` that is
-    refused, by the frame on every point that reads it, ``reinst_int_rate`` on every point
-    and a ``commute_rate`` near -1 by the 年金現価 cap among them; a point past its frame,
-    and one valued at the expiry date with a policy in cover; an age outside the mortality
+    (:func:`_refusal_cases`), on an extract labelled otherwise than by position: every case
+    of :data:`MALFORMED`, :data:`MALFORMED_STREAMS` and :data:`MALFORMED_PIPELINE`, and
+    every refused pipeline of :data:`PIPELINE_ISSUED`, refused by a projection and by the
+    ``Data`` reader that checks the file, the pipeline per policy issued above 1 among
+    them; every case of :data:`UNREADABLE`, by a projection and by the ``Data`` cell that
+    checks the table, so that a compiled ``Data`` cell refuses each value its modelx cell
+    refuses; every case of :data:`NOT_ISSUED`, by ``result_cf`` and ``proj_len``, each
+    bound written as a float among them; every case of :data:`SHORT_PIPELINE`, by
+    ``result_cf`` and the pipeline's accessor, the lag of 6.5 months among them, which the
+    float lag holds as set; every module rate of :data:`MODULE_RATES` and every
+    ``sel_lapse_ref`` of :data:`SEL_LAPSE_REFS` that is refused, by the frame on every
+    point that reads it, ``reinst_int_rate`` on every point and a ``commute_rate`` near -1
+    by the 年金現価 cap among them; every value of :data:`NONFINITE_DOMAINS` but the int
+    References', by the reports of a twin, a living-needs twin, a point in force, one past
+    expiry and the point issued later, and under a tolerance by each check of the point in
+    force, the int References held by :data:`UNHELD` instead; a point past its frame, and
+    one valued at the expiry date with a policy in cover; an age outside the mortality
     table, either side; a stream and a lag the point does not hold, either side, in each of
     the pipeline's columns; a label the vectors cannot hold, by ``Data.point_id``
     (:data:`NOT_HELD`); and the timing of :data:`CODES_IN_CACHE`, inside the caches, which
@@ -8015,6 +8401,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     compared by its type, the words being each engine's own, and ``-1`` is the last row in
     both, its every outcome the last row's and modelx's, which a build without bounds
     checks, or without Python's negative indices, would part from.
+
+    And the int References of :data:`UNHELD`, set as the compiled model cannot hold them,
+    NaN and the infinities, on which it raises as each is set.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the six files by absolute path
@@ -8107,6 +8496,13 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     assert edges[-1, "point_id", ()][0] == ("ok", EXTRACT_LABELS[-1]), edges
     assert not found, "\n".join(found[:40])
     assert refused == sum(len(calls) + len(data) for *_, calls, data in cases[:plain])
+    done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
+                           build.package.name,
+                           pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],
+                          capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-4000:]
+    held = pickle.loads(bytes.fromhex(done.stdout.split()[-1]))
+    assert held == [does for *_, does in UNHELD], held
 
 
 # The cold calls the stack test makes compiled, in a thread whose stack is reserved at each

@@ -205,12 +205,30 @@ outside 1 to `G − 1`, a stream whose claim fell before issue or not before the
 date, one that ended before the valuation date, a count that is not a number, zero or
 more, and a point that does not hold one row for each stream it is paying past expiry.
 `Data.reinst_pipeline()` refuses a pipeline row naming a point the table lacks, a lag twice,
-a lag that predates issue, a point without the reinstatement module, and lapses, counted or
-per policy issued, that are not a number, zero or more.
+a lag that predates issue, a point without the reinstatement module, lapses, counted or
+per policy issued, that are not a number, zero or more, and a point whose two columns are
+not the same lives over one count issued: on every lag `reinst_pipeline_init` is `N` times
+`reinst_pipeline_frac_init`, `N` the point's `policy_count` over its `cohort_frac_init`
+where that share is above 0, and otherwise the ratio at its largest lag, to `1e-12` of the
+larger of the two, naming the lines that part.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
 
+- on every point alike, first, a Reference set to a value some point would read as another,
+  by which a check would pass whatever its residual, or whose refusal could not be formed
+  (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*, as the W1
+  probe found): a bound of the contract, which only refusals read, `issue_age_min`,
+  `issue_age_max`, `expiry_age_min`, `expiry_age_max`, `annuity_pv_max` or the 復活 window
+  `reinst_window_m`, not a finite number, at NaN bounding nothing and at an infinity
+  bounding nothing or its refusal's `int()` raising `OverflowError` in place of the
+  message; an infinity of `mort_be_factor` or `sel_lapse_lambda`, which the mortality cap
+  would read as certain death, NaN in each staying accepted; `roll_fwd_tol` or `cash_tol`
+  not finite, at infinity passing every check and at NaN or minus infinity failing each,
+  every check reading `proj_len()` first; and `ln_take_up`, `ln_cap`, `ln_defer_m`,
+  `wop_inc_rate`, `wop_rec_rate`, `reinst_rate` or `reinst_lag_m` not finite, on every
+  point, where their ranges below are refused on the points that read them. `Data` refuses
+  `future_horizon_mth` not finite the same way;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 20 to 70, a 歳満了 (*sai manryō*) expiry outside `expiry_age_min` to
   `expiry_age_max`, 45 to 90, and a 年金現価保険金額 at issue, the 年金月額 over the
@@ -241,6 +259,17 @@ naming the point:
   the loading divides by;
 - a reinstatement point in force whose pipeline does not hold exactly one lag for each of
   its last `min(L, duration_mth)` months.
+
+A Reference the frame accepts at a value that is not finite changes a number only on a
+point where a check then fails: NaN of the mortality factor and of the loading, the
+expense inflation, the four expenses and the initial and renewal commission rates at NaN
+or either infinity make the cash flow statement's residual, or the count's, NaN wherever
+they reach. Where one reaches no month nothing changes: the mortality factor, the loading
+and the acquisition and maintenance expenses on the three points valued at or past
+expiry, which carry their streams alone; the inflation on those and on the two points
+whose cover ends within a year, NaN or an infinity to the power 0 being 1; and the
+loading's reference, which the loading reads only while it is on, on every point. A test
+holds each such value on every committed point, naming those points.
 
 ## The model points
 
@@ -727,7 +756,9 @@ refused once written as an int, printed as `float()` prints it. Each bound, `iss
 truncated as it is set: `issue_age_min` 20.5 runs compiled as 20, which admits an issue age
 of 20 that modelx refuses. That changes which points are refused, and never a number of a
 point both engines accept, since no formula but the refusals reads a bound. So set each
-bound as a whole number.
+bound as a whole number. Not one may be NaN or an infinity: modelx refuses each by name on
+every point, the horizon in `Data`, and the compiled model raises as one is set, naming
+nothing, before anything computes, which a test holds.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
@@ -848,13 +879,19 @@ issue.
   scaling every flow and moving no per-policy value, the pipeline per policy issued among
   them, bit for bit, and the checks closing on ten million policies.
 - **Validation**: each malformed table, companion or assumption table refused by name, a
-  guarantee off the contract's menu and a 年金月額 off its steps among them, each bound of
-  the contract refusing the value just past it, and a twin once the bound moves past it,
-  each module's Reference refused outside its domain, the reinstatement lag and the 復活
-  arrears' interest among them, a `commute_rate` near −1 refused by the 年金現価 cap
-  rather than by an overflow, a pipeline's lapses per policy issued above 1, and
-  every state `IncomeTerm_JP_S` reaches accepted in force, but the streams below 0 its
-  rounding reaches with both settlement modules on, set aside and shown refused by name.
+  guarantee off the contract's menu and a 年金月額 off its steps among them, each bound of the
+  contract refusing the value just past it, and a twin once the bound moves past it, each
+  module's Reference refused outside its domain, the reinstatement lag and the 復活 arrears'
+  interest among them, a `commute_rate` near −1 refused by the 年金現価 cap rather than by an
+  overflow, a pipeline's lapses per policy issued above 1, the pipeline's two columns held
+  to one count issued for each point, a point's lapses per policy issued doubled and a lag
+  3e-12 off refused, 5e-13 off and a count doubled with its lapses read; each Reference
+  refused alike on every point where the W1 probe found a value read as another, a check
+  vacuous or a refusal unformable, the message whole on an extract labelled otherwise than
+  by position, and each value no point refuses failing a check or changing no number on
+  every committed point, the points where none changes named; and every state
+  `IncomeTerm_JP_S` reaches accepted in force, but the streams below 0 its rounding reaches
+  with both settlement modules on, set aside and shown refused by name.
 - **Regeneration**: the committed table and companions are what the generator makes of
   `IncomeTerm_JP_S` today.
 - **History**: the streams in payment read and not recomputed, a commutation elected after
@@ -864,8 +901,9 @@ issue.
   over no month already run.
 - The run-off past expiry; the zero discount; the cap on mortality binding through the
   product in both models, and a NaN that reaches a bound staying NaN; every check failing a
-  residual that is not a number, at either end of its own range; the values outside cover
-  and outside the frame; the block; an in-force extract without the generator's columns; the
+  residual that is not a number, at either end of its own range, and a NaN mortality factor
+  and a NaN and an infinite expense inflation making one NaN; the values outside cover and
+  outside the frame; the block; an in-force extract without the generator's columns; the
   runner; the docstrings; and what the default run's core of the splice grid reaches.
 - **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
   `IncomeTerm_JP_S`'s total by its bits on every twin's month, on months where none, one,
@@ -878,22 +916,25 @@ issue.
   pipeline's two columns among them; each `Data` vector is the int64 or float64, of the
   shape and from the column or file, the `Data` docstring's table states, each code the
   value the `Projection` docstring's *Codes* states, and each parameterless cell returns a
-  Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what
-  their comments derive; the runner rebuilds in place exactly when a source is newer than
-  its build; a label the vectors cannot hold and a code no cell takes are refused; and the
-  zero divisor and each power past the largest float raise what `IncomeTerm_JP_S` raises.
+  Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
+  comments derive; the runner rebuilds in place exactly when a source is newer than its
+  build; a label the vectors cannot hold and a code no cell takes are refused; and the zero
+  divisor and each power past the largest float raise what `IncomeTerm_JP_S` raises, and a
+  power from an infinite base returns what it returns, its every column S's in cover.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
-  every code, on the committed points, on the splice grid, at the contract's longest
-  cover, where the cap on mortality binds, on a reinstatement point counting no policy in
-  cover, where three kinds of claim and the ledger's rounding meet, on keys written as
-  floats and on assumption tables longer than the contract, bit for bit on x86-64; it
-  refuses what modelx refuses, message for message, every refusal of the in-force suite
-  among them, and raises `IndexError` past its caches and past the table's last row; the
-  deepest cold call of every chain at the longest cover runs on a stack of 1 MiB and on the
-  main thread; a Reference set late clears no cache; and `run_sec.py --cython` prints what
-  modelx prints. A test with no compiler holds every C4 comparison's `also` to the codes
-  each cell takes in modelx, row by row.
+  every code, on the committed points, on the splice grid, at the contract's longest cover,
+  where the cap on mortality binds, on a reinstatement point counting no policy in cover,
+  where three kinds of claim and the ledger's rounding meet, on keys written as floats, on
+  assumption tables longer than the contract and from an expense inflation that is NaN or
+  infinite, bit for bit on x86-64; it refuses what modelx refuses, message for message,
+  every refusal of the in-force suite among them and every float Reference not finite, and
+  raises `IndexError` past its caches and past the table's last row, and as an int
+  Reference is set to NaN or an infinity; the deepest cold call of every chain at the
+  longest cover runs on a stack of 1 MiB and on the main thread; a Reference set late
+  clears no cache; and `run_sec.py --cython` prints what modelx prints. A test with no
+  compiler holds every C4 comparison's `also` to the codes each cell takes in modelx, row
+  by row.
 
 The default run covers a core of the splice grid; `JPLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is

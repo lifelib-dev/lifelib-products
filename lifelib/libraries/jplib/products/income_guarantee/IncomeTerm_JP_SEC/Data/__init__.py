@@ -78,10 +78,12 @@ all.
 
 **The 復活 pipeline is checked as it is read.** :func:`reinst_pipeline` refuses a row for a
 point the table lacks, at a lag that predates issue, twice for one point and lag, on a point
-without the 復活 module, with lives counted that are not a number, zero or more, or with lives
+without the 復活 module, with lives counted that are not a number, zero or more, with lives
 per policy issued that are not a number from 0 to 1, a share of the issued cohort as
-``cohort_frac_init`` is. How many lags a point holds is a rule of the product, since the lag
-is ``Projection.reinst_lag_m``, so ``Projection.proj_len`` checks it, from
+``cohort_frac_init`` is, or with the two not the same lives over one count issued for the
+point, its ``policy_count`` over its ``cohort_frac_init`` where that share is above 0. How
+many lags a point holds is a rule of the product, since the lag is
+``Projection.reinst_lag_m``, so ``Projection.proj_len`` checks it, from
 :func:`reinst_pipeline_count` and :func:`reinst_pipeline_last`. Whether a point is still
 inside its frame, whether the contract issues its ages, and whether a policy is in cover
 past expiry, are rules of the product too, which ``Projection.proj_len`` checks against its
@@ -241,7 +243,8 @@ def model_point_table():
     5. no policy is issued more than ``future_horizon_mth`` months after the valuation
        date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
        no future new business, and the message says so; a negative horizon is itself
-       refused;
+       refused, and so is one that is not a finite number, at which no comparison would
+       hold, or the message's ``int()`` raise;
     6. each of ``commutation``, ``living_needs``, ``wop`` and ``reinstatement`` is 0 or 1,
        written as a number or as True or False.  :mod:`~.IncomeTerm_JP_S` reads each with
        ``bool``, and ``bool`` of a blank, NaN, is True, and of any text, ``"0"`` among it,
@@ -303,6 +306,9 @@ def model_point_table():
         raise ValueError(f"{name}: duration_mth must be below 2**53 months; it is not at "
                          f"point_id {bad}")
     horizon = future_horizon_mth                                     # noqa: F821
+    if not horizon - horizon == 0.0:
+        raise ValueError(f"future_horizon_mth must be a finite number of months, not "
+                         f"{float(horizon)}")
     if horizon < 0:
         raise ValueError(f"future_horizon_mth must be 0 months or more, not "
                          f"{int(horizon)}")
@@ -536,7 +542,7 @@ def reinst_pipeline():
     last ``min(reinst_lag_m, duration_mth)`` months, which ``Projection.proj_len`` checks,
     since the lag is ``Projection``'s.
 
-    The checks run over the whole file at once, by 8 rules in turn, and the first that
+    The checks run over the whole file at once, by 9 rules in turn, and the first that
     fails raises ``ValueError``, naming the missing column or the lines, the header line 1:
 
     1. the four columns are present;
@@ -552,7 +558,14 @@ def reinst_pipeline():
     8. ``reinst_pipeline_frac_init`` is a number from 0 to 1: the same lives per policy
        issued, a share of the issued cohort, held to 1 as :func:`model_point_table` holds
        ``cohort_frac_init``, the share in cover: a month's lapses are some of the policies
-       in cover then, which are some of those issued.
+       in cover then, which are some of those issued;
+    9. the two columns count the same lives, over one count issued for each point: on
+       every lag of a point ``reinst_pipeline_init`` is ``N`` times
+       ``reinst_pipeline_frac_init``, ``N`` the point's ``policy_count`` over its
+       ``cohort_frac_init`` where that share is above 0, and otherwise the ratio at the lag
+       of its largest lives per policy issued, each lag within ``1e-12`` of the larger of
+       the two, many times the rounding a file written in full carries.  A point that
+       counts no policy in cover still has a count issued, which its pipeline states.
     """
     name = reinst_pipeline_file                                      # noqa: F821
     points = model_point_file                                        # noqa: F821
@@ -609,8 +622,26 @@ def reinst_pipeline():
     if bad:
         raise ValueError(f"{name}: reinst_pipeline_frac_init must be a number from 0 to 1; "
                          f"it is not on line {bad}")
-    lives = {"reinst_pipeline_init": counted, "reinst_pipeline_frac_init": issued}
-    out = table.assign(point_id=keys["point_id"], lag=keys["lag"], **lives)
+    count = pd.to_numeric(model_points["policy_count"], errors="coerce")  # noqa: F821
+    share = pd.to_numeric(model_points["cohort_frac_init"], errors="coerce")  # noqa: F821
+    stated = (count / share).where(share > 0)
+    lives = pd.DataFrame({"point": keys["point_id"], "counted": counted,  # noqa: F821
+                          "issued": issued})
+    largest = lives.loc[lives.groupby("point")["issued"].idxmax()].set_index("point")
+    own = (largest["counted"] / largest["issued"]).where(largest["issued"] > 0, 0.0)
+    n = stated.reindex(lives["point"]).to_numpy()
+    n = np.where(np.isnan(n), own.reindex(lives["point"]).to_numpy(), n)  # noqa: F821
+    want = n * lives["issued"].to_numpy()
+    got = lives["counted"].to_numpy()
+    close = np.abs(got - want) <= 1e-12 * np.maximum(got, want)     # noqa: F821
+    bad = (table.index[~close] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: reinst_pipeline_init must be reinst_pipeline_frac_init "
+                         f"times one count issued for each point, policy_count over "
+                         f"cohort_frac_init where that share is above 0, to 1e-12; it is "
+                         f"not on line {bad}")
+    out = table.assign(point_id=keys["point_id"], lag=keys["lag"],
+                       reinst_pipeline_init=counted, reinst_pipeline_frac_init=issued)
     return out.set_index(["point_id", "lag"]).sort_index()
 
 
