@@ -1075,6 +1075,38 @@ def test_no_model_point_elects_an_avance_or_carries_a_positive_tmg(assurance_vie
         assert all(p.ts_net(y) == p.ts_raw(y) for y in (0, 9, 29))
 
 
+def test_a_point_with_an_avance_is_refused_by_every_report(tmp_path):
+    """:func:`avance_on` refuses an `avance` by name, and every report and check calls it.
+
+    No one cell is reached first by all of them, the monthly reports opening on
+    ``proj_len()`` and the financial-year ones on their own year-0 cells, so each calls
+    ``avance_on()`` before anything else, and each refuses such a point, naming the
+    `avance`; the other points of the same table project.  The table electing it is
+    written beside a copy of the model in ``tmp_path`` (:func:`_copied_into`).
+    """
+    import pandas as pd
+
+    copy = _copied_into(tmp_path)
+    table = pd.read_csv(tmp_path / "model_point_table.csv", index_col="point_id")
+    table.loc[1, "avance_on"] = 1
+    table.to_csv(tmp_path / "model_point_table_avance.csv")
+    model = mx.read_model(copy, name="Euro_FR_S_avance")
+    try:
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        model.Data.model_point_file = "model_point_table_avance.csv"
+        reports = sorted(name for name, cells in model.Projection.cells.items()
+                         if name.startswith(("result_", "check_")) and not cells.parameters)
+        assert len(reports) == 11
+        for name in reports:
+            with pytest.raises(FormulaError) as refused:
+                getattr(model.Projection[1], name)()
+            assert "avance terms are unpublished; no avance cell is supported" in str(
+                refused.value), name
+        assert model.Projection[2].check_ppb_clock() is True
+    finally:
+        model.close()
+
+
 # ---------------------------------------------------------------------------
 # Structure, documentation and inputs
 

@@ -1265,6 +1265,36 @@ def test_a_tec_curve_can_be_swapped_without_touching_formulas(tmp_path):
         model.close()
 
 
+def test_a_point_electing_the_rente_viagere_option_is_refused_by_every_report(tmp_path):
+    """:func:`annuity_option_flag` refuses the option by name, and :func:`proj_len` calls it.
+
+    Such a point would have to run past the *échéance* at which the projection stops, and
+    every report and check reads ``proj_len()`` before it projects anything, so each of
+    them refuses it, naming the option, as frlib's ``index.md`` and the model page say;
+    the other points of the same table project.  The table electing it is written beside a
+    copy of the model in ``tmp_path`` (:func:`_copied_into`).
+    """
+    copy = _copied_into(tmp_path)
+    table = pd.read_csv(tmp_path / "model_point_table.csv", index_col="point_id")
+    table.loc[1, "annuity_option_flag"] = True
+    table.to_csv(tmp_path / "model_point_table_rente.csv")
+    model = mx.read_model(copy, name="EC_FR_S_rente")
+    try:
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        model.Data.model_point_file = "model_point_table_rente.csv"
+        reports = sorted(name for name, cells in model.Projection.cells.items()
+                         if name.startswith(("result_", "check_")) and not cells.parameters)
+        assert len(reports) == 12
+        for name in reports:
+            with pytest.raises(FormulaError) as refused:
+                getattr(model.Projection[1], name)()
+            assert "the rente viagère option at the échéance is out of scope" in str(
+                refused.value), name
+        assert model.Projection[5].check_pols_roll_fwd() is True
+    finally:
+        model.close()
+
+
 def test_every_model_point_projects_and_every_check_holds(eurocroissance):
     """No model point may sit in the table that the input tables cannot serve."""
     checks = [c for c in eurocroissance.Projection.cells

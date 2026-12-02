@@ -713,7 +713,9 @@ def annuity_option_flag():
     R. 134-6 permits it, and it is **out of scope** here: an annuity conversion needs the
     TGH05 / TGF05 generational tables, which are cited by arrêté and never shipped, and a
     projection that continues past the *échéance*.  No shipped model point elects it, and
-    a cell that did raises rather than being paid a lump sum in silence.
+    a cell that did raises rather than being paid a lump sum in silence: :func:`proj_len`
+    calls this, and every report and check reads :func:`proj_len` before it projects
+    anything, so such a point is refused by name wherever it is projected.
     """
     v = bool(model_point()["annuity_option_flag"])
     if v:
@@ -833,12 +835,14 @@ def proj_len():
     and the last projected month is ``proj_len() - 1``, the month that ends at the
     *échéance*.  120 on the worked example's ten-year term.  The projection stops there
     because that is where the contract's guarantee is discharged.  A model point electing
-    the *rente viagère* option would have to run past it, which is why
-    :func:`annuity_option_flag` rejects one.
+    the *rente viagère* option would have to run past it, so this refuses one through
+    :func:`annuity_option_flag`: every report and check reads it before it projects
+    anything.
 
     :func:`policy_term` stays in **years**, because the contract states the *échéance* in
     years; the 12 lives here and in :func:`proj_start`.
     """
+    annuity_option_flag()
     return 12 * policy_term()
 
 

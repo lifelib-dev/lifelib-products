@@ -601,6 +601,13 @@ def avance_on():
     Every retrieved notice pushes the `avance` terms - the rate, the ceiling, the
     duration - into a separate document that was not retrieved, so a model point electing
     one would have to invent them.  This validates rather than guessing.
+
+    Every ``result_*`` and ``check_*`` cell calls it before anything else, so a point
+    electing an `avance` is refused by name wherever it is projected.  No one cell is
+    reached first by all of them: the monthly reports open on :func:`proj_len`, the
+    roll-forward checks on the opening account or count, and the financial-year ones on
+    their own year-0 cells; and :func:`model_point`, which all of them read, is the cell
+    this one reads.
     """
     v = int(model_point()["avance_on"])
     if v != 0:
@@ -1589,6 +1596,7 @@ def check_av_roll_fwd():
     exiting policies: a number small enough to look like rounding and large enough to be
     wrong.
     """
+    avance_on()
     scale = max(av_pp_init() * pols_if_init(), 1.0)
     return all(abs(check_av_roll_fwd_resid(t)) <= 1e-9 * scale
                for t in range(proj_len()))
@@ -1620,6 +1628,7 @@ def check_ppb_roll_fwd():
     The range is ``proj_years``, not ``proj_len()``: this is a financial-year statement
     and restating it at 480 months would cost twelve times as much for the same answer.
     """
+    avance_on()
     for y in range(proj_years):                                      # noqa: F821
         if ppb_pp(y) < -1e-9:
             return False
@@ -1652,6 +1661,7 @@ def check_ppb_clock():
     being spent - a breach that is invisible in the balance and obvious in the ledger.
     The clock counts financial years, so the sweep does too.
     """
+    avance_on()
     return all(abs(check_ppb_clock_resid(y)) <= 1e-8
                for y in range(proj_years))                           # noqa: F821
 
@@ -1669,6 +1679,7 @@ def check_pols_roll_fwd():
     rather than assumed.  Applying both decrements to the start-of-month count instead
     understates the exits by ``q_m w_m l(t)`` a month.
     """
+    avance_on()
     scale = max(pols_if_init(), 1.0)
     return all(abs(check_pols_roll_fwd_resid(t)) <= 1e-10 * scale
                for t in range(proj_len()))
@@ -1695,6 +1706,7 @@ def check_decrements_compound():
     checked at each year's first month, because the annual rates are properties of the
     policy year and do not move inside it.
     """
+    avance_on()
     return all(abs(check_decrements_compound_resid(t)) <= 1e-12
                for t in range(0, proj_len(), 12))
 
@@ -1727,6 +1739,7 @@ def check_pb_allocation():
     a dotation year credits less than the statutory floor rate and that is legal, because
     the balance goes to the PPB and not to the insurer.
     """
+    avance_on()
     scale = max(av_pp_init(), 1.0)
     return all(abs(check_pb_allocation_resid(y)) <= 1e-9 * scale
                for y in range(proj_years))                           # noqa: F821
@@ -1766,6 +1779,7 @@ def check_cliquet():
     non-decreasing" is a listed pitfall; :func:`check_guar_floor` is the weaker and
     correct statement about the balance.
     """
+    avance_on()
     return all(abs(check_cliquet_resid(y)) <= 1e-8
                for y in range(proj_years))                           # noqa: F821
 
@@ -1792,6 +1806,7 @@ def check_guar_floor():
     looked at.  On the shipped scenarios it never binds, and knowing that it does not bind
     is the reason to check it.
     """
+    avance_on()
     return all(check_guar_floor_resid(t) <= 1e-6
                for t in range(proj_len()))
 
@@ -1806,6 +1821,7 @@ def result_cf():
     income-positive; ``liability_cf`` is the notes' outgo-positive orientation, verbatim.
     :func:`result_cf_annual` sums the same frame into projection years.
     """
+    avance_on()
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
         {
@@ -1839,6 +1855,7 @@ def result_cf_annual():
     the end of the month of exit, and the year's revalorisation is weighted by the
     December in force.  That gap is the point of the finer grid.
     """
+    avance_on()
     df = result_cf()
     years = pd.Index([proj_year(t) for t in df.index], name="y")     # noqa: F821
     out = df.drop(columns="pols_if").groupby(years).sum()
@@ -1863,6 +1880,7 @@ def result_pb():
     values ``av_pp(12y)`` and ``guar_floor_pp(12y)``.  So on the anchor cell the ``y = 0``
     row shows ``ppb_pp`` 3 637.06 while the cells ``ppb_pp(0)`` is the 4 000.00 carried in.
     """
+    avance_on()
     ys = list(range(proj_years))                                     # noqa: F821
     return pd.DataFrame(                                             # noqa: F821
         {
