@@ -16,7 +16,10 @@ removed and ``REQUIRED`` pointed at another library's variables, passed every te
 was, which is why uklib's ``test_conftest_uk.py`` exists and this is its copy.
 
 So the hooks run here on probes.  ``conftest.py`` is copied into ``fr/``, a folder of
-``tmp_path``, beside a probe module: a compile test and a docstring test that skip, and a
+``tmp_path``, beside a probe module: a compile test and a docstring test that skip in their
+body; a compile test and a docstring test that skip before it, at setup, one parametrized
+over no model, as a test parametrized over the SEC models at stage ``"EC"`` skips while the
+registry holds none, the case the report hook exists for, and one marked ``skip``; and a
 plain test.  A second folder, ``elsewhere/``, outside the copy's, stands for another
 library: a compile test that passes and one that skips.  Each run is ``python -m pytest``
 over both folders in a subprocess, with frlib's ``tests/`` on ``PYTHONPATH`` for
@@ -28,9 +31,10 @@ of the run alone:
   are kept: counted as frlib's, as without the filter, they would pass the run;
 * a shard that is no shard is a usage error that lists the shards;
 * under ``FRLIB_REQUIRE_CYTHON=1`` and ``FRLIB_REQUIRE_DOCUTILS=1``, with the ``toolchain``
-  shard keeping the compile probe, the two probes that skip are failed, saying why, and
-  the plain one passes; the other library's skip is still a skip, since pytest hands the
-  report hook the tests below its ``conftest.py`` alone;
+  shard keeping the compile probes, the four probes that skip are failed, saying why, the
+  two that skip at setup as errors, and the plain one passes; the other library's skip is
+  still a skip, since pytest hands the report hook the tests below its ``conftest.py``
+  alone;
 * under uklib's and uslib's variables alone, their two ``REQUIRE`` variables each and a
   shard of each that is no shard of frlib's, every probe that skips is skipped and the
   collection hook deselects nothing.
@@ -62,6 +66,18 @@ def test_compile_probe():
 @pytest.mark.docutils
 def test_docstring_probe():
     pytest.skip("the probe finds no docutils")
+
+
+@pytest.mark.cython
+@pytest.mark.parametrize("model", [])
+def test_compile_probe_of_no_model(model):
+    pass
+
+
+@pytest.mark.docutils
+@pytest.mark.skip(reason="the probe skips before its body")
+def test_docstring_probe_marked_skip():
+    pass
 
 
 def test_plain_probe():
@@ -116,9 +132,10 @@ def _run(root, variables, *args):
 
 
 def _outcomes(output):
-    """Each probe's outcome in a run's ``-v`` output, by its name."""
+    """Each probe's outcome in a run's ``-v`` output, by its name, without the id pytest
+    gives a parametrized test, ``[NOTSET]`` where its parameter set is empty."""
     return {found.group(1): found.group(2) for found in re.finditer(
-        r"::(test_\w+) (PASSED|FAILED|SKIPPED|ERROR)", output)}
+        r"::(test_\w+)(?:\[[^\]\s]*\])? (PASSED|FAILED|SKIPPED|ERROR)", output)}
 
 
 def test_a_shard_counts_frlib_s_compile_tests_alone(probes):
@@ -143,18 +160,25 @@ def test_a_shard_that_is_no_shard_is_a_usage_error_that_lists_the_shards(probes)
 
 def test_frlib_s_variables_fail_a_skip_of_frlib_s_tests_alone(probes):
     """Under ``FRLIB_REQUIRE_CYTHON=1`` and ``FRLIB_REQUIRE_DOCUTILS=1``, each frlib probe
-    that skips is failed, saying which variable forbids it and why it skipped; the other
-    library's compile test that skips is skipped.  The ``toolchain`` shard keeps frlib's
-    compile probe, so the collection hook lets the run go on."""
+    that skips is failed, saying which variable forbids it and why it skipped, whether it
+    skips in its body or before it, at setup, which pytest reports as an error: a hook
+    that turned the call's skips alone would pass a leg whose every compile test was
+    parametrized over no model.  The other library's compile test that skips is skipped.
+    The ``toolchain`` shard keeps frlib's compile probes, so the collection hook lets the
+    run go on."""
     code, output = _run(probes, {"FRLIB_REQUIRE_CYTHON": "1", "FRLIB_REQUIRE_DOCUTILS": "1",
                                  "FRLIB_CYTHON_SHARD": "toolchain"})
     assert code == pytest.ExitCode.TESTS_FAILED, output
     assert _outcomes(output) == {
         "test_compile_probe": "FAILED", "test_docstring_probe": "FAILED",
+        "test_compile_probe_of_no_model": "ERROR",
+        "test_docstring_probe_marked_skip": "ERROR",
         "test_plain_probe": "PASSED", "test_compile_probe_elsewhere": "PASSED",
         "test_compile_probe_elsewhere_skips": "SKIPPED"}, output
     for variable, reason in (("FRLIB_REQUIRE_CYTHON", "the probe finds no compiler"),
-                             ("FRLIB_REQUIRE_DOCUTILS", "the probe finds no docutils")):
+                             ("FRLIB_REQUIRE_DOCUTILS", "the probe finds no docutils"),
+                             ("FRLIB_REQUIRE_CYTHON", "got empty parameter set"),
+                             ("FRLIB_REQUIRE_DOCUTILS", "the probe skips before its body")):
         assert re.search(rf"{variable}=1 forbids a skip, and it skipped: .*{reason}",
                          output), output
 
@@ -163,8 +187,8 @@ def test_the_other_libraries_variables_govern_no_test_of_frlib_s(probes):
     """Under uklib's and uslib's variables alone, ``*_REQUIRE_CYTHON=1``,
     ``*_REQUIRE_DOCUTILS=1`` and a ``*_CYTHON_SHARD`` that is no shard of frlib's, every
     probe that skips is skipped and every probe runs: frlib's hooks read frlib's
-    variables.  A report hook reading either library's would fail frlib's two probes, and
-    a collection hook reading either library's shard would refuse its name."""
+    variables.  A report hook reading either library's would fail frlib's four probes that
+    skip, and a collection hook reading either library's shard would refuse its name."""
     variables = {}
     for prefix in OTHERS:
         variables.update({f"{prefix}REQUIRE_CYTHON": "1", f"{prefix}REQUIRE_DOCUTILS": "1",
@@ -173,5 +197,7 @@ def test_the_other_libraries_variables_govern_no_test_of_frlib_s(probes):
     assert code == pytest.ExitCode.OK, output
     assert _outcomes(output) == {
         "test_compile_probe": "SKIPPED", "test_docstring_probe": "SKIPPED",
+        "test_compile_probe_of_no_model": "SKIPPED",
+        "test_docstring_probe_marked_skip": "SKIPPED",
         "test_plain_probe": "PASSED", "test_compile_probe_elsewhere": "PASSED",
         "test_compile_probe_elsewhere_skips": "SKIPPED"}, output
