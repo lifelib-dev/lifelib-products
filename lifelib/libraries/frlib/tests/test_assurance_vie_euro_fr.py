@@ -1181,7 +1181,7 @@ def test_docstrings_carry_their_reference_material(assurance_vie_euro):
     # docstring rather than only in the notes.
     for phrase in ("policy months", "1 - (1 - r)^(1/12)",
                    "financial-year account", "no in-year revalorisation",
-                   "(11.5 - k) / 12", "Afer reading"):
+                   "(11.5 - k) / 12", "[S11] reading"):
         assert phrase in proj
     data = assurance_vie_euro.Data.doc
     assert "TradLife_A" in data

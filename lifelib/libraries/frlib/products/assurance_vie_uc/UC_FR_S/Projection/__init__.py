@@ -389,7 +389,7 @@ def euro_credit_rate():
 def arbitrage_fee_rate():
     """phi: the `frais d'arbitrage`, 0.50% of the amount switched.
 
-    The PRO BTP level; observed rates run from nil to 2%, several contracts allowing a
+    The level of [S13]; observed rates run from nil to 2%, several contracts allowing a
     number of free arbitrages a year.  Flat-fee minima - 30 EUR by post, 15 EUR online -
     are administrative and do not scale, so they are not modeled.
     """
@@ -425,9 +425,9 @@ def plancher_basis():
 def plancher_index_rate():
     """The annual indexation of an ``indexee`` floor, 3.50%.
 
-    Generali's option 2 sets it contractually at 3.50%; PRO BTP sets it annually at the
-    insurer's discretion, which makes it a class-(b) element the model holds as a
-    snapshot.
+    One carrier's option 2 sets it contractually at 3.50% [S1] [S3]; a second sets it
+    annually at the insurer's discretion [S12] [S13 art. 8.2], which makes it a class-(b)
+    element the model holds as a snapshot.
     """
     return float(model_point()["plancher_index_rate"])
 
@@ -457,9 +457,9 @@ def plancher_end_age():
     """The attained age at which the cover ceases, 75.
 
     The majority value; 70 and 80 are both observed.  The choice matters more than it
-    looks: on the shipped Spirica tariff the rate at 74 is 408/17 = 24 times the rate at
-    30, so the last five years carry a large share of the lifetime charge - and moving the
-    cessation age to 80 runs past the last published age, which is why
+    looks: on the shipped tariff [S4 Annexe I] the rate at 74 is 408/17 = 24 times the
+    rate at 30, so the last five years carry a large share of the lifetime charge - and
+    moving the cessation age to 80 runs past the last published age, which is why
     :func:`plancher_rate` raises rather than extrapolates.
     """
     return int(model_point()["plancher_end_age"])
@@ -633,10 +633,10 @@ def mgmt_fee_rate_uc_mth():
 
     ``c/12`` and **not** ``1 - (1 - c)^(1/12)``.  The insurers compound the *periodic*
     rate: 0.25% a quarter gives an annual factor of ``(1 - 0.0025)^4 = 0.99003744``, not
-    ``1 - 1.00%``, and Suravenir's own published table prints ``100 x (1 - 0.60%) =
-    99.4000`` after a year where a monthly 1/12 levy gives 99.4016.  The two conventions
-    differ in the fourth decimal of the unit count, which is exactly the precision the
-    contract guarantees.
+    ``1 - 1.00%``, and one carrier's own published table [S7] prints
+    ``100 x (1 - 0.60%) = 99.4000`` after a year where a monthly 1/12 levy gives 99.4016.
+    The two conventions differ in the fourth decimal of the unit count, which is exactly
+    the precision the contract guarantees.
     """
     return mgmt_fee_rate_uc() / 12.0
 
@@ -1134,13 +1134,14 @@ def av_uc_at(t):
 
     The unit count at the liquidation value, weighted - arithmetic, and reproduced here
     without a valuation assumption of any kind.  On the conventional reading this is the
-    French statutory `provision mathematique` for the UC engagement, and MACSF's notice is
-    the one retrieved document that writes a `provision mathematique` recursion in units
-    [S10 ART 11-12].  Art. R. 343-3 itself enumerates the eleven provisions and defines the
-    provision mathematique generically; it says nothing about `unites de compte`, so the
-    placement is **[unverified]** against any retrieved statutory or ACPR text.  The
-    plancher liability is a separate engagement and **no retrieved document states how it
-    is provisioned**, so this library asserts nothing about it.
+    French statutory `provision mathematique` for the UC engagement, and one carrier's
+    notice is the one retrieved document that writes a `provision mathematique`
+    recursion in units [S10 ART 11-12].  Art. R. 343-3 itself enumerates the eleven
+    provisions and defines the provision mathematique generically; it says nothing about
+    `unites de compte`, so the placement is **[unverified]** against any retrieved
+    statutory or ACPR text.  The plancher liability is a separate engagement and **no
+    retrieved document states how it is provisioned**, so this library asserts nothing
+    about it.
     """
     return av_uc_pp(t) * pols_if_at(t, "AFT_DECR")
 

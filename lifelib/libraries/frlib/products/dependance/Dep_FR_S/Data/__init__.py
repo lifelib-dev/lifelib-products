@@ -178,8 +178,8 @@ def reduction_table():
 
     ``coefficient`` is the share of the guaranteed *rente totale* a paid-up membership
     keeps, by completed years of premiums.  The **only published French LTC reduction
-    scale** retrieved, the CNP Banque de France annexe 2 in force 1 January 2012, whose
-    own qualifying period is five years; the reference composite applies it from the
+    scale** retrieved, a group contract's annexe 2 [S5 annexe 2] in force 1 January 2012,
+    whose own qualifying period is five years; the reference composite applies it from the
     eight-year qualifying period of the other retrieved contracts **[std]**, so 25% is
     the coefficient at first qualification and the rows at 5, 6 and 7 years are
     unreachable on the base cell.  The last row applies to 30 years and over.

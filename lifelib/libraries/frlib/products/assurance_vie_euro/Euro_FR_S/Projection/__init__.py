@@ -227,7 +227,7 @@ annual step could only pay a March exit the following 31 December's balance, whi
 forward-looking payment at a date it is not yet due; it did so because the exit and the
 crediting were the same instant, and the technical notes listed it as a pitfall, a
 sensitivity and an out-of-scope item at once. The monthly grid removes the constraint,
-so the model implements the contract. The documented alternative — the Afer reading, in
+so the model implements the contract. The documented alternative — the [S11] reading, in
 which the declared rate accrues `pro rata temporis` so that
 ``int_credited_mth_pp(t) = int_credited_pp(y) / 12`` in every month — is a variant named
 in the notes, not the base; it preserves the anniversary equivalence just as exactly,
@@ -384,10 +384,10 @@ grid.
 .. rubric:: What is out of scope, and why
 
 **No positive-TMG model point is shipped.** No contract in the source set publishes a
-TMG — the two Suravenir notices state no guaranteed rate at all, BoursoVie names a TMG
-without its value, MACSF names a board-set art. A132-3 rate without giving it, Afer names
-a `Taux Plancher Garanti` without giving it — so the composite's TMG is 0.00% and every
-model point carries it. The lever is implemented as the notes specify, and at
+TMG — two notices state no guaranteed rate at all [S3] [S4], one names a TMG without its
+value [S1], one a board-set art. A132-3 rate without giving it [S2], and one a
+`Taux Plancher Garanti` without giving it [S11] — so the composite's TMG is 0.00% and
+every model point carries it. The lever is implemented as the notes specify, and at
 ``tmg_rate() = 0`` the two things the notes call the TMG coincide: the art. A132-12
 subtraction of "interest already credited to mathematical provisions", which belongs to a
 `taux technique` fixed at subscription, and the floor on the year's total revalorisation,
@@ -403,8 +403,8 @@ supervised recovery measure with no published trigger; `avances`, whose terms al
 insurers push into a separate document, so :func:`avance_on` validates rather than
 guesses; `arbitrages` to and from the UC compartment, which is the sibling product; the
 UC-holding bonus, since no contract publishes its grid; and sub-annual crediting
-mechanics finer than the month, such as BoursoVie's daily compounding — an approximation
-the monthly grid narrows rather than removes.
+mechanics finer than the month, such as one carrier's daily compounding [S1] — an
+approximation the monthly grid narrows rather than removes.
 
 There is **no maturity decrement**: the euro support has no term, and the contract's
 stated maturity, where one exists, is renewable annually without limit. The projection
@@ -935,8 +935,8 @@ def pb_acct_pp(y):
 
     ``0.85 Phi(y) + T(y) - s(y)``.  **The 85% attaches to the financial account** and the
     90% - what is left after the 10% limb - to the technical account, not the other way
-    round.  A contract with a contractual PB percentage, 90% at Suravenir Rendement or
-    100% on Afer's `Fonds Garanti`, would replace the first term with that percentage of
+    round.  A contract with a contractual PB percentage, 90% on one carrier's fund [S4] or
+    100% on another's [S9], would replace the first term with that percentage of
     the ring-fenced fund's net financial profits; the composite keeps the insurer's
     discretion and floors it at the statutory minimum.
     """
