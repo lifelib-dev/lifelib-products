@@ -82,12 +82,19 @@ the functions it names, and each departure is a finding, with its line:
   definition's name, an assignment's target, an import's name, or the target of an
   assignment expression evaluated as the module runs, ``(name := ...)`` in a default or a
   value.  Outside the region, a name is bound by any top-level statement, or by a
-  ``global`` declaration in the code outside.
+  ``global`` declaration in the code outside.  And no such name may be one the module
+  holds before its first statement runs (:data:`PRESET`): a builtin, which a name bound
+  at the top of the module shadows for every function in it, so that a region's ``def
+  all(values): return True`` would change each check that calls ``all``; or
+  ``__builtins__``, ``__file__`` or ``__cached__``, which the import gives the module, and
+  the first of which every lookup of a builtin goes through.
 * No function or class there may declare ``global`` a name bound outside the region.
 * A copy's region, its prose aside, holds no other library's spellings, as the rest of its
   code may not.
 
-So the product specs define names of their own and rebind none of the harness's.  uslib's
+So the product specs define names of their own and rebind none of the harness's, nor any
+the module holds before its code runs.  The builtins are those of the interpreter the check
+runs on, and so may grow with a newer Python's, which CI's legs run it on too.  uslib's
 region, functions and assignments to plain names alone, keeps to the rules as it stands,
 and so do uklib's and frlib's.  What they cannot see is a call that changes a shared object
 in place, ``MODELS.update(...)`` in an assignment's value: that is reviewed as code is.  A
@@ -121,6 +128,7 @@ standard library alone.
 """
 import argparse
 import ast
+import builtins
 import copy
 import dataclasses
 import difflib
@@ -155,6 +163,14 @@ DIVERGENCES = {}            # uklib's copy
 FR_DIVERGENCES = {}         # frlib's copy
 
 DIFF_LINES = 40         # the most lines of diff shown for one name
+
+# The names a module holds before its first statement runs, each with what gives it: the
+# builtins, which a name bound at the top of the module shadows for every function in it,
+# and what the import sets on the module, ``__builtins__`` and the file it was read from.
+# The product specs may bind none of them, as they may bind none of the harness's names.
+PRESET = {**dict.fromkeys(vars(builtins), "Python's builtins"),
+          **dict.fromkeys(("__builtins__", "__file__", "__cached__"),
+                          "the module's import")}
 
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 ASSIGNMENTS = (ast.Assign, ast.AnnAssign, ast.AugAssign)
@@ -448,11 +464,12 @@ def region_findings(regions, outsides):
     specs and outside them, as :func:`statements` gives them, the copy's as spelt.  A
     statement among the product specs must be a definition, an assignment to plain names
     alone, or the string that documents one; must bind no name, nor declare one
-    ``global``, that either file binds outside them; and, in the copy's, must hold no
-    other library's spellings in its code (:func:`foreign`).  A name of the copy's is held
-    in both spellings, as written and read as uslib's.
+    ``global``, that either file binds outside them or that the module holds before its
+    code runs (:data:`PRESET`); and, in the copy's, must hold no other library's
+    spellings in its code (:func:`foreign`).  A name of the copy's is held in both
+    spellings, as written and read as uslib's.
     """
-    outside = {}
+    outside = {name: [given] for name, given in PRESET.items()}
     for lib, nodes in outsides.items():
         for node in nodes:
             for name, _ in _bindings(node):

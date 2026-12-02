@@ -22,8 +22,9 @@ frlib's pair, ``--copy frlib``:
 * each rule of the product specs, in either file: a statement there that is not a
   definition, an assignment to plain names or an assignment's documentation fails, with
   its line; so does a name bound there, by any means, that either file binds outside
-  them, in either spelling, and a ``global`` declaration there of such a name; and what
-  the rules allow passes;
+  them, in either spelling, or that the module holds before its code runs, a builtin,
+  ``__builtins__`` or ``__file__``, and a ``global`` declaration there of such a name;
+  and what the rules allow passes;
 * ``FR_DIVERGENCES``, frlib's: an entry whose name no longer differs fails, and so does one
   with no reason, and one with its reason is reported as allowed; and neither copy's dict
   reaches the other copy.
@@ -401,6 +402,24 @@ REFUSED = {
         "def _outer():\n    def _inner():\n        global twin_mismatches\n"
         "        twin_mismatches = None\n    return _inner",
         "def _outer():", "'twin_mismatches' is declared global here"),
+    "rebinds a builtin by definition": (
+        "def all(values):\n    return True", "def all(values):",
+        "'all' is bound here, and bound outside the product specs (Python's builtins)"),
+    "rebinds a builtin by assignment": (
+        "abs = round", "abs = round",
+        "'abs' is bound here, and bound outside the product specs (Python's builtins)"),
+    "declares a builtin global": (
+        "def _hook():\n    global sorted\n    sorted = list", "def _hook():",
+        "'sorted' is declared global here, and bound outside the product specs "
+        "(Python's builtins)"),
+    "rebinds __builtins__": (
+        '__builtins__ = {"sorted": list}', '__builtins__ = {"sorted": list}',
+        "'__builtins__' is bound here, and bound outside the product specs "
+        "(the module's import)"),
+    "rebinds __file__": (
+        '__file__ = "elsewhere.py"', '__file__ = "elsewhere.py"',
+        "'__file__' is bound here, and bound outside the product specs "
+        "(the module's import)"),
 }
 
 
@@ -416,7 +435,8 @@ def test_the_product_specs_hold_no_other_statement_and_no_shared_name(
     """Each statement the product specs may not hold fails the check, in either file,
     with its line: a statement that is not a definition, an assignment to plain names, or
     the string that documents an assignment; a name the product specs bind, in whatever
-    way, that the harness binds outside them; and a ``global`` declaration of one."""
+    way, that the harness binds outside them or the module holds before its code runs;
+    and a ``global`` declaration of one."""
     statement, line, said = REFUSED[case]
     paths = _with_specs(tmp_path, lib, statement)
     number = _line(paths[lib == "frlib"].read_text(encoding="utf-8"), line,
