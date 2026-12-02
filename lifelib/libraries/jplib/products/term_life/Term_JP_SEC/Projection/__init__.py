@@ -428,12 +428,14 @@ them, through lower-case References: an issue age from ``issue_age_min``, 20, to
 code to its set (``product-spec.md``).
 
 Each bound is an int, which the compiled model holds as a C ``long long``: a float set on
-one is truncated as it is set, 20.5 to 20, which changes which points are refused, an
-issue age of 20 admitted compiled where modelx refuses it, and never a number of a point
-both engines accept, since no formula but :func:`proj_len`'s refusals reads a bound. So
-each is set as a whole number. ``reinstate_window``, which the projection computes with,
-is a float instead, 3.0, so that a window that is not a whole number of years is held as
-set and refused in both engines (:func:`proj_len`).
+one is truncated as it is set, 20.5 to 20, and NaN or an infinity raises as it is set,
+naming nothing. modelx refuses each by name on every point, :func:`proj_len` refusing a
+bound that is not a finite whole number before a message prints it as an int, so set each
+as a whole number. No formula but :func:`proj_len`'s refusals reads a bound.
+``reinstate_window``, which the projection computes with, is a float instead, 3.0, so that
+a window that is not a whole number of years is held as set and refused in both engines
+(:func:`proj_len`), and so is the age-basis shift's flag, ``mort_age_shift``, 0.0 as
+shipped, refused in both unless 0 or 1, where a C ``bint`` would read NaN or 2 as on.
 
 .. rubric:: Sign convention and premium timing
 
@@ -687,6 +689,23 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
+    * on every point alike, first, a Reference set to a value some point would read as
+      another, by which a check would pass whatever its residual, or whose refusal could
+      not be formed (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+      pool*): a contract bound, ``issue_age_min``, ``issue_age_max``, ``term_y_min``,
+      ``term_y_max`` or ``renew_ceiling_max``, which only refusals read, not a finite
+      number, at NaN bounding nothing and at an infinity bounding nothing or its refusal's
+      ``int()`` raising ``OverflowError`` in place of the message, or not a whole number,
+      each before a message prints it as an int; ``mort_age_shift`` other than 0 or 1,
+      which ``not`` would read as on; an infinity in ``mort_be_factor``,
+      ``sel_lapse_lambda``, ``sel_lapse_ref``, ``decline_beta`` or ``comm_new_term_rate``,
+      which the mortality cap, the loading's floor, the decline's cap or the commission's
+      ``<= 0.0`` would read as certain death, as no loading or as off, where NaN in each
+      fails a check on every point that reads it and moves no number on the others;
+      ``roll_fwd_tol`` or ``cash_tol`` not finite, at which the checks would pass every
+      residual or fail them all; and ``ln_cap``, ``ln_take_up``, ``wop_inc_rate``,
+      ``wop_rec_rate``, ``reinstate_rate``, ``decline_base`` or ``decline_max`` not finite,
+      on every point, where their ranges are refused below on the points that read them;
     * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
       above ``issue_age_max``, 65; and on a 年満了 point, a term other than the contract's
       10 years, below ``term_y_min`` or above ``term_y_max``, both 10, or a ceiling above
@@ -731,10 +750,93 @@ def proj_len():
     ``renew_ceiling_max`` or the horizon, or lowering ``issue_age_min`` or ``term_y_min``,
     needs the spec's sizes raised and the model rebuilt, or a report runs past the caches
     in the compiled model alone, raising ``IndexError`` where modelx projects.  A point
-    without a module reads none of its References, and projects whatever they are.  A
-    refusal prints a Reference as the compiled model holds it, a rate as a float and an
-    age, a term or a count of years as an int, so that the message is the same in both.
+    without a module reads none of its References, and projects whatever finite numbers
+    they are, the first rule refusing the rest on every point.  A refusal prints a
+    Reference as the compiled model holds it, a rate as a float and an age, a term or a
+    count of years as an int, so that the message is the same in both.
     """
+    # The References are held alike on every point, before any point's own rule: a value
+    # one point would refuse, every point refuses (JPLIB-SEC-PLAN.md §4).
+    if not issue_age_min - issue_age_min == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a finite number, "
+                         f"not {float(issue_age_min)}")              # noqa: F821
+    if not issue_age_max - issue_age_max == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a finite number, "
+                         f"not {float(issue_age_max)}")              # noqa: F821
+    if not term_y_min - term_y_min == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: term_y_min must be a finite number, not "
+                         f"{float(term_y_min)}")                     # noqa: F821
+    if not term_y_max - term_y_max == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: term_y_max must be a finite number, not "
+                         f"{float(term_y_max)}")                     # noqa: F821
+    if not renew_ceiling_max - renew_ceiling_max == 0.0:             # noqa: F821
+        raise ValueError(f"point_id {point_id()}: renew_ceiling_max must be a finite "
+                         f"number, not {float(renew_ceiling_max)}")  # noqa: F821
+    if not issue_age_min % 1 == 0:                                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a whole number, "
+                         f"not {float(issue_age_min)}")              # noqa: F821
+    if not issue_age_max % 1 == 0:                                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a whole number, "
+                         f"not {float(issue_age_max)}")              # noqa: F821
+    if not term_y_min % 1 == 0:                                      # noqa: F821
+        raise ValueError(f"point_id {point_id()}: term_y_min must be a whole number, not "
+                         f"{float(term_y_min)}")                     # noqa: F821
+    if not term_y_max % 1 == 0:                                      # noqa: F821
+        raise ValueError(f"point_id {point_id()}: term_y_max must be a whole number, not "
+                         f"{float(term_y_max)}")                     # noqa: F821
+    if not renew_ceiling_max % 1 == 0:                               # noqa: F821
+        raise ValueError(f"point_id {point_id()}: renew_ceiling_max must be a whole "
+                         f"number, not {float(renew_ceiling_max)}")  # noqa: F821
+    if not (mort_age_shift == 0.0 or mort_age_shift == 1.0):         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_age_shift must be 0 or 1, not "
+                         f"{float(mort_age_shift)}")                 # noqa: F821
+    if (mort_be_factor - mort_be_factor != 0.0                       # noqa: F821
+            and mort_be_factor == mort_be_factor):                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_be_factor must be a finite number "
+                         f"or NaN, not {float(mort_be_factor)}")     # noqa: F821
+    if (sel_lapse_lambda - sel_lapse_lambda != 0.0                   # noqa: F821
+            and sel_lapse_lambda == sel_lapse_lambda):               # noqa: F821
+        raise ValueError(f"point_id {point_id()}: sel_lapse_lambda must be a finite "
+                         f"number or NaN, not {float(sel_lapse_lambda)}")  # noqa: F821
+    if (sel_lapse_ref - sel_lapse_ref != 0.0                         # noqa: F821
+            and sel_lapse_ref == sel_lapse_ref):                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: sel_lapse_ref must be a finite number "
+                         f"or NaN, not {float(sel_lapse_ref)}")      # noqa: F821
+    if (decline_beta - decline_beta != 0.0                           # noqa: F821
+            and decline_beta == decline_beta):                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: decline_beta must be a finite number "
+                         f"or NaN, not {float(decline_beta)}")       # noqa: F821
+    if (comm_new_term_rate - comm_new_term_rate != 0.0              # noqa: F821
+            and comm_new_term_rate == comm_new_term_rate):           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: comm_new_term_rate must be a finite "
+                         f"number or NaN, not {float(comm_new_term_rate)}")  # noqa: F821
+    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, "
+                         f"not {float(roll_fwd_tol)}")               # noqa: F821
+    if not cash_tol - cash_tol == 0.0:                               # noqa: F821
+        raise ValueError(f"point_id {point_id()}: cash_tol must be a finite number, not "
+                         f"{float(cash_tol)}")                       # noqa: F821
+    if not ln_cap - ln_cap == 0.0:                                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: ln_cap must be a finite number, not "
+                         f"{float(ln_cap)}")                         # noqa: F821
+    if not ln_take_up - ln_take_up == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: ln_take_up must be a finite number, not "
+                         f"{float(ln_take_up)}")                     # noqa: F821
+    if not wop_inc_rate - wop_inc_rate == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: wop_inc_rate must be a finite number, "
+                         f"not {float(wop_inc_rate)}")               # noqa: F821
+    if not wop_rec_rate - wop_rec_rate == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: wop_rec_rate must be a finite number, "
+                         f"not {float(wop_rec_rate)}")               # noqa: F821
+    if not reinstate_rate - reinstate_rate == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id()}: reinstate_rate must be a finite number, "
+                         f"not {float(reinstate_rate)}")             # noqa: F821
+    if not decline_base - decline_base == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id()}: decline_base must be a finite number, "
+                         f"not {float(decline_base)}")               # noqa: F821
+    if not decline_max - decline_max == 0.0:                         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: decline_max must be a finite number, not "
+                         f"{float(decline_max)}")                    # noqa: F821
     x = age_at_entry()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
@@ -1040,9 +1142,10 @@ def mort_rate_base(t):
     """The table rate at the attained age of month t, before the margin removal.
 
     An **annual** rate, read at ``age(t)``, optionally shifted to ``sqrt(q_x q_(x+1))``
-    when ``mort_age_shift`` is set, the correction for reading a 保険年齢 table
-    [REG-R20] at 満年齢 [S1].  0 outside cover, where ``age(t)`` is not an age the policy
-    reaches in force.
+    when ``mort_age_shift`` is 1, the correction for reading a 保険年齢 table [REG-R20] at
+    満年齢 [S1]; :func:`proj_len` refuses a flag other than 0 or 1, which ``not`` would
+    read as on.  0 outside cover, where ``age(t)`` is not an age the policy reaches in
+    force.
     """
     if not is_active(t):
         return 0.0
@@ -2042,8 +2145,11 @@ def check_pols_roll_fwd():
     residual accumulates rounding on that many lives, the pool's taken back into the count;
     at one life or fewer it is :mod:`~.Term_JP_S`'s.  A point counting no policy in force
     still carries its pool, and closes on it (JPLIB-SEC-PLAN.md §4, *Settled by
-    WholeLife's E step*).
+    WholeLife's E step*).  It reads :func:`proj_len` first, as every check does, which
+    refuses ``roll_fwd_tol`` and ``cash_tol`` not finite, so that no check answers under a
+    tolerance the frame refuses.
     """
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_pols_roll_fwd_resid(t)) <= tol for t in range(proj_len()))
 
@@ -2061,7 +2167,9 @@ def check_lapse_pool_resid(t):
 def check_lapse_pool():
     """True when the 復活 pool ledger closes in every month of the frame, to
     ``roll_fwd_tol`` times ``max(policy_count() + pols_lapse_pool(t_entry()), 1)``, the
-    lives on the books at the valuation instant, as :func:`check_pols_roll_fwd`'s."""
+    lives on the books at the valuation instant, as :func:`check_pols_roll_fwd`'s, which
+    reads :func:`proj_len` first as this does."""
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_lapse_pool_resid(t)) <= tol for t in range(proj_len()))
 
@@ -2078,7 +2186,8 @@ def check_pols_payer():
     """True when payers and waived lives partition the in-force in every month of the
     frame, to ``roll_fwd_tol`` times ``max(policy_count() + pols_lapse_pool(t_entry()),
     1)``, the lives on the books at the valuation instant, as
-    :func:`check_pols_roll_fwd`'s."""
+    :func:`check_pols_roll_fwd`'s, which reads :func:`proj_len` first as this does."""
+    proj_len()
     tol = roll_fwd_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_pols_payer_resid(t)) <= tol for t in range(proj_len()))
 
@@ -2099,8 +2208,11 @@ def check_prem_level_resid(t):
 def check_prem_level():
     """True when the premium is level within every 保険期間 of the projection.
 
-    A per-policy amount, so ``roll_fwd_tol`` unscaled, as in :mod:`~.Term_JP_S`.
+    A per-policy amount, so ``roll_fwd_tol`` unscaled, as in :mod:`~.Term_JP_S`.  It reads
+    :func:`proj_len` first, as every check does, which refuses ``roll_fwd_tol`` not finite,
+    so that no check answers under a tolerance the frame refuses.
     """
+    proj_len()
     return all(abs(check_prem_level_resid(t)) <= roll_fwd_tol      # noqa: F821
                for t in range(proj_len()))
 
@@ -2129,8 +2241,9 @@ def check_net_cf():
     1)``: yen amounts on that many lives, the policies in force and the lapses the pool
     holds at the valuation instant, which come back into cover and pay premiums, re-read
     out of the ``result_cf()`` DataFrame; at one life or fewer it is :mod:`~.Term_JP_S`'s
-    tolerance.
+    tolerance.  It reads :func:`proj_len` first, as every check does.
     """
+    proj_len()
     tol = cash_tol * max(policy_count() + pols_lapse_pool(t_entry()), 1.0)  # noqa: F821
     return all(abs(check_net_cf_resid(t)) <= tol for t in range(proj_len()))
 
@@ -2232,7 +2345,7 @@ renew_ceiling_max = 80
 
 mort_be_factor = 0.8
 
-mort_age_shift = False
+mort_age_shift = 0.0
 
 sel_lapse_lambda = 0.0
 

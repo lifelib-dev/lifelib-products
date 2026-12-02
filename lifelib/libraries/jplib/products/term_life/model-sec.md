@@ -192,6 +192,22 @@ lines that part.
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
 
+- on every point alike, first, a Reference set to a value some point would read as another,
+  by which a check would pass whatever its residual, or whose refusal could not be formed
+  (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*, as the step's
+  W1 probe found): a contract bound, `issue_age_min`, `issue_age_max`, `term_y_min`,
+  `term_y_max` or `renew_ceiling_max`, which only refusals read, not a finite number, at
+  NaN bounding nothing and at an infinity bounding nothing or its refusal's `int()` raising
+  `OverflowError` in place of the message, or not a whole number; `mort_age_shift` other
+  than 0 or 1, which `not` would read as on; an infinity of `mort_be_factor`,
+  `sel_lapse_lambda`, `sel_lapse_ref`, `decline_beta` or `comm_new_term_rate`, which the
+  mortality cap, the loading's floor, the decline's cap or the commission's `<= 0.0` would
+  read as certain death, as no loading or as off, NaN in each staying accepted;
+  `roll_fwd_tol` or `cash_tol` not finite, at infinity passing every check and at NaN or
+  minus infinity failing each, every check reading `proj_len()` first; and `ln_cap`,
+  `ln_take_up`, `wop_inc_rate`, `wop_rec_rate`, `reinstate_rate`, `decline_base` or
+  `decline_max` not finite, on every point, where their ranges below are refused on the
+  points that read them. `Data` refuses `future_horizon_mth` not finite the same way;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 20 to 65; and on a 年満了 point, a term other than the contract's 10
   years, below `term_y_min` or above `term_y_max`, both 10, or a ceiling above
@@ -219,6 +235,16 @@ naming the point:
   years, would project, and below 0 no pool could hold its lags;
 - a point in force whose pool does not hold exactly one lag for each of its last
   `min(W, duration_mth)` months.
+
+A Reference the frame accepts at a value that is not finite changes a number only on a
+point where a check then fails: NaN of the five whose infinities are refused, the expense
+inflation, the three expenses, the initial and renewal commission rates and the
+living-needs discount rate at NaN or either infinity make the cash flow statement's
+residual NaN wherever they reach. Where one reaches no month nothing changes: the
+inflation on the two points whose frames end within a year, NaN or an infinity to the
+power 0 being 1; the commission at 更新 and the decline's elasticity on the points with no
+renewal in their frames; and the discount rate on the points without living needs. A test
+holds each such value on every committed point, naming those points.
 
 ## The model points
 
@@ -662,13 +688,16 @@ A message prints each Reference as the compiled model holds it: a rate and the �
 as a float, and an age or a term bound as an int. So a rate written as an int, 2, a window
 written as an int, −1, or a bound written as a float, 31.0, gives one message in both
 engines, which a test holds for each Reference a refusal prints. The window is a float, so
-that 2.5 and −0.5 are refused as set in both. Each bound, `issue_age_min`,
-`issue_age_max`, `term_y_min`, `term_y_max`, `renew_ceiling_max` and `Data`'s
-`future_horizon_mth`, is an int, a C `long long` compiled, and a float set on one is
-truncated as it is set: `issue_age_min` 20.5 runs compiled as 20, which admits an issue age
-of 20 that modelx refuses. That changes which points are refused, and never a number of a
-point both engines accept, since no formula but the refusals reads a bound. So set each
-bound as a whole number.
+that 2.5 and −0.5 are refused as set in both, and so is the age-basis shift's flag,
+`mort_age_shift`, 0.0 as shipped, refused in both unless 0 or 1, where a C `bint` would
+read NaN or 2 as on. Each bound, `issue_age_min`, `issue_age_max`, `term_y_min`,
+`term_y_max`, `renew_ceiling_max` and `Data`'s `future_horizon_mth`, is an int, a C `long
+long` compiled. modelx refuses one not finite by name on every point, and one not whole
+too, the horizon in `Data`; the compiled model raises as NaN or an infinity is set, naming
+nothing, before anything computes, and truncates a float as it is set: `issue_age_min`
+20.5 runs compiled as 20, which modelx refuses by name. A test holds what the compiled
+model does as each is set. No formula but the refusals reads a bound, so it changes no
+number of a point both engines accept. So set each bound as a whole number.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
@@ -803,11 +832,15 @@ enters once, and nothing happens before issue.
   policy issued doubled and a lag 3e-12 off refused, 5e-13 off and a count doubled with its
   lives read; each bound of the contract refusing the value just past it, written as an int
   and as a float, the message whole, and a twin once the bound moves past it, the 年満了 term
-  at 15 and 37 years among them; each module rate refused one float outside 0 to 1, at NaN,
-  at an infinity and written as the int 2, and `ln_cap` written as an int, each message
-  printing the float the compiled model holds; a 復活 window refused one float below 0 or
-  past a whole number of years, at NaN and at an infinity; and every state `Term_JP_S`
-  reaches accepted in force, the pool's two columns among the states compared.
+  at 15 and 37 years among them; each module rate refused one float outside 0 to 1 and
+  written as the int 2, and `ln_cap` written as an int, each message printing the float the
+  compiled model holds; a 復活 window refused one float below 0 or past a whole number of
+  years, at NaN and at an infinity; each Reference refused alike on every point where the
+  W1 probe found a value read as another, a check vacuous or a refusal unformable, the
+  message whole on an extract labelled otherwise than by position, and each value no point
+  refuses failing a check or changing no number on every committed point, the points where
+  none changes named; and every state `Term_JP_S` reaches accepted in force, the pool's two
+  columns among the states compared.
 - **Regeneration**: the committed table and pool are what the generator makes of
   `Term_JP_S` today, and a point S counts 2 policies issued on gives counted columns twice
   S's at 1 and the per-issued ones the same.
@@ -844,14 +877,16 @@ enters once, and nothing happens before issue.
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest covers
   and its shortest last term, where the caps bind, on a point counting no policy in cover,
-  on keys written as floats and at a premium anchor past the contract's caches, bit for
-  bit on x86-64; it refuses what modelx refuses, message for message, every refusal of the
-  in-force suite among them, a window that is not a whole number of years too, and both of
-  the pool's columns at a lag outside them, and raises `IndexError` past its caches and
-  past the table's last row; the deepest cold call of every chain at the longest cover runs on a
-  stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
-  `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
-  comparison's `also` to the codes each cell takes in modelx, row by row.
+  on keys written as floats and at a premium anchor past the contract's caches, bit for bit
+  on x86-64; it refuses what modelx refuses, message for message, every refusal of the
+  in-force suite among them, a window that is not a whole number of years too, both of the
+  pool's columns at a lag outside them and every float Reference not finite, and raises
+  `IndexError` past its caches and past the table's last row, and as an int Reference is
+  set to NaN or an infinity, where it truncates a bound that is not whole; the deepest cold
+  call of every chain at the longest cover runs on a stack of 1 MiB and on the main thread;
+  a Reference set late clears no cache; and `run_sec.py --cython` prints what modelx
+  prints. A test with no compiler holds every C4 comparison's `also` to the codes each cell
+  takes in modelx, row by row.
 
 The default run covers a core of the splice grid; `JPLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
