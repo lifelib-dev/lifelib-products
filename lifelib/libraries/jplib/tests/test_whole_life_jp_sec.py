@@ -8871,6 +8871,11 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
                 args = (last,) if arg is None else (last, _code(proj, arg))
             calls[key] = [(cell, args)]
             want[key] = proj.cells[cell](*args)
+            # Each row's caches freed once its value is read: a row whose APL cohorts
+            # enter at every anniversary holds a value for each month and each of up to
+            # 98 cohorts, and the twenty-five together held 3.4 GB.
+            del proj
+            _release(model, key)
     finally:
         model.close()
     assert {cell for _, cell, *_ in heads} == {cell for cell, _ in CHAIN_HEADS} | {
