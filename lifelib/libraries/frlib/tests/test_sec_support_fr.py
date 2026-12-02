@@ -1453,8 +1453,10 @@ def test_fingerprint_months_are_the_first_last_and_quartile_months():
 def test_a_fingerprint_writes_out_and_reads_back_exactly():
     """The literal is the freeze exactly, within 92 columns, a one-month frame included.
 
-    The counts' exponents put hyphens in the wrapped lines, where ``textwrap`` would break
-    a number in two unless told not to, and a one-month tuple needs its trailing comma.
+    The counts' exponents put hyphens in the wrapped lines, and a one-month tuple needs its
+    trailing comma.  This Python's ``textwrap`` breaks a word at a hyphen only between two
+    letters, so it keeps ``6.681378469127382e-05`` whole with or without the harness's
+    ``break_on_hyphens=False``, and no value here can show that argument dropped.
     """
     for rows in (9, 1):
         model = _fp_model(f"fp_text{rows}", rows)
