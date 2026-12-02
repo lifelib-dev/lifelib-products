@@ -1740,8 +1740,10 @@ def fingerprint(model):
 def _wrapped(text, indent, width=92):
     """``text`` wrapped at its spaces alone, within ``width`` columns, under ``indent``.
 
-    Never inside a word: ``textwrap`` would break ``1.99e-05`` at its hyphen, and the
-    literal would no longer read back as the number.
+    Never inside a word: by default ``textwrap`` breaks a word longer than the line, a long
+    float's ``repr`` among them, and breaks at a hyphen between letters, and a literal so
+    broken would no longer read back as the number.  An exponent's hyphen, as in
+    ``1.99e-05``, is not one Python 3.13's breaks at; both are switched off all the same.
     """
     import textwrap
     return textwrap.wrap(text, width=width, initial_indent=indent,
