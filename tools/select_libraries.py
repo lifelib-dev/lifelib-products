@@ -8,8 +8,8 @@ library: the workflow, ``tools/``, the requirements, ``.gitattributes``, and a p
 the repository, until it is placed here.
 
 On a pull request the ``test`` job collects every library and deselects the tests of those
-not reached, and uslib's and uklib's own jobs run where their library is reached.  A push to
-``main`` and a manual run ask nothing of this: they run everything.
+not reached, and uslib's, uklib's and frlib's own jobs run where their library is reached.
+A push to ``main`` and a manual run ask nothing of this: they run everything.
 
 Usage::
 
@@ -21,9 +21,10 @@ merge commit and the tip of the branch it merges into, and from a working copy
 each path with what it reaches, then the outputs, which it also writes to the file
 ``$GITHUB_OUTPUT`` names: ``libraries``, the libraries reached, space-separated, empty for
 none; ``deselect``, pytest's ``--deselect lifelib/libraries/<lib>/`` for each library not
-reached; and ``uslib`` and ``uklib``, ``true`` or ``false``.  It exits 2 where git cannot
-give the change or the checkout holds no library.  The examples below are its tests,
-``python -m doctest tools/select_libraries.py``, which the ``changes`` job runs first.
+reached; and ``uslib``, ``uklib`` and ``frlib``, each ``true`` or ``false``
+(:func:`outputs`).  It exits 2 where git cannot give the change or the checkout holds no
+library.  The examples below are its tests, ``python -m doctest
+tools/select_libraries.py``, which the ``changes`` job runs first.
 """
 import os
 import pathlib
@@ -41,8 +42,9 @@ NAME = re.compile(r"[a-z][a-z0-9_]*")
 # What reaches() gives for a path that reaches every library, and for one that reaches none.
 EVERY, NONE = "*", ""
 
-# The libraries with jobs of their own beside the test job, each an output.
-GATED = ("uslib", "uklib")
+# The libraries with jobs of their own beside the test job, each an output of its name:
+# frlib's two, FRLIB-SEC-PLAN.md V7, as uklib's two, UKLIB-SEC-PLAN.md U7.
+GATED = ("uslib", "uklib", "frlib")
 
 
 def reaches(path):
@@ -52,6 +54,8 @@ def reaches(path):
     'jplib'
     >>> reaches("lifelib/libraries/uslib/build_sec_cy.py")
     'uslib'
+    >>> reaches("lifelib/libraries/frlib/tests/fr_sec_support.py")
+    'frlib'
     >>> reaches("doc/source/libraries/jplib/index.md"), reaches("README.md")
     ('', '')
     >>> reaches(".github/workflows/tests.yml"), reaches("tools/check_sec_harness.py")
@@ -71,11 +75,14 @@ def reaches(path):
 def select(paths, present):
     """The libraries of ``present`` that a change to ``paths`` reaches, in order.
 
-    >>> present = ["jplib", "uklib"]
+    >>> present = ["frlib", "jplib", "uklib"]
     >>> select(["lifelib/libraries/uklib/index.md", "README.md"], present)
     ['uklib']
+    >>> paths = ["lifelib/libraries/uklib/index.md", "lifelib/libraries/frlib/index.md"]
+    >>> select(paths, present)
+    ['frlib', 'uklib']
     >>> select(["lifelib/libraries/uklib/index.md", "tools/doccheck.py"], present)
-    ['jplib', 'uklib']
+    ['frlib', 'jplib', 'uklib']
     >>> select(["doc/source/conf.py"], present)
     []
     """
@@ -83,6 +90,30 @@ def select(paths, present):
     if EVERY in found:
         return list(present)
     return [name for name in present if name in found]
+
+
+def outputs(selected, present):
+    """The ``changes`` job's outputs, ``{name: value}``, for the libraries ``selected`` of
+    those ``present``: the libraries, pytest's ``--deselect`` for each of the others, and
+    for each library of :data:`GATED` whether it is selected, under its own name.
+
+    >>> for name, value in outputs(["frlib"], ["frlib", "jplib", "uslib"]).items():
+    ...     print(f"{name}={value}")
+    libraries=frlib
+    deselect=--deselect lifelib/libraries/jplib/ --deselect lifelib/libraries/uslib/
+    uslib=false
+    uklib=false
+    frlib=true
+    >>> outputs([], ["uklib"])["frlib"], outputs(["uklib"], ["uklib"])["deselect"]
+    ('false', '')
+    """
+    found = {
+        "libraries": " ".join(selected),
+        "deselect": " ".join(f"--deselect {LIBRARIES}{name}/" for name in present
+                             if name not in selected),
+    }
+    found.update({name: str(name in selected).lower() for name in GATED})
+    return found
 
 
 def main(argv):
@@ -105,14 +136,8 @@ def main(argv):
         return 2
     for path in paths:
         print(f"{reaches(path) or '-':6} {path}")
-    selected = select(paths, present)
-    outputs = {
-        "libraries": " ".join(selected),
-        "deselect": " ".join(f"--deselect {LIBRARIES}{name}/" for name in present
-                             if name not in selected),
-    }
-    outputs.update({name: str(name in selected).lower() for name in GATED})
-    lines = [f"{key}={value}" for key, value in outputs.items()]
+    lines = [f"{key}={value}" for key, value in outputs(select(paths, present),
+                                                        present).items()]
     print("\n".join(lines))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
