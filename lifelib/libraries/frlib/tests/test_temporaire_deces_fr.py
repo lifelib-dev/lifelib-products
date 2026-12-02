@@ -1317,6 +1317,39 @@ def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
         model.close()
 
 
+def test_the_count_at_issue_is_the_model_point_s(tmp_path):
+    """``pols_if_init()`` reads the model point's ``pols_if_init`` column, as the library's
+    other models read theirs, and every count and cash flow of the point scales with it.
+
+    Every shipped point holds 1.0, so a ``pols_if_init()`` that returned 1.0 whatever the
+    table held would pass every other test here.  A copy whose point 2 holds 2.0, written
+    beside the model in ``tmp_path`` (:func:`_copied_into`), opens point 2 with two
+    policies: its counts are twice the shipped point's, exactly, since doubling is exact in
+    binary floating point, and so are its cash flows; point 1 is as shipped.
+    """
+    import pandas as pd
+
+    copy = _copied_into(tmp_path)
+    table = pd.read_csv(tmp_path / "model_point_table.csv")
+    assert (table["pols_if_init"] == 1.0).all()
+    table.loc[table["point_id"] == 2, "pols_if_init"] = 2.0
+    table.to_csv(tmp_path / "model_point_table.csv", index=False)
+    model = mx.read_model(copy, name="TD_FR_S_count")
+    shipped = mx.read_model(MODEL_DIR, name="TD_FR_S_count_shipped")
+    try:
+        p, s = model.Projection[2], shipped.Projection[2]
+        assert (p.pols_if_init(), s.pols_if_init()) == (2.0, 1.0)
+        assert [p.pols_if(t) for t in range(0, 204, 12)] == [
+            2.0 * s.pols_if(t) for t in range(0, 204, 12)]
+        got, base = p.result_cf(), s.result_cf()
+        for column in ("premiums", "claims_death", "claims_ptia", "expenses", "net_cf"):
+            assert got[column].sum() == pytest.approx(2.0 * base[column].sum(), rel=1e-14)
+        assert model.Projection[1].pols_if(24) == shipped.Projection[1].pols_if(24)
+    finally:
+        model.close()
+        shipped.close()
+
+
 def test_round_trip_is_stable(tmp_path):
     """read -> write -> re-read reproduces the goldens and the same file set."""
     import shutil
