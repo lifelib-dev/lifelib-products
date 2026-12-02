@@ -218,9 +218,13 @@ CASE_IDS = [f"{name}-{_feed_id(feed)}" for name, feed, _, _ in CASES]
 def test_every_s_model_has_a_case_or_is_named_without_a_cap():
     """Each S model registered has a case above or is named in ``NO_CAP``, not both.
 
-    And each named in ``NO_CAP`` says why it has no cap.
+    And each named in ``NO_CAP`` says why it has no cap, and each case reads a rate: a case
+    that read none would pass both its tests, each comparing an empty list with another,
+    and count for its model here while it tested nothing.
     """
     s_models = {name for name in MODELS if not is_sec(name)}
+    unread = [f"{name}-{_feed_id(feed)}" for name, feed, _, reads in CASES if not reads]
+    assert not unread, f"cases that read no rate: {unread}"
     cased = {name for name, _, _, _ in CASES}
     named = set(NO_CAP)
     assert not named & cased, sorted(named & cased)
@@ -235,6 +239,7 @@ def test_every_s_model_has_a_case_or_is_named_without_a_cap():
 def test_a_nan_that_reaches_the_cap_stays_nan(tmp_path, name, feed, past_1, reads):
     """With a NaN fed to the product, each rate is the float NaN, not the cap's 1.0."""
     rates = _rates(tmp_path, name, feed, float("nan"), reads)
+    assert rates, "the case reads no rate"
     assert [type(r) is float and math.isnan(r) for r in rates] == [True] * len(rates), (
         list(zip(reads, rates)))
 
@@ -243,6 +248,7 @@ def test_a_nan_that_reaches_the_cap_stays_nan(tmp_path, name, feed, past_1, read
 def test_a_product_past_1_is_capped_at_the_float_1(tmp_path, name, feed, past_1, reads):
     """With the product taken past 1, each rate is the float 1.0, and not the int 1."""
     rates = _rates(tmp_path, name, feed, past_1, reads)
+    assert rates, "the case reads no rate"
     assert [(type(r), r) for r in rates] == [(float, 1.0)] * len(rates), (
         list(zip(reads, rates)))
 
