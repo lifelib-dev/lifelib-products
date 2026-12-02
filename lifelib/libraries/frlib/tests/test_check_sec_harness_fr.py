@@ -35,11 +35,12 @@ name, and exits 2 where one cannot be compared, else 1 on any finding; and ``--c
 without a file checks the one copy it names and reads no other.  Each is shown on synthetic
 copies, through the tool's path constants.  A malformed command line exits 2.
 
-One more test runs the check on the repository's copy with ``--copy frlib``, which reads
-uslib's file and frlib's alone, as uklib's suite runs it on uklib's with ``--copy uklib``.
-The tool is the source repository's, outside the library, so it is loaded by its path,
-under a module name of its own, and every test skips, with the reason, where it is absent,
-as from a ``lifelib.create()`` copy.
+No test runs the check on the repository's files, uslib's harness and frlib's: a library's
+tests read none of another library's files (CLAUDE.md).  CI's ``test`` job runs it as a
+step, on every pull request whatever it changes, and ``test_compiled_conventions_fr.py``
+holds the job to that step.  The tool is the source repository's, outside the library, so
+it is loaded by its path, under a module name of its own, and every test skips, with the
+reason, where it is absent, as from a ``lifelib.create()`` copy.
 """
 import importlib.util
 
@@ -712,8 +713,8 @@ def test_copy_without_a_file_checks_that_copy_alone(check, capsys, tmp_path, mon
                                                     lib, other):
     """``--copy`` without a file checks the repository copy it names against uslib's file
     and reads no other: with the other copy's file gone, it agrees and reports that copy
-    alone, where the check given nothing cannot compare the other and exits 2.  So each
-    library's own test of its repository copy reads no other copy (CLAUDE.md)."""
+    alone, where the check given nothing cannot compare the other and exits 2: one copy
+    can be checked alone, at work on it."""
     _repository(check, monkeypatch, tmp_path)
     monkeypatch.setattr(check, NAMES[other][1], tmp_path / "absent" / NAMES[other][0])
     code, out = _run(check, capsys, ["--copy", lib])
@@ -732,16 +733,3 @@ def test_a_malformed_command_line_exits_2(check, capsys, args):
     with pytest.raises(SystemExit) as raised:
         check.main(args)
     assert raised.value.code == 2, capsys.readouterr()
-
-
-def test_the_repository_s_frlib_copy_agrees_and_keeps_to_the_rules(check, capsys):
-    """The check CI's ``test`` job runs, on frlib's copy of the repository's harness and
-    uslib's file alone (``--copy frlib``), as uklib's suite runs it on uklib's: they agree
-    outside their product specs, and the product specs of each keep to their rules."""
-    for path in (check.USLIB, check.FRLIB):
-        if not path.is_file():
-            pytest.skip(f"{path.name} is absent: the check reads uslib's harness and "
-                        f"frlib's")
-    code, out = _run(check, capsys, ["--copy", "frlib"])
-    assert code == 0, out
-    assert "agree outside their product specs" in out and "uklib" not in out, out

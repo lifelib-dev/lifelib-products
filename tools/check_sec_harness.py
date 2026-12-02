@@ -117,14 +117,14 @@ Usage::
 With no file it reads the repository's files and checks both copies, uklib's and then
 frlib's, each report under its library's name: CI's step runs it so.  ``--copy`` without a
 file checks the repository's copy of the library it names, and reads uslib's file and that
-copy alone.  Each library's own test of its repository copy runs it so, uklib's with
-``--copy uklib`` and frlib's with ``--copy frlib``, and neither reads the other's copy
-(CLAUDE.md).  Given two files it reads those, as a test of the check reads edited copies:
-uslib's harness and a copy, uklib's as U3's check read the pair, or frlib's under ``--copy
-frlib``.  It exits 0 when each copy it checks agrees with uslib's and the product specs keep
-to their rules, 1 on any finding, and 2 when a file cannot be compared: a malformed command
-line, or a file that is missing, does not parse, or lacks its markers.  It needs the
-standard library alone.
+copy alone, for work on one copy.  No library's test runs the check on the repository's
+files, since a library's tests read none of another library's (CLAUDE.md): CI's step is
+what holds the copies, on every pull request whatever it changes.  Given two files it reads
+those, as a test of the check reads edited copies: uslib's harness and a copy, uklib's as
+U3's check read the pair, or frlib's under ``--copy frlib``.  It exits 0 when each copy it
+checks agrees with uslib's and the product specs keep to their rules, 1 on any finding, and
+2 when a file cannot be compared: a malformed command line, or a file that is missing, does
+not parse, or lacks its markers.  It needs the standard library alone.
 """
 import argparse
 import ast

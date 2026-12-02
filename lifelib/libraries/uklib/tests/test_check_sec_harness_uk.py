@@ -25,10 +25,13 @@ each kind of finding is shown here on a small pair of synthetic files written to
 * ``DIVERGENCES``: an entry whose name no longer differs fails, and so does one with no
   reason, and one with its reason is reported as allowed.
 
-One more test runs the check on the repository's two files, as CI's ``test`` job does.
-The tool is the source repository's, outside the library, so it is loaded by its path,
-under a module name of its own, and every test skips, with the reason, where it is absent,
-as from a ``lifelib.create()`` copy.
+No test runs the check on the repository's two files: uslib's is another library's, and a
+library's tests read none of another library's files (CLAUDE.md).  CI's ``test`` job runs
+it as a step, on every pull request whatever it changes, and
+``test_compiled_conventions_uk.py`` holds the job to that step.  The tool is the source
+repository's, outside the library, so it is loaded by its path, under a module name of its
+own, and every test skips, with the reason, where it is absent, as from a
+``lifelib.create()`` copy.
 """
 import importlib.util
 
@@ -492,15 +495,3 @@ def test_a_divergence_with_its_reason_is_reported_as_allowed(check, capsys, tmp_
     code, out = _run(check, capsys, _differing(tmp_path))
     assert code == 0, out
     assert "allowed: twin_mismatches: uklib's T1 drops the limit" in out, out
-
-
-def test_the_repository_s_two_harnesses_agree_and_keep_to_the_rules(check, capsys):
-    """The check CI's ``test`` job runs, on the repository's two files, uslib's and
-    uklib's alone (``--copy uklib``): they agree outside their product specs, and the
-    product specs of each keep to their rules."""
-    for path in (check.USLIB, check.UKLIB):
-        if not path.is_file():
-            pytest.skip(f"{path.name} is absent: the check reads both libraries' harnesses")
-    code, out = _run(check, capsys, ["--copy", "uklib"])
-    assert code == 0, out
-    assert "agree outside their product specs" in out, out
