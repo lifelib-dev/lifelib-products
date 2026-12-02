@@ -146,8 +146,8 @@ Converting each rate apart and adding the results is the tempting reading and it
 for exactly the reason above: it is the *sum* the annual recursion applies, so it is the sum
 that has to compound back. The naive form gives a twelve-month insured survival of 0,9952029339
 against 0,9952000000 — 2,6 × 10⁻⁶ of error in `pols_if` at the first anniversary and
-1,0 × 10⁻⁵ by month 204 — and loses the exact `ptia_rate_mth / mort_rate_mth = ptia_ratio` that
-the acceleration ratio rests on.
+1,0 × 10⁻⁵ by month 204 — and loses `ptia_rate_mth / mort_rate_mth = ptia_ratio`, which the
+acceleration ratio rests on and the split keeps exact wherever `ptia_ratio × q_d ≤ 1`.
 
 `check_decrement_closure()` asserts the consequence at every `t`: claim events plus
 lapses plus survivors equal the original policy. It is built by direct summation over the

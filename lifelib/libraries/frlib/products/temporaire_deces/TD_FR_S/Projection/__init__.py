@@ -176,7 +176,8 @@ proportion. Converting each rate separately and adding the results gives a twelv
 insured survival of 0.9952029339 against the annual model's 0.9952000000 at the anchor
 cell — an error of 2.6e-6 at the very first anniversary and 1.0e-5 in ``pols_if`` over
 the run, which is what would break the anniversary equivalence. The proportional split
-also keeps ``ptia_rate_mth / mort_rate_mth = ptia_ratio`` exactly, so the acceleration
+also keeps ``ptia_rate_mth / mort_rate_mth = ptia_ratio`` exactly wherever
+:func:`ptia_rate`'s cap does not bind, ``ptia_ratio * q_d <= 1``, so the acceleration
 ratio the product is built on survives the conversion untouched.
 
 ``B(t)`` is the *contractual* capital. What a claim actually pays is not always ``B(t)``:
@@ -1081,9 +1082,10 @@ def mort_rate_mth(t):
     The combined monthly insured decrement split in the annual rates' own proportion,
     ``decr_rate_mth(t) * q_d(t) / (q_d(t) + q_p(t))``, and zero where the whole insured
     decrement is.  Splitting proportionally is what keeps
-    ``ptia_rate_mth(t) / mort_rate_mth(t) = ptia_ratio`` exactly — the acceleration ratio
-    the product is built on — while twelve months of ``q_dm + q_pm`` still compound back
-    to the year's ``q_d + q_p``.  Where the PTIA gate has closed, ``q_p = 0`` and this
+    ``ptia_rate_mth(t) / mort_rate_mth(t) = ptia_ratio`` exactly wherever
+    :func:`ptia_rate`'s cap does not bind — the acceleration ratio the product is built on
+    — while twelve months of ``q_dm + q_pm`` still compound back to the year's
+    ``q_d + q_p``.  Where the PTIA gate has closed, ``q_p = 0`` and this
     degenerates to the house form ``1 - (1 - q_d)^(1/12)``.
 
     The denominator is the uncapped sum ``q_d + q_p``, not :func:`decr_rate`: the two are
@@ -1100,8 +1102,9 @@ def ptia_rate_mth(t):
     ``decr_rate_mth(t) * q_p(t) / (q_d(t) + q_p(t))``, and zero where the whole insured
     decrement is — in particular exactly zero from the first month at or beyond
     ``ptia_end_age()``, because :func:`ptia_rate` is.  Identically
-    ``ptia_ratio * mort_rate_mth(t)`` while the cover is on, which is the acceleration
-    ratio surviving the conversion untouched.  The denominator is the uncapped sum, as in
+    ``ptia_ratio * mort_rate_mth(t)`` while the cover is on and :func:`ptia_rate`'s cap
+    does not bind, ``ptia_ratio * q_d(t) <= 1``, which is the acceleration ratio surviving
+    the conversion untouched.  The denominator is the uncapped sum, as in
     :func:`mort_rate_mth`.
     """
     d = mort_rate(t) + ptia_rate(t)
