@@ -1266,7 +1266,7 @@ def test_a_tec_curve_can_be_swapped_without_touching_formulas(tmp_path):
 
 
 def test_a_point_electing_the_rente_viagere_option_is_refused_by_every_report(tmp_path):
-    """:func:`annuity_option_flag` refuses the option by name, and :func:`proj_len` calls it.
+    """:func:`annuity_option_flag` refuses the option by name; :func:`proj_len` calls it.
 
     Such a point would have to run past the *échéance* at which the projection stops, and
     every report and check reads ``proj_len()`` before it projects anything, so each of
