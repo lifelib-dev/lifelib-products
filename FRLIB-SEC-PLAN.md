@@ -1,7 +1,8 @@
 # Plan — `*_FR_SEC`: frlib models that run in force, then compile
 
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
-drafted the same day. Phase 0 (M0) has begun (§3). Like USLIB-SEC-PLAN.md and
+drafted the same day. Phase 0 (M0) is built and reviewed (§3, *Record — M0*), its gate
+but for the dispatched CI run, which waits on the owner. Like USLIB-SEC-PLAN.md and
 UKLIB-SEC-PLAN.md, this document is both
 the specification and the record: each milestone records what it actually did, including
 where the implementation departed from the plan.
@@ -483,6 +484,249 @@ uklib's suites, their SEC modules, and `gen_sec_points.py --check` and
 harness check passes on both copies, and the build tool's check on three; doccheck reports
 zero; a dispatched run of the workflow is green, `cython_fr`'s `toolchain` legs on Linux
 and Windows among it.
+
+### Record — M0, built 2026-12-03
+
+Built as specified, in 23 commits after the plan's own, `d38f039` to `45313c5`, each one
+item of the list above or part of one, and ten more after the review, to `0b5f47f`. Three
+were written directly before the builders started: the registry (`d38f039`), the harness
+(`4aaafee`) and the build tool's copy (`7d2f61a`). Four components were built by agents at
+once, each in a worktree and on a branch of its own: the S-side items, the tools, the
+harness's tests, and the conventions with the configuration and CI. Their branches touched
+disjoint files and were merged by cherry-pick in this list's order. The builders injected
+faults into their own work, 223 in all. The owner asked to stop part-way, on 2026-12-01, and
+to finish on 2026-12-02; each builder resumed where its report stopped, and thirteen rulings
+settled what they had asked.
+
+A fifth agent then reviewed all 23 commits against this plan, UKLIB-SEC-PLAN.md and the
+rulings. It reran the builders' checks, swept the nine S models itself, apart from builder
+a's tools, and injected 16 faults of its own. It found no wrong number. Its sweep, every
+value the cells cache and every return of every `result_*` and `check_*`, by type and
+bits, moved only PER's window, TD's added column and the two refusals' 22 new values. Each
+of PER's 592 moved values and 16 moved returns is exactly 1 % of BASE's transfer claims in
+the newly charged months, and the worked example goes from 4,211.07 to 4,208.48 by hand.
+- Three of its nine defects were checks a later step could pass unseen:
+  - the product specs' rules took no notice of a builtin: a region defining `all()` passed
+    the check and frlib's suite while every check calling `all` changed;
+  - the hook test never made a test skip at setup, the very case the report hook exists
+    for, so a hook cut to the call phase passed it;
+  - the job tests held neither `cython_fr`'s Windows leg nor `FRLIB_SEC_FULL`, nor kept a
+    `-k` out of its pytest, nor read the test job's frlib ignore, which, widened, leaves
+    frlib's whole suite out of that job.
+- Two were majors: the two repository tests of the harness check read uslib's harness,
+  against CLAUDE.md and V3; and the caps guard counted a case that reads nothing.
+- Four were minor: PER's notes on the window's last month and the grids' transfer figure;
+  TD's documents on the PTIA ratio where the new cap binds; `_wrapped`'s docstring; and
+  nothing held TD's `pols_if_init()` to its new column.
+
+Ten commits more, `781e5b6` to `0b5f47f`, fix all nine and a 93-character line. Each fix is
+shown by the fault it now catches.
+
+**What exists now.**
+- *The S-side items* (item 0), seven commits, `b0a2346` to `760ef26`:
+  - The nine product modules' CSV-set tests ask for a subset of the CSVs beside the model,
+    as uslib's and uklib's do, and every test that writes a CSV writes it beside a copy of
+    the model, never into the product folder (`b0a2346`).
+  - TD's count (`2c5d6a8`): `TD_FR_S`'s `model_point_table.csv` gains `pols_if_init`, 1.0
+    on all twelve points, its last column, 19 of 19, as seven of the other eight hold
+    theirs (Euro's is sixth of 20), and `pols_if_init()` reads it as they read theirs. It
+    moves no number, and lets the generator read TD as it ships, which renames the column
+    `policy_count` and refuses a table without (D5). The table holds none of the 44 names
+    TD's `sources.md` cites, searched ignoring case and accents. §9 item 7 did not list it;
+    it was added at the resume, when the harness's tests found the table without it.
+  - The caps (`6c922e3`), §9 item 7. Every cap on a mortality or morbidity rate puts its
+    bound second, `min(q, 1.0)`: TD's `mort_rate`, ADE's `mort_rate_ipt`, and `mort_rate`
+    in Obsèques, Euro, UC, EC and PER's table basis. Newly capped: TD's and ADE's
+    `ptia_rate`, PER's flat basis, and ADE's `itt_inception_rate`,
+    `min(max(r, 0.0) * franchise_factor() * (1.0 + selection_load), 1.0)`, which keeps a
+    blank rate NaN. TD's decrement is capped, `decr_rate = min(q_d + q_p, 1.0)`, and its
+    monthly death and PTIA rates split it by the uncapped `q_d : q_p`, so that the two
+    flows still add up to the total where the cap binds and are the same floats wherever
+    it does not. `ptia_rate_base` stays uncapped, its docstring saying why: it feeds the
+    pricing survivorship alone. Left as S has them: every lapse, surrender, withdrawal and
+    exit bound, Dep's incidence floors, and Rente's rates. No shipped number moves: a sweep
+    of every shipped point of the nine models through every `result_*` and `check_*`
+    found each of the 2,241,330 values the cells cache, and each of the 935 returns, the
+    same in type and bits.
+  - `test_mortality_caps_fr.py` (`8000071`) is uklib's test on frlib's models: 17 cases on
+    seven models, each feeding a NaN and then a value past 1, a test of TD's capped
+    decrement and one of ADE's floor, and uklib's guard, which requires every registered S
+    model to have a case or a reason in `NO_CAP` (Dep, §6.4; Rente, §6.9). 42 tests in
+    about 5 s. Of 67 faults on the caps it fails 65; the two it passes move no value, as
+    uklib's four did. It fails each of 8 faults on the guard and its premises.
+  - The two unwired refusals (`e4ad358`), §9 item 12. EC's `proj_len()` calls
+    `annuity_option_flag()`, which every report and check reads before projecting. Euro has
+    no cell every report reaches first, so `avance_on()` is the first statement of each of
+    its 11 `result_*` and `check_*` cells. Each has a test: a table electing the option, and
+    every report refusing it by name while the other points project.
+  - PER's transfer indemnity (`7061b36`), §9 item 8: 1 % of the acquired rights while
+    `plan_year(t) <= 5`, five years from the first versement, as L. 224-6 gives it, where S
+    charged four. The worked example's transfer claims go from 4,211.07 to 4,208.48; eight
+    points' `claims_transfer` fall by 1.66 to 3.19, and the four plans five years old or
+    more do not move. In the sweep, 592 values move, all in the newly charged months, and
+    16 returns of `result_cf` and `result_cf_annual`; no check moves. The notes' two
+    passages comparing the annual grid with the monthly one keep 4,211.07, both grids
+    having run on four years, and say what the fifth takes off it.
+  - Euro's, UC's and Dep's docstrings cite carriers by their `[S#]` tags (`760ef26`).
+- *`fr_registry.py`* (`d38f039`): uklib's SEC keys' account and its helpers `meta`,
+  `is_sec`, `point_keys` and `projection`. No SEC model is registered.
+- *`fr_sec_support.py`* (`4aaafee`), generated by script from uklib's copy: uslib's harness
+  outside its product specs, uklib's three spellings read as frlib's (`fr_registry`,
+  `FRLIB_`, `_fr_sec`), the opening paragraphs rewritten, and an empty `SEC_SPECS` between
+  the markers. `31fbda5` makes `sweep`'s docstring name frlib's conventions module.
+- *`test_sec_support_fr.py`* (`897ab8f`, `de1bb31`, `7801b1d`, `45313c5`): uklib's harness
+  tests, ported to `TD_FR_S`, 96 tests.
+  - Every expectation of a model was re-derived by running it, such as the 9,997 values T1
+    compares on point 1.
+  - TD's twelve points are new business, so what only an S row in force reaches is read
+    from `EC_FR_S`'s point 7, in force at four years, whose frame opens at month 48.
+    `PER_FR_S`'s points in force would not do: S opens them at `t = 0`.
+  - Dropped, its product spec being uklib's: the test of `_ask_every_life`.
+  - The `require_cython` test asserts the failure, where uklib's let a skip escape
+    `pytest.raises` (`7801b1d`).
+  - The generator's tests read TD as it ships, once the count column was in (`45313c5`).
+  - 96 tests in about 54 s alone, and 272 with uslib's and uklib's in one process, in
+    either order.
+- *The tools* (`babde9c`, `1f32858`, `ad1dec0`, `2ce32aa`):
+  - `tools/sec_libraries.py` maps `_FR_` to frlib; the gen, bench and build tools' text
+    and help name it. An frlib model name is refused today with a message, exit 2, since
+    none is registered; a bare product name stays refused where it is ambiguous.
+  - `tools/check_sec_harness.py` holds both copies (V3). With no argument, CI's form, it
+    checks each copy against uslib's file under a heading of its own. A pair on the
+    command line is uklib's unless `--copy frlib` names it; `--copy <lib>` alone checks
+    that library's copy alone. Divergences are per copy, `DIVERGENCES` uklib's and
+    `FR_DIVERGENCES` frlib's, and neither reaches the other copy. A copy's code holds no
+    spelling of another library's, which now also keeps frlib's out of uklib's copy. On the
+    tree: uklib's copy 149 statements compared, 77 and 76 set aside; frlib's 149, 77 and 1.
+    Its tests, `test_check_sec_harness_fr.py`, 110 of them, fail each of 19 mutants.
+  - `tools/check_build_sec_cy.py` (V4, §9 item 9) holds the three copies of
+    `build_sec_cy.py` to one file, byte for byte, forgiving nothing; it shows a short diff
+    against the version most copies share. Its 20 tests, on synthetic trees, fail each of
+    14 mutants. The three copies' docstrings name frlib's.
+  - `tools/select_libraries.py` gates frlib, and gives the `changes` job an `frlib`
+    output.
+- *`test_model_conventions_fr.py`* (`373b883`): uklib's generalization and its SEC section,
+  inert until M1. The section was exercised on a scratch stand-in, `TD_FR_S` copied as a
+  crude `TD_FR_SEC` at stage E: 263 passed, and each of 25 faults failed the test meant to
+  catch it. `CLOSING_POLS_IF` is `{"Rente_FR_SEC"}`.
+- *frlib's `conftest.py`* (`fccbb0b`): the `cython`, `sec_full` and `docutils` markers, the
+  `sec_build` fixture, and uslib's two hooks, scoped to frlib's directory and reading
+  `FRLIB_*`. `test_conftest_fr.py` runs them on probes, four runs, the fourth under
+  uslib's and uklib's variables; each of 8 faults fails it.
+- *CI* (`5864044`): the `test` job's third ignore, `*test_*_fr_sec.py`, and a step running
+  `tools/check_build_sec_cy.py` beside the harness check's; the `changes` job's `frlib`
+  output; and `cython_fr`, its `toolchain` shard on Ubuntu and Windows, Python 3.13, under
+  `FRLIB_REQUIRE_CYTHON=1`, with `FRLIB_SEC_FULL=1` on Linux, where `changes` selects frlib.
+- *The compiled conventions* (`ea5413b`). `test_compiled_conventions_fr.py` is inert until
+  M2, C3, C4 and the release marked `cython` from the first model at stage EC, and its job
+  tests read the workflow: `cython_fr`'s shards, its command and variables, the two jobs'
+  `changes` gate, the `test` job's two checks, `sec_fr`'s list from M1, and the 3.11 step's
+  frlib node ids. `test_cython_toolchain_fr.py` compiles `TD_FR_S` with frlib's
+  `build_sec_cy.py`, its caches sized from `product-spec.md` and S's frame, `t` 686 and `y`
+  58, and holds `result_cf()` to modelx on all twelve points at `rtol` 1e-12; here the two
+  are equal bit for bit.
+
+- *The review's fixes*, `781e5b6` to `0b5f47f`:
+  - *The product specs' rules* (`23a00b6`). `check_sec_harness.py`'s `PRESET` names what a
+    module holds before its first statement runs, the builtins, `__builtins__`, `__file__`
+    and `__cached__`, and a region may bind none of them nor declare one `global`.
+    `fr_sec_support` finds the build tool by its `__file__`. No region binds one today.
+    Five cases more in each library's tests of the check, each in both files: against the
+    check as it was, all 20 fail.
+  - *The repository tests* (`84d9f1b`). Ruling 6 had narrowed uklib's
+    `test_the_repository_s_two_harnesses_agree_and_keep_to_the_rules` to `--copy uklib`
+    and given frlib's module a mirror, `--copy frlib`; both read uslib's file. Both are
+    removed: the test job's step holds the copies on every pull request, and each
+    library's compiled conventions hold the job to that step. `--copy <lib>` without a
+    file stays, for work on one copy.
+  - *The hook test* (`ff79aba`): two probes that skip at setup, a compile probe
+    parametrized over no model and a docstring probe marked skip, errors under frlib's
+    variables and skips under the other libraries'. The hook cut to the call phase fails
+    it.
+  - *The job tests* (`76f24f0`). The `cython_fr` test holds `os` to Linux and Windows,
+    `FRLIB_SEC_FULL` to `'1'` on Linux alone as the step sees it, pytest to no option
+    beyond `-q`, `-v`, `-r`, `--durations` and `-m`, and no `PYTEST_ADDOPTS` or
+    `PYTEST_PLUGINS`. A new test reads the test job's `--ignore-glob` and `--ignore` as
+    pytest does and holds them to frlib's `test_<product>_fr_sec.py` modules, present or
+    to come, and nothing else of frlib's. Each of ten workflow faults fails the test meant
+    for it, the review's three among them.
+  - *The caps guard* (`12d735f`): a case counts only if it reads a rate, and each case
+    test asserts it read one.
+  - *Prose* (`23d888c`, `7dfb316`, `21be5cb`): PER's indemnity applies while the month of
+    exit opens inside the plan's first five years, and model.md qualifies the grids'
+    0.35 % as the notes do; TD's PTIA ratio is exact wherever `ptia_ratio × q_d ≤ 1`, the
+    notes' `ptia_rate`, gate and step 7 taking the cap; `_wrapped`'s docstring says what
+    `textwrap` breaks on Python 3.13.
+  - *TD's count* (`0b5f47f`): a copy whose point 2 holds 2.0 doubles that point's counts,
+    exactly, and its cash flows. The literal `return 1.0` fails it.
+  - `781e5b6` wraps the one added line over 92 characters.
+
+**Departures and precisions.**
+- Two changes to uklib's `test_check_sec_harness_uk.py`, which §3 did not list: the five
+  builtin cases, and its repository test removed, so that it reads no library's harness, as
+  V3 says it does and CLAUDE.md requires. It holds 98 tests of the check, from 89. Ruling 6
+  of the resume, the session's own, is withdrawn with it (above).
+- uklib's copy of the harness may no longer hold frlib's spellings, as frlib's may not hold
+  uslib's or uklib's.
+- `select_libraries.py`'s outputs moved into a function, so that a doctest shows the
+  `frlib` output; the build tool's first docstring line names no library.
+- The CI commit came before the compiled conventions, as in uklib's M0, so that each
+  commit's suite passes.
+- `test_conftest_fr.py`'s fourth run sets uslib's and uklib's variables, shards among them:
+  with three libraries there are two neighbours to read wrongly. The compiled conventions
+  add a job test uklib's lacks, the `changes` gate of `cython_fr` and `sec_fr`.
+- The 3.11 step's job test holds frlib's node ids alone and skips, saying so, while the step
+  names none; uklib's still holds the step whole (ruling 10).
+- `EXTRA_POINT_ASSERTIONS` keeps frlib's two S entries (ruling 9).
+- ADE's inception floors and then caps, both bounds second (ruling 1), where IP's floors
+  with `max(0.0, r)`.
+
+**Measured for K6.**
+- frlib's suite went from 812 passed and 5 skipped in 106 s at BASE to 1,094 passed, 27
+  skipped and 1 deselected in 196 s, `-m "not cython"`, on this machine with other runs
+  beside it.
+  - The 282 new passes: the caps' 42 and the refusals' 2; the harness check's 110 and the
+    build check's 20; the harness tests' 96; the conftest's 4 and the compiled conventions'
+    8.
+  - The 22 new skips are on empty parameter sets: 8 SEC conventions and 14 compiled
+    conventions.
+  - The deselected test is the toolchain compile: 1 passed, 1,121 deselected, in 23 s,
+    as the `cython_fr` `toolchain` leg runs it (`FRLIB_REQUIRE_CYTHON=1`).
+- At `0b5f47f`, after the review's fixes: 1,105 passed, 27 skipped and 1 deselected in
+  190 s, `-m "not cython"` under `FRLIB_REQUIRE_DOCUTILS=1`; the compile leg 1 passed,
+  1,132 deselected, in 21 s; doccheck 549 pages, no warning. The 11 new passes are the
+  check's 10 builtin cases, the test job's ignores and TD's count, less the repository
+  test.
+- uslib and uklib: their 38 `--check` runs give BASE's output, byte for byte, in b's run
+  and the review's; their tests that read a changed shared file pass, 441 in the review's
+  run; their `toolchain` legs pass here, in 20 s and 21 s; and uklib's tests of the check
+  pass, 98 after the fixes.
+- In CI: the dispatched run of the Tests workflow, which M0's exit requires, waits on the
+  owner's go-ahead to push the branch and dispatch it (K19).
+
+**Carried into M1 and after.**
+- `sec_fr` comes with M1's first module, `TD_FR_SEC`'s.
+- `TD_FR_SEC` refuses `q_d + q_p > 1` (§6.1); S's split of the monthly rates uses the
+  uncapped sum.
+- `TD_FR_SEC` keeps months before issue off its tables: on the stand-in they reached
+  policy year 0 in `lapse_table` and `benefit_schedule`, and S's acquisition and count
+  checks need D5's forms.
+- PER's goldens moved at `7061b36`; `PER_FR_SEC`'s twins and fingerprint come after it.
+- Euro's refusal: `Euro_FR_SEC` may refuse an advance in `Data` or `proj_len()`, one place,
+  compile-neutral, leaving S its per-report calls.
+- At M2, `_compile_test` goes, and the conftest's parenthetical with it, as uklib's did at
+  its M2.
+- uklib's job test of the 3.11 step narrows to uklib's node ids when the first frlib
+  module joins the step (ruling 10).
+- The review's blind spots in uslib's and uklib's own tests, left as uklib's M0 left
+  uslib's (U7): uklib's hook test makes no test skip at setup, and uslib's hooks have
+  none; their job tests hold neither the compile job's Windows leg, nor its `SEC_FULL`
+  variable, nor keep a `-k` out of it, nor read the test job's ignores; their
+  `test_require_cython_skips_and_the_cython_job_fails_instead` lets a skip pass, which
+  frlib's catches; their harnesses' `_wrapped` docstring says `textwrap` would break
+  `1.99e-05`; and neither has a job test of its compile job's `changes` gate.
+- pandas 3.1.1 reads `HARD_FLOATS` exactly, so the floats test's control half is inert on
+  this machine.
 
 ---
 
