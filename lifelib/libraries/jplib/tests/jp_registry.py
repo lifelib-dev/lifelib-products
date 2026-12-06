@@ -155,6 +155,8 @@ MODELS = {
                                         "reporting_columns": {
                                             "prem_period_type": "prem_period"}}),
     "Cancer_JP_S": ("products/cancer/Cancer_JP_S", MONTHLY | MAN),
+    "Cancer_JP_SEC": ("products/cancer/Cancer_JP_SEC",
+                      MONTHLY | MAN | {"twin": "Cancer_JP_S", "stage": "E"}),
     "LTC_JP_S": ("products/nursing_care/LTC_JP_S", MONTHLY | MAN),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
     "Annuity_JP_S": ("products/individual_annuity/Annuity_JP_S", MONTHLY | HOKEN),
@@ -182,6 +184,10 @@ INPUT_FILES = {
         "hosp_stay_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "sex_factor_table.csv",
         "survival_table.csv"},
+    "Cancer_JP_SEC": {
+        "hosp_stay_table.csv", "incidence_table.csv", "lapse_table.csv",
+        "locked_pipeline_sec.csv", "model_point_table_sec.csv", "mort_table.csv",
+        "sex_factor_table.csv", "survival_table.csv"},
     "Endowment_JP_S": {
         "benefit_schedule_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv"},

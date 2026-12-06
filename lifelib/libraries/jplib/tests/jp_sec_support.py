@@ -1749,6 +1749,133 @@ def _medical_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _cancer_healthy_share(s, d):
+    """The share of ``Cancer_JP_S``'s policies in force entering month ``d`` never
+    diagnosed, ``pols_healthy(d) / pols_if(d)``, 1 at issue.  Where no policy is in force,
+    every life having died or lapsed, a count of 0 is split as at issue, 1."""
+    n = s.pols_if(d)
+    return s.pols_healthy(d) / n if n > 0.0 else 1.0
+
+
+def _cancer_open_share(s, d):
+    """The share of ``Cancer_JP_S``'s policies in force entering month ``d`` diagnosed and
+    out of their cycle, ``pols_open(d) / pols_if(d)``, which holds ``unlock(d)``: a cycle
+    ending at the valuation instant is open.  0 at issue, and 0 where no policy is in
+    force (:func:`_cancer_healthy_share`)."""
+    n = s.pols_if(d)
+    return s.pols_open(d) / n if n > 0.0 else 0.0
+
+
+def _cancer_adv_capped(s, d):
+    """Whether ``Cancer_JP_S``'s 先進医療 rider is exhausted entering month ``d``, 1 or 0:
+    its ledger at or past ``adv_cap``, on a point with the rider.  S's expected-value
+    ledger is diluted by each month's first diagnoses, so it reaches the cap only where a
+    month's frequency is 1, ``adv_freq`` 12, and no life is newly diagnosed, as at the
+    female points' 100+ band, where the sex limb is 0; an extract may set it."""
+    return 1 if s.adv_rider() and s.adv_paid(d) >= s.adv_cap else 0
+
+
+def _cancer_cohort_share(s, d):
+    """The never-diagnosed share of ``Cancer_JP_S``'s issued cohort in force entering
+    month ``d``: its healthy count then over its count at issue, ``pols_healthy(d) /
+    pols_if_init()``, 1 at issue, which the selective-lapse ratio accumulates."""
+    return s.pols_healthy(d) / s.pols_if_init()
+
+
+def _cancer_premium_held(s, d):
+    """The repricing ``Cancer_JP_S``'s 定期 renewals before month ``d`` have given, its
+    ``premium_factor(d - 1)``, 1 at issue: history, which a renewal at the valuation
+    instant, month ``d`` itself, multiplies on the restated row's month 0."""
+    return s.premium_factor(d - 1) if d >= 1 else 1.0
+
+
+# Cancer_JP_SEC's opening state (D6; JPLIB-SEC-PLAN.md §6.7): what Cancer_JP_S carries
+# into month d, before any month-d event, each read as S's own formulas read it.  The two
+# shares of the count in force S's states give whole, the never-diagnosed share and the
+# diagnosed share whose cycle has run out (_cancer_healthy_share, _cancer_open_share); the
+# 上皮内 allowance still available per never-diagnosed policy, Z; the treatment months and
+# the 先進医療 ledger per diagnosed policy, M and V, and the flag beside V, whether the
+# rider is exhausted (_cancer_adv_capped); the issued cohort's lapsed share, S's
+# lapse_cum(d), already a share of its count at issue, and the never-diagnosed share of
+# that cohort in force (_cancer_cohort_share), which the selective-lapse ratio adds up; and
+# the 定期 repricing so far (_cancer_premium_held).  At a twin's source_mth, 0, these are
+# what S assumes at issue: every policy never diagnosed, the allowance whole, every ledger
+# and the flag 0, nothing lapsed, the whole cohort in force, no repricing.  The locked
+# cohorts go in a companion, built by _cancer_pipeline.
+_CANCER_STATE = {
+    "pols_healthy_init": _cancer_healthy_share,
+    "pols_open_init": _cancer_open_share,
+    "insitu_avail_init": lambda s, d: s.insitu_avail(d),
+    "treat_months_init": lambda s, d: s.treat_months(d),
+    "adv_paid_init": lambda s, d: s.adv_paid(d),
+    "adv_capped_init": _cancer_adv_capped,
+    "lapse_cum_init": lambda s, d: s.lapse_cum(d),
+    "cohort_frac_init": _cancer_cohort_share,
+    "premium_factor_init": _cancer_premium_held,
+}
+
+_CANCER_PIPELINE = ("point_id", "lag", "pols_locked_init")
+
+
+def _cancer_pipeline(s_model, table):
+    """``locked_pipeline_sec.csv``: each in-force row's locked cohorts, lag by lag.
+
+    For each row of the table in force, in the table's order: one row for each lag ``1 ..
+    min(C - 1, d - W)``, ``C`` S's ``cycle_months()``, ``W`` its ``wait_months()`` and ``d``
+    the row's ``source_mth``, the months since a trigger of a cohort still locked at the
+    start of month ``d``, the valuation instant: S's ``trig(d - lag)``, the lives
+    diagnosed or re-diagnosed then, carried to ``d`` by S's own ``surv_canc`` over the
+    ``lag`` months since, the product taken as S's ``unlock`` takes it, over S's
+    ``pols_if(d)``, the share of the count in force, ``pols_locked_init``.  A trigger before
+    cover attaches is none, so a row ``d - W`` months into cover holds that many lags; at
+    ``d >= C + W - 1`` the pipeline is full, ``C - 1`` lags, the cohort ``C`` months back
+    having unlocked into ``pols_open_init`` at the instant.  Where no policy is in force
+    every lag holds 0, the count's split being the issue's (:func:`_cancer_healthy_share`).
+    The future rows hold none, nor do the new-business twins.  ``point_id`` is the only key
+    to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        n = s.pols_if(d)
+        for lag in range(1, min(s.cycle_months() - 1, d - s.wait_months()) + 1):
+            share = 0.0
+            if n > 0.0:
+                factor = 1.0
+                for v in range(d - lag, d):
+                    factor = factor * s.surv_canc(v)
+                share = s.trig(d - lag) * factor / n
+            rows.append({"point_id": row["point_id"], "lag": lag, "pols_locked_init": share})
+    return pd.DataFrame(rows, columns=list(_CANCER_PIPELINE))
+
+
+# Cancer_JP_SEC's cells of a code: the count's four timings and the claims' nine kinds.
+# No formula reads the count at AFT_DECR in the frame's last month, nor at BEF_LAPSE or
+# AFT_DECR outside cover; the reports reach every kind, and net_cf the total, claims(t)
+# at stage E, which the C step turns into a code of its own.
+_CANCER_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                 "claims": ("DIAG", "INSITU", "HOSP", "SURGERY", "TREAT", "OUTPATIENT",
+                            "ADVANCED", "DISCHARGE", "LAPSE")}
+
+
+def _cancer_c4_also(proj):
+    """What C4 compares of a ``Cancer_JP_SEC`` point beyond its full sweep: every cell of
+    :data:`_CANCER_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _CANCER_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
     # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
@@ -2069,6 +2196,66 @@ SEC_SPECS: dict[str, SecSpec] = {
                       (3, 450): {"s_dis": 0.5, "s_acc": 0.5, "sel_lapse_lambda": 20.0}},
         twin_arg_map=_medical_claims_total,
         c4_also=_medical_c4_also,
+    ),
+    # Cancer's state is nine columns (_CANCER_STATE above) and the locked cohorts, a long
+    # companion, locked_pipeline_sec.csv, keyed (point_id, lag), lag the months since a
+    # cohort's trigger, measured at the valuation instant as a share of the count in force,
+    # built by _cancer_pipeline (JPLIB-SEC-PLAN.md §6.7).  pols_if_init becomes
+    # policy_count (the default), and every S point is new business, so duration_of is the
+    # default too.  The derived rows are the anchor cell at its first anniversary, 12, its
+    # pipeline nine lags deep and nothing yet unlocked; at C + W, 27, the pipeline full and
+    # its first cohort unlocked at the valuation instant; and at W + 2C, 51, the first
+    # repeat's cohort unlocking; the oldest point, issued at 75, at 2, inside the waiting
+    # period, cover attaching at t = 1; the 定期 point at 120, its first renewal at t = 0,
+    # its repeats conditioned on treatment; point 4, its 12-month treatment cap, at 276,
+    # where the cap binds, and at 481, past 100, where the female limb is 0 and nobody is
+    # newly diagnosed; the 65歳払済 points at their premium end, the one issued at 20 at
+    # 540 and the 退院 rider's at 120; the no-waiver point at 60, its diagnosed lives
+    # lapsing and paying; the anchor cell at 720, the 100+ band, where the sex clamp binds;
+    # and at 912, the first month of its terminal age, the last with lives, where the
+    # mortality cap binds and every policy dies.  The future row is the no-waiver point
+    # issued 13 months after the valuation date, more than a year on and off a valuation
+    # anniversary.
+    #
+    # At the shipped References the 先進医療 ledger peaks at ¥299,764 of its ¥20,000,000
+    # cap and the 定期 repricing is 0, so four more rows are read from S under References
+    # of their own (derived_refs), each holding at the shipped References a state S
+    # reaches only under its own, so that C2, which projects the committed rows at the
+    # shipped References, freezes it (UKLIB-SEC-PLAN.md §6.2, *Record — M3*): the anchor
+    # cell at 240 under adv_freq = 12, its ledger within a draw of the cap, its room
+    # binding at t = 0 and reopening as the month's first diagnoses dilute it; the
+    # no-waiver point at 660 under adv_freq = 12, its ledger within a draw of the cap and
+    # nobody newly diagnosed past 100, its room binding in every month in force; the same
+    # point at 700, its ledger at the cap since 661 and flagged, the rider exhausted; and
+    # the 定期 point at 245 under renew_reprice_rate = 0.05, its two renewals' factor,
+    # 1.1025, carried.  T2's splice grid is built from this spec in a temporary table, not
+    # committed.
+    #
+    # T1 holds on Cancer at the count every S point carries, one policy: S charges
+    # acquisition and the initial commission once a point at t = 0, whatever its count,
+    # where SEC charges them per policy issued, on pols_new_biz, and at one policy the two
+    # are the same.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_cancer_jp_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
+    # _cancer_c4_also, asks the count at every timing and the claims at every kind.
+    "Cancer_JP_SEC": SecSpec(
+        twin="Cancer_JP_S",
+        derived=((1, 12), (1, 27), (1, 51), (6, 2), (3, 120), (4, 276), (4, 481), (5, 540),
+                 (8, 120), (7, 60), (1, 720), (1, 912)),
+        future=((7, 13),),
+        state=_CANCER_STATE,
+        twin_state=_CANCER_STATE,
+        exempt=frozenset({"result_pols"}),
+        companions={"locked_pipeline_sec.csv": _cancer_pipeline},
+        derived_refs={(1, 240): {"adv_freq": 12.0},
+                      (7, 660): {"adv_freq": 12.0},
+                      (7, 700): {"adv_freq": 12.0},
+                      (3, 245): {"renew_reprice_rate": 0.05}},
+        c4_also=_cancer_c4_also,
     ),
 }
 

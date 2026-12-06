@@ -651,6 +651,8 @@ def _whole_life_sec_opens_on_its_count(proj, df):
 # holds its two strands against the roll-forward on every point.
 # Medical_JP_SEC has none: Medical_JP_S has no entry, and test_medical_jp_sec.py
 # holds its counts and ledgers against the roll-forwards on every point.
+# Cancer_JP_SEC has none: Cancer_JP_S has no entry, and test_cancer_jp_sec.py holds its
+# three states, its pipeline and its ledgers against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {
     "IncomeTerm_JP_S": _income_term_ledgers_stay_non_negative,
     "IncomeTerm_JP_SEC": _income_term_sec_ledgers_stay_non_negative,
@@ -899,6 +901,8 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is Endowment_JP_SEC: its ``pols_if`` is BEF_DECR too, the paying strand with the
 # month's new business and the waived strand, as Endowment_JP_S's is.
 # Nor is Medical_JP_SEC: its ``pols_if`` is BEF_DECR, as Medical_JP_S's is.
+# Nor is Cancer_JP_SEC: its ``pols_if`` is BEF_DECR, the never-diagnosed, locked and open
+# lives together, as Cancer_JP_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no jplib model's is, so jp_registry has no such key and nothing
@@ -1155,6 +1159,10 @@ def twin_model(name, tmp_path_factory):
 # claims' total, are S's sum() written out as it adds floats from Python 3.12, Neumaier's
 # compensation, over the same terms in the same order (the C step, M10; at stage "E" they
 # were S's own sum()).
+# Cancer_JP_SEC's twins are Cancer_JP_S's floats in every cell under either sum(), each to
+# the bit, its seven residuals among them: its two sums, the claims' total and the cash
+# flow residual's claims, are Cancer_JP_S's own sum() over the same terms in the same order
+# (stage "E").
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
@@ -1228,6 +1236,8 @@ if not SUM_COMPENSATES:
 # the maturity month, on every twin.
 # Medical_JP_SEC's ends at end_mth() too, Medical_JP_S's frame from issue, on every
 # twin.
+# Cancer_JP_SEC's ends at end_mth() too, Cancer_JP_S's frame from issue, the end of the
+# terminal age, on every twin.
 TWIN_FRAME_ENDS = {}
 
 
