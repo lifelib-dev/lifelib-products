@@ -3,120 +3,98 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for Japanese endowment and education assurance.
+"""In-force reference liability cash flow model for Japanese endowment and education assurance.
 
-:mod:`~.Endowment_JP_S` is the executable counterpart of
-``products/endowment/technical-notes.md`` in the lifelib-products library. It projects
-gross best-estimate liability cash flows for a single-policy model point of the
-standardized composite in its two cells:
-
-**endowment** (養老保険, *yōrō hoken*)
-    a finite term with a maturity benefit 満期保険金 (*manki hokenkin*) equal to the death
-    benefit, so the policy value converges on the sum assured by construction.
-
-**education** (学資保険, *gakushi hoken*)
-    a staged 学資金 (*gakushikin*, education money) schedule read from a table, a death
-    payment that is a return of premiums rather than a sum assured, and 保険料払込免除
-    (*hokenryō haraikomi menjo*, waiver of premium) on the 契約者 (*keiyakusha*,
-    policyholder) — **a second decrement on a second life who is not the insured**. That
-    last has no analogue in the U.S. or UK reference models.
-
-The structural difference from a whole life chassis is that there is **no tail and no
-terminal age**: the projection length is exactly the term, every state closes at the end
-of the last month, and the closing cash flow is a certain payment of the sum assured to
-the survivors rather than a decrement. Importing a terminal age here would project a
-contract that has already matured.
+:mod:`~.Endowment_JP_SEC` projects the policy :mod:`~.Endowment_JP_S` projects — the
+standardized composite in its two cells, the **endowment** cell, 養老保険 (*yōrō hoken*), a
+finite term whose 満期保険金 equals the death benefit, and the **education** cell, 学資保険
+(*gakushi hoken*), a staged 学資金 schedule, a return-of-premiums death payment and the
+保険料払込免除 on the 契約者, a second life who is not the insured, with the 自動振替貸付 (APL)
+and the 契約者貸付 on both — from a **valuation date** rather than from issue.  A model point
+may be a policy already in force at that date, in any month of any policy year, one issued
+at it, or one to be issued in the ten years after it, as in lifelib's
+``basiclife/BasicTerm_SE``, which extends ``basiclife/BasicTerm_S`` the same way.  Its
+formulas are the executable counterpart of ``products/endowment/technical-notes.md``, and
+``products/endowment/model-sec.md`` explains what running in force changes.
 
 **Spaces.** The model contains two:
 
-:mod:`~.Endowment_JP_S.Data`
-    Reads the four input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+:mod:`~.Endowment_JP_SEC.Data`
+    Reads the three assumption CSVs it shares with :mod:`~.Endowment_JP_S` and its own
+    model point table, and holds their filename References.  It takes no parameters, so
+    each file is read **once per model**.  It checks each table before a value of it is
+    read.
 
-:mod:`~.Endowment_JP_S.Projection`
+:mod:`~.Endowment_JP_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.Endowment_JP_S.Data` Space.
+    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
+    Reference, which resolves to the single :mod:`~.Endowment_JP_SEC.Data` Space.
 
-The split matters for more than tidiness. Because ``Projection`` is parameterized, every
+The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
 ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
-would re-read every file for every policy. In ``Data`` they are evaluated once, however
+would re-read every file for every policy.  In ``Data`` they are evaluated once, however
 many policies are projected.
 
-Input data is **external**: CSVs in the model folder's parent directory, read at run
-time rather than stored inside the model. The model folder itself holds no data, so the
-model and its inputs must travel together.
+Input data is **external**: CSVs in the model folder's parent directory, read at run time
+rather than stored inside the model.  The model folder itself holds no data, so the model
+and its inputs must travel together.
 
-**Projection basis.** **Monthly steps.** The index ``t`` is **0-based** and counts policy
-months: ``t = 0`` is the first policy month and ``t = proj_len() - 1`` the last, where
-``proj_len() = 12 policy_term()``, so the frame is ``range(proj_len())`` and the
-contractual policy year is the 1-based label ``policy_year(t) = 1 + t // 12``. Premium,
-maintenance expense and renewal commission fall at the start of the month; acquisition
-expense and initial commission at issue; death claims and claim expense at the end of the
-month of death; the staged benefit and the maturity benefit at the end of the single month
-whose closing instant is the anniversary they fall on, to policies surviving that month's
-mortality; surrenders at the end of the month, after deaths and after any staged benefit
-just paid, valued on the surrender value net of that benefit.
+**Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
+date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
+for every model point, however old the policy, and the frame runs ``t = 0, 1, ...,
+proj_len() - 1``, where ``proj_len()`` counts the months from the valuation date to the
+maturity date.  ``duration_mth(t)`` counts the months the policy has been in force,
+``duration_mth_init() + t`` from the model point's ``duration_mth`` at ``t = 0``, and the
+contract runs on it: the completed policy years ``duration(t) = duration_mth(t) // 12``,
+the anniversary that keys every contractual value, the 1-based ``policy_year(t)``, the
+lapse table's key, both lives' attained ages, the month each annual premium, each default
+and each staged 学資金 falls in, the end of the premium term and the maturity month.  Expense
+inflation alone runs on ``t``, stepping on each anniversary of the valuation date, so the
+maintenance charge is in valuation-date yen; acquisition and the initial commission are
+charged per policy issued, in the issue month, uninflated, as in
+``basiclife/BasicTerm_SE``.  On a point issued at ``t = 0`` the two clocks coincide, and
+the model computes what :mod:`~.Endowment_JP_S` computes, except that ``pols_if_init()`` is
+the paying count already in force at the valuation date, 0 for such a point, whose
+policies enter as new business at ``t = 0``.
 
-**The contractual values stayed annual, and that is the point of the split.** Everything
-this product guarantees is defined at a 年単位の契約応当日 — the 保険料積立金, the 解約返戻金,
-the 解約控除, the 責任準備金, the staged 学資金 grid and the 満期保険金 — so a second index
-``k`` counts anniversaries with ``k = 0`` at issue, the value construction
-(``pol_val_pp``, ``cv_pp``, ``surr_charge_pp``, ``benefit_pct``, ``prem_cum_pp``,
-``reserve_pp``, ``loan_pp``) is indexed by it, and **none of its numbers moved**. What
-the monthly grid adds is the interpolating companions — ``pol_val_at_m``, ``cv_at_m`` and
-their family — which a death or a surrender between two anniversaries is settled on
-**[std]**, and which reproduce the annual cells at every anniversary.
+**The opening state.**  A point in force carries, beside its paying count and its months
+in force, the waived count, the policies whose premiums the 契約者's death has waived, a
+second strand beside the paying one; the cash-value basis fixed at its issue, ``i_cv``,
+``alpha`` and ``i_std``, its own; and the 契約者貸付 and APL balance at two instants, the
+anniversary on or before the valuation date and the start of month 0.  Each is history,
+read and never recompounded at today's loan rate.  An anniversary at the valuation date is
+the projection's first event, made at today's References.
 
-Three things the finer grid buys here. The premium is 年払, so it falls in **one month out
-of twelve** instead of being smeared across a year. Every payment that is a payment **on a
-date** — each staged 学資金, and the 満期保険金 that is the largest single item in the whole
-stream — now falls in the single month whose end is that date, so the maturity payment is
-one month wide rather than one year. And ``lapse_rate``'s suppression of surrender in the
-final period, which exists so that the maturity payment is not double-counted, shrinks
-from a whole policy year to the one month whose end **is** the maturity date — which
-returns eleven months of genuine surrender to the projection and moves the anchor cell's
-maturing fraction from 0.5042 to 0.4949.
+**What is sourced and what is not.**  As in :mod:`~.Endowment_JP_S`: the two anchor cells'
+premiums and the 予定利率 are sourced, and every other quantitative input is a
+standardization.  **This model is a mechanics demonstration, not a pricing or reserving
+result.**  Replace the assumption tables and the cash-value basis with a company
+算出方法書 before drawing any conclusion from the output.
 
-A fourth falls out of the same change and was invisible before: the education cell's
-death benefit is the greater of deemed-paid premiums and the policy value, and read month
-by month that ``max`` switches 85 times in 264 where at the anniversaries it never
-switched at all.
+**Model points.**  ``model_point_table_sec.csv`` is generated from :mod:`~.Endowment_JP_S`
+and its table by ``tools/gen_sec_points.py``, no row typed by hand: the twin of each of
+:mod:`~.Endowment_JP_S`'s nine points, issued at the valuation date; fourteen of them
+restated in force at months that show the opening state, among them the anchor cell
+mid-year, on an anniversary and in its maturity month, the education anchor mid-year with
+its waived strand and on its 払込満了 anniversary, the one-payment schedule in the month its
+payment falls, the refused-waiver point, the halved waived surrender point, the dynamic
+point, the shortened premium term on its 払込満了 anniversary, the APL point mid-year with
+the year's advance carried and on its last premium anniversary, and the loan point in its
+first policy year and in its eleventh; and the education anchor issued 13 months after the
+valuation date.
 
-What did **not** change is survivorship at the anniversaries: both mortality decrements and
-voluntary surrender convert to the month on the effective convention
-``r_m = 1 - (1 - r)^(1/12)``, so twelve months compound back to the annual rate exactly.
-
-**What is sourced and what is not.** Both annual premiums on the two anchor cells are
-12 times a published monthly premium for exactly those cells [S9][S11], and the 予定利率
-(assumed interest rate) of 1.00% that the cash-value construction runs on is published
-by product group before and after a dated revision [S9]. Everything else quantitative is
-a standardization introduced for the reference implementation: no carrier publishes a
-surrender-value formula or a numeric surrender-value table for either cell, no carrier
-publishes an expense basis, and no carrier publishes a lapse curve by duration. The
-mortality tables shipped in ``mort_table.csv`` are a **[std] construction** anchored so
-that the model reproduces the rates the technical notes quote; the 日本アクチュアリー会
-(Institute of Actuaries of Japan) tables they point at are cited by URL and never
-reproduced, because the publisher's site terms prohibit it. **This model is a mechanics
-demonstration, not a pricing or reserving result.** Replace the assumption tables and
-the cash-value basis with a company 算出方法書 before drawing any conclusion from the
-output.
-
-**Model points.** Nine, covering both cells, both staged-schedule shapes, the waiver in
-both positions of its carve-out switch, a suppressed lapse rate on the waived state, a
-loaded mortality basis, a shortened premium term, the automatic premium loan module and
-a drawn policy loan. Model point 1 is the anchor cell of the worked example in the
-technical notes; model point 2 is the education cell of the same worked example.
-
-**Verification.** ``tests/test_endowment_jp.py`` asserts the notes' worked example to
-the yen and the in-force columns to six decimals on both anchor cells, together with the
-roll-forward identities exposed as ``check_*()`` cells.
+**Verification.**  ``tests/test_model_conventions_jp.py`` holds every twin to
+:mod:`~.Endowment_JP_S` cell by cell, so the worked example of
+``tests/test_endowment_jp.py`` holds on this model with no number copied;
+``tests/test_endowment_jp_sec.py`` holds the rest: each S point restated in force at
+months that straddle the product's events continues its S projection from there, in every
+cell, and future new business is S's projection moved on.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/endowment/Endowment_JP_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/endowment/Endowment_JP_SEC")
+    >>> model.Projection[10].result_cf()     # the anchor cell in force 125 months
 """
 
 from modelx.serialize.jsonvalues import *

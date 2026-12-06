@@ -1603,6 +1603,74 @@ def _whole_life_c4_also(proj):
         proj.apl_advances(s)
 
 
+def _endowment_loan_prev(s, d):
+    """``Endowment_JP_S``'s 契約者貸付 and APL balance at the anniversary on or before month
+    ``d``, ``loan_pp(d // 12)``: the balance S nets the year's benefits off, before that
+    anniversary's APL advance.  0 at issue, ``d`` 0, whose draw is the issue month's
+    event."""
+    if d <= 0:
+        return 0.0
+    return s.loan_pp(d // 12)
+
+
+def _endowment_loan_init(s, d):
+    """``Endowment_JP_S``'s 契約者貸付 and APL balance entering month ``d``: the year-opening
+    balance plus the APL advance made at that anniversary, ``loan_pp(d0) +
+    apl_advance_pp(12 d0)``, S's own sum, where month ``d`` is after it; the balance itself
+    on an anniversary, whose advance is the restated row's month 0's event; and 0 at issue,
+    ``d`` 0, whose draw is the issue month's event."""
+    if d <= 0:
+        return 0.0
+    d0 = d // 12
+    if d % 12 == 0:
+        return s.loan_pp(d0)
+    return s.loan_pp(d0) + s.apl_advance_pp(12 * d0)
+
+
+# Endowment_JP_SEC's columns (D6; JPLIB-SEC-PLAN.md §6.4, §9 item 11): first the basis
+# fixed at issue, S's References i_cv, alpha and i_std, which every generated row carries
+# at S's values, set on the twins and copied to the rows derived from them, as a quantity
+# fixed at issue is; then the opening state, what Endowment_JP_S carries into month d
+# before any month-d event, each read as S's own formulas read it: the waived strand,
+# pols_wv(d), and the 契約者貸付 and APL balance at the anniversary on or before d and
+# entering d.  At a twin's source_mth, 0, these are what S assumes at issue: no policy
+# waived and no balance, the issue draw being month 0's event.  The paying count,
+# policy_count, is S's pols_if_pay(d), the waived strand counted beside it.
+_ENDOWMENT_STATE = {
+    "pols_wv_init": lambda s, d: s.pols_wv(d),
+    "loan_pp_prev_anniv_init": _endowment_loan_prev,
+    "loan_pp_init": _endowment_loan_init,
+}
+
+_ENDOWMENT_TWIN = {
+    "i_cv": lambda s, d: float(s.i_cv),
+    "alpha": lambda s, d: float(s.alpha),
+    "i_std": lambda s, d: float(s.i_std),
+    **_ENDOWMENT_STATE,
+}
+
+
+# Endowment_JP_SEC's cells of a code: the counts' four timings, on each strand and their
+# total, and the claims' five kinds.  No formula reads a count at BEF_DECR or AFT_DECR,
+# nor the total at BEF_LAPSE; the reports reach every kind, and net_cf the total,
+# claims(t) at stage E.
+_ENDOWMENT_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                    "pols_if_pay_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                    "pols_wv_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                    "claims": ("DEATH", "STAGED", "MATURITY", "LAPSE", "PH_DEATH")}
+
+
+def _endowment_c4_also(proj):
+    """What C4 compares of an ``Endowment_JP_SEC`` point beyond its full sweep: every cell
+    of :data:`_ENDOWMENT_CODED` at every code it takes, and the claims' total, in every
+    month ``t = 0 .. proj_len()``, each count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _ENDOWMENT_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+        proj.cells["claims"](t)
+
+
 def _medical_cohort_share(s, d):
     """The share of ``Medical_JP_S``'s issued cohort in force entering month ``d``: its
     count then over its count at issue, ``pols_if(d) / pols_if_init()``, 1 at issue."""
@@ -1881,6 +1949,49 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"apl_cohort_sec.csv": _whole_life_cohorts},
         twin_arg_map=_whole_life_twin_args,
         c4_also=_whole_life_c4_also,
+    ),
+    # Endowment's columns are the basis fixed at issue and three of opening state
+    # (_ENDOWMENT_TWIN and _ENDOWMENT_STATE above), the waived strand and the balance at
+    # two instants, and no companion: S's balance is one a policy, with no cohort
+    # (JPLIB-SEC-PLAN.md §6.4).  pols_if_init becomes policy_count (the default), the
+    # paying strand, S's pols_if_pay(d) on a derived row, the waived strand counted beside
+    # it; and every S point is new business, so duration_of is the default too.  The
+    # derived rows are the anchor cell mid-year in its eleventh policy year, 125, on the
+    # anniversary that opens it, 120, and in its maturity month, 359, a one-row frame
+    # paying maturity at t = 0; the education anchor after the refund limb's last month,
+    # 133, and at 払込満了, 204, its waived strand carried, its premium and the 契約者's
+    # decrement ending at t = 0; the single-payment point in the month its 学資金 falls,
+    # 215; the refused-waiver point mid-year, 100, a share waived and a share terminated;
+    # the halved waived-surrender point at 250, past 払込満了; the dynamic-surrender point
+    # at 228; the short-pay point on its 払込満了 anniversary, 180; the APL point mid-year,
+    # 186, the year's advance carried, and on an anniversary, 348, the last premium's
+    # default at t = 0; and the loan point in its first policy year, 6, its issue draw
+    # carried, and mid-year in its eleventh, 126.  The future row is the education anchor
+    # issued 13 months after the valuation date: more than a year on and off a valuation
+    # anniversary, so that the months before issue read policy years -1 and 0, where a
+    # missing guard would show.  T2's splice grid is built from this spec in a temporary
+    # table, not committed.
+    #
+    # T1 holds on Endowment at any count: S charges acquisition and the initial commission
+    # on the count at t = 0, which on a point issued then is the count issued, as SEC
+    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_endowment_jp_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
+    # _endowment_c4_also, asks each count at every timing and the claims at every kind and
+    # their total.
+    "Endowment_JP_SEC": SecSpec(
+        twin="Endowment_JP_S",
+        derived=((1, 125), (1, 120), (1, 359), (2, 133), (2, 204), (3, 215), (4, 100),
+                 (5, 250), (6, 228), (7, 180), (8, 186), (8, 348), (9, 6), (9, 126)),
+        future=((2, 13),),
+        state={"policy_count": lambda s, d: s.pols_if_pay(d), **_ENDOWMENT_STATE},
+        twin_state=_ENDOWMENT_TWIN,
+        exempt=frozenset({"result_pols"}),
+        c4_also=_endowment_c4_also,
     ),
     # Medical's state is nine columns (_MEDICAL_STATE above) and no companion
     # (JPLIB-SEC-PLAN.md §6.6).  pols_if_init becomes policy_count (the default), and every

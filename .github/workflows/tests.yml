@@ -534,7 +534,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [term_life, income_guarantee, whole_life, medical]
+        module: [term_life, income_guarantee, whole_life, endowment, medical]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

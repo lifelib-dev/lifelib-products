@@ -105,7 +105,9 @@ the state the `_S` model carries into it, its expenses apart, which inflate from
 date. Each `model-sec.md` says what running in force changes. `Term_JP_SEC` is the first: it
 runs in force, and compiles, as `IncomeTerm_JP_SEC`, `Medical_JP_SEC` and `WholeLife_JP_SEC`
 do after it, `WholeLife_JP_SEC` carrying each 自動振替貸付 cohort and every loan balance as
-history.
+history. `Endowment_JP_SEC` runs in force, carrying the policies whose premiums the 契約者's
+death waived as a count strand of their own and its loan balance as history, and compiles from
+its next step.
 
 **Protection**
 
@@ -119,7 +121,7 @@ history.
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
 | [whole life (終身保険)](products/whole_life/index.md) | `WholeLife_JP_S`, `WholeLife_JP_SEC` | monthly | Level-premium 終身保険, 無配当, carrying the policy reserve (*hokenryō tsumitatekin*, 保険料積立金) and the surrender value (*kaiyaku henreikin*, 解約返戻金) — the **base chassis** for the two below. The suppressed-surrender-value form (*tei-kaiyaku-henreikin-gata*, **低解約返戻金型**) suppresses the surrender value during the premium-paying period and steps it up at 払込満了: a cliff, not a curve. The automatic premium loan (*jidō furikae kashitsuke*, 自動振替貸付) is a modelled state |
-| [endowment (養老保険)](products/endowment/index.md) | `Endowment_JP_S` | monthly | 死亡保険金 = 満期保険金 over a fixed term, on the 終身保険 chassis; plus a **学資保険** cell whose premium waiver (*hokenryō haraikomi menjo*, 保険料払込免除) runs on the death of the policyholder (*keiyakusha*, 契約者) — a decrement on a life who is not the insured, with no analogue anywhere in the sister libraries |
+| [endowment (養老保険)](products/endowment/index.md) | `Endowment_JP_S`, `Endowment_JP_SEC` | monthly | 死亡保険金 = 満期保険金 over a fixed term, on the 終身保険 chassis; plus a **学資保険** cell whose premium waiver (*hokenryō haraikomi menjo*, 保険料払込免除) runs on the death of the policyholder (*keiyakusha*, 契約者) — a decrement on a life who is not the insured, with no analogue anywhere in the sister libraries |
 | [FX whole life (外貨建終身保険)](products/fx_whole_life/index.md) | `FXWholeLife_JP_S` | monthly | 米ドル建 積立利率変動型 on the 終身保険 chassis, with three layers on top: a declared crediting rate over a guaranteed floor, 解約控除 plus MVA (市場価格調整) on surrender, and the currency itself. A **特定保険契約** under 保険業法第300条の2, and the library's one product projected in a currency other than yen |
 
 **Third sector (第三分野)**

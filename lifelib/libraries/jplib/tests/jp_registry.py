@@ -142,6 +142,8 @@ MODELS = {
                                           "param": "idx",
                                           "reporting": ("sex", "dividend_type")}),
     "Endowment_JP_S": ("products/endowment/Endowment_JP_S", MONTHLY | MAN),
+    "Endowment_JP_SEC": ("products/endowment/Endowment_JP_SEC",
+                         MONTHLY | MAN | {"twin": "Endowment_JP_S", "stage": "E"}),
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
     # Third sector (第三分野)
     "Medical_JP_S": ("products/medical/Medical_JP_S", MONTHLY | MAN),
@@ -182,6 +184,9 @@ INPUT_FILES = {
         "survival_table.csv"},
     "Endowment_JP_S": {
         "benefit_schedule_table.csv", "lapse_table.csv", "model_point_table.csv",
+        "mort_table.csv"},
+    "Endowment_JP_SEC": {
+        "benefit_schedule_table.csv", "lapse_table.csv", "model_point_table_sec.csv",
         "mort_table.csv"},
     "FXWholeLife_JP_S": {
         "charge_table.csv", "fx_path_table.csv", "lapse_table.csv",

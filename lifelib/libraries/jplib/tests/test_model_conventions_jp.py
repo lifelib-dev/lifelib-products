@@ -647,6 +647,8 @@ def _whole_life_sec_opens_on_its_count(proj, df):
 # a tolerance where both settlement modules make it noise.
 # WholeLife_JP_SEC carries WholeLife_JP_S's: its frame opens on the count on the books, at
 # t_entry(), the paying cohort and each APL cohort carried in.
+# Endowment_JP_SEC has none: Endowment_JP_S has no entry, and test_endowment_jp_sec.py
+# holds its two strands against the roll-forward on every point.
 # Medical_JP_SEC has none: Medical_JP_S has no entry, and test_medical_jp_sec.py
 # holds its counts and ledgers against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {
@@ -894,6 +896,8 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is WholeLife_JP_SEC: its ``pols_if`` is BEF_DECR too, the paying cohort and every APL
 # cohort entered at an earlier anniversary, with the month's new business, as
 # WholeLife_JP_S's is.
+# Nor is Endowment_JP_SEC: its ``pols_if`` is BEF_DECR too, the paying strand with the
+# month's new business and the waived strand, as Endowment_JP_S's is.
 # Nor is Medical_JP_SEC: its ``pols_if`` is BEF_DECR, as Medical_JP_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
@@ -1141,6 +1145,10 @@ def twin_model(name, tmp_path_factory):
 # order, and its claims total S's two kinds left to right, sum()'s float on any Python (the
 # C step, M4; at stage "E" the cohort sums were S's own sum()); and its value loops S's
 # recursions' products in S's order.
+# Endowment_JP_SEC's twins are Endowment_JP_S's floats in every cell, its six residuals
+# among them, on every Python at stage "E": its sums, the claims' total and the value
+# construction's, are S's own sum() over the same terms in the same order, and its
+# survival loop S's recursion's products in S's order.
 # Medical_JP_SEC's twins equal Medical_JP_S's in value in every cell where sum()
 # compensates, each float to the bit, prem_end_month and expiry_age floats where S's are
 # ints, its seven residuals among them: its sums, a stay band's four expectations and the
@@ -1216,6 +1224,8 @@ if not SUM_COMPENSATES:
 # the run-off past expiry, on every twin.
 # WholeLife_JP_SEC's ends at end_mth() too, WholeLife_JP_S's frame from issue, the first
 # month of the terminal age, on every twin.
+# Endowment_JP_SEC's ends at end_mth() too, Endowment_JP_S's frame from issue, the end of
+# the maturity month, on every twin.
 # Medical_JP_SEC's ends at end_mth() too, Medical_JP_S's frame from issue, on every
 # twin.
 TWIN_FRAME_ENDS = {}
