@@ -192,11 +192,16 @@ the schedule's anniversaries whole, from 1, once each; and every rate a number f
 `proj_len()` refuses what depends on the projection's References or on the product's
 rules, which `Data` cannot read, naming the point:
 
-- on every point, first, a bound of the contract, `i_loan_max` or a tolerance,
-  `roll_fwd_tol` or `val_tol`, that is not a finite number: none of them is read by a
-  formula a number comes from, and a value one point refuses every point refuses
-  (JPLIB-SEC-PLAN.md §4). The bounds print in the refusals as whole numbers, so set them
-  whole: `int()` would print 6.5 as 6;
+- on every point, first, a Reference any point reads, every point or some, that is not a
+  finite number: a bound of the contract; `i_loan`, which every point reads, the balance's
+  roll reading it at a balance of 0, which a NaN or an infinity turns to NaN past the
+  first anniversary the projection makes, and every benefit net of the balance with it;
+  `i_loan_max`; `dyn_lapse_beta` and `dyn_lapse_cap`, which the dynamic surrender's clamp
+  reads on its points, reading a cap of NaN or +inf as none, and absorbing an infinite
+  beta at the cap or the floor where the value passes the premiums paid; and a tolerance,
+  `roll_fwd_tol` or `val_tol`. A value one point refuses every point refuses, a point that
+  does not read it among them (JPLIB-SEC-PLAN.md §4). The bounds print in the refusals as
+  whole numbers, so set them whole: `int()` would print 6.5 as 6;
 - a point the contract does not issue: on the endowment cell an issue age outside
   `issue_age_min` to `issue_age_max`, 6 to 75 [S15], or a term outside `term_y_min` to
   `term_y_max`, 10 to 60 years [S4]; on the education cell a child's issue age above
@@ -207,14 +212,8 @@ rules, which `Data` cannot read, naming the point:
   over the premium term. `Endowment_JP_S` raises `KeyError` at its first read past the
   table;
 - a point whose cover ended at or before the valuation date;
-- a Reference off its domain, on the points that read it: `i_loan` not a finite number,
-  on every point, since every point reads it (the balance's roll reads it at a balance of
-  0, which a NaN or an infinity turns to NaN past the first anniversary the projection
-  makes, and every benefit net of the balance with it); `i_loan` outside 0 to
-  `i_loan_max`, the 年8% the 約款 caps it at, on a point that can hold a balance,
-  `loan_active()`; and a non-finite `dyn_lapse_beta` or `dyn_lapse_cap` on a
-  dynamic-surrender point, whose clamp keeps no NaN and absorbs an infinity in either
-  order;
+- `i_loan` off its range, outside 0 to `i_loan_max`, the 年8% the 約款 caps it at, on the
+  points that read it as a rate, those that can hold a balance, `loan_active()`;
 - a mid-year history the contract does not give: a 契約者貸付 drawn at issue above the
   elected share of the value at the first anniversary, `pol_loan_util × CV(1)`, to a cent,
   since the value it was drawn against is the point's own; and an APL advance made at the
@@ -318,7 +317,7 @@ two share on the twins of `Endowment_JP_S`'s points.
 | Cells | `Endowment_JP_S` | `Endowment_JP_SEC` | Why |
 |---|---|---|---|
 | `duration`, and through it `policy_year`, `age` and `age_ph` | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
-| `proj_len`; `end_mth`, `maturity_mth`, new | `12 n`, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises on a bound or a tolerance not finite, outside the contract's issue ages and terms, on a cover the mortality table does not reach, past cover, on a Reference off its domain and on a history the contract does not give | The frame starts at the valuation date |
+| `proj_len`; `end_mth`, `maturity_mth`, new | `12 n`, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises on a Reference not finite, outside the contract's issue ages and terms, on a cover the mortality table does not reach, past cover, on `i_loan` off its range and on a history the contract does not give | The frame starts at the valuation date |
 | `pols_if_pay`, `pols_wv`, `pols_if_pay_at`, `pols_wv_at`, `pols_if_init`; `policy_count`, `pols_wv_init`, `pols_new_biz`, new | three cells a month from 1.0 and 0 at `t = 0` | one cell a month from `t_entry()`, reading the month before first; `pols_if_init()` the paying count in force; `"BEF_NB"` carried into `proj_len()` | Policies in force at the valuation date open both strands; new business joins the paying one in its issue month |
 | `default_rate`, `apl_advance_pp`; `default_rate_py`, `apl_advance_py`, new | read at a policy month passed as `t`, `apl_advance_pp(12 (k − 1))` in `loan_pp` | keyed by the anniversary, and read in their month by the old cells | A policy month is no month from the valuation date (R1a) |
 | `loan_pp`; `loan_pp_prev_anniv_init`, `loan_pp_init`, `loan_active`, new | rolled forward from the draw at issue at today's `i_loan` | from the balances carried, from `d0`, and at `anniv_first()` the balance entering month 0 with a year's interest mid-year | Every balance is history (K14) |
@@ -382,9 +381,9 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
 - **Validation**: each malformed table or assumption table refused by name, each bound of
   the contract refusing the value just past it, a cover past the mortality table, a
   history the contract does not give, and one it gives projected with the balance it
-  carries, each Reference off its domain, each bound or tolerance not finite on every
-  point, and every state `Endowment_JP_S` reaches accepted in force, at the shipped loan
-  rate and the 約款's 8% ceiling.
+  carries, `i_loan` off its range, each Reference not finite refused on every point before
+  anything else the frame refuses, and every state `Endowment_JP_S` reaches accepted in
+  force, at the shipped loan rate and the 約款's 8% ceiling.
 - **Regeneration**: the committed table is what the generator makes of `Endowment_JP_S`
   today.
 - **History**: the waived strand and the balance read and not rebuilt, the balance at

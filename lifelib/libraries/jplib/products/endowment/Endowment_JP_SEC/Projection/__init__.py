@@ -792,19 +792,23 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
-    * on every point, first, a Reference read by refusals alone, or by the checks alone,
-      that is not a finite number (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10,
-      M4 and Term's pool*): a bound of the contract, ``issue_age_min``,
-      ``issue_age_max``, ``term_y_min``, ``term_y_max``, ``child_age_max``,
-      ``ph_age_min`` or ``ph_age_max``, which bounds nothing at NaN, no comparison with
-      NaN holding, nor at one infinity, and at the other refuses its cell's points with
-      ``OverflowError`` from the message's ``int()``; ``i_loan_max``, which bounds nothing
-      at +inf, and at NaN or -inf refuses the points that can hold a balance in words that
-      blame ``i_loan``; and a tolerance, ``roll_fwd_tol`` or ``val_tol``, at infinity
-      passing every check whatever it compares, and at NaN or minus infinity failing it
-      whatever it compares, every check reading this cell first.  Each is refused on every
-      point, the bounds of the cell a point is not and ``i_loan_max`` on a point that can
-      hold no balance among them, so that a value one point refuses every point refuses;
+    * on every point, first, a Reference any point reads, every point or some, that is
+      not a finite number (JPLIB-SEC-PLAN.md §4): a bound of the contract,
+      ``issue_age_min``, ``issue_age_max``, ``term_y_min``, ``term_y_max``,
+      ``child_age_max``, ``ph_age_min`` or ``ph_age_max``, which bounds nothing at NaN, no
+      comparison with NaN holding, nor at one infinity, and at the other refuses its
+      cell's points with ``OverflowError`` from the message's ``int()``; ``i_loan``, which
+      every point reads, the balance's roll reading it at a balance of 0, which a NaN or an
+      infinity turns to NaN past the first anniversary the projection makes, and every
+      benefit net of the balance with it; ``i_loan_max``, which bounds nothing at +inf,
+      and at NaN or -inf refuses the points that can hold a balance in words that blame
+      ``i_loan``; ``dyn_lapse_beta`` and ``dyn_lapse_cap``, which the dynamic surrender's
+      clamp reads on its points, reading a cap of NaN or +inf as none, and absorbing an
+      infinite beta at the cap or the floor where the value passes the premiums paid; and
+      a tolerance, ``roll_fwd_tol`` or ``val_tol``, at infinity passing every check
+      whatever it compares, and at NaN or minus infinity failing it whatever it compares,
+      every check reading this cell first.  Each is refused on every point, a point that
+      does not read it among them, so that a value one point refuses every point refuses;
     * a point the contract does not issue: on the endowment cell an issue age below
       ``issue_age_min``, 6, or above ``issue_age_max``, 75 [S15], or a term below
       ``term_y_min``, 10, or above ``term_y_max``, 60 years [S4]; on the education cell a
@@ -817,14 +821,9 @@ def proj_len():
       契約者's from its issue age to the last year of the premium term;
     * one whose cover ended at or before the valuation date, which an in-force extract
       should not carry;
-    * a Reference's value off its domain, on the points that read it: ``i_loan`` not a
-      finite number on any point, since every point reads it, the balance's roll reading
-      it at a balance of 0, which a NaN or an infinity turns to NaN past the first
-      anniversary the projection makes, and every benefit net of the balance with it;
-      ``i_loan`` outside 0 to ``i_loan_max``, the 年8% the 約款 caps the APL's interest at
-      [S1] [S10], on a point that can hold a balance, :func:`loan_active`; and
-      ``dyn_lapse_beta`` or ``dyn_lapse_cap`` not finite on a dynamic-surrender point,
-      whose clamp keeps no NaN and absorbs an infinity in either order;
+    * ``i_loan`` off its range, outside 0 to ``i_loan_max``, the 年8% the 約款 caps the
+      APL's interest at [S1] [S10], on the points that read it as a rate, those that can
+      hold a balance, :func:`loan_active`;
     * a mid-year history the contract does not give: a 契約者貸付 drawn at issue above the
       elected share of the first anniversary's value, ``pol_loan_util() CV(1)``, to a cent,
       the most the draw can be, since the value it was drawn against is the point's own;
@@ -857,9 +856,18 @@ def proj_len():
     if not ph_age_max - ph_age_max == 0.0:                           # noqa: F821
         raise ValueError(f"point_id {pid}: ph_age_max must be a finite number, not "
                          f"{float(ph_age_max)}")                     # noqa: F821
+    if not i_loan - i_loan == 0.0:                                   # noqa: F821
+        raise ValueError(f"point_id {pid}: i_loan must be a finite number, not "
+                         f"{float(i_loan)}")                         # noqa: F821
     if not i_loan_max - i_loan_max == 0.0:                           # noqa: F821
         raise ValueError(f"point_id {pid}: i_loan_max must be a finite number, not "
                          f"{float(i_loan_max)}")                     # noqa: F821
+    if not dyn_lapse_beta - dyn_lapse_beta == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {pid}: dyn_lapse_beta must be a finite number, not "
+                         f"{float(dyn_lapse_beta)}")                 # noqa: F821
+    if not dyn_lapse_cap - dyn_lapse_cap == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {pid}: dyn_lapse_cap must be a finite number, not "
+                         f"{float(dyn_lapse_cap)}")                  # noqa: F821
     if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
         raise ValueError(f"point_id {pid}: roll_fwd_tol must be a finite number, not "
                          f"{float(roll_fwd_tol)}")                   # noqa: F821
@@ -904,20 +912,10 @@ def proj_len():
         raise ValueError(
             f"point_id {pid}: duration_mth {duration_mth_init()} is at or past the end of "
             f"cover, policy month {end_mth()}")
-    if not i_loan - i_loan == 0.0:                                   # noqa: F821
-        raise ValueError(f"point_id {pid}: i_loan must be a finite number, not "
-                         f"{float(i_loan)}")                         # noqa: F821
     if loan_active():
         if not (i_loan >= 0.0 and i_loan <= i_loan_max):             # noqa: F821
             raise ValueError(f"point_id {pid}: i_loan must be a number from 0 to "
                              f"i_loan_max, {float(i_loan_max)}, not {float(i_loan)}")  # noqa: F821
-    if dyn_lapse():
-        if not dyn_lapse_beta - dyn_lapse_beta == 0.0:               # noqa: F821
-            raise ValueError(f"point_id {pid}: dyn_lapse_beta must be a finite number, "
-                             f"not {float(dyn_lapse_beta)}")         # noqa: F821
-        if not dyn_lapse_cap - dyn_lapse_cap == 0.0:                 # noqa: F821
-            raise ValueError(f"point_id {pid}: dyn_lapse_cap must be a finite number, "
-                             f"not {float(dyn_lapse_cap)}")          # noqa: F821
     d0 = duration_init()
     if duration_mth_init() > 0 and anniv_first() > d0:
         prev = loan_pp_prev_anniv_init()

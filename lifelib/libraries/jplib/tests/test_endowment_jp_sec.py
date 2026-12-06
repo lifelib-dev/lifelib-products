@@ -50,10 +50,10 @@ the rest of the plan's tests (its §5) and the product's own facts:
   refused naming the point; the future horizon is a Reference that bounds future business;
   a point past its cover, one the contract does not issue, one whose cover reads past the
   mortality table, one whose mid-year history the contract does not give, and one under a
-  Reference off its domain are refused by the frame, each just past its bound, and a
-  history it accepts is the one projected; a bound or a tolerance not finite is refused on
-  every point, and a value no point refuses fails a check or changes no number; the edges
-  of the interface and of each bound are accepted;
+  Reference off its range are refused by the frame, each just past its bound, and a history
+  it accepts is the one projected; a Reference not finite is refused on every point before
+  anything else the frame refuses, and a value no point refuses fails a check or changes
+  no number; the edges of the interface and of each bound are accepted;
   and so is every state ``Endowment_JP_S`` reaches, on each set of inputs on which those
   states differ.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator
@@ -2782,46 +2782,35 @@ def test_a_history_the_contract_does_not_give_is_refused_by_proj_len(tmp_path, c
         model.close()
 
 
-# Each Reference with a domain, at its edges, as (case, the Reference, its value, the
-# points it is read on, what the model does): "accepted", every such point projected and
-# the twin of the S point that reads it S's in every cell under the same value; "refused",
-# proj_len() refusing the Reference on every such point.  i_loan is the loans' rate, which
-# the 約款 caps at 年8%, i_loan_max [S1] [S10], and which every point reads, the balance's
-# roll reading it at a balance of 0: a NaN or an infinity there would turn the balance to
-# NaN past the first anniversary the projection makes, and every benefit net of it with
-# it, so that a value not finite is refused on every point, and one off its range on the
-# points that can hold a balance, loan_active(); dyn_lapse_beta and dyn_lapse_cap feed a
-# clamp, min(max(1 + beta x, 1), cap), which keeps no NaN and absorbs an infinity in
-# either order, read on a dynamic-surrender point alone.  A point without the module reads
-# neither, so it takes whatever they are.
+# Each Reference with a range, at its edges, as (case, the Reference, its value, the
+# points that read it as a rate, what the model does): "accepted", every such point
+# projected and the twin of the S point that reads it S's in every cell under the same
+# value; "refused", proj_len() refusing the Reference on every such point and on no other.
+# i_loan is the loans' rate, which the 約款 caps at 年8%, i_loan_max [S1] [S10], read as a
+# rate on the points that can hold a balance, loan_active(), where off 0 to i_loan_max it
+# is refused; dyn_lapse_beta and dyn_lapse_cap, which the dynamic surrender's clamp reads,
+# min(max(1 + beta x, 1), cap), have no range, and at 1 the points with the module project
+# as S does.  Each of the three not a finite number is refused on every point first, a
+# point that does not read it among them (NONFINITE_DOMAINS).
 REFERENCES = [
-    *[(f"i_loan at {case}", "i_loan", value, readers, outcome)
-      for case, value, readers, outcome in (
-          ("0", 0.0, "loan", "accepted"), ("the ceiling, 0.08", 0.08, "loan", "accepted"),
-          ("the float below 0", math.nextafter(0.0, -1.0), "loan", "refused"),
-          ("the float above the ceiling", math.nextafter(0.08, 1.0), "loan", "refused"),
-          ("NaN", math.nan, "every", "refused"), ("infinity", math.inf, "every", "refused"),
-          ("minus infinity", -math.inf, "every", "refused"))],
-    *[(f"{ref} at {case}", ref, value, "dyn", outcome)
-      for ref in ("dyn_lapse_beta", "dyn_lapse_cap")
+    *[(f"i_loan at {case}", "i_loan", value, "loan", outcome)
       for case, value, outcome in (
-          ("1", 1.0, "accepted"), ("NaN", math.nan, "refused"),
-          ("infinity", math.inf, "refused"), ("minus infinity", -math.inf, "refused"))],
+          ("0", 0.0, "accepted"), ("the ceiling, 0.08", 0.08, "accepted"),
+          ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
+          ("the float above the ceiling", math.nextafter(0.08, 1.0), "refused"))],
+    *[(f"{ref} at 1", ref, 1.0, "dyn", "accepted")
+      for ref in ("dyn_lapse_beta", "dyn_lapse_cap")],
 ]
 
 # The S point whose twin each Reference is compared on, which points read it, and the
-# message each refusal gives, by Reference and readers.
+# message each refusal gives, by Reference.
 REFERENCE_TWIN = {"loan": 9, "dyn": 6}
 REFERENCE_READERS = {
-    "every": lambda p: True,
     "loan": lambda p: p.loan_active(),
     "dyn": lambda p: p.dyn_lapse(),
 }
 REFERENCE_MESSAGES = {
-    ("i_loan", "every"): "i_loan must be a finite number, not {}",
-    ("i_loan", "loan"): "i_loan must be a number from 0 to i_loan_max, 0.08, not {}",
-    ("dyn_lapse_beta", "dyn"): "dyn_lapse_beta must be a finite number, not {}",
-    ("dyn_lapse_cap", "dyn"): "dyn_lapse_cap must be a finite number, not {}",
+    "i_loan": "i_loan must be a number from 0 to i_loan_max, 0.08, not {}",
 }
 
 
@@ -2830,20 +2819,19 @@ REFERENCE_MESSAGES = {
     [pytest.param(*c, id=c[0], marks=FULL_ONLY if c[4] == "accepted" else ())
      for c in REFERENCES])
 def test_a_reference_off_its_domain_is_refused(case, ref, value, readers, outcome):
-    """A Reference off its domain is refused on the points that read it, and on it every
-    such point projects (§6.4, T5).
+    """A Reference off its range is refused on the points that read it as a rate, and in
+    it every such point projects (§6.4, T5).
 
-    ``Endowment_JP_S`` reads each as it is: a loan rate past the 約款's ceiling, or not a
-    number, which turns every balance past its first roll to NaN and every benefit net of
-    it with it; a NaN or an infinity that the dynamic surrender's clamp loses or absorbs.
-    This model keeps S's formulas, and its frame refuses such a value on every point that
-    reads it, naming the point and the Reference, by the whole message, the float next
-    outside an edge among them, and NaN, which no comparison passes (:data:`REFERENCES`): a
-    loan rate not finite on every point, a point that can hold no balance among them.
-    Inside each domain the frame refuses no such point, and the twin of S's point is S's in
-    every cell under the same value: those cases run with the full grid, the refusals by
-    default.  A point without the module reads none of the others.  The value is set in
-    both models as each is read, before either computes anything (K7).
+    ``Endowment_JP_S`` reads each as it is: a loan rate past the 約款's ceiling or below 0
+    among them.  This model keeps S's formulas, and its frame refuses ``i_loan`` off 0 to
+    ``i_loan_max`` on every point that can hold a balance, naming the point and the
+    Reference, by the whole message, the float next outside an edge, and projects every
+    other point (:data:`REFERENCES`).  Inside the range, and with the dynamic surrender's
+    two References at 1, the frame refuses no point that reads them, and the twin of S's
+    point is S's in every cell under the same value: those cases run with the full grid,
+    the refusals by default.  A value that is not a finite number is refused on every
+    point first, by name (:data:`NONFINITE_DOMAINS`).  The value is set in both models as
+    each is read, before either computes anything (K7).
     """
     sec = mx.read_model(model_path(SEC), name=_name("refs"))
     s = mx.read_model(model_path(TWIN), name=_name("refs_s"))
@@ -2855,15 +2843,12 @@ def test_a_reference_off_its_domain_is_refused(case, ref, value, readers, outcom
         reads = [label for label in points
                  if REFERENCE_READERS[readers](_point(sec, label))]
         others = [label for label in points if label not in reads]
-        assert reads and (others or readers == "every")
-        if readers == "every":
-            neither = _label(table, "twin", 1, 0)
-            assert not REFERENCE_READERS["loan"](_point(sec, neither))
+        assert reads and others
         if outcome == "refused":
             for label in reads:
                 _refused_exactly(_point(sec, label).result_cf,
                                  f"point_id {label}: "
-                                 + REFERENCE_MESSAGES[ref, readers].format(float(value)))
+                                 + REFERENCE_MESSAGES[ref].format(float(value)))
         else:
             for label in reads:
                 assert _point(sec, label).proj_len() > 0, label
@@ -2871,8 +2856,8 @@ def test_a_reference_off_its_domain_is_refused(case, ref, value, readers, outcom
             twin = _point(sec, _label(table, "twin", REFERENCE_TWIN[readers], 0))
             _sweep_s(s_proj)
             assert _compare(s_proj, twin, 0, TWIN_EXEMPT_DEFAULT | SPEC.exempt) == [], case
-        if others:
-            assert _point(sec, others[0]).proj_len() > 0
+        for label in others:
+            assert _point(sec, label).proj_len() > 0, label
     finally:
         sec.close()
         s.close()
@@ -2891,59 +2876,76 @@ def _extract():
     return extract
 
 
-# The contract's bounds, i_loan_max and the two tolerances not finite, as (case, the
-# Reference, the value), each read alike by every point and so refused by name on every
-# point, first in the frame (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and
-# Term's pool*): at NaN a bound bounds nothing, no comparison with NaN holding, and at an
-# infinity it bounds nothing or its refusal's int() raises OverflowError in place of the
-# message; i_loan_max bounds nothing at +inf, and at NaN or -inf refuses the points that
-# can hold a balance in words that blame i_loan; and a tolerance at infinity passes every
-# check whatever it compares, and at NaN or minus infinity fails it whatever it compares.
-# Each is refused on every point, the bounds of the cell a point is not and i_loan_max on
-# a point that can hold no balance among them.  Data's horizon not finite is Data's, in the
-# horizon's own test.
+# Each Reference any point reads, every point or some, that the frame refuses when it is not
+# a finite number, as (case, the Reference, the value), refused by name on every point,
+# first in the frame (JPLIB-SEC-PLAN.md §4): at NaN a bound bounds nothing, no comparison
+# with NaN holding, and at an infinity it bounds nothing or its refusal's int() raises
+# OverflowError in place of the message; i_loan, which every point reads, the balance's roll
+# reading it at a balance of 0, turns every balance to NaN past the first anniversary the
+# projection makes, and every benefit net of it with it; i_loan_max bounds nothing at +inf,
+# and at NaN or -inf refuses the points that can hold a balance in words that blame i_loan;
+# dyn_lapse_beta and dyn_lapse_cap feed the dynamic surrender's clamp, min(max(1 + beta x,
+# 1), cap), which reads a cap of NaN or +inf as none, and absorbs an infinite beta at the
+# cap or the floor where the value passes the premiums paid, x > 0; and a tolerance at
+# infinity passes every check whatever it compares, and at NaN or minus infinity fails it
+# whatever it compares.  Each is refused on every point, the points that do not read it
+# among them: the bounds of the cell a point is not, i_loan_max on a point that can hold no
+# balance, and the clamp's two on a point without the dynamic surrender.  Data's horizon not
+# finite is Data's, in the horizon's own test.
 NONFINITE_DOMAINS = [
     (f"{ref} at {case}", ref, value)
     for ref in ("issue_age_min", "issue_age_max", "term_y_min", "term_y_max",
-                "child_age_max", "ph_age_min", "ph_age_max", "i_loan_max", "roll_fwd_tol",
-                "val_tol")
+                "child_age_max", "ph_age_min", "ph_age_max", "i_loan", "i_loan_max",
+                "dyn_lapse_beta", "dyn_lapse_cap", "roll_fwd_tol", "val_tol")
     for case, value in (("NaN", math.nan), ("infinity", math.inf),
                         ("minus infinity", -math.inf))]
 
 # The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
-# at every one (J6): each bound at a value at which it breaks, i_loan_max at infinity, the
-# value at which the W1 probe found it bounding nothing, and each tolerance at infinity,
-# the value at which the probe found it vacuous, every check True on every point, where at
-# NaN and minus infinity every check reading it failed already.
+# at every one (J6): each bound at a value at which it breaks; i_loan at infinity;
+# i_loan_max at infinity, the value at which the W1 probe found it bounding nothing;
+# dyn_lapse_beta at infinity, which the clamp absorbs at its cap where x > 0, and
+# dyn_lapse_cap at NaN, which it reads as no cap; and each tolerance at infinity, the value
+# at which the probe found it vacuous, every check True on every point, where at NaN and
+# minus infinity every check reading it failed already.
 NONFINITE_CORE = frozenset({
     "issue_age_min at NaN", "issue_age_max at infinity", "term_y_min at minus infinity",
     "term_y_max at NaN", "child_age_max at infinity", "ph_age_min at minus infinity",
-    "ph_age_max at NaN", "i_loan_max at infinity", "roll_fwd_tol at infinity",
+    "ph_age_max at NaN", "i_loan at infinity", "i_loan_max at infinity",
+    "dyn_lapse_beta at infinity", "dyn_lapse_cap at NaN", "roll_fwd_tol at infinity",
     "val_tol at infinity"})
+
+# The extract's point the frame refuses otherwise in the test below: its first, the 養老
+# anchor cell, issued at 5, below issue_age_min, the first refusal after the Reference's.
+NOT_ISSUED_AGE = 5
 
 
 @pytest.mark.parametrize(
     "case, ref, value",
     [pytest.param(*c, id=c[0], marks=() if c[0] in NONFINITE_CORE else FULL_ONLY)
      for c in NONFINITE_DOMAINS])
-def test_a_bound_or_a_tolerance_not_finite_is_refused_on_every_point(tmp_path, case, ref,
-                                                                     value):
-    """A bound of the contract, ``i_loan_max`` or a tolerance that is not finite is refused
-    by name on every point, before anything else the frame refuses (T5).
+def test_a_reference_not_finite_is_refused_on_every_point_first(tmp_path, case, ref,
+                                                                value):
+    """A Reference any point reads that is not a finite number is refused by name on every
+    point, before anything else the frame refuses (T5; JPLIB-SEC-PLAN.md §4).
 
     The seven bounds are read by ``proj_len()`` alone, which compares each and prints it
-    as an int, ``i_loan_max`` by ``proj_len()`` alone too, which compares ``i_loan`` with
-    it on a point that can hold a balance, and ``roll_fwd_tol`` and ``val_tol`` by the
-    checks alone (:data:`NONFINITE_DOMAINS`).  On a model read for the value, on the
-    extract labelled otherwise than by position (:func:`_extract`), every point's reports
-    are refused, naming the point by its label and the Reference, its value printed as
-    ``float()`` prints it, by the whole message; and under a tolerance each of the six
-    checks of every point is refused with the same message, so that no check answers on a
-    point whose reports are refused, those over the anniversaries asking ``proj_len()`` as
-    those over the months do.  By default each Reference at one value
-    (:data:`NONFINITE_CORE`), and every value with the full grid.
+    as an int; ``i_loan`` by every point, ``i_loan_max`` by ``proj_len()`` alone, which
+    compares ``i_loan`` with it on a point that can hold a balance, and ``dyn_lapse_beta``
+    and ``dyn_lapse_cap`` by the dynamic surrender's clamp on its points; and
+    ``roll_fwd_tol`` and ``val_tol`` by the checks alone (:data:`NONFINITE_DOMAINS`).  On a
+    model read for the value, on the extract labelled otherwise than by position
+    (:func:`_extract`), its first point issued at an age the contract does not write
+    (:data:`NOT_ISSUED_AGE`), every point's reports are refused, naming the point by its
+    label and the Reference, its value printed as ``float()`` prints it, by the whole
+    message, the point not issued among them, so that no refusal of the frame comes before
+    the Reference's; and under a tolerance each of the six checks of every point is
+    refused with the same message, so that no check answers on a point whose reports are
+    refused, those over the anniversaries asking ``proj_len()`` as those over the months
+    do.  By default each Reference at one value (:data:`NONFINITE_CORE`), and every value
+    with the full grid.
     """
-    extract = _extract()
+    extract = _set("issue_age", [EXTRACT_LABELS[0]], NOT_ISSUED_AGE)(_extract())
+    assert extract.at[EXTRACT_LABELS[0], "cell"] == "endowment"
     model = mx.read_model(_sec_inputs(tmp_path, extract), name=_name("nonfinite"))
     try:
         setattr(model.Projection, ref, value)
