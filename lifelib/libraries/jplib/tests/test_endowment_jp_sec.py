@@ -37,8 +37,8 @@ the rest of the plan's tests (its §5) and the product's own facts:
   negative month, none on the books reads a month before them, and none reads beyond
   ``t + 1``; on the committed points no recursion runs backward over the frame; the policy
   clock is a closed form; each chain, called cold, runs one cell a month back to its base,
-  at the longest cover of each shape; and no cell a chain recurses through formats a
-  refusal.
+  at the longest frame ``proj_len()`` admits on each shape; and no cell a chain recurses
+  through formats a refusal.
 * T4, the count algebra: the two strands roll forward through new business, the
   insured's decrements, the 契約者's, surrenders and maturity; ``result_pols`` is S's
   report with the new business beside it; multiplying both strands by 2.5 multiplies every
@@ -50,19 +50,21 @@ the rest of the plan's tests (its §5) and the product's own facts:
   refused naming the point; the future horizon is a Reference that bounds future business;
   a point past its cover, one the contract does not issue, one whose cover reads past the
   mortality table, one whose mid-year history the contract does not give, and one under a
-  Reference off its domain are refused by the frame, each just past its bound; a bound or a
-  tolerance not finite is refused on every point, and a value no point refuses fails a
-  check or changes no number; the edges of the interface and of each bound are accepted;
+  Reference off its domain are refused by the frame, each just past its bound, and a
+  history it accepts is the one projected; a bound or a tolerance not finite is refused on
+  every point, and a value no point refuses fails a check or changes no number; the edges
+  of the interface and of each bound are accepted;
   and so is every state ``Endowment_JP_S`` reaches, on each set of inputs on which those
   states differ.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator
   makes of ``Endowment_JP_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the committed rows
   continuing their S points; the waived strand and the balances read and not rebuilt from
-  issue, the balance at another loan rate (UKLIB-SEC-PLAN.md K14); the basis the point's
-  own (K17); expense inflation on the valuation clock; acquisition and the initial
-  commission on new business, renewal commission, the premiums, the staged benefits and
-  maturity on the policy clock; the caps and a NaN that reaches one; a NaN or an infinite
+  issue, the balance at another loan rate and default multiplier (UKLIB-SEC-PLAN.md K14);
+  the basis the point's own (K17); expense inflation on the valuation clock; acquisition
+  and the initial commission on new business, renewal commission, the premiums, the staged
+  benefits and maturity on the policy clock; the claims' total in S's order on a row where
+  the order shows; the caps and the floors and a NaN that reaches one; a NaN or an infinite
   input that reaches a number and a power past the largest float (M22); each check failing
   a residual that is not a number at either end of its range; the values outside cover; the
   block; an in-force extract, on which each kind of the frame's refusals names its point by
@@ -1635,19 +1637,24 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # How deep a cold call may run beyond its chain, one cell a month from its month back to
 # its base (D5): the cells above the chain and those below it, the first month's rates,
 # the value's age loops and Data's first reads of its tables.  Measured at M5 on a model
-# just read, at the longest cover of each shape (_longest_rows): a cold net_cf in the last
-# month runs 9 cells beyond its chain, the count before new business 7, each strand 5 or 6
-# and each strand before new business 6 or 7; the balance, one cell a year from the last
-# anniversary back to anniv_first(), 10.  Endowment_JP_S's cold net_cf runs 1,085 deep on
-# a 30-year point, each strand three cells a month (JPLIB-SEC-PLAN.md §6.4).  Any chain of
-# two cells a month runs a frame's length beyond.
+# just read, at the longest frame proj_len() admits on each shape (_longest_rows): a cold
+# net_cf in the last month runs 9 cells beyond its chain, 728 deep at t = 839 on the 養老
+# row issued 120 months on, the count before new business 7, each strand 5 and each strand
+# before new business 6; the balance, one cell a year from the last anniversary back to
+# anniv_first(), 8 on the 養老 cell and 9 on the 学資 one.  Endowment_JP_S's cold net_cf
+# runs 1,085 deep on a 30-year point and 2,165 on the 60-year one, each strand three cells
+# a month (JPLIB-SEC-PLAN.md §6.4).  Any chain of two cells a month runs a frame's length
+# beyond.
 CHAIN_OVERHEAD = 12
 
-# The contract's longest cover on each cell (product-spec.md, held by proj_len() and
-# Data): on the 養老 cell issued at issue_age_min, 6, to the last age mort_table.csv prices,
-# 60, a term of 55 years, 660 months; on the 学資 cell a child of 0 to the latest maturity
-# age the contract writes, 22, 264 months.
-YOUNGEST, LONGEST_TERM = 6, 55
+# The longest frame proj_len() admits on each cell (JPLIB-SEC-PLAN.md §4, *Decided at the
+# reviews of M10, M4 and Term's pool*): on the 養老 cell term_y_max, 60 years [S4], from
+# issue_age_min, 6, 720 months from issue, which reads ages 6 to 65, past the shipped
+# mortality table's 60, and so is read on the table carried on (_extended), as proj_len()
+# admits any cover a table prices; on the 学資 cell a child of 0 to the latest maturity age
+# the contract writes, 22, 264 months.  Each issued 120 months on, the shipped
+# future_horizon_mth, adds 120.
+YOUNGEST, LONGEST_TERM = 6, 60
 
 # Each chain of the model and the cell that heads it, called cold in the last month of the
 # frame, each on a read of its own: (cell, the timing it takes, or None).  The two strands,
@@ -1675,17 +1682,20 @@ def _cold_depth(proj, cell, args):
 
 
 def _longest_rows():
-    """The two cells at their longest cover, each paying to maturity and for a shorter
-    term, issued now and 120 months on, and each row's frame and ``t_entry()``.
+    """The two cells at the longest frame ``proj_len()`` admits, each paying to maturity
+    and for a shorter term, issued now and 120 months on, and each row's frame and
+    ``t_entry()``.
 
     S point 8's twin, the APL on the 養老 cell, issued at :data:`YOUNGEST` for
     :data:`LONGEST_TERM` years, paying for all of them and for 15; and S point 2's twin,
     the 学資 cell with the waiver, its child at 0 to 22, paying for 17 years and for 22;
-    each issued now and 120 months on, the shipped ``future_horizon_mth``: frames of 660
-    and 780 months on the 養老 cell and 264 and 384 on the 学資 one, whose chains stop at
-    ``t_entry()``.  Returns ``(rows, frames)``, each frame ``(label, months, t_entry(),
-    the grid it runs on)``: the 養老 cell paying to maturity issued 120 months on by
-    default, its chains the longest, and the other seven with the full grid.
+    each issued now and 120 months on, the shipped ``future_horizon_mth``: frames of 720
+    and 840 months on the 養老 cell, the longest ``proj_len()`` admits, and 264 and 384 on
+    the 学資 one, whose chains stop at ``t_entry()``.  The rows are read on the mortality
+    table carried past its last age (:func:`_extended`), the 養老 cover reading ages to
+    65.  Returns ``(rows, frames)``, each frame ``(label, months, t_entry(), the grid it
+    runs on)``: the 養老 cell paying to maturity issued 120 months on by default, its
+    chains the longest, and the other seven with the full grid.
     """
     committed = _committed()
     endowment, education = _label(committed, "twin", 8, 0), _label(committed, "twin", 2, 0)
@@ -1698,8 +1708,8 @@ def _longest_rows():
     rows = _set("prem_term", [top + 2, top + 3], 15)(rows)
     rows = _set("prem_term", [top + 6, top + 7], 22)(rows)
     rows = _set("duration_mth", [top + 1, top + 3, top + 5, top + 7], -120)(rows)
-    frames = ((endowment, 660, 0, "full"), (top + 1, 780, 120, "core"),
-              (top + 2, 660, 0, "full"), (top + 3, 780, 120, "full"),
+    frames = ((endowment, 720, 0, "full"), (top + 1, 840, 120, "core"),
+              (top + 2, 720, 0, "full"), (top + 3, 840, 120, "full"),
               (top + 4, 264, 0, "full"), (top + 5, 384, 120, "full"),
               (top + 6, 264, 0, "full"), (top + 7, 384, 120, "full"))
     return rows, frames
@@ -1718,14 +1728,14 @@ def test_every_chain_runs_one_cell_a_month_from_a_cold_start(tmp_path, grid):
     cached, so modelx's stack trace counts how deep a call runs, against one cell a month
     back to ``t_entry()`` and :data:`CHAIN_OVERHEAD` more: each of :data:`CHAIN_HEADS` in
     the last month of the frame, and the balance at the last anniversary of cover, one
-    cell a year back to ``anniv_first()``, each on a read of its own, at the longest cover
-    of each cell, paying to maturity and for a shorter term, issued now and 120 months on
-    (:func:`_longest_rows`), each row's frame asserted first, as uslib's §7.5 *Record —
-    M5* and uklib's M1 ask: the 養老 row paying to maturity issued 120 months on by default,
-    and the other seven with the full grid.
+    cell a year back to ``anniv_first()``, each on a read of its own, at the longest frame
+    ``proj_len()`` admits on each cell, paying to maturity and for a shorter term, issued
+    now and 120 months on (:func:`_longest_rows`), each row's frame asserted first, as
+    uslib's §7.5 *Record — M5* and uklib's M1 ask: the 養老 row paying to maturity issued
+    120 months on, 840 months, by default, and the other seven with the full grid.
     """
     rows, frames = _longest_rows()
-    folder = _sec_inputs(tmp_path, rows)
+    folder = _sec_inputs(tmp_path, rows, {MORT: _extended})
     found = []
     for label, months, entry, on in frames:
         if on != grid:
@@ -1861,18 +1871,18 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
     refusal of this model whose message is formatted sits in a cell no chain recurses
     through: ``proj_len()``, which every report reads first, and ``mort_rate_at_age``,
     which names an age outside the table, each held once at a chain's foot.  On a model
-    just read, at the longest cover of each cell, paying to maturity, issued now
-    (:func:`_longest_rows`), each of :data:`CHAIN_HEADS` is called cold in the last month,
-    and the balance at the last anniversary, under modelx's stack trace, and the cells on
-    the stack at its deepest point are counted.  A cell held there twice or more is one a
-    chain recurses through; none of them may raise other than one exception on one string
-    constant, nor format text anywhere in its formula (:func:`_text_faults`).
+    just read, at the longest frame ``proj_len()`` admits on each cell, paying to maturity,
+    issued now (:func:`_longest_rows`), each of :data:`CHAIN_HEADS` is called cold in the
+    last month, and the balance at the last anniversary, under modelx's stack trace, and
+    the cells on the stack at its deepest point are counted.  A cell held there twice or
+    more is one a chain recurses through; none of them may raise other than one exception
+    on one string constant, nor format text anywhere in its formula (:func:`_text_faults`).
     :data:`CHAIN_CELLS` must be among the cells checked, or the test would check less than
     it says.  The default run takes the 学資 cell, whose two strands both run, and the full
     grid the 養老 one.
     """
     rows, frames = _longest_rows()
-    folder = _sec_inputs(tmp_path, rows)
+    folder = _sec_inputs(tmp_path, rows, {MORT: _extended})
     found, checked = set(), set()
     shape = 4 if grid == "core" else 0         # the frames' order: 養老 first, 学資 fifth
     for label, months, entry, _ in frames[shape:shape + 1]:
@@ -2706,7 +2716,12 @@ def _first_year(point, past):
 # advance at issue is bounded by the value at anniversary 1, below the premium.  Each edge
 # is a cent apart: a draw is held to at most the elected share of the value, and an
 # advance to at most the premium and the value free of the balance, each refused two
-# cents past and read 0.9 of a cent past.
+# cents past and read 0.9 of a cent past.  Where a history projects, the balance it
+# carries is the one projected, none of it rebuilt from today's value or default rate: a
+# draw below the elected share, ¥25,138.88, where the share of today's value is
+# ¥50,138.88, is the balance through the first year, the month-0 death benefit
+# ¥4,974,861.12; and an advance of the premium, ¥181,140.01, where today's default rate
+# advances ¥1,086.84, is in the balance a year on, ¥207,351.13.
 P = 181140.0
 HISTORY = [
     ("a draw two cents past the elected share of the value", _drawn(22, 0.02), 22,
@@ -2728,8 +2743,9 @@ HISTORY = [
 @pytest.mark.parametrize("case, edit, point, message", HISTORY, ids=[c[0] for c in HISTORY])
 def test_a_history_the_contract_does_not_give_is_refused_by_proj_len(tmp_path, case, edit,
                                                                      point, message):
-    """``proj_len()`` holds a mid-year history to the contract, to a cent (§6.4, after
-    UKLIB-SEC-PLAN.md §6.4, *Record — M5*, *Carried*).
+    """``proj_len()`` holds a mid-year history to the contract, to a cent, and a history it
+    accepts is the one projected (§6.4, after UKLIB-SEC-PLAN.md §6.4, *Record — M5*,
+    *Carried*; K14).
 
     Mid-year the balances at the two instants differ by what the anniversary opening the
     year added, history the contract fixes: in the first policy year the 契約者貸付 drawn at
@@ -2740,12 +2756,25 @@ def test_a_history_the_contract_does_not_give_is_refused_by_proj_len(tmp_path, c
     the balance grew at before is history no Reference gives, so it is not checked again
     against today's ``i_loan``, which a sensitivity may move.  Each is held to a cent
     (:data:`HISTORY`): refused two cents past, by the whole message, which names the point
-    and every value it compares, and read 0.9 of a cent past.
+    and every value it compares, and read 0.9 of a cent past.  Where the history is
+    accepted, the point projects and the balance is the one its columns carry, by value:
+    at ``duration_init()`` the year-opening one, ``loan_pp_prev_anniv_init``; at
+    ``anniv_first()``, the anniversary after, the one entering month 0, ``loan_pp_init``,
+    a year on at today's ``i_loan``; and the month-0 death benefit is the sum assured less
+    the first, so that neither a draw nor an advance is rebuilt from today's value or
+    default rate.
     """
     model = _read_edited(tmp_path, edit)
     try:
         p = _point(model, point)
         if message is None:
+            row = model.Data.model_point_table().loc[point]
+            prev, init = row["loan_pp_prev_anniv_init"], row["loan_pp_init"]
+            d0, first = p.duration_init(), p.anniv_first()
+            assert first == d0 + 1, case
+            assert p.loan_pp(d0) == prev, case
+            assert p.loan_pp(first) == init * (1.0 + model.Projection.i_loan), case
+            assert p.death_ben_pp(0) == row["sum_assured"] - prev, case
             assert len(p.result_cf()) == p.proj_len() and p.check_pols_roll_fwd(), case
         else:
             _refused_exactly(p.result_cf, message(model))
@@ -3482,8 +3511,10 @@ def _restated_from(tmp_path, tag, s_table, refs, rows):
 
 
 # The loan rate the K14 balance test takes the history at, where today's is the shipped
-# 2.40%.
+# 2.40%, and the default multiplier it takes the APL point's at, a multiple of today's, so
+# that the advance the year opened with is not the one today's default rate makes.
 HISTORY_RATE = 0.04
+HISTORY_MULT = 2.0
 
 
 class TestBesideS:
@@ -3654,10 +3685,12 @@ class TestBesideS:
 
         ``Endowment_JP_S`` compounds every balance from issue at today's ``i_loan``, which
         rose from 2.00% to 2.40% in 2025 [S9], and which carriers revise on existing loans,
-        so a model that dropped the columns and did the same would pass the splice, since
-        S and the splice recompute alike.  So the loan point valued at 126, d0 10, and the
-        APL point valued at 186, d0 15, are read from S run at a rate of 4% until then and
-        projected at the shipped 2.40%, the figures worked by hand:
+        and makes every APL advance at today's default rate, so a model that dropped the
+        columns and did the same would pass the splice, since S and the splice recompute
+        alike.  So the loan point valued at 126, d0 10, and the APL point valued at 186,
+        d0 15, are read from S run at a rate of 4% until then, the APL point at twice
+        today's default multiplier too (:data:`HISTORY_MULT`), and projected at the
+        shipped 2.40% and multiplier, the figures worked by hand:
 
         * the loan point's draw at issue is half the value at anniversary 1, ¥50,138.88,
           and its balance at anniversary 10 the draw at 4% for ten years, ``50,138.88 x
@@ -3666,16 +3699,24 @@ class TestBesideS:
           benefit ``5,000,000 - 74,217.79 = 4,925,782.21``; at anniversary 11 it is that
           balance a year on at today's rate, ``x 1.024 = 75,999.02``, where S at 4% gives
           77,186.50;
-        * the APL point's balance at anniversary 15 is ¥24,565.18 at 4%, where today's
-          rate gives ¥21,351.33, and the advance made there, ¥1,086.84, the premium of
-          ¥181,140 at the year's default rate of 0.6%, is carried beside it; at anniversary
-          16 the two are a year on at today's rate, ``25,652.02 x 1.024 = 26,267.67``,
-          where S at 4% gives 26,678.10 and S at today's rate 22,976.69.
+        * the APL point's balance at anniversary 15 is ¥49,130.35 at 4% and twice the
+          default rate, where today's rate and multiplier give ¥21,351.33, and the advance
+          made there, ¥2,173.68, the premium of ¥181,140 at twice the year's default rate
+          of 0.6%, is carried beside it, where today's multiplier advances ¥1,086.84; at
+          anniversary 16 the two are a year on at today's rate, ``51,304.03 x 1.024 =
+          52,535.33``, where S at 4% and twice the rate gives 53,356.19, S as shipped
+          22,976.69, and the year's advance made at today's default rate 51,422.41.
         """
-        s, folder, table = _restated_from(tmp_path, "loan", _s_table().loc[[8, 9]],
-                                          {"i_loan": HISTORY_RATE}, [(9, 126), (8, 186)])
-        model = mx.read_model(folder, name=_name("loan"))
+        history = _s_table().loc[[8, 9]]
+        today = history.at[8, "apl_default_mult"]
+        history.loc[8, "apl_default_mult"] = HISTORY_MULT * today
+        s, _, table = _restated_from(tmp_path, "loan", history, {"i_loan": HISTORY_RATE},
+                                     [(9, 126), (8, 186)])
+        model = None
         try:
+            table.loc[table["source_mth"] == 186, "apl_default_mult"] = today
+            model = mx.read_model(_sec_inputs(tmp_path / "today", table),
+                                  name=_name("loan"))
             loan = _row(model, "derived", 9, 126)
             draw = 0.5 * loan.cv_pp(1)
             assert draw == pytest.approx(50138.88, abs=0.01)
@@ -3690,18 +3731,21 @@ class TestBesideS:
             assert loan.loan_pp(11) == pytest.approx(75999.02, abs=0.01)
             assert _point(s, 9).loan_pp(11) == pytest.approx(77186.50, abs=0.01)
             apl = _row(model, "derived", 8, 186)
-            assert apl.loan_pp(15) == pytest.approx(24565.18, abs=0.01)
+            assert (apl.apl_default_mult(), _point(s, 8).apl_default_mult()) == (1.0, 2.0)
+            assert apl.loan_pp(15) == pytest.approx(49130.35, abs=0.01)
             assert _point(s_model, 8).loan_pp(15) == pytest.approx(21351.33, abs=0.01)
             advance = apl.loan_pp_init() - apl.loan_pp_prev_anniv_init()
-            assert advance == pytest.approx(181140.0 * 0.006, rel=1e-12)
+            assert advance == pytest.approx(181140.0 * 0.006 * 2.0, rel=1e-12)
+            assert apl.apl_advance_py(15) == pytest.approx(1086.84, abs=0.01)
             assert apl.loan_pp(16) == pytest.approx(apl.loan_pp_init() * 1.024, rel=1e-15)
-            assert apl.loan_pp(16) == pytest.approx(26267.67, abs=0.01)
-            assert _point(s, 8).loan_pp(16) == pytest.approx(26678.10, abs=0.01)
+            assert apl.loan_pp(16) == pytest.approx(52535.33, abs=0.01)
+            assert _point(s, 8).loan_pp(16) == pytest.approx(53356.19, abs=0.01)
             assert _point(s_model, 8).loan_pp(16) == pytest.approx(22976.69, abs=0.01)
             for p in (loan, apl):
                 assert all(p.cells[check]() is True for check in CHECKS)
         finally:
-            model.close()
+            if model is not None:
+                model.close()
             s.close()
 
     def test_the_basis_is_the_point_s_own(self, s_model, tmp_path):
@@ -3855,6 +3899,89 @@ def test_the_contract_runs_on_the_policy_clock(sec_model):
     for t in advancing:
         assert apl.apl_advance_pp(t) == pytest.approx(
             181140.0 * apl.default_rate(t), rel=1e-15)
+
+
+# ---------------------------------------------------------------------------
+# The claims' total in S's order
+#
+# A compensated sum's order shows where a term lies below the rounding error the others'
+# sum leaves, by less than that error's last bit, as in (1, 2**-53, 2**-106, 2**-106)
+# (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*).  No committed
+# point reaches it, but an accepted input does (M5's review): S point 4's twin, the 学資
+# cell with the waiver, in force at 35, on the schedule tiny, staged_0_1 but for its
+# payment at anniversary 3, TINY_SHARE of the sum assured, as (the columns it changes).
+# Its mortality factor, paying count and share waived bring month 0's deaths and
+# surrenders to one binade, rounding a tie down, and leave the staged benefit and the
+# 契約者's death claim each between a quarter and a half of the last bit of the error.
+TINY_SHARE = 4.7387729453712844e-36
+TINY_ROW = {"duration_mth": 35, "schedule_id": "tiny", "row_kind": "derived",
+            "mort_adj": 40.308172578221836, "policy_count": 1.8094816078695797e-19,
+            "pols_wv_init": 1.0, "wv_frac": 0.9999999999990905}
+
+
+def _with_tiny(table):
+    """The schedule table with ``tiny`` beside the others: ``staged_0_1`` with its
+    payment at anniversary 3 :data:`TINY_SHARE` of the sum assured."""
+    tiny = table[table["schedule_id"] == "staged_0_1"].copy()
+    tiny["schedule_id"] = "tiny"
+    tiny.loc[tiny["k"] == 3, "benefit_pct"] = TINY_SHARE
+    return pd.concat([table, tiny], ignore_index=True)
+
+
+def _neumaier(terms):
+    """``terms`` summed as Python's ``sum`` sums floats from Python 3.12, on any Python:
+    from the int 0, each addition's rounding error carried, Neumaier's way, and added back
+    at the end where it is finite and not 0 (CPython's ``builtin_sum_impl``)."""
+    total, c, first = 0, 0.0, True
+    for x in terms:
+        if first:
+            total, first = total + x, False
+            continue
+        t = total + x
+        if abs(total) >= abs(x):
+            c += (total - t) + x
+        else:
+            c += (x - t) + total
+        total = t
+    if c and math.isfinite(c):
+        total += c
+    return total
+
+
+def test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows(tmp_path):
+    """``claims(t)`` is ``sum`` over the five kinds in ``Endowment_JP_S``'s order, to the
+    last bit, on a row where the order shows (JPLIB-SEC-PLAN.md §4).
+
+    S totals its kinds with Python's ``sum``, which compensates from Python 3.12,
+    Neumaier's way, and adds left to right on 3.11; this model's total is the same ``sum``
+    over the same kinds in the same order, and the C step's the compensated loop written
+    out (§6.4, *C*).  No committed point shows the order, every order of the kinds summing
+    to the same bits in every month, but an accepted input does (:data:`TINY_ROW`): read
+    on a copy of the tables holding the schedule ``tiny`` (:func:`_with_tiny`), the point
+    projects 229 months and every check is True.  In month 0 a compensated sum with
+    ``DEATH`` last, on any Python (:func:`_neumaier`), parts from one in S's order, and in
+    every month of the frame the total must be ``sum`` of the kinds in S's order, by
+    ``float.hex``: so a total in another order fails in month 0 wherever ``sum``
+    compensates, and on Python 3.11, where it adds left to right, T1 holds the order on the
+    twins.  The C step's compensated total is held on this row.
+    """
+    row = _committed().loc[[_label(_committed(), "twin", 4, 0)]].assign(**TINY_ROW)
+    row.index = pd.Index([1], name="point_id")
+    model = mx.read_model(_sec_inputs(tmp_path, row, {SCHEDULE: _with_tiny}),
+                          name=_name("order"))
+    try:
+        p = _point(model, 1)
+        assert p.proj_len() == 229 and all(p.cells[check]() is True for check in CHECKS)
+        kinds = [_code(p, kind) for kind in KINDS]
+        terms = [p.claims(0, kind) for kind in kinds]
+        assert terms[2] == 0.0 and 0.0 < terms[1] < 1e-29 and 0.0 < terms[4] < 1e-29, terms
+        assert float(_neumaier(terms[1:] + terms[:1])).hex() != float(
+            _neumaier(terms)).hex(), terms
+        for t in range(p.proj_len()):
+            values = [p.claims(t, kind) for kind in kinds]
+            assert p.claims(t).hex() == float(sum(values)).hex(), (t, values)
+    finally:
+        model.close()
 
 
 # ---------------------------------------------------------------------------
@@ -4035,16 +4162,43 @@ def _nan_value():
     return float("nan")
 
 
-# A NaN sent to each cap and floor, as (the cap, the cells whose formula is replaced by one
-# returning NaN, the S point whose twin reads it, and the calls that must give the float
-# NaN).  Every input that feeds them is a column or a table row Data refuses blank, so no
-# input sends one, and the formula that feeds each is replaced on a model read for the
-# test, which modelx allows: the table rate, both mortality caps'; the lapse table's, the
-# surrender cap's and the waived strand's; the default multiplier, the default cap's and
-# then the APL's, its advance written premium first; the value at an elapsed month, the
-# dynamic clamp's, and the surrender value's floor in the claims.  A bound written first
-# would turn each NaN into the bound, a blank input read as certain death or certain
-# surrender, and every flow finite.
+def _nan_at_anniversary(k):
+    """NaN, as :func:`_nan_rate`, for a value or a balance at an anniversary."""
+    return float("nan")
+
+
+def _finite(p, value):
+    """Whether ``value`` is a finite float: a count the NaN must not reach, so that the
+    NaN of the claim it weights is the floor's."""
+    return type(value) is float and math.isfinite(value)
+
+
+def _the_premium_s(p, value):
+    """Whether ``value`` is the APL's advance at anniversary 0 at the premium's, the
+    premium times the default rate: the advance's cap, written premium first, reading a
+    room that is NaN as no bound, where a room floored with the bound first would be 0
+    and advance nothing."""
+    return value == p.premium_pp() * p.default_rate_py(0)
+
+
+# A NaN sent to each cap and floor, as (the cap or the floor, the cell whose formula is
+# replaced by one returning NaN, the S point whose twin reads it, and the calls: each
+# must give the float NaN, or, where it names one, what its predicate asks).  Every input
+# that feeds them is a column or a table row Data refuses blank, so no input sends one,
+# and the formula that feeds each is replaced on a model read for the test, which modelx
+# allows: the table rate, both mortality caps'; the lapse table's, the surrender cap's and
+# the waived strand's; the default multiplier, the default cap's and then the APL's, its
+# advance written premium first; the value at an elapsed month, the dynamic clamp's two
+# floors and its cap, on a point with the dynamic surrender, whose surrenders it makes
+# NaN; and the five floors of a value at 0, each on a point without it, whose counts stay
+# finite, so that the claim's NaN is the floor's: the balance, the death claim's, max(DB,
+# 0) D; the policy value at an anniversary, cv_pp's, max(W(k) - SC(k), 0); the policy
+# value at an elapsed month, cv_at_m's, max(W(u) - SC(u), 0); the value at an elapsed
+# month, the surrender claim's, max(CV(u) - L, 0) Sr; and the balance, the APL's room,
+# max(CV(k + 1) - L(k), 0), the bound of the advance's cap, which reads a room that is
+# NaN as no bound, so that there the advance is the premium's (_the_premium_s).  A bound
+# written first would turn each NaN into the bound, a blank input read as certain death or
+# certain surrender, a value or a room of 0, and every flow finite.
 NAN_CAPS = [
     ("the insured's mortality cap, min(q, 1.0)", "mort_rate_at_age", _nan_rate, 1,
      [("mort_rate", (0,)), ("mort_rate", (359,)), ("mort_rate_mth", (0,)),
@@ -4060,7 +4214,18 @@ NAN_CAPS = [
      [("default_rate_py", (0,)), ("default_rate", (0,)), ("apl_advance_py", (0,)),
       ("apl_advance_pp", (0,)), ("loan_pp", (1,)), ("premiums", (0,))]),
     ("the dynamic clamp, min(max(1 + beta x, 1), cap)", "cv_at_m", _nan_at_elapsed, 6,
-     [("dyn_lapse_factor", (0,)), ("lapse_rate", (0,)), ("claims", (0, "LAPSE"))]),
+     [("dyn_lapse_factor", (0,)), ("lapse_rate", (0,))]),
+    ("the death claim's floor, max(DB, 0) D", "loan_pp", _nan_at_anniversary, 1,
+     [("death_ben_pp", (0,)), ("claims", (0, "DEATH")), ("claims", (359, "DEATH")),
+      ("pols_death", (0,), _finite)]),
+    ("cv_pp's floor, max(W(k) - SC(k), 0)", "pol_val_pp", _nan_at_anniversary, 1,
+     [("surr_val_pp", (1,)), ("cv_pp", (1,)), ("cv_pp", (29,))]),
+    ("cv_at_m's floor, max(W(u) - SC(u), 0)", "pol_val_at_m", _nan_at_elapsed, 1,
+     [("cv_at_m", (1,)), ("claims", (0, "LAPSE")), ("pols_lapse", (0,), _finite)]),
+    ("the surrender claim's floor, max(CV(u) - L, 0) Sr", "cv_at_m", _nan_at_elapsed, 1,
+     [("claims", (0, "LAPSE")), ("claims", (358, "LAPSE")), ("pols_lapse", (0,), _finite)]),
+    ("the APL's room, max(CV(k + 1) - L(k), 0)", "loan_pp", _nan_at_anniversary, 8,
+     [("apl_advance_py", (0,), _the_premium_s), ("apl_advance_pp", (0,), _the_premium_s)]),
 ]
 
 
@@ -4073,17 +4238,26 @@ def test_a_nan_that_reaches_a_cap_stays_nan(cap, cell, formula, s_point, calls):
     ``min`` and ``max`` keep their first argument unless a later one compares past it, in
     modelx and compiled alike, and no comparison with NaN holds, so with its bound first
     each cap would turn a NaN into 1.0, and each floor into 0.  Each is written with its
-    bound second, as ``Endowment_JP_S`` writes its caps and as this model writes its
-    floors too (:data:`NAN_CAPS`).  The cell that feeds it is given a formula returning NaN
-    on a model read for the test, and every call must give the float NaN.
+    bound second, as ``Endowment_JP_S`` writes its caps, where it writes its floors with
+    the bound first: the seven caps, the dynamic clamp's two floors and the five floors of
+    a value at 0, the death claim's, ``cv_pp``'s, ``cv_at_m``'s, the surrender claim's and
+    the APL's room (:data:`NAN_CAPS`).  The cell that feeds it is given a formula returning
+    NaN on a model read for the test, on a point whose counts stay finite where a claim is
+    asked, and every call must give the float NaN, but the APL's: its room is the bound of
+    the advance's cap, written premium first, which reads a NaN bound as none, so the
+    advance must be the premium times the default rate, where a room floored with the
+    bound first would be 0.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan"))
     try:
         model.Projection.cells[cell].formula = formula
         p = _row(model, "twin", s_point, 0)
-        lost = [f"{name}{args} = {value!r}" for name, args in calls
-                for value in [p.cells[name](*args)]
-                if not (type(value) is float and math.isnan(value))]
+        lost = []
+        for name, args, *want in calls:
+            value = p.cells[name](*(_code(p, a) if isinstance(a, str) else a for a in args))
+            if not (want[0](p, value) if want
+                    else type(value) is float and math.isnan(value)):
+                lost.append(f"{name}{args} = {value!r}")
         assert not lost, f"{cap} loses a NaN {cell}: {lost}"
     finally:
         model.close()

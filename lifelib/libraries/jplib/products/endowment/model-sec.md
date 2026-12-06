@@ -284,10 +284,11 @@ Any other timing raises, and so does a kind of claim other than `"DEATH"`, `"STA
 so the chain of calls from month `t` back to `t_entry()` is one cell a month, where
 `Endowment_JP_S`'s runs three. The value construction's survival product, `surv_prob(z, k)`,
 is a loop in one cell, the same products in the same order. On a model just read, at the
-longest cover the contract writes, 660 months from issue at 6 to the table's last age, a
-cold `net_cf` in the last month runs 9 cells deeper than one a month back to `t_entry()`,
-each strand 5 or 6, and the balance 10 deeper than one a year back to `anniv_first()`;
-`Endowment_JP_S`'s cold `net_cf` runs 1,985 deep there (JPLIB-SEC-PLAN.md §6.4).
+longest frame `proj_len()` admits, 720 months from issue at 6 for 60 years, read on a
+mortality table carried to age 65, and 840 on a point issued 120 months on, a cold
+`net_cf` in the last month runs 9 cells deeper than one a month back to `t_entry()`, 728
+deep, each strand 5 and the balance 8 deeper than one a year back to `anniv_first()`;
+`Endowment_JP_S`'s cold `net_cf` runs 2,165 deep on that cover (JPLIB-SEC-PLAN.md §6.4).
 
 The roll-forward closes as
 
@@ -333,7 +334,7 @@ two share on the twins of `Endowment_JP_S`'s points.
 | `check_pol_val_roll_fwd`, `check_pol_val_terminal`, `check_surr_charge`, `check_staged_value` | — | read `proj_len()` first | A tolerance not finite is refused on every point before any check reads it |
 | `result_val` | from `k = 0` | from `d0` | No balance before the valuation date's anniversary is known |
 | `result_pols` | — | `pols_new_biz` added; the rates 0 outside cover | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
-| `claims`, `cv_at_m`, `surr_val_pp`, `surr_charge_pp`, `surr_charge_at_m`, `dyn_lapse_factor` | each floor at 0 written `max(0.0, x)`, and the clamp `min(cap, max(1.0, x))` | `max(x, 0.0)` and `min(max(x, 1.0), cap)`, the value first | A NaN reaches the checks, where `max(0.0, NaN)` is 0; the order moves no number |
+| `claims`, `cv_at_m`, `surr_val_pp`, `surr_charge_pp`, `surr_charge_at_m`, `apl_advance_py`, `dyn_lapse_factor` | each floor at 0 written `max(0.0, x)`, and the clamp `min(cap, max(1.0, x))` | `max(x, 0.0)` and `min(max(x, 1.0), cap)`, the value first | A NaN reaches the checks, where `max(0.0, NaN)` is 0, and a NaN room bounds no APL advance, where it would make none; the order moves no number |
 | `claims`, `pols_if_pay_at`, `pols_wv_at` | `"invalid kind: " + str(kind)`, `"invalid timing: " + str(timing)` | `"invalid kind"`, `"invalid timing"` | A message is one constant, formatted in no cell (UKLIB-SEC-PLAN.md K12) |
 | `model_point_table` | read as it stands | checked as it is read | A blank flag is True to `bool`, and a typed-over code projects without a word |
 
@@ -373,22 +374,24 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
   before the books open or beyond `t + 1`, the policy clock is a closed form, each chain,
-  called cold, runs one cell a month at the longest cover of each cell, and no cell a chain
-  recurses through formats a refusal.
+  called cold, runs one cell a month at the longest frame `proj_len()` admits on each
+  cell, and no cell a chain recurses through formats a refusal.
 - **The count algebra**: the roll-forward, `result_pols` against S's, both strands scaled
   by 2.5 scaling every flow and moving no per-policy value, and the checks closing on ten
   billion policies.
 - **Validation**: each malformed table or assumption table refused by name, each bound of
   the contract refusing the value just past it, a cover past the mortality table, a
-  history the contract does not give, each Reference off its domain, each bound or
-  tolerance not finite on every point, and every state `Endowment_JP_S` reaches accepted in
-  force, at the shipped loan rate and the 約款's 8% ceiling.
+  history the contract does not give, and one it gives projected with the balance it
+  carries, each Reference off its domain, each bound or tolerance not finite on every
+  point, and every state `Endowment_JP_S` reaches accepted in force, at the shipped loan
+  rate and the 約款's 8% ceiling.
 - **Regeneration**: the committed table is what the generator makes of `Endowment_JP_S`
   today.
 - **History**: the waived strand and the balance read and not rebuilt, the balance at
-  another loan rate; the basis the point's own.
+  another loan rate and default multiplier; the basis the point's own.
 - The caps on each life's mortality binding in both models, the death benefit floored
-  where the balance passes the sum assured, a NaN that reaches a cap staying NaN, a NaN
+  where the balance passes the sum assured, a NaN that reaches a cap or a floor staying
+  NaN, the claims' total in `Endowment_JP_S`'s order on a row where the order shows, a NaN
   residual failing its check, and a power past the largest float; the values outside
   cover; the block; an in-force extract without the generator's columns; the runner; the
   docstrings; and what the default run's core of the splice grid reaches.
