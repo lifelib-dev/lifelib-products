@@ -9,8 +9,8 @@ and M10, the C steps of IncomeTerm and Medical, 2026-12-01 (§6.2, *Record — M
 *Record — M16*; §6.6, *Record — M9* and *Record — M10*; §6.3, *Record — M3*); M4,
 WholeLife's C step, and Term's pool step, 2026-12-02 (§6.3, *Record — M4*; §6.1, *Record —
 Term's pool*); M5 and M11, the E steps of Endowment and Cancer, 2026-12-06 and 2026-12-07
-(§6.4, *Record — M5*; §6.7, *Record — M11*). Not started: M6 to M8, M12 to M14, M17 to
-M19.
+(§6.4, *Record — M5*; §6.7, *Record — M11*); M6, Endowment's C step, 2026-12-07 (§6.4,
+*Record — M6*). Not started: M7, M8, M12 to M14, M17 to M19.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -1356,6 +1356,25 @@ Phase 2 template; and every item §0 lists. In short:
     cuts that keep every kind taken first: Cancer's committed sweep, its held test over
     every committed point and T2's core at its asserted reach stay in the default run, and
     its record says what each further cut would save.
+- **Decided at the review of M6** (2026-12-07; *Record — M6*), for every later step:
+  - *A label of a life a cell lacks reads the blank, and the cells a formula reads raise.*
+    C5's label check holds each label to its point's column on every point, a raise a
+    fault and a blank the label's value (R17, as uslib's M23 precised it, as
+    `SPIA_US_SEC`'s `sex(2)`): Endowment's `ph_sex()` reads the blank on the endowment
+    cell, where S's raises, and `ph_sex_code()` and `ph_issue_age()` raise S's constant
+    message there, compared raise with raise. The rules test's exemption names the raising
+    cells.
+  - *A sum over a table's rows runs in S's order, the rows', where a step tables them by
+    key:* a model sorts rows to place a value, never to sum one, and the out-of-order test
+    reads the table against S read the same way, not against the model's own output, on
+    terms where the order shows, made by the test where the shipped tables show none:
+    Endowment's staged running total and its 学資 EPV. These are the two order rules of
+    *Decided at the reviews of M10, M4 and Term's pool*, met where a table becomes an
+    array.
+  - *A padded array's one reader refuses where S's lookup raised, after the branches the
+    lookup came after* (R7): by name in modelx, and compiled by the `IndexError` a negative
+    key raises first, which the compiled-only calls list. Endowment's default rate before
+    issue returned 0 until the review.
 
 ---
 
@@ -5575,11 +5594,16 @@ Before issue, S raises at `lapse_rate`, at the premium-month cells, and at the �
 *C:*
 - *Arrays:* `mort_table` becomes `[sex, age]`, 2 × 61, with a sex code for each life in
   place of text. `lapse_table` becomes two `[policy_year]` vectors, the last year an int
-  cell. The schedule becomes a dense `[schedule, k]` array, `k` 0..60, zero where nothing
-  falls, with G beside it; `benefit_schedule()`'s dict goes (R10).
+  cell. The schedule becomes a dense `[schedule, k]` array, as wide as the last anniversary
+  a schedule pays at, zero where nothing falls, with G beside it and each schedule's
+  anniversaries in the order of its rows, the order S's sums run in; `benefit_schedule()`'s
+  dict goes (R10). The C step refuses an anniversary past 22, the latest maturity age the
+  contract writes, where this note had `k` 0..60 (*Record — M6*).
 - *Decoded:* `cell` (seven `cell() == …` tests), `sex` and `ph_sex`; `schedule_id`,
   refusing an unknown key; the three bools to int64, refusing a blank; and
-  `dividend_type`, whose refusal moves into `Data`.
+  `dividend_type`, whose refusal moves into `Data`. The label `ph_sex()` reads the blank on
+  the endowment cell, where S's raises, as C5 holds a label (R17); the cells a formula
+  reads, `ph_sex_code()` and `ph_issue_age()`, raise S's message there (*Record — M6*).
 - *Codes:* the timings are `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2`,
   `AFT_DECR = 3`. The kinds are `DEATH`, `STAGED`, `MATURITY`, `LAPSE` and `PH_DEATH`,
   with a total. Up to four kinds are non-zero together, and a left-to-right total differs
@@ -6319,6 +6343,754 @@ stream's builder, the 1-minute load 1.4 to 2.3:
   `doccheck.py` 569 pages, 0 warnings or errors, in 233 s; the product's five CSVs searched
   case-insensitively, NFKC-folded, for the six carriers `sources.md` cites and their
   products and options, 47 terms, no hit; each commit's trailers present.
+
+#### Record — M6, done 2026-12-07
+
+Built in two commits on `jp-sec/savings`, after the Phase 1 fingerprint, which M5 froze
+before its C step, as J2 and §6.4 ask: the C step (`84e8160`) and its docs with C6
+(`e4d6b4e`), on `a56407d`, M11's record. The committed table did not change, so no refreeze
+commit came first. The branch base did not move during the work: `git rebase
+claude/sharp-galileo-4xqc1l` before the gate found the branch up to date, and the gate ran
+on the tree as committed, its tests on the first commit's files before it was made. The
+build stopped once, at a restart of the machine, and resumed from the tree as it stood; 47
+faults were injected, all caught on the final tree, one only once it was put where its rule
+reaches (*Faults*). The review's rework added two commits on `e4d6b4e`, `efdf168` and
+`f1c29c5`, the base still `a56407d` (*Review and rework*): the staged schedule's sums now
+run in S's order, the order of the table's rows, which E's did not keep either, and the
+default rate refuses an anniversary before issue, where E raised. No shipped number moved,
+and the fingerprint is reproduced. The four landed as built, by fast-forward.
+
+| Step | Commits |
+|---|---|
+| The C step | `84e8160` |
+| Its docs, with C6 | `e4d6b4e` |
+| The review's rework, findings 1 and 2, the model's changes | `efdf168` (first `2d674aa`) |
+| Its findings 3 to 6, the page, a test's reason and the workflow's comment | `f1c29c5` (first `ab52f84`) |
+
+The C step's commit carries `model-sec.md`'s *The compiled model* but its *Speed*, as
+WholeLife's did: `test_the_runner_and_its_page_build_with_the_library_s_own_tool` holds a
+page at stage EC to `python build_sec_cy.py endowment`. The second commit adds C6 and
+`index.md`'s line, text that no test but `doccheck.py` reads.
+
+**What exists now.**
+- *`Endowment_JP_SEC` at stage EC*, compiled under modelx-cython and checked against modelx.
+  - `Projection` has 128 cells, keyed by `idx`: stage E's 124 but `benefit_schedule` and
+    `implied_rate`, and `point_id`, the decoded `is_education`, `sex_code`, `ph_sex_code`
+    and `schedule_code`, and `basis_rate(b)`, the rate of a basis code.
+  - 118 compile to `bint`, `long long` or `double`, the six checks among them. The ten that
+    stay Python are `model_point`, the label accessors `policy_id`, `cell`, `sex`,
+    `schedule_id` and `dividend_type`, each `str`, `ph_sex`, an object, being NaN on the
+    endowment cell, and the three reports.
+  - Codes: timings `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2 and `AFT_DECR` 3; kinds `DEATH`
+    0, `STAGED` 1, `MATURITY` 2, `LAPSE` 3 and `PH_DEATH` 4, and `ALL` 5, the total, which S
+    spelt `claims(t)`; bases `I_CV` 0 and `I_STD` 1, which the five value cells of a rate,
+    `endow_epv`, `annuity_due`, `edu_epv`, `prem_net_level_at` and `pol_val_at`, take where
+    S's took the rate, reading it through `basis_rate`.
+  - The contract's bounds are int References, compiled `long long`: `issue_age_min` 6,
+    `issue_age_max` 75, `term_y_min` 10, `term_y_max` 60, `child_age_max` 12, `ph_age_min`
+    18 and `ph_age_max` 65, and `Data`'s `future_horizon_mth` 120, as the codes are. Every
+    other Reference, the rates, the expenses, `i_loan_max`, the dynamic surrender's two
+    parameters and the two tolerances among them, stays a float, compiled `double`.
+  - `Data` has 45 cells: the four readers, `input_dir`, the schedule's check
+    `schedule_last`, and 39 others, which its docstring tables: 28 int64 or float64 vectors
+    by point, the four decodes, the module flags, the count, the duration, the basis fixed
+    at issue and the opening state among them; the mortality table `[sex, age]`, padded from
+    age 0 and as wide as its last age and one, with its first and last ages; the lapse and
+    default rates by policy year, padded at year 0, with the last year; the staged
+    schedules' payments and running totals `[schedule, k]`, a row of 0 for none first, as
+    wide as the last anniversary a schedule pays at and one, 21 as shipped, with that
+    anniversary; and each schedule's anniversaries in the order of its rows,
+    `benefit_k_array` `[schedule, j]`, as wide as the schedule naming the most payments, 6
+    as shipped, 0 past a schedule's own, with their number, `benefit_count` `[schedule]`
+    (*Review and rework*, item 1).
+  - A compiled `Projection` ItemSpace is 791,624 bytes: the 42 caches of `t`, values and
+    flags, hold 623,080 of it, and the survival cache, 135 by 61, 98,820.
+- *Beside the model:*
+  - `sample_sec.py`, which runs the three reports and the six checks on every committed
+    point, then `model_point`, the labels and `point_id`, each count at every timing and the
+    claims at every kind and in total in every month of the frame and the month after it,
+    `basis_rate` and `prem_net_level_at` at each basis, and `henreiritsu`, which no cell
+    reads; its recursion limit 6,000, four times the export's measured 1,467, rounded up to
+    the thousand;
+  - `spec_sec.py`: `t` 842, `(t, timing)` and `(t, kind)` 842 × 6, `u` 721, `k` 61, `b` 2,
+    `(k, b)` 61 × 2, `(z, b)` 136 × 2, `(sx, z)` 2 × 135 and `(z, k)` 135 × 61, each derived
+    in its comment from `issue_age_max`, `term_y_max` and `future_horizon_mth`, and held
+    there by a test;
+  - `run_sec.py`'s docstring saying the model compiles; `--cython` and `--build` were there
+    from M5, whose runner stopped, saying the model had no sample;
+  - in `model-sec.md`, *The compiled model*, in seven subsections, C6 among them, and the
+    page's codes, examples, departures and tests brought to stage EC, its block over the
+    positions of the table's rows (*Review and rework*, item 3); the model's package
+    docstring likewise, its example at `Projection[9]`.
+- *Tests.* The module collects 587, 570 without the compile tests, where M5 left 541.
+  - A representation section, 13 tests, 19 cases, before the fingerprint: the sums' guard
+    and its test; `claims(t, ALL)` against `_neumaier` of its row's own five kinds by
+    `float.hex` in every month of the frame and the month after, a plain sum shown parting,
+    and against S's `claims(t)` on the twins behind the guard; the annuity-due and the 学資
+    EPV against `_neumaier` of their own terms on every value, and against S's `sum` on the
+    twins behind the guard; every decode on every value, the schedule's anniversaries in
+    the order of its rows among them; `ph_sex` reading the blank where S raises, the 契約者
+    cells raising by S's message; the NaN padding and each padded array's one reader, at
+    both ends, on an extract, the default rate refusing an anniversary before issue there;
+    the vectors' dtypes against the docstring's table; the docstring table's shapes and
+    sources and the *Codes* table's values; every parameterless cell a Python number; the
+    spec's sizes and the sample's limit against their comments; the runner's rebuild; and a
+    label the vectors cannot hold and a code no cell takes, five cases. The all-total and
+    the sums take the core by default and the rest with the full grid.
+  - A compiled section, 14 tests marked `cython`, 17 cases, after the fingerprint: C4 on the
+    splice grid in chunks, at the contract's extremes a row at a time, where each cap and
+    the death benefit's floor bind, on the history tests' rows under their own References,
+    the schedule read out of order among them, on float keys and on assumption tables past
+    the contract, every comparison passing `_endowment_c4_also`; each 2-D cache unpickled
+    through a temporary of its own shape, read from the generated C; the checks on four
+    inputs that make a residual NaN; a NaN sent through each bound and floor and each
+    check's residual, and −0.0 through each floor and +inf through the clamp (`ZERO_CAPS`);
+    the refusals message for message, the compiled-only `IndexError`s, `default_rate_py(-1)`
+    and `apl_advance_py(-1)` among them, the `idx` edges and the int References set as the
+    compiled model cannot hold them (`UNHELD`); each chain head cold on a thread of 1 MiB
+    and on the main thread, at the longest cover of each shape; a Reference set late; and
+    the runner compiled, and its refusal of a directory with no build. With C3, C4 and the
+    release of `test_compiled_conventions_jp.py`, the `endowment` shard runs 20.
+  - With no compiler: each floor and the dynamic clamp S's own at −0.0 and +inf, six cases
+    (`ZERO_CAPS`, below); the also's codes, asked in modelx over the caches' one inner
+    width, 0 to 5, row by row on the committed points and the splice grid, in place of stage
+    E's also test (`test_the_c4_comparisons_ask_every_code_on_every_row`); the runner's stop
+    outside a library in place of its stop at stage E. The order test holds the claims'
+    total on `TINY_ROW` to `_neumaier` in S's order on every Python, and to S's `sum` behind
+    the guard. T5 gains an int-written `i_loan`, and `NOT_HELD` its cases; each refusal of
+    the frame names its point's label on an extract, `point_id()` read inside the refusal.
+    The rework adds the staged schedule read out of order where its order shows,
+    `test_a_schedule_read_out_of_order_is_summed_in_s_order`, and read in reverse,
+    `test_the_schedule_read_in_reverse_is_s_order`, each against S read the same way, the
+    second in place of the out-of-order test's schedule case (*Review and rework*, item 1).
+- *Shared files, added to in place:*
+  - `jp_sec_support.py`'s product specs: `_endowment_twin_args`, S's `claims(t, None)` to
+    `ALL`, `mort_rate_at_age(sx, z)`'s text sex to its row, the five value cells' rate to
+    `I_CV` and `endow_epv` and `annuity_due` of `(z, k, i)` to `(z, I_CV)`, the spec's
+    `twin_arg_map`; `_ENDOWMENT_CODED`'s claims gain `ALL`, and `_endowment_c4_also` asks it
+    as a code, where it called `claims(t)`; the spec's `exempt` gains `benefit_schedule` and
+    `implied_rate`, and its comment the stage-EC paragraph and the caches. No shared helper
+    changed;
+  - `jp_registry.py`: Endowment at `EC`, `param` `idx`, its six labels under `"reporting"`;
+  - `test_model_conventions_jp.py`: on Python 3.11 alone T1's floors on Endowment's two
+    residuals that round about zero and its value at issue (*Departures*), its comment, and
+    a test that holds the floors to where `sum` adds left to right; the twins' comment;
+  - `test_compiled_conventions_jp.py`: `HELD_BEFORE_THE_GUARD` pins Endowment's five guarded
+    tests, 1, 4, 9, 4 and 2;
+  - the workflow: `cython_jp`'s matrix `[toolchain, term_life, income_guarantee, whole_life,
+    endowment, medical]`, and the `test` job's 3.11 step runs Endowment's five guarded tests
+    by node id, its comment stating no time (*Review and rework*, item 6);
+  - `conftest.py`'s docstring: the fifth product's shard;
+  - jplib's `index.md`: "as `IncomeTerm_JP_SEC`, `Medical_JP_SEC`, `WholeLife_JP_SEC` and
+    `Endowment_JP_SEC` do after it", its stage-E sentence folded in;
+  - the scaffolding's `Data.rst` and `Projection.rst`, regenerated, `Data.rst` again for the
+    rework's two vectors.
+
+**Departures and precisions.**
+- *No number moved.* The E step's model (`a56407d`) and this one were swept by C4's
+  expectation, the full sweep and the also, the E model with its own also, each count at its
+  four timings and the claims at their five kinds and `claims(t)`, on the committed points
+  and on the full splice grid, 293 rows, and every value compared bit for bit and kind for
+  kind: 306,906 on the committed points and 3,274,360 on the grid, 3,581,266 in all, each
+  raise held to its message, 30,230 raised alike. Set aside: the two dropped cells' 586
+  values, and 52,065 at the float rates only `implied_rate`'s bisection asks of the value
+  cells, which key a basis code here. Two things differ, by design: `ph_sex()` on the 123
+  endowment rows, which raised at E and returns the blank now (below); and 1,643 values
+  equal in number and not in kind, the empty sums `sum` gave as the int 0 and the loops give
+  as 0.0: `annuity_due` at the age premiums end, 1,265, and the schedule's running total
+  before its first payment, 378. The fingerprint is reproduced; T1, T2 and T3 hold as at E.
+  The rework moved no number on the shipped tables either: their schedule's rows stand in
+  the order of their anniversaries, so a sum in the rows' order is the sum it was, and the
+  fingerprint is reproduced again (*Review and rework*).
+- *The caches* are §6.4's, derived in `spec_sec.py`'s comment from `issue_age_max`,
+  `term_y_max` and `future_horizon_mth` and held by the derivation test, which reads the
+  three References from the model's own files and holds every size and inner width. `t` 842
+  is the 60-year 養老 cover, 720 months, issued 120 months on, its month after and the
+  roll-forward's `t + 1` there; `u` 721 the end of the last month of that cover from issue,
+  §6.4's 720 its last index; `k` 61 its maturity anniversary and one, §6.4's 60 likewise;
+  `z` 136 the maturity age, 75 + 60, and one, for the assurance and the annuity, and 135 for
+  the ages a cover reads. `(t, timing)` and `(t, kind)` share their outer size and so one
+  inner width, 6, Cython's unpickle code pooling 2-D temporaries by outer size: the timings
+  4 and 5 lie inside the width, refused by the counts as `invalid timing` in both engines.
+  The sample's committed points run 30 years at most, so it reaches neither `t`, `u`, `k`
+  nor the ages whole: a `k` one too small builds the shipped model and fails C4 at the
+  contract's extremes compiled, the derivation test failing it without one (*Faults*). Every
+  cell's reach on the extremes' rows is asserted in modelx first, each cache read to its
+  last index.
+- *The sums are compensated,* each a Neumaier loop over S's terms in S's order, `sum`'s
+  float from Python 3.12, and held to S by `float.hex`: the claims' total over its five
+  kinds in every month, the annuity-due over the premium term and the 学資 EPV over the
+  schedule's payments in the order of its rows. Left to right, the claims' total parts from
+  S's `sum` in 77 of the 4,753 months of the committed points' frames (§6.4's 51 on the
+  twins and 26 on the others), the annuity-due on 161 of its 435 values, the EPV on 16 of
+  its 161, so each bit test can fail. The order shows on `TINY_ROW`, the order test's 学資
+  row on a copy of the tables, where a total with `DEATH` last parts from S's order in month
+  0: the order test holds `claims(t, ALL)` there to `_neumaier` in S's order on every
+  Python, before the guard, and to S's `sum` after it, and the compiled section compares the
+  row compiled against modelx.
+  - On Python 3.11 S's `sum` adds left to right, and T1 parts at atol 0 on the twins: the
+    cash flow statement's residual by at most 2.9e-11 on seven of the nine, the value's
+    roll-forward residual by at most 1.46e-9 on all nine, each a rounding about zero, and
+    the value at issue, W(0), on the three 養老 twins paying premiums to maturity, S's 0.0
+    against SEC's −2⁻³¹, in `pol_val_at`, `pol_val_pp`, `pol_val_pre_pp`, `reserve_pp` and
+    `result_val`'s three value columns at `k = 0`. No other cell moves at 1e-9. So
+    `TWIN_FLOORS["Endowment_JP_SEC"]` floors the seven cells under `if not SUM_COMPENSATES`:
+    the residual and the value at issue at Term's 1e-9, and the roll-forward at 1e-8, since
+    it rounds on values of the sum assured's size, ¥5,000,000 on twins 1, 7, 8 and 9, whose
+    last bit is 9.3e-10, and parts by 1.46e-9, past 1e-9. A test holds the floors to where
+    `sum` adds left to right and to these seven cells. At E both models summed with `sum`,
+    and T1 needed no floor.
+  - Five tests join the 3.11 step, by node id, pinned in the conventions: the guard's own, 1
+    assertion before the guard; the order test, 4; the schedule's order test, 9 (*Review and
+    rework*, item 1); the all-total, 4, the kinds counted non-zero together, the total
+    against `_neumaier` in every month, a plain sum's parting, and S's `inf` on a count of
+    1.7e308 policies; and the sums', 2. On 3.11 the guard's own passes, and each of the
+    others skips at the guard, naming 3.11, what precedes the guard held.
+- *`benefit_schedule` and `implied_rate` are dropped,* and the spec exempts both. S's
+  `benefit_schedule` returns a dict, which no compiled cell returns (R10): `Data` holds
+  every schedule as arrays by schedule and anniversary, with its anniversaries in the order
+  of its rows, and T1 reaches the schedule through `benefit_pct` and `benefit_pct_cum` at
+  every anniversary S reads and through `edu_epv`. `implied_rate` bisects on
+  `prem_net_level_at` at float rates, which the value cells no longer take; no cell reads it
+  and S's sweep never computes it (§6.4, *C*). `henreiritsu` reads `benefit_pct_cum` at
+  `Data.schedule_k_last`, which `Data` forms with S's `sum` over the same payments in S's
+  order, the order of the table's rows (below). At the C step's commit `Data` added them in
+  the order of their anniversaries, as E's `benefit_schedule` had sorted them, which is S's
+  only where the rows stand in that order, as the shipped rows do (*Review and rework*, item
+  1).
+- *The staged schedule's sums run in S's order, which E's did not* (*Review and rework*,
+  item 1). S adds a schedule's payments in the order of its `benefit_schedule()` dict, the
+  order the table's rows stand in, which `Data` accepts in any order: `benefit_pct_cum` and
+  `henreiritsu` with `sum`, and `edu_epv` with `sum` over the payments after the
+  anniversary. E's `benefit_schedule` sorted the rows by anniversary, and the C step's
+  commit kept the sort, so both parted from S in the last bit on a table whose rows stand
+  otherwise where the order shows: by a compensated sum's rounding on Python 3.13, on terms
+  such as 1, 2⁻⁵³ and twice 2⁻¹⁰⁶, and by a plain sum's on 3.11, on the shipped payments.
+  `Data` now adds each schedule's payments with `sum` in the rows' order, placing each by
+  its anniversary alone, and `edu_epv` writes S's `sum` out over S's terms in S's order,
+  `Data`'s `benefit_k_array` read to its count, `benefit_count`. So the C step fixes a
+  defect E had, departing from E and not from S. The shipped rows stand in their
+  anniversaries' order, so no shipped number moved, and the fingerprint is reproduced.
+- *The schedule's anniversaries run from 1 to 22* (*Review and rework*, item 4). `Data`'s
+  schedule check refuses an anniversary past 22, the contract's bound, the latest maturity
+  age the 学資 cell writes, where E took any from 1 below 2**53, a table S and E project; the
+  schedule's arrays are as wide as the last anniversary a schedule pays at, so the bound
+  holds them to the contract. This narrows the domain to the contract's bound, §4's way, and
+  departs from §6.4's "`k` 0..60", rewritten as this record landed. `Data`'s docstring and
+  the page's account of the table checks say so.
+- *The 契約者 cells raise on the endowment cell, and the label reads the blank* (*Record —
+  M5*'s *Carried*, item 3). `ph_sex_code()` and `ph_issue_age()`, and `age_ph(t)` through
+  them, raise one constant message there, `the endowment cell has no 契約者 life`, S's words;
+  `Data` holds −1 in both decoded vectors there, a row no table has, which no formula reads;
+  and C4 compares raise with raise, the full sweep recording each, on every endowment row.
+  `ph_sex()`, a label, returns its column as read, the blank, NaN, where S's raises, since
+  C5's label check holds every label to its point's column on every point, a raise being a
+  fault and a blank column the label's value: USLIB-SEC-PLAN.md R17, as uslib's M23 precised
+  it, as `SPIA_US_SEC`'s `sex(2)` returns the blank on a single-life point (*Review and
+  rework*, item 5). For the label this departs from *Record — M5*'s "The C step must raise
+  there too" (its *Departures*, item 5); the three cells a formula reads raise, as it asks.
+  `ph_sex()` compiles to a Python object, and `NO_SECOND_LIFE`, the rules test's exemption,
+  names the three cells that raise. A test holds both, against S's own on its two anchor
+  cells.
+- *The death benefit's floor and the floors' order hold at EC* (the *Carried* items 4 and
+  5). The compiled section takes the floor test's rows, variant 13's twin and its row
+  restated at 299, at the 約款's 8%, where the floor binds from month 300, with the committed
+  points at 8%, every balance rolling at the ceiling; and the NaN build, a build of its own
+  with a feed in each capped or floored cell, sends a NaN through each of `NAN_CAPS`' rows,
+  the seven caps, the dynamic clamp and the five floors of a value at 0, the death claim's
+  among them, and through each check's residual at both ends of its range, every call NaN or
+  what its predicate asks, compiled as in modelx.
+- *A clamp rewritten to keep a NaN keeps S's operands where the value is a number* (§4,
+  *Decided at the review of M11*, held at EC). M5 wrote the five floors of a value at 0 and
+  the dynamic clamp with the value first, `max(x, 0.0)` and `min(max(1 + β max(x, 0), 1),
+  cap)`, so that a NaN reaches the checks; that order keeps −0.0 where S's `max(0.0, −0.0)`
+  is 0.0, and makes the clamp NaN at a β of 0 and a ratio of +inf, where `1 + 0 × inf` is
+  NaN and S's clamp is 1. Each now returns the value where it is NaN, and S's own
+  expression, its operands in its order, where it is a number, `x if x != x else max(0.0,
+  x)`: the death and surrender claims' floors, `surr_val_pp`, `cv_at_m`, `apl_advance_py`'s
+  room and `dyn_lapse_factor`, and the five value checks' floor of the tolerance at 1, S's
+  `max(1.0, S)`, whose NaN no row can send alone, a NaN sum assured making every residual
+  NaN as well. `proj_len()`'s refusal of an APL advance carried in takes `apl_advance_py`'s
+  room in the same form, a bound in its cell's order, and the surrender charge's two int
+  floors S's `max(0, m − k)`, which moves nothing. No input the model accepts sends −0.0 or
+  +inf there, and the proof above found no value moved, a zero's sign included. `ZERO_CAPS`
+  feeds −0.0 to each floor, as −0.0 less 0.0 where it floors a difference, and +inf to the
+  clamp at a β of 0, by formula on a model read for it and, compiled, on the NaN build at
+  places of their own: each value S's, the feed read back first, so that a feed that lost
+  its sign fails the row, compiled as in modelx. With S's clamp a cap of NaN makes the
+  factor NaN and one of +inf no cap, so the not-finite core asks `dyn_lapse_cap` at
+  infinity, where it asked NaN, which E's clamp read as no cap; `proj_len()` refuses either
+  first, as at E. M11's other rules ask nothing new here: no Endowment check holds a cap a
+  state is refused past, so half a tolerance bounds nothing; the history's two bounds, the
+  契約者貸付 at issue and the APL advance carried in, each read their cell's value in its order
+  and allow a cent; the not-finite test already reads its Reference on a point issued at 5,
+  below `issue_age_min`, the refusal after it (`NOT_ISSUED_AGE`); and the default run is
+  within J6's five minutes.
+- *No cell a chain recurses through holds text* (§4, *Settled by Term's E step*). At E the
+  chain test held the formatted raises alone, the timings and kinds being strings its chain
+  cells compared (*Record — M5*, finding 3). At EC they are ints, so the test takes uklib's
+  form whole: a cell held twice or more on a cold call's deepest path holds no string
+  constant but its docstring and the one a raise names. The chain cells, `pols_if_pay`,
+  `pols_wv` and `loan_pp`, held none, on the 学資 frame by default and the 養老 one with the
+  full grid.
+- *The rows the E tests build stay the tests' own* (the *Carried* item 5). The compiled test
+  builds K14's waived history (the 学資 anchor cell at 133, read at a 契約者 loading of 2), the
+  balances' history (the loan point at 126 and the APL point at 186, read at 4% and the APL
+  at twice the default multiplier), the floor's rows at 8%, `TINY_ROW` on its copy of the
+  tables, the basis test's row, the schedule's order row on its copy (*Review and rework*,
+  item 1) and the committed points at 8%, each as its test builds it and under the
+  References its test sets, and compares each set compiled against modelx. The committed
+  table is unchanged, so the fingerprint is not refrozen.
+- *The stack and the cold depth run at the longest frame `proj_len()` admits* (the *Carried*
+  item 7, §4). `_longest_rows`, the 養老 cell from 6 for 60 years, issued now and 120 months
+  on, paying to maturity and for 15 years, frames of 720 and 840 months, and the 学資 cell
+  from 0 to 22, likewise: each chain head bisected cold on a row of its own, and every head
+  in one child (*Measured*). The deepest chain is the waived strand's count, alike on each
+  養老 row, not the cash flow's; `net_cf(839)` stays 728 cells deep in modelx, which the
+  cold-depth test holds.
+- *C4's also asks by code, over the caches' one width* (the *Carried* item 8). At EC a
+  timing and a kind share ints, so the codes test asks each cell of a code every code from 0
+  to 5 in the row's first month on the books, in modelx, row by row on the committed points
+  and the splice grid, and takes as the cell's codes those it does not refuse; `CODED` must
+  name exactly those, by the model's References, and the also must ask each at every code
+  the cell takes in every month of the frame and the month after, and no other, on a
+  stand-in that records what it asks.
+- *`UNHELD` splits the int References* (the *Carried* item 9). The seven bounds and `Data`'s
+  horizon are ints, compiled `long long`: a NaN set on one raises `ValueError` and an
+  infinity `OverflowError` as it is set, compiled, where modelx refuses it by name on every
+  point, and the compiled refusal test holds each of the 24 settings so. The floats,
+  `i_loan`, `i_loan_max`, the dynamic surrender's two and the two tolerances, are refused by
+  `proj_len()` by name in both engines, as at E. T5 gains `i_loan` written as an int, 1,
+  refused in both in the words `float()` prints, `not 1.0`.
+- *`proj_len()` reads the label inside its refusals alone.* E refused every contract bound
+  already, the issue age above `issue_age_max` and the term above `term_y_max` on the
+  endowment cell and the child's and the 契約者's ages on the 学資 cell, so the C step adds no
+  refusal: each now reads `point_id()` inside the refusal, where E held the label in a
+  local, and tests the cell by `is_education()`, where E compared its text.
+- *`default_rate_py(k)` refuses an anniversary before issue, where E raised* (*Review and
+  rework*, item 2; USLIB-SEC-PLAN.md R7). E's lookup of policy year 0 raised `KeyError: 0`,
+  S's `.loc` at the same key, after its two branches that return 0 without the APL and from
+  払込満了; the C step's commit returned 0.0 there. It now refuses after the same two
+  branches, naming the point by its label and the anniversary, `lapse_table.csv has no
+  default rate at anniversary -1`, and `apl_advance_py(k)` reads it. No formula asks an
+  anniversary before issue. Compiled, the anniversary cache's `IndexError` comes first, so
+  the compiled refusal test's `COMPILED_ONLY` and the page's list of the compiled-only
+  `IndexError`s hold `default_rate_py(-1)` and `apl_advance_py(-1)`, modelx refusing each
+  by name. Every padded array's one reader raises where E raised. E against this model in
+  modelx, every cell of one int key the two share, at −12, −1 and past the frame on the
+  committed points, raises where E raised and returns E's number where E returned one, but
+  for `benefit_pct_cum`'s 118 empty sums, the int 0 then and 0.0 now (above); and the
+  readers of two parameters that scan leaves out, `mort_rate_at_age` at the table's edges
+  and past, 288 calls, and `edu_epv` at anniversaries from −12 to 2,000, 432, do the same,
+  with no exception.
+- *Small changes, no number moved by any:* `net_cf` no longer calls `dividend_type()`, a
+  label, for its refusal, `Data` holding the column to `none`; `prem_term()` reads its
+  vector where it compares and again where it returns, no local holding a Python int, which
+  C3 found in the first build; and `claims(t, ALL)`, `annuity_due` and `edu_epv` return 0.0
+  for an empty sum, where S's `sum` returned the int 0 (above).
+- *No zero divisor, and M22's power.* No divisor an accepted input makes 0, so none raises
+  `ZeroDivisionError`, whose compiled message differs: the net level premium divides by the
+  annuity-due at issue, at least 1; the surrender charge by the premium term; the discount
+  by 1 plus a rate of 0 or more; the dynamic surrender by the premiums paid, checked above
+  0; the 返戻率 by the premium times its term. `inflation_factor` keeps M22's form, raising
+  Python's own `OverflowError` where its power is infinite from a finite base, which the
+  compiled refusal test reaches at 1e20 a year.
+- *Memory.* Every compiled comparison of more than one row goes through
+  `_chunked_mismatches`, `C4_CHUNK` 20 rows at a time, each chunk removed and collected
+  before the next, the grid's S closed first: an Endowment row runs 840 months at most and
+  the grid's 360, with no cohorts, so twenty rows hold no more than Term's twenty did. The
+  shard's peak is under *Measured*.
+
+**Measured.** At the C step, the rework's runs being under *Review and rework*. On the 4-CPU
+Linux machine, alone, Python 3.13.18, gcc 13.3.0, modelx 0.33.0, modelx-cython 0.1.0, Cython
+3.3.2, the machine running nothing else, the 1-minute load 0.53 to 1.32 as each run started:
+- A build takes 88 to 113 s with gcc, its peak 710 MiB: 113 s for the build of the committed
+  model that C6 and the stack ran on, the load 0.56 at its start, and 88 s for one of the
+  tree before M11's rules, at 0.84.
+- *C6*: `python tools/bench_sec_cy.py jplib/endowment --build` on one build of the committed
+  model, run until three of its runs had every engine's run start at a 1-minute load below
+  2, as the tool's own line reports it: 1.07 to 1.26, 1.00 to 1.00 and 1.00 to 1.32, so that
+  none was set aside. Each figure the median of the three, the range beside it:
+
+  | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak |
+  |---|---|---|---|---|
+  | compiled | 6,000 | 0.340 ms (0.311–0.345) | 0.974 ms (0.931–0.995) | 87 MB |
+  | export | 600 | 4.02 ms (3.77–4.77) | 4.60 ms (4.39–4.69) | 87 MB |
+  | modelx | 120 | 121 ms (99–125) | 111 ms (110–129) | 109–112 MB |
+
+  - On `net_cf` the compiled model runs 12.1 times its export (11.8 to 13.8) and 363 times
+    modelx (292 to 390); on `result_cf`, whose report's columns and DataFrame take two
+    thirds of the compiled time, 4.8 (4.4 to 4.9) and 119 (110 to 132). Compiled, a point
+    costs 0.24 times one of WholeLife's on `net_cf` and 0.43 on `result_cf`: the committed
+    frames average 198 months, WholeLife's 735, with no cohorts, a month costing 1.7 µs
+    against WholeLife's 1.9, and each point's 0.79 MB ItemSpace is allocated, cleared and
+    freed in turn.
+  - The compiled peak grows by less than 0.1 MB over 6,000 points; modelx's by 21 to 25 MB
+    over 120. `Data` takes 0.04 to 0.07 s, the frames 0.13 to 0.21 s compiled, each
+    `proj_len()` checking its point's history; every run sums `net_cf` to −25,217,845.463 a
+    copy. The modelx engine's `net_cf` varied most, 99 to 125 ms, its loop's spread within
+    each run 0.7 to 3.9 s.
+- *Stack*, on that build, each head cold on a row of its own, by bisection in steps of 8
+  KiB: on the four 養老 rows, the cell from 6 for 60 years, issued now and 120 months on,
+  paying to maturity and for 15 years, the waived strand's count, `pols_wv` and `pols_wv_at`
+  at `BEF_NB` in the last month, on 160 KiB and not on 152; `net_cf` and the count before
+  new business on 152; the paying strand on 144; alike on each row, the chains starting at
+  `t_entry()` whether the row is issued now or 120 months on. On the four 学資 rows, from 0 to
+  22, whose chains run 263 months, each head on 72, and the balance, a cell a year, on 32 or
+  less. Every head in one child, `Data` read by the first, on 152. 1 MiB is 6.4 times the
+  deepest need, K15's twice met, so nothing is blocked by policy year; at uklib's CI factors
+  of 1.6 to 3.2 the deepest would need 256 to 512 KiB, which a dispatched run is to show
+  (*Carried*). The export needs a recursion limit of 1,467 for a cold `net_cf` at the end of
+  the longest 養老 frame, 555 on the 学資 rows, and the sample's calls, in ascending `t`, 128,
+  which `sample_sec.py`'s comment says.
+- *Times and peaks*, each `wait4`'s peak of the largest process, and the process tree's,
+  sampled, in MiB:
+  - the `endowment` shard, 20 tests, by default 6 min 35 s (396 s), its peak 872 MiB, its
+    tree's 1,417 MiB; under `JPLIB_SEC_FULL=1` 8 min 44 s (526 s), its peak 880 MiB, its
+    tree's 1,536 MiB;
+  - the `toolchain` shard, 1 test, 53 s by default and 51 s on the full grid, its peak 368
+    MiB;
+  - the module without the compile tests, by default, 289 passed and 280 skipped, in 1 min
+    55 s (115 s; 114 s of CPU), its peak 805 MiB, within J6's five minutes;
+  - on the full grid, under `JPLIB_SEC_FULL=1`, 569 passed, in 4 min 44 s (285 s), its peak
+    869 MiB, its tree's 920 MiB;
+  - jplib's suite without the SEC modules, 1,424 passed and 15 skipped, in 12 min 56 s (780
+    s), its peak 3,439 MiB;
+  - `doccheck.py`, 573 pages and 0 warnings or errors, in 4 min 18 s (258 s), its peak 1,533
+    MiB, on the second commit's tree, and the same on the first's, in 4 min 55 s.
+- *Python 3.11* (a venv here, 3.11.18): `test_model_conventions_jp.py` and
+  `test_compiled_conventions_jp.py` whole, 472 passed and 30 skipped in 6 min 3 s (368 s),
+  its peak 2,913 MiB, T1 with Endowment's floors among them; the `test` job's 3.11 step as
+  the workflow writes it, 9 passed and 19 skipped in 3 min 15 s (206 s), its peak 2,292 MiB,
+  Endowment's four tests 8 s of it: the guard's passes, and the order test, the all-total's
+  and the sums' core cases skip at the guard, naming 3.11, their full cases skipped as
+  everywhere `JPLIB_SEC_FULL` is unset.
+
+**Gate.** Every item of the brief's, on `e4d6b4e` (the rework's, on its trees, under
+*Review and rework*):
+- `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=endowment python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`: 20 passed, and with `JPLIB_SEC_FULL=1`, 20 passed; the
+  same with `JPLIB_CYTHON_SHARD=toolchain`: 1 passed, twice.
+- The module by default and on the full grid, `-m "not cython"`, and jplib's suite without
+  the SEC modules, as *Measured*.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC`, `Endowment_JP_SEC`, `Medical_JP_SEC` and
+  `Cancer_JP_SEC`: each current, and its fingerprint reproduced.
+- `check_sec_harness.py`: the two harnesses agree outside their product specs, 149
+  statements compared, and 77 and 57 set aside as each library's own.
+- `doccheck.py` 0, on each commit's tree; `gen_scaffolding.py lifelib/libraries/jplib
+  --dry-run` 0 files after the two pages it regenerated; `md_lint.py` over jplib 0.
+- The page test, `test_the_runner_and_its_page_build_with_the_library_s_own_tool`, the one
+  test that reads `model-sec.md`, run again on `e4d6b4e`: 5 passed; no test reads
+  `index.md`.
+- No CSV changed, so no names search was due. The module writes CSVs only into temporary
+  directories, under policy ids of the `EN-JP-` form.
+
+**Faults.** Each fault was injected into a scratch copy of the repository's tools, workflow
+and jplib, one at a time, by a script, and each run was held to the test meant to catch it.
+47 were injected, eight of them on a build of their own, and all 47 were caught on the final
+tree, one only once it was put where its rule reaches: a formatted refusal put first in
+`pols_wv_at`, a strand's timing, which no chain recurses through, so that the chain test
+rightly passed it, and then in `pols_wv`, the strand, where it fails. The rework's 14 are
+under *Review and rework*.
+- *A dict cache:* `henreiritsu` left out of the sample. C3, the typing guard, on a build.
+- *A Python object in a cell's C locals:* `prem_term` holding its vector's value in a local,
+  as the first build had it. C3, on a build.
+- *A refusal's message differing between engines:* `Data` accepting a premium term of 0,
+  which the surrender charge divides by. The compiled refusal test: compiled "float
+  division", modelx "float division by zero", on a build.
+- *A power past the largest float unguarded:* `inflation_factor` without M22's raise. The
+  compiled refusal test, on a build.
+- *A cache one too small the sample does not reach,* `k` 60, its derivation left alone: C4
+  at the contract's extremes, compiled `IndexError` at `prem_cum_pp(60)`, on a build; and
+  the derivation test without one.
+- *An int bound written as a float,* `term_y_max` 60.0: the compiled refusal test's `UNHELD`
+  cases, on a build.
+- *A cache one too small the sample reaches,* `b` 1, and *one too small, its derivation left
+  alone,* `t` 841: the derivation test, each.
+- *A Python builtin in a cell:* the claims' total as S's `sum()`. The conventions' static
+  test.
+- *A sum's compensation dropped:* `annuity_due`, and then `edu_epv`, added plainly. The sums
+  test, before its guard.
+- *A total's compensation dropped,* the claims' total added plainly; *a total of the wrong
+  kinds,* `DEATH` added twice and `STAGED` left out; and *a compensation's error added back
+  when it is not finite*: the all-total test, each, the last on its count of 1.7e308
+  policies.
+- *A total's order:* the claims' total with `DEATH` last. The order test, on `TINY_ROW`.
+- *A decode by rounding:* `Data`'s issue age rounded. The decode test.
+- *An array read unchecked on one side:* `mort_rate_at_age` without its lower bound. The
+  padding test.
+- *A vector of another dtype,* `duration_mth` as float64. The dtype test.
+- *A numpy scalar returned,* `point_id()` unconverted. The parameterless test.
+- *The sample's limit off its comment,* 5,000. The sample's test.
+- *The runner blind to a newer tool.* The rebuild test.
+- *`point_id`'s `2**53` bound dropped.* The label test, at exactly `2**53`.
+- *A check that passes NaN,* `check_net_cf` written `not abs(r) > tol`. The NaN-residual
+  test, at both ends of its range.
+- *The also dropped from a C4 call,* the NaN test's comparison. The conventions' static
+  test.
+- *A code the also leaves out,* `ALL` dropped from `_ENDOWMENT_CODED`. The codes test.
+- *The guard inverted.* The guard's own test.
+- *A guarded test's node id dropped from the 3.11 step,* *an assertion moved past the guard*
+  and *a pinned count off by one*: the conventions' 3.11 test, each.
+- *Endowment's shard missing from `cython_jp`.* The conventions' shard test.
+- *Endowment's 3.11 floors taken on every Python.* The floors' scope test.
+- *A refusal naming `idx + 1` for `point_id()`,* the issue age's: the label test, on the
+  extract.
+- *A float Reference printed as set,* `i_loan` in its range's refusal: its case written as
+  an int. *A bound printed as set,* `issue_age_max`: its whole-float case.
+- *The contract's bound unrefused,* `term_y_max`: the issue test.
+- *The 契約者's message naming the point:* the label test of `ph_sex`, raise against raise.
+- *The death benefit's floor dropped:* the floor test, at 8%. *A floor reading a NaN as S's
+  does,* the death claim's `max(0.0, b)`: the NaN test's row.
+- *A floor written value first,* each of the five in turn, and *the dynamic clamp written
+  value first*: the zero-sign test's rows, the death claim's floor and the clamp also on the
+  NaN build, compiled.
+- *The longest rows shortened,* `LONGEST_TERM` 59: the cold-depth test.
+- *A cell a chain recurses through formatting its refusal,* `pols_wv`, and *holding text*,
+  `pols_if_pay` comparing a label with a string: the chain test, each, the second by the
+  half the C step adds.
+
+**Carried into later products.**
+- *A dispatched `cython_jp` run shows the stack's bracket before M12 and M14* (§7,
+  *Paused*), as M4's record carries it. Endowment's deepest chain, the waived strand's count
+  at the end of the 60-year 養老 cover, needs 160 KiB here with gcc, 6.4 times inside 1 MiB;
+  uklib's CI factors would take it to 256 to 512 KiB.
+- *A label of a life a cell lacks reads the blank, and the cells a formula reads raise.*
+  `ph_sex()` returns NaN on the endowment cell, a Python object compiled, since C5's label
+  check holds every label to its point's column on every point, a raise a fault and a blank
+  the label's value (USLIB-SEC-PLAN.md R17, as uslib's M23 precised it, as `SPIA_US_SEC`'s
+  `sex(2)`); `ph_sex_code()` and `ph_issue_age()` raise S's constant message, compared raise
+  with raise. A later product with a second life on some cells takes the same split, and its
+  rules test's exemption names the raising cells: §4, *Decided at the review of M6*.
+- *An empty `sum` is the int 0, a loop's 0.0:* the same number of another kind, which a
+  comparison by kind sees and a numeric one does not. The proof by kind counts them apart.
+- *A cell that only a bisection asks at float rates goes at the C step* where no cell reads
+  it, as `implied_rate` did, its keys set aside in the proof; the value cells it bisects
+  take a basis code.
+- *The 3.11 floors come with the C step* where E kept S's `sum`: they are measured, not
+  assumed, and scale with the values a residual rounds on, the roll-forward here at 1e-8 on
+  values of ¥5,000,000 (ten times Term's 1e-9, measured at 1.46e-9). The review found
+  exactly the seven floored cells failing at 1e-9 and no other, at margins of 34× on the
+  cash flow's residual, 6.9× on the roll-forward's and 2.1× on the value at issue.
+- *The `test` job's 3.11 step* runs 29 cases since the rework, 9 passing and 20 skipping. It
+  took 206 s here at the C step's gate and 247 s at the review's, 28 cases each, and 212.4
+  s at the rework's; jplib's SEC modules take most of it, and it grows with each product,
+  so its comment states no time.
+- *A sum over a table's rows keeps the rows' order where S's sum does:* a model sorts rows
+  to place a value, never to sum one, and a test reads the table out of order against S
+  read the same way, not against the model's own output, on terms where the order shows,
+  searching for them on rows of its own making where the shipped tables show none. M4's
+  miss, a sum's order taken for equivalent, recurred here (*Review and rework*, item 1).
+- *A padded array's one reader refuses where S's lookup raised,* by name in modelx, after
+  the branches S's lookup came after; compiled, a negative key raises `IndexError` first,
+  and the compiled-only calls list it (*Review and rework*, item 2).
+
+**Review and rework.** The review, at `e4d6b4e`, re-ran the gate and moved no number: the
+`endowment` shard, 20 passed by default in 419 s and on the full grid in 531 s; the module,
+289 passed and 280 skipped by default in 115.6 s and 569 passed on the full grid; the
+conventions whole on Python 3.11, 472 passed and 30 skipped; the `test` job's 3.11 step as
+the workflow writes it, 9 passed and 19 skipped in 247 s; a build in 113 s; the six SEC
+models' points and fingerprints, and the harness. Of the eleven points put to it: the
+label's blank on the endowment cell is needed, but for C5's label check and not the runner,
+which asks `ph_sex()` on the education cell alone: `ph_sex` made to raise on the endowment
+cell fails C5 once for each of the 14 endowment points (FL1); the 3.11 floors are sound,
+necessary and narrow, exactly the seven floored cells failing at 1e-9 over 83 cells and
+169,848 values; M11's rule holds at EC, each floor and the clamp written value first failing
+the zero-sign test, in modelx and compiled, and each floor reading a NaN as S's does the NaN
+test; E against EC on rows of its own making agree in 564,969 values, bit for bit, kind and
+sign, and 6,000 raises, but for the two classes by design, and compiled against modelx in
+568,871 values and 6,023 raises; the basis, the caches, the stack, the chain test and the
+shared files are right; the docstring examples are right, and C6, run once, made no finding,
+its one ratio outside the page's range a single run's against a median of three. It found
+six findings, two in the numbers, each with the test gap that let it through (1 and 2), and
+four in process and prose (3 to 6), and injected 23 faults: 22 caught, and FD1, the staged
+running total added in the reverse of its anniversaries' order, missed on 3.13 (finding 1).
+The findings and the four questions put with the C step were decided as below, and the
+rework answers them in `efdf168` (findings 1 and 2, the model's changes with their tests and
+prose) and `f1c29c5` (findings 3 to 6), on `e4d6b4e`. No shipped number moved: the
+fingerprint is reproduced, and the twins, T1 and the splice hold as before.
+
+1. *The staged sums in S's order* (finding 1). S adds a schedule's payments in the order of
+   its `benefit_schedule()` dict, the table's rows'; E sorted them by anniversary, and the
+   C step's commit kept the sort (*Departures*). `Data.benefit_pct_cum_array` now adds each
+   schedule's payments with `sum` in the rows' order, placing each by its anniversary alone
+   and moving none, and `henreiritsu` follows through it. `Data` gains `benefit_k_array`,
+   int64 `[schedule, j]`, each schedule's anniversaries in the order of its rows, 0 past
+   them, and `benefit_count`, int64 `[schedule]`, their number. `edu_epv`'s loop runs over
+   S's terms after `k` in S's order, `benefit_k_array` read to its count, an inner loop over
+   the anniversaries finding each, so that it is a loop's int, compiled `long long`, where
+   `int()` of the array's element would be a Python object in the C locals.
+   - `test_a_schedule_read_out_of_order_is_summed_in_s_order` reads the review's rows,
+     `staged_0_1` at anniversaries 3, 12, 15, 6, 18 and 20, paying 1, 2⁻¹⁰⁶, 2⁻⁵³, 2⁻¹⁰⁶, 0
+     and 0 in that order: compensated, they sum to 1.0 in S's order and to 1 + 2⁻⁵² in the
+     anniversaries' order or their reverse. The review's own placing, 2⁻⁵³ at 6 and 2⁻¹⁰⁶ at
+     12 and 15, parts the anniversaries' order alone and would pass FD1, so the terms stand
+     as the review's and the places differ. On S point 2's twin at a basis of 0, on a
+     mortality table whose M rates are 0 to age 20 and 1 at 21, so that each staged term of
+     `edu_epv` is its payment exactly and the maturity benefit's term 0, the point projects
+     264 months, every check True; `benefit_pct`, `benefit_pct_cum`, `henreiritsu` and
+     `death_ben_pp` are S's by `float.hex` on every Python, the running total parting from
+     either other order from anniversary 15 on and the death benefit in a month of that
+     year, asserted; `edu_epv` is the sum assured times `_neumaier` of S's terms in S's
+     order and the maturity benefit's term, the order showing at anniversaries 0 to 2 on
+     both bases, asserted; and behind the guard `edu_epv` is S's own, by `float.hex`.
+     `HELD_BEFORE_THE_GUARD` pins its 9 assertions, and the 3.11 step runs it by node id.
+   - *The search for `edu_epv`'s order on Python 3.13*, on the shipped tables at S's 1%, on
+     S point 2's terms: `sum` in the rows' order never parted from `sum` in the
+     anniversaries' order, on none of the 720 row orders of the shipped payments, nor on
+     200,000 random schedules, each paying 1 or a fraction at 3 and 0, a power of two from
+     2⁻¹¹⁰ to 2⁻⁴⁵ or a fraction of one at the others, in shuffled rows; neither the
+     review's terms nor the test's part there. So the test's row is of its own making, as
+     M5's review asks where an accepted input shows no order.
+   - `test_the_schedule_read_in_reverse_is_s_order` holds the shipped schedule, its rows
+     reversed, against S read so, on the twins of S's four 学資 points: S reading the
+     anniversaries in the reverse of the shipped order, `benefit_pct`, `benefit_pct_cum`
+     and `henreiritsu` S's by `float.hex` on every Python, and `edu_epv` the sum assured
+     times `_neumaier` of S's terms in S's order and the maturity benefit's term. It
+     replaces the out-of-order test's schedule case, which held the model to its own output
+     on the shipped table. On Python 3.11, where `sum` adds left to right, a running total
+     of the shipped payments parts from the one in their anniversaries' order in 456 of
+     their 720 row orders, and the rows reversed part in `benefit_pct_cum` at anniversaries
+     15 to 17 and 20 to 22, so the test catches the sort there.
+   - C4 compiles the reordered row among `_histories`, "the schedule's order"; the decode
+     test holds `benefit_k_array` to S's dict's keys in their order, to the count; the
+     padding test holds its padding, 0 past each schedule's count; the docstring-table test
+     its shape.
+   - The docstrings of `schedule_last`, `benefit_pct_cum_array`, the two new vectors,
+     `benefit_pct_cum`, `henreiritsu`, `edu_epv` and both modules, and the page's table of
+     departures, its account of the arrays and the sums, and its list of tests, now say the
+     order the sums keep. The shipped rows stand in their anniversaries' order, so no
+     shipped number moved: the fingerprint is reproduced, T1 and the splice hold, and the
+     decode test holds every schedule's running total to S's on the shipped table.
+2. *The default rate before issue* (finding 2). `default_rate_py(k < 0)` refuses where E
+   raised, after the branches for the APL off and from 払込満了, as E's lookup came after
+   them, naming the point by its label and the anniversary (R7); `apl_advance_py` reads it.
+   Compiled, the anniversary cache's `IndexError` comes first, so `COMPILED_ONLY` and the
+   page's list hold `default_rate_py(-1)` and `apl_advance_py(-1)`. The padding test, where
+   it pinned 0.0, asserts the refusal on the extract's APL point, twin 8's, by its label,
+   and 0.0 on its F40 point with the APL off. Every padded array's one reader raises where
+   E raised: the review's edge scan of E against this model, and a second of the readers
+   of two parameters it leaves out (*Departures*). *Departures* moves it out of *Small
+   changes*.
+3. *The block over positions* (finding 3). The page's snippet is `points =
+   range(len(model.Data.model_point_table()))`, as §4 decided at the reviews of M10, M4 and
+   Term's pool, in IncomeTerm's form, saying why: `Projection` takes a point's position
+   from 0, and the table's index holds its `point_id` from 1. Every code line of the page
+   was run once on the committed model (*The rework's gate*); the old snippet, run beside
+   it, projected points 2 to 24 under `Projection[1..23]`, leaving point 1 out, and then
+   raised `IndexError` at index 24.
+4. *The schedule's anniversaries, 1 to 22* (finding 4). The page's account of `Data`'s
+   checks says the anniversaries run from 1 to 22, which compiling narrowed to the
+   contract's bound, the latest maturity age it writes, as the schedule's arrays are as
+   wide as the last; *Departures* records it, a narrowing to the contract's bound that
+   departs from §6.4's "`k` 0..60", rewritten as this record landed.
+5. *`ph_sex`'s reason* (finding 5). The blank stands, for C5's label check: R17 as uslib's
+   M23 precised it, a raise a fault and a blank allowed, as `SPIA_US_SEC`'s `sex(2)`; the
+   runner is not the reason. The test's docstring and the comment on `NO_SECOND_LIFE`, the
+   page's table of departures, *Departures* and *Carried* say so, and *Departures* records
+   it as a departure from *Record — M5*'s "The C step must raise there too".
+6. *The 3.11 step's comment* (finding 6) drops "and take about two minutes" and states no
+   time, the step growing with each product: 206 s at the C step's gate and 247 s at the
+   review's, and 212.4 s at the rework's (*Carried*).
+7. *The four questions put with the C step.* The 3.11 floors stand, the review having found
+   exactly those seven cells failing at 1e-9, at margins of 34×, 6.9× and 2.1×, so
+   *Carried* drops "the review's to confirm"; the clamp rule at EC stands, and so does
+   `dyn_lapse_cap` at +inf in `NONFINITE_CORE`; `ph_sex`'s blank stands, as item 5, §4
+   holding the rule for later products, *Decided at the review of M6*; and the 3.11 step's
+   comment is item 6.
+
+*The rework's faults.* 14, each injected into a scratch copy of the tree, one at a time,
+two on a build of their own, and each run held to the test meant to catch it: every one
+caught, R1, the review's FD1, on Python 3.13.
+- *R1, FD1, the running total in the reverse of the anniversaries' order*: the out-of-order
+  test on 3.13, `benefit_pct_cum(15)` 1 + 2⁻⁵² against S's 1.0. On 3.11 its row's payments
+  sum to 1.0 left to right in every order, so the test passes them before its guard and
+  skips, and the reverse test passes, the reversed shipped rows standing in FD1's order;
+  the decode test catches it there, on the shipped table, as the review found.
+- *R2, the running total in the anniversaries' order*, as at E and the C step's commit: the
+  out-of-order test on 3.13; on 3.11, where that test skips past the same sums, the reverse
+  test, at anniversary 15 on S point 2's twin.
+- *R3 and R4, `edu_epv` in the anniversaries' order and in their reverse*: the out-of-order
+  test, at anniversary 0, before its guard; R3, the C step's commit's order, on 3.13 and on
+  3.11 alike.
+- *R5, `Data`'s anniversaries sorted*: the out-of-order test. *R6, a schedule's
+  anniversaries in another's row*: the decode test. *R7, a schedule's count one short*: the
+  padding test.
+- *R8, `edu_epv`'s anniversary held in a local by `int()` of the array*: C3, the typing
+  guard, on a build, `edu_epv` keeping Python objects in its C locals.
+- *R9, the default rate 0.0 before issue*, as at the C step's commit: the padding test, and
+  on a build the compiled refusal test, where modelx answered 0.0 to the compiled-only
+  calls, which must refuse.
+- *R10, the refusal before the APL's branch*: the padding test, on the point with the APL
+  off. *R11, the refusal naming `idx + 1`*: the padding test, on the extract's labels.
+- *R12, `benefit_k_array`'s shape in `Data`'s table as `[schedule, k]`*: the docstring-table
+  test.
+- *R13, the new test's pinned count off by one*, and *R14, its node id dropped from the
+  3.11 step*: the conventions' 3.11 test, each.
+- Shown, not counted: *the old form*, the out-of-order test's schedule case held against
+  the model's own output, with R2's sort, passes on 3.11, where the reverse test catches
+  it; and the page's old snippet, under finding 3.
+
+*J6.* By default the rework adds the two schedule tests and takes the out-of-order test's
+schedule case: 290 pass by default, the C step's 289 and one, and 280 skip, in 123.4 s at
+the gate and 134.1 s on the final tree, within J6's five minutes; 570 on the full grid.
+
+*The rework's gate*, on `ab52f84` on `2d674aa`, the two commits as first made, `git rebase
+claude/sharp-galileo-4xqc1l` first finding the branch up to date; each run alone on the
+4-CPU machine, the 1-minute load 0.06 to 1.13 as each started. Two changes followed it:
+the page's count of `Data`'s vectors, 37 where its docstring tables 39, put into the first
+commit, `efdf168`, and the second replayed onto it; and the comment on `NO_SECOND_LIFE`
+brought to finding 5, in the second, `f1c29c5`. The module's two runs, the 3.11 step,
+`doccheck.py`, `md_lint.py` and the scaffolding ran again on the final tree, the rest of
+the gate reading nothing the two changes moved.
+- `tools/build_sec_cy.py jplib/endowment --out`: 101.2 s, its peak 716 MiB, its tree's 1,044
+  MiB.
+- The `endowment` shard, `JPLIB_REQUIRE_CYTHON=1 -m cython`: by default 20 passed in 406.4
+  s, its peak 881 MiB, its tree's 1,403 MiB; under `JPLIB_SEC_FULL=1`, in two runs, C4 on
+  the splice grid and the rest, 1 passed in 229.2 s and 19 in 402.0 s, their peaks 880 and
+  871 MiB. The `toolchain` shard: 1 passed, in 54.2 s by default and 52.8 s on the full
+  grid.
+- The module, `-m "not cython"`: by default 290 passed and 280 skipped in 123.4 s, its peak
+  805 MiB, and on `f1c29c5` in 134.1 s, 804 MiB; on the full grid 570 passed in 299.4 s,
+  its peak 826 MiB, its tree's 890 MiB, and on `f1c29c5` in 318.5 s, 828 MiB.
+- Python 3.11, the venv: `test_model_conventions_jp.py` and
+  `test_compiled_conventions_jp.py` under `-m "not cython"`, 472 passed and 15 skipped in
+  358.8 s, its peak 2,743 MiB, T1 with Endowment's floors among them; the `test` job's 3.11
+  step as the workflow writes it, 9 passed and 20 skipped in 212.4 s, its peak 2,292 MiB,
+  and on `f1c29c5` in 211.6 s: Endowment's guard test passing, its four other guarded tests
+  skipping at the guard, naming 3.11, the new one after its 9 assertions, and two full-grid
+  cases skipped as everywhere `JPLIB_SEC_FULL` is unset.
+- On 3.13, the two conventions modules, 472 passed and 15 skipped in 492.4 s, its peak 2,811
+  MiB, and the rest of jplib's suite without the SEC modules, 952 passed in 322.8 s, its
+  peak 1,655 MiB: 1,424 passed, as at the C step's gate.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC`, `Endowment_JP_SEC`, `Medical_JP_SEC` and
+  `Cancer_JP_SEC`: each current, and its fingerprint reproduced. `check_sec_harness.py`:
+  149 statements compared, 77 and 57 set aside.
+- `doccheck.py`, 573 pages and 0 warnings or errors, on each commit's tree: `efdf168` in
+  262.5 s and `f1c29c5` in 247.8 s, and on the two as first made in 264.1 s and 240.6 s;
+  `md_lint.py` over jplib 0; `gen_scaffolding.py lifelib/libraries/jplib --dry-run` 0
+  files, `Data.rst` having gained the two vectors. The page test,
+  `test_the_runner_and_its_page_build_with_the_library_s_own_tool`, 5 passed on the page as
+  committed.
+- Every code line of `model-sec.md` run once on the committed model, in a copy of jplib, in
+  328.5 s: the runner's four lines, the two builds and the three Python blocks, each
+  exiting 0; the block holding points 1 to 24 of 24, 4,753 rows, 360 by 13, `net_cf`
+  summing to −25,217,845.463 as C6's runs do, and the compiled block's point 14, its frame
+  60 by 13.
+- The review's edge scan and the second, as item 2: no raise moved to a number, and no
+  number moved but `benefit_pct_cum`'s 118 empty sums, by design.
+- No CSV changed, so no names search was due.
+- At landing, `f1c29c5` fast-forwarded onto `claude/sharp-galileo-4xqc1l` from `a56407d`:
+  `check_sec_harness.py`, 149 statements compared, 77 and 57 set aside;
+  `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the six jplib SEC
+  models, each current and reproducing its fingerprint; `md_lint.py` over jplib 0;
+  `gen_scaffolding.py --dry-run` 0 files; jplib's tests collected, 5,402; the module by
+  default, 290 passed and 280 skipped, in 113.9 s; the `endowment` shard compiled,
+  `JPLIB_REQUIRE_CYTHON=1 -m cython`, 20 passed by default in 391.1 s; `doccheck.py` 573
+  pages, 0 warnings or errors, in 250 s; no CSV changed, so no names search was due; each
+  commit's trailers present.
 
 ### 6.5 FX whole life (外貨建終身保険) — `FXWholeLife_JP_SEC` (E: L, C: M)
 
@@ -9316,11 +10088,13 @@ The owner then started M5 and M11, the savings and third-sector streams' next st
 2026-12-06. Both are done: M5, Endowment's E step, its review's six findings answered in
 `35e0d22` and `3ead58e` and landed with it (§6.4, *Record — M5*); and M11, Cancer's E step,
 on 2026-12-07, rebased onto M5, its review's thirteen findings answered in `570498d` and
-`7471cde` and landed with it (§6.7, *Record — M11*). Nothing is running. The streams' next
-steps, M6, M12 and M17, start at the owner's instruction. Before M12 and M14, the owner's
-dispatched run of the Tests workflow, its `cython_jp` shards among them, would give the
-stack's bracket on CI: the deepest chains are Medical's at 312 KiB here and WholeLife's at
-280, 3.28 and 3.66 times under the 1 MiB the tests assert.
+`7471cde` and landed with it (§6.7, *Record — M11*). M6, Endowment's C step, which the
+owner started on 2026-12-07, is done too, its review's six findings answered in `efdf168`
+and `f1c29c5` and landed with it (§6.4, *Record — M6*). Nothing is running. The streams'
+next steps, M7, M12 and M17, start at the owner's instruction. Before M12 and M14, the
+owner's dispatched run of the Tests workflow, its `cython_jp` shards among them, would give
+the stack's bracket on CI: the deepest chains are Medical's at 312 KiB here and
+WholeLife's at 280, 3.28 and 3.66 times under the 1 MiB the tests assert.
 
 ---
 
