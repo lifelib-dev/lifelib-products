@@ -907,72 +907,90 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
-    * on every point, a bound of the contract that is not a whole number,
-      ``issue_age_min``, ``issue_age_max``, ``omega_age_max`` or ``cycle_months_max``,
-      which only refusals read: no comparison with NaN holds, so at NaN each would bound
-      nothing, and at an infinity it bounds nothing, or its refusal's ``int()`` raises
-      ``OverflowError`` in place of the message (JPLIB-SEC-PLAN.md §4, *Decided at the
-      reviews of M10, M4 and Term's pool*); and a fraction would print as the whole number
-      below it, which a lower bound does not hold;
-    * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
-      above ``issue_age_max``, 75, as :mod:`~.Cancer_JP_S` refuses; on every point,
-      ``omega_age_male`` or ``omega_age_female`` that is not a whole number of years, 0 or
-      more, and then a terminal age of the point's sex above ``omega_age_max``, 118, above
-      the last age ``mort_table.csv`` holds for the sex, or below the issue age, where a
-      frame would read a rate the table lacks or run no month; a cycle outside 1 to
-      ``cycle_months_max``, 24, where :mod:`~.Cancer_JP_S`'s look-back recurses without end
-      at 0; and a 65歳払済 point issued at 65 or later, which pays no premium.  So no frame
-      runs past age ``omega_age_max``, at most 1,188 months from an issue age of
-      ``issue_age_min``, the contract's longest cover;
-    * one whose cover ended at or before the valuation date, which an in-force extract
-      should not carry;
-    * a cycle pipeline that does not hold exactly the lags the point reads: lags 1 to
-      ``min(C - 1, duration_mth - W)`` on a point in force, one each, and none on any
-      other point (``Data.locked_pipeline_count`` and ``Data.locked_pipeline_last``);
-    * a Reference outside its domain, on the points that read it: ``mort_be_factor``, a
-      finite number, zero or more; ``mort_age_offset``, from 0 to 1; ``net_of_cancer``,
-      ``hosp_age_gradient`` and ``void_adjust``, each True or False, or 0 or 1, on every
-      point, since a switch reads any other value as on or off without a word;
-      ``cancer_death_share``, from 0 to 1, where ``net_of_cancer`` is on;
+    * on every point, first, a Reference outside the domain it has on every point, so
+      that a value one point refuses every point refuses, whatever the point
+      (JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*): each Reference any point
+      reads, every point or some, is refused there when it is not a finite number.  A
+      bound of the contract that is not a whole number, ``issue_age_min``,
+      ``issue_age_max``, ``omega_age_max`` or ``cycle_months_max``, which only refusals
+      read: no comparison with NaN holds, so at NaN each would bound nothing, and at an
+      infinity it bounds nothing, or its refusal's ``int()`` raises ``OverflowError`` in
+      place of the message (§4, *Decided at the reviews of M10, M4 and Term's pool*); and
+      a fraction would print as the whole number below it, which a lower bound does not
+      hold.  ``omega_age_male`` or ``omega_age_female`` that is not a whole number of
+      years, 0 or more.  A Reference every point reads outside its domain:
+      ``mort_be_factor``, a finite number, zero or more; ``mort_age_offset``, from 0 to 1;
+      ``net_of_cancer``, ``hosp_age_gradient`` and ``void_adjust``, each True or False, or
+      0 or 1, since a switch reads any other value as on or off without a word;
       ``insitu_share``, ``hosp_rate``, ``surg_per_hosp``, ``surg_per_insitu`` and
       ``outp_days``, each a finite number, zero or more; ``rel_rate``, from 0 to 12, so
       that a month's relapse is a probability; ``treat_prob``, from 0 to 1, an indicator a
       month; ``sel_lapse_lambda``, a finite number, zero or more, and ``sel_lapse_ref``,
-      from 0 to 1; ``adv_freq``, a finite number on every point, since every point's
-      ledger and claim read it, and from 0 to 12 on a 先進医療 point, so that a month's
-      frequency is at most 1 and the reimbursements it pays never pass the room left;
-      ``adv_topup_rate``, a finite number on every point, whose claim reads it times a
-      draw of 0 without the rider, and zero or more on a 先進医療 point; ``adv_topup_cap``
-      and ``adv_cap``, each a finite number, zero or more, on every point, since every
-      point's claim and ledger residual read them; ``adv_sev``, a finite number, zero or
-      more, on a 先進医療 point; ``disch_mult``, a finite number, zero or more, and
-      ``disch_qual_share``, from 0 to 1, on a 退院一時金 point; ``lapse_canc_factor``, a
-      finite number, zero or more, on a point whose waiver does not fire on diagnosis, the
-      only one to read it;
-      ``renew_reprice_rate``, a finite number above -1, and ``renewal_months``, a whole
-      number of months, 1 or more, on a 定期 point.  The repricing's domain is chosen: at
-      -1 or below a renewal would leave a premium of 0 or of the wrong sign, which is no
-      repricing; ``comm_renewal_start``, a whole number of months, zero or more; and
-      ``roll_fwd_tol``, a finite number, on every point: at infinity every check would pass
-      whatever it compares, and at NaN or minus infinity each would fail whatever it
-      compares.  Each Reference with a range refuses NaN and infinity with it;
-    * a ledger opened past the cap it draws on by more than its check allows:
-      ``treat_months_init`` above the point's ``treat_cap`` by more than ``roll_fwd_tol``,
-      and on a 先進医療 point ``adv_paid_init`` above :func:`adv_cap_eff` by more than
-      ``roll_fwd_tol`` times ``adv_cap``, the excursions :func:`check_treat_cap` and
-      :func:`check_adv_cap` allow in the valuation month, where the draw is 0.  So every
-      state :mod:`~.Cancer_JP_S` reaches with its checks passing is accepted, a ledger a
-      few ulps past its cap among them; and a ledger flagged capped, which draws on
-      itself, is not refused, a cap lowered below it leaving the rider closed;
+      from 0 to 1; ``adv_freq`` and ``adv_topup_rate``, each a finite number, since every
+      point's ledger and claim read them times a draw of 0 without the rider;
+      ``adv_topup_cap`` and ``adv_cap``, each a finite number, zero or more, since every
+      point's claim and ledger residual read them; ``comm_renewal_start``, a whole number
+      of months, zero or more; and ``roll_fwd_tol``, a finite number: at infinity every
+      check would pass whatever it compares, and at NaN or minus infinity each would fail
+      whatever it compares.  And each Reference some points read that is not a finite
+      number: ``cancer_death_share``, whatever ``net_of_cancer``; ``adv_sev``;
+      ``disch_mult`` and ``disch_qual_share``; ``lapse_canc_factor``; and
+      ``renew_reprice_rate`` and ``renewal_months``, each range refused on the points that
+      read it, as below;
+    * a point the contract does not issue: an issue age below ``issue_age_min``, 20, or
+      above ``issue_age_max``, 75, as :mod:`~.Cancer_JP_S` refuses; a terminal age of the
+      point's sex above ``omega_age_max``, 118, above the last age ``mort_table.csv``
+      holds for the sex, or below the issue age, where a frame would read a rate the table
+      lacks or run no month; a cycle outside 1 to ``cycle_months_max``, 24, where
+      :mod:`~.Cancer_JP_S`'s look-back recurses without end at 0; and a 65歳払済 point
+      issued at 65 or later, which pays no premium.  So no frame runs past age
+      ``omega_age_max``, at most 1,188 months from an issue age of ``issue_age_min``, the
+      contract's longest cover;
+    * one whose cover ended at or before the valuation date, which an in-force extract
+      should not carry;
+    * a cycle pipeline that does not hold exactly the lags the point reads: lags 1 to
+      ``min(C - 1, duration_mth - W)`` on a point in force, one each, and none on any
+      other point.  ``Data`` refuses a lag that is not whole, a lag twice and a lag
+      outside 1 to the point's ``C - 1`` and ``duration_mth - W``, so the count of its
+      lags, ``Data.locked_pipeline_count``, is the one thing left to hold;
+    * a Reference outside its range on the points that read it: ``cancer_death_share``,
+      from 0 to 1, where ``net_of_cancer`` is on; on a 先進医療 point, ``adv_freq``, from 0
+      to 12, so that a month's frequency is at most 1 and the reimbursements it pays never
+      pass the room left, and ``adv_topup_rate`` and ``adv_sev``, each zero or more; on a
+      退院一時金 point, ``disch_mult``, zero or more, and ``disch_qual_share``, from 0 to 1;
+      ``lapse_canc_factor``, zero or more, on a point whose waiver does not fire on
+      diagnosis, the only one to read it; and on a 定期 point, ``renew_reprice_rate``,
+      above -1, and ``renewal_months``, a whole number of months, 1 or more.  The
+      repricing's domain is chosen: at -1 or below a renewal would leave a premium of 0 or
+      of the wrong sign, which is no repricing;
+    * a ledger opened past the cap it draws on by more than half what its check allows in
+      the valuation month, where the draw is 0: ``treat_months_init`` above the point's
+      ``treat_cap`` by more than ``roll_fwd_tol / 2``, and on a 先進医療 point
+      ``adv_paid_init`` above :func:`adv_cap_eff` by more than ``roll_fwd_tol`` times
+      ``adv_cap``, halved, half the excursions :func:`check_treat_cap` and
+      :func:`check_adv_cap` allow.  The other half is the rounding's.  A ledger past its
+      cap draws nothing, and moves only by its dilution, ``(M + 0) c / (c + d)``, whose two
+      roundings, the ratio at most 1, carry it up by at most 2**-52 of itself a month: over
+      a frame of at most 1,308 months, at most ``1308 * 2**-52`` of the ledger, 3.5e-12
+      months on a 12-month cap and 1.7e-11 on a 60-month one, under half the shipped
+      tolerance on a cap of 172 months or less, and 2.9e-13 of the 先進医療 cap, whatever
+      the cap.  So a ledger the frame accepts closes its check in every month; every state
+      :mod:`~.Cancer_JP_S` reaches is accepted, its ledger past its cap by that rounding
+      alone; and a ledger flagged capped, which draws on itself, is not refused, a cap
+      lowered below it leaving the rider closed;
     * a diagnosed lapse loading that could carry a month's lapse past 1, where the
       diagnosed lives would go below 0: ``lapse_canc_factor`` times
       ``Data.lapse_rate_mth_max``, the lapse table's largest monthly rate, must be 1 or
       less on a point that reads it;
-    * a loading under which a month's incidence could pass 1, where the never-diagnosed
-      lives or the in-situ tier would go below 0: ``Data.inc_rate_max``, the incidence
-      table's largest annual rate on either sex limb, loaded at a lapse ratio of 1,
-      ``1 + sel_lapse_lambda (1 - sel_lapse_ref)``, a twelfth of it a month, times the
-      larger of 1 and ``insitu_share``, must be 1 or less.
+    * a loading under which a month's incidence could pass 1, each path bounded in its
+      cells' own order, so that the bound is the largest value the cell can take, float
+      for float: ``Data.inc_rate_max``, the incidence table's largest annual rate on either
+      sex limb, times the loading at a lapse ratio of 1, the most the ratio can be, ``1 +
+      sel_lapse_lambda (1 - sel_lapse_ref)``, and a twelfth of that, as
+      :func:`inc_rate_mth` takes it, must be 1 or less, where the never-diagnosed lives
+      would go below 0; and ``insitu_share`` times the loaded rate, and a twelfth of that,
+      as :func:`insitu_rate_mth` takes it, must be 1 or less, where the in-situ tier would
+      go below 0.
 
     Expense and commission levels and expense inflation are not refused: a non-finite one
     reaches :func:`net_cf` and fails :func:`check_net_cf`.  Every report and check reads
@@ -992,54 +1010,12 @@ def proj_len():
     if not cycle_months_max % 1.0 == 0.0:                            # noqa: F821
         raise ValueError(f"point_id {point_id}: cycle_months_max must be a whole number of "
                          f"months, not {float(cycle_months_max)}")  # noqa: F821
-    x = issue_age()
-    if x < issue_age_min or x > issue_age_max:                       # noqa: F821
-        raise ValueError(
-            f"point_id {point_id}: the issue age, {x}, is outside issue_age_min to "
-            f"issue_age_max, {int(issue_age_min)} to {int(issue_age_max)}")  # noqa: F821
     if not (omega_age_male >= 0.0 and omega_age_male % 1.0 == 0.0):  # noqa: F821
         raise ValueError(f"point_id {point_id}: omega_age_male must be a whole number of "
                          f"years, 0 or more, not {float(omega_age_male)}")  # noqa: F821
     if not (omega_age_female >= 0.0 and omega_age_female % 1.0 == 0.0):  # noqa: F821
         raise ValueError(f"point_id {point_id}: omega_age_female must be a whole number of "
                          f"years, 0 or more, not {float(omega_age_female)}")  # noqa: F821
-    w = omega_age()
-    if w > omega_age_max:                                            # noqa: F821
-        raise ValueError(
-            f"point_id {point_id}: the terminal age for sex {sex()}, {w}, is above "
-            f"omega_age_max, {int(omega_age_max)}")                  # noqa: F821
-    last = int(data.mort_age_last().loc[sex()])                      # noqa: F821
-    if w > last:
-        raise ValueError(
-            f"point_id {point_id}: the terminal age for sex {sex()}, {w}, is above "
-            f"mort_table.csv's last age for the sex, {last}")
-    if w < x:
-        raise ValueError(
-            f"point_id {point_id}: the terminal age for sex {sex()}, {w}, is below the "
-            f"issue age, {x}")
-    c = cycle_months()
-    if c < 1 or c > cycle_months_max:                                # noqa: F821
-        raise ValueError(
-            f"point_id {point_id}: the cycle, {c} months, is outside 1 to "
-            f"cycle_months_max, {int(cycle_months_max)}")            # noqa: F821
-    if prem_period_type() == "to_65" and x >= 65:
-        raise ValueError(
-            f"point_id {point_id}: a to_65 point issued at {x} pays no premium before "
-            f"age 65")
-    n = end_mth() - duration_mth_init()
-    if n <= 0:
-        raise ValueError(
-            f"point_id {point_id}: duration_mth {duration_mth_init()} is at or past the "
-            f"end of cover, policy month {end_mth()}")
-    lags = min(c - 1, max(duration_mth_init() - wait_months(), 0))
-    held = int(data.locked_pipeline_count().loc[point_id])           # noqa: F821
-    top = int(data.locked_pipeline_last().loc[point_id])             # noqa: F821
-    if held != lags or top != lags:
-        raise ValueError(
-            f"point_id {point_id}: locked_pipeline_sec.csv holds {held} lags, its last "
-            f"{top}, where a point in force {max(duration_mth_init(), 0)} months holds "
-            f"one for each of its lags 1 to {lags}, min(cycle_months - 1, duration_mth - "
-            f"wait_months)")
     if not (mort_be_factor >= 0.0 and mort_be_factor - mort_be_factor == 0.0):  # noqa: F821
         raise ValueError(f"point_id {point_id}: mort_be_factor must be a finite number, "
                          f"0 or more, not {float(mort_be_factor)}")  # noqa: F821
@@ -1055,10 +1031,6 @@ def proj_len():
     if not (void_adjust == 0 or void_adjust == 1):                   # noqa: F821
         raise ValueError(f"point_id {point_id}: void_adjust must be True or False, or 0 "
                          f"or 1, not {float(void_adjust)}")          # noqa: F821
-    if net_of_cancer:                                                # noqa: F821
-        if not (cancer_death_share >= 0.0 and cancer_death_share <= 1.0):  # noqa: F821
-            raise ValueError(f"point_id {point_id}: cancer_death_share must be a number "
-                             f"from 0 to 1, not {float(cancer_death_share)}")  # noqa: F821
     if not (insitu_share >= 0.0 and insitu_share - insitu_share == 0.0):  # noqa: F821
         raise ValueError(f"point_id {point_id}: insitu_share must be a finite number, 0 "
                          f"or more, not {float(insitu_share)}")      # noqa: F821
@@ -1100,6 +1072,77 @@ def proj_len():
     if not (adv_cap >= 0.0 and adv_cap - adv_cap == 0.0):            # noqa: F821
         raise ValueError(f"point_id {point_id}: adv_cap must be a finite number, 0 or "
                          f"more, not {float(adv_cap)}")              # noqa: F821
+    if not (comm_renewal_start >= 0.0 and comm_renewal_start % 1.0 == 0.0):  # noqa: F821
+        raise ValueError(f"point_id {point_id}: comm_renewal_start must be a whole number "
+                         f"of months, 0 or more, not {float(comm_renewal_start)}")  # noqa: F821
+    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {point_id}: roll_fwd_tol must be a finite number, not "
+                         f"{float(roll_fwd_tol)}")                   # noqa: F821
+    if not cancer_death_share - cancer_death_share == 0.0:           # noqa: F821
+        raise ValueError(f"point_id {point_id}: cancer_death_share must be a finite "
+                         f"number, not {float(cancer_death_share)}")  # noqa: F821
+    if not adv_sev - adv_sev == 0.0:                                 # noqa: F821
+        raise ValueError(f"point_id {point_id}: adv_sev must be a finite number, not "
+                         f"{float(adv_sev)}")                        # noqa: F821
+    if not disch_mult - disch_mult == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {point_id}: disch_mult must be a finite number, not "
+                         f"{float(disch_mult)}")                     # noqa: F821
+    if not disch_qual_share - disch_qual_share == 0.0:               # noqa: F821
+        raise ValueError(f"point_id {point_id}: disch_qual_share must be a finite number, "
+                         f"not {float(disch_qual_share)}")           # noqa: F821
+    if not lapse_canc_factor - lapse_canc_factor == 0.0:             # noqa: F821
+        raise ValueError(f"point_id {point_id}: lapse_canc_factor must be a finite number, "
+                         f"not {float(lapse_canc_factor)}")          # noqa: F821
+    if not renew_reprice_rate - renew_reprice_rate == 0.0:           # noqa: F821
+        raise ValueError(f"point_id {point_id}: renew_reprice_rate must be a finite "
+                         f"number, not {float(renew_reprice_rate)}")  # noqa: F821
+    if not renewal_months - renewal_months == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {point_id}: renewal_months must be a finite number, "
+                         f"not {float(renewal_months)}")             # noqa: F821
+    x = issue_age()
+    if x < issue_age_min or x > issue_age_max:                       # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the issue age, {x}, is outside issue_age_min to "
+            f"issue_age_max, {int(issue_age_min)} to {int(issue_age_max)}")  # noqa: F821
+    w = omega_age()
+    if w > omega_age_max:                                            # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the terminal age for sex {sex()}, {w}, is above "
+            f"omega_age_max, {int(omega_age_max)}")                  # noqa: F821
+    last = int(data.mort_age_last().loc[sex()])                      # noqa: F821
+    if w > last:
+        raise ValueError(
+            f"point_id {point_id}: the terminal age for sex {sex()}, {w}, is above "
+            f"mort_table.csv's last age for the sex, {last}")
+    if w < x:
+        raise ValueError(
+            f"point_id {point_id}: the terminal age for sex {sex()}, {w}, is below the "
+            f"issue age, {x}")
+    c = cycle_months()
+    if c < 1 or c > cycle_months_max:                                # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: the cycle, {c} months, is outside 1 to "
+            f"cycle_months_max, {int(cycle_months_max)}")            # noqa: F821
+    if prem_period_type() == "to_65" and x >= 65:
+        raise ValueError(
+            f"point_id {point_id}: a to_65 point issued at {x} pays no premium before "
+            f"age 65")
+    n = end_mth() - duration_mth_init()
+    if n <= 0:
+        raise ValueError(
+            f"point_id {point_id}: duration_mth {duration_mth_init()} is at or past the "
+            f"end of cover, policy month {end_mth()}")
+    lags = min(c - 1, max(duration_mth_init() - wait_months(), 0))
+    held = int(data.locked_pipeline_count().loc[point_id])           # noqa: F821
+    if held != lags:
+        raise ValueError(
+            f"point_id {point_id}: locked_pipeline_sec.csv holds {held} lags, where a "
+            f"point in force {max(duration_mth_init(), 0)} months holds one for each of "
+            f"its lags 1 to {lags}, min(cycle_months - 1, duration_mth - wait_months)")
+    if net_of_cancer:                                                # noqa: F821
+        if not (cancer_death_share >= 0.0 and cancer_death_share <= 1.0):  # noqa: F821
+            raise ValueError(f"point_id {point_id}: cancer_death_share must be a number "
+                             f"from 0 to 1, not {float(cancer_death_share)}")  # noqa: F821
     if adv_rider():
         if not (adv_freq >= 0.0 and adv_freq <= 12.0):               # noqa: F821
             raise ValueError(f"point_id {point_id}: adv_freq must be a number from 0 to "
@@ -1107,47 +1150,40 @@ def proj_len():
         if not adv_topup_rate >= 0.0:                                # noqa: F821
             raise ValueError(f"point_id {point_id}: adv_topup_rate must be a finite "
                              f"number, 0 or more, not {float(adv_topup_rate)}")  # noqa: F821
-        if not (adv_sev >= 0.0 and adv_sev - adv_sev == 0.0):        # noqa: F821
+        if not adv_sev >= 0.0:                                       # noqa: F821
             raise ValueError(f"point_id {point_id}: adv_sev must be a finite number, 0 or "
                              f"more, not {float(adv_sev)}")          # noqa: F821
     if disch_rider():
-        if not (disch_mult >= 0.0 and disch_mult - disch_mult == 0.0):  # noqa: F821
+        if not disch_mult >= 0.0:                                    # noqa: F821
             raise ValueError(f"point_id {point_id}: disch_mult must be a finite number, 0 "
                              f"or more, not {float(disch_mult)}")    # noqa: F821
         if not (disch_qual_share >= 0.0 and disch_qual_share <= 1.0):  # noqa: F821
             raise ValueError(f"point_id {point_id}: disch_qual_share must be a number from "
                              f"0 to 1, not {float(disch_qual_share)}")  # noqa: F821
     if waiver_trigger() != "cancer_diag":
-        if not (lapse_canc_factor >= 0.0                             # noqa: F821
-                and lapse_canc_factor - lapse_canc_factor == 0.0):   # noqa: F821
+        if not lapse_canc_factor >= 0.0:                             # noqa: F821
             raise ValueError(f"point_id {point_id}: lapse_canc_factor must be a finite "
                              f"number, 0 or more, not {float(lapse_canc_factor)}")  # noqa: F821
     if chassis() == "teiki":
-        if not (renew_reprice_rate > -1.0                            # noqa: F821
-                and renew_reprice_rate - renew_reprice_rate == 0.0):  # noqa: F821
+        if not renew_reprice_rate > -1.0:                            # noqa: F821
             raise ValueError(f"point_id {point_id}: renew_reprice_rate must be a finite "
                              f"number above -1, not {float(renew_reprice_rate)}")  # noqa: F821
         if not (renewal_months >= 1.0 and renewal_months % 1.0 == 0.0):  # noqa: F821
             raise ValueError(f"point_id {point_id}: renewal_months must be a whole number "
                              f"of months, 1 or more, not {float(renewal_months)}")  # noqa: F821
-    if not (comm_renewal_start >= 0.0 and comm_renewal_start % 1.0 == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: comm_renewal_start must be a whole number "
-                         f"of months, 0 or more, not {float(comm_renewal_start)}")  # noqa: F821
-    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: roll_fwd_tol must be a finite number, not "
-                         f"{float(roll_fwd_tol)}")                   # noqa: F821
     m, k = treat_months_init(), treat_cap()
-    if m > k and m - k > roll_fwd_tol:                               # noqa: F821
+    if m > k and m - k > roll_fwd_tol / 2.0:                         # noqa: F821
         raise ValueError(
             f"point_id {point_id}: treat_months_init, {m}, is above the point's "
-            f"treat_cap, {k}, by more than roll_fwd_tol, {float(roll_fwd_tol)}, which "
-            f"check_treat_cap allows")                               # noqa: F821
+            f"treat_cap, {k}, by more than roll_fwd_tol / 2, "
+            f"{float(roll_fwd_tol / 2.0)}, half what check_treat_cap allows")  # noqa: F821
     v, cap = adv_paid_init(), adv_cap_eff()
-    if adv_rider() and v > cap and v - cap > roll_fwd_tol * adv_cap:  # noqa: F821
+    if adv_rider() and v > cap and v - cap > roll_fwd_tol * adv_cap / 2.0:  # noqa: F821
         raise ValueError(
             f"point_id {point_id}: adv_paid_init, {v}, is above adv_cap, "
-            f"{float(adv_cap)}, by more than roll_fwd_tol times adv_cap, "
-            f"{float(roll_fwd_tol * adv_cap)}, which check_adv_cap allows")  # noqa: F821
+            f"{float(adv_cap)}, by more than roll_fwd_tol times adv_cap / 2, "
+            f"{float(roll_fwd_tol * adv_cap / 2.0)}, half what check_adv_cap "
+            f"allows")                                               # noqa: F821
     if waiver_trigger() != "cancer_diag":
         worst = lapse_canc_factor * data.lapse_rate_mth_max()        # noqa: F821
         if worst > 1.0:
@@ -1155,15 +1191,21 @@ def proj_len():
                 f"point_id {point_id}: lapse_canc_factor, {float(lapse_canc_factor)}, "
                 f"takes the lapse table's largest monthly rate to {worst!r}, past 1, "
                 f"where the diagnosed lives would go below 0")       # noqa: F821
-    peak = (data.inc_rate_max()                                      # noqa: F821
-            * (1.0 + sel_lapse_lambda * (1.0 - sel_lapse_ref)) / 12.0  # noqa: F821
-            * max(insitu_share, 1.0))                                # noqa: F821
-    if peak > 1.0:
+    loaded = (data.inc_rate_max()                                    # noqa: F821
+              * (1.0 + sel_lapse_lambda * (1.0 - sel_lapse_ref)))    # noqa: F821
+    if loaded / 12.0 > 1.0:
         raise ValueError(
-            f"point_id {point_id}: sel_lapse_lambda, {float(sel_lapse_lambda)}, and "
-            f"insitu_share, {float(insitu_share)}, load the incidence table's largest "
-            f"rate, at a lapse ratio of 1, to {peak!r} diagnoses a month, past 1, where "
-            f"the never-diagnosed lives would go below 0")           # noqa: F821
+            f"point_id {point_id}: sel_lapse_lambda, {float(sel_lapse_lambda)}, loads the "
+            f"incidence table's largest rate, at a lapse ratio of 1, to "
+            f"{loaded / 12.0!r} diagnoses a month, past 1, where the never-diagnosed lives "
+            f"would go below 0")                                     # noqa: F821
+    if insitu_share * loaded / 12.0 > 1.0:                           # noqa: F821
+        raise ValueError(
+            f"point_id {point_id}: insitu_share, {float(insitu_share)}, and "
+            f"sel_lapse_lambda, {float(sel_lapse_lambda)}, take the incidence table's "
+            f"largest rate, loaded at a lapse ratio of 1, to "
+            f"{insitu_share * loaded / 12.0!r} in-situ diagnoses a month, past 1, where "
+            f"the in-situ tier would go below 0")                    # noqa: F821
     return n
 
 
@@ -1906,13 +1948,16 @@ def paid_months(t):
     """The qualifying treatment months paid in month t, ``min(p_tr, K - M(t))``.
 
     An indicator per month, not a count and not a duration; ``treat_prob = 0.10``
-    **[std]**.  The room left is written value first, ``max(K - M, 0)``, so that a NaN in
-    the ledger stays NaN, where :mod:`~.Cancer_JP_S`'s ``max(0.0, ...)`` reads it as 0.
-    0 outside cover.
+    **[std]**.  The room left is written value first, ``max(K - M, 0)``, where
+    :mod:`~.Cancer_JP_S`'s ``max(0.0, ...)`` reads a NaN as 0, and a NaN room is the draw:
+    ``min(p_tr, nan)`` is ``p_tr``, which would pay a NaN ledger in full.  Any other room
+    is drawn in :mod:`~.Cancer_JP_S`'s order, ``min(p_tr, room)``, so that the draw is its
+    float, a zero's sign among them.  0 outside cover.
     """
     if not is_active(t):
         return 0.0
-    return min(treat_prob, max(treat_cap() - treat_months(t), 0.0))  # noqa: F821
+    room = max(treat_cap() - treat_months(t), 0.0)
+    return room if room != room else min(treat_prob, room)           # noqa: F821
 
 
 def adv_freq_mth():
@@ -1944,12 +1989,16 @@ def adv_pay(t):
 
     ``adv_sev`` = ¥600,000 **[std]**.  The draw falls to zero when the lifetime cap is
     reached, which is how the rider's termination on the cap is implemented, the cap
-    :func:`adv_cap_eff`; the room left is written value first, ``max(LV - V, 0)``.  Zero
-    without the rider and outside cover.
+    :func:`adv_cap_eff`.  The room left is written value first, ``max(LV - V, 0)``, and a
+    NaN room is the draw, as in :func:`paid_months`: ``min(S_a, nan)`` is ``S_a``, which
+    would pay a NaN ledger in full.  Any other room is drawn in :mod:`~.Cancer_JP_S`'s
+    order, ``min(S_a, room)``, its float, a zero's sign among them.  Zero without the
+    rider and outside cover.
     """
     if not adv_rider() or not is_active(t):
         return 0.0
-    return min(adv_sev, max(adv_cap_eff() - adv_paid(t), 0.0))       # noqa: F821
+    room = max(adv_cap_eff() - adv_paid(t), 0.0)
+    return room if room != room else min(adv_sev, room)              # noqa: F821
 
 
 def adv_paid(t):

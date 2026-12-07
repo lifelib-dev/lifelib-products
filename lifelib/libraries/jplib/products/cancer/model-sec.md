@@ -205,50 +205,62 @@ from 1 and the 罹患率 bands five years apart, each without a gap, every rate 
 range, the sex factor among them, which `Cancer_JP_S`'s clamp would read blank as 0.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
-naming the point:
+naming the point, in this order:
 
+- first, on every point, a Reference outside the domain it has on every point, so that
+  every point refuses it alike: each Reference any point reads, every point or some, when
+  it is not a finite number, `cancer_death_share` whatever `net_of_cancer`; each bound of
+  the contract, `issue_age_min`, `issue_age_max`, `omega_age_max` and `cycle_months_max`,
+  when it is not whole, since at NaN or an infinity it would bound nothing; a terminal age
+  that is not a whole number of years, 0 or more; and each Reference every point reads
+  outside its domain: `mort_be_factor`, the incidence, stay, surgery and outpatient
+  frequencies and `sel_lapse_lambda`, zero or more; `mort_age_offset`, `sel_lapse_ref` and
+  `treat_prob`, from 0 to 1; each switch, `net_of_cancer`, `hosp_age_gradient` and
+  `void_adjust`, True or False, or 0 or 1; `rel_rate` from 0 to 12, so that a month's
+  relapse is a probability; `adv_topup_cap` and `adv_cap`, zero or more, since every
+  point's claim and ledger residual read them; `comm_renewal_start` a whole number of
+  months, zero or more; and `roll_fwd_tol` finite;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 20 to 75, as `Cancer_JP_S` refuses, naming no point; a terminal age of
-  the point's sex that is not a whole number of years, above `omega_age_max`, 118, above
-  the mortality table's last age for the sex, or below the issue age; a cycle outside 1 to
-  `cycle_months_max`, 24, the pipeline's width, where `Cancer_JP_S`'s look-back recurses
-  without end at 0; and a 65歳払済 point issued at 65 or later, which pays no premium. So no
-  frame runs past the end of age `omega_age_max`: from an issue age of `issue_age_min` or
-  more, at most 1,188 months, the contract's longest cover, which the compiled model's `t`
-  cache will be sized from. Each bound is refused when not whole, since at NaN or an
-  infinity it would bound nothing;
+  the point's sex above `omega_age_max`, 118, above the mortality table's last age for the
+  sex, or below the issue age; a cycle outside 1 to `cycle_months_max`, 24, the pipeline's
+  width, where `Cancer_JP_S`'s look-back recurses without end at 0; and a 65歳払済 point
+  issued at 65 or later, which pays no premium. So no frame runs past the end of age
+  `omega_age_max`: from an issue age of `issue_age_min` or more, at most 1,188 months, the
+  contract's longest cover, which the compiled model's `t` cache will be sized from;
 - a point whose cover ended at or before the valuation date;
 - a cycle pipeline that does not hold exactly the lags the point reads;
-- a Reference outside its domain, on the points that read it: `mort_be_factor`, the
-  incidence, stay, surgery and outpatient frequencies and `sel_lapse_lambda`, finite and
-  zero or more; `mort_age_offset`, `sel_lapse_ref`, `treat_prob`, and on a point that reads
-  it `cancer_death_share` and `disch_qual_share`, from 0 to 1; each switch,
-  `net_of_cancer`, `hosp_age_gradient` and `void_adjust`, True or False, or 0 or 1;
-  `rel_rate` from 0 to 12, so that a month's relapse is a probability; on a 先進医療 point,
-  `adv_freq` from 0 to 12, so that a month's frequency is at most 1 and the reimbursements
-  never pass the room left, and `adv_sev` and `adv_topup_rate` finite and zero or more;
-  `adv_topup_cap` and `adv_cap` finite and zero or more on every point;
-  `lapse_canc_factor`, finite and zero or more, on a point whose waiver does not fire on
-  diagnosis; on a 定期 point, `renew_reprice_rate` finite and above −1, and
-  `renewal_months` a whole number of months, 1 or more; `comm_renewal_start` a whole
-  number of months, zero or more; and `roll_fwd_tol` finite. A cap that bounds a
-  `min` second would lose a NaN there without a word, `min(x, nan)` being `x`, and an
-  infinity would bound nothing;
-- a ledger opened past the cap it draws on by more than its check allows in the valuation
-  month, where the draw is 0: `treat_months_init` above the point's `treat_cap` by more
-  than `roll_fwd_tol`, and on a 先進医療 point `adv_paid_init` above `adv_cap_eff()` by more
-  than `roll_fwd_tol` times `adv_cap`, as `check_treat_cap` and `check_adv_cap` allow. So
-  every state `Cancer_JP_S` reaches with its checks passing is accepted, a ledger a few
-  ulps past its cap among them, and a ledger flagged capped, which draws on itself, is not
-  refused, a cap lowered below it leaving the rider closed;
+- a Reference outside its range on the points that read it: `cancer_death_share`, from 0
+  to 1, where `net_of_cancer` is on; on a 先進医療 point, `adv_freq` from 0 to 12, so that
+  a month's frequency is at most 1 and the reimbursements never pass the room left, and
+  `adv_sev` and `adv_topup_rate` zero or more; on a 退院一時金 point, `disch_mult` zero or
+  more and `disch_qual_share` from 0 to 1; `lapse_canc_factor`, zero or more, on a point
+  whose waiver does not fire on diagnosis; and on a 定期 point, `renew_reprice_rate` above
+  −1, and `renewal_months` a whole number of months, 1 or more. A cap that bounds a `min`
+  second would lose a NaN there without a word, `min(x, nan)` being `x`, and an infinity
+  would bound nothing;
+- a ledger opened past the cap it draws on by more than half what its check allows in the
+  valuation month, where the draw is 0: `treat_months_init` above the point's `treat_cap`
+  by more than `roll_fwd_tol / 2`, and on a 先進医療 point `adv_paid_init` above
+  `adv_cap_eff()` by more than `roll_fwd_tol` times `adv_cap`, halved. The other half is
+  the rounding's: a ledger past its cap draws nothing and moves only by its dilution, whose
+  two roundings carry it up by at most 2⁻⁵² of itself a month, so over a frame of at most
+  1,308 months by 3.5e-12 months on a 12-month cap and 1.7e-11 on a 60-month one, under
+  half the shipped tolerance on any cap of 172 months or less, and by 2.9e-13 of the
+  先進医療 cap. So a ledger the frame accepts closes its check in every month; every state
+  `Cancer_JP_S` reaches is accepted, a ledger a few ulps past its cap among them; and a
+  ledger flagged capped, which draws on itself, is not refused, a cap lowered below it
+  leaving the rider closed;
 - a diagnosed lapse loading under which a month's lapse could pass 1: `lapse_canc_factor`
   times the lapse table's largest monthly rate, `Data.lapse_rate_mth_max()`, must be 1 or
   less on a point that reads it;
-- a loading under which a month's incidence could pass 1: the incidence table's largest
-  rate on either sex limb, `Data.inc_rate_max()`, loaded at a lapse ratio of 1, `1 +
-  sel_lapse_lambda (1 − sel_lapse_ref)`, a twelfth of it a month, times the larger of 1 and
-  `insitu_share`, must be 1 or less, where the never-diagnosed lives or the in-situ tier
-  would go below 0.
+- a loading under which a month's incidence could pass 1, each path bounded in its cell's
+  own order, so that the bound is the largest value the cell can take, float for float:
+  the incidence table's largest rate on either sex limb, `Data.inc_rate_max()`, times the
+  loading at a lapse ratio of 1, `1 + sel_lapse_lambda (1 − sel_lapse_ref)`, and a twelfth
+  of that, as `inc_rate_mth` takes it, must be 1 or less, where the never-diagnosed lives
+  would go below 0; and `insitu_share` times the loaded rate, and a twelfth of that, as
+  `insitu_rate_mth` takes it, must be 1 or less, where the in-situ tier would go below 0.
 
 Expense and commission levels and expense inflation are not refused: a non-finite one
 reaches `net_cf` and fails `check_net_cf`.
@@ -404,6 +416,7 @@ cell of `Cancer_JP_S`'s that this model lacked would fail it.
 | `adv_pay`, `check_adv_cap_resid`; `adv_capped_init`, `adv_cap_eff`, new | the room against today's `adv_cap` | the room against `adv_cap_eff()`, the ledger itself once the rider was exhausted before the valuation date, whatever today's cap; 0 outside cover | An exhausted rider stays closed under a cap raised at the valuation date |
 | `premium_factor`; `premium_factor_init`, new | `(1 + r)^(t // 120)`, 1 at `r = 0` | `premium_factor_init()` times `(1 + r)` for each renewal from the valuation instant on, on the policy clock; 1 outside cover | The repricing so far is history, and a renewal at the valuation instant is month 0's |
 | `sel_lapse_factor`, `paid_months`, `adv_pay`, `sex_factor`, the cap checks' residuals | `max(0.0, …)`, `min(2.0, max(0.0, …))` | `max(…, 0.0)`, `min(max(…, 0.0), 2.0)`, value first | A NaN stays NaN, and fails the check it reaches; the two agree in value, a zero's sign apart |
+| `paid_months`, `adv_pay` | `min(p, room)` | the room itself where it is NaN, else `min(p, room)` | `min(p, nan)` is `p`, which would pay a NaN ledger in full; a NaN draw fails the ledger's check |
 | `cover`, `premiums`, `expenses`, `commissions`, `claims`, `claim_expenses`, `maint_expenses`, `mort_rate`, `mort_rate_canc_mth`, `lapse_rate`, `lapse_rate_canc_mth`, `inc_rate`, `inc_rate_both`, `relapse_rate_mth`, `hosp_rate_mth`, `hosp_stay_days`, `surv_canc`; `pols_death`, `pols_lapse`, `pols_if_at`'s `"BEF_LAPSE"` and `"AFT_DECR"`, `diag_first_frac`, `diag_rep_frac`, `insitu_ev_frac` and `check_net_cf_resid` | unguarded: no `Cancer_JP_S` frame has a month outside cover | zero outside cover, and `surv_canc` 1, before any table or rate is read; `cover` from policy month `W` | Before issue `Cancer_JP_S`'s lapse lookup reads policy year 0, and its age reads fall below its tables |
 | `expenses`, `commissions` | acquisition and the initial commission once a point at `t = 0`, whatever its count; renewal from `t ≥ 12` | on `pols_new_biz(t)`, per policy issued; renewal from `duration_mth(t) ≥ 12` | A point in force bears no acquisition, one issued later bears it in its issue month, per policy issued and not inflated, as in `basiclife/BasicTerm_SE` |
 | `inflation_factor`, `premium_factor` | Python's power | the same power, raising `OverflowError` where it is infinite from a finite base, as modelx's power does first | The compiled model's power returns infinity there (USLIB-SEC-PLAN.md, *Record — M22*) |
@@ -421,7 +434,8 @@ reads it: a check's residual then fails the check. The two forms agree in value;
 differ in the sign of a zero. The mortality cap keeps `Cancer_JP_S`'s form, `min(q, 1.0)`,
 its bound second since M0. Each other `min` takes a bound that is not a literal second —
 the treatment room, the 先進医療 room and the top-up cap — and `proj_len()` holds every
-input of each to a finite number.
+input of each to a finite number. And a room that is NaN is the draw, which `min` would
+lose, so that a ledger that were NaN would draw NaN and fail its check.
 
 ## Tests
 
@@ -456,22 +470,24 @@ count, new business enters once, and nothing happens before issue.
   `Cancer_JP_S` reads it, and each table read the same with its rows in any order; each
   bound of the contract refusing the value just past it; each Reference refused outside its
   domain, NaN and infinity among it, and each loading that would carry a month's incidence
-  or diagnosed lapse past 1, one float past its edge; each ledger opened past its cap by
-  more than its check allows refused, one at the edge projecting, and one a float past its
-  cap closing its check; each check failing a residual that is NaN; and every state
-  `Cancer_JP_S` reaches accepted in force.
+  or diagnosed lapse past 1, one float past its edge, each path in its cell's order; each
+  ledger opened past its cap by more than half what its check allows refused, and one at
+  the edge projecting and closing its check in every month; each check failing a residual
+  that is NaN; and every state `Cancer_JP_S` reaches accepted in force.
 - **Regeneration**: the committed table and its pipeline are what the generator makes of
   `Cancer_JP_S` today.
-- **History**: each opening column read and not recomputed, worked by hand where it departs
-  from what the References give: the three states and the pipeline, each cohort unlocking
-  at `t = C − lag`; the in-situ allowance; the treatment ledger binding its room from
-  `t = 0`; the 先進医療 ledger and the flag that keeps an exhausted rider closed under a
-  raised cap; the lapsed share and the cohort's share; and the repricing carried.
+- **History**: each opening column read and not recomputed, read from S under References
+  of its own and asserted by value, and worked by hand where it departs from what the
+  References give: the three states and the pipeline, each cohort unlocking at
+  `t = C − lag`; the in-situ allowance; the treatment ledger binding its room from `t = 0`;
+  the 先進医療 ledger and the flag that keeps an exhausted rider closed under a raised cap;
+  the lapsed share and the cohort's share; and the repricing carried.
 - The policy clock under the premium end, the waiting period, renewal commission and the
-  定期 renewals; the mortality cap binding in both models and a NaN that reaches a bound
-  staying NaN; the values outside cover; the block; an in-force extract without the
-  generator's columns; the runner; the docstrings; and what the default run's core of the
-  splice grid reaches.
+  定期 renewals; the claims' total in `Cancer_JP_S`'s order; the mortality cap binding in
+  both models and a NaN that reaches a bound staying NaN, a NaN ledger drawing NaN among
+  them; the values outside cover; the block; an in-force extract without the generator's
+  columns; the runner; the docstrings; and what the default run's core of the splice grid
+  reaches.
 
 The default run covers a core of the splice grid, and of the tests that project committed
 rows or Reference edges one at a time; `JPLIB_SEC_FULL=1` runs every case. The model's

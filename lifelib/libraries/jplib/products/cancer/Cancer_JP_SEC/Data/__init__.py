@@ -434,24 +434,13 @@ def locked_pipeline_count():
     ``point_id``.
 
     0 where the file holds none, read from :func:`locked_pipeline`, which checks the file
-    first.  ``Projection.proj_len`` asks it, with :func:`locked_pipeline_last`, whether a
-    point holds exactly the lags it reads.
+    first, refusing a lag that is not whole, a lag held twice and a lag outside 1 to its
+    point's ``cycle_months - 1`` and ``duration_mth - wait_months``.  So a point whose
+    count is the number of lags it reads, ``min(cycle_months - 1, duration_mth -
+    wait_months)``, holds each of them once, which ``Projection.proj_len`` asks.
     """
     held = locked_pipeline().groupby(level="point_id").size()
     return held.reindex(model_point_table().index, fill_value=0)
-
-
-def locked_pipeline_last():
-    """The last lag *locked_pipeline_sec.csv* holds for each point: a Series by
-    ``point_id``.
-
-    0 where the file holds none, read from :func:`locked_pipeline`, which checks the file
-    first and refuses a lag below 1 or held twice.  So a point whose last lag equals its
-    count holds lags 1 to that count, one each, which is what ``Projection.proj_len``
-    asks.
-    """
-    lags = locked_pipeline().reset_index().groupby("point_id")["lag"].max()
-    return lags.reindex(model_point_table().index, fill_value=0)
 
 
 def mort_table():

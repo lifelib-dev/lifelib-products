@@ -14,8 +14,6 @@ Cells Descriptions
 
 .. autofunction:: locked_pipeline_count
 
-.. autofunction:: locked_pipeline_last
-
 .. autofunction:: mort_table
 
 .. autofunction:: incidence_table

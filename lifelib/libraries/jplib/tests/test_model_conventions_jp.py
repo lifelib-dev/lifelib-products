@@ -1159,10 +1159,13 @@ def twin_model(name, tmp_path_factory):
 # claims' total, are S's sum() written out as it adds floats from Python 3.12, Neumaier's
 # compensation, over the same terms in the same order (the C step, M10; at stage "E" they
 # were S's own sum()).
-# Cancer_JP_SEC's twins are Cancer_JP_S's floats in every cell under either sum(), each to
-# the bit, its seven residuals among them: its two sums, the claims' total and the cash
-# flow residual's claims, are Cancer_JP_S's own sum() over the same terms in the same order
-# (stage "E").
+# Cancer_JP_SEC's twins are Cancer_JP_S's floats in every cell at the shipped References,
+# under either sum(), each to the bit, its seven residuals among them: its two sums, the
+# claims' total and the cash flow residual's claims, are Cancer_JP_S's own sum() over the
+# same terms in the same order (stage "E").  With void_adjust on, they part from month 3 by
+# an ulp in lapse_cum, which SEC adds on the cohort's share where S adds its counts over
+# pols_if_init(): at most 1.2e-15 of a cell, net_cf 4.5e-13 by cancellation, which T2's
+# 1e-9 holds (M11's review).
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
