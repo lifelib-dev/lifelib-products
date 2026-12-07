@@ -502,10 +502,11 @@ LOOK_AHEAD = frozenset()
 
 # The cells of the 契約者 life, which raise on the endowment cell, as Endowment_JP_S's do:
 # there is no second life there, and reading one is an error, not a missing value
-# (ph_sex_code's docstring).  ph_sex, a label, returns the blank there instead, NaN, as a
-# label a reader asks for must (test_ph_sex_reads_the_blank_where_s_raises).  The full
-# sweep calls every cell, so the rules test sets these calls apart, by cell and by their
-# whole message, on the endowment cell alone.
+# (ph_sex_code's docstring).  ph_sex, a label, returns the blank there instead, NaN, as
+# C5's label check holds a label, a raise being a fault (R17 as uslib's M23 precised it;
+# test_ph_sex_reads_the_blank_where_s_raises).  The full sweep calls every cell, so the
+# rules test sets these calls apart, by cell and by their whole message, on the endowment
+# cell alone.
 NO_SECOND_LIFE = frozenset({"ph_sex_code", "ph_issue_age", "age_ph"})
 NO_SECOND_LIFE_RAISES = "ValueError: the endowment cell has no 契約者 life"
 
@@ -5828,13 +5829,16 @@ def test_ph_sex_reads_the_blank_where_s_raises(sec_model):
     """``ph_sex()`` returns its column as read: the blank, NaN, on the endowment cell,
     where ``Endowment_JP_S``'s raises, and S's text on the education cell.
 
-    A label is a reporting cell, which a reader asks for on any point and ``run_sec.py``
-    prints, and which compiles to a Python object: so it returns what the table holds,
-    the blank on the endowment cell, which has no 契約者, where S's raises.  The 契約者
-    cells a formula reads, :data:`NO_SECOND_LIFE`, raise there as S's ``ph_sex`` and
-    ``ph_issue_age`` do, by S's whole message, and ``Data`` holds -1 in both decoded
-    vectors there, a row no table has, which no formula reads.  On the twins of S's two
-    anchor cells, the 養老 point 1 and the 学資 point 2, against S's own.
+    A label is a reporting cell, which compiles to a Python object, and C5's label check
+    (``label_faults``) holds it to its point's column on every point: R17, as uslib's M23
+    precised it, makes a raise a fault and a blank column the label's value where the
+    label returns the column as read, as ``SPIA_US_SEC``'s ``sex(2)`` does on a
+    single-life point.  So it returns what the table holds, the blank on the endowment
+    cell, which has no 契約者, where S's raises.  The 契約者 cells a formula reads,
+    :data:`NO_SECOND_LIFE`, raise there as S's ``ph_sex`` and ``ph_issue_age`` do, by S's
+    whole message, and ``Data`` holds -1 in both decoded vectors there, a row no table has,
+    which no formula reads.  On the twins of S's two anchor cells, the 養老 point 1 and the
+    学資 point 2, against S's own.
     """
     s = mx.read_model(model_path(TWIN), name=_name("ph_sex_s"))
     try:

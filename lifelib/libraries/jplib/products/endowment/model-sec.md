@@ -116,11 +116,14 @@ assumption from the valuation date on: a balance carried in grows at it from the
 growth before is history.
 
 Because row `t` is the same month for every point, the frames of a block line up and sum
-row by row, which is what `run_sec.py --block` prints:
+row by row, which is what `run_sec.py --block` prints. `Projection` takes a point's
+position in the table, from 0, and not its `point_id`, which the table's index holds from
+1 (above), so the loop runs over the positions of the rows:
 
 ```python
 import pandas as pd
-frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+points = range(len(model.Data.model_point_table()))
+frames = [model.Projection[i].result_cf() for i in points]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 
@@ -195,8 +198,9 @@ entry balance below the year-opening one, and a year-opening balance in the firs
 year on a point that draws no 契約者貸付 at issue. Each assumption table is checked before a
 value of it is read: the mortality table's ages whole and one row an age, from its first
 to its last, for each sex; the lapse table's policy years whole and one row a year from 1;
-the schedule's anniversaries whole, from 1, once each; and every rate a number from 0 to
-1, each fault named by its lines.
+the schedule's anniversaries whole, from 1 to 22, once each, which compiling narrowed to
+the contract's bound, the latest maturity age it writes, as the schedule's arrays are as
+wide as the last; and every rate a number from 0 to 1, each fault named by its lines.
 
 `proj_len()` refuses what depends on the projection's References or on the product's
 rules, which `Data` cannot read, naming the point:
@@ -337,7 +341,7 @@ cell the two share on the twins of `Endowment_JP_S`'s points.
 | `pols_if_pay`, `pols_wv`, `pols_if_pay_at`, `pols_wv_at`, `pols_if_init`; `policy_count`, `pols_wv_init`, `pols_new_biz`, new | three cells a month from 1.0 and 0 at `t = 0` | one cell a month from `t_entry()`, reading the month before first; `pols_if_init()` the paying count in force; `BEF_NB` carried into `proj_len()` | Policies in force at the valuation date open both strands; new business joins the paying one in its issue month |
 | `pols_if_at`, `pols_if_pay_at`, `pols_wv_at`, `claims` | the timings and kinds as text, `claims(t, kind=None)` totalling with `sum` | int codes, `BEF_NB` 0 to `AFT_DECR` 3, and `DEATH` 0 to `PH_DEATH` 4 and their total `ALL` 5, a loop over the kinds compensated as `sum` compensates from Python 3.12 | A string and a default do not compile, nor a call of `sum` (*The compiled model*); the twin identity compares `Endowment_JP_S`'s `claims(t)` with `claims(t, ALL)` |
 | `endow_epv`, `annuity_due`, `edu_epv`, `prem_net_level_at`, `pol_val_at`; `basis_rate`, new | the rate as an argument, `i`; the assurance and the annuity keyed `(z, k, i)`; the annuity and the EPV totalled with `sum` | a basis code, `I_CV` 0 or `I_STD` 1, its rate read through `basis_rate(b)`; the assurance and the annuity keyed by the age and the basis, their term formed from the age; the two sums loops compensated as `sum` compensates from Python 3.12 | A float key is a dictionary, and one band of keys is one C array by age (USLIB-SEC-PLAN.md R14, R15); each loop is `sum`'s float to the last bit |
-| `mort_rate_at_age`, `ph_sex`; `sex_code`, `ph_sex_code`, `is_education`, `schedule_code`, new | the sex's text, read where a formula meets it; the cell and the schedule compared as text | the row of the mortality table, M 0 and F 1, decoded by `Data`; the cell a flag and the schedule a row of `Data`'s arrays; `ph_sex()` the blank on the endowment cell, where `Endowment_JP_S`'s raises, and `ph_sex_code()` raising there as it did | A C cell holds no text; the 契約者's sex is a label now, which no formula reads |
+| `mort_rate_at_age`, `ph_sex`; `sex_code`, `ph_sex_code`, `is_education`, `schedule_code`, new | the sex's text, read where a formula meets it; the cell and the schedule compared as text | the row of the mortality table, M 0 and F 1, decoded by `Data`; the cell a flag and the schedule a row of `Data`'s arrays; `ph_sex()` the blank on the endowment cell, where `Endowment_JP_S`'s raises, and `ph_sex_code()` raising there as it did | A C cell holds no text; the 契約者's sex is a label now, which no formula reads, and C5's label check holds a label to its point's column on every point, a blank as read and a raise a fault (USLIB-SEC-PLAN.md R17, precised at M23) |
 | `benefit_schedule`, dropped; `benefit_pct`, `benefit_pct_cum` | the point's schedule as a dictionary, read by anniversary | `Data`'s arrays by schedule and anniversary, read by element, beside each schedule's anniversaries in the order of its rows, which its sums keep | A dictionary is no value a compiled cell returns |
 | `implied_rate`, dropped | the rate at which the net level premium equals the gross premium, bisected on `prem_net_level_at` at float rates | — | No cell reads it, and a float rate is no basis code |
 | `default_rate`, `apl_advance_pp`; `default_rate_py`, `apl_advance_py`, new | read at a policy month passed as `t`, `apl_advance_pp(12 (k − 1))` in `loan_pp` | keyed by the anniversary, and read in their month by the old cells | A policy month is no month from the valuation date (R1a) |
