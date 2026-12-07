@@ -8,9 +8,9 @@ Term's pool step on 2026-12-02 (§7, *Paused*). Done: M0, 2026-11-30 (§3, *Reco
 and M10, the C steps of IncomeTerm and Medical, 2026-12-01 (§6.2, *Record — M15* and
 *Record — M16*; §6.6, *Record — M9* and *Record — M10*; §6.3, *Record — M3*); M4,
 WholeLife's C step, and Term's pool step, 2026-12-02 (§6.3, *Record — M4*; §6.1, *Record —
-Term's pool*); M5, Endowment's E step, 2026-12-06 (§6.4, *Record — M5*). Running: M11,
-Cancer's E step, started with M5 at the owner's instruction. Not started: M6 to M8, M12
-to M14, M17 to M19.
+Term's pool*); M5 and M11, the E steps of Endowment and Cancer, 2026-12-06 and 2026-12-07
+(§6.4, *Record — M5*; §6.7, *Record — M11*). Not started: M6 to M8, M12 to M14, M17 to
+M19.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -1337,6 +1337,25 @@ Phase 2 template; and every item §0 lists. In short:
   - *The longest frame `proj_len()` admits counts a table carried past its shipped ages*
     where a Reference, not the table, bounds the term: Endowment's 60-year term from issue
     at 6, 840 months on the table carried to 65.
+- **Decided at the review of M11** (2026-12-07; *Record — M11*), for every later step:
+  - *A state refused past a cap its check holds is refused past half the check's
+    tolerance,* the other half bounding the rounding the frame can add to it, so that a
+    state the frame accepts closes its check in every month: Cancer's two ledgers, whose
+    dilution adds at most 1,308 × 2⁻⁵² of each over the longest frame. The bound is stated
+    with the caps it holds for, and the edge cases assert the check over the whole frame.
+  - *A bound on a computed value takes each path in its cell's own order,* so that it is
+    the largest value the cell can take, float for float, its edge found float by float:
+    Cancer's incidence, `(r × sf) / 12`, and its in-situ rate, `(s × (r × sf)) / 12`.
+  - *A clamp rewritten to keep a NaN keeps S's operands where the value is a number:*
+    Cancer's draws take their room where it is NaN, else S's `min(p, room)`, so that every
+    other draw is S's float, a zero's sign among them.
+  - *A refusal decided first is held first,* each case setting a later refusal's input at
+    fault too: Cancer's seven not-finite refusals, each read with the issue age past its
+    bound.
+  - *A default run that J6's five minutes would cut by a kind of case stands past it,* the
+    cuts that keep every kind taken first: Cancer's committed sweep, its held test over
+    every committed point and T2's core at its asserted reach stay in the default run, and
+    its record says what each further cut would save.
 
 ---
 
@@ -7919,7 +7938,10 @@ Past 75 a policy cannot be entered at all.
 - The per-life ledgers, each read only where its population is non-empty:
   `insitu_avail_init` (Z, per never-diagnosed policy), `treat_months_init` (M, 0 to K),
   `adv_paid_init` (V, 0 to `adv_cap`). `insitu_used`, which only `check_insitu_ledger`
-  reads, is based at `1 − insitu_avail_init()`, and T2 compares its increments.
+  reads, is based at `1 − insitu_avail_init()`, and T2 compares its increments. The E step
+  refuses M and V below 0 in `Data`, and past their caps in `proj_len()` by more than half
+  what each check allows, a capped 先進医療 ledger drawing on itself (*Record — M11*,
+  *Departures*).
 - `lapse_cum_init` and `cohort_frac_init`: S's selective-lapse ratio is a share of the
   **issued** cohort (it divides by `pols_if_init()`), which no point in force carries, so it
   is held count-free as Term's: the share in force a chain of its own (`cohort_frac`), opened
@@ -7957,16 +7979,18 @@ healthy + locked + open is the row weight (D5); new business enters healthy, at
 `BEF_DECR`, `BEF_LAPSE` (each state on its own basis) and `AFT_DECR` stay. Acquisition
 (¥20,000) and initial commission (1.5 × 12P) go on `pols_new_biz(t)`, unscaled by the void
 adjustment as in S, so T1 holds with `void_adjust` on; renewal commission from
-`duration_mth ≥ 12`. Mortality is `min(1.0, q)`, the bound first, binding on every point at
-the terminal age (1.25 × the sourced 1.0); SEC writes `min(q, 1.0)`, `net_of_cancer`
-scaling after it. Uncapped: the diagnosed rate `1 − (1 − q) e^(−μ/12)` (negative at low q
+`duration_mth ≥ 12`. Mortality is `min(q, 1.0)`, the bound second, binding on every point
+at the terminal age (1.25 × the sourced 1.0), and SEC keeps it, `net_of_cancer` scaling
+after it. Uncapped: the diagnosed rate `1 − (1 − q) e^(−μ/12)` (negative at low q
 for S5 > 1); incidence `both × limb × sel`; in-situ; relapse `rel_rate / 12`
 (× `treat_prob`); `treat_prob`, an indicator a month; the diagnosed lapse
 `w × lapse_canc_factor`. Lapse has no bound, and past 1 goes complex, a `TypeError` in
 `sel_lapse_factor`'s `max`. Bound-first clamps lose a NaN: the sex factor's
 `min(2.0, max(0.0, f))`, and `max(0.0, ·)` in `sel_lapse_factor` and both ledger draws. SEC
-caps each product rate `min(x, 1.0)` (a departure in `model-sec.md`) and refuses a NaN,
-blank, text, infinite or out-of-range value wherever a cap, clamp or closed form reads it.
+caps no product rate: it refuses what would carry one past 1, by a bound stated on the
+References and the tables, and a NaN, blank, text, infinite or out-of-range value wherever a
+cap, clamp or closed form reads it. Until the E step this note had S's mortality cap bound
+first and SEC cap each product rate `min(x, 1.0)` (*Record — M11*, *Departures*).
 
 *Splice months:* 1 and 2 (in the window; void at issue); 3 and 4 (cover attaches; the first
 diagnosed lives and lag); 11 to 13 (age, lapse year, renewal commission, inflation); 26 to
@@ -8100,6 +8124,753 @@ copies of `products/cancer/` (nothing under `lifelib/` was written).
   clamp from the 100+ band on all eight; the treatment cap on point 4 alone (from 275, the
   draw 0 from 481); V at most ¥299,764, M at most 49.96 months elsewhere.
 - *Names:* 62 strings, 7 files, 0 hits.
+
+#### Record — M11, done 2026-12-07
+
+Built in three commits on `jp-sec/third`, as J2 and §7 ask: `Cancer_JP_S` copied with only
+`_name` changed (`81b1538`), the enhancement (`ceef51d`), and the Phase 1 fingerprint
+frozen alone (`a29fcbf`). The branch was fast-forwarded to `claude/sharp-galileo-4xqc1l` at
+`6b30a2a`, Term's pool step, before the copy, and the three were built, gated and reviewed
+on it, as `166b2fd`, `c6d48b1` and `4626579`. The base moved after the gate, to `39f9dbc`,
+M5's E step, whose review decided five items for every later step. As the coordinator
+directed, the rework rebased the three onto it, the enhancement's two conflicts,
+`tests.yml`'s `sec_jp` list and jplib's `index.md`, each taking the union in registry
+order, and added two commits on `a29fcbf`, which answer the review's thirteen findings and
+M5's five items (*Review and rework*) and move no number. One agent built it,
+`Medical_JP_SEC` its chassis, injecting 86 faults, 84 caught by the default run, one
+equivalent and one missed, and the rework 23 more, each caught (*Faults*). The five landed
+as built, by fast-forward.
+
+| Step | Commits |
+|---|---|
+| The copy | `81b1538` (first `166b2fd`) |
+| The enhancement | `ceef51d` (first `c6d48b1`) |
+| The fingerprint | `a29fcbf` (first `4626579`) |
+| The review's rework: the refusals, the draws and what the tests hold | `570498d` |
+| Its memory and J6: the module's classes and the default run's cores | `7471cde` |
+
+**What exists now.**
+- *`Cancer_JP_SEC` at stage E.*
+  - `Projection` keeps all 98 of `Cancer_JP_S`'s cells: 7 unchanged, 29 with a new
+    docstring only, and 62 rewritten. It drops none. It adds 27:
+    - the clocks: `policy_count`, `duration_mth_init`, `duration_mth`, `t_entry`,
+      `is_active` and `end_mth`, S's frame from issue, and `pols_new_biz`;
+    - the opening state's ten accessors, `pols_healthy_init` to `premium_factor_init`, the
+      pipeline's `pols_locked_init(lag)` among them;
+    - the three states and the month's five transitions as count-free shares,
+      `pols_healthy_frac`, `pols_locked_frac`, `pols_open_frac`, `diag_first_frac`,
+      `diag_rep_frac`, `trig_frac`, `insitu_ev_frac` and `unlock_frac`, each of S's counts
+      now `policy_count()` times its share;
+    - `cohort_frac(t)`, the issued cohort's never-diagnosed share in force, a chain of its
+      own holding no count (§4, *Settled by Term's E step*);
+    - `adv_cap_eff()`, the cap the 先進医療 ledger draws on: the ledger itself once the
+      rider is flagged exhausted, `adv_cap` otherwise.
+  - Four lower-case int References hold the contract's bounds, read by `proj_len()`'s
+    refusals alone: `issue_age_min` 20, `issue_age_max` 75, `omega_age_max` 118, the
+    terminal-age bound §4 asks Cancer to set at this step, and `cycle_months_max` 24, the
+    pipeline's width. Four References S ships as ints ship as floats, each refused where
+    it is read when not whole (M2's classification): `omega_age_male` 116.0,
+    `omega_age_female` 118.0, `comm_renewal_start` 12.0 and `renewal_months` 120.0.
+  - `proj_len()` refuses, naming the point, in this order: first, on every point, each
+    Reference any point reads, every point or some, that is not a finite number, each
+    bound of the contract and each terminal age not whole, and each Reference every point
+    reads outside its domain, NaN and both infinities among it; a point the contract does
+    not issue (an issue age outside 20 to 75, a terminal age of the point's sex past
+    `omega_age_max`, past the mortality table's last age for the sex or below the issue
+    age, a cycle outside 1 to `cycle_months_max`, a 65歳払済 point issued at 65 or later);
+    a point past cover; a pipeline that does not hold exactly the lags the point reads; a
+    Reference outside its range on the points that read it; a ledger opened past its cap
+    by more than half what its check allows; a diagnosed lapse loading under which a
+    month's lapse could pass 1; and a loading under which a month's incidence, or its
+    in-situ rate, could, each path bounded in its cell's own order (*Departures*).
+  - `Data` keeps S's eight cells and adds thirteen: the pipeline's `locked_pipeline` and
+    `locked_pipeline_count`; nine checkers that hold a table before a value of it is read,
+    `mort_age_first`, `mort_age_last`, `lapse_last_year`, `inc_band_first`,
+    `inc_band_last`, `sex_factor_age_first`, `sex_factor_age_last`, `survival_rates` and
+    `hosp_stay_rows`; and the loadings' bounds, `inc_rate_max`, the larger sex limb's
+    largest rate, and `lapse_rate_mth_max`. It reads `model_point_table_sec.csv` and,
+    through `locked_pipeline_file`, `locked_pipeline_sec.csv`, and holds
+    `future_horizon_mth`, 120, and `state_sum_tol`, 1e-10, each refused when not finite.
+    `model_point_table` checks 14 rules, each naming the points at fault, and
+    `locked_pipeline` 7, naming the lines.
+- *The opening state* (D6), nine scalar columns and a companion, each documented in
+  `model-sec.md`: S's state entering month `d`, before any month-`d` event.
+  - `pols_healthy_init` and `pols_open_init`, the never-diagnosed share and the diagnosed
+    share out of its cycle, of the count in force; the locked share is what the pipeline
+    holds, and the three sum to 1 within `state_sum_tol`.
+  - *The pipeline, the crux* (§6.7): `locked_pipeline_sec.csv`, keyed `(point_id, lag)`,
+    `pols_locked_init` for each lag 1 to `min(C − 1, d − W)`, S's `trig(d − lag)` carried
+    to `d` on S's own `surv_canc` over S's `pols_if(d)`, 331 rows; the cohort at `lag`
+    unlocks at `t = C − lag`.
+  - `insitu_avail_init` per never-diagnosed policy; `treat_months_init` and
+    `adv_paid_init` per diagnosed policy, with `adv_capped_init` beside the 先進医療
+    ledger, `CI_UK_SEC`'s template for a value standing for an event (M9's *Carried*).
+  - `lapse_cum_init` and `cohort_frac_init`, shares of the issued cohort, the lapsed share
+    adding the cohort's share's own lapses, as `Term_UK_SEC` carries its lapse ratio.
+  - `premium_factor_init`, the 定期 repricing the renewals before the valuation instant
+    have given, S's `premium_factor(d − 1)`.
+- *`model_point_table_sec.csv`*, 25 rows generated from Cancer's `SecSpec`:
+  - S's eight points as twins, every one new business;
+  - twelve derived at the shipped References: the anchor cell at 12, its pipeline nine
+    lags deep; at 27, `C + W`, the pipeline full and its first cohort unlocked at the
+    valuation instant; at 51, `W + 2C`, the first repeat's cohort unlocking; the oldest
+    point at 2, inside its waiting period; the 定期 point at 120, its first renewal at
+    `t = 0`; point 4 at 276, its 12-month treatment cap binding at `t = 0`, and at 481,
+    past 100, where the female limb is 0 and its ledger is at the cap; the 65歳払済 points
+    at their premium end, at 540 and 120; the no-waiver point at 60, its diagnosed lives
+    lapsing and paying; the anchor at 720, the 100+ band, where the sex clamp binds; and at
+    912, its mortality cap;
+  - one future: the no-waiver point issued at `t = 13`;
+  - four derived under References of their own (`derived_refs`, `source_refs`), each at a
+    month where its path decides the cash flow, which C2 projects at the shipped
+    References (M9's *Carried*): the anchor at 240 under `adv_freq` 12, its 先進医療 room
+    binding at `t = 0` and reopening as first diagnoses dilute the ledger; the no-waiver
+    point at 660 under the same, nobody newly diagnosed past 100, its room binding in
+    every month in force; the same at 700, its ledger at the cap since 661 and flagged;
+    and the 定期 point at 245 under `renew_reprice_rate` 0.05, its two renewals' 1.1025
+    carried, the third at `t = 115`.
+  - The names search finds none (*Gate*).
+- *`tests/test_cancer_jp_sec.py`*, 64 tests in the settled forms, 794 cases:
+  - T2 on a core of 18 splices and 5 futures and a full grid of 290 and 21 (`sec_full`),
+    with three variants of S's points: a 12-month cycle, the disability trigger and
+    repeats conditioned on treatment on 終身;
+  - T3; the clock and recursion record; the cold-depth bound and the chain-refusal test on
+    one set of cold calls; T4: the roll-forward, `result_pols` against S's, the count
+    scaled by 2.5 with every switch on, and ten million policies;
+  - T5: 77 malformed in-force rows, 16 malformed pipelines, 25 points the contract does not
+    issue, 3 pipelines that do not hold their lags, 8 ledgers at or past a cap, 178
+    Reference edges, `NONFINITE_DOMAINS`' 42 among them, 12 rider References off the
+    rider, 61 unreadable table lines, the loadings one float past their edges, each path
+    in its cell's order, and the incidence bound on a female limb that peaks, the reads
+    below a table, float keys, the state tolerance, the horizon, every state S reaches, and
+    the edges of the interface;
+  - T6; the two clocks; the committed rows against S; six K14 tests worked by hand, five of
+    them on rows read from S under References of their own (`TestHistory`); the validity
+    adjustment, inflation, acquisition and renewal commission, the premium end; the
+    claims' total in S's order on a row of the test's own making; the mortality cap and
+    nine rows sending a NaN to a bound; the held test over every committed point; the
+    outside-cover guards; the block, the extract and the runner; the docstring and RST
+    tests; the tables read in place and in any row order; the core-reach test; C4's also;
+    and C2's fingerprint.
+  - The splice's models, the cold chains' calls, the malformed tables' model and the
+    extract's folder are each scoped to the class of tests that reads them, which closes
+    them and releases their points as it ends (*Measured*).
+  - By default 395 pass and 399 skip; on the full grid 794 pass.
+- *The rest:*
+  - `run_sec.py`, Medical's runner for one point or `--block`, ASCII alone, keyed by
+    `point_id` at E; for a point in force it prints the state it opens with. At E,
+    `--cython` stops with `build_sec_cy.py`'s message that the model has no
+    `sample_sec.py`.
+  - `model-sec.md`, *In-Force Implementation Notes*, Medical's sections.
+  - Cancer's `SecSpec` in `jp_sec_support.py`: its nine state extractors, the pipeline's
+    builder `_cancer_pipeline`, twelve derived rows, four under References of their own,
+    one future, and C4's also, `_cancer_c4_also`, the count at its four timings and the
+    claims at their nine kinds in every month.
+  - The registry entry, directly after `Cancer_JP_S`, stage `"E"`, with its `INPUT_FILES`.
+  - The generated pages: `model-sec.md`'s stub, the model's three autodoc pages and the
+    product's index.
+  - jplib's `index.md`: Cancer's row names `Cancer_JP_S`, `Cancer_JP_SEC`, and the SEC
+    paragraph a sentence.
+  - The four conventions entries stay empty, each comment now saying why Cancer needs none:
+    no `EXTRA_POINT_ASSERTIONS` (S has none); not in `CLOSING_POLS_IF` (BEF_DECR); no
+    `TWIN_FLOORS` (its two sums, the claims' total and the cash flow residual's claims,
+    are S's own `sum()` over the same terms, so at the shipped References its twins are
+    S's floats in every cell on any Python, to the bit here, *Measured*; under
+    `void_adjust` they part by ulps, which T2 holds, *Departures*); no `TWIN_FRAME_ENDS`
+    (its frame ends at `end_mth()`).
+  - The `sec_jp` job's modules, `[term_life, income_guarantee, whole_life, endowment,
+    medical, cancer]`, the union the rebase took.
+
+**Departures and precisions.**
+- *No product rate is capped at 1; what would carry one past 1 is refused.* §6.7 says SEC
+  caps each product rate `min(x, 1.0)`. It does not: M9's template (*Carried*: "a computed
+  value S lets leave its range refused in `proj_len()` by a bound stated on the References
+  and the tables") holds each by its inputs, so that no cap absorbs a wrong input without a
+  word and the twins stay S's floats. `proj_len()` refuses the incidence loading where
+  `Data.inc_rate_max()`, the larger sex limb's largest rate, times `1 + sel_lapse_lambda
+  (1 − sel_lapse_ref)`, and then a twelfth, passes 1, and the in-situ path where
+  `insitu_share` times that loaded rate, and then a twelfth, does: each path in its cell's
+  own order, so that each bound is the largest value its cell can take, float for float.
+  It refuses the diagnosed lapse where `lapse_canc_factor` × `Data.lapse_rate_mth_max()`
+  passes 1, `rel_rate` outside 0 to 12, `treat_prob` outside 0 to 1 and, on a 先進医療
+  point, `adv_freq` outside 0 to 12; `Data` refuses a table rate outside its range, a
+  5-year survival ratio above 1 among them, where the excess hazard would be negative.
+  Each loading's bound is held at its edge and one float past it, the edge found float by
+  float: a largest lapse factor of 127.73969156628034 on the lapse table's
+  0.007828420342483211; a `sel_lapse_lambda` of 333.81487231899115; and an `insitu_share`
+  of 268.0518978551929, where the anchor twin's in-situ rate is the bound itself, and on a
+  sex-factor table whose female limb peaks, where a bound on the male limb would admit a
+  rate past 1. The mortality cap keeps S's `min(q, 1.0)`.
+- *`unlock(0)` is 0 on a point in force.* S's state entering month `d` holds `unlock(d)`
+  already (§6.7: a cycle ending at the valuation instant is open), so month 0's unlock
+  would release that cohort twice; it is in `pols_open_init`. T2 compares `unlock` from
+  `t = 1` on a row in force (`_unlock_steps`), and `insitu_used` by its increments from
+  its `1 − insitu_avail_init()` base (`_insitu_steps`), as §6.7 asks.
+- *A ledger past its cap is refused at half its check's tolerance in `proj_len()`, not by
+  `Data`.* §6.7 has `Data` holding M to 0..K and V to 0..`adv_cap`. S reaches a ledger a
+  few ulps past its cap with its checks passing (the every-state test), and the 先進医療
+  cap is a Reference `Data` cannot read. So `Data` refuses a ledger below 0, and
+  `proj_len()` one past its cap by more than half what `check_treat_cap` or
+  `check_adv_cap` allows in the valuation month, where the draw is 0: `treat_months_init`
+  above `treat_cap` by more than `roll_fwd_tol / 2`, and an unflagged `adv_paid_init`
+  above `adv_cap` by more than `roll_fwd_tol` × `adv_cap` / 2. A flagged ledger draws on
+  itself (`adv_cap_eff()`), so a cap lowered below it leaves the rider closed and its
+  check closing, and is not refused. `LEDGER_CAPS` holds each refusal whole one float past
+  its edge and each edge accepted, the cap written as an int printed as the compiled model
+  will print it.
+- *The other half is the rounding's.* A ledger past its cap draws nothing and moves only
+  by its dilution, `(M + 0) c / (c + d)`, whose two roundings, the ratio at most 1, carry
+  it up by at most 2⁻⁵² of itself a month: over the longest frame, 1,308 months, by at
+  most 1,308 × 2⁻⁵² of the ledger, 3.5e-12 months on a 12-month cap and 1.7e-11 on a
+  60-month one, under half the shipped tolerance on any `treat_cap` of 172 months or
+  less, and 2.9e-13 of the 先進医療 cap, whatever the cap. So a ledger the frame accepts
+  closes its check in every month, and `LEDGER_CAPS`' edge cases assert it over the
+  whole frame. At the check's whole tolerance, as built, the treatment ledger at the edge,
+  point 4 at 481 and K 12, failed `check_treat_cap` from `t = 8`, in 187 of its 227
+  months, by up to 1.000124e-10 (*Review and rework*, item 1).
+- *The 先進医療 draw at the cap is compared at three ulps of the cap a month.* S's ledger,
+  held on counts, steps an ulp below the cap at S months 705, 748 and 782 of point 7
+  under `adv_freq` 12 and draws an ulp's room there, 3.7e-9 yen per diagnosed life; this
+  model's, held on shares, sits ulps above it, two by month 60 of point 24, and draws
+  none. T2 holds `adv_pay` and `check_adv_cap_resid` at three ulps of the cap for each
+  month compared (`ADV_AT_THE_CAP`), and the claims and the report it reaches at the
+  residuals' floor, 8.4e-13 yen on point 24's count. Point 4's treatment draw past its cap
+  is held absolutely, as §6.7 found it (within 1.1e-14 months and 2.1e-11 yen;
+  `AT_THE_CAP`).
+- *T4 closes the checks on ten million policies.* At a million the largest residual of
+  `check_cancer_roll_fwd` and `check_cycle_ledger` on any committed point is 0.582 and
+  0.546 of the unscaled tolerance, so a tolerance left unscaled would still pass; at ten
+  million they reach 9.31 and 5.24, `check_pols_roll_fwd` 39.9 and `check_net_cf` 102,
+  every check True with the scaled tolerances. By default it projects 7 rows, on the full
+  grid all 25.
+- *Lives at the end of cover under `net_of_cancer`.* S nets the terminal age's capped rate
+  of cancer deaths after the cap, so under the splice's `net_of_cancer` the terminal rate
+  is 0.72 a year and lives remain at the end of cover, in both models. The outside-cover
+  scan leaves the counts at `t = proj_len()` unasked on the splice's future rows, and T3
+  compares the last month's survivors with S's. At the shipped References every frame
+  ends with nobody.
+- *`cancer_death_share` is read only under `net_of_cancer`,* and its range, 0 to 1, is
+  refused only there; not a finite number, it is refused first on every point, whatever
+  the switch, as each Reference some points read is (*The W1 probe*).
+- *A NaN room is the draw.* S draws `min(p, max(0, K − M))`. This model writes the room
+  value first, `max(K − M, 0.0)`, and draws the room itself where it is NaN, else S's
+  `min(p, room)`, in `paid_months` and `adv_pay`: `min(p, nan)` is `p`, which would pay a
+  NaN ledger in full, and the room written first, `min(room, p)`, would part from S in a
+  zero's sign at `adv_cap` 0 with `adv_sev` −0.0, both accepted, 12,079 values on the
+  twins (the review). So each draw is S's float wherever the room is a number, and a NaN
+  ledger draws NaN and fails its check; each is held by a row of `NAN_BOUNDS` setting its
+  ledger NaN in month 4.
+- *The twins are S's floats at the shipped References.* With `void_adjust` on they part
+  from S from month 3 by an ulp in `lapse_cum`, which this model adds on the cohort's
+  share where S adds its counts over `pols_if_init()`: at most 1.2e-15 of a cell,
+  `net_cf` 4.5e-13 by cancellation (the review), which T2's 1e-9 holds. T1 runs at the
+  shipped References, and the conventions' comment says so.
+- *One count issued* (§4). The pipeline is one column, a share of the count in force, so
+  the rule's pair does not arise. The one pair that describes the same lives twice,
+  `pols_healthy_init` of the count in force and `cohort_frac_init` of the count issued,
+  gives one count issued between them, which no formula reads; `Data` holds the
+  cohort's two shares, lapsed and in force, to a sum of 1 or less.
+- *Out-of-order tables* (§4). `Data` checks every table's keys as a set, so it accepts its
+  rows in any order, and the model reads each row by its key, the stay band sorted as S
+  sorts it: `test_every_table_reads_the_same_in_any_row_order` reads the six tables, the
+  model point table and the pipeline reversed, under the stay gradient and a mortality
+  offset of 0.5, against the committed order.
+- *Labels, not positions* (§4). Every refusal naming a point is held on an extract
+  labelled 125 down to 101, T5's malformed-table and pipeline fixtures among them.
+- *The default run's cores, for J6.* T2's core is 18 splices and 5 futures (27 splices
+  before the last trim), the splice's S points swept as its cases first need them, nine
+  of the eleven by default (`_swept`); each test that projects committed rows or Reference
+  edges one at a time runs a named core by default and the rest on the full grid: the
+  count scaled on six rows and two under References of their own (four before), ten
+  million on seven, the committed rows' comparison with S on every row but three of the
+  four under References of their own, C4's also on six, the every-state test's capped set
+  on S point 7 (`CAPPED_CORE`), the held test on inflation at NaN, the domains' accepted
+  cases on one edge of each twin (`DOMAIN_CORE`), `NONFINITE_DOMAINS` one value of each
+  Reference (`NONFINITE_CORE`), the rider References off the rider one value each, the
+  cold calls on two of the four longest rows (`COLD_CORE`), the runner's `--block` on
+  four rows, a twin, a derived row, the future row and a row read under References of its
+  own (`BLOCK_CORE`), and the seven checks' NaN residuals on six rows of every kind
+  (`NAN_RESID_CORE`). The default run stands past J6 (*Measured*).
+- *The 先進医療 References off the rider* (M10's *Carried*). A point without the rider
+  still reads `adv_cap` in its ledger's residual, `max(V + f pay − LV, 0)` with `V` and
+  `pay` 0, and the frequency, the top-up's rate and its cap in its draws, times 0. So
+  `adv_cap` and `adv_topup_cap` are held to finite numbers, 0 or more, and `adv_freq` and
+  `adv_topup_rate` to finite numbers, on every point, their ranges on the points with the
+  rider: a cap of −1, which would make that residual 1 and fail the check on a point the
+  frame accepts, as M10 found on Medical, is refused on every point. `OFF_THE_RIDER` holds
+  each not finite on a point without the rider.
+- *The tolerances* (§4). Every count a check's residual carries is `policy_count()` times a
+  share, the future point's issue among them, so the count checks' `max(policy_count(), 1)`
+  counts every count their terms carry; `check_net_cf` scales by the premium too, and the
+  two cap checks by their caps, as S's do.
+- *Whole messages* (§4). Every refusal is asserted whole, its point's label before it, each
+  bound's message with a case of the bound written as a whole float, which prints as the
+  compiled model will print it.
+- *The deepest chain, on the longest frame* (§4). The cold-depth and chain-refusal tests
+  run the two designs, the composite and the no-waiver, issued to a female at 20 with
+  both riders and every switch that ships off on, now and 120 months on: 1,188 and 1,308
+  months, the longest frames `proj_len()` admits. The 定期 chassis frames as far, its
+  repricing a closed form that lengthens no chain. By default two of the four rows
+  (`COLD_CORE`), the composite now and the no-waiver design 120 months on.
+- *The terminal age* (§4). `omega_age_max`, 118, bounds the two terminal-age References and
+  the mortality table's last age for the point's sex, each refused by name above it, so no
+  input lengthens cover past age 119.
+
+**The W1 probe** (§4, *Decided at the reviews of M10, M4 and Term's pool*, its first item).
+Each Reference at NaN, +inf and −inf on a model read for the setting, the 25 committed
+points projected and their reports and checks read, on the final tree's model: the 40
+References of `Projection` and `Data`'s two numbers, 126 settings, by a script of the
+builder's after Medical's, in 15 min 6 s (905.7 s wall), its peak 259 MiB, where the
+build's took 23 min 48 s, projecting each point that did not read one of the seven.
+"Refused by name" is a refusal naming the point by its label first, then the Reference,
+its domain, quoted here, and the value, `Data`'s naming the Reference alone; "fails",
+projected with some check False; "unchanged", every check True and both reports the
+shipped model's bit for bit. A number alone counts points; "points" names them by
+`point_id`. Every Reference gave the same outcome at all three values:
+
+| Reference | NaN | +inf | −inf |
+|---|---|---|---|
+| `issue_age_min`, `issue_age_max`, `omega_age_max` | refused by name, all 25, "must be a whole number of years" | the same | the same |
+| `cycle_months_max` | refused by name, all 25, "must be a whole number of months" | the same | the same |
+| `omega_age_male`, `omega_age_female` | refused by name, all 25, "must be a whole number of years, 0 or more" | the same | the same |
+| `mort_be_factor`, `insitu_share`, `hosp_rate`, `surg_per_hosp`, `surg_per_insitu`, `outp_days`, `adv_cap`, `adv_topup_cap`, `sel_lapse_lambda` | refused by name, all 25, "must be a finite number, 0 or more" | the same | the same |
+| `mort_age_offset`, `treat_prob`, `sel_lapse_ref` | refused by name, all 25, "must be a number from 0 to 1" | the same | the same |
+| `net_of_cancer`, `hosp_age_gradient`, `void_adjust` | refused by name, all 25, "must be True or False, or 0 or 1" | the same | the same |
+| `cancer_death_share`, `adv_freq`, `adv_sev`, `adv_topup_rate`, `disch_mult`, `disch_qual_share`, `lapse_canc_factor`, `renew_reprice_rate`, `renewal_months`, `roll_fwd_tol` | refused by name, all 25, "must be a finite number" | the same | the same |
+| `rel_rate` | refused by name, all 25, "must be a number from 0 to 12" | the same | the same |
+| `expense_acq`, `expense_maint`, `expense_claim_diag`, `expense_claim_hosp`, `comm_init_rate`, `comm_renewal_rate` | fail `check_net_cf`, all 25 | the same | the same |
+| `inflation_rate` | fails `check_net_cf`, 24; unchanged, point 20 | the same | the same |
+| `comm_renewal_start` | refused by name, all 25, "must be a whole number of months, 0 or more" | the same | the same |
+| `Data.future_horizon_mth` | refused by `Data`, by name, all 25, "must be a finite number of months" | the same | the same |
+| `Data.state_sum_tol` | refused by `Data`, by name, all 25, "must be a finite number" | the same | the same |
+
+No value is read silently, and none raises without naming its point or Reference. Of the
+40, 33 are refused on every point: the four bounds, the two terminal ages, `roll_fwd_tol`
+and the seven some points read, not finite (`NONFINITE_DOMAINS`), and the 19 other
+References every point reads, each outside its domain (`DOMAINS`, and the rider's four off
+the rider `OFF_THE_RIDER`). At the build the seven were refused on the points that read
+them and changed no number on the rest: `adv_sev` on the 22 with the 先進医療 rider, the
+discharge rider's two on points 8 and 17, `lapse_canc_factor` on the five whose waiver
+does not fire on diagnosis, and the 定期 repricing's two on points 3, 13 and 25; and
+`cancer_death_share`, read only under `net_of_cancer`, which ships off, on none. Each is
+now refused first, its range staying on the points that read it (*Against Decided at the
+review of M5*, item 1). The four expenses and the two commission rates fail `check_net_cf`
+on every point, and the inflation on every point but 20, whose frame ends before the
+valuation date's first anniversary, NaN to the power 0 being 1: `HELD_NONFINITE`, which
+the held test holds on every committed point, as at the build. `Data` refuses its two
+not finite, by name.
+
+**Measured.**
+On the shared 4-CPU Linux machine, Python 3.13.18, modelx 0.33.0, pandas 3.0.5, numpy
+2.5.3, beside the other streams' runs; each peak is `wait4`'s of the largest process, in
+MiB, by a script of the builder's. The module's runs, the suite, the generator and
+`doccheck.py` are the rework's gate, on the final tree, `7471cde`, one at a time; the W1
+probe, the cold depths, the twins and the ratios at ten million ran on it after the gate:
+- *J6, standing past it.* The module without the compile tests, by default, measured
+  alone: 395 passed and 399 skipped, in 7 min 26 s (445.7 s; 458.1 s wall), its peak
+  3,881 MiB, the 1-minute load 0.54 to 1.00. At the build, on `4626579`, 393 passed and
+  378 skipped in 7 min 46 s (465.5 s; 476.5 s wall), its peak 4,395 MiB; the review
+  measured 441.2 s and 4,397 MiB; the rework's first commit, its tests before the
+  classes and the cores, 395 passed and 392 skipped in 471.2 s, its peak 4,745 MiB.
+  - Where it goes, by pytest's durations: 97.3 s of fixtures, the committed model's
+    sweep of its 25 points 39.4 s, the cold chains' calls 18.4 s, the splice's models
+    15.0 s, S's sweep of its eight 13.5 s, `TestHistory`'s models 9.8 s; 13.5 s of
+    teardowns, 7.6 of them the module's end; and 333.5 s of calls, the largest T2's 18
+    splices, 38.6 s with the nine S points they sweep, the 33 Reference edges, 32.7 s, the
+    held test, 28.5 s, the count scaled on eight rows, 25.4 s, `TestHistory`'s five,
+    17.0 s, the five unreadable tables, 16.2 s, the every-state test, 14.8 s, T3's five
+    futures, 14.4 s, the committed rows against S, 14.3 s, and ten million, 11.4 s. The
+    review's two cuts took the runner's block from 30.1 s to 8.2 s and the seven NaN
+    residuals from 19.6 s to 4.4 s, and the history read by value, `TestHistory` with its
+    models, takes 29.2 s.
+  - Why it stands past J6: about 185 s of it is what the default run must hold on every
+    commit, as decided: the committed sweep, which the fingerprint and most tests read,
+    S's sweep, the splice and T2's core at the reach its test asserts, the cold chains,
+    the held test over every committed point and the history read by value, each with its
+    fixture. The cuts that would keep every kind of case, each moving cases to the full
+    grid, save about 70 s and leave about 375 s: the edges to one a Reference, about 15 s;
+    the count scaled on one row, about 20 s; the unreadable tables, T3 and the committed
+    rows on fewer cases, about 22 s; ten million and the guarded scan on fewer rows, about
+    10 s. Each weakens what the default run asserts on every commit. Five minutes would
+    take the held test or T2's core with them, or the committed sweep, which most tests
+    share: a kind of case dropped. So the module stands past J6, as the coordinator
+    decided at the review.
+  - *The peak*, by a profile of the builder's, the default run again with each test's
+    resident size and peak recorded, 419.3 s: the splice's class peaks at 2,247 MiB and
+    closes its models, the committed model's sweep then takes the module to 2,925 MiB, and
+    the peak, 3,880 MiB, comes in `TestHistory`, whose S under References of its own and SEC
+    rows stand on the committed model and S, which the module holds swept throughout; its
+    class closing, the module ends at 3,172 MiB. Before the classes the splice's models
+    stood beside the rest to the module's end.
+- *The full grid*, under `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`: 794 passed in 33 min
+  0 s (1,980.5 s; 1,993.8 s wall), its peak 3,885 MiB, the load 0.85 to 1.29. At the
+  build, 771 passed in 31 min 27 s (1,886.8 s; 1,898.3 s wall), its peak 4,609 MiB. Both
+  runs warn 241 times, and the default run once, from the NaN-residual test, each numpy's
+  "invalid value encountered in scalar subtract" at a formula's line 14, as at the build.
+- jplib's suite without the SEC modules, the conventions with `Cancer_JP_SEC` registered
+  among it: 1,418 passed, 15 skipped and 13 deselected, in 12 min 51 s (771.3 s; 774.6 s
+  wall), its peak 3,249 MiB, the load 1.00 to 1.03. At the build, on `6b30a2a`, 1,382
+  passed and 14 skipped in 744.7 s, its peak 2,926 MiB; the 37 cases more are the
+  conventions' for `Endowment_JP_SEC`, which the base registers since, as collected.
+- `doccheck.py`, 573 pages and 0 warnings or errors, in 4 min 6 s (245.9 s wall), its
+  peak 1,531 MiB; at the build 569 pages in 235.7 s, the four more `Endowment_JP_SEC`'s,
+  on the base since.
+- The generator makes the table and the pipeline, `--check` at the gate in 14.1 s, its
+  peak 580 MiB; the fingerprint, frozen at the build in 34.5 s, its peak 1,715 MiB, is not
+  refrozen, and `--check` reproduces it in 34.4 s, its peak 1,706 MiB.
+- *Cold depths*, by a script of the builder's on the cold-depth test's four rows, every
+  rider and switch on: a cold `net_cf` runs 1,199 deep, 1,187 months of chain and 12
+  cells beyond it, on each of the four, now and 120 months on, the composite and the
+  no-waiver design alike; the count's head, `pols_if_at` at `BEF_NB`, 10 beyond; the
+  locked share and both ledgers 9; the never-diagnosed share, the in-situ allowance and
+  its use 7; the open share, the cohort's share and the lapsed share 5. All are inside
+  `CHAIN_OVERHEAD`'s 16. `Cancer_JP_S`'s cold `net_cf` runs `proj_len()` + 9 (§6.7), 1,197
+  at 1,188 months. Each head recurses through its own chain and those it reads: the
+  treatment and 先進医療 ledgers through the locked share, the in-situ use through the
+  allowance and the never-diagnosed share, the lapsed share through the cohort's, and
+  `net_cf` through the states, the transitions, the ledgers and the claims. The script
+  took 39.3 s, its peak 180 MiB, each depth the build's.
+- *The twins*, by a script of the builder's: every cell `Cancer_JP_S` caches on its eight
+  points after its sweep, inside the frame, `result_pols` and T1's exemptions aside, against
+  this model's at the same arguments: 439,672 values, none unequal at rtol 0 and atol 0
+  and none apart in its bits or its type, as at the build. 31.8 s, its peak 366 MiB.
+- *Ten million*: the residuals' ratios to the unscaled tolerance (*Departures*), on every
+  committed point, by a script of the builder's: at a million `check_cancer_roll_fwd` at
+  most 0.582 and `check_cycle_ledger` 0.546; at ten million 9.31 and 5.24,
+  `check_pols_roll_fwd` 39.9 and `check_net_cf` 102, every check True, each ratio on each
+  point the build's. 37.0 s and 34.9 s, its peak 251 MiB.
+
+**Gate.** Every item of the brief's, on the final tree, `7471cde`, the five commits on
+`39f9dbc`, which the base still is: `git merge-base --is-ancestor` finds the branch up to
+date. One run of the builder's at a time:
+- the module by default and on the full grid, `-m "not cython"`, and jplib's suite without
+  the SEC modules, the conventions with `Cancer_JP_SEC` registered among it, as
+  *Measured*, all passing;
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for `Term_JP_SEC`,
+  `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC`, `Endowment_JP_SEC`, `Medical_JP_SEC` and
+  `Cancer_JP_SEC`: each "the generated files are current" and "reproduces its
+  fingerprint"; nothing refrozen;
+- `check_sec_harness.py`: 149 statements compared, jplib's 77 and 56 set aside and
+  uklib's 77 and 76, the six more than the build's 50 `Endowment_JP_SEC`'s, on the base
+  since: its own copy sets aside 46 where `6b30a2a`'s set aside 40, and the build's ten
+  are the same entries, no line of the base's changed;
+- `doccheck.py`, 573 pages, 0 warnings or errors; `gen_scaffolding.py
+  lifelib/libraries/jplib --dry-run`, 0 files; `md_lint.py` over jplib, 0 in total;
+- no CSV changed, so no names search was due: Cancer's two are the build's blob for blob,
+  and the module writes CSVs only into temporary directories.
+- At landing, `7471cde` fast-forwarded onto `claude/sharp-galileo-4xqc1l` from `39f9dbc`:
+  `check_sec_harness.py`, 149 statements compared, 77 and 56 set aside;
+  `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the six jplib SEC
+  models, each current and reproducing its fingerprint; `md_lint.py` over jplib 0;
+  `gen_scaffolding.py --dry-run` 0 files; jplib's tests collected, 5,347; the module by
+  default, 395 passed and 399 skipped, in 448.8 s (462 s wall); `doccheck.py` 573 pages, 0
+  warnings or errors, in 243 s; the two CSVs, new to the branch, searched
+  case-insensitively, NFKC-folded, for the eight firms `sources.md` cites, seven carriers
+  and a distributor, and their products, documents and hosts, 70 terms, no hit; each
+  commit's trailers present.
+
+At the build the same gate passed on `4626579`, the three commits on `6b30a2a`, with the
+five SEC models then registered, the harness 149 statements compared, 77 and 50 set aside,
+and uklib's 77 and 76; and the names search on the two CSVs, as CLAUDE.md asks,
+case-insensitive after NFKC, for 200 terms: every publisher, short name, product, host,
+file stem and document code `cancer/sources.md` cites, Japanese and romanized, and the
+carriers' and distributors' names written by hand. No hit in `model_point_table_sec.csv`;
+in `locked_pipeline_sec.csv` one, "2023", the digits of `3.1772023985184489e-04`, a share,
+not a name. Both files are ASCII.
+
+**Faults.**
+At the build each fault was injected into a scratch copy of the built tree, jplib, the
+workflow, `tools/` and the requirements laid out as the repository holds them, one at a
+time, by a script of the builder's, and each run held to the test meant to catch it, on
+the default grid: 86
+were injected, in 63 min (3,779.1 s wall), its peak 3,331 MiB, and 84 are caught by
+default: 82 by the test listed for them; one by the two tests that hold its check on the
+future point, where the one listed reads the counts alone; and one as meant, its listed
+form moving nothing. One is equivalent, and one was missed, a gap the rework closed. The
+two, run again, took 87.8 s in all, its peak 1,802 MiB. The review's faults and the
+rework's 23 follow the build's.
+- *The clocks and counts* (10): the policy clock without its opening months and
+  `pols_if_init` the count on new business, by the two clocks' test; new business at
+  `t == 0`, by the acquisition test; `BEF_NB` without the void share, by the validity
+  adjustment's; the diagnosed roll-forward's and the cycle ledger's tolerances unscaled,
+  each seen only at ten million policies, by T4's ten million; the waiting period and the
+  lapse table's policy year on `t`, by the committed rows' comparison; `unlock` not scaled
+  by the count, by the scaling test. The roll-forward residual reading `pols_if(t + 1)`
+  passed the count's roll-forward test it was listed under, which reads the counts and
+  not the check: the two part only in the future point's issue month. It fails the
+  conventions' sweep of every check on every point and T4's ten million, each at point
+  21's `check_pols_roll_fwd`, so the default run catches it.
+- *The opening state* (15): the never-diagnosed share based at 1, the open share at 0;
+  the pipeline left out of the locked share, an in-force cohort never unlocking,
+  unlocking a month late or carried from month 1, the pipeline read at the cycle's lag;
+  the in-situ allowance based at 1; each ledger based at 0, and the 先進医療 flag ignored;
+  the lapse ratio based at 0 and the cohort's share at 1; the repricing based at 1 and its
+  renewals counted from issue. Each is caught by its K14 test.
+- *The contract's events* (6): the premium end at `t`'s age; renewal commission from
+  `t = 12`; acquisition on the count at `t = 0`; inflation from issue; the validity
+  adjustment on a point in force; the attained age on `t`. Each is caught by its test.
+- *S's formulas* (8): repeats conditioned the other way, the female limb the male, and
+  diagnosed lives lapsing under the waiver, each caught by T1; the mortality not net of
+  cancer deaths, by T2 under the splice's References; the treatment and 先進医療 ledgers
+  undiluted, the in-situ use not per never-diagnosed policy, and the cycle ledger's
+  residual without the pipeline, by their K14 tests or the committed rows' comparison.
+- *NaN* (5): the mortality cap, the loading's `max`, the treatment draw's `min`, the
+  reimbursement's `min` and the top-up's `min`, each with its bound first, each caught by
+  its row of the NaN test.
+- *Outside cover* (4): the lapse table and a band read before issue, and the count after
+  decrements past cover, by the guarded scan; the diagnosed survival read outside cover,
+  by T3.
+- *The frame's refusals* (11): an issue age past `issue_age_max`; a 65歳払済 point issued at
+  65; a point past cover; a treatment ledger an ulp past its cap refused, and one past it
+  by ten tolerances let through; a flagged 先進医療 ledger held to `adv_cap`; a cycle past
+  `cycle_months_max`; the diagnosed lapse loading and the incidence loading past 1 let
+  through; a NaN `adv_cap`: each caught by its test. And the pipeline's last lag not
+  held, which is equivalent: `Data` holds each lag once and none past its point's last,
+  so a point holding as many lags as it reads holds its last, and `proj_len()`'s second
+  condition, `top != lags`, decided nothing alone. The rework drops it (*Review and
+  rework*, item 4).
+- *W1, M22 and labels* (5): `omega_age_max`'s wholeness and `roll_fwd_tol`'s finiteness
+  unchecked, each caught by its `NONFINITE_CORE` case; the inflation's NaN read as 0, by
+  the held test; the inflation power's finite-base term dropped, by the overflow test's
+  infinite base; `Data`'s cohort-sum rule naming its points by position, by the
+  malformed-row test on the extract.
+- *The chain* (2): a formatted refusal in the treatment ledger's recursion, by the
+  chain-refusal test. And the never-diagnosed share reading the count, which as listed,
+  the count read after the share's own recursion, is equivalent: the chain below is
+  cached by the time the count is asked, so no call runs deeper. Written with the count
+  read first, four cells a month, `net_cf` runs 4,759 deep at 1,188 months, and the
+  cold-depth test catches it.
+- *`Data`* (9): the 先進医療 flag without the rider; a state on new business; the lapse
+  ratio and the cohort's share summing past 1; a repricing on the 終身 chassis; a negative
+  treatment ledger; the pipeline's state sum at ten tolerances; a lag one past its
+  point's; the horizon a month late: each caught by its test. And the open share's rule
+  narrowed to `duration_mth` below `cycle_months` alone, missed: T5's case writes the
+  share at 12 months, below the cycle too, so no case sat in the three months from `C`
+  to `C + W`, where the rule binds alone. The rework's case at `C + W − 1` catches it
+  (M01, below).
+- *The generator* (4): the never-diagnosed share over the issued cohort; a locked cohort
+  carried a month short; the 先進医療 flag never set, each caught by T6. And the repricing
+  read at the valuation month, caught by T2 at the 定期 point's first renewal: the
+  committed rows cannot show it, the factor the same a month apart at the shipped rate of
+  0 and at 245 under 0.05.
+- *Rows out of order* (2): the stay band read in the file's order, and the lapse year read
+  by position; each caught by the order test.
+- *The runner* (3): a character that is not ASCII, the issue age for the attained age, the
+  block's yearly count summed. *The docstrings* (2): the symbol map without `t_entry`, and
+  a table row run into a column's gap. Each is caught by its test.
+
+*The review's faults*, 28, injected at `4626579`: 23 caught by default, and five missed,
+M01, M02, M20, M22 and M23, each answered by the rework (*Review and rework*).
+
+*The rework's faults* (23), each injected into a scratch copy of the final tree in the
+same way, by a script of the builder's, in 26 runs, three faults run twice: 9 min 55 s
+(594.6 s wall), its peak 2,936 MiB. Every one is caught by default:
+- *The review's misses* (5): M01, the open share's rule narrowed to the cycle, by
+  `MALFORMED`'s case at `C + W − 1`; M20, the sex clamp bound first, and M22, the
+  先進医療 residual's floor bound first, each by its row of `NAN_BOUNDS`; M23, the
+  incidence bound on the male limb, by the female-limb test; and M21, the treatment
+  residual's floor bound first, which the review's run caught, by the NaN-residual test
+  still. M02, `top != lags` dropped, is no fault now, the rework dropping the condition.
+- *The ledgers* (2): the treatment and the 先進医療 refusal at the check's whole
+  tolerance, each by its `LEDGER_CAPS` case one float past half of it.
+- *The incidence bound's order* (3): the in-situ path as `s × (loaded / 12)`, the
+  incidence path as `r × (loading / 12)`, and the build's form, `max(s, 1)` times the
+  incidence path: each by the loading test's edges.
+- *The NaN rooms* (2): the treatment draw's and the reimbursement's room lost where it is
+  NaN, each by its row of `NAN_BOUNDS`.
+- *The seven* (8): each one's not-finite refusal dropped, and the seven's refusals moved
+  after the issue age, each by its `NONFINITE_CORE` case.
+- *The claims' order* (3): the kinds reversed, and the diagnosis kind moved last, each
+  missed by what holds the committed points, T1, the fingerprint and the committed rows
+  against S, all passing, and caught by the order test; and M41, the total as a
+  left-to-right loop, caught by T1 and by the order test.
+
+**Against *Decided at the review of M5*** (§4), which landed with the base's move to
+`39f9dbc` after this step's gate. None was folded in before the review, each changing the
+tree the gate ran on; the rework takes each up, on the rebased tree (*Review and rework*).
+1. *A Reference any point reads, refused on every point when not a finite number.* Done.
+   At the build 26 of the 40 were, in W1's shape, and seven were not: `adv_sev`, the
+   discharge rider's two, `lapse_canc_factor` and the 定期 repricing's two were refused on
+   the points that read them, 22, 2, 5 and 3, and changed no number on the rest; and
+   `cancer_death_share`, read by every point under `net_of_cancer` and by none with the
+   switch off, as it ships, was refused on none. Each now takes its not-finite refusal
+   first in `proj_len()`, on every point, `cancer_death_share` whatever the switch, each
+   range staying on the points that read it; `NONFINITE_DOMAINS` takes the seven, 21
+   cases, 7 by default, each read with the issue age past its bound, so that the refusal
+   is held first; and the W1 probe finds each refused by name on all 25 (*The W1
+   probe*). The four expenses, the two commission rates and the inflation, which no point
+   refuses, fail `check_net_cf` on every point they reach, as Endowment's do after its
+   rework, held by the held test (`HELD_NONFINITE`); read as that rework reads the item,
+   they stay so.
+2. *History held where today's References would not rebuild it.* Done. Five K14 tests,
+   `TestHistory`, read their rows from S under References of their own, `HISTORY_REFS`:
+   `rel_rate` 0.3, `insitu_share` 0.5, `treat_prob` 0.11, `adv_freq` 12 and the loading
+   0.3 from a reference lapse ratio of 0, by the generator, at the anchor at 27 and at
+   51 and point 4 at 276; each projects at the shipped References, every check closing,
+   and asserts each balance by value where the shipped References give another: the
+   never-diagnosed, open and locked shares 0.997024, 0.000121 and 0.002855, where they
+   give 0.997110, 0.000120 and 0.002770, and the 23 cohorts unlocking as S's; the
+   allowance 0.998482, where they give 0.999640; the treatment ledger 11.945836 months of
+   12, its draw at `t = 0` the room, 0.054164, where they give 11.947077; the 先進医療
+   ledger ¥6,824,371.07, where they give a few thousand yen; and the lapsed share and the
+   cohort's share 0.256706 and 0.734096, where they give 0.256726 and 0.734299. The 定期
+   test reads S under `renew_reprice_rate` 0.05, as it did. Each balance written by hand
+   stays, the flag among them.
+3. *Each floor and cap of a value held by a row sending it a NaN.* Done. `NAN_BOUNDS` holds
+   nine: the mortality cap, the loading's `max`, the three draws' `min`s, as at the build;
+   the two rooms, each ledger set to NaN in month 4, where the draw must be NaN, which
+   S's `min(p, room)` would lose, paying the draw in full, so each draw takes its room
+   where it is NaN (*Departures*); the 先進医療 residual's floor, through `adv_freq` NaN
+   on S point 1's twin, `check_adv_cap_resid(0)` NaN; and the sex clamp asked at NaN, its
+   argument the only route, `Data` refusing a table holding one. The treatment residual's
+   floor is held through `treat_prob` NaN by the NaN-residual test, as the review found.
+4. *A compensated sum's order searched for on rows of the test's own making.* Done. On the
+   committed points a left-to-right total parts from `sum()` in 6,251 months at the
+   shipped References (the review), and fails T1; but the compensated sum's own order
+   shows on none: the kinds reversed, or any one moved last, sum to the same bits in
+   every month of all 25. A row of the test's own making shows it: the anchor cell valued
+   at 27, read alone under `ORDER_REFS`, 897 months with every check closing, its
+   diagnosis and 上皮内 claims a tie in one binade in month 0 and its treatment and
+   outpatient claims each between a quarter and a half of the last bit of the tie's
+   error, so that a compensated sum in another order rounds the tie the other way. The
+   order test holds `claims(t)` to `sum()` in S's order there, by `float.hex`, in every
+   month, and M12's Neumaier total is held on it.
+5. *The longest frame counts a table carried past its shipped ages.* Met: `omega_age_max`,
+   a Reference, bounds the term at 118, to which the female table ships, so
+   `_longest_rows`' female rows issued at 20 run 1,188 and 1,308 months on the shipped
+   tables, the longest `proj_len()` admits; and
+   `test_no_frame_outruns_the_contract_s_longest_cover` carries the male table from its
+   shipped 116 to 118, a male point then running the same 1,188 months.
+
+**Carried into the C step and after.**
+- *M12, §6.7's C list,* with what this step settles of it:
+  - The arrays, each built from its table sorted by its key: the row-order test reads
+    every table, the model point table and the pipeline reversed, so a C step that builds
+    an array by row position fails it. The pipeline's companion `[idx, lag]` is
+    `cycle_months_max`, 24, wide; `pols_locked_init(lag)` reads no lag outside 1 to
+    `min(C − 1, d − W)`, so it reads no padding.
+  - The two sums, the claims' total and the cash flow residual's claims, are S's own
+    `sum()` at E, so at the shipped References the twins are S's floats on any Python
+    (`TWIN_FLOORS`' comment). At C the total is R12's Neumaier loop, `sum()`'s result
+    written out, held to S by `float.hex` on the committed points, with the 3.11 floors
+    where a plain sum parts, and on the order test's row, where the compensated sum's
+    order shows (*Against Decided at the review of M5*, item 4); C4 holds it to this
+    model bit for bit.
+  - The caches: `t` 0 to 1,309 as §6.7 sizes them, every frame ending by
+    `omega_age_max + 1`. §6.7's bounds list is met at E: `proj_len()` refuses a cycle
+    outside 1 to `cycle_months_max`, 65歳払済 at 65 or later, and `Data` a fractional issue
+    age, cycle or wait, a negative wait or cap, and `insitu_pct` outside 0 to 1.
+  - The rest of the list stands as §6.7 writes it: the decodes, the codes and the Python
+    in the projection cells, each S's at E.
+- *The stack* (M10's *Carried*). Cold at the longest frame a `net_cf` runs 1,199 deep, 12
+  beyond its chain, the count's head 10. §6.7 put the compiled chain at about 280 KiB and
+  planned the eight chains blocked by policy year in M10's `_py(y)` form; Medical's C
+  step ran its deepest, 312 KiB, unblocked under the 1 MiB stack, by the coordinator's
+  decision (*Record — M10*), so M12 measures before it blocks. A dispatched `cython_jp`
+  run should show the stack test's bracket on Ubuntu's and Windows' legs before M12
+  settles its chains, and the chains' overheads be measured again there:
+  `CHAIN_OVERHEAD` bounds them at 16.
+- *The refusals' messages print `float(x)`,* as the compiled model will hold each float
+  Reference. The four int bounds it raises on as each is set not finite, and truncates
+  when not whole, so the compiled refusal test splits those values off as `UNHELD`, as
+  Term's did (*Record — Term's pool*).
+- *T2's tolerances at the caps.* `ADV_AT_THE_CAP` and `AT_THE_CAP` hold the ledgers' draws
+  at their caps against S; C4 compares the compiled model with this one bit for bit, so
+  neither needs a tolerance there.
+- *The ledgers' half tolerance at C.* The compiled refusals are this model's,
+  `roll_fwd_tol / 2` and `roll_fwd_tol` × `adv_cap` / 2, and the drift bound holds the
+  compiled ledger too, its dilution the same two roundings.
+- *S's lives at the end of cover under `net_of_cancer`* (*Departures*). S nets the
+  terminal age's capped rate after the cap, so lives remain when cover ends; this model
+  copies it, as R1 asks, and the review carries it as S's defect, outside this step.
+- *J6* (*Measured*): the default run stands past five minutes, as the coordinator decided
+  at the review; a further cut would drop a kind of case.
+
+**Review and rework.** The review, at `4626579`, re-ran the gate's tools and moved no
+number: the twins against S in every cell S caches, 460,712 values bit for bit at the
+shipped References and under `adv_freq` 12; the pipeline's 331 lines re-derived two ways,
+within 6.6e-16; the splice on 35 rows of its own under three sets of References, every
+cell S caches at 1e-9 relative, parting only where T2's tolerances at the caps hold; the
+K14 flag worked by hand; a left-to-right claims' total failing T1; `ADV_AT_THE_CAP`'s
+floor, sound and narrow; the bounds and the ledgers' refusals; and the lives left at the
+end of cover under `net_of_cancer`, S's own; J6, 441.2 s by default (452.1 s wall), its
+peak 4,397 MiB. It found thirteen findings, two in the numbers, and injected 28 faults: 23
+caught by default and five missed, M01, M02, M20, M22 and M23. The coordinator decided
+each, and the rework answers them in `570498d` (findings 1 to 8 and 11 to 13, and M5's five
+items: the model's refusals and draws, `Data`, what the tests hold and the prose) and
+`7471cde` (findings 9 and 10: the module's classes and the default run's cores), on
+`a29fcbf`, the three rebased onto `39f9dbc` first. No number moved: the committed table
+and pipeline are current, the fingerprint is reproduced, and the twins, T1 and the splice
+hold as before.
+
+1. *A ledger the frame accepts closes its check* (finding 1). Each ledger is refused past
+   half its check's tolerance, `roll_fwd_tol / 2` and `roll_fwd_tol` × `adv_cap` / 2, the
+   other half the dilution's rounding, at most 1,308 × 2⁻⁵² of the ledger over the
+   longest frame, which `proj_len()`'s docstring and `model-sec.md` state with the bound
+   on `treat_cap`, 172 months (*Departures*). The edge cases assert the check over the
+   whole frame. `LEDGER_CAPS`' comment and this record say `t = 8`, where the build said
+   month 137: at the whole tolerance the treatment ledger's edge failed from `t = 8`, in
+   187 of its 227 months.
+2. *The incidence bound, each path in its cell's order* (finding 2). `proj_len()` bounds
+   the incidence path as `inc_rate_mth` takes it, `(r × sf) / 12`, and the in-situ path as
+   `insitu_rate_mth` does, `(s × (r × sf)) / 12`, each refused in words of its own. The
+   build's `r × sf / 12 × max(1, s)` admitted an `insitu_share` of 268.051897855193, where
+   point 1's in-situ rate reached 1.0000000000000002; the edge is now 268.0518978551929,
+   found float by float, where the anchor twin's in-situ rate is the bound itself, and
+   one float above it every point is refused.
+3. *The open share's rule between C and C + W* (finding 3). `MALFORMED` writes point 10,
+   the anchor at 27, at 26 months, `C + W − 1`, with its open share, refused by name, and
+   the interface's edges accept it at 27, `C + W`. M01 is caught.
+4. *`top != lags`* (finding 4). Dropped, with `Data.locked_pipeline_last` and its autodoc
+   line: `proj_len()` holds the count alone, which `Data`'s rules make whole, each lag
+   whole, held once, and inside 1 to the point's `C − 1` and `d − W`, as the two
+   docstrings say.
+5. *The two floors* (finding 5). `NAN_BOUNDS` sends `adv_freq` NaN to the 先進医療
+   residual's floor on S point 1's twin, `check_adv_cap_resid(0)` NaN, where the floor
+   bound first gives 0, and asks `sex_factor(math.nan)`, the clamp's one route, `Data`
+   refusing a table that holds a NaN. M20 and M22 are caught.
+6. *The female limb* (finding 6). A test reads a sex-factor table with `f_male` reversed,
+   so that the female limb peaks at the 95-99 band, 2 × 2,275.13 per 100,000, where the
+   male limb's largest is 0.0107: `Data.inc_rate_max()` is the female limb's, and S point
+   2's twin projects at the in-situ edge, its rate the bound, and is refused one float
+   above it. M23 is caught.
+7. *The draws' NaN room* (finding 7). `paid_months` and `adv_pay` draw their room where
+   it is NaN, else S's `min(p, room)`, the form the review proposed (*Departures*): S's
+   float wherever the room is a number, a zero's sign among them. Two rows of
+   `NAN_BOUNDS` set each ledger NaN in month 4, and the draw and its claim must be NaN.
+8. *The twins* (finding 8). The conventions' comment and this record say "at the shipped
+   References", with `void_adjust`'s ulps, at most 1.2e-15 of a cell, which T2's 1e-9
+   holds.
+9. *Memory* (finding 9). The four are scoped to classes, each releasing its models'
+   points as it closes them: `TestTheSplice`, first in the module, its models closed
+   before the committed model is swept; `TestTheColdChains`; `TestMalformed`; and
+   `TestOnTheExtract`. The committed model and S as shipped, which most tests read, stay
+   the module's, each swept once, and no test releases their points, M4's lesson: a test
+   that released a shared model would make a later one recompute it. The splice's S points
+   are swept as its cases first need them. The default run peaks at 3,881 MiB, where it
+   peaked at 4,395 at the build and at 4,745 on the rework's first commit (*Measured*).
+10. *J6* (finding 10). The review's two cuts, the runner's `--block` on four rows by
+    default and the NaN-residual test on six, each the whole table on the full grid, and
+    the lazy splice S; every kind of case kept, the held test and T2's core whole. By
+    default 395 pass and 399 skip in 7 min 26 s (445.7 s; 458.1 s wall), past five
+    minutes: the module stands past J6, and *Measured* gives why and what a further cut
+    would cost.
+11. *The docstrings* (finding 11). `paid_months`' and `adv_pay`'s say what item 7's code
+    does.
+12. *`cancer_death_share`* (finding 12). Refused not finite first, on every point,
+    whatever `net_of_cancer`, its range on the points that read it (*Against Decided at
+    the review of M5*, item 1).
+13. *The claims' total's order* (finding 13). Recorded: a left-to-right loop in place of
+    `sum()` parts on every committed point and fails T1, so S's order was held at E on
+    the twins, but no committed point shows the compensated sum's own order. Faults
+    inside `sum()`, the kinds reversed and the diagnosis kind moved last, pass T1, the
+    fingerprint and the committed rows against S, and the order test catches both, and
+    M41, on its row (*Against Decided at the review of M5*, item 4). M12's Neumaier total
+    is carried, held there.
+
+*The rework's faults* are under *Faults*: 23, in 26 runs, each caught by default. *The
+rework's gate* is under *Gate*, its figures under *Measured*, and the W1 probe's table is
+the final tree's.
 
 ### 6.8 Nursing care (介護保険) — `LTC_JP_SEC` (E: M, C: M)
 
@@ -8542,13 +9313,14 @@ Term's pool step on 2026-12-02, its review's eight findings, the W1 probe and In
 three items landed in `5af9406` to `5e94fe1` (§6.1, *Record — Term's pool*).
 
 The owner then started M5 and M11, the savings and third-sector streams' next steps, on
-2026-12-06. M5, Endowment's E step, is done, its review's six findings answered in
-`35e0d22` and `3ead58e` and landed with it (§6.4, *Record — M5*); M11, Cancer's E step, is
-running. The streams' next steps after them, M6, M12 and M17, start at the owner's
-instruction. Before M12 and M14, the owner's dispatched run of the Tests workflow, its
-`cython_jp` shards among them, would give the stack's bracket on CI: the deepest chains are
-Medical's at 312 KiB here and WholeLife's at 280, 3.28 and 3.66 times under the 1 MiB the
-tests assert.
+2026-12-06. Both are done: M5, Endowment's E step, its review's six findings answered in
+`35e0d22` and `3ead58e` and landed with it (§6.4, *Record — M5*); and M11, Cancer's E step,
+on 2026-12-07, rebased onto M5, its review's thirteen findings answered in `570498d` and
+`7471cde` and landed with it (§6.7, *Record — M11*). Nothing is running. The streams' next
+steps, M6, M12 and M17, start at the owner's instruction. Before M12 and M14, the owner's
+dispatched run of the Tests workflow, its `cython_jp` shards among them, would give the
+stack's bracket on CI: the deepest chains are Medical's at 312 KiB here and WholeLife's at
+280, 3.28 and 3.66 times under the 1 MiB the tests assert.
 
 ---
 
