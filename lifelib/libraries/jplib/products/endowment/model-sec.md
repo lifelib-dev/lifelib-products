@@ -338,13 +338,13 @@ cell the two share on the twins of `Endowment_JP_S`'s points.
 | `pols_if_at`, `pols_if_pay_at`, `pols_wv_at`, `claims` | the timings and kinds as text, `claims(t, kind=None)` totalling with `sum` | int codes, `BEF_NB` 0 to `AFT_DECR` 3, and `DEATH` 0 to `PH_DEATH` 4 and their total `ALL` 5, a loop over the kinds compensated as `sum` compensates from Python 3.12 | A string and a default do not compile, nor a call of `sum` (*The compiled model*); the twin identity compares `Endowment_JP_S`'s `claims(t)` with `claims(t, ALL)` |
 | `endow_epv`, `annuity_due`, `edu_epv`, `prem_net_level_at`, `pol_val_at`; `basis_rate`, new | the rate as an argument, `i`; the assurance and the annuity keyed `(z, k, i)`; the annuity and the EPV totalled with `sum` | a basis code, `I_CV` 0 or `I_STD` 1, its rate read through `basis_rate(b)`; the assurance and the annuity keyed by the age and the basis, their term formed from the age; the two sums loops compensated as `sum` compensates from Python 3.12 | A float key is a dictionary, and one band of keys is one C array by age (USLIB-SEC-PLAN.md R14, R15); each loop is `sum`'s float to the last bit |
 | `mort_rate_at_age`, `ph_sex`; `sex_code`, `ph_sex_code`, `is_education`, `schedule_code`, new | the sex's text, read where a formula meets it; the cell and the schedule compared as text | the row of the mortality table, M 0 and F 1, decoded by `Data`; the cell a flag and the schedule a row of `Data`'s arrays; `ph_sex()` the blank on the endowment cell, where `Endowment_JP_S`'s raises, and `ph_sex_code()` raising there as it did | A C cell holds no text; the 契約者's sex is a label now, which no formula reads |
-| `benefit_schedule`, dropped; `benefit_pct`, `benefit_pct_cum` | the point's schedule as a dictionary, read by anniversary | `Data`'s arrays by schedule and anniversary, read by element | A dictionary is no value a compiled cell returns |
+| `benefit_schedule`, dropped; `benefit_pct`, `benefit_pct_cum` | the point's schedule as a dictionary, read by anniversary | `Data`'s arrays by schedule and anniversary, read by element, beside each schedule's anniversaries in the order of its rows, which its sums keep | A dictionary is no value a compiled cell returns |
 | `implied_rate`, dropped | the rate at which the net level premium equals the gross premium, bisected on `prem_net_level_at` at float rates | — | No cell reads it, and a float rate is no basis code |
 | `default_rate`, `apl_advance_pp`; `default_rate_py`, `apl_advance_py`, new | read at a policy month passed as `t`, `apl_advance_pp(12 (k − 1))` in `loan_pp` | keyed by the anniversary, and read in their month by the old cells | A policy month is no month from the valuation date (R1a) |
 | `loan_pp`; `loan_pp_prev_anniv_init`, `loan_pp_init`, `loan_active`, new | rolled forward from the draw at issue at today's `i_loan` | from the balances carried, from `d0`, and at `anniv_first()` the balance entering month 0 with a year's interest mid-year | Every balance is history (K14) |
 | `i_cv`, `alpha`, `i_std`, and `pol_val_pp`, `reserve_pp`, `prem_net_level_pp`, `surr_charge_pp`, `surr_charge_at_m` and `check_pol_val_roll_fwd_resid`, which read them | References | cells reading the point's columns | The basis is fixed at issue, and a block holds several vintages (K17) |
 | `surv_prob` | a recursion over `k` | a loop in one cell, the same products in the same order | No chain of calls dozens deep under the first value read (R2) |
-| `mort_rate_at_age`, `lapse_rate_base`, `default_rate_py`, `benefit_schedule`; `Data`'s `mort_age_first`, `mort_age_last`, `lapse_last_year`, `schedule_last`, new | the tables read as they stand; the schedule in the table's order | each table checked by `Data` before a value of it is read; a mortality read outside the table refused by name; the schedule in the order of its anniversaries | A blank rate is NaN, a key gapped or repeated a `KeyError` only where a projection reaches it |
+| `mort_rate_at_age`, `lapse_rate_base`, `default_rate_py`, `benefit_schedule`; `Data`'s `mort_age_first`, `mort_age_last`, `lapse_last_year`, `schedule_last`, new | the tables read as they stand; the schedule in the table's order | each table checked by `Data` before a value of it is read; a mortality read outside the table refused by name, and a default rate before issue; the schedule in the table's order | A blank rate is NaN, a key gapped or repeated a `KeyError` only where a projection reaches it |
 | `premiums`, `commissions`, `mort_rate_ph`, `claims`, `death_ben_pp`, `dyn_lapse_factor`, `lapse_rate`, `pols_maturity`, `pols_if_pay_at`, `pols_wv_at` | `t % 12`, `t + 1`, `t >= 12 m`, `t == proj_len() − 1` | the same tests of `duration_mth(t)`, and `maturity_mth()` | Each event falls in a policy month |
 | `inflation_factor` | `1.01^(policy_year(t) − 1)`, from issue | `1.01^(t // 12)`, from the valuation date; Python's own power where the power is infinite from a finite base | Unit costs in valuation-date yen; past the largest float Python raises where C gives an infinity (USLIB-SEC-PLAN.md M22) |
 | `acq_expenses`, `commissions` | acquisition and the initial commission on `pols_if_pay(t)` at `t = 0` | on `pols_new_biz(t)` | A point in force bears no acquisition, one issued later bears it in its issue month, per policy issued and not inflated |
@@ -470,13 +470,18 @@ model:
   `default_rate_array`, padded at year 0, beside its last year; and the staged schedules
   `benefit_pct_array` and `benefit_pct_cum_array`, each payment and its running total `G`
   by schedule and anniversary, a row of 0 for none first, and as wide as the last
-  anniversary a schedule pays at and one, 21 as shipped. The padding holds NaN, and nothing
-  reads it. The one cell that reads each table checks its key against the table's extent
-  first: `mort_rate_at_age` from the table's first age to its last, refusing either side
-  by name; `lapse_rate_base` and `default_rate_py` hold the policy year at the table's last
-  above, as `Endowment_JP_S` does, and read in cover alone, where the year is 1 or more;
-  `benefit_pct(k)` is 0 outside the schedule's anniversaries, and `benefit_pct_cum(k)` 0
-  before the first, as `Endowment_JP_S`'s schedule is.
+  anniversary a schedule pays at and one, 21 as shipped, beside `benefit_k_array`, each
+  schedule's anniversaries in the order of its rows, which `Endowment_JP_S`'s sums run
+  over, to its count, `benefit_count`. The padding holds NaN, or 0 in the array of
+  anniversaries past a schedule's count, and nothing reads it. The one cell that reads
+  each table checks its key against the table's extent first: `mort_rate_at_age` from the
+  table's first age to its last, refusing either side by name; `lapse_rate_base` and
+  `default_rate_py` hold the policy year at the table's last above, as `Endowment_JP_S`
+  does, `lapse_rate_base` reading in cover alone, where the year is 1 or more, and
+  `default_rate_py` refusing an anniversary before issue by name, where
+  `Endowment_JP_S`'s lookup raised `KeyError`; `benefit_pct(k)` is 0 outside the
+  schedule's anniversaries, and `benefit_pct_cum(k)` 0 before the first, as
+  `Endowment_JP_S`'s schedule is.
 - **Codes.** A timing or a kind, which `Endowment_JP_S` spells as text, is an int
   Reference named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2` and
   `AFT_DECR = 3`, in the order of their instants within the month, and `DEATH = 0`,
@@ -501,8 +506,13 @@ model:
   so that it returns `Endowment_JP_S`'s number to the last bit, which a test holds by
   `float.hex` on every twin; left to right, the claims' total would part from `sum`'s in
   77 of the 4,753 months of the committed points' frames, the annuity-due on 161 of its
-  435 values and the EPV on 16 of its 161. An anniversary the schedule names no payment
-  at adds 0.0, which leaves the total and its carried error as they were. The claims'
+  435 values and the EPV on 16 of its 161. The EPV's loop runs over the schedule's
+  payments as its rows stand, `Data`'s `benefit_k_array`, and the running total `G` is
+  `Data`'s `sum` over them in that order, so that a schedule whose rows are out of order
+  sums as `Endowment_JP_S` sums it: on `staged_0_1` paying 1, 2⁻⁵³ and twice 2⁻¹⁰⁶ of the
+  sum assured, its rows out of order, a total in the anniversaries' order or their reverse
+  parts from `Endowment_JP_S`'s in its last bit, in `G` from anniversary 15, in the death
+  benefit and, at a basis of 0, in the EPV, and a test holds each there. The claims'
   total holds on a row where the order of the kinds shows too: a 学資 point in force 35
   months, on a staged schedule paying 4.7e-36 of the sum assured, whose staged payment and
   the claim on its 契約者's death, each below 1e-29, beside its death and surrender claims in
@@ -550,7 +560,7 @@ model:
   NaN, on the endowment cell, where `Endowment_JP_S`'s raises, and compiles to a Python
   object. The six checks compile to C, each a `bint`.
 
-The `Data` docstring lists its 37 vectors, arrays, extents and counts, each with the column
+The `Data` docstring lists its 39 vectors, arrays, extents and counts, each with the column
 or file it comes from. The five readers and the schedule's check stay Python, returning
 DataFrames, a path and the schedule's rows, and no `Projection` cell but `model_point()`
 reads the readers. Every other cell of `Projection`, 118 of its 128, returns a C `bint`,
@@ -724,17 +734,18 @@ in both.
   by one message: `invalid timing`, `invalid kind`, `invalid basis`.
 
 An argument outside a cache raises `IndexError` in the compiled model alone: `net_cf(842)`
-or `net_cf(−1)`, `pols_if_at(842, BEF_NB)` and `claims(842, ALL)`, which modelx answers
-with 0, the month being outside the frame; `pols_if_at(t, 6)` and `claims(t, 6)`, which
-modelx refuses as a timing and a kind it does not take; `basis_rate(2)` and
-`pol_val_at(k, 2)`, which modelx refuses as a basis it does not take; `mort_rate_at_age(2,
-z)`, which modelx meets past the array's two rows, and `mort_rate_at_age(sx, 135)`, which
-it refuses past the table; and `cv_at_m(721)`, `cv_pp(61)`, `edu_epv(61, b)`,
-`endow_epv(136, b)`, `annuity_due(136, b)` and `surv_prob(135, 0)` or `surv_prob(0, 61)`,
-which modelx computes. An `idx` past the last row is refused in both, with an
+or `net_cf(−1)`, `pols_if_at(842, BEF_NB)` and `claims(842, ALL)`, which modelx answers with
+0, the month being outside the frame; `pols_if_at(t, 6)` and `claims(t, 6)`, which modelx
+refuses as a timing and a kind it does not take; `basis_rate(2)` and `pol_val_at(k, 2)`,
+which modelx refuses as a basis it does not take; `mort_rate_at_age(2, z)`, which modelx
+meets past the array's two rows, and `mort_rate_at_age(sx, 135)`, which it refuses past the
+table; `default_rate_py(−1)` and `apl_advance_py(−1)`, which modelx refuses as an
+anniversary before issue, naming the point; and `cv_at_m(721)`, `cv_pp(61)`, `edu_epv(61,
+b)`, `endow_epv(136, b)`, `annuity_due(136, b)` and `surv_prob(135, 0)` or `surv_prob(0,
+61)`, which modelx computes. An `idx` past the last row is refused in both, with an
 `IndexError` at the first read of a vector, and `Projection[-1]` reads every vector at its
-last element in both, so it is the table's last point, under that point's own
-`point_id()`; the compiled refusal test holds both against modelx.
+last element in both, so it is the table's last point, under that point's own `point_id()`;
+the compiled refusal test holds both against modelx.
 
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` and
 `mort_rate_ph` cap the product at 1, as `Endowment_JP_S` does, and a compile test holds the
@@ -830,24 +841,28 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   the balance passes the sum assured, a NaN that reaches a cap or a floor staying NaN, each
   floor and the dynamic clamp `Endowment_JP_S`'s own where its value is a number, a zero's
   sign among it, the claims' total in `Endowment_JP_S`'s order on a row where the order
-  shows, a NaN residual failing its check, and a power past the largest float; the values
+  shows, and the staged schedule's sums on a schedule whose rows are out of order and where
+  it shows, a NaN residual failing its check, and a power past the largest float; the values
   outside cover; the block; an in-force extract without the generator's columns; the runner;
   the docstrings; and what the default run's core of the splice grid reaches.
-- **The C step's representation**, in modelx: `claims(t, ALL)`, `annuity_due` and
-  `edu_epv` are `Endowment_JP_S`'s sums by their bits on the twins, the 養老 and the 学資
-  anchor cells by default and every twin with the full grid, in every month and at every
-  age and anniversary each reads, and on a count of 1.7e308 policies, whose claims are
-  infinite, and the claims' total on a row where the order of the kinds shows, the bit
-  tests skipped on Python 3.11, whose `sum` adds left to right; every value each text
-  column can hold decodes as `Endowment_JP_S` reads it, and the 契約者's sex reads the blank
-  the endowment cell writes; each padded array holds NaN where no file does and nothing
-  else, and its one reader refuses a key outside it at both ends; each `Data` vector is
-  the int64 or float64, of the shape and from the column or file, the `Data` docstring's
-  table states, each code the value the `Projection` docstring's *Codes* states, and each
-  parameterless cell returns a Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s
-  recursion limit are what their comments derive; the runner rebuilds in place exactly
-  when a source is newer than its build; and a label the vectors cannot hold and a code no
-  cell takes are refused.
+- **The C step's representation**, in modelx: `claims(t, ALL)`, `annuity_due` and `edu_epv`
+  are `Endowment_JP_S`'s sums by their bits on the twins, the 養老 and the 学資 anchor cells by
+  default and every twin with the full grid, in every month and at every age and anniversary
+  each reads, and on a count of 1.7e308 policies, whose claims are infinite, and the claims'
+  total on a row where the order of the kinds shows, the bit tests skipped on Python 3.11,
+  whose `sum` adds left to right; the staged schedule's running total and death benefit
+  `Endowment_JP_S`'s by their bits on any Python, and its EPV where `sum` compensates, on a
+  schedule whose rows are out of order and where the order shows, and with its rows
+  reversed; every value each text column can hold decodes as `Endowment_JP_S` reads it, and
+  the 契約者's sex reads the blank the endowment cell writes; each padded array holds NaN where
+  no file does, or 0 in the array of the schedule's anniversaries, and nothing else, and its
+  one reader refuses a key outside it at both ends or reads inside it alone; each `Data`
+  vector is the int64 or float64, of the shape and from the column or file, the `Data`
+  docstring's table states, each code the value the `Projection` docstring's *Codes* states,
+  and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
+  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
+  place exactly when a source is newer than its build; and a label the vectors cannot hold
+  and a code no cell takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest cover

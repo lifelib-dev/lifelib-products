@@ -199,6 +199,7 @@ jobs:
         lifelib/libraries/jplib/tests/test_whole_life_jp_sec.py::test_the_sums_are_s_sums_bit_for_bit
         lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows
+        lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_a_schedule_read_out_of_order_is_summed_in_s_order
         lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_sums_are_s_sums_bit_for_bit
         lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right

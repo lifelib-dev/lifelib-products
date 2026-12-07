@@ -4061,6 +4061,152 @@ def test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows(tmp_path):
 
 
 # ---------------------------------------------------------------------------
+# The staged schedule in S's order
+#
+# Endowment_JP_S adds a schedule's payments in the order of its benefit_schedule dict, the
+# order the table's rows stand in, which Data accepts in any order, and a compensated sum's
+# order shows on terms such as 1, 2**-53 and twice 2**-106 (JPLIB-SEC-PLAN.md §4; M6's
+# review, finding 1).  ORDER_ROWS stands staged_0_1's rows as that review stood them, at
+# anniversaries 3, 12, 15, 6, 18 and 20, and ORDER_PAYS places those terms so that a sum in
+# the anniversaries' order and one in their reverse each part from S's: in S's order 1,
+# 2**-106, 2**-53 and 2**-106 sum to 1.0, and in either other to 1 + 2**-52.  The review's
+# own placing, 2**-53 at 6 and 2**-106 at 12 and 15, parts the first order alone.
+ORDER_ROWS = (3, 12, 15, 6, 18, 20)
+ORDER_PAYS = {3: 1.0, 6: 2.0 ** -106, 12: 2.0 ** -106, 15: 2.0 ** -53, 18: 0.0, 20: 0.0}
+
+# The row read on it: S point 2's twin, the 学資 anchor cell, a boy of 0 to 22, at a basis
+# of 0 on both rates, on a mortality table whose M rates are 0 to age 20 and 1 at 21
+# (:func:`_certain_to_21`), so that each staged term of edu_epv is its payment, exactly, and
+# the maturity benefit's term is 0: the order shows in edu_epv too, which on no row at a
+# basis above 0 and the shipped tables it was found to (M6's record, *Review and rework*).
+ORDER_BASIS = {"i_cv": 0.0, "i_std": 0.0}
+
+
+def _out_of_order(table):
+    """The schedule table with ``staged_0_1``'s rows in the order :data:`ORDER_ROWS`,
+    paying :data:`ORDER_PAYS`, before the other schedules."""
+    mine = table[table["schedule_id"] == "staged_0_1"]
+    at = {int(k): i for i, k in zip(mine.index, mine["k"])}
+    mine = mine.loc[[at[k] for k in ORDER_ROWS]].assign(
+        benefit_pct=[ORDER_PAYS[k] for k in ORDER_ROWS])
+    return pd.concat([mine, table[table["schedule_id"] != "staged_0_1"]], ignore_index=True)
+
+
+def _certain_to_21(table):
+    """The mortality table with M's rates 0 at ages 0 to 20 and 1 at 21."""
+    table = table.copy()
+    male = table["sex"] == "M"
+    table.loc[male & (table["age"] <= 20), "mort_rate"] = 0.0
+    table.loc[male & (table["age"] == 21), "mort_rate"] = 1.0
+    return table
+
+
+ORDER_EDITS = {SCHEDULE: _out_of_order, MORT: _certain_to_21}
+
+
+def _order_row():
+    """S point 2's twin at :data:`ORDER_BASIS`, labelled 1."""
+    row = _committed().loc[[_label(_committed(), "twin", 2, 0)]].assign(**ORDER_BASIS)
+    row.index = pd.Index([1], name="point_id")
+    return row
+
+
+def _s_terms(sp, k, i, rows):
+    """S point ``sp``'s ``edu_epv(k, i)`` in parts: the terms of its staged payments after
+    anniversary ``k``, in the order ``rows`` gives their anniversaries, each formed from
+    S's own cells as S forms it, and the maturity benefit's term."""
+    v = 1.0 / (1.0 + i)
+    z, n = sp.issue_age() + k, sp.policy_term()
+    terms = [sp.benefit_pct(s) * (v ** (s - k)) * sp.surv_prob(z, s - k)
+             for s in rows if s > k]
+    return terms, (v ** (n - k)) * sp.surv_prob(z, n - k)
+
+
+def test_a_schedule_read_out_of_order_is_summed_in_s_order(tmp_path):
+    """The staged schedule's sums are ``Endowment_JP_S``'s, in its order, to the last bit,
+    on a schedule read out of order where the order shows (JPLIB-SEC-PLAN.md §4).
+
+    S adds a schedule's payments in the order of its ``benefit_schedule`` dict, the order
+    the table's rows stand in: ``benefit_pct_cum`` and ``henreiritsu`` with ``sum``, and
+    ``edu_epv`` with ``sum`` over the payments after the anniversary.  ``Data`` accepts the
+    rows in any order; this model forms the running total with the same ``sum`` over the
+    same payments in the same order (``Data.benefit_pct_cum_array``) and writes
+    ``edu_epv``'s out over them in that order (``Data.benefit_k_array``).  On S point 2's
+    twin at :data:`ORDER_BASIS`, read with S on a copy of the tables holding
+    ``staged_0_1``'s rows out of order (:data:`ORDER_EDITS`), the point projects 264 months
+    and every check is True.  A compensated sum of the payments in the anniversaries'
+    order, and one in their reverse, part from one in S's order, the schedule's dict's,
+    from anniversary 15 on, and so does the death benefit in a month of that year, where
+    it refunds the premiums less the running total; and a compensated sum of ``edu_epv``'s
+    terms in either order parts from one in S's before anniversary 3, on both bases.  On
+    any Python, ``benefit_pct``, ``benefit_pct_cum`` and ``henreiritsu`` must be S's by
+    ``float.hex`` at every anniversary from -1 to past the last payment, and
+    ``death_ben_pp`` in every month; and ``edu_epv`` at every anniversary to maturity on
+    both bases the sum assured times :func:`_neumaier` of S's terms in S's order plus the
+    maturity benefit's term (:func:`_s_terms`), ``sum``'s from Python 3.12 written out in
+    Python: so a total in either other order fails.  Then, where ``sum()`` adds left to
+    right, on Python 3.11 (:data:`SUM_COMPENSATES`), ``edu_epv`` against S's own skips,
+    naming Python 3.11 (:data:`SUM_311`), the rest held; elsewhere it must be S's
+    ``edu_epv(k, i)`` at S's rate of the basis, by ``float.hex``.
+    """
+    model = mx.read_model(_sec_inputs(tmp_path / "sec", _order_row(), ORDER_EDITS),
+                          name=_name("schedule_order"))
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=ORDER_EDITS),
+                      name=_name("schedule_order_s"))
+    try:
+        for ref, value in ORDER_BASIS.items():
+            setattr(s.Projection, ref, value)
+        p, sp = _point(model, 1), _point(s, 2)
+        assert p.proj_len() == sp.proj_len() == 264 and all(
+            p.cells[check]() is True for check in CHECKS)
+        rows, ks = list(sp.benefit_schedule()), sorted(ORDER_PAYS)
+        assert rows == list(ORDER_ROWS), rows
+        last, n = model.Data.schedule_k_last(), p.policy_term()
+        parted = [k for k in range(last + 1)
+                  if float(_neumaier([ORDER_PAYS[a] for a in ks if a <= k])).hex()
+                  != float(sp.benefit_pct_cum(k)).hex()
+                  != float(_neumaier([ORDER_PAYS[a] for a in ks[::-1] if a <= k])).hex()]
+        assert parted == list(range(15, last + 1)), parted
+
+        def refund(t, total):
+            return (sp.prem_cum_pp_m(t + 1) - sp.sum_assured() * total
+                    - sp.loan_pp(sp.duration(t)))
+
+        other = float(_neumaier([ORDER_PAYS[a] for a in ks if a <= 15]))
+        refunds = [t for t in range(180, 192)
+                   if sp.death_ben_pp(t) == refund(t, sp.benefit_pct_cum(15))
+                   != refund(t, other)]
+        assert refunds, "no month of anniversary 15's year refunds S's total alone"
+        bases = [(_code(p, basis), s.Projection.refs[rate])
+                 for basis, rate in zip(BASES, ("i_cv", "i_std"))]
+        shows = []
+        for b, i in bases:
+            for k in range(n + 1):
+                terms, mature = _s_terms(sp, k, i, rows)
+                want = float(_neumaier(terms))
+                others = [float(_neumaier(_s_terms(sp, k, i, order)[0])).hex()
+                          for order in (ks, ks[::-1])]
+                if want.hex() not in others:
+                    shows.append((b, k))
+                whole = sp.sum_assured() * (want + mature)
+                assert p.edu_epv(k, b).hex() == whole.hex(), (b, k, terms)
+        assert shows == [(b, k) for b, _ in bases for k in range(3)], shows
+        for k in range(-1, last + 2):
+            for name in ("benefit_pct", "benefit_pct_cum"):
+                assert p.cells[name](k).hex() == float(sp.cells[name](k)).hex(), (name, k)
+        assert p.henreiritsu().hex() == sp.henreiritsu().hex()
+        for t in range(p.proj_len()):
+            assert p.death_ben_pp(t).hex() == sp.death_ben_pp(t).hex(), t
+        _hold_the_sums_bits()
+        for b, i in bases:
+            for k in range(n + 1):
+                assert p.edu_epv(k, b).hex() == sp.edu_epv(k, i).hex(), (b, k)
+    finally:
+        model.close()
+        s.close()
+
+
+# ---------------------------------------------------------------------------
 # The caps on mortality, a NaN that reaches a cap, and the checks
 #
 # mort_rate and mort_rate_ph cap the annual rate at 1 with the bound second, as
@@ -4838,14 +4984,13 @@ def test_each_refusal_of_the_frame_names_a_point_by_its_label(tmp_path, case, ed
 
 
 # Each input read out of order, as (case, the edit): the model point table's rows reversed
-# and its columns, the schedule table's rows reversed and shuffled, the mortality table's
-# rows with each sex's ages descending and the sexes swapped, and the lapse table's years
-# reversed.  Every reader reads by key, never by position.
+# and its columns, the mortality table's rows with each sex's ages descending and the
+# sexes swapped, and the lapse table's years reversed.  Every reader reads by key, never by
+# position.  The schedule's rows, whose order S's sums keep, are read reversed against S's
+# order instead (test_the_schedule_read_in_reverse_is_s_order).
 OUT_OF_ORDER = [
     ("the model point rows reversed", lambda t: t.iloc[::-1], {}),
     ("the model point columns reversed", lambda t: t[t.columns[::-1]], {}),
-    ("the schedule rows reversed", lambda t: t,
-     {SCHEDULE: lambda t: t.iloc[::-1].reset_index(drop=True)}),
     ("the mortality ages descending", lambda t: t,
      {MORT: lambda t: t.sort_values(["sex", "age"], ascending=[True, False])
       .reset_index(drop=True)}),
@@ -4860,11 +5005,12 @@ def test_each_input_read_out_of_order_reads_the_same(sec_model, tmp_path, case, 
     project, exactly (:data:`OUT_OF_ORDER`).
 
     An extract or an assumption table written by another tool need not keep the shipped
-    order: the model point rows in another order, its columns, the staged schedule's
-    payments, the mortality table's ages and sexes, the lapse table's years.  Every reader
-    reads by key, the schedule in the order of its anniversaries, so every committed point
-    projects what it projects on the shipped tables, in every report, exactly, and is
-    found under its own label: :data:`KEYED_POINTS`.
+    order: the model point rows in another order, its columns, the mortality table's ages
+    and sexes, the lapse table's years.  Every reader reads by key, so every committed
+    point projects what it projects on the shipped tables, in every report, exactly, and
+    is found under its own label: :data:`KEYED_POINTS`.  The staged schedule's rows are no
+    such input: ``Endowment_JP_S`` sums its payments in their order, and so must this model
+    (:func:`test_the_schedule_read_in_reverse_is_s_order`).
     """
     model = _read_edited(tmp_path, edit, edits)
     try:
@@ -4876,6 +5022,61 @@ def test_each_input_read_out_of_order_reads_the_same(sec_model, tmp_path, case, 
                                         rtol=0, atol=0) == [], (point_id, report)
     finally:
         model.close()
+
+
+def _reversed_rows(table):
+    """The schedule table with its rows in the reverse of the shipped order."""
+    return table.iloc[::-1].reset_index(drop=True)
+
+
+def test_the_schedule_read_in_reverse_is_s_order(tmp_path):
+    """The shipped schedule, its rows reversed, reads ``Endowment_JP_S``'s order: each
+    payment where S places it, and each sum S's, over S's payments in S's order, to the
+    last bit.
+
+    The schedule's case of the out-of-order inputs, held against S's order, not against
+    this model's projection of the shipped table.  S sums a schedule's payments in the
+    order its rows stand in, its ``benefit_schedule`` dict's, so reversing them may move a
+    sum: on Python 3.11, where ``sum`` adds left to right, the shipped payments of
+    ``staged_0_1`` reversed part from them as shipped in ``benefit_pct_cum``.  So on the
+    twins of S's four 学資 points, read with S on a copy whose schedule rows are reversed
+    (:func:`_reversed_rows`), on any Python, S must read each schedule's anniversaries in
+    the reverse of the shipped order; ``benefit_pct``, ``benefit_pct_cum`` and
+    ``henreiritsu`` must be S's by ``float.hex``, at every anniversary from -1 to past the
+    last payment; and ``edu_epv`` at every anniversary to maturity on both bases the sum
+    assured times :func:`_neumaier` of S's terms in S's order plus the maturity benefit's
+    term (:func:`_s_terms`), which is S's ``sum`` where it compensates, from Python 3.12.
+    Where it compensates, the shipped payments sum to the same bits in either order, so
+    that only Python 3.11 parts the orders here; on any Python a schedule whose order shows
+    holds them (:func:`test_a_schedule_read_out_of_order_is_summed_in_s_order`).
+    """
+    edits = {SCHEDULE: _reversed_rows}
+    model = mx.read_model(_sec_inputs(tmp_path / "sec", _committed(), edits),
+                          name=_name("reversed"))
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=edits),
+                      name=_name("reversed_s"))
+    shipped = mx.read_model(model_path(TWIN), name=_name("shipped_s"))
+    try:
+        last = model.Data.schedule_k_last()
+        for point in (2, 3, 4, 5):
+            p, sp = _row(model, "twin", point, 0), _point(s, point)
+            rows = list(sp.benefit_schedule())
+            assert rows == list(_point(shipped, point).benefit_schedule())[::-1], rows
+            for k in range(-1, last + 2):
+                for name in ("benefit_pct", "benefit_pct_cum"):
+                    assert p.cells[name](k).hex() == float(sp.cells[name](k)).hex(), (
+                        point, name, k)
+            assert p.henreiritsu().hex() == sp.henreiritsu().hex(), point
+            for basis, rate in zip(BASES, ("i_cv", "i_std")):
+                b, i = _code(p, basis), s.Projection.refs[rate]
+                for k in range(p.policy_term() + 1):
+                    terms, mature = _s_terms(sp, k, i, rows)
+                    want = sp.sum_assured() * (float(_neumaier(terms)) + mature)
+                    assert p.edu_epv(k, b).hex() == want.hex(), (point, basis, k)
+    finally:
+        model.close()
+        s.close()
+        shipped.close()
 
 
 def _standing(p):
@@ -5397,15 +5598,24 @@ def _annuity_terms(p, z, b):
             for j in range(max(p.issue_age() + p.prem_term() - z, 0))]
 
 
-def _edu_parts(p, k, b, last):
+def _schedule_rows(data, p):
+    """The anniversaries of ``p``'s schedule in the order its rows stand in ``data``'s
+    schedule table, the order of ``Endowment_JP_S``'s ``benefit_schedule`` dict, read with
+    S's own reader: none on the endowment cell."""
+    table = data.benefit_schedule_table()
+    sid = p.schedule_id()
+    return [int(k) for k in table.loc[[sid], "k"]] if sid in table.index else []
+
+
+def _edu_parts(p, k, b, rows):
     """``p``'s ``edu_epv(k, b)`` in parts, in S's order: the terms of the staged payments
-    after anniversary ``k``, each at an anniversary the schedule names, to ``last``, the
-    table's last payment, or the maturity date, which ``Data`` holds the schedule within;
-    and the maturity benefit's term, which the cell adds after their sum."""
+    after anniversary ``k``, at the anniversaries ``rows`` gives in the order it gives them
+    (:func:`_schedule_rows`), each formed from the model's own cells as S forms it; and the
+    maturity benefit's term, which the cell adds after their sum."""
     v = 1.0 / (1.0 + p.basis_rate(b))
     z, n = p.issue_age() + k, p.policy_term()
     terms = [p.benefit_pct(s) * (v ** (s - k)) * p.surv_prob(z, s - k)
-             for s in range(k + 1, min(n, last) + 1) if p.benefit_pct(s) != 0.0]
+             for s in rows if s > k]
     return terms, (v ** (n - k)) * p.surv_prob(z, n - k)
 
 
@@ -5423,11 +5633,11 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, grid):
     (:func:`_annuity_terms`), by ``float.hex``, that sum written out in Python, which no
     interpreter's ``sum`` decides; and on the education points ``edu_epv(k, b)`` at every
     anniversary to the maturity date and on both bases, the sum assured times
-    :func:`_neumaier` of the staged payments' terms, over the anniversaries the schedule
-    names alone, as S's ``sum`` runs over its payments, plus the maturity benefit's
-    (:func:`_edu_parts`): the cell's loop runs over every anniversary, and one with no
-    payment adds ``0.0``, which leaves the sum as it was.  Each sum added left to right
-    must part from the compensated one at some key, so that each comparison can fail.
+    :func:`_neumaier` of the staged payments' terms, over the schedule's payments after the
+    anniversary in the order of the table's rows, as S's ``sum`` runs over them
+    (:func:`_schedule_rows`), plus the maturity benefit's (:func:`_edu_parts`).  Each sum
+    added left to right must part from the compensated one at some key, so that each
+    comparison can fail.
     Then, where ``sum()`` adds left to right, on Python 3.11 (:data:`SUM_COMPENSATES`), S's
     sums are plain and these are not, and the bits skip, naming Python 3.11
     (:data:`SUM_311`).  Elsewhere, on the twins of :data:`SUM_TWINS`, every value either
@@ -5455,7 +5665,7 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, grid):
             if not p.is_education():
                 continue
             for k in range(n + 1):
-                terms, last = _edu_parts(p, k, b, data.schedule_k_last())
+                terms, last = _edu_parts(p, k, b, _schedule_rows(data, p))
                 want = p.sum_assured() * (float(_neumaier(terms)) + last)
                 got = p.edu_epv(k, b)
                 if got.hex() != want.hex():
@@ -5539,9 +5749,10 @@ def test_every_decode_is_endowment_jp_s_own_on_every_value(tmp_path):
     ``int`` of it, a fraction truncated; each life's row of the mortality table holds S's
     rate for that life's sex at every age of the table; and the schedule's row,
     ``schedule_code()``, holds S's ``benefit_schedule()`` at every anniversary of the
-    array, 0.0 where it names no payment, and none past the array, and its running total
-    S's ``benefit_pct_cum``.  The lapse table's two vectors hold S's rates at every policy
-    year.  T1 and the splice see these through the cells that use them, at the values
+    array, 0.0 where it names no payment, and none past the array, its running total S's
+    ``benefit_pct_cum``, and its anniversaries in the order of the rows, to its count, the
+    keys of S's dict in their order.  The lapse table's two vectors hold S's rates at every
+    policy year.  T1 and the splice see these through the cells that use them, at the values
     their points carry; this sees every value, on its own.
     """
     s_table, committed = _s_table(), _committed()
@@ -5565,6 +5776,7 @@ def test_every_decode_is_endowment_jp_s_own_on_every_value(tmp_path):
         lapses = s.Data.lapse_table()
         mort, pct, cum = (data.mort_table_array(), data.benefit_pct_array(),
                           data.benefit_pct_cum_array())
+        counts, ks = data.benefit_count(), data.benefit_k_array()
         for (base, changes), key, label in zip(DECODED, point_keys(sec), table.index):
             case = f"S point {base} with {changes}"
             sp, p = projection(s, label), projection(sec, key)
@@ -5596,6 +5808,9 @@ def test_every_decode_is_endowment_jp_s_own_on_every_value(tmp_path):
                     found.append(f"{case}: row {code} at k = {k} is {pct[code, k]!r}, "
                                  f"{cum[code, k]!r} to date, S's {schedule.get(k, 0.0)!r}, "
                                  f"{sp.benefit_pct_cum(k)!r}")
+            if ks[code, :counts[code]].tolist() != list(schedule):
+                found.append(f"{case}: row {code} holds the anniversaries "
+                             f"{ks[code, :counts[code]].tolist()}, S's {list(schedule)}")
         for name, column in (("lapse_rate_array", "lapse_rate"),
                              ("default_rate_array", "default_rate")):
             array = data.cells[name]()
@@ -5646,16 +5861,21 @@ def test_ph_sex_reads_the_blank_where_s_raises(sec_model):
         s.close()
 
 
-def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, tmp_path):
-    """The padding is NaN, and each array's one reader keeps a key outside it from it.
+def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, tmp_path):
+    """The padding is NaN, or 0 in an int array, and each array's one reader keeps a key
+    outside it from it.
 
     ``Data`` tables the mortality rates from age 0 and the two lapse vectors from policy
     year 0, and pads what no file holds with NaN, as its docstring says, so that a read
     past a check, were one lost, would make every number after it NaN rather than another
     key's value: the mortality ages below the table's first, none as shipped, the table
     running from 0 to 60 for each sex, and policy year 0.  Inside, nothing is NaN; the
-    schedule's two arrays hold no padding, each anniversary without a payment holding
-    0.0 and the endowment cell's row 0 throughout.
+    schedule's two arrays of payments hold no padding, each anniversary without a payment
+    holding 0.0 and the endowment cell's row 0 throughout.  Its array of anniversaries in
+    the order of the rows, as wide as the schedule naming the most payments, holds each
+    schedule's to its count, ``single_18``'s one and ``staged_0_1``'s six, and 0 past them,
+    an anniversary no payment falls at, which ``edu_epv``, reading each schedule to its
+    count, never reads.
 
     And each reader keeps the padding from a formula.  ``mort_rate_at_age``, the one cell
     that reads the mortality table, refuses an age outside it before it reads it, at both
@@ -5664,10 +5884,13 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, tmp_path
     point: past the last age, 61, on the shipped table, and, on a copy cut to the ages from
     31, below the first, 30, where the array holds NaN, on the F40 point, whose own cover
     reads 40 to 59 and projects; and it reads the table at both ends.
-    ``default_rate_py`` reads no policy year 0, returning 0.0 at an anniversary before
-    issue, where no premium falls due; ``benefit_pct`` returns 0.0 before issue and past
-    the table's last payment, and ``benefit_pct_cum`` 0.0 before issue and the whole
-    schedule from its last payment on.
+    ``default_rate_py``, the one cell that reads the default rates, reads no policy year 0:
+    it refuses an anniversary before issue, where no premium falls due and the E step's
+    lookup of policy year 0 raised ``KeyError``, naming the point by its label and the
+    anniversary, on the APL point of the extract, after its branches that return 0.0
+    without the APL and from 払込満了; ``lapse_rate_base`` reads a policy year of cover
+    alone.  ``benefit_pct`` returns 0.0 before issue and past the table's last payment, and
+    ``benefit_pct_cum`` 0.0 before issue and the whole schedule from its last payment on.
     """
     data = sec_model.Data
     mort = data.mort_table_array()
@@ -5682,14 +5905,19 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, tmp_path
         array = data.cells[name]()
         assert array.shape == (len(data.schedule_last()) + 1, last + 1) == (3, 21), name
         assert not np.isnan(array).any() and not array[0].any(), (name, array)
-    extract = _extract()
+    held = data.schedule_last().index.tolist()
+    counts, ks = data.benefit_count(), data.benefit_k_array()
+    assert held == ["single_18", "staged_0_1"] and counts.tolist() == [0, 1, 6], counts
+    assert ks.tolist() == [[0] * 6, [18, 0, 0, 0, 0, 0], [3, 6, 12, 15, 18, 20]], ks
     labels = dict(zip(_committed().index, EXTRACT_LABELS))
+    label = labels[_label(_committed(), "twin", 6, 0)]
+    extract = _extract()
+    extract.loc[label, "apl_elected"] = False
     for case, edits, low, high in (("shipped", {}, 0, 60), ("cut", {MORT: _ages(31, 60)},
                                                             31, 60)):
         model = mx.read_model(_sec_inputs(tmp_path / case, extract, edits),
                               name=_name(f"padded_{case}"))
         try:
-            label = labels[_label(_committed(), "twin", 6, 0)]
             p = _point(model, label)
             at = list(extract.index).index(label)
             assert p.point_id() == label != point_keys(model)[at] + 1
@@ -5703,10 +5931,16 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model, tmp_path
                                  f"attained age {age}")
             for age in (low, high):
                 assert p.mort_rate_at_age(sx, age) == array[sx, age], age
+            if case == "shipped":
+                apl_label = labels[_label(_committed(), "twin", 8, 0)]
+                apl = _point(model, apl_label)
+                assert apl.default_rate_py(0) > 0.0 == apl.default_rate_py(apl.prem_term())
+                _refused_exactly(lambda: apl.default_rate_py(-1),
+                                 f"point_id {apl_label}: lapse_table.csv has no default "
+                                 f"rate at anniversary -1")
+                assert not p.apl_elected() and p.default_rate_py(-1) == 0.0
         finally:
             model.close()
-    apl = projection(sec_model, _row_key(sec_model, "twin", 8, 0))
-    assert apl.default_rate_py(-1) == 0.0 and apl.default_rate_py(0) > 0.0
     staged = projection(sec_model, _row_key(sec_model, "twin", 2, 0))
     assert staged.benefit_pct(-1) == staged.benefit_pct(last + 1) == 0.0
     assert staged.benefit_pct(last) > 0.0
@@ -5814,15 +6048,16 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     vector, a shape this test maps to the arrays' extents, ``[point]`` the table's points,
     ``[sex, age]`` the two sexes by the mortality table's last age and one, ``[policy
     year]`` the lapse table's last year and one, ``[schedule, k]`` the schedules and row 0
-    by the table's last payment and one, and ``scalar`` an int, and the vector must have
-    that shape.  The From column must name only columns of the model point table or their
-    values, and only files ``Data`` reads; and where it names one column alone, as read,
-    ``0/1`` aside, the vector must be that column, element by element.  And the *Codes*
-    table must list exactly the timings, the kinds and their total, and the bases, each
-    with the value the model's Reference of that name holds, and the first of each group
-    the cells it is a code of (:data:`CODE_GROUPS`), the rest those or "the same".  A
-    table the docutils build renders without a fault can still say what the model does
-    not do.
+    by the table's last payment and one, ``[schedule]`` the schedules and row 0,
+    ``[schedule, j]`` those by the most payments a schedule of the table names, and
+    ``scalar`` an int, and the vector must have that shape.  The From column must name only
+    columns of the model point table or their values, and only files ``Data`` reads; and
+    where it names one column alone, as read, ``0/1`` aside, the vector must be that column,
+    element by element.  And the *Codes* table must list exactly the timings, the kinds and
+    their total, and the bases, each with the value the model's Reference of that name
+    holds, and the first of each group the cells it is a code of (:data:`CODE_GROUPS`), the
+    rest those or "the same".  A table the docutils build renders without a fault can still
+    say what the model does not do.
     """
     data = sec_model.Data
     source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
@@ -5834,6 +6069,9 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     shapes = {"[point]": (n,), "[sex, age]": (2, data.mort_age_last() + 1),
               "[policy year]": (data.lapse_last_year() + 1,),
               "[schedule, k]": (len(data.schedule_last()) + 1, data.schedule_k_last() + 1),
+              "[schedule]": (len(data.schedule_last()) + 1,),
+              "[schedule, j]": (len(data.schedule_last()) + 1,
+                                data.benefit_schedule_table().index.value_counts().max()),
               "scalar": ()}
     files = {data.model_point_file, data.mort_table_file, data.lapse_table_file,
              data.benefit_schedule_file}
@@ -8461,6 +8699,10 @@ def _histories(tmp_path):
       schedule ``tiny`` (:func:`_with_tiny`), where S's order of the kinds shows in the
       last bit of the total
       (``test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows``);
+    * the schedule's order, S point 2's twin at :data:`ORDER_BASIS`, read on a copy of the
+      tables holding ``staged_0_1``'s rows out of order (:data:`ORDER_EDITS`), where S's
+      order of the payments shows in the last bit of the running total and of ``edu_epv``
+      (``test_a_schedule_read_out_of_order_is_summed_in_s_order``);
     * the basis, the 養老 anchor cell at a cash-value rate of 2%, a reserve rate of 1.5% and
       an acquisition deduction of 0.3, its reserve on another rate than its value
       (``test_the_basis_is_the_point_s_own``);
@@ -8495,6 +8737,7 @@ def _histories(tmp_path):
     row = _committed().loc[[_label(_committed(), "twin", 4, 0)]].assign(**TINY_ROW)
     row.index = pd.Index([1], name="point_id")
     cases.append(("the claims' order", row, {}, {SCHEDULE: _with_tiny}))
+    cases.append(("the schedule's order", _order_row(), {}, ORDER_EDITS))
     other = _committed().loc[[1]].assign(policy_id="EN-JP-0001-B", i_cv=0.02, i_std=0.015,
                                          alpha=0.3)
     cases.append(("the basis", other, {}, None))
@@ -8518,14 +8761,16 @@ def test_the_compiled_model_computes_what_modelx_computes_on_histories_of_their_
     death claim's floor binds (JPLIB-SEC-PLAN.md §6.4, *Record -- M5*, *Carried*).  The
     order test reads the 学資 point in force at 35 on a copy of the tables, the schedule
     ``tiny`` among them, where S's order of the five kinds shows in the last bit of the
-    claims' total.  The basis test writes the 養老 anchor cell at a basis of its own, the
-    reserve on another rate than the value.  Each set is built here as its test builds it
-    (:func:`_histories`), and the committed points are compared under :data:`FLOOR_RATE`
-    too, every balance rolling at the ceiling.  For each, modelx sweeps every row fully
-    under the References, and the compiled model must agree at every argument modelx
-    caches.  These are the S runs and copies JPLIB-SEC-PLAN.md §6.4's *Record -- M5* left
-    the C step: compared here under the References their tests set, the committed table
-    unchanged.
+    claims' total; the schedule's order test reads the 学資 anchor cell at a basis of 0 on
+    a copy holding ``staged_0_1``'s rows out of order, where S's order of the payments
+    shows in the running total and in ``edu_epv``.  The basis test writes the 養老 anchor
+    cell at a basis of its own, the reserve on another rate than the value.  Each set is
+    built here as its test builds it (:func:`_histories`), and the committed points are
+    compared under :data:`FLOOR_RATE` too, every balance rolling at the ceiling.  For
+    each, modelx sweeps every row fully under the References, and the compiled model must
+    agree at every argument modelx caches.  These are the S runs and copies
+    JPLIB-SEC-PLAN.md §6.4's *Record -- M5* left the C step: compared here under the
+    References their tests set, the committed table unchanged.
     """
     build = sec_build(SEC)
     found = []
@@ -9164,6 +9409,12 @@ COMPILED_ONLY = [
     (0, "pols_if_at", (0, 6), ("raised", "ValueError: invalid timing")),
     (0, "claims", (0, UNKNOWN_KIND), ("raised", "ValueError: invalid kind")),
     (0, "cv_at_m", (721,), None), (0, "cv_pp", (61,), None),
+    (0, "default_rate_py", (-1,),
+     ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: lapse_table.csv has no default "
+                f"rate at anniversary -1")),
+    (0, "apl_advance_py", (-1,),
+     ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: lapse_table.csv has no default "
+                f"rate at anniversary -1")),
     (0, "edu_epv", (61, 0), None),
     (0, "basis_rate", (len(BASES),), ("raised", "ValueError: invalid basis")),
     (0, "pol_val_at", (0, len(BASES)), ("raised", "ValueError: invalid basis")),
@@ -9332,10 +9583,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
 
     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): a month
     past the ``t`` cache either side, a timing and a kind past their codes, an elapsed
-    month past the ``u`` cache, an anniversary past the ``k`` cache, a basis past its
-    codes, an age past the ``(z, b)`` cache, an age and a term past the ``(z, k)`` cache,
-    and a sex and an age past the ``(sx, z)`` cache, each raising ``IndexError`` compiled,
-    beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
+    month past the ``u`` cache, an anniversary past the ``k`` cache, and one before it,
+    where modelx refuses the default rate by name and the APL advance through it, a basis
+    past its codes, an age past the ``(z, b)`` cache, an age and a term past the ``(z, k)``
+    cache, and a sex and an age past the ``(sx, z)`` cache, each raising ``IndexError``
+    compiled, beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
     (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
     compared by its type, the words being each engine's own, and ``-1`` is the last row in
     both, its every outcome the last row's and modelx's, which a build without bounds

@@ -91,3 +91,7 @@ Cells Descriptions
 .. autofunction:: benefit_pct_array
 
 .. autofunction:: benefit_pct_cum_array
+
+.. autofunction:: benefit_count
+
+.. autofunction:: benefit_k_array

@@ -424,13 +424,13 @@ states.
 
 ``Data`` tables the whole grid, keyed by ``schedule_id`` in ``benefit_schedule_table.csv``,
 by schedule and anniversary, each payment in ``Data.benefit_pct_array`` and its running
-total in ``Data.benefit_pct_cum_array``, summed in the order of the anniversaries whatever
-the table's row order; :func:`benefit_pct` and :func:`benefit_pct_cum` read them at the
-point's schedule, :func:`schedule_code`. ``schedule_id = "none"`` on the endowment cell is
-a product fact and not a missing value, the grid's row 0, all zero. The staged benefit is
-**not a claim and not a decrement**: it is paid on survival at a fixed anniversary to a
-policy still in force, in **both** states, in the month whose closing instant is that
-anniversary on the policy clock.
+total in ``Data.benefit_pct_cum_array``, summed in the order of the table's rows, as
+:mod:`~.Endowment_JP_S` sums them; :func:`benefit_pct` and :func:`benefit_pct_cum` read
+them at the point's schedule, :func:`schedule_code`. ``schedule_id = "none"`` on the
+endowment cell is a product fact and not a missing value, the grid's row 0, all zero. The
+staged benefit is **not a claim and not a decrement**: it is paid on survival at a fixed
+anniversary to a policy still in force, in **both** states, in the month whose closing
+instant is that anniversary on the policy clock.
 
 .. rubric:: Modules that are off in the base run
 
@@ -1399,11 +1399,15 @@ def default_rate_py(k):
     never converted to a monthly equivalent, and it is not a lapse.  Read from
     ``Data.default_rate_array`` at the policy year, never at its index 0, which ``Data``
     pads with NaN: an anniversary before issue, ``k < 0``, where no premium falls due and
-    no formula asks, is 0 too, where the E step's lookup of policy year 0 raised
-    ``KeyError``.
+    no formula asks, is refused, naming the point and the anniversary, where the E step's
+    lookup of policy year 0 raised ``KeyError``, and after the two branches above, as that
+    lookup came after them (R7).
     """
-    if not apl_elected() or k < 0 or k >= prem_term():
+    if not apl_elected() or k >= prem_term():
         return 0.0
+    if k < 0:
+        raise ValueError(f"point_id {point_id()}: lapse_table.csv has no default rate at "
+                         f"anniversary {k}")
     y = min(k + 1, data.lapse_last_year())                           # noqa: F821
     rate = float(data.default_rate_array()[y])                       # noqa: F821
     return min(rate * apl_default_mult(), 1.0)
@@ -1446,9 +1450,10 @@ def benefit_pct_cum(k):
     has already received are no column of the model point.  ``Data.benefit_pct_cum_array``
     at the point's schedule and ``k``, every later anniversary read at the table's last
     payment, ``Data.schedule_k_last``, where the whole schedule is paid: ``Data`` forms each
-    total with :mod:`~.Endowment_JP_S`'s ``sum``, over the payments in the order of their
-    anniversaries, so that it is :mod:`~.Endowment_JP_S`'s number to the last bit.  0.0
-    before issue, where :mod:`~.Endowment_JP_S`'s sum over no payment is the int 0.
+    total with :mod:`~.Endowment_JP_S`'s ``sum``, over the payments in the order of the
+    table's rows, the order of :mod:`~.Endowment_JP_S`'s ``benefit_schedule`` dict, so that
+    it is :mod:`~.Endowment_JP_S`'s number to the last bit whatever that order.  0.0 before
+    issue, where :mod:`~.Endowment_JP_S`'s sum over no payment is the int 0.
     """
     if k < 0:
         return 0.0
@@ -1541,27 +1546,32 @@ def edu_epv(k, b):
     The death benefit is outside the EPV **[std]**.
 
     :mod:`~.Endowment_JP_S` sums the staged benefits with Python's ``sum`` over its
-    schedule's payments after ``k``, and a left-to-right total differs from it in the last
+    schedule's payments after ``k``, in the order of its ``benefit_schedule`` dict, the
+    order the table's rows stand in, and a left-to-right total differs from it in the last
     bit on 16 of the 161 values the committed points take, so the sum is the loop ``sum``
-    runs, written out as :func:`annuity_due` writes it.  It runs over every anniversary
-    after ``k`` to the schedule's last within the term, each ``g(s)`` read from the grid:
-    an anniversary the schedule names no payment at adds ``0.0``, which leaves the total
-    and its carried error as they were, so that the sum is :mod:`~.Endowment_JP_S`'s, over
-    its payments in the order of their anniversaries, to the last bit.
+    runs, written out as :func:`annuity_due` writes it, over the same terms in the same
+    order: the schedule's payments as its rows stand, ``Data.benefit_k_array`` read to its
+    count, ``Data.benefit_count``, each one after ``k`` found at its anniversary ``s`` by
+    the inner loop, so that ``s`` is a loop's int in both engines, and its ``g(s)`` read
+    from the grid.  A compensated sum's order can show (JPLIB-SEC-PLAN.md §4), so the
+    total is :mod:`~.Endowment_JP_S`'s to the last bit whatever the table's order.
     """
     v = 1.0 / (1.0 + basis_rate(b))
     z = issue_age() + k
     n = policy_term()
+    r = schedule_code()
     total = 0.0
     c = 0.0
-    for s in range(k + 1, min(n, data.schedule_k_last()) + 1):      # noqa: F821
-        x = benefit_pct(s) * (v ** (s - k)) * surv_prob(z, s - k)
-        u = total + x
-        if abs(total) >= abs(x):
-            c = c + ((total - u) + x)
-        else:
-            c = c + ((x - u) + total)
-        total = u
+    for j in range(data.benefit_count()[r]):                         # noqa: F821
+        for s in range(k + 1, data.schedule_k_last() + 1):           # noqa: F821
+            if data.benefit_k_array()[r, j] == s:                    # noqa: F821
+                x = benefit_pct(s) * (v ** (s - k)) * surv_prob(z, s - k)
+                u = total + x
+                if abs(total) >= abs(x):
+                    c = c + ((total - u) + x)
+                else:
+                    c = c + ((x - u) + total)
+                total = u
     if c != 0.0 and abs(c) <= 1.7976931348623157e308:
         total = total + c
     return sum_assured() * (total + (v ** (n - k)) * surv_prob(z, n - k))
@@ -2244,7 +2254,8 @@ def henreiritsu():
     Not a rate of return, not probability-weighted and not discounted; no other cell reads
     it.  The staged benefits' sum is the schedule's running total at its last payment,
     :func:`benefit_pct_cum` at ``Data.schedule_k_last``, which ``Data`` forms with
-    :mod:`~.Endowment_JP_S`'s ``sum`` over the same payments in the same order.
+    :mod:`~.Endowment_JP_S`'s ``sum`` over the same payments in the same order, that of
+    the table's rows.
     """
     total = sum_assured() * (benefit_pct_cum(data.schedule_k_last()) + 1.0)  # noqa: F821
     return total / (premium_pp() * prem_term())

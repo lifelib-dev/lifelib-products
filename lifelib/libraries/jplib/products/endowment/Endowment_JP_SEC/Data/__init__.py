@@ -104,7 +104,8 @@ more than a number becomes an integer-indexed array: the mortality table, keyed 
 age, is tabled by sex and padded from age 0, so that the index is the attained age; the
 lapse table is two vectors by policy year; and the staged schedules, keyed by
 ``schedule_id`` and ``k``, are tabled by schedule and anniversary, from ``k`` 0, each
-payment and its running total ``G`` in an array of one shape:
+payment and its running total ``G`` in an array of one shape, and each schedule's
+anniversaries in the order of its rows, which the sums keep, with their count:
 
 ==============================  =======  =============  ====================================
 Cells                           dtype    Shape          From
@@ -150,6 +151,8 @@ default_rate_array()            float64  [policy year]  *lapse_table.csv*
 schedule_k_last()               int      scalar         *benefit_schedule_table.csv*
 benefit_pct_array()             float64  [schedule, k]  *benefit_schedule_table.csv*
 benefit_pct_cum_array()         float64  [schedule, k]  *benefit_schedule_table.csv*
+benefit_count()                 int64    [schedule]     *benefit_schedule_table.csv*
+benefit_k_array()               int64    [schedule, j]  *benefit_schedule_table.csv*
 ==============================  =======  =============  ====================================
 
 **An array is read by element, never whole,** in this Space as in
@@ -457,9 +460,11 @@ def schedule_last():
     3. no schedule names one ``k`` twice;
     4. each ``benefit_pct`` is a number from 0 to 1, one payment of at most 基準保険金額.
 
-    The order of the rows is free: :func:`benefit_pct_array` and
-    :func:`benefit_pct_cum_array` table each schedule by its anniversaries, and the
-    running total adds them in that order.
+    The order of the rows is free, and it is kept: each array places a payment by its
+    anniversary alone, and the sums keep the order the rows stand in, the order of
+    :mod:`~.Endowment_JP_S`'s ``benefit_schedule`` dict, which its ``sum`` runs over:
+    :func:`benefit_pct_cum_array` adds each schedule's payments in it, and
+    :func:`benefit_k_array` holds each schedule's anniversaries in it.
     """
     name = benefit_schedule_file                                     # noqa: F821
     tbl = benefit_schedule_table().reset_index()
@@ -1069,11 +1074,14 @@ def benefit_pct_cum_array():
     payments at anniversaries up to and including ``k``, 0.0 before its first and row 0
     throughout, and the last column the schedule's whole, which ``Projection.henreiritsu``
     reads.  Each is :mod:`~.Endowment_JP_S`'s ``benefit_pct_cum(k)``, ``sum`` over the
-    schedule's payments in the order of their anniversaries, as
-    ``Endowment_JP_SEC``'s ``benefit_schedule`` ordered them at stage E, the same floats
-    added by the same ``sum`` on any Python, so that ``Projection.benefit_pct_cum``, which
-    reads it, returns :mod:`~.Endowment_JP_S`'s number to the last bit, where a total
-    formed again in a compiled cell would be another sum.
+    schedule's payments in the order their rows stand in the table, the order of
+    :mod:`~.Endowment_JP_S`'s ``benefit_schedule`` dict, each payment taken or left by its
+    anniversary alone and none moved: the same floats added by the same ``sum`` in the
+    same order on any Python, so that ``Projection.benefit_pct_cum``, which reads it,
+    returns :mod:`~.Endowment_JP_S`'s number to the last bit, where a total formed again
+    in a compiled cell would be another sum.  The order is no detail: a compensated sum
+    parts with it on payments of 1, 2**-53 and twice 2**-106 (JPLIB-SEC-PLAN.md §4), and
+    so does a plain one, Python 3.11's, on the shipped payments.
     """
     held = schedule_last().index.tolist()
     width = schedule_k_last() + 1
@@ -1083,9 +1091,50 @@ def benefit_pct_cum_array():
     pcts = pd.to_numeric(tbl["benefit_pct"]).tolist()                # noqa: F821
     out = np.zeros((len(held) + 1, width))                           # noqa: F821
     for r in range(len(held)):
-        rows = sorted([ks[i], pcts[i]] for i in range(len(ids)) if ids[i] == held[r])
+        rows = [(ks[i], pcts[i]) for i in range(len(ids)) if ids[i] == held[r]]
         for k in range(width):
             out[r + 1, k] = sum([g for s, g in rows if s <= k])
+    return out
+
+
+def benefit_count():
+    """The number of payments each staged schedule of *benefit_schedule_table.csv* names:
+    int64 [schedule].
+
+    Row ``r`` is the schedule :func:`schedule_code` numbers ``r``, row 0 none, which names
+    none: 1 and 6 as shipped.  ``Projection.edu_epv`` reads each schedule's
+    :func:`benefit_k_array` to its own count.
+    """
+    held = schedule_last().index.tolist()
+    ids = benefit_schedule_table().reset_index()["schedule_id"].tolist()
+    out = np.zeros(len(held) + 1, dtype="int64")                     # noqa: F821
+    for r in range(len(held)):
+        out[r + 1] = ids.count(held[r])
+    return out
+
+
+def benefit_k_array():
+    """The anniversaries of each staged schedule's payments, in the order their rows stand
+    in *benefit_schedule_table.csv*: int64 [schedule, j].
+
+    Row ``r`` is the schedule :func:`schedule_code` numbers ``r``, row 0 none, and its
+    first :func:`benefit_count` columns, ``j`` from 0, the anniversary ``k`` of each of its
+    payments in the order of its rows, the order of :mod:`~.Endowment_JP_S`'s
+    ``benefit_schedule`` dict, which its ``sum`` runs over: 3, 6, 12, 15, 18 and 20 as
+    shipped.  As wide as the schedule naming the most payments, 6 as shipped; a schedule
+    naming fewer holds 0 past them, an anniversary no payment falls at, which no formula
+    reads: ``Projection.edu_epv``, which adds the payments after an anniversary in this
+    order, reads each schedule to its own count.
+    """
+    held = schedule_last().index.tolist()
+    tbl = benefit_schedule_table().reset_index()
+    ids = tbl["schedule_id"].tolist()
+    ks = pd.to_numeric(tbl["k"]).astype("int64").tolist()           # noqa: F821
+    rows = [[ks[i] for i in range(len(ids)) if ids[i] == s] for s in held]
+    out = np.zeros((len(held) + 1, max([len(r) for r in rows] + [0])),  # noqa: F821
+                   dtype="int64")
+    for r in range(len(held)):
+        out[r + 1, :len(rows[r])] = rows[r]
     return out
 
 
