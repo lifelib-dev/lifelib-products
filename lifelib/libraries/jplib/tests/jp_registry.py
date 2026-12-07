@@ -143,7 +143,11 @@ MODELS = {
                                           "reporting": ("sex", "dividend_type")}),
     "Endowment_JP_S": ("products/endowment/Endowment_JP_S", MONTHLY | MAN),
     "Endowment_JP_SEC": ("products/endowment/Endowment_JP_SEC",
-                         MONTHLY | MAN | {"twin": "Endowment_JP_S", "stage": "E"}),
+                         MONTHLY | MAN | {"twin": "Endowment_JP_S", "stage": "EC",
+                                          "param": "idx",
+                                          "reporting": ("policy_id", "cell", "sex",
+                                                        "ph_sex", "schedule_id",
+                                                        "dividend_type")}),
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
     # Third sector (第三分野)
     "Medical_JP_S": ("products/medical/Medical_JP_S", MONTHLY | MAN),

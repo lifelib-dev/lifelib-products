@@ -1318,13 +1318,19 @@ UK_TESTS = "lifelib/libraries/uklib/tests"
 # Medical's from its (M10); a product whose module guards a sum pins its tests here with
 # the step that brings the guard.  WholeLife's follow from its C step (M4): its claims
 # total, two kinds left to right, is sum()'s float on any Python, and its test takes no
-# guard.
+# guard.  Endowment's follow from its C step (M6), its claims' total and its value's two
+# sums written out as sum() adds from Python 3.12, and the order test among them, which
+# holds the total on a row where its order shows.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 2,
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
     "income_guarantee": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 3,
                          "test_the_sums_are_s_sums_bit_for_bit": 2},
     "whole_life": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 4},
+    "endowment": {GUARD_TEST: 1,
+                  "test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows": 4,
+                  "test_the_all_total_is_s_total_bit_for_bit": 4,
+                  "test_the_sums_are_s_sums_bit_for_bit": 2},
     "medical": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 6,
                 "test_the_stay_tables_and_sums_are_s_bit_for_bit": 4},
 }

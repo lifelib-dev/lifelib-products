@@ -1149,10 +1149,11 @@ def twin_model(name, tmp_path_factory):
 # order, and its claims total S's two kinds left to right, sum()'s float on any Python (the
 # C step, M4; at stage "E" the cohort sums were S's own sum()); and its value loops S's
 # recursions' products in S's order.
-# Endowment_JP_SEC's twins are Endowment_JP_S's floats in every cell, its six residuals
-# among them, on every Python at stage "E": its sums, the claims' total and the value
-# construction's, are S's own sum() over the same terms in the same order, and its
-# survival loop S's recursion's products in S's order.
+# Endowment_JP_SEC's twins are Endowment_JP_S's floats in every cell where sum()
+# compensates, its six residuals among them: its sums, the claims' total and the value
+# construction's, are S's sum() written out as it adds floats from Python 3.12, Neumaier's
+# compensation, over the same terms in the same order (the C step, M6; at stage "E" they
+# were S's own sum()); and its survival loop S's recursion's products in S's order.
 # Medical_JP_SEC's twins equal Medical_JP_S's in value in every cell where sum()
 # compensates, each float to the bit, prem_end_month and expiry_age floats where S's are
 # ints, its seven residuals among them: its sums, a stay band's four expectations and the
@@ -1203,6 +1204,25 @@ if not SUM_COMPENSATES:
                                        "check_net_cf_resid": 1e-9,
                                        "check_pols_roll_fwd_resid": 1e-9}
 # test_whole_life_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
+# Endowment_JP_S's sums part from Endowment_JP_SEC's loops there too (JPLIB-SEC-PLAN.md,
+# M6): the claims' total, in the months of seven of the nine twins, and the value's two
+# sums, the annuity-due and the education EPV, on every twin.  With them part the two
+# residuals that rebuild the cash flow statement and the value's roll-forward out of those
+# sums, each a rounding about zero, by at most 2.9e-11 and 1.5e-9, and the value at issue,
+# W(0), on the three twins that pay premiums to maturity, 1, 8 and 9, where S's is 0.0 and
+# SEC's -2**-31, half the last bit of the sum assured: pol_val_at, pol_val_pp,
+# pol_val_pre_pp, reserve_pp and result_val's three value columns at k = 0.  No other cell
+# T1 compares moves at 1e-9.  They take Term's floor but the roll-forward, which rounds on
+# values of the sum assured's size, 5,000,000 yen on twins 1, 7, 8 and 9, whose last bit
+# is 9.3e-10, and takes ten times it; test_endowment_jp_sec.py holds the sums themselves
+# by float.hex.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Endowment_JP_SEC"] = {"check_net_cf_resid": 1e-9,
+                                       "check_pol_val_roll_fwd_resid": 1e-8,
+                                       "pol_val_at": 1e-9, "pol_val_pp": 1e-9,
+                                       "pol_val_pre_pp": 1e-9, "reserve_pp": 1e-9,
+                                       "result_val": 1e-9}
+# test_endowment_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
 # Medical_JP_S's claims' total parts from Medical_JP_SEC's loop there too (JPLIB-SEC-PLAN.md,
 # M10), in its last bits, in a quarter to a third of the months of eight of the nine twins,
 # and with it the residual that rebuilds the cash flow statement out of it, a rounding about
@@ -1342,6 +1362,28 @@ def test_whole_life_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "WholeLife_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("WholeLife_JP_SEC") == WHOLE_LIFE_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floors Endowment_JP_SEC takes where sum() adds left to right, and nowhere else.
+ENDOWMENT_FLOORS_3_11 = {"check_net_cf_resid": 1e-9, "check_pol_val_roll_fwd_resid": 1e-8,
+                         "pol_val_at": 1e-9, "pol_val_pp": 1e-9, "pol_val_pre_pp": 1e-9,
+                         "reserve_pp": 1e-9, "result_val": 1e-9}
+
+
+def test_endowment_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Endowment_JP_SEC``'s two residuals and its value at issue
+    exactly where ``sum()`` adds floats left to right, as on Python 3.11, and nowhere else.
+
+    As :func:`test_term_s_floors_hold_exactly_where_sum_adds_left_to_right` holds Term's:
+    where ``sum()`` compensates, from Python 3.12, the twins are ``Endowment_JP_S``'s bit
+    for bit and T1 holds every cell with no floor, and where it does not, the seven cells
+    take :data:`ENDOWMENT_FLOORS_3_11`, no more cells and no wider floor.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "Endowment_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Endowment_JP_SEC") == ENDOWMENT_FLOORS_3_11, TWIN_FLOORS
 
 
 # The floor Medical_JP_SEC takes where sum() adds left to right, and nowhere else.

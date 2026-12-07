@@ -8,15 +8,23 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: cell
 
+.. autofunction:: is_education
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
 .. autofunction:: ph_sex
+
+.. autofunction:: ph_sex_code
 
 .. autofunction:: ph_issue_age
 
@@ -29,6 +37,8 @@ Cells Descriptions
 .. autofunction:: premium_pp
 
 .. autofunction:: schedule_id
+
+.. autofunction:: schedule_code
 
 .. autofunction:: waiver
 
@@ -55,6 +65,8 @@ Cells Descriptions
 .. autofunction:: alpha
 
 .. autofunction:: i_std
+
+.. autofunction:: basis_rate
 
 .. autofunction:: policy_count
 
@@ -122,8 +134,6 @@ Cells Descriptions
 
 .. autofunction:: default_rate
 
-.. autofunction:: benefit_schedule
-
 .. autofunction:: benefit_pct
 
 .. autofunction:: benefit_pct_cum
@@ -139,8 +149,6 @@ Cells Descriptions
 .. autofunction:: prem_net_level_at
 
 .. autofunction:: prem_net_level_pp
-
-.. autofunction:: implied_rate
 
 .. autofunction:: pol_val_at
 

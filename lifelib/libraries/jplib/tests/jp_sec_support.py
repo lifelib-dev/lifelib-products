@@ -1650,25 +1650,57 @@ _ENDOWMENT_TWIN = {
 }
 
 
+def _endowment_twin_args(name, args):
+    """``Endowment_JP_S``'s keys as ``Endowment_JP_SEC`` takes them at stage ``"EC"`` (R9,
+    R12, R14, R15).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  S's
+    ``mort_rate_at_age(sx, z)`` takes the sex's text, SEC's the row of the mortality table
+    it selects, 0 for M and 1 for F.  S's five value cells of a rate take the rate itself,
+    ``i``, a float, where SEC's take a basis code; S's twins hold one rate, ``i_std`` being
+    ``i_cv``, so the rate is SEC's ``I_CV``, which :func:`codes` turns into the int:
+    ``prem_net_level_at(i)`` is ``(I_CV,)``, and ``edu_epv(k, i)`` and ``pol_val_at(k, i)``
+    are ``(k, I_CV)``.  And S's ``endow_epv(z, k, i)`` and ``annuity_due(z, k, i)``, each a
+    loop down one band of keys, ``z + k = x + n`` and ``z + k = x + m`` or ``k = 0`` past
+    the premium term, are SEC's cells of the age and the basis, which form ``k`` from the
+    age, so ``(z, k, i)`` is mapped to ``(z, "I_CV")``.  Every other key, and every other
+    cell's arguments, pass as they are, SEC's own codes among them, where a comparison of
+    two SEC models passes it SEC's keys.  A comparison under References that set S's
+    ``i_std`` apart from its ``i_cv`` maps S's rates by its own.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name == "mort_rate_at_age" and len(args) == 2 and isinstance(args[0], str):
+        return (("M", "F").index(args[0]), args[1])
+    if name in ("endow_epv", "annuity_due") and len(args) == 3:
+        return (args[0], "I_CV")
+    if name in ("edu_epv", "pol_val_at") and len(args) == 2 and isinstance(args[1], float):
+        return (args[0], "I_CV")
+    if name == "prem_net_level_at" and len(args) == 1 and isinstance(args[0], float):
+        return ("I_CV",)
+    return args
+
+
 # Endowment_JP_SEC's cells of a code: the counts' four timings, on each strand and their
-# total, and the claims' five kinds.  No formula reads a count at BEF_DECR or AFT_DECR,
-# nor the total at BEF_LAPSE; the reports reach every kind, and net_cf the total,
-# claims(t) at stage E.
+# total, and the claims' five kinds and their total.  No formula reads a count at BEF_DECR
+# or AFT_DECR, nor the total at BEF_LAPSE; the reports reach every kind, and net_cf the
+# total, ALL, which S spells claims(t), its kind None.
 _ENDOWMENT_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                     "pols_if_pay_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                     "pols_wv_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-                    "claims": ("DEATH", "STAGED", "MATURITY", "LAPSE", "PH_DEATH")}
+                    "claims": ("DEATH", "STAGED", "MATURITY", "LAPSE", "PH_DEATH", "ALL")}
 
 
 def _endowment_c4_also(proj):
     """What C4 compares of an ``Endowment_JP_SEC`` point beyond its full sweep: every cell
-    of :data:`_ENDOWMENT_CODED` at every code it takes, and the claims' total, in every
-    month ``t = 0 .. proj_len()``, each count at ``AFT_DECR`` among them."""
+    of :data:`_ENDOWMENT_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``, each count at ``AFT_DECR`` and the claims' total, ``ALL``, among them."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _ENDOWMENT_CODED.items():
             for name in names:
                 proj.cells[cell](t, _code_of(proj, name))
-        proj.cells["claims"](t)
 
 
 def _medical_cohort_share(s, d):
@@ -2101,15 +2133,46 @@ SEC_SPECS: dict[str, SecSpec] = {
     #
     # T1 holds on Endowment at any count: S charges acquisition and the initial commission
     # on the count at t = 0, which on a point issued then is the count issued, as SEC
-    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    # charges them on pols_new_biz.  It skips three S cells besides the default three:
     #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_endowment_jp_sec.py compares the report
     #     itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
-    # _endowment_c4_also, asks each count at every timing and the claims at every kind and
-    # their total.
+    #   benefit_schedule: S's returns the point's schedule as a dict, which no compiled
+    #     cell can return (R10); from stage EC (M6) SEC's Data holds every schedule as
+    #     arrays by schedule and anniversary, benefit_pct_array and its running total,
+    #     benefit_pct_cum_array, which benefit_pct and benefit_pct_cum read, so T1 reaches
+    #     the schedule through both at every anniversary S reads, and through edu_epv.
+    #   implied_rate: S's bisects on prem_net_level_at at float rates, which SEC keys by a
+    #     basis code (R14).  No cell reads it and S's sweep never computes it, so from
+    #     stage EC SEC drops it (JPLIB-SEC-PLAN.md §6.4, C).
+    # At stage EC (M6), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DEATH to PH_DEATH, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL; S's float rates, the i its five value cells of
+    # a rate take, are SEC's basis code I_CV, S's twins holding i_std at i_cv; S's
+    # endow_epv(z, k, i) and annuity_due(z, k, i), each one band of keys, are SEC's cells
+    # of the age and the basis; and S's mort_rate_at_age(sx, z) takes the sex's text, SEC's
+    # its row: the spec's twin_arg_map, _endowment_twin_args, maps each, and codes maps the
+    # names.  S's label accessors stay S's, called by reporting and T1 alone: policy_id(),
+    # cell(), sex(), schedule_id() and dividend_type() each return the column of its own
+    # name, and ph_sex() its column, NaN on the endowment cell, where S's raises.  C4's
+    # also, _endowment_c4_also, asks each count at every timing and the claims at every
+    # kind and their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..841: a 養老 cover of term_y_max, 60 years, 720 months from issue, issued
+    #     future_horizon_mth, 120 months, after the valuation date, a frame of 840 months,
+    #     its month after, and the roll-forward's t + 1 there; (t, timing) and (t, kind)
+    #     0..841 by the six codes of one width;
+    #   u 0..720, an elapsed policy month, the end of a month of cover;
+    #   k 0..60, an anniversary, to the maturity date at term_y_max; (k, b) 0..60 by the
+    #     two bases, the values, and (z, k) 0..134 by 0..60, the survival probabilities;
+    #   z 0..135, an attained age, to issue_age_max + term_y_max, the maturity age: (z, b)
+    #     by the two bases, the assurance and the annuity, and (sx, z) the two sexes by
+    #     0..134, the last age a life's cover reads;
+    #   b 0..1, a basis, I_CV and I_STD.
+    # proj_len() refuses an issue age above issue_age_max and a term above term_y_max on the
+    # endowment cell, each naming the point, and Data an education term ending past age 22.
     "Endowment_JP_SEC": SecSpec(
         twin="Endowment_JP_S",
         derived=((1, 125), (1, 120), (1, 359), (2, 133), (2, 204), (3, 215), (4, 100),
@@ -2117,7 +2180,8 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((2, 13),),
         state={"policy_count": lambda s, d: s.pols_if_pay(d), **_ENDOWMENT_STATE},
         twin_state=_ENDOWMENT_TWIN,
-        exempt=frozenset({"result_pols"}),
+        exempt=frozenset({"result_pols", "benefit_schedule", "implied_rate"}),
+        twin_arg_map=_endowment_twin_args,
         c4_also=_endowment_c4_also,
     ),
     # Medical's state is nine columns (_MEDICAL_STATE above) and no companion
