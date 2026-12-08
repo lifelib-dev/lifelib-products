@@ -106,14 +106,14 @@ lifelib/libraries/jplib/tests/test_fx_whole_life_jp_sec.py`` runs them alone.
 **What the module holds** (JPLIB-SEC-PLAN.md J6).  The splice's two models are read for the
 class of tests that read them (``TestTheSplice``), first, and closed as it ends, before the
 committed model is swept; S as shipped, swept, is read for its own class (``TestBesideS``)
-and closed as that ends.  Each splice row is released once it has been read
-(``_release``), as ``run_sec.py --block`` releases its points, and so is each committed
-point once the cold sweep has run (``sec_read``), each test recomputing the points it reads.
-The splice's S points are swept as the cases first need them (``_swept``), so the default
-run sweeps only the core's.  Each swept model is frozen out of the collector (``_freeze``),
-so that the collections after it do not scan it, and a class's fixture releases its models'
-points as it closes them (``_release_all``), so that their memory serves the tests after
-it.
+and closed as that ends.  Each splice row is released once it has been read (``_release``),
+as ``run_sec.py --block`` releases its points, and so is each committed point once the cold
+sweep has run (``sec_read``), each test recomputing the points it reads but the fingerprint,
+which reads the core points' reports as the sweep kept them.  The splice's S points are
+swept as the cases first need them (``_swept``), so the default run sweeps only the core's.
+Each swept model is frozen out of the collector (``_freeze``), so that the collections after
+it do not scan it, and a class's fixture releases its models' points as it closes them
+(``_release_all``), so that their memory serves the tests after it.
 
 Every test keeps four rules.  Each model is read under a name of its own and closed.  No
 test writes inside the library tree: every changed input goes through
@@ -139,6 +139,7 @@ import re
 import shutil
 import subprocess
 import sys
+import types
 import unicodedata
 
 import modelx as mx
@@ -148,8 +149,8 @@ import pytest
 
 from jp_registry import model_path, point_keys, projection
 from jp_sec_support import (
-    SEC_SPECS, TWIN_EXEMPT_DEFAULT, build_sec_table, check_generated, codes,
-    fingerprint_mismatches, frame_mismatches, full_sweep, generated_columns, sweep,
+    FINGERPRINT_REPORTS, SEC_SPECS, TWIN_EXEMPT_DEFAULT, build_sec_table, check_generated,
+    codes, fingerprint_mismatches, frame_mismatches, full_sweep, generated_columns, sweep,
     temp_inputs, twin_mismatches)
 from jp_sec_support import _FX_WHOLE_LIFE_CODED, _FX_WHOLE_LIFE_PATH, _fx_whole_life_c4_also
 
@@ -791,15 +792,17 @@ def sec_read():
     and each column in ascending ``t``, under a recursion limit lowered to
     :data:`CALL_DEPTH`, and whatever that raises is kept, point by point, rather than
     raised.  So the record says what a cold model does, which the clock and depth test
-    asserts (D3, R2).  Then every point is released (:func:`_release_all`), so that its
-    caches serve the fixtures and tests after it, and each test recomputes the points it
-    reads; the model is frozen out of the collector (:func:`_freeze`).  Returns ``(model,
-    record)``.
+    asserts (D3, R2).  The reports of :data:`FINGERPRINT_REPORTS` the sweep computes on
+    :data:`CORE_POINTS` are kept too, by key, for the fingerprint, which then computes
+    the other points alone (J6).  Then every point is released (:func:`_release_all`), so
+    that its caches serve the fixtures and tests after it, and each test recomputes the
+    points it reads; the model is frozen out of the collector (:func:`_freeze`).  Returns
+    ``(model, record)``.
     """
     model = mx.read_model(model_path(SEC), name=_name("sec"))
     first = _row(model, "twin", 1, 0)
     record = {"duration_mth(300)": first.duration_mth(300),
-              "keys": list(first.cells["duration_mth"].keys()), "deep": []}
+              "keys": list(first.cells["duration_mth"].keys()), "deep": [], "reports": {}}
     del first
     labels = model.Data.model_point_table().index
     limit = mx.get_recursion()
@@ -809,9 +812,12 @@ def sec_read():
             if not (SEC_FULL or point_id in CORE_POINTS):
                 continue
             try:
-                sweep(projection(model, key))
+                swept = sweep(projection(model, key))
             except Exception as err:            # kept, so every point is swept
                 record["deep"].append(f"point {point_id}: the sweep raised {_raised(err)}")
+                continue
+            if point_id in CORE_POINTS:
+                record["reports"][key] = {name: swept[name] for name in FINGERPRINT_REPORTS}
     finally:
         mx.set_recursion(limit)
     _release_all(model)
@@ -1728,21 +1734,6 @@ def _no_coi(table):
     return table.assign(value=table["value"].where(~at, 0.0))
 
 
-def _cold_depth(proj, cell, args):
-    """How many cells deep ``cell(*args)`` runs on ``proj``, by modelx's stack trace."""
-    mx.start_stacktrace(maxlen=None)
-    try:
-        proj.cells[cell](*args)
-        trace = mx.get_stacktrace(summarize=False)
-    finally:
-        mx.stop_stacktrace()
-    level = deepest = 0
-    for event, *_ in trace:
-        level += 1 if event == "ENTER" else -1
-        deepest = max(deepest, level)
-    return deepest
-
-
 def _extended(table):
     """The shipped mortality table with each sex carried down from its first age, 18, to
     0, at its rate there: the ages the youngest issue age of each shape reads."""
@@ -1791,48 +1782,48 @@ def _longest_rows():
 # modelx warns as its stack trace starts and stops, which is all the test does with it.
 @pytest.mark.filterwarnings("ignore:call stack trace:UserWarning")
 @pytest.mark.parametrize("grid", GRIDS)
-def test_every_chain_runs_one_cell_a_month_from_a_cold_start(tmp_path, grid):
+def test_every_chain_runs_one_cell_a_month_from_a_cold_start(tmp_path, grid, request):
     """Called cold, each chain runs one cell a month back to its base, no more (D5).
 
     No number shows how deep a chain runs, and a compiled model runs it on the C stack, so
     a chain of five cells a month, which gives the same numbers, needs five times the stack
     on every platform (F7); ``FXWholeLife_JP_S``'s fund runs five cells a month, through
     ``av_pp_bef_sr`` and ``av_pp_at`` at three timings.  On a model just read, nothing is
-    cached, so modelx's stack trace counts how deep a call runs, against one cell a month
-    back to ``t_entry()`` and :data:`CHAIN_OVERHEAD` more: each of :data:`CHAIN_HEADS` in
-    the last month of the frame, the APL's advance in the terminal age's first month, the
-    last its cohort is in force (:data:`HEAD_BEFORE_LAST`), those of :data:`LEVEL_ONLY` on
-    the LEVEL shape alone, the uplift on inputs that charge it no 保障部分, whose chain the
-    fund's would otherwise carry (:func:`_no_coi`), each on a read of its own, at the
-    longest frame ``proj_len()`` admits on each shape, paying
-    for life and for 240 months on the LEVEL one, issued now and 120 months on
-    (:func:`_longest_rows`), each row's frame asserted first, as uslib's §7.5 *Record —
+    cached, so modelx's stack trace counts how deep a call runs, its deepest path's length,
+    against one cell a month back to ``t_entry()`` and :data:`CHAIN_OVERHEAD` more: each of
+    :data:`CHAIN_HEADS` in the last month of the frame, the APL's advance in the terminal
+    age's first month, the last its cohort is in force (:data:`HEAD_BEFORE_LAST`), those of
+    :data:`LEVEL_ONLY` on the LEVEL shape alone, the uplift on inputs that charge it no
+    保障部分, whose chain the fund's would otherwise carry (:func:`_no_coi`), each on a read
+    of its own (:func:`_cold_trace`), at the longest frame ``proj_len()`` admits on each
+    shape, paying for life and for 240 months on the LEVEL one, issued now and 120 months
+    on (:func:`_longest_rows`), each row's frame asserted first, as uslib's §7.5 *Record —
     M5* and uklib's M1 ask: the LEVEL row paying for 240 months issued 120 months on, 1,416
-    months, by default, and the other five with the full grid.
+    months, by default, its traces the refusal scan reads too (:func:`cold_traces`), and
+    the other five with the full grid.
     """
-    rows, frames = _longest_rows()
-    folder = _sec_inputs(tmp_path / "shipped", rows, {MORT: _extended})
-    no_coi = _sec_inputs(tmp_path / "no_coi", rows, {MORT: _extended, CHARGE: _no_coi})
+    if grid == "core":
+        label, months, entry, traces = request.getfixturevalue("cold_traces")
+        runs = [(label, months, entry, cell, trace) for cell, trace in traces.items()]
+    else:
+        rows, frames = _longest_rows()
+        folder = _sec_inputs(tmp_path / "shipped", rows, {MORT: _extended})
+        no_coi = _sec_inputs(tmp_path / "no_coi", rows, {MORT: _extended, CHARGE: _no_coi})
+        runs = [(label, months, entry, cell,
+                 _cold_trace(no_coi if cell == "idb_pp" else folder, label, cell, timing,
+                             months))
+                for label, shape, months, entry, on in frames if on == grid
+                for cell, timing in CHAIN_HEADS
+                if shape == "LEVEL" or cell not in LEVEL_ONLY]
     found = []
-    for label, shape, months, entry, on in frames:
-        if on != grid:
-            continue
-        for cell, timing in CHAIN_HEADS:
-            if shape != "LEVEL" and cell in LEVEL_ONLY:
-                continue
-            fresh = mx.read_model(no_coi if cell == "idb_pp" else folder, name=_name("cold"))
-            try:
-                p = _point(fresh, label)
-                assert p.proj_len() == months and p.t_entry() == entry, label
-                month = months - 1 - HEAD_BEFORE_LAST.get(cell, 0)
-                args = (month,) if timing is None else (month, _code(p, timing))
-                depth, chain = _cold_depth(p, cell, args), month - entry
-                if not chain <= depth <= chain + CHAIN_OVERHEAD:
-                    found.append(f"point {label}: {cell}{args} cold runs {depth} cells "
-                                 f"deep, where one cell a month back to {entry} is {chain} "
-                                 f"and {CHAIN_OVERHEAD} more are allowed")
-            finally:
-                fresh.close()
+    for label, months, entry, cell, trace in runs:
+        assert trace["frame"] == (months, entry), (label, cell, trace["frame"])
+        args = trace["args"]
+        depth, chain = len(trace["stack"]), args[0] - entry
+        if not chain <= depth <= chain + CHAIN_OVERHEAD:
+            found.append(f"point {label}: {cell}{args} cold runs {depth} cells deep, where "
+                         f"one cell a month back to {entry} is {chain} and "
+                         f"{CHAIN_OVERHEAD} more are allowed")
     assert not found, found
 
 
@@ -1923,6 +1914,55 @@ def _deepest_stack(proj, cell, args):
     return deepest
 
 
+def _cold_trace(folder, label, cell, timing, months):
+    """``cell`` called cold on point ``label`` of a model just read from ``folder``, whose
+    frame is ``months`` long, as the cold-chain test calls it: in the frame's last month,
+    or :data:`HEAD_BEFORE_LAST`'s, at ``timing`` if it takes one.
+
+    Returns ``{"frame": (proj_len(), t_entry()), "args": the call's arguments, "stack":
+    the cells on the stack where it runs deepest (:func:`_deepest_stack`), whose number is
+    how deep it runs, "faults": each such cell of ``Projection``'s, by its places that
+    format text (:func:`_text_faults`)}``, the model closed.
+    """
+    fresh = mx.read_model(folder, name=_name("cold"))
+    try:
+        p = _point(fresh, label)
+        month = months - 1 - HEAD_BEFORE_LAST.get(cell, 0)
+        args = (month,) if timing is None else (month, _code(p, timing))
+        frame = (p.proj_len(), p.t_entry())
+        stack = _deepest_stack(p, cell, args)
+        faults = {name: _text_faults(p.cells[name]) for name in set(stack)
+                  if name in p.cells}
+    finally:
+        fresh.close()
+    return {"frame": frame, "args": args, "stack": stack, "faults": faults}
+
+
+@pytest.fixture(scope="module")
+def cold_traces(tmp_path_factory):
+    """The default row's chains, each called cold once for the two tests that read it:
+    ``(label, months, t_entry(), {head: trace})`` (J6).
+
+    The row is :func:`_longest_rows`' on the core grid, the LEVEL shape paying for 240
+    months issued 120 months on, 1,416 months, whose every chain runs; each of
+    :data:`CHAIN_HEADS` is called on it as the cold-chain test calls it
+    (:func:`_cold_trace`), the uplift on inputs that charge no 保障部分 (:func:`_no_coi`).
+    One trace gives both what the cold-chain test asserts, how deep each call runs, and
+    what the refusal scan reads, the cells its deepest path holds and how each formats
+    text, so that the default run calls each head cold once, and either test, run alone,
+    computes them.
+    """
+    rows, frames = _longest_rows()
+    (label, shape, months, entry, _), = [f for f in frames if f[4] == "core"]
+    root = tmp_path_factory.mktemp("cold")
+    folder = _sec_inputs(root / "shipped", rows, {MORT: _extended})
+    no_coi = _sec_inputs(root / "no_coi", rows, {MORT: _extended, CHARGE: _no_coi})
+    traces = {cell: _cold_trace(no_coi if cell == "idb_pp" else folder, label, cell, timing,
+                                months)
+              for cell, timing in CHAIN_HEADS if shape == "LEVEL" or cell not in LEVEL_ONLY}
+    return label, months, entry, traces
+
+
 # The cells the chains recurse through, as each head's deepest path holds them: the two
 # strands and the APL's aggregate advance, each of which reads its own month before, and
 # the fund and its benchmark, each the same.  claims is held twice on net_cf's path too,
@@ -1935,7 +1975,7 @@ CHAIN_CELLS = frozenset({"pols_payer", "pols_if_apl", "loan_total", "av_pp", "av
 # modelx warns as its stack trace starts and stops, which is all the test does with it.
 @pytest.mark.filterwarnings("ignore:call stack trace:UserWarning")
 @pytest.mark.parametrize("grid", GRIDS)
-def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
+def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid, request):
     """No cell a cold call's deepest path holds more than once formats a refusal
     (JPLIB-SEC-PLAN.md §0, after UKLIB-SEC-PLAN.md's M10).
 
@@ -1947,39 +1987,37 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
     refusal of this model whose message is formatted sits in a cell no chain recurses
     through: ``proj_len()``, which every report reads first, and the label accessors, each
     read once at a chain's foot.  On a model just read, at the longest frame ``proj_len()``
-    admits on each shape, issued now (:func:`_longest_rows`), each of :data:`CHAIN_HEADS`
-    the shape writes is called cold in the last month, under modelx's stack trace, and the
-    cells on the stack at its deepest point are counted.  A cell held there twice or more
-    is one a chain recurses through; none of them may raise other than one exception on one
-    string constant, nor format text anywhere in its formula (:func:`_text_faults`).
-    :data:`CHAIN_CELLS` must be among the cells checked, or the test would check less than
-    it says.  The default run takes the LEVEL shape paying for 240 months, whose every
-    chain runs, and the full grid the SINGLE one.
+    admits on each shape (:func:`_longest_rows`), each of :data:`CHAIN_HEADS` the shape
+    writes is called cold as the cold-chain test calls it, under modelx's stack trace
+    (:func:`_cold_trace`), and the cells on the stack at its deepest point are counted.  A
+    cell held there twice or more is one a chain recurses through; none of them may raise
+    other than one exception on one string constant, nor format text anywhere in its
+    formula (:func:`_text_faults`).  :data:`CHAIN_CELLS` must be among the cells checked,
+    or the test would check less than it says.  The default run reads the cold-chain
+    test's traces of the LEVEL shape paying for 240 months issued 120 months on, whose
+    every chain runs (:func:`cold_traces`), and the full grid traces the SINGLE shape
+    issued now.
     """
-    rows, frames = _longest_rows()
-    folder = _sec_inputs(tmp_path, rows, {MORT: _extended})
+    if grid == "core":
+        label, _, _, traces = request.getfixturevalue("cold_traces")
+        runs = [(label, cell, trace) for cell, trace in traces.items()]
+    else:
+        rows, frames = _longest_rows()
+        folder = _sec_inputs(tmp_path, rows, {MORT: _extended})
+        label, kind, months, _, _ = frames[4]     # the SINGLE shape issued now, fifth
+        runs = [(label, cell, _cold_trace(folder, label, cell, timing, months))
+                for cell, timing in CHAIN_HEADS
+                if kind == "LEVEL" or cell not in LEVEL_ONLY]
     found, checked = set(), set()
-    shape = 0 if grid == "core" else 4         # the frames' order: LEVEL first, SINGLE fifth
-    for label, kind, months, entry, _ in frames[shape:shape + 1]:
-        last = months - 1
-        for cell, timing in CHAIN_HEADS:
-            if kind != "LEVEL" and cell in LEVEL_ONLY:
-                continue
-            fresh = mx.read_model(folder, name=_name("deepest"))
-            try:
-                p = _point(fresh, label)
-                args = (last,) if timing is None else (last, _code(p, timing))
-                stack = _deepest_stack(p, cell, args)
-                held = {name for name in stack if stack.count(name) > 1}
-                checked |= held
-                for name in sorted(held):
-                    faults = _text_faults(p.cells[name])
-                    if faults:
-                        found.add(f"point {label}: {cell}{args}: {name}, held "
-                                  f"{stack.count(name)} times on the deepest path, formats "
-                                  f"text: {faults}")
-            finally:
-                fresh.close()
+    for label, cell, trace in runs:
+        stack, faults = trace["stack"], trace["faults"]
+        held = {name for name in stack if stack.count(name) > 1}
+        checked |= held
+        for name in sorted(held):
+            if faults[name]:
+                found.add(f"point {label}: {cell}{trace['args']}: {name}, held "
+                          f"{stack.count(name)} times on the deepest path, formats text: "
+                          f"{faults[name]}")
     want = CHAIN_CELLS if grid == "core" else CHAIN_CELLS - LEVEL_ONLY
     assert want <= checked, sorted(checked)
     assert not found, sorted(found)
@@ -2173,6 +2211,17 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(sec_model, 
 # 2**-12 USD on a sum assured of 200,000 USD, on the four APL points alone.
 MANY = 1e10
 
+# The cohort the APL point at 10 is run on below, wholly on the APL and beside one paying
+# policy.  Measured at M7's rework: wholly on the APL, its roll-forward's and its yen
+# ledger's worst residuals pass their unscaled tolerances 115,633 and 63 times, where at
+# MANY the point at 241 passes the roll-forward's 1,967 times and reaches 0.49 of the yen
+# ledger's.  Its surrender ledger's residual is 0 but in its first month, the one month
+# its surrender value exceeds the advance, and there one rounding: 1.7 times its unscaled
+# tolerance with the committed advance, and from 0.46 to 9.0 times with the advance or
+# the fund a last bit or a few off.  Beside one paying policy, the surrender ledger's
+# worst passes the tolerance 110 times, in 600 of the 770 months, for each such change.
+MANY_APL = 1e12
+
 
 @pytest.mark.parametrize("grid", GRIDS)
 def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
@@ -2192,9 +2241,22 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     M10).  The fund's check holds a per-policy amount, and keeps ``FXWholeLife_JP_S``'s
     tolerance.  The default run takes :data:`CORE_POINTS`, and the full grid the other
     committed points, each set showing every scaling at work.  And the default run takes
-    the APL point at 241, its paying count set to 0 and its cohort to :data:`MANY`, a point
-    wholly on the APL: there the count on the books is the cohort's alone, and a tolerance
-    scaled by the paying count would refuse what the roll-forward closes.
+    four rows more, each a scaling no committed point shows.  The APL point at 241, its
+    paying count set to 0 and its cohort to :data:`MANY`, and at 10, its cohort set to
+    :data:`MANY_APL`, each wholly on the APL: there the count on the books is the cohort's
+    alone, and a tolerance scaled by the paying count would refuse what the roll-forward
+    closes at both and the yen ledger at 10, each worst residual past its unscaled
+    tolerance.  The cash flow statement's residual is 0 on every row wholly on the APL,
+    which has no premium to rebuild, so that no such row shows its scaling.  The surrender
+    ledger's is 0 there in every month the advance is at least the surrender value, at 10
+    every month but the first, where one rounding falls either side of the tolerance as
+    the last bit of the advance does; so the APL point at 10 with one paying policy beside
+    the same cohort, where a tolerance scaled by the paying count is the unscaled one,
+    shows the surrender ledger's scaling, and the yen ledger's with it, past it in most
+    months of the frame.  And the converting target point issued 120 months on, the
+    shipped horizon, at :data:`MANY` policies: the yen ledger's tolerance is taken at the
+    rate of the point's first month on the books, which a rate of 0 before its issue would
+    leave at ``roll_fwd_tol`` times the count, and its worst residual is past that.
     """
     table = _committed()
     model = mx.read_model(_sec_inputs(tmp_path, _scaled(table, MANY)), name=_name("many"))
@@ -2220,19 +2282,46 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     finally:
         model.close()
     assert past == set(unscaled), past
-    if grid == "core":
-        label = _label(table, "derived", 6, 241)
-        wholly = table.loc[[label]].assign(policy_count=0.0, pols_if_apl_init=MANY)
-        apl = mx.read_model(_sec_inputs(tmp_path / "apl", wholly), name=_name("many_apl"))
-        try:
-            p = _point(apl, label)
-            assert p.policy_count() == 0.0 and p.pols_if_apl_init() == MANY
+    if grid != "core":
+        return
+    late, early = _label(table, "derived", 6, 241), _label(table, "derived", 6, 10)
+    future, mixed = table.index.max() + 1, table.index.max() + 2
+    rows = pd.concat([
+        table.loc[[late]].assign(policy_count=0.0, pols_if_apl_init=MANY),
+        table.loc[[early]].assign(policy_count=0.0, pols_if_apl_init=MANY_APL),
+        table.loc[[early]].set_axis([mixed]).assign(
+            policy_count=1.0, pols_if_apl_init=MANY_APL),
+        table.loc[[_label(table, "twin", 3, 0)]].set_axis([future]).assign(
+            duration_mth=-120, policy_count=MANY)]).rename_axis("point_id")
+    edges = mx.read_model(_sec_inputs(tmp_path / "edges", rows), name=_name("many_edges"))
+    found = {}
+    try:
+        for label in rows.index:
+            p = _point(edges, label)
             for check in CHECKS:
-                assert p.cells[check]() is True, check
-            worst = max(abs(p.check_pols_roll_fwd_resid(t)) for t in range(p.proj_len()))
-            assert worst > p.roll_fwd_tol, worst
-        finally:
-            apl.close()
+                assert p.cells[check]() is True, (label, check)
+            worst = {check: max(abs(p.cells[check](t)) for t in range(p.proj_len()))
+                     for check in unscaled}
+            found[label] = {
+                "counts": (p.policy_count(), p.pols_if_apl_init(), p.t_entry()),
+                "past": {check for check, tol in unscaled.items() if worst[check] > tol(p)},
+                "worst": worst, "per_count": p.roll_fwd_tol * p.policy_count()}
+            _release(edges, _key(edges, label))
+    finally:
+        edges.close()
+    assert found[late]["counts"] == (0.0, MANY, 0), found[late]
+    assert found[early]["counts"] == (0.0, MANY_APL, 0), found[early]
+    assert found[mixed]["counts"] == (1.0, MANY_APL, 0), found[mixed]
+    assert "check_pols_roll_fwd_resid" in found[late]["past"], found[late]
+    assert {"check_pols_roll_fwd_resid",
+            "check_fx_ledger_resid"} <= found[early]["past"], found[early]
+    assert {"check_pols_roll_fwd_resid", "check_cv_ledger_resid",
+            "check_fx_ledger_resid"} <= found[mixed]["past"], found[mixed]
+    for label in (late, early):
+        assert found[label]["worst"]["check_net_cf_resid"] == 0.0, found[label]
+    assert found[future]["counts"] == (MANY, 0.0, 120), found[future]
+    assert found[future]["worst"]["check_fx_ledger_resid"] > found[future]["per_count"], (
+        found[future])
 
 
 # ---------------------------------------------------------------------------
@@ -2702,6 +2791,39 @@ def test_a_cover_the_tables_cannot_give_is_refused_by_proj_len(tmp_path, case, m
         model.close()
 
 
+def test_the_terminal_age_is_the_first_age_at_which_the_rate_is_1(tmp_path):
+    """The end of cover is the first age at which the table's rate is 1, as
+    ``FXWholeLife_JP_S`` reads it, on a table that reaches 1 at two ages (§6.5).
+
+    ``Data`` asks only that each sex reach a rate of 1, and accepts a sex that reaches it at
+    more than one age.  So on the shipped table with a second male row at 110, its rate 1,
+    a year past the first, read by both models: each male point's terminal age is 109,
+    and its frame ``FXWholeLife_JP_S``'s on the same table less the months it has run, the
+    M40 anchor cell's 840 months issued now, its checks closing, and 715 at 125; the
+    female points', the table untouched, end at 113.
+    """
+    edits = {MORT: _appended(sex="M", age=110, mort_rate=1.0, provenance="a test row")}
+    sec = mx.read_model(temp_inputs(tmp_path / "sec", model_path(SEC), edits=edits),
+                        name=_name("terminal"))
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=edits),
+                      name=_name("s_terminal"))
+    try:
+        male = sec.Data.mort_table().xs("M", level="sex")["mort_rate"]
+        assert list(male[male >= 1.0].index) == [109, 110]
+        anchor = _point(s, 1)
+        assert (anchor.omega_age(), anchor.proj_len()) == (109, 840)
+        p = _point(sec, _label(_committed(), "twin", 1, 0))
+        assert (p.omega_age(), p.proj_len(), len(p.result_cf())) == (109, 840, 840)
+        assert all(p.cells[check]() is True for check in CHECKS)
+        later = _point(sec, _label(_committed(), "derived", 1, 125))
+        assert (later.omega_age(), later.proj_len()) == (109, 840 - 125)
+        assert {_point(sec, label).omega_age() for label in _committed().index
+                if _point(sec, label).sex() == "F"} == {113}
+    finally:
+        sec.close()
+        s.close()
+
+
 def _base_refusal(point):
     """``proj_len()``'s whole message refusing a 市場価格調整 whose base is not above 0,
     its values read from the model the test edited."""
@@ -2862,7 +2984,11 @@ def _scaled_fund(point, factor):
 # the edit makes, or None where it projects).  Point 16 is the APL point at 10, its cohort
 # opened at 3 with an average advance of $2,256.35, below the $4,611.68 the premiums from
 # month 2 to 9 come to at the 年8% ceiling: an advance is held to at most that, refused two
-# cents past it and read 0.9 of a cent past.  Point 24 is the SINGLE point without a
+# cents past it and read 0.9 of a cent past.  Point 17 is the same point at 241, past
+# 払込満了 at 240, its advance $173,307.38 below the $317,515.88 the premiums from month 2
+# to 239 come to at the ceiling, compounded on through month 240, which has none to
+# advance: held the same way, so that a bound counting a premium past 払込満了, or
+# compounding at the shipped APL rate there, fails.  Point 24 is the SINGLE point without a
 # target at 84, whose benchmark is its single premium net of the 4.5% 契約初期費用 rolled
 # up at its 0.01% floor: held to it within a cent either way.  Point 22 is the converting
 # target point at 51, the month before its hit: its fund opening 10% higher meets the
@@ -2875,6 +3001,10 @@ HISTORY = [
      _advanced(16, 0.02), {}, 16, _advance_refusal(16)),
     ("an advance 0.9 of a cent past the premiums compounded at the ceiling",
      _advanced(16, 0.009), {}, 16, None),
+    ("past 払込満了, an advance two cents past the premiums compounded at the ceiling",
+     _advanced(17, 0.02), {}, 17, _advance_refusal(17)),
+    ("past 払込満了, an advance 0.9 of a cent past the premiums compounded at the ceiling",
+     _advanced(17, 0.009), {}, 17, None),
     ("a benchmark 1.1 cents above the premium rolled up", _moved("av0_pp_init", 24, 0.011),
      {}, 24, _benchmark_refusal(24)),
     ("a benchmark 1.1 cents below the premium rolled up", _moved("av0_pp_init", 24, -0.011),
@@ -4059,17 +4189,28 @@ class TestBesideS:
         """The yen premium paid at issue is history, read and not rebuilt from today's TTM
         (K14; §6.5).
 
-        The 目標額 is a multiple of the yen the policyholder paid at issue, at that day's
-        TTM, which ``FXWholeLife_JP_S`` rebuilds from its own ``fx_ttm``, the rate the
-        model runs at today: a point in force carries the yen it paid in
+        Two cells read the yen the policyholder paid at issue, at that day's TTM, which
+        ``FXWholeLife_JP_S`` rebuilds from its own ``fx_ttm``, the rate the model runs at
+        today: the 目標額, a multiple of it, and the dynamic surrender, whose ratio is the
+        yen surrender value over it.  A point in force carries the yen it paid in
         ``premium_jpy0_init``.  So the converting target point valued at 24, which paid
         ¥15,993,000 at 159.43 plus the 0.50 spread, is read having paid ¥17,000,000, at a
         TTM of 170: its 目標額 is 110% of that, ¥18,700,000, and it converts later than the
         committed row, while today's rate of exchange and every month's fund are the
-        committed row's until then.
+        committed row's until then.  And the surrendering target point valued at 32, the
+        dynamic surrender on, which paid the same ¥15,993,000, is read having paid
+        ¥16,500,000, at a TTM of 164.50: at ``t = 0`` its multiplier is ``1 + beta
+        (CV(0) (e(0) - s) / 16,500,000 - 1)`` inside the clamp, 1.12775 where the committed
+        row's is 1.19521, and the month's surrenders are its paying count's survivors of
+        mortality at the rate that gives, 0.0086679 where the committed row's are
+        0.0092484, each by value off the yen carried; its checks close.
         """
-        label = _label(_committed(), "derived", 3, 24)
-        model = _read_edited(tmp_path, _set("premium_jpy0_init", [label], 17000000.0))
+        committed = _committed()
+        label = _label(committed, "derived", 3, 24)
+        dynamic = _label(committed, "derived", 4, 32)
+        model = _read_edited(tmp_path, _then(
+            _set("premium_jpy0_init", [label], 17000000.0),
+            _set("premium_jpy0_init", [dynamic], 16500000.0)))
         try:
             p, q = _point(model, label), _point(sec_model, label)
             assert q.premium_jpy0() == 15993000.0
@@ -4079,6 +4220,19 @@ class TestBesideS:
             assert all(p.fx_rate(t) == q.fx_rate(t) and p.av_pp(t) == q.av_pp(t)
                        for t in range(q.target_month()))
             assert all(p.cells[check]() is True for check in CHECKS)
+            d, c = _point(model, dynamic), _point(sec_model, dynamic)
+            assert (d.dyn_lapse(), c.premium_jpy0(), d.premium_jpy0()) == (
+                True, 15993000.0, 16500000.0)
+            ratio = d.cv_pp(0) * (d.fx_rate(0) - d.fx_spread()) / 16500000.0
+            factor = min(d.dyn_lapse_cap,
+                         max(d.dyn_lapse_floor, 1.0 + d.dyn_lapse_beta * (ratio - 1.0)))
+            assert d.dyn_lapse_floor < factor < d.dyn_lapse_cap
+            assert d.lapse_dyn_factor(0) == pytest.approx(factor, rel=1e-12)
+            assert abs(c.lapse_dyn_factor(0) - factor) > 0.05
+            rate = 1.0 - (1.0 - min(d.lapse_rate_base(0) * factor, 1.0)) ** (1.0 / 12.0)
+            assert d.pols_lapse(0) == pytest.approx(
+                d.pols_payer(0) * (1.0 - d.mort_rate_mth(0)) * rate, rel=1e-12)
+            assert all(d.cells[check]() is True for check in CHECKS)
         finally:
             model.close()
 
@@ -5282,7 +5436,22 @@ def test_the_sec_model_reads_the_s_tables_in_place(sec_model):
 # C2 -- the Phase 1 fingerprint
 
 
-def test_the_phase_1_fingerprint_is_reproduced(sec_model):
+class _SweptProjection:
+    """The committed model's ``Projection`` as ``fingerprint_mismatches`` reads it: its
+    parameters, and at each key the reports :func:`sec_read`'s cold sweep kept, served as
+    cells that return them, or else the point's ItemSpace, which computes its own."""
+
+    def __init__(self, space, kept):
+        self.parameters, self._space, self._kept = space.parameters, space, kept
+
+    def __getitem__(self, key):
+        if key not in self._kept:
+            return self._space[key]
+        return types.SimpleNamespace(cells={name: (lambda frame=frame: frame)
+                                            for name, frame in self._kept[key].items()})
+
+
+def test_the_phase_1_fingerprint_is_reproduced(sec_read):
     """Every committed point computes what the model computed when its E step ended (C2).
 
     The C step changes how the model is represented and no number it computes
@@ -5292,10 +5461,18 @@ def test_the_phase_1_fingerprint_is_reproduced(sec_model):
     its values at five fixed months, the frame's first and last and the three quartiles
     between.  Every later version must reproduce it, to 1e-12 relative, floored at 1e-12 of
     the column's own magnitude (``jp_sec_support.fingerprint_mismatches``), with the same
-    points, frames and columns exactly.  ``python tools/gen_sec_fingerprint.py
-    FXWholeLife_JP_SEC --check`` runs the same comparison from the command line.
+    points, frames and columns exactly.  The core points' reports are those the committed
+    model's cold sweep computed and kept (:func:`sec_read`), and every other point's are
+    computed here (J6).  ``python tools/gen_sec_fingerprint.py FXWholeLife_JP_SEC
+    --check`` runs the same comparison from the command line, on every point.
     """
-    assert fingerprint_mismatches(FINGERPRINT, sec_model) == []
+    model, record = sec_read
+    assert sorted(record["reports"]) == sorted(
+        _key(model, point_id) for point_id in CORE_POINTS), sorted(record["reports"])
+    swept = types.SimpleNamespace(
+        name=model.name, Data=model.Data,
+        Projection=_SweptProjection(model.Projection, record["reports"]))
+    assert fingerprint_mismatches(FINGERPRINT, swept) == []
 
 
 # FXWholeLife_JP_SEC's fingerprint, frozen from the model as M7 commits it and committed
