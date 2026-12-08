@@ -694,9 +694,13 @@ def proj_len():
       by the clamp at an infinity, and ``dyn_lapse_floor`` and ``dyn_lapse_cap``, read as
       no bound at NaN; ``apl_nonpay_share``, which every point reads, times a cohort of 0
       where the APL is off; ``apl_int_rate`` and ``apl_int_rate_max``, the range of the
-      first, below, bounding nothing past the second's NaN; and ``comm_renewal_start`` and
-      ``comm_trail_years``, read as a window never open at NaN.  Each range is refused on
-      the points that read it, as below;
+      first, below, bounding nothing past the second's NaN; the four commission rates,
+      ``comm_init_rate`` and ``comm_renewal_rate``, which the LEVEL shape alone reads, and
+      ``comm_init_single_rate`` and ``comm_trail_rate``, which the SINGLE shape alone
+      reads, so that on an extract of the other shape a rate not finite would be taken
+      without a word, the dependence on the extract the rule names; and
+      ``comm_renewal_start`` and ``comm_trail_years``, read as a window never open at
+      NaN.  Each range is refused on the points that read it, as below;
     * a point the contract does not issue: on the LEVEL shape an issue age below
       ``issue_age_min_level``, 6, or above ``issue_age_max_level``, 80; on the SINGLE
       shape one below ``issue_age_min_single``, 0, or above ``issue_age_max_single``, 90
@@ -730,22 +734,37 @@ def proj_len():
       where :func:`fx_rate` would find no level in force;
     * a history the contract does not give a point in force, each held to a cent:
       on an APL point, an average advance, ``loan_pp_init``, above every premium due from
-      policy month 1 to the month before the valuation date advanced and compounded at
+      policy month 2 to the month before the valuation date advanced and compounded at
       ``apl_int_rate_max``, the most it can be at any rate the contract allows, since
-      entrants bring no advance and dilute the average.  No bound tied to the surrender
-      value holds: :mod:`~.FXWholeLife_JP_S` lets the cohort borrow past it, on point 6
-      from policy month 10; on the SINGLE shape a 予定利率 benchmark, ``av0_pp_init``,
-      other than the single premium net of the 契約初期費用 rolled up at ``guar_floor`` to
-      the valuation date, which is all that shape's benchmark can be; and on a target
-      point, a yen surrender value meeting the 目標額 at the valuation date past the dead
-      zone, :func:`target_hit` at ``t = 0``, a policy :mod:`~.FXWholeLife_JP_S` converted
-      in the month before.
+      entrants bring no advance and dilute the average, and no history advances an
+      earlier premium (below).  No bound tied to the surrender value holds:
+      :mod:`~.FXWholeLife_JP_S` lets the cohort borrow past it, on point 6 from policy
+      month 10; on the SINGLE shape a 予定利率 benchmark, ``av0_pp_init``, other than the
+      single premium net of the 契約初期費用 rolled up at ``guar_floor`` to the valuation
+      date, which is all that shape's benchmark can be; and on a target point, a yen
+      surrender value meeting the 目標額 at the valuation date past the dead zone,
+      :func:`target_hit` at ``t = 0``, a policy :mod:`~.FXWholeLife_JP_S` converted in the
+      month before.
 
-    Expense and commission levels and expense inflation are not refused: a non-finite one
-    reaches :func:`net_cf` and fails :func:`check_net_cf`.  Every report and check reads
-    this cell first, so no point outside them is projected.  A refusal prints a Reference
-    as the compiled model will hold it, a rate, a share, a tolerance or a computation
-    parameter as a float and a bound as an int.
+    No history ``Data`` accepts advances a premium due before policy month 2, by
+    :mod:`~.FXWholeLife_JP_S`'s formulas, whose history a point in force carries.  The
+    cohort is 0 at issue, policy month 0, ``pols_if_apl_init`` being 0 on a policy not yet
+    in force, so that month's premium is advanced for no policy.  And the fund is 0 at
+    issue: :func:`av_pp` there is ``av_pp_init``, 0 on a policy not yet in force, no
+    特別積立金 falling due, so :func:`cv_pp` is 0, and, with no advance outstanding, below
+    the premium due, which ``Data`` holds above 0 on the LEVEL shape, the APL's only one.
+    So :func:`apl_intercept` is False at policy month 0, :func:`pols_apl_new` is 0 and the
+    cohort 0 at policy month 1, and :func:`loan_total` advances that month's premium for
+    no policy either.  The first premium a cohort can owe is policy month 2's, owed by the
+    policies policy month 1 intercepts.
+
+    The three expense levels and expense inflation are not refused: a non-finite one
+    reaches :func:`net_cf` and fails :func:`check_net_cf` on every point it reaches, every
+    point for an expense, and for the inflation every point whose frame reaches the
+    valuation date's first anniversary.  Every report and check reads this cell first, so
+    no point outside them is projected.  A refusal prints a Reference as the compiled model
+    will hold it, a rate, a share, a tolerance or a computation parameter as a float and a
+    bound as an int.
     """
     pid = point_id                                                   # noqa: F821
     if not issue_age_min_level % 1.0 == 0.0:                         # noqa: F821
@@ -793,9 +812,21 @@ def proj_len():
     if not apl_int_rate_max - apl_int_rate_max == 0.0:               # noqa: F821
         raise ValueError(f"point_id {pid}: apl_int_rate_max must be a finite number, not "
                          f"{float(apl_int_rate_max)}")               # noqa: F821
+    if not comm_init_rate - comm_init_rate == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {pid}: comm_init_rate must be a finite number, not "
+                         f"{float(comm_init_rate)}")                 # noqa: F821
+    if not comm_renewal_rate - comm_renewal_rate == 0.0:             # noqa: F821
+        raise ValueError(f"point_id {pid}: comm_renewal_rate must be a finite number, "
+                         f"not {float(comm_renewal_rate)}")          # noqa: F821
     if not comm_renewal_start - comm_renewal_start == 0.0:           # noqa: F821
         raise ValueError(f"point_id {pid}: comm_renewal_start must be a finite number, "
                          f"not {float(comm_renewal_start)}")         # noqa: F821
+    if not comm_init_single_rate - comm_init_single_rate == 0.0:     # noqa: F821
+        raise ValueError(f"point_id {pid}: comm_init_single_rate must be a finite number, "
+                         f"not {float(comm_init_single_rate)}")      # noqa: F821
+    if not comm_trail_rate - comm_trail_rate == 0.0:                 # noqa: F821
+        raise ValueError(f"point_id {pid}: comm_trail_rate must be a finite number, not "
+                         f"{float(comm_trail_rate)}")                # noqa: F821
     if not comm_trail_years - comm_trail_years == 0.0:               # noqa: F821
         raise ValueError(f"point_id {pid}: comm_trail_years must be a finite number, not "
                          f"{float(comm_trail_years)}")               # noqa: F821
@@ -888,7 +919,7 @@ def proj_len():
         if apl_on() and pols_if_apl_init() > 0.0:
             r = (1.0 + apl_int_rate_max) ** (1.0 / 12.0)             # noqa: F821
             most = 0.0
-            for s in range(1, d):
+            for s in range(2, d):
                 due = premium_mth_pp() if s < prem_months_eff() else 0.0
                 most = (most + due) * r
             loan = loan_pp_init()
@@ -896,7 +927,7 @@ def proj_len():
                 cap = float(apl_int_rate_max)                        # noqa: F821
                 raise ValueError(
                     f"point_id {pid}: the 自動振替貸付 advance per policy, {loan}, is above "
-                    f"the premiums due from policy month 1 to {d - 1}, each advanced and "
+                    f"the premiums due from policy month 2 to {d - 1}, each advanced and "
                     f"compounded at apl_int_rate_max, {cap}, which come to {most}")
         if shape() == "SINGLE":
             if 0.0 < charge_param("prem_charge_early_months"):

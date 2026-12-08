@@ -209,9 +209,16 @@ rules, which `Data` cannot read, naming the point:
   `roll_fwd_tol`; the dead zone, `target_dead_zone_mths`; the dynamic surrender's
   `dyn_lapse_beta`, `dyn_lapse_floor` and `dyn_lapse_cap`, whose clamp would read a cap or
   a floor of NaN as none; the APL's `apl_nonpay_share`, `apl_int_rate` and
-  `apl_int_rate_max`; and the commission windows, `comm_renewal_start` and
-  `comm_trail_years`. A value one point refuses every point refuses, a point that does not
-  read it among them (JPLIB-SEC-PLAN.md §4);
+  `apl_int_rate_max`; the commission rates, `comm_init_rate` and `comm_renewal_rate`,
+  which the LEVEL shape alone reads, and `comm_init_single_rate` and `comm_trail_rate`,
+  which the SINGLE shape alone reads, so that an extract of the other shape would take a
+  rate that is not finite without a word; and the commission windows,
+  `comm_renewal_start` and `comm_trail_years`. A value one point refuses every point
+  refuses, a point that does not read it among them (JPLIB-SEC-PLAN.md §4). The three
+  expenses and the expense inflation are not refused: an expense reaches every point, and
+  the inflation every point whose frame reaches the valuation date's first anniversary,
+  and a value that is not finite fails the cash flow statement's check wherever it
+  reaches;
 - a point the contract does not issue: an issue age outside `issue_age_min_level` to
   `issue_age_max_level`, 6 to 80, on the LEVEL shape, or outside `issue_age_min_single` to
   `issue_age_max_single`, 0 to 90, on the SINGLE; and a 積立利率適用期間 outside
@@ -233,7 +240,7 @@ rules, which `Data` cannot read, naming the point:
 - a path that opens after the point's first month on the books, which would leave
   `fx_rate` nothing to read there;
 - a history the contract does not give: an APL advance above the premiums due from policy
-  month 1 to the month before the valuation date, each advanced and compounded at
+  month 2 to the month before the valuation date, each advanced and compounded at
   `apl_int_rate_max`, to a cent, the most any month's interception and any rate the 約款
   allows can have advanced; on the SINGLE shape, a benchmark that is not the single premium
   net of the 契約初期費用 rolled up at the floor over the months in force, to a cent, which
@@ -244,8 +251,11 @@ rules, which `Data` cannot read, naming the point:
 No bound tied to the surrender value holds of the advance: `FXWholeLife_JP_S`'s own APL
 cohort borrows past its value from policy month 10 on point 6 (*S's own defects*, below),
 and the value at each advance is not carried, so the bound is the premiums the cohort can
-have had advanced. The rate the advance grew at before the valuation date is history, and
-is checked only against the ceiling.
+have had advanced. They start at policy month 2: the fund is 0 at issue, so the surrender
+value at policy month 0 covers no premium, nothing is intercepted then, the cohort is
+empty at policy month 1, and the first premium any cohort owes is policy month 2's. The
+rate the advance grew at before the valuation date is history, and is checked only
+against the ceiling.
 
 ## The model points
 

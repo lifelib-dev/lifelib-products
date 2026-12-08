@@ -2781,12 +2781,13 @@ def test_a_point_the_model_cannot_price_is_refused_by_proj_len(tmp_path, case, e
 
 def _apl_most(model, point):
     """The most the APL cohort's average advance can be at the point's valuation date:
-    every premium due from policy month 1 to the month before, advanced and compounded at
-    ``apl_int_rate_max``, written as the contract states it, not as the model computes."""
+    every premium due from policy month 2, the first a cohort can owe (``proj_len()``), to
+    the month before, advanced and compounded at ``apl_int_rate_max``, written as the
+    contract states it, not as the model computes."""
     p = _point(model, point)
     r = (1.0 + model.Projection.apl_int_rate_max) ** (1.0 / 12.0)
     most = 0.0
-    for s in range(1, p.duration_mth_init()):
+    for s in range(2, p.duration_mth_init()):
         most = (most + (p.premium_mth_pp() if s < p.prem_months_eff() else 0.0)) * r
     return most
 
@@ -2797,7 +2798,7 @@ def _advance_refusal(point):
         p = _point(model, point)
         d, cap = p.duration_mth_init(), float(model.Projection.apl_int_rate_max)
         return (f"point_id {point}: the 自動振替貸付 advance per policy, {p.loan_pp_init()}, "
-                f"is above the premiums due from policy month 1 to {d - 1}, each advanced "
+                f"is above the premiums due from policy month 2 to {d - 1}, each advanced "
                 f"and compounded at apl_int_rate_max, {cap}, which come to "
                 f"{_apl_most(model, point)}")
     return message
@@ -2859,8 +2860,8 @@ def _scaled_fund(point, factor):
 # A history the contract does not give a point in force, refused by proj_len(), as (case,
 # the table's edit, the References set, the point, its whole message, read from the model
 # the edit makes, or None where it projects).  Point 16 is the APL point at 10, its cohort
-# opened at 3 with an average advance of $2,256.35, below the $5,204.95 the premiums from
-# month 1 to 9 come to at the 年8% ceiling: an advance is held to at most that, refused two
+# opened at 3 with an average advance of $2,256.35, below the $4,611.68 the premiums from
+# month 2 to 9 come to at the 年8% ceiling: an advance is held to at most that, refused two
 # cents past it and read 0.9 of a cent past.  Point 24 is the SINGLE point without a
 # target at 84, whose benchmark is its single premium net of the 4.5% 契約初期費用 rolled
 # up at its 0.01% floor: held to it within a cent either way.  Point 22 is the converting
@@ -2895,17 +2896,18 @@ def test_a_history_the_contract_does_not_give_is_refused_by_proj_len(tmp_path, c
     the one projected (§6.5, after UKLIB-SEC-PLAN.md §6.4; K14).
 
     Three opening states are history the contract fixes.  The 自動振替貸付 cohort's average
-    advance was made of premiums due since issue, each compounded at the APL rates of its
-    months, which no Reference gives: at most each at the 年8% ceiling, since entrants
-    bring no advance and dilute the average.  No bound tied to the surrender value holds,
-    ``FXWholeLife_JP_S`` letting the cohort borrow past it, so the bound is the premiums'.
-    The SINGLE shape's 予定利率 benchmark is its single premium net of the 契約初期費用
-    rolled up at the guaranteed floor, all it can be.  And a target point in force past
-    the dead zone has not met its target, which ``FXWholeLife_JP_S`` would have converted
-    the month before.  Each is held to a cent (:data:`HISTORY`): refused past it, by the
-    whole message, which names the point and every value it compares, and read inside it.
-    Where the history is accepted, the point projects, each check closing, and the state
-    is the one its columns carry, by value: the cohort's balance at the valuation date,
+    advance was made of premiums due from policy month 2, the first a cohort can owe
+    (``proj_len()``), each compounded at the APL rates of its months, which no Reference
+    gives: at most each at the 年8% ceiling, since entrants bring no advance and dilute the
+    average, inside the premium term and past it.  No bound tied to the surrender value
+    holds, ``FXWholeLife_JP_S`` letting the cohort borrow past it, so the bound is the
+    premiums'.  The SINGLE shape's 予定利率 benchmark is its single premium net of the 契約初期費用
+    rolled up at the guaranteed floor, all it can be.  And a target point in force past the
+    dead zone has not met its target, which ``FXWholeLife_JP_S`` would have converted the
+    month before.  Each is held to a cent (:data:`HISTORY`): refused past it, by the whole
+    message, which names the point and every value it compares, and read inside it.  Where
+    the history is accepted, the point projects, each check closing, and the state is the
+    one its columns carry, by value: the cohort's balance at the valuation date,
     ``loan_pp_init`` times ``pols_if_apl_init``, and the benchmark, ``av0_pp_init``; the
     target point inside the dead zone converts in the month the dead zone ends.  Every
     Reference is set on a model just read, before its projection computes anything (K7).
@@ -3081,7 +3083,8 @@ BOUNDS = ("issue_age_min_level", "issue_age_max_level", "issue_age_min_single",
           "issue_age_max_single", "omega_age_max", "rate_period_y_min", "rate_period_y_max")
 FINITE = ("roll_fwd_tol", "target_dead_zone_mths", "dyn_lapse_beta", "dyn_lapse_floor",
           "dyn_lapse_cap", "apl_nonpay_share", "apl_int_rate", "apl_int_rate_max",
-          "comm_renewal_start", "comm_trail_years")
+          "comm_init_rate", "comm_renewal_rate", "comm_renewal_start",
+          "comm_init_single_rate", "comm_trail_rate", "comm_trail_years")
 
 # Each Reference refused on every point, first in the frame, as (case, the Reference, the
 # value, the message after the point): each bound not a whole number, at NaN, at which it
@@ -3093,9 +3096,11 @@ FINITE = ("roll_fwd_tol", "target_dead_zone_mths", "dyn_lapse_beta", "dyn_lapse_
 # as none at NaN; the clamp's beta, absorbed at an infinity, and its floor and cap, read
 # as no bound at NaN; the APL's share, which every point reads, times a cohort of 0 where
 # the APL is off; its rate and ceiling, the range of the first bounding nothing past the
-# second's NaN; and the two commission windows, read as never open at NaN.  Each is
-# refused on every point, the points that do not read it among them.  Data's horizon not
-# finite is Data's, in the horizon's own test.
+# second's NaN; the four commission rates, each read by one shape alone, which an extract
+# of the other shape would take at any value without a word (JPLIB-SEC-PLAN.md §4,
+# *Decided at the review of M5*, item 1); and the two commission windows, read as never
+# open at NaN.  Each is refused on every point, the points that do not read it among
+# them.  Data's horizon not finite is Data's, in the horizon's own test.
 NONFINITE_DOMAINS = [
     *[(f"{ref} at {case}", ref, value,
        f"{ref} must be a whole number of years, not {float(value)}")
@@ -3113,7 +3118,9 @@ NONFINITE_DOMAINS = [
 # at a value at which it breaks: the tolerance at infinity, at which the W1 probe found
 # it vacuous, every check True on every point; the clamp's beta at infinity, which the
 # clamp absorbs; its floor and cap, the dead zone and the commission windows at NaN, read
-# as no bound and no window; the share, the rate and the ceiling at an infinity each.
+# as no bound and no window; the share, the rate and the ceiling at an infinity each; and
+# the commission rates, which the shape that does not read one takes at any value, at
+# each value in turn.
 NONFINITE_CORE = frozenset({
     "issue_age_min_level at NaN", "issue_age_max_level at infinity",
     "issue_age_min_single at minus infinity", "issue_age_max_single at a fraction",
@@ -3122,7 +3129,9 @@ NONFINITE_CORE = frozenset({
     "target_dead_zone_mths at NaN", "dyn_lapse_beta at infinity", "dyn_lapse_floor at NaN",
     "dyn_lapse_cap at NaN", "apl_nonpay_share at minus infinity",
     "apl_int_rate at infinity", "apl_int_rate_max at infinity",
-    "comm_renewal_start at NaN", "comm_trail_years at NaN"})
+    "comm_init_rate at NaN", "comm_renewal_rate at infinity",
+    "comm_renewal_start at NaN", "comm_init_single_rate at minus infinity",
+    "comm_trail_rate at NaN", "comm_trail_years at NaN"})
 
 # The extract's point the frame refuses otherwise in the test below: its first, the anchor
 # cell, issued at 5, below issue_age_min_level, the first refusal after the Reference's.
@@ -3139,17 +3148,17 @@ def test_a_reference_not_finite_is_refused_on_every_point_first(tmp_path, case, 
     whole number, is refused by name on every point, before anything else the frame
     refuses (T5; JPLIB-SEC-PLAN.md §4).
 
-    The seven bounds are read by ``proj_len()`` alone, which compares each and prints it
-    as an int; ``roll_fwd_tol`` by the checks alone; and the rest by the points of the
-    module each serves, and every point for the APL's share and rate
-    (:data:`NONFINITE_DOMAINS`).  On a model read for the value, on the extract labelled
-    otherwise than by position (:func:`_extract`), its first point issued at an age the
-    contract does not write (:data:`NOT_ISSUED_AGE`), every point's reports are refused,
-    naming the point by its label and the Reference, its value printed as ``float()``
-    prints it, by the whole message, the point not issued among them, so that no refusal
-    of the frame comes before the Reference's; and under the tolerance each of the five
-    checks of every point is refused with the same message, so that no check answers on a
-    point whose reports are refused.  By default each Reference at one value
+    The seven bounds are read by ``proj_len()`` alone, which compares each and prints it as
+    an int; ``roll_fwd_tol`` by the checks alone; each commission rate by one shape alone;
+    and the rest by the points of the module each serves, and every point for the APL's
+    share and rate (:data:`NONFINITE_DOMAINS`).  On a model read for the value, on the
+    extract labelled otherwise than by position (:func:`_extract`), its first point issued
+    at an age the contract does not write (:data:`NOT_ISSUED_AGE`), every point's reports
+    are refused, naming the point by its label and the Reference, its value printed as
+    ``float()`` prints it, by the whole message, the point not issued among them, so that
+    no refusal of the frame comes before the Reference's; and under the tolerance each of
+    the five checks of every point is refused with the same message, so that no check
+    answers on a point whose reports are refused.  By default each Reference at one value
     (:data:`NONFINITE_CORE`), and every value with the full grid.
     """
     extract = _set("issue_age", [EXTRACT_LABELS[0]], NOT_ISSUED_AGE)(_extract())
@@ -3202,32 +3211,22 @@ def test_apl_int_rate_max_bounds_the_apl_rate(ceiling, printed):
 
 # The References every point reads that no point refuses not finite, as (case, the
 # Reference, the value, the committed points whose numbers it leaves as they are): the
-# three expenses, the expense inflation and the four commission rates, each reaching the
-# cash flow statement where the contract charges or pays it.  The acquisition expense and
-# the initial commissions reach new business alone, and, as FXWholeLife_JP_S forms them,
-# times a count issued of 0 on a point in force, so that its residual is NaN, NaN itself
-# or inf - inf; and a rate reaches no month outside its window: the renewal commission
-# none past the premium term or before its start, the trail commission none past its
-# years, and the inflation no month before the valuation date's first anniversary, NaN or
-# an infinity to the power 0 being 1.  So each expense reaches every point, and the
-# inflation every point but the SINGLE point at 396, whose 12 months end before the
-# anniversary; each LEVEL commission rate reaches no SINGLE point, and the renewal rate no
-# LEVEL point past its premium term; and each SINGLE rate reaches no LEVEL point, and the
-# trail rate no SINGLE point past its seventh year.  No cap, floor or switch reads any of
-# them as another value (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and
-# Term's pool*).  The default run asks each Reference at NaN on HELD_POINTS, and the full
-# grid every value on every point (J6).
+# three expenses and the expense inflation, each reaching the cash flow statement on every
+# point that reads it.  The acquisition expense reaches new business alone, and, as
+# FXWholeLife_JP_S forms it, times a count issued of 0 on a point in force, so that its
+# residual is NaN, NaN itself or inf - inf; and the inflation reaches no month before the
+# valuation date's first anniversary, NaN or an infinity to the power 0 being 1.  So each
+# expense reaches every point, and the inflation every point but the SINGLE point at 396,
+# whose 12 months end before the anniversary.  No cap, floor or switch reads any of them
+# as another value (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+# pool*).  The four commission rates, each read by one shape alone, are refused instead
+# (NONFINITE_DOMAINS).  The default run asks each Reference at NaN on HELD_POINTS, and the
+# full grid every value on every point (J6).
 HELD_NONFINITE = [
     (f"{ref} at {name}", ref, value, unchanged)
     for ref, unchanged in (
         ("expense_acq", ()), ("expense_maint", ()), ("expense_claim", ()),
-        ("inflation_rate", (27,)),
-        ("comm_init_rate", (3, 4, 8, 21, 22, 23, 24, 25, 26, 27)),
-        ("comm_renewal_rate", (3, 4, 8, 10, 12, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27)),
-        ("comm_init_single_rate", (1, 2, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18,
-                                   19, 20, 28)),
-        ("comm_trail_rate", (1, 2, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
-                             24, 25, 26, 27, 28)))
+        ("inflation_rate", (27,)))
     for name, value in (("NaN", math.nan), ("infinity", math.inf),
                         ("minus infinity", -math.inf))]
 
@@ -3235,7 +3234,8 @@ HELD_NONFINITE = [
 # kind: the SINGLE twin without a target, new business on that shape; the anchor cell at
 # 740 and the 低解約返戻金 point at 657, LEVEL in force past their premiums; the path point
 # at 876 in its terminal age; and the SINGLE point at 180, 361 and 396, in force past its
-# trail commission.
+# trail commission, the last in its final year, which ends before the valuation date's
+# first anniversary.
 HELD_POINTS = (8, 10, 12, 20, 25, 26, 27)
 
 # The two reports, which every number a point publishes is in.
@@ -3950,7 +3950,7 @@ class TestBesideS:
         policy months 3 to 7, is read from S run at :data:`HISTORY_RATE`, the 約款's 8%,
         until then, and projected at the shipped 2.75%: it opens with the cohort and the
         average advance that history left, above today's $2,256.35, the most the bound
-        admits being $5,204.95; and its first month advances the cohort's premium of $560
+        admits being $4,611.68; and its first month advances the cohort's premium of $560
         and compounds the sum at today's rate, ``(L + 560) x 1.0275^(1/12)``, with no
         entrant to dilute it, where S at 8% compounds it at ``1.08^(1/12)`` and S as
         shipped from $2,256.35.
@@ -4727,14 +4727,9 @@ def test_an_in_force_extract_needs_none_of_the_generator_columns(sec_model, keye
 
 def _loan_refusal(model, label):
     """The APL bound's whole message on the extract's ``label``, the advance at $6,000."""
-    p = _point(model, label)
-    r = (1.0 + model.Projection.apl_int_rate_max) ** (1.0 / 12.0)
-    most = 0.0
-    for s in range(1, p.duration_mth_init()):
-        most = (most + (p.premium_mth_pp() if s < p.prem_months_eff() else 0.0)) * r
     return (f"point_id {label}: the 自動振替貸付 advance per policy, 6000.0, is above the "
-            f"premiums due from policy month 1 to 9, each advanced and compounded at "
-            f"apl_int_rate_max, 0.08, which come to {most}")
+            f"premiums due from policy month 2 to 9, each advanced and compounded at "
+            f"apl_int_rate_max, 0.08, which come to {_apl_most(model, label)}")
 
 
 # The labels of the extract, each the label of a committed point of each kind of refusal
