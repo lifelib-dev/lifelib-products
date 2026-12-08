@@ -1703,6 +1703,112 @@ def _endowment_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+# FXWholeLife_JP_SEC's opening state (D6; JPLIB-SEC-PLAN.md §6.5): what FXWholeLife_JP_S
+# carries into month d before any month-d event, each read as S's own formulas read it.
+# The paying count, policy_count, is S's pols_payer(d), and the 自動振替貸付 cohort is counted
+# beside it, with its average advance, count-free; the 積立金 is S's fund before the
+# 特別積立金 due at d, which the restated row adds as month 0's first event (the owner's D6
+# decision); its 予定利率 benchmark is S's av0_pp(d), history today's tables did not price;
+# the 増加死亡保険金額 of the month before is S's idb_pp(d - 1), on a LEVEL point with the
+# ratchet, the only one to read it, and 0 elsewhere; and the yen paid at issue is S's
+# premium_jpy0(), on a point in force.  At a twin's source_mth, 0, each is what S assumes
+# at issue, 0.  The path a point on the FX path reads, fx_path_id, is S's one path on the
+# valuation clock, keyed by design, _FX_WHOLE_LIFE_PATH, on a twin; a copy re-based to d,
+# "-M{d}", on a row restated at d; and one re-based to -k, "-F{k}", on a row issued k
+# months on (D7, D8).  It is blank on every other point, which reads no path.
+_FX_WHOLE_LIFE_PATH = "strengthening"
+
+
+def _fx_whole_life_idb_prev(s, d):
+    """``FXWholeLife_JP_S``'s 増加死亡保険金額 of the month before ``d``, ``idb_pp(d - 1)``,
+    on a LEVEL point with the ratchet, the running maximum it carries into month ``d``; 0
+    on every other point, which never reads it, and at issue, ``d`` 0 or 1, where S's
+    uplift of the month before is 0."""
+    if s.shape() != "LEVEL" or not s.idb_ratchet() or d < 1:
+        return 0.0
+    return s.idb_pp(d - 1)
+
+
+def _fx_whole_life_path_id(s, d):
+    """The path a point on the FX path reads: S's own at ``d = 0``, else S's re-based to
+    month ``d`` (D8); ``None``, a blank, on a point that reads no path."""
+    if not s.fx_path():
+        return None
+    return _FX_WHOLE_LIFE_PATH if d == 0 else f"{_FX_WHOLE_LIFE_PATH}-M{d}"
+
+
+def _fx_whole_life_future_path_id(s, k):
+    """The path of a row issued ``k`` months after the valuation date: S's re-based to
+    ``-k``, ``"-F{k}"``, which its twin's id cannot name; blank off the path."""
+    if not s.fx_path():
+        return None
+    return f"{_FX_WHOLE_LIFE_PATH}-F{k}"
+
+
+_FX_WHOLE_LIFE_TWIN = {
+    "pols_if_apl_init": lambda s, d: s.pols_if_apl(d),
+    "loan_pp_init": lambda s, d: s.loan_pp(d),
+    "av_pp_init": lambda s, d: s.av_pp_bef_sr(d),
+    "av0_pp_init": lambda s, d: s.av0_pp(d),
+    "idb_pp_init": _fx_whole_life_idb_prev,
+    "premium_jpy0_init": lambda s, d: s.premium_jpy0() if d > 0 else 0.0,
+    "fx_path_id": _fx_whole_life_path_id,
+}
+
+_FX_WHOLE_LIFE_STATE = {"policy_count": lambda s, d: s.pols_payer(d), **_FX_WHOLE_LIFE_TWIN}
+
+
+def _fx_whole_life_paths(s_model, table):
+    """``fx_path_sec.csv``: S's FX path on the valuation clock, each row's copy re-based.
+
+    S keys a level by policy year from issue; on the valuation clock policy year ``y`` of
+    a contract issued at the valuation date opens at month ``12 (y - 1)``.  S's path is
+    kept at that base under :data:`_FX_WHOLE_LIFE_PATH`, which the twins read; each row of
+    the table whose ``fx_path_id`` is another gets that path re-based to its
+    ``source_mth`` by :func:`shift_months`, a step function: ``d`` for a row restated at
+    ``d``, the level in force at ``d`` becoming month 0, and ``-k`` for one issued ``k``
+    months on, which holds no level before its issue month.  Each copy is made once.  S's
+    path is read through S's reader, so the companion follows S's ``fx_path_file``, and
+    each row keeps S's ``provenance``.
+    """
+    s_path = s_model.Data.fx_path_table().reset_index()
+    base = pd.DataFrame({"fx_path_id": _FX_WHOLE_LIFE_PATH,
+                         "month": 12 * (s_path["policy_year"] - 1),
+                         "fx_ttm": s_path["fx_ttm"],
+                         "provenance": s_path["provenance"]})
+    out, made = [base], {_FX_WHOLE_LIFE_PATH}
+    for row in table.to_dict("records"):
+        path_id = row["fx_path_id"]
+        if not isinstance(path_id, str) or path_id in made:
+            continue
+        out.append(shift_months(base, "month", int(row["source_mth"]))
+                   .assign(fx_path_id=path_id))
+        made.add(path_id)
+    return pd.concat(out, ignore_index=True)
+
+
+# FXWholeLife_JP_SEC's cells of a code: the count's four timings, the fund's five and the
+# claims' two kinds.  No formula reads the count at BEF_DECR, BEF_LAPSE or AFT_DECR, nor the
+# fund at BEF_PREM or AFT_INT (JPLIB-SEC-PLAN.md §6.5, *Never reached*); the reports reach
+# both kinds, and net_cf the total, claims(t) at stage E, which the C step turns into a
+# code of its own, so the also asks it too.
+_FX_WHOLE_LIFE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                        "av_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_CHARGE_MAINT",
+                                     "AFT_CHARGE", "AFT_INT"),
+                        "claims": ("DEATH", "LAPSE")}
+
+
+def _fx_whole_life_c4_also(proj):
+    """What C4 compares of an ``FXWholeLife_JP_SEC`` point beyond its full sweep: every cell
+    of :data:`_FX_WHOLE_LIFE_CODED` at every code it takes, and the claims' total, in every
+    month ``t = 0 .. proj_len()``."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _FX_WHOLE_LIFE_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+        proj.cells["claims"](t)
+
+
 def _medical_cohort_share(s, d):
     """The share of ``Medical_JP_S``'s issued cohort in force entering month ``d``: its
     count then over its count at issue, ``pols_if(d) / pols_if_init()``, 1 at issue."""
@@ -2183,6 +2289,54 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols", "benefit_schedule", "implied_rate"}),
         twin_arg_map=_endowment_twin_args,
         c4_also=_endowment_c4_also,
+    ),
+    # FXWholeLife's state is seven columns (_FX_WHOLE_LIFE_STATE above) and its FX path, a
+    # companion, fx_path_sec.csv, keyed (fx_path_id, month), S's one path on the valuation
+    # clock and each row's copy re-based, built by _fx_whole_life_paths (JPLIB-SEC-PLAN.md
+    # §6.5, D7, D8).  pols_if_init becomes policy_count (the default), the paying strand,
+    # S's pols_payer(d) on a derived row, the 自動振替貸付 cohort counted beside it; and every
+    # S point is new business, so duration_of is the default too.  The derived rows are the
+    # anchor cell mid-year in its eleventh policy year, 125, past the 解約控除, and at 740,
+    # where the fund passes the sum assured and the 保障部分 charge stops; the 低解約返戻金
+    # point at 228, a year before 払込満了, its ramp at 0.925, and at 657, its fund
+    # exhausted and the charge capped at it; the 終身払 point on its tenth and twentieth
+    # anniversaries, 120 and 240, the 特別積立金 at t = 0 (the owner's D6 decision); the APL
+    # point at 5, its cohort carried with its first advance and the APL intercepting to
+    # t = 2, at 10, its advance past the surrender value, and at 241, past 払込満了, the
+    # cohort running off; the path point at 125, mid-year on the path, at 300, its 払込満了,
+    # and at 876, where the mortality cap binds; the SINGLE target points before their
+    # hits, point 3 at 24 and 51, its conversion at t = 0, and point 4 at 32, its surrender
+    # at t = 0, the dynamic surrender on; and the SINGLE point without a target at 84,
+    # where the trail commission ends, at 180 and 361, the first 積立利率計算基準日 and the
+    # month after the second, and at 396, the first month of its terminal age, the last
+    # with lives, where every policy dies.  The future row is the path point issued 13
+    # months after the valuation date, more than a year on and off a valuation
+    # anniversary, its path a copy re-based to -13.
+    # T2's splice grid is built from this spec in a temporary table, not committed.
+    #
+    # T1 holds on FXWholeLife at any count: S charges acquisition and the initial
+    # commission on the count at t = 0, which on a point issued then is the count issued,
+    # as SEC charges them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_fx_whole_life_jp_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total, and pols_if_at and av_pp_at S's text timings, at stage E,
+    # which the C step turns into codes.  C4's also, _fx_whole_life_c4_also, asks the count
+    # and the fund at every timing, the claims at every kind and their total.
+    "FXWholeLife_JP_SEC": SecSpec(
+        twin="FXWholeLife_JP_S",
+        derived=((1, 125), (1, 740), (2, 228), (2, 657), (5, 120), (5, 240), (6, 5),
+                 (6, 10), (6, 241), (7, 125), (7, 300), (7, 876), (3, 24), (3, 51),
+                 (4, 32), (8, 84), (8, 180), (8, 361), (8, 396)),
+        future=((7, 13),),
+        state=_FX_WHOLE_LIFE_STATE,
+        twin_state=_FX_WHOLE_LIFE_TWIN,
+        exempt=frozenset({"result_pols"}),
+        companions={"fx_path_sec.csv": _fx_whole_life_paths},
+        future_state={"fx_path_id": _fx_whole_life_future_path_id},
+        c4_also=_fx_whole_life_c4_also,
     ),
     # Medical's state is nine columns (_MEDICAL_STATE above) and no companion
     # (JPLIB-SEC-PLAN.md §6.6).  pols_if_init becomes policy_count (the default), and every

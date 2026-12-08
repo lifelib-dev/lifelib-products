@@ -3,99 +3,105 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for Japanese foreign-currency whole life.
+"""In-force reference liability cash flow model for Japanese foreign-currency whole life.
 
-:mod:`~.FXWholeLife_JP_S` is the executable counterpart of
-``products/fx_whole_life/technical-notes.md`` in the lifelib-products library. It
-projects gross best-estimate liability cash flows for a single-policy model point of
-外貨建終身保険 (*gaika-date shūshin hoken*, foreign-currency-denominated whole life
-assurance) in its 積立利率変動型 form, on a **monthly** grid, in the two shapes the
-representative product carries:
+:mod:`~.FXWholeLife_JP_SEC` projects the policy :mod:`~.FXWholeLife_JP_S` projects — 外貨建終身保険
+(*gaika-date shūshin hoken*, foreign-currency-denominated whole life assurance) in its
+積立利率変動型 form, in its two shapes, ``LEVEL``, 平準払 with a 積立利率 redeclared monthly and
+floored at the contract's 予定利率, a 増加死亡保険金額 uplift and the 自動振替貸付 (APL), and
+``SINGLE``, 一時払 with a rate fixed for a 15-year 積立利率適用期間, a 市場価格調整 on surrender
+inside it and the 目標到達時円建終身保険移行特約 as an election — from a **valuation date**
+rather than from issue.  A model point may be a policy already in force at that date, in
+any month of any policy year, one issued at it, or one to be issued in the ten years after
+it, as in lifelib's ``basiclife/BasicTerm_SE``, which extends ``basiclife/BasicTerm_S`` the
+same way.  Its formulas are the executable counterpart of
+``products/fx_whole_life/technical-notes.md``, and ``products/fx_whole_life/model-sec.md``
+explains what running in force changes.
 
-``LEVEL``
-    平準払 積立利率変動型 — a level US-dollar premium, a 積立利率 redeclared monthly and
-    floored at the contract's own 予定利率, a 増加死亡保険金額 uplift over the 基本保険金額, and
-    **no** 市場価格調整.
-
-``SINGLE``
-    一時払 積立利率更改型 — one premium, a rate fixed for a 15-year 積立利率適用期間, a death
-    benefit of ``max(積立金, 解約返戻金)`` with no sum assured above the fund, a 市場価格調整
-    on surrender inside the period, and the 目標到達時円建終身保険移行特約 as an election.
-
-**Everything the model computes is in US dollars.** The policy currency is the model
-currency; the yen columns are a *translation* of the dollar ledger, and the translation
-is three separate rates — premiums at ``e + s``, benefits at ``e - s``, expenses and
-commission at ``e`` — so ``net_cf_jpy(t)`` is not ``net_cf(t)`` times anything. The
-difference is the insurer's 為替手数料 spread income and the model publishes it as its own
-column, ``fx_spread_jpy``.
+**Everything the model computes is in US dollars.** As in :mod:`~.FXWholeLife_JP_S`, the
+yen columns are a *translation* of the dollar ledger at three rates — premiums at
+``e + s``, benefits at ``e - s``, expenses and commission at ``e`` — and the insurer's
+為替手数料 spread income is its own column, ``fx_spread_jpy``.
 
 **Spaces.** The model contains two:
 
-:mod:`~.FXWholeLife_JP_S.Data`
-    Reads the five input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+:mod:`~.FXWholeLife_JP_SEC.Data`
+    Reads the three assumption CSVs it shares with :mod:`~.FXWholeLife_JP_S`, its own
+    model point table and its own FX paths, and holds their filename References.  It takes
+    no parameters, so each file is read **once per model**.  It checks each table before a
+    value of it is read.
 
-:mod:`~.FXWholeLife_JP_S.Projection`
+:mod:`~.FXWholeLife_JP_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its
-    ``data`` Reference, which resolves to the single :mod:`~.FXWholeLife_JP_S.Data`
-    Space.
+    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
+    Reference, which resolves to the single :mod:`~.FXWholeLife_JP_SEC.Data` Space.
 
-The split matters for more than tidiness. Because ``Projection`` is parameterized,
-every ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers
-placed there would re-read every file for every policy. In ``Data`` they are evaluated
-once, however many policies are projected.
+The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
+``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
+would re-read every file for every policy.  In ``Data`` they are evaluated once, however
+many policies are projected.
 
-Input data is **external**: CSVs in the model folder's parent directory, read at run
-time rather than stored inside the model. The model folder itself holds no data, so
-the model and its inputs must travel together.
+Input data is **external**: CSVs in the model folder's parent directory, read at run time
+rather than stored inside the model.  The model folder itself holds no data, so the model
+and its inputs must travel together.
 
-**Projection basis.** Monthly steps on a **0-based** time index. ``t`` counts completed
-policy months from 契約日, ``t = 0 ... proj_len() - 1``, and ``t = 0`` is the month
-beginning at issue: month ``t`` runs from time ``t`` to time ``t + 1``, ``age(0)`` is the
-契約年齢 and ``pols_if(0)`` is the opening in-force count. ``proj_len()`` is the number of
-projected months, so ``result_cf()`` has ``proj_len()`` rows indexed ``0`` to
-``proj_len() - 1``; the contractual policy year is the derived 1-based label
-``policy_year(t) = t // 12 + 1``. Stepping
-is on the 月単位の契約応当日, not the calendar month end: the 約款 credits the 積立利率 from
-the monthly policy anniversary while the 重要事項説明書 says the rate is *declared* on the
-1st, and crediting on calendar month ends would be wrong by the anniversary offset for
-the whole life of the contract. There is no maturity date and no 満期保険金; the horizon
-is the terminal age of the mortality table, ``12 x (omega - x + 1)`` months, and there
-are no tail states.
+**Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
+date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
+for every model point, however old the policy, and the frame runs ``t = 0, 1, ...,
+proj_len() - 1``, where ``proj_len()`` counts the months from the valuation date to the end
+of cover at the terminal age.  ``duration_mth(t)`` counts the months the policy has been in
+force, ``duration_mth_init() + t`` from the model point's ``duration_mth`` at ``t = 0``, and
+the contract runs on it: the policy year, the lapse table's key, the attained age, the
+premium charge's step, the 解約控除, the 低解約返戻金 ramp, the 特別積立金 anniversaries, the
+積立利率適用期間 the 市場価格調整 counts down, the target's dead zone, the commission windows,
+the end of the premium term and the end of cover.  Expense inflation and the FX path run on
+``t``: inflation steps on each anniversary of the valuation date, so the maintenance
+expense is in valuation-date terms, and a point on the path reads its own path of
+``fx_path_sec.csv`` by month from the valuation date.  Acquisition and the initial
+commission are charged per policy issued, in the issue month, uninflated, as in
+``basiclife/BasicTerm_SE``.  On a point issued at ``t = 0`` the two clocks coincide, and the
+model computes what :mod:`~.FXWholeLife_JP_S` computes, except that ``pols_if_init()`` is
+the paying count already in force at the valuation date, 0 for such a point, whose policies
+enter as new business at ``t = 0``.
 
-**What is sourced and what is not.** The contractual mechanics are sourced: the
-surrender-value formula ``AV (1 - mva - sc) kl``, the 解約控除 scale and its base (the
-積立金, not the 基本保険金額), the symmetry of the 市場価格調整, the 増加死亡保険金額's definition
-against a 予定利率 basis, the 低解約返戻金割合 ramp, the ±50銭 conversion spread, the one-year
-dead zone on the target test and the fact that the test runs on the *surrender* value.
-The charge stack is not: every carrier in the source set refuses to quantify its
-mortality-and-expense charge, so ``prem_charge_early``, ``prem_charge_late`` and
-``maint_rate`` are **back-solved** from one carrier's published guaranteed
-surrender-value run and carry the whole surrender-benefit stream. The mortality basis
-is a **[std]** construction anchored to published rates, not a copy of a table whose
-publisher restricts redistribution. **This model is a mechanics demonstration, not a
-pricing or reserving result.** Replace the assumption tables with company data before
-drawing any conclusion from the output.
+**The opening state.**  A point in force carries, beside its paying count and its months in
+force, the 自動振替貸付 cohort, a second strand beside the paying one, and its average
+advance; the 積立金 and its 予定利率 benchmark, the fund the 特別積立金 is measured against;
+the 増加死亡保険金額 of the month before, which the ratchet holds; and on the SINGLE shape
+the yen paid at issue, the base of the 目標額.  The declared rate, the guaranteed floor and
+the rate move the 市場価格調整 reads are the point's own.  Each is history, read and never
+rebuilt from today's tables or rates.  A 特別積立金 anniversary at the valuation date is the
+projection's first event, made at today's rate.
 
-**Model points.** Eight, covering both shapes, the 低解約返戻金特則 cliff, the 自動振替貸付,
-a crediting rate above the guaranteed floor (which is what makes the uplift and the
-特別積立金 non-zero), the prospective uplift basis, a loaded mortality assumption, an FX
-path, dynamic surrender, both target elections, a negative 市場価格調整, a female life at
-the female terminal age and a policy settling in US dollars throughout. Model point 1
-is the anchor cell of the worked example in the technical notes.
+**What is sourced and what is not.**  As in :mod:`~.FXWholeLife_JP_S`: the contractual
+mechanics are sourced; the charge stack is back-solved from one carrier's published
+surrender-value run and the mortality basis is a **[std]** construction.  **This model is a
+mechanics demonstration, not a pricing or reserving result.**  Replace the assumption
+tables with company data before drawing any conclusion from the output.
 
-**Verification.** ``tests/test_fx_whole_life_jp.py`` asserts the notes' worked example
-to the precision the notes print it — the first three months to four decimal places,
-the account and surrender values to the cent, the nine-duration calibration table, the
-whole-run totals, the yen ledger and its ¥125.17 spread, the ``mva(36)`` row across
-five rate moves and the month-52 target hit with its three counterfactuals.
+**Model points.**  ``model_point_table_sec.csv`` and ``fx_path_sec.csv`` are generated from
+:mod:`~.FXWholeLife_JP_S` and its tables by ``tools/gen_sec_points.py``, no row typed by
+hand: the twin of each of :mod:`~.FXWholeLife_JP_S`'s eight points, issued at the valuation
+date; nineteen of them restated in force at months that show the opening state, among them
+the anchor cell mid-year and where its fund passes the sum assured, the 低解約返戻金 point a
+year before 払込満了 and with its fund exhausted, the 終身払 point on its tenth and twentieth
+anniversaries, the APL point with its cohort carried, the path point on its re-based path,
+the two target points in the months before their hits and the SINGLE point without a target
+from the end of its trail commission to its terminal age; and the path point issued 13
+months after the valuation date, its path re-based with it.
+
+**Verification.**  ``tests/test_model_conventions_jp.py`` holds every twin to
+:mod:`~.FXWholeLife_JP_S` cell by cell, so the worked example of
+``tests/test_fx_whole_life_jp.py`` holds on this model with no number copied;
+``tests/test_fx_whole_life_jp_sec.py`` holds the rest: each S point restated in force at
+months that straddle the product's events continues its S projection from there, in every
+cell, and future new business is S's projection moved on.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/fx_whole_life/FXWholeLife_JP_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/fx_whole_life/FXWholeLife_JP_SEC")
+    >>> model.Projection[9].result_cf()      # the anchor cell in force 125 months
 """
 
 from modelx.serialize.jsonvalues import *

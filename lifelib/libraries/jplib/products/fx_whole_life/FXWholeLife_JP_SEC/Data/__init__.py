@@ -6,77 +6,93 @@
 """Input data shared by every by-policy projection.
 
 The five input CSVs are read here, **once per model**, and referenced from
-:mod:`~.FXWholeLife_JP_S.Projection` as ``data``. :mod:`~.FXWholeLife_JP_S.Projection`
-is parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace
-with its own cells cache; if the readers lived there, every model point would re-read
-every file. Holding them in an unparameterized Space reads each file once no matter how
-many policies are projected.
+:mod:`~.FXWholeLife_JP_SEC.Projection` as ``data``. :mod:`~.FXWholeLife_JP_SEC.Projection`
+is parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with
+its own cells cache; if the readers lived there, every model point would re-read every
+file. Holding them in an unparameterized Space reads each file once no matter how many
+policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/fx_whole_life/``, rather than data stored inside the model. The model folder
-therefore holds nothing but formulas — no ``_data/``, no IOSpec, no embedded values —
-so a diff of the model shows logic changes only. This follows ``annuallife.TradLife_A``;
+therefore holds nothing but formulas — no ``_data/``, no IOSpec, no embedded values — so
+a diff of the model shows logic changes only. This follows ``annuallife.TradLife_A``;
 contrast ``basiclife.BasicTerm_S``, which keeps its inputs *inside* the model through
 modelx's IOSpec machinery.
 
 The consequence worth knowing: **the model is not portable on its own.** Copying the
-``FXWholeLife_JP_S`` folder without its parent's CSVs produces a model that reads and
+``FXWholeLife_JP_SEC`` folder without its parent's CSVs produces a model that reads and
 then fails on first evaluation.
 
-:func:`input_dir` resolves the directory from ``_model.path.parent`` at run time, so
-the model works wherever the repository is checked out. Each table has a filename
-Reference and a reader Cells:
+**Three of the tables are FXWholeLife_JP_S's.** The mortality table, the lapse table and
+the charge table are the files :mod:`~.FXWholeLife_JP_S` reads, read here in place by
+:mod:`~.FXWholeLife_JP_S`'s own readers: one copy of each table serves both models, so an
+edit to one reaches both. Two tables are this model's own, each beside the
+:mod:`~.FXWholeLife_JP_S` file it replaces, which this model never opens: the model point
+table, ``model_point_table_sec.csv``, beside ``model_point_table.csv``; and the FX paths,
+``fx_path_sec.csv``, beside ``fx_path_table.csv``. :mod:`~.FXWholeLife_JP_S` keys its one
+path by policy year, the clock of a policy issued at its ``t = 0``; this model reads each
+point's path on the valuation clock, by month from the valuation date, so each point names
+its own copy, re-based to its month (JPLIB-SEC-PLAN.md §6.5, D7, D8).
 
-======================  ==========================  ==============================
-Reference               Cells                       File
-======================  ==========================  ==============================
-model_point_file        model_point_table()         model_point_table.csv
-mort_table_file         mort_table()                mort_table.csv
-lapse_table_file        lapse_table()               lapse_table.csv
-charge_table_file       charge_table()              charge_table.csv
-fx_path_file            fx_path_table()             fx_path_table.csv
-======================  ==========================  ==============================
+:func:`input_dir` resolves the directory from ``_model.path.parent`` at run time, so the
+model works wherever the repository is checked out. Each table has a filename Reference
+and a reader Cells:
 
-.. rubric:: The mortality table is a construction, not a copy
+========================  ===============================  ==========================
+Reference                 Cells                            File
+========================  ===============================  ==========================
+model_point_file          model_point_table()              model_point_table_sec.csv
+mort_table_file           mort_table()                     mort_table.csv
+lapse_table_file          lapse_table()                    lapse_table.csv
+charge_table_file         charge_table()                   charge_table.csv
+fx_path_file              fx_path_table()                  fx_path_sec.csv
+========================  ===============================  ==========================
 
-``mort_table.csv`` is a **[std]** construction. 生保標準生命表2018（死亡保険用）is published free
-at a stable public URL by 日本アクチュアリー会 and anyone can go and read it, but that
-publisher's site terms prohibit reproduction and transmission to third parties, so this
-library must not ship a copy of it. What it ships instead is the **one canonical jplib
-proxy**: a single table built once, for the whole library, by log-linear interpolation
-in ``ln q`` between the individual rates the library's nine products quote from the
-published table, rounded to that table's own five decimal places. Every row's
-``provenance`` column says which of the two it is — an ANCHOR row read from the IAJ
-table and quoted under attribution, or an INTERPOLATED **[std]** value — so the same
-attained age carries the same rate *and* the same provenance in every product that
-ships it. This file is that canonical table restricted to the attained ages this
-product's model points can reach: ages 18 to the terminal age of each sex. The rates
-are identical to the other products' at every shared cell and must not diverge. It is
-**not** the published table, and no conclusion about Japanese insured-lives mortality
-should be drawn from it.
+**The model point table is checked as it is read.** Nine of its columns are the in-force
+interface: ``policy_count`` and ``duration_mth``, as in ``basiclife.BasicTerm_SE``; the
+opening state of a point in force, ``pols_if_apl_init``, ``loan_pp_init``,
+``av_pp_init``, ``av0_pp_init``, ``idb_pp_init`` and ``premium_jpy0_init``; and
+``fx_path_id``, the path a point on the FX path reads. :func:`model_point_table` refuses a
+table that lacks one, repeats a ``point_id``, holds a count, a duration or a state no
+policy can have, or a policy to be issued more than ``future_horizon_mth`` months after
+the valuation date, 120 as shipped. It refuses, too, what :mod:`~.FXWholeLife_JP_S`
+projects without a word or meets only when a projection reaches it (JPLIB-SEC-PLAN.md
+§6.5, *S's own defects met*): a flag that is not True or False, since ``bool`` of a blank
+is True, so that a blank ``low_cv`` moves the anchor cell's total ``net_cf`` by 19% with
+every check True; a code that names no shape, sex, currency, basis or election the model
+projects, an AUD point among them, which :mod:`~.FXWholeLife_JP_S` projects as if it
+were USD; a fractional issue age, which it truncates; a sum assured, a premium or a
+multiplier of no policy, a blank ``mort_adj`` among them, certain death in month 0 with
+every check True; a declared rate below the guaranteed floor; and each election off the
+shape that writes it. The checks run in turn, and the first that fails raises, naming the
+missing column or every point that fails it.
 
-The table is also a **valuation** table carrying an explicit margin sized to about 2σ,
-not best-estimate experience, so a best-estimate basis is a **[std]** adjustment of it
-either way. That adjustment lives on ``Projection`` as ``mort_be_factor`` and moves the
-*decrement* only; the cost-of-insurance charge reads the table unadjusted, because the
-charge basis is a pricing element the insurer sets and the decrement is an experience
-assumption. To swap in a licensed or company basis, replace ``mort_table.csv`` with a
-same-schema file, or point ``mort_table_file`` at a different name, and clear the
-cache. No formula changes.
+**Each assumption table is checked before a value of it is read.** Its keys are read by
+their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
+them, is refused, naming the file, the column and its lines; so are keys that repeat or
+leave a gap the projection would read. A value that is blank, text, infinite or outside
+its range is refused, naming the file, the column and its lines, whether or not a point
+reads it: ``Projection.mort_rate`` caps the annual rate with ``min``, its bound second, so
+a NaN would stay NaN, but ``Projection.coi_rate`` reads the table uncapped, as the
+cost-of-insurance basis must. The check of each table is in the cell a projection asks
+before it reads the table: :func:`mort_age_first` for the mortality table,
+:func:`lapse_last_year` for the lapse table, :func:`charge_item_count` for the charge
+table, and :func:`fx_path_table`, the reader itself, for the paths, which
+:func:`model_point_table` asks before any point is read. ``Projection.proj_len`` refuses a
+point whose cover would read the mortality table outside its ages, or past
+``omega_age_max``, before any rate is read.
 
-.. rubric:: The other four tables
+.. rubric:: The mortality table is a construction, and the reason is the licence
 
-``model_point_table.csv`` is indexed by ``point_id``; point 1 is the technical notes'
-worked-example anchor cell. ``lapse_table.csv`` is indexed by shape and policy year,
-because the two shapes are two behavioural regimes an order of magnitude apart — a
-four-year cumulative exit of 60.90% on the single-premium shape against roughly 25% on
-the level-premium one. ``charge_table.csv`` holds the shape's whole parameter set: the
-back-solved charge stack, the 解約控除 scale, the 低解約返戻金割合 ramp, the three constants of
-the 市場価格調整 reconstruction and the two 特別積立金 rates, each row tagged in its
-``provenance`` column with the source it came from or with the fit that produced it.
-``fx_path_table.csv`` is an optional monthly-anniversary FX path by policy year, read
-only where a model point sets ``fx_path``; the base run holds the rate flat at the
-model point's own ``fx_ttm``.
+``mort_table.csv`` is :mod:`~.FXWholeLife_JP_S`'s **[std] construction**, the canonical
+jplib proxy for 生保標準生命表2018（死亡保険用）, anchored on rates read from the published
+table [REG-R18] and log-linear between them, because the publisher's terms prohibit
+reproducing the table itself [REG-R21]; :mod:`~.FXWholeLife_JP_S`'s ``Data`` docstring
+gives the construction. It holds attained ages 18 to each sex's terminal age, 109 male and
+113 female, where the rate is 1, so a point issued below 18 is refused. To swap in a
+company basis, replace ``mort_table.csv`` with a same-schema file, or point
+``mort_table_file`` at a different name, and clear the cache; the change reaches
+:mod:`~.FXWholeLife_JP_S` too, which reads the same file.
 """
 
 from modelx.serialize.jsonvalues import *
@@ -95,43 +111,241 @@ _spaces = []
 def input_dir():
     """The directory holding the input CSVs: the model folder's parent.
 
-    Inputs are *external* files, not data stored inside the model, so the model
-    folder is pure formulas.  The path is resolved at run time from where the model
-    was read, following ``annuallife.TradLife_A``.
+    Inputs are *external* files, not data stored inside the model, so the model folder
+    is pure formulas.  The path is resolved at run time from where the model was read,
+    following ``annuallife.TradLife_A``.
     """
     return _model.path.parent                                        # noqa: F821
 
 
 def model_point_table():
-    """The model point table, read from *model_point_table.csv*.
+    """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  ``point_id = 1`` is the technical notes' worked-example
-    anchor cell: male, 契約年齢 40, LEVEL shape, 基本保険金額 US$100,000, 60歳払込満了,
-    月払保険料 US$239.60, 積立利率 at the guaranteed floor of 3.00%.
+    Indexed by ``point_id``.  Nine columns are the in-force interface: ``policy_count``,
+    the paying strand, and ``duration_mth``, the completed policy months at the valuation
+    date, as in ``basiclife.BasicTerm_SE``; the six of a point's opening state, each
+    measured at the valuation instant, the start of month 0, before any month-0 event: the
+    自動振替貸付 cohort, ``pols_if_apl_init``, and its average advance, ``loan_pp_init``;
+    the 積立金 before the month's premium and before any 特別積立金 due at the valuation
+    date, ``av_pp_init``; its 予定利率 benchmark, ``av0_pp_init``; the 増加死亡保険金額 of
+    the month before, ``idb_pp_init``; and the yen paid at issue, ``premium_jpy0_init``;
+    and ``fx_path_id``, the path of ``fx_path_sec.csv`` a point with ``fx_path`` reads.
+    The rest are :mod:`~.FXWholeLife_JP_S`'s, but ``pols_if_init``, which
+    ``policy_count`` replaces, and ``row_kind``, ``source_policy_id`` and ``source_mth``,
+    which record where the generator took each shipped row from and which no formula
+    reads.
+
+    The checks run over the whole table at once, and the first that fails raises
+    ``ValueError``, naming the missing column or every point it fails on:
+
+    1. the nine in-force columns are present;
+    2. no ``point_id`` appears twice;
+    3. ``policy_count`` is a number, zero or more;
+    4. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
+       a policy in force, 0 for one issued at the valuation date, negative for one issued
+       later;
+    5. no policy is issued more than ``future_horizon_mth`` months after the valuation
+       date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
+       no future new business, and the message says so; a negative horizon is itself
+       refused, and so is one that is not a finite number, at which no comparison would
+       hold, or the message's ``int()`` raise;
+    6. each of ``low_cv``, ``idb_ratchet``, ``target_on``, ``dyn_lapse``, ``apl_on``,
+       ``yen_in``, ``yen_out`` and ``fx_path`` is True or False, 1 or 0.
+       :mod:`~.FXWholeLife_JP_S` reads each with ``bool``, and ``bool`` of a blank, NaN, is
+       True, and of any text, ``"False"`` among it, True too, so one bad cell would switch
+       a module on without a word;
+    7. ``shape`` is LEVEL or SINGLE, ``sex`` M or F, ``currency`` USD, ``idb_basis`` fund
+       or prospective, and ``target_action`` convert, surrender or none.
+       :mod:`~.FXWholeLife_JP_S` refuses the other codes only where a formula first reads
+       them, and refuses no currency, its ``currency()`` having no caller, so that an AUD
+       point projects as a USD one;
+    8. ``issue_age``, ``prem_months`` and ``rate_period_y`` are whole numbers, 0 or more
+       and below ``2**53``, which :mod:`~.FXWholeLife_JP_S` reads with ``int``, truncating
+       a fraction;
+    9. ``sum_assured`` is a number above 0; on the LEVEL shape ``premium_mth`` is a number
+       above 0 and ``single_premium`` 0, and on the SINGLE shape ``single_premium`` a
+       number above 0, the base of the yen premium a 目標額 and the dynamic surrender
+       divide by, and ``premium_mth`` 0; ``prem_months`` is 1 on the SINGLE shape;
+    10. the elections the shape writes: ``target_on`` and ``dyn_lapse`` on the SINGLE
+        shape alone, and ``apl_on`` on the LEVEL shape alone; ``low_cv`` False on a 終身払
+        point, ``prem_months`` 0, which has no 払込満了 to release the suppression at; and
+        ``target_action`` convert or surrender where ``target_on`` is set.
+        :mod:`~.FXWholeLife_JP_S` refuses each where a formula first reads the column;
+    11. ``credit_rate`` and ``guar_floor`` are finite numbers, 0 or more, the declared
+        rate at or above the floor, which it never breaches [S1] [S3];
+        :mod:`~.FXWholeLife_JP_S` neither refuses nor floors one below.  ``mva_delta`` is
+        a finite number; and ``rate_period_y`` is 0 on the LEVEL shape, which has no
+        積立利率適用期間, and 1 or more on the SINGLE shape, ``Projection.proj_len``
+        holding it to the menu of ``rate_period_y_min`` to ``rate_period_y_max``;
+    12. ``target_g`` is a number above 0 where ``target_on`` is set; ``fx_ttm`` is a
+        number above 0, and ``fx_spread`` a finite number, 0 or more; and ``mort_adj`` a
+        finite number, 0 or more: :mod:`~.FXWholeLife_JP_S` reads a blank as certain
+        death;
+    13. ``fx_path_id`` names a path of :func:`fx_path_table` on a point with ``fx_path``,
+        the only points that read it;
+    14. the opening state: each of the six columns is a finite number, 0 or more, and each
+        is 0 on a point not yet in force, ``duration_mth`` 0 or less, whose state opens at
+        issue; ``pols_if_apl_init`` and ``loan_pp_init`` are 0 on a point without the
+        APL, ``loan_pp_init`` 0 where the cohort is 0, an average over no policy being
+        none; ``idb_pp_init`` is 0 on the SINGLE shape and on a point without the
+        ratchet, neither of which reads it; and ``premium_jpy0_init`` is 0 on the LEVEL
+        shape, whose yen premium at issue :mod:`~.FXWholeLife_JP_S` counts as 0, and above
+        0 on a SINGLE point in force, the base the 目標額 and the dynamic surrender divide
+        by.
     """
-    return pd.read_csv(                                              # noqa: F821
-        input_dir() / model_point_file, index_col="point_id")        # noqa: F821
+    name = model_point_file                                          # noqa: F821
+    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
+    for column in ("policy_count", "duration_mth", "pols_if_apl_init", "loan_pp_init",
+                   "av_pp_init", "av0_pp_init", "idb_pp_init", "premium_jpy0_init",
+                   "fx_path_id"):
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+    repeated = table.index[table.index.duplicated()].unique().tolist()
+    if repeated:
+        raise ValueError(f"{name}: point_id {repeated} appears more than once")
+
+    def number(column):
+        return pd.to_numeric(table[column], errors="coerce")         # noqa: F821
+
+    def refuse(bad, what):
+        points = table.index[bad].tolist()
+        if points:
+            raise ValueError(f"{name}: {what}; it is not at point_id {points}")
+
+    count = number("policy_count")
+    refuse(~((count >= 0) & (count < float("inf"))),
+           "policy_count must be a number, zero or more")
+    months = number("duration_mth")
+    refuse(~(months % 1 == 0), "duration_mth must be a whole number of months")
+    refuse(~(months.abs() < 2.0 ** 53), "duration_mth must be below 2**53 months")
+    horizon = future_horizon_mth                                     # noqa: F821
+    if not horizon - horizon == 0.0:
+        raise ValueError(f"future_horizon_mth must be a finite number of months, not "
+                         f"{float(horizon)}")
+    if horizon < 0:
+        raise ValueError(f"future_horizon_mth must be 0 months or more, not "
+                         f"{int(horizon)}")
+    if horizon == 0:
+        refuse(months < 0, "duration_mth must be 0 or more: this model takes no future "
+                           "new business")
+    refuse(months < -horizon,
+           f"duration_mth must be -{int(horizon)} or more, a policy issued at most "
+           f"{int(horizon)} months after the valuation date")
+    flags = {}
+    for column in ("low_cv", "idb_ratchet", "target_on", "dyn_lapse", "apl_on", "yen_in",
+                   "yen_out", "fx_path"):
+        v = number(column)
+        refuse(~((v == 0) | (v == 1)), f"{column} must be True or False, 1 or 0")
+        flags[column] = v == 1
+    refuse(~table["shape"].isin(("LEVEL", "SINGLE")), "shape must be LEVEL or SINGLE")
+    refuse(~table["sex"].isin(("M", "F")), "sex must be M or F")
+    refuse(~table["currency"].isin(("USD",)),
+           "currency must be USD, the only currency the model projects")
+    refuse(~table["idb_basis"].isin(("fund", "prospective")),
+           "idb_basis must be fund or prospective")
+    refuse(~table["target_action"].isin(("convert", "surrender", "none")),
+           "target_action must be convert, surrender or none")
+    ints = {}
+    for column in ("issue_age", "prem_months", "rate_period_y"):
+        v = number(column)
+        refuse(~((v >= 0) & (v % 1 == 0) & (v < 2.0 ** 53)),
+               f"{column} must be a whole number, 0 or more and below 2**53")
+        ints[column] = v.astype("int64")
+    single = table["shape"] == "SINGLE"
+    v = number("sum_assured")
+    refuse(~((v > 0) & (v < float("inf"))), "sum_assured must be a number above 0")
+    premium, sp = number("premium_mth"), number("single_premium")
+    refuse(~single & ~((premium > 0) & (premium < float("inf"))),
+           "premium_mth must be a number above 0 on the LEVEL shape")
+    refuse(~single & ~(sp == 0), "single_premium must be 0 on the LEVEL shape")
+    refuse(single & ~((sp > 0) & (sp < float("inf"))),
+           "single_premium must be a number above 0 on the SINGLE shape")
+    refuse(single & ~(premium == 0), "premium_mth must be 0 on the SINGLE shape")
+    refuse(single & ~(ints["prem_months"] == 1), "prem_months must be 1 on the SINGLE "
+                                                 "shape, its one premium")
+    refuse(~single & flags["target_on"],
+           "target_on must be False on the LEVEL shape: the target-value rider is a "
+           "SINGLE-shape option")
+    refuse(~single & flags["dyn_lapse"],
+           "dyn_lapse must be False on the LEVEL shape: the dynamic surrender is "
+           "specified on the SINGLE shape only")
+    refuse(single & flags["apl_on"],
+           "apl_on must be False on the SINGLE shape, which has no premium to advance")
+    refuse(flags["low_cv"] & (ints["prem_months"] == 0),
+           "low_cv must be False on a 終身払 point, prem_months 0, which has no 払込満了 "
+           "to release the suppression at")
+    refuse(flags["target_on"] & ~table["target_action"].isin(("convert", "surrender")),
+           "target_action must be convert or surrender where target_on is set")
+    ic, i0 = number("credit_rate"), number("guar_floor")
+    for column, v in (("credit_rate", ic), ("guar_floor", i0)):
+        refuse(~((v >= 0) & (v < float("inf"))),
+               f"{column} must be a finite number, 0 or more")
+    refuse(~(ic >= i0), "credit_rate must be guar_floor or more: the declared rate never "
+                        "breaches the guaranteed floor")
+    v = number("mva_delta")
+    refuse(~((v > -float("inf")) & (v < float("inf"))), "mva_delta must be a finite number")
+    refuse(~single & ~(ints["rate_period_y"] == 0),
+           "rate_period_y must be 0 on the LEVEL shape, which has no 積立利率適用期間")
+    refuse(single & ~(ints["rate_period_y"] >= 1),
+           "rate_period_y must be 1 or more on the SINGLE shape")
+    v = number("target_g")
+    refuse(flags["target_on"] & ~((v > 0) & (v < float("inf"))),
+           "target_g must be a number above 0 where target_on is set")
+    v = number("fx_ttm")
+    refuse(~((v > 0) & (v < float("inf"))), "fx_ttm must be a number above 0")
+    v = number("fx_spread")
+    refuse(~((v >= 0) & (v < float("inf"))), "fx_spread must be a finite number, 0 or more")
+    v = number("mort_adj")
+    refuse(~((v >= 0) & (v < float("inf"))), "mort_adj must be a finite number, 0 or more")
+    paths = fx_path_table().index.get_level_values("fx_path_id")
+    refuse(flags["fx_path"] & ~table["fx_path_id"].isin(paths),
+           f"fx_path_id must name a path of {fx_path_file} on a point with "  # noqa: F821
+           f"fx_path")
+    state = {}
+    for column in ("pols_if_apl_init", "loan_pp_init", "av_pp_init", "av0_pp_init",
+                   "idb_pp_init", "premium_jpy0_init"):
+        v = number(column)
+        refuse(~((v >= 0) & (v < float("inf"))),
+               f"{column} must be a finite number, 0 or more")
+        state[column] = v
+    for column, v in state.items():
+        refuse((months <= 0) & ~(v == 0),
+               f"{column} must be 0 on a policy not yet in force, duration_mth 0 or less")
+    cohort, loan = state["pols_if_apl_init"], state["loan_pp_init"]
+    refuse(~flags["apl_on"] & ~((cohort == 0) & (loan == 0)),
+           "pols_if_apl_init and loan_pp_init must be 0 on a point without the APL")
+    refuse((cohort == 0) & ~(loan == 0),
+           "loan_pp_init must be 0 where pols_if_apl_init is 0, an average over no policy")
+    refuse((single | ~flags["idb_ratchet"]) & ~(state["idb_pp_init"] == 0),
+           "idb_pp_init must be 0 on the SINGLE shape and on a point without the ratchet, "
+           "neither of which reads it")
+    jpy0 = state["premium_jpy0_init"]
+    refuse(~single & ~(jpy0 == 0), "premium_jpy0_init must be 0 on the LEVEL shape")
+    refuse(single & (months > 0) & ~(jpy0 > 0),
+           "premium_jpy0_init must be above 0 on a SINGLE point in force")
+    return table
 
 
 def mort_table():
     """The mortality rates by sex and attained age, from *mort_table.csv*.
 
-    The canonical jplib **[std]** proxy for 生保標準生命表2018（死亡保険用）, anchored to the
-    individual rates the library quotes from it and never a copy of that table; see the
-    Space docstring.  Includes 高度障害, which the published table's death rate already
-    carries, so 高度障害 is not a second decrement anywhere in this model.
+    :mod:`~.FXWholeLife_JP_S`'s reader, unchanged; :func:`mort_age_first` checks the
+    table.  A **[std]** construction anchored on quoted rates of 生保標準生命表2018（死亡保険用）,
+    not a copy of the published table, read at the 満年齢 attained age, and read twice by
+    the projection: as the decrement, times ``mort_adj``, and unadjusted as the
+    cost-of-insurance basis.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / mort_table_file, index_col=["sex", "age"])     # noqa: F821
 
 
 def lapse_table():
-    """The annual surrender rates by shape and policy year, from *lapse_table.csv*.
+    """Surrender rates by shape and policy year, from *lapse_table.csv*.
 
-    Two curves, because the two shapes are two behavioural regimes: the SINGLE curve
-    is calibrated to a published four-year exit statistic, the LEVEL curve has no
-    public anchor at all and is a **[std]** judgement.  Policy years beyond the last
-    row take that row.
+    The key column ``policy_year`` is the **contractual, 1-based** label, read at
+    ``Projection.policy_year(t)`` on the policy clock; the rate is **annual**.
+    :mod:`~.FXWholeLife_JP_S`'s reader, unchanged; :func:`lapse_last_year` checks the
+    table.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / lapse_table_file,                              # noqa: F821
@@ -139,11 +353,13 @@ def lapse_table():
 
 
 def charge_table():
-    """The shape's charge, surrender and MVA parameters, from *charge_table.csv*.
+    """The account-value charge and surrender parameters by shape, from *charge_table.csv*.
 
-    Indexed by shape and item name.  Holds the back-solved 契約初期費用 and 維持費率, the
-    解約控除 scale, the 低解約返戻金割合 ramp, the three constants of the 市場価格調整
-    reconstruction and the two 特別積立金 rates, each with its own provenance.
+    One row per ``(shape, item)``: the 契約初期費用 rates and their breakpoint, the 維持費率,
+    whether a 保障部分 charge is taken, the 解約控除 scale, the 低解約返戻金割合 ramp, the three
+    constants of the 市場価格調整 reconstruction and the two 特別積立金 rates.
+    :mod:`~.FXWholeLife_JP_S`'s reader, unchanged; :func:`charge_item_count` checks the
+    table.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / charge_table_file,                             # noqa: F821
@@ -151,21 +367,247 @@ def charge_table():
 
 
 def fx_path_table():
-    """The optional TTM path by policy year, from *fx_path_table.csv*.
+    """The FX paths on the valuation clock, read from *fx_path_sec.csv* and checked.
 
-    Read only where a model point sets ``fx_path``; the base run holds the reference
-    TTM flat at the model point's own ``fx_ttm``, because this library models
-    contractual cash flows and not an FX view.  Policy years beyond the last row take
-    that row.
+    This model's own reader of its own file (JPLIB-SEC-PLAN.md §6.5, D8).  Indexed by
+    ``(fx_path_id, month)``, sorted, and read by ``Projection.fx_rate`` as a step
+    function: the level in force at month ``t`` of the valuation clock is the path's row
+    at the last ``month`` at or before ``t``, its last level carried forward.  Each id is
+    one point's copy of :mod:`~.FXWholeLife_JP_S`'s path: the twins read the path itself,
+    policy year ``y`` at month ``12 (y - 1)``; a point restated in force at month ``d`` a
+    copy re-based by ``d``, ``-M{d}``; and one issued ``k`` months after the valuation date
+    a copy re-based by ``-k``, ``-F{k}``, which holds no level before its issue month.
+
+    The rules, the first that fails raising ``ValueError`` and naming the lines, the header
+    line 1: the columns ``fx_path_id``, ``month`` and ``fx_ttm`` are present; each id is
+    text; each month is a whole number, 0 or more, read by its value; no id holds a month
+    twice; and each ``fx_ttm`` is a number above 0, yen per US$1.  Sorting places each
+    level; no sum is taken over the rows, so their order in the file changes nothing.
     """
-    return pd.read_csv(                                              # noqa: F821
-        input_dir() / fx_path_file, index_col="policy_year")         # noqa: F821
+    name = fx_path_file                                              # noqa: F821
+    tbl = pd.read_csv(input_dir() / name)                            # noqa: F821
+    for column in ("fx_path_id", "month", "fx_ttm"):
+        if column not in tbl.columns:
+            raise ValueError(f"{name} has no {column} column")
+    lines = tbl.index + 2
+    bad = lines[(~tbl["fx_path_id"].map(lambda v: isinstance(v, str))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: fx_path_id must be text; it is not on line {bad}")
+    months = pd.to_numeric(tbl["month"], errors="coerce")            # noqa: F821
+    bad = lines[(~((months >= 0) & (months % 1 == 0)
+                   & (months < 2.0 ** 53))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: month must be a whole number, 0 or more; it is not on "
+                         f"line {bad}")
+    tbl = tbl.assign(month=months.astype("int64"))
+    twice = tbl.duplicated(["fx_path_id", "month"], keep=False).to_numpy()
+    bad = lines[twice].tolist()
+    if bad:
+        raise ValueError(f"{name}: a path holds a month twice, on lines {bad}")
+    rates = pd.to_numeric(tbl["fx_ttm"], errors="coerce")           # noqa: F821
+    bad = lines[(~((rates > 0) & (rates < float("inf")))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: fx_ttm must be a number above 0; it is not on line "
+                         f"{bad}")
+    return tbl.assign(fx_ttm=rates).set_index(["fx_path_id", "month"]).sort_index()
+
+
+def mort_age_first():
+    """The first attained age *mort_table.csv* gives a rate for, the table checked first.
+
+    ``Projection.omega_age`` and ``Projection.proj_len`` ask it before they read the
+    table, so a table it cannot read is refused before any value of it is.  The rules,
+    each over the whole table, the first that fails raising ``ValueError`` and naming the
+    lines, the header line 1:
+
+    1. each age is a whole number, read by its value, so ``35.0`` is 35;
+    2. each sex is M or F, the codes the model point table holds;
+    3. each sex runs from the table's first age to its own last, one row an age, none
+       below 0: the projection reads a rate at each attained age from the issue age to the
+       terminal age.  Every fault is named in one message: an age below 0 and an age a sex
+       repeats each with its lines, and each span of ages a sex lacks, or a sex the table
+       lacks;
+    4. each ``mort_rate`` is a number from 0 to 1, a probability: the decrement is capped,
+       but the cost-of-insurance basis reads the table uncapped;
+    5. each sex reaches a rate of 1, its terminal age, where the frame ends with every
+       policy dead.
+    """
+    name = mort_table_file                                           # noqa: F821
+    tbl = mort_table().reset_index()
+    lines = tbl.index + 2
+    ages = pd.to_numeric(tbl["age"], errors="coerce")                # noqa: F821
+    bad = lines[(~(ages % 1 == 0)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: age must be a whole number; it is not on line {bad}")
+    bad = lines[(~tbl["sex"].isin(["M", "F"])).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: sex must be M or F; it is not on line {bad}")
+    ages = ages.astype("int64")
+    faults = []
+    for a in sorted(set(ages[ages < 0])):
+        faults.append(f"age {a}, below 0, is on lines "
+                      f"{lines[(ages == a).to_numpy()].tolist()}")
+    kept = ages[ages >= 0]
+    if kept.empty:
+        raise ValueError(f"{name}: no line holds an age of 0 or more")
+    first = int(kept.min())
+    for s in ("M", "F"):
+        group = ((tbl["sex"] == s) & (ages >= 0)).to_numpy()
+        run = ages[group]
+        if run.empty:
+            faults.append(f"no line holds sex {s}")
+            continue
+        for a in sorted(set(run[run.duplicated()])):
+            faults.append(f"sex {s}, age {a} repeats on lines "
+                          f"{lines[group & (ages == a).to_numpy()].tolist()}")
+        spans = []
+        for a in sorted(set(range(first, int(run.max()) + 1)) - set(run)):
+            if spans and spans[-1][1] == a - 1:
+                spans[-1][1] = a
+            else:
+                spans.append([a, a])
+        for low, high in spans:
+            faults.append(f"no line holds sex {s}, "
+                          + (f"ages {low} to {high}" if high > low else f"age {low}"))
+    if faults:
+        raise ValueError(f"{name}: the ages of each sex must run from {first}, the "
+                         f"table's first, to its last, one row an age, none below 0; "
+                         + "; ".join(faults))
+    rates = pd.to_numeric(tbl["mort_rate"], errors="coerce")         # noqa: F821
+    bad = (tbl.index[~((rates >= 0) & (rates <= 1))] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: mort_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    for s in ("M", "F"):
+        if not (rates[(tbl["sex"] == s).to_numpy()] >= 1.0).any():
+            raise ValueError(f"{name}: sex {s} has no terminal age, no rate of 1")
+    return first
+
+
+def lapse_last_year():
+    """The last policy year *lapse_table.csv* gives a rate for, the table checked first.
+
+    ``Projection.lapse_rate_base`` asks it before it reads the table, and reads every
+    later policy year at it, :mod:`~.FXWholeLife_JP_S`'s ``tbl.index.max()``.  The rules,
+    the first that fails raising ``ValueError`` and naming the lines, the header line 1:
+    each shape is LEVEL or SINGLE; each policy year is a whole number, read by its value;
+    each shape's years run from 1 to the table's last, one row a year, without a gap or a
+    repeat, since each policy year from the first is read, every fault named in one
+    message, a year below 1 and a repeated one each with its lines, and each span a shape
+    lacks; and each ``lapse_rate`` is a number from 0 to 1, a probability: past 1 the
+    monthly surrender rate has no real value.
+    """
+    name = lapse_table_file                                          # noqa: F821
+    tbl = lapse_table().reset_index()
+    lines = tbl.index + 2
+    bad = lines[(~tbl["shape"].isin(["LEVEL", "SINGLE"])).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: shape must be LEVEL or SINGLE; it is not on line {bad}")
+    years = pd.to_numeric(tbl["policy_year"], errors="coerce")       # noqa: F821
+    bad = lines[(~(years % 1 == 0)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: policy_year must be a whole number; it is not on line "
+                         f"{bad}")
+    keys = years.astype("int64")
+    last = max(int(keys.max()), 1)
+    faults = []
+    for y in sorted(set(keys[keys < 1])):
+        faults.append(f"policy_year {y}, below 1, is on lines "
+                      f"{lines[(keys == y).to_numpy()].tolist()}")
+    for s in ("LEVEL", "SINGLE"):
+        group = ((tbl["shape"] == s) & (keys >= 1)).to_numpy()
+        run = keys[group]
+        for y in sorted(set(run[run.duplicated()])):
+            faults.append(f"shape {s}, policy_year {y} repeats on lines "
+                          f"{lines[group & (keys == y).to_numpy()].tolist()}")
+        spans = []
+        for y in sorted(set(range(1, last + 1)) - set(run)):
+            if spans and spans[-1][1] == y - 1:
+                spans[-1][1] = y
+            else:
+                spans.append([y, y])
+        for low, high in spans:
+            faults.append(f"no line holds shape {s}, "
+                          + (f"policy years {low} to {high}" if high > low
+                             else f"policy_year {low}"))
+    if faults:
+        raise ValueError(f"{name}: the policy years of each shape must run from 1 to "
+                         f"{last}, the table's last, one row a year, without a gap or a "
+                         f"repeat; " + "; ".join(faults))
+    rates = pd.to_numeric(tbl["lapse_rate"], errors="coerce")        # noqa: F821
+    bad = (tbl.index[~((rates >= 0) & (rates <= 1))] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: lapse_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    return last
+
+
+def charge_item_count():
+    """The number of items *charge_table.csv* gives each shape, the table checked first.
+
+    ``Projection.charge_param`` asks it before it reads the table, so a table it cannot
+    read is refused before any value of it is.  The rules, the first that fails raising
+    ``ValueError`` and naming the lines, the header line 1: each shape is LEVEL or
+    SINGLE, and each item one the projection reads; each shape holds each item once,
+    every fault named in one message, an item a shape repeats with its lines, and each
+    item a shape lacks; and each value a number in the range the projection reads it in:
+    a rate or a share, ``prem_charge_early``, ``prem_charge_late``, ``maint_rate``,
+    ``surr_charge_start``, the four ``low_cv`` steps and the two ``special_reserve_rate``
+    s, from 0 to 1; a number of months, ``prem_charge_early_months`` and
+    ``surr_charge_months``, a whole number, 0 or more; ``coi_charged``, 0 or 1, as the
+    projection reads anything above 0 as on; ``surr_charge_step`` and ``mva_damping``,
+    finite numbers, 0 or more; ``mva_spread``, a finite number; and ``mva_base_rate``, a
+    finite number above -1, which the 市場価格調整 divides by one plus.
+    """
+    name = charge_table_file                                         # noqa: F821
+    tbl = charge_table().reset_index()
+    lines = tbl.index + 2
+    shares = ("prem_charge_early", "prem_charge_late", "maint_rate", "surr_charge_start",
+              "low_cv_ge4", "low_cv_3", "low_cv_2", "low_cv_1", "special_reserve_rate_10",
+              "special_reserve_rate_20")
+    whole = ("prem_charge_early_months", "surr_charge_months")
+    items = shares + whole + ("coi_charged", "surr_charge_step", "mva_damping",
+                              "mva_spread", "mva_base_rate")
+    bad = lines[(~tbl["shape"].isin(["LEVEL", "SINGLE"])).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: shape must be LEVEL or SINGLE; it is not on line {bad}")
+    bad = lines[(~tbl["item"].isin(items)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: item must be one the projection reads; it is not on "
+                         f"line {bad}")
+    faults = []
+    for s in ("LEVEL", "SINGLE"):
+        group = (tbl["shape"] == s).to_numpy()
+        held = tbl["item"][group]
+        for item in sorted(set(held[held.duplicated()])):
+            faults.append(f"shape {s}, item {item} repeats on lines "
+                          f"{lines[group & (tbl['item'] == item).to_numpy()].tolist()}")
+        for item in items:
+            if item not in set(held):
+                faults.append(f"no line holds shape {s}, item {item}")
+    if faults:
+        raise ValueError(f"{name}: each shape must hold each item once; "
+                         + "; ".join(faults))
+    v = pd.to_numeric(tbl["value"], errors="coerce")                 # noqa: F821
+    item = tbl["item"]
+    ok = ((item.isin(shares) & (v >= 0) & (v <= 1))
+          | (item.isin(whole) & (v >= 0) & (v % 1 == 0) & (v < 2.0 ** 53))
+          | ((item == "coi_charged") & ((v == 0) | (v == 1)))
+          | (item.isin(("surr_charge_step", "mva_damping")) & (v >= 0)
+             & (v < float("inf")))
+          | ((item == "mva_spread") & (v > -float("inf")) & (v < float("inf")))
+          | ((item == "mva_base_rate") & (v > -1) & (v < float("inf"))))
+    bad = lines[(~ok).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: value must be a number in its item's range; it is not "
+                         f"on line {bad}")
+    return len(items)
 
 
 # ---------------------------------------------------------------------------
 # References
 
-model_point_file = "model_point_table.csv"
+model_point_file = "model_point_table_sec.csv"
 
 mort_table_file = "mort_table.csv"
 
@@ -173,6 +615,8 @@ lapse_table_file = "lapse_table.csv"
 
 charge_table_file = "charge_table.csv"
 
-fx_path_file = "fx_path_table.csv"
+fx_path_file = "fx_path_sec.csv"
+
+future_horizon_mth = 120
 
 pd = ("Module", "pandas")

@@ -649,6 +649,9 @@ def _whole_life_sec_opens_on_its_count(proj, df):
 # t_entry(), the paying cohort and each APL cohort carried in.
 # Endowment_JP_SEC has none: Endowment_JP_S has no entry, and test_endowment_jp_sec.py
 # holds its two strands against the roll-forward on every point.
+# FXWholeLife_JP_SEC has none: FXWholeLife_JP_S has no entry, and
+# test_fx_whole_life_jp_sec.py holds its two strands and its ledgers against the
+# roll-forwards on every point.
 # Medical_JP_SEC has none: Medical_JP_S has no entry, and test_medical_jp_sec.py
 # holds its counts and ledgers against the roll-forwards on every point.
 # Cancer_JP_SEC has none: Cancer_JP_S has no entry, and test_cancer_jp_sec.py holds its
@@ -900,6 +903,8 @@ ROW_KINDS = {"twin", "derived", "future"}
 # WholeLife_JP_S's is.
 # Nor is Endowment_JP_SEC: its ``pols_if`` is BEF_DECR too, the paying strand with the
 # month's new business and the waived strand, as Endowment_JP_S's is.
+# Nor is FXWholeLife_JP_SEC: its ``pols_if`` is BEF_DECR too, the paying strand with the
+# month's new business and the APL cohort, as FXWholeLife_JP_S's is.
 # Nor is Medical_JP_SEC: its ``pols_if`` is BEF_DECR, as Medical_JP_S's is.
 # Nor is Cancer_JP_SEC: its ``pols_if`` is BEF_DECR, the never-diagnosed, locked and open
 # lives together, as Cancer_JP_S's is.
@@ -1154,6 +1159,11 @@ def twin_model(name, tmp_path_factory):
 # construction's, are S's sum() written out as it adds floats from Python 3.12, Neumaier's
 # compensation, over the same terms in the same order (the C step, M6; at stage "E" they
 # were S's own sum()); and its survival loop S's recursion's products in S's order.
+# FXWholeLife_JP_SEC's twins are FXWholeLife_JP_S's floats in every cell under either
+# sum(), each to the bit, its five residuals among them: its one sum, the count's
+# roll-forward's total, is FXWholeLife_JP_S's own sum() over the same terms in the same
+# order, and its account value, written one cell a month, forms S's five cells' floats in
+# S's order (stage "E").
 # Medical_JP_SEC's twins equal Medical_JP_S's in value in every cell where sum()
 # compensates, each float to the bit, prem_end_month and expiry_age floats where S's are
 # ints, its seven residuals among them: its sums, a stay band's four expectations and the
@@ -1257,6 +1267,8 @@ if not SUM_COMPENSATES:
 # month of the terminal age, on every twin.
 # Endowment_JP_SEC's ends at end_mth() too, Endowment_JP_S's frame from issue, the end of
 # the maturity month, on every twin.
+# FXWholeLife_JP_SEC's ends at end_mth() too, FXWholeLife_JP_S's frame from issue, the end
+# of the terminal age, on every twin.
 # Medical_JP_SEC's ends at end_mth() too, Medical_JP_S's frame from issue, on every
 # twin.
 # Cancer_JP_SEC's ends at end_mth() too, Cancer_JP_S's frame from issue, the end of the

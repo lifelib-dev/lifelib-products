@@ -149,6 +149,8 @@ MODELS = {
                                                         "ph_sex", "schedule_id",
                                                         "dividend_type")}),
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
+    "FXWholeLife_JP_SEC": ("products/fx_whole_life/FXWholeLife_JP_SEC",
+                           MONTHLY | MAN | {"twin": "FXWholeLife_JP_S", "stage": "E"}),
     # Third sector (第三分野)
     "Medical_JP_S": ("products/medical/Medical_JP_S", MONTHLY | MAN),
     "Medical_JP_SEC": ("products/medical/Medical_JP_SEC",
@@ -201,6 +203,9 @@ INPUT_FILES = {
     "FXWholeLife_JP_S": {
         "charge_table.csv", "fx_path_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv"},
+    "FXWholeLife_JP_SEC": {
+        "charge_table.csv", "fx_path_sec.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "IncomeTerm_JP_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "rate_class_table.csv"},

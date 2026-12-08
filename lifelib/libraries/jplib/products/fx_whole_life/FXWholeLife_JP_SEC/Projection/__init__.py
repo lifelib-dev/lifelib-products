@@ -3,62 +3,147 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""The by-policy projection of the :mod:`~.FXWholeLife_JP_S` model.
+"""The by-policy projection of the :mod:`~.FXWholeLife_JP_SEC` model.
 
 The Space is parameterized by ``point_id``, so ``Projection[1]`` is an ItemSpace
-projecting model point 1::
+projecting model point 1, the twin of :mod:`~.FXWholeLife_JP_S`'s anchor cell, issued at
+the valuation date::
 
-    >>> Projection[1].result_cf()          # the worked example's anchor cell
-    >>> Projection.point_id = 3            # or switch the default
+    >>> Projection[1].result_cf()          # one row per month from the valuation date
+    >>> Projection[1].result_pols()        # the counts behind it
+    >>> Projection.point_id = 9            # or switch the default
 
-``t`` counts **policy months**, 0-based: ``t = 0`` is the month beginning at issue and
-``t = proj_len() - 1`` the last projected month. Month ``t`` runs from time ``t`` to time
-``t + 1``, so ``pols_if(0) = pols_if_init()``, ``age(0) = issue_age()`` and the premium of
-month 0 is the first one collected. ``proj_len()`` is the **number** of projected months
-and the exclusive end of the frame: every ``result_*`` table is built over
-``range(proj_len())`` and has exactly ``proj_len()`` rows. The contractual label is
-derived and 1-based — ``policy_year(t) = t // 12 + 1``, which is what keys
-*lapse_table.csv* and *fx_path_table.csv* — and the attained age is
-``age(t) = issue_age() + t // 12``.
+This is :mod:`~.FXWholeLife_JP_S` taught to run in force at a valuation date, as lifelib's
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (JPLIB-SEC-PLAN.md §6.5). A
+formula of :mod:`~.FXWholeLife_JP_S` is rewritten where it depends on where the
+projection starts, where it must answer for a month outside cover, where it read a policy
+month as ``t``, where it read the FX path by policy year, or where it read back to issue a
+balance the policy carries; every other formula is :mod:`~.FXWholeLife_JP_S`'s own, the
+caps on the mortality and the lapse rate, each with its bound second, among them.
+``products/fx_whole_life/model-sec.md`` lists the rewritten cells with the reason for
+each.
 
-The step is the 月単位の契約応当日, not the calendar month end. There is no maturity date and
-no 満期保険金: the horizon is the terminal age of the mortality table,
-``proj_len() = 12 (omega - x + 1)`` months, and at ``t = proj_len() - 1`` the table's rate
-is 1, so the projection ends with nobody left and no tail states.
+.. rubric:: Two clocks
 
-:func:`av_pp`, :func:`av0_pp`, :func:`cv_pp` and :func:`pols_if` are **time-point**
-quantities, not closing balances: ``AV(t)`` is the fund *at* time ``t``, the start of
-month ``t``, with ``t = 0`` at issue, so the index of a state cells is a point on the
-clock and never shifts with the period index. That is why the cash-flow table's state
-columns publish ``AV(t+1)`` and ``CV(t+1)`` — the end of month ``t``, which is where that
-row's surrender benefit is valued — while :func:`result_av` publishes the start-of-month
-``AV(t)``.
+``t`` counts months from the **valuation date**, 0-based, the clock
+``basiclife.BasicTerm_SE`` runs on: ``t = 0`` is the valuation month for every model
+point, however old the policy, month ``t`` runs from time ``t`` to time ``t + 1``, and the
+frame is ``t = 0 .. proj_len() - 1``, where :func:`proj_len` counts the months from the
+valuation date to the end of cover at the terminal age. Row ``t`` is the same month for
+every point, so the frames of a block line up and sum row by row.
+
+``duration_mth(t)`` counts **policy months**, the months the policy has been in force at
+time ``t``: ``duration_mth(t) = duration_mth_init() + t``, where
+:func:`duration_mth_init` is read from the model point — positive for a policy in force at
+the valuation date, 0 for one issued at it, ``-k`` for one issued ``k`` months later, at
+most ten years later. Everything contractual reads it: the 1-based label
+``policy_year(t) = duration_mth(t) // 12 + 1``, which keys the lapse table, the attained
+age, the two 契約初期費用 rates, the premium term, the 自動振替貸付's window, the ten- and
+twenty-year 特別積立金, the 解約控除 scale, the 積立利率適用期間 the 市場価格調整 counts in,
+the 低解約返戻金 ramp, the target rider's one-year dead zone, and the commission windows.
+:func:`end_mth` is :mod:`~.FXWholeLife_JP_S`'s frame from issue on that clock,
+``12 (omega - x + 1)``, whose last month opens the terminal age, where every policy dies.
+
+:func:`av_pp`, :func:`av0_pp`, :func:`cv_pp` and :func:`pols_if` keep
+:mod:`~.FXWholeLife_JP_S`'s **time-point** reading: ``AV(t)`` is the fund at time ``t``,
+the start of month ``t``, so the value at ``t = proj_len()``, the end of cover, is the
+closing value of the frame's last month, which :func:`result_cf` publishes.
+
+Two inputs read the valuation clock instead. Expense inflation,
+``inflation_factor(t) = (1 + pi) ** (t // 12)``, steps on each anniversary of the
+valuation date, so that the maintenance expense is in valuation-date terms for every point
+alike. And the FX path: where :mod:`~.FXWholeLife_JP_S` reads ``fx_path_table.csv`` by
+policy year, this model reads a path of ``fx_path_sec.csv`` by valuation month, each point
+naming its own copy, ``fx_path_id``: the twins read :mod:`~.FXWholeLife_JP_S`'s path,
+policy year ``y`` at month ``12 (y - 1)``; a point restated at month ``d`` a copy re-based
+by ``d``; one issued ``k`` months on a copy re-based by ``-k`` (D7, D8). Acquisition
+expense and the initial commission are charged per policy issued, in the issue month, and
+not inflated, as in ``basiclife.BasicTerm_SE``.
+
+On a point issued at ``t = 0`` the two clocks coincide and this model computes what
+:mod:`~.FXWholeLife_JP_S` computes: every cell the two share agrees at every argument
+:mod:`~.FXWholeLife_JP_S` evaluates in its sweep, but ``pols_if_init``, now the paying
+count already in force at the valuation date, ``model_point``, a row of another table, and
+:func:`result_pols`, which gains the month's new business beside the count.
+``tests/test_model_conventions_jp.py`` asserts it cell by cell.
+
+.. rubric:: Counts
+
+Two strands carry the count, as in :mod:`~.FXWholeLife_JP_S`: the **paying** strand,
+:func:`pols_payer`, and the **自動振替貸付** strand, :func:`pols_if_apl`, the policies whose
+premiums the APL advances, as uklib's ``WOL_UK_SEC`` counts its paid-up policies beside
+its count. ``pols_if(t)`` is the count that weights row ``t``, their sum: the count
+carried in from ``t - 1`` (``"BEF_NB"``), plus the month's new business,
+:func:`pols_new_biz`, which enters the paying strand, before the month's decrements. A
+point in force at the valuation date opens its paying strand with :func:`pols_if_init`,
+its ``policy_count``, and its APL strand with :func:`pols_if_apl_init`; one issued at or
+after the valuation date opens with none, and takes its ``policy_count`` into the paying
+strand as new business in its issue month. Each strand is based at :func:`t_entry`, the
+first month on the books, and runs **one cell a month**. Nothing is counted before issue:
+there every count, and so every cash flow, is zero. :mod:`~.FXWholeLife_JP_S`'s three
+timings are kept, ``"BEF_DECR"``, ``"BEF_LAPSE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is
+the one running in force adds. The count carried into ``t = proj_len()``, the month after
+the frame, is 0, as :mod:`~.FXWholeLife_JP_S`'s ``pols_if(proj_len())`` is: every policy
+has died by the end of the terminal age, surrendered or left on the target.
+
+.. rubric:: The opening state
+
+A point in force carries, beside its paying count, what :mod:`~.FXWholeLife_JP_S` carries
+into the month a point is valued at, measured at the valuation instant, the start of month
+0, before any month-0 event:
+
+* the **自動振替貸付 cohort**, :func:`pols_if_apl_init`, and its **average advance**,
+  :func:`loan_pp_init`, count-free, so that :func:`loan_total` opens at their product;
+* the **積立金**, :func:`av_pp_init`, before the month's premium and before any 特別積立金
+  due at the valuation date: a point valued on its tenth or twentieth anniversary carries
+  the fund before the top-up, which is month 0's first event, made at today's rate on the
+  fund and its benchmark (the owner's D6 decision);
+* its **予定利率 benchmark**, :func:`av0_pp_init`, the shadow fund the 増加死亡保険金額 and the
+  特別積立金 are measured against: history, since :mod:`~.FXWholeLife_JP_S` rebuilds it from
+  today's charge and cost-of-insurance tables, which priced no month before the valuation
+  date;
+* the **増加死亡保険金額 of the month before**, :func:`idb_pp_init`, the running maximum the
+  ratchet holds, on a LEVEL point with the ratchet;
+* and the **yen paid at issue**, :func:`premium_jpy0_init`, the base of the 目標額 and of
+  the dynamic surrender on the SINGLE shape: history, at the TTM of the issue date, which no
+  Reference of today's gives.
+
+Each is read from the model point, never recomputed from a Reference, which is an
+assumption from the valuation date on. ``credit_rate``, ``guar_floor`` and ``mva_delta``
+keep :mod:`~.FXWholeLife_JP_S`'s names, the declared rate in force, the floor fixed at issue
+and the rate move since the rate was set, as at the valuation date. What the contract
+fixed at issue and the clock gives is derived, and carries no column: the 契約初期費用 rate
+in force, the 解約控除, the 市場価格調整's place in its period, the 低解約返戻金 step, the
+dead zone, the commission windows, the top-up dates and the prospective benchmark
+:func:`av0_pro_pp`. A point in force has not converted, and :func:`proj_len` refuses one
+whose yen surrender value meets the 目標額 at the valuation instant past the dead zone,
+since :mod:`~.FXWholeLife_JP_S` converts it in the month before.
 
 .. rubric:: Input data
 
-Inputs are **external files**: plain CSVs living in the model folder's parent
-directory, ``products/fx_whole_life/``, read at run time rather than stored inside the
-model. The model folder therefore holds nothing but formulas — no ``_data/``, no
-IOSpec, no embedded values — so a diff of the model shows logic changes only, and an
-input can be edited or swapped without rewriting the model. This follows
-``annuallife.TradLife_A``; contrast ``basiclife.BasicTerm_S``, which keeps its inputs
-*inside* the model through modelx's IOSpec machinery.
+Inputs are **external files**: plain CSVs living in the model folder's parent directory,
+``products/fx_whole_life/``, read at run time rather than stored inside the model. The
+model folder therefore holds nothing but formulas — no ``_data/``, no IOSpec, no embedded
+values — so a diff of the model shows logic changes only, and an input can be edited or
+swapped without rewriting the model. This follows ``annuallife.TradLife_A``; contrast
+``basiclife.BasicTerm_S``, which keeps its inputs *inside* the model through modelx's
+IOSpec machinery.
 
 The consequence worth knowing: **the model is not portable on its own.** Copying the
-``FXWholeLife_JP_S`` folder without its parent's CSVs produces a model that reads and
+``FXWholeLife_JP_SEC`` folder without its parent's CSVs produces a model that reads and
 then fails on first evaluation.
 
 Each table has a filename Reference and a reader Cells, both on
-:mod:`~.FXWholeLife_JP_S.Data`, reached here through the ``data`` Reference:
+:mod:`~.FXWholeLife_JP_SEC.Data`, reached here through the ``data`` Reference:
 
 ======================  ==============================  ==========================
 Reference               Cells                           File
 ======================  ==============================  ==========================
-model_point_file        data.model_point_table()        model_point_table.csv
+model_point_file        data.model_point_table()        model_point_table_sec.csv
 mort_table_file         data.mort_table()               mort_table.csv
 lapse_table_file        data.lapse_table()              lapse_table.csv
 charge_table_file       data.charge_table()             charge_table.csv
-fx_path_file            data.fx_path_table()            fx_path_table.csv
+fx_path_file            data.fx_path_table()            fx_path_sec.csv
 ======================  ==============================  ==========================
 
 .. rubric:: Naming
@@ -76,12 +161,18 @@ Notes symbol               Cells                           Meaning
 =========================  ==============================  ==========================
 (model point row)          model_point()                   The selected model point
 (shape)                    shape()                         LEVEL or SINGLE
+t                          (the index of result_cf)        Month from valuation, 0-based
+dur(t)                     duration_mth(t)                 Policy months at time t
+dur(0)                     duration_mth_init()             Policy months at t = 0
+(entry)                    t_entry()                       First month on the books
+(cover)                    is_active(t)                    Month t inside cover
+12(omega - x + 1)          end_mth()                       Frame from issue
 x                          issue_age()                     契約年齢, 満年齢 at 契約日
-x + floor(t/12)            age(t)                          Attained age in month t
-(policy year, 1-based)     policy_year(t)                  floor(t/12) + 1, a label
+x + floor(dur/12)          age(t)                          Attained age in month t
+(policy year, 1-based)     policy_year(t)                  floor(dur/12) + 1, a label
 (none)                     sex()                           M or F
 omega                      omega_age()                     Terminal age of the table
-T = 12(omega - x + 1)      proj_len()                      Projected months
+T                          proj_len()                      Months from t = 0 to cover end
 n                          prem_months_eff()               保険料払込期間 in months
 SA                         sum_assured()                   基本保険金額
 P                          prem_due_pp(t)                  Premium due at the start of t
@@ -97,11 +188,15 @@ q_m(t)                     mort_rate_mth(t)                Monthly decrement
 w(t)                       lapse_rate(t)                   Annual surrender rate
 w_m(t)                     lapse_rate_mth(t)               Monthly surrender rate
 (dynamic module)           lapse_dyn_factor(t)             FX-driven surrender multiplier
-l(0)                       pols_if_init()                  Policies in force at issue
+(count)                    policy_count()                  Paying policies of the point
+l_p(0)                     pols_if_init()                  Paying, in force at t = 0
+(new business)             pols_new_biz(t)                 Policies issued in month t
 l(t)                       pols_if(t)                      In force at the start of t
-l(t)(1-q), l(t+1)          pols_if_at(t, timing)           BEF_DECR / BEF_LAPSE / AFT_DECR
-(none)                     pols_payer(t)                   In force and paying premium
-(APL cohort)               pols_if_apl(t)                  Carried by the 自動振替貸付
+l(t)(1-q), l(t+1)          pols_if_at(t, timing)           BEF_NB / BEF_DECR / AFT_DECR
+l_p(t)                     pols_payer(t)                   In force and paying premium
+l_a(0)                     pols_if_apl_init()              APL cohort at t = 0
+l_a(t)                     pols_if_apl(t)                  Carried by the 自動振替貸付
+L(0)                       loan_pp_init()                  APL advance per policy, t = 0
 (APL balance)              loan_pp(t)                      Average advance per APL policy
 D(t)                       pols_death(t)                   Expected death / 高度障害 claims
 S(t)                       pols_lapse(t)                   Expected surrenders
@@ -112,11 +207,14 @@ C_init(t)                  charge_init(t)                  契約初期費用 ta
 C_maint(t)                 charge_maint(t)                 維持費 taken in month t
 C_coi(t)                   charge_coi(t)                   保障部分 charge on the 危険保険金額
 P - C_init                 prem_to_av_pp(t)                Premium credited to the 積立金
+AV(0) before 特別積立金     av_pp_init()                    積立金 entering t = 0
 AV(t)                      av_pp(t)                        積立金 at the start of month t
 AVg(t) and after           av_pp_at(t, timing)             AFT_PREM / AFT_CHARGE / AFT_INT
+AV0(0)                     av0_pp_init()                   予定利率 benchmark at t = 0
 AV0(t)                     av0_pp(t)                       The same fund at i0
 (prospective AV0)          av0_pro_pp(t)                   The 予定利率 prospective fund
 特別積立金                   special_reserve_pp(t)           Ten- and twenty-year top-up
+IDB(-1)                    idb_pp_init()                   Uplift of the month before t = 0
 IDB(t)                     idb_pp(t)                       増加死亡保険金額
 DB(t)                      benefit_pp(t)                   Death benefit per policy
 sc(t)                      surr_charge_rate(t)             解約控除率
@@ -127,6 +225,8 @@ kl(t)                      low_cv_rate(t)                  低解約返戻金割
 CV(t)                      cv_pp(t)                        解約返戻金
 e(t)                       fx_rate(t)                      Reference TTM, yen per US$1
 s                          fx_spread()                     為替手数料 spread, each way
+P_jpy0                     premium_jpy0_init()             Yen paid at issue, in force
+P_jpy0                     premium_jpy0()                  Yen paid at issue
 g                          target_g()                      目標値, a multiple of yen paid
 (target test)              target_hit(t)                   Yen-converted CV has reached it
 (target test)              target_month()                  The month it is first reached
@@ -145,20 +245,14 @@ s (premiums + benefits)    fx_spread_jpy(t)                Spread income, publis
 
 Every state variable, every assumption and every cash-flow column above is in **US
 dollars**. Yen enters only through :func:`fx_rate` and :func:`fx_spread`, and the
-exchange rate is a model point column, never a literal in a formula: an exchange rate
-buried in a recursion is an economic assumption disguised as a product feature and
-cannot be varied by the point that owns it.
+exchange rate is a model point column or a path the model point names, never a literal in
+a formula.
 
 The yen ledger is **three translations, not one**. Premiums cross at ``e + s`` under the
 円入金特約, benefits at ``e - s`` under the 円支払特約, and expenses and commission at the
 plain ``e``, because they are the insurer's own costs and never cross the policyholder
-boundary. So
-
-    net_cf_jpy(t) != net_cf(t) x fx_rate(t)
-
-identically, and the difference is the insurer's spread income. :func:`fx_spread_jpy`
-publishes it as its own column rather than letting it hide inside a translated net
-figure: on the anchor cell it is ¥125.17 in month 0 and ¥39,146 over the whole run.
+boundary. So ``net_cf_jpy(t) != net_cf(t) x fx_rate(t)`` identically, and the difference
+is the insurer's spread income, which :func:`fx_spread_jpy` publishes as its own column;
 :func:`check_fx_ledger` asserts the identity
 ``net_cf_jpy = net_cf x fx_rate + fx_spread_jpy`` in every month.
 
@@ -166,141 +260,31 @@ figure: on the anchor cell it is ¥125.17 in month 0 and ¥39,146 over the whole
 
 :func:`charge_init`, :func:`charge_maint` and :func:`charge_coi` are internal transfers
 from the 積立金 to the insurer. They move :func:`av_pp` and appear **nowhere** in
-:func:`net_cf`; the insurer's outgo is the expense and commission stream instead.
-Booking a charge as revenue alongside the premium that funded it double-counts the
-premium. :func:`check_net_cf` rebuilds :func:`net_cf` from the published columns alone
-and would catch it.
+:func:`net_cf`; :func:`check_net_cf` rebuilds :func:`net_cf` from the published columns
+alone and would catch one booked as revenue. The order inside the month is
+:mod:`~.FXWholeLife_JP_S`'s: premium in, then :func:`charge_init`, then
+:func:`charge_maint`, then :func:`charge_coi` on the net amount at risk measured *after*
+the maintenance charge, then interest at ``(1 + ic)^(1/12)``. :func:`av_pp` forms that
+month inline from the month before, in those operations and that order, so the same
+floats, and the account-value chain runs one cell a month, where
+:mod:`~.FXWholeLife_JP_S`'s ran five, as ``MYGA_US_SEC.av_pp`` does.
 
-The order inside the month is fixed, because it changes the answer at the third decimal
-and the published surrender-value run is reproduced to the dollar: premium in, then
-:func:`charge_init`, then :func:`charge_maint`, then :func:`charge_coi` on the net
-amount at risk measured *after* the maintenance charge, then interest at
-``(1 + ic)^(1/12)`` — the geometric twelfth root **[std]**, not ``ic/12``.
+.. rubric:: The contract's bounds
 
-.. rubric:: Two mechanics that vanish at the guaranteed floor
-
-The base run credits at ``ic = i0``, the contract's own 予定利率, which is the guaranteed
-column of the only published surrender-value run and the only crediting figure for this
-shape that is a contract term. Under the **[std]** definition of :func:`av0_pp` — the
-account value the *same* recursion produces with ``ic`` replaced by ``i0`` and the
-benchmark benefit held at ``SA`` — the fund and its benchmark coincide identically, so
-:func:`idb_pp` is zero for every ``t`` and :func:`special_reserve_pp` with it. The
-published guaranteed column shows 特別積立金 of (0) at both 10 and 20 years, so that is
-what a correct implementation must produce: **a non-zero uplift or top-up on the
-guaranteed run is a bug, not a refinement.**
-
-The alternative reading of ``AV0`` — the prospective fund at ``i0`` needed to carry
-``SA`` with no future premiums on the same charge basis — is implemented as
-:func:`av0_pro_pp` and selected by ``idb_basis = "prospective"`` on the model point. It
-does not give an identically zero uplift: on the anchor cell it gives ``AV - AV0`` of
--US$21,818.29 at ten years, **+US$8.73** at 払込満了, +US$67.86 at fifty years and
-+US$22,617.69 at the last projected month. The near-zero crossing at 払込満了 is a strong
-independent check on the back-solved charge stack — actuarial equivalence predicts a
-contract that is almost exactly self-funding at the floor — but a definition that
-manufactures a positive uplift on the guaranteed run contradicts the one document that
-shows the guaranteed run, so it is the switch and not the base.
-
-.. rubric:: The surrender layer, and what is not a charge
-
-``CV = AV (1 - mva - sc) kl``, and all three factors can be active at once on the
-SINGLE shape. Paying a surrender on :func:`av_pp` instead of :func:`cv_pp` overstates
-every early exit by up to 7% plus the adjustment.
-
-:func:`surr_charge_rate` **is** a charge: one-sided, never adding value, 7.0% in policy
-year 1 falling 0.7 points per completed policy year to zero at ten, constant within the
-year, and applied to the **積立金**. Three different bases are in use across the market —
-the account value, the 責任準備金 and the 基本保険金額 — and a rate quoted against one means
-nothing against another.
-
-:func:`mva_rate` is **not** a charge. It is symmetric, it can be negative, and a fall in
-rates **increases** the surrender value; implementing it floored at zero models a
-different product. It is zero on the whole LEVEL shape, zero on an 積立利率計算基準日 and zero
-inside a one-year 積立利率適用期間 — a discontinuity a monthly model has to place on the
-right month. The reconstruction
-
-    mva(t) = 1 - (1 + (Delta(t) + A) / (1 + r0)) ^ (-d rem(t))
-
-is a **[std]** fit to the published 15-year rate table. Two structural facts drop out of
-the fit rather than being imposed: the zero column sits at ``Delta = -0.1%``, which is
-what ``A`` is, so a contract surrendered with no rate move at all still carries a small
-positive adjustment; and the effective duration is ``d rem``, 0.70 of the remaining
-term rather than the remaining term itself.
-
-:func:`low_cv_rate` is a **cliff**: 0.70 while four or more premium-paying years remain,
-stepping to 0.775, 0.85 and 0.925 at three, two and one, and to 1.00 at 払込満了, on whole
-remaining years rounded **up**. Interpolating across the boundary is wrong.
-
-.. rubric:: mort_be_factor moves the decrement and never the charge
-
-``mort_be_factor`` is an experience assumption and multiplies :func:`mort_rate` only.
-:func:`coi_rate` reads the same table **unadjusted**, because the cost-of-insurance
-basis is a pricing element the insurer sets in its 算出方法書. Wiring one lever to both is
-the easiest way to make this model self-consistent and wrong: raising
-``mort_be_factor`` would then raise claims *and* raise the charge that funds them, and
-the account value would
-absorb the sensitivity instead of the cash flow showing it. Model point 7 runs
-``mort_be_factor = 1.20`` and the two rates part company there.
-
-.. rubric:: Modules that are off in the base run
-
-Seven of the notes' optional constructions are implemented and switched off on the anchor
-cell, so that the base run reproduces the worked example while the machinery stays
-visible and testable:
-
-- **The prospective uplift basis**, ``idb_basis = "prospective"``, described above; the
-  base is ``"fund"``. Model point 7.
-- **The uplift ratchet**, ``idb_ratchet``, which holds :func:`idb_pp` at its running
-  maximum. It is *on* in the base run and makes no difference there, because the uplift
-  is identically zero; it is sourced to the ご契約のしおり and not to the extracted 約款 text,
-  so it is carried as a switch and turned off on model point 7.
-- **The 低解約返戻金特則**, ``low_cv``, the four-step suppression ramp with its cliff at
-  払込満了. Model points 2 and 6.
-- **The 自動振替貸付**, ``apl_on``. A policy does not lapse while its surrender value can
-  advance the premium, so ``apl_nonpay_share`` of the surrender decrement is
-  **redirected** into :func:`pols_if_apl` rather than lost while the fund can carry it;
-  the advance accumulates at ``apl_int_rate`` in :func:`loan_pp` and is repaid out of
-  whatever the policy is eventually paid. Applying a lapse rate to unpaid premiums
-  without first running that test models a decrement the contract does not have. The
-  split of the surrender decrement into voluntary and non-payment parts is **[std]** —
-  no source separates them — and the cohort's loan is carried as an average rather than
-  as a full triangle, which is exact in aggregate. The module is **structurally absent**
-  on the SINGLE shape: there is no premium to advance, so the two shapes have different
-  decrement *sets*, not merely different rates. Model point 6.
-- **Dynamic surrender on the FX rate**, ``dyn_lapse``. The economically natural driver
-  on this product is the currency rather than the crediting rate: a policyholder in yen
-  profit surrenders, one in yen loss holds on. SINGLE only. Model point 4.
-- **An FX path**, ``fx_path``, reading ``fx_path_table.csv`` by policy year instead of
-  holding the model point's ``fx_ttm`` flat. Model point 7.
-- **The target-value rider**, ``target_on`` with ``target_action``, which converts or
-  surrenders the contract at :func:`target_month`. ``target_action`` has **no default**
-  where the rider is elected, and the rubric below says why a deterministic run cannot
-  choose one. Model points 3 (convert) and 4 (surrender).
-
-.. rubric:: The target-value rider is priced at intrinsic only
-
-:func:`target_month` is the first month at or after the contractual one-year dead zone
-at which the **yen-converted surrender value** reaches the 目標額. Two things about that
-test are easy to get wrong and both are contractual. It runs on :func:`cv_pp`, after FX
-and after the MVA, not on :func:`av_pp`: on the base SINGLE cell testing the account
-value converts at month 39 against month 52, thirteen months early, and the error grows
-with any rate move. And the one-year dead zone is real — a target reached inside the
-first year does not trigger, and a model that converts at month 6 has invented a
-contract term.
-
-``target_action`` has **no default**, because the contract and the evidence disagree and
-neither is the modeller's to assume silently. The 約款 converts the contract to a yen
-whole life; the observed population surrenders on the hit and buys the same product
-again, paying the front-loaded commission twice. Under ``"surrender"`` the value leaves
-through :func:`claims` ``(t, "LAPSE")``; under ``"convert"`` it leaves through
-:func:`conversions`, and the yen contract it becomes is out of scope — this model's
-ledger is denominated in dollars and the converted liability is not. That scope boundary
-is **[std]** and is why the two elections differ in where the money is booked rather
-than in how much of it there is.
-
-What a deterministic run cannot do is value the *option*. On one path the rider either
-converts at one determinate month or never converts, so its time value is zero by
-construction. A scenario set is the only instrument that can price it and this library
-does not ship one.
+:mod:`~.FXWholeLife_JP_S` enforces only its codes and elections, where a formula reads
+them. :func:`proj_len` holds a point to the rest, through lower-case References: an issue
+age from ``issue_age_min_level``, 6, to ``issue_age_max_level``, 80, on the LEVEL shape,
+and from ``issue_age_min_single``, 0, to ``issue_age_max_single``, 90, on the SINGLE
+shape [S1] [S4]; a terminal age of the point's sex no later than ``omega_age_max``, 113,
+the female terminal age of the shipped table, so that no frame runs past it, at most
+1,368 months from an issue age of 0, the contract's longest cover; a 積立利率適用期間 from
+``rate_period_y_min`` to ``rate_period_y_max``, 15 years, the one period whose 市場価格調整
+table is published [S3]; and an APL interest rate up to ``apl_int_rate_max``, the 年8%
+the 約款 caps it at. Each bound is an int that only a refusal reads, and is set as a whole
+number, but ``apl_int_rate_max``, a rate. The References the projection computes with,
+``target_dead_zone_mths``, ``comm_renewal_start`` and ``comm_trail_years``, are floats,
+refused when not whole, as a non-whole value would move the dead zone or a commission
+window without a word.
 
 .. rubric:: Sign convention
 
@@ -324,7 +308,7 @@ _spaces = []
 # Cells
 
 def model_point():
-    """The selected model point as a Series."""
+    """The selected model point as a Series, a row of *model_point_table_sec.csv*."""
     return data.model_point_table().loc[point_id]                    # noqa: F821
 
 
@@ -333,9 +317,8 @@ def shape():
 
     The two shapes share the whole account-value recursion and differ in the premium
     stream, the rate-reset cycle, the presence of the 市場価格調整 and the relation of the
-    death benefit to the fund.  A third market shape, a level *yen* premium converted
-    to US dollars each month, is a different cash-flow object and is out of scope; a
-    model point naming it is rejected here.
+    death benefit to the fund.  ``Data`` refuses any other code, as
+    :mod:`~.FXWholeLife_JP_S` refuses it here.
     """
     v = model_point()["shape"]
     if v not in ("LEVEL", "SINGLE"):
@@ -355,19 +338,17 @@ def issue_age():
     """x: the 契約年齢 at 契約日, 満年齢 with the fractional year discarded.
 
     The age increments on the 年単位の契約応当日, so the attained age in month ``t`` is
-    ``x + floor(t/12)`` exactly.  生保標準生命表2018（死亡保険用）is built on a 保険年齢
-    (nearest-birthday) basis and is read here at the 満年齢 attained age with no
-    adjustment **[std]**, as the savings chassis does.
+    ``x + floor(duration_mth(t) / 12)`` exactly.  ``Data`` refuses an issue age that is not
+    a whole number, which :mod:`~.FXWholeLife_JP_S` truncates.
     """
     return int(model_point()["issue_age"])
 
 
 def currency():
-    """The operating currency; USD on every shipped model point.
+    """The operating currency; USD on every point.
 
-    Only USD and AUD are inside the 標準責任準備金 regime and the published run-off tables
-    the composite is built on are USD tables, so the reference implementation writes
-    USD and rejects anything else by name rather than silently pricing it.
+    ``Data`` refuses any other, where :mod:`~.FXWholeLife_JP_S`'s refusal here has no
+    caller, so that its AUD point projects as a USD one.
     """
     v = model_point()["currency"]
     if v != "USD":
@@ -385,14 +366,7 @@ def sum_assured():
 
 
 def premium_mth_pp():
-    """P: the level monthly premium in US dollars on the LEVEL shape.
-
-    Guaranteed for the whole of 保険料払込期間 with no unilateral repricing right, which is
-    what puts every future premium inside the contract boundary.  US$239.60 on the
-    anchor cell is **sourced**, not constructed: it is the published premium for
-    exactly that cell, and the same booklet publishes 225.00 for the 低解約返戻金特則 form.
-    Zero on the SINGLE shape.
-    """
+    """P: the level monthly premium in US dollars on the LEVEL shape; zero on SINGLE."""
     return float(model_point()["premium_mth"])
 
 
@@ -405,19 +379,16 @@ def prem_months():
     """The 保険料払込期間 in months as the model point states it.
 
     ``0`` denotes 終身払, for which no 払込満了 exists; :func:`prem_months_eff` resolves it
-    against the projection horizon.  ``240`` on the anchor cell is 60歳払込満了.
+    against the end of cover.  ``240`` on the anchor cell is 60歳払込満了.
     """
     return int(model_point()["prem_months"])
 
 
 def credit_rate():
-    """ic: the declared 積立利率, annual effective.
+    """ic: the declared 積立利率 in force at the valuation date, annual effective.
 
-    Held flat over the projection **[std]**.  On the LEVEL shape the base run holds it
-    at the guaranteed floor, which is the guaranteed column of the published
-    illustration and the only crediting figure for that shape that is a contract term;
-    the declared-rate history is not machine-fetchable.  On the SINGLE shape it is a
-    rate actually declared in the market and fixed for the whole 積立利率適用期間.
+    Held flat over the projection **[std]**.  ``Data`` refuses one below
+    :func:`guar_floor`, which :mod:`~.FXWholeLife_JP_S` neither refuses nor floors.
     """
     return float(model_point()["credit_rate"])
 
@@ -425,9 +396,8 @@ def credit_rate():
 def guar_floor():
     """i0: the 最低保証積立利率, fixed at issue, which the declared rate can never breach.
 
-    3.00% on the LEVEL shape, where it equals the contract's own 予定利率 and therefore
-    also defines the 増加死亡保険金額 benchmark; 0.01% on the SINGLE shape, which is a floor
-    in name only because that shape resets its rate every 積立利率適用期間.
+    3.00% on the LEVEL shape, where it equals the contract's own 予定利率 and so defines
+    the 増加死亡保険金額 benchmark; 0.01% on the SINGLE shape.
     """
     return float(model_point()["guar_floor"])
 
@@ -435,9 +405,9 @@ def guar_floor():
 def rate_period_y():
     """The 積立利率適用期間 in whole years; zero on the LEVEL shape, 15 on the SINGLE shape.
 
-    Fifteen years is taken because it is the only period for which a complete 市場価格調整
-    rate table is published, and the reconstruction in :func:`mva_rate` is anchored on
-    that table.
+    :func:`proj_len` holds a SINGLE point to ``rate_period_y_min`` to
+    ``rate_period_y_max``, 15 years, the one period whose 市場価格調整 table is published
+    and which the reconstruction in :func:`mva_rate` is fitted to.
     """
     return int(model_point()["rate_period_y"])
 
@@ -445,11 +415,7 @@ def rate_period_y():
 def mva_delta(t):
     """Delta(t): the move in the applicable 基準利率 since the contract's rate was set.
 
-    A deterministic model point input, held flat, because this library projects
-    contractual cash flows and not a rate view.  It is **not** a neutral zero: the
-    published table's zero column sits at ``Delta = -0.1%``, so a flat path still
-    charges a small positive adjustment.  Model point 4 runs it at -1.0%, where the
-    adjustment turns negative and *raises* the surrender value.
+    A model point input, as at the valuation date, held flat over the projection.
     """
     return float(model_point()["mva_delta"])
 
@@ -457,9 +423,8 @@ def mva_delta(t):
 def low_cv():
     """Whether the 低解約返戻金特則 is elected; off on the anchor cell.
 
-    The suppression is a cliff released at 払込満了, so it is meaningless on a 終身払
-    contract, which has no 払込満了 — a model point combining the two is rejected here
-    rather than given an arbitrary release date.
+    ``Data`` refuses it on a 終身払 point, which has no 払込満了 to release the
+    suppression at, as :mod:`~.FXWholeLife_JP_S` refuses it here.
     """
     v = bool(model_point()["low_cv"])
     if v and shape() == "LEVEL" and prem_months() == 0:
@@ -468,29 +433,13 @@ def low_cv():
 
 
 def idb_ratchet():
-    """Whether the 増加死亡保険金額 is held at its running maximum.
-
-    The ratchet appears in the ご契約のしおり but not in the extracted 約款第46条 text, so it
-    is **[unverified]** and carried as a switch.  It is on in the base run and makes no
-    difference there, because the uplift is identically zero at the floor.
-    """
+    """Whether the 増加死亡保険金額 is held at its running maximum; **[unverified]**."""
     return bool(model_point()["idb_ratchet"])
 
 
 def idb_basis():
-    """Which definition of the uplift benchmark ``AV0`` applies.
-
-    ``"fund"`` **[std]**
-        the account value the *same* recursion produces with ``ic`` replaced by ``i0``
-        and the benchmark benefit held at ``SA``: :func:`av0_pp`.  Under it the uplift
-        is identically zero on the guaranteed run, which is what the published
-        guaranteed column requires.
-
-    ``"prospective"``
-        the fund needed at ``t`` to carry ``SA`` to the end of the table with no future
-        premiums, on the same charge basis: :func:`av0_pro_pp`.  See the Space
-        docstring for why this is the switch and not the base.
-    """
+    """Which definition of the uplift benchmark ``AV0`` applies: ``"fund"`` or
+    ``"prospective"``, :func:`av0_pp` or :func:`av0_pro_pp`."""
     v = model_point()["idb_basis"]
     if v not in ("fund", "prospective"):
         raise ValueError("invalid idb_basis: " + str(v))
@@ -498,18 +447,7 @@ def idb_basis():
 
 
 def target_on():
-    """Whether the target-value conversion rider is elected; SINGLE shape only.
-
-    The rider converts the contract to a yen whole life when the yen-converted
-    surrender value reaches the 目標額.  It exists only on the single-premium shape in
-    the retrieved set, so a LEVEL model point electing it is rejected by name.
-
-    The rider has no settled name: the two carriers whose documents were retrieved call
-    theirs 円建終身移行特約 and 目標値到達時終身保険移行特約, and the name
-    目標到達時円建終身保険移行特約 that the wider market uses is **[unverified]** — the carrier
-    whose documents carry it could not be fetched at all.  The *mechanic* is verified;
-    only the name is not.
-    """
+    """Whether the target-value conversion rider is elected; SINGLE shape only."""
     v = bool(model_point()["target_on"])
     if v and shape() != "SINGLE":
         raise ValueError("the target-value rider is a SINGLE-shape option")
@@ -517,22 +455,15 @@ def target_on():
 
 
 def target_g():
-    """g: the 目標値, a multiple of the yen the policyholder actually paid.
-
-    110% **[std]**, the only value inside all three published menus and a target a
-    two-and-a-half-year average holding period can actually reach.  The target is
-    measured against the yen-converted premium, so a weaker yen alone can trigger it.
-    """
+    """g: the 目標値, a multiple of the yen the policyholder actually paid at issue."""
     return float(model_point()["target_g"])
 
 
 def target_action():
     """What happens on a target hit: ``"convert"``, ``"surrender"`` or ``"none"``.
 
-    There is no default.  The 約款 converts the contract to a yen whole life; at every
-    focus-monitored distributor most ターゲット型 policies are instead **surrendered** on
-    the hit and the same product immediately re-sold to the same customer.  The
-    contract and the evidence disagree and the choice is the user's.
+    There is no default; ``Data`` refuses ``"none"`` where the rider is elected, as
+    :mod:`~.FXWholeLife_JP_S` refuses it here.
     """
     v = model_point()["target_action"]
     if v not in ("convert", "surrender", "none"):
@@ -543,11 +474,7 @@ def target_action():
 
 
 def dyn_lapse():
-    """Whether the FX-driven dynamic surrender module is on; off in the base run.
-
-    SINGLE shape only, because the yen profit it keys on is measured against a single
-    premium actually paid at a known rate.
-    """
+    """Whether the FX-driven dynamic surrender module is on; SINGLE shape only."""
     v = bool(model_point()["dyn_lapse"])
     if v and shape() != "SINGLE":
         raise ValueError("dynamic surrender is specified on the SINGLE shape only")
@@ -555,13 +482,7 @@ def dyn_lapse():
 
 
 def apl_on():
-    """Whether the 自動振替貸付 module is on; off in the base run.
-
-    **Structurally absent on the SINGLE shape**: there is no premium to advance, so
-    that shape's decrement set is smaller, not merely differently rated.  A SINGLE
-    model point carrying a premium-default decrement is modelling a contract that does
-    not exist, and is rejected here.
-    """
+    """Whether the 自動振替貸付 module is on; structurally absent on the SINGLE shape."""
     v = bool(model_point()["apl_on"])
     if v and shape() == "SINGLE":
         raise ValueError("the APL is structurally absent on the SINGLE shape")
@@ -579,104 +500,468 @@ def yen_out():
 
 
 def fx_ttm():
-    """The reference TTM in yen per US$1, held flat unless ``fx_path`` is set.
-
-    ¥159.43 is the published reference level and the base run holds it flat **[std]**:
-    this library models contractual cash flows, not an FX view, and a projected
-    currency path would be an economic assumption dressed as a product feature.
-    """
+    """The reference TTM in yen per US$1, held flat unless ``fx_path`` is set."""
     return float(model_point()["fx_ttm"])
 
 
 def fx_spread():
-    """s: the 為替手数料 spread in yen per US$1, charged on **each** crossing.
-
-    ¥0.50 each way, the modal and the widest published value.  At the reference TTM
-    that is 0.3136% one leg and **0.6292% on a round trip** — which is why every
-    carrier warns that a loss can arise with no exchange-rate movement at all.  Zero
-    where neither yen rider is attached.
-    """
+    """s: the 為替手数料 spread in yen per US$1, charged on **each** crossing."""
     return float(model_point()["fx_spread"])
 
 
 def fx_path():
-    """Whether :func:`fx_rate` reads the path table instead of holding ``fx_ttm`` flat."""
+    """Whether :func:`fx_rate` reads the point's path, ``fx_path_id``, instead of holding
+    ``fx_ttm`` flat."""
     return bool(model_point()["fx_path"])
 
 
 def mort_be_factor():
-    """The experience adjustment to the mortality **decrement**; 1.00 in the base run.
+    """The experience adjustment to the mortality **decrement**, the point's ``mort_adj``.
 
-    The shipped table is a *valuation* table with an explicit margin, so any
-    best-estimate basis is a **[std]** adjustment of it.  This lever moves
-    :func:`mort_rate` and must never move :func:`coi_rate`; see the Space docstring.
+    It moves :func:`mort_rate` and never :func:`coi_rate`.
     """
     return float(model_point()["mort_adj"])
 
 
-def omega_age():
-    """The terminal age of the shipped table for this life: the first age at which q = 1.
+def policy_count():
+    """The point's count, its ``policy_count`` column: the **paying** policies.
 
-    109 male and 113 female on 生保標準生命表2018（死亡保険用）.  It is read off the table
-    rather than hard-coded, so replacing the table moves the horizon with it.
+    For a point in force at the valuation date, the paying policies in force then,
+    :mod:`~.FXWholeLife_JP_S`'s ``pols_payer``, the 自動振替貸付 cohort counted beside it by
+    :func:`pols_if_apl_init`; for one issued at or after it, the policies to be issued.
     """
+    return float(model_point()["policy_count"])
+
+
+def duration_mth_init():
+    """dur(0): the completed policy months at the valuation date, the ``duration_mth``
+    column.
+
+    Positive for a policy in force, 0 for one issued at the valuation date, ``-k`` for one
+    issued ``k`` months later.
+    """
+    return int(model_point()["duration_mth"])
+
+
+def duration_mth(t):
+    """dur(t) = dur(0) + t: the policy months completed at time t, a closed form.
+
+    The policy clock.  Every contractual schedule reads it, never ``t``.
+    """
+    return duration_mth_init() + t
+
+
+def t_entry():
+    """The first month the policy is on the books: ``max(0, -duration_mth_init())``.
+
+    0 for a point in force at the valuation date or issued at it, ``k`` for one issued
+    ``k`` months later.  It is the base of every recursion: each opens there, from the
+    opening state, and none reads a month before it.
+    """
+    return max(0, -duration_mth_init())
+
+
+def end_mth():
+    """12 (omega - x + 1): the policy month cover ends at, :mod:`~.FXWholeLife_JP_S`'s
+    frame from issue.
+
+    Its last month, ``end_mth() - 1``, opens the terminal age, where the table's rate is
+    1, so :func:`is_active` is false from ``end_mth()`` on with nobody left.
+    """
+    return 12 * (omega_age() - issue_age() + 1)
+
+
+def is_active(t):
+    """Whether month t is inside cover: issued, and not yet past the terminal age.
+
+    ``0 <= duration_mth(t) < end_mth()``.  False before issue and from ``t = proj_len()``
+    on.  Outside cover every flow is zero, and no rate is read: no table is read at a
+    policy year or an attained age the policy does not have.
+    """
+    return 0 <= duration_mth(t) < end_mth()
+
+
+def pols_if_apl_init():
+    """l_a(0): the 自動振替貸付 cohort in force at the valuation date, its
+    ``pols_if_apl_init``.
+
+    :mod:`~.FXWholeLife_JP_S`'s ``pols_if_apl`` at the valuation month, before any month-0
+    event: the policies whose premiums the APL advances, counted beside the paying strand,
+    :func:`policy_count`, and scaled with it.  ``Data`` holds it to 0 on a point without
+    the APL and on one not yet in force, whose APL strand opens empty.
+    """
+    return float(model_point()["pols_if_apl_init"])
+
+
+def loan_pp_init():
+    """L(0): the average 自動振替貸付 advance per policy of the cohort at the valuation date,
+    its ``loan_pp_init``.
+
+    :mod:`~.FXWholeLife_JP_S`'s ``loan_pp`` at the valuation month, count-free, so that
+    :func:`loan_total` opens at its product with :func:`pols_if_apl_init`.  History: the
+    advances were compounded at the APL rates of their months, not at today's
+    ``apl_int_rate``, so it is read and never recompounded.  :func:`proj_len` holds it to
+    the premiums the cohort can have been advanced (JPLIB-SEC-PLAN.md §6.5).
+    """
+    return float(model_point()["loan_pp_init"])
+
+
+def av_pp_init():
+    """AV(0) before the 特別積立金: the 積立金 per policy entering month 0, its
+    ``av_pp_init``.
+
+    :mod:`~.FXWholeLife_JP_S`'s fund at the valuation instant before the month's premium
+    and before any 特別積立金 due then, ``av_pp_bef_sr`` at the valuation month: a point
+    valued on its tenth or twentieth anniversary takes the top-up as month 0's first
+    event, at today's rate (D6).  0 on a point not yet in force.
+    """
+    return float(model_point()["av_pp_init"])
+
+
+def av0_pp_init():
+    """AV0(0): the 予定利率 benchmark fund per policy at the valuation date, its
+    ``av0_pp_init``.
+
+    :mod:`~.FXWholeLife_JP_S`'s ``av0_pp`` at the valuation month: a recursion's state, and
+    history (K14), since :mod:`~.FXWholeLife_JP_S` rebuilds it from today's charge and
+    cost-of-insurance tables, which priced no month before the valuation date.
+    :func:`proj_len` holds it on the SINGLE shape, where it can only be the single premium
+    net of the 契約初期費用 rolled up at ``guar_floor``.  0 on a point not yet in force.
+    """
+    return float(model_point()["av0_pp_init"])
+
+
+def idb_pp_init():
+    """IDB(-1): the 増加死亡保険金額 of the month before the valuation date, its
+    ``idb_pp_init``.
+
+    :mod:`~.FXWholeLife_JP_S`'s ``idb_pp`` of the month before the valuation month: the
+    running maximum the ratchet holds before the valuation date's monthly recompute, read
+    on a LEVEL point with ``idb_ratchet`` alone, and 0, which ``Data`` holds, on every
+    other point.
+    """
+    return float(model_point()["idb_pp_init"])
+
+
+def premium_jpy0_init():
+    """The yen paid at issue, its ``premium_jpy0_init``: :mod:`~.FXWholeLife_JP_S`'s
+    ``premium_jpy0``, ``SP (e(issue) + s)``, on a SINGLE point in force.
+
+    History at the TTM of the issue date, the base of the 目標額 and of the dynamic
+    surrender.  0 on the LEVEL shape and on a point not yet in force, which fixes it from
+    its issue month's rate, :func:`premium_jpy0`.
+    """
+    return float(model_point()["premium_jpy0_init"])
+
+
+def omega_age():
+    """The terminal age of the table for this life: the first age at which q = 1.
+
+    109 male and 113 female on the shipped table, read off it as
+    :mod:`~.FXWholeLife_JP_S` reads it, once ``Data.mort_age_first`` has checked the
+    table; :func:`proj_len` refuses one past ``omega_age_max``.
+    """
+    data.mort_age_first()                                            # noqa: F821
     tbl = data.mort_table().xs(sex(), level="sex")                   # noqa: F821
     return int(tbl.index[tbl["mort_rate"] >= 1.0].min())
 
 
 def proj_len():
-    """T: the **number** of projected policy months, ``12 (omega - x + 1)``.
+    """T: the number of months from the valuation date to the end of cover.
 
-    840 on the anchor cell.  It is a count, and therefore the exclusive end of the frame:
-    ``t`` runs ``0 ... proj_len() - 1``, every ``result_*`` table is built over
-    ``range(proj_len())`` and ``len(result_cf()) == proj_len()``.  There is no maturity
-    date and no 満期保険金, so the horizon is the table's terminal age and nothing else.
-    Truncating at 払込満了, or at age 100, is a direct understatement: 85% of expected
-    death claims on the anchor cell arrive after 払込満了.
+    ``end_mth() - duration_mth_init()``: 840 for the anchor cell issued at ``t = 0``, 715
+    for it in force 125 months, 1 in the first month of its terminal age, and the frame
+    from issue plus ``k`` for a point issued ``k`` months after the valuation date.  The
+    frame is ``t = 0, 1, ..., proj_len() - 1``; ``proj_len()`` is its exclusive end and the
+    row count of every ``result_*`` table.  There is no maturity date and no 満期保険金, so
+    the end of cover is the table's terminal age and nothing else.
+
+    It refuses, raising ``ValueError`` naming the point, each in this order:
+
+    * on every point, first, a Reference outside the domain it has on every point, so that
+      a value one point refuses every point refuses, whatever the point
+      (JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*).  A bound of the contract that
+      is not a whole number, ``issue_age_min_level``, ``issue_age_max_level``,
+      ``issue_age_min_single``, ``issue_age_max_single``, ``omega_age_max``,
+      ``rate_period_y_min`` or ``rate_period_y_max``, which only refusals read: no
+      comparison with NaN holds, so at NaN each would bound nothing, and at an infinity it
+      bounds nothing, or its refusal's ``int()`` raises ``OverflowError`` in place of the
+      message; and a fraction would print as the whole number below it, which a lower
+      bound does not hold.  And each Reference any point reads, every point or some, that
+      is not a finite number: ``roll_fwd_tol``, at infinity passing every check whatever
+      it compares, and at NaN or minus infinity failing it whatever it compares;
+      ``target_dead_zone_mths``, read as no dead zone at NaN; ``dyn_lapse_beta``, absorbed
+      by the clamp at an infinity, and ``dyn_lapse_floor`` and ``dyn_lapse_cap``, read as
+      no bound at NaN; ``apl_nonpay_share``, which every point reads, times a cohort of 0
+      where the APL is off; ``apl_int_rate`` and ``apl_int_rate_max``, the range of the
+      first, below, bounding nothing past the second's NaN; and ``comm_renewal_start`` and
+      ``comm_trail_years``, read as a window never open at NaN.  Each range is refused on
+      the points that read it, as below;
+    * a point the contract does not issue: on the LEVEL shape an issue age below
+      ``issue_age_min_level``, 6, or above ``issue_age_max_level``, 80; on the SINGLE
+      shape one below ``issue_age_min_single``, 0, or above ``issue_age_max_single``, 90
+      [S1] [S4], or a 積立利率適用期間 outside ``rate_period_y_min`` to
+      ``rate_period_y_max``, 15 years, the one period whose 市場価格調整 table is published
+      [S3], a menu a test variant leaves on a second model;
+    * one whose cover reads ``mort_table.csv`` where it cannot: a terminal age of the
+      point's sex above ``omega_age_max``, 113, so that no frame runs past that age, at
+      most 1,368 months from an issue age of 0, the contract's longest cover; a terminal
+      age below the issue age, where :mod:`~.FXWholeLife_JP_S` projects no month; and an
+      issue age below the table's first age, 18 as shipped, where
+      :mod:`~.FXWholeLife_JP_S`'s rate lookup raises unnamed;
+    * a premium term past the end of cover, ``prem_months`` above :func:`end_mth`, where
+      :mod:`~.FXWholeLife_JP_S` would hold the 低解約返戻金 ramp below 1 to the end;
+    * one whose cover ended at or before the valuation date, which an in-force extract
+      should not carry;
+    * a Reference outside its range on the points that read it: on a target point,
+      ``target_dead_zone_mths`` not a whole number of months, 0 or more; on a dynamic
+      surrender point, ``dyn_lapse_floor`` outside 0 to ``dyn_lapse_cap``, a clamp whose
+      floor passes its cap or lets the surrender rate go below 0; on an APL point,
+      ``apl_nonpay_share`` outside 0 to 1, a share of the month's surrenders, and
+      ``apl_int_rate`` outside 0 to ``apl_int_rate_max``, the 年8% ceiling the chassis
+      cites; ``comm_renewal_start`` not a whole number of months, 0 or more, on the LEVEL
+      shape, and ``comm_trail_years`` not a whole number of years, 0 or more, on the SINGLE
+      shape, the only ones to read each: a fraction would move a window without a word;
+    * on a SINGLE point with a 市場価格調整, a base of its power,
+      ``1 + (mva_delta + mva_spread) / (1 + mva_base_rate)``, at 0 or below, where
+      :mod:`~.FXWholeLife_JP_S`'s power turns complex: a fall in rates past 100% is no
+      rate move;
+    * on a point with ``fx_path``, a path whose first month is after :func:`t_entry`,
+      where :func:`fx_rate` would find no level in force;
+    * a history the contract does not give a point in force, each held to a cent:
+      on an APL point, an average advance, ``loan_pp_init``, above every premium due from
+      policy month 1 to the month before the valuation date advanced and compounded at
+      ``apl_int_rate_max``, the most it can be at any rate the contract allows, since
+      entrants bring no advance and dilute the average.  No bound tied to the surrender
+      value holds: :mod:`~.FXWholeLife_JP_S` lets the cohort borrow past it, on point 6
+      from policy month 10; on the SINGLE shape a 予定利率 benchmark, ``av0_pp_init``,
+      other than the single premium net of the 契約初期費用 rolled up at ``guar_floor`` to
+      the valuation date, which is all that shape's benchmark can be; and on a target
+      point, a yen surrender value meeting the 目標額 at the valuation date past the dead
+      zone, :func:`target_hit` at ``t = 0``, a policy :mod:`~.FXWholeLife_JP_S` converted
+      in the month before.
+
+    Expense and commission levels and expense inflation are not refused: a non-finite one
+    reaches :func:`net_cf` and fails :func:`check_net_cf`.  Every report and check reads
+    this cell first, so no point outside them is projected.  A refusal prints a Reference
+    as the compiled model will hold it, a rate, a share, a tolerance or a computation
+    parameter as a float and a bound as an int.
     """
-    return 12 * (omega_age() - issue_age() + 1)
+    pid = point_id                                                   # noqa: F821
+    if not issue_age_min_level % 1.0 == 0.0:                         # noqa: F821
+        raise ValueError(f"point_id {pid}: issue_age_min_level must be a whole number of "
+                         f"years, not {float(issue_age_min_level)}")  # noqa: F821
+    if not issue_age_max_level % 1.0 == 0.0:                         # noqa: F821
+        raise ValueError(f"point_id {pid}: issue_age_max_level must be a whole number of "
+                         f"years, not {float(issue_age_max_level)}")  # noqa: F821
+    if not issue_age_min_single % 1.0 == 0.0:                        # noqa: F821
+        raise ValueError(f"point_id {pid}: issue_age_min_single must be a whole number of "
+                         f"years, not {float(issue_age_min_single)}")  # noqa: F821
+    if not issue_age_max_single % 1.0 == 0.0:                        # noqa: F821
+        raise ValueError(f"point_id {pid}: issue_age_max_single must be a whole number of "
+                         f"years, not {float(issue_age_max_single)}")  # noqa: F821
+    if not omega_age_max % 1.0 == 0.0:                               # noqa: F821
+        raise ValueError(f"point_id {pid}: omega_age_max must be a whole number of years, "
+                         f"not {float(omega_age_max)}")              # noqa: F821
+    if not rate_period_y_min % 1.0 == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {pid}: rate_period_y_min must be a whole number of "
+                         f"years, not {float(rate_period_y_min)}")   # noqa: F821
+    if not rate_period_y_max % 1.0 == 0.0:                           # noqa: F821
+        raise ValueError(f"point_id {pid}: rate_period_y_max must be a whole number of "
+                         f"years, not {float(rate_period_y_max)}")   # noqa: F821
+    if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {pid}: roll_fwd_tol must be a finite number, not "
+                         f"{float(roll_fwd_tol)}")                   # noqa: F821
+    if not target_dead_zone_mths - target_dead_zone_mths == 0.0:     # noqa: F821
+        raise ValueError(f"point_id {pid}: target_dead_zone_mths must be a finite number, "
+                         f"not {float(target_dead_zone_mths)}")      # noqa: F821
+    if not dyn_lapse_beta - dyn_lapse_beta == 0.0:                   # noqa: F821
+        raise ValueError(f"point_id {pid}: dyn_lapse_beta must be a finite number, not "
+                         f"{float(dyn_lapse_beta)}")                 # noqa: F821
+    if not dyn_lapse_floor - dyn_lapse_floor == 0.0:                 # noqa: F821
+        raise ValueError(f"point_id {pid}: dyn_lapse_floor must be a finite number, not "
+                         f"{float(dyn_lapse_floor)}")                # noqa: F821
+    if not dyn_lapse_cap - dyn_lapse_cap == 0.0:                     # noqa: F821
+        raise ValueError(f"point_id {pid}: dyn_lapse_cap must be a finite number, not "
+                         f"{float(dyn_lapse_cap)}")                  # noqa: F821
+    if not apl_nonpay_share - apl_nonpay_share == 0.0:               # noqa: F821
+        raise ValueError(f"point_id {pid}: apl_nonpay_share must be a finite number, not "
+                         f"{float(apl_nonpay_share)}")               # noqa: F821
+    if not apl_int_rate - apl_int_rate == 0.0:                       # noqa: F821
+        raise ValueError(f"point_id {pid}: apl_int_rate must be a finite number, not "
+                         f"{float(apl_int_rate)}")                   # noqa: F821
+    if not apl_int_rate_max - apl_int_rate_max == 0.0:               # noqa: F821
+        raise ValueError(f"point_id {pid}: apl_int_rate_max must be a finite number, not "
+                         f"{float(apl_int_rate_max)}")               # noqa: F821
+    if not comm_renewal_start - comm_renewal_start == 0.0:           # noqa: F821
+        raise ValueError(f"point_id {pid}: comm_renewal_start must be a finite number, "
+                         f"not {float(comm_renewal_start)}")         # noqa: F821
+    if not comm_trail_years - comm_trail_years == 0.0:               # noqa: F821
+        raise ValueError(f"point_id {pid}: comm_trail_years must be a finite number, not "
+                         f"{float(comm_trail_years)}")               # noqa: F821
+    x = issue_age()
+    if shape() == "LEVEL":
+        if x < issue_age_min_level or x > issue_age_max_level:       # noqa: F821
+            raise ValueError(
+                f"point_id {pid}: the issue age, {x}, is outside issue_age_min_level to "
+                f"issue_age_max_level, {int(issue_age_min_level)} to "  # noqa: F821
+                f"{int(issue_age_max_level)}, on the LEVEL shape")   # noqa: F821
+    else:
+        if x < issue_age_min_single or x > issue_age_max_single:     # noqa: F821
+            raise ValueError(
+                f"point_id {pid}: the issue age, {x}, is outside issue_age_min_single to "
+                f"issue_age_max_single, {int(issue_age_min_single)} to "  # noqa: F821
+                f"{int(issue_age_max_single)}, on the SINGLE shape")  # noqa: F821
+        rp = rate_period_y()
+        if rp < rate_period_y_min or rp > rate_period_y_max:         # noqa: F821
+            lo, hi = int(rate_period_y_min), int(rate_period_y_max)  # noqa: F821
+            raise ValueError(
+                f"point_id {pid}: the 積立利率適用期間, {rp} years, is outside "
+                f"rate_period_y_min to rate_period_y_max, {lo} to {hi}")
+    first = data.mort_age_first()                                    # noqa: F821
+    w = omega_age()
+    if w > omega_age_max:                                            # noqa: F821
+        raise ValueError(
+            f"point_id {pid}: the terminal age for sex {sex()}, {w}, is above "
+            f"omega_age_max, {int(omega_age_max)}")                  # noqa: F821
+    if w < x:
+        raise ValueError(
+            f"point_id {pid}: the terminal age for sex {sex()}, {w}, is below the issue "
+            f"age, {x}")
+    if x < first:
+        raise ValueError(
+            f"point_id {pid}: mort_table.csv gives rates from age {first}, and the cover "
+            f"reads ages {x} to {w}")
+    if prem_months() > end_mth():
+        raise ValueError(
+            f"point_id {pid}: the premium term, {prem_months()} months, runs past the end "
+            f"of cover, policy month {end_mth()}")
+    months = end_mth() - duration_mth_init()
+    if months <= 0:
+        raise ValueError(
+            f"point_id {pid}: duration_mth {duration_mth_init()} is at or past the end of "
+            f"cover, policy month {end_mth()}")
+    if target_on():
+        if not (target_dead_zone_mths >= 0.0                         # noqa: F821
+                and target_dead_zone_mths % 1.0 == 0.0):             # noqa: F821
+            raise ValueError(f"point_id {pid}: target_dead_zone_mths must be a whole "
+                             f"number of months, 0 or more, not "
+                             f"{float(target_dead_zone_mths)}")      # noqa: F821
+    if dyn_lapse():
+        if not (dyn_lapse_floor >= 0.0 and dyn_lapse_floor <= dyn_lapse_cap):  # noqa: F821
+            raise ValueError(f"point_id {pid}: dyn_lapse_floor must be a number from 0 to "
+                             f"dyn_lapse_cap, {float(dyn_lapse_cap)}, not "  # noqa: F821
+                             f"{float(dyn_lapse_floor)}")            # noqa: F821
+    if apl_on():
+        if not (apl_nonpay_share >= 0.0 and apl_nonpay_share <= 1.0):  # noqa: F821
+            raise ValueError(f"point_id {pid}: apl_nonpay_share must be a number from 0 to "
+                             f"1, not {float(apl_nonpay_share)}")    # noqa: F821
+        if not (apl_int_rate >= 0.0 and apl_int_rate <= apl_int_rate_max):  # noqa: F821
+            raise ValueError(f"point_id {pid}: apl_int_rate must be a number from 0 to "
+                             f"apl_int_rate_max, {float(apl_int_rate_max)}, not "  # noqa: F821
+                             f"{float(apl_int_rate)}")               # noqa: F821
+    if shape() == "LEVEL":
+        if not (comm_renewal_start >= 0.0 and comm_renewal_start % 1.0 == 0.0):  # noqa: F821
+            raise ValueError(f"point_id {pid}: comm_renewal_start must be a whole number "
+                             f"of months, 0 or more, not "
+                             f"{float(comm_renewal_start)}")         # noqa: F821
+    else:
+        if not (comm_trail_years >= 0.0 and comm_trail_years % 1.0 == 0.0):  # noqa: F821
+            raise ValueError(f"point_id {pid}: comm_trail_years must be a whole number of "
+                             f"years, 0 or more, not {float(comm_trail_years)}")  # noqa: F821
+        if rate_period_y() > 1:
+            base = 1.0 + (mva_delta(0) + charge_param("mva_spread")) / (
+                1.0 + charge_param("mva_base_rate"))
+            if not base > 0.0:
+                raise ValueError(
+                    f"point_id {pid}: the 市場価格調整's base, 1 + (mva_delta + mva_spread) "
+                    f"/ (1 + mva_base_rate), must be above 0, not {base}")
+    if fx_path():
+        path = model_point()["fx_path_id"]
+        start = data.fx_path_table().loc[path].index[0]              # noqa: F821
+        if start > t_entry():
+            raise ValueError(
+                f"point_id {pid}: fx_path_sec.csv's path {path} starts at month {start}, "
+                f"after the point's first month on the books, {t_entry()}")
+    d = duration_mth_init()
+    if d > 0:
+        if apl_on() and pols_if_apl_init() > 0.0:
+            r = (1.0 + apl_int_rate_max) ** (1.0 / 12.0)             # noqa: F821
+            most = 0.0
+            for s in range(1, d):
+                due = premium_mth_pp() if s < prem_months_eff() else 0.0
+                most = (most + due) * r
+            loan = loan_pp_init()
+            if not loan <= most + 0.01:
+                cap = float(apl_int_rate_max)                        # noqa: F821
+                raise ValueError(
+                    f"point_id {pid}: the 自動振替貸付 advance per policy, {loan}, is above "
+                    f"the premiums due from policy month 1 to {d - 1}, each advanced and "
+                    f"compounded at apl_int_rate_max, {cap}, which come to {most}")
+        if shape() == "SINGLE":
+            if 0.0 < charge_param("prem_charge_early_months"):
+                phi = charge_param("prem_charge_early")
+            else:
+                phi = charge_param("prem_charge_late")
+            due = single_premium() - phi * single_premium()
+            for s in range(d):
+                due = due * (1.0 + guar_floor_mth())
+            if not abs(av0_pp_init() - due) <= 0.01:
+                raise ValueError(
+                    f"point_id {pid}: the 予定利率 benchmark, {av0_pp_init()}, is not the "
+                    f"single premium net of the 契約初期費用 rolled up at guar_floor over "
+                    f"{d} months, {due}, to a cent")
+        if target_hit(0):
+            raise ValueError(
+                f"point_id {pid}: the yen surrender value meets the 目標額, "
+                f"{target_amount_jpy()}, at the valuation date, past the dead zone, where "
+                f"FXWholeLife_JP_S converts the policy in the month before")
+    return months
 
 
 def prem_months_eff():
-    """n: the 保険料払込期間 in months as the projection uses it.
+    """n: the 保険料払込期間 in months as the projection uses it, on the policy clock.
 
-    One month on the SINGLE shape; the whole horizon where ``prem_months`` is 0, which
-    denotes 終身払; otherwise the model point's own value.
+    One month on the SINGLE shape; :func:`end_mth`, the end of cover from issue, where
+    ``prem_months`` is 0, which denotes 終身払, :mod:`~.FXWholeLife_JP_S`'s
+    ``proj_len()``, which here counts months left and would stop a point in force paying
+    early; otherwise the model point's own value, which :func:`proj_len` holds within
+    cover.
     """
     if shape() == "SINGLE":
         return 1
     n = prem_months()
-    return proj_len() if n == 0 else n
+    return end_mth() if n == 0 else n
 
 
 def policy_year(t):
-    """The policy year containing month t, a **1-based contractual label**.
+    """The policy year containing month t, a **1-based contractual label**:
+    ``duration_mth(t) // 12 + 1``.
 
-    ``floor(t/12) + 1``, so ``policy_year(0) = 1``: it is derived from the 0-based month
-    index and is never the index itself.  It exists because two input tables are keyed
-    the way the contract speaks — *lapse_table.csv* and *fx_path_table.csv* both start at
-    policy year 1 — and the lookup goes through this cells rather than through ``t``.
+    On the policy clock, so it keys the lapse table as the contract speaks.  Before issue
+    it is 0 or below, where no table is read.
     """
-    return t // 12 + 1
+    return duration_mth(t) // 12 + 1
 
 
 def age(t):
-    """The attained age in policy month t: ``x + floor(t/12)``, exactly.
+    """The attained age in month t: ``x + floor(duration_mth(t) / 12)``, exactly.
 
-    ``age(0) = issue_age()``, because month 0 is the month beginning at issue and the age
-    increments on the 年単位の契約応当日.
+    The age increments on the 年単位の契約応当日, on the policy clock.
     """
-    return issue_age() + t // 12
+    return issue_age() + duration_mth(t) // 12
 
 
 def coi_rate(t):
-    """The table mortality rate at the attained age, **unadjusted**.
+    """The table mortality rate at the attained age, **unadjusted**; 0 outside cover.
 
-    This is the cost-of-insurance basis: 生保標準生命表2018（死亡保険用）with no further
-    loading, on the ground that it is already a valuation table carrying an explicit
-    margin.  It is a pricing element the insurer sets in its 算出方法書, so ``mort_be_factor``
-    does not touch it.  Includes 高度障害, which the published death rate already carries.
+    The cost-of-insurance basis, 生保標準生命表2018（死亡保険用）with no further loading, which
+    ``mort_be_factor`` does not touch.  Read in cover alone, :func:`is_active`: before
+    issue :mod:`~.FXWholeLife_JP_S` reads an age the policy does not have, and below the
+    table's first age raises.
     """
+    if not is_active(t):
+        return 0.0
     return float(data.mort_table().loc[(sex(), age(t)), "mort_rate"])  # noqa: F821
 
 
@@ -688,77 +973,67 @@ def coi_rate_mth(t):
 def mort_rate(t):
     """q(t): the annual mortality decrement in month t, including 高度障害.
 
-    The table rate times ``mort_be_factor``, capped at 1.  One decrement covering both
-    benefits: 高度障害 pays the same amount and extinguishes the contract, and the
-    published table's death rate already includes it, so adding a second decrement
-    would double-count the benefit.
+    The table rate times ``mort_be_factor``, capped at 1 with the bound second, as in
+    :mod:`~.FXWholeLife_JP_S`: on point 7, ``mort_adj`` 1.2, the cap binds in the 24
+    months from policy month 876.  0 outside cover, where :func:`coi_rate` is.
     """
     return min(coi_rate(t) * mort_be_factor(), 1.0)
 
 
 def mort_rate_mth(t):
-    """q_m(t): the monthly decrement, ``1 - (1 - q)^(1/12)``.
-
-    ``0.0000983866`` at the anchor cell's first attained age, where ``q40 = 0.00118``.
-    """
+    """q_m(t): the monthly decrement, ``1 - (1 - q)^(1/12)``."""
     return 1.0 - (1.0 - mort_rate(t)) ** (1.0 / 12.0)
 
 
 def lapse_rate_base(t):
     """The table annual surrender rate for this shape in month t, before any module.
 
-    Two curves.  The SINGLE curve, 28 / 23 / 18 / 14 / 8%, is calibrated so the
-    cumulative four-year exit is 60.90%, against a published reading that about 60% of
-    外貨建一時払保険 are surrendered within four years; the LEVEL curve, 8 / 7 / 6 / 5 / 5 /
-    4 / 3%, rests on no public evidence at all and is a **[std]** judgement.  Policy
-    years beyond the table take its last row.
+    Read at :func:`policy_year`, on the policy clock, policy years past the table taking
+    its last row, ``Data.lapse_last_year``, as :mod:`~.FXWholeLife_JP_S` takes the
+    shape's last.  0 outside cover, before any rate is read: before issue the policy year
+    is 0 or below, which :mod:`~.FXWholeLife_JP_S`'s lookup raises on.
     """
-    tbl = data.lapse_table().xs(shape(), level="shape")              # noqa: F821
-    y = min(policy_year(t), int(tbl.index.max()))
-    return float(tbl.loc[y, "lapse_rate"])
+    if not is_active(t):
+        return 0.0
+    y = min(policy_year(t), data.lapse_last_year())                  # noqa: F821
+    return float(data.lapse_table().loc[(shape(), y), "lapse_rate"])  # noqa: F821
 
 
 def lapse_dyn_factor(t):
     """The FX-driven dynamic surrender multiplier **[std]**; 1 unless ``dyn_lapse``.
 
-    ``min(2.5, max(0.5, 1 + beta (CV(t)(e(t) - s) / P_jpy0 - 1)))`` with ``beta = 2.0``.
-    A policyholder in yen profit surrenders and one in yen loss holds on, which is the
-    economically natural driver on this product — the currency, not the crediting rate.
-    Under the base run's flat FX path the multiplier moves only with the account value,
-    which is precisely the limitation the notes name.
+    ``min(cap, max(floor, 1 + beta (CV(t)(e(t) - s) / P_jpy0 - 1)))``, its operands in
+    :mod:`~.FXWholeLife_JP_S`'s order where the value is a number, and the value itself
+    where it is NaN, which the clamp would read as its floor (JPLIB-SEC-PLAN.md §4,
+    *Decided at the review of M11*).  The floor binds once on the shipped points, at
+    ``t = 0`` on point 4; the cap never.  1 outside cover, where no rate is read.
     """
-    if not dyn_lapse():
+    if not dyn_lapse() or not is_active(t):
         return 1.0
     ratio = cv_pp(t) * (fx_rate(t) - fx_spread()) / premium_jpy0()
-    return min(dyn_lapse_cap,                                        # noqa: F821
-               max(dyn_lapse_floor,                                  # noqa: F821
-                   1.0 + dyn_lapse_beta * (ratio - 1.0)))            # noqa: F821
+    v = 1.0 + dyn_lapse_beta * (ratio - 1.0)                         # noqa: F821
+    if v != v:
+        return v
+    return min(dyn_lapse_cap, max(dyn_lapse_floor, v))               # noqa: F821
 
 
 def lapse_rate(t):
-    """w(t): the **annual** surrender rate applied in month t, capped at 1.
+    """w(t): the **annual** surrender rate applied in month t, capped at 1 with the bound
+    second, as in :mod:`~.FXWholeLife_JP_S`; 0 outside cover.
 
-    The table rate times the dynamic multiplier.  A surrender pays :func:`cv_pp`, never
-    :func:`av_pp`.
+    It cannot bind on the shipped tables, 0.28 times the cap of 2.5 being 0.70.
     """
     return min(lapse_rate_base(t) * lapse_dyn_factor(t), 1.0)
 
 
 def lapse_rate_mth(t):
-    """w_m(t): the monthly surrender rate, ``1 - (1 - w)^(1/12)``.
-
-    ``0.0069243826`` in the anchor cell's first policy year, where ``w = 8%``.
-    """
+    """w_m(t): the monthly surrender rate, ``1 - (1 - w)^(1/12)``."""
     return 1.0 - (1.0 - lapse_rate(t)) ** (1.0 / 12.0)
 
 
 def credit_rate_mth():
-    """j: the monthly crediting factor, ``(1 + ic)^(1/12) - 1``.
-
-    The geometric twelfth root **[std]**, not ``ic/12``.  The convention has to be
-    stated because the published surrender-value run is reproduced to the dollar and a
-    nominal-over-12 implementation misses the fit.  ``1 + j = 1.0024662698`` at 3.00%.
-    """
+    """j: the monthly crediting factor, ``(1 + ic)^(1/12) - 1``, the geometric twelfth root
+    **[std]**."""
     return (1.0 + credit_rate()) ** (1.0 / 12.0) - 1.0
 
 
@@ -770,109 +1045,82 @@ def guar_floor_mth():
 def charge_param(item):
     """One row of *charge_table.csv* for this shape, by item name.
 
-    The whole shape-dependent parameter set lives in the CSV with a ``provenance``
-    column on every row: the back-solved 契約初期費用 and 維持費率, the 解約控除 scale, the
-    低解約返戻金割合 ramp, the three constants of the 市場価格調整 reconstruction and the two
-    特別積立金 rates.
+    ``Data.charge_item_count`` is asked first, so the table is checked before any value of
+    it is read.
     """
+    data.charge_item_count()                                         # noqa: F821
     return float(data.charge_table().loc[(shape(), item), "value"])  # noqa: F821
 
 
 def prem_charge_rate(t):
     """phi(t): the 契約初期費用 rate deducted from the premium received in month t.
 
-    Two rates on the LEVEL shape — 38% over policy months 0 to 23 and 13% thereafter —
-    **back-solved** from the published guaranteed surrender-value run, because every
-    carrier in the source set refuses to quantify the charge and the rates live in an
-    unpublished 基礎書類.  One front-end rate on the SINGLE shape, 4.50% of the single
-    premium at issue, which *is* published.
+    The early rate over policy months ``0 .. prem_charge_early_months - 1``, on the policy
+    clock — 38% to month 23 on the LEVEL shape, 4.50% of the single premium at issue on
+    the SINGLE shape — and the late rate after.  0 outside cover.
     """
-    if t < int(charge_param("prem_charge_early_months")):
+    if not is_active(t):
+        return 0.0
+    if duration_mth(t) < int(charge_param("prem_charge_early_months")):
         return charge_param("prem_charge_early")
     return charge_param("prem_charge_late")
 
 
 def maint_rate():
-    """mu: the 維持費率 per annum of the 積立金, deducted monthly.
-
-    0.50% p.a. on the LEVEL shape, back-solved with the two premium charges.  **Zero on
-    the SINGLE shape**: that shape's in-force costs sit inside the declared 積立利率, and
-    reproducing its published surrender values requires the fund to grow at the
-    declared rate exactly.
-    """
+    """mu: the 維持費率 per annum of the 積立金, deducted monthly; zero on the SINGLE
+    shape."""
     return charge_param("maint_rate")
 
 
 def coi_charged():
-    """Whether a 保障部分 charge is deducted from the fund; true on the LEVEL shape only.
-
-    On the SINGLE shape the death benefit never exceeds the fund by design and the
-    保障 cost is taken inside the crediting-rate calculation, so nothing is deducted from
-    the 積立金 — which is why a negative 市場価格調整 can raise the death benefit above the
-    account value without creating a charge.
-    """
+    """Whether a 保障部分 charge is deducted from the fund; true on the LEVEL shape only."""
     return charge_param("coi_charged") > 0.0
 
 
 def prem_due_pp(t):
     """P(t): the premium due per policy at the **start** of month t, in US dollars.
 
-    Level and guaranteed over months ``0 ... n - 1`` on the LEVEL shape; a single
-    collection at ``t = 0`` on the SINGLE shape.
+    Due over policy months ``0 .. n - 1`` on the LEVEL shape and at policy month 0 on the
+    SINGLE shape, on the policy clock.  0 outside cover: before issue
+    :mod:`~.FXWholeLife_JP_S` finds a premium due at a negative duration.
     """
-    if t >= prem_months_eff():
+    if not is_active(t) or duration_mth(t) >= prem_months_eff():
         return 0.0
     return single_premium() if shape() == "SINGLE" else premium_mth_pp()
 
 
 def charge_init(t):
-    """C_init(t): the 契約初期費用 taken out of month t's premium.
-
-    ``phi(t) P(t)``.  Not a cash flow — an internal transfer from the premium to the
-    insurer, taken before anything reaches the 積立金.
-    """
+    """C_init(t): the 契約初期費用 taken out of month t's premium, ``phi(t) P(t)``; not a
+    cash flow."""
     return prem_charge_rate(t) * prem_due_pp(t)
 
 
 def prem_to_av_pp(t):
-    """The part of month t's premium that reaches the 積立金: ``P(t) - C_init(t)``.
-
-    US$148.5520 in every month of the anchor cell's first two policy years.
-    """
+    """The part of month t's premium that reaches the 積立金: ``P(t) - C_init(t)``."""
     return prem_due_pp(t) - charge_init(t)
 
 
 def charge_maint(t):
-    """C_maint(t): the 維持費 taken in month t, ``(mu / 12) x AVg(t)``.
-
-    Charged on the fund **after** the premium and the 契約初期費用 and **before** the
-    cost of insurance, which is what fixes the order of the recursion.  Not a cash flow.
-    """
+    """C_maint(t): the 維持費 taken in month t, ``(mu / 12) x AVg(t)``; not a cash flow."""
     return (maint_rate() / 12.0) * av_pp_at(t, "AFT_PREM")
 
 
 def charge_coi(t):
     """C_coi(t): the 保障部分 charge in month t, on the 危険保険金額.
 
-    ``q_m(t) x max(0, DB(t) - (AVg(t) - C_maint(t)))`` — the monthly table rate applied
-    to the net amount at risk measured *after* the maintenance charge.  The floor at
-    zero is structural, not cosmetic: on the anchor cell the account value overtakes the
-    sum assured at month 740 and the charge stops, and the death benefit must **not** be
-    silently floored at the fund in exchange.  Not a cash flow.
-
-    The charge is also capped at what the fund actually holds, so the 積立金 can never
-    run negative: it is an account, not a debt.  Where the cap binds — as it does on the
-    低解約返戻金特則 model point at the far end of the projection, whose lower premium the
-    back-solved charge stack does not make self-funding — the contract's guaranteed 終身
-    cover at a guaranteed level premium is being carried by the insurer rather than by
-    the fund, and the surrender value is nil. Without the cap the shortfall compounds
-    into the net amount at risk and the projection diverges.
+    ``min(q_m(t) x max(0, DB(t) - (AVg(t) - C_maint(t))), max(0, AVg(t) - C_maint(t)))``,
+    the charge capped at what the fund holds, as in :mod:`~.FXWholeLife_JP_S`; 0 before
+    issue, ``t < t_entry()``, before the rate is read.  Each floor takes
+    :mod:`~.FXWholeLife_JP_S`'s operands where the value is a number, and the value itself
+    where it is NaN, which ``max(0.0, x)`` would read as 0; the cap is written value first.
+    Not a cash flow.
     """
-    if not coi_charged():
+    if not coi_charged() or t < t_entry():
         return 0.0
     fund = av_pp_at(t, "AFT_CHARGE_MAINT")
-    raw = coi_rate_mth(t) * max(0.0, benefit_pp(t) - fund)
-    return min(raw, max(0.0, fund))
+    risk = benefit_pp(t) - fund
+    raw = coi_rate_mth(t) * (risk if risk != risk else max(0.0, risk))
+    return min(raw, fund if fund != fund else max(0.0, fund))
 
 
 def av_pp_at(t, timing):
@@ -895,6 +1143,9 @@ def av_pp_at(t, timing):
 
     ``"AFT_INT"``
         ``AV(t+1)``, the end-of-month state including any 特別積立金.
+
+    :func:`av_pp` forms these in its own month, in the same operations, so that it need
+    not call this cell.  Any other timing raises, with a constant message.
     """
     if timing == "BEF_PREM":
         return av_pp(t)
@@ -906,199 +1157,227 @@ def av_pp_at(t, timing):
         return av_pp_at(t, "AFT_CHARGE_MAINT") - charge_coi(t)
     if timing == "AFT_INT":
         return av_pp(t + 1)
-    raise ValueError("invalid timing: " + str(timing))
+    raise ValueError("invalid timing")
 
 
 def av_pp_bef_sr(t):
-    """AV(t) before any 特別積立金 top-up is added; zero at issue.
+    """AV(t) before any 特別積立金 top-up is added.
 
-    Split out from :func:`av_pp` so that the top-up has a base to be computed against
-    without the recursion feeding on itself.
+    :func:`av_pp_init` at :func:`t_entry`, the fund the point carries in, 0 on new
+    business; after it ``av_pp_at(t - 1, "AFT_CHARGE") (1 + j)``, as
+    :mod:`~.FXWholeLife_JP_S` writes it; 0 before ``t_entry()``.  The base the top-up is
+    computed against, and the same number as :func:`av_pp` forms before it adds one.
     """
-    if t <= 0:
+    if t < t_entry():
         return 0.0
+    if t == t_entry():
+        return av_pp_init()
     return av_pp_at(t - 1, "AFT_CHARGE") * (1.0 + credit_rate_mth())
 
 
 def special_reserve_pp(t):
     """特別積立金: the top-up added to the 積立金 after 10 and after 20 years in force.
 
-    The two dates are the time points ``t = 120`` and ``t = 240`` — the ends of months 119
-    and 239, i.e. of the tenth and twentieth completed policy years on the 0-based month
-    index.  Computed from ten-year investment performance and never paid to a contract
-    terminating earlier.  The **[std]** reconstruction is a share of the fund's excess
-    over its 予定利率 benchmark, ``0.24`` at ten years and ``0.16`` at twenty, fitted to
-    the four published amounts — 147 and 527 on the 3.50% column, 302 and 1,120 on the
-    4.00% column — with a worst deviation of 3.7%.
-
-    On the guaranteed run it is **identically zero**, because the fund and its benchmark
-    coincide there, and the published 3.00% column shows (0) at both durations.  A
-    non-zero top-up on the base run is a bug.
+    At the time points of policy months 120 and 240, on the policy clock: ``0.24`` and
+    ``0.16`` of the fund's excess over its 予定利率 benchmark, :func:`av0_pp`, the
+    **[std]** reconstruction :mod:`~.FXWholeLife_JP_S` fits.  A point valued on its tenth
+    or twentieth anniversary takes it at :func:`t_entry`, month 0's first event, at
+    today's rate on the fund and the benchmark it carries in (D6).  The floor takes
+    :mod:`~.FXWholeLife_JP_S`'s operands where the excess is a number, and the excess
+    itself where it is NaN.  Identically zero on the guaranteed run.
     """
-    if t == 120:
+    dm = duration_mth(t)
+    if dm == 120:
         rate = charge_param("special_reserve_rate_10")
-    elif t == 240:
+    elif dm == 240:
         rate = charge_param("special_reserve_rate_20")
     else:
         return 0.0
     if rate == 0.0:
         return 0.0
-    return rate * max(0.0, av_pp_bef_sr(t) - av0_pp(t))
+    x = av_pp_bef_sr(t) - av0_pp(t)
+    return rate * (x if x != x else max(0.0, x))
 
 
 def av_pp(t):
     """AV(t): the 積立金 at the **start** of month t, before that month's premium.
 
-    The one-line recursion, in the order the notes fix::
+    :mod:`~.FXWholeLife_JP_S`'s month, in its order::
 
         AVg(t)  = AV(t) + P(t) - C_init(t)
         AV(t+1) = (AVg(t) - C_maint(t) - C_coi(t)) x (1 + j)
 
-    plus the 特別積立金 at ten and twenty years.  ``AV(1) = 139.0080451`` on the anchor
-    cell.  This is a per-policy quantity: it carries no survivorship, and the weight on
-    the cash flows it drives is :func:`pols_if`.
+    plus the 特別積立金 at ten and twenty years.  At :func:`t_entry` the fund is
+    :func:`av_pp_init`, which a point in force carries in, 0 on new business, plus any
+    top-up due at the valuation instant; 0 before it.  After it, the month before is
+    formed here from ``AV(t - 1)``, read **first**, so that the chain of calls back to
+    ``t_entry()`` is one cell a month, where :mod:`~.FXWholeLife_JP_S`'s ran five, as
+    ``MYGA_US_SEC.av_pp`` writes its own; the charges are read after it, at a month whose
+    fund is then known, and so are the same floats as :func:`av_pp_at` and
+    :func:`av_pp_bef_sr` form.  A per-policy quantity, carrying no survivorship.
     """
-    return av_pp_bef_sr(t) + special_reserve_pp(t)
+    if t < t_entry():
+        return 0.0
+    if t == t_entry():
+        return av_pp_init() + special_reserve_pp(t)
+    s = t - 1
+    gross = av_pp(s) + prem_to_av_pp(s)
+    fund = gross - charge_maint(s)
+    bef = (fund - charge_coi(s)) * (1.0 + credit_rate_mth())
+    return bef + special_reserve_pp(t)
 
 
 def av0_pp(t):
     """AV0(t): the same fund on the 予定利率 basis — the uplift's **[std]** benchmark.
 
-    The 約款 does not define ``AV0`` numerically, because it rests on the insurer's
-    unpublished 予定死亡率 and 予定事業費率.  The definition taken here is the account value
-    the *same* recursion produces with ``ic`` replaced by ``i0`` and the benchmark
-    benefit held at ``SA`` with no uplift of its own.  It follows that whenever
-    ``ic = i0`` the two funds coincide exactly and :func:`idb_pp` is identically zero —
-    which is what the published guaranteed column requires.
+    The recursion :func:`av_pp` runs, with ``ic`` replaced by ``i0`` and the benefit held
+    at ``SA``.  At :func:`t_entry` it is :func:`av0_pp_init`, which a point in force carries
+    in, history that today's tables did not price, 0 on new business; 0 before it; and
+    after it one cell a month, as in :mod:`~.FXWholeLife_JP_S`, each floor taking its
+    operands where the value is a number and the value itself where it is NaN.
     """
-    if t <= 0:
+    if t < t_entry():
         return 0.0
+    if t == t_entry():
+        return av0_pp_init()
     prev = av0_pp(t - 1)
     gross = prev + prem_to_av_pp(t - 1)
     maint = (maint_rate() / 12.0) * gross
     coi = 0.0
     if coi_charged():
         fund = gross - maint
-        coi = min(coi_rate_mth(t - 1) * max(0.0, sum_assured() - fund),
-                  max(0.0, fund))
+        risk = sum_assured() - fund
+        raw = coi_rate_mth(t - 1) * (risk if risk != risk else max(0.0, risk))
+        coi = min(raw, fund if fund != fund else max(0.0, fund))
     return (gross - maint - coi) * (1.0 + guar_floor_mth())
 
 
 def av0_pro_pp(t):
     """The prospective 予定利率 fund: what is needed at t to carry SA with no premiums.
 
-    The same charge mechanic run backwards with the premium switched off, terminating
-    at ``AV0(T) = SA`` because death is certain in the last month::
+    :mod:`~.FXWholeLife_JP_S`'s backward recursion, terminating at ``AV0(T) = SA``::
 
         AV0(t) = (AV0(t+1) / (1 + j0) + q_m(t) SA) / ((1 - mu/12)(1 + q_m(t)))
 
-    Selected by ``idb_basis = "prospective"``.  It gives ``AV - AV0`` of -21,818.29 at
-    ten years (``t = 120``), +8.73 at 払込満了 (``t = 240``), +67.86 at fifty years
-    (``t = 600``) and +22,617.69 at the last projected month (``t = proj_len() - 1``)
-    on the anchor cell.  The near-zero crossing at 払込満了 is a strong independent
-    check on the back-solved charge stack.
+    written as one loop from the end of cover down to t, in its order, so that no chain
+    runs forward of t (R2).  ``SA`` from ``t = proj_len()`` on; 0 before
+    :func:`t_entry`.
     """
-    if t >= proj_len():
-        return sum_assured()
-    qm = coi_rate_mth(t) if coi_charged() else 0.0
+    if t < t_entry():
+        return 0.0
+    sa = sum_assured()
     g = 1.0 - maint_rate() / 12.0
-    return ((av0_pro_pp(t + 1) / (1.0 + guar_floor_mth()) + qm * sum_assured())
-            / (g * (1.0 + qm)))
+    j0 = 1.0 + guar_floor_mth()
+    charged = coi_charged()
+    v = sa
+    for u in range(proj_len() - 1, t - 1, -1):
+        qm = coi_rate_mth(u) if charged else 0.0
+        v = (v / j0 + qm * sa) / (g * (1.0 + qm))
+    return v
 
 
 def idb_pp(t):
     """IDB(t): the 増加死亡保険金額, the ratcheting death-benefit uplift.
 
-    ``max(IDB(t-1), AV(t) - AV0(t))`` floored at zero, recomputed at each 月単位の契約応当日,
-    with the ``max`` against the previous month being the ratchet.  It exists only on
-    the main contract of the LEVEL shape: the SINGLE shape has no sum assured above the
-    fund for an uplift to sit on top of.
-
-    **Identically zero on the guaranteed run**, by construction of :func:`av0_pp`.
+    ``max(0, AV(t) - AV0(t))``, recomputed at each 月単位の契約応当日, and held at its
+    running maximum where ``idb_ratchet`` is set: the uplift of the month before is
+    ``idb_pp(t - 1)``, or at :func:`t_entry` :func:`idb_pp_init`, which a point in force
+    carries in.  0 off the LEVEL shape, before issue and in the issue month.  Each
+    ``max`` takes :mod:`~.FXWholeLife_JP_S`'s operands where the uplift is a number, and
+    the uplift itself where it is NaN.
     """
-    if shape() != "LEVEL" or t <= 0:
+    if shape() != "LEVEL" or t < t_entry() or duration_mth(t) <= 0:
         return 0.0
     bench = av0_pro_pp(t) if idb_basis() == "prospective" else av0_pp(t)
-    raw = max(0.0, av_pp(t) - bench)
+    x = av_pp(t) - bench
+    raw = x if x != x else max(0.0, x)
     if not idb_ratchet():
         return raw
-    return max(idb_pp(t - 1), raw)
+    prev = idb_pp(t - 1) if t > t_entry() else idb_pp_init()
+    return raw if raw != raw else max(prev, raw)
 
 
 def benefit_pp(t):
     """DB(t): the death and 高度障害 benefit per policy in month t, in US dollars.
 
-    ``SA + IDB(t)`` on the LEVEL shape.  ``max(AV(t), CV(t))`` on the SINGLE shape,
-    where there is no sum assured above the fund at all — and the ``max`` binds: where
-    the 市場価格調整 is strongly negative the surrender value exceeds the account value and
-    the death benefit follows the higher.
+    ``SA + IDB(t)`` on the LEVEL shape; ``max(AV(t), CV(t))`` on the SINGLE shape, its
+    operands in :mod:`~.FXWholeLife_JP_S`'s order where the surrender value is a number,
+    and the surrender value itself where it is NaN.
     """
     if shape() == "SINGLE":
-        return max(av_pp(t), cv_pp(t))
+        av = av_pp(t)
+        cv = cv_pp(t)
+        return cv if cv != cv else max(av, cv)
     return sum_assured() + idb_pp(t)
 
 
 def surr_charge_rate(t):
     """sc(t): the 解約控除率 applying to a surrender at month t.
 
-    7.0% in policy year 1 falling 0.7 percentage points per completed policy year to
-    zero at ten years, constant within the year, applied to the **積立金**.  It is a
-    charge: one-sided and never adding value.
-
-    On the 0-based month index the scale runs over months ``0 ... 119`` and is zero from
-    month 120, and the step is ``t // 12`` — policy year 1 is ``t // 12 == 0``.
+    7.0% in policy year 1 falling 0.7 percentage points per completed policy year to zero
+    at policy month 120, on the policy clock, its floor taking
+    :mod:`~.FXWholeLife_JP_S`'s operands where the rate is a number and the rate itself
+    where it is NaN.  0 before issue.  A time-point value, read at the end of cover as
+    :mod:`~.FXWholeLife_JP_S` reads it, where it is 0.
     """
-    if t >= int(charge_param("surr_charge_months")):
+    dm = duration_mth(t)
+    if dm < 0 or dm >= int(charge_param("surr_charge_months")):
         return 0.0
-    return max(0.0, charge_param("surr_charge_start")
-               - charge_param("surr_charge_step") * (t // 12))
+    x = charge_param("surr_charge_start") - charge_param("surr_charge_step") * (dm // 12)
+    return x if x != x else max(0.0, x)
 
 
 def mva_rem(t):
-    """rem(t): the years remaining in the current 積立利率適用期間; zero on the LEVEL shape.
+    """rem(t): the years remaining in the current 積立利率適用期間; zero on the LEVEL shape
+    and before issue.
 
-    Each period restarts at its 積立利率計算基準日 **[std]**, so ``rem`` saws from the full
-    period down to zero and back.  ``rem(36) = 12`` on the worked example's cell.
+    Each period restarts at its 積立利率計算基準日 on the policy clock, ``duration_mth(t)``
+    a multiple of the period's months.
     """
-    if shape() != "SINGLE" or rate_period_y() <= 0:
+    if shape() != "SINGLE" or rate_period_y() <= 0 or duration_mth(t) < 0:
         return 0.0
-    return rate_period_y() - (t % (12 * rate_period_y())) / 12.0
+    return rate_period_y() - (duration_mth(t) % (12 * rate_period_y())) / 12.0
 
 
 def mva_rate(t):
     """mva(t): the 市場価格調整率 at month t; **not** a charge, and it can be negative.
 
     ``1 - (1 + (Delta(t) + A) / (1 + r0)) ^ (-d rem(t))``, the **[std]** reconstruction
-    of the published 15-year rate table.  Zero on the whole LEVEL shape, zero on an
-    積立利率計算基準日 and zero inside a one-year 積立利率適用期間 — a discontinuity a monthly model
-    must place on the right month.
+    of the published 15-year rate table.  Zero on the LEVEL shape, before issue, on an
+    積立利率計算基準日 and inside a one-year period.  A time-point value, read at the end of
+    cover as :mod:`~.FXWholeLife_JP_S` reads it, where it need not be zero.
 
-    A rise in market rates since the contract's own rate was set reduces the surrender
-    value and a fall **increases** it.  Implementing this as a deduction floored at zero
-    models a different product.
+    Python's float power raises ``OverflowError`` past the largest float, where C's
+    ``pow`` gives an infinity, so where the power is infinite from a finite base the cell
+    calls Python's own, which raises the platform's message in a compiled model as in
+    modelx (USLIB-SEC-PLAN.md, *Record -- M22*).  :func:`proj_len` refuses a base at 0 or
+    below, where the power is complex.
     """
-    if shape() != "SINGLE" or rate_period_y() <= 1:
+    if shape() != "SINGLE" or rate_period_y() <= 1 or duration_mth(t) < 0:
         return 0.0
-    if t % (12 * rate_period_y()) == 0:
+    if duration_mth(t) % (12 * rate_period_y()) == 0:
         return 0.0
     a = charge_param("mva_spread")
     r0 = charge_param("mva_base_rate")
     d = charge_param("mva_damping")
-    return 1.0 - (1.0 + (mva_delta(t) + a) / (1.0 + r0)) ** (-d * mva_rem(t))
+    base = 1.0 + (mva_delta(t) + a) / (1.0 + r0)
+    n = -d * mva_rem(t)
+    factor = base ** n
+    if factor - factor != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, n)
+    return 1.0 - factor
 
 
 def low_cv_rate(t):
     """kl(t): the 低解約返戻金割合 at month t; 1.00 unless the 特則 is in force.
 
     0.70 while four or more premium-paying years remain, stepping to 0.775, 0.85 and
-    0.925 at three, two and one, and to 1.00 from 払込満了 — with the remaining count
-    rounded **up** to whole years.  The step is a cliff and interpolating across it is
-    wrong: on the published run the 特則 form pays US$27,706 at duration 15 against
-    US$53,029 at duration 20.
+    0.925 at three, two and one, and to 1.00 from 払込満了, the remaining count rounded
+    **up** to whole years, on the policy clock.  1 before issue.
     """
-    if not low_cv():
+    if not low_cv() or duration_mth(t) < 0:
         return 1.0
-    left = prem_months_eff() - t
+    left = prem_months_eff() - duration_mth(t)
     if left <= 0:
         return 1.0
     years = -(-left // 12)
@@ -1108,70 +1387,72 @@ def low_cv_rate(t):
 
 
 def cv_pp(t):
-    """CV(t): the payable 解約返戻金 per policy at month t, in US dollars.
-
-    ``AV(t) (1 - mva(t) - sc(t)) kl(t)``.  All three factors can be active at once on
-    the SINGLE shape.  ``CV(1) = 129.2774820`` on the anchor cell, where the 積立金 is
-    139.0080451 and the 解約控除率 7.0%.  Paying a surrender on :func:`av_pp` instead
-    overstates every early exit by up to 7% plus the adjustment.
-    """
+    """CV(t): the payable 解約返戻金 per policy at month t, ``AV(t) (1 - mva(t) - sc(t))
+    kl(t)``; 0 before issue, where the fund is."""
     return av_pp(t) * (1.0 - mva_rate(t) - surr_charge_rate(t)) * low_cv_rate(t)
 
 
 def fx_rate(t):
-    """e(t): the reference TTM in month t, yen per US$1.
+    """e(t): the reference TTM in month t, yen per US$1, on the **valuation** clock.
 
-    The model point's own ``fx_ttm``, held flat, unless ``fx_path`` is set — in which
-    case the path table is read by policy year, its last row carried forward.  The rate
-    is never a literal inside a formula.
+    The model point's own ``fx_ttm``, held flat, unless ``fx_path`` is set, in which case
+    the point's path of ``fx_path_sec.csv``, ``fx_path_id``, read as a step function: the
+    level at the last month at or before t, its last level carried forward (D7).
+    :mod:`~.FXWholeLife_JP_S` reads its path by policy year; the twins read it at month
+    ``12 (y - 1)``, and a restated point a copy re-based to its month.  0 before issue,
+    where no premium or benefit crosses.
     """
+    if t < t_entry():
+        return 0.0
     if not fx_path():
         return fx_ttm()
-    tbl = data.fx_path_table()                                       # noqa: F821
-    return float(tbl.loc[min(policy_year(t), int(tbl.index.max())), "fx_ttm"])
+    rows = data.fx_path_table().loc[model_point()["fx_path_id"], "fx_ttm"]  # noqa: F821
+    return float(rows[rows.index <= t].iloc[-1])
 
 
 def premium_jpy0():
     """P_jpy0: the yen the policyholder actually paid for the contract.
 
-    The single premium converted at the 入金用為替レート on day one, ``e(0) + s``:
-    ¥15,993,000 on the worked example's SINGLE cell.  It is the base of both the 目標額
-    and the dynamic-surrender multiplier, which is why a weaker yen alone can trigger a
-    conversion.
+    :func:`premium_jpy0_init` on a point in force, history at the TTM of the issue date,
+    which no Reference of today's gives; on new business the single premium converted at
+    the 入金用為替レート of its issue month, ``e(t_entry()) + s``.  0 on the LEVEL shape,
+    whose single premium is.
     """
-    return single_premium() * (fx_rate(0) + (fx_spread() if yen_in() else 0.0))
+    if duration_mth_init() > 0:
+        return premium_jpy0_init()
+    return single_premium() * (fx_rate(t_entry()) + (fx_spread() if yen_in() else 0.0))
 
 
 def target_amount_jpy():
-    """The 目標額 in yen: ``g`` times the yen premium paid.
-
-    ¥17,592,300 on the worked example's cell, from a 目標値 of 110%.
-    """
+    """The 目標額 in yen: ``g`` times the yen premium paid."""
     return target_g() * premium_jpy0()
 
 
 def target_hit(t):
     """Whether the yen-converted 解約返戻金 has reached the 目標額 at month t.
 
-    The test is on :func:`cv_pp`, **after** FX and after the 市場価格調整 — not on the
-    account value — and it does not apply inside the contractual one-year dead zone.
+    The test is on :func:`cv_pp`, after FX and after the 市場価格調整, and it does not
+    apply inside the one-year dead zone, ``duration_mth(t)`` below
+    ``target_dead_zone_mths``, on the policy clock.
     """
-    if not target_on() or t < target_dead_zone_mths:                 # noqa: F821
+    if not target_on() or duration_mth(t) < target_dead_zone_mths:  # noqa: F821
         return False
     out = fx_rate(t) - (fx_spread() if yen_out() else 0.0)
-    return cv_pp(t) * out >= target_amount_jpy()
+    return bool(cv_pp(t) * out >= target_amount_jpy())
 
 
 def target_month():
-    """The first month at which the 目標値 is reached, or ``proj_len() + 1`` if never.
+    """The first month of the frame at which the 目標値 is reached, or ``proj_len() + 1``
+    if never.
 
-    Month 52 on the worked example's cell — four years four months — where the 積立金 is
-    116,626.82, the 市場価格調整率 0.007219, the 解約控除率 4.2% and the 解約返戻金 110,886.51,
-    worth ¥17,623,193 against a 目標額 of ¥17,592,300.
+    A month of the valuation clock, scanned from :func:`t_entry` to ``proj_len()``: the
+    months inside the dead zone hold no hit, and a point in force has not converted, which
+    :func:`proj_len` holds.  A loop over per-policy values, with no count, read forward
+    from every count cell that tests it (R2).
     """
     if not target_on():
         return proj_len() + 1
-    for t in range(target_dead_zone_mths, proj_len() + 1):           # noqa: F821
+    for t in range(t_entry(), proj_len() + 1):
         if target_hit(t):
             return t
     return proj_len() + 1
@@ -1180,25 +1461,18 @@ def target_month():
 def apl_intercept(t):
     """Whether the 自動振替貸付 can carry the premium falling due in month t.
 
-    True while the module is on, a premium is due, and the policy's net surrender value
-    — the 解約返戻金 less the advance already outstanding — covers it.  While it is true
-    the non-payment share of the surrender decrement does not lapse: it is redirected
-    into :func:`pols_if_apl`.  A policy does not lapse while the account value can carry
-    the premium, and applying a lapse rate to unpaid premiums without running this test
-    models a decrement the contract does not have.
+    True while the module is on, the month is in cover, a premium is due on the policy
+    clock, and the net surrender value — the 解約返戻金 less the advance already
+    outstanding — covers it.
     """
-    if not apl_on() or t >= prem_months_eff():
+    if not apl_on() or not is_active(t) or duration_mth(t) >= prem_months_eff():
         return False
-    return cv_pp(t) - loan_pp(t) >= prem_due_pp(t)
+    return bool(cv_pp(t) - loan_pp(t) >= prem_due_pp(t))
 
 
 def pols_apl_new(t):
-    """The policies whose premium the 自動振替貸付 advances at the end of month t.
-
-    The non-payment share of the surrenders the paying cohort would otherwise have
-    made.  The split of the surrender decrement into a voluntary part and a
-    premium-non-payment part is **[std]**: no retrieved source separates them.
-    """
+    """The policies whose premium the 自動振替貸付 advances at the end of month t: the
+    non-payment share of the paying cohort's surrenders, **[std]**."""
     if not apl_intercept(t):
         return 0.0
     return (pols_payer(t) * (1.0 - mort_rate_mth(t)) * lapse_rate_mth(t)
@@ -1206,91 +1480,106 @@ def pols_apl_new(t):
 
 
 def pols_if_init():
-    """l(0): the policies in force at issue, the model point's ``pols_if_init`` column.
+    """l_p(0): the paying policies in force at the valuation date, before any month-0 event.
 
-    1.0 on every shipped point: one policy, projected on an expected basis.  They
-    enter the paying strand, :func:`pols_payer`; the 自動振替貸付 strand,
-    :func:`pols_if_apl`, opens empty.
+    ``policy_count()`` for a point already in force at ``t = 0``
+    (``duration_mth_init() > 0``), and 0 for one issued at or after it, whose policies
+    enter the paying strand through :func:`pols_new_biz` in the issue month instead, as in
+    ``basiclife.BasicTerm_SE``.  The 自動振替貸付 cohort a point in force carries is
+    counted beside it, by :func:`pols_if_apl_init`.
     """
-    return float(model_point()["pols_if_init"])
+    return policy_count() if duration_mth_init() > 0 else 0.0
+
+
+def pols_new_biz(t):
+    """The number of policies issued in month t: ``policy_count()`` in the issue month.
+
+    The issue month is the one with ``duration_mth(t) == 0``: ``t = 0`` for a point issued
+    at the valuation date, ``t = k`` for one issued ``k`` months later.  A point already in
+    force at the valuation date has none.  New business enters the paying strand.
+    """
+    return policy_count() if duration_mth(t) == 0 else 0.0
 
 
 def pols_payer(t):
-    """The policies in force at the start of month t that are paying their own premium.
+    """l_p(t): the policies in force at the start of month t that pay their own premium.
 
-    ``pols_if_init()`` at ``t = 0``, then ``(1 - q_m)(1 - w_m)`` — the same recursion
-    the whole cohort follows, with the intercepted non-payers moving out of it into
-    :func:`pols_if_apl` rather than lapsing.  Zero from :func:`target_month` on, where
-    the contract has left the dollar ledger.
+    At :func:`t_entry`, :func:`pols_if_init` plus the month's new business, one of which is
+    0; after it ``l_p(t) = l_p(t - 1) (1 - q_m) (1 - w_m)``, the intercepted non-payers
+    moving out into :func:`pols_if_apl` rather than lapsing.  It reads the month before
+    **first** and forms its decrements in :mod:`~.FXWholeLife_JP_S`'s operations, in its
+    order, so the same floats, one cell a month.  0 before ``t_entry()``, from
+    :func:`end_mth` on, and from :func:`target_month` on, where the contract has left the
+    dollar ledger.
     """
-    if t < 0:
+    if t < t_entry() or duration_mth(t) >= end_mth():
         return 0.0
-    if t == 0:
-        return pols_if_init()
-    if t >= proj_len() or t >= target_month():
+    if t == t_entry():
+        return pols_if_init() + pols_new_biz(t)
+    if t >= target_month():
         return 0.0
-    return (pols_payer(t - 1) * (1.0 - mort_rate_mth(t - 1))
-            * (1.0 - lapse_rate_mth(t - 1)))
+    s = t - 1
+    return pols_payer(s) * (1.0 - mort_rate_mth(s)) * (1.0 - lapse_rate_mth(s))
 
 
 def pols_if_apl(t):
-    """The policies in force at the start of month t carried by the 自動振替貸付.
+    """l_a(t): the policies in force at the start of month t carried by the 自動振替貸付.
 
-    Zero everywhere unless ``apl_on``.  The cohort accumulates the intercepted
-    non-payers, is decremented by mortality and by the *voluntary* part of the surrender
-    rate only, and runs off through the ordinary decrement once the fund can no longer
-    carry the premium.
+    At :func:`t_entry`, :func:`pols_if_apl_init`, 0 on new business; after it the cohort's
+    survivors of mortality and of the *voluntary* part of the surrender rate, plus the
+    month's intercepted non-payers, :func:`pols_apl_new`, one cell a month.  0 unless
+    ``apl_on``, before ``t_entry()``, from :func:`end_mth` on and from
+    :func:`target_month` on.
     """
-    if t <= 0 or not apl_on():
+    if not apl_on() or t < t_entry() or duration_mth(t) >= end_mth():
         return 0.0
-    if t >= proj_len() or t >= target_month():
+    if t == t_entry():
+        return pols_if_apl_init()
+    if t >= target_month():
         return 0.0
-    surv = (pols_if_apl(t - 1) * (1.0 - mort_rate_mth(t - 1))
-            * (1.0 - lapse_rate_mth(t - 1)
+    s = t - 1
+    surv = (pols_if_apl(s) * (1.0 - mort_rate_mth(s))
+            * (1.0 - lapse_rate_mth(s)
                * (1.0 - apl_nonpay_share)))                          # noqa: F821
-    return surv + pols_apl_new(t - 1)
+    return surv + pols_apl_new(s)
 
 
 def loan_total(t):
     """The aggregate 自動振替貸付 advance outstanding at the start of month t.
 
-    Advanced premiums accumulated at ``apl_int_rate`` and decremented with the cohort
-    that owes them; policies entering the cohort bring no balance with them.  Carried in
-    aggregate rather than as a full entry-year triangle, which is exact for the total
-    and makes :func:`loan_pp` the cohort average **[std]**.
-
-    ``apl_int_rate`` is **2.75% p.a.**, the savings chassis's own **[std]** level, taken
-    unchanged because this product changes nothing about the 自動振替貸付 except whether the
-    shape has one at all.  The contractual ceiling the chassis cites is 年8%.
+    At :func:`t_entry`, ``loan_pp_init() * pols_if_apl_init()``, the cohort's average
+    advance times its count; after it the advances of the month before accumulated at
+    ``apl_int_rate`` and decremented with the cohort that owes them, entrants bringing no
+    balance, one cell a month, as in :mod:`~.FXWholeLife_JP_S`.  0 unless ``apl_on``,
+    before ``t_entry()``, from :func:`end_mth` on and from :func:`target_month` on.
     """
-    if t <= 0 or not apl_on():
+    if not apl_on() or t < t_entry() or duration_mth(t) >= end_mth():
         return 0.0
-    if t >= proj_len() or t >= target_month():
+    if t == t_entry():
+        return loan_pp_init() * pols_if_apl_init()
+    if t >= target_month():
         return 0.0
-    advanced = loan_total(t - 1) + prem_due_pp(t - 1) * pols_if_apl(t - 1)
+    s = t - 1
+    advanced = loan_total(s) + prem_due_pp(s) * pols_if_apl(s)
     rate = (1.0 + apl_int_rate) ** (1.0 / 12.0)                      # noqa: F821
-    return (advanced * rate * (1.0 - mort_rate_mth(t - 1))
-            * (1.0 - lapse_rate_mth(t - 1)
+    return (advanced * rate * (1.0 - mort_rate_mth(s))
+            * (1.0 - lapse_rate_mth(s)
                * (1.0 - apl_nonpay_share)))                          # noqa: F821
 
 
 def loan_pp(t):
-    """The average 自動振替貸付 advance per policy in the APL cohort at month t.
-
-    Repaid out of whatever the policy is eventually paid: a death benefit or a surrender
-    value net of it, floored at zero.  Zero everywhere unless ``apl_on``.
-    """
+    """The average 自動振替貸付 advance per policy in the APL cohort at month t: the total
+    over the cohort, 0 where the cohort is."""
     n = pols_if_apl(t)
     return loan_total(t) / n if n > 0.0 else 0.0
 
 
 def pols_if(t):
-    """l(t): the policies in force at the **start** of policy month t.
+    """l(t): the policies in force at the **start** of month t, new business in.
 
-    ``pols_payer(t) + pols_if_apl(t)``, and the weight on every cash flow of the same
-    ``result_cf()`` row.  ``pols_if(0) = 1`` on a single-policy model point;
-    ``pols_if(proj_len()) = 0``, because the table's terminal rate is 1 and every policy
-    leaves by death, by surrender or through the target conversion.
+    ``pols_payer(t) + pols_if_apl(t)``, the weight on every cash flow of the same
+    ``result_cf()`` row.  0 before issue, and at ``t = proj_len()``, where every policy has
+    left by death, by surrender or through the target conversion.
     """
     return pols_payer(t) + pols_if_apl(t)
 
@@ -1298,30 +1587,45 @@ def pols_if(t):
 def pols_if_at(t, timing):
     """The policies in force at a point inside month t.
 
+    ``"BEF_NB"``
+        the count carried in from month t - 1, before month t's new business:
+        :func:`pols_if` or, at :func:`t_entry`, ``pols_if_init() +
+        pols_if_apl_init()``.  0 before ``t_entry()`` and from :func:`end_mth` on.
+
     ``"BEF_DECR"``
-        l(t), the start of the month before any decrement; the same number
-        as :func:`pols_if` and the weight on that month's cash flows.
+        l(t), the start of the month, new business in; the same number as
+        :func:`pols_if` and the weight on that month's cash flows.
 
     ``"BEF_LAPSE"``
-        after deaths, before surrenders — the processing order is **death
-        before surrender** **[std order]**, so this is the population
-        surrenders are taken from.
+        after deaths, before surrenders — **death before surrender**
+        **[std order]** — the population surrenders are taken from; 0 outside
+        cover, before any rate is read.
 
     ``"AFT_DECR"``
-        l(t+1), the end-of-month state.
+        the end-of-month state, the count carried into month t + 1 before its
+        new business, ``pols_if_at(t + 1, "BEF_NB")``.
+
+    Any other timing raises, with a constant message.
     """
+    if timing == "BEF_NB":
+        if t < t_entry() or duration_mth(t) >= end_mth():
+            return 0.0
+        return pols_if_init() + pols_if_apl_init() if t == t_entry() else pols_if(t)
     if timing == "BEF_DECR":
         return pols_if(t)
     if timing == "BEF_LAPSE":
+        if not is_active(t):
+            return 0.0
         return pols_if(t) * (1.0 - mort_rate_mth(t))
     if timing == "AFT_DECR":
-        return pols_if(t + 1)
-    raise ValueError("invalid timing: " + str(timing))
+        return pols_if_at(t + 1, "BEF_NB")
+    raise ValueError("invalid timing")
 
 
 def pols_death(t):
-    """D(t) = l(t) q_m(t): expected death and 高度障害 claims at the end of month t."""
-    if t >= proj_len():
+    """D(t) = l(t) q_m(t): expected death and 高度障害 claims at the end of month t; 0
+    outside cover, before any rate is read."""
+    if not is_active(t):
         return 0.0
     return pols_if(t) * mort_rate_mth(t)
 
@@ -1331,10 +1635,10 @@ def pols_lapse(t):
 
     The paying cohort surrenders at the full monthly rate, less whatever the 自動振替貸付
     intercepts; the APL cohort surrenders at the voluntary part only.  Does **not**
-    include the policies leaving through a target conversion, which are
-    :func:`pols_target`.
+    include the policies leaving through a target conversion, :func:`pols_target`.  0
+    outside cover, before any rate is read.
     """
-    if t >= proj_len():
+    if not is_active(t):
         return 0.0
     w = lapse_rate_mth(t)
     keep = apl_nonpay_share if apl_intercept(t) else 0.0             # noqa: F821
@@ -1348,22 +1652,18 @@ def pols_target(t):
     """The policies leaving the dollar ledger at the end of month t on a target hit.
 
     Non-zero in exactly one month, ``target_month() - 1``, where every survivor of that
-    month's decrements either converts to a yen whole life or surrenders — the election
-    the model point makes.  Zero everywhere on every model point without the rider.
+    month's decrements converts or surrenders, the election the model point makes.  0
+    outside cover.
     """
-    if not target_on() or t != target_month() - 1 or t >= proj_len():
+    if not target_on() or t != target_month() - 1 or not is_active(t):
         return 0.0
     return pols_if(t) - pols_death(t) - pols_lapse(t)
 
 
 def premiums(t):
-    """Premium income at the start of month t, an inflow, in US dollars.
-
-    Carried on :func:`pols_payer`, not on :func:`pols_if`: a policy whose premium the
-    自動振替貸付 is advancing pays the insurer nothing, though the premium still reaches
-    the 積立金.  ``239.60`` in month 0 and ``237.9175077`` in month 1 on the anchor cell.
-    """
-    if t >= proj_len():
+    """Premium income at the start of month t, an inflow, on :func:`pols_payer`: a policy
+    whose premium the 自動振替貸付 advances pays the insurer nothing.  0 outside cover."""
+    if not is_active(t):
         return 0.0
     return prem_due_pp(t) * pols_payer(t)
 
@@ -1376,84 +1676,98 @@ def claims(t, kind=None):
         payment is net of the advance outstanding, floored at zero.
 
     ``"LAPSE"``
-        ``CV(t+1) S(t)``, the surrender benefit — valued on the surrender
-        value **after** that month's interest, and net of any APL advance.
-        Where the target election is ``"surrender"`` the policies leaving on
-        the hit are paid here as well.
+        ``CV(t+1) S(t)``, the surrender benefit, valued after that month's
+        interest and net of any APL advance, floored at zero; where the target
+        election is ``"surrender"`` the policies leaving on the hit are paid
+        here as well.
+
+    Each floor takes :mod:`~.FXWholeLife_JP_S`'s operands where the value net of the
+    advance is a number, and that value itself where it is NaN.  0 outside cover, before
+    any rate is read.  Any other kind raises, with a constant message, in every month, as
+    in :mod:`~.FXWholeLife_JP_S`, which reads no guard first.
     """
     if kind is None:
         return claims(t, "DEATH") + claims(t, "LAPSE")
-    if t >= proj_len():
+    if kind != "DEATH" and kind != "LAPSE":
+        raise ValueError("invalid kind")
+    if not is_active(t):
         return 0.0
     qm = mort_rate_mth(t)
     if kind == "DEATH":
         gross = benefit_pp(t) * pols_payer(t) * qm
-        net = max(0.0, benefit_pp(t) - loan_pp(t)) * pols_if_apl(t) * qm
+        x = benefit_pp(t) - loan_pp(t)
+        net = (x if x != x else max(0.0, x)) * pols_if_apl(t) * qm
         return gross + net
-    if kind == "LAPSE":
-        w = lapse_rate_mth(t)
-        keep = apl_nonpay_share if apl_intercept(t) else 0.0         # noqa: F821
-        payer = pols_payer(t) * (1.0 - qm) * w * (1.0 - keep)
-        apl = (pols_if_apl(t) * (1.0 - qm) * w
-               * (1.0 - apl_nonpay_share))                           # noqa: F821
-        out = cv_pp(t + 1) * payer + max(0.0, cv_pp(t + 1) - loan_pp(t)) * apl
-        if target_action() == "surrender":
-            out = out + cv_pp(t + 1) * pols_target(t)
-        return out
-    raise ValueError("invalid kind: " + str(kind))
+    w = lapse_rate_mth(t)
+    keep = apl_nonpay_share if apl_intercept(t) else 0.0             # noqa: F821
+    payer = pols_payer(t) * (1.0 - qm) * w * (1.0 - keep)
+    apl = (pols_if_apl(t) * (1.0 - qm) * w
+           * (1.0 - apl_nonpay_share))                               # noqa: F821
+    x = cv_pp(t + 1) - loan_pp(t)
+    out = cv_pp(t + 1) * payer + (x if x != x else max(0.0, x)) * apl
+    if target_action() == "surrender":
+        out = out + cv_pp(t + 1) * pols_target(t)
+    return out
 
 
 def conversions(t):
     """The 解約返戻金 leaving the dollar ledger on a 目標値 conversion at the end of month t.
 
-    Zero unless the target election is ``"convert"``.  The contract becomes a yen whole
-    life whose death benefit and surrender value are fixed in yen and on which neither
-    the exchange rate nor the 市場価格調整 acts again; **that contract is out of scope**, so
-    the dollar model books its value out at the conversion date and stops.  The scope
-    boundary is **[std]** and is why the two target elections differ in where the money
-    is booked rather than in how much of it there is.
+    Zero unless the target election is ``"convert"``; the yen whole life it becomes is out
+    of scope, so its value is booked out at the conversion date **[std]**.  0 outside
+    cover.
     """
-    if target_action() != "convert" or t >= proj_len():
+    if target_action() != "convert" or not is_active(t):
         return 0.0
     return cv_pp(t + 1) * pols_target(t)
 
 
 def inflation_factor(t):
-    """The expense inflation factor in month t: ``(1 + pi)^floor(t/12)`` **[std]**.
+    """The expense inflation factor in month t, ``(1 + pi)^(t // 12)`` **[std]**, pi = 1%.
 
-    1.0 through the first twelve months, then 1% a year on the anniversary.
+    On the **valuation** clock: ``t`` counts months from the valuation date, so the
+    maintenance expense it inflates is in valuation-date terms, whatever the policy's age,
+    and every point of a block inflates alike, stepping on each anniversary of the
+    valuation date (D7).  :mod:`~.FXWholeLife_JP_S`'s text, its clock moved; on a point
+    issued at ``t = 0`` the two are the same.
+
+    The exponent is a whole number of years, so the power is real whatever the base.
+    Python's float power raises ``OverflowError`` past the largest float, where C's ``pow``
+    gives an infinity, so where the power is infinite from a finite base the cell calls
+    Python's own, which raises the platform's message in a compiled model as in modelx
+    (USLIB-SEC-PLAN.md, *Record -- M22*); modelx never reaches the call, its own power
+    raising first.  From a base that is not a finite number the power carries the NaN or
+    the infinity on.
     """
-    return (1.0 + inflation_rate) ** (t // 12)                       # noqa: F821
+    base = 1.0 + inflation_rate                                      # noqa: F821
+    n = t // 12
+    factor = base ** n
+    if factor - factor != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, n)
+    return factor
 
 
 def claim_expenses(t):
-    """ec D(t): the claim handling expense on the month's death claims **[std]**.
-
-    US$150 per claim, uninflated.  Kept **out** of :func:`expenses`, deducted on its own
-    line in :func:`net_cf` and published as its own ``result_cf()`` column: it is driven
-    by the death decrement, not by the in-force count, so folding it into the
-    acquisition-and-maintenance column hides which lever moves it.
-    """
+    """ec D(t): the claim handling expense on the month's death claims **[std]**, US$150 a
+    claim, uninflated, its own column; 0 outside cover."""
+    if not is_active(t):
+        return 0.0
     return expense_claim * pols_death(t)                             # noqa: F821
 
 
 def expenses(t):
     """Acquisition and maintenance expense in month t **[std]**, in US dollars.
 
-    Acquisition expense of US$300 per policy at issue, then US$60 a year per policy
-    inflating at 1%, accrued monthly and payable **for life** — this is a whole-life
-    contract with no maturity date, so the maintenance stream runs to the terminal age.
-    The claim expense is **not** in here: it is :func:`claim_expenses`, its own column.
-    ``305.0000000`` in month 0 on the anchor cell.
-
-    No carrier publishes an expense basis, so every level here is a standardization.
-    Expenses are the insurer's own costs, incurred in yen, held in dollars at the
-    model's convenience and translated at the plain TTM: they do not cross the
-    policyholder boundary and so never meet the 為替手数料 spread.
+    Acquisition expense of US$300 per policy issued, ``expense_acq * pols_new_biz(t)``, in
+    the issue month: never for a point already in force, and not inflated, as in
+    ``basiclife.BasicTerm_SE``; :mod:`~.FXWholeLife_JP_S` charges it on the count at
+    ``t = 0``, which on a point issued then is the count issued.  Then US$60 a year per
+    policy in force, inflating on the valuation clock, accrued monthly for life.  The claim
+    expense is :func:`claim_expenses`.  0 outside cover.
     """
-    if t >= proj_len():
+    if not is_active(t):
         return 0.0
-    acq = expense_acq * pols_if(t) if t == 0 else 0.0                # noqa: F821
+    acq = expense_acq * pols_new_biz(t)                              # noqa: F821
     maint = (expense_maint / 12.0) * inflation_factor(t) * pols_if(t)  # noqa: F821
     return acq + maint
 
@@ -1461,105 +1775,76 @@ def expenses(t):
 def commissions(t):
     """Commission outgo in month t **[std]**, in US dollars.
 
-    LEVEL: 90% of the annualized premium at issue, then 3% of premium income from month
-    12 to 払込満了.  SINGLE: 5.5% of the single premium at issue and a 継続手数料 of 0.75%
-    p.a. of the account value for seven years — the shape the published schedules and
-    the FSA's L-shaped 5.5% / 0.1% reading of the sector both describe.  Only the
-    upfront *pattern* is evidenced; the levels are standardizations.
+    LEVEL: 90% of the annualized premium per policy issued, on :func:`pols_new_biz`, in
+    the issue month, then 3% of premium income in policy months from
+    ``comm_renewal_start``, 12, to 払込満了.  SINGLE: 5.5% of the single premium per policy
+    issued, then a 継続手数料 of 0.75% p.a. of the account value in the first
+    ``comm_trail_years``, 7, policy years.  Each window on the policy clock; a point in
+    force pays no initial commission, which :mod:`~.FXWholeLife_JP_S` charges on the count
+    at ``t = 0``.  0 outside cover.
     """
-    if t >= proj_len():
+    if not is_active(t):
         return 0.0
+    dm = duration_mth(t)
     if shape() == "SINGLE":
         init = (comm_init_single_rate * single_premium()             # noqa: F821
-                * pols_if(t) if t == 0 else 0.0)
+                * pols_new_biz(t))
         trail = 0.0
-        if t < 12 * comm_trail_years:                                # noqa: F821
+        if dm < 12 * comm_trail_years:                               # noqa: F821
             trail = (comm_trail_rate / 12.0) * av_pp(t) * pols_if(t)  # noqa: F821
         return init + trail
     init = (comm_init_rate * 12.0 * premium_mth_pp()                 # noqa: F821
-            * pols_if(t) if t == 0 else 0.0)
+            * pols_new_biz(t))
     renew = 0.0
-    if comm_renewal_start <= t < prem_months_eff():                  # noqa: F821
+    if comm_renewal_start <= dm < prem_months_eff():                 # noqa: F821
         renew = comm_renewal_rate * premiums(t)                      # noqa: F821
     return init + renew
 
 
 def net_cf(t):
-    """CF(t): the net cash flow of policy month t, **income positive**, in US dollars.
+    """CF(t): the net cash flow of month t, **income positive**, in US dollars.
 
     Premiums less death and 高度障害 claims, surrender benefits, any target conversion,
-    claim expense, acquisition and maintenance expense and commission.  The notes' own
-    sign, which is also the library-wide one, so there is no outgo-positive
-    ``liability_cf`` companion to publish.
-
-    The three account-value charges are **not** in it: they are internal transfers from
-    the 積立金, and booking one as revenue alongside the premium that funded it
-    double-counts the premium.
-
-    The shape to expect is a deep new business strain in month 0 — upfront commission
-    and acquisition expense against a single monthly premium — then thin positive
-    margins that thin further as the surrender benefit grows, and a long negative tail
-    after 払込満了 where claims and maintenance run on with no premium behind them.
+    claim expense, acquisition and maintenance expense and commission.  The three
+    account-value charges are internal transfers from the 積立金 and are **not** in it.
     """
     return (premiums(t) - claims(t) - conversions(t) - claim_expenses(t)
             - expenses(t) - commissions(t))
 
 
 def benefits_usd(t):
-    """The total policyholder payment in month t: claims plus any target conversion.
-
-    The quantity that crosses the currency boundary outbound, at ``e - s``.
-    """
+    """The total policyholder payment in month t: claims plus any target conversion, the
+    quantity that crosses the currency boundary outbound, at ``e - s``."""
     return claims(t) + conversions(t)
 
 
 def premiums_jpy(t):
-    """Premium income in month t translated at the 入金用為替レート, ``e(t) + s``.
-
-    ¥38,319.23 in month 0 on the anchor cell.  Where the 円入金特約 is not attached the
-    policyholder pays in US dollars and the plain TTM applies.
-    """
+    """Premium income in month t translated at the 入金用為替レート, ``e(t) + s``, where the
+    円入金特約 is attached, else at the plain TTM."""
     return premiums(t) * (fx_rate(t) + (fx_spread() if yen_in() else 0.0))
 
 
 def benefits_jpy(t):
-    """Benefit outgo in month t translated at the 支払用為替レート, ``e(t) - s``.
-
-    ¥1,705.91 in month 0 on the anchor cell.
-    """
+    """Benefit outgo in month t translated at the 支払用為替レート, ``e(t) - s``, where the
+    円支払特約 is attached, else at the plain TTM."""
     return benefits_usd(t) * (fx_rate(t) - (fx_spread() if yen_out() else 0.0))
 
 
 def expenses_jpy(t):
-    """Expense and commission outgo in month t translated at the plain TTM.
-
-    All three lines — the claim expense, the acquisition and maintenance expense and the
-    commission.  The insurer's own costs never cross the policyholder boundary, so they
-    never meet the spread.
-    """
+    """Expense and commission outgo in month t translated at the plain TTM: the insurer's
+    own costs never meet the spread."""
     return (claim_expenses(t) + expenses(t) + commissions(t)) * fx_rate(t)
 
 
 def net_cf_jpy(t):
-    """The yen ledger of month t: **three translations, not one**.
-
-    ``premiums_jpy - benefits_jpy - expenses_jpy``.  ¥-424,569.01 in month 0 on the
-    anchor cell, against ``net_cf(0) x 159.43 = ¥-424,694.18`` — the two figures are
-    both correct and mean different things, and a model that publishes only the second
-    has silently given the spread away.
-    """
+    """The yen ledger of month t: **three translations, not one**,
+    ``premiums_jpy - benefits_jpy - expenses_jpy``."""
     return premiums_jpy(t) - benefits_jpy(t) - expenses_jpy(t)
 
 
 def fx_spread_jpy(t):
-    """The insurer's 為替手数料 spread income in month t, published as its own column.
-
-    ``s x (premiums + benefits)`` over the legs that actually convert.  ¥125.17 in month
-    0 on the anchor cell and ¥39,146 over the whole run — exactly the gap between
-    :func:`net_cf_jpy` and ``net_cf(t) e(t)``, month by month and so in total.  Summing
-    ``net_cf`` first and translating once at ``e(0)`` reproduces that gap only where the
-    rate is flat; where ``fx_path`` is on it does not.
-    """
+    """The insurer's 為替手数料 spread income in month t, ``s x (premiums + benefits)``
+    over the legs that actually convert, published as its own column."""
     legs = 0.0
     if yen_in():
         legs = legs + premiums(t)
@@ -1571,28 +1856,35 @@ def fx_spread_jpy(t):
 def check_pols_roll_fwd_resid(t):
     """The in-force roll-forward residual in month t; zero everywhere.
 
-    ``l(t) - l(t+1) - D(t) - S(t) - target(t)``.  The table terminates, so every policy
-    leaves by one of the decrements and the residual has nowhere to hide.
+    ``l(t) - l'(t + 1) - D(t) - S(t) - target(t)``, where ``l'(t + 1)`` is the count
+    carried into month t + 1 before its new business, ``pols_if_at(t + 1, "BEF_NB")``,
+    which is no part of month t's movement: a point issued in month t + 1 would otherwise
+    appear to gain lives in month t from nowhere.  On a point issued at the valuation date
+    it is :mod:`~.FXWholeLife_JP_S`'s residual.
     """
-    return (pols_if(t) - pols_if(t + 1) - pols_death(t) - pols_lapse(t)
+    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB") - pols_death(t) - pols_lapse(t)
             - pols_target(t))
 
 
 def check_pols_roll_fwd():
     """True when every policy leaves by a named decrement and none is lost.
 
-    The per-month roll-forward closes, ``pols_if(proj_len())`` is zero, and the whole-run
-    decrements sum to the cohort: on the anchor cell ``sum D = 0.209118071`` and
-    ``sum S = 0.790881929``, which is 1.000000000 exactly.  Surrenders take 79.1% of the
-    cohort out against mortality's 20.9%, so this is a lapse-driven liability wearing a
-    mortality product's clothes.
+    :mod:`~.FXWholeLife_JP_S`'s three conditions: no count is left at ``t = proj_len()``,
+    the frame's decrements sum to the count on the books, ``pols_if_init() +
+    pols_if_apl_init()`` and the month's new business, and the roll-forward closes in
+    every month.  The tolerance is ``roll_fwd_tol`` times ``max(policy_count() +
+    pols_if_apl_init(), 1)``, every count the residual's terms carry, since the residual
+    rounds on that many policies; at one policy or fewer it is
+    :mod:`~.FXWholeLife_JP_S`'s.  Each comparison is written so that a residual that is
+    not a number fails it.
     """
-    tol = roll_fwd_tol * max(pols_if_init(), 1.0)                    # noqa: F821
-    if abs(pols_if(proj_len())) > tol:
+    tol = roll_fwd_tol * max(policy_count() + pols_if_apl_init(), 1.0)  # noqa: F821
+    if not abs(pols_if(proj_len())) <= tol:
         return False
     total = sum(pols_death(t) + pols_lapse(t) + pols_target(t)
                 for t in range(proj_len()))
-    if abs(total - pols_if_init()) > tol:
+    books = pols_if_init() + pols_if_apl_init() + pols_new_biz(t_entry())
+    if not abs(total - books) <= tol:
         return False
     return all(abs(check_pols_roll_fwd_resid(t)) <= tol
                for t in range(proj_len()))
@@ -1602,7 +1894,7 @@ def check_av_roll_fwd_resid(t):
     """The account-value roll-forward residual in month t; zero everywhere.
 
     ``AV(t+1) - [(AV(t) + P - C_init - C_maint - C_coi)(1 + j) + 特別積立金(t+1)]``,
-    rebuilt from the charge cells rather than from the recursion that produced it.
+    rebuilt from the charge cells, against :func:`av_pp`, which forms the month itself.
     """
     built = (av_pp_at(t, "AFT_PREM") - charge_maint(t) - charge_coi(t)) \
         * (1.0 + credit_rate_mth()) + special_reserve_pp(t + 1)
@@ -1610,11 +1902,10 @@ def check_av_roll_fwd_resid(t):
 
 
 def check_av_roll_fwd():
-    """True when the 積立金 recursion closes in every projected month.
+    """True when the 積立金 recursion closes in every month of the frame.
 
-    The identity the whole product hangs on: premium in, three charges out, interest
-    credited, in that order.  :func:`check_av_roll_fwd_resid` gives the signed residual
-    of the month that failed.
+    A per-policy check, carrying no count: :mod:`~.FXWholeLife_JP_S`'s tolerance,
+    ``roll_fwd_tol`` times ``max(1, SA)``.
     """
     tol = roll_fwd_tol * max(1.0, sum_assured())                     # noqa: F821
     return all(abs(check_av_roll_fwd_resid(t)) <= tol
@@ -1624,13 +1915,12 @@ def check_av_roll_fwd():
 def check_cv_ledger_resid(t):
     """The surrender-benefit ledger residual in month t; zero everywhere.
 
-    :func:`claims` ``(t, "LAPSE")`` less an independent rebuild of it from
-    ``CV(t+1)``, the decrement split and the APL advance — with no reference to the
-    cells that produced the claim.  A model paying surrenders on :func:`av_pp`, or
-    valuing them before that month's interest, or forgetting the 低解約返戻金 suppression,
-    would show up here.
+    :func:`claims` ``(t, "LAPSE")`` less an independent rebuild of it from ``CV(t+1)``,
+    the decrement split and the APL advance, :mod:`~.FXWholeLife_JP_S`'s: a surrender
+    value that is NaN reaches the residual through ``cv * pols_lapse(t)``, whatever the
+    advance's ``min`` holds.  0 outside cover.
     """
-    if t >= proj_len():
+    if not is_active(t):
         return 0.0
     cv = cv_pp(t + 1)
     apl_exit = (pols_if_apl(t) * (1.0 - mort_rate_mth(t)) * lapse_rate_mth(t)
@@ -1644,11 +1934,12 @@ def check_cv_ledger_resid(t):
 def check_cv_ledger():
     """True when the surrender benefit equals ``CV(t+1)`` times the exits in every month.
 
-    The surrender value is read **after** that month's interest and after the 市場価格調整,
-    the 解約控除 and the 低解約返戻金 suppression, which is what ``CV(t+1)`` means; the
-    rebuild is independent of the cells that produce the claim.
+    The tolerance is :mod:`~.FXWholeLife_JP_S`'s, ``roll_fwd_tol`` times ``max(1, SA)``,
+    times ``max(policy_count() + pols_if_apl_init(), 1)``: dollar amounts on that many
+    policies, which at 10**10 policies round past the unscaled tolerance.
     """
-    tol = roll_fwd_tol * max(1.0, sum_assured())                     # noqa: F821
+    tol = (roll_fwd_tol * max(1.0, sum_assured())                    # noqa: F821
+           * max(policy_count() + pols_if_apl_init(), 1.0))
     return all(abs(check_cv_ledger_resid(t)) <= tol
                for t in range(proj_len()))
 
@@ -1656,10 +1947,9 @@ def check_cv_ledger():
 def check_net_cf_resid(t):
     """The cash-flow ledger residual in month t; zero everywhere.
 
-    :func:`net_cf` less the sum of the columns ``result_cf()`` publishes.  It is what
-    would catch an account-value charge leaking into the cash flow: ``C_init``,
-    ``C_maint`` and ``C_coi`` are internal transfers and appear in no column, so booking
-    one as revenue alongside the premium that funded it would break this identity.
+    :func:`net_cf` less the sum of the columns ``result_cf()`` publishes, the premium
+    rebuilt from the part reaching the fund and the 契約初期費用, which would catch an
+    account-value charge leaking into the cash flow.
     """
     gross = (prem_to_av_pp(t) + charge_init(t)) * pols_payer(t)
     built = (gross - claims(t, "DEATH") - claims(t, "LAPSE")
@@ -1669,40 +1959,45 @@ def check_net_cf_resid(t):
 
 
 def check_net_cf():
-    """True when the published columns add to :func:`net_cf` in every projected month."""
-    tol = roll_fwd_tol * max(1.0, sum_assured())                     # noqa: F821
+    """True when the published columns add to :func:`net_cf` in every month of the frame.
+
+    The tolerance is ``roll_fwd_tol`` times ``max(1, SA)``, times ``max(policy_count() +
+    pols_if_apl_init(), 1)``.
+    """
+    tol = (roll_fwd_tol * max(1.0, sum_assured())                    # noqa: F821
+           * max(policy_count() + pols_if_apl_init(), 1.0))
     return all(abs(check_net_cf_resid(t)) <= tol for t in range(proj_len()))
 
 
 def check_fx_ledger_resid(t):
-    """The yen-ledger residual in month t; zero everywhere.
-
-    ``net_cf_jpy(t) - [net_cf(t) e(t) + fx_spread_jpy(t)]``.  The identity states the
-    whole currency layer: premiums translate at ``e + s``, benefits at ``e - s`` and the
-    insurer's own costs at ``e``, so the yen net is the translated dollar net **plus**
-    the spread income.  A model that translates the net figure at one rate fails here.
-    """
+    """The yen-ledger residual in month t; zero everywhere:
+    ``net_cf_jpy(t) - [net_cf(t) e(t) + fx_spread_jpy(t)]``."""
     return net_cf_jpy(t) - (net_cf(t) * fx_rate(t) + fx_spread_jpy(t))
 
 
 def check_fx_ledger():
-    """True when the three-rate yen translation closes in every projected month."""
-    tol = roll_fwd_tol * max(1.0, sum_assured() * fx_rate(0))        # noqa: F821
+    """True when the three-rate yen translation closes in every month of the frame.
+
+    The tolerance is ``roll_fwd_tol`` times ``max(1, SA e)``, ``e`` the rate of the
+    point's first month on the books, times ``max(policy_count() + pols_if_apl_init(),
+    1)``: :mod:`~.FXWholeLife_JP_S`'s check fails on point 4 at 10**8 policies.
+    """
+    tol = (roll_fwd_tol * max(1.0, sum_assured() * fx_rate(t_entry()))  # noqa: F821
+           * max(policy_count() + pols_if_apl_init(), 1.0))
     return all(abs(check_fx_ledger_resid(t)) <= tol
                for t in range(proj_len()))
 
 
 def result_cf():
-    """Result table of cash flows, indexed by policy month t.
+    """Result table of cash flows, one row per month ``t = 0 .. proj_len() - 1``.
 
-    ``pols_if`` is the start-of-month count, which is the weight applied to every cash
-    flow on the same row.  ``net_cf`` carries the notes' own income-positive sign.
-    ``net_cf_jpy`` and ``fx_spread_jpy`` are the translation block: the yen net is *not*
-    the dollar net times anything, and the spread income is published rather than hidden
-    inside it.  ``av_pp`` and ``cv_pp`` are the state columns and are stated at the
-    **end** of the month, ``AV(t+1)`` and ``CV(t+1)``, which is where the surrender
-    benefit on the same row is valued.  ``conversions`` is a column of zeros on every
-    model point without the target rider.
+    Row 0 is the valuation month for every model point, so the frames of a block line up
+    and sum row by row; a point issued after the valuation date has zeros until its issue
+    month.  The columns are :mod:`~.FXWholeLife_JP_S`'s: ``pols_if`` is the start-of-month
+    count, the weight on every cash flow on the same row; ``net_cf_jpy`` and
+    ``fx_spread_jpy`` are the translation block; ``av_pp`` and ``cv_pp`` are stated at the
+    **end** of the month, ``AV(t+1)`` and ``CV(t+1)``, where the surrender benefit on the
+    same row is valued.
     """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
@@ -1726,30 +2021,36 @@ def result_cf():
 
 
 def result_pols():
-    """Result table of policy counts and decrement rates, indexed by policy month t."""
+    """Result table of policy counts and decrement rates, one row per month.
+
+    :mod:`~.FXWholeLife_JP_S`'s columns, with ``pols_new_biz``, the part of ``pols_if``
+    issued in month t, second, as ``basiclife.BasicTerm_SE``'s ``result_pols`` sets it.
+    The rates are 0 outside cover, where the model evaluates no rate.
+    """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
         {
             "pols_if": [pols_if(t) for t in ts],
+            "pols_new_biz": [pols_new_biz(t) for t in ts],
             "pols_payer": [pols_payer(t) for t in ts],
             "pols_if_apl": [pols_if_apl(t) for t in ts],
             "pols_death": [pols_death(t) for t in ts],
             "pols_lapse": [pols_lapse(t) for t in ts],
             "pols_target": [pols_target(t) for t in ts],
             "loan_pp": [loan_pp(t) for t in ts],
-            "mort_rate": [mort_rate(t) for t in ts],
-            "lapse_rate": [lapse_rate(t) for t in ts],
+            "mort_rate": [mort_rate(t) if is_active(t) else 0.0 for t in ts],
+            "lapse_rate": [lapse_rate(t) if is_active(t) else 0.0 for t in ts],
         },
         index=pd.Index(ts, name="t"),                                # noqa: F821
     )
 
 
 def result_av():
-    """Result table of the account-value and surrender layers, indexed by month t.
+    """Result table of the account-value and surrender layers, one row per month.
 
-    The per-policy state, carrying no survivorship: the fund, its 予定利率 benchmark and
-    the uplift measured against it, the three charges, and the three factors that stand
-    between the 積立金 and the 解約返戻金.
+    The per-policy state, carrying no survivorship, at the **start** of each month: the
+    fund, its 予定利率 benchmark and the uplift measured against it, the three charges,
+    and the three factors that stand between the 積立金 and the 解約返戻金.
     """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
@@ -1777,9 +2078,23 @@ data = ("Interface", ("..", "Data"), "auto")
 
 point_id = 1
 
+issue_age_min_level = 6
+
+issue_age_max_level = 80
+
+issue_age_min_single = 0
+
+issue_age_max_single = 90
+
+omega_age_max = 113
+
+rate_period_y_min = 15
+
+rate_period_y_max = 15
+
 roll_fwd_tol = 1e-9
 
-target_dead_zone_mths = 12
+target_dead_zone_mths = 12.0
 
 dyn_lapse_beta = 2.0
 
@@ -1790,6 +2105,8 @@ dyn_lapse_cap = 2.5
 apl_nonpay_share = 0.30
 
 apl_int_rate = 0.0275
+
+apl_int_rate_max = 0.08
 
 expense_acq = 300.0
 
@@ -1803,12 +2120,12 @@ comm_init_rate = 0.90
 
 comm_renewal_rate = 0.03
 
-comm_renewal_start = 12
+comm_renewal_start = 12.0
 
 comm_init_single_rate = 0.055
 
 comm_trail_rate = 0.0075
 
-comm_trail_years = 7
+comm_trail_years = 7.0
 
 pd = ("Module", "pandas")
