@@ -30,11 +30,13 @@ What the compiled model computes on those branches is not traced but tested: the
 tests run it there and compare it with modelx, C4 on the splice grid, at the contract's
 longest covers and on tables past the contract, and the refusal test on the overflow.
 
-The label accessors, ``policy_id()``, ``chassis()``, ``sex()``, ``prem_period_type()``,
-``prem_mode()`` and ``waiver_trigger()``, each validate their column, as
-``Cancer_JP_S``'s ``chassis``, ``sex``, ``prem_period_type`` and ``waiver_trigger`` do, so
-each returns text or raises, whatever ``Data`` holds, and each compiles to ``str``; none
-needs a trace on anything but text.
+The label accessors ``chassis()``, ``sex()``, ``prem_period_type()``, ``prem_mode()`` and
+``waiver_trigger()`` each validate their column, as ``Cancer_JP_S``'s ``chassis``,
+``sex``, ``prem_period_type`` and ``waiver_trigger`` do, so each returns text or raises,
+whatever ``Data`` holds, and each compiles to ``str``. ``policy_id()`` returns ``str`` of
+its column, as ``Cancer_JP_S``'s does, and refuses nothing, so ``spec_sec.py`` declares it
+``object``, as a label that refuses nothing compiles. None needs a trace on anything but
+text.
 """
 import sys
 

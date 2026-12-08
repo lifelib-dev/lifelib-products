@@ -48,7 +48,8 @@ and its inputs must travel together.
 
 **Compiled.**  The model compiles under modelx-cython into C-typed code, as
 ``basiclife/BasicTerm_SC`` does, from the two inputs beside it: ``sample_sec.py``, the run
-that types each cell, and ``spec_sec.py``, the length of each cell's cache.
+that types each cell, and ``spec_sec.py``, the length of each cell's cache and the one
+return type the run does not give, ``policy_id``'s.
 ``Projection``'s cells read every model point attribute a projection cell uses as a C
 number from a ``Data`` vector at ``idx``, the locked cohorts from an array by point and
 lag, and every table as an array indexed by integers, the incidence by its band's

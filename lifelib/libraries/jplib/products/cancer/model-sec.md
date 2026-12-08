@@ -194,27 +194,30 @@ and an administration extract need not carry them.
 or every point at fault: a table without one of the eleven in-force columns; a `point_id`
 twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
 number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a flag, `adv_rider`, `disch_rider` or
+`future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
+a whole number of months, 0 or more; a flag, `adv_rider`, `disch_rider` or
 `repeat_conditioned`, that is not True or False, or 0 or 1, since `Cancer_JP_S` reads each
-with `bool`, and `bool` of a blank or of the text "False" is True; a chassis, a sex, a
-premium period, a premium mode or a waiver trigger it does not know; an issue age, a cycle,
-a waiting period or a treatment cap that is not a whole number below `2**53` in size, which
-`Cancer_JP_S` reads with `int`, so that a cycle of 2.5 would be 2; an amount that is not a
-number, zero or more, a premium that is not a number above 0, and an in-situ grading
-outside 0 to 1; an opening share outside 0 to 1, a treatment or 先進医療 ledger below 0,
-which `proj_len()` holds to its cap, a flag that is not 0 or 1 and a repricing factor
-that is not above 0; a lapsed share and a cohort's share summing past 1, being
-shares of one cohort that no life is in twice; a point not yet in force with any state but
-its issue values; a 先進医療 ledger or flag other than 0 without the rider, and a repricing
-factor other than 1 off the 定期 chassis; and a share out of its cycle before policy month
-`C + W`. `Data.locked_pipeline()` refuses a key that is not whole, a `point_id` that is no
-point of the table, a point and lag twice, a lag outside 1 to the point's `C − 1` and
-`duration_mth − W`, a share outside 0 to 1, and a point whose three states do not sum to 1
-within `state_sum_tol`, `1e-10`. `Data` also checks each assumption table before a value of
-it is read: each key whole, below `2**53` in size and unique, the mortality table's ages
-running one row an age from its first to each sex's last, the lapse table's policy years
-from 1 and the 罹患率 bands five years apart, each without a gap, every rate a number in its
-range, the sex factor among them, which `Cancer_JP_S`'s clamp would read blank as 0.
+with `bool`, and `bool` of a blank or of the text "False" is True; a `policy_id` that is not
+text, which `Cancer_JP_S` reads with `str`, so that a blank would be the label `nan`; a
+chassis, a sex, a premium period, a premium mode or a waiver trigger it does not know; an
+issue age, a cycle, a waiting period or a treatment cap that is not a whole number below
+`2**53` in size, which `Cancer_JP_S` reads with `int`, so that a cycle of 2.5 would be 2;
+an amount that is not a number, zero or more, a premium that is not a number above 0, and
+an in-situ grading outside 0 to 1; an opening share outside 0 to 1, a treatment or 先進医療
+ledger below 0, which `proj_len()` holds to its cap, a flag that is not 0 or 1 and a
+repricing factor that is not above 0; a lapsed share and a cohort's share summing past 1,
+being shares of one cohort that no life is in twice; a point not yet in force with any
+state but its issue values; a 先進医療 ledger or flag other than 0 without the rider, and a
+repricing factor other than 1 off the 定期 chassis; and a share out of its cycle before
+policy month `C + W`. `Data.locked_pipeline()` refuses a key that is not whole, a
+`point_id` that is no point of the table, a point and lag twice, a lag outside 1 to the
+point's `C − 1` and `duration_mth − W`, a share outside 0 to 1, and a point whose three
+states do not sum to 1 within `state_sum_tol`, `1e-10`. `Data` also checks each assumption
+table before a value of it is read: each key whole, below `2**53` in size and unique, the
+mortality table's ages running one row an age from its first to each sex's last, the lapse
+table's policy years from 1 and the 罹患率 bands five years apart, each without a gap, every
+rate a number in its range, the sex factor among them, which `Cancer_JP_S`'s clamp would
+read blank as 0.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point, in this order:
@@ -431,7 +434,8 @@ cell of `Cancer_JP_S`'s that this model lacked would fail it.
 | `pols_if_at`, `claims` | the timings and kinds as text, `claims(t, kind=None)` totalling with `sum` | int codes, `BEF_NB` 0 to `AFT_DECR` 3, and `DIAG` 0 to `LAPSE` 8 and their total `ALL` 9, a loop over the kinds compensated as `sum` compensates from Python 3.12 | A string and a default do not compile, nor a call of `sum` (*The compiled model*); the twin identity compares `Cancer_JP_S`'s `claims(t)` with `claims(t, ALL)` |
 | `check_net_cf_resid` | `result_cf()`'s row, its claim columns summed with `sum` | the month's own cells, the nine kinds added left to right from 0, as `sum` adds the row's numpy floats; a month before the valuation date refused by name | A report is no value a compiled cell reads (USLIB-SEC-PLAN.md R17); the residual no longer reads `proj_len()`, so a Reference it refuses gives a NaN residual, which its check refuses, as before |
 | `sex`, `chassis`, `prem_period_type`, `waiver_trigger`; `sex_code`, `is_teiki`, `is_short_pay`, `is_diag_waiver`, new | the text, compared where a formula meets it | labels, which no formula reads, beside `Data`'s decode of each: the sex's row of the tables, M 0 and F 1, and a flag for the 定期 chassis, the 65歳払済 period and the waiver on diagnosis, `disability` reading as `none` | A C cell holds no text (USLIB-SEC-PLAN.md R17) |
-| `policy_id`, `prem_mode` | the column, `str` of it for `policy_id`, `nan` for a blank | the column where it is text, refused otherwise | A label returns text or raises, and compiles to `str` |
+| `policy_id` | `str` of the column: a number's digits, `nan` for a blank | `str` of the column, which `Data` refuses where it is not text, naming the point; compiled, a Python object, which `spec_sec.py` declares | C5's label check holds a label to its point's column as the table holds it, which `str` of a number or a blank is not (USLIB-SEC-PLAN.md R17), and C3 lets a label compile to `str` only where its own formula refuses a column that is not text (USLIB-SEC-PLAN.md §6.2) |
+| `prem_mode` | the column as read | the column where it is a mode, refused otherwise, `Data` refusing any other first | A label returns text or raises, and compiles to `str` |
 | `mort_rate`, `mu_ex`, `surv_5y`, `mort_rate_canc_mth`, `lapse_rate`, `inc_rate_both`, `inc_rate`, `hosp_stay_days`, `pols_locked_init`; `inc_band_index`, new | the tables read through pandas each call: the mortality table by `mort_rate_at_age(a)`, the sex limb by `sex_factor(a)` at the band's midpoint, the stay table filtered and sorted, `math.log` and `math.exp` on the survival ratio | `Data`'s arrays read by element: the mortality table by sex and age, read inline as `mort_rate_at_age` reads it; the incidence and its sex limb by the band's position, the limb `Data`'s at each band's midpoint; the survival ratio, its hazard and the month's excess survival by sex, computed in `Data` once; the stay table's rows by basis, scanned to their count; the pipeline by position and lag | A cell is C when it reads numbers alone, and a cell of a float key has a dictionary for a cache (USLIB-SEC-PLAN.md R13, R14); `mort_rate_at_age` and `sex_factor` stay, engine cells no compiled cell calls |
 | the switches `net_of_cancer`, `hosp_age_gradient` and `void_adjust` | False | 0.0, floats | A C `bint` would read NaN, 2 or 0.5 as on, where `proj_len()` refuses every value but 0 and 1 |
 | `void_prob` | the incidence of month 0, on every point | the incidence of the issue month, on new business; 0 on a point in force | The validity adjustment is made at issue, and a count in force has had it |
@@ -626,9 +630,12 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   `chassis()`, `sex()`, `prem_period_type()`, `prem_mode()` and `waiver_trigger()`, and
   the two reports return a table row, text and DataFrames, for a reader, for `run_sec.py`
   and for the comparison with `Cancer_JP_S`. No other cell calls them, so they cost the
-  projection nothing. Each label validates its column, as `Cancer_JP_S`'s `chassis`,
-  `sex`, `prem_period_type` and `waiver_trigger` do, so each returns text or raises, and
-  compiles to `str`. The seven checks compile to C, each a `bint`. Two engine cells of a
+  projection nothing. Each label returns text on every table `Data` accepts. `policy_id()`
+  returns `str` of its column, as `Cancer_JP_S`'s does, on a column `Data` holds to text,
+  and refuses nothing, so it compiles to a Python object, which `spec_sec.py` declares (*The
+  sample and the spec*, below). Each other label validates its column, as `Cancer_JP_S`'s
+  `chassis`, `sex`, `prem_period_type` and `waiver_trigger` do, on a column `Data` holds to
+  its codes, and compiles to `str`. The seven checks compile to C, each a `bint`. Two engine cells of a
   float age, `mort_rate_at_age(a)` and `sex_factor(a)`, `Cancer_JP_S`'s own, which its
   tests call, compile with a dictionary for a cache: no compiled cell calls either, the
   mortality table being read inline and the sex factor held by `Data` at each band's
@@ -706,6 +713,14 @@ modelx projects. Each needs the sizes derived again, as `spec_sec.py` derives th
 rebuild; a longer horizon, `t` raised to `12 × (omega_age_max + 1 − issue_age_min)` + the
 horizon + 2.
 
+The spec gives one return type, `policy_id()`'s, a Python object. The run calls the label
+on text alone, so mx2cy would type it `str`, and the compile tests let a label compile to
+`str` only where its own formula refuses a column that is not text, read past `Data`'s
+checks, as each other label's does: a label that returns its column as read would raise
+`TypeError` compiled on a column it cannot hold (USLIB-SEC-PLAN.md §6.2). `policy_id()`
+returns `str` of its column and refuses nothing, `Data` refusing a `policy_id` that is not
+text, so it is declared as every reporting cell that refuses nothing compiles.
+
 ### Two compiler directives
 
 The library's `build_sec_cy.py` puts `# cython: infer_types=True, cpow=True` at the top of
@@ -779,20 +794,23 @@ written as a float, 20.0, gives one message in both engines, which a test holds 
 Reference a refusal prints. Each bound, `issue_age_min`, `issue_age_max`,
 `omega_age_max`, `cycle_months_max` and `Data`'s `future_horizon_mth`, is an int, a C
 `long long` compiled, and a float set on one is truncated as it is set: `issue_age_min`
-20.5 runs compiled as 20, which admits an issue age of 20 that modelx refuses. That
-changes which points are refused, and never a number of a point both engines accept, since
-no formula but the refusals reads a bound. So set each bound as a whole number. A bound
-that is not finite cannot be set compiled at all: NaN raises `ValueError` and an infinity
-`OverflowError` as it is set, where modelx refuses it by name on every point (a test holds
-both). A rate, a switch or a tolerance not finite is refused alike in both.
+20.5 runs compiled as 20, which admits an issue age of 20 that modelx refuses, and the
+horizon 12.5 runs as 12 and −0.5 as 0, which modelx refuses as not a whole number of
+months. That changes which points are refused, and never a number of a point both engines
+accept, since no formula but the refusals reads a bound. So set each bound as a whole
+number. A bound that is not finite cannot be set compiled at all: NaN raises `ValueError`
+and an infinity `OverflowError` as it is set, where modelx refuses it by name on every
+point (a test holds both). A rate, a switch or a tolerance not finite is refused alike in
+both.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
-  fault: a `point_id` that is not a whole number, or is `2**53` or more in size; and, as
-  since the in-force step, an issue age, a cycle, a waiting period, a treatment cap or a
-  duration that is not whole, or is `2**53` or more in size, which an int64 vector cannot
-  hold whole and numpy would cast without a word, a code that names no chassis, sex,
-  premium period, premium mode or waiver trigger, and a flag other than True or False, or
-  0 or 1. A key written as a float, an age `35.0`, is read by its value, as
+  fault: a `point_id` that is not a whole number, or is `2**53` or more in size; a
+  `policy_id` that is not text, as the table is read, its label returning `str` of the
+  column; and, as since the in-force step, an issue age, a cycle, a waiting period, a
+  treatment cap or a duration that is not whole, or is `2**53` or more in size, which an
+  int64 vector cannot hold whole and numpy would cast without a word, a code that names no
+  chassis, sex, premium period, premium mode or waiver trigger, and a flag other than True
+  or False, or 0 or 1. A key written as a float, an age `35.0`, is read by its value, as
   `Cancer_JP_S`'s lookups match it, and an assumption table's key `2**53` or more in size
   is refused, naming the file, the column and its lines.
 - A key below the mortality or the stay table, by the one cell that reads it, where

@@ -46,6 +46,17 @@
 # The incidence bands and the stay table's rows have no size here: no cell takes a band or
 # a row.  They are Data's vectors and arrays, read at inc_band_index and scanned by
 # hosp_stay_days to each basis's count, whose extents are the tables' own.
-{"spaces": {"Projection": {"cells_param_size": {
-    "t": 1310, ("t", "timing"): (1310, 10), ("t", "kind"): (1310, 10), "x": 119,
-    "lag": 25}}}}
+#
+# One return type is given, policy_id's, object.  The label returns str() of its column, as
+# Cancer_JP_S's does, and refuses nothing in its own formula, Data refusing a policy_id
+# that is not text.  mx2cy types a cell from what the sample's calls return, text alone
+# here, which would compile it to str; and C3 lets a label compile to str only where its
+# own formula refuses a column that is not text, read past Data's checks (USLIB-SEC-PLAN.md
+# 6.2, precised at M26), so that a label returning the column as read cannot raise
+# TypeError compiled.  So it is declared object, as every reporting cell that refuses
+# nothing compiles, and returns the same text.
+{"spaces": {"Projection": {
+    "cells_param_size": {
+        "t": 1310, ("t", "timing"): (1310, 10), ("t", "kind"): (1310, 10), "x": 119,
+        "lag": 25},
+    "cells": {"policy_id": {"return_type": "object"}}}}}

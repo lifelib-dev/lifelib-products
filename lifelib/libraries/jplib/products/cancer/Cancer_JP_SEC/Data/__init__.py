@@ -56,13 +56,14 @@ repeats a ``point_id``, holds a count, a duration or a state no policy can have,
 policy to be issued more than ``future_horizon_mth`` months after the valuation date, 120
 as shipped. It refuses, too, what :mod:`~.Cancer_JP_S` projects without a word: a flag
 that is not True or False, or 0 or 1, since ``bool`` of a blank is True and of any text
-True too; a code that names no chassis, sex, premium period, premium mode or waiver
-trigger; an issue age, a cycle, a waiting period or a treatment cap that is not a whole
-number, which :mod:`~.Cancer_JP_S` reads with ``int``; and an amount, a premium or an
-in-situ grading that is not a number in its range. :func:`locked_pipeline` refuses a lag
-the point cannot hold and three states that do not sum to the count. The checks run in
-turn, and the first that fails raises, naming the missing column or every point or line
-that fails it.
+True too; a ``policy_id`` that is not text, which :mod:`~.Cancer_JP_S` reads with ``str``,
+so that a blank would be the label ``nan``; a code that names no chassis, sex, premium
+period, premium mode or waiver trigger; an issue age, a cycle, a waiting period or a
+treatment cap that is not a whole number, which :mod:`~.Cancer_JP_S` reads with ``int``;
+and an amount, a premium or an in-situ grading that is not a number in its range.
+:func:`locked_pipeline` refuses a lag the point cannot hold and three states that do not
+sum to the count. The checks run in turn, and the first that fails raises, naming the
+missing column or every point or line that fails it.
 
 Whether the contract issues a point's age and premium period, whether its terminal age
 and cycle lie within the contract's bounds, whether the pipeline holds exactly the lags
@@ -261,14 +262,18 @@ def model_point_table():
        later;
     5. no policy is issued more than ``future_horizon_mth`` months after the valuation
        date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
-       no future new business, and the message says so; a negative horizon is itself
-       refused, and so is one that is not a finite number;
+       no future new business, and the message says so.  The horizon is itself refused
+       where it is not a finite number, where it is not a whole number of months and
+       where it is below 0.  The compiled model holds it as a C ``long long``, which
+       truncates a fraction as it is set, 12.5 to 12, and takes no NaN or infinity, so the
+       first two refusals are modelx's alone;
     6. each of ``adv_rider``, ``disch_rider`` and ``repeat_conditioned`` is True or False,
        or 0 or 1, as read: :mod:`~.Cancer_JP_S` reads each with ``bool``, and ``bool`` of
        a blank, NaN, is True, and of any text, ``"False"`` among it, True too;
-    7. ``chassis`` is shushin or teiki, ``sex`` M or F, ``prem_period`` whole_life or
-       to_65, ``prem_mode`` monthly, semiannual or annual and ``waiver_trigger``
-       cancer_diag, disability or none;
+    7. ``policy_id`` is text, which :mod:`~.Cancer_JP_S` reads with ``str``, so that a
+       number would be its digits and a blank the label ``nan``; ``chassis`` is shushin or
+       teiki, ``sex`` M or F, ``prem_period`` whole_life or to_65, ``prem_mode`` monthly,
+       semiannual or annual and ``waiver_trigger`` cancer_diag, disability or none;
     8. ``issue_age``, ``cycle_months``, ``wait_months`` and ``treat_cap`` are whole
        numbers, below ``2**53`` in size, which :mod:`~.Cancer_JP_S` reads with ``int``,
        so that 40.5 would be 40 and a cycle of 2.5 would be 2; ``wait_months`` and
@@ -324,6 +329,9 @@ def model_point_table():
     if not horizon - horizon == 0.0:
         raise ValueError(f"future_horizon_mth must be a finite number of months, not "
                          f"{float(horizon)}")
+    if not horizon % 1 == 0:
+        raise ValueError(f"future_horizon_mth must be a whole number of months, not "
+                         f"{float(horizon)}")
     if horizon < 0:
         raise ValueError(f"future_horizon_mth must be 0 months or more, not "
                          f"{int(horizon)}")
@@ -344,6 +352,10 @@ def model_point_table():
         if bad:
             raise ValueError(f"{name}: {column} must be True or False, or 0 or 1; it is "
                              f"not at point_id {bad}")
+    text = table["policy_id"].map(lambda v: isinstance(v, str))
+    bad = table.index[~text.astype(bool)].tolist()
+    if bad:
+        raise ValueError(f"{name}: policy_id must be text; it is not at point_id {bad}")
     for column, codes in (("chassis", ("shushin", "teiki")), ("sex", ("M", "F")),
                           ("prem_period", ("whole_life", "to_65")),
                           ("prem_mode", ("monthly", "semiannual", "annual")),

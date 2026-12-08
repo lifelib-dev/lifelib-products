@@ -236,12 +236,16 @@ has every one of them but :func:`result_pols`'s new column. No cell but these ca
 label accessor or a report: every other reads the number ``Data`` decoded from the same
 column instead, the sex's row and the chassis's, the premium period's and the waiver
 trigger's flags. So they stay Python when the model compiles, and every other cell
-returns a C ``bint``, ``long long`` or ``double``. Each label validates its column, as
-:mod:`~.Cancer_JP_S`'s first four do, so each returns text or raises. The seven checks,
-:func:`check_pols_roll_fwd`, :func:`check_cancer_roll_fwd`, :func:`check_cycle_ledger`,
-:func:`check_insitu_ledger`, :func:`check_treat_cap`, :func:`check_adv_cap` and
-:func:`check_net_cf`, are reporting cells too, which no cell calls, and each compiles to a
-``bint``, a verdict over residual cells that compile.
+returns a C ``bint``, ``long long`` or ``double``. Each label returns text on every table
+``Data`` accepts: :func:`policy_id` ``str`` of its column, as :mod:`~.Cancer_JP_S`'s
+does, on a column ``Data`` holds to text, refusing nothing, so that it compiles to a
+Python object, which ``spec_sec.py`` declares; and each other validates its column, as
+:mod:`~.Cancer_JP_S`'s first four do, on a column ``Data`` holds to its codes, and
+compiles to ``str``. The seven checks, :func:`check_pols_roll_fwd`,
+:func:`check_cancer_roll_fwd`, :func:`check_cycle_ledger`, :func:`check_insitu_ledger`,
+:func:`check_treat_cap`, :func:`check_adv_cap` and :func:`check_net_cf`, are reporting
+cells too, which no cell calls, and each compiles to a ``bint``, a verdict over residual
+cells that compile.
 
 Two cells of float parameters compile with C signatures and dict caches, their bodies
 Python, the engine cells :func:`mort_rate_at_age` and :func:`sex_factor`:
@@ -575,16 +579,16 @@ def point_id():
 def policy_id():
     """The model point's label, the ``policy_id`` column; nothing reads it.
 
-    A reporting cell (the Space docstring), which returns the column as read where it is
-    text and refuses any other value, a blank among them, so that it returns text or
-    raises, in modelx as compiled, where :mod:`~.Cancer_JP_S`'s returns ``str`` of the
-    column, ``nan`` for a blank.  ``Data`` reads no label of a point's but its
+    A reporting cell (the Space docstring), :mod:`~.Cancer_JP_S`'s, which returns ``str``
+    of the column, in modelx as compiled, where it is a Python object, which
+    ``spec_sec.py`` declares, since it refuses nothing.  ``Data`` refuses a ``policy_id``
+    that is not text, naming the file, the column and every point at fault, where
+    :mod:`~.Cancer_JP_S` reads a number as its digits and a blank as ``nan``: so the label
+    is its point's column as the table holds it, as the compiled conventions hold every
+    label to be (USLIB-SEC-PLAN.md R17).  ``Data`` reads no label of a point's but its
     ``point_id``.
     """
-    v = model_point()["policy_id"]
-    if not isinstance(v, str):
-        raise ValueError("invalid policy_id")
-    return v
+    return str(model_point()["policy_id"])
 
 
 def chassis():

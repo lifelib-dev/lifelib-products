@@ -79,7 +79,8 @@ the rest of the plan's tests (its §5) and the product's own facts:
   claims' total in S's order; the mortality cap at the terminal age, a NaN that reaches a
   bound, and each check failing a residual that is NaN; the values outside cover; the
   block; an in-force extract; the runner; the docstrings; the shared input tables; the
-  names the product has no use for; and what the default grid reaches.
+  names the product has no use for; the label, ``str()`` of its column past ``Data``'s
+  checks; and what the default grid reaches.
 * C4's also: the spec's ``c4_also``, which C4 passes, asks the count at every timing and
   the claims at every kind and their total in every month, which the full sweep leaves
   partly unasked (UKLIB-SEC-PLAN.md, M15); a test of the splice's class, which needs no
@@ -2616,6 +2617,14 @@ MALFORMED = [
     ("a flag of 2", _set("adv_rider", [4], 2), _flag("adv_rider", ALL_POINTS)),
     ("a flag of 1 among bools", _set("disch_rider", [7], 1),
      _flag("disch_rider", ALL_POINTS)),
+    # Cancer_JP_S's policy_id() returns str() of the column, a number's digits and a blank's
+    # nan, and C5's label check holds a label to its column as the table holds it, which
+    # str() of a number or a blank is not: so the table refuses either, naming the point.
+    # Ids that are all numbers are read as numbers, so every point is named.
+    ("a blank policy_id", _set("policy_id", [6], float("nan")),
+     "{file}: policy_id must be text; it is not at point_id [6]"),
+    ("numeric policy_ids", lambda t: t.assign(policy_id=range(10001, 10001 + len(t))),
+     f"{{file}}: policy_id must be text; it is not at point_id {ALL_POINTS}"),
     ("an unknown chassis", _set("chassis", [3], "term"),
      "{file}: chassis must be shushin or teiki; it is not at point_id [3]"),
     ("an unknown sex", _set("sex", [2], "X"),
@@ -2885,6 +2894,30 @@ class TestMalformed:
         _refused(model.Data.locked_pipeline, _relabelled(expected))
 
 
+def test_the_label_is_str_of_its_column_and_refuses_nothing():
+    """``policy_id()`` returns ``str()`` of its column as read, as ``Cancer_JP_S``'s and the
+    E step's do, and refuses nothing: a label's raise is a fault (JPLIB-SEC-PLAN.md §4,
+    *Decided at the review of M6*).
+
+    ``Data`` refuses a ``policy_id`` that is not text (:data:`MALFORMED`), since C5's label
+    check holds a label to its column as the table holds it, which ``str()`` of a number or
+    a blank is not.  So the label meets one only past ``Data``'s checks, which the
+    committed model's table replaced by an input value reaches, as C3's
+    ``jp_sec_support.labels_refusing_non_text`` does: the first point's id the number
+    10001, it returns ``'10001'``, and blank, ``'nan'``.  Compiled, ``spec_sec.py``
+    declares its return type ``object``, which C3 holds of a label that refuses nothing.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("label"))
+    try:
+        table = model.Data.model_point_table().astype({"policy_id": object})
+        for value, want in ((10001, "10001"), (math.nan, "nan")):
+            table.iloc[0, table.columns.get_loc("policy_id")] = value
+            model.Data.model_point_table[()] = table.copy()
+            assert projection(model, point_keys(model)[0]).policy_id() == want, value
+    finally:
+        model.close()
+
+
 def _moved_share(point_id, by):
     """An edit of the pipeline that moves the share of ``point_id``'s lag 1 by ``by``."""
     def edit(table):
@@ -2930,6 +2963,17 @@ def test_the_state_sum_tolerance_is_a_finite_reference(tmp_path):
         model.close()
 
 
+# Each horizon the horizon test sets, as (horizon, what modelx does): None, the committed
+# table read; or the refusal's kind, "later" the future point issued past it, "no future"
+# the future point at 0, and "negative", "not finite" and "not whole" the horizon itself.
+# The compiled refusal test sends each refused horizon the compiled model holds as set
+# (_held_compiled), and UNHELD holds each other.
+HORIZONS = [(13, None), (12, "later"), (0, "no future"), (-1, "negative"), (12.0, "later"),
+            (-1.0, "negative"),
+            *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
+            *[(value, "not whole") for value in (12.5, -0.5)], (120, None)]
+
+
 def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path):
     """``Data.future_horizon_mth`` refuses a policy issued later than it, and 0 refuses all.
 
@@ -2941,7 +2985,11 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     is not a finite number is refused by name, which every point reads alike: at NaN or
     infinity no point would be refused, and at minus infinity the message's ``int()``
     would raise ``OverflowError`` in its place (JPLIB-SEC-PLAN.md §4, *Decided at the
-    reviews of M10, M4 and Term's pool*).
+    reviews of M10, M4 and Term's pool*).  And one that is not a whole number of months is
+    refused by name, printed as a float, as CI_UK_SEC refuses it, before its sign is read:
+    12.5, which the compiled model holds as 12, and -0.5, which it holds as 0
+    (:data:`UNHELD`).  The horizons are :data:`HORIZONS`, which the compiled refusal test
+    reads too.
     """
     future = _label(_committed(), "future", 7, -13)
     later = (f"{TABLE}: duration_mth must be -12 or more, a policy issued at most 12 "
@@ -2951,18 +2999,17 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("horizon"))
     try:
         assert model.Data.future_horizon_mth == 120
-        negative = "future_horizon_mth must be 0 months or more, not -1"
-        nonfinite = "future_horizon_mth must be a finite number of months, not {}"
-        for horizon, refusal in ((13, None), (12, later), (0, no_future), (-1, negative),
-                                 (12.0, later), (-1.0, negative),
-                                 *[(value, nonfinite.format(value))
-                                   for value in (math.nan, math.inf, -math.inf)],
-                                 (120, None)):
+        refusals = {
+            "later": later, "no future": no_future,
+            "negative": "future_horizon_mth must be 0 months or more, not -1",
+            "not finite": "future_horizon_mth must be a finite number of months, not {}",
+            "not whole": "future_horizon_mth must be a whole number of months, not {}"}
+        for horizon, kind in HORIZONS:
             model.Data.future_horizon_mth = horizon
-            if refusal is None:
+            if kind is None:
                 assert len(model.Data.model_point_table()) == len(_committed()), horizon
             else:
-                _refused(model.Data.model_point_table, refusal)
+                _refused(model.Data.model_point_table, refusals[kind].format(horizon))
     finally:
         model.close()
 
@@ -10181,10 +10228,11 @@ def _refusal_cases():
                       {"Data.state_sum_tol": tol}, [(at(10), "result_cf", ())],
                       ("locked_pipeline",)))
     future = at(_label(committed, "future", 7, -13))
-    for horizon in (12, 0, -1, 12.0, -1.0):
-        cases.append((f"future_horizon_mth at {horizon!r}", extract(), lines(), None,
-                      {"Data.future_horizon_mth": horizon}, [(future, "result_cf", ())],
-                      ("model_point_table",)))
+    for horizon, kind in HORIZONS:
+        if kind is not None and _held_compiled({"Data.future_horizon_mth": horizon}):
+            cases.append((f"future_horizon_mth at {horizon!r}", extract(), lines(), None,
+                          {"Data.future_horizon_mth": horizon},
+                          [(future, "result_cf", ())], ("model_point_table",)))
     return cases
 
 
@@ -10198,11 +10246,15 @@ def _unheld(value):
 
 # The int References set as the compiled model cannot hold them, as (Reference, value, what
 # the compiled model does as it is set): each bound written with a fraction, from
-# NOT_ISSUED, held truncated, which modelx refuses as not whole; and each not finite, from
+# NOT_ISSUED, and the horizon written with one, from HORIZONS, held truncated toward 0,
+# 12.5 as 12 and -0.5 as 0, which modelx refuses as not whole; and each not finite, from
 # NONFINITE_DOMAINS, and the horizon not finite, which modelx refuses by name, raising as
-# it is set.
+# it is set.  The refusal test holds it to every value of an int Reference its cases leave
+# out, and to no other.
 UNHELD = [("issue_age_min", 20.5, ("ok", 20)), ("issue_age_max", 75.5, ("ok", 75)),
           ("omega_age_max", 118.5, ("ok", 118)), ("cycle_months_max", 24.5, ("ok", 24)),
+          ("Data.future_horizon_mth", 12.5, ("ok", 12)),
+          ("Data.future_horizon_mth", -0.5, ("ok", 0)),
           *[(ref, value, _unheld(value)) for ref in INT_REFERENCES
             for value in (math.nan, math.inf, -math.inf)]]
 
@@ -10262,9 +10314,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
     compared by its type, the words being each engine's own, and ``-1`` is the last row in
     both, its every outcome the last row's and modelx's, which a build without bounds
-    checks, or without Python's negative indices, would part from.  And the bounds of
-    :data:`UNHELD`, set as the compiled model cannot hold them, which it truncates or
-    refuses as they are set, as the Projection docstring says.
+    checks, or without Python's negative indices, would part from.  And the bounds and the
+    horizon of :data:`UNHELD`, set as the compiled model cannot hold them, which it
+    truncates or refuses as they are set, as the Projection and ``Data`` docstrings say:
+    every value of an int Reference the cases above leave out, the horizons of
+    :data:`HORIZONS` among them, and no other.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the eight files by absolute path
@@ -10357,6 +10411,13 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
           for ref, fraction in zip(bounds, (20.5, 75.5, 118.5, 24.5))),
         *(f"{ref} at {case}" for ref in bounds
           for case in ("NaN", "infinity", "minus infinity"))}, left_out
+    unheld = {(ref, repr(value))
+              for refs in (*(refs for _, _, refs, *_ in NOT_ISSUED),
+                           *(refs for _, refs, *_ in DOMAINS),
+                           *({"Data.future_horizon_mth": horizon}
+                             for horizon, kind in HORIZONS if kind is not None))
+              for ref, value in refs.items() if not _held_compiled({ref: value})}
+    assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
                            build.package.name,
                            pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],
