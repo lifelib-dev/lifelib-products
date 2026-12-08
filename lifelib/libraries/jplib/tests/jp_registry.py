@@ -162,7 +162,14 @@ MODELS = {
                                             "prem_period_type": "prem_period"}}),
     "Cancer_JP_S": ("products/cancer/Cancer_JP_S", MONTHLY | MAN),
     "Cancer_JP_SEC": ("products/cancer/Cancer_JP_SEC",
-                      MONTHLY | MAN | {"twin": "Cancer_JP_S", "stage": "E"}),
+                      MONTHLY | MAN | {"twin": "Cancer_JP_S", "stage": "EC",
+                                       "param": "idx",
+                                       "reporting": ("policy_id", "chassis", "sex",
+                                                     "prem_period_type", "prem_mode",
+                                                     "waiver_trigger"),
+                                       "reporting_columns": {
+                                           "prem_period_type": "prem_period"},
+                                       "engine": ("mort_rate_at_age", "sex_factor")}),
     "LTC_JP_S": ("products/nursing_care/LTC_JP_S", MONTHLY | MAN),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
     "Annuity_JP_S": ("products/individual_annuity/Annuity_JP_S", MONTHLY | HOKEN),

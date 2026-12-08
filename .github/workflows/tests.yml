@@ -173,8 +173,9 @@ jobs:
       # test_compiled_conventions_jp.py holds those under jplib's tests to jplib's, which
       # joined the step with Term_JP_SEC's C step, the first jplib SEC module to guard a
       # sum's bits (JPLIB-SEC-PLAN.md J7, M2), IncomeTerm_JP_SEC's following with its own
-      # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4) and
-      # Endowment_JP_SEC's with its (M6), and every node id to one of the two suites.
+      # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4),
+      # Endowment_JP_SEC's with its (M6) and Cancer_JP_SEC's with its (M12), and every
+      # node id to one of the two suites.
       # On a pull request it runs whether `changes` selects uklib or jplib or not, since
       # each library's test holds its condition to the leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
@@ -205,6 +206,10 @@ jobs:
         lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_stay_tables_and_sums_are_s_bit_for_bit
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_cash_flow_residual_adds_its_claims_as_s_report_does
 
     - name: Hold uklib's and jplib's SEC harnesses to uslib's
       # uk_sec_support.py and jp_sec_support.py are uslib's sec_support.py under uklib's
@@ -359,7 +364,8 @@ jobs:
     # here, and test_compiled_conventions_jp.py, in the `test` job, fails until the list
     # is exactly jplib's registry's: term life's, Term_JP_SEC's, first (M2), then income
     # guarantee's, IncomeTerm_JP_SEC's (M16), whole life's, WholeLife_JP_SEC's (M4),
-    # endowment's, Endowment_JP_SEC's (M6), and medical's, Medical_JP_SEC's (M10).
+    # endowment's, Endowment_JP_SEC's (M6), medical's, Medical_JP_SEC's (M10), and
+    # cancer's, Cancer_JP_SEC's (M12).
     name: Compile jplib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects jplib; on any other event, always.
     needs: changes
@@ -369,7 +375,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain, term_life, income_guarantee, whole_life, endowment, medical]
+        shard: [toolchain, term_life, income_guarantee, whole_life, endowment, medical,
+                cancer]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:

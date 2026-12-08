@@ -1995,13 +1995,28 @@ def _cancer_pipeline(s_model, table):
     return pd.DataFrame(rows, columns=list(_CANCER_PIPELINE))
 
 
-# Cancer_JP_SEC's cells of a code: the count's four timings and the claims' nine kinds.
-# No formula reads the count at AFT_DECR in the frame's last month, nor at BEF_LAPSE or
-# AFT_DECR outside cover; the reports reach every kind, and net_cf the total, claims(t)
-# at stage E, which the C step turns into a code of its own.
+def _cancer_claims_total(name, args):
+    """``Cancer_JP_S``'s ``claims`` keys as ``Cancer_JP_SEC`` takes them at stage ``"EC"``
+    (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  Every other
+    key, and every other cell's arguments, pass as they are, SEC's own codes among them,
+    where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# Cancer_JP_SEC's cells of a code: the count's four timings and the claims' nine kinds and
+# their total.  No formula reads the count but at BEF_NB, the roll-forward's look-ahead;
+# the reports reach every kind, and net_cf the total, ALL, which S spells claims(t), its
+# kind None.
 _CANCER_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                  "claims": ("DIAG", "INSITU", "HOSP", "SURGERY", "TREAT", "OUTPATIENT",
-                            "ADVANCED", "DISCHARGE", "LAPSE")}
+                            "ADVANCED", "DISCHARGE", "LAPSE", "ALL")}
 
 
 def _cancer_c4_also(proj):
@@ -2457,9 +2472,29 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_cancer_jp_sec.py compares the report
     #     itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
-    # _cancer_c4_also, asks the count at every timing and the claims at every kind.
+    # At stage EC (M12), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DIAG to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL: the spec's twin_arg_map,
+    # _cancer_claims_total, maps None to "ALL", and codes maps it and the rest.  S's label
+    # accessors stay S's, called by reporting and T1 alone: policy_id(), chassis(), sex(),
+    # prem_period_type(), prem_mode() and waiver_trigger() each return their column,
+    # prem_period_type() prem_period's.  S's mort_rate_at_age(a) and sex_factor(a), of a
+    # float age, are SEC's engine cells, which no compiled cell calls, mort_rate reading
+    # the table inline and inc_rate the limb at its band's midpoint from Data: T1 compares
+    # each at every age S's sweep asks.  Every other S cell is SEC's, at S's arguments.
+    # C4's also, _cancer_c4_also, asks the count at every timing and the claims at every
+    # kind and their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1309: a cover of 99 years from issue_age_min, 20, to omega_age_max + 1, 119,
+    #     a female point's to her terminal age, issued future_horizon_mth, 120 months,
+    #     after the valuation date, a frame of 1,308 months, its month after, and the
+    #     roll-forwards' t + 1 there;
+    #   x 20..118, the attained ages the incidence bands are found at;
+    #   lag 1..24, the locked cohorts' months since their trigger, to cycle_months_max.
+    # proj_len() refuses an issue age below issue_age_min, a terminal age above
+    # omega_age_max and a cycle above cycle_months_max, each naming the point.  The bands
+    # and the stay table's rows are Data's vectors and arrays, read by no cell's parameter.
     "Cancer_JP_SEC": SecSpec(
         twin="Cancer_JP_S",
         derived=((1, 12), (1, 27), (1, 51), (6, 2), (3, 120), (4, 276), (4, 481), (5, 540),
@@ -2473,6 +2508,7 @@ SEC_SPECS: dict[str, SecSpec] = {
                       (7, 660): {"adv_freq": 12.0},
                       (7, 700): {"adv_freq": 12.0},
                       (3, 245): {"renew_reprice_rate": 0.05}},
+        twin_arg_map=_cancer_claims_total,
         c4_also=_cancer_c4_also,
     ),
 }

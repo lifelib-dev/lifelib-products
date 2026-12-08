@@ -8,13 +8,19 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: chassis
 
+.. autofunction:: is_teiki
+
 .. autofunction:: issue_age
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: base_amount
 
@@ -38,11 +44,15 @@ Cells Descriptions
 
 .. autofunction:: prem_period_type
 
+.. autofunction:: is_short_pay
+
 .. autofunction:: premium_mth_pp
 
 .. autofunction:: prem_mode
 
 .. autofunction:: waiver_trigger
+
+.. autofunction:: is_diag_waiver
 
 .. autofunction:: adv_rider
 
@@ -119,6 +129,8 @@ Cells Descriptions
 .. autofunction:: sel_lapse_factor
 
 .. autofunction:: inc_band_at_age
+
+.. autofunction:: inc_band_index
 
 .. autofunction:: inc_rate_both
 

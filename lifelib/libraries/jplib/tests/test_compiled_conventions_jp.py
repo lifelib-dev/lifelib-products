@@ -1321,7 +1321,11 @@ UK_TESTS = "lifelib/libraries/uklib/tests"
 # guard.  Endowment's follow from its C step (M6), its claims' total and its value's two
 # sums written out as sum() adds from Python 3.12, and the two order tests among them,
 # which hold the total on a row where its order shows and the staged schedule's EPV on a
-# schedule read out of order.
+# schedule read out of order.  Cancer's follow from its C step (M12): its claims' total
+# written out as sum() adds from Python 3.12, held on the committed points, on the twins
+# and on the order test's row, where its order shows, and the cash flow residual, whose
+# claims it adds left to right as S's sum() adds its report's numpy floats on any Python,
+# its twins' bits guarded since S's net_cf takes S's total.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 2,
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
@@ -1335,6 +1339,10 @@ HELD_BEFORE_THE_GUARD = {
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
     "medical": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 6,
                 "test_the_stay_tables_and_sums_are_s_bit_for_bit": 4},
+    "cancer": {GUARD_TEST: 1,
+               "test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows": 8,
+               "test_the_all_total_is_s_total_bit_for_bit": 4,
+               "test_the_cash_flow_residual_adds_its_claims_as_s_report_does": 2},
 }
 
 

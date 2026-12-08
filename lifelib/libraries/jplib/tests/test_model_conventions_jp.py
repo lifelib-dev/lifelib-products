@@ -1170,13 +1170,15 @@ def twin_model(name, tmp_path_factory):
 # claims' total, are S's sum() written out as it adds floats from Python 3.12, Neumaier's
 # compensation, over the same terms in the same order (the C step, M10; at stage "E" they
 # were S's own sum()).
-# Cancer_JP_SEC's twins are Cancer_JP_S's floats in every cell at the shipped References,
-# under either sum(), each to the bit, its seven residuals among them: its two sums, the
-# claims' total and the cash flow residual's claims, are Cancer_JP_S's own sum() over the
-# same terms in the same order (stage "E").  With void_adjust on, they part from month 3 by
-# an ulp in lapse_cum, which SEC adds on the cohort's share where S adds its counts over
-# pols_if_init(): at most 1.2e-15 of a cell, net_cf 4.5e-13 by cancellation, which T2's
-# 1e-9 holds (M11's review).
+# Cancer_JP_SEC's twins are Cancer_JP_S's floats in every cell at the shipped References
+# where sum() compensates, each to the bit, its seven residuals among them: the claims'
+# total is S's sum() written out as it adds floats from Python 3.12, Neumaier's
+# compensation, over the nine kinds in S's order (the C step, M12; at stage "E" it was S's
+# own sum()), and the cash flow residual's claims are added left to right, as S's sum()
+# adds the numpy floats of result_cf()'s row on any Python.  With void_adjust on, they part
+# from month 3 by an ulp in lapse_cum, which SEC adds on the cohort's share where S adds
+# its counts over pols_if_init(): at most 1.2e-15 of a cell, net_cf 4.5e-13 by
+# cancellation, which T2's 1e-9 holds (M11's review).
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
@@ -1242,6 +1244,16 @@ if not SUM_COMPENSATES:
 if not SUM_COMPENSATES:
     TWIN_FLOORS["Medical_JP_SEC"] = {"check_net_cf_resid": 1e-9}
 # test_medical_s_floors_hold_exactly_where_sum_adds_left_to_right holds its scope.
+# Cancer_JP_S's claims' total parts from Cancer_JP_SEC's loop there too (JPLIB-SEC-PLAN.md,
+# M12), in its last bits, in 2,631 of the 6,744 months of the eight twins, on every twin,
+# and with it the residual that rebuilds the cash flow statement out of it, a rounding
+# about zero, by at most 1.8e-12; net_cf parts by at most 8.3e-13 of itself, and no other
+# cell T1 compares moves at 1e-9.  It takes Term's floor, and test_cancer_jp_sec.py holds
+# the total itself by float.hex, on the committed points and on a row where the kinds'
+# order shows.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Cancer_JP_SEC"] = {"check_net_cf_resid": 1e-9}
+# test_cancer_s_floors_hold_exactly_where_sum_adds_left_to_right holds its scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -1416,6 +1428,26 @@ def test_medical_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "Medical_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("Medical_JP_SEC") == MEDICAL_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floor Cancer_JP_SEC takes where sum() adds left to right, and nowhere else.
+CANCER_FLOORS_3_11 = {"check_net_cf_resid": 1e-9}
+
+
+def test_cancer_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Cancer_JP_SEC``'s cash flow residual exactly where
+    ``sum()`` adds floats left to right, as on Python 3.11, and nowhere else.
+
+    As :func:`test_term_s_floors_hold_exactly_where_sum_adds_left_to_right` holds Term's:
+    where ``sum()`` compensates, from Python 3.12, the twins are ``Cancer_JP_S``'s bit for
+    bit and T1 holds every cell with no floor, and where it does not, the residual takes
+    :data:`CANCER_FLOORS_3_11`, no more cells and no wider floor.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "Cancer_JP_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Cancer_JP_SEC") == CANCER_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family
