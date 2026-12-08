@@ -828,6 +828,49 @@ each of them, and through each check's residual at both ends of its range, on a 
 its own, and finds each value compiled what modelx computes, and each check failing on a
 NaN.
 
+### Speed
+
+`python tools/bench_sec_cy.py jplib/cancer` builds the model into a temporary directory and
+times one block run on three engines: modelx, the export and the compiled model. Each
+engine runs the committed table repeated, its cycle pipeline with it, in a process of its
+own, as `run_sec.py --block` runs a block, each point projected and then released. `net_cf`
+is `net_cf(t)` summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is
+timed on its `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a
+DataFrame for each point. Each run of the tool takes the fastest of three runs of each
+engine and loop. The tool was run on one build of the model, `--build`, until three of its
+runs had every engine's run start below a 1-minute load of 2, as the tool reports it; each
+time below is the median of those three, with the range of the three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,000 | 1.89 ms (1.87–1.93) | 3.20 ms (2.82–3.23) | 90–92 MB |
+| export | 600 | 22.7 ms (22.6–26.0) | 23.4 ms (23.4–25.4) | 90–92 MB |
+| modelx | 125 | 807 ms (762–816) | 896 ms (813–897) | 195 MB |
+
+On `net_cf` the compiled model runs 12.1 times its export (11.9 to 13.5 over the three),
+and on `result_cf`, where reading the report's columns and building the DataFrame take
+about two fifths of its time, 7.9 times (7.3 to 8.3); it runs 424 times modelx on `net_cf`
+(403 to 431) and 280 on `result_cf` (278 to 288). A point costs 1.3 times one of
+`Medical_JP_SEC`'s in modelx and 0.64 times compiled, over frames that average 645 months,
+where Medical's average 606: a month about 1.25 ms in modelx, against Medical's 1.02, and
+2.9 µs compiled, against its 4.9. Each of Medical's months carries four sums over a band's
+stays; each of this model's carries the three states' shares and their transitions, the
+cohort unlocking that month carried over its cycle, a product of up to 24 months' survival,
+and the in-situ, treatment and 先進医療 ledgers, in an ItemSpace of 1.38 MB, against
+Medical's 1.21, which is allocated and cleared, then freed, in turn. The release keeps a
+block flat: the compiled model's peak grew by less than 0.1 MB over its 6,000 points in
+every run, where modelx's grew by 103 to 105 MB over its 125. Reading the eight files and
+building every `Data` vector and array for those points took 0.04 to 0.15 s, and asking
+each of the compiled block's 6,000 points for its frame, the runner's first pass, 0.22 to
+0.25 s, each point's `proj_len()` checking the References, its contract, its pipeline and
+its ledgers. Every engine, loop and run summed `net_cf` over a copy of the table to the
+same 438,475.287, to 1e-9 relative.
+
+Measured on 2026-12-08 on a shared machine, other work running beside the runs at times: 4
+CPUs (an Intel Xeon at 2.10 GHz), the engines' runs starting at a 1-minute load between
+0.09 and 1.66; Linux, Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython
+0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, on one build of the model, `--build`.
+
 ## Tests
 
 `tests/test_model_conventions_jp.py` holds the twin identity: on the twin of each of
