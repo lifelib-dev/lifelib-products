@@ -35,7 +35,8 @@ the rest of the plan's tests (its §5) and the product's own facts:
   terminal age and the last two months.  Every switch that ships off is on, the 先進医療
   cap is lowered so that its room binds, and three variants of S's points, in a copy of
   S's table, add a 12-month cycle, the disability trigger, which S reads as no waiver,
-  and repeats conditioned on treatment on 終身.
+  and repeats conditioned on treatment on 終身.  A row S leaves with no lives, held at the
+  shipped switches, moves no money and parts from S in its in-situ use alone.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
@@ -84,7 +85,8 @@ the rest of the plan's tests (its §5) and the product's own facts:
 * C4's also: the spec's ``c4_also``, which C4 passes, asks the count at every timing and
   the claims at every kind and their total in every month, which the full sweep leaves
   partly unasked (UKLIB-SEC-PLAN.md, M15); a test of the splice's class, which needs no
-  compiler, holds it to the codes each cell takes in modelx, row by row.
+  compiler, holds it to the codes each cell takes in modelx, row by row, and runs it on one
+  committed row of each kind, and on every committed row with ``JPLIB_SEC_FULL=1``.
 * The C step's representation, in modelx: the claims' total, a code of its own, is S's
   ``sum`` written out as it compensates from Python 3.12, and the cash flow residual's
   claims are added left to right, as S's ``sum`` adds the report's numpy floats on any
@@ -127,7 +129,9 @@ lifelib/libraries/jplib/tests/test_cancer_jp_sec.py`` runs them alone.  The defa
 still takes longer than J6's five minutes, and stands past it for what a further cut would
 drop: the committed model's cold sweep, which the fingerprint and the rules need; the held
 test over every committed point; and T2's core, at the reach its test asserts
-(JPLIB-SEC-PLAN.md, *Record — M11*).
+(JPLIB-SEC-PLAN.md, *Record — M11*); and, since the C step, the domain test's reads of the
+model, one a case, which K7's form, a Reference set on a model just read, needs, and the
+unreadable tables, each case reading a table of its own.
 
 **What the module holds** (JPLIB-SEC-PLAN.md J6).  The splice's two models are read for the
 class of tests that read them (``TestTheSplice``), first, and closed as it ends, before the
@@ -947,6 +951,13 @@ def _sec_of(spliced, s_point):
     them: no variant is off the contract's menu."""
     return spliced[1]
 
+
+# The committed rows C4's also itself is run on by default, one of each kind, as (row_kind,
+# S point, source_mth): the anchor cell's twin, the anchor cell restated at 12 and the
+# no-waiver point issued 13 months on, points 1, 9 and 21; every committed row with
+# JPLIB_SEC_FULL=1 (J6).  The stand-in, which records what the also asks, runs on every row
+# of either run (TestTheSplice's codes test).
+ALSO_CORE = (("twin", 1, 0), ("derived", 1, 12), ("future", 7, -13))
 
 # Every row the splice compares, as (row_kind, S point, source_mth), T3's included, and the
 # default run's among them.
@@ -1898,13 +1909,18 @@ class TestTheSplice:
         ask each cell of a code at every code the cell takes on the row, in every month of
         the frame and the month after it, and no other, so that a code left out, or one
         too many, on one kind of row fails here, where a union over the rows would pass
-        it.  On the committed rows the also is run on the row itself too, and raises
-        nothing.  And it must be the spec's ``c4_also``, which the conventions' C4 on the
+        it.  On one committed row of each kind, :data:`ALSO_CORE`, the also is run on the
+        row itself too, and raises nothing, and with ``JPLIB_SEC_FULL=1`` on every committed
+        row (J6).  And it must be the spec's ``c4_also``, which the conventions' C4 on the
         committed points passes (``jp_sec_support.spec_c4_also``).  Needs no compiler.
         """
         width, found, rows = _inner_width(), [], 0
         fresh = mx.read_model(model_path(SEC), name=_name("codes"))
         try:
+            table = fresh.Data.model_point_table()
+            assert sorted(kind for kind, *_ in ALSO_CORE) == sorted(set(table["row_kind"]))
+            also = set(table.index) if SEC_FULL else {_label(table, *row)
+                                                      for row in ALSO_CORE}
             for name, model in (("committed", fresh), ("spliced", spliced[1])):
                 for key, label in zip(point_keys(model),
                                       model.Data.model_point_table().index):
@@ -1928,7 +1944,7 @@ class TestTheSplice:
                                  for cell in {*want, *stand_in.asked}
                                  if stand_in.asked.get(cell) != want.get(cell)}
                         found.append(f"{where}: asked or missed {apart}")
-                    if name == "committed":
+                    if name == "committed" and label in also:
                         try:
                             _cancer_c4_also(p)
                         except Exception as err:    # reported with the row
@@ -1941,6 +1957,63 @@ class TestTheSplice:
         assert rows > len(_committed()) and not found, (rows, found[:10])
         assert SPEC.c4_also is _cancer_c4_also, SPEC.c4_also
         assert spec_c4_also(SEC) is _cancer_c4_also
+
+
+def test_a_row_s_leaves_with_no_lives_moves_no_money_and_its_in_situ_ledger_parts(
+        tmp_path):
+    """A row S leaves with no lives moves no money; its in-situ ledger alone parts from S's.
+
+    At the shipped References S's mortality takes every life at the end of the terminal
+    age's first month, the annual rate capped at 1 converting to a monthly 1
+    (JPLIB-SEC-PLAN.md §6.7): S point 1's never-diagnosed lives are a few billionths at S
+    month 912 and none from 913 on.  A row derived from it there opens with no policy in
+    force, on a never-diagnosed share of 1, as the generator writes a state of no lives.  At
+    ``d = 922``, the switches off as shipped and the expense inflation 0 in both models, as
+    the splice holds it, the row is S from ``d`` on in every cell S caches but one: every
+    count at every timing is 0 and so is ``net_cf``, in every month of its frame, as S's
+    are, so no money moves.  The one is ``insitu_used``, the 上皮内 tier used per
+    never-diagnosed policy, which the row's share of 1 moves by ``Z(t) iz(t) cover(t)``,
+    3.0e-4, in its first month, where S's divides no lives by no lives and reads 0: so T2's
+    comparison finds that increment alone, S's 0.0 against the row's, by value (M11's
+    departure, kept at the C step).  T2's core reaches the anchor's last months only under
+    :data:`SPLICED_REFS`, whose ``net_of_cancer`` keeps lives to the end of cover, so this
+    row is held here.
+    """
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
+                                  model_points=_s_table_with_variants()),
+                      name=_name("s_no_lives"))
+    sec = None
+    try:
+        s.Projection.inflation_rate = 0.0
+        spec = dataclasses.replace(SPEC, derived=((1, 922),), future=(), derived_refs={})
+        table, companions = build_sec_table(spec, s)
+        sec = mx.read_model(_sec_inputs(tmp_path / "sec", table, companions[PIPELINE]),
+                            name=_name("sec_no_lives"))
+        sec.Projection.inflation_rate = 0.0
+        sp = projection(s, _key(s, 1))
+        _sweep_s(sp)
+        p = _row(sec, "derived", 1, 922)
+        assert 0.0 < sp.pols_healthy(912) < 1e-8, sp.pols_healthy(912)
+        assert [sp.pols_if(d) for d in (913, 922, 923)] == [0.0] * 3
+        assert (p.policy_count(), p.pols_healthy_frac(0), p.proj_len()) == (0.0, 1.0, 2)
+        timings = [_code(p, timing) for timing in ("BEF_NB", "BEF_DECR", "BEF_LAPSE",
+                                                   "AFT_DECR")]
+        for t in range(p.proj_len()):
+            assert [p.pols_if_at(t, timing) for timing in timings] == [0.0] * 4, t
+            assert (p.net_cf(t), sp.net_cf(t + 922)) == (0.0, 0.0), t
+        steps = [(t, p.insitu_used(t) - p.insitu_used(t - 1))
+                 for t in range(p.t_entry() + 1, p.proj_len())]
+        assert steps, steps
+        for t, step in steps:
+            z_iz = p.insitu_avail(t - 1) * p.insitu_rate_mth(t - 1) * p.cover(t - 1)
+            assert math.isclose(step, z_iz, rel_tol=1e-9) and 0.0 < step < 1e-3, (t, step)
+            assert sp.insitu_used(t + 922) - sp.insitu_used(t + 921) == 0.0, t
+        assert _compare(sp, p, 922, SPLICE_EXEMPT) == [
+            f"insitu_used's increment at t = {t}: S 0.0, SEC {step!r}" for t, step in steps]
+    finally:
+        if sec is not None:
+            sec.close()
+        s.close()
 
 
 # ---------------------------------------------------------------------------
@@ -3194,29 +3267,31 @@ def _without(point_id, lag):
 
 # A pipeline that holds other lags than its point reads, which Data's rules admit, each row
 # a valid cohort and the shares still summing, refused by proj_len(), as (case, the table's
-# edit, the pipeline's edit, the point, the message): a lag missing inside the pipeline,
-# the last lag missing, and the point moved later than its pipeline.  Point 9 is the
-# anchor cell at 12, its lags 1 to 9; point 10 the same at 27, its lags 1 to 23.
+# edit, the pipeline's edit, the point, the lag the case is about, the message): a lag
+# missing inside the pipeline, the last lag missing, and the point moved later than its
+# pipeline.  Point 9 is the anchor cell at 12, its lags 1 to 9; point 10 the same at 27,
+# its lags 1 to 23.  Each lag is one the frame reads: the array, placed by order, holds
+# the next lag's cohort there in the first case and its NaN padding in the other two.
 PIPELINE_LAGS = [
-    ("a lag missing inside the pipeline", None, _without(9, 5), 9,
+    ("a lag missing inside the pipeline", None, _without(9, 5), 9, 5,
      "point_id 9: locked_pipeline_sec.csv holds 8 lags, where a point in force 12 months "
      "holds one for each of its lags 1 to 9, min(cycle_months - 1, duration_mth - "
      "wait_months)"),
-    ("the last lag missing", None, _without(10, 23), 10,
+    ("the last lag missing", None, _without(10, 23), 10, 23,
      "point_id 10: locked_pipeline_sec.csv holds 22 lags, where a point in force 27 "
      "months holds one for each of its lags 1 to 23, min(cycle_months - 1, duration_mth - "
      "wait_months)"),
-    ("a point moved later than its pipeline", _set("duration_mth", [9], 13), None, 9,
+    ("a point moved later than its pipeline", _set("duration_mth", [9], 13), None, 9, 10,
      "point_id 9: locked_pipeline_sec.csv holds 9 lags, where a point in force 13 months "
      "holds one for each of its lags 1 to 10, min(cycle_months - 1, duration_mth - "
      "wait_months)"),
 ]
 
 
-@pytest.mark.parametrize("case, edit, pipeline_edit, point, message", PIPELINE_LAGS,
+@pytest.mark.parametrize("case, edit, pipeline_edit, point, lag, message", PIPELINE_LAGS,
                          ids=[c[0] for c in PIPELINE_LAGS])
 def test_a_pipeline_that_does_not_hold_its_point_s_lags_is_refused_by_proj_len(
-        tmp_path, case, edit, pipeline_edit, point, message):
+        tmp_path, case, edit, pipeline_edit, point, lag, message):
     """``proj_len()`` refuses a point whose pipeline holds other lags than it reads (§6.7).
 
     ``pols_locked_init(lag)`` reads each lag of ``1 .. min(C - 1, duration_mth - W)`` from
@@ -3227,11 +3302,21 @@ def test_a_pipeline_that_does_not_hold_its_point_s_lags_is_refused_by_proj_len(
     the point's last that ``Data`` admits being every lag only where it is that many, and
     refuses the point, naming it, the lags it holds and the lags it reads
     (:data:`PIPELINE_LAGS`), on an extract labelled otherwise than by position.
+
+    The reader refuses it too, before its read: ``pols_locked_init`` at the lag the case is
+    about, one the frame reads, asks ``proj_len()`` first, where the array holds the next
+    lag's cohort, placed by order, or its padding; and so does ``net_cf(0)``, which opens on
+    every cohort the point holds.  Each is asked on its own, since ``result_cf`` and
+    ``proj_len`` ask ``proj_len()`` themselves.
     """
     model = _read_extract(tmp_path, edit, pipeline_edit)
     try:
         model.Data.locked_pipeline()
-        _refused(_point(model, _extract_label(point)).result_cf, _on_extract(message, point))
+        p = _point(model, _extract_label(point))
+        refusal = _on_extract(message, point)
+        _refused(lambda: p.pols_locked_init(lag), refusal)
+        _refused(lambda: p.net_cf(0), refusal)
+        _refused(p.result_cf, refusal)
     finally:
         model.close()
 
@@ -5450,6 +5535,17 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
     frame, is refused the Reference, by name, before it compares one.  On the shipped
     References each residual is a number and each check the bool True.
 
+    That is the whole of the cash flow residual's scope.  It reads the month's cells, as
+    Medical's, Endowment's, WholeLife's and IncomeTerm's do, and neither the report nor
+    ``proj_len()``: so on a point holding no locked cohort, such as a twin, as here, a
+    point not yet issued or one in force no longer than its waiting period, it refuses
+    nothing the frame refuses, at any Reference or table ``proj_len()`` refuses, returning
+    0.0, a balanced month, or NaN, as here, where the E step's read of the report was
+    refused.  On a point in force holding a locked cohort, the anchor cell at 12 here,
+    every month's counts open on ``pols_locked_init``, which asks ``proj_len()`` before its
+    read, so the residual is refused as the E step's was.  And ``check_net_cf``, reading
+    ``proj_len()`` first, refuses on every point.
+
     And two inputs the frame accepts make a residual NaN (:data:`NAN_INPUTS`), a NaN and an
     infinite expense inflation, each set on a model read for the test: on the twin of S's
     anchor cell the cash flow statement's residual is NaN in some month of its check
@@ -5469,6 +5565,12 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
                     assert p.cells[check]() is True, check
                 else:
                     _refused(p.cells[check], refusal)
+            locked = _row(model, "derived", 1, 12)
+            if closes:
+                assert math.isfinite(locked.check_net_cf_resid(0)), prob
+            else:
+                _refused(lambda: locked.check_net_cf_resid(0),
+                         refusal.replace("point_id 1:", f"point_id {locked.point_id()}:"))
         finally:
             model.close()
     for case, refs, s_point, failing in NAN_INPUTS:
@@ -10113,10 +10215,12 @@ LOADINGS = [
 # alone, as (the committed point, call, arguments, what modelx does): a month either side
 # of the t cache, on the anchor cell's twin; a timing and a kind past their codes; a lag
 # either side of its cache, on the anchor cell in force at 27; an attained age either side
-# of the x cache; and the month before the valuation date of the anchor cell in force,
-# which modelx's cash flow residual refuses by name (R7, as M6's review decided).  modelx
-# answers a month outside cover and a lag outside the pipeline with zero, refuses a code it
-# does not take, and reads an age outside the bands at the nearer band.
+# of the x cache; and the month before the valuation date, of the anchor cell in force,
+# which modelx's cash flow residual refuses by name (R7, as M6's review decided), and of
+# its twin, issued at the valuation date, which it answers with zero, the month being
+# before issue.  modelx answers a month outside cover and a lag outside the pipeline with
+# zero, refuses a code it does not take, and reads an age outside the bands at the nearer
+# band.
 COMPILED_ONLY = [
     (1, "net_cf", (1310,), ("ok", 0.0)), (1, "net_cf", (-1,), ("ok", 0.0)),
     (1, "pols_if_at", (0, 10), ("raised", "ValueError: invalid timing")),
@@ -10127,6 +10231,7 @@ COMPILED_ONLY = [
     (10, "check_net_cf_resid", (-1,),
      ("raised", f"ValueError: point_id {_extract_label(10)}: result_cf has no row at "
                 f"month -1")),
+    (1, "check_net_cf_resid", (-1,), ("ok", 0.0)),
 ]
 
 
@@ -10168,9 +10273,10 @@ def _refusal_cases():
     cases.append(("shares summing past 1 by twice the tolerance", extract(),
                   lines(_moved_share(10, 2e-10)), None, {}, [(at(10), "result_cf", ())],
                   ("locked_pipeline",)))
-    for case, edit, pipeline_edit, point, _ in PIPELINE_LAGS:
+    for case, edit, pipeline_edit, point, lag, _ in PIPELINE_LAGS:
         cases.append((case, extract(edit), lines(pipeline_edit), None, {},
-                      [(at(point), cell, ()) for cell in ("result_cf", "proj_len")], ()))
+                      [(at(point), "pols_locked_init", (lag,)), (at(point), "net_cf", (0,)),
+                       *[(at(point), cell, ()) for cell in ("result_cf", "proj_len")]], ()))
     for case, file, edit, cell, _, point in UNREADABLE:
         cases.append((case, extract(), lines(), {file: edit}, {},
                       [(at(point), "result_cf", ())], (cell,)))
@@ -10285,40 +10391,40 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     case of :data:`MALFORMED` and :data:`PIPELINE_MALFORMED`, refused by a projection and
     by the ``Data`` reader that checks the file, the shares summing past
     ``Data.state_sum_tol`` among them; every case of :data:`PIPELINE_LAGS`, by
-    ``result_cf`` and ``proj_len``; every case of :data:`UNREADABLE`, by a projection and
-    by the ``Data`` cell that checks the table, so that a compiled ``Data`` cell refuses
-    each value its modelx cell refuses; every case of :data:`NOT_ISSUED` the compiled model
-    can hold, by ``result_cf`` and ``proj_len``, each bound written as a float among them;
-    every ledger past its cap of :data:`LEDGER_CAPS`; every Reference of :data:`DOMAINS`
-    outside its domain that the compiled model can hold, by the frame on every point that
-    reads it, each switch at 2, 0.5 and NaN, which the compiled model holds as the float it
-    ships as, among them, and the bounds not finite held by :data:`UNHELD` instead; each
-    rider's Reference not finite on a point without the rider (:data:`OFF_THE_RIDER`);
-    the loadings one float past their edges and the whole numbers past them written as
-    ints (:data:`LOADINGS`); a point past its cover; a read below each table, by the one
-    cell that reads it, the mortality's engine cell among them; a label the vectors cannot
-    hold, by ``Data.point_id`` (:data:`NOT_HELD`); the timings of
-    :data:`CODES_IN_CACHE`, inside the caches, which ``pols_if_at`` refuses by its own
-    formula; the powers of :data:`OVERFLOWS` past the largest float, where the cell calls
-    Python's own power where C's gives an infinity, so that it raises the platform's
-    ``OverflowError`` as modelx does, where it would carry an infinity on; and
-    ``Data``'s ``state_sum_tol`` not finite and ``future_horizon_mth`` below the future
-    point and below 0, by a projection and by the ``Data`` cell that reads each, a
-    ``Data`` Reference set as a ``Projection`` one is.
+    ``pols_locked_init`` at its lag, ``net_cf(0)``, ``result_cf`` and ``proj_len``; every
+    case of :data:`UNREADABLE`, by a projection and by the ``Data`` cell that checks the
+    table, so that a compiled ``Data`` cell refuses each value its modelx cell refuses;
+    every case of :data:`NOT_ISSUED` the compiled model can hold, by ``result_cf`` and
+    ``proj_len``, each bound written as a float among them; every ledger past its cap of
+    :data:`LEDGER_CAPS`; every Reference of :data:`DOMAINS` outside its domain that the
+    compiled model can hold, by the frame on every point that reads it, each switch at 2,
+    0.5 and NaN, which the compiled model holds as the float it ships as, among them, and
+    the bounds not finite held by :data:`UNHELD` instead; each rider's Reference not finite
+    on a point without the rider (:data:`OFF_THE_RIDER`); the loadings one float past their
+    edges and the whole numbers past them written as ints (:data:`LOADINGS`); a point past
+    its cover; a read below each table, by the one cell that reads it, the mortality's
+    engine cell among them; a label the vectors cannot hold, by ``Data.point_id``
+    (:data:`NOT_HELD`); the timings of :data:`CODES_IN_CACHE`, inside the caches, which
+    ``pols_if_at`` refuses by its own formula; the powers of :data:`OVERFLOWS` past the
+    largest float, where the cell calls Python's own power where C's gives an infinity, so
+    that it raises the platform's ``OverflowError`` as modelx does, where it would carry an
+    infinity on; and ``Data``'s ``state_sum_tol`` not finite and ``future_horizon_mth``
+    below the future point and below 0, by a projection and by the ``Data`` cell that reads
+    each, a ``Data`` Reference set as a ``Projection`` one is.
 
     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): a month
     past the ``t`` cache either side, a timing and a kind past their codes, a lag past its
     cache either side, an age past the ``x`` cache either side, and the cash flow
-    residual's month before the valuation date, each raising ``IndexError`` compiled,
-    beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
-    (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
-    compared by its type, the words being each engine's own, and ``-1`` is the last row in
-    both, its every outcome the last row's and modelx's, which a build without bounds
-    checks, or without Python's negative indices, would part from.  And the bounds and the
-    horizon of :data:`UNHELD`, set as the compiled model cannot hold them, which it
-    truncates or refuses as they are set, as the Projection and ``Data`` docstrings say:
-    every value of an int Reference the cases above leave out, the horizons of
-    :data:`HORIZONS` among them, and no other.
+    residual's month before the valuation date, on a point in force and on one not yet
+    issued, each raising ``IndexError`` compiled, beside what modelx does.  And
+    ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`): one past the last row
+    raises ``IndexError`` in both engines, compared by its type, the words being each
+    engine's own, and ``-1`` is the last row in both, its every outcome the last row's and
+    modelx's, which a build without bounds checks, or without Python's negative indices,
+    would part from.  And the bounds and the horizon of :data:`UNHELD`, set as the compiled
+    model cannot hold them, which it truncates or refuses as they are set, as the Projection
+    and ``Data`` docstrings say: every value of an int Reference the cases above leave out,
+    the horizons of :data:`HORIZONS` among them, and no other.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the eight files by absolute path

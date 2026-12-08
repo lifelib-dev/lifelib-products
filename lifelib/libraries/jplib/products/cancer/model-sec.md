@@ -432,7 +432,7 @@ cell of `Cancer_JP_S`'s that this model lacked would fail it.
 | `unlock` | the trigger cohort of month `t − C`, none before `t = C` | where `t − C` is before the valuation date, the pipeline's cohort at lag `C − t`, carried on from month 0; 0 at `t = 0` on a point in force, the cohort whose cycle runs out at the valuation instant being in `pols_open_init` already | The cycle's locked cohorts are history no scalar holds |
 | `pols_if_at` | three timings; `"AFT_DECR"` is `pols_if(t + 1)` | `BEF_NB` added; `AFT_DECR` is `BEF_NB` at `t + 1` | The next month's new business is no part of month `t`'s survivors |
 | `pols_if_at`, `claims` | the timings and kinds as text, `claims(t, kind=None)` totalling with `sum` | int codes, `BEF_NB` 0 to `AFT_DECR` 3, and `DIAG` 0 to `LAPSE` 8 and their total `ALL` 9, a loop over the kinds compensated as `sum` compensates from Python 3.12 | A string and a default do not compile, nor a call of `sum` (*The compiled model*); the twin identity compares `Cancer_JP_S`'s `claims(t)` with `claims(t, ALL)` |
-| `check_net_cf_resid` | `result_cf()`'s row, its claim columns summed with `sum` | the month's own cells, the nine kinds added left to right from 0, as `sum` adds the row's numpy floats; a month before the valuation date refused by name | A report is no value a compiled cell reads (USLIB-SEC-PLAN.md R17); the residual no longer reads `proj_len()`, so a Reference it refuses gives a NaN residual, which its check refuses, as before |
+| `check_net_cf_resid` | `result_cf()`'s row, its claim columns summed with `sum` | the month's own cells, the nine kinds added left to right from 0, as `sum` adds the row's numpy floats; a month before the valuation date refused by name | A report is no value a compiled cell reads (USLIB-SEC-PLAN.md R17); the residual no longer reads `proj_len()`, so on a point holding no locked cohort it refuses nothing the frame refuses, returning 0.0 or NaN at a Reference or a table `proj_len()` refuses; on a point in force holding one, its counts open on `pols_locked_init`, which asks `proj_len()`, and it is refused as before; and its check, reading `proj_len()` first, refuses on every point, as before |
 | `sex`, `chassis`, `prem_period_type`, `waiver_trigger`; `sex_code`, `is_teiki`, `is_short_pay`, `is_diag_waiver`, new | the text, compared where a formula meets it | labels, which no formula reads, beside `Data`'s decode of each: the sex's row of the tables, M 0 and F 1, and a flag for the 定期 chassis, the 65歳払済 period and the waiver on diagnosis, `disability` reading as `none` | A C cell holds no text (USLIB-SEC-PLAN.md R17) |
 | `policy_id` | `str` of the column: a number's digits, `nan` for a blank | `str` of the column, which `Data` refuses where it is not text, naming the point; compiled, a Python object, which `spec_sec.py` declares | C5's label check holds a label to its point's column as the table holds it, which `str` of a number or a blank is not (USLIB-SEC-PLAN.md R17), and C3 lets a label compile to `str` only where its own formula refuses a column that is not text (USLIB-SEC-PLAN.md §6.2) |
 | `prem_mode` | the column as read | the column where it is a mode, refused otherwise, `Data` refusing any other first | A label returns text or raises, and compiles to `str` |
@@ -440,7 +440,7 @@ cell of `Cancer_JP_S`'s that this model lacked would fail it.
 | the switches `net_of_cancer`, `hosp_age_gradient` and `void_adjust` | False | 0.0, floats | A C `bint` would read NaN, 2 or 0.5 as on, where `proj_len()` refuses every value but 0 and 1 |
 | `void_prob` | the incidence of month 0, on every point | the incidence of the issue month, on new business; 0 on a point in force | The validity adjustment is made at issue, and a count in force has had it |
 | `lapse_cum`; `cohort_frac`, `lapse_cum_init`, `cohort_frac_init`, new | `lapse_cum(t − 1) + lapsed(t − 1) / pols_if_init()`, from 0 at `t = 0` | `lapse_cum(t − 1)` plus the lapses of `cohort_frac`, a count-free chain from `cohort_frac_init`; from `lapse_cum_init` at `t_entry()` | The loading reads the lapses of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; the chains hold no count |
-| `insitu_avail`, `insitu_used`, `treat_months`, `adv_paid`; `insitu_avail_init`, `treat_months_init`, `adv_paid_init`, new | from 1 and 0 at `t = 0`, the ledgers diluted by the counts | from the column at `t_entry()`, the ledgers diluted by the shares | The ledgers carried in (K14) |
+| `insitu_avail`, `insitu_used`, `treat_months`, `adv_paid`; `insitu_avail_init`, `treat_months_init`, `adv_paid_init`, new | from 1 and 0 at `t = 0`, the ledgers diluted by the counts | from the column at `t_entry()`, the ledgers diluted by the shares; so on a row derived where `Cancer_JP_S` has no lives left, opening on a never-diagnosed share of 1, the in-situ use moves on where `Cancer_JP_S`'s, no lives over no lives, reads 0, and no money moves | The ledgers carried in (K14) |
 | `adv_pay`, `check_adv_cap_resid`; `adv_capped_init`, `adv_cap_eff`, new | the room against today's `adv_cap` | the room against `adv_cap_eff()`, the ledger itself once the rider was exhausted before the valuation date, whatever today's cap; 0 outside cover | An exhausted rider stays closed under a cap raised at the valuation date |
 | `premium_factor`; `premium_factor_init`, new | `(1 + r)^(t // 120)`, 1 at `r = 0` | `premium_factor_init()` times `(1 + r)` for each renewal from the valuation instant on, on the policy clock; 1 outside cover | The repricing so far is history, and a renewal at the valuation instant is month 0's |
 | `sel_lapse_factor`, `paid_months`, `adv_pay`, `sex_factor`, the cap checks' residuals | `max(0.0, …)`, `min(2.0, max(0.0, …))` | `max(…, 0.0)`, `min(max(…, 0.0), 2.0)`, value first | A NaN stays NaN, and fails the check it reaches; the two agree in value, a zero's sign apart |
@@ -829,12 +829,13 @@ or `net_cf(−1)`, which modelx answers with 0, the month being outside the fram
 `pols_if_at(t, 10)` and `claims(t, 10)`, which modelx refuses as a timing and a kind it
 does not take; `pols_locked_init(25)` and `pols_locked_init(−1)`, which modelx answers with
 0, no cohort being locked there; `inc_band_at_age(119)` and `inc_band_at_age(−1)`, which
-modelx clamps to the last band and the first; and `check_net_cf_resid(−1)` on a point in
-force, which modelx refuses as a month before the valuation date, naming the point. An
-`idx` past the last row is refused in both, with an `IndexError` at the first read of a
-vector, and `Projection[-1]` reads every vector at its last element in both, so it is the
-table's last point, under that point's own `point_id()`; the compiled refusal test holds
-both against modelx.
+modelx clamps to the last band and the first; and `check_net_cf_resid(−1)` on any point:
+modelx refuses it on a point in force, as a month before the valuation date, naming the
+point, and answers 0.0 on one not yet issued, the month being before issue. An `idx` past
+the last row is refused in both, with an `IndexError` at the first read of a vector, and
+`Projection[-1]` reads every vector at its last element in both, so it is the table's last
+point, under that point's own `point_id()`; the compiled refusal test holds both against
+modelx.
 
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` caps the
 product at 1, its bound second, as `Cancer_JP_S` does, and a compile test holds the two
@@ -907,7 +908,8 @@ enters once, and nothing happens before issue.
   loading's reference, the 定期 renewals, the 65歳払済 premium end, the 罹患率 bands' edges
   and the 100+ band, the caps binding, the mortality cap at the terminal age and the last
   months — continues its S projection from there, in every cell, with every switch that
-  ships off switched on and expense inflation at 0.
+  ships off switched on and expense inflation at 0. A row derived where S has no lives
+  left, at the shipped switches, moves no money and parts from S in the in-situ use alone.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
