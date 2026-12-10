@@ -947,7 +947,13 @@ def proj_len():
       :mod:`~.FXWholeLife_JP_S`'s power turns complex: a fall in rates past 100% is no
       rate move;
     * on a point with ``fx_path``, a path whose first month is after :func:`t_entry`,
-      where :func:`fx_rate` would find no level in force;
+      where :func:`fx_rate` would find no level in force; and one whose level moves at a
+      month past ``Data.fx_path_last``, the last month the paths are held to,
+      ``read_last_mth``, 1,489, at or before ``proj_len()``, the month after the frame,
+      ``Data.fx_path_beyond``: :func:`fx_rate` reads every month past the last one held
+      at it, and would read the level held there in place of the path's.  As shipped no
+      path moves past it and no frame reads past it; a smaller ``read_last_mth``, or a
+      longer horizon without it, would make such a frame;
     * a history the contract does not give a point in force, each held to a cent:
       on an APL point, an average advance, ``loan_pp_init``, above every premium due from
       policy month 2 to the month before the valuation date advanced and compounded at
@@ -1132,6 +1138,14 @@ def proj_len():
                 f"{data.model_point_table()['fx_path_id'][point_id()]} "  # noqa: F821
                 f"starts at month {start}, after the point's first month on the books, "
                 f"{t_entry()}")
+        moved = data.fx_path_beyond()[fx_path_code()]                # noqa: F821
+        if moved >= 0 and moved <= months:
+            raise ValueError(
+                f"point_id {point_id()}: fx_path_sec.csv's path "
+                f"{data.model_point_table()['fx_path_id'][point_id()]} "  # noqa: F821
+                f"moves at month {moved}, past read_last_mth, "
+                f"{data.fx_path_last()}, the last month the paths are "    # noqa: F821
+                f"held to, and the frame reads it to month {months}")
     d = duration_mth_init()
     if d > 0:
         if apl_on() and pols_if_apl_init() > 0.0:
@@ -1684,12 +1698,18 @@ def fx_rate(t):
     ``12 (y - 1)``, and a restated point a copy re-based to its month.  0 before issue,
     where no premium or benefit crosses.  The one cell that reads ``Data.fx_path_array``,
     at the path's row, :func:`fx_path_code`, and the month, read at ``Data.fx_path_last``
-    from there on, where each path's last level is carried: a month before the path's
-    first, ``Data.fx_path_first``, is refused, naming the point, where
+    from there on, ``read_last_mth``, 1,489, the last month any frame reads, to which the
+    level in force there is carried: a month before the path's first,
+    ``Data.fx_path_first``, is refused, naming the point, where
     :mod:`~.FXWholeLife_JP_S`'s step function found no level and raised ``IndexError``.
     :func:`proj_len` refuses a path starting after the point's first month on the books
     before a report reads a rate, so the refusal is met only where the cell is asked on
-    its own.
+    its own.  It also refuses a point whose frame reaches a month past ``read_last_mth``
+    at which the path's level moves, ``Data.fx_path_beyond``, so that no frame reads a
+    level here that :mod:`~.FXWholeLife_JP_S`'s step function would not.  Asked on its own
+    past ``read_last_mth``, which no frame reads, it reads the level held there, where
+    the step function would read a row the file gives past it, which ``Data`` holds
+    nowhere.
     """
     if t < t_entry():
         return 0.0

@@ -108,8 +108,8 @@ padded from age 0, so that the index is the attained age, each sex's terminal ag
 element of :func:`mort_age_omega`; the lapse table is tabled by shape and policy year;
 the charge table, keyed by shape and item, is a vector by shape for each item, and its
 four 低解約返戻金 steps an array by shape and the remaining premium-paying years; and the
-FX paths, keyed by id and month, are tabled by path and month, each level carried forward
-to the table's last month:
+FX paths, keyed by id and month, are tabled by path and month to the last month any frame
+reads, each level carried forward to it (below):
 
 ==============================  =======  ===============  ==================================
 Cells                           dtype    Shape            From
@@ -178,8 +178,11 @@ mva_damping()                   float64  [shape]          *charge_table.csv*
 special_reserve_rate_10()       float64  [shape]          *charge_table.csv*
 special_reserve_rate_20()       float64  [shape]          *charge_table.csv*
 fx_path_first()                 int64    [path]           *fx_path_sec.csv*
-fx_path_last()                  int      scalar           *fx_path_sec.csv*
-fx_path_array()                 float64  [path, month]    *fx_path_sec.csv*
+fx_path_last()                  int      scalar           ``read_last_mth``, checked
+fx_path_array()                 float64  [path, month]    *fx_path_sec.csv*, to
+                                                          ``read_last_mth``
+fx_path_beyond()                int64    [path]           *fx_path_sec.csv*, past
+                                                          ``read_last_mth``
 ==============================  =======  ===============  ==================================
 
 **An array is read by element, never whole,** in this Space as in
@@ -187,15 +190,32 @@ fx_path_array()                 float64  [path, month]    *fx_path_sec.csv*
 once it has seen that every use of it, in either Space, is an element read: one ``len()``,
 slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
 So an array derived here reads the table's column, never another cell's array, and a width
-comes from a table or a count cell.
+comes from a table, a count cell or ``read_last_mth``.
+
+**The paths are held to the last month a frame reads.**  ``read_last_mth``, 1,489, is the
+last element of ``Projection``'s ``t`` cache, ``12 * (omega_age_max + 1 -
+issue_age_min_single) + future_horizon_mth + 1``, derived in ``spec_sec.py``, since
+``Data`` cannot read ``Projection``'s References; a test holds it to the spec, and a change
+to one of the three needs it derived again.  :func:`fx_path_array` holds each path by
+valuation month to it, filled by slices, the level in force there carried to the end, as
+``FXWholeLife_JP_S``'s step function carries it, and a row past it, which
+:func:`fx_path_table` checks as it checks every other, is held nowhere: so a month the file
+gives far ahead, which no frame reaches, neither widens the array nor refuses a point.
+``Projection.fx_rate`` reads every month past it at it, and ``Projection.proj_len``
+refuses a frame that would read a path at a month past it where the path moves,
+:func:`fx_path_beyond`, which no frame does as shipped.  The mortality and the lapse
+tables, whose keys ``FXWholeLife_JP_S`` reads one by one, from the first, are held to
+their last key, every key between held, which the checks above find from the keys the
+table holds, never by a range over its extent.
 
 **What cannot be held is refused** when the table is first read, naming every point at
 fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53`` in
 size, when :func:`point_id` is first read, as a refusal reads it; and an issue age, a
 premium term, a 積立利率適用期間 or a duration that is not below ``2**53`` in size, by
 :func:`model_point_table` itself, which numpy would otherwise cast to the least int64
-without a word; and ``future_horizon_mth``, the one bound of the table, where it is not a
-whole number of months, which the compiled model's int would cut.
+without a word; and ``future_horizon_mth``, the one bound of the table, and
+``read_last_mth``, the paths', where either is not a whole number of months, which the
+compiled model's int would cut.
 
 .. rubric:: The mortality table is a construction, and the reason is the licence
 
@@ -266,7 +286,10 @@ def model_point_table():
        refused, and so is one that is not a finite number, at which no comparison would
        hold, or the message's ``int()`` raise, and one that is not a whole number of
        months, which the compiled model's int would cut where modelx compares the
-       fraction (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*);
+       fraction (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).  And
+       ``read_last_mth``, the last month the paths are held to, is refused by name where
+       it is not a finite whole number of months, 0 or more, by :func:`fx_path_last`,
+       which this asks, so that every point refuses it first;
     6. each of ``low_cv``, ``idb_ratchet``, ``target_on``, ``dyn_lapse``, ``apl_on``,
        ``yen_in``, ``yen_out`` and ``fx_path`` is True or False, 1 or 0.
        :mod:`~.FXWholeLife_JP_S` reads each with ``bool``, and ``bool`` of a blank, NaN, is
@@ -352,6 +375,7 @@ def model_point_table():
     refuse(months < -horizon,
            f"duration_mth must be -{int(horizon)} or more, a policy issued at most "
            f"{int(horizon)} months after the valuation date")
+    fx_path_last()
     flags = {}
     for column in ("low_cv", "idb_ratchet", "target_on", "dyn_lapse", "apl_on", "yen_in",
                    "yen_out", "fx_path"):
@@ -501,9 +525,12 @@ def fx_path_table():
 
     The rules, the first that fails raising ``ValueError`` and naming the lines, the header
     line 1: the columns ``fx_path_id``, ``month`` and ``fx_ttm`` are present; each id is
-    text; each month is a whole number, 0 or more, read by its value; no id holds a month
-    twice; and each ``fx_ttm`` is a number above 0, yen per US$1.  Sorting places each
-    level; no sum is taken over the rows, so their order in the file changes nothing.
+    text; each month is a whole number, 0 or more, read by its value, and below ``2**53``,
+    which an int64 month cannot hold whole; no id holds a month twice; and each ``fx_ttm``
+    is a number above 0, yen per US$1.  Sorting places each level; no sum is taken over
+    the rows, so their order in the file changes nothing.  A month past
+    :func:`fx_path_last`, the last a frame reads, is checked as every other is, and held in
+    no array: :func:`fx_path_array` holds each path to that month alone.
     """
     name = fx_path_file                                              # noqa: F821
     tbl = pd.read_csv(input_dir() / name)                            # noqa: F821
@@ -515,11 +542,13 @@ def fx_path_table():
     if bad:
         raise ValueError(f"{name}: fx_path_id must be text; it is not on line {bad}")
     months = pd.to_numeric(tbl["month"], errors="coerce")            # noqa: F821
-    bad = lines[(~((months >= 0) & (months % 1 == 0)
-                   & (months < 2.0 ** 53))).to_numpy()].tolist()
+    bad = lines[(~((months >= 0) & (months % 1 == 0))).to_numpy()].tolist()
     if bad:
         raise ValueError(f"{name}: month must be a whole number, 0 or more; it is not on "
                          f"line {bad}")
+    bad = lines[(~(months < 2.0 ** 53)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: month must be below 2**53; it is not on line {bad}")
     tbl = tbl.assign(month=months.astype("int64"))
     twice = tbl.duplicated(["fx_path_id", "month"], keep=False).to_numpy()
     bad = lines[twice].tolist()
@@ -547,8 +576,9 @@ def mort_age_first():
     3. each sex runs from the table's first age to its own last, one row an age, none
        below 0: the projection reads a rate at each attained age from the issue age to the
        terminal age.  Every fault is named in one message: an age below 0 and an age a sex
-       repeats each with its lines, and each span of ages a sex lacks, or a sex the table
-       lacks;
+       repeats each with its lines, and each span of ages a sex lacks, found from the ages
+       it holds, never by a range over the table's extent, so that a stray age far past
+       the others is named at once, or a sex the table lacks;
     4. each ``mort_rate`` is a number from 0 to 1, a probability: the decrement is capped,
        but the cost-of-insurance basis reads the table uncapped;
     5. each sex reaches a rate of 1, its terminal age, the first age it does,
@@ -586,12 +616,11 @@ def mort_age_first():
         for a in sorted(set(run[run.duplicated()])):
             faults.append(f"sex {s}, age {a} repeats on lines "
                           f"{lines[group & (ages == a).to_numpy()].tolist()}")
-        spans = []
-        for a in sorted(set(range(first, int(run.max()) + 1)) - set(run)):
-            if spans and spans[-1][1] == a - 1:
-                spans[-1][1] = a
-            else:
-                spans.append([a, a])
+        spans, expected = [], first
+        for a in sorted(set(run.tolist())):
+            if a > expected:
+                spans.append([expected, a - 1])
+            expected = a + 1
         for low, high in spans:
             faults.append(f"no line holds sex {s}, "
                           + (f"ages {low} to {high}" if high > low else f"age {low}"))
@@ -621,8 +650,10 @@ def lapse_last_year():
     each shape's years run from 1 to the table's last, one row a year, without a gap or a
     repeat, since each policy year from the first is read, every fault named in one
     message, a year below 1 and a repeated one each with its lines, and each span a shape
-    lacks; and each ``lapse_rate`` is a number from 0 to 1, a probability: past 1 the
-    monthly surrender rate has no real value.
+    lacks, found from the years it holds and the table's last, never by a range over the
+    table's extent, so that a stray year far past the others is named at once; and each
+    ``lapse_rate`` is a number from 0 to 1, a probability: past 1 the monthly surrender
+    rate has no real value.
     """
     name = lapse_table_file                                          # noqa: F821
     tbl = lapse_table().reset_index()
@@ -651,12 +682,13 @@ def lapse_last_year():
         for y in sorted(set(run[run.duplicated()])):
             faults.append(f"shape {s}, policy_year {y} repeats on lines "
                           f"{lines[group & (keys == y).to_numpy()].tolist()}")
-        spans = []
-        for y in sorted(set(range(1, last + 1)) - set(run)):
-            if spans and spans[-1][1] == y - 1:
-                spans[-1][1] = y
-            else:
-                spans.append([y, y])
+        spans, expected = [], 1
+        for y in sorted(set(run.tolist())):
+            if y > expected:
+                spans.append([expected, y - 1])
+            expected = y + 1
+        if expected <= last:
+            spans.append([expected, last])
         for low, high in spans:
             faults.append(f"no line holds shape {s}, "
                           + (f"policy years {low} to {high}" if high > low
@@ -1282,40 +1314,101 @@ def fx_path_first():
 
 
 def fx_path_last():
-    """The last month any path of *fx_path_sec.csv* gives a level at, an int.
+    """The last month of the valuation clock the paths are held to, ``read_last_mth``, an
+    int.
 
-    :func:`fx_path_array` is that month plus one wide, each path's last level carried to
-    it, so ``Projection.fx_rate`` reads every later month at it, as
-    :mod:`~.FXWholeLife_JP_S`'s step function carries the last level forward.
+    The last month any frame reads, whatever the file's months: 1,489, the last element of
+    ``Projection``'s ``t`` cache, ``12 * (omega_age_max + 1 - issue_age_min_single) +
+    future_horizon_mth + 1``, derived in ``spec_sec.py``, since ``Data`` reads no
+    Reference of ``Projection``'s; a test holds it to the spec.  :func:`fx_path_array` is
+    that month plus one wide, the level in force there carried to it, so
+    ``Projection.fx_rate`` reads every later month at it, as
+    :mod:`~.FXWholeLife_JP_S`'s step function carries the last level forward; a row past
+    it, which :func:`fx_path_table` checks as it checks every other, is held nowhere, and
+    ``Projection.proj_len`` refuses a frame that reads a path where it moves past it
+    (:func:`fx_path_beyond`).  A change to ``omega_age_max``, ``issue_age_min_single`` or
+    ``future_horizon_mth`` needs it derived again with the spec.
+
+    :func:`model_point_table` asks it, so that every point refuses, first, by name, a
+    ``read_last_mth`` that is not a finite number, at which no array has a width, or not a
+    whole number of months, which the compiled model's int would cut where modelx reads
+    the fraction, or below 0 (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
     """
-    return int(fx_path_table().index.get_level_values("month").max())
+    last = read_last_mth                                             # noqa: F821
+    if not last - last == 0.0:
+        raise ValueError(f"read_last_mth must be a finite number of months, not "
+                         f"{float(last)}")
+    if not last % 1 == 0:
+        raise ValueError(f"read_last_mth must be a whole number of months, not "
+                         f"{float(last)}")
+    if last < 0:
+        raise ValueError(f"read_last_mth must be 0 months or more, not {int(last)}")
+    return int(last)
 
 
 def fx_path_array():
     """The FX paths on the valuation clock, yen per US$1: float64 [path, month].
 
     Row ``p`` is a path, numbered as :func:`fx_path_code` numbers them, and column ``m``
-    the month of the valuation clock: the level in force at month ``m``, the path's row at
-    the last month at or before ``m``, :mod:`~.FXWholeLife_JP_S`'s step function, its last
-    level carried forward to :func:`fx_path_last`.  The months before a path's first,
+    the month of the valuation clock, from 0 to :func:`fx_path_last`, the last month any
+    frame reads: the level in force at month ``m``, the path's row at the last month at or
+    before ``m``, :mod:`~.FXWholeLife_JP_S`'s step function, filled by slices, each level
+    from its month to the next row's, the last before :func:`fx_path_last` carried to it.
+    A row past that month is held nowhere, so a month the file gives far ahead neither
+    widens the array nor refuses a point.  The months before a path's first,
     :func:`fx_path_first`, hold NaN, which no formula reads: ``Projection.fx_rate``, the
     one cell that reads the array, refuses a month before the path's first, naming the
     point, and ``Projection.proj_len`` a path starting after the point's first month on
     the books.
     """
+    last = fx_path_last()
     tbl = fx_path_table()
     names = sorted(set(tbl.index.get_level_values("fx_path_id")))
     rows = tbl.reset_index()
-    width = int(rows["month"].max()) + 1
-    out = np.full((len(names), width), np.nan)                       # noqa: F821
+    out = np.full((len(names), last + 1), np.nan)                    # noqa: F821
     for i in range(len(names)):
         path = rows[rows["fx_path_id"] == names[i]]
         months = path["month"].tolist()
         levels = path["fx_ttm"].tolist()
         for j in range(len(months)):
-            end = months[j + 1] if j + 1 < len(months) else width
-            for m in range(months[j], end):
-                out[i, m] = levels[j]
+            start = months[j]
+            end = months[j + 1] if j + 1 < len(months) else last + 1
+            if start <= last:
+                out[i, start:min(end, last + 1)] = levels[j]
+    return out
+
+
+def fx_path_beyond():
+    """The first month past :func:`fx_path_last` at which each path's level is not the
+    one held there: int64 [path], the paths numbered as :func:`fx_path_code` numbers them,
+    -1 where the path keeps that level to its end.
+
+    :func:`fx_path_array` holds no month past :func:`fx_path_last`, and
+    ``Projection.fx_rate`` reads every later month at it.  A frame that read a path at or
+    past the month it moves at would read the level held in place of the path's own, the
+    level :mod:`~.FXWholeLife_JP_S`'s step function reads there, so
+    ``Projection.proj_len`` refuses such a frame, naming the point, the path and the
+    month.  As shipped no path holds a month past :func:`fx_path_last` and no frame reads
+    one; a smaller ``read_last_mth``, or a longer horizon without it, would make such a
+    frame.  On a path whose first month is past :func:`fx_path_last` no level is held, so
+    its first row moves it.
+    """
+    last = fx_path_last()
+    tbl = fx_path_table()
+    names = sorted(set(tbl.index.get_level_values("fx_path_id")))
+    rows = tbl.reset_index()
+    out = np.full(len(names), -1, dtype="int64")                     # noqa: F821
+    for i in range(len(names)):
+        path = rows[rows["fx_path_id"] == names[i]]
+        months = path["month"].tolist()
+        levels = path["fx_ttm"].tolist()
+        held = float("nan")
+        for j in range(len(months)):
+            if months[j] <= last:
+                held = levels[j]
+            elif not levels[j] == held:
+                out[i] = months[j]
+                break
     return out
 
 
@@ -1333,6 +1426,8 @@ charge_table_file = "charge_table.csv"
 fx_path_file = "fx_path_sec.csv"
 
 future_horizon_mth = 120
+
+read_last_mth = 1489
 
 pd = ("Module", "pandas")
 

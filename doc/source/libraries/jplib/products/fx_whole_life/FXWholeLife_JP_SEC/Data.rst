@@ -135,3 +135,5 @@ Cells Descriptions
 .. autofunction:: fx_path_last
 
 .. autofunction:: fx_path_array
+
+.. autofunction:: fx_path_beyond

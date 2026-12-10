@@ -206,11 +206,13 @@ no path; and an opening state that is not a finite number, 0 or more, a state on
 not yet in force, an APL state on a point without the APL, an advance without a cohort, an
 uplift on the SINGLE shape or without the ratchet, a yen premium on the LEVEL shape, and
 none on a SINGLE point in force. Each assumption table is checked before a value of it is
-read: the mortality table's ages whole and one row an age, from its first to its last, for
-each sex, each with a terminal age; the lapse table's policy years whole and one row a year
-from 1, for each shape; each charge once for each shape, in its range; the paths' months
-whole, 0 or more, once each in a path; and every rate a number in its range, each fault
-named by its lines.
+read: the mortality table's ages whole, below `2**53` in size, and one row an age, from its
+first to its last, for each sex, each with a terminal age; the lapse table's policy years
+whole, below `2**53` in size, and one row a year from 1, for each shape, a gap in either
+named from the keys the table holds, so that a key far past the others is named at once;
+each charge once for each shape, in its range; the paths' months whole, 0 or more and below
+`2**53`, once each in a path; and every rate a number in its range, each fault named by its
+lines.
 
 `proj_len()` refuses what depends on the projection's References or on the product's
 rules, which `Data` cannot read, naming the point:
@@ -250,7 +252,11 @@ rules, which `Data` cannot read, naming the point:
   the factor's base, `1 + (mva_delta + mva_spread) / (1 + mva_base_rate)`, at or below 0,
   which `FXWholeLife_JP_S` takes to a fractional power;
 - a path that opens after the point's first month on the books, which would leave
-  `fx_rate` nothing to read there;
+  `fx_rate` nothing to read there; and a path whose level moves past `Data.read_last_mth`,
+  the last month the paths are held to, at or before the month after the frame, which
+  `fx_rate` would read at `read_last_mth` without a word. No shipped path moves past it,
+  and the refusal holds a smaller `read_last_mth`, or a longer horizon set without it, to
+  the frames whose numbers it does not move;
 - a history the contract does not give: an APL advance above the premiums due from policy
   month 2 to the month before the valuation date, each advanced and compounded at
   `apl_int_rate_max`, to a cent, the most any month's interception and any rate the 約款
@@ -380,13 +386,13 @@ every cell the two share on the twins of `FXWholeLife_JP_S`'s points.
 | Cells | `FXWholeLife_JP_S` | `FXWholeLife_JP_SEC` | Why |
 |---|---|---|---|
 | `policy_year`, `age` | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
-| `proj_len`, `prem_months_eff`; `end_mth`, `duration_mth`, `duration_mth_init`, `t_entry`, `is_active`, new | `12 (ω − x + 1)`, from issue; 終身払 paying for `proj_len()` | `end_mth() − duration_mth_init()`, from the valuation date, raising on a Reference not finite or off its range, outside the contract's issue ages and period, on a terminal age past the bound or a cover the mortality table does not reach, past cover, on an MVA without a real value, a path opening late and a history the contract does not give; 終身払 paying for `end_mth()` | The frame starts at the valuation date |
+| `proj_len`, `prem_months_eff`; `end_mth`, `duration_mth`, `duration_mth_init`, `t_entry`, `is_active`, new | `12 (ω − x + 1)`, from issue; 終身払 paying for `proj_len()` | `end_mth() − duration_mth_init()`, from the valuation date, raising on a Reference not finite or off its range, outside the contract's issue ages and period, on a terminal age past the bound or a cover the mortality table does not reach, past cover, on an MVA without a real value, a path opening late or read past `Data.read_last_mth` where its level moves, and a history the contract does not give; 終身払 paying for `end_mth()` | The frame starts at the valuation date |
 | `pols_payer`, `pols_if_apl`, `loan_total`, `pols_if_at`, `pols_if_init`; `policy_count`, `pols_new_biz`, `pols_if_apl_init`, `loan_pp_init`, new | from `pols_if_init` and 0 at `t = 0` | one cell a month from `t_entry()`, reading the month before; `pols_if_init()` the paying count in force; `BEF_NB` carried into `proj_len()` | Policies in force at the valuation date open both strands; new business joins the paying one in its issue month |
 | `av_pp`, `av_pp_bef_sr`, `av0_pp`, `idb_pp`; `av_pp_init`, `av0_pp_init`, `idb_pp_init`, new | from 0 at issue, today's tables charged since; `av_pp` five cells a month | from the state carried, at `t_entry()`; `av_pp` one cell a month | The fund, the benchmark and the ratchet's maximum are history (K14); no chain five cells a month (F7) |
 | `av0_pro_pp` | a recursion through `t + 1` from the end of cover | a loop in one cell, the same products in the same order; 0 before issue | No chain of calls a frame deep under the first value read (R2) |
 | `charge_coi` | the monthly rate read in every month of the frame | 0 before issue, before the rate is read | No rate is read at a month the policy does not have (R1) |
 | `premium_jpy0`; `premium_jpy0_init`, new | the single premium at `fx_rate(0)` and the spread | read on a point in force; at `fx_rate(t_entry())` on new business | The yen paid at issue is history (K14) |
-| `fx_rate` | `fx_path_table.csv` by policy year | `fx_path_sec.csv` by valuation month, the point's own path; 0 before issue | The path is an input on the valuation clock (D7, D8) |
+| `fx_rate` | `fx_path_table.csv` by policy year | `fx_path_sec.csv` by valuation month, the point's own path, held to `Data.read_last_mth`, the last month a frame reads; 0 before issue | The path is an input on the valuation clock (D7, D8); a row past the last month a frame reads is held in no array (*The compiled model*) |
 | `inflation_factor`, `mva_rate` | `(1 + π)^(t // 12)` from issue; the 市場価格調整's power | `(1 + π)^(t // 12)` from the valuation date; each power Python's own where it is infinite from a finite base | Unit costs in valuation-date dollars; past the largest float Python raises where C gives an infinity (USLIB-SEC-PLAN.md M22) |
 | `prem_charge_rate`, `prem_due_pp`, `apl_intercept`, `special_reserve_pp`, `surr_charge_rate`, `mva_rem`, `mva_rate`, `low_cv_rate`, `target_hit` | `t < 24`, `t >= n`, `t == 120`, `t // 12`, `t % 180`, `n − t`, `t < 12` | the same tests of `duration_mth(t)` | Each event falls in a policy month (R1a) |
 | `expenses`, `commissions` | acquisition and the initial commissions on `pols_if(t)` at `t = 0`; the trail to `t < 84`, the renewal at `12 ≤ t < n` | on `pols_new_biz(t)`; the windows on `duration_mth(t)` | A point in force bears no acquisition, one issued later bears it in its issue month, per policy issued and not inflated |
@@ -522,13 +528,19 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   them, and its four 低解約返戻金 steps, which `FXWholeLife_JP_S` reads by a key it formats,
   `low_cv_%d`, are `low_cv_array`, by shape and the premium-paying years left, padded at 0.
   The FX paths are `fx_path_array`, by path and month from the valuation date, each level
-  carried forward to the table's last month, `fx_path_last`, beside each path's first,
-  `fx_path_first`. The padding holds NaN, and nothing reads it: the one cell that reads
-  each array checks its key against the array's extent first, `coi_rate` refusing an age
-  below the mortality table, and `fx_rate` a month before the path's first, by name, where
+  carried forward to the last month any frame reads, `fx_path_last`, which is `Data`'s
+  int Reference `read_last_mth`, 1,489, the last `t` (*The sample and the spec*, below),
+  beside each path's first, `fx_path_first`. A row past it is held in no array, as
+  `FIA_US_SEC` holds its index paths to `scenario_last_mth()`, though `Data` checks it with
+  the others, so that no row, however far its month, widens the array; `fx_path_beyond`
+  holds, for each path, the first month past it at which the level moves, or −1, and
+  `proj_len()` refuses a point whose frame would read that move (*What it refuses*,
+  below). The padding holds NaN, and nothing reads it: the one cell that reads each array
+  checks its key against the array's extent first, `coi_rate` refusing an age below the
+  mortality table, and `fx_rate` a month before the path's first, by name, where
   `FXWholeLife_JP_S`'s lookups raised `KeyError` and `IndexError`; cover ends with the
   sex's terminal age; the policy year is held at the lapse table's last above, as
-  `FXWholeLife_JP_S` holds it, and the month at the paths' last; and the steps are read in
+  `FXWholeLife_JP_S` holds it, and the month at `read_last_mth`; and the steps are read in
   cover alone, at one to four years left, `min(years, 4)`.
 - **Codes.** A timing or a kind, which `FXWholeLife_JP_S` spells as text, is an int
   Reference named as the text: the count's timings, `BEF_NB = 0`, `BEF_DECR = 1`,
@@ -599,7 +611,7 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   shape's row. The model has no switch Reference, each election being a model point
   column, which `Data` decodes.
 
-The `Data` docstring lists its 59 vectors, arrays, extents and counts, each with the column
+The `Data` docstring lists its 60 vectors, arrays, extents and counts, each with the column
 or file it comes from. The five readers and the input directory stay Python, returning
 DataFrames and a path, and no `Projection` cell but `model_point()`, the engine cell and a
 refusal of `proj_len()`'s reads the readers. Every other cell of `Projection`, 120 of its
@@ -660,15 +672,23 @@ point's sex passes `omega_age_max`, and `Data` a point issued more than
 `future_horizon_mth` months ahead, so no report on a point the model projects runs past
 these caches. Those References and the horizon are the contract the sizes are derived
 from; the assumption tables bound none but through the terminal age, since each cell reads
-them through `Data`'s arrays, sized from each file, which a compile test holds on tables
-running past the contract's ages, years and months. The shipped mortality table starts at
-18, and on it no frame needs `t` past 1,273; the caches are the contract's, so that a table
-carried down to 0 projects inside them, which a compile test holds at the longest covers of
-both shapes. Lower the youngest issue age of either shape below 0, raise `omega_age_max` or
-lengthen the horizon, and a report runs past the caches in the compiled model alone: an
-argument past its size raises `IndexError`, naming nothing, where modelx projects. Each
-needs the sizes derived again, as `spec_sec.py` derives them, and a rebuild; a longer
-horizon, `t` raised to `12 × (omega_age_max + 1 − issue_age_min_single)` + the horizon + 2.
+them through `Data`'s arrays. The mortality, lapse and charge arrays are sized from each
+file, which `Data` checks holds every key from its first to its last; the paths are held
+to `read_last_mth`, the last `t`, `12 × (omega_age_max + 1 − issue_age_min_single) +
+future_horizon_mth + 1`, which `Data` holds as a number, since it reads no Reference of
+`Projection`'s, and a test holds to the derivation; and a compile test holds the arrays on
+tables running past the contract's ages, years and months, each path with a row at month
+`2**40`. The shipped mortality table starts at 18, and on it no frame needs `t` past 1,273;
+the caches are the contract's, so that a table carried down to 0 projects inside them,
+which a compile test holds at the longest covers of both shapes. Lower the youngest issue
+age of either shape below 0, raise `omega_age_max` or lengthen the horizon, and a report
+runs past the caches in the compiled model alone: an argument past its size raises
+`IndexError`, naming nothing, where modelx projects. Each needs the sizes derived again, as
+`spec_sec.py` derives them, `read_last_mth` with them, and a rebuild; a longer horizon, `t`
+raised to `12 × (omega_age_max + 1 − issue_age_min_single)` + the horizon + 2, and
+`read_last_mth` to one less. Left as it is, `read_last_mth` moves no number: a point whose
+frame reads a path past it, where the level moves, is refused by `proj_len()`, by name, and
+on every other path a month past it reads the level the path holds there.
 
 ### Two compiler directives
 
@@ -738,22 +758,24 @@ The compiled model refuses what modelx refuses, with the same message. modelx ra
 test holds the in-force suite's refusals to modelx's, compiled, message for message, on a
 table labelled otherwise than by position: each malformed row of the table, each
 assumption table a reader cannot read, each point the frame refuses, a cover past the
-mortality table, an MVA without a real value, a path opening late and a history the
-contract does not give among them, each Reference refused off its domain, a read below
-the mortality table or before a path's first month, a power past the largest float, the
-zero divisor, and what the vectors cannot hold, in a cell typed `long long` or `double` as
-in a Python one.
+mortality table, an MVA without a real value, a path opening late or read past
+`read_last_mth` where it moves, and a history the contract does not give among them, each
+Reference refused off its domain, a read below the mortality table or before a path's
+first month, a power past the largest float, the zero divisor, and what the vectors cannot
+hold, in a cell typed `long long` or `double` as in a Python one.
 
 A message prints each Reference as the compiled model holds it: a rate, a tolerance or a
 month count as a float, and a bound as an int. So a rate written as an int, or a bound
 written as a float, 6.0, gives one message in both engines, which a test holds for each
 Reference a refusal prints. Each bound, `issue_age_min_level`, `issue_age_max_level`,
 `issue_age_min_single`, `issue_age_max_single`, `omega_age_max`, `rate_period_y_min`,
-`rate_period_y_max` and `Data`'s `future_horizon_mth`, is an int, a C `long long`
-compiled, and a float set on one is truncated as it is set: `issue_age_min_level` 10.5
-runs compiled as 10, which admits an issue age of 10 that modelx refuses, and the horizon
-12.5 runs as 12 and −0.5 as 0. That changes which points are refused, and never a number
-of a point both engines accept, since no formula but the refusals reads a bound. So set
+`rate_period_y_max` and `Data`'s `future_horizon_mth` and `read_last_mth`, is an int, a C
+`long long` compiled, and a float set on one is truncated as it is set:
+`issue_age_min_level` 10.5 runs compiled as 10, which admits an issue age of 10 that modelx
+refuses, the horizon 12.5 runs as 12 and −0.5 as 0, and `read_last_mth` 1,489.5 as 1,489
+and −0.5 as 0. That changes which points are refused, and never a number of a point both
+engines accept: no formula but the refusals reads a bound, and `fx_rate` reads
+`read_last_mth` only on a frame that `proj_len()` has found reads no move past it. So set
 each bound as a whole number: modelx refuses one that is not by name, printing `float()`
 of it, on every point. A bound that is not finite cannot be set compiled at all: NaN raises
 `ValueError` and an infinity `OverflowError` as it is set, where modelx refuses it by name
@@ -767,7 +789,9 @@ refused alike in both, and so is a month count that is not whole.
   without a word, a code that names no shape, sex, currency, basis, election or path, and
   a flag other than True or False. A key written as a float, an age `35.0`, is read by its
   value, as `FXWholeLife_JP_S`'s lookups match it, and an assumption table's key `2**53`
-  or more in size is refused, naming the file, the column and its lines.
+  or more in size is refused, naming the file, the column and its lines, and a mortality
+  age or a policy year far past the others, below that, by the gap it leaves, which `Data`
+  finds from the keys the table holds.
 - A key below the mortality table or before a path's first month, by the one cell that
   reads it, where `FXWholeLife_JP_S`'s lookup raised `KeyError` or `IndexError`:
   `point_id 7: mort_table.csv has no rate at attained age 35`, from `coi_rate`, on a table
@@ -776,7 +800,7 @@ refused alike in both, and so is a month count that is not whole.
   reader, the monthly rates and the yen flows. `proj_len()` refuses both points first, so
   a reader's own refusal is met where it is asked on its own. Above the lapse table a read
   takes its last year, as `FXWholeLife_JP_S`'s does, and past a path's last month its last
-  level.
+  level, or, past `read_last_mth`, the level the path holds there.
 - A mortality table whose terminal age for the point's sex passes `omega_age_max`, by the
   frame (above).
 - A power past the largest float, with the platform's `OverflowError`, and a divisor of 0,
@@ -788,11 +812,12 @@ An argument outside a cache raises `IndexError` in the compiled model alone: `ne
 or `net_cf(−1)`, which modelx answers with 0, the month being outside the frame; each
 array's reader at those months, `coi_rate`, `lapse_rate_base`, `low_cv_rate` and
 `fx_rate`, which modelx answers with its value outside cover, `fx_rate(1490)` with the
-path's last level; and `pols_if_at(t, 9)`, `av_pp_at(t, 9)` and `claims(t, 9)`, which
-modelx refuses as a timing and a kind it does not take. An `idx` past the last row is
-refused in both, with an `IndexError` at the first read of a vector, and `Projection[-1]`
-reads every vector at its last element in both, so it is the table's last point, under
-that point's own `point_id()`; the compiled refusal test holds both against modelx.
+level the path holds at `read_last_mth`; and `pols_if_at(t, 9)`, `av_pp_at(t, 9)` and
+`claims(t, 9)`, which modelx refuses as a timing and a kind it does not take. An `idx` past
+the last row is refused in both, with an `IndexError` at the first read of a vector, and
+`Projection[-1]` reads every vector at its last element in both, so it is the table's last
+point, under that point's own `point_id()`; the compiled refusal test holds both against
+modelx.
 
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` caps the
 product at 1, its bound second, as `FXWholeLife_JP_S` does, and a compile test holds the

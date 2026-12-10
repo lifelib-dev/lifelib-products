@@ -2676,6 +2676,56 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
         model.close()
 
 
+# Each value the read_last_mth test sets, as (value, what modelx does): None, the paths held
+# to it, the shipped 1,489, written as an int and as a whole float, and 2,000, wider than
+# any frame reads; or the refusal's kind, "negative", "not finite" and "not whole".  The
+# compiled refusal test sends each refused value the compiled model holds as set
+# (_held_compiled), and UNHELD holds each other.
+READ_LASTS = [(1489, None), (1489.0, None), (2000, None), (-1, "negative"),
+              (-1.0, "negative"),
+              *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
+              *[(value, "not whole") for value in (1489.5, -0.5)]]
+
+
+def test_read_last_mth_is_a_whole_number_of_months_refused_on_every_point(tmp_path):
+    """``Data.read_last_mth``, the last month the paths are held to, is an int Reference,
+    refused by name, on every point, where it is not a finite whole number, 0 or more
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
+
+    ``Data.fx_path_array`` is as wide as it and one, so at NaN or an infinity no array has
+    a width, and below 0 none either; and a fraction, which the compiled model's
+    ``long long`` would cut where modelx reads it, 1,489.5 as 1,489 and -0.5 as 0
+    (:data:`UNHELD`), is refused before its sign is read, printed as a float.
+    ``Data.model_point_table`` asks ``Data.fx_path_last``, which checks it, so every point
+    refuses it first, and so does the cell itself, asked on its own.  At a whole value the
+    paths are held to it: as shipped 1,489, the last month a frame reads, and wider at
+    2,000, where every path keeps its last level to the end.  The values are
+    :data:`READ_LASTS`, which the compiled refusal test reads too.
+    """
+    model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("read_last"))
+    try:
+        data = model.Data
+        assert data.read_last_mth == 1489 and data.fx_path_last() == 1489
+        refusals = {
+            "negative": "read_last_mth must be 0 months or more, not -1",
+            "not finite": "read_last_mth must be a finite number of months, not {}",
+            "not whole": "read_last_mth must be a whole number of months, not {}"}
+        for value, kind in READ_LASTS:
+            data.read_last_mth = value
+            if kind is None:
+                assert len(data.model_point_table()) == len(_committed()), value
+                assert data.fx_path_last() == int(value), value
+                paths = data.fx_path_array()
+                assert paths.shape == (len(data.fx_path_first()), int(value) + 1), value
+                assert (paths[:, -1] == 120.0).all(), value
+                assert list(data.fx_path_beyond()) == [-1] * len(paths), value
+            else:
+                for cell in ("model_point_table", "fx_path_last", "fx_path_array"):
+                    _refused(data.cells[cell], refusals[kind].format(float(value)))
+    finally:
+        model.close()
+
+
 def _run_sec(script, *args, check=True):
     """Run ``script``, a ``run_sec.py``, with ``args``; its output, checked ASCII.
 
@@ -2832,17 +2882,33 @@ def _terminal(sex, age):
     return edit
 
 
+def _path_rows(path, *rows):
+    """An edit of the paths that adds a row to ``path`` at each ``(month, level)``."""
+    new = [{"fx_path_id": path, "month": month, "fx_ttm": level, "provenance": "a test row"}
+           for month, level in rows]
+    return lambda t: pd.concat([t, pd.DataFrame(new)], ignore_index=True)
+
+
 # A cover the mortality table or the contract cannot give, refused by proj_len(), as (case,
-# the mortality table's edit, the model point table's edit, the References set, the point,
-# its whole message, or None where the point projects, and its frame).  The shipped table
-# gives rates from age 18 to the terminal age, the first rate of 1, 109 for M and 113 for
-# F, which omega_age_max, 113, bounds: no frame runs past it.  Each rule is refused a year
-# past its edge, and projects at it: a terminal age above omega_age_max, on the F55 終身払
-# point, and at it on the M40 anchor cell; a terminal age below the issue age, the F table
-# reaching 1 at 60, on the F80 SINGLE point, and at the issue age, a frame of one year; an
-# issue age below the table's first age, the M35 path point on a table cut to 36 and on
-# one cut to 35; and a premium term past the end of cover, the anchor cell paying for 841
-# months, a month past its 840, and for all 840.
+# the mortality table's edit, or a dict of each table's, the model point table's edit, the
+# References set, the point, its whole message, or None where the point projects, and its
+# frame).  The shipped table gives rates from age 18 to the terminal age, the first rate of
+# 1, 109 for M and 113 for F, which omega_age_max, 113, bounds: no frame runs past it.  Each
+# rule is refused a year past its edge, and projects at it: a terminal age above
+# omega_age_max, on the F55 終身払 point, and at it on the M40 anchor cell; a terminal age
+# below the issue age, the F table reaching 1 at 60, on the F80 SINGLE point, and at the
+# issue age, a frame of one year; an issue age below the table's first age, the M35 path
+# point on a table cut to 36 and on one cut to 35; and a premium term past the end of cover,
+# the anchor cell paying for 841 months, a month past its 840, and for all 840.  And a frame
+# reading a path where it moves past the last month Data holds the paths to,
+# Data.read_last_mth, at which fx_rate would read the level held in place of the path's: S
+# point 7's twin, on S's own path, moving from 121 to 120 at month 228 and holding 120 at
+# 240, its frame 900 months, refused with the paths held to 227, and projected with them
+# held to 228, where the path holds its level to its end; and the same path given a level of
+# 119 at month 900, the month after that frame, at which the compile tests' sweep reads
+# every monthly cell: refused with the paths held to 899, and projected with them held to
+# 900, the path moving again, to 118, at 901, which no frame reads.  As shipped the paths
+# are held to 1,489, past every frame.
 COVER_PAST = [
     ("a terminal age past omega_age_max", None, None, {"omega_age_max": 112}, 5,
      "point_id 5: the terminal age for sex F, 113, is above omega_age_max, 112", None),
@@ -2859,6 +2925,21 @@ COVER_PAST = [
      "840", None),
     ("a premium term to the end of cover", None, _set("prem_months", [1], 840), {}, 1,
      None, 840),
+    ("a path read past the month it is held to", None, None, {"Data.read_last_mth": 227},
+     7, f"point_id 7: {PATHS}'s path {_FX_WHOLE_LIFE_PATH} moves at month 228, past "
+        f"read_last_mth, 227, the last month the paths are held to, and the frame reads "
+        f"it to month 900", None),
+    ("a path held to its last move", None, None, {"Data.read_last_mth": 228}, 7, None,
+     900),
+    ("a path moving in the month after the frame",
+     {PATHS: _path_rows(_FX_WHOLE_LIFE_PATH, (900, 119.0))}, None,
+     {"Data.read_last_mth": 899}, 7,
+     f"point_id 7: {PATHS}'s path {_FX_WHOLE_LIFE_PATH} moves at month 900, past "
+     f"read_last_mth, 899, the last month the paths are held to, and the frame reads it to "
+     f"month 900", None),
+    ("a path held to the month after the frame",
+     {PATHS: _path_rows(_FX_WHOLE_LIFE_PATH, (900, 119.0), (901, 118.0))}, None,
+     {"Data.read_last_mth": 900}, 7, None, 900),
 ]
 
 
@@ -2875,14 +2956,16 @@ def test_a_cover_the_tables_cannot_give_is_refused_by_proj_len(tmp_path, case, m
     where the projection reaches the age; past the end of cover its 低解約返戻金 ramp,
     read by policy year from 払込満了, never releases.  Here the frame refuses each before
     any of it is read: a terminal age above ``omega_age_max``, below the issue age, an
-    issue age below the table's first age, and a premium term past the end of cover; and
-    each projects at its edge (:data:`COVER_PAST`), by the whole message, on a model read
-    for the case, each check closing.
+    issue age below the table's first age, a premium term past the end of cover, and a
+    path read where it moves past the last month ``Data`` holds the paths to, which no
+    frame reads as shipped; and each projects at its edge (:data:`COVER_PAST`), by the
+    whole message, on a model read for the case, each check closing.
     """
-    model = _read_edited(tmp_path, edit or (lambda t: t), {MORT: mort} if mort else None)
+    tables = mort if isinstance(mort, dict) else ({MORT: mort} if mort else None)
+    model = _read_edited(tmp_path, edit or (lambda t: t), tables)
     try:
         for ref, value in refs.items():
-            setattr(model.Projection, ref, value)
+            _set_reference(model, ref, value)
         p = _point(model, point)
         if message is None:
             assert len(p.result_cf()) == frame, case
@@ -3850,6 +3933,11 @@ ITEMS = f"{CHARGE}: each shape must hold each item once; "
 # file, its edit, the Data cell that refuses it, its message, the point a projection meets
 # it on).  Every table but the paths is read by every point; the paths by Data as it reads
 # the model point table.  A value no point reads is refused too: no point reads F at 18.
+# Each table's int key is refused at 2**53, which an int64 key cannot hold whole, the
+# mortality age, the policy year and the path's month (JPLIB-SEC-PLAN.md §6.1, *Record --
+# M2*, its *Carried*); and an age and a policy year far past the others, at 2**52, below
+# that bound, are named at once by the span the table lacks, found from the keys it holds,
+# where a range over the table's extent would build a set of 2**52 keys first.
 UNREADABLE = [
     ("a blank mortality rate", MORT, _written("mort_rate", float("nan"), _mort("M", 50)),
      "mort_age_first", RATE + "[34]", 1),
@@ -3870,6 +3958,11 @@ UNREADABLE = [
      "mort_age_first", f"{MORT}: age must be a whole number; it is not on line [19]", 1),
     ("an age written as text", MORT, _written("age", "x", _mort("F", 30)),
      "mort_age_first", f"{MORT}: age must be a whole number; it is not on line [106]", 1),
+    ("an age at 2**53", MORT, _written("age", 2 ** 53, _mort("M", 35)), "mort_age_first",
+     f"{MORT}: age must be below 2**53 in size; it is not on line [19]", 1),
+    ("an age far past the others", MORT,
+     _appended(sex="M", age=2 ** 52, mort_rate=1.0, provenance="x"), "mort_age_first",
+     _ages_apart(f"no line holds sex M, ages 110 to {2 ** 52 - 1}"), 1),
     ("an unknown sex", MORT, _written("sex", "X", _mort("F", 21)),
      "mort_age_first", f"{MORT}: sex must be M or F; it is not on line [97]", 1),
     ("an age missing", MORT, _dropped(_mort("M", 50)), "mort_age_first",
@@ -3900,6 +3993,16 @@ UNREADABLE = [
     ("a policy year not whole", LAPSE, _written("policy_year", 2.5, _lapse("LEVEL", 2)),
      "lapse_last_year",
      f"{LAPSE}: policy_year must be a whole number; it is not on line [3]", 1),
+    ("a policy year at 2**53", LAPSE, _written("policy_year", 2 ** 53, _lapse("LEVEL", 2)),
+     "lapse_last_year",
+     f"{LAPSE}: policy_year must be below 2**53 in size; it is not on line [3]", 1),
+    ("a policy year far past the others", LAPSE,
+     _appended(shape="LEVEL", policy_year=2 ** 52, lapse_rate=0.04, provenance="x"),
+     "lapse_last_year",
+     f"{LAPSE}: the policy years of each shape must run from 1 to {2 ** 52}, the table's "
+     f"last, one row a year, without a gap or a repeat; no line holds shape LEVEL, policy "
+     f"years 22 to {2 ** 52 - 1}; no line holds shape SINGLE, policy years 22 to "
+     f"{2 ** 52}", 1),
     ("a policy year missing", LAPSE, _dropped(_lapse("LEVEL", 2)), "lapse_last_year",
      YEARS + "no line holds shape LEVEL, policy_year 2", 1),
     ("a policy year twice", LAPSE, _repeated(_lapse("SINGLE", 3)), "lapse_last_year",
@@ -3946,6 +4049,8 @@ UNREADABLE = [
      MONTH + "[2]", 1),
     ("a month written as text", PATHS, _written("month", "jan", _line(4)),
      "fx_path_table", MONTH + "[4]", 1),
+    ("a month at 2**53", PATHS, _written("month", 2 ** 53, _line(3)), "fx_path_table",
+     f"{PATHS}: month must be below 2**53; it is not on line [3]", 1),
     ("a month twice", PATHS, _repeated(_line(5)), "fx_path_table",
      f"{PATHS}: a path holds a month twice, on lines [5, 57]", 1),
     ("a rate of exchange of 0", PATHS, _written("fx_ttm", 0.0, _line(10)), "fx_path_table",
@@ -5883,13 +5988,13 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model):
 
     ``Data`` tables the mortality rates from age 0, each sex to the larger terminal age,
     the lapse rates from policy year 0, the 低解約返戻金 steps from 0 years, and each FX path
-    from month 0, as wide as the table's last month and one, and pads what no file holds
-    with NaN, as its docstring says, so that a read past a check, were one lost, would
-    make every number after it NaN rather than another key's value: each sex's ages below
-    the table's first, 18 as shipped, and M's past its terminal age, 109; year 0; 0 years;
-    and each path's months before its first.  Inside, nothing is NaN, and each path's last
-    level is carried to the array's last month.  The charge vectors are dense, and hold no
-    padding.
+    from month 0 to ``read_last_mth``, 1,489, the last month a frame reads, and pads what
+    no file holds with NaN, as its docstring says, so that a read past a check, were one
+    lost, would make every number after it NaN rather than another key's value: each
+    sex's ages below the table's first, 18 as shipped, and M's past its terminal age, 109;
+    year 0; 0 years; and each path's months before its first.  Inside, nothing is NaN, and
+    each path's last level is carried to the array's last month.  The charge vectors are
+    dense, and hold no padding.
 
     The readers: every committed point's cover reads the mortality table from its issue
     age, the table's first or later, to its terminal age, the sex's own, and the lapse
@@ -5911,7 +6016,7 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model):
     assert steps.shape == (2, 5) and np.isnan(steps[:, 0]).all()
     assert not np.isnan(steps[:, 1:]).any()
     paths, starts, last = data.fx_path_array(), data.fx_path_first(), data.fx_path_last()
-    assert paths.shape == (len(starts), last + 1)
+    assert paths.shape == (len(starts), last + 1) and last == data.read_last_mth == 1489
     for code, start in enumerate(starts):
         assert np.isnan(paths[code, :start]).all(), code
         assert not np.isnan(paths[code, start:]).any(), code
@@ -5934,6 +6039,114 @@ def test_every_padded_array_holds_nan_and_no_reader_reads_it(sec_model):
                          f"books, {p.t_entry()}")
         _release(sec_model, key)
     assert not found, found
+
+
+# The reader's table: the committed points, beside two copies of S point 7's twin, M35 on
+# the path, its frame 900 months, labelled 101 and 102, each on a test path of its own;
+# and the committed paths, with those two paths and a row at FAR_MONTH, 2**40.  Point 101
+# reads S's path with its last step moving the level, 120 at month 228 and 118 at 240, its
+# last, where S's path holds 120, so that a read one month short of the last level, or a
+# last level not carried, shows; point 102 a path of two rows, 150 from month 0 and 117 at
+# 1,489, Data.read_last_mth itself, so that the array's last column holds a level of its
+# own, which a read of the month before it, or a fill a month short, would not give; and
+# the path point issued 13 months on reads S's path re-based by 13, which gains the row
+# at 2**40, at 100, past every month a frame reads, which Data checks and holds nowhere.
+FAR_MONTH = 2 ** 40
+READER_PATHS = {101: f"{_FX_WHOLE_LIFE_PATH}-moved", 102: f"{_FX_WHOLE_LIFE_PATH}-last"}
+
+
+def _reader_table():
+    """The reader test's model point table and its paths, ``(table, paths)``."""
+    committed = _committed()
+    twin = committed.loc[[_label(committed, "twin", 7, 0)] * len(READER_PATHS)].copy()
+    twin.index = pd.Index(list(READER_PATHS), name="point_id")
+    twin["fx_path_id"] = list(READER_PATHS.values())
+    paths = pd.read_csv(model_path(SEC).parent / PATHS)
+    moved = paths[paths["fx_path_id"] == _FX_WHOLE_LIFE_PATH].copy()
+    moved["fx_path_id"] = READER_PATHS[101]
+    moved.loc[moved["month"] == 240, "fx_ttm"] = 118.0
+    last = moved.iloc[[0, -1]].copy()
+    last["fx_path_id"] = READER_PATHS[102]
+    last["month"], last["fx_ttm"] = [0, 1489], [150.0, 117.0]
+    far = paths[paths["fx_path_id"] == f"{_FX_WHOLE_LIFE_PATH}-F13"].iloc[[-1]].copy()
+    far["month"], far["fx_ttm"] = FAR_MONTH, 100.0
+    return (pd.concat([committed, twin]),
+            pd.concat([paths, moved, last, far], ignore_index=True))
+
+
+def _step(paths, path, t):
+    """The level of ``path`` of ``paths`` in force at month ``t``, read from the table as
+    ``FXWholeLife_JP_S``'s step function reads its own: the row at the last month at or
+    before ``t``, the last carried forward (§6.5, D7)."""
+    rows = paths[(paths["fx_path_id"] == path) & (paths["month"] <= t)]
+    return float(rows.loc[rows["month"].idxmax(), "fx_ttm"])
+
+
+def _reader_reads():
+    """The reads of the reader test, as (label, its path, months): each test path at the
+    month before its last step, at that step, past it, at 1,488 and 1,489, the last month
+    held, and past that, at 1,490 and the month before the row at 2**40; and the path point
+    issued 13 months on alike about its last step, 253, which reads S's path re-based."""
+    future = _label(_committed(), "future", 7, -13)
+    tail = (1488, 1489, 1490, FAR_MONTH - 1)
+    return [(101, READER_PATHS[101], (239, 240, 241, *tail)),
+            (102, READER_PATHS[102], (0, *tail)),
+            (future, f"{_FX_WHOLE_LIFE_PATH}-F13", (252, 253, 254, *tail))]
+
+
+def test_each_path_is_held_to_the_last_month_a_frame_reads(sec_model, keyed_reports,
+                                                          tmp_path):
+    """``Data`` holds each path by month to ``read_last_mth``, the last month a frame
+    reads, and ``fx_rate`` reads it as ``FXWholeLife_JP_S``'s step function does, at a
+    path's last step and past it (JPLIB-SEC-PLAN.md §6.5, *C*).
+
+    On the reader's table (:func:`_reader_table`): the array is 1,490 months wide,
+    whatever the file's last month, and a row at ``2**40``, which ``Data`` checks, is held
+    nowhere, ``fx_path_beyond`` naming it as the month its path moves past the last held;
+    ``fx_rate`` is the step function at each month of :func:`_reader_reads`, the last
+    step of a path moving its level, a step at 1,489 itself, and the months past both to
+    ``2**40 - 1``; and the path point issued 13 months on, whose path holds the row at
+    ``2**40``, projects what it projects on the committed paths, every report, exactly, as
+    the E step projected it, where an array as wide as the file's last month asked for
+    40 TiB.  At ``2**40`` itself, which no frame reads, ``fx_rate`` reads the level held
+    at 1,489, where the step function reads the row's.  Points 101 and 102 project their
+    frames, each check closing.  The compiled model reads the same months as modelx, in
+    :func:`test_the_compiled_model_holds_each_path_to_the_last_month_a_frame_reads`.
+    """
+    table, paths = _reader_table()
+    model = mx.read_model(_sec_inputs(tmp_path, table, edits={PATHS: paths}),
+                          name=_name("reader"))
+    try:
+        data = model.Data
+        months = data.fx_path_table().index.get_level_values("month")
+        assert (months == FAR_MONTH).sum() == 1
+        assert data.fx_path_last() == data.read_last_mth == 1489
+        assert data.fx_path_array().shape == (len(data.fx_path_first()), 1490)
+        names = sorted(set(paths["fx_path_id"]))
+        assert dict(zip(names, data.fx_path_beyond().tolist())) == {
+            **{name: -1 for name in names}, f"{_FX_WHOLE_LIFE_PATH}-F13": FAR_MONTH}
+        found = []
+        for label, path, reads in _reader_reads():
+            p = _point(model, label)
+            for t in reads:
+                if p.fx_rate(t) != _step(paths, path, t):
+                    found.append(f"point {label}: fx_rate({t}) is {p.fx_rate(t)!r}, the "
+                                 f"step function's {_step(paths, path, t)!r}")
+        assert not found, found
+        future = _point(model, _label(_committed(), "future", 7, -13))
+        assert (future.fx_rate(FAR_MONTH), _step(paths, f"{_FX_WHOLE_LIFE_PATH}-F13",
+                                                  FAR_MONTH)) == (120.0, 100.0)
+        label = _label(_committed(), "future", 7, -13)
+        for report in REPORTS:
+            assert frame_mismatches(
+                _committed_report(sec_model, keyed_reports, label, report),
+                future.cells[report](), rtol=0, atol=0) == [], report
+        for label in READER_PATHS:
+            p = _point(model, label)
+            assert len(p.result_cf()) == 900, label
+            assert all(p.cells[check]() is True for check in CHECKS), label
+    finally:
+        model.close()
 
 
 # The two readers that refuse a key below their table, as (case, the file, its edit, the
@@ -6070,14 +6283,14 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     ``[sex, age]`` the two sexes by the mortality table's larger terminal age and one,
     ``[sex]``, ``[shape]``, ``[shape, policy year]`` the two shapes by the lapse table's
     last year and one, ``[shape, years]`` them by the 低解約返戻金's four steps and one,
-    ``[path]`` the FX paths, ``[path, month]`` them by the paths' last month and one, and
-    ``scalar`` a number, and the vector must have that shape.  The From column must name
-    only columns of the model point table, or their values, on a vector by point, and only
-    files ``Data`` reads; and where it names one column alone, as read or ``0/1``, on a
-    vector by point, the vector must be that column, element by element.  And the *Codes*
-    table must list exactly the timings and the kinds, each with the value the model's
-    Reference of that name holds and the cell it is a code of.  A table the docutils build
-    renders without a fault can still say what the model does not do.
+    ``[path]`` the FX paths, ``[path, month]`` them by the last month the paths are held
+    to and one, and ``scalar`` a number, and the vector must have that shape.  The From
+    column must name only columns of the model point table, or their values, on a vector
+    by point, and only files ``Data`` reads; and where it names one column alone, as read
+    or ``0/1``, on a vector by point, the vector must be that column, element by element.
+    And the *Codes* table must list exactly the timings and the kinds, each with the value
+    the model's Reference of that name holds and the cell it is a code of.  A table the
+    docutils build renders without a fault can still say what the model does not do.
     """
     data = sec_model.Data
     source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
@@ -6197,12 +6410,16 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     refuses two widths of one outer size (UKLIB-SEC-PLAN.md §6.3, *Record -- M8*); and the
     codes are dense from 0, ints, as the caches index them.  No cell takes an age, a year,
     an item or a path's month, so none has a size; ``charge_param``, the engine cell of an
-    item's name, keeps a dict.  A change to a bound or a size is derived again in the
-    comment and here.
+    item's name, keeps a dict.  And ``Data.read_last_mth``, the last month ``Data`` holds
+    the paths to, is the last ``t``, 1,489, so that ``Data.fx_path_array`` is as wide as
+    the ``t`` cache: no frame reads a path past it.  A change to a bound or a size is
+    derived again in the comment and here.
     """
     source, comment = _comment("spec_sec.py")
-    assert ("12 * (omega_age_max + 1 - issue_age_min_single) + future_horizon_mth + 2"
-            in comment), comment
+    for formula in ("12 * (omega_age_max + 1 - issue_age_min_single) + future_horizon_mth "
+                    "+ 2", "Data.read_last_mth, which is the last t, 1,489, 12 * "
+                    "(omega_age_max + 1 - issue_age_min_single) + future_horizon_mth + 1"):
+        assert formula in comment, formula
     sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
     proj, data = _references("Projection"), _references("Data")
     for names in ((*TIMINGS, *FUND_TIMINGS), KINDS):
@@ -6214,6 +6431,7 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     width = max(len(TIMINGS) + len(FUND_TIMINGS), len(KINDS))
     assert sizes == {"t": t, ("t", "timing"): (t, width), ("t", "kind"): (t, width)}, sizes
     assert (t, width) == (1490, 9)
+    assert data["read_last_mth"] == t - 1
 
 
 def test_the_sample_raises_the_recursion_limit_its_comment_derives():
@@ -8636,12 +8854,15 @@ def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_buil
 
 # The inputs longer than any contract reads: the mortality table carried past each sex's
 # terminal age to 150, at 1; the lapse table to policy year 120 on each shape, its later
-# years at the shape's last rate; and each FX path with a level at month 3,000, its last
-# level, past every month a cover reads.  Each is an input's keys, which the compiled
-# model reads through Data's arrays, sized from the file, and through no cache sized from
-# the contract: so the arrays grow with the inputs, the frames read the same rates, and
-# nothing reads past a cache (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*: a lookup
-# an input keys reads its table, not a cache, and a case holds it).
+# years at the shape's last rate; and each FX path with a row at month 2**40, at a level
+# 20 below its last, far past every month a cover reads.  Each is an input's keys, which
+# the compiled model reads through Data's arrays, and through no cache sized from the
+# contract (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*: a lookup an input keys reads
+# its table, not a cache, and a case holds it).  The mortality and lapse arrays are sized
+# from the file, every key from the first to the last held, so they grow with it; the
+# paths are held to Data.read_last_mth, the last month a frame reads, so the row at 2**40
+# is checked and held nowhere, where an array as wide as the file's last month would ask
+# for 40 TiB.  So the frames read the same rates, and nothing reads past a cache.
 def _long_mortality(table):
     more = [{"sex": sex, "age": age, "mort_rate": 1.0, "provenance": "a test extension"}
             for sex in ("M", "F")
@@ -8659,8 +8880,10 @@ def _long_lapse(table):
 
 
 def _long_paths(table):
-    more = [{**rows.loc[rows["month"].idxmax()].to_dict(), "month": 3000}
-            for _, rows in table.groupby("fx_path_id", sort=False)]
+    more = []
+    for _, rows in table.groupby("fx_path_id", sort=False):
+        last = rows.loc[rows["month"].idxmax()].to_dict()
+        more.append({**last, "month": FAR_MONTH, "fx_ttm": last["fx_ttm"] - 20.0})
     return pd.concat([table, pd.DataFrame(more)], ignore_index=True)
 
 
@@ -8671,29 +8894,34 @@ LONG_TABLES = {MORT: _long_mortality, LAPSE: _long_lapse, PATHS: _long_paths}
 def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_contract(
         sec_build, tmp_path):
     """C4 where an input's keys run past every cache: the mortality table to age 150, the
-    lapse table to policy year 120 and the paths to month 3,000 (:data:`LONG_TABLES`).
+    lapse table to policy year 120 and the paths to month ``2**40`` (:data:`LONG_TABLES`).
 
     The inputs are ones the contract does not bound, and the model reads them through
-    ``Data``'s arrays, which ``Data`` sizes from each file, never through a cache sized
-    from the contract: ``coi_rate`` at the sex's row and the attained age,
-    ``lapse_rate_base`` at the shape's row and the policy year, and ``fx_rate`` at the
-    path's row and the month.  So first, in modelx, the arrays are as the files are, ages
-    0 to 150, years 0 to 120 and months 0 to 3,000, the terminal ages unmoved, and the
-    points of :data:`KEYED_POINTS`, which read every one of them, project as on the
-    shipped inputs, the rates they read being the same; then, :data:`C4_CHUNK` points at
-    a time (:func:`_chunked_mismatches`), modelx sweeps every committed point fully, and
-    the compiled model must agree everywhere, every ``Data`` array included.
+    ``Data``'s arrays, never through a cache sized from the contract: ``coi_rate`` at the
+    sex's row and the attained age, ``lapse_rate_base`` at the shape's row and the policy
+    year, and ``fx_rate`` at the path's row and the month.  So first, in modelx, the
+    mortality and lapse arrays are as the files are, ages 0 to 150 and years 0 to 120, the
+    terminal ages unmoved; the paths are held to ``read_last_mth``, 1,489, the row at
+    ``2**40`` read and checked, held nowhere, and named as the month each path moves at
+    past it; and the points of :data:`KEYED_POINTS`, which read every table, project as on
+    the shipped inputs, the rates they read being the same, where an array as wide as the
+    paths' last month asked for 40 TiB.  Then, :data:`C4_CHUNK` points at a time
+    (:func:`_chunked_mismatches`), modelx sweeps every committed point fully, and the
+    compiled model must agree everywhere, every ``Data`` array included.
     """
     build = sec_build(SEC)
     folder = _sec_inputs(tmp_path / "long", _committed(), edits=LONG_TABLES)
     model = mx.read_model(folder, name=_name("long"))
     shipped = mx.read_model(model_path(SEC), name=_name("shipped"))
     try:
+        months = model.Data.fx_path_table().index.get_level_values("month")
         paths = len(set(model.Data.fx_path_table().index.get_level_values("fx_path_id")))
         assert model.Data.mort_table_array().shape == (2, 151)
         assert list(model.Data.mort_age_omega()) == list(shipped.Data.mort_age_omega())
         assert model.Data.lapse_table_array().shape == (2, 121)
-        assert model.Data.fx_path_array().shape == (paths, 3001)
+        assert (months == FAR_MONTH).sum() == paths
+        assert model.Data.fx_path_array().shape == (paths, 1490)
+        assert list(model.Data.fx_path_beyond()) == [FAR_MONTH] * paths
         for point_id in KEYED_POINTS:
             for report in REPORTS:
                 assert frame_mismatches(_point(shipped, point_id).cells[report](),
@@ -8706,6 +8934,47 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_con
         model.close()
     found = _chunked_mismatches(build, tmp_path / "long_c4", _committed(),
                                 edits=LONG_TABLES)
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
+def test_the_compiled_model_holds_each_path_to_the_last_month_a_frame_reads(sec_build,
+                                                                           tmp_path):
+    """Compiled, each path of the reader's table is read as modelx reads it
+    (:func:`test_each_path_is_held_to_the_last_month_a_frame_reads`).
+
+    ``fx_rate`` at each month of :func:`_reader_reads` the ``t`` cache holds, to 1,489, the
+    step at 1,489 among them, is modelx's, exactly, compiled in one child on the reader's
+    table (:data:`REFUSALS_CHILD`); and the three points that read the test paths and the
+    row at ``2**40``, swept fully (:func:`_chunked_mismatches`), are modelx's everywhere,
+    so that the path point issued 13 months on projects compiled what modelx projects,
+    which is what the E step projected.  The months past 1,489 raise ``IndexError``
+    compiled alone, outside the cache, which the compiled refusal test holds.
+    """
+    build = sec_build(SEC)
+    table, paths = _reader_table()
+    root = tmp_path / "reader"
+    _compiled_case(build, root / "base")
+    folder = temp_inputs(root / "case", model_path(SEC), model_points=table,
+                         model_point_file=TABLE, edits={PATHS: paths})
+    files = {ref: str((folder.parent / name).resolve()) for ref, name in CASE_FILES.items()}
+    position = {label: i for i, label in enumerate(table.index)}
+    calls = [(position[label], "fx_rate", (t,)) for label, _, reads in _reader_reads()
+             for t in reads if t <= 1489]
+    model = mx.read_model(folder, name=_name("reader_compiled"))
+    try:
+        want = [_did(lambda: model.Projection[idx].cells[cell](*args))
+                for idx, cell, args in calls]
+    finally:
+        model.close()
+    [(have, _)] = _run_cases(root / "base", build.package.name,
+                             [(files, {}, calls, ())], tmp_path)
+    found = [f"idx {idx}: {cell}{args}: compiled {got}, modelx {did}"
+             for (idx, cell, args), did, got in zip(calls, want, have, strict=True)
+             if got[0] != "ok" or not _as_modelx(got[1], did[1])]
+    assert not found, found
+    readers = table.loc[[label for label, *_ in _reader_reads()]]
+    found = _chunked_mismatches(build, tmp_path / "reader_c4", readers, paths=paths)
     assert not found, _mismatch_lines(found)
 
 
@@ -9137,8 +9406,9 @@ def _named(outcome, files):
 # the refusal test cannot set compiled: a bound is truncated as it is set, 10.5 to 10, and a
 # NaN or an infinity cannot be set at all, which raises as it is set.  The Projection
 # docstring and model-sec.md say to set each bound whole; the refusal test holds what the
-# compiled model does with each such value (UNHELD), and compares every other case.
-INT_REFERENCES = (*BOUNDS, "Data.future_horizon_mth")
+# compiled model does with each such value (UNHELD), and compares every other case.  Data
+# has two: the horizon and read_last_mth, the last month the paths are held to.
+INT_REFERENCES = (*BOUNDS, "Data.future_horizon_mth", "Data.read_last_mth")
 
 
 def _set_reference(model, ref, value):
@@ -9245,8 +9515,9 @@ def _refusal_cases():
             cases.append((case, extract(edit), None, refs, frame(point), ()))
     for case, mort, edit, refs, point, message, _ in COVER_PAST:
         if message is not None and _held_compiled(refs):
-            cases.append((case, extract(edit), None if mort is None else {MORT: mort}, refs,
-                          frame(point), ()))
+            tables = mort if isinstance(mort, dict) else (None if mort is None
+                                                          else {MORT: mort})
+            cases.append((case, extract(edit), tables, refs, frame(point), ()))
     for case, edit, paths, point, message, _ in UNPRICED:
         if message is not None:
             cases.append((case, extract(edit), None if paths is None else {PATHS: paths},
@@ -9296,6 +9567,12 @@ def _refusal_cases():
             cases.append((f"future_horizon_mth at {horizon!r}", extract(), None,
                           {"Data.future_horizon_mth": horizon}, [(future, "result_cf", ())],
                           ("model_point_table",)))
+    for value, kind in READ_LASTS:
+        if kind is not None and _held_compiled({"Data.read_last_mth": value}):
+            cases.append((f"read_last_mth at {value!r}", extract(), None,
+                          {"Data.read_last_mth": value},
+                          [(0, "result_cf", ()), (future, "result_cf", ())],
+                          ("model_point_table", "fx_path_last", "fx_path_array")))
     return cases
 
 
@@ -9309,14 +9586,17 @@ def _unheld(value):
 
 # The int References set as the compiled model cannot hold them, as (Reference, value, what
 # the compiled model does as it is set): each bound written with a fraction, from
-# NONFINITE_DOMAINS, and the horizon written with one, from HORIZONS, held truncated toward
-# 0, 10.5 as 10, 12.5 as 12 and -0.5 as 0, which modelx refuses as not whole; and each not
-# finite, from NONFINITE_DOMAINS and REFUSALS_BY_LABEL, and the horizon not finite, from
-# HORIZONS, which modelx refuses by name, raising as it is set.  The refusal test holds it
-# to every value of an int Reference its cases leave out, and to no other.
+# NONFINITE_DOMAINS, the horizon written with one, from HORIZONS, and read_last_mth, from
+# READ_LASTS, held truncated toward 0, 10.5 as 10, 12.5 as 12, 1,489.5 as 1,489 and -0.5
+# as 0, which modelx refuses as not whole; and each not finite, from NONFINITE_DOMAINS and
+# REFUSALS_BY_LABEL, and the horizon and read_last_mth not finite, from HORIZONS and
+# READ_LASTS, which modelx refuses by name, raising as it is set.  The refusal test holds
+# it to every value of an int Reference its cases leave out, and to no other.
 UNHELD = [*[(ref, 10.5, ("ok", 10)) for ref in BOUNDS],
           ("Data.future_horizon_mth", 12.5, ("ok", 12)),
           ("Data.future_horizon_mth", -0.5, ("ok", 0)),
+          ("Data.read_last_mth", 1489.5, ("ok", 1489)),
+          ("Data.read_last_mth", -0.5, ("ok", 0)),
           *[(ref, value, _unheld(value)) for ref in INT_REFERENCES
             for value in (math.nan, math.inf, -math.inf)]]
 
@@ -9364,7 +9644,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     :data:`ZERO_DIVISORS` brought to 0, which the cell checks first, raising Python's
     words, not Cython's; and ``Data``'s ``future_horizon_mth`` below the future point,
     at 0, below 0 and not finite, by a projection and by the reader, a ``Data`` Reference
-    set as a ``Projection`` one is.
+    set as a ``Projection`` one is, and its ``read_last_mth`` below 0
+    (:data:`READ_LASTS`), by projections and by the cells that read it.
 
     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): a month
     past the ``t`` cache either side, of the cash flow and of each array's one reader,
@@ -9373,12 +9654,12 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
     compared by its type, the words being each engine's own, and ``-1`` is the last row
     in both, its every outcome the last row's and modelx's, which a build without bounds
-    checks, or without Python's negative indices, would part from.  And the bounds and the
-    horizon of :data:`UNHELD`, set as the compiled model cannot hold them, which it
-    truncates or refuses as they are set, as the Projection and ``Data`` docstrings say:
-    every value of an int Reference the cases above leave out, the horizons of
-    :data:`HORIZONS` among them, and no other (JPLIB-SEC-PLAN.md §4, *Decided at the
-    review of M12*).
+    checks, or without Python's negative indices, would part from.  And the bounds, the
+    horizon and ``read_last_mth`` of :data:`UNHELD`, set as the compiled model cannot hold
+    them, which it truncates or refuses as they are set, as the Projection and ``Data``
+    docstrings say: every value of an int Reference the cases above leave out, the values
+    of :data:`HORIZONS` and :data:`READ_LASTS` among them, and no other
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the five files by absolute path
@@ -9476,7 +9757,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
                            *(refs for _, _, _, refs, *_ in COVER_PAST),
                            *(refs for _, _, refs, *_ in HISTORY),
                            *({"Data.future_horizon_mth": horizon}
-                             for horizon, kind in HORIZONS if kind is not None))
+                             for horizon, kind in HORIZONS if kind is not None),
+                           *({"Data.read_last_mth": value}
+                             for value, kind in READ_LASTS if kind is not None))
               for ref, value in refs.items() if not _held_compiled({ref: value})}
     assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),

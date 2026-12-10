@@ -41,7 +41,13 @@
 # FX paths' months have no size here: no cell takes one.  They are Data's arrays and
 # vectors, read at the attained age, the policy year, the shape's row, min(years, 4) and the
 # month by coi_rate, lapse_rate_base, the charge cells, low_cv_rate and fx_rate, each a cell
-# of t, whose extents are the tables' own.  charge_param, S's cell of an item named by text,
-# is an engine cell that no compiled cell calls, with a Python dict for a cache.
+# of t.  The mortality, lapse and charge arrays are as wide as their tables, every key from
+# the first to the last held.  The paths are held to Data.read_last_mth, which is the last
+# t, 1,489, 12 * (omega_age_max + 1 - issue_age_min_single) + future_horizon_mth + 1: no
+# frame reads a path past it, and fx_rate reads every later month at it.  Data reads no
+# Reference of Projection's, so it holds the number, which a test holds to this
+# derivation; a change to the contract needs it derived again with t.
+# charge_param, S's cell of an item named by text, is an engine cell that no compiled cell
+# calls, with a Python dict for a cache.
 {"spaces": {"Projection": {"cells_param_size": {
     "t": 1490, ("t", "timing"): (1490, 9), ("t", "kind"): (1490, 9)}}}}
