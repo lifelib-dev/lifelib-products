@@ -104,13 +104,12 @@ point restated in force at any month continues the `_S` projection from that mon
 the state the `_S` model carries into it, its expenses apart, which inflate from the valuation
 date. Each `model-sec.md` says what running in force changes. `Term_JP_SEC` is the first: it
 runs in force, and compiles, as `IncomeTerm_JP_SEC`, `Medical_JP_SEC`, `WholeLife_JP_SEC`,
-`Endowment_JP_SEC` and `Cancer_JP_SEC` do after it, `WholeLife_JP_SEC` carrying each 自動振替貸付
-cohort and every loan balance as history, `Endowment_JP_SEC` the policies whose premiums the
-契約者's death waived as a count strand of their own and its loan balance as history, and
-`Cancer_JP_SEC` the diagnosed lives still inside each two-year cycle as history.
-`FXWholeLife_JP_SEC` runs in force, carrying the 積立金, its 予定利率 benchmark,
-the ratchet's 増加死亡保険金額, the 自動振替貸付 cohort and its advance and the yen paid at issue
-as history, and compiles from its next step.
+`Endowment_JP_SEC`, `Cancer_JP_SEC` and `FXWholeLife_JP_SEC` do after it, `WholeLife_JP_SEC`
+carrying each 自動振替貸付 cohort and every loan balance as history, `Endowment_JP_SEC` the
+policies whose premiums the 契約者's death waived as a count strand of their own and its loan
+balance as history, `Cancer_JP_SEC` the diagnosed lives still inside each two-year cycle as
+history, and `FXWholeLife_JP_SEC` the 積立金, its 予定利率 benchmark, the ratchet's
+増加死亡保険金額, the 自動振替貸付 cohort and its advance and the yen paid at issue as history.
 
 **Protection**
 
