@@ -1161,9 +1161,11 @@ def twin_model(name, tmp_path_factory):
 # were S's own sum()); and its survival loop S's recursion's products in S's order.
 # FXWholeLife_JP_SEC's twins are FXWholeLife_JP_S's floats in every cell under either
 # sum(), each to the bit, its five residuals among them: its one sum, the count's
-# roll-forward's total, is FXWholeLife_JP_S's own sum() over the same terms in the same
-# order, and its account value, written one cell a month, forms S's five cells' floats in
-# S's order (stage "E").
+# roll-forward's total, is S's sum() written out as it adds floats from Python 3.12,
+# Neumaier's compensation, over the same terms in the same order (the C step, M8; at stage
+# "E" it was S's own sum()), and S holds it in no cell, only in its check's verdict, the
+# same bool under either sum(); and its account value, written one cell a month, forms S's
+# five cells' floats in S's order (stage "E").
 # Medical_JP_SEC's twins equal Medical_JP_S's in value in every cell where sum()
 # compensates, each float to the bit, prem_end_month and expiry_age floats where S's are
 # ints, its seven residuals among them: its sums, a stay band's four expectations and the

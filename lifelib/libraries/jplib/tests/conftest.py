@@ -36,8 +36,8 @@ holds its product module's compile tests and its cases of
 ``term_life`` shard is the first product's beside it, from M16 ``IncomeTerm_JP_SEC``'s
 ``income_guarantee`` the second, from M10 ``Medical_JP_SEC``'s ``medical`` the third,
 from M4 ``WholeLife_JP_SEC``'s ``whole_life`` the fourth, from M6
-``Endowment_JP_SEC``'s ``endowment`` the fifth, and from M12 ``Cancer_JP_SEC``'s
-``cancer`` the sixth.
+``Endowment_JP_SEC``'s ``endowment`` the fifth, from M12 ``Cancer_JP_SEC``'s ``cancer``
+the sixth, and from M8 ``FXWholeLife_JP_SEC``'s ``fx_whole_life`` the seventh.
 
 The ``sec_full`` marker is registered here for the same reason.  It marks the cases of an
 SEC model's full splice grid beyond the core that runs by default, which skip, with the

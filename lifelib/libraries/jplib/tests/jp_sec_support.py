@@ -1787,26 +1787,40 @@ def _fx_whole_life_paths(s_model, table):
     return pd.concat(out, ignore_index=True)
 
 
+def _fx_whole_life_claims_total(name, args):
+    """``FXWholeLife_JP_S``'s ``claims`` keys as ``FXWholeLife_JP_SEC`` takes them at stage
+    ``"EC"`` (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` and ``benefits_usd`` do: SEC's code ``ALL``, so ``None`` is mapped
+    to ``"ALL"``, which :func:`codes` then turns into the int, as it turns S's kinds and
+    timings.  Every other key, and every other cell's arguments, pass as they are, SEC's
+    own codes among them, where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
 # FXWholeLife_JP_SEC's cells of a code: the count's four timings, the fund's five and the
-# claims' two kinds.  No formula reads the count at BEF_DECR, BEF_LAPSE or AFT_DECR, nor the
-# fund at BEF_PREM or AFT_INT (JPLIB-SEC-PLAN.md §6.5, *Never reached*); the reports reach
-# both kinds, and net_cf the total, claims(t) at stage E, which the C step turns into a
-# code of its own, so the also asks it too.
+# claims' two kinds and their total.  No formula reads the count at BEF_DECR, BEF_LAPSE or
+# AFT_DECR, nor the fund at BEF_PREM or AFT_INT (JPLIB-SEC-PLAN.md §6.5, *Never reached*);
+# the reports reach both kinds, and net_cf the total, ALL, which S spells claims(t), its
+# kind None.
 _FX_WHOLE_LIFE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                         "av_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_CHARGE_MAINT",
                                      "AFT_CHARGE", "AFT_INT"),
-                        "claims": ("DEATH", "LAPSE")}
+                        "claims": ("DEATH", "LAPSE", "ALL")}
 
 
 def _fx_whole_life_c4_also(proj):
     """What C4 compares of an ``FXWholeLife_JP_SEC`` point beyond its full sweep: every cell
-    of :data:`_FX_WHOLE_LIFE_CODED` at every code it takes, and the claims' total, in every
-    month ``t = 0 .. proj_len()``."""
+    of :data:`_FX_WHOLE_LIFE_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _FX_WHOLE_LIFE_CODED.items():
             for name in names:
                 proj.cells[cell](t, _code_of(proj, name))
-        proj.cells["claims"](t)
 
 
 def _medical_cohort_share(s, d):
@@ -2336,10 +2350,28 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_fx_whole_life_jp_sec.py compares the
     #     report itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total, and pols_if_at and av_pp_at S's text timings, at stage E,
-    # which the C step turns into codes.  C4's also, _fx_whole_life_c4_also, asks the count
-    # and the fund at every timing, the claims at every kind and their total.
+    # At stage EC (M8), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR,
+    # BEF_PREM to AFT_INT and DEATH to LAPSE, which codes maps, and S's claims(t, None) keys,
+    # the kind=None total its net_cf and benefits_usd cache, are SEC's code ALL: the spec's
+    # twin_arg_map, _fx_whole_life_claims_total, maps None to "ALL", and codes maps it and
+    # the rest.  S's label accessors stay S's, called by reporting and T1 alone: shape(),
+    # sex(), currency(), idb_basis() and target_action() each return their column.  S's
+    # charge_param(item), of an item named by text, is SEC's engine cell, which no compiled
+    # cell calls, each formula reading the item's Data vector at the shape's row: T1
+    # compares it at every item S's sweep asks.  Every other S cell is SEC's, at S's
+    # arguments.  C4's also, _fx_whole_life_c4_also, asks the count and the fund at every
+    # timing and the claims at every kind and their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1489: a cover of 114 years from issue_age_min_single, 0, to the end of
+    #     omega_age_max, 113, a SINGLE point issued at 0 whose sex's terminal age is 113,
+    #     issued future_horizon_mth, 120 months, after the valuation date, a frame of 1,488
+    #     months, its month after, and the roll-forwards' t + 1 there;
+    #   (t, timing) and (t, kind) by 9, the timings' nine codes, the kinds' three widened to
+    #     the one inner width two caches of one outer size share.
+    # proj_len() refuses an issue age outside each shape's bounds and a terminal age above
+    # omega_age_max, each naming the point.  The mortality, lapse, charge and path tables
+    # are Data's arrays and vectors, read by no cell's parameter but t.
     "FXWholeLife_JP_SEC": SecSpec(
         twin="FXWholeLife_JP_S",
         derived=((1, 125), (1, 740), (2, 228), (2, 657), (5, 120), (5, 240), (6, 5),
@@ -2350,6 +2382,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_FX_WHOLE_LIFE_TWIN,
         exempt=frozenset({"result_pols"}),
         companions={"fx_path_sec.csv": _fx_whole_life_paths},
+        twin_arg_map=_fx_whole_life_claims_total,
         future_state={"fx_path_id": _fx_whole_life_future_path_id},
         c4_also=_fx_whole_life_c4_also,
     ),

@@ -8,9 +8,17 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: shape
 
+.. autofunction:: shape_code
+
+.. autofunction:: is_single
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -38,11 +46,17 @@ Cells Descriptions
 
 .. autofunction:: idb_basis
 
+.. autofunction:: is_prospective
+
 .. autofunction:: target_on
 
 .. autofunction:: target_g
 
 .. autofunction:: target_action
+
+.. autofunction:: is_convert
+
+.. autofunction:: is_surrender
 
 .. autofunction:: dyn_lapse
 
@@ -57,6 +71,8 @@ Cells Descriptions
 .. autofunction:: fx_spread
 
 .. autofunction:: fx_path
+
+.. autofunction:: fx_path_code
 
 .. autofunction:: mort_be_factor
 
@@ -225,6 +241,8 @@ Cells Descriptions
 .. autofunction:: check_pols_roll_fwd_resid
 
 .. autofunction:: check_pols_roll_fwd
+
+.. autofunction:: pols_exit_total
 
 .. autofunction:: check_av_roll_fwd_resid
 

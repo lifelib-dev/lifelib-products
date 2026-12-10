@@ -150,7 +150,11 @@ MODELS = {
                                                         "dividend_type")}),
     "FXWholeLife_JP_S": ("products/fx_whole_life/FXWholeLife_JP_S", MONTHLY | MAN),
     "FXWholeLife_JP_SEC": ("products/fx_whole_life/FXWholeLife_JP_SEC",
-                           MONTHLY | MAN | {"twin": "FXWholeLife_JP_S", "stage": "E"}),
+                           MONTHLY | MAN | {"twin": "FXWholeLife_JP_S", "stage": "EC",
+                                            "param": "idx",
+                                            "reporting": ("shape", "sex", "currency",
+                                                          "idb_basis", "target_action"),
+                                            "engine": ("charge_param",)}),
     # Third sector (第三分野)
     "Medical_JP_S": ("products/medical/Medical_JP_S", MONTHLY | MAN),
     "Medical_JP_SEC": ("products/medical/Medical_JP_SEC",

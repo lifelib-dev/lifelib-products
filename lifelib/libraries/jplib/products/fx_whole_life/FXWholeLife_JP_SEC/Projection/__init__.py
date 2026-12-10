@@ -5,23 +5,44 @@
 
 """The by-policy projection of the :mod:`~.FXWholeLife_JP_SEC` model.
 
-The Space is parameterized by ``point_id``, so ``Projection[1]`` is an ItemSpace
-projecting model point 1, the twin of :mod:`~.FXWholeLife_JP_S`'s anchor cell, issued at
-the valuation date::
+The Space is parameterized by ``idx``, the position of a model point in the table and in
+every :mod:`~.FXWholeLife_JP_SEC.Data` vector, as ``basiclife.BasicTerm_SC`` is:
+``Projection[8]`` is an ItemSpace projecting the table's ninth row, model point 9,
+:mod:`~.FXWholeLife_JP_S`'s anchor cell restated in force 125 months, and
+:func:`point_id` is its label::
 
-    >>> Projection[1].result_cf()          # one row per month from the valuation date
-    >>> Projection[1].result_pols()        # the counts behind it
-    >>> Projection.point_id = 9            # or switch the default
+    >>> Projection[8].result_cf()          # one row per month from the valuation date
+    >>> Projection[8].result_pols()        # the counts behind it
+    >>> Projection[8].point_id()           # 9, the row's point_id
+    >>> Projection.idx = 1                 # or switch the default, before it computes
+
+Compiled, no cache is ever cleared: set ``idx``, like every Reference, on a model just
+imported, before anything is computed, or project through ``Projection[i]``. modelx
+recomputes what a Reference reaches when it is set; a compiled ItemSpace takes the
+References when it is made and keeps every value it has computed until it is deleted, and
+the base ``Projection`` and ``Data`` keep theirs for good.
+
+Any ``idx`` makes an ItemSpace, and none is refused here. ``Projection[-1]`` reads every
+vector at its last element, as numpy and a compiled memoryview both do, so it is the
+table's last point, under that point's own :func:`point_id`; an ``idx`` past the last row
+raises ``IndexError`` at its first read of a vector, which modelx reports inside its
+``FormulaError``.
 
 This is :mod:`~.FXWholeLife_JP_S` taught to run in force at a valuation date, as lifelib's
-``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (JPLIB-SEC-PLAN.md §6.5). A
-formula of :mod:`~.FXWholeLife_JP_S` is rewritten where it depends on where the
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (JPLIB-SEC-PLAN.md §6.5), and
+then made to compile, as ``basiclife.BasicTerm_SC`` is made from ``basiclife.BasicTerm_S``.
+A formula of :mod:`~.FXWholeLife_JP_S` is rewritten where it depends on where the
 projection starts, where it must answer for a month outside cover, where it read a policy
 month as ``t``, where it read the FX path by policy year, or where it read back to issue a
 balance the policy carries; every other formula is :mod:`~.FXWholeLife_JP_S`'s own, the
 caps on the mortality and the lapse rate, each with its bound second, among them.
 ``products/fx_whole_life/model-sec.md`` lists the rewritten cells with the reason for
-each.
+each. Making it compile changed how each cell reads its inputs and spells its codes, and
+no number: every model point attribute a projection cell uses is read as a number from a
+``Data`` vector, every table as an array indexed by integers, the FX paths by path and
+month among them, every timing and kind is an int code (*Codes*, below), every text column
+is decoded into the number a formula branches on, and the one sum Python's ``sum`` took is
+written out as the loop ``sum`` runs, :func:`pols_exit_total`.
 
 .. rubric:: Two clocks
 
@@ -73,7 +94,7 @@ Two strands carry the count, as in :mod:`~.FXWholeLife_JP_S`: the **paying** str
 :func:`pols_payer`, and the **自動振替貸付** strand, :func:`pols_if_apl`, the policies whose
 premiums the APL advances, as uklib's ``WOL_UK_SEC`` counts its paid-up policies beside
 its count. ``pols_if(t)`` is the count that weights row ``t``, their sum: the count
-carried in from ``t - 1`` (``"BEF_NB"``), plus the month's new business,
+carried in from ``t - 1`` (``BEF_NB``), plus the month's new business,
 :func:`pols_new_biz`, which enters the paying strand, before the month's decrements. A
 point in force at the valuation date opens its paying strand with :func:`pols_if_init`,
 its ``policy_count``, and its APL strand with :func:`pols_if_apl_init`; one issued at or
@@ -81,8 +102,8 @@ after the valuation date opens with none, and takes its ``policy_count`` into th
 strand as new business in its issue month. Each strand is based at :func:`t_entry`, the
 first month on the books, and runs **one cell a month**. Nothing is counted before issue:
 there every count, and so every cash flow, is zero. :mod:`~.FXWholeLife_JP_S`'s three
-timings are kept, ``"BEF_DECR"``, ``"BEF_LAPSE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is
-the one running in force adds. The count carried into ``t = proj_len()``, the month after
+timings are kept, ``BEF_DECR``, ``BEF_LAPSE`` and ``AFT_DECR``, and ``BEF_NB`` is the one
+running in force adds. The count carried into ``t = proj_len()``, the month after
 the frame, is 0, as :mod:`~.FXWholeLife_JP_S`'s ``pols_if(proj_len())`` is: every policy
 has died by the end of the terminal age, surrendered or left on the target.
 
@@ -146,21 +167,108 @@ charge_table_file       data.charge_table()             charge_table.csv
 fx_path_file            data.fx_path_table()            fx_path_sec.csv
 ======================  ==============================  ==========================
 
+No cell here but :func:`model_point`, a reporting cell, and the label accessors that read
+through it, reads the readers' DataFrames, nor any but the engine cell
+:func:`charge_param` and the refusal of :func:`proj_len` that names a point's path by its
+``fx_path_id``, text no vector holds. Every other reads :mod:`~.FXWholeLife_JP_SEC.Data`'s
+vectors and arrays, one element at a time: a model point's attribute at its position,
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the
+mortality table at the sex's row and the attained age,
+``data.mort_table_array()[sex_code(), a]``, and each sex's terminal age at its row; the
+lapse table at the shape's row and the policy year; each charge item at the shape's row,
+``data.maint_rate()[shape_code()]``; the 低解約返戻金 ramp at the shape's row and the
+completed years; and the FX path at the path's row and the month,
+``data.fx_path_array()[fx_path_code(), m]``. ``Data``'s docstring lists them.
+
+.. rubric:: Codes
+
+What :mod:`~.FXWholeLife_JP_S` spells as text, a timing or a kind, is here an int Reference
+named as the text it replaces, so that every cell takes and returns C numbers. A call site
+reads as it did, less the quotes: ``pols_if_at(t, BEF_DECR)``, ``av_pp_at(t, AFT_PREM)``,
+``claims(t, DEATH)``.
+
+=================  =====  =======================================================
+Reference          Value  Meaning
+=================  =====  =======================================================
+BEF_NB             0      :func:`pols_if_at`: the count carried in from month t - 1
+BEF_DECR           1      :func:`pols_if_at`: that count plus month t's new business
+BEF_LAPSE          2      :func:`pols_if_at`: after the month's deaths, before its
+                          surrenders
+AFT_DECR           3      :func:`pols_if_at`: the end of the month, after its
+                          decrements
+BEF_PREM           4      :func:`av_pp_at`: the fund at the start of month t, before
+                          its premium
+AFT_PREM           5      :func:`av_pp_at`: after the premium and the 契約初期費用
+AFT_CHARGE_MAINT   6      :func:`av_pp_at`: after the 維持費 as well
+AFT_CHARGE         7      :func:`av_pp_at`: after the three charges
+AFT_INT            8      :func:`av_pp_at`: the end of the month, after its interest
+                          and any 特別積立金
+DEATH              0      :func:`claims`: the death and 高度障害 benefit
+LAPSE              1      :func:`claims`: the surrender value, and the target's exits
+                          where they surrender
+ALL                2      :func:`claims`: the two kinds' total
+=================  =====  =======================================================
+
+A code a cell takes indexes that cell's cache, a C array of nine codes a month for
+:func:`pols_if_at` and :func:`av_pp_at`, whose timings are one family, and as wide for
+:func:`claims`, whose three kinds share the width, so codes are numbered densely from 0.
+The count's timings are numbered in the order of their instants within the month,
+``BEF_NB`` before ``BEF_DECR``, as in every SEC model, then :mod:`~.FXWholeLife_JP_S`'s
+two others in its processing order, and the fund's five after them, in theirs; kinds in
+:func:`result_cf`'s order, the order :mod:`~.FXWholeLife_JP_S` adds them in its total, and
+then ``ALL``, which is :mod:`~.FXWholeLife_JP_S`'s ``kind=None``. A code a cell does not
+take raises, ``invalid timing`` or ``invalid kind``: the fund's timings in the count, the
+count's in the fund, and the kinds 3 to 8, inside the width, among them. They are
+References, not cells, so the symbol map below does not list them.
+
+.. rubric:: Reporting cells
+
+:func:`model_point`, the label accessors :func:`shape`, :func:`sex`, :func:`currency`,
+:func:`idb_basis` and :func:`target_action`, and the reports :func:`result_cf`,
+:func:`result_pols` and :func:`result_av` return Python values, a table row, text and
+DataFrames, for a reader and for the comparison with :mod:`~.FXWholeLife_JP_S`, which has
+every one of them but :func:`result_pols`'s new column. No cell but these calls a label
+accessor or a report: every other reads the number ``Data`` decoded from the same column
+instead, the shape's row and the sex's, the uplift basis's flag and the target action's
+two. So they stay Python when the model compiles, and every other cell returns a C
+``bint``, ``long long`` or ``double``. Each label validates its column, as
+:mod:`~.FXWholeLife_JP_S`'s do, on a column ``Data`` holds to its codes, so each returns
+text on every table ``Data`` accepts and compiles to ``str``. The five checks,
+:func:`check_pols_roll_fwd`, :func:`check_av_roll_fwd`, :func:`check_cv_ledger`,
+:func:`check_net_cf` and :func:`check_fx_ledger`, are reporting cells too, which no cell
+calls, and each compiles to a ``bint``, a verdict over residual cells that compile.
+
+One cell of a text parameter compiles with a C signature and a dict cache, its body
+Python, the engine cell :func:`charge_param`: :mod:`~.FXWholeLife_JP_S`'s own, kept for a
+reader who reads the charge table by item's name and for the comparison with
+:mod:`~.FXWholeLife_JP_S`, whose tests call it. No projection cell calls it, and a cell
+keyed by text compiles with a Python dict for a cache, so the registry admits it by name.
+Each cell that read an item reads its ``Data`` vector instead, at :func:`shape_code`.
+
 .. rubric:: Naming
 
 Cells names follow lifelib's ``basiclife.BasicTerm_S`` and ``savings.CashValue_SE``
 wherever those models have an analogue — ``pols_*`` for policy counts, plural nouns for
 cash flows, ``*_rate`` for annual rates with ``*_rate_mth`` for their monthly
-equivalents, ``*_pp`` for per-policy amounts, ``claims(t, kind)`` with an uppercase
-``kind`` string, ``av_pp_at(t, timing)`` and ``pols_if_at(t, timing)`` for the
-within-month reads. The technical notes use compact actuarial symbols instead. The
-mapping is:
+equivalents, ``*_pp`` for per-policy amounts, ``claims(t, kind)`` with a ``kind`` code,
+``av_pp_at(t, timing)`` and ``pols_if_at(t, timing)`` for the within-month reads. What
+compiling adds is named as ``basiclife.BasicTerm_SC`` names it: ``idx``, ``point_id`` and
+the ``Data`` vectors under their columns' names; a decoded text column is the number it
+selects, ``shape_code`` the shape's row of the lapse table and the charge vectors,
+``sex_code`` the sex's row of the mortality table and ``fx_path_code`` the path's row of
+the path array, or the flag it sets, ``is_single``, ``is_prospective``, ``is_convert`` and
+``is_surrender``; and :func:`pols_exit_total` is the total :func:`check_pols_roll_fwd`
+took with ``sum``. The technical notes use compact actuarial symbols instead. The mapping
+is:
 
 =========================  ==============================  ==========================
 Notes symbol               Cells                           Meaning
 =========================  ==============================  ==========================
 (model point row)          model_point()                   The selected model point
+(none)                     point_id()                      The model point's label
 (shape)                    shape()                         LEVEL or SINGLE
+(shape decoded)            shape_code()                    The shape's row of the tables
+(shape decoded)            is_single()                     Whether the shape is SINGLE
 t                          (the index of result_cf)        Month from valuation, 0-based
 dur(t)                     duration_mth(t)                 Policy months at time t
 dur(0)                     duration_mth_init()             Policy months at t = 0
@@ -171,6 +279,7 @@ x                          issue_age()                     契約年齢, 満年�
 x + floor(dur/12)          age(t)                          Attained age in month t
 (policy year, 1-based)     policy_year(t)                  floor(dur/12) + 1, a label
 (none)                     sex()                           M or F
+(sex decoded)              sex_code()                      The sex's row of the table
 omega                      omega_age()                     Terminal age of the table
 T                          proj_len()                      Months from t = 0 to cover end
 n                          prem_months_eff()               保険料払込期間 in months
@@ -201,6 +310,7 @@ L(0)                       loan_pp_init()                  APL advance per polic
 D(t)                       pols_death(t)                   Expected death / 高度障害 claims
 S(t)                       pols_lapse(t)                   Expected surrenders
 (target hit)               pols_target(t)                  Policies reaching the 目標値
+sum D + S + target         pols_exit_total()               Every exit of the frame
 phi(t)                     prem_charge_rate(t)             契約初期費用 rate on the premium
 mu                         maint_rate()                    維持費率 p.a. of the 積立金
 C_init(t)                  charge_init(t)                  契約初期費用 taken in month t
@@ -213,6 +323,7 @@ AVg(t) and after           av_pp_at(t, timing)             AFT_PREM / AFT_CHARGE
 AV0(0)                     av0_pp_init()                   予定利率 benchmark at t = 0
 AV0(t)                     av0_pp(t)                       The same fund at i0
 (prospective AV0)          av0_pro_pp(t)                   The 予定利率 prospective fund
+(basis decoded)            is_prospective()                Whether AV0 is prospective
 特別積立金                   special_reserve_pp(t)           Ten- and twenty-year top-up
 IDB(-1)                    idb_pp_init()                   Uplift of the month before t = 0
 IDB(t)                     idb_pp(t)                       増加死亡保険金額
@@ -224,12 +335,14 @@ mva(t)                     mva_rate(t)                     市場価格調整率
 kl(t)                      low_cv_rate(t)                  低解約返戻金割合
 CV(t)                      cv_pp(t)                        解約返戻金
 e(t)                       fx_rate(t)                      Reference TTM, yen per US$1
+(path decoded)             fx_path_code()                  The path's row of the array
 s                          fx_spread()                     為替手数料 spread, each way
 P_jpy0                     premium_jpy0_init()             Yen paid at issue, in force
 P_jpy0                     premium_jpy0()                  Yen paid at issue
 g                          target_g()                      目標値, a multiple of yen paid
 (target test)              target_hit(t)                   Yen-converted CV has reached it
 (target test)              target_month()                  The month it is first reached
+(action decoded)           is_convert(), is_surrender()    What a target hit does
 P l_p(t)                   premiums(t)                     Premium income
 DB D, CV S                 claims(t, kind)                 DEATH and LAPSE outgo
 (conversion)               conversions(t)                  Value leaving on a target hit
@@ -280,11 +393,22 @@ the female terminal age of the shipped table, so that no frame runs past it, at 
 1,368 months from an issue age of 0, the contract's longest cover; a 積立利率適用期間 from
 ``rate_period_y_min`` to ``rate_period_y_max``, 15 years, the one period whose 市場価格調整
 table is published [S3]; and an APL interest rate up to ``apl_int_rate_max``, the 年8%
-the 約款 caps it at. Each bound is an int that only a refusal reads, and is set as a whole
-number, but ``apl_int_rate_max``, a rate. The References the projection computes with,
+the 約款 caps it at. ``issue_age_min_single`` and ``omega_age_max``, with
+``Data.future_horizon_mth``, are the contract the compiled model's caches are sized from
+(``spec_sec.py``).
+
+Each bound but ``apl_int_rate_max``, a rate, is an int, which the compiled model holds as
+a C ``long long``: a float set on one is cut as it is set, 14.5 to 14, and a NaN or an
+infinity cannot be set at all, which would change which points are refused, never a
+number of a point both engines accept, since no formula but :func:`proj_len`'s refusals
+reads a bound. So each is set as a whole number, and modelx refuses one that is not, by
+name, printing ``float()`` of it, on every point, as ``Data`` refuses the horizon
+(JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*); each other refusal prints a bound
+as the int the compiled model holds. The References the projection computes with,
 ``target_dead_zone_mths``, ``comm_renewal_start`` and ``comm_trail_years``, are floats,
 refused when not whole, as a non-whole value would move the dead zone or a commission
-window without a word.
+window without a word, and held as set in both engines. The model has no switch
+Reference: each election is a model point column, which ``Data`` decodes.
 
 .. rubric:: Sign convention
 
@@ -296,7 +420,7 @@ one name.
 
 from modelx.serialize.jsonvalues import *
 
-_formula = lambda point_id: None
+_formula = lambda idx: None
 
 _bases = []
 
@@ -308,8 +432,24 @@ _spaces = []
 # Cells
 
 def model_point():
-    """The selected model point as a Series, a row of *model_point_table_sec.csv*."""
-    return data.model_point_table().loc[point_id]                    # noqa: F821
+    """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
+
+    Row ``idx`` of this model's own table, which carries the in-force interface beside
+    :mod:`~.FXWholeLife_JP_S`'s columns, checked as :mod:`~.FXWholeLife_JP_SEC.Data` reads
+    it, for a reader who wants every column at once: a reporting cell (the Space
+    docstring), which no projection cell reads.  Each attribute a formula reads has an
+    accessor below, which reads its own ``Data`` vector instead.
+    """
+    return data.model_point_table().iloc[idx]                        # noqa: F821
+
+
+def point_id():
+    """The label of the selected model point, its ``point_id``, from ``Data.point_id``.
+
+    ``Projection`` is indexed by position, ``idx``, as ``basiclife.BasicTerm_SC`` is; the
+    label is what a reader finds in the table, so every refusal names it.
+    """
+    return int(data.point_id()[idx])                                 # noqa: F821
 
 
 def shape():
@@ -318,7 +458,10 @@ def shape():
     The two shapes share the whole account-value recursion and differ in the premium
     stream, the rate-reset cycle, the presence of the 市場価格調整 and the relation of the
     death benefit to the fund.  ``Data`` refuses any other code, as
-    :mod:`~.FXWholeLife_JP_S` refuses it here.
+    :mod:`~.FXWholeLife_JP_S` refuses it here.  A reporting cell (the Space docstring),
+    :mod:`~.FXWholeLife_JP_S`'s, which returns the column as read: no projection cell
+    reads it, and each reads ``Data``'s decode of the same column instead,
+    :func:`shape_code`.
     """
     v = model_point()["shape"]
     if v not in ("LEVEL", "SINGLE"):
@@ -326,12 +469,42 @@ def shape():
     return v
 
 
+def shape_code():
+    """The row of the lapse table and of the charge vectors the shape selects, from
+    ``Data.shape_code``: 0 for LEVEL, 1 for SINGLE.
+
+    ``Data`` decodes the ``shape`` column into the row ``Data.lapse_table_array`` and each
+    charge vector number the shapes by, and refuses a shape other than the two.
+    """
+    return int(data.shape_code()[idx])                               # noqa: F821
+
+
+def is_single():
+    """Whether the point is on the SINGLE shape, :mod:`~.FXWholeLife_JP_S`'s
+    ``shape() == "SINGLE"``: :func:`shape_code` 1."""
+    return shape_code() == 1
+
+
 def sex():
-    """The sex (M / F) of the insured; the two are rated separately [S2]."""
+    """The sex (M / F) of the insured; the two are rated separately [S2].
+
+    A reporting cell, :mod:`~.FXWholeLife_JP_S`'s, which returns the column as read: each
+    projection cell reads ``Data``'s decode instead, :func:`sex_code`.
+    """
     v = model_point()["sex"]
     if v not in ("M", "F"):
         raise ValueError("invalid sex: " + str(v))
     return v
+
+
+def sex_code():
+    """The row of the mortality table the sex selects, from ``Data.sex_code``: 0 for M, 1
+    for F.
+
+    ``Data`` decodes the ``sex`` column into the row ``Data.mort_table_array`` and
+    ``Data.mort_age_omega`` number the sexes by, and refuses a sex other than the two.
+    """
+    return int(data.sex_code()[idx])                                 # noqa: F821
 
 
 def issue_age():
@@ -339,16 +512,17 @@ def issue_age():
 
     The age increments on the 年単位の契約応当日, so the attained age in month ``t`` is
     ``x + floor(duration_mth(t) / 12)`` exactly.  ``Data`` refuses an issue age that is not
-    a whole number, which :mod:`~.FXWholeLife_JP_S` truncates.
+    a whole number, which :mod:`~.FXWholeLife_JP_S` truncates.  From ``Data.issue_age``.
     """
-    return int(model_point()["issue_age"])
+    return int(data.issue_age()[idx])                                # noqa: F821
 
 
 def currency():
     """The operating currency; USD on every point.
 
     ``Data`` refuses any other, where :mod:`~.FXWholeLife_JP_S`'s refusal here has no
-    caller, so that its AUD point projects as a USD one.
+    caller, so that its AUD point projects as a USD one.  A reporting cell, which no cell
+    calls here either: the model has no other currency to decode the column into.
     """
     v = model_point()["currency"]
     if v != "USD":
@@ -361,45 +535,50 @@ def sum_assured():
 
     On the SINGLE shape it equals the 一時払保険料 at issue and never binds, because that
     shape's death benefit is ``max(積立金, 解約返戻金)`` with no sum assured above the fund.
+    From ``Data.sum_assured``.
     """
-    return float(model_point()["sum_assured"])
+    return float(data.sum_assured()[idx])                            # noqa: F821
 
 
 def premium_mth_pp():
-    """P: the level monthly premium in US dollars on the LEVEL shape; zero on SINGLE."""
-    return float(model_point()["premium_mth"])
+    """P: the level monthly premium in US dollars on the LEVEL shape; zero on SINGLE.
+    From ``Data.premium_mth``."""
+    return float(data.premium_mth()[idx])                            # noqa: F821
 
 
 def single_premium():
-    """The 一時払保険料 in US dollars on the SINGLE shape; zero on the LEVEL shape."""
-    return float(model_point()["single_premium"])
+    """The 一時払保険料 in US dollars on the SINGLE shape; zero on the LEVEL shape.  From
+    ``Data.single_premium``."""
+    return float(data.single_premium()[idx])                         # noqa: F821
 
 
 def prem_months():
     """The 保険料払込期間 in months as the model point states it.
 
     ``0`` denotes 終身払, for which no 払込満了 exists; :func:`prem_months_eff` resolves it
-    against the end of cover.  ``240`` on the anchor cell is 60歳払込満了.
+    against the end of cover.  ``240`` on the anchor cell is 60歳払込満了.  From
+    ``Data.prem_months``.
     """
-    return int(model_point()["prem_months"])
+    return int(data.prem_months()[idx])                              # noqa: F821
 
 
 def credit_rate():
     """ic: the declared 積立利率 in force at the valuation date, annual effective.
 
     Held flat over the projection **[std]**.  ``Data`` refuses one below
-    :func:`guar_floor`, which :mod:`~.FXWholeLife_JP_S` neither refuses nor floors.
+    :func:`guar_floor`, which :mod:`~.FXWholeLife_JP_S` neither refuses nor floors.  From
+    ``Data.credit_rate``.
     """
-    return float(model_point()["credit_rate"])
+    return float(data.credit_rate()[idx])                            # noqa: F821
 
 
 def guar_floor():
     """i0: the 最低保証積立利率, fixed at issue, which the declared rate can never breach.
 
     3.00% on the LEVEL shape, where it equals the contract's own 予定利率 and so defines
-    the 増加死亡保険金額 benchmark; 0.01% on the SINGLE shape.
+    the 増加死亡保険金額 benchmark; 0.01% on the SINGLE shape.  From ``Data.guar_floor``.
     """
-    return float(model_point()["guar_floor"])
+    return float(data.guar_floor()[idx])                             # noqa: F821
 
 
 def rate_period_y():
@@ -407,63 +586,81 @@ def rate_period_y():
 
     :func:`proj_len` holds a SINGLE point to ``rate_period_y_min`` to
     ``rate_period_y_max``, 15 years, the one period whose 市場価格調整 table is published
-    and which the reconstruction in :func:`mva_rate` is fitted to.
+    and which the reconstruction in :func:`mva_rate` is fitted to.  From
+    ``Data.rate_period_y``.
     """
-    return int(model_point()["rate_period_y"])
+    return int(data.rate_period_y()[idx])                            # noqa: F821
 
 
 def mva_delta(t):
     """Delta(t): the move in the applicable 基準利率 since the contract's rate was set.
 
-    A model point input, as at the valuation date, held flat over the projection.
+    A model point input, as at the valuation date, held flat over the projection.  From
+    ``Data.mva_delta``.
     """
-    return float(model_point()["mva_delta"])
+    return float(data.mva_delta()[idx])                              # noqa: F821
 
 
 def low_cv():
     """Whether the 低解約返戻金特則 is elected; off on the anchor cell.
 
     ``Data`` refuses it on a 終身払 point, which has no 払込満了 to release the
-    suppression at, as :mod:`~.FXWholeLife_JP_S` refuses it here.
+    suppression at, as :mod:`~.FXWholeLife_JP_S` refuses it here.  ``bool`` of
+    ``Data.low_cv``, the column ``Data`` holds to 0 or 1: ``bool`` of a blank is True, and
+    of any text, ``"False"`` among it, True too.  So are the seven flags below.
     """
-    v = bool(model_point()["low_cv"])
-    if v and shape() == "LEVEL" and prem_months() == 0:
+    v = bool(data.low_cv()[idx])                                     # noqa: F821
+    if v and not is_single() and prem_months() == 0:
         raise ValueError("低解約返戻金特則 has no 払込満了 to release at on a 終身払 contract")
     return v
 
 
 def idb_ratchet():
     """Whether the 増加死亡保険金額 is held at its running maximum; **[unverified]**."""
-    return bool(model_point()["idb_ratchet"])
+    return bool(data.idb_ratchet()[idx])                             # noqa: F821
 
 
 def idb_basis():
     """Which definition of the uplift benchmark ``AV0`` applies: ``"fund"`` or
-    ``"prospective"``, :func:`av0_pp` or :func:`av0_pro_pp`."""
+    ``"prospective"``, :func:`av0_pp` or :func:`av0_pro_pp`.
+
+    A reporting cell, :mod:`~.FXWholeLife_JP_S`'s, which returns the column as read: the
+    uplift reads ``Data``'s decode instead, :func:`is_prospective`.
+    """
     v = model_point()["idb_basis"]
     if v not in ("fund", "prospective"):
         raise ValueError("invalid idb_basis: " + str(v))
     return v
 
 
+def is_prospective():
+    """Whether the uplift is measured against :func:`av0_pro_pp`, from
+    ``Data.is_prospective``: :mod:`~.FXWholeLife_JP_S`'s ``idb_basis() ==
+    "prospective"``."""
+    return bool(data.is_prospective()[idx])                          # noqa: F821
+
+
 def target_on():
     """Whether the target-value conversion rider is elected; SINGLE shape only."""
-    v = bool(model_point()["target_on"])
-    if v and shape() != "SINGLE":
+    v = bool(data.target_on()[idx])                                  # noqa: F821
+    if v and not is_single():
         raise ValueError("the target-value rider is a SINGLE-shape option")
     return v
 
 
 def target_g():
-    """g: the 目標値, a multiple of the yen the policyholder actually paid at issue."""
-    return float(model_point()["target_g"])
+    """g: the 目標値, a multiple of the yen the policyholder actually paid at issue.  From
+    ``Data.target_g``, NaN where a point without the rider leaves it blank."""
+    return float(data.target_g()[idx])                               # noqa: F821
 
 
 def target_action():
     """What happens on a target hit: ``"convert"``, ``"surrender"`` or ``"none"``.
 
     There is no default; ``Data`` refuses ``"none"`` where the rider is elected, as
-    :mod:`~.FXWholeLife_JP_S` refuses it here.
+    :mod:`~.FXWholeLife_JP_S` refuses it here.  A reporting cell, which returns the column
+    as read: the flows read ``Data``'s decodes instead, :func:`is_convert` and
+    :func:`is_surrender`.
     """
     v = model_point()["target_action"]
     if v not in ("convert", "surrender", "none"):
@@ -473,54 +670,73 @@ def target_action():
     return v
 
 
+def is_convert():
+    """Whether a target hit converts the policy, from ``Data.is_convert``:
+    :mod:`~.FXWholeLife_JP_S`'s ``target_action() == "convert"``."""
+    return bool(data.is_convert()[idx])                              # noqa: F821
+
+
+def is_surrender():
+    """Whether a target hit surrenders the policy, from ``Data.is_surrender``:
+    :mod:`~.FXWholeLife_JP_S`'s ``target_action() == "surrender"``."""
+    return bool(data.is_surrender()[idx])                            # noqa: F821
+
+
 def dyn_lapse():
     """Whether the FX-driven dynamic surrender module is on; SINGLE shape only."""
-    v = bool(model_point()["dyn_lapse"])
-    if v and shape() != "SINGLE":
+    v = bool(data.dyn_lapse()[idx])                                  # noqa: F821
+    if v and not is_single():
         raise ValueError("dynamic surrender is specified on the SINGLE shape only")
     return v
 
 
 def apl_on():
     """Whether the 自動振替貸付 module is on; structurally absent on the SINGLE shape."""
-    v = bool(model_point()["apl_on"])
-    if v and shape() == "SINGLE":
+    v = bool(data.apl_on()[idx])                                     # noqa: F821
+    if v and is_single():
         raise ValueError("the APL is structurally absent on the SINGLE shape")
     return v
 
 
 def yen_in():
     """Whether the 円入金特約 is attached, so premiums are paid in yen at ``e + s``."""
-    return bool(model_point()["yen_in"])
+    return bool(data.yen_in()[idx])                                  # noqa: F821
 
 
 def yen_out():
     """Whether the 円支払特約 is attached, so benefits are paid in yen at ``e - s``."""
-    return bool(model_point()["yen_out"])
+    return bool(data.yen_out()[idx])                                 # noqa: F821
 
 
 def fx_ttm():
     """The reference TTM in yen per US$1, held flat unless ``fx_path`` is set."""
-    return float(model_point()["fx_ttm"])
+    return float(data.fx_ttm()[idx])                                 # noqa: F821
 
 
 def fx_spread():
     """s: the 為替手数料 spread in yen per US$1, charged on **each** crossing."""
-    return float(model_point()["fx_spread"])
+    return float(data.fx_spread()[idx])                              # noqa: F821
 
 
 def fx_path():
     """Whether :func:`fx_rate` reads the point's path, ``fx_path_id``, instead of holding
     ``fx_ttm`` flat."""
-    return bool(model_point()["fx_path"])
+    return bool(data.fx_path()[idx])                                 # noqa: F821
+
+
+def fx_path_code():
+    """The row of ``Data.fx_path_array`` the point's ``fx_path_id`` names, from
+    ``Data.fx_path_code``: -1 where it names no path, on a point without :func:`fx_path`,
+    which reads none."""
+    return int(data.fx_path_code()[idx])                             # noqa: F821
 
 
 def mort_be_factor():
     """The experience adjustment to the mortality **decrement**, the point's ``mort_adj``.
 
-    It moves :func:`mort_rate` and never :func:`coi_rate`.
+    It moves :func:`mort_rate` and never :func:`coi_rate`.  From ``Data.mort_adj``.
     """
-    return float(model_point()["mort_adj"])
+    return float(data.mort_adj()[idx])                               # noqa: F821
 
 
 def policy_count():
@@ -529,8 +745,9 @@ def policy_count():
     For a point in force at the valuation date, the paying policies in force then,
     :mod:`~.FXWholeLife_JP_S`'s ``pols_payer``, the 自動振替貸付 cohort counted beside it by
     :func:`pols_if_apl_init`; for one issued at or after it, the policies to be issued.
+    From ``Data.policy_count``.
     """
-    return float(model_point()["policy_count"])
+    return float(data.policy_count()[idx])                           # noqa: F821
 
 
 def duration_mth_init():
@@ -538,9 +755,9 @@ def duration_mth_init():
     column.
 
     Positive for a policy in force, 0 for one issued at the valuation date, ``-k`` for one
-    issued ``k`` months later.
+    issued ``k`` months later.  From ``Data.duration_mth``.
     """
-    return int(model_point()["duration_mth"])
+    return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
@@ -590,7 +807,7 @@ def pols_if_apl_init():
     :func:`policy_count`, and scaled with it.  ``Data`` holds it to 0 on a point without
     the APL and on one not yet in force, whose APL strand opens empty.
     """
-    return float(model_point()["pols_if_apl_init"])
+    return float(data.pols_if_apl_init()[idx])                       # noqa: F821
 
 
 def loan_pp_init():
@@ -603,7 +820,7 @@ def loan_pp_init():
     ``apl_int_rate``, so it is read and never recompounded.  :func:`proj_len` holds it to
     the premiums the cohort can have been advanced (JPLIB-SEC-PLAN.md §6.5).
     """
-    return float(model_point()["loan_pp_init"])
+    return float(data.loan_pp_init()[idx])                           # noqa: F821
 
 
 def av_pp_init():
@@ -615,7 +832,7 @@ def av_pp_init():
     valued on its tenth or twentieth anniversary takes the top-up as month 0's first
     event, at today's rate (D6).  0 on a point not yet in force.
     """
-    return float(model_point()["av_pp_init"])
+    return float(data.av_pp_init()[idx])                             # noqa: F821
 
 
 def av0_pp_init():
@@ -628,7 +845,7 @@ def av0_pp_init():
     :func:`proj_len` holds it on the SINGLE shape, where it can only be the single premium
     net of the 契約初期費用 rolled up at ``guar_floor``.  0 on a point not yet in force.
     """
-    return float(model_point()["av0_pp_init"])
+    return float(data.av0_pp_init()[idx])                            # noqa: F821
 
 
 def idb_pp_init():
@@ -640,7 +857,7 @@ def idb_pp_init():
     on a LEVEL point with ``idb_ratchet`` alone, and 0, which ``Data`` holds, on every
     other point.
     """
-    return float(model_point()["idb_pp_init"])
+    return float(data.idb_pp_init()[idx])                            # noqa: F821
 
 
 def premium_jpy0_init():
@@ -651,19 +868,18 @@ def premium_jpy0_init():
     surrender.  0 on the LEVEL shape and on a point not yet in force, which fixes it from
     its issue month's rate, :func:`premium_jpy0`.
     """
-    return float(model_point()["premium_jpy0_init"])
+    return float(data.premium_jpy0_init()[idx])                      # noqa: F821
 
 
 def omega_age():
     """The terminal age of the table for this life: the first age at which q = 1.
 
-    109 male and 113 female on the shipped table, read off it as
-    :mod:`~.FXWholeLife_JP_S` reads it, once ``Data.mort_age_first`` has checked the
-    table; :func:`proj_len` refuses one past ``omega_age_max``.
+    109 male and 113 female on the shipped table: ``Data.mort_age_omega`` of the point's
+    sex, which checks the table first and finds the first age at which the rate is 1, as
+    :mod:`~.FXWholeLife_JP_S` reads it; :func:`proj_len` refuses one past
+    ``omega_age_max``, 113, the contract the compiled model's caches are sized from.
     """
-    data.mort_age_first()                                            # noqa: F821
-    tbl = data.mort_table().xs(sex(), level="sex")                   # noqa: F821
-    return int(tbl.index[tbl["mort_rate"] >= 1.0].min())
+    return int(data.mort_age_omega()[sex_code()])                    # noqa: F821
 
 
 def proj_len():
@@ -763,157 +979,159 @@ def proj_len():
     point for an expense, and for the inflation every point whose frame reaches the
     valuation date's first anniversary.  Every report and check reads this cell first, so
     no point outside them is projected.  A refusal prints a Reference as the compiled model
-    will hold it, a rate, a share, a tolerance or a computation parameter as a float and a
+    holds it, a rate, a share, a tolerance or a computation parameter as a float and a
     bound as an int.
     """
-    pid = point_id                                                   # noqa: F821
     if not issue_age_min_level % 1.0 == 0.0:                         # noqa: F821
-        raise ValueError(f"point_id {pid}: issue_age_min_level must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: issue_age_min_level must be a whole number of "
                          f"years, not {float(issue_age_min_level)}")  # noqa: F821
     if not issue_age_max_level % 1.0 == 0.0:                         # noqa: F821
-        raise ValueError(f"point_id {pid}: issue_age_max_level must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: issue_age_max_level must be a whole number of "
                          f"years, not {float(issue_age_max_level)}")  # noqa: F821
     if not issue_age_min_single % 1.0 == 0.0:                        # noqa: F821
-        raise ValueError(f"point_id {pid}: issue_age_min_single must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: issue_age_min_single must be a whole number of "
                          f"years, not {float(issue_age_min_single)}")  # noqa: F821
     if not issue_age_max_single % 1.0 == 0.0:                        # noqa: F821
-        raise ValueError(f"point_id {pid}: issue_age_max_single must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: issue_age_max_single must be a whole number of "
                          f"years, not {float(issue_age_max_single)}")  # noqa: F821
     if not omega_age_max % 1.0 == 0.0:                               # noqa: F821
-        raise ValueError(f"point_id {pid}: omega_age_max must be a whole number of years, "
+        raise ValueError(f"point_id {point_id()}: omega_age_max must be a whole number of years, "
                          f"not {float(omega_age_max)}")              # noqa: F821
     if not rate_period_y_min % 1.0 == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {pid}: rate_period_y_min must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: rate_period_y_min must be a whole number of "
                          f"years, not {float(rate_period_y_min)}")   # noqa: F821
     if not rate_period_y_max % 1.0 == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {pid}: rate_period_y_max must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: rate_period_y_max must be a whole number of "
                          f"years, not {float(rate_period_y_max)}")   # noqa: F821
     if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {pid}: roll_fwd_tol must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, not "
                          f"{float(roll_fwd_tol)}")                   # noqa: F821
     if not target_dead_zone_mths - target_dead_zone_mths == 0.0:     # noqa: F821
-        raise ValueError(f"point_id {pid}: target_dead_zone_mths must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: target_dead_zone_mths must be a finite number, "
                          f"not {float(target_dead_zone_mths)}")      # noqa: F821
     if not dyn_lapse_beta - dyn_lapse_beta == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {pid}: dyn_lapse_beta must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: dyn_lapse_beta must be a finite number, not "
                          f"{float(dyn_lapse_beta)}")                 # noqa: F821
     if not dyn_lapse_floor - dyn_lapse_floor == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {pid}: dyn_lapse_floor must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: dyn_lapse_floor must be a finite number, not "
                          f"{float(dyn_lapse_floor)}")                # noqa: F821
     if not dyn_lapse_cap - dyn_lapse_cap == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {pid}: dyn_lapse_cap must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: dyn_lapse_cap must be a finite number, not "
                          f"{float(dyn_lapse_cap)}")                  # noqa: F821
     if not apl_nonpay_share - apl_nonpay_share == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {pid}: apl_nonpay_share must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: apl_nonpay_share must be a finite number, not "
                          f"{float(apl_nonpay_share)}")               # noqa: F821
     if not apl_int_rate - apl_int_rate == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {pid}: apl_int_rate must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: apl_int_rate must be a finite number, not "
                          f"{float(apl_int_rate)}")                   # noqa: F821
     if not apl_int_rate_max - apl_int_rate_max == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {pid}: apl_int_rate_max must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: apl_int_rate_max must be a finite number, not "
                          f"{float(apl_int_rate_max)}")               # noqa: F821
     if not comm_init_rate - comm_init_rate == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {pid}: comm_init_rate must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: comm_init_rate must be a finite number, not "
                          f"{float(comm_init_rate)}")                 # noqa: F821
     if not comm_renewal_rate - comm_renewal_rate == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {pid}: comm_renewal_rate must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: comm_renewal_rate must be a finite number, "
                          f"not {float(comm_renewal_rate)}")          # noqa: F821
     if not comm_renewal_start - comm_renewal_start == 0.0:           # noqa: F821
-        raise ValueError(f"point_id {pid}: comm_renewal_start must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: comm_renewal_start must be a finite number, "
                          f"not {float(comm_renewal_start)}")         # noqa: F821
     if not comm_init_single_rate - comm_init_single_rate == 0.0:     # noqa: F821
-        raise ValueError(f"point_id {pid}: comm_init_single_rate must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: comm_init_single_rate must be a finite number, "
                          f"not {float(comm_init_single_rate)}")      # noqa: F821
     if not comm_trail_rate - comm_trail_rate == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {pid}: comm_trail_rate must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: comm_trail_rate must be a finite number, not "
                          f"{float(comm_trail_rate)}")                # noqa: F821
     if not comm_trail_years - comm_trail_years == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {pid}: comm_trail_years must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: comm_trail_years must be a finite number, not "
                          f"{float(comm_trail_years)}")               # noqa: F821
     x = issue_age()
-    if shape() == "LEVEL":
+    if not is_single():
         if x < issue_age_min_level or x > issue_age_max_level:       # noqa: F821
             raise ValueError(
-                f"point_id {pid}: the issue age, {x}, is outside issue_age_min_level to "
+                f"point_id {point_id()}: the issue age, {x}, is outside issue_age_min_level to "
                 f"issue_age_max_level, {int(issue_age_min_level)} to "  # noqa: F821
                 f"{int(issue_age_max_level)}, on the LEVEL shape")   # noqa: F821
     else:
         if x < issue_age_min_single or x > issue_age_max_single:     # noqa: F821
             raise ValueError(
-                f"point_id {pid}: the issue age, {x}, is outside issue_age_min_single to "
+                f"point_id {point_id()}: the issue age, {x}, is outside issue_age_min_single to "
                 f"issue_age_max_single, {int(issue_age_min_single)} to "  # noqa: F821
                 f"{int(issue_age_max_single)}, on the SINGLE shape")  # noqa: F821
         rp = rate_period_y()
         if rp < rate_period_y_min or rp > rate_period_y_max:         # noqa: F821
-            lo, hi = int(rate_period_y_min), int(rate_period_y_max)  # noqa: F821
             raise ValueError(
-                f"point_id {pid}: the 積立利率適用期間, {rp} years, is outside "
-                f"rate_period_y_min to rate_period_y_max, {lo} to {hi}")
+                f"point_id {point_id()}: the 積立利率適用期間, {rp} years, is outside "
+                f"rate_period_y_min to rate_period_y_max, "
+                f"{int(rate_period_y_min)} to {int(rate_period_y_max)}")  # noqa: F821
     first = data.mort_age_first()                                    # noqa: F821
     w = omega_age()
     if w > omega_age_max:                                            # noqa: F821
         raise ValueError(
-            f"point_id {pid}: the terminal age for sex {sex()}, {w}, is above "
-            f"omega_age_max, {int(omega_age_max)}")                  # noqa: F821
+            f"point_id {point_id()}: the terminal age for sex "
+            f"{'M' if sex_code() == 0 else 'F'}, {w}, is above omega_age_max, "
+            f"{int(omega_age_max)}")                                 # noqa: F821
     if w < x:
         raise ValueError(
-            f"point_id {pid}: the terminal age for sex {sex()}, {w}, is below the issue "
-            f"age, {x}")
+            f"point_id {point_id()}: the terminal age for sex "
+            f"{'M' if sex_code() == 0 else 'F'}, {w}, is below the issue age, {x}")
     if x < first:
         raise ValueError(
-            f"point_id {pid}: mort_table.csv gives rates from age {first}, and the cover "
+            f"point_id {point_id()}: mort_table.csv gives rates from age {first}, and the cover "
             f"reads ages {x} to {w}")
     if prem_months() > end_mth():
         raise ValueError(
-            f"point_id {pid}: the premium term, {prem_months()} months, runs past the end "
+            f"point_id {point_id()}: the premium term, {prem_months()} months, runs past the end "
             f"of cover, policy month {end_mth()}")
     months = end_mth() - duration_mth_init()
     if months <= 0:
         raise ValueError(
-            f"point_id {pid}: duration_mth {duration_mth_init()} is at or past the end of "
+            f"point_id {point_id()}: duration_mth {duration_mth_init()} is at or past the end of "
             f"cover, policy month {end_mth()}")
     if target_on():
         if not (target_dead_zone_mths >= 0.0                         # noqa: F821
                 and target_dead_zone_mths % 1.0 == 0.0):             # noqa: F821
-            raise ValueError(f"point_id {pid}: target_dead_zone_mths must be a whole "
+            raise ValueError(f"point_id {point_id()}: target_dead_zone_mths must be a whole "
                              f"number of months, 0 or more, not "
                              f"{float(target_dead_zone_mths)}")      # noqa: F821
     if dyn_lapse():
         if not (dyn_lapse_floor >= 0.0 and dyn_lapse_floor <= dyn_lapse_cap):  # noqa: F821
-            raise ValueError(f"point_id {pid}: dyn_lapse_floor must be a number from 0 to "
+            raise ValueError(f"point_id {point_id()}: dyn_lapse_floor must be a number from 0 to "
                              f"dyn_lapse_cap, {float(dyn_lapse_cap)}, not "  # noqa: F821
                              f"{float(dyn_lapse_floor)}")            # noqa: F821
     if apl_on():
         if not (apl_nonpay_share >= 0.0 and apl_nonpay_share <= 1.0):  # noqa: F821
-            raise ValueError(f"point_id {pid}: apl_nonpay_share must be a number from 0 to "
+            raise ValueError(f"point_id {point_id()}: apl_nonpay_share must be a number from 0 to "
                              f"1, not {float(apl_nonpay_share)}")    # noqa: F821
         if not (apl_int_rate >= 0.0 and apl_int_rate <= apl_int_rate_max):  # noqa: F821
-            raise ValueError(f"point_id {pid}: apl_int_rate must be a number from 0 to "
+            raise ValueError(f"point_id {point_id()}: apl_int_rate must be a number from 0 to "
                              f"apl_int_rate_max, {float(apl_int_rate_max)}, not "  # noqa: F821
                              f"{float(apl_int_rate)}")               # noqa: F821
-    if shape() == "LEVEL":
+    if not is_single():
         if not (comm_renewal_start >= 0.0 and comm_renewal_start % 1.0 == 0.0):  # noqa: F821
-            raise ValueError(f"point_id {pid}: comm_renewal_start must be a whole number "
+            raise ValueError(f"point_id {point_id()}: comm_renewal_start must be a whole number "
                              f"of months, 0 or more, not "
                              f"{float(comm_renewal_start)}")         # noqa: F821
     else:
         if not (comm_trail_years >= 0.0 and comm_trail_years % 1.0 == 0.0):  # noqa: F821
-            raise ValueError(f"point_id {pid}: comm_trail_years must be a whole number of "
+            raise ValueError(f"point_id {point_id()}: comm_trail_years must be a whole number of "
                              f"years, 0 or more, not {float(comm_trail_years)}")  # noqa: F821
         if rate_period_y() > 1:
-            base = 1.0 + (mva_delta(0) + charge_param("mva_spread")) / (
-                1.0 + charge_param("mva_base_rate"))
+            spread = float(data.mva_spread()[shape_code()])          # noqa: F821
+            r0 = float(data.mva_base_rate()[shape_code()])           # noqa: F821
+            base = 1.0 + (mva_delta(0) + spread) / (1.0 + r0)
             if not base > 0.0:
                 raise ValueError(
-                    f"point_id {pid}: the 市場価格調整's base, 1 + (mva_delta + mva_spread) "
+                    f"point_id {point_id()}: the 市場価格調整's base, 1 + (mva_delta + mva_spread) "
                     f"/ (1 + mva_base_rate), must be above 0, not {base}")
     if fx_path():
-        path = model_point()["fx_path_id"]
-        start = data.fx_path_table().loc[path].index[0]              # noqa: F821
+        start = data.fx_path_first()[fx_path_code()]                 # noqa: F821
         if start > t_entry():
             raise ValueError(
-                f"point_id {pid}: fx_path_sec.csv's path {path} starts at month {start}, "
-                f"after the point's first month on the books, {t_entry()}")
+                f"point_id {point_id()}: fx_path_sec.csv's path "
+                f"{data.model_point_table()['fx_path_id'][point_id()]} "  # noqa: F821
+                f"starts at month {start}, after the point's first month on the books, "
+                f"{t_entry()}")
     d = duration_mth_init()
     if d > 0:
         if apl_on() and pols_if_apl_init() > 0.0:
@@ -926,25 +1144,25 @@ def proj_len():
             if not loan <= most + 0.01:
                 cap = float(apl_int_rate_max)                        # noqa: F821
                 raise ValueError(
-                    f"point_id {pid}: the 自動振替貸付 advance per policy, {loan}, is above "
+                    f"point_id {point_id()}: the 自動振替貸付 advance per policy, {loan}, is above "
                     f"the premiums due from policy month 2 to {d - 1}, each advanced and "
                     f"compounded at apl_int_rate_max, {cap}, which come to {most}")
-        if shape() == "SINGLE":
-            if 0.0 < charge_param("prem_charge_early_months"):
-                phi = charge_param("prem_charge_early")
+        if is_single():
+            if 0 < data.prem_charge_early_months()[shape_code()]:     # noqa: F821
+                phi = float(data.prem_charge_early()[shape_code()])  # noqa: F821
             else:
-                phi = charge_param("prem_charge_late")
+                phi = float(data.prem_charge_late()[shape_code()])   # noqa: F821
             due = single_premium() - phi * single_premium()
             for s in range(d):
                 due = due * (1.0 + guar_floor_mth())
             if not abs(av0_pp_init() - due) <= 0.01:
                 raise ValueError(
-                    f"point_id {pid}: the 予定利率 benchmark, {av0_pp_init()}, is not the "
+                    f"point_id {point_id()}: the 予定利率 benchmark, {av0_pp_init()}, is not the "
                     f"single premium net of the 契約初期費用 rolled up at guar_floor over "
                     f"{d} months, {due}, to a cent")
         if target_hit(0):
             raise ValueError(
-                f"point_id {pid}: the yen surrender value meets the 目標額, "
+                f"point_id {point_id()}: the yen surrender value meets the 目標額, "
                 f"{target_amount_jpy()}, at the valuation date, past the dead zone, where "
                 f"FXWholeLife_JP_S converts the policy in the month before")
     return months
@@ -959,7 +1177,7 @@ def prem_months_eff():
     early; otherwise the model point's own value, which :func:`proj_len` holds within
     cover.
     """
-    if shape() == "SINGLE":
+    if is_single():
         return 1
     n = prem_months()
     return end_mth() if n == 0 else n
@@ -989,11 +1207,22 @@ def coi_rate(t):
     The cost-of-insurance basis, 生保標準生命表2018（死亡保険用）with no further loading, which
     ``mort_be_factor`` does not touch.  Read in cover alone, :func:`is_active`: before
     issue :mod:`~.FXWholeLife_JP_S` reads an age the policy does not have, and below the
-    table's first age raises.
+    table's first age raises.  The one cell that reads ``Data.mort_table_array``, at the
+    sex's row and the attained age, its index: an age below ``Data.mort_age_first`` is
+    refused, naming the point, where :mod:`~.FXWholeLife_JP_S`'s lookup raised
+    ``KeyError``, so that no padding is read; and cover ends with the sex's terminal age,
+    :func:`omega_age`, so no age past it is read, the padding of a sex whose terminal age
+    is below the table's last among them.  :func:`proj_len` refuses a point whose cover
+    reads below the table before a report reads a rate, so the refusal is met only where
+    the cell is asked on its own.
     """
     if not is_active(t):
         return 0.0
-    return float(data.mort_table().loc[(sex(), age(t)), "mort_rate"])  # noqa: F821
+    a = age(t)
+    if a < data.mort_age_first():                                    # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
+                         f"age {a}")
+    return float(data.mort_table_array()[sex_code(), a])             # noqa: F821
 
 
 def coi_rate_mth(t):
@@ -1022,12 +1251,14 @@ def lapse_rate_base(t):
     Read at :func:`policy_year`, on the policy clock, policy years past the table taking
     its last row, ``Data.lapse_last_year``, as :mod:`~.FXWholeLife_JP_S` takes the
     shape's last.  0 outside cover, before any rate is read: before issue the policy year
-    is 0 or below, which :mod:`~.FXWholeLife_JP_S`'s lookup raises on.
+    is 0 or below, which :mod:`~.FXWholeLife_JP_S`'s lookup raises on.  The one cell that
+    reads ``Data.lapse_table_array``, at the shape's row and the policy year, its index,
+    1 or more in cover and at most the last.
     """
     if not is_active(t):
         return 0.0
     y = min(policy_year(t), data.lapse_last_year())                  # noqa: F821
-    return float(data.lapse_table().loc[(shape(), y), "lapse_rate"])  # noqa: F821
+    return float(data.lapse_table_array()[shape_code(), y])          # noqa: F821
 
 
 def lapse_dyn_factor(t):
@@ -1038,10 +1269,21 @@ def lapse_dyn_factor(t):
     where it is NaN, which the clamp would read as its floor (JPLIB-SEC-PLAN.md §4,
     *Decided at the review of M11*).  The floor binds once on the shipped points, at
     ``t = 0`` on point 4; the cap never.  1 outside cover, where no rate is read.
+
+    The divisor, :func:`premium_jpy0`, is above 0 on any point ``Data`` accepts, and 0 only
+    where a single premium times the TTM of its issue month underflows, a single premium
+    and a TTM of 1e-200 each without a spread: there it raises Python's own words,
+    ``float division by zero``, checked after the numerator and before the division, as
+    :mod:`~.FXWholeLife_JP_S` meets it, since a compiled division by a C double says
+    ``float division``.
     """
     if not dyn_lapse() or not is_active(t):
         return 1.0
-    ratio = cv_pp(t) * (fx_rate(t) - fx_spread()) / premium_jpy0()
+    value = cv_pp(t) * (fx_rate(t) - fx_spread())
+    paid = premium_jpy0()
+    if paid == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    ratio = value / paid
     v = 1.0 + dyn_lapse_beta * (ratio - 1.0)                         # noqa: F821
     if v != v:
         return v
@@ -1077,7 +1319,10 @@ def charge_param(item):
     """One row of *charge_table.csv* for this shape, by item name.
 
     ``Data.charge_item_count`` is asked first, so the table is checked before any value of
-    it is read.
+    it is read.  An engine cell (the Space docstring): :mod:`~.FXWholeLife_JP_S`'s, of an
+    item named by text, kept for a reader and for the comparison with
+    :mod:`~.FXWholeLife_JP_S`, which no compiled cell calls.  Each cell that reads an item
+    reads its ``Data`` vector instead, at :func:`shape_code`.
     """
     data.charge_item_count()                                         # noqa: F821
     return float(data.charge_table().loc[(shape(), item), "value"])  # noqa: F821
@@ -1092,20 +1337,20 @@ def prem_charge_rate(t):
     """
     if not is_active(t):
         return 0.0
-    if duration_mth(t) < int(charge_param("prem_charge_early_months")):
-        return charge_param("prem_charge_early")
-    return charge_param("prem_charge_late")
+    if duration_mth(t) < data.prem_charge_early_months()[shape_code()]:  # noqa: F821
+        return float(data.prem_charge_early()[shape_code()])         # noqa: F821
+    return float(data.prem_charge_late()[shape_code()])              # noqa: F821
 
 
 def maint_rate():
     """mu: the 維持費率 per annum of the 積立金, deducted monthly; zero on the SINGLE
     shape."""
-    return charge_param("maint_rate")
+    return float(data.maint_rate()[shape_code()])                    # noqa: F821
 
 
 def coi_charged():
     """Whether a 保障部分 charge is deducted from the fund; true on the LEVEL shape only."""
-    return charge_param("coi_charged") > 0.0
+    return float(data.coi_charged()[shape_code()]) > 0.0             # noqa: F821
 
 
 def prem_due_pp(t):
@@ -1117,7 +1362,7 @@ def prem_due_pp(t):
     """
     if not is_active(t) or duration_mth(t) >= prem_months_eff():
         return 0.0
-    return single_premium() if shape() == "SINGLE" else premium_mth_pp()
+    return single_premium() if is_single() else premium_mth_pp()
 
 
 def charge_init(t):
@@ -1133,7 +1378,7 @@ def prem_to_av_pp(t):
 
 def charge_maint(t):
     """C_maint(t): the 維持費 taken in month t, ``(mu / 12) x AVg(t)``; not a cash flow."""
-    return (maint_rate() / 12.0) * av_pp_at(t, "AFT_PREM")
+    return (maint_rate() / 12.0) * av_pp_at(t, AFT_PREM)            # noqa: F821
 
 
 def charge_coi(t):
@@ -1148,7 +1393,7 @@ def charge_coi(t):
     """
     if not coi_charged() or t < t_entry():
         return 0.0
-    fund = av_pp_at(t, "AFT_CHARGE_MAINT")
+    fund = av_pp_at(t, AFT_CHARGE_MAINT)                             # noqa: F821
     risk = benefit_pp(t) - fund
     raw = coi_rate_mth(t) * (risk if risk != risk else max(0.0, risk))
     return min(raw, fund if fund != fund else max(0.0, fund))
@@ -1157,36 +1402,39 @@ def charge_coi(t):
 def av_pp_at(t, timing):
     """The 積立金 per policy at a point inside month t, in US dollars.
 
-    ``"BEF_PREM"``
+    ``BEF_PREM``
         ``AV(t)``, the start of the month before that month's premium; the
         same number as :func:`av_pp`.
 
-    ``"AFT_PREM"``
+    ``AFT_PREM``
         ``AVg(t) = AV(t) + P(t) - C_init(t)``, after the premium and the
         契約初期費用.
 
-    ``"AFT_CHARGE_MAINT"``
+    ``AFT_CHARGE_MAINT``
         after the 維持費 as well; this is the fund the net amount at risk is
         measured against.
 
-    ``"AFT_CHARGE"``
+    ``AFT_CHARGE``
         after all three charges, the fund interest is credited to.
 
-    ``"AFT_INT"``
+    ``AFT_INT``
         ``AV(t+1)``, the end-of-month state including any 特別積立金.
 
     :func:`av_pp` forms these in its own month, in the same operations, so that it need
-    not call this cell.  Any other timing raises, with a constant message.
+    not call this cell.  These are int References, ``BEF_PREM`` 4 to ``AFT_INT`` 8, named
+    as :mod:`~.FXWholeLife_JP_S`'s strings (the Space docstring's *Codes*); any other
+    timing raises, ``invalid timing``, the count's four among them, with a constant
+    message.
     """
-    if timing == "BEF_PREM":
+    if timing == BEF_PREM:                                           # noqa: F821
         return av_pp(t)
-    if timing == "AFT_PREM":
+    if timing == AFT_PREM:                                           # noqa: F821
         return av_pp(t) + prem_to_av_pp(t)
-    if timing == "AFT_CHARGE_MAINT":
-        return av_pp_at(t, "AFT_PREM") - charge_maint(t)
-    if timing == "AFT_CHARGE":
-        return av_pp_at(t, "AFT_CHARGE_MAINT") - charge_coi(t)
-    if timing == "AFT_INT":
+    if timing == AFT_CHARGE_MAINT:                                   # noqa: F821
+        return av_pp_at(t, AFT_PREM) - charge_maint(t)               # noqa: F821
+    if timing == AFT_CHARGE:                                         # noqa: F821
+        return av_pp_at(t, AFT_CHARGE_MAINT) - charge_coi(t)         # noqa: F821
+    if timing == AFT_INT:                                            # noqa: F821
         return av_pp(t + 1)
     raise ValueError("invalid timing")
 
@@ -1195,7 +1443,7 @@ def av_pp_bef_sr(t):
     """AV(t) before any 特別積立金 top-up is added.
 
     :func:`av_pp_init` at :func:`t_entry`, the fund the point carries in, 0 on new
-    business; after it ``av_pp_at(t - 1, "AFT_CHARGE") (1 + j)``, as
+    business; after it ``av_pp_at(t - 1, AFT_CHARGE) (1 + j)``, as
     :mod:`~.FXWholeLife_JP_S` writes it; 0 before ``t_entry()``.  The base the top-up is
     computed against, and the same number as :func:`av_pp` forms before it adds one.
     """
@@ -1203,7 +1451,7 @@ def av_pp_bef_sr(t):
         return 0.0
     if t == t_entry():
         return av_pp_init()
-    return av_pp_at(t - 1, "AFT_CHARGE") * (1.0 + credit_rate_mth())
+    return av_pp_at(t - 1, AFT_CHARGE) * (1.0 + credit_rate_mth())  # noqa: F821
 
 
 def special_reserve_pp(t):
@@ -1219,9 +1467,9 @@ def special_reserve_pp(t):
     """
     dm = duration_mth(t)
     if dm == 120:
-        rate = charge_param("special_reserve_rate_10")
+        rate = float(data.special_reserve_rate_10()[shape_code()])   # noqa: F821
     elif dm == 240:
-        rate = charge_param("special_reserve_rate_20")
+        rate = float(data.special_reserve_rate_20()[shape_code()])   # noqa: F821
     else:
         return 0.0
     if rate == 0.0:
@@ -1317,9 +1565,9 @@ def idb_pp(t):
     ``max`` takes :mod:`~.FXWholeLife_JP_S`'s operands where the uplift is a number, and
     the uplift itself where it is NaN.
     """
-    if shape() != "LEVEL" or t < t_entry() or duration_mth(t) <= 0:
+    if is_single() or t < t_entry() or duration_mth(t) <= 0:
         return 0.0
-    bench = av0_pro_pp(t) if idb_basis() == "prospective" else av0_pp(t)
+    bench = av0_pro_pp(t) if is_prospective() else av0_pp(t)
     x = av_pp(t) - bench
     raw = x if x != x else max(0.0, x)
     if not idb_ratchet():
@@ -1335,7 +1583,7 @@ def benefit_pp(t):
     operands in :mod:`~.FXWholeLife_JP_S`'s order where the surrender value is a number,
     and the surrender value itself where it is NaN.
     """
-    if shape() == "SINGLE":
+    if is_single():
         av = av_pp(t)
         cv = cv_pp(t)
         return cv if cv != cv else max(av, cv)
@@ -1352,9 +1600,10 @@ def surr_charge_rate(t):
     :mod:`~.FXWholeLife_JP_S` reads it, where it is 0.
     """
     dm = duration_mth(t)
-    if dm < 0 or dm >= int(charge_param("surr_charge_months")):
+    if dm < 0 or dm >= data.surr_charge_months()[shape_code()]:      # noqa: F821
         return 0.0
-    x = charge_param("surr_charge_start") - charge_param("surr_charge_step") * (dm // 12)
+    x = (float(data.surr_charge_start()[shape_code()])               # noqa: F821
+         - float(data.surr_charge_step()[shape_code()]) * (dm // 12))  # noqa: F821
     return x if x != x else max(0.0, x)
 
 
@@ -1365,7 +1614,7 @@ def mva_rem(t):
     Each period restarts at its 積立利率計算基準日 on the policy clock, ``duration_mth(t)``
     a multiple of the period's months.
     """
-    if shape() != "SINGLE" or rate_period_y() <= 0 or duration_mth(t) < 0:
+    if not is_single() or rate_period_y() <= 0 or duration_mth(t) < 0:
         return 0.0
     return rate_period_y() - (duration_mth(t) % (12 * rate_period_y())) / 12.0
 
@@ -1384,13 +1633,13 @@ def mva_rate(t):
     modelx (USLIB-SEC-PLAN.md, *Record -- M22*).  :func:`proj_len` refuses a base at 0 or
     below, where the power is complex.
     """
-    if shape() != "SINGLE" or rate_period_y() <= 1 or duration_mth(t) < 0:
+    if not is_single() or rate_period_y() <= 1 or duration_mth(t) < 0:
         return 0.0
     if duration_mth(t) % (12 * rate_period_y()) == 0:
         return 0.0
-    a = charge_param("mva_spread")
-    r0 = charge_param("mva_base_rate")
-    d = charge_param("mva_damping")
+    a = float(data.mva_spread()[shape_code()])                       # noqa: F821
+    r0 = float(data.mva_base_rate()[shape_code()])                   # noqa: F821
+    d = float(data.mva_damping()[shape_code()])                      # noqa: F821
     base = 1.0 + (mva_delta(t) + a) / (1.0 + r0)
     n = -d * mva_rem(t)
     factor = base ** n
@@ -1404,7 +1653,11 @@ def low_cv_rate(t):
 
     0.70 while four or more premium-paying years remain, stepping to 0.775, 0.85 and
     0.925 at three, two and one, and to 1.00 from 払込満了, the remaining count rounded
-    **up** to whole years, on the policy clock.  1 before issue.
+    **up** to whole years, on the policy clock.  1 before issue.  The one cell that reads
+    ``Data.low_cv_array``, at the shape's row and ``min(years, 4)``: the column of
+    :mod:`~.FXWholeLife_JP_S`'s item ``low_cv_%d`` at one to three years, and of
+    ``low_cv_ge4`` from four, ``years`` being 1 or more wherever a premium-paying month
+    is left.
     """
     if not low_cv() or duration_mth(t) < 0:
         return 1.0
@@ -1412,9 +1665,7 @@ def low_cv_rate(t):
     if left <= 0:
         return 1.0
     years = -(-left // 12)
-    if years >= 4:
-        return charge_param("low_cv_ge4")
-    return charge_param("low_cv_%d" % years)
+    return float(data.low_cv_array()[shape_code(), min(years, 4)])   # noqa: F821
 
 
 def cv_pp(t):
@@ -1431,14 +1682,24 @@ def fx_rate(t):
     level at the last month at or before t, its last level carried forward (D7).
     :mod:`~.FXWholeLife_JP_S` reads its path by policy year; the twins read it at month
     ``12 (y - 1)``, and a restated point a copy re-based to its month.  0 before issue,
-    where no premium or benefit crosses.
+    where no premium or benefit crosses.  The one cell that reads ``Data.fx_path_array``,
+    at the path's row, :func:`fx_path_code`, and the month, read at ``Data.fx_path_last``
+    from there on, where each path's last level is carried: a month before the path's
+    first, ``Data.fx_path_first``, is refused, naming the point, where
+    :mod:`~.FXWholeLife_JP_S`'s step function found no level and raised ``IndexError``.
+    :func:`proj_len` refuses a path starting after the point's first month on the books
+    before a report reads a rate, so the refusal is met only where the cell is asked on
+    its own.
     """
     if t < t_entry():
         return 0.0
     if not fx_path():
         return fx_ttm()
-    rows = data.fx_path_table().loc[model_point()["fx_path_id"], "fx_ttm"]  # noqa: F821
-    return float(rows[rows.index <= t].iloc[-1])
+    m = min(t, data.fx_path_last())                                  # noqa: F821
+    if m < data.fx_path_first()[fx_path_code()]:                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: fx_path_sec.csv's path has no level at "
+                         f"month {t}")
+    return float(data.fx_path_array()[fx_path_code(), m])            # noqa: F821
 
 
 def premium_jpy0():
@@ -1618,38 +1879,40 @@ def pols_if(t):
 def pols_if_at(t, timing):
     """The policies in force at a point inside month t.
 
-    ``"BEF_NB"``
+    ``BEF_NB``
         the count carried in from month t - 1, before month t's new business:
         :func:`pols_if` or, at :func:`t_entry`, ``pols_if_init() +
         pols_if_apl_init()``.  0 before ``t_entry()`` and from :func:`end_mth` on.
 
-    ``"BEF_DECR"``
+    ``BEF_DECR``
         l(t), the start of the month, new business in; the same number as
         :func:`pols_if` and the weight on that month's cash flows.
 
-    ``"BEF_LAPSE"``
+    ``BEF_LAPSE``
         after deaths, before surrenders — **death before surrender**
         **[std order]** — the population surrenders are taken from; 0 outside
         cover, before any rate is read.
 
-    ``"AFT_DECR"``
+    ``AFT_DECR``
         the end-of-month state, the count carried into month t + 1 before its
-        new business, ``pols_if_at(t + 1, "BEF_NB")``.
+        new business, ``pols_if_at(t + 1, BEF_NB)``.
 
-    Any other timing raises, with a constant message.
+    These are int References, ``BEF_NB`` 0 to ``AFT_DECR`` 3, named as
+    :mod:`~.FXWholeLife_JP_S`'s strings (the Space docstring's *Codes*); any other timing
+    raises, ``invalid timing``, the fund's five among them, with a constant message.
     """
-    if timing == "BEF_NB":
+    if timing == BEF_NB:                                             # noqa: F821
         if t < t_entry() or duration_mth(t) >= end_mth():
             return 0.0
         return pols_if_init() + pols_if_apl_init() if t == t_entry() else pols_if(t)
-    if timing == "BEF_DECR":
+    if timing == BEF_DECR:                                           # noqa: F821
         return pols_if(t)
-    if timing == "BEF_LAPSE":
+    if timing == BEF_LAPSE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
         return pols_if(t) * (1.0 - mort_rate_mth(t))
-    if timing == "AFT_DECR":
-        return pols_if_at(t + 1, "BEF_NB")
+    if timing == AFT_DECR:                                           # noqa: F821
+        return pols_if_at(t + 1, BEF_NB)                             # noqa: F821
     raise ValueError("invalid timing")
 
 
@@ -1699,32 +1962,40 @@ def premiums(t):
     return prem_due_pp(t) * pols_payer(t)
 
 
-def claims(t, kind=None):
-    """Benefit outgo at the end of month t, by kind; the total when kind is omitted.
+def claims(t, kind):
+    """Benefit outgo at the end of month t, by kind.
 
-    ``"DEATH"``
+    ``DEATH``
         ``DB(t) D(t)``, the death and 高度障害 benefit.  The APL cohort's
         payment is net of the advance outstanding, floored at zero.
 
-    ``"LAPSE"``
+    ``LAPSE``
         ``CV(t+1) S(t)``, the surrender benefit, valued after that month's
         interest and net of any APL advance, floored at zero; where the target
         election is ``"surrender"`` the policies leaving on the hit are paid
         here as well.
 
+    ``ALL``
+        the two kinds' total, :mod:`~.FXWholeLife_JP_S`'s ``claims(t)``, whose
+        ``kind=None`` adds the two left to right, ``DEATH`` first: a sum of
+        two, the same float in either order of the additions ``sum`` would
+        make, written as :mod:`~.FXWholeLife_JP_S` writes it.
+
     Each floor takes :mod:`~.FXWholeLife_JP_S`'s operands where the value net of the
     advance is a number, and that value itself where it is NaN.  0 outside cover, before
-    any rate is read.  Any other kind raises, with a constant message, in every month, as
-    in :mod:`~.FXWholeLife_JP_S`, which reads no guard first.
+    any rate is read.  These are int References, ``DEATH`` 0, ``LAPSE`` 1 and ``ALL`` 2,
+    named as :mod:`~.FXWholeLife_JP_S`'s strings (the Space docstring's *Codes*), and any
+    other kind raises, ``invalid kind``, with a constant message, in every month, as in
+    :mod:`~.FXWholeLife_JP_S`, which reads no guard first.
     """
-    if kind is None:
-        return claims(t, "DEATH") + claims(t, "LAPSE")
-    if kind != "DEATH" and kind != "LAPSE":
+    if kind == ALL:                                                  # noqa: F821
+        return claims(t, DEATH) + claims(t, LAPSE)                   # noqa: F821
+    if kind != DEATH and kind != LAPSE:                              # noqa: F821
         raise ValueError("invalid kind")
     if not is_active(t):
         return 0.0
     qm = mort_rate_mth(t)
-    if kind == "DEATH":
+    if kind == DEATH:                                                # noqa: F821
         gross = benefit_pp(t) * pols_payer(t) * qm
         x = benefit_pp(t) - loan_pp(t)
         net = (x if x != x else max(0.0, x)) * pols_if_apl(t) * qm
@@ -1736,7 +2007,7 @@ def claims(t, kind=None):
            * (1.0 - apl_nonpay_share))                               # noqa: F821
     x = cv_pp(t + 1) - loan_pp(t)
     out = cv_pp(t + 1) * payer + (x if x != x else max(0.0, x)) * apl
-    if target_action() == "surrender":
+    if is_surrender():
         out = out + cv_pp(t + 1) * pols_target(t)
     return out
 
@@ -1748,7 +2019,7 @@ def conversions(t):
     of scope, so its value is booked out at the conversion date **[std]**.  0 outside
     cover.
     """
-    if target_action() != "convert" or not is_active(t):
+    if not is_convert() or not is_active(t):
         return 0.0
     return cv_pp(t + 1) * pols_target(t)
 
@@ -1817,7 +2088,7 @@ def commissions(t):
     if not is_active(t):
         return 0.0
     dm = duration_mth(t)
-    if shape() == "SINGLE":
+    if is_single():
         init = (comm_init_single_rate * single_premium()             # noqa: F821
                 * pols_new_biz(t))
         trail = 0.0
@@ -1839,14 +2110,14 @@ def net_cf(t):
     claim expense, acquisition and maintenance expense and commission.  The three
     account-value charges are internal transfers from the 積立金 and are **not** in it.
     """
-    return (premiums(t) - claims(t) - conversions(t) - claim_expenses(t)
-            - expenses(t) - commissions(t))
+    return (premiums(t) - claims(t, ALL) - conversions(t)            # noqa: F821
+            - claim_expenses(t) - expenses(t) - commissions(t))
 
 
 def benefits_usd(t):
     """The total policyholder payment in month t: claims plus any target conversion, the
     quantity that crosses the currency boundary outbound, at ``e - s``."""
-    return claims(t) + conversions(t)
+    return claims(t, ALL) + conversions(t)                           # noqa: F821
 
 
 def premiums_jpy(t):
@@ -1888,13 +2159,13 @@ def check_pols_roll_fwd_resid(t):
     """The in-force roll-forward residual in month t; zero everywhere.
 
     ``l(t) - l'(t + 1) - D(t) - S(t) - target(t)``, where ``l'(t + 1)`` is the count
-    carried into month t + 1 before its new business, ``pols_if_at(t + 1, "BEF_NB")``,
+    carried into month t + 1 before its new business, ``pols_if_at(t + 1, BEF_NB)``,
     which is no part of month t's movement: a point issued in month t + 1 would otherwise
     appear to gain lives in month t from nowhere.  On a point issued at the valuation date
     it is :mod:`~.FXWholeLife_JP_S`'s residual.
     """
-    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB") - pols_death(t) - pols_lapse(t)
-            - pols_target(t))
+    return (pols_if(t) - pols_if_at(t + 1, BEF_NB) - pols_death(t)    # noqa: F821
+            - pols_lapse(t) - pols_target(t))
 
 
 def check_pols_roll_fwd():
@@ -1912,13 +2183,40 @@ def check_pols_roll_fwd():
     tol = roll_fwd_tol * max(policy_count() + pols_if_apl_init(), 1.0)  # noqa: F821
     if not abs(pols_if(proj_len())) <= tol:
         return False
-    total = sum(pols_death(t) + pols_lapse(t) + pols_target(t)
-                for t in range(proj_len()))
     books = pols_if_init() + pols_if_apl_init() + pols_new_biz(t_entry())
-    if not abs(total - books) <= tol:
+    if not abs(pols_exit_total() - books) <= tol:
         return False
     return all(abs(check_pols_roll_fwd_resid(t)) <= tol
                for t in range(proj_len()))
+
+
+def pols_exit_total():
+    """Every exit of the frame, ``sum(D(t) + S(t) + target(t) for t in range(T))``: the
+    count :func:`check_pols_roll_fwd` holds to the count on the books.
+
+    :mod:`~.FXWholeLife_JP_S` takes the total with Python's ``sum``, which compensates
+    from Python 3.12, Neumaier's improvement of Kahan's summation, and a compiled cell
+    cannot call it; so the loop is written out, over the months in
+    :mod:`~.FXWholeLife_JP_S`'s order, from 0.0, each month's three exits added left to
+    right as :mod:`~.FXWholeLife_JP_S`'s generator adds them: the error of each addition
+    carried and added back at the end where it is a finite number other than zero,
+    ``abs(c) <= 1.7976931348623157e308``, the largest double, so that the total is
+    ``sum``'s float, bit for bit, and compiled it is C on doubles, added in the order
+    written.
+    """
+    total = 0.0
+    c = 0.0
+    for t in range(proj_len()):
+        x = pols_death(t) + pols_lapse(t) + pols_target(t)
+        z = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - z) + x)
+        else:
+            c = c + ((x - z) + total)
+        total = z
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def check_av_roll_fwd_resid(t):
@@ -1927,8 +2225,8 @@ def check_av_roll_fwd_resid(t):
     ``AV(t+1) - [(AV(t) + P - C_init - C_maint - C_coi)(1 + j) + 特別積立金(t+1)]``,
     rebuilt from the charge cells, against :func:`av_pp`, which forms the month itself.
     """
-    built = (av_pp_at(t, "AFT_PREM") - charge_maint(t) - charge_coi(t)) \
-        * (1.0 + credit_rate_mth()) + special_reserve_pp(t + 1)
+    built = (av_pp_at(t, AFT_PREM) - charge_maint(t) - charge_coi(t)) \
+        * (1.0 + credit_rate_mth()) + special_reserve_pp(t + 1)      # noqa: F821
     return av_pp(t + 1) - built
 
 
@@ -1946,7 +2244,7 @@ def check_av_roll_fwd():
 def check_cv_ledger_resid(t):
     """The surrender-benefit ledger residual in month t; zero everywhere.
 
-    :func:`claims` ``(t, "LAPSE")`` less an independent rebuild of it from ``CV(t+1)``,
+    :func:`claims` ``(t, LAPSE)`` less an independent rebuild of it from ``CV(t+1)``,
     the decrement split and the APL advance, :mod:`~.FXWholeLife_JP_S`'s: a surrender
     value that is NaN reaches the residual through ``cv * pols_lapse(t)``, whatever the
     advance's ``min`` holds.  0 outside cover.
@@ -1957,9 +2255,9 @@ def check_cv_ledger_resid(t):
     apl_exit = (pols_if_apl(t) * (1.0 - mort_rate_mth(t)) * lapse_rate_mth(t)
                 * (1.0 - apl_nonpay_share))                          # noqa: F821
     built = cv * pols_lapse(t) - min(loan_pp(t), cv) * apl_exit
-    if target_action() == "surrender":
+    if is_surrender():
         built = built + cv * pols_target(t)
-    return claims(t, "LAPSE") - built
+    return claims(t, LAPSE) - built                                  # noqa: F821
 
 
 def check_cv_ledger():
@@ -1983,7 +2281,7 @@ def check_net_cf_resid(t):
     account-value charge leaking into the cash flow.
     """
     gross = (prem_to_av_pp(t) + charge_init(t)) * pols_payer(t)
-    built = (gross - claims(t, "DEATH") - claims(t, "LAPSE")
+    built = (gross - claims(t, DEATH) - claims(t, LAPSE)             # noqa: F821
              - conversions(t) - claim_expenses(t) - expenses(t)
              - commissions(t))
     return net_cf(t) - built
@@ -2035,8 +2333,8 @@ def result_cf():
         {
             "pols_if": [pols_if(t) for t in ts],
             "premiums": [premiums(t) for t in ts],
-            "claims_death": [claims(t, "DEATH") for t in ts],
-            "claims_lapse": [claims(t, "LAPSE") for t in ts],
+            "claims_death": [claims(t, DEATH) for t in ts],          # noqa: F821
+            "claims_lapse": [claims(t, LAPSE) for t in ts],          # noqa: F821
             "conversions": [conversions(t) for t in ts],
             "claim_expenses": [claim_expenses(t) for t in ts],
             "expenses": [expenses(t) for t in ts],
@@ -2107,7 +2405,31 @@ def result_av():
 
 data = ("Interface", ("..", "Data"), "auto")
 
-point_id = 1
+idx = 0
+
+BEF_NB = 0
+
+BEF_DECR = 1
+
+BEF_LAPSE = 2
+
+AFT_DECR = 3
+
+BEF_PREM = 4
+
+AFT_PREM = 5
+
+AFT_CHARGE_MAINT = 6
+
+AFT_CHARGE = 7
+
+AFT_INT = 8
+
+DEATH = 0
+
+LAPSE = 1
+
+ALL = 2
 
 issue_age_min_level = 6
 
