@@ -5692,10 +5692,12 @@ def test_the_sums_bits_skip_only_where_sum_adds_left_to_right(monkeypatch):
         _hold_the_sums_bits()
 
 
-def _neumaier(terms):
+def _neumaier(terms, guard=True):
     """``terms`` summed as Python's ``sum`` adds floats from 3.12, written out in Python,
     so that it is that sum on any interpreter: from ``0``, each addition's error carried
-    and added back at the end where it is a finite number other than zero."""
+    and added back at the end where it is a finite number other than zero.  Without its
+    ``guard``, the error is added back wherever it is not zero, finite or not, as a loop
+    without the test of its finiteness adds it."""
     total, c = 0, 0.0
     for x in terms:
         u = total + x
@@ -5704,7 +5706,7 @@ def _neumaier(terms):
         else:
             c += (x - u) + total
         total = u
-    if c != 0.0 and math.isfinite(c):
+    if c != 0.0 and (math.isfinite(c) or not guard):
         total += c
     return float(total)
 
@@ -5787,8 +5789,18 @@ def _no_exits(t):
     return 0.0
 
 
+# The edges of the exits' total's loop, as (column, value), each set on every committed
+# point: the count at the largest float, where the total overflows to inf and the error
+# the loop carries is not finite, so that its test of the error's finiteness decides the
+# total, NaN without it; and a mortality factor of 0.9, where the terminal age's rate is
+# below 1 and the frame's last month holds an exit, so that a loop a month short parts.
+# The default run takes the anchor cell's twin, which meets both, and the full grid every
+# committed point.
+EXIT_EDGES = (("policy_count", sys.float_info.max), ("mort_adj", 0.9))
+
+
 @pytest.mark.parametrize("grid", GRIDS)
-def test_the_exit_total_is_s_sum_bit_for_bit(sec_model, grid):
+def test_the_exit_total_is_s_sum_bit_for_bit(sec_model, grid, tmp_path):
     """``pols_exit_total()`` is the total ``FXWholeLife_JP_S``'s ``check_pols_roll_fwd``
     takes with ``sum``, to the last bit.
 
@@ -5807,11 +5819,18 @@ def test_the_exit_total_is_s_sum_bit_for_bit(sec_model, grid):
     point, so that the comparison can fail.  On a model whose exits are
     :data:`ORDER_EXITS`, where a compensated sum in the reverse order parts from one in
     S's, the total must be the sum in S's order, 1.0, which a loop over the months in
-    another order fails.  Then, where ``sum()`` adds left to right, on Python 3.11
+    another order fails.  And at the edges of the loop (:data:`EXIT_EDGES`), each set on
+    every committed point, the total must be :func:`_neumaier` of its exits too: at the
+    count at the largest float some point's total must be inf, by ``float.hex``, where
+    the error carried is not finite and the sum without its guard parts from it, NaN; and
+    at a mortality factor of 0.9 some point's must part from its exits less the frame's
+    last month.  Then, where ``sum()`` adds left to right, on Python 3.11
     (:data:`SUM_COMPENSATES`), S's totals are plain and the bits skip, naming Python 3.11
-    (:data:`SUM_311`).  Elsewhere, on every twin of S's points, the total must be S's own
-    ``sum`` of S's exits, by ``float.hex``.  The default run takes :data:`CORE_POINTS`
-    and the anchor cell's twin, and the full grid the other committed points and twins.
+    (:data:`SUM_311`).  Elsewhere each total at the edges must be ``sum`` of its exits,
+    and, on every twin of S's points, the total must be S's own ``sum`` of S's exits, by
+    ``float.hex``.  The default run takes :data:`CORE_POINTS` and the anchor cell's twin,
+    and the edges on the twin alone, and the full grid the other committed points and
+    twins.
     """
     found, apart, points = [], 0, 0
     table = sec_model.Data.model_point_table()
@@ -5842,7 +5861,34 @@ def test_the_exit_total_is_s_sum_bit_for_bit(sec_model, grid):
         assert p.pols_exit_total().hex() == (1.0).hex(), p.pols_exit_total()
     finally:
         model.close()
+    edges, found, anchor = [], [], (_label(table, "twin", 1, 0),)
+    for column, value in EXIT_EDGES:
+        model = _read_edited(tmp_path / column, _set(column, list(table.index), value))
+        try:
+            for key, label in zip(point_keys(model), table.index):
+                if not _on_grid(grid, label, core=anchor):
+                    continue
+                p = projection(model, key)
+                terms = [p.pols_death(t) + p.pols_lapse(t) + p.pols_target(t)
+                         for t in range(p.proj_len())]
+                got = p.pols_exit_total()
+                if got.hex() != _neumaier(terms).hex():
+                    found.append(f"{column} {value!r}, point {label}: {got!r}, the exits "
+                                 f"compensated {_neumaier(terms)!r}")
+                edges.append((column, label, terms, got))
+                _release(model, key)
+        finally:
+            model.close()
+    assert edges and not found, found[:10]
+    assert any(column == "policy_count" and got.hex() == math.inf.hex()
+               and _neumaier(terms, guard=False).hex() != got.hex()
+               for column, _, terms, got in edges), "no total at the largest count is inf"
+    assert any(column == "mort_adj" and _neumaier(terms[:-1]).hex() != got.hex()
+               for column, _, terms, got in edges), "no exit in a frame's last month"
     _hold_the_sums_bits()
+    found = [f"{column}, point {label}: {got!r}, sum {sum(terms)!r}"
+             for column, label, terms, got in edges if float(sum(terms)).hex() != got.hex()]
+    assert not found, found[:10]
     s = mx.read_model(model_path(TWIN), name=_name("exit_s"))
     bits, compared = [], 0
     try:

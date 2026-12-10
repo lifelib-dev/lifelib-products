@@ -403,7 +403,7 @@ every cell the two share on the twins of `FXWholeLife_JP_S`'s points.
 | `check_pols_roll_fwd`, `check_cv_ledger`, `check_net_cf`, `check_fx_ledger` | tolerances a policy's; the decrements' total against `pols_if_init()`; the yen ledger at `fx_rate(0)` | the same times `max(policy_count() + pols_if_apl_init(), 1)`; the total against the count on the books; the yen ledger at `fx_rate(t_entry())` | The residuals are rounding on that many policies (H9) |
 | `charge_coi`, `av0_pp`, `benefit_pp`, `idb_pp`, `special_reserve_pp`, `surr_charge_rate`, `claims`, `lapse_dyn_factor` | each floor `max(0.0, x)`, the death benefit `max(av, cv)`, the ratchet `max(prev, raw)`, the clamp `min(cap, max(floor, v))` | `FXWholeLife_JP_S`'s operands in its order where the value is a number, and the value itself where it is NaN | A NaN reaches the checks, where `max(0.0, NaN)` is 0; the order moves no number (JPLIB-SEC-PLAN.md §4, M11) |
 | `apl_intercept`, `target_hit` | a comparison | the comparison's `bool` | The cell's value is the bool in both engines |
-| `claims`, `pols_if_at`, `av_pp_at` | `"invalid kind: " + str(kind)`, `"invalid timing: " + str(timing)` | `"invalid kind"`, `"invalid timing"` | A message is one constant, formatted in no cell (UKLIB-SEC-PLAN.md K12) |
+| `claims`, `pols_if_at`, `av_pp_at` | a timing a cell does not take refused in every month, `"invalid timing: " + str(timing)`; any kind 0.0 from `proj_len()` on, and a kind `claims` does not take refused before then, `"invalid kind: " + str(kind)` | `"invalid timing"` and `"invalid kind"`, each in every month, a kind refused before the guard of cover | A message is one constant, formatted in no cell (UKLIB-SEC-PLAN.md K12); a kind is refused in every month, as `WholeLife_JP_SEC` refuses one since its C step (M4) |
 | `pols_if_at`, `av_pp_at`, `claims` | the timings and kinds as text; `claims(t, kind=None)`, the two kinds' total | int codes: `BEF_NB` 0 to `AFT_DECR` 3 and `BEF_PREM` 4 to `AFT_INT` 8, one family, and `DEATH` 0, `LAPSE` 1 and their total `ALL` 2 | A string and a default do not compile (*The compiled model*); the twin identity compares `FXWholeLife_JP_S`'s `claims(t)` with `claims(t, ALL)` |
 | `check_pols_roll_fwd`; `pols_exit_total`, new | the frame's exits totalled with `sum` | `pols_exit_total()`: the same exits in the same order, compensated as `sum` compensates from Python 3.12 | A compiled cell cannot call `sum` (*The compiled model*) |
 | `shape`, `sex`, `currency`, `idb_basis`, `target_action`; `shape_code`, `is_single`, `sex_code`, `is_prospective`, `is_convert`, `is_surrender`, `fx_path_code`, `point_id`, new | the text, compared where a formula meets it; `fx_path_id` matched in the path table | labels, which no formula reads, beside `Data`'s decode of each a formula needs: the shape's row, LEVEL 0 and SINGLE 1, and the flag `is_single`; the sex's row, M 0 and F 1; a flag for the prospective basis, and one for each action on a target hit; the path's row of the paths; and `point_id()`, the row's label, which every refusal names | A C cell holds no text (USLIB-SEC-PLAN.md R17); `Projection` takes `idx` |
@@ -805,8 +805,9 @@ refused alike in both, and so is a month count that is not whole.
   frame (above).
 - A power past the largest float, with the platform's `OverflowError`, and a divisor of 0,
   in Python's words, by the cell that meets it (above).
-- A timing or a kind no cell takes, by the cell, as `FXWholeLife_JP_S`'s are, each by one
-  message: `invalid timing`, `invalid kind`.
+- A timing or a kind no cell takes, by the cell, in every month, each by one message:
+  `invalid timing`, `invalid kind`. `FXWholeLife_JP_S` names the timing or the kind, and
+  returns 0.0 for any kind from `proj_len()` on (*Departures*).
 
 An argument outside a cache raises `IndexError` in the compiled model alone: `net_cf(1490)`
 or `net_cf(−1)`, which modelx answers with 0, the month being outside the frame; each
@@ -850,23 +851,20 @@ with the range of the three beside it:
 | export | 616 | 11.2 ms (11.1–11.3) | 12.9 ms (12.9–13.4) | 89–90 MB |
 | modelx | 140 | 405 ms (397–410) | 493 ms (468–517) | 265 MB |
 
-On `net_cf` the compiled model runs 10.4 times its export (9.9 to 10.5 over the three),
-and on `result_cf`, where reading the report's columns and building the DataFrame take
-about two fifths of its time, 6.9 times (6.7 to 7.0); it runs 366 times modelx on `net_cf`
-(360 to 380) and 258 on `result_cf` (249 to 270). Compiled, a point costs 0.76 times one
-of `WholeLife_JP_SEC`'s on `net_cf` and 0.85 times on `result_cf`, as its page times it,
-on a machine whose CPU reported 2.10 GHz where this one's reported 2.30: the committed
-frames average 537 months, WholeLife's 735, so a month costs about what one of
-WholeLife's does, 2.0 µs against 1.9, the fund carried through its premium, its charges
-and its interest beside its 予定利率 benchmark, the ratchet, the path's rate and the
-自動振替貸付 cohort and its advance, and each point's ItemSpace, 1.57 MB against
-WholeLife's 5.7, is allocated and cleared, then freed, in turn. The release keeps a block flat: the compiled model's peak
-grew by less than 0.1 MB over its 6,020 points in every run, where modelx's grew by 176 MB
-over its 140. Reading the five files and building every `Data` vector and array for those
-points took 0.03 to 0.05 s, and asking each of the compiled block's 6,020 points for its
-frame, the runner's first pass, 0.20 to 0.22 s, each point's `proj_len()` checking the
-References, its contract, its path and its history. Every engine, loop and run summed
-`net_cf` over a copy of the table to the same −571,316.296, to 1e-9 relative.
+On `net_cf` the compiled model runs 10.4 times its export (9.9 to 10.5 over the three), and
+on `result_cf`, where reading the report's columns and building the DataFrame take about
+two fifths of its time, 6.9 times (6.7 to 7.0); it runs 366 times modelx on `net_cf` (360
+to 380) and 258 on `result_cf` (249 to 270). The committed frames average 537 months, each
+carrying the fund through its premium, its charges and its interest beside its 予定利率
+benchmark, the ratchet, the path's rate and the 自動振替貸付 cohort and its advance, and each
+point's ItemSpace, 1.57 MB, is allocated and cleared, then freed, in turn. The release
+keeps a block flat: the compiled model's peak grew by less than 0.1 MB over its 6,020
+points in every run, where modelx's grew by 176 MB over its 140. Reading the five files and
+building every `Data` vector and array for those points took 0.03 to 0.05 s, and asking
+each of the compiled block's 6,020 points for its frame, the runner's first pass, 0.20 to
+0.22 s, each point's `proj_len()` checking the References, its contract, its path and its
+history. Every engine, loop and run summed `net_cf` over a copy of the table to the same
+−571,316.296, to 1e-9 relative.
 
 Measured on 2026-12-10 on a machine running nothing else: 4 CPUs (an Intel Xeon at 2.30
 GHz), the engines' runs starting at a 1-minute load between 0.65 and 1.09; Linux, Python

@@ -1327,7 +1327,8 @@ UK_TESTS = "lifelib/libraries/uklib/tests"
 # claims it adds left to right as S's sum() adds its report's numpy floats on any Python,
 # its twins' bits guarded since S's net_cf takes S's total.  FXWholeLife's follow from its
 # C step (M8): the roll-forward check's total of the exits, written out as sum() adds from
-# Python 3.12; its claims' total adds its two kinds as S's does, with no sum().
+# Python 3.12, held at the edges of its loop since M8's review; its claims' total adds its
+# two kinds as S's does, with no sum().
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 2,
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
@@ -1339,7 +1340,7 @@ HELD_BEFORE_THE_GUARD = {
                   "test_a_schedule_read_out_of_order_is_summed_in_s_order": 9,
                   "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 2},
-    "fx_whole_life": {GUARD_TEST: 1, "test_the_exit_total_is_s_sum_bit_for_bit": 5},
+    "fx_whole_life": {GUARD_TEST: 1, "test_the_exit_total_is_s_sum_bit_for_bit": 8},
     "medical": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 6,
                 "test_the_stay_tables_and_sums_are_s_bit_for_bit": 4},
     "cancer": {GUARD_TEST: 1,

@@ -2004,9 +2004,12 @@ def claims(t, kind):
     Each floor takes :mod:`~.FXWholeLife_JP_S`'s operands where the value net of the
     advance is a number, and that value itself where it is NaN.  0 outside cover, before
     any rate is read.  These are int References, ``DEATH`` 0, ``LAPSE`` 1 and ``ALL`` 2,
-    named as :mod:`~.FXWholeLife_JP_S`'s strings (the Space docstring's *Codes*), and any
-    other kind raises, ``invalid kind``, with a constant message, in every month, as in
-    :mod:`~.FXWholeLife_JP_S`, which reads no guard first.
+    named as :mod:`~.FXWholeLife_JP_S`'s strings (the Space docstring's *Codes*).  Any
+    other kind raises ``invalid kind``, one constant message, in every month, before the
+    guard of cover is read, as ``WholeLife_JP_SEC``'s does since its C step (M4).  That
+    departs from :mod:`~.FXWholeLife_JP_S`, which reads ``t >= proj_len()`` first and
+    returns 0.0 there for any kind, and in the frame raises ``invalid kind: <kind>``,
+    naming the kind.
     """
     if kind == ALL:                                                  # noqa: F821
         return claims(t, DEATH) + claims(t, LAPSE)                   # noqa: F821
