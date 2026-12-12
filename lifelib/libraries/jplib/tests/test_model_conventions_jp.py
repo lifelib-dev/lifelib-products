@@ -656,6 +656,8 @@ def _whole_life_sec_opens_on_its_count(proj, df):
 # holds its counts and ledgers against the roll-forwards on every point.
 # Cancer_JP_SEC has none: Cancer_JP_S has no entry, and test_cancer_jp_sec.py holds its
 # three states, its pipeline and its ledgers against the roll-forwards on every point.
+# LTC_JP_SEC has none: LTC_JP_S has no entry, and test_nursing_care_jp_sec.py holds its
+# count, its ledgers and its annuity cohorts against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {
     "IncomeTerm_JP_S": _income_term_ledgers_stay_non_negative,
     "IncomeTerm_JP_SEC": _income_term_sec_ledgers_stay_non_negative,
@@ -908,6 +910,8 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is Medical_JP_SEC: its ``pols_if`` is BEF_DECR, as Medical_JP_S's is.
 # Nor is Cancer_JP_SEC: its ``pols_if`` is BEF_DECR, the never-diagnosed, locked and open
 # lives together, as Cancer_JP_S's is.
+# Nor is LTC_JP_SEC: its ``pols_if`` is BEF_DECR, the active and the waived lives
+# together, as LTC_JP_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no jplib model's is, so jp_registry has no such key and nothing
@@ -1181,6 +1185,10 @@ def twin_model(name, tmp_path_factory):
 # from month 3 by an ulp in lapse_cum, which SEC adds on the cohort's share where S adds
 # its counts over pols_if_init(): at most 1.2e-15 of a cell, net_cf 4.5e-13 by
 # cancellation, which T2's 1e-9 holds (M11's review).
+# LTC_JP_SEC's twins are LTC_JP_S's floats in every cell on any Python, each to the bit,
+# its four residuals among them: LTC_JP_S calls no sum(), its claims' total an explicit
+# left-to-right + of three kinds, which SEC keeps in S's order (JPLIB-SEC-PLAN.md §6.8),
+# and SEC's recursions on the shares form S's products in S's order, the count 1.
 TWIN_FLOORS = {}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_JP_S's sums round
@@ -1287,6 +1295,8 @@ if not SUM_COMPENSATES:
 # twin.
 # Cancer_JP_SEC's ends at end_mth() too, Cancer_JP_S's frame from issue, the end of the
 # terminal age, on every twin.
+# LTC_JP_SEC's ends at end_mth() too, LTC_JP_S's frame from issue, the end of the terminal
+# age, on every twin.
 TWIN_FRAME_ENDS = {}
 
 

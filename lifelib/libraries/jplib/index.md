@@ -110,6 +110,8 @@ policies whose premiums the 契約者's death waived as a count strand of their 
 balance as history, `Cancer_JP_SEC` the diagnosed lives still inside each two-year cycle as
 history, and `FXWholeLife_JP_SEC` the 積立金, its 予定利率 benchmark, the ratchet's
 増加死亡保険金額, the 自動振替貸付 cohort and its advance and the yen paid at issue as history.
+`LTC_JP_SEC` runs in force, carrying each 介護年金 cohort in payment, by the months since its
+介護年金支払基準日, as history, and compiles from its next step.
 
 **Protection**
 
@@ -132,7 +134,7 @@ history, and `FXWholeLife_JP_SEC` the 積立金, its 予定利率 benchmark, the
 |---|---|---|---|
 | [medical (医療保険)](products/medical/index.md) | `Medical_JP_S`, `Medical_JP_SEC` | monthly | The **third-sector chassis**: the daily hospitalization benefit (*nyūin kyūfukin nichigaku*, 入院給付金日額) with a 60日 per-hospitalization cap and a 通算1,095日 lifetime cap, 手術給付金 at a multiple of the daily amount, and 先進医療特約. The limits are the model — a projection that pays the daily amount without them is not this product |
 | [cancer (がん保険)](products/cancer/index.md) | `Cancer_JP_S`, `Cancer_JP_SEC` | monthly | Deltas off 医療保険: a **90-day 免責期間** (*menseki kikan*, waiting period) before cover starts, a repeating がん診断一時金 on a stated cycle, がん入院給付金 with **no day limit** at all, 上皮内新生物 as a reduced second tier, and treatment-month benefits. Needs a post-diagnosis survival model, which a medical model does not |
-| [nursing care (介護保険)](products/nursing_care/index.md) | `LTC_JP_S` | monthly | Deltas off 医療保険, but structurally a **three-state** model — healthy / in care / dead — with the care state absorbing and carrying its own mortality. The trigger is the public scheme's own 要介護 grading, so the benefit definition is a statute's, not a carrier's |
+| [nursing care (介護保険)](products/nursing_care/index.md) | `LTC_JP_S`, `LTC_JP_SEC` | monthly | Deltas off 医療保険, but structurally a **three-state** model — healthy / in care / dead — with the care state absorbing and carrying its own mortality. The trigger is the public scheme's own 要介護 grading, so the benefit definition is a statute's, not a carrier's |
 
 **Annuity**
 

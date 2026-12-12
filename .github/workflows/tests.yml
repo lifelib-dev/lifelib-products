@@ -548,7 +548,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [term_life, income_guarantee, whole_life, endowment, fx_whole_life, medical, cancer]
+        module: [term_life, income_guarantee, whole_life, endowment, fx_whole_life, medical, cancer,
+                 nursing_care]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

@@ -2043,6 +2043,110 @@ def _cancer_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _ltc_active_share(s, d):
+    """The active share of ``LTC_JP_S``'s policies in force entering month ``d``, not yet
+    certified at the waiver grade, ``pols_act(d) / pols_if(d)``, 1 at issue.  Where no
+    policy is in force, every life having died or lapsed, a count of 0 is split as at
+    issue, 1."""
+    n = s.pols_if(d)
+    return s.pols_act(d) / n if n > 0.0 else 1.0
+
+
+def _ltc_care_share(ledger):
+    """The extractor of ``LTC_JP_S``'s care ledger ``ledger`` as a share of its policies in
+    force entering month ``d``, ``ledger(d) / pols_if(d)``: 0 at issue, and 0 where no
+    policy is in force (:func:`_ltc_active_share`)."""
+    def share(s, d):
+        n = s.pols_if(d)
+        return getattr(s, ledger)(d) / n if n > 0.0 else 0.0
+    share.__name__ = f"_ltc_{ledger}_share"
+    share.__doc__ = (f"``LTC_JP_S``'s ``{ledger}(d)`` over its ``pols_if(d)``, 0 at issue "
+                     f"and where no policy is in force.")
+    return share
+
+
+def _ltc_cohort_share(s, d):
+    """The active share of ``LTC_JP_S``'s issued cohort in force entering month ``d``: its
+    active count then over its count at issue, ``pols_act(d) / pols_if_init()``, 1 at
+    issue, whose lapses the selective-lapse ratio adds up."""
+    return s.pols_act(d) / s.pols_if_init()
+
+
+# LTC_JP_SEC's opening state (D6; JPLIB-SEC-PLAN.md §6.8): what LTC_JP_S carries into
+# month d, before any month-d event, each read as S's own formulas read it.  The active and
+# the waived shares of the count in force S's states give whole (_ltc_active_share and
+# care_w's share); the shares already paid the lump sum and in S's annuity ledger, care_l's
+# and care_n's, the ledger a column of its own since S takes a terminating cohort's deaths
+# out of it twice; the rider's ledger, care_dem's share, 0 without the rider; and the issued
+# cohort's lapsed share, S's lapse_cum(d), already a share of its count at issue, with the
+# active share of that cohort in force (_ltc_cohort_share), which the selective-lapse
+# ratio adds up.  At a twin's source_mth, 0, these are what S assumes at issue: every
+# policy active, every ledger 0, nothing lapsed, the whole cohort in force.  The annuity
+# cohorts in payment go in a companion, built by _ltc_cohorts.
+_LTC_STATE = {
+    "pols_act_init": _ltc_active_share,
+    "care_w_init": _ltc_care_share("care_w"),
+    "care_l_init": _ltc_care_share("care_l"),
+    "care_n_init": _ltc_care_share("care_n"),
+    "care_dem_init": _ltc_care_share("care_dem"),
+    "lapse_cum_init": lambda s, d: s.lapse_cum(d) / s.pols_if_init(),
+    "cohort_frac_init": _ltc_cohort_share,
+}
+
+_LTC_COHORTS = ("point_id", "z", "ann_coh_init")
+
+
+def _ltc_cohorts(s_model, table):
+    """``ann_cohorts_sec.csv``: each in-force row's annuity cohorts in payment, by ``z``.
+
+    For each row of the table in force, in the table's order: one row for each ``z`` in
+    ``1 .. min(12 (n_A - 1), d - W)``, ``n_A`` S's ``annuity_max()``, ``W`` its
+    ``waiting_mths()`` and ``d`` the row's ``source_mth``, the months since the
+    介護年金支払基準日 of a cohort in payment at the start of month ``d``, the valuation
+    instant: S's ``pols_entry_n(d - z)``, the lives entering the annuity grade then, carried
+    to ``d`` by S's own ``care_surv(d - z, d)``, over S's ``pols_if(d)``, the share of the
+    count in force, ``ann_coh_init``.  A cohort before cover attaches is none, so a row
+    ``d - W`` months into cover holds that many; at ``d >= W + 12 (n_A - 1)`` the window is
+    full, ``12 (n_A - 1)`` cohorts, the cohort ``z = 12 (n_A - 1)`` taking its last
+    instalment at ``t = 0``.  Where no policy is in force every cohort holds 0, the
+    count's split being the issue's (:func:`_ltc_active_share`).  The future rows hold
+    none, nor do the new-business twins.  ``point_id`` is the only key to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        n = s.pols_if(d)
+        for z in range(1, min(12 * (s.annuity_max() - 1), d - s.waiting_mths()) + 1):
+            share = s.pols_entry_n(d - z) * s.care_surv(d - z, d) / n if n > 0.0 else 0.0
+            rows.append({"point_id": row["point_id"], "z": z, "ann_coh_init": share})
+    return pd.DataFrame(rows, columns=list(_LTC_COHORTS))
+
+
+# LTC_JP_SEC's cells of a code: the count's four timings and the claims' four kinds.  No
+# formula reads the count but at BEF_NB, the roll-forward's look-ahead, and BEF_DECR, the
+# report; the reports reach every kind, and net_cf the total, which S spells claims(t), its
+# kind None.
+_LTC_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+              "claims": ("LUMP", "ANNUITY", "DEMENTIA", "LAPSE")}
+
+
+def _ltc_c4_also(proj):
+    """What C4 compares of an ``LTC_JP_SEC`` point beyond its full sweep: every cell of
+    :data:`_LTC_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _LTC_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
     # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
@@ -2543,6 +2647,59 @@ SEC_SPECS: dict[str, SecSpec] = {
                       (3, 245): {"renew_reprice_rate": 0.05}},
         twin_arg_map=_cancer_claims_total,
         c4_also=_cancer_c4_also,
+    ),
+    # LTC's state is seven columns (_LTC_STATE above) and the annuity cohorts in payment, a
+    # long companion, ann_cohorts_sec.csv, keyed (point_id, z), z the months since a
+    # cohort's 介護年金支払基準日, measured at the valuation instant as a share of the count
+    # in force, built by _ltc_cohorts, a vector whose length the point's annuity_max
+    # decides (JPLIB-SEC-PLAN.md §6.8).  pols_if_init becomes policy_count (the default),
+    # and every S point is new business, so duration_of is the default too.  The derived
+    # rows are the anchor cell at its first anniversary, 12, twelve cohorts paid one
+    # instalment each and renewal commission starting; at 108, the window full, its oldest
+    # cohort, z = 108, taking its tenth and last instalment at t = 0; at 240, age 80; at
+    # 540, where the care-state mortality first reaches 1 at t = 0 and every life in care
+    # dies; and at 672, the first month of its terminal age, the last with lives, where the
+    # healthy mortality reaches 1 too and every policy dies; point 2 at 120, age 65, where
+    # the sub-65 gate lifts; point 4 at 240, its age 65 without the company limb; point 5
+    # at 240, the state test, its ledger recovering; the rider's point 6 at 7, the rider's
+    # first diagnoses a month old, and at 240, its ledger carried; point 7, the
+    # simplified-underwriting point with five instalments, at 13, a month past its
+    # 不担保期間, one cohort in payment, and at 60, its window full and its first
+    # termination at t = 0; and point 8, the selective-lapse point, at 43, where its lapse
+    # ratio has just passed sel_lapse_ref, and at 120.  The future row is point 7 issued 13
+    # months after the valuation date, more than a year on and off a valuation
+    # anniversary, its 不担保期間 rebased onto the policy clock.
+    #
+    # No row is read from S under References of its own.  The one path the shipped
+    # References leave unbound, the rider's min, binds on no state of S's that SEC then
+    # projects at them: on the rider's point the ledger peaks at 17% of the count in
+    # force, and no state S leaves there from 28 months on under a dementia_share of 1,
+    # with a care_mort_mult of 1, 1.5 or the shipped 2.75, binds it at the shipped
+    # References.  It binds on a heavy lapse table, a file and not a Reference, which is
+    # T2's variant (test_nursing_care_jp_sec.py).  T2's splice grid is built from this
+    # spec in a temporary table, not committed.
+    #
+    # T1 holds on LTC at the count every S point carries, one policy: S charges
+    # acquisition and the initial commission once a point at t = 0, whatever its count,
+    # where SEC charges them per policy issued, on pols_new_biz, and at one policy the two
+    # are the same.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_nursing_care_jp_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
+    # _ltc_c4_also, asks the count at every timing and the claims at every kind.
+    "LTC_JP_SEC": SecSpec(
+        twin="LTC_JP_S",
+        derived=((1, 12), (1, 108), (1, 240), (1, 540), (1, 672), (2, 120), (4, 240),
+                 (5, 240), (6, 7), (6, 240), (7, 13), (7, 60), (8, 43), (8, 120)),
+        future=((7, 13),),
+        state=_LTC_STATE,
+        twin_state=_LTC_STATE,
+        exempt=frozenset({"result_pols"}),
+        companions={"ann_cohorts_sec.csv": _ltc_cohorts},
+        c4_also=_ltc_c4_also,
     ),
 }
 

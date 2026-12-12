@@ -175,6 +175,8 @@ MODELS = {
                                            "prem_period_type": "prem_period"},
                                        "engine": ("mort_rate_at_age", "sex_factor")}),
     "LTC_JP_S": ("products/nursing_care/LTC_JP_S", MONTHLY | MAN),
+    "LTC_JP_SEC": ("products/nursing_care/LTC_JP_SEC",
+                   MONTHLY | MAN | {"twin": "LTC_JP_S", "stage": "E"}),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
     "Annuity_JP_S": ("products/individual_annuity/Annuity_JP_S", MONTHLY | HOKEN),
 }
@@ -226,6 +228,9 @@ INPUT_FILES = {
     "LTC_JP_S": {
         "grade_share_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv", "prevalence_table.csv"},
+    "LTC_JP_SEC": {
+        "ann_cohorts_sec.csv", "grade_share_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv", "prevalence_table.csv"},
     "Medical_JP_S": {
         "incidence_table.csv", "lapse_table.csv", "los_table.csv",
         "model_point_table.csv", "mort_table.csv"},
