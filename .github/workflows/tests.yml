@@ -367,7 +367,8 @@ jobs:
     # is exactly jplib's registry's: term life's, Term_JP_SEC's, first (M2), then income
     # guarantee's, IncomeTerm_JP_SEC's (M16), whole life's, WholeLife_JP_SEC's (M4),
     # endowment's, Endowment_JP_SEC's (M6), FX whole life's, FXWholeLife_JP_SEC's (M8),
-    # medical's, Medical_JP_SEC's (M10), and cancer's, Cancer_JP_SEC's (M12).
+    # medical's, Medical_JP_SEC's (M10), cancer's, Cancer_JP_SEC's (M12), and nursing
+    # care's, LTC_JP_SEC's (M14).
     name: Compile jplib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects jplib; on any other event, always.
     needs: changes
@@ -378,7 +379,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [toolchain, term_life, income_guarantee, whole_life, endowment,
-                fx_whole_life, medical, cancer]
+                fx_whole_life, medical, cancer, nursing_care]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:

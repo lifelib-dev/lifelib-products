@@ -176,7 +176,16 @@ MODELS = {
                                        "engine": ("mort_rate_at_age", "sex_factor")}),
     "LTC_JP_S": ("products/nursing_care/LTC_JP_S", MONTHLY | MAN),
     "LTC_JP_SEC": ("products/nursing_care/LTC_JP_SEC",
-                   MONTHLY | MAN | {"twin": "LTC_JP_S", "stage": "E"}),
+                   MONTHLY | MAN | {"twin": "LTC_JP_S", "stage": "EC",
+                                    "param": "idx",
+                                    "reporting": ("policy_id", "sex", "grade_lump",
+                                                  "grade_annuity", "grade_waiver",
+                                                  "annuity_test", "prem_mode",
+                                                  "prem_period_type"),
+                                    "reporting_columns": {
+                                        "prem_period_type": "prem_period"},
+                                    "engine": ("prev_param", "grade_share", "prev_grade",
+                                               "inc_rate", "inc_rate_mth")}),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
     "Annuity_JP_S": ("products/individual_annuity/Annuity_JP_S", MONTHLY | HOKEN),
 }

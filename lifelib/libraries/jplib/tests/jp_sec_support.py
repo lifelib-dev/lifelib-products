@@ -2130,12 +2130,33 @@ def _ltc_cohorts(s_model, table):
     return pd.DataFrame(rows, columns=list(_LTC_COHORTS))
 
 
-# LTC_JP_SEC's cells of a code: the count's four timings and the claims' four kinds.  No
-# formula reads the count but at BEF_NB, the roll-forward's look-ahead, and BEF_DECR, the
-# report; the reports reach every kind, and net_cf the total, which S spells claims(t), its
-# kind None.
+def _ltc_twin_args(name, args):
+    """``LTC_JP_S``'s keys as ``LTC_JP_SEC`` takes them at stage ``"EC"`` (R9, R12, R15).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  S's
+    ``care_surv(s, t)``, the care-state survival from a cohort's entry month ``s`` to month
+    ``t``, is SEC's ``care_surv(t, k)``, keyed by the month and the months survived,
+    ``k = t - s``, so ``(s, t)`` is mapped to ``(t, t - s)``, whose ``t`` then moves onto
+    SEC's clock as every ``t`` does, and whose ``k`` does not move.  Every other key, and
+    every other cell's arguments, pass as they are, SEC's own codes among them.  The map
+    takes S's keys: no comparison of two SEC models passes it, since it would read SEC's
+    ``care_surv(t, k)`` as S's ``(s, t)``.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name == "care_surv" and len(args) == 2:
+        return (args[1], args[1] - args[0])
+    return args
+
+
+# LTC_JP_SEC's cells of a code: the count's four timings and the claims' four kinds and
+# their total.  No formula reads the count but at BEF_NB, the roll-forward's look-ahead,
+# and BEF_DECR, the report; the reports reach every kind, and net_cf the total, ALL, which
+# S spells claims(t), its kind None.
 _LTC_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-              "claims": ("LUMP", "ANNUITY", "DEMENTIA", "LAPSE")}
+              "claims": ("LUMP", "ANNUITY", "DEMENTIA", "LAPSE", "ALL")}
 
 
 def _ltc_c4_also(proj):
@@ -2692,9 +2713,35 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_nursing_care_jp_sec.py compares the
     #     report itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its None total at stage E, which the C step turns into codes.  C4's also,
-    # _ltc_c4_also, asks the count at every timing and the claims at every kind.
+    # At stage EC (M14), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # LUMP to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL; S's care_surv(s, t) is SEC's care_surv(t, k),
+    # k = t - s, keyed by the month and the months survived (R15).  The spec's
+    # twin_arg_map, _ltc_twin_args, maps None to "ALL" and (s, t) to (t, t - s), and codes
+    # maps the kinds and timings.  S's label accessors stay S's, called by reporting and
+    # T1 alone: policy_id(), sex(), grade_lump(), grade_annuity(), grade_waiver(),
+    # annuity_test(), prem_mode() and prem_period_type() each return their column,
+    # prem_period_type() prem_period's.  S's prev_param(name), grade_share(grade),
+    # prev_grade(t, grade), inc_rate(t, grade) and inc_rate_mth(t, grade), of a text
+    # parameter, are SEC's engine cells, which no compiled cell calls, Data holding the
+    # logistic's parameters, the prevalence by age and each point's grade shares, and each
+    # limb's incidence written inline: T1 compares each at every argument S's sweep asks.
+    # Every other S cell is SEC's, at S's arguments.  C4's also, _ltc_c4_also, asks the
+    # count at every timing and the claims at every kind and their total.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1069: a cover of 79 years from issue_age_min, 40, to omega_age_max + 1, 119,
+    #     a female point's to her terminal age, issued future_horizon_mth, 120 months,
+    #     after the valuation date, a frame of 1,068 months, its month after, and the
+    #     roll-forward's t + 1 there;
+    #   z 1..108, the annuity cohorts' months since their payment base date, to
+    #     12 (instalments_max - 1);
+    #   (t, k), the care-state survival, k 0..108, as z, in an outer size of its own, 1,071.
+    # proj_len() refuses an issue age below issue_age_min, a terminal age above
+    # omega_age_max and an annuity_max above instalments_max, each naming the point.  The
+    # ages are Data's vectors and arrays, read by no cell's parameter: the prevalence is
+    # held to Data's read_last_age, 119, omega_age_max + 1, and proj_len() refuses a frame
+    # that would read it past that age.
     "LTC_JP_SEC": SecSpec(
         twin="LTC_JP_S",
         derived=((1, 12), (1, 108), (1, 240), (1, 540), (1, 672), (2, 120), (4, 240),
@@ -2704,6 +2751,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_LTC_STATE,
         exempt=frozenset({"result_pols"}),
         companions={"ann_cohorts_sec.csv": _ltc_cohorts},
+        twin_arg_map=_ltc_twin_args,
         c4_also=_ltc_c4_also,
     ),
 }

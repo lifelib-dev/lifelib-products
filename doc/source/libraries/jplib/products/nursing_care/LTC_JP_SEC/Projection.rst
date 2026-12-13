@@ -8,11 +8,15 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: issue_age
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: lump_amount
 
@@ -24,9 +28,17 @@ Cells Descriptions
 
 .. autofunction:: grade_waiver
 
+.. autofunction:: grade_share_w
+
+.. autofunction:: grade_share_l
+
+.. autofunction:: grade_share_n
+
 .. autofunction:: annuity_max
 
 .. autofunction:: annuity_test
+
+.. autofunction:: is_state_test
 
 .. autofunction:: company_limb
 

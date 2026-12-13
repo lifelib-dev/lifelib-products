@@ -1,14 +1,15 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-12. `LTC_JP_SEC` is [`LTC_JP_S`](model.md) taught to project
+**Status:** Draft, 2026-12-13. `LTC_JP_SEC` is [`LTC_JP_S`](model.md) taught to project
 from a valuation date. Besides policies issued at that date, it takes policies already in
 force there, in any month of their cover, and policies to be written in the ten years after
 it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is
 the one [`product-spec.md`](product-spec.md) specifies and
 [`technical-notes.md`](technical-notes.md) models; this page says what running in force
-changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
-and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model's next step
-adds (JPLIB-SEC-PLAN.md J2).
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
+the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py`
+beside the model (JPLIB-SEC-PLAN.md J2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `LTC_JP_S` on another time axis, and it reads `LTC_JP_S`'s assumption tables in place,
@@ -26,10 +27,17 @@ adds (JPLIB-SEC-PLAN.md J2).
 ## Run it
 
 ```bash
-python products/nursing_care/run_sec.py            # point 1: the anchor cell, issued at t = 0
-python products/nursing_care/run_sec.py 11         # point 11: the anchor cell in force 240 months
-python products/nursing_care/run_sec.py --block    # every model point, summed row by row
+python products/nursing_care/run_sec.py             # point 1: the anchor cell, issued at t = 0
+python products/nursing_care/run_sec.py 11          # point 11: the anchor cell in force 240 months
+python products/nursing_care/run_sec.py --block     # every model point, summed row by row
+python products/nursing_care/run_sec.py 11 --cython # point 11 on the compiled model
 ```
+
+`--cython` runs the compiled model and prints the same lines. The runner builds it beside
+the model with the library's own `build_sec_cy.py` the first time, in under two minutes,
+and again whenever the model, `sample_sec.py`, `spec_sec.py` or the tool is newer than the
+build, and says so on stderr. Nothing the build leaves there is committed, and
+`.gitignore` covers it.
 
 The first prints point 1's first twelve rows, `t = 0 … 11`, which are `LTC_JP_S`'s point
 1's, with the policy counts behind them. Three lines to the same thing for point 11:
@@ -37,18 +45,19 @@ The first prints point 1's first twelve rows, `t = 0 … 11`, which are `LTC_JP_
 ```python
 import modelx as mx
 model = mx.read_model("products/nursing_care/LTC_JP_SEC")
-model.Projection[11].result_cf()
+model.Projection[10].result_cf()     # point 11, the table's eleventh row
 ```
 
-`Projection` takes a `point_id`, as `LTC_JP_S`'s does, until the model's C step indexes it
-by position. `result_cf()` has `LTC_JP_S`'s columns — `pols_if`, `pols_act`, the three care
-ledgers `care_w`, `care_l` and `care_n`, `premiums`, the four claim lines `claims_lump`,
-`claims_annuity`, `claims_dementia` and `claims_lapse`, `expenses`, `claim_expenses`,
-`commissions` and `net_cf` — with one row per month from the valuation date,
-`t = 0 … proj_len() − 1`. `result_pols()` sets out the counts behind it on the same rows:
-`LTC_JP_S`'s columns, the count, the active lives, the deaths, lapses and terminations, the
-entrants at each threshold, the instalments falling due and the three published rates, with
-`pols_new_biz`, the policies issued in the month, second.
+`Projection` takes `idx`, the position of a point in the table, as `basiclife/BasicTerm_SC`
+does, where `LTC_JP_S`'s takes a `point_id`: `Projection[10]` is point 11, and its
+`point_id()` says so. `result_cf()` has `LTC_JP_S`'s columns — `pols_if`, `pols_act`, the
+three care ledgers `care_w`, `care_l` and `care_n`, `premiums`, the four claim lines
+`claims_lump`, `claims_annuity`, `claims_dementia` and `claims_lapse`, `expenses`,
+`claim_expenses`, `commissions` and `net_cf` — with one row per month from the valuation
+date, `t = 0 … proj_len() − 1`. `result_pols()` sets out the counts behind it on the same
+rows: `LTC_JP_S`'s columns, the count, the active lives, the deaths, lapses and
+terminations, the entrants at each threshold, the instalments falling due and the three
+published rates, with `pols_new_biz`, the policies issued in the month, second.
 
 For a point in force the runner prints, beside its frame, the state it opens with: the
 shares of its count active, on waiver, paid the lump sum, in the annuity ledger and paid
@@ -65,9 +74,9 @@ Everything it prints is ASCII: the product is "kaigo hoken (nursing care)", the
 certification grades are the codes the tables use, `care1` for 要介護1 and so on, and
 amounts are in JPY.
 
-The runner is uklib's, `--cython` and `--build DIR` among its options; they run the
-compiled model from the model's C step on, and until then `--cython` stops with the
-library's `build_sec_cy.py`'s message that the model has no `sample_sec.py`.
+The runner is uklib's, and `--build DIR` runs a build made elsewhere (*The compiled
+model*). The tool goes with the library, into lifelib and into a `lifelib.create()` copy,
+so `--cython` builds there as here.
 
 ## Two clocks
 
@@ -106,11 +115,14 @@ initial commission, 1.5 times the annualized premium per policy issued, are char
 issue month and not inflated, as in `basiclife/BasicTerm_SE`.
 
 Because row `t` is the same month for every point, the frames of a block line up and sum
-row by row, which is what `run_sec.py --block` prints:
+row by row, which is what `run_sec.py --block` prints. `Projection` takes a point's
+position in the table, from 0, and not its `point_id`, which the table's index holds from
+1 (above), so the loop runs over the positions of the rows:
 
 ```python
 import pandas as pd
-frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+points = range(len(model.Data.model_point_table()))
+frames = [model.Projection[i].result_cf() for i in points]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 
@@ -170,8 +182,9 @@ companion needs no counter column. A point holds a row for each `z`, 0 or not, s
 cohort enters inside the waiting period, so the window fills over its first
 `W + 12 (n_A − 1)` months, 108 on the anchor cell and 60 on the simplified-underwriting
 point; a point not yet in force holds none. `point_id` is the only key to a point. Every
-cohort survives from the valuation date on one product, `care_surv(t_entry(), t)`, since
-the care-state mortality goes by attained age and recovery is flat.
+cohort survives from the valuation date on one product, `care_surv(t, t − t_entry())`,
+the survival over the months from the valuation date to `t`, since the care-state
+mortality goes by attained age and recovery is flat.
 
 The incidence needs no column. `LTC_JP_S` reads it as the prevalence-to-incidence identity
 at the attained age,
@@ -253,8 +266,10 @@ naming the point, in this order:
   `instalments_min` to `instalments_max`, 2 to 10, where at one instalment `LTC_JP_S`'s
   ledger goes negative and at none its termination reads ahead. So no frame runs past the
   end of age `omega_age_max`: from an issue age of `issue_age_min` or more, at most 948
-  months, the contract's longest cover, which the compiled model's `t` cache will be sized
-  from;
+  months, the contract's longest cover, which the compiled model's `t` cache is sized
+  from. And a frame that would read the prevalence at an attained age outside 0 to
+  `Data.read_last_age`, 119, the ages `Data` holds it at, which no frame does at the
+  shipped References (*The compiled model*);
 - a point whose cover ended at or before the valuation date;
 - an annuity cohorts' companion that does not hold exactly the cohorts the point reads;
 - a rate outside its range on the points that read it, each from 0 to 1: `f_sub65` on a
@@ -315,8 +330,8 @@ which the tests project the rider's point in both models; and through a point's 
 the rider's point at a `sel_lapse_lambda` of 5, every other column, Reference and table
 shipped, binds it from month 450 to 508, before the care-state mortality's cap at 540. A
 derived row takes References alone, so no committed row holds either path: the tests
-restate both in force, before the bind and inside it, and the compiled model is to be
-compared with this one on both at the C step. The care-state mortality's cap binds on rows
+restate both in force, before the bind and inside it, and compare the compiled model with
+this one on both, bit for bit. The care-state mortality's cap binds on rows
 12 and 13 and the healthy one at each terminal age; the incidence's cap at 1 binds on no
 shipped row, the monthly entry rate peaking at 0.10.
 
@@ -327,24 +342,27 @@ already in force, 0 for any other. `pols_new_biz(t)` is `policy_count` in the is
 the month with `duration_mth(t) = 0`, and 0 in every other: the count issued, every policy
 active, which acquisition and the initial commission are charged on.
 `pols_if_at(t, timing)` keeps `LTC_JP_S`'s three timings and adds
-`basiclife/BasicTerm_SE`'s `"BEF_NB"`:
+`basiclife/BasicTerm_SE`'s `BEF_NB`, each an int code named as `LTC_JP_S`'s text (*The
+compiled model*):
 
-- `"BEF_NB"`, the count carried in from month `t − 1`, before month `t`'s new business:
+- `BEF_NB`, 0, the count carried in from month `t − 1`, before month `t`'s new business:
   `pols_if(t)` less the policies issued in month `t`, so 0 in a point's issue month and
   `pols_if(t)` in every other;
-- `"BEF_DECR"`, that count plus the policies issued in month `t`, before month `t`'s
+- `BEF_DECR`, 1, that count plus the policies issued in month `t`, before month `t`'s
   incidence and decrements, which `pols_if(t)` returns: the active and the waived lives
   together, `pols_act(t) + care_w(t)`;
-- `"BEF_LAPSE"`, after the month's incidence and deaths, before its lapses: the active
+- `BEF_LAPSE`, 2, after the month's incidence and deaths, before its lapses: the active
   lives not entering the waiver grade surviving the healthy mortality, and the waived lives
   with the month's entrants surviving the care-state mortality;
-- `"AFT_DECR"`, the end of the month, after the deaths, the lapses and the terminations:
-  `"BEF_NB"` at `t + 1`, so that next month's new business is no part of this month's
+- `AFT_DECR`, 3, the end of the month, after the deaths, the lapses and the terminations:
+  `BEF_NB` at `t + 1`, so that next month's new business is no part of this month's
   survivors. In the last month of cover these are `LTC_JP_S`'s survivors: 0 at the shipped
   `mort_be_factor`, the terminal age's rate of 1 having taken every life in its first
   month, and above 0 at a factor below 1, where that rate is below 1 (S's fourth defect).
 
-Any other timing raises. An entry into a care grade is not a decrement: it moves a life
+Any other timing raises, and so does a kind of claim other than `LUMP`, `ANNUITY`,
+`DEMENTIA` and `LAPSE`, 0 to 3, and the three benefit limbs' total, `ALL`, 4. An entry
+into a care grade is not a decrement: it moves a life
 from the active state to the waived one, or into a ledger nested inside it, leaving
 `pols_if` the same at every timing. The three care ledgers are cumulative first-entry
 counters, `care_n ≤ care_l ≤ care_w ≤ pols_if`, never added together.
@@ -357,8 +375,8 @@ that holds no count: `pols_act_frac`, `care_w_frac`, `care_l_frac`, `care_n_frac
 is `policy_count()` times its share. So a count scaled moves no per-policy value, and a
 point that counts no policy carries its ledgers as one that counts one. The instalments
 falling due, `ann_count(t)`, sum each cohort's entrants on its survival, `LTC_JP_S`'s
-explicit loop, the companion's cohorts on `care_surv(t_entry(), t)` where a cohort entered
-before the valuation date. The share of the issued cohort in force and active,
+explicit loop, the companion's cohorts on `care_surv(t, t − t_entry())` where a cohort
+entered before the valuation date. The share of the issued cohort in force and active,
 `cohort_frac(t)`, is a chain of its own beside them, `LTC_JP_S`'s active recursion on its
 one policy issued, opening from `cohort_frac_init`. The lapsed share `lapse_cum(t)` adds
 each month that share's own lapses, `(c(t) − c(t) i_W(t)) (1 − q_H(t)) w(t)` on
@@ -366,20 +384,20 @@ each month that share's own lapses, `(c(t) − c(t) i_W(t)) (1 − q_H(t)) w(t)`
 `Term_UK_SEC` carries its lapse ratio. Neither holds a count, so a count scaled moves
 neither, nor the incidence their loading loads.
 
-On a model just read, a cold `net_cf` in the last month runs 10 cells deeper than one a
-month back to `t_entry()`, the count before new business 9, the rider's ledger 7, the
-active share and the three care ledgers 6, and the cohort's share and the lapsed share 5,
-at the longest cover, issued at 40 with ten instalments, the rider, recovery and the
-loading on, now and 120 months on, on either annuity test. The care-state survival
-`care_surv(s, t)` is a product over the months from `s` to `t`, never a ratio of
-cumulative products, as in `LTC_JP_S`: called cold for a cohort's entry month `s`, it runs
-one cell a month from `t` back to `s`, at most `12 (n_A − 1)`, 108 cells, whatever the
-frame.
+On a model just read, a cold `net_cf` in the last month runs 11 cells deeper than one a
+month back to `t_entry()`, the count before new business 8, the rider's ledger 6, the
+active share and the three care ledgers 5, and the cohort's share and the lapsed share 4,
+at the longest cover, issued at 40 with ten instalments, the state test with recovery,
+the loading and the rider on, now and 120 months on (*The compiled model*). The
+care-state survival `care_surv(t, k)`, the survival over the `k` months to `t`, is a
+product over those months, never a ratio of cumulative products, as in `LTC_JP_S`, whose
+`care_surv(s, t)` is this model's `care_surv(t, t − s)`: called cold, it runs one cell a
+month from `t` back `k` months, at most `12 (n_A − 1)`, 108 cells, whatever the frame.
 
 The roll-forward closes as
 
 ```
-pols_if(t) − pols_if_at(t + 1, "BEF_NB") = pols_death(t) + pols_lapse(t) + pols_term(t)
+pols_if(t) − pols_if_at(t + 1, BEF_NB) = pols_death(t) + pols_lapse(t) + pols_term(t)
 ```
 
 at every `t` of every frame, and `pols_if(t + 1)` adds the policies month `t + 1` issues to
@@ -407,29 +425,39 @@ Each formula that tested `t` against a contractual event now tests the policy cl
 read at an age or a policy year derived from `t` derives it from the policy clock, each
 recursion opens at `t_entry()` from the opening state, and each count is the point's count
 times a share: twenty sites in nineteen cells. Twenty-seven cells of the projection are
-new, and seven of `Data`; none of `LTC_JP_S`'s is gone. The twin identity compares every
-cell the two share on the twins of `LTC_JP_S`'s points, and a cell of `LTC_JP_S`'s that
-this model lacked would fail it.
+new with running in force, and seven of `Data`; six more of the projection with compiling,
+`point_id`, `sex_code`, `is_state_test`, `grade_share_w`, `grade_share_l` and
+`grade_share_n`, and the vectors, arrays and extents of `Data` (*The compiled model*).
+None of `LTC_JP_S`'s is gone. The twin identity compares every cell the two share on the
+twins of `LTC_JP_S`'s points, and a cell of `LTC_JP_S`'s that this model lacked would fail
+it.
 
 | Cells | `LTC_JP_S` | `LTC_JP_SEC` | Why |
 |---|---|---|---|
 | `age`, `policy_year`; `duration_mth_init`, `duration_mth`, new | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
-| `proj_len`; `end_mth`, `t_entry`, `is_active`, new | `12 (ω − x + 1)`, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises on a bound not whole, on a Reference not finite or outside its domain, outside the contract's bounds, past cover, on a companion that does not hold the point's cohorts and on an opening state `check_nesting` would fail | The frame starts at the valuation date, and no frame outruns the contract's longest cover |
+| `proj_len`; `end_mth`, `t_entry`, `is_active`, new | `12 (ω − x + 1)`, from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises on a bound not whole, on a Reference not finite or outside its domain, outside the contract's bounds, on a frame that would read the prevalence outside `Data`'s vector, past cover, on a companion that does not hold the point's cohorts and on an opening state `check_nesting` would fail | The frame starts at the valuation date, and no frame outruns the contract's longest cover |
 | `omega_age` | the table's last age for the sex, read as it stands | the same, through `Data.mort_age_last()`, which checks the table first; held at or below `omega_age_max` in `proj_len()` | The terminal age lengthens cover, so it is bounded where the compiled model is sized |
 | `pols_if_init`; `policy_count`, `pols_new_biz`, new | the column, the count at issue | `policy_count()` on a point in force, 0 on any other; new business enters active in its issue month | Policies in force at the valuation date open the count; new business joins it in its issue month |
 | `pols_act`, `care_w`, `care_l`, `care_n`, `care_dem`, `pols_if`, `pols_entry_w`, `pols_entry_l`, `pols_entry_n`, `pols_entry_dem`, `pols_term`; each one's share, `_frac`, new; `pols_act_init`, `care_w_init`, `care_l_init`, `care_n_init`, `care_dem_init`, new | recursions on the counts, from `pols_if_init()` active at `t = 0` | `policy_count()` times a share that runs `LTC_JP_S`'s recursion, opening at `t_entry()` from the opening shares | The count enters once, and the per-policy values hold no count |
-| `pols_term`, `ann_count`, `check_ann_ledger_resid`; `ann_coh_init`, new | the cohort of each month the window reaches back to, none before `t = 0` | where that month is before `t_entry()` on a point in force, the companion's cohort that many months before the valuation date, on `care_surv(t_entry(), t)` | The annuity cohorts in payment are history no scalar holds |
-| `pols_if_at` | three timings; `"AFT_DECR"` is `pols_if(t + 1)` | `"BEF_NB"` added; `"AFT_DECR"` is `"BEF_NB"` at `t + 1` | The next month's new business is no part of month `t`'s survivors |
+| `pols_term`, `ann_count`, `check_ann_ledger_resid`; `ann_coh_init`, new | the cohort of each month the window reaches back to, none before `t = 0` | where that month is before `t_entry()` on a point in force, the companion's cohort that many months before the valuation date, on `care_surv(t, t − t_entry())` | The annuity cohorts in payment are history no scalar holds |
+| `care_surv` | `care_surv(s, t)`, the survival from a cohort's entry month `s` to `t` | `care_surv(t, k)`, the survival over the `k` months to `t`, `LTC_JP_S`'s product in its order, so that its `care_surv(s, t)` is `care_surv(t, t − s)` | A cache of two months would hold 1,070 by 1,070 values a point, where a cohort is carried at most 108 months (*The compiled model*) |
+| `pols_if_at` | three timings; `"AFT_DECR"` is `pols_if(t + 1)` | `BEF_NB` added; `AFT_DECR` is `BEF_NB` at `t + 1` | The next month's new business is no part of month `t`'s survivors |
+| `pols_if_at`, `claims` | the timings and kinds as text, `claims(t, kind=None)` totalling the three benefit limbs with an explicit `+` | int codes, `BEF_NB` 0 to `AFT_DECR` 3, and `LUMP` 0 to `LAPSE` 3 and the limbs' total `ALL` 4, the same `+` in the same order | A string and a default do not compile (*The compiled model*); the twin identity compares `LTC_JP_S`'s `claims(t)` with `claims(t, ALL)` |
+| `sex`, `annuity_test`, `grade_waiver`, `grade_lump`, `grade_annuity`; `sex_code`, `is_state_test`, `grade_share_w`, `grade_share_l`, `grade_share_n`, new | the text, compared where a formula meets it, each grade's share read by name in each month | labels, which no formula reads, beside `Data`'s decode of each: the sex's row of the tables, M 0 and F 1, a flag for the state test, and each grade's share of the certified | A C cell holds no text (USLIB-SEC-PLAN.md R17) |
+| `policy_id`, `grade_lump`, `grade_annuity`, `grade_waiver`, `prem_mode` | `str` of the column | the same, on a column `Data` holds to text; compiled, a Python object, which `spec_sec.py` declares | C3 lets a label compile to `str` only where its own formula refuses a column that is not text (USLIB-SEC-PLAN.md §6.2) |
+| `mort_rate_base`, `lapse_rate`, `omega_age`, `prev_rate`, `prev_slope`, and every cell that reads a column of the point | the tables and the point's row read through pandas at each call, the logistic computed with `math.exp` at each call | `Data`'s vectors and arrays read by element: the point's column at its position, the mortality table by sex and age, the lapse table by policy year, the prevalence by attained age, computed in `Data` once an age, and its ceiling and slope; an age outside the prevalence's vector refused by `prev_rate`, naming the point | A cell is C when it reads numbers alone (USLIB-SEC-PLAN.md R5 to R8, R13) |
+| `inc_rate_w`, `inc_rate_l`, `inc_rate_n` and their monthly rates | `inc_rate(t, grade)` and `inc_rate_mth(t, grade)` at the limb's grade, text | written inline at the grade's share, `Data`'s, in `inc_rate`'s operations and order; `inc_rate`, `inc_rate_mth`, `prev_grade`, `grade_share` and `prev_param` kept, engine cells no compiled cell calls | A cell of a text parameter compiles with a dictionary for a cache |
+| `inc_rate` and the three limbs' rates | the slope term divided by `1 − prev_G(x)`, raising `ZeroDivisionError` where it is 0 | the same, with Python's message, `float division by zero`, raised by name before the division | A C division says `float division` (*The compiled model*) |
 | `lapse_cum`; `cohort_frac`, `lapse_cum_init`, `cohort_frac_init`, new | `lapse_cum(t − 1) + pols_lapse(t − 1)`, the lapses of its one policy issued, from 0 at `t = 0` | `lapse_cum(t − 1)` plus the lapses of `cohort_frac`, a count-free chain from `cohort_frac_init`; from `lapse_cum_init` at `t_entry()` | The loading reads the lapses of the cohort *issued*, which a point counted from its valuation date would otherwise read as whole; the chains hold no count |
 | `inc_rate_mth`, `dem_inc_rate_mth` | from `t ≥ W` and `t ≥ dementia_wait_mths`; the entry rate unbounded | from `duration_mth(t) ≥ W` and `duration_mth(t) ≥ dementia_wait_mths`; the entry rate capped at 1 with the bound second, `min(r, 1.0)` | The waits run on the policy clock; a loading or a basis could carry a month's entry rate past 1, where the pool it draws from would go below 0, and the shipped points peak at 0.10, so the cap moves no shipped number |
 | `sel_lapse_factor` | `max(0.0, w_cum − w_ref)`, the bound first | the same where the excess is a number, a zero's sign among it; the excess itself where it is NaN | `max(0.0, nan)` is 0, which would load nothing on a NaN lapse ratio; a NaN reaches the counts and fails the checks |
 | `care_dem` | `min(carried, pols_if(t))` | the same where the bound is a number; the bound itself where it is NaN | `min(x, nan)` is `x`, which would lose a NaN count in force |
 | `check_nesting_resid` | the `min` of the three slacks | the same where each is a number; NaN where one is not | `min` would lose a NaN slack in second or third place, and a NaN residual fails the check |
-| `mort_rate_base`, `mort_rate`, `mort_rate_care`, `lapse_rate`, `inc_rate`, `inc_rate_mth`, `dem_inc_rate_mth`, `premiums`, `claims`, `claim_expenses`, `expenses`, `commissions`, `pols_death`, `pols_lapse`, the entrants' and the termination's shares, `ann_count`, and `pols_if_at`'s `"BEF_LAPSE"` and `"AFT_DECR"` | unguarded: no `LTC_JP_S` frame has a month outside cover | zero outside cover, before any table or rate is read | Before issue `LTC_JP_S`'s lapse lookup reads policy year 0, where it raises, and its mortality an age below the table at issue age 40, a younger age silently above it, as the prevalence, the gate and the incidence do |
+| `mort_rate_base`, `mort_rate`, `mort_rate_care`, `lapse_rate`, `inc_rate`, `inc_rate_mth`, `dem_inc_rate_mth`, `premiums`, `claims`, `claim_expenses`, `expenses`, `commissions`, `pols_death`, `pols_lapse`, the entrants' and the termination's shares, `ann_count`, and `pols_if_at`'s `BEF_LAPSE` and `AFT_DECR` | unguarded: no `LTC_JP_S` frame has a month outside cover | zero outside cover, before any table or rate is read | Before issue `LTC_JP_S`'s lapse lookup reads policy year 0, where it raises, and its mortality an age below the table at issue age 40, a younger age silently above it, as the prevalence, the gate and the incidence do |
 | `expenses`, `commissions` | acquisition and the initial commission once a point at `t = 0`, whatever its count; renewal from `t ≥ 12` | on `pols_new_biz(t)`, per policy issued; renewal from `duration_mth(t) ≥ 12` | A point in force bears no acquisition, one issued later bears it in its issue month, per policy issued and not inflated, as in `basiclife/BasicTerm_SE` |
 | `inflation_factor` | Python's power | the same power, raising Python's `OverflowError` where it is infinite from a finite base | The compiled model's power returns infinity there (USLIB-SEC-PLAN.md, *Record — M22*) |
 | `mort_rate_base`, `lapse_rate`, `prev_param`, `grade_share`, `omega_age` | the tables read as they stand | each table checked by `Data` before a value of it is read; a read below the mortality table refused naming the point and the age | A blank rate is NaN, an infinite one certain death under the cap, a `prev_ceil` above 1 a negative incidence, and a key gapped or repeated a `KeyError` only where a projection reaches it |
-| `check_pols_roll_fwd_resid` | `pols_if(t + 1)` | `pols_if_at(t + 1, "BEF_NB")` | The next month's new business is no part of month `t`'s movement |
+| `check_pols_roll_fwd_resid` | `pols_if(t + 1)` | `pols_if_at(t + 1, BEF_NB)` | The next month's new business is no part of month `t`'s movement |
 | `check_pols_roll_fwd`, `check_nesting`, `check_ann_ledger`, `check_net_cf` | `roll_fwd_tol`, and 1e-6 yen for `check_net_cf` | the same times `max(policy_count(), 1)` | The residuals are rounding on that many policies, `pols_if_init()` being 0 on new business |
 | `Data.mort_age_first`, `Data.mort_age_last`, `Data.lapse_last_year`, `Data.prevalence_params`, `Data.grade_shares`, `Data.ann_cohorts`, `Data.ann_cohorts_count`, new | — | each assumption table's check, the terminal ages and the lapse table's last year read from the checked tables, and the companion | A table is checked before a value of it is read, and the companion is read once per model |
 | `result_pols` | — | `pols_new_biz` added; the rates 0 outside cover | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
@@ -474,10 +502,414 @@ forms losing a NaN there, and `check_nesting_resid` is NaN wherever one of its s
    `mort_be_factor` the terminal age's rate is 1, which takes every life in its first
    month, so the frame ends empty; at a factor below 1, which the factor's domain accepts,
    that rate is below 1 and lives remain at the frame's end in both models, `LTC_JP_S`'s
-   survivors in the last month's `"AFT_DECR"` count and in `pols_if(proj_len())`, with no
+   survivors in the last month's `AFT_DECR` count and in `pols_if(proj_len())`, with no
    cash flow after: 0.185 of a policy on point 8's twin at a factor of 0, and 1.7e-6 at
    0.5, every check closing. Both are kept: `LTC_JP_S` holds no state for the first, and
    the second is its frame.
+
+## The compiled model
+
+The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
+and modelx reads and runs the same formulas as before (JPLIB-SEC-PLAN.md J2, M14).
+Compiling changed how each cell reads its inputs and spells its codes, and no number: what
+its reports computed on each committed point was frozen before the change, and they still
+compute it, to 1e-12 of each column's largest value (*Tests*, below); and every value the
+in-force model cached on the committed points, at the edges of the References' domains and
+below the shipped `mort_be_factor`, on the history tests' rows, at the contract's longest
+cover and on the full splice grid, 77,116,920 of them, every code of each cell among them,
+was this one's, bit for bit and kind for kind, when the change was made, the six cells
+added aside. At each setting `proj_len()` refuses that the tests set, the frame was refused
+in both, in the same words, and every cell asked on its own past that check computed what
+it computed then; before and after the frame, every cell did too but two: asked a year past
+a frame that ends at the terminal age, at an attained age of 120, `prev_rate` and
+`prev_slope` refuse by name, where the in-force model computed the logistic (*What it
+refuses*). Cell by cell, at every argument a full modelx sweep evaluates and at every code,
+the compiled model computes what modelx computes, bit for bit, on the committed points, on
+the points of the splice grid, which take the branches they do not, on the two variants
+where the rider's `min` binds, at the contract's extremes, where each bound binds, at the
+edges of the References' domains, on the rows the history tests build under the References
+they set, on keys written as floats and on assumption tables longer than the contract. The
+compile tests hold it so on x86-64, and to 1e-12 relative elsewhere, where no run has shown
+it yet.
+
+### Building it
+
+The library carries the tool at its root, so a model builds wherever the library is: in the
+source repository, in lifelib or in a `lifelib.create()` copy. From the library's folder:
+
+```bash
+python build_sec_cy.py nursing_care                            # in place, beside the model
+python build_sec_cy.py nursing_care --out /tmp/nursing_care    # elsewhere, with the CSVs
+```
+
+The tool exports the model to `LTC_JP_SEC_nomx/`, the Python package modelx's `export`
+writes, which runs without modelx. It copies the CSVs beside the export when it builds
+anywhere but here, because the package reads the CSVs of the directory that holds it. It
+then runs mx2cy, modelx-cython's compiler, on the export, with `sample_sec.py` and
+`spec_sec.py` (below). The result is `LTC_JP_SEC_nomx_cy/`, whose spaces are C extension
+types, and it is imported as the export is:
+
+```python
+import sys
+sys.path.insert(0, "products/nursing_care")         # the directory holding the build
+from LTC_JP_SEC_nomx_cy import mx_model as model
+model.Projection[10].result_cf()                    # point 11, compiled
+```
+
+Compiled, no cache is ever cleared. An ItemSpace takes the References when it is made,
+and keeps the values it computes until it is deleted; the base `Projection` and `Data`
+keep theirs for good. So a Reference set on `Projection` after it has computed,
+`inflation_rate` say, leaves every value computed before as it was, in the base
+`Projection` and in every ItemSpace made before, and only an ItemSpace made afterwards
+computes with it. Set every Reference on a model just imported, before anything is
+computed, where modelx would recompute; a test holds the compiled model to this.
+
+A build takes about two minutes with gcc, 112 s here, and needs modelx-cython,
+which needs a C compiler, so the models do not require it: `pip install modelx-cython`, or
+`pip install -r requirements-cython.txt` in the source repository, which pins the release
+the compile tests run. `run_sec.py --cython` builds in place when it finds no build, or
+one older than the model, the sample, the spec or the tool, and `--build DIR` runs a build
+made with `--out DIR`. Nothing a build writes is committed. All of it derives from
+committed files, and an extension module is built for one operating system, processor and
+Python (`_mx_classes.cpython-313-x86_64-linux-gnu.so` here); in place, `.gitignore` covers
+all of it. The tool is the library's own, so lifelib and a `lifelib.create()` copy build
+as the source repository does.
+
+### What compiling changed, and why
+
+A compiled cell is fast when its body is C, and types alone do not make it so: a cell
+whose body still looks a value up in a DataFrame or compares text runs Python under its C
+declaration. So each input now reaches a cell as a number, as uslib's `Term_US_SEC` was
+taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and jplib's
+`Term_JP_SEC`, `IncomeTerm_JP_SEC`, `Medical_JP_SEC`, `WholeLife_JP_SEC`,
+`Endowment_JP_SEC` and `Cancer_JP_SEC` before this model:
+
+- **`idx`.** `Projection` is parameterized by the position of a point in the table, from
+  0, as `BasicTerm_SC` is: `Projection[10]` is point 11, and `point_id()` returns the
+  label, which every refusal names, and which no other cell reads. The position is what
+  indexes the vectors below.
+- **`Data`'s vectors.** Each model point attribute a formula uses is a `Data` vector of
+  int64 or float64, one element a point, and a cell reads its point's element:
+  `issue_age()` is `int(data.issue_age()[idx])`. Compiled, the vector is a typed
+  memoryview, and the read is a load from memory. The columns of opening state are vectors
+  too, and the annuity cohorts a table by point and `z`, `ann_cohorts_array`, each point's
+  cohort at its `z`, beside its count, `ann_cohorts_count`, so that `ann_coh_init(z)` is
+  the element at the point's row and `z`, once `proj_len()` has held the companion to the
+  cohorts the point reads.
+- **Text, decoded once.** A C cell holds no text, so `Data` decodes each text column into
+  the number it selects, for every point at once: the sex into the row of the mortality
+  table it selects, `sex_code`, M 0 and F 1; the annuity test into a flag,
+  `is_state_test`, 1 where it is `state`; each of the three grades into its share of the
+  certified, `grade_share_w`, `grade_share_l` and `grade_share_n`, `share_ge` of the grade
+  share table at the grade, as `LTC_JP_S`'s `grade_share` reads it; and each flag column
+  into an int. `policy_id`, the grades themselves, the premium mode and the premium period
+  stay labels, which no formula reads. Each decodes as `LTC_JP_S` reads the column, which a
+  test holds on every value a column can hold, and what it cannot hold it refuses (below).
+- **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
+  attained age, padded from age 0 so that the index is the age, and as wide as the last
+  age and one, 119 as shipped, beside its first age, `mort_age_first`, and each sex's
+  last, `mort_age_last`; `mort_rate_base` reads it at the attained age. The lapse table is
+  a vector by policy year, `lapse_table_array`, padded at year 0, beside its last year,
+  `lapse_last_year`, at which `lapse_rate` holds every later year, as `LTC_JP_S`'s lookup
+  does. The prevalence is a vector by attained age, `prevalence_array`, from 0 to
+  `read_last_age`, 119, each age's rate the logistic `Data` computes once, as
+  `LTC_JP_S`'s `prev_rate` computes it at each call, beside its three parameters,
+  `prev_ceil`, `prev_beta` and `prev_x_mid`, which `prev_slope` reads. The padding holds
+  NaN, and nothing reads it: each cell that reads a table checks its key against the
+  table's extent first, `mort_rate_base` refusing an age below the table by name and
+  `prev_rate` an age outside its vector, the lapse table's year held at its last, and
+  `ann_coh_init` reading a `z` from 1 to the point's count alone.
+- **Codes.** A timing or a kind, which `LTC_JP_S` spells as text, is an int Reference
+  named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2` and `AFT_DECR = 3`, in
+  the order of their instants within the month, and `LUMP = 0`, `ANNUITY = 1`,
+  `DEMENTIA = 2` and `LAPSE = 3`, in `result_cf()`'s order. A call reads as before, less
+  the quotes: `pols_if_at(t, BEF_LAPSE)`. A string argument would give the cell a
+  dictionary for a cache, where a code indexes a C array, so codes are numbered from 0
+  without a gap.
+- **The claims' total, a code of its own.** `LTC_JP_S` totals the three benefit limbs as
+  `claims(t)`, its `kind` defaulted to `None`. A default compiles as a keyword parameter
+  the typing guard refuses, and `None` is no C integer, so the total is `claims(t, ALL)`,
+  `ALL = 4`, and `net_cf` reads it. `LTC_JP_S` adds the three with an explicit `+`, left
+  to right, and not with `sum`, and so does this model, in its order: one IEEE addition at
+  a time, in either engine and on every Python, 3.11 among them. So no loop compensates
+  it, as `Cancer_JP_SEC`'s does, and no test skips on 3.11. A test holds the total to
+  `LTC_JP_S`'s by `float.hex` where one limb alone pays and where all three do, and the
+  compile tests hold it there compiled.
+- **The care-state survival, re-keyed.** `LTC_JP_S`'s `care_surv(s, t)`, the survival in
+  the care state from a cohort's entry month `s` to `t`, is `care_surv(t, k)` here, the
+  survival over the `k` months to `t`, the same partial product, factor for factor and in
+  its order (USLIB-SEC-PLAN.md R15), so that `LTC_JP_S`'s `care_surv(s, t)` is
+  `care_surv(t, t − s)`. Keyed by two months, its cache would hold 1,070 by 1,070 values a
+  point, about 13.7 MB with their flags, where a cohort is carried 108 months at most;
+  keyed by the months carried, it holds 1,071 by 109, about 1.4 MB.
+- **The grades' cells, written inline.** `LTC_JP_S` reads each limb's incidence at the
+  limb's grade, text, through `inc_rate(t, grade)` and `inc_rate_mth(t, grade)`, which
+  read `prev_grade(t, grade)`, `grade_share(grade)` and `prev_param(name)`: cells of a
+  text parameter, which compile with a dictionary for a cache. So each limb's cell,
+  `inc_rate_w`, `inc_rate_l` and `inc_rate_n`, and the monthly rate beside it, is written
+  inline in `inc_rate`'s operations and order, at the grade's share `Data` decodes, and the
+  five engine cells stay, which no compiled cell calls, for a reader and for the comparison
+  with `LTC_JP_S`.
+- **No Python call kept.** No formula outside the reporting and engine cells calls a
+  Python builtin outside its refusals but `int`, `float`, `bool`, `abs`, `min`, `max` and
+  `range`, which Cython turns into C on C numbers, and the checks' `all` over a `range`,
+  which it turns into a loop: `math.exp` is `Data`'s, once an age. Every `int` is of a C
+  integer, an element of an int64 vector or an int Reference. Each refusal of a cell a
+  chain recurses through, and of the cells of a code, is one constant message, formatted in
+  no cell (UKLIB-SEC-PLAN.md K12).
+- **A power past the largest float.** Python's float power raises `OverflowError` past the
+  largest float, where C's `pow` gives an infinity. Expense inflation calls Python's own
+  power where its factor is infinite from a finite base, so that the compiled model raises
+  the platform's message as modelx does (uslib's *Record — M22* form), rather than carry
+  an infinity on; it takes an inflation rate far outside the product, which a test
+  reaches. Every other power is a monthly rate, of mortality, lapse or recovery, whose
+  base lies from 0 to 1.
+- **One zero divisor, raised by name.** A compiled division by a C double raises Cython's
+  `ZeroDivisionError: float division`, where Python's says `float division by zero`. The
+  incidence's slope term divides by `1 − prev_G(x)`, the share of lives not certified at
+  the grade, which is 0 where the grade's prevalence is 1: a ceiling of 1, which `Data`
+  accepts, at a grade whose share is 1, where the logistic rounds to its ceiling, from age
+  105 at a slope of 2 and at no age the shipped slope reaches. `LTC_JP_S` raises Python's
+  message there, so `inc_rate` and the
+  three limbs test the divisor first and raise that message by name, in both engines,
+  which the refusal test holds compiled. No other divisor an input the model accepts can
+  be 0: `prev_slope` divides by the ceiling, which `Data` holds above 0, and every other
+  division is by a constant.
+- **Reporting cells stay Python.** `model_point()`, the label accessors `policy_id()`,
+  `sex()`, `annuity_test()`, `grade_lump()`, `grade_annuity()`, `grade_waiver()`,
+  `prem_mode()` and `prem_period_type()`, and the two reports return a table row, text and
+  DataFrames, for a reader, for `run_sec.py` and for the comparison with `LTC_JP_S`. No
+  other cell calls them, so they cost the projection nothing. Each label returns text on
+  every table `Data` accepts. `policy_id()`, the three grades and `prem_mode()` return
+  `str` of their column, as `LTC_JP_S`'s do, on a column `Data` holds to text, and refuse
+  nothing, so each compiles to a Python object, which `spec_sec.py` declares (*The sample
+  and the spec*, below). `sex()`, `annuity_test()` and `prem_period_type()` validate
+  their column, as `LTC_JP_S`'s do, on a column `Data` holds to its codes, and compile to
+  `str`. The four checks compile to C, each a `bint`. The five engine cells, `prev_param`,
+  `grade_share`, `prev_grade`, `inc_rate` and `inc_rate_mth`, compile with a dictionary
+  for a cache, keyed by text: no compiled cell calls them.
+
+The `Data` docstring lists its 39 vectors, arrays, extents and parameters, each with the
+column or file it comes from. The six readers, the input directory, the prevalence's
+checked parameters and the grade table's checked shares stay Python, returning DataFrames,
+a path and the rows, and no `Projection` cell but `model_point()` and two engine cells,
+`prev_param` and `grade_share`, reads them. Every other cell of `Projection`, 103 of its
+119, returns a C `bint`, `long long` or `double`, and caches a single value, or a C array
+the spec sizes from the contract:
+
+| Compiled to | Cells |
+|---|---|
+| a C array of 1,070 by `t`, of `double`, `long long` or `bint` | the 60 cells of `t` alone: every count and share, every rate, factor, premium and cash flow, the ledgers and the cohorts' counts, the policy clock, its years and attained ages, the checks' four monthly residuals, and the flag `is_active` |
+| a C array of 1,070 by 5 | `pols_if_at(t, timing)` and `claims(t, kind)` |
+| a C array of 1,071 by 109 | `care_surv(t, k)` |
+| a C array of 109 by `z` | `ann_coh_init(z)` |
+| one `bint`, `long long` or `double` | the 39 other cells without a parameter: the point's numbers, flags, shares and opening state, the ends of its frame, the monthly recovery and premium, the initial commission, and the four checks |
+| a dictionary keyed by text | the five engine cells |
+| a Python object, or `str` | the eleven reporting cells |
+
+The declarations the build generates, `_mx_classes.pxd` in the compiled package, are the
+record of it, and none of `Projection`'s caches there is a dictionary but the engine
+cells'.
+
+### The sample and the spec
+
+mx2cy types each cell from the values the sample run passes it and gets back, and a cell
+the run never calls compiles as a Python object. So `sample_sec.py` runs the two reports and
+the four checks on every committed point, and then the cells no report reaches:
+`model_point()` and the eight label accessors, which only a reader asks for; `point_id()`,
+which only a refusal names; `care_dem(t)`, the rider's ledger as a count, whose share the
+recursions read instead; the count at the timings no formula reads, in every month of the
+frame and the month after it; and the five engine cells, in every month of cover, at the
+three grades `LTC_JP_S` reads them at, and `prev_param` at the logistic's three names. It
+runs the committed points alone: the export reads the CSVs of the directory the build is
+made in, which in place is the product directory. The committed points leave branches
+untaken: the rider's `min` binding, which a heavy lapse table and the rider's point's own
+loading reach, T2's last two variants; the entry rate's cap at 1; a NaN through each bound;
+a power past the largest float and the zero divisor, which the refusals reach; and the
+contract's longest cover. That still types every cell, because every branch of a cell
+returns the one type its others return, a count a float in every branch, `0.0` or `False`
+outside cover, and on points that take those branches the compiled model computes modelx's
+numbers (above). The sample also raises the recursion limit, which modelx raises and its
+export does not (*What a compiled run needs*, below).
+
+`spec_sec.py` sizes each C-array cache, by the names of the cells' parameters, and a
+compiled cache raises `IndexError` for an argument outside it. So each size covers the
+largest argument a cell is called with on a point the contract allows, in its frame and in
+the month after it, `t = proj_len()`, which the roll-forward reads and the compile tests'
+full sweep evaluates every monthly cell at; plus one because the index starts at 0, and no
+more, but where two 2-D caches of one outer size share one inner width, and the care-state
+survival's outer size, one more than `t`'s. The longest cover is a female point issued at
+`issue_age_min`, 40, covered to the terminal age `omega_age_max`, 118: 948 months, 79
+years.
+
+| Parameters | Size | The largest argument |
+|---|---|---|
+| `t` | 1,070 | 1,069. The longest cover issued 120 months after the valuation date, the furthest ahead `Data.future_horizon_mth` admits as shipped, ends at 1,068 months, `t = 0 … 1,067`; the month after it, 1,068, has the roll-forward's residual, which reads the count carried into 1,069: `12 × (omega_age_max + 1 − issue_age_min) + future_horizon_mth + 2` |
+| `t`, `timing`; `t`, `kind` | 1,070 by 5 | `t` as above, by the four kinds and their total, 5, and by the four timings, widened to 5: every 2-D cache of one outer size shares one inner width, since Cython's unpickle code converts them through one temporary, which gcc and clang refuse to share between two widths (USLIB-SEC-PLAN.md §7.2; UKLIB-SEC-PLAN.md §6.3, *Record — M8*). So the timing 4, inside the width, is a code the count refuses, in either engine |
+| `z` | 109 | 108: an annuity cohort's months since its 介護年金支払基準日 at the valuation instant, 1 to `12 (annuity_max − 1)`, at most `12 (instalments_max − 1)`: `12 × (instalments_max − 1) + 1` |
+| `t`, `k` | 1,071 by 109 | `k` as `z`, the months a cohort is carried to `t`, 0 to 108, the cohort taking its last instalment; and `t` as above and one more, 1,070, which no call reaches, so that the outer size is no other 2-D cache's: one inner width would widen the count's and the claims' caches to 109 a month each, about 1.4 MB a point apiece. Cython's unpickle code pools its temporaries by the outer size, so the survival gets its own |
+
+`proj_len()` refuses an issue age below `issue_age_min`, a terminal age above
+`omega_age_max` and an `annuity_max` above `instalments_max`, and `Data` a point issued
+more than `future_horizon_mth` months ahead, so no report on a point the model projects
+runs past these caches. Those three References and the horizon are the contract the sizes
+are derived from; the assumption tables bound none, since each cell reads them through
+`Data`'s arrays, sized from each file, which a compile test holds on tables running past
+the contract's ages and years, and the prevalence through its vector, held to
+`read_last_age`, `omega_age_max + 1`, the attained age at `t = proj_len()` on the
+longest-lived point, which a test holds to the spec. Lower `issue_age_min`, raise
+`instalments_max`, or lengthen the horizon, and a report runs past the caches in the
+compiled model alone: an argument past its size raises `IndexError`, naming nothing, where
+modelx projects. Raise `omega_age_max`, and `proj_len()` refuses, in both, a frame that
+would read the prevalence past `read_last_age`, until that is raised with it, and then the
+same. Each needs the sizes derived again, as `spec_sec.py` derives them, and a rebuild; a
+longer horizon, `t` raised to `12 × (omega_age_max + 1 − issue_age_min)` + the horizon +
+2.
+
+The spec gives five return types, `policy_id()`'s, the three grades' and `prem_mode()`'s,
+each a Python object. The run calls each label on text alone, so mx2cy would type it
+`str`, and the compile tests let a label compile to `str` only where its own formula
+refuses a column that is not text, read past `Data`'s checks, as `sex()`'s,
+`annuity_test()`'s and `prem_period_type()`'s do: a label that returns its column as read
+would raise `TypeError` compiled on a column it cannot hold (USLIB-SEC-PLAN.md §6.2). Each
+of the five returns `str` of its column and refuses nothing, `Data` refusing a `policy_id`
+that is not text, a grade off the scale and a premium mode but monthly, so each is declared
+as every reporting cell that refuses nothing compiles.
+
+### Two compiler directives
+
+The library's `build_sec_cy.py` puts `# cython: infer_types=True, cpow=True` at the top of
+the module mx2cy translates, before it compiles it, and on Linux and macOS compiles with
+`-ffp-contract=off` and `-Werror=incompatible-pointer-types`. Without `infer_types` an
+integer local, such as `a` in `mort_rate_base()` or `y` in `lapse_rate()`, stays a Python
+object, though the cell is typed; without `cpow`, `1 − (1 − q)^(1/12)`, the monthly rate of
+mortality, of lapse and of recovery here, is a complex power, which gcc computes with
+`cpow` rather than `pow`, and its last bits can differ from Python's; and gcc fuses a
+multiply and an add where the target has the instruction, one rounding where Python rounds
+twice, which would part an incidence or a count from modelx's in its last bits. The tool's
+docstring has the detail, and uslib's
+[`term_life/model-sec.md`](../../../uslib/products/term_life/model-sec.md) the
+measurements that put each there. With all four, every compiled value here agrees with
+modelx bit for bit. The compile tests hold each directive in the module's first line, and
+a static test holds the tool's line to the two and no other: `cdivision=True` would make
+`//` on C integers truncate where Python floors, which only a full sweep would meet,
+through a future point's `age(t)` and `policy_year(t)` before issue, and
+`boundscheck=False` or `wraparound=False` would change what an `idx` outside the table
+reads.
+
+### What a compiled run needs
+
+**Memory, and the release.** A compiled `Projection` ItemSpace is a C struct of 2,297,840
+bytes, the type's basic size, which holds every cell's cache: the care-state survival's
+takes 1,400,868 bytes of it, values and flags, and the 60 caches of `t` 766,120. Deleting
+it, `del model.Projection[idx]`, frees nothing by itself: an ItemSpace sits in reference
+cycles, and only Python's cyclic collector frees it. That is why `run_sec.py --block`
+collects after each release, in its frame pass and in its projections (*Run it*, above),
+and a test runs the compiled runner on the committed points and finds no ItemSpace but the
+base alive after each collection.
+
+**Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
+which the interpreter's recursion limit does not count, so the compiled model needs no
+limit raised. What it needs is stack. At the contract's longest cover, 948 months from
+issue at 40 to the female terminal age, at ten instalments with every module on, issued
+now or 120 months on, a cold `net_cf` in the last month runs the chains back to
+`t_entry()`, one cell a month and 11 more in modelx, which a test holds. Compiled with gcc,
+each head on a row and in a child of its own, `Data` read at the chain's foot, the annuity
+ledger's share, `care_n_frac`, needs the most, between 200 and 208 KiB: it ran on a thread
+of 208 KiB and not of 200; `net_cf`, the count at `BEF_NB` and the instalments falling due
+need between 176 and 184, the cohort taking its last instalment between 160 and 168, and
+every other head between 184 and 192, alike issued now or 120 months on. With `Data` read
+first, `care_n_frac` needs between 192 and 200 KiB, the cohort taking its last between 160
+and 168, and every other head between 176 and 184; and every head in one child, `Data`
+read by the first, between 184 and 192. That leaves 1 MiB 4.9 times what the deepest
+chain needs, where JPLIB-SEC-PLAN.md K15 asks for twice, so no chain is blocked by policy
+year; at uklib's CI factors of 1.6 to 3.2 it would need 333 to 666 KiB there, which a
+dispatched `cython_jp` run is to show. A test runs every chain head and both cohorts'
+readers at the longest cover, issued now and 120 months on, in a thread of 1 MiB, the stack
+Windows gives a program's main thread unless the program is linked for more, and again on
+the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger
+than gcc's, and the `cython_jp` CI job, which runs the test on Windows too, is the check on
+them. The export recurses in Python instead: the same calls need a recursion limit of 1,925
+there, and the reports and checks, which run in ascending `t`, need 243, so
+`sample_sec.py` sets 8,000.
+
+### What it refuses
+
+The compiled model refuses what modelx refuses, with the same message, and nothing more.
+modelx raises its `FormulaError`, which quotes the error; compiled, the error itself
+propagates. A test holds the in-force suite's refusals to modelx's, compiled, message for
+message, on a table labelled otherwise than by position: each malformed row of the table
+and of the companion, each companion that does not hold the cohorts its point reads, each
+assumption table a reader cannot read, each point the frame refuses, each Reference
+refused off its domain, NaN and infinity among it, each opening ledger past the one it
+nests in by more than half its check, the rider's ledger inside its wait, a point past its
+cover, a read below the mortality table, the prevalence asked outside its vector, the
+incidence dividing by zero, a power past the largest float, and what the vectors cannot
+hold, in a cell typed `long long` or `double` as in a Python one.
+
+A message prints each Reference it refuses as `float()` of it, and each bound it names as
+`int()` of it, as the compiled model holds them: so a rate written as an int,
+`mort_be_factor` −1 say, prints −1.0 in both engines, and a bound written as a float,
+40.0, prints 40, which a test holds for each Reference a refusal prints. Each int
+Reference, the contract's `issue_age_min`, `issue_age_max`, `omega_age_max`,
+`instalments_min` and `instalments_max`, the age gate `sub65_age`, the rider's wait
+`dementia_wait_mths`, and `Data`'s `future_horizon_mth` and `read_last_age`, is a C
+`long long` compiled, and a float set on one is truncated as it is set: `issue_age_min`
+40.5 runs compiled as 40, which admits an issue age of 40 that modelx refuses, and the
+horizon 12.5 runs as 12 and −0.5 as 0, which modelx refuses as not a whole number of
+months. That changes which points are refused, and never a number of a point both engines
+accept, since modelx accepts each only whole, as the compiled model holds it. So set each
+as a whole number. One not finite cannot be set compiled at all: NaN raises `ValueError`
+and an infinity `OverflowError` as it is set, where modelx refuses it by name on every
+point (a test holds both, and holds its list of these values to exactly those of an int
+Reference the refusal cases leave out). A rate or a tolerance not finite is refused alike
+in both.
+
+- What `Data` cannot decode or hold, when the vector is first read, naming every point at
+  fault: a `point_id` that is not a whole number, or is `2**53` or more in size; a
+  `policy_id` that is not text, as the table is read, its label returning `str` of the
+  column; and, as since the in-force step, an issue age, an `annuity_max` or a duration
+  that is not whole, or is `2**53` or more in size, which an int64 vector cannot hold whole
+  and numpy would cast without a word, a code that names no sex, annuity test, premium mode
+  or premium period, a grade off the scale or one the grade table gives no share for, and a
+  flag other than True or False, or 0 or 1. A key written as a float, an age `65.0`, is
+  read by its value, as `LTC_JP_S`'s lookups match it, and an assumption table's key
+  `2**53` or more in size is refused, naming the file, the column and its lines.
+  `read_last_age` not whole, not finite or below 0 is refused by name.
+- A key below the mortality table, by the one cell that reads it, naming the point, where
+  `LTC_JP_S`'s lookup raised `KeyError`: `mort_table.csv has no rate at attained age 40`,
+  from `mort_rate_base`, on a table that starts at 41. Above it no frame reads, the
+  terminal age closing cover.
+- The prevalence asked outside its vector, by `prev_rate`, naming the point and the age,
+  where `LTC_JP_S`'s formula computed a rate, and by `prev_slope`, which opens on it:
+  `proj_len()` refuses every frame that would read it so, so the refusal is met only where
+  a cell is asked on its own, past the frame.
+- The incidence dividing by zero, and a power past the largest float, each with Python's
+  message, by the cell that meets it (above).
+- A timing or a kind no cell takes, by the cell, as `LTC_JP_S`'s are, each by one
+  message: `invalid timing`, `invalid kind`.
+
+An argument outside a cache raises `IndexError` in the compiled model alone: `net_cf(1070)`
+or `net_cf(−1)`, and the count at `t = 1070`, which modelx answers with 0, the month being
+outside the frame; `pols_if_at(t, 5)` and `claims(t, 5)`, which modelx refuses as a timing
+and a kind it does not take; `ann_coh_init(109)` and `ann_coh_init(−1)`, which modelx
+answers with 0, without a read; `care_surv` at a `k` of −1 or 109, or at a `t` of −1 or
+1,071, which modelx computes, a survival over no months being 1; and
+`check_net_cf_resid(−1)` on any point, which modelx answers with 0.0, the residual as of a
+month on the policy clock. An `idx` past the last row is refused in both, with an
+`IndexError` at the first read of a vector, and `Projection[-1]` reads every vector at its
+last element in both, so it is the table's last point, under that point's own `point_id()`;
+the compiled refusal test holds both against modelx.
+
+An annual mortality above 1 is not refused but capped, in both: `mort_rate` and
+`mort_rate_care` cap the product at 1, the bound second, as `LTC_JP_S` does, and a compile
+test holds the two engines equal at the contract's extremes, where the caps bind at the
+terminal age. A NaN would stay NaN through the caps, the entry rate's cap, the loading's
+floor, the rider's `min` and the nesting residual's `min`, in both: a cap is a comparison
+that keeps the value unless the bound is smaller, and each of `LTC_JP_S`'s operands that
+would lose a NaN is tested for it first. A test sends a NaN through each of them, and
+through each check's residual at both ends of its range, on a build of its own, and finds
+each value compiled what modelx computes, and each check failing on a NaN.
 
 ## Tests
 
@@ -485,7 +917,7 @@ forms losing a NaN there, and `check_nesting_resid` is NaN wherever one of its s
 `LTC_JP_S`'s eight points, every cell `LTC_JP_S` caches agrees with this model's at the
 same arguments, to 1e-9 relative with no absolute floor, the residuals among them, so every
 golden of `tests/test_nursing_care_jp.py` holds here with no number copied. It also holds
-the family's other rules: every frame opens at `t = 0`, `pols_if` is the `"BEF_DECR"`
+the family's other rules: every frame opens at `t = 0`, `pols_if` is the `BEF_DECR`
 count, new business enters once, and nothing happens before issue.
 
 `tests/test_nursing_care_jp_sec.py` holds the rest:
@@ -507,7 +939,7 @@ count, new business enters once, and nothing happens before issue.
   before the books open or beyond `t + 1`, the policy clock is a closed form, each chain,
   called cold, runs one cell a month at the longest cover, and no cell a chain recurses
   through formats a refusal, whose code a compiled frame would hold at every level of the
-  chain.
+  chain, or holds any other text.
 - **The count algebra**: the roll-forwards, `result_pols` against S's, the count scaled
   with every module on scaling every flow and moving no per-policy value, bit for bit, the
   ledgers and the cohorts among them, and the checks closing on ten million policies.
@@ -537,9 +969,42 @@ count, new business enters once, and nothing happens before issue.
   NaN that reaches a bound staying NaN; the values outside cover; the block; an in-force
   extract without the generator's columns; the runner; the docstrings; and what the
   default run's core of the splice grid reaches.
+- **The C step's representation**, in modelx: `claims(t, ALL)` is `LTC_JP_S`'s explicit `+`
+  of its three limbs by its bits, where one limb alone pays and where all three do, and
+  `care_surv(t, t − s)` its `care_surv(s, t)`, by its bits, on every twin; every value each
+  text column can hold decodes as `LTC_JP_S` reads it, each sex's rows of the mortality
+  table, each age's prevalence and each grade's share among them; each padded array holds
+  NaN where no file does, and nothing else, and its readers read inside it alone, to the
+  last key and past it; the prevalence's reader refuses an age outside its vector, asked on
+  its own and through the cell that opens on it; each `Data` vector is the int64 or
+  float64, of the shape and from the column or file, the `Data` docstring's table states,
+  each code the value the `Projection` docstring's *Codes* states, and each parameterless
+  cell returns a Python number; `spec_sec.py`'s sizes, `read_last_age` and
+  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
+  place exactly when a source is newer than its build; the incidence raises Python's
+  message where it divides by zero; and a label the vectors cannot hold and a code no cell
+  takes are refused.
+- **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
+  every cell computes what modelx computes, at every argument a full sweep evaluates and
+  every code, on the committed points, on the splice grid, on the two variants where the
+  rider's `min` binds, at the contract's longest cover and oldest ages, where each bound
+  binds, at the edges of the References' domains and below the shipped `mort_be_factor`,
+  where the frame leaves lives at its end, on the history tests' rows under their own
+  References, on keys written as floats and on assumption tables longer than the
+  contract, bit for bit on x86-64; the cohorts' loops, the lapse table and the claims'
+  total hold at their edges; each 2-D cache is unpickled through a temporary of its own
+  shape; every check fails a residual that is not a number as in modelx, and on a build of
+  its own a NaN sent to each bound and residual stays NaN; it reads and refuses every
+  state modelx does, and refuses what modelx refuses, message for message, every refusal
+  of the in-force suite among them, raises `IndexError` past its caches and past the
+  table's last row, and holds or raises as an int Reference it cannot hold is set; the
+  deepest cold call of every chain and of the cohorts' readers at the longest cover runs
+  on a stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
+  `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
+  comparison's `also` to the codes each cell takes in modelx, row by row.
 
 The default run covers a core of the splice grid, and of the tests that project committed
 rows or Reference edges one at a time; `JPLIB_SEC_FULL=1` runs every case. The model's
 fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is frozen
 at the end of the module, and every later version, the compiled one among them, must
-reproduce it.
+reproduce it, as this one does.
