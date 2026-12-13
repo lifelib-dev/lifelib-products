@@ -4197,6 +4197,20 @@ def _turn(ok, x, toward):
     return x
 
 
+# A tolerance the active and the waived shares' sum reaches, 2**-33.  Near 1, the sum less
+# 1 is a multiple of 2**-53, and the shipped tolerance, 1e-10, is an odd multiple of
+# 2**-86, so no two shares sum to 1 and 1e-10 exactly: the rule is held at its tolerance
+# exactly at this one.
+_SUM_REACHED = 2.0 ** -33
+
+
+def _sum_edge(w, tol):
+    """The active share beside a waived share ``w`` at the last float whose sum ``Data``
+    reads within ``tol`` of 1, and the first past it, each held (:func:`_held`)."""
+    edge = _turn(lambda a: abs((a + w) - 1.0) <= tol, (1.0 + tol) - w, math.inf)
+    return _held(edge, -math.inf), _held(math.nextafter(edge, 2.0), math.inf)
+
+
 def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
     """Every range ``Data`` holds is read at its edge, and each sum refused one float past
     it (T5; M13's review, finding 3).
@@ -4207,21 +4221,23 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
     directory, the model point table holds each amount, the MCI fraction and the premium at
     0, a recovery rate of 1, an active share of 0 beside a waived share of 1, the lump-sum
     share and the annuity ledger at 1, the rider's ledger at 1, a lapse ratio of 1 beside a
-    cohort's share of 0, and two sums at their edges: an active and a waived share summing
-    to 1 and ``state_sum_tol``, and an annuity ledger at its cohorts' sum and
+    cohort's share of 0, and two sums at their edges: an active and a waived share at the
+    last float within ``state_sum_tol`` of 1, and an annuity ledger at its cohorts' sum and
     ``state_sum_tol``, as ``Data`` sums them; the companion a cohort's share of 1; and the
     assumption tables a mortality rate of 0, lapse rates of 0 and of 1, a prevalence ceiling
     of 1 and a slope of 0, the top grade's share 0 and two grades' shares equal.  Each
     reader reads it and gives each edge back as written, and a ceiling at the least float
     above 0, its open edge, read from a file of its own.  Then each sum one float past its
-    edge is refused, naming its point.  Each value is the float the table gives back
+    edge is refused, naming its point.  No two shares sum to 1 and the shipped tolerance
+    exactly, so the shares are read again at :data:`_SUM_REACHED`, which their sum reaches:
+    at it, and refused one float past.  Each value is the float the table gives back
     nearest the turn on its side (:func:`_held`).
     """
     committed, cohorts = _committed(), _committed_cohorts()
     w10 = float(committed.at[10, "care_w_init"])
-    edge = _turn(lambda a: abs((a + w10) - 1.0) <= _SUM_TOL, (1.0 + _SUM_TOL) - w10,
-                 math.inf)
-    act_at, act_past = _held(edge, -math.inf), _held(math.nextafter(edge, 2.0), math.inf)
+    act_at, act_past = _sum_edge(w10, _SUM_TOL)
+    reach_at, reach_past = _sum_edge(w10, _SUM_REACHED)
+    assert abs((reach_at + w10) - 1.0) == _SUM_REACHED
     held9 = float(cohorts["ann_coh_init"].groupby(cohorts["point_id"]).sum()[9])
     edge = _turn(lambda n: n <= held9 + _SUM_TOL, held9 + _SUM_TOL, math.inf)
     ledger_at, ledger_past = (_held(edge, -math.inf),
@@ -4239,6 +4255,8 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
     prev = pd.read_csv(model_path(SEC).parent / PREV)
     for file, frame in (
             ("sum_past_sec.csv", _set("pols_act_init", [10], act_past)(table)),
+            ("sum_reached_sec.csv", _set("pols_act_init", [10], reach_at)(table)),
+            ("sum_reached_past_sec.csv", _set("pols_act_init", [10], reach_past)(table)),
             ("ledger_past_sec.csv", _set("care_n_init", [9], ledger_past)(table)),
             ("least_ceiling.csv",
              _written("value", least, _key_is("param", "prev_ceil"))(prev))):
@@ -4278,6 +4296,13 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
         _refused(model.Data.ann_cohorts,
                  f"{COHORTS}: a point's ann_coh_init must sum to care_n_init or more, "
                  f"within 1e-10; they do not at point_id [9]")
+        model.Data.state_sum_tol = _SUM_REACHED
+        model.Data.model_point_file = "sum_reached_sec.csv"
+        assert model.Data.model_point_table().at[10, "pols_act_init"] == reach_at
+        model.Data.model_point_file = "sum_reached_past_sec.csv"
+        _refused(model.Data.model_point_table,
+                 "sum_reached_past_sec.csv: pols_act_init and care_w_init must sum to 1 "
+                 "within 1.1641532182693481e-10; they do not at point_id [10]")
     finally:
         model.close()
 
