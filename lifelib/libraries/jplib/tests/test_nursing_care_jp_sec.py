@@ -30,11 +30,12 @@ the rest of the plan's tests (its §5) and the product's own facts:
   65 and the lapse years, the first termination and the window full, the care-state
   mortality's cap first binding and the month before it, and the last months.  Recovery
   under the state test, the selective-lapse loading and the rider, each a column that
-  ships off on most points, are switched on on every point, and six variants of S's
-  points, in a copy of S's table, add ten instalments to the F40 point, two to the anchor
-  cell, the rider inside the 不担保期間, the female point without the company-basis limb,
-  a 要支援 threshold, and the rider's point on a heavy lapse table, where its ``min``
-  binds.
+  ships off on most points, are switched on on every point but the seventh variant, and
+  seven variants of S's points, in a copy of S's table, add ten instalments to the F40
+  point, two to the anchor cell, the rider inside the 不担保期間, the female point without
+  the company-basis limb, a 要支援 threshold, the rider's point on a heavy lapse table,
+  where its ``min`` binds, and the rider's point at a selective-lapse loading of 5, every
+  other input shipped, where a column binds it.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
@@ -58,9 +59,11 @@ the rest of the plan's tests (its §5) and the product's own facts:
   contract does not issue, a companion that does not hold the point's cohorts, an opening
   ledger past the one it nests in by more than half what its check allows and a Reference
   outside its domain are refused by the frame, each value one float past a bound, the
-  bounds' References refused when not whole; the edges of the interface and of each bound
-  are accepted; and so is every state ``LTC_JP_S`` reaches, on each set of inputs on which
-  those states differ, but the one its first defect leaves, which is refused.
+  bounds' References refused when not whole; the edges of the interface, of each range
+  ``Data`` holds and of each bound are accepted; and so is every state ``LTC_JP_S``
+  reaches, on each set of inputs on which those states differ and on four that take its
+  first defect past its cohorts and below 0, but the three that defect leaves no policy in
+  force, which are refused by name.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` and
   ``ann_cohorts_sec.csv`` are what the generator makes of ``LTC_JP_S`` and its table as
   they stand.
@@ -229,6 +232,13 @@ POINT_MTHS = {1: (539, 540, 671, 672),
 # 14, S point 6 on a lapse table at 0.5 in every year, where the rider's ledger passes the
 #   count in force from month 481 to 540 and its min binds (the spec's comment).
 #
+# And a seventh, in the first pair of models but never switched on (SWITCHED_ON), since its
+# own column is what it changes:
+# 15, S point 6 at its own sel_lapse_lambda of 5, every other column, Reference and table
+#   shipped, where the rider's min binds from month 450 to 508, before the care-state
+#   mortality's cap at 540: the binding path through a column (the review of M13, finding
+#   2), which C4 holds at C bit for bit, as C2 holds the committed rows.
+#
 # Each variant is (the S point it changes, the columns it changes); the policy_id keeps the
 # generated ids apart.
 VARIANTS = {
@@ -241,22 +251,25 @@ VARIANTS = {
 }
 HEAVY = {14: (6, {"policy_id": "LTC-009014"})}
 HEAVY_LAPSE = 0.5
+BOUND = {15: (6, {"policy_id": "LTC-009015", "sel_lapse_lambda": 5.0})}
 VARIANT_MTHS = {9: (12, 13, 119, 120, 121, 852, 936),
                 10: (11, 12, 13, 24, 539, 540),
                 11: (5, 6, 7, 11, 12, 13),
                 12: (59, 60, 61, 119, 120, 121),
                 13: (1, 12, 108, 120, 672),
-                14: (1, 4, 480, 481, 482, 510, 539, 540)}
+                14: (1, 4, 480, 481, 482, 510, 539, 540),
+                15: (444, 450, 480, 508)}
 
 # What the splice switches on in every row of its copy of S's table, the variants' among
-# them, in both models alike: the state test with recovery at 5% a year, the selective-lapse
-# loading at 0.3 and the rider, each a column that ships off on all points but one, each of
-# which hides some of the state from any comparison: recovery the annuity ledger's own
-# decrement, the loading the lapse ratio and the cohort's share, and the rider its ledger
-# (JPLIB-SEC-PLAN.md §6.8, "T2 switches recovery, the loading and the rider on
-# everywhere").  Each differs from the value it ships at on most points (UKLIB-SEC-PLAN.md
-# §6.2, *Record — M3*).  The identity does not depend on the values, only on both models
-# having the same ones.
+# them but the seventh's, in both models alike: the state test with recovery at 5% a year,
+# the selective-lapse loading at 0.3 and the rider, each a column that ships off on all
+# points but one, each of which hides some of the state from any comparison: recovery the
+# annuity ledger's own decrement, the loading the lapse ratio and the cohort's share, and
+# the rider its ledger (JPLIB-SEC-PLAN.md §6.8, "T2 switches recovery, the loading and the
+# rider on everywhere").  Each differs from the value it ships at on most points
+# (UKLIB-SEC-PLAN.md §6.2, *Record — M3*).  The identity does not depend on the values,
+# only on both models having the same ones.  The seventh variant is left as it is, since
+# its own loading binds its path, and the rider ships on at its S point.
 SWITCHED_ON = {"annuity_test": "state", "rec_rate": 0.05, "sel_lapse_lambda": 0.3,
                "dementia_rider": True}
 
@@ -284,8 +297,10 @@ def _switched_on(table):
 
 def _s_table_with_variants():
     """S's committed table with the :data:`VARIANTS` appended, under their own point_ids,
-    every module switched on: the splice's S table."""
-    return _switched_on(_with(_s_table(), VARIANTS))
+    every module switched on, and :data:`BOUND` after them, as it is: the splice's S
+    table."""
+    return pd.concat([_switched_on(_with(_s_table(), VARIANTS)),
+                      _with(_s_table(), BOUND).loc[list(BOUND)]])
 
 
 def _s_heavy_table():
@@ -317,7 +332,7 @@ SPLICES = (tuple(("derived", p, d) for p in S_POINTS
                  if 0 < d < COVER[p])
            + tuple(("derived", p, d) for p, mths in VARIANT_MTHS.items() for d in mths))
 FUTURES = (tuple((p, k) for p in S_POINTS for k in FUTURE_MTHS)
-           + tuple((p, 1) for p in (*VARIANTS, *HEAVY)) + LATE_FUTURES)
+           + tuple((p, 1) for p in (*VARIANTS, *HEAVY, *BOUND)) + LATE_FUTURES)
 
 # The default run's cases (the module docstring), each with what it is there for.  The
 # rest of SPLICES and FUTURES run with JPLIB_SEC_FULL=1.
@@ -340,6 +355,7 @@ CORE_SPLICES = {
     ("derived", 12, 60): "no company-basis limb on the female table",
     ("derived", 13, 12): "a 要支援 threshold",
     ("derived", 14, 481): "the rider's min binding on a heavy lapse table",
+    ("derived", 15, 480): "the rider's min binding at t = 0 through a column",
 }
 CORE_FUTURES = {
     (1, 12): "the anchor cell issued a year on, on the valuation anniversaries",
@@ -394,15 +410,16 @@ RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_nesting_resid",
                        "check_ann_ledger_resid", "check_net_cf_resid"})
 
 # The rider's ledger at its bound at the valuation date, as on the heavy variant from S
-# month 482 to 541: S's room, pols_if - care_dem, is then exactly 0, so that its first
-# diagnoses of the month are 0, where this model's room in month 0 is the opening shares'
-# sum, pols_act_init + care_w_init, less care_dem_init, 1, the ulp or two by which the
-# two shares, each read back from the CSV, round about 1, either side of it: its first
-# diagnoses of month 0 are that many ulps of the count, of either sign, -1.3e-27 on the
-# heavy variant at 481.  From month 1 its min binds as S's does, and the room is 0 in
-# both.  So a comparison holds the rider's first diagnoses at four ulps of the count in
-# force at the valuation date, and the claims, the report and the rider's claim column
-# they reach at four ulps of that count's claims, there (_floored).
+# month 481 to 540 and on the seventh variant from 450 to 508: S's room, pols_if - care_dem,
+# is then exactly 0, so that its first diagnoses of the month are 0, where this model's
+# room in month 0 is the opening shares' sum, pols_act_init + care_w_init, less
+# care_dem_init, 1, the ulp or two by which the two shares, each read back from the CSV,
+# round about 1, either side of it: its first diagnoses of month 0 are that many ulps of
+# the count, of either sign, -1.3e-27 on the heavy variant at 481.  From month 1 its min
+# binds as S's does, and the room is 0 in both.  So a comparison holds the rider's first
+# diagnoses at four ulps of the count in force at the valuation date, and the claims, the
+# report and the rider's claim column they reach at four ulps of that count's claims,
+# there (_floored).
 AT_THE_BOUND = frozenset({"pols_entry_dem", "claims", "result_cf"})
 
 # The decrement rates and the reads keyed by an attained age or a policy year, none of
@@ -518,7 +535,7 @@ def _label(table, kind, s_point, month):
     ``month`` is the row's ``source_mth``: 0 for a new-business twin, ``d`` for a derived
     row, ``-k`` for a future one.  The twins keep S's ``point_id`` and ``policy_id``, so
     the S policy is the twin's; a variant's S policy is its own, which the S table that
-    holds it names (:data:`VARIANTS`, :data:`HEAVY`).
+    holds it names (:data:`VARIANTS`, :data:`HEAVY`, :data:`BOUND`).
     """
     policy = _policy_of(s_point)
     hit = table.index[(table["row_kind"] == kind) & (table["source_policy_id"] == policy)
@@ -529,7 +546,7 @@ def _label(table, kind, s_point, month):
 
 def _policy_of(s_point):
     """The S ``policy_id`` of S point ``s_point``, a variant's among them."""
-    variants = {**VARIANTS, **HEAVY}
+    variants = {**VARIANTS, **HEAVY, **BOUND}
     if s_point in variants:
         return variants[s_point][1]["policy_id"]
     return _s_table().at[s_point, "policy_id"]
@@ -1289,7 +1306,9 @@ def _record_of(spliced, records, case):
 BEFORE_ISSUE = ("lapse_cum", "cohort_frac", "pols_act_frac", "care_w_frac", "care_l_frac",
                 "care_n_frac", "care_dem_frac", "pols_if_frac")
 
-# The counts, the ledgers and the cohort's share, 0 before issue and at t = proj_len().
+# The counts, the ledgers and the cohort's share, 0 before issue, and at t = proj_len() at
+# the shipped mort_be_factor alone, at which the terminal age's rate is 1: below 1, lives
+# are left at the frame's end in both models (S's fourth defect, LEFT_AT_END).
 CARRIED = ("pols_if", "pols_act", "care_w", "care_l", "care_n", "care_dem", "cohort_frac")
 
 
@@ -1301,8 +1320,10 @@ def _outside_cover_faults(p, where):
     ``t = proj_len()``, the first month after cover, which the count's look-ahead reads,
     against :data:`OUTSIDE_COVER`; :data:`CARRIED`, the counts, the ledgers and the
     cohort's share, 0 there too, every life having died in the terminal age, whose rate is
-    1 on the shipped table; and every share and ledger of :data:`BEFORE_ISSUE` 0 before
-    issue.  Then whether any of :data:`IN_COVER_ONLY` was evaluated at a month outside
+    1 on the shipped table at the shipped ``mort_be_factor`` alone (below 1, lives are left
+    at the frame's end, :data:`LEFT_AT_END`); and every share and ledger of
+    :data:`BEFORE_ISSUE` 0 before issue.  Then whether any of :data:`IN_COVER_ONLY` was
+    evaluated at a month outside
     cover, by these calls or by whatever the ItemSpace evaluated before them: on a swept
     point its reports and its checks, the nesting's at ``t = proj_len()`` among them.  A
     cell that raises is reported as a fault too, so the scan goes on.
@@ -1414,25 +1435,31 @@ def _states_apart(a, b):
     return apart
 
 
-def _refused_in_force(folder):
-    """What ``Data`` and ``proj_len()`` refuse of the table in ``folder``: ``Data``'s
+def _refusals(model):
+    """What ``Data`` and ``proj_len()`` refuse of the table ``model`` reads: ``Data``'s
     refusal of the table or of its annuity cohorts, or each row's ``proj_len()``'s, each
     by the line that names it.  Each row is released once asked (:func:`_release`)."""
+    try:
+        model.Data.model_point_table()
+        model.Data.ann_cohorts()
+    except Exception as err:                    # reported, with the rows' states
+        return [f"Data: {_raised(err)}"]
+    refused = []
+    for key in point_keys(model):
+        try:
+            projection(model, key).proj_len()
+        except Exception as err:                # reported, so every row is asked
+            refused.append(_raised(err))
+        _release(model, key)
+    return refused
+
+
+def _refused_in_force(folder):
+    """What ``Data`` and ``proj_len()`` refuse of the table in ``folder``
+    (:func:`_refusals`), on a model read for it and closed."""
     model = mx.read_model(folder, name=_name("every"))
     try:
-        try:
-            model.Data.model_point_table()
-            model.Data.ann_cohorts()
-        except Exception as err:                # reported, with the rows' states
-            return [f"Data: {_raised(err)}"]
-        refused = []
-        for key in point_keys(model):
-            try:
-                projection(model, key).proj_len()
-            except Exception as err:            # reported, so every row is asked
-                refused.append(_raised(err))
-            _release(model, key)
-        return refused
+        return _refusals(model)
     finally:
         model.close()
 
@@ -1444,14 +1471,76 @@ def _refused_in_force(folder):
 # that the four models are closed before the committed model is swept (spliced).
 
 
-# The column Data's rules first find out of range in the month the every-state test sets
-# aside, the month after the care-state mortality first reaches 1, by the inputs it is
-# restated on: S as shipped and the splice's, the active share above 1; and the heavy
-# variant, the count itself, -4.3e-17 of a policy at S point 14's month 541, the waived
-# ledger's -4.4e-17, month 540's terminations, outweighing 1.2e-19 active lives.
-ASIDE_REFUSED = {"shipped": "pols_act_init must be a number from 0 to 1",
-                 "spliced": "pols_act_init must be a number from 0 to 1",
-                 "heavy": "policy_count must be a number, zero or more"}
+# Four more sets of inputs for the every-state tests, past S's first defect: each one of
+# S's points changed in its columns alone, with S's References it names set on both
+# models, every other input shipped, as (S point, the columns it changes, the References).
+# Each is accepted by Data and by proj_len() as it opens, and on each S's four checks close
+# in every month, while its first defect, a terminating cohort's deaths taken out of its
+# ledgers twice, takes a ledger below the cohorts it holds, or below 0 (model-sec.md; the
+# review of M13, finding 1):
+#
+# lump, S point 1 with its lump sum at its annuity's grade, 要介護3: the lump-sum ledger is
+#   the annuity ledger, below the cohorts from the first termination on, by 3.9e-8 of the
+#   count at 109;
+# lapse, S point 6 at its own selective-lapse loading of 5: the cohorts' sum past the
+#   lump-sum share from 473 to 535 and past the waived share from 485 to 529, where the
+#   rider's min binds too (T2's seventh variant, BOUND);
+# short, S point 1 at two instalments with the care-state mortality at the healthy one, its
+#   domain's accepted edge: the annuity ledger below 0 from 490 to its cap;
+# collapse, S point 7 with the rider and a loading of 3 under a sel_lapse_ref of 0 and no
+#   rider's wait: the cohorts' sum past the lump-sum share from 729 and past the count in
+#   force from 738, then each ledger below 0 in turn, and the count, before its cap.
+DEFECT_SETS = {
+    "lump": (1, {"grade_lump": "care3"}, {}),
+    "lapse": (6, {"sel_lapse_lambda": 5.0}, {}),
+    "short": (1, {"annuity_max": 2}, {"care_mort_mult": 1.0}),
+    "collapse": (7, {"sel_lapse_lambda": 3.0, "dementia_rider": True},
+                 {"sel_lapse_ref": 0.0, "dementia_wait_mths": 0}),
+}
+
+# Where each set's cohorts' sum first passes its lump-sum share by more than
+# Data.state_sum_tol, and the collapse's the count in force, 1: no rule bounds the sum
+# above, so each is read, with the month before it.
+PAST_LUMP = {"lump": 109, "lapse": 473, "collapse": 729}
+PAST_COUNT = {"collapse": 738}
+_SUM_TOL = 1e-10                                    # Data.state_sum_tol, as shipped
+
+# The states of S's that Data refuses, each by the first column its rules find out of
+# range there.  S's first defect leaves three states no policy in force holds (model-sec.md,
+# S's first defect):
+#
+# (a) the month after the care-state mortality first reaches 1, where each of S's three
+#     ledgers is -pols_term: the active share above 1; or the count itself below 0, where
+#     the waived ledger's -pols_term outweighs the active lives, -4.3e-17 of a policy at
+#     the heavy variant's month 541 and -2.4e-12 at the short set's 673, its cap the
+#     terminal age's;
+# (b) the annuity ledger below 0, the cohorts' deaths taken out twice outrunning it:
+#     -2.7e-7 of a policy at the short set's month 490, and on to its cap, and the
+#     collapse's 775 to 781;
+# (c) the count collapsing before the cap, past (b): the lump-sum ledger below 0 at the
+#     collapse's 782, the waived ledger at 783, the active share above 1 there, and then
+#     the count itself, below 0 from 784 to 852.
+#
+# By the set of inputs the every-state tests restate, each state it reaches as (the state,
+# its S months, the refusal), the months None where they are each point's own month after
+# its cap.
+_SHARE_RANGE = "{} must be a number from 0 to 1"
+_COUNT_RANGE = "policy_count must be a number, zero or more"
+ASIDE_REFUSED = {
+    "shipped": (("a", None, _SHARE_RANGE.format("pols_act_init")),),
+    "spliced": (("a", None, _SHARE_RANGE.format("pols_act_init")),),
+    "heavy": (("a", None, _COUNT_RANGE),),
+    "lump": (("a", (541, 541), _SHARE_RANGE.format("pols_act_init")),),
+    "lapse": (("a", (541, 541), _SHARE_RANGE.format("pols_act_init")),),
+    "short": (("b", (490, 672), _SHARE_RANGE.format("care_n_init")),
+              ("a", (673, 673), _COUNT_RANGE)),
+    "collapse": (("b", (775, 781), _SHARE_RANGE.format("care_n_init")),
+                 ("c", (782, 782), _SHARE_RANGE.format("care_l_init")),
+                 ("c", (783, 783), _SHARE_RANGE.format("pols_act_init")),
+                 ("c", (784, 852), _COUNT_RANGE),
+                 ("a", (853, 853), _SHARE_RANGE.format("pols_act_init"))),
+}
+assert set(DEFECT_SETS) == set(ASIDE_REFUSED) - {"shipped", "spliced", "heavy"}
 
 
 class TestTheSplice:
@@ -1493,8 +1582,9 @@ class TestTheSplice:
         below its cohorts, having taken a terminating cohort's deaths out twice (S's first
         defect), so a companion rebuilt from the ledger, or a ledger from the companion,
         fails here.  The months where the rider's ledger meets its bound, on the heavy
-        variant, are the ones that see that ledger carried wrong.  The row is then recorded
-        for the rules test and released (:func:`_settle`).
+        variant's lapse table and on the seventh variant's own loading (:data:`BOUND`),
+        are the ones that see that ledger carried wrong, its ``min`` dropped among it.  The
+        row is then recorded for the rules test and released (:func:`_settle`).
         """
         s, sec = _s_of(spliced, s_point), _sec_of(spliced, s_point)
         s_proj = _swept(s, s_point)
@@ -1674,7 +1764,8 @@ class TestTheSplice:
         what keeps the thinning from costing a branch.  First, statically, over S's table
         with the variants, each property below holds of some core case: both sexes, each
         number of instalments, the company-basis limb and its absence, the 1-year
-        不担保期間, each set of thresholds and the heavy lapse table; and each kind of
+        不担保期間, each set of thresholds, the heavy lapse table and a column binding the
+        rider's ``min`` at the valuation date (:data:`BOUND`); and each kind of
         valuation month: inside the 不担保期間 and inside the rider's wait, the rider's wait
         run out inside the 不担保期間, an anniversary and a month off one, the lapse ratio's
         crossing, age 65, the first termination and a month past it, the care-state
@@ -1713,7 +1804,7 @@ class TestTheSplice:
             return tuple(at(p, c) for c in ("grade_waiver", "grade_lump", "grade_annuity"))
 
         def cap(p):
-            base = VARIANTS.get(p, HEAVY.get(p, (p,)))[0]
+            base = {**VARIANTS, **HEAVY, **BOUND}.get(p, (p,))[0]
             return POINT_MTHS[base][1]
 
         splices = {
@@ -1727,6 +1818,8 @@ class TestTheSplice:
                for g in (("care1", "care2", "care3"), ("care1", "care1", "care2"),
                          ("support1", "support2", "care1"))},
             "the heavy lapse table": lambda k, p, d: p in HEAVY,
+            "a column binding the rider's min at t = 0":
+                lambda k, p, d: p in BOUND and 450 <= d <= 508,
             "inside the 不担保期間": lambda k, p, d: d < wait(p),
             "inside the rider's wait": lambda k, p, d: d < 6,
             "the rider's wait run out inside the 不担保期間": lambda k, p, d: 6 <= d < wait(p),
@@ -1793,22 +1886,27 @@ class TestTheSplice:
           and the committed rows read it (``s_model``), where the mortality cap takes every
           count to 0 in the terminal age's first month and the months after it hold no
           policy;
-        * the splice's, its points and the five variants with every module switched on;
+        * the splice's, its points and the five variants with every module switched on,
+          the seventh, :data:`BOUND`, left to the next test's ``lapse`` set, its own
+          inputs;
         * the heavy variant on its lapse table, where the rider's ledger meets the count in
           force and its share is 1.
 
         One month is set aside on every point: the month after the care-state mortality
         first reaches 1, where each of S's three ledgers is ``-pols_term``, its share of
         the count below 0 and the active share above 1 (``model-sec.md``, S's first
-        defect).  No policy in force holds that state, and ``Data`` refuses it, naming
-        every point restated there, by the first column its rules find out of range
-        (:data:`ASIDE_REFUSED`): the active share, and on the heavy variant the count
+        defect).  No policy in force holds that state, (a) of :data:`ASIDE_REFUSED`, and
+        ``Data`` refuses it, naming every point restated there, by the first column its
+        rules find out of range: the active share, and on the heavy variant the count
         itself, below 0 there, where the waived ledger's ``-pols_term`` outweighs the
-        active lives.
+        active lives.  The states the defect leaves on inputs these three sets do not
+        reach, the ledgers below the cohorts and below 0, are the next test's
+        (:func:`test_every_state_of_s_past_its_first_defect_is_read_or_refused_by_name`).
         """
         s, heavy = spliced[0], spliced[2]
         sets = {"shipped": (s_model, list(S_POINTS), None),
-                "spliced": (s, list(s.Data.model_point_table().index), None),
+                "spliced": (s, [p for p in s.Data.model_point_table().index
+                                if p not in BOUND], None),
                 "heavy": (heavy, list(HEAVY), {LAPSE: _heavy_lapse()})}
         found, states, aside = {}, {}, {}
         for tag, (model, points, edits) in sets.items():
@@ -1826,8 +1924,10 @@ class TestTheSplice:
             aside[tag] = (_refused_in_force(folder), labels)
         assert not found, found
         for tag, (refused, labels) in aside.items():
-            assert refused == [f"Data: ValueError: {TABLE}: {ASIDE_REFUSED[tag]}; it is "
-                               f"not at point_id {labels}"], tag
+            (state, months, message), = ASIDE_REFUSED[tag]
+            assert (state, months) == ("a", None), tag
+            assert refused == [f"Data: ValueError: {TABLE}: {message}; it is not at "
+                               f"point_id {labels}"], tag
         shipped, splice, loaded = states["shipped"], states["spliced"], states["heavy"]
         assert _states_apart(shipped, splice) == {*STATE, "policy_count"}
         as_six = loaded.rename(index={HEAVY[14][1]["policy_id"]: _policy_of(6)}, level=0)
@@ -1839,6 +1939,105 @@ class TestTheSplice:
         assert (count == 0.0).any() and (count > 0.0).any()
 
 
+# ---------------------------------------------------------------------------
+# T5 -- every state S reaches past its first defect
+
+
+def _defect_months(n, runs, edges):
+    """The S months a set of :data:`DEFECT_SETS` is restated at, its S frame ending at
+    ``n``: by default the months either side of each change of outcome, the first and last
+    months of each run :data:`ASIDE_REFUSED` names and the months beside them, and each of
+    ``edges`` with the month before it; with ``JPLIB_SEC_FULL=1``, every month."""
+    if SEC_FULL:
+        return list(range(1, n))
+    months = {m for edge in edges for m in (edge - 1, edge)}
+    for _, (first, last), _ in runs:
+        months |= {first - 1, first, last, last + 1}
+    return sorted(m for m in months if 0 < m < n)
+
+
+@pytest.mark.parametrize("tag", list(DEFECT_SETS))
+def test_every_state_of_s_past_its_first_defect_is_read_or_refused_by_name(tmp_path, tag):
+    """Every state ``LTC_JP_S`` reaches past its first defect is read in force, or refused
+    by name as no state of lives (T5; the review of M13, finding 1).
+
+    S's first defect takes a terminating cohort's deaths out of its ledgers twice
+    (``model-sec.md``), so they run below the cohorts they hold, and on some inputs below
+    0, its four checks closing.  ``Data`` holds what S holds in every state, the cohorts'
+    sum at the annuity ledger or above it, and a share of the count in force from 0 to 1,
+    which every state of lives is; no rule holds the sum at or below the lump-sum share.
+    So on each set of :data:`DEFECT_SETS`, whose columns and References ``Data`` and
+    ``proj_len()`` accept and on which S's four checks close, the S point is restated in
+    force by the generator, as :func:`_restated` restates it, at the months either side of
+    each change of outcome and of where its cohorts' sum first passes the lump-sum share
+    (:data:`PAST_LUMP`), and on the collapse the count in force (:data:`PAST_COUNT`), each
+    asserted there; with ``JPLIB_SEC_FULL=1`` at every month of its frame
+    (:func:`_defect_months`).  The rows of each run of months :data:`ASIDE_REFUSED` names,
+    in a table of their own, are refused by ``Data`` by exactly that run's rule, naming
+    every row of it; and every other row, beside the twin, is read by ``Data``, its
+    annuity cohorts among it, and accepted by its ``proj_len()``, S's References set on
+    both models.  On the full grid that is every state of S's on the set, so any other rule
+    a state of S's breaks is found.
+    """
+    s_point, changes, refs = DEFECT_SETS[tag]
+    runs = ASIDE_REFUSED[tag]
+    edges = [m for m in (PAST_LUMP.get(tag), PAST_COUNT.get(tag)) if m is not None]
+    s_folder = temp_inputs(tmp_path / "s", model_path(TWIN),
+                           model_points=_s_table().loc[[s_point]].assign(**changes))
+    s = mx.read_model(s_folder, name=_name(f"s_{tag}"))
+    try:
+        for ref, value in refs.items():
+            setattr(s.Projection, ref, value)
+        p = projection(s, _key(s, s_point))
+        assert (p.check_pols_roll_fwd(), p.check_nesting(), p.check_ann_ledger(),
+                p.check_net_cf()) == (True, True, True, True)
+        cap = _first_cap(p)
+        assert runs[-1][:2] == ("a", (cap + 1, cap + 1))
+        months = _defect_months(p.proj_len(), runs, edges)
+        spec = dataclasses.replace(SPEC, derived=tuple((s_point, d) for d in months),
+                                   future=(), derived_refs={})
+        table, companions = build_sec_table(spec, s)
+    finally:
+        s.close()
+    cohorts = companions[COHORTS]
+    derived = table[table["row_kind"] == "derived"]
+    assert sorted(derived["source_mth"]) == months
+    sums = (cohorts.groupby("point_id")["ann_coh_init"].sum()
+            .reindex(derived["point_id"], fill_value=0.0).to_numpy())
+    mth = derived["source_mth"].to_numpy()
+    for past, first in ((mth[sums > derived["care_l_init"].to_numpy() + _SUM_TOL],
+                         PAST_LUMP.get(tag)), (mth[sums > 1.0], PAST_COUNT.get(tag))):
+        assert (int(past.min()) if len(past) else None) == first, tag
+    root = tmp_path / "sec"
+
+    def written(name, rows):
+        held = cohorts[cohorts["point_id"].isin(rows["point_id"])].reset_index(drop=True)
+        files = f"{name}_sec.csv", f"{name}_cohorts_sec.csv"
+        for frame, file in zip((rows, held), files):
+            temp_inputs(root, model_path(SEC), model_points=frame, model_point_file=file)
+        return files
+
+    refused = set()
+    expected = []
+    for number, (state, (first, last), message) in enumerate(runs):
+        rows = derived[derived["source_mth"].between(first, last)]
+        refused |= set(rows["point_id"])
+        labels = rows["point_id"].tolist()
+        assert labels, (tag, state, first)
+        files = written(f"refused_{number}", rows)
+        expected.append((files, [f"Data: ValueError: {files[0]}: {message}; it is not at "
+                                 f"point_id {labels}"]))
+    expected.append((written("read", table[~table["point_id"].isin(refused)]), []))
+    model = mx.read_model(root / SEC, name=_name(f"defect_{tag}"))
+    try:
+        for ref, value in refs.items():
+            setattr(model.Projection, ref, value)
+        for (table_file, cohorts_file), outcome in expected:
+            model.Data.model_point_file = table_file
+            model.Data.ann_cohorts_file = cohorts_file
+            assert _refusals(model) == outcome, (tag, table_file)
+    finally:
+        model.close()
 
 
 # ---------------------------------------------------------------------------
@@ -1873,6 +2072,67 @@ def test_every_guarded_cell_holds_its_outside_cover_value(sec_model):
         faults += _outside_cover_faults(projection(sec_model, key), f"point {point_id}")
     assert not faults, (
         f"{len(faults)} faults outside cover, first:\n  " + "\n  ".join(faults[:20]))
+
+
+# The mort_be_factor values below 1, its domain's accepted edge and a half, at which the
+# terminal age's rate is below 1, so that lives are left at the frame's end in both models
+# (model-sec.md, S's fourth defect; the review of M13, finding 6).
+LEFT_AT_END = (0.0, 0.5)
+
+
+@pytest.mark.parametrize("factor", LEFT_AT_END)
+def test_the_lives_left_at_the_frame_s_end_are_s_below_the_shipped_factor(tmp_path, factor):
+    """At a ``mort_be_factor`` below 1 the frame leaves lives in force at its end, as
+    ``LTC_JP_S`` does (``model-sec.md``, S's fourth defect).
+
+    At the shipped factor the terminal age's rate is 1, which takes every life in its first
+    month, so the frame ends empty (:data:`CARRIED`).  Below 1, which the factor's domain
+    accepts, the rate is below 1 and the last month's survivors are carried out of the
+    frame, with no cash flow after it: S keeps them, as M11 kept Cancer's lives at the end
+    of cover under ``net_of_cancer``, and so does this model, which keeps every formula of
+    S's.  On S point 8, the oldest, and its twin, each read at the factor with
+    :data:`SPLICED_REFS` set: the last month's count, deaths, lapses and terminations, its
+    ``"AFT_DECR"`` count, and the count, the active lives and the waived lives at ``t =
+    proj_len()``, what leaves the frame, are S's bit for bit, the count above 0; and the
+    row restated at S month 444, the terminal age's first month, read from S at the factor
+    by the generator, continues S as the splice compares it (:func:`_compare`).  Every
+    check closes on S and on both rows.
+    """
+    refs = {**SPLICED_REFS, "mort_be_factor": factor}
+    s_folder = temp_inputs(tmp_path / "s", model_path(TWIN),
+                           model_points=_s_table().loc[[8]])
+    s = mx.read_model(s_folder, name=_name("s_end"))
+    try:
+        for ref, value in refs.items():
+            setattr(s.Projection, ref, value)
+        s_proj = projection(s, _key(s, 8))
+        _sweep_s(s_proj)
+        spec = dataclasses.replace(SPEC, derived=((8, 444),), future=(), derived_refs={})
+        table, companions = build_sec_table(spec, s)
+        sec = mx.read_model(_sec_inputs(tmp_path / "sec", table, companions[COHORTS]),
+                            name=_name("sec_end"))
+        try:
+            for ref, value in refs.items():
+                setattr(sec.Projection, ref, value)
+            twin, row = _row(sec, "twin", 8, 0), _row(sec, "derived", 8, 444)
+            end = s_proj.proj_len()
+            last = end - 1
+            assert twin.proj_len() == end
+            for name, t in (("pols_if", last), ("pols_death", last), ("pols_lapse", last),
+                            ("pols_term", last), ("pols_if", end), ("pols_act", end),
+                            ("care_w", end)):
+                assert twin.cells[name](t) == s_proj.cells[name](t), (name, t)
+            aft = (twin.pols_if_at(last, _code(twin, "AFT_DECR")),
+                   s_proj.pols_if_at(last, _code(s_proj, "AFT_DECR")))
+            assert aft[0] == aft[1] == s_proj.pols_if(end) > 0.0
+            assert _compare(s_proj, row, 444, SPLICE_EXEMPT) == []
+            for p in (s_proj, twin, row):
+                assert (p.check_pols_roll_fwd(), p.check_nesting(), p.check_ann_ledger(),
+                        p.check_net_cf()) == (True, True, True, True)
+        finally:
+            sec.close()
+    finally:
+        s.close()
 
 
 def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_read):
@@ -2550,11 +2810,16 @@ MALFORMED = [
      _state("lump_amount", _AMOUNT, [1])),
     ("an infinite annuity", _set("annuity_amount", [2], float("inf")),
      _state("annuity_amount", _AMOUNT, [2])),
+    ("a negative annuity", _set("annuity_amount", [3], _BELOW),
+     _state("annuity_amount", _AMOUNT, [3])),
     ("a text rider amount", _set("dementia_amount", [6], "none"),
      _state("dementia_amount", _AMOUNT, [6])),
-    ("a negative MCI fraction", _set("mci_fraction", [6], -0.1),
+    ("a negative rider amount", _set("dementia_amount", [18], _BELOW),
+     _state("dementia_amount", _AMOUNT, [18])),
+    ("a negative MCI fraction", _set("mci_fraction", [6], _BELOW),
      _state("mci_fraction", _AMOUNT, [6])),
     ("a blank premium", _set("premium", [3], float("nan")), _state("premium", _AMOUNT, [3])),
+    ("a negative premium", _set("premium", [4], _BELOW), _state("premium", _AMOUNT, [4])),
     ("a negative loading", _set("sel_lapse_lambda", [8], _BELOW),
      _state("sel_lapse_lambda", _AMOUNT, [8])),
     ("a recovery rate past 1", _set("rec_rate", [5], _ABOVE), _state("rec_rate", _SHARE, [5])),
@@ -2562,18 +2827,38 @@ MALFORMED = [
      _state("rec_rate", _SHARE, [16])),
     ("an active share past 1", _set("pols_act_init", [10], _ABOVE),
      _state("pols_act_init", _SHARE, [10])),
+    ("a negative active share", _set("pols_act_init", [12], _BELOW),
+     _state("pols_act_init", _SHARE, [12])),
     ("a negative waived share", _set("care_w_init", [11], _BELOW),
      _state("care_w_init", _SHARE, [11])),
+    ("a waived share past 1", _set("care_w_init", [12], _ABOVE),
+     _state("care_w_init", _SHARE, [12])),
     ("a blank lump-sum share", _set("care_l_init", [11], float("nan")),
      _state("care_l_init", _SHARE, [11])),
+    ("a negative lump-sum share", _set("care_l_init", [12], _BELOW),
+     _state("care_l_init", _SHARE, [12])),
+    ("a lump-sum share past 1", _set("care_l_init", [13], _ABOVE),
+     _state("care_l_init", _SHARE, [13])),
     ("a text annuity ledger", _set("care_n_init", [14], "x"),
      _state("care_n_init", _SHARE, [14])),
+    ("a negative annuity ledger", _set("care_n_init", [11], _BELOW),
+     _state("care_n_init", _SHARE, [11])),
+    ("an annuity ledger past 1", _set("care_n_init", [12], _ABOVE),
+     _state("care_n_init", _SHARE, [12])),
     ("a rider's ledger past 1", _set("care_dem_init", [18], _ABOVE),
      _state("care_dem_init", _SHARE, [18])),
+    ("a negative rider's ledger", _set("care_dem_init", [17], _BELOW),
+     _state("care_dem_init", _SHARE, [17])),
     ("a text lapse ratio", _set("lapse_cum_init", [13], "x"),
      _state("lapse_cum_init", _SHARE, [13])),
+    ("a negative lapse ratio", _set("lapse_cum_init", [11], _BELOW),
+     _state("lapse_cum_init", _SHARE, [11])),
+    ("a lapse ratio past 1", _set("lapse_cum_init", [12], _ABOVE),
+     _state("lapse_cum_init", _SHARE, [12])),
     ("a cohort's share past 1", _set("cohort_frac_init", [9], _ABOVE),
      _state("cohort_frac_init", _SHARE, [9])),
+    ("a negative cohort's share", _set("cohort_frac_init", [10], _BELOW),
+     _state("cohort_frac_init", _SHARE, [10])),
     ("an active and a waived share summing past 1", _set("care_w_init", [10], 0.5),
      "{file}: pols_act_init and care_w_init must sum to 1 within 1e-10; they do not at "
      "point_id [10]"),
@@ -2658,8 +2943,8 @@ def _z_rule(line):
 
 
 def _sums(points):
-    return (f"{{file}}: a point's ann_coh_init must sum to care_n_init or more and to "
-            f"care_l_init or less, within 1e-10; they do not at point_id {points}")
+    return (f"{{file}}: a point's ann_coh_init must sum to care_n_init or more, within "
+            f"1e-10; they do not at point_id {points}")
 
 
 COHORTS_MALFORMED = [
@@ -2702,11 +2987,10 @@ COHORTS_MALFORMED = [
      f"{{file}}: ann_coh_init must be a number from 0 to 1; it is not on line "
      f"[{_line_of(10, 3)}]"),
     # Point 9's cohorts sum to its annuity ledger, no cohort having terminated yet: a
-    # cohort lost takes them below it, and a cohort of half the count past the lump-sum
-    # share.
+    # cohort lost takes them below it.  No rule bounds the sum above: S's first defect
+    # takes the lump-sum ledger below the cohorts in states S reaches (model-sec.md), held
+    # by test_every_state_of_s_past_its_first_defect_is_read_or_refused_by_name.
     ("cohorts summing below the annuity ledger", _cohort_cell(9, 1, "ann_coh_init", 0.0),
-     _sums([9])),
-    ("cohorts summing past the lump-sum share", _cohort_cell(9, 1, "ann_coh_init", 0.5),
      _sums([9])),
 ]
 
@@ -2800,9 +3084,9 @@ class TestMalformed:
         one row a ``z``, a point in force, a ``z`` from 1 to ``min(12 (annuity_max - 1),
         duration_mth - waiting months)``, the cohorts a point in force can hold, and a
         share of the count in force from 0 to 1, the point's cohorts summing to its
-        annuity ledger or more and its lump-sum share or less, within
-        ``Data.state_sum_tol``.  The message names the lines at fault, or the point whose
-        cohorts are off the ledgers' order, by the label the relabelled table gives it.
+        annuity ledger or more, within ``Data.state_sum_tol``.  The message names the lines
+        at fault, or the point whose cohorts sum below its ledger, by the label the
+        relabelled table gives it.
         """
         model, files = malformed
         model.Data.model_point_file = _EXTRACT_TABLE
@@ -3210,9 +3494,9 @@ def _below(base, half):
 # it, accepted at it.  The other half is the rounding's.  Point 21 is point 8 at 43, its
 # waived and lump-sum shares one value; point 9 the anchor cell at 12, whose annuity
 # ledger, with no termination yet, is its cohorts' sum, and below its lump-sum share, which
-# is lowered here past the ledger: the cohorts' sum stays within Data's state_sum_tol of
-# the lump-sum share, so Data reads it, and proj_len() holds the nesting.  Each value is the
-# float the table gives back nearest the turn on its side (:func:`_held`).
+# is lowered here past the ledger: Data holds the cohorts' sum against the annuity ledger
+# alone, so it reads it, and proj_len() holds the nesting.  Each value is the float the
+# table gives back nearest the turn on its side (:func:`_held`).
 _W21 = float(_committed().at[21, "care_w_init"])
 _L21 = _held(_past(_W21, _HALF), math.inf)
 _E21 = _held(math.nextafter(_past(_W21, _HALF), 0.0), 0.0)
@@ -3245,7 +3529,7 @@ def test_a_ledger_past_the_one_it_nests_in_by_more_than_its_check_allows_is_refu
     The lump-sum share nests in the waived share, and the annuity ledger in the lump-sum
     share, ``care_n <= care_l <= care_w``, which ``check_nesting`` holds within
     ``roll_fwd_tol`` times ``max(policy_count(), 1)`` in every month.  ``Data`` reads each
-    column alone, and the cohorts' sum between the two it lies between, within its own
+    column alone, and the cohorts' sum against the annuity ledger alone, within its own
     tolerance, so the frame holds the order: past by more than ``roll_fwd_tol / 2``, half
     the check's tolerance, and the frame refuses it, naming the point, the two ledgers and
     the half tolerance; the other half is the rounding a frame adds.  Within it, as a
@@ -3760,10 +4044,18 @@ def _ages_apart(*faults, first=40):
 YEARS = (f"{LAPSE}: the policy years must run from 1, one row a year, without a gap or a "
          f"repeat; ")
 
+# The shipped share of 要介護1 and above, and the first float above it the table gives
+# back: care2's share raised to it rises up the scale by the least it can.
+_CARE1 = float(pd.read_csv(model_path(SEC).parent / GRADES, index_col="grade")
+               .at["care1", "share_ge"])
+_RISEN = _held(math.nextafter(_CARE1, 1.0), 1.0)
+
 # A table a reader cannot read, or whose value is not a number in its range, as (case, the
 # file, its edit, the Data cell that refuses it, its message).  Every table is read by every
 # point, so a projection of the anchor cell meets each.  A value no point reads is refused
-# too: the prevalence anchors, carried for provenance, which no formula reads.
+# too: the prevalence anchors, carried for provenance, which no formula reads.  Each range
+# is held one float past its edge, which the next test accepts at it
+# (test_each_range_data_holds_is_read_at_its_edge).
 UNREADABLE = [
     ("a blank mortality rate", MORT, _written("mort_rate", float("nan"), _mort("M", 50)),
      "mort_age_first", RATE + "[12]"),
@@ -3772,9 +4064,9 @@ UNREADABLE = [
     ("an infinite mortality rate", MORT,
      _written("mort_rate", float("inf"), _mort("F", 118)), "mort_age_first",
      RATE + "[157]"),
-    ("a negative mortality rate", MORT, _written("mort_rate", -0.001, _mort("F", 50)),
+    ("a negative mortality rate", MORT, _written("mort_rate", _BELOW, _mort("F", 50)),
      "mort_age_first", RATE + "[89]"),
-    ("a mortality rate past 1", MORT, _written("mort_rate", 1.5, _mort("M", 60)),
+    ("a mortality rate past 1", MORT, _written("mort_rate", _ABOVE, _mort("M", 60)),
      "mort_age_first", RATE + "[22]"),
     ("two lines at fault", MORT, _then(
         _written("mort_rate", float("nan"), _mort("F", 40)),
@@ -3811,10 +4103,11 @@ UNREADABLE = [
     ("a blank lapse rate", LAPSE, _written("lapse_rate", float("nan"),
                                            _key_is("policy_year", 3)),
      "lapse_last_year", LAPSE_RATE + "[4]"),
-    ("a lapse rate past 1", LAPSE, _written("lapse_rate", 1.5, _key_is("policy_year", 5)),
+    ("a lapse rate past 1", LAPSE,
+     _written("lapse_rate", _ABOVE, _key_is("policy_year", 5)),
      "lapse_last_year", LAPSE_RATE + "[6]"),
     ("a negative lapse rate", LAPSE,
-     _written("lapse_rate", -0.1, _key_is("policy_year", 1)),
+     _written("lapse_rate", _BELOW, _key_is("policy_year", 1)),
      "lapse_last_year", LAPSE_RATE + "[2]"),
     ("a text lapse rate", LAPSE, _written("lapse_rate", "high", _key_is("policy_year", 21)),
      "lapse_last_year", LAPSE_RATE + "[22]"),
@@ -3851,7 +4144,7 @@ UNREADABLE = [
     ("a text anchor no formula reads", PREV,
      _written("value", "many", _key_is("param", "prev_rate_low")),
      "prevalence_params", VALUE + "[6]"),
-    ("a ceiling past 1", PREV, _written("value", 1.5, _key_is("param", "prev_ceil")),
+    ("a ceiling past 1", PREV, _written("value", _ABOVE, _key_is("param", "prev_ceil")),
      "prevalence_params",
      f"{PREV}: prev_ceil must be a number above 0 and no more than 1; it is not on line "
      f"[2]"),
@@ -3859,7 +4152,7 @@ UNREADABLE = [
      "prevalence_params",
      f"{PREV}: prev_ceil must be a number above 0 and no more than 1; it is not on line "
      f"[2]"),
-    ("a negative slope", PREV, _written("value", -0.1, _key_is("param", "prev_beta")),
+    ("a negative slope", PREV, _written("value", _BELOW, _key_is("param", "prev_beta")),
      "prevalence_params",
      f"{PREV}: prev_beta must be a number, 0 or more; it is not on line [3]"),
     ("a grade off the scale", GRADES, _written("grade", "care6", _key_is("grade", "care2")),
@@ -3870,12 +4163,12 @@ UNREADABLE = [
      f"{GRADES}: each grade must have one row; grade care1 is on lines [4, 7]"),
     ("a blank share", GRADES, _written("share_ge", float("nan"), _key_is("grade", "care3")),
      "grade_shares", SHARE_GE + "[6]"),
-    ("a share past 1", GRADES, _written("share_ge", 1.5, _key_is("grade", "support2")),
+    ("a share past 1", GRADES, _written("share_ge", _ABOVE, _key_is("grade", "support2")),
      "grade_shares", SHARE_GE + "[3]"),
-    ("a negative share", GRADES, _written("share_ge", -0.1, _key_is("grade", "care3")),
+    ("a negative share", GRADES, _written("share_ge", _BELOW, _key_is("grade", "care3")),
      "grade_shares", SHARE_GE + "[6]"),
     ("a share rising up the scale", GRADES,
-     _written("share_ge", 0.8, _key_is("grade", "care2")), "grade_shares",
+     _written("share_ge", _RISEN, _key_is("grade", "care2")), "grade_shares",
      f"{GRADES}: share_ge must not rise up the certification scale; it does on line [5]"),
 ]
 
@@ -3901,6 +4194,101 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(
     try:
         _refused(model.Data.cells[cell], message)
         _refused(lambda: _point(model, 1).result_cf(), message)
+    finally:
+        model.close()
+
+
+def _turn(ok, x, toward):
+    """The last float at which ``ok`` holds, going from about ``x`` toward ``toward``: back
+    from ``x`` while ``ok`` fails, then on while the float past holds."""
+    while not ok(x):
+        x = math.nextafter(x, -toward)
+    while ok(math.nextafter(x, toward)):
+        x = math.nextafter(x, toward)
+    return x
+
+
+def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
+    """Every range ``Data`` holds is read at its edge, and each sum refused one float past
+    it (T5; the review of M13, finding 3).
+
+    A rule off at an edge, ``<`` for ``<=``, refuses a value its range admits, so each range
+    is held at its edge as well as one float past it, which :data:`MALFORMED`,
+    :data:`COHORTS_MALFORMED` and :data:`UNREADABLE` refuse.  On one copy of the product
+    directory, the model point table holds each amount, the MCI fraction and the premium at
+    0, a recovery rate of 1, an active share of 0 beside a waived share of 1, the lump-sum
+    share and the annuity ledger at 1, the rider's ledger at 1, a lapse ratio of 1 beside a
+    cohort's share of 0, and two sums at their edges: an active and a waived share summing
+    to 1 and ``state_sum_tol``, and an annuity ledger at its cohorts' sum and
+    ``state_sum_tol``, as ``Data`` sums them; the companion a cohort's share of 1; and the
+    assumption tables a mortality rate of 0, lapse rates of 0 and of 1, a prevalence ceiling
+    of 1 and a slope of 0, the top grade's share 0 and two grades' shares equal.  Each
+    reader reads it and gives each edge back as written, and a ceiling at the least float
+    above 0, its open edge, read from a file of its own.  Then each sum one float past its
+    edge is refused, naming its point.  Each value is the float the table gives back
+    nearest the turn on its side (:func:`_held`).
+    """
+    committed, cohorts = _committed(), _committed_cohorts()
+    w10 = float(committed.at[10, "care_w_init"])
+    edge = _turn(lambda a: abs((a + w10) - 1.0) <= _SUM_TOL, (1.0 + _SUM_TOL) - w10,
+                 math.inf)
+    act_at, act_past = _held(edge, -math.inf), _held(math.nextafter(edge, 2.0), math.inf)
+    held9 = float(cohorts["ann_coh_init"].groupby(cohorts["point_id"]).sum()[9])
+    edge = _turn(lambda n: n <= held9 + _SUM_TOL, held9 + _SUM_TOL, math.inf)
+    ledger_at, ledger_past = (_held(edge, -math.inf),
+                              _held(math.nextafter(edge, 2.0), math.inf))
+    z11 = int(cohorts.loc[cohorts["point_id"] == 11, "z"].iloc[0])
+    at_edges = {(2, "lump_amount"): 0.0, (2, "annuity_amount"): 0.0, (2, "premium"): 0.0,
+                (6, "dementia_amount"): 0.0, (6, "mci_fraction"): 0.0,
+                (16, "rec_rate"): 1.0, (11, "pols_act_init"): 0.0,
+                (11, "care_w_init"): 1.0, (11, "care_l_init"): 1.0,
+                (11, "care_n_init"): 1.0, (18, "care_dem_init"): 1.0,
+                (12, "lapse_cum_init"): 1.0, (12, "cohort_frac_init"): 0.0,
+                (10, "pols_act_init"): act_at, (9, "care_n_init"): ledger_at}
+    table = _then(*[_set(c, [p], v) for (p, c), v in at_edges.items()])(committed)
+    least = _held(math.nextafter(0.0, 1.0), 1.0)
+    prev = pd.read_csv(model_path(SEC).parent / PREV)
+    for file, frame in (
+            ("sum_past_sec.csv", _set("pols_act_init", [10], act_past)(table)),
+            ("ledger_past_sec.csv", _set("care_n_init", [9], ledger_past)(table)),
+            ("least_ceiling.csv",
+             _written("value", least, _key_is("param", "prev_ceil"))(prev))):
+        temp_inputs(tmp_path, model_path(SEC), model_points=frame, model_point_file=file)
+    edits = {
+        MORT: _written("mort_rate", 0.0, _mort("M", 40)),
+        LAPSE: _then(_written("lapse_rate", 0.0, _key_is("policy_year", 1)),
+                     _written("lapse_rate", 1.0, _key_is("policy_year", 2))),
+        PREV: _then(_written("value", 1.0, _key_is("param", "prev_ceil")),
+                    _written("value", 0.0, _key_is("param", "prev_beta"))),
+        GRADES: _then(_written("share_ge", 0.0, _key_is("grade", "care3")),
+                      _written("share_ge", _CARE1, _key_is("grade", "care2"))),
+    }
+    folder = _sec_inputs(tmp_path, table,
+                         _cohort_cell(11, z11, "ann_coh_init", 1.0)(cohorts), edits)
+    model = mx.read_model(folder, name=_name("ranges"))
+    try:
+        read = model.Data.model_point_table()
+        assert {key: read.at[key] for key in at_edges} == at_edges
+        assert model.Data.ann_cohorts().at[(11, z11), "ann_coh_init"] == 1.0
+        assert model.Data.mort_age_first() == 40
+        assert model.Data.mort_table().at[("M", 40), "mort_rate"] == 0.0
+        assert model.Data.lapse_last_year() == 21
+        assert list(model.Data.lapse_table()["lapse_rate"][[1, 2]]) == [0.0, 1.0]
+        params = model.Data.prevalence_params()["value"]
+        assert (params["prev_ceil"], params["prev_beta"]) == (1.0, 0.0)
+        shares = model.Data.grade_shares()["share_ge"]
+        assert (shares["care3"], shares["care2"], shares["care1"]) == (0.0, _CARE1, _CARE1)
+        model.Data.prevalence_file = "least_ceiling.csv"
+        assert model.Data.prevalence_params().at["prev_ceil", "value"] == least > 0.0
+        model.Data.model_point_file = "sum_past_sec.csv"
+        _refused(model.Data.model_point_table,
+                 "sum_past_sec.csv: pols_act_init and care_w_init must sum to 1 within "
+                 "1e-10; they do not at point_id [10]")
+        model.Data.model_point_file = "ledger_past_sec.csv"
+        assert len(model.Data.model_point_table()) == len(committed)
+        _refused(model.Data.ann_cohorts,
+                 f"{COHORTS}: a point's ann_coh_init must sum to care_n_init or more, "
+                 f"within 1e-10; they do not at point_id [9]")
     finally:
         model.close()
 

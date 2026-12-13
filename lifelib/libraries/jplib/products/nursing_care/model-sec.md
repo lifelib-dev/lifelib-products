@@ -211,11 +211,18 @@ of the waiting months or less; and the rider's share other than 0 without the ri
 `Data.ann_cohorts()` refuses a key that is not whole or is `2**53` or more in size, a
 `point_id` that is no point of the table, a point and `z` twice, a cohort on a point not
 yet in force, a `z` outside 1 to the point's `12 (n_A − 1)` and `duration_mth − W`, a share
-outside 0 to 1, and a point whose cohorts do not sum to `care_n_init` or more and
-`care_l_init` or less, within `state_sum_tol`. So the shares lie in the order `LTC_JP_S`
-holds in every month but one, `care_n ≤ Σ ann_coh ≤ care_l ≤ care_w`, the first an equality
-until the first termination; the month it does not hold, the month after the care-state
-mortality first reaches 1, is S's first defect, and the table refuses the state.
+outside 0 to 1, and a point whose cohorts do not sum to `care_n_init` or more, within
+`state_sum_tol`. `LTC_JP_S` holds that in every state it reaches: its annuity ledger is its
+cohorts' sum until the first termination and runs below it after (S's first defect, below).
+Nothing holds the sum at or below `care_l_init`, nor at or below the count: the same defect
+takes the lump-sum and waived ledgers below the cohorts too, every check of `LTC_JP_S`'s
+closing. The generator's rows of S point 1 with its lump sum at its annuity's grade pass
+`care_l_init` from month 109; of the rider's point at its own `sel_lapse_lambda` of 5, from
+473 to 535, and `care_w_init` from 485 to 529; and of S point 7 with the rider and a
+loading of 3 under a `sel_lapse_ref` of 0 and no rider's wait, the count in force from 738.
+The ledgers' own order, `care_n ≤ care_l ≤ care_w`, the frame holds (below), and a state
+the defect takes below 0, which no life is in, is refused by the first rule it breaks: S's
+first defect, below, names the three.
 
 `Data` also checks each assumption table before a value of it is read: each key whole,
 below `2**53` in size and unique, the mortality table's ages running one row an age from
@@ -298,16 +305,20 @@ summing to 0.073670 of the count, a lapsed share of 0.573647 of its issued cohor
 appended, `LTC-000001-M240`, and a future row's carries the months to issue,
 `LTC-000007-F13`. Row `t` of a generated point is month `t + source_mth` of its S point.
 
-No row is read from `LTC_JP_S` under References of its own. The one path the shipped
-References leave unbound is the rider's `min`, which bounds its ledger by the count in
-force: at the shipped References the ledger peaks at 17% of the count on the rider's
-point, and no state `LTC_JP_S` leaves there from 28 months on under a `dementia_share` of
-1, with a care-state mortality multiple of 1, 1.5 or the shipped 2.75, binds it when
-projected at the shipped References. It binds on a heavy lapse
-table, a file and not a Reference, on which the tests project the rider's point in both
-models. The care-state mortality's cap binds on rows 12 and 13 and the healthy one at each
-terminal age; the incidence's cap at 1 binds on no shipped row, the monthly entry rate
-peaking at 0.10.
+No row is read from `LTC_JP_S` under References of its own. The one path the shipped points
+and References leave unbound is the rider's `min`, which bounds its ledger by the count in
+force: at the shipped References the ledger peaks at 17% of the count on the rider's point,
+and no state `LTC_JP_S` leaves there from 28 months on under a `dementia_share` of 1, with
+a care-state mortality multiple of 1, 1.5 or the shipped 2.75, binds it when projected at
+the shipped References. It binds on a heavy lapse table, a file and not a Reference, on
+which the tests project the rider's point in both models; and through a point's own column:
+the rider's point at a `sel_lapse_lambda` of 5, every other column, Reference and table
+shipped, binds it from month 450 to 508, before the care-state mortality's cap at 540. A
+derived row takes References alone, so no committed row holds either path: the tests
+restate both in force, before the bind and inside it, and the compiled model is to be
+compared with this one on both at the C step. The care-state mortality's cap binds on rows
+12 and 13 and the healthy one at each terminal age; the incidence's cap at 1 binds on no
+shipped row, the monthly entry rate peaking at 0.10.
 
 ## Counts and timings
 
@@ -329,8 +340,9 @@ active, which acquisition and the initial commission are charged on.
   with the month's entrants surviving the care-state mortality;
 - `"AFT_DECR"`, the end of the month, after the deaths, the lapses and the terminations:
   `"BEF_NB"` at `t + 1`, so that next month's new business is no part of this month's
-  survivors. In the last month of cover these are `LTC_JP_S`'s survivors, 0 at the shipped
-  rates, the terminal age's rate of 1 having taken every life in its first month.
+  survivors. In the last month of cover these are `LTC_JP_S`'s survivors: 0 at the shipped
+  `mort_be_factor`, the terminal age's rate of 1 having taken every life in its first
+  month, and above 0 at a factor below 1, where that rate is below 1 (S's fourth defect).
 
 Any other timing raises. An entry into a care grade is not a decrement: it moves a life
 from the active state to the waived one, or into a ledger nested inside it, leaving
@@ -435,11 +447,22 @@ forms losing a NaN there, and `check_nesting_resid` is NaN wherever one of its s
    `pols_term` then removes its whole start-of-month count, so the waived and lump-sum
    ledgers and the count lose the cohort's deaths twice, and the annuity ledger its
    recoveries too: the annuity ledger runs below its cohorts from the first termination
-   on, and in the month after the care-state mortality first reaches 1 the three ledgers
-   are each `−pols_term`, every check passing. The twins keep it, as every formula of
-   `LTC_JP_S` is kept; `care_n_init` is a column of its own for it, the cohorts summing to
-   it or more, and `Data` refuses the one state that month leaves, where the shares fall
-   out of their order.
+   on, and the lump-sum and waived ledgers can follow it below them, where the lump-sum
+   and annuity grades are one, under a heavy selective lapse, or as the count collapses,
+   every check passing. The twins keep it, as every formula of `LTC_JP_S` is kept;
+   `care_n_init` is a column of its own for it, the cohorts summing to it or more, with no
+   bound above. Three states it leaves hold no lives, and `Data` refuses each, by the first
+   rule it breaks:
+   - (a) the month after the care-state mortality first reaches 1, where the three ledgers
+     are each `−pols_term`: the active share is above 1, or, where the waived ledger's
+     `−pols_term` outweighs the active lives, the count itself below 0;
+   - (b) the annuity ledger below 0, where the cohorts' deaths, taken out twice, outrun it:
+     on S point 1 at two instalments with a care-state mortality multiple of 1, from month
+     490 to its cap;
+   - (c) the count collapsing before the cap, past (b): the lump-sum ledger below 0, then
+     the waived ledger, the active share above 1, then the count itself, on S point 7 with
+     the rider and a loading of 3 under a `sel_lapse_ref` of 0 and no rider's wait, from
+     month 782 to 852.
 2. **`Data` validates nothing.** This model's `Data` checks every table before a value of
    it is read, as the in-force interface above lists.
 3. **`prem_mode` is never read,** and the premium period's check has no caller: `Data`
@@ -447,8 +470,14 @@ forms losing a NaN there, and `check_nesting_resid` is NaN wherever one of its s
    can reach a projection that ignores it.
 4. **Under the state test the cap counts per entry,** so a life that recovers and
    re-qualifies gets `n_A` more instalments, where the product allows `n_A` over the
-   contract; and the frame ends empty only because the table's last rate is 1. Both are
-   kept: `LTC_JP_S` holds no state for the first, and the second is the table's.
+   contract; and **the frame leaves its last lives in force.** At the shipped
+   `mort_be_factor` the terminal age's rate is 1, which takes every life in its first
+   month, so the frame ends empty; at a factor below 1, which the factor's domain accepts,
+   that rate is below 1 and lives remain at the frame's end in both models, `LTC_JP_S`'s
+   survivors in the last month's `"AFT_DECR"` count and in `pols_if(proj_len())`, with no
+   cash flow after: 0.185 of a policy on point 8's twin at a factor of 0, and 1.7e-6 at
+   0.5, every check closing. Both are kept: `LTC_JP_S` holds no state for the first, and
+   the second is its frame.
 
 ## Tests
 
@@ -467,10 +496,11 @@ count, new business enters once, and nothing happens before issue.
   the loading's reference, age 65 and the lapse years, the first termination and the
   window full, the care-state mortality's cap binding and the last months — continues its
   S projection from there, in every cell, with recovery, the loading and the rider
-  switched on everywhere and expense inflation at 0. The variants are the F40 point at ten
-  instalments with every module on, two instalments, the rider inside the 不担保期間, the
-  state test without the company-basis limb, a 要支援 threshold, and the rider's `min`
-  binding on a heavy lapse table.
+  switched on everywhere but the last variant and expense inflation at 0. The variants are
+  the F40 point at ten instalments with every module on, two instalments, the rider inside
+  the 不担保期間, the state test without the company-basis limb, a 要支援 threshold, the
+  rider's `min` binding on a heavy lapse table, and the rider's `min` binding through the
+  rider's point's own loading of 5, every other input shipped.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
@@ -482,15 +512,18 @@ count, new business enters once, and nothing happens before issue.
   with every module on scaling every flow and moving no per-policy value, bit for bit, the
   ledgers and the cohorts among them, and the checks closing on ten million policies.
 - **Validation**: each malformed model point table, companion or assumption table refused
-  by name, each range held one float past its edge, each key held below `2**53` and
-  refused at it, a key written as a float read as `LTC_JP_S` reads it, and each table read
-  the same with its rows in any order; each bound of the contract refusing the value just
-  past it, the terminal age among them; each Reference refused outside its domain, NaN and
-  infinity among it, and each whole one refused at a fraction; each opening ledger past
-  the one it nests in by more than half what its check allows refused, and one at the edge
-  projecting and closing its check in every month; each check failing a residual that is
-  NaN; and every state `LTC_JP_S` reaches accepted in force, but the one its first defect
-  leaves.
+  by name, each range accepted at its edge and refused one float past it, each key held
+  below `2**53` and refused at it, a key written as a float read as `LTC_JP_S` reads it,
+  and each table read the same with its rows in any order; each bound of the contract
+  refusing the value just past it, the terminal age among them; each Reference refused
+  outside its domain, NaN and infinity among it, and each whole one refused at a fraction;
+  each opening ledger past the one it nests in by more than half what its check allows
+  refused, and one at the edge projecting and closing its check in every month; each check
+  failing a residual that is NaN; every state `LTC_JP_S` reaches accepted in force, on its
+  own inputs, the splice's, the heavy lapse table and four sets that take its first defect
+  past the cohorts and below 0, but the three states that defect leaves no life in, each
+  refused by name; and the lives left at the frame's end at a `mort_be_factor` of 0 and of
+  0.5 `LTC_JP_S`'s.
 - **Regeneration**: the committed table and its companion are what the generator makes of
   `LTC_JP_S` today.
 - **History**: each opening column read and not recomputed, read from S under References

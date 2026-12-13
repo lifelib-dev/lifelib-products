@@ -362,12 +362,15 @@ def ann_cohorts():
        ``12 (annuity_max - 1)`` took its last instalment before the valuation date, and
        no life enters the annuity grade inside the 不担保期間 or before issue;
     7. ``ann_coh_init`` is a number from 0 to 1, a share of the policies in force;
-    8. on every point, its cohorts' sum lies between ``care_n_init`` and ``care_l_init``,
-       within ``state_sum_tol``: the cohorts are lives paid the lump sum or entering the
-       annuity grade with it, and :mod:`~.LTC_JP_S`'s annuity ledger runs at or below
-       them, since it takes a terminating cohort's deaths out twice (``model-sec.md``, S's
-       first defect).  ``Projection.proj_len`` holds ``care_n_init``, ``care_l_init`` and
-       ``care_w_init`` nested to half ``check_nesting``'s tolerance.
+    8. on every point, its cohorts sum to ``care_n_init`` or more, within
+       ``state_sum_tol``: :mod:`~.LTC_JP_S`'s annuity ledger is its cohorts' sum until the
+       first termination, and runs below it after, since it takes a terminating cohort's
+       deaths out twice (``model-sec.md``, S's first defect).  No rule holds the sum at or
+       below ``care_l_init``: the same defect takes the lump-sum ledger below the cohorts
+       too, where the lump-sum and annuity grades are one and under a heavy selective
+       lapse, in states :mod:`~.LTC_JP_S` reaches with every check closing.
+       ``Projection.proj_len`` holds ``care_n_init``, ``care_l_init`` and ``care_w_init``
+       nested to half ``check_nesting``'s tolerance.
     """
     name = ann_cohorts_file                                          # noqa: F821
     points = model_point_file                                        # noqa: F821
@@ -427,12 +430,10 @@ def ann_cohorts():
         raise ValueError(f"state_sum_tol must be a finite number, not {float(tol)}")
     held = v.groupby(keys["point_id"]).sum().reindex(model_points.index, fill_value=0.0)
     ledger = pd.to_numeric(model_points["care_n_init"], errors="coerce")  # noqa: F821
-    paid_lump = pd.to_numeric(model_points["care_l_init"], errors="coerce")  # noqa: F821
-    bad = model_points.index[~((ledger <= held + tol) & (held <= paid_lump + tol))].tolist()
+    bad = model_points.index[~(ledger <= held + tol)].tolist()
     if bad:
-        raise ValueError(f"{name}: a point's ann_coh_init must sum to care_n_init or more "
-                         f"and to care_l_init or less, within {float(tol)!r}; they do "
-                         f"not at point_id {bad}")
+        raise ValueError(f"{name}: a point's ann_coh_init must sum to care_n_init or more, "
+                         f"within {float(tol)!r}; they do not at point_id {bad}")
     out = table.assign(point_id=keys["point_id"], z=keys["z"], ann_coh_init=v)
     return out.set_index(["point_id", "z"]).sort_index()
 

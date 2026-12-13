@@ -2676,8 +2676,13 @@ SEC_SPECS: dict[str, SecSpec] = {
     # force, and no state S leaves there from 28 months on under a dementia_share of 1,
     # with a care_mort_mult of 1, 1.5 or the shipped 2.75, binds it at the shipped
     # References.  It binds on a heavy lapse table, a file and not a Reference, which is
-    # T2's variant (test_nursing_care_jp_sec.py).  T2's splice grid is built from this
-    # spec in a temporary table, not committed.
+    # T2's sixth variant, and through a point's own column, the rider's point at a
+    # sel_lapse_lambda of 5 from month 450 to 508, which is T2's seventh
+    # (test_nursing_care_jp_sec.py).  A derived row takes References alone (derived_refs),
+    # so neither path is a committed row: at the C step, C4 is to compare the compiled
+    # model with this one on both variants bit for bit, holding the binding path as C2
+    # holds the committed rows.  T2's splice grid is built from this spec in a temporary
+    # table, not committed.
     #
     # T1 holds on LTC at the count every S point carries, one policy: S charges
     # acquisition and the initial commission once a point at t = 0, whatever its count,
