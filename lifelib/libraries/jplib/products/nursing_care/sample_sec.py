@@ -22,13 +22,14 @@ the reports.  A code a cell refuses is not called, since a raise is not traced.
 The run takes the committed points alone, at the shipped References, and they leave
 branches untaken: the rider's ``min`` binding, which a heavy lapse table and the rider's
 point's own selective lapse reach, T2's last two variants; the monthly entry rate's cap
-at 1; a NaN through each bound; and a power past the largest float, which the refusals
-reach.  That is enough to type every cell, because every branch of a cell returns the one
-type its other branches return, a count a float in every branch, ``0.0`` or ``False``
-outside cover.  What the compiled model computes on those branches is not traced but
-tested: the compile tests run it there and compare it with modelx, C4 on the splice grid,
-on T2's last two variants, at the contract's longest covers and on tables past the
-contract, and the refusal test on the overflow.
+at 1; a NaN through each bound; and each power past the largest float, expense
+inflation's and the prevalence logistic's, which the refusals reach.  That is enough to
+type every cell, because every branch of a cell returns the one type its other branches
+return, a count a float in every branch, ``0.0`` or ``False`` outside cover.  What the
+compiled model computes on those branches is not traced but tested: the compile tests run
+it there and compare it with modelx, C4 on the splice grid, on T2's last two variants, at
+the contract's longest covers and on tables past the contract, and the refusal test on the
+overflows.
 
 The label accessors ``sex()``, ``annuity_test()`` and ``prem_period_type()`` each validate
 their column, as ``LTC_JP_S``'s do, so each returns text or raises, whatever ``Data``

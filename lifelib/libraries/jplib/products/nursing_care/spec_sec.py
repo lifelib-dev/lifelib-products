@@ -15,9 +15,7 @@
 # months, 79 years, a female point issued at 40 and covered to her terminal age.  No
 # point a report projects outruns these sizes; a change to one of the four References
 # needs them recomputed here and the model rebuilt.  The ages bound no cache: an age
-# indexes Data's mortality table and prevalence vector, not a cache, the prevalence held
-# to Data's read_last_age, 119, omega_age_max + 1, the attained age at t = proj_len() on
-# the longest-lived point, which a test holds to omega_age_max.
+# indexes Data's mortality table, not a cache, and the prevalence is computed at the age.
 #
 # t, months from the valuation date.  The longest frame is the longest cover, 948 months,
 # issued future_horizon_mth, 120 months, after the valuation date: 1,068 months, t = 0 ..

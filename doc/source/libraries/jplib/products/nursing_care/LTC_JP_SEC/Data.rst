@@ -44,10 +44,6 @@ Cells Descriptions
 
 .. autofunction:: prev_x_mid
 
-.. autofunction:: prevalence_last_age
-
-.. autofunction:: prevalence_array
-
 .. autofunction:: point_id
 
 .. autofunction:: issue_age

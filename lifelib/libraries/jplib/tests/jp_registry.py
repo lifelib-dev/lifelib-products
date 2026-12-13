@@ -41,9 +41,11 @@ that weights row ``t``; the plan's §6 finds no jplib product that needs one.  A
 model point's text, which no other cell calls and which stay Python when the model
 compiles; ``"reporting_columns"`` says what a label returns where that is not
 its point's column of the label's own name; ``"python_calls"`` maps a ``Projection`` cell
-to the Python builtins its formula may still call; and ``"engine"`` names S's cells kept
-for a reader and for the twin identity that no compiled cell calls.  ``us_registry``'s
-docstring gives each in full.  Read them through :func:`meta`, which hands out a copy.
+to the Python builtins its formula may still call, or to a module's functions by their
+dotted names, ``"math.exp"`` in ``LTC_JP_SEC``'s ``prev_rate``; and ``"engine"`` names S's
+cells kept for a reader and for the twin identity that no compiled cell calls.
+``us_registry``'s docstring gives each in full.  Read them through :func:`meta`, which
+hands out a copy.
 
 **Why :func:`point_keys` exists.**  An ``idx``-parameterized ``Projection`` is indexed by
 position, not by table label.  The tables number their points from 1, so a test that indexes
@@ -120,8 +122,9 @@ HOKEN = {"age_basis": "保険年齢"}   # insurance age, nearest birthday
 #
 # with "param": "idx" and the "reporting" label accessors added at stage "EC", and there
 # "reporting_columns" where a label returns another column, "python_calls" where a cell
-# keeps a Python builtin and "engine" where it keeps S's cells a compiled cell does not
-# call.  Each is entered directly after its twin, with its INPUT_FILES set below.
+# keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
+# compiled cell does not call.  Each is entered directly after its twin, with its
+# INPUT_FILES set below.
 MODELS = {
     # Protection
     "Term_JP_S": ("products/term_life/Term_JP_S", MONTHLY | MAN),
@@ -184,6 +187,7 @@ MODELS = {
                                                   "prem_period_type"),
                                     "reporting_columns": {
                                         "prem_period_type": "prem_period"},
+                                    "python_calls": {"prev_rate": ("math.exp",)},
                                     "engine": ("prev_param", "grade_share", "prev_grade",
                                                "inc_rate", "inc_rate_mth")}),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢

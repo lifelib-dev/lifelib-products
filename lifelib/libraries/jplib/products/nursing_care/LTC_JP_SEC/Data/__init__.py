@@ -104,10 +104,9 @@ the grade, as :mod:`~.LTC_JP_S`'s ``grade_share`` reads it; and each flag column
 False or 0 or 1 as read, into an int, ``bool`` of the value as :mod:`~.LTC_JP_S` reads it.
 The policy's label, the grades themselves, the premium mode and the premium period stay
 text: no formula reads them. The prevalence logistic's three parameters are each a float,
-and the prevalence itself a vector by attained age, each age's rate the logistic computed
-here once, ``prev_ceil / (1 + exp(-prev_beta (a - prev_x_mid)))``, as
-:mod:`~.LTC_JP_S`'s ``prev_rate`` computes it, which a compiled projection cell could not
-call. And each table keyed by more than a number becomes an integer-indexed array: the
+from which ``Projection.prev_rate`` computes the prevalence at the attained age it reads,
+as :mod:`~.LTC_JP_S`'s ``prev_rate`` computes it. And each table keyed by more than a
+number becomes an integer-indexed array: the
 mortality table, keyed by sex and age, is tabled by sex and padded from age 0, so that the
 index is the attained age, each sex's terminal age beside it; the lapse table is a vector
 by policy year; and the annuity cohorts are tabled by point, each point's cohorts in the
@@ -157,10 +156,6 @@ lapse_table_array()             float64  [policy year]       *lapse_table.csv*
 prev_ceil()                     float    scalar              *prevalence_table.csv*
 prev_beta()                     float    scalar              *prevalence_table.csv*
 prev_x_mid()                    float    scalar              *prevalence_table.csv*
-prevalence_last_age()           int      scalar              ``read_last_age``, checked
-prevalence_array()              float64  [age]               *prevalence_table.csv*, at
-                                                             each age to
-                                                             ``read_last_age``
 ==============================  =======  ==================  ==============================
 
 **An array is read by element, never whole,** in this Space as in
@@ -168,32 +163,23 @@ prevalence_array()              float64  [age]               *prevalence_table.c
 once it has seen that every use of it, in either Space, is an element read: one ``len()``,
 slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
 So an array derived here reads the table's column, or another cell's array element by
-element, and a width comes from a table, an extent cell or ``read_last_age``.
+element, and a width comes from a table or an extent cell.
 
-**The prevalence is held to the last age a frame reads.** ``read_last_age``, 119, is the
-attained age at ``t = proj_len()`` on the longest-lived point, ``omega_age_max + 1``,
-where C4's full sweep evaluates every cell of ``t``, derived in ``spec_sec.py``, since
-``Data`` cannot read ``Projection``'s References; a test holds it to the spec, and a
-change to ``omega_age_max`` needs it derived again. :func:`prevalence_array` holds the
-logistic at each age from 0 to it, the ages before issue that a point issued after the
-valuation date reads among them, so that no element is padding, and no file key sizes
-it: the prevalence file holds three parameters and two anchors, and no age.
-``Projection.proj_len`` refuses a frame that would read the prevalence at an age outside
-0 to ``read_last_age``, which no frame does at the shipped References, and
-``Projection.prev_rate`` refuses such an age when it is asked on its own.
+**The prevalence is not tabled by age.** The ages a frame reads it at are decided by
+``Projection``'s ``omega_age_max``, which this Space cannot read, so a vector by age here
+would have to freeze them. ``Projection.prev_rate`` computes the logistic at the age it
+reads instead, with Python's ``math.exp``, the one Python call a compiled projection cell
+of this model keeps, so that every age has :mod:`~.LTC_JP_S`'s rate, past the frame too.
 
 **What cannot be held is refused** when the table is first read, naming every point at
 fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53``
-in size, when :func:`point_id` is first read, as a refusal reads it; and ``read_last_age``
-where it is not a finite number, not a whole number of years, which the compiled model's
-int would cut where modelx reads the fraction, or below 0, when :func:`prevalence_array`
-or ``Projection.proj_len`` first reads it. :func:`model_point_table` has already refused
-an issue age, an ``annuity_max`` or a duration that is not a whole number below ``2**53``
-in size, which numpy would otherwise cast to the least int64 without a word. Each padded
-array pads what no file holds, NaN where it holds floats, and its readers read inside what
-the file holds alone: the mortality rates below the table's first age and past a sex's
-terminal age, the lapse rate of policy year 0, and the cohorts' ``z`` 0 and each ``z``
-past a point's count.
+in size, when :func:`point_id` is first read, as a refusal reads it.
+:func:`model_point_table` has already refused an issue age, an ``annuity_max`` or a
+duration that is not a whole number below ``2**53`` in size, which numpy would otherwise
+cast to the least int64 without a word. Each padded array pads what no file holds, NaN
+where it holds floats, and its readers read inside what the file holds alone: the
+mortality rates below the table's first age and past a sex's terminal age, the lapse rate
+of policy year 0, and the cohorts' ``z`` 0 and each ``z`` past a point's count.
 
 .. rubric:: The mortality table is a construction, not a copy
 
@@ -918,7 +904,7 @@ def prev_ceil():
 
     :mod:`~.LTC_JP_S`'s ``prev_param("prev_ceil")``, read through
     :func:`prevalence_params`, which checks the table first: above 0 and no more than 1.
-    ``Projection.prev_slope`` reads it.
+    ``Projection.prev_rate`` and ``Projection.prev_slope`` read it.
     """
     return float(prevalence_params().loc["prev_ceil", "value"])
 
@@ -929,7 +915,7 @@ def prev_beta():
 
     :mod:`~.LTC_JP_S`'s ``prev_param("prev_beta")``, read through
     :func:`prevalence_params`, which checks the table first: 0 or more.
-    ``Projection.prev_slope`` reads it.
+    ``Projection.prev_rate`` and ``Projection.prev_slope`` read it.
     """
     return float(prevalence_params().loc["prev_beta", "value"])
 
@@ -940,60 +926,9 @@ def prev_x_mid():
 
     :mod:`~.LTC_JP_S`'s ``prev_param("prev_x_mid")``, read through
     :func:`prevalence_params`, which checks the table first: a finite number.
-    :func:`prevalence_array` reads it.
+    ``Projection.prev_rate`` reads it.
     """
     return float(prevalence_params().loc["prev_x_mid", "value"])
-
-
-def prevalence_last_age():
-    """The last attained age the prevalence is held to, ``read_last_age``, an int.
-
-    The last age any frame reads it at, whatever the table: 119, the attained age at
-    ``t = proj_len()`` on a point of the longest-lived sex, ``omega_age_max + 1``, derived
-    in ``spec_sec.py``, since ``Data`` reads no Reference of ``Projection``'s; a test holds
-    it to the spec.  :func:`prevalence_array` is that age plus one wide, and
-    ``Projection.proj_len`` refuses a frame that would read the prevalence past it, or
-    below age 0, which no frame does at the shipped References.  A change to
-    ``omega_age_max`` needs it derived again with the spec.
-
-    It refuses, first, by name, a ``read_last_age`` that is not a finite number, at which
-    no array has a width, or not a whole number of years, which the compiled model's int
-    would cut where modelx reads the fraction, or below 0 (JPLIB-SEC-PLAN.md §4,
-    *Decided at the review of M12*).
-    """
-    last = read_last_age                                             # noqa: F821
-    if not last - last == 0.0:
-        raise ValueError(f"read_last_age must be a finite number of years, not "
-                         f"{float(last)}")
-    if not last % 1 == 0:
-        raise ValueError(f"read_last_age must be a whole number of years, not "
-                         f"{float(last)}")
-    if last < 0:
-        raise ValueError(f"read_last_age must be 0 years or more, not {int(last)}")
-    return int(last)
-
-
-def prevalence_array():
-    """prev(x): the all-grade certification prevalence at each attained age from 0 to
-    :func:`prevalence_last_age`: float64 [age].
-
-    Element ``a`` is :mod:`~.LTC_JP_S`'s ``prev_rate`` at the attained age ``a``,
-    ``prev_ceil / (1 + exp(-prev_beta (a - prev_x_mid)))``, its operations in its order,
-    the age a Python int as :mod:`~.LTC_JP_S`'s ``age(t)`` is, and its ``math.exp``, which
-    a compiled projection cell could not call, computed here once an age.
-    ``Projection.prev_rate`` reads it at ``age(t)``.  Every element is the logistic's, the
-    ages before any issue age among them, which a point issued after the valuation date
-    reads before its issue, so no element is padding; the width is
-    ``read_last_age + 1``, 120 as shipped, from a Reference and no file key.
-    """
-    last = prevalence_last_age()
-    ceil = prev_ceil()
-    beta = prev_beta()
-    x_mid = prev_x_mid()
-    out = np.full(last + 1, np.nan)                                  # noqa: F821
-    for a in range(last + 1):
-        out[a] = ceil / (1.0 + math.exp(-beta * (a - x_mid)))        # noqa: F821
-    return out
 
 
 def point_id():
@@ -1272,10 +1207,6 @@ grade_share_file = "grade_share_table.csv"
 future_horizon_mth = 120
 
 state_sum_tol = 1e-10
-
-read_last_age = 119
-
-math = ("Module", "math")
 
 pd = ("Module", "pandas")
 

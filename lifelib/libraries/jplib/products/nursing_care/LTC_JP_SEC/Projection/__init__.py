@@ -184,9 +184,9 @@ attribute at its position, ``data.issue_age()[idx]``, decoded already into the n
 formula needs, the three grades into their shares of the certified; the annuity cohorts at
 the point's row and ``z``, ``data.ann_cohorts_array()[idx, z]``; the mortality table at
 the sex's row and the attained age, ``data.mort_table_array()[sex_code(), a]``; the lapse
-table at the policy year; the prevalence at the attained age,
-``data.prevalence_array()[a]``, and the logistic's ceiling and slope beside it.
-``Data``'s docstring lists them.
+table at the policy year; and the prevalence logistic's three parameters, from which
+:func:`prev_rate` computes the prevalence at the attained age with Python's ``math.exp``,
+the one Python call a compiled cell keeps. ``Data``'s docstring lists them.
 
 .. rubric:: Codes
 
@@ -251,8 +251,8 @@ limbs' :func:`inc_rate_w`, :func:`inc_rate_l` and :func:`inc_rate_n` are
 :func:`inc_rate` at the limb's grade, its operations in its order, the grade's share read
 from ``Data``, :func:`grade_share_w`, :func:`grade_share_l` and :func:`grade_share_n`, and
 their ``_mth`` cells :func:`inc_rate_mth` on them; and :func:`prev_rate` and
-:func:`prev_slope` read the logistic from ``Data``, which :func:`prev_param` reads by
-name.
+:func:`prev_slope` read the logistic's three parameters from ``Data``, which
+:func:`prev_param` reads by name.
 
 .. rubric:: Naming
 
@@ -448,14 +448,12 @@ which it projects; a terminal age, the mortality table's last for the sex, above
 ``instalments_max``, 2 to 10. At one instalment :mod:`~.LTC_JP_S`'s ledger goes negative,
 and at none :func:`pols_term` reads ahead. It refuses every Reference a point reads that
 is not a finite number, and the monthly entry rate, which :mod:`~.LTC_JP_S` leaves
-unbounded, is capped at 1 in :func:`inc_rate_mth`. And it refuses a frame that would read
-the prevalence at an age ``Data`` does not hold it at, below 0 or past
-``Data.read_last_age``, 119, which no frame does at the shipped References.
+unbounded, is capped at 1 in :func:`inc_rate_mth`.
 
 The compiled model holds each bound as a C ``long long``, the seven of ``Projection``,
 ``issue_age_min``, ``issue_age_max``, ``omega_age_max``, ``instalments_min``,
 ``instalments_max``, ``sub65_age`` and ``dementia_wait_mths``, and ``Data``'s
-``future_horizon_mth`` and ``read_last_age``, as it holds the codes: a NaN or an infinity
+``future_horizon_mth``, as it holds the codes: a NaN or an infinity
 cannot be set on one, and a fraction is cut as it is set, 12.5 to 12. So the refusals of a
 bound that is not a whole number are modelx's alone, and the compiled model projects at
 the whole number below. Its caches are sized from the bounds (``spec_sec.py``), so a
@@ -946,13 +944,7 @@ def proj_len():
        ``f_sub65_no_limb``, ``dementia_share`` and ``roll_fwd_tol`` finite;
     3. what the contract does not issue: an issue age outside ``issue_age_min`` to
        ``issue_age_max``, a terminal age above ``omega_age_max`` or below the issue age,
-       a frame that would read the prevalence at an attained age outside 0 to
-       ``read_last_age``, ``Data.prevalence_last_age``, 119, the ages
-       ``Data.prevalence_array`` holds, from the age at ``t = 0``, worked from the
-       issue age and the duration so that no month before issue is read, to the
-       terminal age and one, the age at ``t = proj_len()``, which no frame does at
-       the shipped References, and an ``annuity_max`` outside ``instalments_min`` to
-       ``instalments_max``;
+       and an ``annuity_max`` outside ``instalments_min`` to ``instalments_max``;
     4. a point at or past the end of cover;
     5. an annuity cohorts' companion that does not hold one row for each of the point's
        cohorts, ``z`` from 1 to ``min(12 (annuity_max - 1), duration_mth -
@@ -1025,13 +1017,6 @@ def proj_len():
         raise ValueError(
             f"point_id {point_id()}: the terminal age for sex "
             f"{'M' if sex_code() == 0 else 'F'}, {w}, is below the issue age, {x}")
-    first = x + duration_mth_init() // 12
-    last = data.prevalence_last_age()                                # noqa: F821
-    if first < 0 or w + 1 > last:
-        raise ValueError(
-            f"point_id {point_id()}: the frame reads the prevalence at attained ages "
-            f"{first} to {w + 1}, outside 0 to read_last_age, {last}, the ages "
-            f"Data.prevalence_array holds")
     k = annuity_max()
     if k < instalments_min or k > instalments_max:                   # noqa: F821
         raise ValueError(
@@ -1255,7 +1240,7 @@ def prev_param(name):
     kept for a reader who asks a parameter by name, and for the comparison with
     :mod:`~.LTC_JP_S`: no projection cell calls it.  ``Data.prev_ceil``,
     ``Data.prev_beta`` and ``Data.prev_x_mid`` hold the same three floats, which
-    :func:`prev_slope` and ``Data.prevalence_array`` read.
+    :func:`prev_rate` and :func:`prev_slope` read.
     """
     return float(data.prevalence_params().loc[name, "value"])        # noqa: F821
 
@@ -1280,22 +1265,21 @@ def prev_rate(t):
 
     A logistic in attained age **[std]**, ``prev_ceil / (1 + exp(-beta (x - x_mid)))``,
     read at the attained age alone, so that running in force needs no prevalence
-    history.  From ``Data.prevalence_array``, at the attained age, which is its index:
-    ``Data`` computes the logistic once an age, as :mod:`~.LTC_JP_S`'s formula computes it,
-    since a compiled cell calls no ``math.exp``.  Read at every month it is asked, in
-    cover or not, as :mod:`~.LTC_JP_S`'s is: before issue at the younger age, and at
-    ``t = proj_len()`` at the terminal age and one.  An attained age outside 0 to
-    ``Data.prevalence_last_age``, ``read_last_age``, 119, is refused by name, where
-    :mod:`~.LTC_JP_S`'s formula computed a rate: :func:`proj_len` refuses a frame that
-    would read one, before a report reads a rate, so the refusal is met only where the
-    cell is asked on its own, past the frame.
+    history.  :mod:`~.LTC_JP_S`'s formula, its operations in its order, from
+    ``Data.prev_ceil``, ``Data.prev_beta`` and ``Data.prev_x_mid``, :mod:`~.LTC_JP_S`'s
+    ``prev_param`` of each, at every attained age, past the frame too.  Its ``math.exp``,
+    Python's own function, is the one Python call a compiled projection cell keeps: the
+    ages a frame reads are decided by ``omega_age_max``, which ``Data`` cannot read, so no
+    vector of ``Data``'s holds them.  The registry admits it in this cell alone by its
+    dotted name (``"python_calls"``), wrapped in ``float(...)`` so that every local stays a
+    C double; so a compiled rate is modelx's on every platform, and an exponent past the
+    largest float raises Python's own ``OverflowError`` here in both engines, as in
+    :mod:`~.LTC_JP_S`.
     """
-    a = age(t)
-    if a < 0 or a > data.prevalence_last_age():                      # noqa: F821
-        raise ValueError(f"point_id {point_id()}: Data.prevalence_array holds no rate at "
-                         f"attained age {a}, outside 0 to read_last_age, "
-                         f"{data.prevalence_last_age()}")            # noqa: F821
-    return float(data.prevalence_array()[a])                         # noqa: F821
+    ceil = data.prev_ceil()                                          # noqa: F821
+    beta = data.prev_beta()                                          # noqa: F821
+    x_mid = data.prev_x_mid()                                        # noqa: F821
+    return ceil / (1.0 + float(math.exp(-beta * (age(t) - x_mid))))  # noqa: F821
 
 
 def prev_slope(t):
@@ -2200,5 +2184,7 @@ comm_init_rate = 1.5
 comm_renewal_rate = 0.03
 
 roll_fwd_tol = 1e-12
+
+math = ("Module", "math")
 
 pd = ("Module", "pandas")

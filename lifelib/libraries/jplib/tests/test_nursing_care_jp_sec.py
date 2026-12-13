@@ -90,12 +90,13 @@ the rest of the plan's tests (its §5) and the product's own facts:
   explicit ``+`` of its three limbs in S's order, to the last bit, where one limb alone
   pays and where all three do; each decode is S's reading of its text, on every value a
   column can hold; each padded array holds NaN where no file holds a key, and its readers
-  read inside what the file holds, and the prevalence's reader refuses an age outside its
-  vector; each ``Data`` vector is the int64 or float64 its docstring states, and the
-  docstring's tables give each vector's shape and source and each code; each
-  parameterless cell returns a Python number; the spec's sizes and the sample's recursion
-  limit are what their comments derive; the runner rebuilds exactly when a source is
-  newer; and what the vectors cannot hold, or a cell cannot take, is refused.
+  read inside what the file holds; the prevalence is S's logistic at every age, past the
+  frame and past the shipped settings too; each ``Data`` vector is the int64 or float64
+  its docstring states, and the docstring's tables give each vector's shape and source
+  and each code; each parameterless cell returns a Python number; the spec's sizes and
+  the sample's recursion limit are what their comments derive; the runner rebuilds
+  exactly when a source is newer; and what the vectors cannot hold, or a cell cannot
+  take, is refused.
 * C2, the fingerprint: every committed point computes what the model computed when its E
   step ended, frozen below its test, in a commit of its own, before its C step changed
   anything (USLIB-SEC-PLAN.md §5.4).
@@ -203,13 +204,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from jp_registry import model_path, point_keys, projection
+from jp_registry import meta, model_path, point_keys, projection
 from jp_sec_support import (
     SEC_SPECS, TWIN_EXEMPT_DEFAULT, build_sec_table, check_generated, codes,
     compiled_case, compiled_mismatches, exact_here, fingerprint_mismatches,
     frame_mismatches, full_sweep, generated_columns, reporting_cells, require_cython,
     run_compiled, spec_c4_also, sweep, temp_inputs, twin_mismatches)
-from jp_sec_support import _LTC_CODED, _ltc_c4_also, _default_reads, _float_texts
+from jp_sec_support import (
+    _C_FORMULA, _LTC_CODED, _ltc_c4_also, _default_reads, _float_texts)
 
 SEC, TWIN = "LTC_JP_SEC", "LTC_JP_S"
 TABLE, COHORTS = "model_point_table_sec.csv", "ann_cohorts_sec.csv"
@@ -2558,17 +2560,16 @@ class TestTheColdChains:
         recursive waiver cell had its cold call at the longest cover need 512 KiB to 1 MiB
         of C stack, and 256 to 384 once the cell held none (UKLIB-SEC-PLAN.md K12).  So
         every refusal of this model whose message is formatted sits in a cell no chain
-        recurses through: ``proj_len()``, which every report reads first;
-        ``mort_rate_base``, which names an age below its table, and ``prev_rate``, which
-        names an age outside the prevalence's vector, each held once at a chain's foot.  At
-        the longest cover, each of :data:`CHAIN_HEADS` is called cold in the last month,
+        recurses through: ``proj_len()``, which every report reads first; and
+        ``mort_rate_base``, which names an age below its table, held once at a chain's foot.
+        At the longest cover, each of :data:`CHAIN_HEADS` is called cold in the last month,
         under modelx's stack trace (:func:`cold_calls`).  A cell the stack held twice or
         more at any point of the call is one a chain recurses through, on the deepest path
         or on a chain that runs once the deepest is cached; none of them may raise other
         than one exception on one string constant, nor build text or hold any other string
-        constant anywhere in its formula (:func:`_text_faults`): the frame holds a
-        message's code whether or not its branch runs.  :data:`CHAIN_CELLS` must be among
-        the cells checked, or the test would check less than it says.
+        constant anywhere in its formula (:func:`_text_faults`): the frame holds a message's
+        code whether or not its branch runs.  :data:`CHAIN_CELLS` must be among the cells
+        checked, or the test would check less than it says.
         """
         found, checked = [], set()
         for label, _, entry in _cold_frames():
@@ -3316,54 +3317,6 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
                 assert len(model.Data.model_point_table()) == len(_committed()), horizon
             else:
                 _refused(model.Data.model_point_table, refusals[kind].format(horizon))
-    finally:
-        model.close()
-
-
-# Each read_last_age the prevalence test sets, as (age, what modelx does): None, the
-# prevalence held to it, the shipped 119 written as an int and as a float and 130 past it;
-# or the refusal's kind, "negative", "not finite" and "not whole", each refused by
-# Data.prevalence_last_age, which the vector and every frame read first.  The compiled
-# refusal test sends each refused age the compiled model holds as set (_held_compiled),
-# and UNHELD holds each other.
-READ_LAST_AGES = [(119, None), (119.0, None), (130, None), (-1, "negative"),
-                  (-1.0, "negative"),
-                  *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
-                  *[(value, "not whole") for value in (118.5, -0.5)]]
-
-
-def test_the_prevalence_s_last_age_is_a_whole_reference_of_0_or_more(tmp_path):
-    """``Data.read_last_age`` is refused by name, first, where it is not a finite whole
-    number of years, 0 or more (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
-
-    It sizes the prevalence vector, ages 0 to it, from a Reference and no file key, and
-    the frame holds every age a point reads to it.  At NaN or an infinity no vector has a
-    width; written with a fraction it would be cut by the compiled model's int, where
-    modelx would read the fraction, 118.5 as 118 and -0.5 as 0 (:data:`UNHELD`); and below
-    0 no age is held.  So ``Data.prevalence_last_age`` refuses each by name, printed as
-    ``float()`` prints it, before its sign is read, and the vector and every frame, which
-    read it first, refuse it in the same words, the anchor cell's twin's among them: each
-    of :data:`READ_LAST_AGES`.  At 119, written as an int or a float, and at 130, the
-    vector holds an age more than the age, and the frame projects.  Setting the Reference
-    clears what was read, so each value is read afresh.
-    """
-    refusals = {"negative": "read_last_age must be 0 years or more, not -1",
-                "not finite": "read_last_age must be a finite number of years, not {}",
-                "not whole": "read_last_age must be a whole number of years, not {}"}
-    model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("last_age"))
-    try:
-        assert model.Data.read_last_age == 119
-        for last, kind in READ_LAST_AGES:
-            model.Data.read_last_age = last
-            if kind is None:
-                assert model.Data.prevalence_last_age() == int(last), last
-                assert len(model.Data.prevalence_array()) == int(last) + 1, last
-                assert _point(model, 1).proj_len() == 684, last
-            else:
-                message = refusals[kind].format(float(last))
-                for call in (model.Data.prevalence_last_age, model.Data.prevalence_array,
-                             _point(model, 1).proj_len):
-                    _refused(call, message)
     finally:
         model.close()
 
@@ -4996,16 +4949,23 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, 
 
 
 # A power an input the model accepts pushes past the largest float, as (case, the
-# References, the S point and the call that meets it): expense inflation of 1e20 a year,
-# past it at t = 192, (1e20)^16, on the twin of the oldest point, the shortest frame that
-# reaches it (J6).  Python's float power raises OverflowError past the
-# largest float, where C's pow gives an infinity, so the cell calls Python's own power
-# where its is infinite from a finite base, and raises the platform's message in both
-# engines (USLIB-SEC-PLAN.md, *Record -- M22*).  No other power of the model can leave the
-# floats: each decrement's monthly rate raises a number from 0 to 1 to the power 1/12.
+# References, the prevalence's parameters set, the S point and the call that meets it):
+# expense inflation of 1e20 a year, past it at t = 192, (1e20)^16, on the twin of the
+# oldest point, the shortest frame that reaches it (J6); and the prevalence logistic's
+# slope at 16, which Data accepts, any slope 0 or more, on the twin of the female point
+# issued at 40, the youngest age the contract issues, where the exponent at t = 0,
+# 16 (85.710591 - 40) = 731.4, is past 709.78, the largest exp has a float for.  Python's
+# float power raises OverflowError past the largest float, where C's pow gives an
+# infinity, so the cell calls Python's own power where its is infinite from a finite base,
+# and raises the platform's message in both engines (USLIB-SEC-PLAN.md, *Record -- M22*);
+# and prev_rate calls Python's own math.exp in both engines, which raises its own, at E's
+# cell.  No other power of the model can leave the floats: each decrement's monthly rate
+# raises a number from 0 to 1 to the power 1/12.
 OVERFLOWS = [
-    ("expense inflation past the largest float", {"inflation_rate": 1e20}, 8,
+    ("expense inflation past the largest float", {"inflation_rate": 1e20}, {}, 8,
      "inflation_factor", (192,)),
+    ("the prevalence logistic past the largest float", {}, {"prev_beta": 16.0}, 7,
+     "prev_rate", (0,)),
 ]
 
 # A power from a base already infinite, which no refusal reads, given as OVERFLOWS gives
@@ -5015,32 +4975,47 @@ OVERFLOWS = [
 # power gives; without that half it would raise the float Python's power returns, which is
 # no exception, a TypeError in both engines.
 INFINITE_BASES = [
-    ("expense inflation at infinity", {"inflation_rate": math.inf}, 8, "inflation_factor",
-     (192,)),
+    ("expense inflation at infinity", {"inflation_rate": math.inf}, {}, 8,
+     "inflation_factor", (192,)),
 ]
 
 
-@pytest.mark.parametrize("case, refs, s_point, cell, args", OVERFLOWS + INFINITE_BASES,
+def _prevalence_edits(params):
+    """An edit of the prevalence table setting ``params``, ``{parameter: value}``, each
+    on its one row, as ``temp_inputs`` takes it: ``{file: the edit}``."""
+    def edit(table):
+        for param, value in params.items():
+            assert (table["param"] == param).sum() == 1, param
+            table.loc[table["param"] == param, "value"] = value
+        return table
+    return {PREV: edit}
+
+
+@pytest.mark.parametrize("case, refs, params, s_point, cell, args",
+                         OVERFLOWS + INFINITE_BASES,
                          ids=[c[0] for c in OVERFLOWS + INFINITE_BASES])
-def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_point, cell,
+def test_a_power_past_the_largest_float_raises_python_s_overflow(tmp_path, case, refs,
+                                                                 params, s_point, cell,
                                                                  args):
-    """Each power an accepted input pushes past the largest float raises what
-    ``LTC_JP_S`` raises: Python's ``OverflowError``, on the twin of the S point, through
-    the same call (:data:`OVERFLOWS`), and through its report.
+    """Each power an accepted input pushes past the largest float, and the prevalence
+    logistic's exponent, raises what ``LTC_JP_S`` raises: Python's ``OverflowError``, on
+    the twin of the S point, through the same call, the logistic's in E's cell,
+    ``prev_rate``, with E's message (:data:`OVERFLOWS`), and through its report.
 
     A power from an infinite base passes no float (:data:`INFINITE_BASES`): there the call
     and the report each return E's values, ``LTC_JP_S``'s on the twin, the infinity its
     power gives and a report whose every column is S's to T1's 1e-9, each infinity and NaN
-    in S's place.
+    in S's place.  S and SEC each read the S point alone, and its twin, under the
+    prevalence's parameters set (:func:`_twins`).
     """
-    s = mx.read_model(model_path(TWIN), name=_name("overflow_s"))
-    sec = mx.read_model(model_path(SEC), name=_name("overflow"))
+    s, sec = _twins(tmp_path, {1: (s_point, {})},
+                    edits=_prevalence_edits(params) if params else None, tag="overflow")
     try:
         for model in (s, sec):
             for ref, value in refs.items():
                 setattr(model.Projection, ref, value)
         outcomes, values = [], []
-        for proj in (_point(s, s_point), _row(sec, "twin", s_point, 0)):
+        for proj in (s.Projection[1], projection(sec, point_keys(sec)[0])):
             for call in (lambda: proj.cells[cell](*args), proj.result_cf):
                 try:
                     values.append(call())
@@ -5483,12 +5458,13 @@ def test_running_in_force_adds_none_of_the_names_the_product_has_no_use_for(sec_
 #
 # Data decodes each model point's text into the number the projection reads, and turns
 # each table into an array indexed by integers (USLIB-SEC-PLAN.md R5-R8); the prevalence
-# is a vector by attained age, the logistic computed once an age; a timing and a kind are
-# int codes, and the claims' total is a code of its own, S's explicit + in S's order (R9,
-# R12); the care-state survival is keyed by the month and the months a cohort has survived
-# (R15); and the grades' engine cells are written inline in each limb's cells.  These tests
-# hold the representation in modelx, with no compiler, in seconds: the compiled section
-# after the fingerprint holds the compiled model to modelx on it.
+# is S's logistic, computed at the attained age with Python's math.exp, which the registry
+# admits in prev_rate alone (R16); a timing and a kind are int codes, and the claims' total
+# is a code of its own, S's explicit + in S's order (R9, R12); the care-state survival is
+# keyed by the month and the months a cohort has survived (R15); and the grades' engine
+# cells are written inline in each limb's cells.  These tests hold the representation in
+# modelx, with no compiler, in seconds: the compiled section after the fingerprint holds
+# the compiled model to modelx on it.
 
 
 def _twins(tmp_path, points, edits=None, tag="twins"):
@@ -5653,10 +5629,8 @@ def test_every_decode_is_ltc_jp_s_own_on_every_value(tmp_path):
     :data:`DECODING_CELLS` agrees exactly, in value and in type, the labels among them;
     each decode of :data:`DECODES` is S's reading of the text, the sex's row, the annuity
     test's flag and each threshold's share of the certified, its float by ``float.hex``;
-    the sex's row of the mortality table holds S's rate for that sex at every age of the
-    table, and its terminal age is S's ``omega_age``; and the prevalence vector holds S's
-    ``prev_rate`` at the attained age of every month of S's frame, by ``float.hex``, so
-    that the rates are S's at every age a frame reads.  T1 and the splice see these
+    and the sex's row of the mortality table holds S's rate for that sex at every age of
+    the table, and its terminal age is S's ``omega_age``.  T1 and the splice see these
     through the cells that use them, at the values their points carry; this sees every
     value, on its own.
     """
@@ -5667,7 +5641,6 @@ def test_every_decode_is_ltc_jp_s_own_on_every_value(tmp_path):
     try:
         rates = s.Data.mort_table()["mort_rate"]
         array, last = sec.Data.mort_table_array(), sec.Data.mort_age_last()
-        prevalence = sec.Data.prevalence_array()
         for label, (base, changes) in zip(points, DECODED):
             case = f"S point {base} with {changes}"
             sp, p = _point(s, label), _point(sec, label)
@@ -5689,11 +5662,6 @@ def test_every_decode_is_ltc_jp_s_own_on_every_value(tmp_path):
             for a in range(sec.Data.mort_age_first(), sp.omega_age() + 1):
                 if float(array[row, a]) != float(rates.loc[(sp.sex(), a)]):
                     found.append(f"{case}: row {row} at age {a} is {array[row, a]!r}")
-            for t in range(sp.proj_len()):
-                a, want = sp.age(t), sp.prev_rate(t)
-                if float(prevalence[a]).hex() != want.hex():
-                    found.append(f"{case}: the prevalence at age {a} is "
-                                 f"{prevalence[a]!r}, S's prev_rate({t}) {want!r}")
     finally:
         sec.close()
         s.close()
@@ -5711,20 +5679,17 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model):
     after it NaN rather than another key's value: each sex's ages below the table's first,
     40 as shipped, M's past its own terminal age, 117 and 118; year 0; and each point's
     ``z`` 0 and each ``z`` past its count, every ``z`` of a point not in force.  Inside,
-    nothing is NaN.  The prevalence vector is the logistic at every age from 0 to
-    ``read_last_age``, 119, by ``float.hex``, and holds no padding.
+    nothing is NaN.
 
     The readers: a cohort is read at its ``z`` after ``proj_len()`` has held the point's
     cohorts to exactly 1 to its count, and 0 is read at every other ``z`` without a read,
     on every committed point at every ``z`` from -1 to 109, the full window's 1 and 108
     among them; the lapse rate is read at the policy year up to the table's last, 21, and
     at the last past it, on every committed point in every month of cover, so that the
-    year past the last reads the last; the mortality rate at the attained age, at most the
-    sex's terminal age, in every month of cover; and the prevalence at the attained age in
-    every month of the frame and the month after it, before issue at the younger age among
-    them.  Below the tables, and past the prevalence, the readers refuse, naming the point
-    (:func:`test_a_read_below_the_mortality_table_is_refused_naming_its_point`,
-    :func:`test_the_prevalence_reader_refuses_an_age_it_does_not_hold`).
+    year past the last reads the last; and the mortality rate at the attained age, at most
+    the sex's terminal age, in every month of cover.  Below the tables the readers refuse,
+    naming the point
+    (:func:`test_a_read_below_the_mortality_table_is_refused_naming_its_point`).
     """
     data = sec_model.Data
     mort, last = data.mort_table_array(), data.mort_age_last()
@@ -5742,14 +5707,7 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model):
     for i, n in enumerate(held):
         assert np.isnan(cohorts[i, n + 1:]).all(), i
         assert not np.isnan(cohorts[i, 1:n + 1]).any(), i
-    prevalence, read_last = data.prevalence_array(), data.prevalence_last_age()
-    assert prevalence.shape == (read_last + 1,) and read_last == 119
-    ceil, beta, x_mid = data.prev_ceil(), data.prev_beta(), data.prev_x_mid()
-    found = [f"the prevalence at age {a} is {prevalence[a]!r}"
-             for a in range(read_last + 1)
-             if float(prevalence[a]).hex()
-             != (ceil / (1.0 + math.exp(-beta * (a - x_mid)))).hex()]
-    years = set()
+    found, years = [], set()
     for key, label in zip(point_keys(sec_model), data.model_point_table().index):
         p = projection(sec_model, key)
         n = int(held[key])
@@ -5762,8 +5720,6 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model):
         row = p.sex_code()
         for t in range(p.proj_len() + 1):
             a = p.age(t)
-            if p.prev_rate(t) != float(prevalence[a]):
-                found.append(f"point {label}: prev_rate({t}) is not the vector's at {a}")
             if not p.is_active(t):
                 continue
             y = p.policy_year(t)
@@ -5783,71 +5739,6 @@ def _set_reference(model, ref, value):
         setattr(model.Data, ref[len("Data."):], value)
     else:
         setattr(model.Projection, ref, value)
-
-
-# The prevalence's reader asked where it holds no rate, as (case, the References set, the
-# committed row, the month, the attained age there, the ages its frame reads, the last age
-# the vector holds): read_last_age lowered to 118, below the age 119 a female frame reads
-# at t = proj_len(), on the female point issued at 40, whose frame runs 948 months; and
-# issue_age_min lowered to 9, with the point issued 120 months on at 9, whose age at t = 0,
-# before issue, is -1.  proj_len() refuses either frame before a report reads a rate, so
-# the reader is asked itself, at the month the frame would read, and so is the cell that
-# opens on it, prev_slope.
-PREVALENCE_EDGES = [
-    ("past read_last_age", {"Data.read_last_age": 118}, ("twin", 7, 0), 948, 119,
-     (40, 119), 118),
-    ("below age 0", {"issue_age_min": 9}, ("future", 7, -13), 0, -1, (-1, 119), 119),
-]
-
-
-def _prevalence_edge(tmp_path, refs, row):
-    """The committed model read with ``refs`` set, its ``row`` issued at 9 where
-    ``issue_age_min`` is lowered, and the row's label: ``(model, label)``."""
-    committed = _committed()
-    label = _label(committed, *row)
-    table = committed
-    if "issue_age_min" in refs:
-        table = _then(_set("issue_age", [label], 9), _set("duration_mth", [label], -120))(
-            committed)
-    model = mx.read_model(_sec_inputs(tmp_path, table), name=_name("prevalence_edge"))
-    for ref, value in refs.items():
-        _set_reference(model, ref, value)
-    return model, label
-
-
-@pytest.mark.parametrize("case, refs, row, month, age, ages, last", PREVALENCE_EDGES,
-                         ids=[c[0] for c in PREVALENCE_EDGES])
-def test_the_prevalence_reader_refuses_an_age_it_does_not_hold(tmp_path, case, refs, row,
-                                                               month, age, ages, last):
-    """``prev_rate`` refuses an attained age outside 0 to ``read_last_age``, naming the
-    point, asked at the month the frame would read, and so does ``prev_slope``, which
-    opens on it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
-
-    ``LTC_JP_S``'s ``prev_rate`` computes the logistic at any age; this model reads it from
-    ``Data.prevalence_array``, which holds ages 0 to ``read_last_age``, so a frame that
-    would read past either end is refused by ``proj_len()`` first, naming the ages
-    (:data:`PREVALENCE_EDGES`).  A report holds nothing of the reader's own refusal, so
-    the reader is asked itself, at the month the frame would read, ``t = proj_len()`` on
-    the female point issued at 40 under ``read_last_age`` 118, and ``t = 0`` on the point
-    issued at 9, 120 months on, under ``issue_age_min`` 9; and so is ``prev_slope``, which
-    reads the ceiling and the slope and then the reader.  Each refuses with the reader's
-    words, naming the point and the age, and ``proj_len()`` with its own.  The compiled
-    refusal test holds the same calls compiled.
-    """
-    model, label = _prevalence_edge(tmp_path, refs, row)
-    try:
-        p = _point(model, label)
-        assert p.age(month) == age
-        message = (f"point_id {label}: Data.prevalence_array holds no rate at attained "
-                   f"age {age}, outside 0 to read_last_age, {last}")
-        for cell in ("prev_rate", "prev_slope"):
-            _refused(lambda: p.cells[cell](month), message)
-        _refused(p.proj_len,
-                 f"point_id {label}: the frame reads the prevalence at attained ages "
-                 f"{ages[0]} to {ages[1]}, outside 0 to read_last_age, {last}, the ages "
-                 f"Data.prevalence_array holds")
-    finally:
-        model.close()
 
 
 # Data's readers and checks, each a DataFrame or a path, which only the label accessors,
@@ -5933,8 +5824,8 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     vector, a shape this test maps to the arrays' extents, ``[point]`` the table's points
     and ``[point, z]`` them by one more than the most cohorts a point holds, ``[sex, age]``
     the two sexes by the mortality table's last age and one, ``[sex]``, ``[policy year]``
-    the lapse table's last year and one, ``[age]`` the prevalence's ``read_last_age`` and
-    one, and ``scalar`` a number, and the vector must have that shape.  The From column
+    the lapse table's last year and one, and ``scalar`` a number, and the vector must have
+    that shape.  The From column
     must name only columns of the table the vector reads, the model point table or the
     annuity cohorts, or their values, and only files ``Data`` reads; and where it names one
     column alone, as read or ``0/1``, on a vector by point, the vector must be that column,
@@ -5953,8 +5844,7 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     shapes = {"[point]": (len(table),),
               "[point, z]": (len(table), int(data.ann_cohorts_count().max()) + 1),
               "[sex, age]": (2, int(data.mort_age_last().max()) + 1), "[sex]": (2,),
-              "[policy year]": (data.lapse_last_year() + 1,),
-              "[age]": (data.prevalence_last_age() + 1,), "scalar": ()}
+              "[policy year]": (data.lapse_last_year() + 1,), "scalar": ()}
     sources = {"[point]": table, "[point, z]": cohorts}
     files = {data.model_point_file, data.ann_cohorts_file, data.mort_table_file,
              data.lapse_table_file, data.prevalence_file, data.grade_share_file}
@@ -6044,8 +5934,7 @@ def _comment(file):
 
 
 def test_the_spec_sizes_each_cache_as_its_comment_derives():
-    """``spec_sec.py`` gives each cache the size its comment derives from the contract, and
-    ``Data``'s ``read_last_age`` is the age the longest-lived frame reads last.
+    """``spec_sec.py`` gives each cache the size its comment derives from the contract.
 
     The spec check, C3, holds the compiled caches to the spec, and C4 at the contract's
     extremes holds the spec to the largest argument a projection reads; neither sees a
@@ -6064,14 +5953,13 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     width, the kinds' 5, the wider, since gcc refuses two widths of one outer size and
     MSVC, which builds the Windows leg, accepts them (UKLIB-SEC-PLAN.md §6.3, *Record --
     M8*); and the codes are dense from 0, ints, as the caches index them.  No cell takes
-    an age, so none has a size: the ages are ``Data``'s, and ``Data``'s ``read_last_age``,
-    which the prevalence vector is held to, must be ``omega_age_max + 1``, the attained age
-    at ``t = proj_len()`` on the longest-lived point, which the comment derives too.  A
-    change to a bound or a size is derived again in the comment and here.
+    an age, so none has a size: an age indexes ``Data``'s mortality table, and the
+    prevalence is computed at the age.  A change to a bound or a size is derived again in
+    the comment and here.
     """
     source, comment = _comment("spec_sec.py")
     for formula in ("12 * (omega_age_max + 1 - issue_age_min) + future_horizon_mth + 2",
-                    "12 * (instalments_max - 1) + 1", "omega_age_max + 1"):
+                    "12 * (instalments_max - 1) + 1"):
         assert formula in comment, formula
     sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
     proj, data = _references("Projection"), _references("Data")
@@ -6091,7 +5979,6 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
             outer.setdefault(size[0], set()).add(size[1])
     assert all(len(widths) == 1 for widths in outer.values()), outer
     assert (t, width, z) == (1070, 5, 109)
-    assert data["read_last_age"] == proj["omega_age_max"] + 1 == 119
 
 
 def test_the_sample_raises_the_recursion_limit_its_comment_derives():
@@ -6260,10 +6147,7 @@ ZERO_DIVISOR = (2, {"grade_waiver": "support1"}, {"prev_ceil": 1.0, "prev_beta":
 
 def _zero_divisor_edits():
     """The prevalence table of :data:`ZERO_DIVISOR`, as ``temp_inputs`` takes it."""
-    table = pd.read_csv(model_path(SEC).parent / PREV)
-    for param, value in ZERO_DIVISOR[2].items():
-        table.loc[table["param"] == param, "value"] = value
-    return {PREV: table}
+    return _prevalence_edits(ZERO_DIVISOR[2])
 
 
 def test_the_incidence_raises_python_s_message_where_it_divides_by_zero(tmp_path):
@@ -6304,6 +6188,189 @@ def test_the_incidence_raises_python_s_message_where_it_divides_by_zero(tmp_path
         want = s_p.inc_rate(month - 12, grade).hex()
         assert p.inc_rate_w(month - 12).hex() == want
         assert p.inc_rate(month - 12, grade).hex() == want
+    finally:
+        s.close()
+        sec.close()
+
+
+# ---------------------------------------------------------------------------
+# The prevalence at every age (JPLIB-SEC-PLAN.md §6.8, *C*, as decided at the review of
+# M14)
+#
+# prev_rate computes LTC_JP_S's logistic at the attained age it reads, with Python's own
+# math.exp, which the registry admits in that cell alone ("python_calls"), so that the
+# model reads the prevalence at every age E reads it at: under an omega_age_max past the
+# shipped 118, at a slope the shipped table does not take, and past the frame.
+
+
+# The terminal age the female table is carried to, and omega_age_max raised to, two years
+# past the shipped 118.
+OMEGA_PAST = 120
+
+# A slope of the prevalence logistic the shipped table does not take, 10 a year, which
+# Data accepts, any slope 0 or more being one: the prevalence goes from nothing to its
+# ceiling within a year or two of age, and the exponent at the youngest age a committed
+# frame reads, 38, before the issue of the point issued 13 months on, is
+# 10 (85.710591 - 38) = 477, inside the floats.
+PREV_STEEP = {"prev_beta": 10.0}
+
+
+def _female_to(table, last=OMEGA_PAST):
+    """The mortality table with its female rows carried to ``last``: each age from 118 to
+    ``last - 1`` at the rate of 117, below 1, and ``last`` at the shipped terminal age's
+    rate, 1, so that lives are in force past 118."""
+    female = table["sex"] == "F"
+    below = table[female & (table["age"] == 117)]
+    end = table[female & (table["age"] == 118)]
+    return pd.concat([table[~(female & (table["age"] == 118))],
+                      *(below.assign(age=a) for a in range(118, last)),
+                      end.assign(age=last)], ignore_index=True)
+
+
+# The settings under which the prevalence is read where the shipped References and tables
+# do not read it, as (case, the References set, the edits of the inputs, the S points whose
+# twins are compared): omega_age_max raised to OMEGA_PAST with the female table carried to
+# it (_female_to), on the three female points, issued at 40, 55 and 65, whose frames read
+# the prevalence to 121 at t = proj_len(); and the slope of PREV_STEEP, on every point.
+# The default run compares the first point's twin under each setting, the female point
+# issued at 40, the longest frame and the youngest twin, and the full grid every other
+# twin (J6).
+PREVALENCE_SETTINGS = [
+    ("omega_age_max at 120, the female table to 120", {"omega_age_max": OMEGA_PAST},
+     {MORT: _female_to}, (7, 2, 5)),
+    ("prev_beta at 10", {}, _prevalence_edits(PREV_STEEP), (7, 1, 2, 3, 4, 5, 6, 8)),
+]
+
+
+@pytest.mark.parametrize(
+    "case, refs, edits, s_point",
+    [pytest.param(case, refs, edits, p, id=f"{case}, point{p}",
+                  marks=() if p == points[0] else FULL_ONLY)
+     for case, refs, edits, points in PREVALENCE_SETTINGS for p in points])
+def test_a_twin_is_s_where_the_prevalence_is_read_past_the_shipped_settings(
+        tmp_path, case, refs, edits, s_point):
+    """Each twin is ``LTC_JP_S``'s point, in every cell of S's, where the prevalence is read
+    past what the shipped settings read: E's values (:data:`PREVALENCE_SETTINGS`).
+
+    ``prev_rate`` computes the logistic at the attained age, as S's does, so neither a
+    terminal age past 118 nor a slope the shipped table does not take moves a number.
+    Under ``omega_age_max`` at 120, with the female table carried to 120
+    (:func:`_female_to`), a female twin runs to her new terminal age, 972 months from 40,
+    inside the caches, and reads the prevalence to 121 at ``t = proj_len()``; at a slope
+    of 10 a year, which ``Data`` accepts, every twin projects, the exponent at 40 being
+    457, inside the floats.  S and SEC each read the S point alone, and its twin, on the
+    same tables (:func:`_twins`), the References set on SEC's, which S has none of; SEC's
+    twin is S's in every report column and every cell of S's, at every argument S's sweep
+    caches, to 1e-9, as the splice compares a twin (:func:`_continues_s`), and its
+    ``prev_rate`` is S's by ``float.hex`` in every month of the frame and the month after
+    it.  The default run compares the female point issued at 40 under each setting, and
+    ``JPLIB_SEC_FULL=1`` every other twin.  The compiled model is held to modelx under
+    each, by the compiled test of the same settings.
+    """
+    s, sec = _twins(tmp_path, {1: (s_point, {})}, edits=edits, tag="settings")
+    try:
+        for ref, value in refs.items():
+            setattr(sec.Projection, ref, value)
+        s_p, p = s.Projection[1], projection(sec, point_keys(sec)[0])
+        n = p.proj_len()
+        assert n == s_p.proj_len(), (n, s_p.proj_len())
+        if "omega_age_max" in refs:
+            assert p.age(n) == refs["omega_age_max"] + 1 and p.sex() == "F", case
+        _sweep_s(s_p)
+        found = _continues_s(s_p, p, 0)
+        found += [f"prev_rate({t}) at age {p.age(t)}" for t in range(n + 1)
+                  if p.prev_rate(t).hex() != s_p.prev_rate(t).hex()]
+        assert not found, found[:20]
+    finally:
+        s.close()
+        sec.close()
+
+
+def test_the_prevalence_is_s_logistic_at_every_age_a_committed_frame_reads(sec_model,
+                                                                         tmp_path):
+    """On every committed point, ``prev_rate`` and ``prev_slope`` are ``LTC_JP_S``'s
+    logistic and its derivative at the attained age, in every month of the frame and the
+    month after it, at the shipped slope and at a slope of 10 a year.
+
+    ``LTC_JP_S`` reads the prevalence at the attained age alone, ``prev_ceil / (1 +
+    exp(-prev_beta (x - prev_x_mid)))``, and its slope as ``prev_beta prev (1 - prev /
+    prev_ceil)``, and so does this model, from ``Data``'s three floats.  Each is computed
+    here in S's operations and order and compared by ``float.hex``, at every age a
+    committed frame reads, the ages before issue that a point issued after the valuation
+    date reads among them, 38 the youngest, and 119 at ``t = proj_len()`` the oldest: on
+    the committed points as shipped, and read again under the slope of
+    :data:`PREV_STEEP`, where the exponent reaches 477 at 38 and every frame projects.  A
+    clamp, a table or a range on the exponent would part from S's here, at the slope, or
+    at an age a twin does not read.
+    """
+    steep = mx.read_model(_sec_inputs(tmp_path, _committed(),
+                                      edits=_prevalence_edits(PREV_STEEP)),
+                          name=_name("steep"))
+    found, ages = [], set()
+    try:
+        for model in (sec_model, steep):
+            data = model.Data
+            ceil, beta, x_mid = data.prev_ceil(), data.prev_beta(), data.prev_x_mid()
+            for key, label in zip(point_keys(model), data.model_point_table().index):
+                p = projection(model, key)
+                for t in range(p.proj_len() + 1):
+                    a = p.age(t)
+                    ages.add(a)
+                    rate = ceil / (1.0 + math.exp(-beta * (a - x_mid)))
+                    slope = beta * rate * (1.0 - rate / ceil)
+                    if (p.prev_rate(t).hex(), p.prev_slope(t).hex()) != (rate.hex(),
+                                                                          slope.hex()):
+                        found.append(f"prev_beta {beta}, point {label}: prev_rate({t}), "
+                                     f"age {a}")
+                if model is steep:
+                    _release(model, key)
+        assert data.prev_beta() == PREV_STEEP["prev_beta"]
+    finally:
+        steep.close()
+    assert not found, found[:20]
+    assert (min(ages), max(ages)) == (38, 119), (min(ages), max(ages))
+
+
+# The prevalence's cells asked past the frame, as (the S point, the month, the attained
+# age there): the twin of the female point issued at 55, whose frame runs 768 months to
+# her terminal age, 118, at t = 780, age 120, a year past 119, the age at t = proj_len(),
+# the last a frame reads.
+PAST_THE_FRAME = (2, 780, 120)
+
+
+def _past_the_frame_calls(grades):
+    """The calls :data:`PAST_THE_FRAME` asks, as (cell, arguments): ``prev_rate``,
+    ``prev_slope``, and ``prev_grade`` at each of ``grades``."""
+    _, month, _ = PAST_THE_FRAME
+    return [("prev_rate", (month,)), ("prev_slope", (month,)),
+            *[("prev_grade", (month, grade)) for grade in grades]]
+
+
+def test_the_prevalence_answers_past_the_frame_as_s_does(tmp_path):
+    """``prev_rate``, ``prev_slope`` and ``prev_grade`` answer past the frame with
+    ``LTC_JP_S``'s numbers (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*: no number
+    moved on a frame ``proj_len()`` accepts, and a cell called on its own past it is named
+    where it moves).
+
+    ``LTC_JP_S`` computes the logistic at any age, its slope and each grade's prevalence
+    from it, and so does this model, with no table of ages to run past
+    (:data:`PAST_THE_FRAME`).  On the twin of the female point issued at 55, read with the
+    S point alone (:func:`_twins`), at ``t = 780``, attained age 120, a year past the
+    frame's month after, each is S's by ``float.hex``, ``prev_grade`` at every grade the
+    grade table holds.  The compiled model is held to modelx at the same calls
+    (:func:`test_the_compiled_prevalence_answers_past_the_frame_as_modelx_does`).
+    """
+    s_point, month, age = PAST_THE_FRAME
+    s, sec = _twins(tmp_path, {1: (s_point, {})}, tag="past_frame")
+    try:
+        s_p, p = s.Projection[1], projection(sec, point_keys(sec)[0])
+        assert p.age(month) == s_p.age(month) == age and month > p.proj_len() + 1
+        grades = list(sec.Data.grade_shares().index)
+        assert len(grades) == 5, grades
+        found = [f"{cell}{args}: {p.cells[cell](*args)!r}, S {s_p.cells[cell](*args)!r}"
+                 for cell, args in _past_the_frame_calls(grades)
+                 if p.cells[cell](*args).hex() != s_p.cells[cell](*args).hex()]
+        assert not found, found
     finally:
         s.close()
         sec.close()
@@ -8810,6 +8877,80 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_con
     assert not found, _mismatch_lines(found)
 
 
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_past_the_shipped_settings(
+        sec_build, tmp_path):
+    """C4 where the prevalence is read past what the shipped settings read, each cell
+    compiled as in modelx, ``prev_rate``'s ``math.exp`` Python's own in both.
+
+    Each setting of :data:`PREVALENCE_SETTINGS`, under which modelx's twins are S's
+    (:func:`test_a_twin_is_s_where_the_prevalence_is_read_past_the_shipped_settings`):
+    ``omega_age_max`` at 120, with the female table carried to 120, on the female twins,
+    whose frames read the prevalence to 121, and whose 972 months from 40 stay inside the
+    caches ``spec_sec.py`` sizes for 118; and the slope of :data:`PREV_STEEP`, on every
+    twin.  Each twin goes beside the build under its setting, and the compiled model must
+    agree with modelx everywhere: by default the female point issued at 40's twin under
+    each setting, and with ``JPLIB_SEC_FULL=1`` every twin of each, and every committed
+    row under each, the future row reading the prevalence before issue at 38.
+    """
+    build = sec_build(SEC)
+    committed = _committed()
+    found = []
+    for n, (case, refs, edits, points) in enumerate(PREVALENCE_SETTINGS):
+        twins = [_label(committed, "twin", p, 0)
+                 for p in (points if SEC_FULL else points[:1])]
+        folder = _compiled_case(build, tmp_path / f"setting{n}", committed.loc[twins],
+                                edits=edits)
+        found += [f"{case}: {line}" for line in compiled_mismatches(
+            build, folder, refs=refs, also=_ltc_c4_also)]
+        shutil.rmtree(folder.parent)
+    if SEC_FULL:
+        for n, (case, refs, edits, _) in enumerate(PREVALENCE_SETTINGS):
+            found += [f"{case}, every committed row: {line}"
+                      for line in _chunked_mismatches(build, tmp_path / f"rows{n}",
+                                                      committed, refs=refs, edits=edits)]
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
+def test_the_compiled_prevalence_answers_past_the_frame_as_modelx_does(sec_build,
+                                                                      tmp_path):
+    """Compiled, ``prev_rate``, ``prev_slope`` and ``prev_grade`` answer past the frame
+    with modelx's numbers, E's and ``LTC_JP_S``'s
+    (:func:`test_the_prevalence_answers_past_the_frame_as_s_does`).
+
+    C4's full sweep asks every cell of ``t`` in the frame and the month after it, and no
+    further; past it, the cells of the logistic answer in modelx, with no table of ages to
+    run past, and so they must compiled, inside the ``t`` cache.  On the twin of the female
+    point issued at 55, at ``t = 780``, attained age 120, a year past the frame's month
+    after (:data:`PAST_THE_FRAME`), each is asked in a child of the compiled model, cold,
+    ``prev_grade`` at every grade the grade table holds, and each must be modelx's,
+    bit for bit where :func:`jp_sec_support.exact_here`.
+    """
+    build = sec_build(SEC)
+    s_point, month, _ = PAST_THE_FRAME
+    committed = _committed()
+    folder = _compiled_case(build, tmp_path / "past",
+                            committed.loc[[_label(committed, "twin", s_point, 0)]])
+    model = mx.read_model(folder, name=_name("past_frame"))
+    try:
+        calls = _past_the_frame_calls(list(model.Data.grade_shares().index))
+        p = projection(model, point_keys(model)[0])
+        assert month > p.proj_len() + 1
+        want = [p.cells[cell](*args) for cell, args in calls]
+    finally:
+        model.close()
+    got = run_compiled(folder.parent, build.package.name,
+                       {"refs": {}, "calls": {0: calls}})
+    assert got["exit"] == 0, got["stderr"]
+    assert all(got["compiled"].values()), got["compiled"]
+    found = [f"{cell}{args}: compiled {have}, modelx {value!r}"
+             for (cell, args), have, value in zip(calls, got["values"][0], want,
+                                                  strict=True)
+             if have[0] != "ok" or not _as_modelx(have[1], value)]
+    assert not found, found
+
+
 # The committed rows whose loops over the annuity cohorts show their edges, as (row_kind, S
 # point, source_mth): the anchor cell with its window full, 108 cohorts, the oldest
 # terminating at t = 0 and the newest at t = 107; the simplified-underwriting point at 60,
@@ -9007,6 +9148,82 @@ def test_each_2d_cache_is_unpickled_through_a_temporary_of_its_shape(sec_build):
     assert not found, found
 
 
+_C_MEMBER = re.compile(r"__pyx_v_self->(\w+)")
+_C_NAME = re.compile(r"__pyx_n_u_(\w+)")
+_C_ARITHMETIC = re.compile(
+    r"\b((?:__Pyx_)?PyNumber_\w+|__Pyx_Py(?:Float|Int)_\w+?(?:CObj|ObjC))\(")
+
+
+def _python_in_formulas(source, modules, admitted, reporting):
+    """Where the generated C ``source`` runs Python in a ``Projection`` formula outside
+    ``reporting`` that C3 does not look for, a line each; and the module functions each
+    formula looks up, ``{cell: {"math.exp", ...}}``.
+
+    A formula reads a module Reference of ``Projection``, ``modules`` ``{name: module}``,
+    as the Space's member, ``__pyx_v_self->math``, and looks its function up by the
+    function's interned name, ``__pyx_n_u_exp``: each function so looked up must be one
+    the registry's ``"python_calls"``, ``admitted`` ``{cell: ("math.exp", ...)}``, admits
+    in that cell, and a formula that reads a module must look one up.  And no formula may
+    compute on a Python object, by ``PyNumber_Add`` or a helper of Cython's mixing a Python
+    number with a C one, ``__Pyx_PyFloat_AddCObj``: an admitted call's result is a C double
+    at once, as ``float(...)`` makes it.
+    """
+    found, looked_up = [], {}
+    for match in _C_FORMULA.finditer(source):
+        cell, body = match.group(1), match.group(2)
+        if cell in reporting:
+            continue
+        for module in sorted(set(_C_MEMBER.findall(body)) & set(modules)):
+            names = {f"{module}.{name}" for name in _C_NAME.findall(body)
+                     if callable(getattr(modules[module], name, None))}
+            looked_up.setdefault(cell, set()).update(names)
+            unadmitted = sorted(names - set(admitted.get(cell, ())))
+            if unadmitted or not names:
+                found.append(f"Projection.{cell} reads the module {module} and calls "
+                             f"{', '.join(unadmitted) or 'no function of it'}, which its "
+                             f"python_calls do not admit")
+        computed = sorted(set(_C_ARITHMETIC.findall(body)))
+        if computed:
+            found.append(f"Projection.{cell} computes on a Python object: "
+                         f"{', '.join(computed)}")
+    return found, looked_up
+
+
+@pytest.mark.cython
+def test_the_compiled_projection_calls_python_in_prev_rate_alone(sec_build):
+    """Compiled, ``prev_rate`` alone calls Python, ``math.exp``, and only as its
+    ``float(...)``, as the registry's ``"python_calls"`` admits it (R16).
+
+    C5 holds the formulas' source to the admission (``_admitted_call``); C3, which reads
+    the generated C, faults a Python builtin a cell calls and a Python object a cell keeps
+    as a local, but not a module's function, which a formula reaches through the Space's
+    member and calls by name, its locals C doubles all the same (USLIB-SEC-PLAN.md §7.8,
+    *C3 on module calls*, deferred).  Nor the call's result taken unconverted: ``1.0 +
+    math.exp(...)`` adds in Python, through temporaries C3 does not read.  So this reads
+    the generated C (:func:`_python_in_formulas`): outside the reporting cells, the
+    formulas that read a module Reference of ``Projection`` and the functions they look
+    up on it are exactly what the registry admits, ``math.exp`` in ``prev_rate``, and no
+    formula computes on a Python object.  A layout this cannot read fails here, rather
+    than passing unread, since ``prev_rate``'s call must be found.
+    """
+    build = sec_build(SEC)
+    model = mx.read_model(model_path(SEC), name=_name("calls"))
+    try:
+        proj = model.Projection
+        reporting = reporting_cells(SEC, proj)
+        modules = {name: value for name, value in proj.refs.items()
+                   if isinstance(value, types.ModuleType) and not name.startswith("_")}
+    finally:
+        model.close()
+    admitted = meta(SEC)["python_calls"]
+    assert admitted == {"prev_rate": ("math.exp",)}, admitted
+    assert sorted(modules) == ["math", "pd"], sorted(modules)
+    source = (build.package / "_mx_classes.c").read_text(encoding="utf-8", errors="replace")
+    found, looked_up = _python_in_formulas(source, modules, admitted, reporting)
+    assert not found, found
+    assert looked_up == {cell: set(names) for cell, names in admitted.items()}, looked_up
+
+
 def _did(call):
     """``("ok", value)`` or ``("raised", "Type: message")``, as the compiled runner reports
     a call, modelx's ``FormulaError`` unwrapped to the error it carries."""
@@ -9112,7 +9329,7 @@ def _named(outcome, files):
 # compiled model does with each such value (UNHELD), and compares every other case.
 INT_REFERENCES = ("issue_age_min", "issue_age_max", "omega_age_max", "instalments_min",
                   "instalments_max", "sub65_age", "dementia_wait_mths",
-                  "Data.future_horizon_mth", "Data.read_last_age")
+                  "Data.future_horizon_mth")
 
 
 def _held_compiled(refs):
@@ -9141,16 +9358,17 @@ IDX_EDGES = [(23, "point_id", ()), (23, "result_cf", ()), (-1, "point_id", ()),
              (22, "proj_len", ()), (22, "net_cf", (0,))]
 
 # Calls past the caches spec_sec.py sizes, which raise IndexError in the compiled model
-# alone, as (the committed point, call, arguments, what modelx does): a month either side
-# of the t cache, on the anchor cell's twin, and the month past the count's; a timing and a
+# alone, as (the committed point, call, arguments, what modelx does): a month either side of
+# the t cache, on the anchor cell's twin, and the month past the count's; a timing and a
 # kind past their codes; a z either side of its cache, on the anchor cell in force at 108;
-# the care-state survival's k either side of its cache and its t either side of its own,
-# on the anchor cell's twin; and the month before the valuation date's cash flow residual,
-# on the anchor cell in force and on its twin, issued at the valuation date.  modelx
-# answers a month outside cover with zero, a z outside the window with zero, without a
-# read, and a survival of no months, or of months before issue, with 1; it refuses a code
-# it does not take; and before the valuation date it computes the residual of a point in
-# force as of any month on its policy clock, 0.
+# the care-state survival's k either side of its cache, its t either side of its own, and a
+# k above t, whose product runs back past the cache's first month, on the anchor cell's
+# twin; and the month before the valuation date's cash flow residual, on the anchor cell in
+# force and on its twin, issued at the valuation date.  modelx answers a month outside cover
+# with zero, a z outside the window with zero, without a read, and a survival of no months,
+# or of months before issue, with 1; it refuses a code it does not take; and before the
+# valuation date it computes the residual of a point in force as of any month on its policy
+# clock, 0.
 COMPILED_ONLY = [
     (1, "net_cf", (1070,), ("ok", 0.0)), (1, "net_cf", (-1,), ("ok", 0.0)),
     (1, "pols_if_at", (1070, 0), ("ok", 0.0)),
@@ -9159,6 +9377,7 @@ COMPILED_ONLY = [
     (10, "ann_coh_init", (-1,), ("ok", 0.0)), (10, "ann_coh_init", (109,), ("ok", 0.0)),
     (1, "care_surv", (0, -1), ("ok", 1.0)), (1, "care_surv", (0, 109), ("ok", 1.0)),
     (1, "care_surv", (-1, 0), ("ok", 1.0)), (1, "care_surv", (1071, 0), ("ok", 1.0)),
+    (1, "care_surv", (0, 1), ("ok", 1.0)),
     (10, "check_net_cf_resid", (-1,), ("ok", 0.0)),
     (1, "check_net_cf_resid", (-1,), ("ok", 0.0)),
 ]
@@ -9234,9 +9453,10 @@ def _refusal_cases():
             cases.append((case, extract(), lines(), None, {**refs, **first},
                           [(at(p), "result_cf", ()) for p in _reading(committed, reads)],
                           ()))
-    for case, refs, s_point, cell, args in OVERFLOWS:
+    for case, refs, params, s_point, cell, args in OVERFLOWS:
         twin = at(_label(committed, "twin", s_point, 0))
-        cases.append((case, extract(), lines(), None, refs,
+        edits = _prevalence_edits(params) if params else None
+        cases.append((case, extract(), lines(), edits, refs,
                       [(twin, cell, args), (twin, "result_cf", ())], ()))
     for tol in (math.nan, math.inf, -math.inf):
         cases.append((f"state_sum_tol at {tol}", extract(), lines(), None,
@@ -9248,12 +9468,6 @@ def _refusal_cases():
             cases.append((f"future_horizon_mth at {horizon!r}", extract(), lines(), None,
                           {"Data.future_horizon_mth": horizon},
                           [(future, "result_cf", ())], ("model_point_table",)))
-    for last, kind in READ_LAST_AGES:
-        if kind is not None and _held_compiled({"Data.read_last_age": last}):
-            cases.append((f"read_last_age at {last!r}", extract(), lines(), None,
-                          {"Data.read_last_age": last},
-                          [(at(1), cell, ()) for cell in ("result_cf", "proj_len")],
-                          ("prevalence_last_age", "prevalence_array")))
     moved = _label(committed, "derived", 1, 672)
     cases.append(("past its cover", extract(_set("duration_mth", [moved], 684)), lines(),
                   None, {}, [(at(moved), "result_cf", ()), (at(moved), "proj_len", ())],
@@ -9262,15 +9476,6 @@ def _refusal_cases():
     cases.append(("a read below the mortality table", extract(), lines(),
                   {MORT: _dropped(lambda t: t["age"] < 41)}, {},
                   [(youngest, "mort_rate_base", (0,)), (youngest, "result_cf", ())], ()))
-    for case, refs, row, month, *_ in PREVALENCE_EDGES:
-        label = _label(committed, *row)
-        edit = None
-        if "issue_age_min" in refs:
-            edit = _then(_set("issue_age", [label], 9), _set("duration_mth", [label], -120))
-        calls = [(at(label), "prev_rate", (month,)), (at(label), "prev_slope", (month,)),
-                 *[(at(label), cell, ()) for cell in ("proj_len", "result_cf")]]
-        cases.append((f"the prevalence {case}", extract(edit), lines(), None, refs, calls,
-                      ()))
     s_point, changes, _, month = ZERO_DIVISOR
     divides = at(_label(committed, "twin", s_point, 0))
     grade = changes["grade_waiver"]
@@ -9301,19 +9506,16 @@ def _unheld(value):
 # The int References set as the compiled model cannot hold them, as (Reference, value, what
 # the compiled model does as it is set): each bound written with a fraction, from
 # NOT_ISSUED, the age below 65 and the rider's wait written with one, from DOMAINS, and the
-# horizon and the prevalence's last age written with one, from HORIZONS and READ_LAST_AGES,
-# held truncated toward 0, 12.5 as 12 and -0.5 as 0, which modelx refuses as not whole; and
-# each not finite, from NONFINITE_DOMAINS, HORIZONS and READ_LAST_AGES, which modelx
-# refuses by name, raising as it is set.  The refusal test holds it to every value of an
-# int Reference its cases leave out, and to no other.
+# horizon written with one, from HORIZONS, held truncated toward 0, 12.5 as 12 and -0.5 as
+# 0, which modelx refuses as not whole; and each not finite, from NONFINITE_DOMAINS and
+# HORIZONS, which modelx refuses by name, raising as it is set.  The refusal test holds it
+# to every value of an int Reference its cases leave out, and to no other.
 UNHELD = [("issue_age_min", 40.5, ("ok", 40)), ("issue_age_max", 79.5, ("ok", 79)),
           ("omega_age_max", 118.5, ("ok", 118)), ("instalments_min", 2.5, ("ok", 2)),
           ("instalments_max", 10.5, ("ok", 10)), ("sub65_age", 64.5, ("ok", 64)),
           ("dementia_wait_mths", 6.5, ("ok", 6)),
           ("Data.future_horizon_mth", 12.5, ("ok", 12)),
           ("Data.future_horizon_mth", -0.5, ("ok", 0)),
-          ("Data.read_last_age", 118.5, ("ok", 118)),
-          ("Data.read_last_age", -0.5, ("ok", 0)),
           *[(ref, value, _unheld(value)) for ref in INT_REFERENCES
             for value in (math.nan, math.inf, -math.inf)]]
 
@@ -9354,34 +9556,32 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     written as an int and as a float; every Reference of :data:`DOMAINS` outside its
     domain that the compiled model can hold, by the frame on every point that reads it,
     with ``issue_age_min`` at 80 where every point reads it, so that it is refused first,
-    the bounds not finite held by :data:`UNHELD` instead; the power of :data:`OVERFLOWS`
-    past the largest float, where the cell calls Python's own power where C's gives an
-    infinity, so that it raises the platform's ``OverflowError`` as modelx does, where it
-    would carry an infinity on; ``Data``'s ``state_sum_tol`` not finite,
-    ``future_horizon_mth`` below the future point and below 0 (:data:`HORIZONS`), and
-    ``read_last_age`` below 0 (:data:`READ_LAST_AGES`), by a projection and by the
-    ``Data`` cell that reads each, a ``Data`` Reference set as a ``Projection`` one is; a
-    point past its cover; a read below the mortality table, by its reader,
-    ``mort_rate_base``, and the report; the prevalence's reader asked where it holds no
-    rate, past ``read_last_age`` and below age 0, by the reader at the month the frame
-    would read, by ``prev_slope``, which opens on it, and by the frame
-    (:data:`PREVALENCE_EDGES`); a label the vectors cannot hold, by ``Data.point_id``
-    (:data:`NOT_HELD`); and the timings of :data:`CODES_IN_CACHE`, inside the caches,
-    which ``pols_if_at`` refuses by its own formula.
+    the bounds not finite held by :data:`UNHELD` instead; each overflow of
+    :data:`OVERFLOWS`, by the cell that meets it and the report: the power past the
+    largest float, where the cell calls Python's own power where C's gives an infinity, so
+    that it raises the platform's ``OverflowError`` as modelx does, where it would carry an
+    infinity on, and the prevalence logistic's exponent past it, where ``prev_rate``'s
+    ``math.exp``, Python's own in both engines, raises its own; ``Data``'s
+    ``state_sum_tol`` not finite, and ``future_horizon_mth`` below the future point and
+    below 0 (:data:`HORIZONS`), by a projection and by the ``Data`` cell that reads each, a
+    ``Data`` Reference set as a ``Projection`` one is; a point past its cover; a read
+    below the mortality table, by its reader, ``mort_rate_base``, and the report; the
+    incidence dividing by zero (:data:`ZERO_DIVISOR`); a label the vectors cannot hold, by
+    ``Data.point_id`` (:data:`NOT_HELD`); and the timings of :data:`CODES_IN_CACHE`,
+    inside the caches, which ``pols_if_at`` refuses by its own formula.
 
     And the calls that are the compiled model's alone to refuse (:data:`COMPILED_ONLY`): a
     month past the ``t`` cache either side, a timing and a kind past their codes, a ``z``
-    past its cache either side, the care-state survival's ``k`` and ``t`` past theirs, and
-    the cash flow residual's month before the valuation date, each raising ``IndexError``
-    compiled, beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
-    (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
-    compared by its type, the words being each engine's own, and ``-1`` is the last row in
-    both, its every outcome the last row's and modelx's, which a build without bounds
-    checks, or without Python's negative indices, would part from.  And the bounds, the
-    horizon and the prevalence's last age of :data:`UNHELD`, set as the compiled model
-    cannot hold them, which it truncates or refuses as they are set, as the Projection and
-    ``Data`` docstrings say: every value of an int Reference the cases above leave out,
-    and no other.
+    past its cache either side, the care-state survival's ``k`` and ``t`` past theirs and a
+    ``k`` above ``t``, and the cash flow residual's month before the valuation date, each
+    raising ``IndexError`` compiled, beside what modelx does.  And ``Projection``'s ``idx``
+    at the table's edges (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in
+    both engines, compared by its type, the words being each engine's own, and ``-1`` is the
+    last row in both, its every outcome the last row's and modelx's, which a build without
+    bounds checks, or without Python's negative indices, would part from.  And the bounds
+    and the horizon of :data:`UNHELD`, set as the compiled model cannot hold them, which it
+    truncates or refuses as they are set, as the Projection and ``Data`` docstrings say:
+    every value of an int Reference the cases above leave out, and no other.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the six files by absolute path
@@ -9480,9 +9680,7 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
               for refs in (*(refs for _, _, refs, *_ in NOT_ISSUED),
                            *(refs for _, refs, *_ in DOMAINS),
                            *({"Data.future_horizon_mth": horizon}
-                             for horizon, kind in HORIZONS if kind is not None),
-                           *({"Data.read_last_age": last}
-                             for last, kind in READ_LAST_AGES if kind is not None))
+                             for horizon, kind in HORIZONS if kind is not None))
               for ref, value in refs.items() if not _held_compiled({ref: value})}
     assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),

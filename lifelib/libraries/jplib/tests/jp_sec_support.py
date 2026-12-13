@@ -2724,8 +2724,8 @@ SEC_SPECS: dict[str, SecSpec] = {
     # prem_period_type() prem_period's.  S's prev_param(name), grade_share(grade),
     # prev_grade(t, grade), inc_rate(t, grade) and inc_rate_mth(t, grade), of a text
     # parameter, are SEC's engine cells, which no compiled cell calls, Data holding the
-    # logistic's parameters, the prevalence by age and each point's grade shares, and each
-    # limb's incidence written inline: T1 compares each at every argument S's sweep asks.
+    # logistic's parameters and each point's grade shares, and each limb's incidence
+    # written inline: T1 compares each at every argument S's sweep asks.
     # Every other S cell is SEC's, at S's arguments.  C4's also, _ltc_c4_also, asks the
     # count at every timing and the claims at every kind and their total.
     #
@@ -2739,9 +2739,8 @@ SEC_SPECS: dict[str, SecSpec] = {
     #   (t, k), the care-state survival, k 0..108, as z, in an outer size of its own, 1,071.
     # proj_len() refuses an issue age below issue_age_min, a terminal age above
     # omega_age_max and an annuity_max above instalments_max, each naming the point.  The
-    # ages are Data's vectors and arrays, read by no cell's parameter: the prevalence is
-    # held to Data's read_last_age, 119, omega_age_max + 1, and proj_len() refuses a frame
-    # that would read it past that age.
+    # ages index Data's mortality table, read by no cell's parameter, and prev_rate
+    # computes the prevalence at the age.
     "LTC_JP_SEC": SecSpec(
         twin="LTC_JP_S",
         derived=((1, 12), (1, 108), (1, 240), (1, 540), (1, 672), (2, 120), (4, 240),

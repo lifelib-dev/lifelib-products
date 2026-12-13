@@ -55,18 +55,20 @@ that types each cell, and ``spec_sec.py``, the length of each cell's cache and t
 return types the run does not give, those of the labels that return ``str`` of their
 column.  ``Projection``'s cells read every model point attribute a projection cell uses as
 a C number from a ``Data`` vector at ``idx``, the annuity cohorts from an array by point
-and ``z``, and every table as an array indexed by integers, the prevalence by attained
-age; a timing or a kind is an int code, and the claims' total a code of its own; a text
-column is decoded into the number a formula branches on or multiplies by, each grade into
-its share of the certified; the care-state survival is keyed by the month and the months
-survived; and every cell but the two reports, ``model_point``, the eight label accessors
-and the five engine cells of a text parameter, ``prev_param``, ``grade_share``,
-``prev_grade``, ``inc_rate`` and ``inc_rate_mth``, which no compiled cell calls, returns a
-C ``bint``, ``long long`` or ``double``, the four checks among them, cached as a single
-value or in a C array sized from the contract.  modelx reads and runs the same formulas,
-and computes the same numbers.  ``products/nursing_care/model-sec.md`` says how to compile
-and run it, and what the compiled model does not do as modelx does: it clears no cache
-when a Reference is set, so every Reference is set on a model just imported.
+and ``z``, and every table as an array indexed by integers, but the prevalence, whose
+logistic a cell computes at the attained age from its three parameters with Python's
+``math.exp``, the one Python call a compiled cell keeps; a timing or a kind is an int
+code, and the claims' total a code of its own; a text column is decoded into the number a
+formula branches on or multiplies by, each grade into its share of the certified; the
+care-state survival is keyed by the month and the months survived; and every cell but the
+two reports, ``model_point``, the eight label accessors and the five engine cells of a
+text parameter, ``prev_param``, ``grade_share``, ``prev_grade``, ``inc_rate`` and
+``inc_rate_mth``, which no compiled cell calls, returns a C ``bint``, ``long long`` or
+``double``, the four checks among them, cached as a single value or in a C array sized
+from the contract.  modelx reads and runs the same formulas, and computes the same
+numbers.  ``products/nursing_care/model-sec.md`` says how to compile and run it, and what
+the compiled model does not do as modelx does: it clears no cache when a Reference is
+set, so every Reference is set on a model just imported.
 
 **Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
 date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
