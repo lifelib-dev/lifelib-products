@@ -911,6 +911,48 @@ would lose a NaN is tested for it first. A test sends a NaN through each of them
 through each check's residual at both ends of its range, on a build of its own, and finds
 each value compiled what modelx computes, and each check failing on a NaN.
 
+### Speed
+
+`python tools/bench_sec_cy.py jplib/nursing_care` builds the model into a temporary
+directory and times one block run on three engines: modelx, the export and the compiled
+model. Each engine runs the committed table repeated, its annuity cohorts with it, in a
+process of its own, as `run_sec.py --block` runs a block, each point projected and then
+released. `net_cf` is `net_cf(t)` summed over the frame, the projection alone, as
+`basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`; `result_cf` is the report
+`run_sec.py` prints, which builds a DataFrame for each point. Each run of the tool takes
+the fastest of three runs of each engine and loop. The tool was run on one build of the
+model, `--build`, until three of its runs had every engine's run start below a 1-minute
+load of 2, as the tool reports it; each time below is the median of those three, with the
+range of the three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,003 | 1.43 ms (1.37–1.50) | 2.22 ms (2.15–2.36) | 102–103 MB |
+| export | 621 | 26.2 ms (26.1–29.4) | 28.1 ms (27.5–29.4) | 102–103 MB |
+| modelx | 138 | 888 ms (822–924) | 963 ms (886–966) | 286–296 MB |
+
+On `net_cf` the compiled model runs 18.3 times its export (18.2 to 19.6 over the three),
+and on `result_cf`, where reading the report's columns and building the DataFrame take
+about a third of its time, 12.6 times (11.9 to 13.7); it runs 620 times modelx on `net_cf`
+(600 to 620) and 433 on `result_cf` (399 to 448). The committed frames average 600 months,
+13,798 over the 23 points: a month costs about 1.5 ms in modelx and 2.4 µs compiled. Each
+month carries the active share and the four ledgers' shares, the waiver's, the lump sum's,
+the annuity's and the rider's, with their entrants and terminations, the issued cohort's
+share and its lapses, and the annuity cohorts in payment, each on its care-state survival,
+up to 108 months of it, in an ItemSpace of 2.30 MB, which is allocated and cleared, then
+freed, in turn. The release keeps a block flat: the compiled model's peak grew by less than
+0.1 MB over its 6,003 points in every run, where modelx's grew by 184 to 194 MB over its
+138. Reading the six files and building every `Data` vector and array for those points took
+0.25 to 0.41 s, and asking each of the compiled block's 6,003 points for its frame, the
+runner's first pass, 0.36 to 0.86 s, each point's `proj_len()` checking the References, its
+contract, its cohorts and its ledgers. Every engine, loop and run summed `net_cf` over a
+copy of the table to the same 10,013,263.343, to 1e-9 relative.
+
+Measured on 2026-12-13 on a machine with no other work running: 4 CPUs (an Intel Xeon at
+2.30 GHz), the engines' runs starting at a 1-minute load between 0.56 and 1.20; Linux,
+Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy
+2.5.3 and pandas 3.0.5, on one build of the model, `--build`.
+
 ## Tests
 
 `tests/test_model_conventions_jp.py` holds the twin identity: on the twin of each of
