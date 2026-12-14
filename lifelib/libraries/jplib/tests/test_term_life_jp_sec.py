@@ -1904,6 +1904,10 @@ MALFORMED_POOL = [
      f"{POOL}: lag must be a whole number; it is not on line [9]"),
     ("a lag past int64", _cell(1, "lag", 1e19),
      f"{POOL}: lag must be below 2**53 in size; it is not on line [3]"),
+    # Each int64 key of a companion is held below 2**53 at the bound itself
+    # (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+    ("a lag of 2**53", _cell(1, "lag", 2.0 ** 53),
+     f"{POOL}: lag must be below 2**53 in size; it is not on line [3]"),
     ("a point the table lacks", _extra(point_id=99, lag=1, lapse_pool_init=0.0),
      f"{POOL}: point_id [99] on line [290] is no point of {TABLE}"),
     ("a lag twice", _extra(point_id=10, lag=3, lapse_pool_init=0.004),

@@ -2462,6 +2462,10 @@ MALFORMED_COHORT = [
      f"{COHORT}: s must be a whole number; it is not on line [9]"),
     ("an entry anniversary past int64", _cell(1, "s", 1e19),
      f"{COHORT}: s must be below 2**53 in size; it is not on line [3]"),
+    # Each int64 key of a companion is held below 2**53 at the bound itself
+    # (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+    ("an entry anniversary of 2**53", _cell(1, "s", 2.0 ** 53),
+     f"{COHORT}: s must be below 2**53 in size; it is not on line [3]"),
     ("a point the table lacks", _extra(**_cohort(99, 0)),
      f"{COHORT}: point_id [99] on line [33] is no point of {TABLE} that elects the APL"),
     ("a point without the APL", _extra(**_cohort(16, 0)),
@@ -3645,6 +3649,11 @@ UNREADABLE = [
      "mort_age_first", f"{MORT}: age must be a whole number; it is not on line [121]", 1),
     ("an age written as text", MORT, _written("age", "x", _mort("F", 15)),
      "mort_age_first", f"{MORT}: age must be a whole number; it is not on line [2]", 1),
+    # numpy casts a number past int64 to the least int64, without a word: each table
+    # refuses a key of 2**53 or more in size, which an int64 key cannot hold whole, at the
+    # bound itself (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+    ("an age of 2**53", MORT, _written("age", 2.0 ** 53, _mort("M", 35)), "mort_age_first",
+     f"{MORT}: age must be below 2**53 in size; it is not on line [121]", 1),
     ("an unknown sex", MORT, _written("sex", "X", _mort("F", 21)),
      "mort_age_first", f"{MORT}: sex must be M or F; it is not on line [8]", 1),
     ("an age missing", MORT, _dropped(_mort("M", 50)), "mort_age_first",
@@ -3672,6 +3681,10 @@ UNREADABLE = [
                                                 _key_is("policy_year", 2)),
      "lapse_last_year",
      f"{LAPSE}: policy_year must be a whole number; it is not on line [3]", 1),
+    ("a policy year of 2**53", LAPSE, _written("policy_year", 2.0 ** 53,
+                                               _key_is("policy_year", 2)),
+     "lapse_last_year",
+     f"{LAPSE}: policy_year must be below 2**53 in size; it is not on line [3]", 1),
     ("a policy year missing", LAPSE, _dropped(_key_is("policy_year", 2)), "lapse_last_year",
      YEARS + "no line holds policy_year 2", 1),
     ("a policy year twice", LAPSE, _repeated(_key_is("policy_year", 3)), "lapse_last_year",
