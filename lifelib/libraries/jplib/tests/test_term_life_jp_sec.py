@@ -7610,6 +7610,7 @@ def _refusal_cases():
     cut = {MORT: _dropped(lambda t: (t["age"] > 50) | (t["age"] < 31))}
     cases.append(("an age outside the mortality table", extract(), lags(), cut, {},
                   [(at(1), "result_cf", ()), (at(4), "result_cf", ()),
+                   (at(1), "mort_rate_at_age", (30,)), (at(1), "mort_rate_at_age", (51,)),
                    (at(2), "mort_table_mean_anchor", ())], ()))
     cut = {MORT: _dropped(lambda t: t["age"] > 55)}
     cases.append(("the male anchor's ages past a table cut at 55", extract(), lags(), cut,
@@ -7692,7 +7693,7 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
     vectors' bounds, are another test's, and ``Data``'s refusals are held to their labels
     by T5's tables, relabelled as the extract is (:func:`malformed`).  Every refusal of a
     call that names the point it projects, ``point_id 108: ...``, from :func:`proj_len`,
-    the pool's accessors and the mortality table's readers, names that row's label: 413 of
+    the pool's accessors and the mortality table's readers, names that row's label: 415 of
     them, the References held alike on every point among them.
     """
     committed = _committed()
@@ -7716,7 +7717,7 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
         if head:
             by_row += 1
             assert int(head.group(1)) == labels[idx], (case, idx, text)
-    assert (len(named), by_row) == (413, 413), (len(named), by_row)
+    assert (len(named), by_row) == (415, 415), (len(named), by_row)
 
 
 # The int References set as the compiled model cannot hold them, as (Reference, value,
@@ -7775,9 +7776,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     -0.5 years among them, which the float window holds as set; every refused case of
     :data:`LIVING_NEEDS`; every module rate of :data:`MODULE_RATES` that is refused, by the
     frame on every point that reads it; a point past its cover; an age outside the
-    mortality table, either side, and the anchor cell's ages on either side of it, the
-    female anchor below a table that starts at 31 and the male above one cut at 55; a lag
-    the pool does not hold, in each of its two columns; a label the vectors cannot hold, by
+    mortality table, either side, by a report and by its reader, ``mort_rate_at_age``,
+    which below the table would otherwise read the array held from its first age at a
+    negative index, and the anchor cell's ages on either side of it, the female anchor
+    below a table that starts at 31 and the male above one cut at 55; a lag the pool does
+    not hold, in each of its two columns; a label the vectors cannot hold, by
     ``Data.point_id`` (:data:`NOT_HELD`); and the kind of :data:`CODES_IN_CACHE`, inside
     the caches, which ``claims`` refuses by its own formula; and ``Data``'s
     ``future_horizon_mth`` below the future point, at 0 and below 0 (:data:`HORIZONS`), by
