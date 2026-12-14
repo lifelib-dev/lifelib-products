@@ -52,15 +52,16 @@ the basis fixed at issue, ``i_cv``, ``alpha`` and ``i_std``, which
 count, a duration, a basis or a state no policy can have, or a policy to be issued more
 than ``future_horizon_mth`` months after the valuation date, 120 as shipped. It refuses,
 too, what :mod:`~.Endowment_JP_S` projects without a word or meets only when a projection
-reaches it: a flag that is not True or False, since ``bool`` of a blank is True; a code
-that names no cell, sex or dividend basis the model projects; a term the contract does not
-write; a schedule on the endowment cell, which pays a staged benefit no contract of that
-cell pays, or a schedule the table lacks, which projects with no staged benefit and every
-check True; and a multiplier or a share outside its range, among them ``wv_frac`` 1.5,
-``mort_adj`` -1, ``apl_default_mult`` -1 and ``pol_loan_util`` 3, each of which
-:mod:`~.Endowment_JP_S` projects with every check True (JPLIB-SEC-PLAN.md §6.4). The checks
-run in turn, and the first that fails raises, naming the missing column or every point
-that fails it.
+reaches it: a flag that is not True or False, since ``bool`` of a blank is True; a
+``policy_id`` that is not text, which :mod:`~.Endowment_JP_S` reads with ``str``, so that a
+blank would be the label ``nan``; a code that names no cell, sex or dividend basis the
+model projects; a term the contract does not write; a schedule on the endowment cell, which
+pays a staged benefit no contract of that cell pays, or a schedule the table lacks, which
+projects with no staged benefit and every check True; and a multiplier or a share outside
+its range, among them ``wv_frac`` 1.5, ``mort_adj`` -1, ``apl_default_mult`` -1 and
+``pol_loan_util`` 3, each of which :mod:`~.Endowment_JP_S` projects with every check True
+(JPLIB-SEC-PLAN.md §6.4). The checks run in turn, and the first that fails raises, naming
+the missing column or every point that fails it.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
@@ -239,9 +240,11 @@ def model_point_table():
        :mod:`~.Endowment_JP_S` reads each with ``bool``, and ``bool`` of a blank, NaN, is
        True, and of any text, ``"False"`` among it, True too, so one bad cell would switch
        a module on without a word;
-    7. ``cell`` is endowment or education, ``sex`` M or F, and ``dividend_type`` none:
-       ``five_year``, the ５年ごと利差配当 variant, needs a 配当基準 no retrieved source
-       publishes, and :mod:`~.Endowment_JP_S` refuses it at its first cash flow;
+    7. ``policy_id`` is text, which :mod:`~.Endowment_JP_S` reads with ``str``, so that a
+       number would be its digits and a blank the label ``nan``; ``cell`` is endowment or
+       education, ``sex`` M or F, and ``dividend_type`` none: ``five_year``, the
+       ５年ごと利差配当 variant, needs a 配当基準 no retrieved source publishes, and
+       :mod:`~.Endowment_JP_S` refuses it at its first cash flow;
     8. ``issue_age``, ``policy_term`` and ``prem_term`` are finite numbers below ``2**53``
        in size, which :mod:`~.Endowment_JP_S` reads with ``int``, and ``issue_age`` is 0
        or more;
@@ -318,6 +321,8 @@ def model_point_table():
     for column in ("waiver", "apl_elected", "dyn_lapse"):
         v = number(column)
         refuse(~((v == 0) | (v == 1)), f"{column} must be True or False, 1 or 0")
+    refuse(~table["policy_id"].map(lambda v: isinstance(v, str)).astype(bool),
+           "policy_id must be text")
     refuse(~table["cell"].isin(("endowment", "education")),
            "cell must be endowment or education")
     refuse(~table["sex"].isin(("M", "F")), "sex must be M or F")

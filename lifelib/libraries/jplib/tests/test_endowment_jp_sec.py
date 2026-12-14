@@ -2262,6 +2262,14 @@ MALFORMED = [
      _not_at("dyn_lapse must be True or False, 1 or 0", EVERY_POINT)),
     ("a flag written yes", _set("apl_elected", [8], "yes"),
      _not_at("apl_elected must be True or False, 1 or 0", EVERY_POINT)),
+    # Endowment_JP_S's policy_id() returns str() of the column, a number's digits and a
+    # blank's nan, and C5's label check holds a label to its column as the table holds it,
+    # which str() of a number or a blank is not: so the table refuses either, naming the
+    # point.  Ids that are all numbers are read as numbers, so every point is named.
+    ("a blank policy_id", _set("policy_id", [6], float("nan")),
+     _not_at("policy_id must be text", [6])),
+    ("numeric policy_ids", lambda t: t.assign(policy_id=range(10001, 10001 + len(t))),
+     _not_at("policy_id must be text", EVERY_POINT)),
     ("an unknown cell", _set("cell", [1], "term"),
      _not_at("cell must be endowment or education", [1])),
     ("an unknown sex", _set("sex", [2], "X"), _not_at("sex must be M or F", [2])),
@@ -2426,6 +2434,30 @@ def test_a_malformed_in_force_row_is_refused_naming_its_point(malformed, case, e
     model, files = malformed
     model.Data.model_point_file = files[case]
     _refused(model.Data.model_point_table, message.format(file=files[case]))
+
+
+def test_the_label_is_str_of_its_column_and_refuses_nothing():
+    """``policy_id()`` returns ``str()`` of its column as read, as ``Endowment_JP_S``'s
+    does, and refuses nothing: a label's raise is a fault (JPLIB-SEC-PLAN.md §4, *Decided
+    at the reviews of M6 and M12*).
+
+    ``Data`` refuses a ``policy_id`` that is not text (:data:`MALFORMED`), since C5's label
+    check holds a label to its column as the table holds it, which ``str()`` of a number or
+    a blank is not.  So the label meets one only past ``Data``'s checks, which the
+    committed model's table replaced by an input value reaches, as C3's
+    ``jp_sec_support.labels_refusing_non_text`` does: the first point's id the number
+    10001, it returns ``'10001'``, and blank, ``'nan'``.  Compiled, ``spec_sec.py``
+    declares its return type ``object``, which C3 holds of a label that refuses nothing.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("label"))
+    try:
+        table = model.Data.model_point_table().astype({"policy_id": object})
+        for value, want in ((10001, "10001"), (math.nan, "nan")):
+            table.iloc[0, table.columns.get_loc("policy_id")] = value
+            model.Data.model_point_table[()] = table.copy()
+            assert projection(model, point_keys(model)[0]).policy_id() == want, value
+    finally:
+        model.close()
 
 
 # Each horizon the horizon test sets, as (horizon, what modelx does): None, the committed

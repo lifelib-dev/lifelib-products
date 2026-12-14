@@ -521,16 +521,16 @@ def point_id():
 def policy_id():
     """The model point's label, the ``policy_id`` column; nothing reads it.
 
-    A reporting cell (the Space docstring), which returns the column as read where it is
-    text and refuses any other value, a blank among them, so that it returns text or
-    raises, in modelx as compiled, where :mod:`~.Endowment_JP_S`'s returns ``str`` of the
-    column, ``nan`` for a blank.  ``Data`` reads no label of a point's but its
-    ``point_id``.
+    A reporting cell (the Space docstring), :mod:`~.Endowment_JP_S`'s, which returns
+    ``str`` of the column, in modelx as compiled, where it is a Python object, which
+    ``spec_sec.py`` declares, since it refuses nothing.  ``Data`` refuses a ``policy_id``
+    that is not text, naming the file, the column and every point at fault, where
+    :mod:`~.Endowment_JP_S` reads a number as its digits and a blank as ``nan``: so the
+    label is its point's column as the table holds it, as the compiled conventions hold
+    every label to be (USLIB-SEC-PLAN.md R17).  ``Data`` reads no label of a point's but
+    its ``point_id``.
     """
-    v = model_point()["policy_id"]
-    if not isinstance(v, str):
-        raise ValueError("invalid policy_id")
-    return v
+    return str(model_point()["policy_id"])
 
 
 def cell():

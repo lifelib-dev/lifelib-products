@@ -178,18 +178,19 @@ number of months below `2**53` in size, or that issues a policy more than
 `future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
 a whole number of months, 0 or more; a flag, `waiver`, `apl_elected` or
 `dyn_lapse`, that is not 0 or 1, since `Endowment_JP_S` reads each with `bool`, and `bool`
-of a blank is True; a `cell`, a `sex` or a `dividend_type` it does not know, the five-year
-dividend among them, which needs a 配当基準 no retrieved source publishes; an issue age or a
-term that is not a finite number below `2**53` in size, and a negative issue age; on the
-education cell, a 契約者 without a sex, or an issue age that is not a finite number, 0 or
-more; a waiver on the endowment cell; a sum assured or a premium of 0 or less; a term
-below 1, or a premium term outside 1 to the term; a staged schedule on the endowment cell,
-and on the education cell a schedule `benefit_schedule_table.csv` lacks, one whose last
-payment falls after maturity, or a term ending at a maturity age the contract does not
-write, 17, 18, 20, 21 or 22; a mortality factor, a 契約者 loading, a waived-surrender
-multiplier or a default multiplier that is not a finite number, 0 or more, and a share
-waived or a loan utilization outside 0 to 1; a basis rate that is not a finite number, 0
-or more, since no 算出方法書 of the product's took a negative rate, or an acquisition
+of a blank is True; a `policy_id` that is not text, which `Endowment_JP_S` reads with
+`str`, so that a blank would be the label `nan`; a `cell`, a `sex` or a `dividend_type` it
+does not know, the five-year dividend among them, which needs a 配当基準 no retrieved source
+publishes; an issue age or a term that is not a finite number below `2**53` in size, and a
+negative issue age; on the education cell, a 契約者 without a sex, or an issue age that is not
+a finite number, 0 or more; a waiver on the endowment cell; a sum assured or a premium of 0
+or less; a term below 1, or a premium term outside 1 to the term; a staged schedule on the
+endowment cell, and on the education cell a schedule `benefit_schedule_table.csv` lacks,
+one whose last payment falls after maturity, or a term ending at a maturity age the
+contract does not write, 17, 18, 20, 21 or 22; a mortality factor, a 契約者 loading, a
+waived-surrender multiplier or a default multiplier that is not a finite number, 0 or more,
+and a share waived or a loan utilization outside 0 to 1; a basis rate that is not a finite
+number, 0 or more, since no 算出方法書 of the product's took a negative rate, or an acquisition
 deduction outside 0 to 1; a waived count that is not a finite number, 0 or more, or that
 is not 0 on the endowment cell, without the waiver or on a point not yet in force; and a
 balance that is not a finite number, 0 or more, a point not yet in force carrying one, a
@@ -361,6 +362,7 @@ cell the two share on the twins of `Endowment_JP_S`'s points.
 | `result_pols` | — | `pols_new_biz` added; the rates 0 outside cover | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
 | `claims`, `cv_at_m`, `surr_val_pp`, `apl_advance_py`, `dyn_lapse_factor`; the five value checks, `check_pol_val_roll_fwd` to `check_net_cf` | each floor at 0 written `max(0.0, x)`, the clamp `min(cap, max(1.0, 1.0 + beta max(0.0, x)))`, and the tolerance's floor `max(1.0, S)` | `x` where `x` is NaN, and `Endowment_JP_S`'s own where it is a number, its operands in its order | A NaN reaches the checks, where `max(0.0, NaN)` is 0, and a NaN room bounds no APL advance, where it would make none; where it is a number the value is `Endowment_JP_S`'s float, a zero's sign among it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M11*) |
 | `claims`, `pols_if_pay_at`, `pols_wv_at` | `"invalid kind: " + str(kind)`, `"invalid timing: " + str(timing)` | `"invalid kind"`, `"invalid timing"` | A message is one constant, formatted in no cell (UKLIB-SEC-PLAN.md K12) |
+| `policy_id` | `str` of the column: a number's digits, `nan` for a blank | `str` of the column, which `Data` refuses where it is not text, naming the point; compiled, a Python object, which `spec_sec.py` declares | C5's label check holds a label to its point's column as the table holds it, which `str` of a number or a blank is not (USLIB-SEC-PLAN.md R17), and C3 lets a label compile to `str` only where its own formula refuses a column that is not text (USLIB-SEC-PLAN.md §6.2) |
 | `model_point_table` | read as it stands | checked as it is read | A blank flag is True to `bool`, and a typed-over code projects without a word |
 
 `Endowment_JP_S`'s own defects are kept rather than fixed, so that the twin identity and
@@ -561,9 +563,12 @@ model:
   reports return a table row, text and DataFrames, for a reader, for `run_sec.py` and for
   the comparison with `Endowment_JP_S`. No other cell calls them, so they cost the
   projection nothing. Each label validates its column, as `Endowment_JP_S`'s does, so each
-  returns text or raises, and compiles to `str`, but `ph_sex()`, which returns the blank,
-  NaN, on the endowment cell, where `Endowment_JP_S`'s raises, and compiles to a Python
-  object. The six checks compile to C, each a `bint`.
+  returns text or raises, and compiles to `str`, but two, which compile to a Python
+  object: `policy_id()`, which returns `str` of its column, as `Endowment_JP_S`'s does, on
+  a column `Data` holds to text, and refuses nothing, declared by `spec_sec.py` (*The
+  sample and the spec*, below); and `ph_sex()`, which returns the blank, NaN, on the
+  endowment cell, where `Endowment_JP_S`'s raises. The six checks compile to C, each a
+  `bint`.
 
 The `Data` docstring lists its 39 vectors, arrays, extents and counts, each with the column
 or file it comes from. The five readers and the schedule's check stay Python, returning
@@ -644,6 +649,14 @@ raises `IndexError`, naming nothing, where modelx projects. Each needs the sizes
 again, as `spec_sec.py` derives them, and a rebuild; a longer horizon, `t` raised to
 `12 × term_y_max` + the horizon + 2.
 
+The spec gives one return type, `policy_id()`'s, a Python object. The run calls the label
+on text alone, so mx2cy would type it `str`, and the compile tests let a label compile to
+`str` only where its own formula refuses a column that is not text, read past `Data`'s
+checks, as each other label's does: a label that returns its column as read would raise
+`TypeError` compiled on a column it cannot hold (USLIB-SEC-PLAN.md §6.2). `policy_id()`
+returns `str` of its column and refuses nothing, `Data` refusing a `policy_id` that is not
+text, so it is declared as every reporting cell that refuses nothing compiles.
+
 ### Two compiler directives
 
 The library's `build_sec_cy.py` puts `# cython: infer_types=True, cpow=True` at the top of
@@ -721,13 +734,14 @@ name on every point (a test holds both). A rate or a tolerance not finite is ref
 in both.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
-  fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
-  age, a term, a 契約者's issue age or a duration `2**53` or more in size, which an int64
-  vector cannot hold whole and numpy would cast without a word; and, as since the in-force
-  step, a code that names no cell, sex, schedule or dividend basis, and a module flag
-  other than 0 or 1. A key written as a float, an age `35.0`, is read by its value, as
-  `Endowment_JP_S`'s lookups match it, and an assumption table's key `2**53` or more in
-  size is refused, naming the file, the column and its lines.
+  fault: a `point_id` that is not a whole number, or is `2**53` or more in size; a
+  `policy_id` that is not text, as the table is read, its label returning `str` of the
+  column; an issue age, a term, a 契約者's issue age or a duration `2**53` or more in size,
+  which an int64 vector cannot hold whole and numpy would cast without a word; and, as
+  since the in-force step, a code that names no cell, sex, schedule or dividend basis, and
+  a module flag other than 0 or 1. A key written as a float, an age `35.0`, is read by its
+  value, as `Endowment_JP_S`'s lookups match it, and an assumption table's key `2**53` or
+  more in size is refused, naming the file, the column and its lines.
 - A key beyond the mortality table, by the one cell that reads it, where
   `Endowment_JP_S`'s lookup raised `KeyError`: `point_id 6: mort_table.csv has no rate at
   attained age 30`, from `mort_rate_at_age`, on a table that starts at 31, and the same at

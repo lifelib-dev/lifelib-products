@@ -61,7 +61,18 @@
 # within both: 135 by 61, which is issue_age_max + term_y_max by term_y_max + 1.  The 2-D
 # caches' outer sizes, 842, 136, 135, 61 and 2, are each one cache's, but t's two, which
 # share the one inner width above.
-{"spaces": {"Projection": {"cells_param_size": {
-    "t": 842, ("t", "timing"): (842, 6), ("t", "kind"): (842, 6), "u": 721, "k": 61,
-    "b": 2, ("k", "b"): (61, 2), ("z", "b"): (136, 2), ("sx", "z"): (2, 135),
-    ("z", "k"): (135, 61)}}}}
+#
+# One return type is given, policy_id's, object.  The label returns str() of its column, as
+# Endowment_JP_S's does, and refuses nothing in its own formula, Data refusing a policy_id
+# that is not text.  mx2cy types a cell from what the sample's calls return, text alone
+# here, which would compile it to str; and C3 lets a label compile to str only where its
+# own formula refuses a column that is not text, read past Data's checks (USLIB-SEC-PLAN.md
+# 6.2, precised at M26), so that a label returning the column as read cannot raise
+# TypeError compiled.  So it is declared object, as every reporting cell that refuses
+# nothing compiles, and returns the same text.
+{"spaces": {"Projection": {
+    "cells_param_size": {
+        "t": 842, ("t", "timing"): (842, 6), ("t", "kind"): (842, 6), "u": 721, "k": 61,
+        "b": 2, ("k", "b"): (61, 2), ("z", "b"): (136, 2), ("sx", "z"): (2, 135),
+        ("z", "k"): (135, 61)},
+    "cells": {"policy_id": {"return_type": "object"}}}}}
