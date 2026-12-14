@@ -197,7 +197,8 @@ number in its range, and each length-of-stay band's probabilities summing to 1 w
 finite number, which every point reads alike: `future_horizon_mth`, which at NaN or
 infinity would admit a policy issued any time and at minus infinity break its own message,
 and `los_prob_tol`, which at infinity would pass any band and at NaN or minus infinity fail
-every one.
+every one; and the horizon where it is not a whole number of months, which the compiled
+model would cut as it is set.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
@@ -742,8 +743,9 @@ refusal prints, at each refusal that prints it, the message asserted whole. Each
 bound, `issue_age_min`, `issue_age_max`, `omega_age_max`, `limit_agg_short`,
 `limit_agg_long` and `Data`'s `future_horizon_mth`, is an int, a C `long long` compiled,
 and a float set on one is truncated as it is set: `limit_agg_long` 1094.5 runs compiled as
-1,094, which admits an aggregate limit of 1,094 days that modelx refuses, and a NaN or an
-infinity cannot be set at all, and raises as it is set. That changes which points are
+1,094, which admits an aggregate limit of 1,094 days that modelx refuses, the horizon 12.5
+runs as 12 and −0.5 as 0, which `Data` refuses as not a whole number of months, and a NaN
+or an infinity cannot be set at all, and raises as it is set. That changes which points are
 refused, and never a number of a point both engines accept, since no formula but the
 refusals reads a bound. So set each bound as a whole number.
 

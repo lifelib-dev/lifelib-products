@@ -2024,6 +2024,17 @@ def test_a_malformed_in_force_row_is_refused_naming_its_point(malformed, case, e
     _refused(model.Data.model_point_table, message.format(file=files[case]))
 
 
+# Each horizon the horizon test sets, as (horizon, what modelx does): None, the committed
+# table read; or the refusal's kind, "later" the future point issued past it, "no future"
+# the future point at 0, and "negative", "not finite" and "not whole" the horizon itself.
+# The compiled refusal test sends each refused horizon the compiled model holds as set
+# (_held_compiled), and UNHELD holds each other.
+HORIZONS = [(13, None), (12, "later"), (0, "no future"), (-1, "negative"), (12.0, "later"),
+            (-1.0, "negative"),
+            *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
+            *[(value, "not whole") for value in (12.5, -0.5)], (120, None)]
+
+
 def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path):
     """``Data.future_horizon_mth`` refuses a policy issued later than it, and 0 refuses all.
 
@@ -2035,7 +2046,11 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     is not a finite number is refused by name, which every point reads alike: at NaN or
     infinity no point would be refused, and at minus infinity the message's ``int()``
     would raise ``OverflowError`` in its place (JPLIB-SEC-PLAN.md §4, *Decided at the
-    reviews of M10, M4 and Term's pool*).
+    reviews of M10, M4 and Term's pool*).  And one that is not a whole number of months is
+    refused by name, printed as a float, before its sign is read: 12.5, which the compiled
+    model holds as 12, and -0.5, which it holds as 0 (:data:`UNHELD`; JPLIB-SEC-PLAN.md §4,
+    *Decided at the review of M12*).  The horizons are :data:`HORIZONS`, which the compiled
+    refusal test reads too.
     """
     future = _label(_committed(), "future", 7, -13)
     later = (f"{TABLE}: duration_mth must be -12 or more, a policy issued at most 12 "
@@ -2045,18 +2060,17 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("horizon"))
     try:
         assert model.Data.future_horizon_mth == 120
-        negative = "future_horizon_mth must be 0 months or more, not -1"
-        nonfinite = "future_horizon_mth must be a finite number of months, not {}"
-        for horizon, refusal in ((13, None), (12, later), (0, no_future), (-1, negative),
-                                 (12.0, later), (-1.0, negative),
-                                 *[(value, nonfinite.format(value))
-                                   for value in (math.nan, math.inf, -math.inf)],
-                                 (120, None)):
+        refusals = {
+            "later": later, "no future": no_future,
+            "negative": "future_horizon_mth must be 0 months or more, not -1",
+            "not finite": "future_horizon_mth must be a finite number of months, not {}",
+            "not whole": "future_horizon_mth must be a whole number of months, not {}"}
+        for horizon, kind in HORIZONS:
             model.Data.future_horizon_mth = horizon
-            if refusal is None:
+            if kind is None:
                 assert len(model.Data.model_point_table()) == len(_committed()), horizon
             else:
-                _refused(model.Data.model_point_table, refusal)
+                _refused(model.Data.model_point_table, refusals[kind].format(horizon))
     finally:
         model.close()
 
@@ -7635,7 +7649,7 @@ def _named(outcome, files):
 # docstring and model-sec.md say to set each bound whole; the refusal test holds what the
 # compiled model does with each such value (UNHELD), and compares every other case.
 INT_REFERENCES = ("issue_age_min", "issue_age_max", "omega_age_max", "limit_agg_short",
-                  "limit_agg_long")
+                  "limit_agg_long", "Data.future_horizon_mth")
 
 
 def _set_reference(model, ref, value):
@@ -7774,24 +7788,39 @@ def _refusal_cases():
         cases.append((f"los_prob_tol at {case}", extract(), None,
                       {"Data.los_prob_tol": value}, [(0, "result_cf", ())],
                       ("los_age_first",)))
+    future = at(_label(committed, "future", 7, -13))
+    for horizon, kind in HORIZONS:
+        if kind is not None and _held_compiled({"Data.future_horizon_mth": horizon}):
+            cases.append((f"future_horizon_mth at {horizon!r}", extract(), None,
+                          {"Data.future_horizon_mth": horizon},
+                          [(future, "result_cf", ())], ("model_point_table",)))
     return cases
 
 
-# The int References set as the compiled model cannot hold them, from NOT_ISSUED, as
-# (Reference, value, what the compiled model does as it is set): 1,094.5 is held as 1,094,
-# which modelx refuses as not whole, and NaN and infinity raise as they are set.
+def _unheld(value):
+    """What the compiled model does as an int Reference is set to ``value``, NaN or an
+    infinity: the error Python's ``int()`` of it raises."""
+    if math.isnan(value):
+        return ("raised", "ValueError: cannot convert float NaN to integer")
+    return ("raised", "OverflowError: cannot convert float infinity to integer")
+
+
+# The int References set as the compiled model cannot hold them, as (Reference, value, what
+# the compiled model does as it is set): from NOT_ISSUED, 1,094.5, held as 1,094, which
+# modelx refuses as not whole, and a limit at NaN and at infinity; the horizon written with
+# a fraction, from HORIZONS, held truncated toward 0, 12.5 as 12 and -0.5 as 0, which
+# modelx refuses as not whole; and each bound of NONFINITE_DOMAINS and the horizon at NaN
+# and at either infinity, which modelx refuses by name, raising as it is set.  The refusal
+# test holds it to every value of an int Reference its cases leave out, and to no other.
 UNHELD = [("limit_agg_long", 1094.5, ("ok", 1094)),
-          ("limit_agg_short", math.nan, ("raised",
-                                         "ValueError: cannot convert float NaN to integer")),
-          ("limit_agg_long", math.inf, ("raised", "OverflowError: cannot convert float "
-                                                  "infinity to integer")),
-          # The bounds not finite of NONFINITE_DOMAINS, which modelx refuses by name.
-          ("issue_age_min", math.nan, ("raised",
-                                       "ValueError: cannot convert float NaN to integer")),
-          ("issue_age_max", math.inf, ("raised", "OverflowError: cannot convert float "
-                                                 "infinity to integer")),
-          ("omega_age_max", -math.inf, ("raised", "OverflowError: cannot convert float "
-                                                  "infinity to integer"))]
+          ("limit_agg_short", math.nan, _unheld(math.nan)),
+          ("limit_agg_long", math.inf, _unheld(math.inf)),
+          ("Data.future_horizon_mth", 12.5, ("ok", 12)),
+          ("Data.future_horizon_mth", -0.5, ("ok", 0)),
+          *[(ref, value, _unheld(value))
+            for ref in ("issue_age_min", "issue_age_max", "omega_age_max",
+                        "Data.future_horizon_mth")
+            for value in (math.nan, math.inf, -math.inf)]]
 
 UNHELD_CHILD = '''\
 import pickle, sys
@@ -7799,9 +7828,11 @@ sys.path.insert(0, sys.argv[1])
 model = __import__(sys.argv[2]).mx_model
 results = []
 for ref, value in pickle.loads(bytes.fromhex(sys.argv[3])):
+    space, name = ((model.Data, ref[len("Data."):]) if ref.startswith("Data.")
+                   else (model.Projection, ref))
     try:
-        setattr(model.Projection, ref, value)
-        results.append(("ok", getattr(model.Projection, ref)))
+        setattr(space, name, value)
+        results.append(("ok", getattr(space, name)))
     except Exception as err:
         results.append(("raised", f"{type(err).__name__}: {err}"))
 print(pickle.dumps(results).hex())
@@ -7825,7 +7856,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     the three tolerances not finite on every point among them, the bounds not finite held
     by :data:`UNHELD` instead; ``Data``'s ``los_prob_tol`` not finite
     (:data:`LOS_PROB_TOLS`), by a projection and by the ``Data`` cell that reads it, the
-    ``Data`` Reference set as a ``Projection`` one is; the loading one float past its
+    ``Data`` Reference set as a ``Projection`` one is, and ``future_horizon_mth`` below the
+    future point, at 0 and below 0 (:data:`HORIZONS`), too; the loading one float past its
     bound on every point and at 50 on the row whose 疾病 room binds; a point past its cover;
     a read below each table, by the one cell that reads it; a label the vectors cannot hold,
     by ``Data.point_id`` (:data:`NOT_HELD`); the timings of :data:`CODES_IN_CACHE`, inside
@@ -7841,9 +7873,10 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     the last row raises ``IndexError`` in both engines, compared by its type, the words
     being each engine's own, and ``-1`` is the last row in both, its every outcome the last
     row's and modelx's, which a build without bounds checks, or without Python's negative
-    indices, would part from.  And the bounds of :data:`UNHELD`, set as the compiled model
-    cannot hold them, which it truncates or refuses as they are set, as the Projection
-    docstring says.
+    indices, would part from.  And the bounds and the horizon of :data:`UNHELD`, set as the
+    compiled model cannot hold them, which it truncates or refuses as they are set, as the
+    Projection and ``Data`` docstrings say: every value of an int Reference the cases above
+    leave out, the horizons of :data:`HORIZONS` among them, and no other.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the five files by absolute path
@@ -7937,6 +7970,14 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     left_out = {case for case, _, _, refs, *_ in NOT_ISSUED if not _held_compiled(refs)}
     assert left_out == {"the short limit at NaN", "the long limit at infinity",
                         "the long limit at 1,094.5"}, left_out
+    unheld = {(ref, repr(value))
+              for refs in (*(refs for _, _, _, refs, *_ in NOT_ISSUED),
+                           *(refs for _, refs, *_ in DOMAINS),
+                           *(refs for _, refs, *_ in LEDGER_CAPS),
+                           *({"Data.future_horizon_mth": horizon}
+                             for horizon, kind in HORIZONS if kind is not None))
+              for ref, value in refs.items() if not _held_compiled({ref: value})}
+    assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
                            build.package.name,
                            pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],

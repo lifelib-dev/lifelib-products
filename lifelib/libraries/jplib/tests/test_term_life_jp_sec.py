@@ -2032,6 +2032,17 @@ def test_the_pool_s_two_columns_hold_one_count_issued(tmp_path, case, edit, pool
         model.close()
 
 
+# Each horizon the horizon test sets, as (horizon, what modelx does): None, the committed
+# table read; or the refusal's kind, "later" the future point issued past it, "no future"
+# the future point at 0, and "negative", "not finite" and "not whole" the horizon itself.
+# The compiled refusal test sends each refused horizon the compiled model holds as set
+# (_held_compiled), and UNHELD holds each other.
+HORIZONS = [(13, None), (12, "later"), (0, "no future"), (-1, "negative"), (12.0, "later"),
+            (-1.0, "negative"),
+            *[(value, "not finite") for value in (math.nan, math.inf, -math.inf)],
+            *[(value, "not whole") for value in (12.5, -0.5)], (120, None)]
+
+
 def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path):
     """``Data.future_horizon_mth`` refuses a policy issued later than it, and 0 refuses all.
 
@@ -2042,7 +2053,11 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     so is one that is not a finite number, at NaN or plus infinity admitting any issue date
     and at minus infinity raising ``OverflowError`` from the message's ``int()``, as the W1
     probe found (JPLIB-SEC-PLAN.md §4): refused by name, printed as ``float()`` prints it.
-    Setting the Reference clears the table, so each value is read afresh.
+    And one that is not a whole number of months is refused by name, printed as a float,
+    before its sign is read: 12.5, which the compiled model holds as 12, and -0.5, which it
+    holds as 0 (:data:`UNHELD`; JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
+    Setting the Reference clears the table, so each value is read afresh.  The horizons are
+    :data:`HORIZONS`, which the compiled refusal test reads too.
     """
     future = _label(_committed(), "future", 7, -13)
     later = (f"{TABLE}: duration_mth must be -12 or more, a policy issued at most 12 months "
@@ -2052,17 +2067,17 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
     model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("horizon"))
     try:
         assert model.Data.future_horizon_mth == 120
-        negative = "future_horizon_mth must be 0 months or more, not -1"
-        cases = [(13, None), (12, later), (0, no_future), (-1, negative), (12.0, later),
-                 (-1.0, negative)]
-        cases += [(v, f"future_horizon_mth must be a finite number of months, not "
-                      f"{float(v)}") for v in (math.nan, math.inf, -math.inf)]
-        for horizon, refusal in (*cases, (120, None)):
+        refusals = {
+            "later": later, "no future": no_future,
+            "negative": "future_horizon_mth must be 0 months or more, not -1",
+            "not finite": "future_horizon_mth must be a finite number of months, not {}",
+            "not whole": "future_horizon_mth must be a whole number of months, not {}"}
+        for horizon, kind in HORIZONS:
             model.Data.future_horizon_mth = horizon
-            if refusal is None:
+            if kind is None:
                 assert len(model.Data.model_point_table()) == len(_committed()), horizon
             else:
-                _refused(model.Data.model_point_table, refusal)
+                _refused(model.Data.model_point_table, refusals[kind].format(horizon))
     finally:
         model.close()
 
@@ -7358,7 +7373,10 @@ for files, refs, calls, data in cases:
     for ref, path in files.items():
         setattr(model.Data, ref, path)
     for ref, value in refs.items():
-        setattr(model.Projection, ref, value)
+        if ref.startswith("Data."):
+            setattr(model.Data, ref[len("Data."):], value)
+        else:
+            setattr(model.Projection, ref, value)
     values = [did(lambda: getattr(model.Projection[idx], cell)(*args))
               for idx, cell, args in calls]
     read = [did(lambda: getattr(model.Data, name)()) for name in data]
@@ -7382,6 +7400,32 @@ def _named(outcome, files):
     for path in files.values():
         text = text.replace(path, pathlib.Path(path).name)
     return ("raised", text)
+
+
+# The int References the compiled model holds as C long long s, and so the values of them
+# the refusal test cannot set compiled: a bound is truncated as it is set, 20.5 to 20, and a
+# NaN or an infinity cannot be set at all, which raises as it is set.  The Projection
+# docstring and model-sec.md say to set each bound whole; the refusal test holds what the
+# compiled model does with each such value (UNHELD), and compares every other case.
+INT_REFERENCES = (*_BOUNDS, "Data.future_horizon_mth")
+
+
+def _set_reference(model, ref, value):
+    """Set ``ref`` on ``model``'s ``Projection``, or, named ``"Data.<name>"``, on its
+    ``Data``, as the compiled refusals' child sets it."""
+    if ref.startswith("Data."):
+        setattr(model.Data, ref[len("Data."):], value)
+    else:
+        setattr(model.Projection, ref, value)
+
+
+def _held_compiled(refs):
+    """Whether the compiled model holds every Reference of ``refs`` as set: a value of an
+    int Reference (:data:`INT_REFERENCES`) that is a whole, finite number."""
+    return all(ref not in INT_REFERENCES
+               or (isinstance(value, (int, float)) and math.isfinite(value)
+                   and value == int(value))
+               for ref, value in refs.items())
 
 
 # A kind no cell takes, inside the caches spec_sec.py sizes, which claims refuses by its
@@ -7433,7 +7477,9 @@ def _refusal_cases():
     another; a case that edits the committed table edits it first, by its own labels, and
     is then relabelled.  A position, not a label, since a table ``Data`` refuses has no
     keys to give: each is the row's place in the table written, ``Projection``'s ``idx``,
-    which the test indexes ``Projection`` by in modelx too.
+    which the test indexes ``Projection`` by in modelx too.  A case that sets an int
+    Reference to a value the compiled model cannot hold as set is left out
+    (:func:`_held_compiled`), and held by itself instead (:data:`UNHELD`).
     """
     committed, pool = _committed(), _committed_pool()
     relabel = dict(zip(committed.index, EXTRACT_LABELS))
@@ -7463,7 +7509,7 @@ def _refusal_cases():
             cases.append((case, extract(edit), lags(_lines(pool_edit)), None, {},
                           [(at(10), "result_cf", ())], ("lapse_pool",)))
     for case, ref, value, _ in NONFINITE_DOMAINS:
-        if ref not in _BOUNDS:
+        if _held_compiled({ref: value}):
             calls = [(at(p), "result_cf", ()) for p in (1, 6, 10, 18)]
             if ref.endswith("_tol"):
                 calls += [(at(10), check, ()) for check in CHECK_CELLS]
@@ -7519,6 +7565,12 @@ def _refusal_cases():
     for case, refs, s_point, cell, args in OVERFLOWS:
         cases.append((case, extract(), lags(), None, refs,
                       [(at(s_point), cell, args), (at(s_point), "result_cf", ())], ()))
+    future = at(_label(committed, "future", 7, -13))
+    for horizon, kind in HORIZONS:
+        if kind is not None and _held_compiled({"Data.future_horizon_mth": horizon}):
+            cases.append((f"future_horizon_mth at {horizon!r}", extract(), lags(), None,
+                          {"Data.future_horizon_mth": horizon},
+                          [(future, "result_cf", ())], ("model_point_table",)))
     return cases
 
 
@@ -7602,18 +7654,21 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
 
 # The int References set as the compiled model cannot hold them, as (Reference, value,
 # what the compiled model does as it is set): each bound of NONFINITE_DOMAINS and Data's
-# horizon at NaN and at either infinity, which modelx refuses by name on every point and a
-# C long long cannot hold, so that each raises as it is set, before anything computes; and
-# each bound at a value that is not whole, which modelx refuses by name and the compiled
-# model truncates as it is set, to the whole number below.
+# horizon at NaN and at either infinity, from HORIZONS, which modelx refuses by name on
+# every point and a C long long cannot hold, so that each raises as it is set, before
+# anything computes; and each bound at a value that is not whole, and the horizon at 12.5
+# and -0.5, which modelx refuses by name and the compiled model truncates toward 0 as it is
+# set, 12.5 to 12 and -0.5 to 0.  The refusal test holds it to every value of an int
+# Reference its cases leave out, and to no other.
 UNHELD = [
     *[(ref, value, ("raised", "ValueError: cannot convert float NaN to integer"
                     if math.isnan(value) else
                     "OverflowError: cannot convert float infinity to integer"))
-      for ref in (*_BOUNDS, "Data.future_horizon_mth")
-      for value in (math.nan, math.inf, -math.inf)],
+      for ref in INT_REFERENCES for value in (math.nan, math.inf, -math.inf)],
     *[(ref, half, ("ok", int(half))) for ref, half in zip(_BOUNDS, (20.5, 64.5, 10.5,
                                                                     10.5, 79.5))],
+    ("Data.future_horizon_mth", 12.5, ("ok", 12)),
+    ("Data.future_horizon_mth", -0.5, ("ok", 0)),
 ]
 
 UNHELD_CHILD = '''\
@@ -7657,7 +7712,10 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     female anchor below a table that starts at 31 and the male above one cut at 55; a lag
     the pool does not hold, in each of its two columns; a label the vectors cannot hold, by
     ``Data.point_id`` (:data:`NOT_HELD`); and the kind of :data:`CODES_IN_CACHE`, inside
-    the caches, which ``claims`` refuses by its own formula.
+    the caches, which ``claims`` refuses by its own formula; and ``Data``'s
+    ``future_horizon_mth`` below the future point, at 0 and below 0 (:data:`HORIZONS`), by
+    a projection and by the ``Data`` cell that reads it, a ``Data`` Reference set as a
+    ``Projection`` one is.
 
     And every zero divisor of :data:`ZERO_DIVISORS`, which the model checks before it
     divides, so that compiled it raises Python's ``float division by zero`` as modelx does,
@@ -7678,8 +7736,10 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     checks, or without Python's negative indices, would part from.
 
     And the int References of :data:`UNHELD`, set as the compiled model cannot hold them:
-    NaN and the infinities, on which it raises as each is set, and a bound that is not
-    whole, which it truncates.
+    NaN and the infinities, on which it raises as each is set, and a bound or the horizon
+    that is not whole, which it truncates, as the Projection and ``Data`` docstrings say:
+    every value of an int Reference the cases above leave out, the horizons of
+    :data:`HORIZONS` among them, and no other.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the five files by absolute path
@@ -7703,7 +7763,7 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
         model = mx.read_model(folder, name=_name("refused"))
         try:
             for ref, value in refs.items():
-                setattr(model.Projection, ref, value)
+                _set_reference(model, ref, value)
             want = [_did(lambda: model.Projection[idx].cells[cell](*args))
                     for idx, cell, args in calls]
             want_data = [_did(model.Data.cells[name]) for name in data]
@@ -7771,6 +7831,13 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     assert edges[-1, "point_id", ()][0] == ("ok", EXTRACT_LABELS[-1]), edges
     assert not found, "\n".join(found[:40])
     assert refused == sum(len(calls) + len(data) for *_, calls, data in cases[:plain])
+    unheld = {(ref, repr(value))
+              for refs in (*({ref: value} for _, ref, value, _ in NONFINITE_DOMAINS),
+                           *(refs for _, _, refs, *_ in NOT_ISSUED),
+                           *({"Data.future_horizon_mth": horizon}
+                             for horizon, kind in HORIZONS if kind is not None))
+              for ref, value in refs.items() if not _held_compiled({ref: value})}
+    assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
                            build.package.name,
                            pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],

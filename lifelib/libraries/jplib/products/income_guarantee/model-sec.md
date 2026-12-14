@@ -186,7 +186,8 @@ administration extract need not carry them.
 or every point at fault: a table without a column the projection reads; a `point_id`
 twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
 number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a module flag, `commutation`,
+`future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
+a whole number of months, 0 or more; a module flag, `commutation`,
 `living_needs`, `wop` or `reinstatement`, that is not 0 or 1, True or False, since
 `IncomeTerm_JP_S` reads each with `bool`, and `bool` of a blank is True: a blank
 `commutation` commutes every claim; a `sex`, a premium mode or a rate class it does not
@@ -228,7 +229,8 @@ naming the point:
   every check reading `proj_len()` first; and `ln_take_up`, `ln_cap`, `ln_defer_m`,
   `wop_inc_rate`, `wop_rec_rate`, `reinst_rate` or `reinst_lag_m` not finite, on every
   point, where their ranges below are refused on the points that read them. `Data` refuses
-  `future_horizon_mth` not finite the same way;
+  `future_horizon_mth` not finite the same way, and not a whole number of months, which the
+  compiled model would cut as it is set;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 20 to 70, a 歳満了 (*sai manryō*) expiry outside `expiry_age_min` to
   `expiry_age_max`, 45 to 90, and a 年金現価保険金額 at issue, the 年金月額 over the
@@ -754,11 +756,12 @@ refused once written as an int, printed as `float()` prints it. Each bound, `iss
 `issue_age_max`, `expiry_age_min`, `expiry_age_max`, `reinst_window_m` and `Data`'s
 `future_horizon_mth`, is an int, a C `long long` compiled, and a float set on one is
 truncated as it is set: `issue_age_min` 20.5 runs compiled as 20, which admits an issue age
-of 20 that modelx refuses. That changes which points are refused, and never a number of a
-point both engines accept, since no formula but the refusals reads a bound. So set each
-bound as a whole number. Not one may be NaN or an infinity: modelx refuses each by name on
-every point, the horizon in `Data`, and the compiled model raises as one is set, naming
-nothing, before anything computes, which a test holds.
+of 20 that modelx refuses, and the horizon 12.5 as 12 and −0.5 as 0, which `Data` refuses
+as not a whole number of months. That changes which points are refused, and never a number
+of a point both engines accept, since no formula but the refusals reads a bound. So set
+each bound as a whole number. Not one may be NaN or an infinity: modelx refuses each by
+name on every point, the horizon in `Data`, and the compiled model raises as one is set,
+naming nothing, before anything computes, which a test holds.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue

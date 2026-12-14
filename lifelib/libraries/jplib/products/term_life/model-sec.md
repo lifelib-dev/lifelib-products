@@ -167,8 +167,9 @@ administration extract need not carry them.
 or every point at fault: a table without one of the five in-force columns; a `point_id`
 twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
 number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a module flag, `living_needs`, `wop`
-or `reinstatement`, that is not 0 or 1, since `Term_JP_S` reads each with `bool`, and
+`future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
+a whole number of months, 0 or more; a module flag, `living_needs`, `wop` or
+`reinstatement`, that is not 0 or 1, since `Term_JP_S` reads each with `bool`, and
 `bool` of a blank is True; a `sex`, a term shape, a premium mode or a contract boundary it
 does not know; an issue age, a ceiling or the term's own column, `term_y` on a 年満了 point
 and `expiry_age` on a 歳満了 (*sai manryō*) one, that is not a finite number below `2**53`
@@ -207,7 +208,8 @@ naming the point:
   minus infinity failing each, every check reading `proj_len()` first; and `ln_cap`,
   `ln_take_up`, `wop_inc_rate`, `wop_rec_rate`, `reinstate_rate`, `decline_base` or
   `decline_max` not finite, on every point, where their ranges below are refused on the
-  points that read them. `Data` refuses `future_horizon_mth` not finite the same way;
+  points that read them. `Data` refuses `future_horizon_mth` not finite the same way, and
+  not a whole number of months, which the compiled model would cut as it is set;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 20 to 65; and on a 年満了 point, a term other than the contract's 10
   years, below `term_y_min` or above `term_y_max`, both 10, or a ceiling above
@@ -695,9 +697,10 @@ read NaN or 2 as on. Each bound, `issue_age_min`, `issue_age_max`, `term_y_min`,
 long` compiled. modelx refuses one not finite by name on every point, and one not whole
 too, the horizon in `Data`; the compiled model raises as NaN or an infinity is set, naming
 nothing, before anything computes, and truncates a float as it is set: `issue_age_min`
-20.5 runs compiled as 20, which modelx refuses by name. A test holds what the compiled
-model does as each is set. No formula but the refusals reads a bound, so it changes no
-number of a point both engines accept. So set each bound as a whole number.
+20.5 runs compiled as 20, which modelx refuses by name, and the horizon 12.5 as 12 and
+−0.5 as 0, which `Data` refuses as not a whole number of months. A test holds what the
+compiled model does as each is set. No formula but the refusals reads a bound, so it
+changes no number of a point both engines accept. So set each bound as a whole number.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue

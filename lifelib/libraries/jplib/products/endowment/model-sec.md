@@ -175,7 +175,8 @@ administration extract need not carry them.
 or every point at fault: a table without one of the eight in-force columns; a `point_id`
 twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
 number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a flag, `waiver`, `apl_elected` or
+`future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
+a whole number of months, 0 or more; a flag, `waiver`, `apl_elected` or
 `dyn_lapse`, that is not 0 or 1, since `Endowment_JP_S` reads each with `bool`, and `bool`
 of a blank is True; a `cell`, a `sex` or a `dividend_type` it does not know, the five-year
 dividend among them, which needs a 配当基準 no retrieved source publishes; an issue age or a
@@ -711,8 +712,9 @@ holds for each Reference a refusal prints. Each bound, `issue_age_min`, `issue_a
 `term_y_min`, `term_y_max`, `child_age_max`, `ph_age_min`, `ph_age_max` and `Data`'s
 `future_horizon_mth`, is an int, a C `long long` compiled, and a float set on one is
 truncated as it is set: `issue_age_min` 6.5 runs compiled as 6, which admits an issue age
-of 6 that modelx refuses. That changes which points are refused, and never a number of a
-point both engines accept, since no formula but the refusals reads a bound. So set each
+of 6 that modelx refuses, and the horizon 12.5 as 12 and −0.5 as 0, which `Data` refuses as
+not a whole number of months. That changes which points are refused, and never a number of
+a point both engines accept, since no formula but the refusals reads a bound. So set each
 bound as a whole number. A bound that is not finite cannot be set compiled at all: NaN
 raises `ValueError` and an infinity `OverflowError` as it is set, where modelx refuses it by
 name on every point (a test holds both). A rate or a tolerance not finite is refused alike

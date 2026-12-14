@@ -244,7 +244,9 @@ def model_point_table():
        date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
        no future new business, and the message says so; a negative horizon is itself
        refused, and so is one that is not a finite number, at which no comparison would
-       hold, or the message's ``int()`` raise;
+       hold, or the message's ``int()`` raise, and one that is not a whole number of
+       months, which the compiled model's int would cut where modelx compares the
+       fraction (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*);
     6. each of ``commutation``, ``living_needs``, ``wop`` and ``reinstatement`` is 0 or 1,
        written as a number or as True or False.  :mod:`~.IncomeTerm_JP_S` reads each with
        ``bool``, and ``bool`` of a blank, NaN, is True, and of any text, ``"0"`` among it,
@@ -308,6 +310,9 @@ def model_point_table():
     horizon = future_horizon_mth                                     # noqa: F821
     if not horizon - horizon == 0.0:
         raise ValueError(f"future_horizon_mth must be a finite number of months, not "
+                         f"{float(horizon)}")
+    if not horizon % 1 == 0:
+        raise ValueError(f"future_horizon_mth must be a whole number of months, not "
                          f"{float(horizon)}")
     if horizon < 0:
         raise ValueError(f"future_horizon_mth must be 0 months or more, not "
