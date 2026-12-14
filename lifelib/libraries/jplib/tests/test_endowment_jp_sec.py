@@ -9023,14 +9023,15 @@ def _two_d_caches():
 
 
 @pytest.mark.cython
-def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_model,
-                                                                         sec_build,
+def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_build,
                                                                          tmp_path):
     """Compiled, ``Data.mort_table_array()`` asked directly on the table moved whole by
     ``2**40`` is modelx's, the shipped table's array, and ``Data.mort_age_first()`` the
     shipped first age moved, where an array padded from age 0 raised ``MemoryError``
     (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`): both read in a
-    child, each space's class from an extension module.
+    child, each space's class from an extension module.  Modelx's are read from the shipped
+    model read afresh, no point swept, and closed: ``sec_model`` would sweep the committed
+    model for them and hold it to the module's end.
     """
     build = sec_build(SEC)
     folder = compiled_case(build, tmp_path / "moved", edits={MORT: _moved_mortality})
@@ -9039,11 +9040,16 @@ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_mod
                         "data": ["mort_age_first", "mort_table_array"]})
     assert got["exit"] == 0, got["stderr"]
     assert all(got["compiled"].values()), got["compiled"]
-    shipped = sec_model.Data
-    assert got["data"]["mort_age_first"] == ("ok", shipped.mort_age_first() + MOVED_AGES)
-    kind, array = got["data"]["mort_table_array"]
-    assert kind == "ok", array
-    np.testing.assert_array_equal(array, shipped.mort_table_array())
+    model = mx.read_model(model_path(SEC), name=_name("shipped_mortality"))
+    try:
+        shipped = model.Data
+        assert got["data"]["mort_age_first"] == ("ok",
+                                                 shipped.mort_age_first() + MOVED_AGES)
+        kind, array = got["data"]["mort_table_array"]
+        assert kind == "ok", array
+        np.testing.assert_array_equal(array, shipped.mort_table_array())
+    finally:
+        model.close()
 
 
 _TWO_D = r"^  \w+(?: \w+)* ({name})\[(\d+)\]\[(\d+)\];$"
