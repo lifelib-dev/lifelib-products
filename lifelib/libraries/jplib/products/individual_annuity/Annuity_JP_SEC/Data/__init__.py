@@ -59,9 +59,10 @@ the basis fixed at issue, ``int_rate_defer``, ``int_rate_payout`` and ``loan_rat
 force, ``lives_if_init``, ``av_pp_prev_anniv_init``, ``apl_bal_init``, ``loan_pp_init``,
 ``div_acc_pp_init``, ``annuity_amount_pp_init`` and ``surv_to_payout_init``, the last five
 each present exactly where a formula reads it and blank everywhere else.
-:func:`model_point_table` refuses a table that lacks a column, repeats a ``point_id``,
-holds a count, a duration, a basis or a state no policy can have, or a policy to be
-issued more than ``future_horizon_mth`` months after the valuation date, 120 as shipped.
+:func:`model_point_table` refuses a table that lacks a column, holds a ``point_id`` that
+is not a whole number below ``2**53`` in size or repeats one, holds a count, a duration, a
+basis or a state no policy can have, or a policy to be issued more than
+``future_horizon_mth`` months after the valuation date, 120 as shipped.
 It refuses, too, what :mod:`~.Annuity_JP_S` projects without a word or raises on naming
 nothing (JPLIB-SEC-PLAN.md §6.9, *S's own defects met*): a flag that is not True or False,
 or 0 or 1, since ``bool`` of a blank is True and one text cell makes the column text,
@@ -86,6 +87,14 @@ table: :func:`mort_ages` for the mortality table, :func:`omega_ages` for the anc
 commutation factors. A read below a mortality table's first age is refused by the one
 ``Projection`` cell that reads the table, naming the point, where :mod:`~.Annuity_JP_S`'s
 lookup raised ``KeyError``.
+
+The anchors are held, besides, inside the domain of the graduation check that reads them,
+:mod:`~.Annuity_JP_S`'s Makeham law fitted through the payout table's three and its
+log-linear interpolation between the death-cover table's. Where the fit or the check
+would raise, naming nothing, ``ZeroDivisionError``, ``OverflowError``, ``TypeError`` or
+``ValueError``, or would fit a law through ages it does not take, :func:`omega_ages`
+refuses the anchors, or the rate whose log the check takes, by name, before any point
+reads them (JPLIB-SEC-PLAN.md §9 item 7: S's defect, refused in the SEC model only).
 
 .. rubric:: The mortality tables are constructions, not copies
 
@@ -146,7 +155,10 @@ def model_point_table():
     ``ValueError``, naming the missing column or every point it fails on:
 
     1. every column a formula or a check reads is present;
-    2. no ``point_id`` appears twice;
+    2. each ``point_id`` is a whole number, read by its value, so that a label written
+       ``3.0`` is 3, and below ``2**53`` in size, as the family's compiled models hold
+       it, a refusal naming every label at fault, text and a blank among them; and no
+       ``point_id`` appears twice;
     3. ``policy_id`` is text, which the reports print as it is;
     4. ``policy_count`` is a number, zero or more;
     5. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
@@ -192,8 +204,17 @@ def model_point_table():
         annuitant who has died leaves no contract; 0 is the state of a point in payout
         inside its certain period or guarantee whose annuitant has died;
     17. ``av_pp_prev_anniv_init``, the 保険料積立金 at ``d_0``, before its premium, or on a
-        point in payout the 年金原資 it was struck from, is a finite number, and 0 at
-        ``d_0 = 0``, where :mod:`~.Annuity_JP_S` holds it 0;
+        point in payout ``V(n_y)``, :mod:`~.Annuity_JP_S`'s ``av_pp(n_y)``, the fund at the
+        switch before the loan and the APL are taken from it, the 年金原資 plus those
+        balances, is a finite number, and 0 at ``d_0 = 0``, where :mod:`~.Annuity_JP_S`
+        holds it 0.  It is required on every row, where rules 18 to 22 hold each balance
+        after it present exactly where a formula reads it: in payout, whether a formula
+        reads this one turns on the tables as well as the point, ``av_at_m``'s
+        interpolation reading it through the first payout year and the 契約者貸付's cap at
+        each anniversary past the draw the frame reaches, on a point with ``loan_on``,
+        where the pricing table's draw year and the payout table's terminal age put them;
+        so it is held on every row, 0 at ``d_0 = 0``, as Endowment_JP_SEC's and
+        WholeLife_JP_SEC's loan columns are 0 before their first anniversary;
     18. ``apl_bal_init``, the 自動振替貸付 balance at ``d_0``, is a finite number, 0 or
         more, on a point with ``apl_on`` at ``d_0`` 1 or more, and blank on every other;
     19. ``loan_pp_init``, the 契約者貸付 at ``d_0``, is a finite number, 0 or more, on a
@@ -222,6 +243,14 @@ def model_point_table():
     for column in read:
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: point_id must be a whole number; {bad} is not")
+    bad = table.index[~(labels.astype("float64").abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: point_id must be below 2**53 in size; {bad} is not")
+    table.index = pd.Index(labels.to_numpy(dtype="int64"), name="point_id")  # noqa: F821
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
@@ -581,6 +610,31 @@ def omega_ages():
        has a rate;
     5. ``annuity_payout_2007`` holds three anchors for each sex, whose rates are above 0
        and below 1, the three points the graduation check fits a Makeham law through.
+
+    The rest hold the anchors inside the domain of the graduation check,
+    ``Projection.check_mort_graduation``, which reads them at every age a point's cover
+    reaches below ω, each sex in turn, the payout table's first:
+
+    6. the three ``annuity_payout_2007`` anchors are at distinct ages, equally spaced:
+       ``Projection.makeham_coeff`` takes the step between the first two and the third
+       one step on, so two at one age divide by 0, and a third elsewhere is fitted where
+       it is not, the check passing on a law the anchor does not give;
+    7. their forces of mortality, ``-log(1 - mort_rate)``, rise or fall strictly, and the
+       second step's ratio to the first is other than 1: a force that repeats, or a ratio
+       of 1, divides by 0, and steps of opposite sign give a ``c`` that is not a real
+       number, the check raising ``TypeError``, or, a year apart, a negative one, no
+       Makeham law;
+    8. the law, ``A``, ``B`` and ``c``, is finite, and so are ``B * c ** x`` and the rate
+       ``1 - exp(-(A + B * c ** x))`` at each age ``x`` from the payout table's first to
+       the last below ω, each computed as ``Projection.mort_rate_graduated`` computes it:
+       where a step leaves the floats, the check raises ``OverflowError`` or
+       ``ZeroDivisionError``, or reads an infinity or a NaN without a word;
+    9. the ``death_cover_2018`` anchors hold the table's first age and an age at or above
+       ω - 1: the check interpolates each other age it reads between the anchors on either
+       side, raising ``ValueError`` where there is none;
+    10. *mort_table.csv*'s ``death_cover_2018`` rate is above 0 at each anchor the check
+        interpolates from, where it takes the rate's log, ``log(0)`` raising
+        ``ValueError``; this rule names *mort_table.csv*'s lines.
     """
     name = mort_anchor_file                                          # noqa: F821
     tbl = mort_anchor_table_rows()
@@ -639,6 +693,73 @@ def omega_ages():
                         f"whose mort_rate is above 0 and below 1; it does not on lines "
                         f"{lines[group].tolist()}")
             out[(table, s)] = int(held[0])
+    anchor_ages = pd.to_numeric(tbl["age"]).astype("int64")          # noqa: F821
+    for s in ("M", "F"):
+        group = ((tbl["table"] == "annuity_payout_2007") & (tbl["sex"] == s)).to_numpy()
+        at = lines[group].tolist()
+        fit = sorted(zip(anchor_ages[group].tolist(), rates[group].tolist()))
+        x = [int(a) for a, _ in fit]
+        if not (x[0] < x[1] < x[2] and x[2] - x[1] == x[1] - x[0]):
+            raise ValueError(
+                f"{name}: annuity_payout_2007 sex {s} must hold its anchors at three "
+                f"distinct ages, equally spaced, where the graduation check fits its "
+                f"Makeham law; it does not on lines {at}")
+        mu = [-math.log(1.0 - float(q)) for _, q in fit]             # noqa: F821
+        if mu[1] - mu[0] == 0.0 or not ((mu[2] - mu[1]) / (mu[1] - mu[0]) > 0.0
+                                        and (mu[2] - mu[1]) / (mu[1] - mu[0]) != 1.0):
+            raise ValueError(
+                f"{name}: the forces of mortality at the annuity_payout_2007 sex {s} "
+                f"anchors must rise or fall strictly, the second step's ratio to the "
+                f"first other than 1, for the graduation check's Makeham law; they do "
+                f"not on lines {at}")
+        first = int(ages.loc[("annuity_payout_2007", s), "first"])
+        omega_x = out[("annuity_payout_2007", s)]
+        h = x[1] - x[0]
+        ch = (mu[2] - mu[1]) / (mu[1] - mu[0])
+        try:
+            c = ch ** (1.0 / h)
+            b = (mu[1] - mu[0]) / (c ** x[0] * (ch - 1.0))
+            a = mu[0] - b * c ** x[0]
+            finite = all(math.isfinite(v) for v in (a, b, c))        # noqa: F821
+            for age in range(first, omega_x):
+                bcx = b * c ** age
+                finite = finite and math.isfinite(bcx) and math.isfinite(  # noqa: F821
+                    1.0 - math.exp(-(a + bcx)))                      # noqa: F821
+        except ArithmeticError:
+            finite = False
+        if not finite:
+            raise ValueError(
+                f"{name}: the Makeham law through the annuity_payout_2007 sex {s} anchors "
+                f"must be finite, and so must B * c ** x and the rate it gives at each "
+                f"age x from {first} to {omega_x - 1}, which the graduation check reads; "
+                f"it is not on lines {at}")
+    mort, mort_name = mort_table_rows(), mort_table_file              # noqa: F821
+    mort_lines = mort.index + 2
+    mort_at = pd.to_numeric(mort["age"]).astype("int64")             # noqa: F821
+    for s in ("M", "F"):
+        group = ((tbl["table"] == "death_cover_2018") & (tbl["sex"] == s)).to_numpy()
+        held = sorted(set(anchor_ages[group].tolist()))
+        first = int(ages.loc[("death_cover_2018", s), "first"])
+        omega_x = out[("death_cover_2018", s)]
+        if first not in held or held[-1] < omega_x - 1:
+            raise ValueError(
+                f"{name}: the death_cover_2018 sex {s} anchors must hold its first age, "
+                f"{first}, and an age at or above {omega_x - 1}, so that the graduation "
+                f"check has an anchor on either side of each age it reads; they do not "
+                f"on lines {lines[group].tolist()}")
+        logged = set()
+        for age in range(first, omega_x):
+            if age not in held:
+                logged |= {max(a for a in held if a < age),
+                           min(a for a in held if a > age)}
+        rows = ((mort["table"] == "death_cover_2018") & (mort["sex"] == s)
+                & mort_at.isin([a for a in logged if a < omega_x])
+                & ~(pd.to_numeric(mort["mort_rate"]) > 0.0)).to_numpy()  # noqa: F821
+        if rows.any():
+            raise ValueError(
+                f"{mort_name}: the death_cover_2018 sex {s} mort_rate must be "
+                f"above 0 at each anchor the graduation check interpolates from, where "
+                f"it takes the rate's log; it is not on line {mort_lines[rows].tolist()}")
     return pd.Series(out).rename_axis(["table", "sex"])              # noqa: F821
 
 
@@ -886,6 +1007,8 @@ expense_table_file = "expense_table.csv"
 commute_factor_file = "commute_factor_table.csv"
 
 future_horizon_mth = 120
+
+math = ("Module", "math")
 
 pd = ("Module", "pandas")
 

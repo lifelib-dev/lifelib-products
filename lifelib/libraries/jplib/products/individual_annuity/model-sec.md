@@ -53,9 +53,10 @@ in the month, second.
 For a point in force the runner prints, beside its frame, where it stands at the valuation
 date, in its deferral or its payout, its policy year, its attained age and its count; the
 basis it was issued on, the deferral and payout 予定利率 and the 契約者貸付's rate; and the
-state it opens with: the annuitant's survival, the 保険料積立金 at the anniversary, and
-each of the APL balance, the loan, the dividends accumulated, the 基本年金額 and the
-survival at the switch that the point holds.
+state it opens with: the annuitant's survival, the 保険料積立金 at the anniversary, or on a
+point past the switch the fund at the switch, `av_pp(n_y)`, and each of the APL balance,
+the loan, the dividends accumulated, the 基本年金額 and the survival at the switch that the
+point holds.
 
 `--block` projects every point and releases its ItemSpace once its frame is read, so the
 run holds the cells of one point at a time, collecting after each release, and keeps the
@@ -150,7 +151,7 @@ date on, so that an assumption changed there reaches back over no month already 
 | `int_rate_payout` | a rate a year, 0 or more | the payout 予定利率 the contract was issued on, at which the 基本年金額 is struck and the life annuity's factor discounts |
 | `loan_rate` | a rate a year, 0 or more | the 契約者貸付's rate the contract was issued on |
 | `lives_if_init` | a share, 0 to 1 | the annuitant's survival from issue entering month 0, which weights no flow in deferral and only as a ratio in payout; 1 on a point not yet in force, and 0 on a point in payout inside its certain period or guarantee whose annuitant has died |
-| `av_pp_prev_anniv_init` | JPY per policy | the 保険料積立金 at `d_0`, the anniversary on or before the valuation date, before its premium; on a point in payout the 年金原資 the instalment was struck from, which the fund's interpolation through the first payout year and the loan's cap read; 0 at `d_0 = 0` |
+| `av_pp_prev_anniv_init` | JPY per policy | the 保険料積立金 at `d_0`, the anniversary on or before the valuation date, before its premium; on a point in payout the fund at the switch, `Annuity_JP_S`'s `av_pp(n_y)`, before the 契約者貸付 and the 自動振替貸付 are taken from it, that is the 年金原資 plus those balances, which `av_at_m`'s interpolation reads through the first payout year and the loan as its cap in payout; on every row, 0 at `d_0 = 0` |
 | `apl_bal_init` | JPY per policy, 0 or more | the 自動振替貸付 balance at `d_0`, on a point with the APL valued at its first anniversary or later; blank elsewhere |
 | `loan_pp_init` | JPY per policy, 0 or more | the 契約者貸付 at `d_0`, on a point with the loan valued after its draw at anniversary 20; blank elsewhere, a draw at the valuation date being month 0's |
 | `div_acc_pp_init` | JPY per policy, 0 or more | the 契約者配当 accumulated at `d_0`, the declared-rate history behind the 基本年金額, on a point valued at its first anniversary or later and at or before the switch; blank elsewhere |
@@ -158,13 +159,24 @@ date on, so that an assumption changed there reaches back over no month already 
 | `surv_to_payout_init` | a share, above 0, at most 1 | the annuitant's survival to the switch, on a life-form point valued after it inside its guarantee, where the count's ratio `max(1, L(t) / L(n))` reads it; blank elsewhere |
 
 Each of the last five is present exactly where a formula reads it, and blank everywhere
-else. `d_0` is `duration_init()`, `max(duration_mth, 0) // 12`, and the four balances
-carried from year to year, the fund, the APL, the loan and the dividends, are based there:
-at and before `d_0` each is the balance the model point holds, and no earlier anniversary
-is read. A point in payout needs no fund at the switch, no factor and no commuted value,
-which `Annuity_JP_S` reads only at the switch; and past the guarantee the count's ratio
-reads `lives_if_init`, so that `policy_count` stays `Annuity_JP_S`'s count. No column holds
-the payments to date, which nothing reads, nor the attained age, which the 契約応当日 steps.
+else. The fund is held on every row, 0 at `d_0 = 0`, as Endowment's and WholeLife's loan
+columns are 0 before their first anniversary: in payout, whether a formula reads it turns on
+the tables as well as the point, `av_at_m`'s interpolation reading it through the first
+payout year, and the loan's cap at each anniversary past the draw the frame reaches, on a
+point with the loan, where the pricing table's draw year and the payout table's terminal age
+put them, so that its presence cannot follow the point alone, as the five columns' does.
+`d_0` is `duration_init()`, `max(duration_mth, 0) // 12`, and the four balances carried from
+year to year, the fund, the APL, the loan and the dividends, are based there: at and before
+`d_0` each is the balance the model point holds, and no earlier anniversary is read. A point
+in payout needs no 年金原資, F, no factor and no commuted value, which `Annuity_JP_S` reads only
+at the switch. On a point valued after the switch `annuity_fund_pp()` is NaN, and so is
+`div_acc_pp(s)` at every anniversary from 1, the declarations behind the 基本年金額 being history
+the point does not hold; no formula reads either. The opening state would give the fund at
+the switch where F is meant, wrong wherever a loan or the APL stood at the switch, and F
+cannot be rebuilt, the loan at the switch not being held. Past the guarantee the count's
+ratio reads `lives_if_init`, so that `policy_count` stays `Annuity_JP_S`'s count. No column
+holds the payments to date, which nothing reads, nor the attained age, which the 契約応当日
+steps.
 
 **The basis fixed at issue.** `Annuity_JP_S` reads the deferral 予定利率, the payout
 予定利率 and the 契約者貸付's rate from its pricing table, on the current issue cohort. A
@@ -183,41 +195,55 @@ extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads; a
-`point_id` twice; a `policy_id` that is not text; a count that is not a number, zero or
-more, or that is 0 on a point in force, whose policies have all left and owe nothing; a
-`duration_mth` that is not a whole number of months below `2**53` in size, or that issues
-a policy more than `future_horizon_mth` months after the valuation date, the horizon itself
-refused when it is not a finite, whole number of months, 0 or more; a flag, `tax_rider`,
-`apl_on` or `loan_on`, that is not True or False, or 0 or 1, since `Annuity_JP_S` reads
-each with `bool`, and `bool` of a blank or of the text "0" is True; a sex but M or F, and a
-payout form but `certain` or `life_guar`; an issue age, a premium term, a 据置期間, a start
-age, a payout term or a guarantee that is not a whole number below `2**53` in size, which
-`Annuity_JP_S` reads with `int`, so that 30.6 would be 30; a start age that is not the
-issue age plus the premium term and the 据置期間; a premium term, a 据置期間 or a guarantee
-below 0, and a payout term below 1, where the certain factor divides by 0; a premium that
-is not a number above 0, a death-benefit ratio or a commutation rate outside 0 to 1, a
-dividend rate that is not a number, 0 or more, and a `rate_new` that is not finite; the
-税制適格特約 claimed where its conditions fail [S1]; a payout past the payout table's
-terminal age for the sex, on either form, and a start age past the deferral table's; a rate
-of the basis that is not a finite number, 0 or more; and an opening state no policy can
-have: a survival outside 0 to 1, not 1 on a point not yet in force, or 0 on a point valued
-at or before the switch or past its guarantee; a fund that is not finite, or not 0 at
+`point_id` that is not a whole number below `2**53` in size, read by its value, so that a
+label written `3.0` is 3, naming every label at fault, or one twice; a `policy_id` that is
+not text; a count that is not a number, zero or more, or that is 0 on a point in force,
+whose policies have all left and owe nothing; a `duration_mth` that is not a whole number of
+months below `2**53` in size, or that issues a policy more than `future_horizon_mth` months
+after the valuation date, the horizon itself refused when it is not a finite, whole number
+of months, 0 or more; a flag, `tax_rider`, `apl_on` or `loan_on`, that is not True or False,
+or 0 or 1, since `Annuity_JP_S` reads each with `bool`, and `bool` of a blank or of the text
+"0" is True; a sex but M or F, and a payout form but `certain` or `life_guar`; an issue age,
+a premium term, a 据置期間, a start age, a payout term or a guarantee that is not a whole number
+below `2**53` in size, which `Annuity_JP_S` reads with `int`, so that 30.6 would be 30; a
+start age that is not the issue age plus the premium term and the 据置期間; a premium term, a
+据置期間 or a guarantee below 0, and a payout term below 1, where the certain factor divides by
+0; a premium that is not a number above 0, a death-benefit ratio or a commutation rate
+outside 0 to 1, a dividend rate that is not a number, 0 or more, and a `rate_new` that is
+not finite; the 税制適格特約 claimed where its conditions fail [S1]; a payout past the payout
+table's terminal age for the sex, on either form, and a start age past the deferral table's;
+a rate of the basis that is not a finite number, 0 or more; and an opening state no policy
+can have: a survival outside 0 to 1, not 1 on a point not yet in force, or 0 on a point
+valued at or before the switch or past its guarantee; a fund that is not finite, or not 0 at
 `d_0 = 0`; and each of the five other columns blank where a formula reads it, outside its
 range there, or present where none does, with the survival at the switch no less than the
 survival at the valuation date, survival only falling.
 
-`Data` also checks each assumption table before a value of it is read: each key read by
-its value, so that an age written `35.0` is age 35, whole, below `2**53` in size and
-unique; the mortality table's ages running one row an age from each table and sex's first
-to its last, without a gap, and the anchor table's terminal ages at most one past them and
-its three payout anchors a sex each, the graduation check's Makeham fit; the lapse table's
-three segments each holding year 0; every item the projection reads present in the pricing
-and expense tables, each value finite and in its domain; and the commutation factors
-running from one remaining instalment, without a gap. Every fault is named from the file,
-the column and the lines it is on, and a value that is blank, text, infinite or outside its
-range is refused whether or not a point reads it. A read below a mortality table's first
-age is refused by the one projection cell that reads the table, naming the point, where
-`Annuity_JP_S`'s lookup raised a bare `KeyError`.
+`Data` also checks each assumption table before a value of it is read: each key read by its
+value, so that an age written `35.0` is age 35, whole, below `2**53` in size and unique; the
+mortality table's ages running one row an age from each table and sex's first to its last,
+without a gap, and the anchor table's terminal ages at most one past them and its three
+payout anchors a sex each, the graduation check's Makeham fit; those anchors at three
+distinct ages, equally spaced, their forces of mortality rising or falling strictly, in a
+ratio other than 1, and the law through them finite, with `B c^x` and the rate it gives, at
+each age the check reads; the death-cover anchors holding the table's first age and one at
+or past its last, and the death-cover rate above 0 at each anchor whose log the check takes;
+the lapse table's three segments each holding year 0; every item the projection reads
+present in the pricing and expense tables, each value finite and in its domain; and the
+commutation factors running from one remaining instalment, without a gap. Every fault is
+named from the file, the column and the lines it is on, and a value that is blank, text,
+infinite or outside its range is refused whether or not a point reads it. A read below a
+mortality table's first age is refused by the one projection cell that reads the table,
+naming the point, where `Annuity_JP_S`'s lookup raised a bare `KeyError`.
+
+The graduation check's domain is `Annuity_JP_S`'s defect, refused in this model only
+(JPLIB-SEC-PLAN.md §9 item 7). Where its fit or its check would raise, naming nothing,
+`ZeroDivisionError`, `OverflowError`, `TypeError` or `ValueError`, or would fit a law
+through ages it does not take, its check passing, `Data` refuses the anchors by name before
+a point reads them, and on no input on which `Annuity_JP_S`'s projection and its checks run
+correctly on every point it projects, but one: a law whose `B c^x` is an infinity and whose
+rate is a true 1, which only an age past 190 can give, where `omega_age_max` is 126. The
+graduated rate stays a formula of its age in its cell, as `Annuity_JP_S`'s.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot
 read, naming the point, in this order:
@@ -240,12 +266,14 @@ read, naming the point, in this order:
   保険料払込期間 at which its balance was above the 解約返戻金, so that the whole in force
   lapsed in that anniversary's month, the test `lapse_rate` makes, in its order; on the
   anniversary itself the lapse is month 0's, and the point is projected;
-- a 契約者貸付 above the value it is capped at, which `Annuity_JP_S` never reaches: above
-  the 解約返戻金 at `d_0` in deferral, or above the 年金原資 in payout.
+- a 契約者貸付 above the value it is capped at, which `Annuity_JP_S` never reaches: above the
+  解約返戻金 at `d_0` in deferral, or in payout above the fund at the switch, `av_pp(n_y)`,
+  before the balances are taken from it.
 
-Expense and commission levels and expense inflation are not refused there: `Data` holds
-each finite, and a rate whose power passes the largest float, expense inflation or the
-payout 予定利率, raises Python's `OverflowError`, as `Annuity_JP_S`'s power does.
+Expense and commission levels and expense inflation are not refused there: `Data` holds each
+finite, and a rate whose power passes the largest float, expense inflation or the payout
+予定利率, raises Python's `OverflowError`, as `Annuity_JP_S`'s power does. The graduation
+check's powers of `c` and its exponential `Data` holds finite at every age the check reads.
 
 ## The model points
 
@@ -274,27 +302,29 @@ in its `SEC_SPECS`, and the tests regenerate it and compare, so an edit to an
 | 23 | derived | S point 7 at S month 50 | the APL's balance carried, ¥404,352 |
 | 24 | derived | S point 7 at S month 96 | the balance, ¥1,426,105, past the cash value: the whole in force lapses in month 0 |
 | 25 | derived | S point 8 at S month 241 | a month past its draw: the loan, ¥1,800,000, carried, and dividends of ¥71,553.75 accumulated |
-| 26 | derived | S point 8 at S month 425 | in payout, the loan carried at ¥2,569,046 against the 年金原資 |
+| 26 | derived | S point 8 at S month 425 | in payout, the loan carried at ¥2,569,046 against its cap, the fund at the switch, `av_pp(n_y)` |
 | 27 | derived | S point 9 at S month 430 | the anchor cell's life form inside its guarantee, its survival at the switch, 0.912683, carried |
 | 28 | derived | S point 9 at S month 541 | a month past its guarantee |
 | 29 | derived | S point 9 at S month 1,104 | its last row, the first month of age 122: one month |
 | 30 | future | S point 8, 13 months on | to be issued at `t = 13`, more than a year on and off a valuation anniversary |
 
 A derived row's `policy_count` is the count `Annuity_JP_S` carries into that month, its
-`pols_if(d)`, and its state what S carries there, so the row continues the S projection
-from there: point 12 opens with 0.305526 policies, an annuitant's survival of 0.912683 and
-a 年金原資 of ¥6,261,482.08. Its `policy_id` is the S row's with the month appended,
-`JP-ANN-0001-M420`, and a future row's carries the months to issue, `JP-ANN-0008-F13`. Row
-`t` of a generated point is month `t + source_mth` of its S point.
+`pols_if(d)`, and its state what S carries there, so the row continues the S projection from
+there: point 12 opens with 0.305526 policies, an annuitant's survival of 0.912683 and a fund
+at the switch of ¥6,261,482.08, the 年金原資, no balance standing against it. Its `policy_id` is
+the S row's with the month appended, `JP-ANN-0001-M420`, and a future row's carries the
+months to issue, `JP-ANN-0008-F13`. Row `t` of a generated point is month `t + source_mth`
+of its S point.
 
-No row is read from `Annuity_JP_S` under References of its own. The paths the shipped
-points leave unbound take a point's own columns, not References: the 契約者貸付, a declared
-dividend, the dynamic lapse and a partial commutation, which the tests' splice switches on
-on every point, and six variants of S's points in a copy of S's table, the life form with
-the APL in its payout, a guarantee of five years and one of none, the female life form, the
-dynamic lapse at its cap and five instalments off the rider. The mortality cap binds on
-rows 19 and 29 and on each life-form twin's last row, the terminal age's rate of 1 times
-the payout factor, 1.10.
+No row is read from `Annuity_JP_S` under References of its own. The paths the shipped points
+leave unbound take a point's own columns, not References: the 契約者貸付, a declared dividend,
+the dynamic lapse and a partial commutation, which the tests' splice switches on on every
+point, and six variants of S's points in a copy of S's table, the life form with the APL in
+its payout, a guarantee of five years and one of none, the female life form, the dynamic
+lapse at its cap and five instalments off the rider. A seventh, on a pricing table that
+draws the loan whole, holds the loan at its cap in the 据置期間, which no point's own columns
+reach. The mortality cap binds on rows 19 and 29 and on each life-form twin's last row, the
+terminal age's rate of 1 times the payout factor, 1.10.
 
 ## Counts and timings
 
@@ -394,7 +424,7 @@ this model lacked would fail it.
 | `pols_if_at` | three timings; `"AFT_DECR"` S's deferral product and `pols_if(t + 1)` in payout | `"BEF_NB"` added; `"AFT_DECR"` is `"BEF_NB"` at `t + 1` | The next month's new business is no part of month `t`'s survivors |
 | `lives_if`; `lives_if_init`, `surv_to_payout_init`, new | 1 at `t = 0`, from issue | `lives_if_init()` at `t_entry()`, 0 before issue; `L(n)` from the model point on a point valued in payout | The annuitant's survival is history no rate rebuilds |
 | `av_pp`, `apl_bal`, `loan_pp`, `div_acc_pp`, `div_credit_pp`; `av_pp_prev_anniv_init`, `apl_bal_init`, `loan_pp_init`, `div_acc_pp_init`, new | based at issue, `s = 0` | based at `d_0`, the model point's balances at and before it; no dividend credited before `d_0` | The five anniversary bases move to the static key `d_0`, the anniversary on or before the valuation date |
-| `annuity_amount_pp`, `annuity_fund_pp`; `annuity_amount_pp_init`, new | B struck from F at the switch | the model point's B on a point valued after the switch; F NaN there, which no formula reads | The balances at the switch are history such a point does not hold |
+| `annuity_amount_pp`, `annuity_fund_pp`; `annuity_amount_pp_init`, new | B struck from F at the switch | the model point's B on a point valued after the switch; F NaN there, and `div_acc_pp` at each anniversary from 1, which no formula reads | The balances at the switch are history such a point does not hold: the opening state would give the fund at the switch where F is meant, wrong wherever a loan or the APL stood there, and F cannot be rebuilt, the loan at the switch not being held |
 | `mort_table_name`, `mort_be_factor`, `annuity_pp`, `pols_death`, `pols_lapse`, `pols_commute`, `pols_maturity`, `policy_loans`, `premiums`, `check_annuity_total_resid`, `check_cv_cap_resid` | tests of `t`: the switch at `n`, the anniversaries, the instalments, the guarantee's end, the draw, the frame's last month | the same tests of `duration_mth(t)` | The contract runs on the policy clock |
 | `claims` | the 死亡給付金 and the 解約返戻金 at `t + 1` | at `duration_mth(t) + 1`, 0 outside cover | The values are read at the elapsed policy month |
 | `inflation_factor` | `(1 + π)^(policy_year(t) − 1)` | `(1 + π)^(t // 12)` | Expense inflation runs on the valuation clock, the maintenance charge in valuation-date yen (D7) |
@@ -406,7 +436,7 @@ this model lacked would fail it.
 | `check_annuity_total` | the guarantee's instalments from the switch, against `g` B | those due from the valuation date, against their number times B | The instalments before the valuation date are history |
 | `lapse_rate_mean` | every anniversary of the deferral from issue | those from the first at or after the valuation date | The projection makes no year before it |
 | `lapse_dyn_factor`, `surr_charge_pp`, `surr_charge_at_m`, `cv_pp`, `cv_at_m`, `cv_pp_net`, `cv_net_at_m`, `db_pp_net`, `db_net_at_m`, `annuity_fund_pp`, `loan_pp`, `pols_death`, `annuity_due_life_factor`, `pols_if_frac` | `min` and `max` with the bound first, which lose a NaN | the same operands in the same order wherever they are numbers; a NaN that reaches the bound, or the bound that is NaN, kept | A NaN reaches the counts and the claims, and fails the checks |
-| `pricing_basis`, `expense_basis`, `omega_age`, `mort_rate_at_age`, `lapse_rate_base`, `commute_factor`, `mort_anchor_ages`, `makeham_coeff` | the tables read as they stand | each table checked by `Data` before a value of it is read; a read below the mortality table refused naming the point | A blank rate is NaN, a key written as text or repeated a `KeyError` only where a projection reaches it, a step gapped a wrong rate |
+| `pricing_basis`, `expense_basis`, `omega_age`, `mort_rate_at_age`, `lapse_rate_base`, `commute_factor`, `mort_anchor_ages`, `makeham_coeff` | the tables read as they stand | each table checked by `Data` before a value of it is read; a read below the mortality table refused naming the point | A blank rate is NaN, a key written as text or repeated a `KeyError` only where a projection reaches it, a step gapped a wrong rate, an anchor outside the graduation check's domain a bare error or a law the anchors do not give |
 | `Data.model_point_table`; `Data.mort_ages`, `Data.omega_ages`, `Data.lapse_rates`, `Data.pricing_values`, `Data.expense_values`, `Data.commute_last_year`, new | the tables read as they stand | each checked, the model point table by its rules and each assumption table by its own | `Annuity_JP_S` projects what it should refuse, its third defect below |
 | `Data.mort_table`, `Data.mort_anchor_table`, `Data.lapse_table`; `Data.mort_table_rows`, `Data.mort_anchor_table_rows`, `Data.lapse_table_rows`, new | each file read indexed by its keys and sorted | the rows of the file, read once in the order of its lines, indexed and sorted, the value unchanged | Each table's check names the file's lines, which the sorted table has lost |
 | `result_pols` | — | `pols_new_biz` added | The counts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
@@ -438,20 +468,24 @@ deaths.
 3. **`Annuity_JP_S` projects what it should refuse.** `tax_rider()` has no caller, so a
    point claiming the rider with five instalments projects; `bool` reads a blank flag, and
    any text in a flag column, as True; a blank `rate_new` is lost in `max(0.0, ·)`; a blank
-   dividend rate or death-benefit ratio raises `int(nan)` naming nothing; `int()`
-   truncates 30.6 to 30; a commutation rate of 1.5 drives the count to −0.153 with every
-   check passing; and a guarantee past the terminal age pays 58 of 60 instalments while
-   the instalment check, summing beyond the frame, passes. `Data` refuses each by name, by
-   the first rule it breaks, on the rows S's run of it leaves.
+   dividend rate or death-benefit ratio raises `int(nan)` naming nothing; `int()` truncates
+   30.6 to 30; a commutation rate of 1.5 drives the count to −0.153 with every check
+   passing; a guarantee past the terminal age pays 58 of 60 instalments while the instalment
+   check, summing beyond the frame, passes; and its graduation check, on anchors outside its
+   domain, raises naming nothing, `ZeroDivisionError`, `OverflowError`, `TypeError` or
+   `ValueError`, or fits a law through ages it does not take and passes. `Data` refuses each
+   by name, a model point by the first rule it breaks, on the rows S's run of it leaves, and
+   an anchor before any point reads it.
 4. **At a payout best-estimate factor below 1, lives are left at the frame's end.** The
    life form's frame ends in the first month of the terminal age, whose rate of 1 takes
    every life at the shipped factor, 1.10; below 1, which the factor's domain accepts, the
    last month's survivors are carried out of the frame with no cash flow after it. Both
    models keep it.
 
-`Annuity_JP_S`'s published fund `av_at_m` falls to 0 over the first payout year, ¥5,739,691.90
-at month 421 on the anchor cell, and its loan compounds on in payout, capped at the
-年金原資: both are its semantics, kept, a point in payout reading its 年金原資 from
+`Annuity_JP_S`'s published fund `av_at_m` falls to 0 over the first payout year from the
+fund at the switch, `av_pp(n_y)`, ¥5,739,691.90 at month 421 on the anchor cell, and its
+loan compounds on in payout, capped at `av_pp(n_y)`, the fund before the loan and the APL
+are taken from it: both are its semantics, kept, a point in payout reading `av_pp(n_y)` from
 `av_pp_prev_anniv_init` for both.
 
 ## Tests
@@ -466,15 +500,17 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
 `tests/test_individual_annuity_jp_sec.py` holds the rest:
 
 - **The splice**: each S point and its variants, restated in force at months that straddle
-  the product's events — the first months, the first cash value and the second premium,
-  the 解約控除 run off, the crossover, the last premium and the 払込満了, the lapse at 0
-  before the switch, the switch, the instalments after it and the last, the guarantee's
-  end and the mortality cap at the terminal age, the APL engaging and failing, the loan's
-  draw, its first year and its cap, and the dividends — continues its S projection from
-  there, in every cell, with the loan, a dividend, the dynamic lapse and a partial
-  commutation switched on everywhere and expense inflation at 0. The variants are the life
-  form with the APL in its payout, a guarantee of five years and one of none, the female
-  life form, the dynamic lapse at its cap and five instalments off the rider.
+  the product's events — the first months, the first cash value and the second premium, the
+  解約控除 run off, the crossover, the last premium and the 払込満了, the lapse at 0 before the
+  switch, the switch, the instalments after it and the last, the guarantee's end and the
+  mortality cap at the terminal age, the APL engaging and failing, the loan's draw, its
+  first year and its cap, and the dividends — continues its S projection from there, in
+  every cell, with the loan, a dividend, the dynamic lapse and a partial commutation
+  switched on everywhere and expense inflation at 0. The variants are the life form with the
+  APL in its payout, a guarantee of five years and one of none, the female life form, the
+  dynamic lapse at its cap and five instalments off the rider; a seventh, on a pricing table
+  that draws the loan whole, holds the loan at its cap in the 据置期間. The default run's core
+  reaches both sides of the loan's cap on each of its branches.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
@@ -485,16 +521,19 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
 - **The count algebra**: the roll-forwards, `result_pols` against S's, the count scaled
   with every module on scaling every flow and moving no per-policy value, bit for bit, and
   the checks closing on ten million policies.
-- **Validation**: each malformed model point table or assumption table refused by name,
-  each range held one float past its edge, each key held below `2**53` and refused at it,
-  a key written as a float read as `Annuity_JP_S` reads it, and each table read the same
-  with its rows in any order; each bound of the contract refusing the value just past it,
-  the terminal age among them; each Reference refused outside its domain, NaN and infinity
-  among it, and each whole one refused at a fraction; each state past a policy's leaving,
-  and a loan past its cap, refused by the frame; each check failing a residual that is
-  NaN, and passing no tolerance that is not a number; every state `Annuity_JP_S` reaches
-  accepted in force, but the rows its policies have all left; and the states S's defects
-  take out of range, each refused by the first rule it breaks.
+- **Validation**: each malformed model point table or assumption table refused by name, a
+  row breaking two rules by the first, a `point_id` that is not a whole number below `2**53`
+  naming every label at fault, the fund held 0 in the first policy year, and the graduation
+  check's anchors outside its domain, its edge accepted and agreeing with `Annuity_JP_S`;
+  each range held one float past its edge, each key held below `2**53` and refused at it, a
+  key written as a float read as `Annuity_JP_S` reads it, and each table read the same with
+  its rows in any order; each bound of the contract refusing the value just past it, the
+  terminal age among them; each Reference refused outside its domain, NaN and infinity among
+  it, and each whole one refused at a fraction; each state past a policy's leaving, and a
+  loan past its cap, refused by the frame; each check failing a residual that is NaN, and
+  passing no tolerance that is not a number; every state `Annuity_JP_S` reaches accepted in
+  force, but the rows its policies have all left; and the states S's defects take out of
+  range, each refused by the first rule it breaks.
 - **Regeneration**: the committed table is what the generator makes of `Annuity_JP_S`
   today.
 - **History**: each opening column and each rate of the basis read and not recomputed,

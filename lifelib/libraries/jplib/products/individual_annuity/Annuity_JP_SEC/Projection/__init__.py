@@ -95,8 +95,10 @@ before any month-0 event, each present exactly where a formula reads it:
   the valuation date, :func:`duration_init`, before its premium: one instant on an
   anniversary. :func:`av_pp` is based there and carries on by :mod:`~.Annuity_JP_S`'s
   recursion, and every :func:`av_at_m` and :func:`cv_at_m` between follows. On a point
-  in payout it holds the 年金原資 the instalment was struck from, which :func:`av_at_m`'s
-  interpolation through the first payout year and the 契約者貸付's cap read;
+  in payout it holds ``V(n_y)``, :mod:`~.Annuity_JP_S`'s ``av_pp(n_y)``, the fund at the
+  switch before the 契約者貸付 and the 自動振替貸付 are taken from it, the 年金原資 plus
+  those balances: :func:`av_at_m`'s interpolation reads it through the first payout year,
+  and :func:`loan_pp` as its cap in payout;
 * on the module points, at ``d_0``: :func:`apl_bal_init`, the 自動振替貸付 balance, from
   which the engagement test and the premium stop derive; :func:`loan_pp_init`, the
   契約者貸付 on a point valued after its draw; and :func:`div_acc_pp_init`, the accumulated
@@ -237,7 +239,7 @@ DB at month u      db_at_m(u)                  月払保険料 x 経過月数, t
 CV(s)              cv_pp(s)                    解約返戻金 at anniversary s
 CV at month u      cv_at_m(u)                  The same, at elapsed month u
 (net of loans)     cv_pp_net(s), cv_net_at_m   解約返戻金 less any loan balance
-F = V(n_y)         annuity_fund_pp()           年金原資, net of the balances
+F                  annuity_fund_pp()           年金原資, V(n_y) net of the balances
 adue(k, i_p)       annuity_due_factor()        Annuity-due factor, certain form
 adue_life(g, i_p)  annuity_due_life_factor()   Guaranteed-plus-life factor
 B                  annuity_amount_pp()         基本年金額, struck once at n
@@ -468,8 +470,12 @@ def av_pp_prev_anniv_init():
 
     :mod:`~.Annuity_JP_S`'s ``av_pp(d_0)``, read from the model point: on an anniversary,
     the value at the valuation instant; mid-year, the value the year's interpolation and
-    the next anniversary's recursion start from.  On a point in payout, the 年金原資, the
-    value at the switch.  0 at ``d_0 = 0``, which ``Data`` requires.
+    the next anniversary's recursion start from.  On a point in payout, ``V(n_y)``,
+    :mod:`~.Annuity_JP_S`'s ``av_pp(n_y)``: the fund at the switch before the 契約者貸付
+    and the 自動振替貸付 are taken from it, the 年金原資 plus those balances, which
+    :func:`av_at_m` reads through the first payout year and :func:`loan_pp` as its cap in
+    payout.  0 at ``d_0 = 0``, which ``Data`` requires on every row: in payout, whether a
+    formula reads it turns on the tables as well as the point.
     """
     return float(model_point()["av_pp_prev_anniv_init"])
 
@@ -649,8 +655,9 @@ def proj_len():
        anniversary's month, the test :func:`lapse_rate` makes, in its order.  On the
        anniversary itself the lapse is month 0's event, and the point is projected;
     6. a 契約者貸付 above the value it is capped at, which :mod:`~.Annuity_JP_S` never
-       reaches: ``loan_pp_init`` above :func:`cv_pp` at ``d_0`` in deferral, or the
-       年金原資 in payout, :func:`loan_pp`'s own cap.
+       reaches: ``loan_pp_init`` above :func:`cv_pp` at ``d_0`` in deferral, or above
+       ``V(n_y)`` in payout, the fund at the switch before the balances are taken from
+       it, :func:`loan_pp`'s own cap.
     """
     if not issue_age_min % 1.0 == 0.0:                               # noqa: F821
         raise ValueError(f"point_id {point_id}: issue_age_min must be a whole number of "
@@ -939,8 +946,8 @@ def av_pp(s):
     based at ``d_0``, :func:`duration_init`, where it is :func:`av_pp_prev_anniv_init`,
     and at and before which no earlier anniversary is read; 0 at issue and past the
     switch, ``s > n_y``, as :mod:`~.Annuity_JP_S`'s.  On a point in payout every
-    anniversary to the switch is at or before ``d_0``, so ``V(n_y)``, the 年金原資, is the
-    column.
+    anniversary to the switch is at or before ``d_0``, so ``V(n_y)``, the fund at the
+    switch before the loan and the APL are taken from it, is the column.
     """
     if s <= 0 or s > annuitisation_y():
         return 0.0
@@ -969,8 +976,9 @@ def av_at_m(u):
     """V at the elapsed policy month u, linear between anniversaries **[std]**.
 
     It reads the fund at the anniversary closing the year, which holds no count.  Through
-    the first payout year it falls from the 年金原資 to 0, :mod:`~.Annuity_JP_S`'s
-    publication, kept.  0 before issue.
+    the first payout year it falls from ``V(n_y)``, the fund at the switch before the loan
+    and the APL are taken from it, to 0, :mod:`~.Annuity_JP_S`'s publication, kept.  0
+    before issue.
     """
     s, r = u // 12, u % 12
     if r == 0:
@@ -1100,10 +1108,11 @@ def loan_pp(s):
 
     :mod:`~.Annuity_JP_S`'s: drawn at ``loan_draw_year``, ``loan_draw_frac`` of the
     解約返戻金, then compounded at the point's :func:`loan_rate` and capped at the
-    解約返戻金 in deferral and at the 年金原資 in payout, the bound second, a NaN in the
-    balance or the cap kept.  On a point valued after the draw it is based at ``d_0``,
-    where it is :func:`loan_pp_init`, and at and before which no earlier anniversary is
-    read; on one valued at or before it, the draw is the projection's own.
+    解約返戻金 in deferral and at ``V(n_y)`` in payout, the fund at the switch before the
+    balances are taken from it, the bound second, a NaN in the balance or the cap kept.
+    On a point valued after the draw it is based at ``d_0``, where it is
+    :func:`loan_pp_init`, and at and before which no earlier anniversary is read; on one
+    valued at or before it, the draw is the projection's own.
     """
     if not loan_on() or s < pricing_basis("loan_draw_year"):
         return 0.0
@@ -1144,7 +1153,10 @@ def div_acc_pp(s):
 
     :mod:`~.Annuity_JP_S`'s recursion at ``div_int_rate``, based at ``d_0``, where it is
     :func:`div_acc_pp_init`, and at and before which no earlier anniversary is read; 0 at
-    issue.
+    issue.  On a point valued after the switch it is NaN at every anniversary from 1, as
+    :func:`annuity_fund_pp` is: :func:`div_acc_pp_init` is blank there, the declarations
+    behind the 基本年金額 being history the model point does not hold, and no formula reads
+    it, the amount struck being :func:`annuity_amount_pp_init`.
     """
     if s <= 0:
         return 0.0
@@ -1162,7 +1174,10 @@ def annuity_fund_pp():
 
     Read at the switch alone, to strike the 基本年金額.  On a point valued after it the
     balances at the switch are history the model point does not hold, and the amount
-    struck is :func:`annuity_amount_pp_init`: NaN there, which no formula reads.
+    struck is :func:`annuity_amount_pp_init`: NaN there, which no formula reads, as
+    :func:`div_acc_pp` is.  The opening state would give ``V(n_y)`` where F is meant,
+    wrong wherever a loan or the APL stood at the switch, and F cannot be rebuilt, the
+    loan at the switch not being held.
     """
     n = annuitisation_y()
     if duration_mth_init() > annuitisation_t():
@@ -1650,7 +1665,9 @@ def mort_anchor_ages(table):
 
 def makeham_coeff(table):
     """The Makeham law ``(A, B, c)`` through the three anchors of ``table``, read in age
-    order, the anchor table checked first."""
+    order, the anchor table checked first: ``Data.omega_ages`` holds the anchors where the
+    fit, and the rate it gives at each age :func:`check_mort_graduation_resid` reads, are
+    finite numbers."""
     data.omega_ages()                                                # noqa: F821
     rows = data.mort_anchor_table().loc[(table, sex())]               # noqa: F821
     rows = rows.sort_values("age")
@@ -1665,7 +1682,13 @@ def makeham_coeff(table):
 
 def mort_rate_graduated(table, x):
     """The rate the [std] construction gives at age x: Makeham on the payout table,
-    log-linear between the anchors on the death-cover table."""
+    log-linear between the anchors on the death-cover table.
+
+    A formula of its age, as :mod:`~.Annuity_JP_S`'s, read by the graduation check alone.
+    ``Data.omega_ages`` holds its inputs inside its domain: the payout table's law finite
+    at every age below ω, and on the death-cover table an anchor on either side of each
+    age it interpolates, at a rate above 0, whose log it takes.
+    """
     if table != "death_cover_2018":
         a, b, c = makeham_coeff(table)
         return 1.0 - math.exp(-(a + b * c ** x))                     # noqa: F821

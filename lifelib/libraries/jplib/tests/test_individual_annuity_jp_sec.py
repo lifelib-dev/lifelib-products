@@ -8,12 +8,13 @@ every model point, and ``duration_mth(t)`` counts the months the policy has been
 valuation date, in its deferral or its payout, one issued at it, or one to be issued after
 it, as in ``basiclife/BasicTerm_SE``.  A policy in force opens with seven columns of state
 beside its count, each measured at the valuation instant: the annuitant's survival; the
-保険料積立金 at the anniversary on or before the valuation date, before its premium; the
-自動振替貸付 balance, the 契約者貸付 and the declared dividends accumulated, each at that
-anniversary, where a formula reads them; the 基本年金額 struck at the switch, on a point
-past it; and the survival at the switch, on a life-form point inside its guarantee.  Three
-more columns hold the basis the contract was issued on: the deferral and payout 予定利率
-and the 契約者貸付's rate.
+保険料積立金 at the anniversary on or before the valuation date, before its premium, or on
+a point past the switch the fund there, ``av_pp(n_y)``, before the loan and the APL are
+taken from it; the 自動振替貸付 balance, the 契約者貸付 and the declared dividends
+accumulated, each at that anniversary, where a formula reads them; the 基本年金額 struck at
+the switch, on a point past it; and the survival at the switch, on a life-form point
+inside its guarantee.  Three more columns hold the basis the contract was issued on: the
+deferral and payout 予定利率 and the 契約者貸付's rate.
 
 The worked example is not restated here.  On a point issued at the valuation date the two
 clocks coincide and the model is ``Annuity_JP_S``, and ``test_model_conventions_jp.py``
@@ -36,7 +37,8 @@ the rest of the plan's tests (its §5) and the product's own facts:
   ships off on most points, are switched on on every point, and six variants of S's points,
   in a copy of S's table, add the life form with the APL in its payout, a guarantee of five
   years and one of none, the female life form, the dynamic lapse at its cap and five
-  instalments off the 税制適格特約.
+  instalments off the 税制適格特約.  A seventh, on a pricing table that draws the loan
+  whole, read by a pair of models of its own, holds the loan at its cap in the 据置期間.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
@@ -52,18 +54,21 @@ the rest of the plan's tests (its §5) and the product's own facts:
   flow and every counted cell by 2.5 and moves no per-policy value, and the checks whose
   tolerances scale with the count close on ten million policies.
 * T5, validation: each malformed row of the table is refused as it is read, naming its
-  point; each assumption table, malformed or holding a value that is not a number in its
-  range, is refused before a value of it is read, naming its lines, and a read below the
-  mortality table is refused naming the point; each table reads the same with its keys
+  point, by the first rule it breaks, and a label not a whole number below ``2**53``
+  naming every label at fault; each assumption table, malformed, holding a value that is
+  not a number in its range, or anchors outside the domain of the graduation check's
+  Makeham law, is refused before a value of it is read, naming its lines, and a read below
+  the mortality table is refused naming the point; each table reads the same with its keys
   written as floats, or its rows in any order; the future horizon is a Reference that bounds
   future business; a point past its cover, one the contract does not issue, a state S would
   have lapsed or capped, a row after every policy has left and a Reference outside its
   domain are refused by the frame, each value one float past a bound, the bounds'
   References refused when not whole; the edges of the interface, of each range ``Data``
-  holds and of each bound are accepted; and so is every state ``Annuity_JP_S`` reaches, on
-  each set of inputs on which those states differ, but the rows its policies have all left,
-  after the APL's lapse and a commutation of every policy, which are refused by name; and
-  the states S's defects take out of range, each refused by the first rule it breaks.
+  holds, of the graduation check's domain and of each bound are accepted; and so is every
+  state ``Annuity_JP_S`` reaches, on each set of inputs on which those states differ, but
+  the rows its policies have all left, after the APL's lapse and a commutation of every
+  policy, which are refused by name; and the states S's defects take out of range, each
+  refused by the first rule it breaks.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``Annuity_JP_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the committed rows
@@ -258,7 +263,8 @@ VARIANT_MTHS = {10: (23, 24, 25, 35, 36, 37, 83, 84, 85, 203, 204, 205, 864),
                 12: (419, 420, 421, 431),
                 13: (239, 240, 241, 359, 360, 361, 912),
                 14: (1, 12, 13, 119, 120, 121, 239, 240, 241),
-                15: (419, 420, 421, 467, 468, 469, 479)}
+                15: (419, 420, 421, 467, 468, 469, 479),
+                16: (239, 240, 241, 252, 253, 264, 288, 299, 300, 301, 419)}
 
 # What the splice switches on in every row of its copy of S's table, the variants' among
 # them, in both models alike, before the variants' own columns: the 契約者貸付, a declared
@@ -320,6 +326,45 @@ def _zero_inflation(table):
 # scenario table and no mortality improvement, so no input table moves with d.
 SPLICED_EDITS = {EXPENSE: _zero_inflation}
 
+# One more S point on a pricing table of its own, which reaches what no point reaches on
+# the shipped one: the 契約者貸付 at its cap in the 据置期間, the deferral branch of
+# loan_pp's cap, which no derived row of S's points binds, the largest loan in any
+# 据置期間 being 0.55 of the cash value (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+# M13*: a path no derived row can bind is held by a T2 variant, and at C by C4 bit for bit
+# on it).  A pricing edit is the whole model's, so the variant runs in a pair of models of
+# its own (spliced_drawn), S on a table that holds it alone:
+#
+# 16, S point 6, every module switched on, on a pricing table that draws the loan whole,
+#   loan_draw_frac 1.0: drawn at anniversary 20, its 払込満了, at the cash value, the loan
+#   compounds at the loan rate past the fund's growth, and stands at its cap, the cash
+#   value, at anniversaries 21 to 24, and below its payout cap, av_pp(n_y), from the
+#   switch at 25.
+#
+# Each is (the S point it changes, the columns it changes); PRICED_PRICING is the pricing
+# table's items it changes, each the variant's.
+PRICED_VARIANTS = {16: (6, {"policy_id": "JP-ANN-9016"})}
+PRICED_PRICING = {"loan_draw_frac": 1.0}
+
+
+def _pricing_with(items):
+    """An edit of the pricing table that writes each of ``items``' values into its row."""
+    def edit(table):
+        values = table["value"].astype(object)
+        for item, value in items.items():
+            values = values.where(table["item"] != item, value)
+        return table.assign(value=values)
+    return edit
+
+
+PRICED_EDITS = {**SPLICED_EDITS, PRICING: _pricing_with(PRICED_PRICING)}
+
+
+def _priced_table():
+    """The priced variants' S table: each a row of S's table, every module switched on,
+    its columns changed, under its own point_id, and no other row."""
+    return _with(_switched_on(_s_table()), PRICED_VARIANTS).loc[list(PRICED_VARIANTS)]
+
+
 _SHIPPED = {}
 
 
@@ -333,7 +378,8 @@ def _cover_of(row):
     return 12 * (omega - int(row["issue_age"])) + 1
 
 
-COVER = {p: _cover_of(row) for p, row in _s_table_with_variants().iterrows()}
+COVER = {p: _cover_of(row)
+         for p, row in pd.concat([_s_table_with_variants(), _priced_table()]).iterrows()}
 
 
 def _owing(p, d):
@@ -380,6 +426,7 @@ CORE_SPLICES = {
     ("derived", 13, 360): "the female life form at its guarantee's end",
     ("derived", 14, 13): "the dynamic lapse at its cap",
     ("derived", 15, 468): "five instalments: the last at t = 0",
+    ("derived", 16, 252): "the loan drawn whole, at its cap in the 据置期間 at t = 0",
 }
 CORE_FUTURES = {
     (1, 12): "the anchor cell issued a year on, on the valuation anniversaries",
@@ -566,7 +613,7 @@ def _label(table, kind, s_point, month):
     ``month`` is the row's ``source_mth``: 0 for a new-business twin, ``d`` for a derived
     row, ``-k`` for a future one.  The twins keep S's ``point_id`` and ``policy_id``, so
     the S policy is the twin's; a variant's S policy is its own, which the S table that
-    holds it names (:data:`VARIANTS`).
+    holds it names (:data:`VARIANTS`, :data:`PRICED_VARIANTS`).
     """
     policy = _policy_of(s_point)
     hit = table.index[(table["row_kind"] == kind) & (table["source_policy_id"] == policy)
@@ -577,8 +624,9 @@ def _label(table, kind, s_point, month):
 
 def _policy_of(s_point):
     """The S ``policy_id`` of S point ``s_point``, a variant's among them."""
-    if s_point in VARIANTS:
-        return VARIANTS[s_point][1]["policy_id"]
+    for variants in (VARIANTS, PRICED_VARIANTS):
+        if s_point in variants:
+            return variants[s_point][1]["policy_id"]
     return _s_table().at[s_point, "policy_id"]
 
 
@@ -970,8 +1018,9 @@ def spliced(tmp_path_factory):
     on and the variants appended (:func:`_s_table_with_variants`), and SEC from a second
     copy, on a model point table built by the generator from the registered spec with its
     rows replaced by the cases this run selects (:func:`_selected`), out of this S model,
-    so each row opens with the state of the very run it is compared with.  Both copies
-    carry :data:`SPLICED_EDITS`.  Each S point is swept by the first case that compares a
+    so each row opens with the state of the very run it is compared with, but the priced
+    variants', which :func:`spliced_drawn` reads.  Both copies carry
+    :data:`SPLICED_EDITS`.  Each S point is swept by the first case that compares a
     row of it (:func:`_swept`), and stays swept, frozen out of the collector, so the
     default run sweeps only the points its core reads; each SEC row is projected by the
     case that compares it and released once compared, and collected (:func:`_settle`).
@@ -987,7 +1036,8 @@ def spliced(tmp_path_factory):
                                model_points=_s_table_with_variants(), edits=SPLICED_EDITS)
         s = mx.read_model(s_folder, name=_name("s_splice"))
         models.append(s)
-        derived = [(p, d) for kind, p, d in _selected(SPLICES, CORE_SPLICES)]
+        derived = [(p, d) for kind, p, d in _selected(SPLICES, CORE_SPLICES)
+                   if p not in PRICED_VARIANTS]
         futures = list(_selected(FUTURES, CORE_FUTURES))
         spec = dataclasses.replace(SPEC, derived=tuple(derived), future=tuple(futures),
                                    derived_refs={})
@@ -1001,6 +1051,50 @@ def spliced(tmp_path_factory):
         for model in reversed(models):
             _release_all(model)
             model.close()
+
+
+@pytest.fixture(scope="class")
+def spliced_drawn(tmp_path_factory):
+    """S and SEC on the splice's inputs and the priced variants' pricing table, read as
+    :func:`spliced` reads its pair: ``(s, sec)`` (:data:`PRICED_VARIANTS`).
+
+    A pricing edit is the whole model's, so the priced variants run in a pair of their
+    own: S on a table of the variants alone, every module switched on
+    (:func:`_priced_table`), and SEC on the generator's table out of that S, the variants'
+    twins and the rows of theirs this run selects (:func:`_selected`).  Both copies carry
+    :data:`PRICED_EDITS`, :data:`SPLICED_EDITS` and the pricing edit.  A row's case reads
+    it through :func:`_pair`, so that a case of another point never reads it, and the
+    every-state test reads its S, whose states the splice's do not repeat.  Scoped to
+    :class:`TestTheSplice`, as :func:`spliced` is, and closed as it ends.
+    """
+    root = tmp_path_factory.mktemp("spliced_drawn")
+    models = []
+    try:
+        s_folder = temp_inputs(root / "s", model_path(TWIN), model_points=_priced_table(),
+                               edits=PRICED_EDITS)
+        s = mx.read_model(s_folder, name=_name("s_drawn"))
+        models.append(s)
+        derived = [(p, d) for kind, p, d in _selected(SPLICES, CORE_SPLICES)
+                   if p in PRICED_VARIANTS]
+        spec = dataclasses.replace(SPEC, derived=tuple(derived), future=(),
+                                   derived_refs={})
+        table, companions = build_sec_table(spec, s)
+        assert companions == {}
+        sec_folder = _sec_inputs(root / "sec", table, PRICED_EDITS)
+        models.append(mx.read_model(sec_folder, name=_name("sec_drawn")))
+        _freeze()
+        yield tuple(models)
+    finally:
+        for model in reversed(models):
+            _release_all(model)
+            model.close()
+
+
+def _pair(request, s_point):
+    """The splice's pair of models, ``(s, sec)``, that holds S point ``s_point``:
+    :func:`spliced_drawn`'s for a priced variant, :func:`spliced`'s for every other."""
+    return request.getfixturevalue("spliced_drawn" if s_point in PRICED_VARIANTS
+                                   else "spliced")
 
 
 @pytest.fixture(scope="class")
@@ -1096,9 +1190,23 @@ def _anniv(x, t):
 
 
 def _loan_cap(x, s):
-    """The 契約者貸付's cap at anniversary ``s``: the cash value in deferral, the 年金原資
-    from the switch."""
+    """The 契約者貸付's cap at anniversary ``s``: the cash value in deferral, and from the
+    switch ``av_pp(n_y)``, the fund at the switch before the balances are taken from it."""
     return x.cv_pp(s) if s < x.annuitisation_y() else x.av_pp(x.annuitisation_y())
+
+
+def _loan_by_cap(x, t, payout, at_cap):
+    """Whether, at the anniversary opening month ``t``'s policy year, past the draw, the
+    loan stands on its cap's payout branch or its 据置期間 one, as ``payout`` says, and at
+    its cap or below it, as ``at_cap`` says: the two sides of ``loan_pp``'s ``min`` on
+    each branch of its cap, which only an anniversary past the draw reads."""
+    if not (x.loan_on() and x.is_active(t)):
+        return False
+    s = _anniv(x, t)
+    if s <= x.pricing_basis("loan_draw_year") or (s >= x.annuitisation_y()) != payout:
+        return False
+    loan, cap = x.loan_pp(s), _loan_cap(x, s)
+    return loan > 0.0 and (loan == cap if at_cap else loan < cap)
 
 
 def _payout(x, t):
@@ -1120,10 +1228,11 @@ def _guaranteed(x, t):
 # first, the fund, the APL balance, the loan and the dividends carried, the APL engaged
 # with no balance yet, B and the survival at the switch read, past the guarantee, and
 # each policy leaving in month 0: every life dying at ω, every policy lapsing as its APL
-# fails, every policy commuting; the loan at its cap and the dynamic lapse at its cap.
-# Later in the frame, every branch and both sides of each min and max the full grid
-# reaches: a premium paid and one the APL carries, the APL failing, the APL balance taken
-# from the 年金原資, the loan drawn, below its cap and at it, a dividend credited, the death
+# fails, every policy commuting; the loan at its cap, on each branch of the cap, and the
+# dynamic lapse at its cap.  Later in the frame, every branch and both sides of each min
+# and max the full grid reaches: a premium paid and one the APL carries, the APL failing,
+# the APL balance taken from the 年金原資, the loan drawn, below its cap and at it on each
+# branch of the cap, the 据置期間's and payout's, a dividend credited, the death
 # benefit net of the balances at 0 and above, a surrender paid and one at no value, the
 # lapse at 0 before the switch, the switch and its commutation, an instalment, the certain
 # form's maturity, the guarantee in payout and past it, a death benefit paid in payout
@@ -1158,8 +1267,12 @@ AT_VALUATION = {
         x.duration_mth_init() > 0 and x.lapse_rate(0) == 1.0),
     "every policy commuting in month 0": lambda x: (
         x.duration_mth_init() == x.annuitisation_t() and x.commute_rate() == 1.0),
-    "the loan at its cap at t = 0": lambda x: (
-        x.loan_pp_init() > 0.0
+    "the loan at its cap in the 据置期間 at t = 0": lambda x: (
+        x.loan_pp_init() > 0.0 and x.duration_init() < x.annuitisation_y()
+        and x.duration_init() > x.pricing_basis("loan_draw_year")
+        and x.loan_pp_init() == _loan_cap(x, x.duration_init())),
+    "the loan at its cap in payout at t = 0": lambda x: (
+        x.loan_pp_init() > 0.0 and x.duration_init() >= x.annuitisation_y()
         and x.loan_pp_init() == _loan_cap(x, x.duration_init())),
     "the dynamic lapse at its cap at t = 0": lambda x: (
         x.duration_mth_init() > 0
@@ -1177,12 +1290,10 @@ IN_FRAME = {
         x.apl_on() and x.duration_mth(t) == x.annuitisation_t()
         and x.apl_bal(x.annuitisation_y()) > 0.0),
     "the loan drawn": lambda x, t: x.policy_loans(t) > 0.0,
-    "the loan below its cap": lambda x, t: (
-        x.loan_on() and x.is_active(t) and x.loan_pp(_anniv(x, t)) > 0.0
-        and x.loan_pp(_anniv(x, t)) < _loan_cap(x, _anniv(x, t))),
-    "the loan at its cap": lambda x, t: (
-        x.loan_on() and x.is_active(t) and x.loan_pp(_anniv(x, t)) > 0.0
-        and x.loan_pp(_anniv(x, t)) == _loan_cap(x, _anniv(x, t))),
+    "the loan below its cap in the 据置期間": lambda x, t: _loan_by_cap(x, t, False, False),
+    "the loan at its cap in the 据置期間": lambda x, t: _loan_by_cap(x, t, False, True),
+    "the loan below its cap in payout": lambda x, t: _loan_by_cap(x, t, True, False),
+    "the loan at its cap in payout": lambda x, t: _loan_by_cap(x, t, True, True),
     "a dividend credited": lambda x, t: (
         x.is_active(t) and x.duration_mth(t) % 12 == 0
         and x.div_credit_pp(_anniv(x, t)) > 0.0),
@@ -1247,10 +1358,11 @@ def _settle(records, case, model, key):
     return record
 
 
-def _record_of(spliced, records, case):
-    """The record of ``case``, from the case that compared its row or, failing it, now."""
+def _record_of(request, records, case):
+    """The record of ``case``, from the case that compared its row or, failing it, now,
+    on the pair of models that holds its S point (:func:`_pair`)."""
     if case not in records:
-        sec = spliced[1]
+        sec = _pair(request, case[1])[1]
         _settle(records, case, sec, _row_key(sec, *case))
     return records[case]
 
@@ -1444,7 +1556,7 @@ class TestTheSplice:
     @pytest.mark.parametrize(
         "kind, s_point, month",
         [_case(case, CORE_SPLICES, _case_id(*case)) for case in SPLICES])
-    def test_an_in_force_point_continues_its_s_projection(self, spliced, splice_records,
+    def test_an_in_force_point_continues_its_s_projection(self, request, splice_records,
                                                           kind, s_point, month):
         """Opened with S's state at month d, the point is S from d on, in every cell of S's.
 
@@ -1453,7 +1565,9 @@ class TestTheSplice:
         and nowhere else, because on a point issued at ``t = 0`` the two clocks coincide and
         the opening state is the issue value.  For the same reason it is the test that
         catches a policy month passed as ``t`` (R1a) and a recursion based at the wrong
-        month.  The frame comparisons read SEC row ``t`` against S row ``t + d`` in every
+        month.  A priced variant's row is compared on the pair of models read on its
+        pricing table (:func:`_pair`).  The frame comparisons read SEC row ``t`` against S
+        row ``t + d`` in every
         column of ``result_cf`` and ``result_pols`` both reports hold, and fail frames that
         end apart.  The cell comparison then evaluates every cell of S's but
         :data:`SPLICE_EXEMPT`, at every argument S cached inside its own frame from month
@@ -1477,7 +1591,7 @@ class TestTheSplice:
         today's, which :class:`TestHistory` holds.  The row is then recorded for the rules
         test and released (:func:`_settle`).
         """
-        s, sec = spliced
+        s, sec = _pair(request, s_point)
         s_proj = _swept(s, s_point)
         key = _row_key(sec, kind, s_point, month)
         sec_proj = projection(sec, key)
@@ -1543,7 +1657,7 @@ class TestTheSplice:
 
     @pytest.mark.parametrize("grid", GRIDS)
     def test_no_cell_is_called_before_the_valuation_date_or_reads_far_ahead(
-            self, spliced, splice_records, grid):
+            self, request, splice_records, grid):
         """R1, its look-back and R2's look-ahead, on the rows T2 and T3 compare: core or
         rest.
 
@@ -1578,7 +1692,7 @@ class TestTheSplice:
         cases = [case for case in GRID if (case in CORE_GRID) == (grid == "core")]
         negative, early, ahead, raised, failed = [], [], [], [], []
         for case in cases:
-            record, where = _record_of(spliced, splice_records, case), _case_id(*case)
+            record, where = _record_of(request, splice_records, case), _case_id(*case)
             negative += [f"{where}: {call}" for call in record["negative"]]
             early += [f"{where}: {read}" for read in record["early"]]
             ahead += [f"{where}: {read}" for read in record["ahead"]]
@@ -1655,7 +1769,7 @@ class TestTheSplice:
     # ---------------------------------------------------------------------------
     # The core grid's reach
 
-    def test_the_core_grid_reaches_every_branch(self, spliced, splice_records):
+    def test_the_core_grid_reaches_every_branch(self, request, splice_records):
         """What the default run's T2 and T3 cases reach, which the full grid only
         multiplies.
 
@@ -1673,14 +1787,15 @@ class TestTheSplice:
         Then, on the splice's models, of some core row, each of :data:`AT_VALUATION` and
         :data:`IN_FRAME`, what no column of the table shows: every opening-state column in
         use and each kind of valuation instant, and every branch and both sides of every
-        ``min`` and ``max`` the full grid reaches.
+        ``min`` and ``max`` the full grid reaches, the loan's on each branch of its cap,
+        the 据置期間's, which the priced variant alone binds, and payout's.
 
         Each core row's branches were recorded by the T2 or T3 case that compared it
         (:func:`_settle`), and a row no case has recorded is evaluated here.  With
         ``JPLIB_SEC_FULL=1`` it asks the same of the full grid's rows, which must reach
         nothing the core does not.
         """
-        s_table = _s_table_with_variants()
+        s_table = pd.concat([_s_table_with_variants(), _priced_table()])
 
         def at(p, column):
             return s_table.at[p, column]
@@ -1742,21 +1857,22 @@ class TestTheSplice:
 
         reached = set()
         for case in sorted(CORE_GRID):
-            reached |= _record_of(spliced, splice_records, case)["branches"]
+            reached |= _record_of(request, splice_records, case)["branches"]
         missing = [what for what in (*AT_VALUATION, *IN_FRAME) if what not in reached]
         assert not missing, f"no core row reaches: {missing}"
         if SEC_FULL:
             beyond = set()
             for case in GRID:
                 if case not in CORE_GRID:
-                    beyond |= _record_of(spliced, splice_records, case)["branches"]
+                    beyond |= _record_of(request, splice_records, case)["branches"]
             assert beyond <= reached, (
                 f"the full grid alone reaches: {sorted(beyond - reached)}")
 
     # ---------------------------------------------------------------------------
     # T5 -- every state S reaches
 
-    def test_every_state_s_reaches_is_accepted_in_force(self, s_model, spliced, tmp_path):
+    def test_every_state_s_reaches_is_accepted_in_force(self, s_model, spliced,
+                                                         spliced_drawn, tmp_path):
         """Every state ``Annuity_JP_S`` reaches is a valid opening state (T5), but a row
         every policy has left, which is refused.
 
@@ -1777,31 +1893,41 @@ class TestTheSplice:
           read it (``s_model``);
         * the splice's, its points and the six variants with every module switched on, the
           life form's APL in payout among them, and the guarantee of none, whose commuted
-          S pays as deaths.
+          S pays as deaths;
+        * the priced variant's, S point 6 on the pricing table that draws the loan whole
+          (``spliced_drawn``), the loan at its cap in the 据置期間, which no state of the
+          splice's repeats.
 
         A month every policy has left is set aside: past point 7's APL lapse, from 97, and
         past point 5's commutation of every policy, from 121, S's count is 0 and the row
-        owes nothing.  ``Data`` refuses each, naming every point restated there, by its rule
-        that a policy in force counts above 0 policies.
+        owes nothing; the priced variant's policies never all leave.  ``Data`` refuses
+        each, naming every point restated there, by its rule that a policy in force counts
+        above 0 policies.
         """
-        s = spliced[0]
+        s, drawn = spliced[0], spliced_drawn[0]
         sets = {"shipped": (s_model, list(S_POINTS), None),
-                "spliced": (s, list(s.Data.model_point_table().index), SPLICED_EDITS)}
+                "spliced": (s, list(s.Data.model_point_table().index), SPLICED_EDITS),
+                "drawn": (drawn, list(drawn.Data.model_point_table().index), PRICED_EDITS)}
+        leaving = {"shipped": {5, 7}, "spliced": {5, 7}, "drawn": set()}
         found, states, aside = {}, {}, {}
         for tag, (model, points, edits) in sets.items():
             reached, left = _states(model, points)
+            assert {p for p, _ in left} == leaving[tag], tag
             folder, rows = _restated(tmp_path / tag, model, reached, points, edits)
             assert len(rows) == len(points) + len(reached)
             states[tag] = rows.set_index(["source_policy_id", "source_mth"])
             refused = _refused_in_force(folder)
             if refused:
                 found[tag] = f"{len(refused)} refused, first: {refused[:5]}"
+            if not left:
+                continue
             folder, rows = _restated(tmp_path / f"{tag}_left", model, left, points, edits)
             labels = rows.loc[rows["row_kind"] == "derived", "point_id"].tolist()
             policies = set(rows.loc[rows["row_kind"] == "derived", "source_policy_id"])
-            assert policies == {_policy_of(5), _policy_of(7)}, tag
+            assert policies == {_policy_of(p) for p in leaving[tag]}, tag
             aside[tag] = (_refused_in_force(folder), labels)
         assert not found, found
+        assert set(aside) == {"shipped", "spliced"}
         for tag, (refused, labels) in aside.items():
             assert refused == [f"Data: ValueError: {TABLE}: {_LEFT}; it is not at "
                                f"point_id {labels}"], tag
@@ -1810,6 +1936,10 @@ class TestTheSplice:
             "policy_count", "loan_pp_init", "div_acc_pp_init", "annuity_amount_pp_init"}
         for column in STATE:
             assert splice[column].notna().any(), column
+        # The priced variant against the splice's point 6, its S point, at the months they
+        # share: the loan drawn whole moves its balance and the 基本年金額 it nets.
+        priced = states["drawn"].rename(index={_policy_of(16): _policy_of(6)}, level=0)
+        assert _states_apart(splice, priced) == {"loan_pp_init", "annuity_amount_pp_init"}
 
 
 # ---------------------------------------------------------------------------
@@ -2649,6 +2779,18 @@ _SUM_AGE = "annuity_start_age must be issue_age + premium_term_y + defer_gap_y"
 MALFORMED = [
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
       for column in ("policy_count", "duration_mth", *BASIS, *STATE)],
+    # A label is read by its value, as the family's compiled models read it: each that is
+    # not a whole number below 2**53 in size is named, as the file writes it.
+    ("a point_id with a fraction", lambda t: t.rename(index={12: 12.5}),
+     "{file}: point_id must be a whole number; [12.5] is not"),
+    ("two point_ids with fractions", lambda t: t.rename(index={12: 12.5, 20: 20.25}),
+     "{file}: point_id must be a whole number; [12.5, 20.25] is not"),
+    ("a text point_id", lambda t: t.rename(index={13: "p13"}),
+     "{file}: point_id must be a whole number; ['p13'] is not"),
+    ("a blank point_id", lambda t: t.rename(index={14: float("nan")}),
+     "{file}: point_id must be a whole number; [nan] is not"),
+    ("a point_id of 2**53", lambda t: t.rename(index={15: 2 ** 53}),
+     f"{{file}}: point_id must be below 2**53 in size; [{2 ** 53}] is not"),
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[10]].assign(policy_id="JP-ANN-9099")]),
      "{file}: point_id [10] appears more than once"),
@@ -2692,6 +2834,9 @@ MALFORMED = [
     ("a blank flag", _set("apl_on", [7], float("nan")), _flag("apl_on", [7])),
     ("a flag written yes", _set("tax_rider", [3], "yes"), _flag("tax_rider", ALL_POINTS)),
     ("a flag of 2", _set("loan_on", [4], 2), _flag("loan_on", [4])),
+    # A row breaking two rules is refused by the first, so that the rules' order is held.
+    ("a flag of 2 and an unknown sex",
+     _then(_set("loan_on", [4], 2), _set("sex", [4], "X")), _flag("loan_on", [4])),
     ("a flag of a half", _set("apl_on", [1], 0.5), _flag("apl_on", [1])),
     ("an unknown sex", _set("sex", [2], "X"), _rule("sex must be M or F", [2])),
     ("an unknown payout form", _set("payout_form", [3], "joint"),
@@ -2798,6 +2943,10 @@ MALFORMED = [
     ("a fund at the issue anniversary", _set("av_pp_prev_anniv_init", [1, 30], 1.0),
      _rule("av_pp_prev_anniv_init must be 0 at the issue anniversary, duration_mth below "
            "12", [1, 30])),
+    ("a fund in the first policy year",
+     _then(_set("duration_mth", [1], 11), _set("av_pp_prev_anniv_init", [1], 1.0)),
+     _rule("av_pp_prev_anniv_init must be 0 at the issue anniversary, duration_mth below "
+           "12", [1])),
     ("a blank APL balance", _set("apl_bal_init", [22], float("nan")),
      _present("apl_bal_init", _FINITE, _APL, [22])),
     ("a negative APL balance", _set("apl_bal_init", [23], _BELOW),
@@ -2815,6 +2964,10 @@ MALFORMED = [
     ("negative dividends", _set("div_acc_pp_init", [11], _BELOW),
      _present("div_acc_pp_init", _FINITE, _DIV, [11])),
     ("dividends in payout", _set("div_acc_pp_init", [13], 0.0),
+     _blank("div_acc_pp_init", _DIV, [13])),
+    ("dividends in payout and a blank 基本年金額",
+     _then(_set("div_acc_pp_init", [13], 0.0),
+           _set("annuity_amount_pp_init", [13], float("nan"))),
      _blank("div_acc_pp_init", _DIV, [13])),
     ("a blank 基本年金額", _set("annuity_amount_pp_init", [13], float("nan")),
      _present("annuity_amount_pp_init", _FINITE, _AMOUNT, [13])),
@@ -2834,6 +2987,13 @@ MALFORMED = [
      _rule("lives_if_init must be at most surv_to_payout_init, survival only falling",
            [17])),
 ]
+
+
+# The cases the default run asks of a kind it asks in another case too; the full grid asks
+# every one (J6).
+MALFORMED_FULL = frozenset({"two point_ids with fractions", "a text point_id",
+                            "a blank point_id"})
+assert MALFORMED_FULL <= {case[0] for case in MALFORMED}
 
 
 @pytest.fixture(scope="class")
@@ -2865,18 +3025,25 @@ def malformed(tmp_path_factory):
 class TestMalformed:
     """Each malformed table, refused as it is read (:func:`malformed`)."""
 
-    @pytest.mark.parametrize("case, edit, message", MALFORMED,
-                             ids=[c[0] for c in MALFORMED])
+    @pytest.mark.parametrize(
+        "case, edit, message",
+        [pytest.param(*c, id=c[0], marks=FULL_ONLY if c[0] in MALFORMED_FULL else ())
+         for c in MALFORMED])
     def test_a_malformed_in_force_row_is_refused_naming_its_point(self, malformed, case,
                                                                   edit, message):
         """``Data.model_point_table()`` refuses the table, naming the fault (D6, T5).
 
         Each table is relabelled off its positions (:func:`malformed`), and each message
-        names the rows at fault by the labels the file gives them.  Every state S's
-        defects take out of range, and every state S should never reach, is among them by
-        the rule that names it: a blank or text flag, a blank ``rate_new``, ``div_rate``
-        or ``db_ratio``, a whole number written otherwise, a ``commute_rate`` past 1, a
-        guarantee past ω and the rider claimed where its conditions fail.
+        names the rows at fault by the labels the file gives them, a label that is not a
+        whole number below ``2**53`` named as the file writes it.  Every state S's defects
+        take out of range, and every state S should never reach, is among them by the rule
+        that names it: a blank or text flag, a blank ``rate_new``, ``div_rate`` or
+        ``db_ratio``, a whole number written otherwise, a ``commute_rate`` past 1, a
+        guarantee past ω and the rider claimed where its conditions fail.  A row breaking
+        two rules is refused by the first, the flags' before the sex's and each state
+        column's before the next one's, and the fund's rule at ``d_0 = 0`` holds on every
+        month of the first policy year.  The full grid asks the cases of
+        :data:`MALFORMED_FULL` too.
         """
         model, files = malformed
         model.Data.model_point_file = files[case]
@@ -3281,6 +3448,19 @@ def _repeated(where):
     return lambda table: pd.concat([table, table[where(table)]], ignore_index=True)
 
 
+def _anchored(sex, ages, rates):
+    """An edit of the anchor table that writes ``ages`` and ``rates`` into the three
+    ``annuity_payout_2007`` anchors of ``sex``, in the order of their lines."""
+    def edit(table):
+        rows = table.index[_anchors("annuity_payout_2007", sex)(table)]
+        assert len(rows) == 3, rows
+        table = table.astype({"age": object, "mort_rate": object})
+        for row, age, rate in zip(rows, ages, rates):
+            table.at[row, "age"], table.at[row, "mort_rate"] = age, rate
+        return table
+    return edit
+
+
 def _held(x, toward):
     """The float nearest ``x`` toward ``toward``, ``x`` itself first, that a table the tests
     write gives the models back as itself: pandas' default parser, the models' reader, can
@@ -3310,6 +3490,55 @@ def _ages_apart(*faults):
 
 def _priced(item, what, line):
     return f"{PRICING}: {item} must be {what}; it is not on line [{line}]"
+
+
+# The messages of omega_ages' rules 6 to 10, which hold the anchors inside the graduation
+# check's domain: the payout anchors' lines are 49 to 51 for the male, 52 to 54 for the
+# female.
+PAYOUT_LINES = {"M": [49, 50, 51], "F": [52, 53, 54]}
+
+
+def _spaced(sex):
+    return (f"{ANCHOR}: annuity_payout_2007 sex {sex} must hold its anchors at three "
+            f"distinct ages, equally spaced, where the graduation check fits its Makeham "
+            f"law; it does not on lines {PAYOUT_LINES[sex]}")
+
+
+def _forces(sex):
+    return (f"{ANCHOR}: the forces of mortality at the annuity_payout_2007 sex {sex} "
+            f"anchors must rise or fall strictly, the second step's ratio to the first "
+            f"other than 1, for the graduation check's Makeham law; they do not on lines "
+            f"{PAYOUT_LINES[sex]}")
+
+
+def _law(sex, last):
+    return (f"{ANCHOR}: the Makeham law through the annuity_payout_2007 sex {sex} anchors "
+            f"must be finite, and so must B * c ** x and the rate it gives at each age x "
+            f"from 50 to {last}, which the graduation check reads; it is not on lines "
+            f"{PAYOUT_LINES[sex]}")
+
+
+def _bracketed(sex, first, last, lines):
+    return (f"{ANCHOR}: the death_cover_2018 sex {sex} anchors must hold its first age, "
+            f"{first}, and an age at or above {last}, so that the graduation check has an "
+            f"anchor on either side of each age it reads; they do not on lines {lines}")
+
+
+def _logged(sex, lines):
+    return (f"{MORT}: the death_cover_2018 sex {sex} mort_rate must be above 0 at each "
+            f"anchor the graduation check interpolates from, where it takes the rate's "
+            f"log; it is not on line {lines}")
+
+
+# Three anchor rates, each read back from the file as itself, whose forces of mortality,
+# -log(1 - q), step by exactly the same amount twice: the ratio of the steps is 1.0, at
+# which Annuity_JP_S's Makeham fit divides by 0.
+RATIO_ONE = (0.006420000000000647, 0.03356999999999999, 0.05997811459570379)
+# Three anchor rates a year apart whose forces fall by a ratio of 5e-6: c ** 60 is below
+# the least normal float, B = (mu1 - mu0) / (c ** 60 (ch - 1)) is infinite and A minus
+# infinity, and every rate the law gives is NaN, Annuity_JP_S's check failing on it
+# without a word.
+NOT_A_NUMBER = (0.5034146962085905, 0.1812692469220182, 0.1812672000925769)
 
 
 # A table a reader cannot read, or whose value is not a number in its range, as (case, the
@@ -3413,6 +3642,38 @@ UNREADABLE = [
      f"above 0 and below 1; it does not on lines [49, 50, 51, 55]"),
     ("a blank anchor rate", ANCHOR, _written("mort_rate", float("nan"), _death_row("M", 30)),
      "omega_ages", ANCHOR_RATE + "[6]"),
+    # The anchors outside the graduation check's domain, on which Annuity_JP_S's Makeham
+    # fit or its log-linear interpolation raises naming nothing, or fits a law through an
+    # age it does not take, the check passing: the third anchor at 110, fitted at 100, the
+    # law the shipped one and q(110) 0.3672 against the anchor's 0.17469.  A law past the
+    # largest float leaves it at age 81, where S's residual raises OverflowError on the
+    # life form, its fit finite; one whose fit leaves it, at the first age S reads.
+    ("payout anchors unequally spaced", ANCHOR,
+     _written("age", 110, _payout_row("M", 100)), "omega_ages", _spaced("M")),
+    ("two payout anchors at one age", ANCHOR,
+     _written("age", 60, _payout_row("M", 80)), "omega_ages", _spaced("M")),
+    ("payout forces neither rising nor falling", ANCHOR,
+     _written("mort_rate", 0.02, _payout_row("M", 100)), "omega_ages", _forces("M")),
+    ("a payout force repeated", ANCHOR,
+     _written("mort_rate", 0.00642, _payout_row("M", 80)), "omega_ages", _forces("M")),
+    ("payout forces stepping in a ratio of 1", ANCHOR,
+     _anchored("F", (64, 84, 104), RATIO_ONE), "omega_ages", _forces("F")),
+    ("a Makeham law past the largest float", ANCHOR,
+     _anchored("M", (60, 61, 62), (1e-4, 2e-4, 0.5)), "omega_ages", _law("M", 121)),
+    ("a Makeham fit past the largest float", ANCHOR,
+     _anchored("M", (60, 61, 62), (1e-15, 2e-15, 0.9)), "omega_ages", _law("M", 121)),
+    ("a Makeham law that is not a number", ANCHOR,
+     _anchored("M", (60, 61, 62), NOT_A_NUMBER), "omega_ages", _law("M", 121)),
+    ("no death-cover anchor at the table's first age", ANCHOR,
+     _dropped(_death_row("M", 18)), "omega_ages",
+     _bracketed("M", 18, 108, list(range(2, 26)))),
+    ("no death-cover anchor at the table's last age", ANCHOR,
+     _dropped(_death_row("M", 109)), "omega_ages",
+     _bracketed("M", 18, 108, list(range(2, 26)))),
+    ("a death-cover rate of 0 the check takes the log of", MORT,
+     _written("mort_rate", 0.0, _death_row("M", 60)), "omega_ages", _logged("M", [44])),
+    ("a death-cover rate of 0 at the table's first age", MORT,
+     _written("mort_rate", 0.0, _death_row("F", 18)), "omega_ages", _logged("F", [94])),
     ("a blank lapse rate", LAPSE,
      _written("lapse_rate", float("nan"), _segment("premium_paying", 2)), "lapse_rates",
      LAPSE_RATE + "[4]"),
@@ -3534,8 +3795,20 @@ UNREADABLE = [
 ]
 
 
-@pytest.mark.parametrize("case, file, edit, cell, message", UNREADABLE,
-                         ids=[c[0] for c in UNREADABLE])
+# The cases the default run asks of a rule it asks in another case too, the graduation
+# domain's; the full grid asks every one (J6).
+UNREADABLE_FULL = frozenset({
+    "two payout anchors at one age", "a payout force repeated",
+    "payout forces stepping in a ratio of 1", "a Makeham fit past the largest float",
+    "a Makeham law that is not a number", "no death-cover anchor at the table's last age",
+    "a death-cover rate of 0 at the table's first age"})
+assert UNREADABLE_FULL <= {case[0] for case in UNREADABLE}
+
+
+@pytest.mark.parametrize(
+    "case, file, edit, cell, message",
+    [pytest.param(*c, id=c[0], marks=FULL_ONLY if c[0] in UNREADABLE_FULL else ())
+     for c in UNREADABLE])
 def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(
         tmp_path, case, file, edit, cell, message):
     """``Data`` refuses an assumption table before a value of it is read (§4, T5).
@@ -3544,10 +3817,14 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(
     flow carries, and an infinite one as certain death; a key that is not whole, gapped or
     repeated as a ``KeyError`` only where a projection reaches it, or as a wrong row; a
     lapse rate past 1 as a complex monthly rate; a run-off of 0 years as a division by 0;
-    a commutation rate of 0 as a division by 0 past the factor table; and a terminal age
-    past the rates as a rate it has not.  Here the cell the projection asks first refuses
-    each, naming the file, the column and its lines (:data:`UNREADABLE`), and so does a
-    projection of the anchor cell's twin, which reads every table.
+    a commutation rate of 0 as a division by 0 past the factor table; a terminal age past
+    the rates as a rate it has not; and anchors outside the domain of its graduation check,
+    or a rate of 0 whose log the check takes, as ``ZeroDivisionError``, ``OverflowError``,
+    ``TypeError`` or ``ValueError`` naming nothing, as a NaN, or as a law fitted through an
+    age the anchor is not at, the check passing.  Here the cell the projection asks first
+    refuses each, naming the file, the column and its lines (:data:`UNREADABLE`), and so
+    does a projection of the anchor cell's twin, which reads every table.  The full grid
+    asks the cases of :data:`UNREADABLE_FULL` too.
     """
     folder = _sec_inputs(tmp_path, _committed(), edits={file: edit})
     model = mx.read_model(folder, name=_name("edited"))
@@ -3570,7 +3847,9 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
     balance at 0, a 基本年金額 of 0, an annuitant's survival of 0 inside the guarantee and
     a survival to the switch of 1, and an annuitant's survival equal to the survival to
     the switch, the edge of survival only falling; and the assumption tables a mortality
-    rate of 0, lapse rates of 0 and of 1, every pricing item at its edge, each share at 0
+    rate of 0, at 31, an anchor whose log the graduation check never takes, its
+    neighbours each an anchor a year away, lapse rates of 0 and of 1, every pricing item at
+    its edge, each share at 0
     or 1, the counts of years at their least, the cap at 1, the rounding step and the
     commutation rate at the least float above 0, each expense at 0, a commutation factor
     of 0, and a terminal age one past the table's last.  Each reader reads it and gives
@@ -3605,7 +3884,7 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
                "expense_maint_defer": 0.0, "expense_maint_payout": 0.0,
                "expense_claim": 0.0}
     edits = {
-        MORT: _written("mort_rate", 0.0, _death_row("M", 40)),
+        MORT: _written("mort_rate", 0.0, _death_row("M", 31)),
         ANCHOR: _written("omega_age", 123, _anchors("annuity_payout_2007", "M")),
         LAPSE: _then(_written("lapse_rate", 0.0, _segment("premium_paying", 1)),
                      _written("lapse_rate", 1.0, _segment("premium_paying", 2))),
@@ -3619,7 +3898,7 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
     try:
         read = model.Data.model_point_table()
         assert {key: read.at[key] for key in at_edges} == at_edges
-        assert model.Data.mort_table().at[("death_cover_2018", "M", 40), "mort_rate"] == 0.0
+        assert model.Data.mort_table().at[("death_cover_2018", "M", 31), "mort_rate"] == 0.0
         assert model.Data.omega_ages()[("annuity_payout_2007", "M")] == 123
         rates = model.Data.lapse_rates()["lapse_rate"]
         assert (rates[("premium_paying", 1)], rates[("premium_paying", 2)]) == (0.0, 1.0)
@@ -3635,6 +3914,49 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
                  f"survival only falling; it is not at point_id [{life}]")
     finally:
         model.close()
+
+
+# The inputs at the edge of the graduation check's domain that Data accepts (omega_ages'
+# rules 6 to 10): the male payout anchors a year apart, the least spacing, their forces
+# falling, so that the law's c is below 1; the male death-cover anchors ending at 108,
+# one below ω, the anchor at 109 moved there; and a death-cover rate of 0 at 31, an
+# anchor whose neighbours are anchors a year away, whose log the check never takes.
+DOMAIN_EDGE = {
+    ANCHOR: _then(_anchored("M", (60, 61, 62), (0.03, 0.02, 0.015)),
+                  _written("age", 108, _death_row("M", 109))),
+    MORT: _written("mort_rate", 0.0, _death_row("M", 31)),
+}
+
+
+def test_the_graduation_check_s_domain_is_accepted_at_its_edge(tmp_path):
+    """An input at the edge of the graduation check's domain is accepted, and read as
+    ``Annuity_JP_S`` reads it (JPLIB-SEC-PLAN.md §9 item 7).
+
+    ``Data`` refuses the anchors on which ``Annuity_JP_S``'s graduation check raises or
+    fits a law it does not mean (:data:`UNREADABLE`), and no more: on the inputs of
+    :data:`DOMAIN_EDGE`, each at the edge of a rule, S's check and its projection run, and
+    so do this model's.  The twin of S point 1, a male issued at 30, which reads the
+    death-cover rate at 31 in its fund's recursion and its best estimate, and the payout
+    law from 65 in its check, agrees with S: the check's verdict, its residual in every
+    month, bit for bit, and ``result_cf``.  The rates the law gives are not the table's,
+    so the check fails in both models.
+    """
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=DOMAIN_EDGE),
+                      name=_name("edge_s"))
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", _committed(), DOMAIN_EDGE),
+                        name=_name("edge"))
+    try:
+        assert sec.Data.omega_ages()[("death_cover_2018", "M")] == 109
+        s_proj, sec_proj = _point(s, 1), _row(sec, "twin", 1, 0)
+        assert sec_proj.mort_rate_at_age("death_cover_2018", 31) == 0.0
+        resid = [[p.check_mort_graduation_resid(t) for t in range(p.proj_len())]
+                 for p in (s_proj, sec_proj)]
+        assert resid[0] == resid[1]
+        assert s_proj.check_mort_graduation() is sec_proj.check_mort_graduation() is False
+        assert frame_mismatches(s_proj.result_cf(), sec_proj.result_cf()) == []
+    finally:
+        sec.close()
+        s.close()
 
 
 def test_a_read_below_the_mortality_table_is_refused_naming_its_point(tmp_path):
@@ -3707,14 +4029,16 @@ WHOLE_COLUMNS = ("duration_mth", "issue_age", "premium_term_y", "defer_gap_y",
 @pytest.mark.parametrize("grid", GRIDS)
 def test_a_key_written_as_a_float_reads_as_annuity_jp_s_reads_it(sec_model, tmp_path,
                                                                  grid):
-    """A key written ``65.0`` is the key 65, in every table and in every whole column.
+    """A key written ``65.0`` is the key 65, in every table and in every whole column,
+    and a label written ``3.0`` is the point 3.
 
     ``Annuity_JP_S``'s lookups match a float key to the int the projection asks, and read
     the ages, the terms and the flags with ``int`` and ``bool``, so a table written by a
     tool that writes every number with a decimal point reads the same.  Each assumption
     table's keys, the mortality table's ages, the anchors' ages and terminal ages, the
     lapse steps' years and the commutation factors' counts, and the model point table's
-    whole columns and flags (:data:`WHOLE_COLUMNS`) are written as floats, and the rows of
+    labels, whole columns and flags (:data:`WHOLE_COLUMNS`) are written as floats, and the
+    table is read under the labels the file means, and the rows of
     :data:`FLOAT_ROWS`, which between them read every table at its first and last keys
     read, project what the committed tables project, exactly, and with
     ``JPLIB_SEC_FULL=1`` every other row: the model point table's other cells are written
@@ -3728,11 +4052,15 @@ def test_a_key_written_as_a_float_reads_as_annuity_jp_s_reads_it(sec_model, tmp_
 
     edits = {MORT: as_float("age"), ANCHOR: as_float("age", "omega_age"),
              LAPSE: as_float("from_year"), COMMUTE: as_float("remaining_years")}
-    folder = _sec_inputs(tmp_path, floats(_committed_text(), *WHOLE_COLUMNS), edits)
+    table = floats(_committed_text(), *WHOLE_COLUMNS)
+    table = table.rename(index=lambda p: repr(float(p)))
+    folder = _sec_inputs(tmp_path, table, edits)
     model = mx.read_model(folder, name=_name("floats"))
     try:
         read = model.Data.model_point_table()
         assert all(read[c].dtype == float for c in WHOLE_COLUMNS)
+        assert read.index.dtype == "int64"
+        assert list(read.index) == list(_committed().index)
         for point_id in _rows_of(_committed(), FLOAT_ROWS, grid):
             for report in REPORTS:
                 assert frame_mismatches(_point(sec_model, point_id).cells[report](),
@@ -4251,9 +4579,11 @@ def test_the_instalment_check_fails_a_total_that_is_not_a_number(sec_model):
 # 32nd year of the loop to ω, (1e10)^31, which S reads from its pricing table and this
 # model from the point's column.  Python's float power raises OverflowError past the
 # largest float, in both models, from a finite base; Data refuses an infinite base
-# (UNREADABLE).  No other power of the model can leave the floats: each decrement's monthly
-# rate raises a number from 0 to 1 to the power 1/12, and each other discount a power
-# below 1.
+# (UNREADABLE).  No other power of the model can leave the floats on an input Data
+# accepts: each decrement's monthly rate raises a number from 0 to 1 to the power 1/12,
+# each other discount is a power below 1, and the graduation check's Makeham law, its
+# powers of c and its exponential, Data holds finite at every age the check reads, refusing
+# the anchors on which they would leave the floats (omega_ages' rule 8, UNREADABLE).
 OVERFLOWS = [
     ("expense inflation past the largest float",
      {EXPENSE: _written("value", 1e20, _key_is("item", "inflation_rate"))}, None, 5,
@@ -4450,7 +4780,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid, tmp_path):
                "basis fixed at issue: deferral rate 1.0000%, payout rate 0.6500%, loan rate "
                "2.4000%",
                f"state at t = 0: annuitant's survival {p.lives_if_init():.6f}, fund at the "
-               f"anniversary JPY {p.av_pp_prev_anniv_init():,.2f}, annuity B JPY "
+               f"switch JPY {p.av_pp_prev_anniv_init():,.2f}, annuity B JPY "
                f"{p.annuity_amount_pp_init():,.0f} a year, survival at the switch "
                f"{p.surv_to_payout_init():.6f}"],
         "25": ["model point 25: JP-ANN-0008-M241 (S's JP-ANN-0008 at its month 241) - F30 "
@@ -7098,9 +7428,10 @@ class TestHistory:
         Each row of :data:`HISTORY_ROWS`, read from S under :data:`HISTORY_PRICING`, holds
         the rates the contract was issued on, 0.60%, 0.30% and 3%, which its projection
         reads where the shipped pricing table it projects under gives 1.00%, 0.65% and
-        2.4%; and S's fund at the anniversary, its APL, loan and dividend balances and its
-        B there, each by value, where the committed row of the same S point and month,
-        read at the shipped table, holds another.  So each row continues its S point, from
+        2.4%; and S's fund at the anniversary, or on a row in payout at the switch, its
+        APL, loan and dividend balances and its B there, each by value, where the
+        committed row of the same S point and month, read at the shipped table, holds
+        another.  So each row continues its S point, from
         its month on, cell by cell, but ``pricing_basis``, which reads the table each model
         is given, and the cells expense inflation moves (:func:`_continues_s`); and every
         check closes at the shipped table.  A model reading a rate from the pricing table,

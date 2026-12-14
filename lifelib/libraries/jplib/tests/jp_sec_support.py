@@ -2176,7 +2176,9 @@ def _annuity_basis(item):
 
 def _annuity_fund(s, d):
     """V at d_0: S's ``av_pp`` at the anniversary on or before month ``d``, before its
-    premium; on a row in payout, the 年金原資, ``av_pp(n_y)``, which S's loan cap reads."""
+    premium; on a row in payout, ``av_pp(n_y)``, the fund at the switch before the loan
+    and the APL are taken from it, the 年金原資 plus those balances, which S's ``av_at_m``
+    reads through the first payout year and its loan cap in payout."""
     return s.av_pp(min(d // 12, s.annuitisation_y()))
 
 

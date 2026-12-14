@@ -211,10 +211,15 @@ def product(proj):
                 "".join(", " + module for module in modules)))
 
 
-def opening(label):
-    """The opening state's columns the point holds, blank ones left out."""
+def opening(proj, label):
+    """The opening state's columns the point holds, blank ones left out.  The fund is
+    named by what it holds: the fund at the anniversary on or before the valuation date
+    in the deferral, and on a point valued after the switch the fund at the switch,
+    ``av_pp(n_y)``, before the loan and the APL are taken from it."""
+    fund = ("fund at the switch" if proj.duration_mth_init() > proj.annuitisation_t()
+            else "fund at the anniversary")
     held = (("annuitant's survival", "lives_if_init", "{:.6f}"),
-            ("fund at the anniversary", "av_pp_prev_anniv_init", "JPY {:,.2f}"),
+            (fund, "av_pp_prev_anniv_init", "JPY {:,.2f}"),
             ("APL balance", "apl_bal_init", "JPY {:,.2f}"),
             ("policy loan", "loan_pp_init", "JPY {:,.2f}"),
             ("dividends accumulated", "div_acc_pp_init", "JPY {:,.2f}"),
@@ -288,7 +293,7 @@ else:
           "{:.4%}".format(proj.int_rate_defer(), proj.int_rate_payout(),
                           proj.loan_rate()))
     if proj.duration_mth_init() > 0:
-        print("state at t = 0: {}".format(opening(point_id)))
+        print("state at t = 0: {}".format(opening(proj, point_id)))
     print()
     print("first 12 rows, t = 0..11 (months from the valuation date):")
     print(rounded(proj.result_cf().head(12)).to_string())
