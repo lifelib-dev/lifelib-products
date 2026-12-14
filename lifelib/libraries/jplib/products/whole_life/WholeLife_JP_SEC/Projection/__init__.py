@@ -166,11 +166,11 @@ lapse_table_file        data.lapse_table()              lapse_table.csv
 No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
 the label accessors read through it. Every other reads :mod:`~.WholeLife_JP_SEC.Data`'s
 vectors and arrays, one element at a time: a model point's attribute at its position,
-``data.issue_age()[idx]``, decoded already into the number the formula needs; the
-mortality table at the sex's row and the attained age,
-``data.mort_table_array()[sex_code(), y]``, and each sex's terminal age at its row; the
-lapse table at the policy year; and the APL cohorts at the point and the entry
-anniversary, ``data.pols_apl_init()[idx, s]`` and the two balances beside it.
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the mortality
+table at the sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), y - data.mort_age_first()]``, and each sex's terminal
+age at its row; the lapse table at the policy year; and the APL cohorts at the point and
+the entry anniversary, ``data.pols_apl_init()[idx, s]`` and the two balances beside it.
 ``Data``'s docstring lists them.
 
 .. rubric:: Codes
@@ -1140,19 +1140,21 @@ def mort_rate_at_age(y):
     生保標準生命表2018（死亡保険用）rather than a copy of it; see
     :mod:`~.WholeLife_JP_SEC.Data`.  The rate already **includes 高度障害**.  This is the
     rate the contractual cash-value construction uses, unadjusted.  The one cell that
-    reads ``Data.mort_table_array``, at its row :func:`sex_code` and the age, the array's
-    index.  ``Data.mort_age_first`` checks the table first, and an age outside the table,
-    below its first age or past the sex's terminal age, :func:`omega_age`, is refused,
-    naming the point and the age, where :mod:`~.WholeLife_JP_S`'s lookup raised
-    ``KeyError``, rather than reading the array's padding.  The parameter is ``y``, an
-    attained age, a range of its own, so that the compiled model sizes its cache by the
-    ages a table can run to, at most ``omega_age_max`` plus one, apart from the months of
-    the frame.
+    reads ``Data.mort_table_array``, at its row :func:`sex_code` and the age less the
+    table's first, the array's index.  ``Data.mort_age_first`` checks the table first, and
+    an age outside the table, below its first age or past the sex's terminal age,
+    :func:`omega_age`, is refused, naming the point and the age, where
+    :mod:`~.WholeLife_JP_S`'s lookup raised ``KeyError``, rather than reading the array's
+    padding past a sex's last age or, below the first, a negative index, which reads from
+    its end.  The parameter is ``y``, an attained age, a range of its own, so that the
+    compiled model sizes its cache by the ages a table can run to, at most
+    ``omega_age_max`` plus one, apart from the months of the frame.
     """
-    if y < data.mort_age_first() or y > omega_age():                 # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if y < first or y > omega_age():
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {y}")
-    return float(data.mort_table_array()[sex_code(), y])             # noqa: F821
+    return float(data.mort_table_array()[sex_code(), y - first])     # noqa: F821
 
 
 def mort_rate_base(t):

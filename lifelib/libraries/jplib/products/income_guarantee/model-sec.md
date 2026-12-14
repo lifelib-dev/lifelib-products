@@ -527,8 +527,11 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   `IncomeTerm_JP_S` reads the column, which a test holds on every value a column can hold,
   and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age; the lapse rates
-  `lapse_table_array`, by policy year, padded at year 0; the class factors
+  attained age, held from the table's first age, `mort_age_first`, so that the index is
+  the age less the first, 70 wide as shipped: sized by the table's own ages, which `Data`
+  holds to one row an age, it pads nothing below the first, so that a table moved whole to
+  far ages is no wider (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*); the lapse
+  rates `lapse_table_array`, by policy year, padded at year 0; the class factors
   `class_factor_array`, by class, as the table holds them, beside the normalization's
   residual, `class_factor_norm_resid`, the mix-weighted mean less 1, which
   `check_class_factor_norm` reads, `IncomeTerm_JP_S`'s own pandas sum; the streams past
@@ -916,10 +919,12 @@ issue.
   `IncomeTerm_JP_S` reads it, each fraction of an issue age above .5 so that a decode that
   rounded would part; each padded array holds NaN where no file does and nothing else, and
   its one reader refuses a key outside it at both ends, the streams past expiry and the
-  pipeline's two columns among them; each `Data` vector is the int64 or float64, of the
-  shape and from the column or file, the `Data` docstring's table states, each code the
-  value the `Projection` docstring's *Codes* states, and each parameterless cell returns a
-  Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
+  pipeline's two columns among them; the mortality array is held from the table's first
+  age, so that on a table moved whole by `2**40` it is the shipped array and the first
+  point is refused by name; each `Data` vector is the int64 or float64, of the shape and
+  from the column or file, the `Data` docstring's table states, each code the value the
+  `Projection` docstring's *Codes* states, and each parameterless cell returns a Python
+  number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
   comments derive; the runner rebuilds in place exactly when a source is newer than its
   build; a label the vectors cannot hold and a code no cell takes are refused; and the zero
   divisor and each power past the largest float raise what `IncomeTerm_JP_S` raises, and a
@@ -930,12 +935,13 @@ issue.
   where the cap on mortality binds, on a reinstatement point counting no policy in cover,
   where three kinds of claim and the ledger's rounding meet, on keys written as floats, on
   assumption tables longer than the contract and from an expense inflation that is NaN or
-  infinite, bit for bit on x86-64; it refuses what modelx refuses, message for message,
-  every refusal of the in-force suite among them and every float Reference not finite, and
-  raises `IndexError` past its caches and past the table's last row; an int Reference set
-  to NaN raises `ValueError`, and one set to an infinity `OverflowError`, as it is set,
-  naming nothing; the deepest cold call of every chain at the longest cover runs on a stack
-  of 1 MiB and on the main thread; a Reference set late clears no cache; and
+  infinite, bit for bit on x86-64; `Data`'s mortality array, on a table moved whole by
+  `2**40`, is modelx's, the shipped array; it refuses what modelx refuses, message for
+  message, every refusal of the in-force suite among them and every float Reference not
+  finite, and raises `IndexError` past its caches and past the table's last row; an int
+  Reference set to NaN raises `ValueError`, and one set to an infinity `OverflowError`, as
+  it is set, naming nothing; the deepest cold call of every chain at the longest cover runs
+  on a stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
   `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
   comparison's `also` to the codes each cell takes in modelx, row by row.
 

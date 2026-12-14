@@ -472,21 +472,23 @@ taught first (USLIB-SEC-PLAN.md R1 to R17) and uklib's `Term_UK_SEC` after it:
   that no formula tests for NaN. Each decodes as `Term_JP_S` reads the column, which a test
   holds on every value a column can hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age; the lapse rates
-  `lapse_table_array`, by policy year, padded at year 0; and the pool's two columns,
+  attained age, held from the table's first age, `mort_age_first`, so that the index is
+  the age less the first, 61 wide as shipped: sized by the table's own ages, which `Data`
+  holds to one row an age, it pads nothing below the first, so that a table moved whole to
+  far ages is no wider (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*); the lapse
+  rates `lapse_table_array`, by policy year, padded at year 0; and the pool's two columns,
   `lapse_pool_init` and `lapse_pool_frac_init`, each by point and lag, padded at lag 0 and
-  past each point's last lag, beside each point's count of lags and its last. The
-  padding holds NaN, and nothing reads it. The premium table's
-  published cells are held row by row, the sex, the issue age, the term and the rate each a
-  vector, and `prem_rate_m_k(k)` looks its term's cell up by scanning them, as
-  `Term_JP_S`'s lookup does by key; each sex's anchor, from which the **[std]** extension
-  prices the cells no carrier publishes, is held by sex, its rate, issue age, term and
-  policy fee. The one cell that reads each table checks its key against the table's
-  extent first: `mort_rate_at_age` either side, `mort_table_mean_anchor` at each of the
-  anchor's ages, and `lapse_pool_init` and `lapse_pool_frac_init` from lag 1 to the
-  point's last. `lapse_rate` holds
-  the policy year at the table's last above, as `Term_JP_S` does, and reads in cover
-  alone, where the year is 1 or more.
+  past each point's last lag, beside each point's count of lags and its last. The padding
+  holds NaN, and nothing reads it. The premium table's published cells are held row by
+  row, the sex, the issue age, the term and the rate each a vector, and `prem_rate_m_k(k)`
+  looks its term's cell up by scanning them, as `Term_JP_S`'s lookup does by key; each
+  sex's anchor, from which the **[std]** extension prices the cells no carrier publishes,
+  is held by sex, its rate, issue age, term and policy fee. The one cell that reads each
+  table checks its key against the table's extent first: `mort_rate_at_age` either side,
+  `mort_table_mean_anchor` at each of the anchor's ages, and `lapse_pool_init` and
+  `lapse_pool_frac_init` from lag 1 to the point's last. `lapse_rate` holds the policy
+  year at the table's last above, as `Term_JP_S` does, and reads in cover alone, where the
+  year is 1 or more.
 - **The anchor's mean, a cell of its own.** The extension prices a term at the anchor's
   rate times the term's mean mortality, `mort_table_mean(x, m)`, over the anchor's,
   which `Term_JP_S` reads through the same cell. The term's start age and length are the
@@ -872,8 +874,10 @@ enters once, and nothing happens before issue.
   age; each padded array holds NaN where no file does and nothing else, and its one reader
   refuses a key outside it at both ends on an extract labelled otherwise than by position,
   a point holding fewer lags than the pool's width and the anchor's ages either side of the
-  table among them; each `Data` vector is the int64 or float64, of the shape and from the
-  column or file, the `Data` docstring's table states, each code the value the `Projection`
+  table among them; the mortality array is held from the table's first age, so that on a
+  table moved whole by `2**40` it is the shipped array and the first point is refused by
+  name; each `Data` vector is the int64 or float64, of the shape and from the column or
+  file, the `Data` docstring's table states, each code the value the `Projection`
   docstring's *Codes* states, and each parameterless cell returns a Python number;
   `spec_sec.py`'s sizes, and each cell's parameters they size it by, and `sample_sec.py`'s
   recursion limit are what their comments derive; the runner rebuilds in place exactly when
@@ -886,7 +890,8 @@ enters once, and nothing happens before issue.
   every code, on the committed points, on the splice grid, at the contract's longest covers
   and its shortest last term, where the caps bind, on a point counting no policy in cover,
   on keys written as floats and at a premium anchor past the contract's caches, bit for bit
-  on x86-64; it refuses what modelx refuses, message for message, every refusal of the
+  on x86-64; `Data`'s mortality array, on a table moved whole by `2**40`, is modelx's, the
+  shipped array; it refuses what modelx refuses, message for message, every refusal of the
   in-force suite among them, a window that is not a whole number of years too, both of the
   pool's columns at a lag outside them and every float Reference not finite, and raises
   `IndexError` past its caches and past the table's last row; an int Reference set to NaN

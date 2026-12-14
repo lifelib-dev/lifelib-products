@@ -5794,13 +5794,13 @@ def test_every_decode_is_endowment_jp_s_own_on_every_value(tmp_path):
     and on the education cell of :data:`SECOND_LIFE_DECODES`, is S's reading of the text,
     a flag as a bool and a sex's row as an int; each column S reads with ``int`` is S's
     ``int`` of it, a fraction truncated; each life's row of the mortality table holds S's
-    rate for that life's sex at every age of the table; and the schedule's row,
-    ``schedule_code()``, holds S's ``benefit_schedule()`` at every anniversary of the
-    array, 0.0 where it names no payment, and none past the array, its running total S's
-    ``benefit_pct_cum``, and its anniversaries in the order of the rows, to its count, the
-    keys of S's dict in their order.  The lapse table's two vectors hold S's rates at every
-    policy year.  T1 and the splice see these through the cells that use them, at the values
-    their points carry; this sees every value, on its own.
+    rate for that life's sex at every age of the table, at the age less the table's first;
+    and the schedule's row, ``schedule_code()``, holds S's ``benefit_schedule()`` at every
+    anniversary of the array, 0.0 where it names no payment, and none past the array, its
+    running total S's ``benefit_pct_cum``, and its anniversaries in the order of the rows,
+    to its count, the keys of S's dict in their order.  The lapse table's two vectors hold
+    S's rates at every policy year.  T1 and the splice see these through the cells that use
+    them, at the values their points carry; this sees every value, on its own.
     """
     s_table, committed = _s_table(), _committed()
     rows, twin_rows = [], []
@@ -5823,6 +5823,7 @@ def test_every_decode_is_endowment_jp_s_own_on_every_value(tmp_path):
         lapses = s.Data.lapse_table()
         mort, pct, cum = (data.mort_table_array(), data.benefit_pct_array(),
                           data.benefit_pct_cum_array())
+        first = data.mort_age_first()
         counts, ks = data.benefit_count(), data.benefit_k_array()
         for (base, changes), key, label in zip(DECODED, point_keys(sec), table.index):
             case = f"S point {base} with {changes}"
@@ -5842,10 +5843,11 @@ def test_every_decode_is_endowment_jp_s_own_on_every_value(tmp_path):
             if education:
                 lives.append((p.ph_sex_code(), sp.ph_sex()))
             for row, sex in lives:
-                for a in range(data.mort_age_first(), data.mort_age_last() + 1):
-                    if mort[row, a] != rates.loc[(sex, a)]:
-                        found.append(f"{case}: row {row} at age {a} is {mort[row, a]!r}, "
-                                     f"S's rate for {sex} {rates.loc[(sex, a)]!r}")
+                for a in range(first, data.mort_age_last() + 1):
+                    if mort[row, a - first] != rates.loc[(sex, a)]:
+                        found.append(f"{case}: row {row} at age {a} is "
+                                     f"{mort[row, a - first]!r}, S's rate for {sex} "
+                                     f"{rates.loc[(sex, a)]!r}")
             schedule, code = sp.benefit_schedule(), p.schedule_code()
             if set(schedule) - set(range(pct.shape[1])):
                 found.append(f"{case}: S pays at {sorted(schedule)}, past the array")
@@ -5915,25 +5917,27 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
     """The padding is NaN, or 0 in an int array, and each array's one reader keeps a key
     outside it from it.
 
-    ``Data`` tables the mortality rates from age 0 and the two lapse vectors from policy
-    year 0, and pads what no file holds with NaN, as its docstring says, so that a read
-    past a check, were one lost, would make every number after it NaN rather than another
-    key's value: the mortality ages below the table's first, none as shipped, the table
-    running from 0 to 60 for each sex, and policy year 0.  Inside, nothing is NaN; the
-    schedule's two arrays of payments hold no padding, each anniversary without a payment
-    holding 0.0 and the endowment cell's row 0 throughout.  Its array of anniversaries in
-    the order of the rows, as wide as the schedule naming the most payments, holds each
-    schedule's to its count, ``single_18``'s one and ``staged_0_1``'s six, and 0 past them,
-    an anniversary no payment falls at, which ``edu_epv``, reading each schedule to its
-    count, never reads.
+    ``Data`` tables the mortality rates from the table's first age, 0 as shipped, the table
+    running from 0 to 60 for each sex, and pads nothing below it
+    (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`); and it tables
+    the two lapse vectors from policy year 0, and pads what no file holds with NaN, as its
+    docstring says, so that a read past a check, were one lost, would make every number
+    after it NaN rather than another key's value: policy year 0.  Inside, nothing is NaN;
+    the schedule's two arrays of payments hold no padding, each anniversary without a
+    payment holding 0.0 and the endowment cell's row 0 throughout.  Its array of
+    anniversaries in the order of the rows, as wide as the schedule naming the most
+    payments, holds each schedule's to its count, ``single_18``'s one and ``staged_0_1``'s
+    six, and 0 past them, an anniversary no payment falls at, which ``edu_epv``, reading
+    each schedule to its count, never reads.
 
     And each reader keeps the padding from a formula.  ``mort_rate_at_age``, the one cell
     that reads the mortality table, refuses an age outside it before it reads it, at both
     ends, naming the point by its label, on the extract labelled otherwise than by
     position (:func:`_extract`), where a label read as ``idx + 1`` would name another
     point: past the last age, 61, on the shipped table, and, on a copy cut to the ages from
-    31, below the first, 30, where the array holds NaN, on the F40 point, whose own cover
-    reads 40 to 59 and projects; and it reads the table at both ends.
+    31, below the first, 30, which the array, held from 31, does not hold, on the F40
+    point, whose own cover reads 40 to 59 and projects; and it reads the table at both
+    ends, at the age less the first.
     ``default_rate_py``, the one cell that reads the default rates, reads no policy year 0:
     it refuses an anniversary before issue, where no premium falls due and the E step's
     lookup of policy year 0 raised ``KeyError``, naming the point by its label and the
@@ -5972,15 +5976,16 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
             at = list(extract.index).index(label)
             assert p.point_id() == label != point_keys(model)[at] + 1
             assert len(p.result_cf()) == 240 and p.check_pols_roll_fwd()
-            array = model.Data.mort_table_array()
-            assert np.isnan(array[:, :low]).all() and not np.isnan(array[:, low:]).any()
+            array, first = model.Data.mort_table_array(), model.Data.mort_age_first()
+            assert first == low and array.shape == (2, high - low + 1)
+            assert not np.isnan(array).any()
             sx = p.sex_code()
             for age in (low - 1, high + 1):
                 _refused_exactly(lambda: p.mort_rate_at_age(sx, age),
                                  f"point_id {label}: mort_table.csv has no rate at "
                                  f"attained age {age}")
             for age in (low, high):
-                assert p.mort_rate_at_age(sx, age) == array[sx, age], age
+                assert p.mort_rate_at_age(sx, age) == array[sx, age - first], age
             if case == "shipped":
                 apl_label = labels[_label(_committed(), "twin", 8, 0)]
                 apl = _point(model, apl_label)
@@ -5997,6 +6002,43 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
     assert staged.benefit_pct_cum(-1) == 0.0
     assert staged.benefit_pct_cum(last + 1) == staged.benefit_pct_cum(last) == data.cells[
         "benefit_pct_cum_array"]()[staged.schedule_code(), last]
+
+
+# The mortality table moved whole by MOVED_AGES, every age that far past any a frame reads
+# and no gap in it, so that every frame refuses it by name before a rate of it is read: its
+# array, asked directly, is held from the table's first age (JPLIB-SEC-PLAN.md §4, *Decided
+# at the review of M8*).
+MOVED_AGES = 2 ** 40
+
+
+def _moved_mortality(table):
+    """*mort_table.csv* with every age moved by :data:`MOVED_AGES`."""
+    return table.assign(age=table["age"] + MOVED_AGES)
+
+
+def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_path):
+    """``Data.mort_table_array()`` holds the table's ages alone, from its first, and pads
+    nothing below it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+
+    Asked directly on the table moved whole by ``2**40`` (:data:`MOVED_AGES`), it is the
+    shipped table's array, every rate in its place, where an array padded from age 0 asked
+    for 16 TiB and raised an unnamed ``MemoryError``; ``Data.mort_age_first()`` is the
+    shipped first age moved; and the first point's frame is refused by name, as it was
+    before.  The compiled model's array is held alike
+    (:func:`test_the_compiled_mortality_array_is_held_from_the_table_s_first_age`).
+    """
+    shipped = sec_model.Data
+    model = mx.read_model(temp_inputs(tmp_path, model_path(SEC),
+                                      edits={MORT: _moved_mortality}),
+                          name=_name("moved_mortality"))
+    try:
+        data = model.Data
+        assert data.mort_age_first() == shipped.mort_age_first() + MOVED_AGES
+        np.testing.assert_array_equal(data.mort_table_array(), shipped.mort_table_array())
+        p = projection(model, point_keys(model)[0])
+        _refused(p.result_cf, f"point_id {p.point_id()}: ")
+    finally:
+        model.close()
 
 
 # Data's readers and its schedule check, each a DataFrame, a Series or a path, which only
@@ -6096,18 +6138,18 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
 
     The dtype column is held by the dtype test.  The Shape column must name, for every
     vector, a shape this test maps to the arrays' extents, ``[point]`` the table's points,
-    ``[sex, age]`` the two sexes by the mortality table's last age and one, ``[policy
-    year]`` the lapse table's last year and one, ``[schedule, k]`` the schedules and row 0
-    by the table's last payment and one, ``[schedule]`` the schedules and row 0,
+    ``[sex, age]`` the two sexes by the mortality table's ages, its first to its last,
+    ``[policy year]`` the lapse table's last year and one, ``[schedule, k]`` the schedules
+    and row 0 by the table's last payment and one, ``[schedule]`` the schedules and row 0,
     ``[schedule, j]`` those by the most payments a schedule of the table names, and
     ``scalar`` an int, and the vector must have that shape.  The From column must name only
     columns of the model point table or their values, and only files ``Data`` reads; and
-    where it names one column alone, as read, ``0/1`` aside, the vector must be that column,
-    element by element.  And the *Codes* table must list exactly the timings, the kinds and
-    their total, and the bases, each with the value the model's Reference of that name
-    holds, and the first of each group the cells it is a code of (:data:`CODE_GROUPS`), the
-    rest those or "the same".  A table the docutils build renders without a fault can still
-    say what the model does not do.
+    where it names one column alone, as read, ``0/1`` aside, the vector must be that
+    column, element by element.  And the *Codes* table must list exactly the timings, the
+    kinds and their total, and the bases, each with the value the model's Reference of that
+    name holds, and the first of each group the cells it is a code of
+    (:data:`CODE_GROUPS`), the rest those or "the same".  A table the docutils build
+    renders without a fault can still say what the model does not do.
     """
     data = sec_model.Data
     source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
@@ -6116,7 +6158,8 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     assert set(rows) == set(_vector_kinds()), set(rows) ^ set(_vector_kinds())
     table = data.model_point_table()
     n = len(table)
-    shapes = {"[point]": (n,), "[sex, age]": (2, data.mort_age_last() + 1),
+    ages = data.mort_age_last() - data.mort_age_first() + 1
+    shapes = {"[point]": (n,), "[sex, age]": (2, ages),
               "[policy year]": (data.lapse_last_year() + 1,),
               "[schedule, k]": (len(data.schedule_last()) + 1, data.schedule_k_last() + 1),
               "[schedule]": (len(data.schedule_last()) + 1,),
@@ -8977,6 +9020,30 @@ def _two_d_caches():
             if len(params) > 1 and isinstance(sizes.get(params), tuple):
                 caches[node.name] = sizes[params]
     return caches
+
+
+@pytest.mark.cython
+def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_model,
+                                                                         sec_build,
+                                                                         tmp_path):
+    """Compiled, ``Data.mort_table_array()`` asked directly on the table moved whole by
+    ``2**40`` is modelx's, the shipped table's array, and ``Data.mort_age_first()`` the
+    shipped first age moved, where an array padded from age 0 raised ``MemoryError``
+    (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`): both read in a
+    child, each space's class from an extension module.
+    """
+    build = sec_build(SEC)
+    folder = compiled_case(build, tmp_path / "moved", edits={MORT: _moved_mortality})
+    got = run_compiled(folder.parent, build.package.name,
+                       {"refs": {}, "calls": {},
+                        "data": ["mort_age_first", "mort_table_array"]})
+    assert got["exit"] == 0, got["stderr"]
+    assert all(got["compiled"].values()), got["compiled"]
+    shipped = sec_model.Data
+    assert got["data"]["mort_age_first"] == ("ok", shipped.mort_age_first() + MOVED_AGES)
+    kind, array = got["data"]["mort_table_array"]
+    assert kind == "ok", array
+    np.testing.assert_array_equal(array, shipped.mort_table_array())
 
 
 _TWO_D = r"^  \w+(?: \w+)* ({name})\[(\d+)\]\[(\d+)\];$"

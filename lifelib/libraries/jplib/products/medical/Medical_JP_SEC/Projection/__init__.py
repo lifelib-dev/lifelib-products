@@ -152,12 +152,12 @@ los_table_file         data.los_table()                  los_table.csv
 No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
 the label accessors read through it. Every other reads :mod:`~.Medical_JP_SEC.Data`'s
 vectors and arrays, one element at a time: a model point's attribute at its position,
-``data.issue_age()[idx]``, decoded already into the number the formula needs; the
-mortality table at the sex's row and the attained age,
-``data.mort_table_array()[sex_code(), a]``; the lapse table at the policy year; the
-incidence table at the band's position, :func:`inc_band_index`; and the length-of-stay
-table at its band's position, :func:`los_band_index`, stay by stay. ``Data``'s docstring
-lists them.
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the mortality
+table at the sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), a - data.mort_age_first()]``; the lapse table at the
+policy year; the incidence table at the band's position, :func:`inc_band_index`; and the
+length-of-stay table at its band's position, :func:`los_band_index`, stay by stay.
+``Data``'s docstring lists them.
 
 .. rubric:: Codes
 
@@ -1148,19 +1148,21 @@ def mort_rate_at_age(x):
     anchors and exact at every one of them, so male ``q40`` is exactly the 0.00076 the
     technical notes quote [R4][REG-R18].  Ages above the terminal age take the terminal
     rate, as in :mod:`~.Medical_JP_S`.  The one cell that reads ``Data.mort_table_array``,
-    at its row :func:`sex_code` and the age, the array's index; ``Data.mort_age_first``
-    checks the table first, and an age below its first is refused, naming the point and
-    the age, where :mod:`~.Medical_JP_S`'s lookup raised ``KeyError``, rather than reading
-    the array's padding; and an age past the sex's terminal age is read at it, so that no
-    read meets the padding past it either.  ``x`` is an attained age, an int, which
+    at its row :func:`sex_code` and the age less the table's first, the array's index;
+    ``Data.mort_age_first`` checks the table first, and an age below its first is refused,
+    naming the point and the age, where :mod:`~.Medical_JP_S`'s lookup raised
+    ``KeyError``, rather than reading a negative index, which reads from the array's end;
+    and an age past the sex's terminal age is read at it, so that no read meets the
+    padding past it.  ``x`` is an attained age, an int, which
     :mod:`~.Medical_JP_S` passes through ``int``; here it is taken as it is, since ``int``
     of a C integer held in a local is a Python object compiled.
     """
     a = min(x, omega_age())
-    if a < data.mort_age_first():                                    # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if a < first:
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {a}")
-    return float(data.mort_table_array()[sex_code(), a])             # noqa: F821
+    return float(data.mort_table_array()[sex_code(), a - first])     # noqa: F821
 
 
 def mort_rate_base(t):

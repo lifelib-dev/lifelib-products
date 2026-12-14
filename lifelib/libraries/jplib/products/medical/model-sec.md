@@ -508,18 +508,22 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   every point monthly. Each decodes as `Medical_JP_S` reads the column, which a test holds
   on every value a column can hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age, each sex's terminal age
-  beside it; the lapse rates `lapse_table_array`, by policy year, padded at year 0; the
-  incidence table band by band, in its rows' order, each column a vector and the sex
-  factors `inc_factor`, by sex and band; and the length-of-stay table by band, in the order
-  the bands first appear, each band's lower edge and number of stays beside its stays and
-  their probabilities, `los_stay_days` and `los_prob`, a row each as wide as the widest
-  band, in the file's order. The padding holds NaN where an array holds floats and 0 where
-  it holds ints, and nothing reads it. The one cell that reads each table checks its key
-  first: `mort_rate_at_age` refuses an age below the table's first, and reads an age past
-  the sex's terminal age at it, as `Medical_JP_S` does; `lapse_rate` holds the policy year
-  at the table's last, as `Medical_JP_S` does, and reads in cover alone, where the year is
-  1 or more; and each stay sum reads its band's stays to the band's own number of them.
+  attained age, held from its first age, `mort_age_first`, so that the index is the age
+  less the first, to the last age, 99 wide as shipped, each sex's terminal age beside it:
+  sized by the table's own ages, which `Data` holds to one row an age, it pads nothing
+  below the first, so that a table moved whole to far ages is no wider (JPLIB-SEC-PLAN.md
+  §4, *Decided at the review of M8*); the lapse rates `lapse_table_array`, by policy year,
+  padded at year 0; the incidence table band by band, in its rows' order, each column a
+  vector and the sex factors `inc_factor`, by sex and band; and the length-of-stay table
+  by band, in the order the bands first appear, each band's lower edge and number of stays
+  beside its stays and their probabilities, `los_stay_days` and `los_prob`, a row each as
+  wide as the widest band, in the file's order. The padding holds NaN where an array holds
+  floats and 0 where it holds ints, and nothing reads it. The one cell that reads each
+  table checks its key first: `mort_rate_at_age` refuses an age below the table's first,
+  and reads an age past the sex's terminal age at it, as `Medical_JP_S` does; `lapse_rate`
+  holds the policy year at the table's last, as `Medical_JP_S` does, and reads in cover
+  alone, where the year is 1 or more; and each stay sum reads its band's stays to the
+  band's own number of them.
 - **Bands by position.** `Medical_JP_S` finds a point's 受療率 band and its stay band as
   the largest lower edge at or below the attained age, `inc_band(t)` and `los_band(t)`,
   and reads each table at that edge, a label. This model keeps both edges, which the twin
@@ -900,24 +904,28 @@ count, new business enters once, and nothing happens before issue.
   `Medical_JP_S` reads it, each fraction of an issue age above .5 so that a decode that
   rounded would part; each padded array holds NaN or 0 where no file does and nothing else,
   and its one reader refuses a key below it, a band narrower than the stay table's width
-  among them; each `Data` vector is the int64 or float64, of the shape and from the column
-  or file, the `Data` docstring's table states, each code the value the `Projection`
-  docstring's *Codes* states, and each parameterless cell returns a Python number;
-  `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their comments
-  derive; the runner rebuilds in place exactly when a source is newer than its build; a
-  label the vectors cannot hold and a code no cell takes are refused; and the power past
-  the largest float raises what `Medical_JP_S` raises.
+  among them; the mortality array is held from the table's first age, so that on a table
+  moved whole by `2**40` it is the shipped array and the first point is refused by name;
+  each `Data` vector is the int64 or float64, of the shape and from the column or file, the
+  `Data` docstring's table states, each code the value the `Projection` docstring's *Codes*
+  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
+  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
+  place exactly when a source is newer than its build; a label the vectors cannot hold and
+  a code no cell takes are refused; and the power past the largest float raises what
+  `Medical_JP_S` raises.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid and its bound variants, at the
   contract's longest cover on each chassis, where both limbs end cover, on keys written as
-  floats and on assumption tables past the contract, bit for bit on x86-64; it refuses
-  what modelx refuses, message for message, every refusal of the in-force suite among
-  them, raises `IndexError` past its caches and past the table's last row, and fails every
-  check whose residual is not a number; the deepest cold call of every chain at the longest
-  cover runs on a stack of 1 MiB and on the main thread; a Reference set late clears no
-  cache; and `run_sec.py --cython` prints what modelx prints. A test with no compiler
-  holds every C4 comparison's `also` to the codes each cell takes in modelx, row by row.
+  floats and on assumption tables past the contract, bit for bit on x86-64; `Data`'s
+  mortality array, on a table moved whole by `2**40`, is modelx's, the shipped array; it
+  refuses what modelx refuses, message for message, every refusal of the in-force suite
+  among them, raises `IndexError` past its caches and past the table's last row, and fails
+  every check whose residual is not a number; the deepest cold call of every chain at the
+  longest cover runs on a stack of 1 MiB and on the main thread; a Reference set late
+  clears no cache; and `run_sec.py --cython` prints what modelx prints. A test with no
+  compiler holds every C4 comparison's `also` to the codes each cell takes in modelx, row
+  by row.
 
 The default run covers a core of the splice grid, and of the tests that project committed
 rows or Reference edges one at a time; `JPLIB_SEC_FULL=1` runs every case. The model's

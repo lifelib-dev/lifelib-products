@@ -182,8 +182,9 @@ through it, reads the readers' DataFrames, nor any but the engine cells
 :mod:`~.LTC_JP_SEC.Data`'s vectors and arrays, one element at a time: a model point's
 attribute at its position, ``data.issue_age()[idx]``, decoded already into the number the
 formula needs, the three grades into their shares of the certified; the annuity cohorts at
-the point's row and ``z``, ``data.ann_cohorts_array()[idx, z]``; the mortality table at
-the sex's row and the attained age, ``data.mort_table_array()[sex_code(), a]``; the lapse
+the point's row and ``z``, ``data.ann_cohorts_array()[idx, z]``; the mortality table at the
+sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), a - data.mort_age_first()]``; the lapse
 table at the policy year; and the prevalence logistic's three parameters, from which
 :func:`prev_rate` computes the prevalence at the attained age with Python's ``math.exp``,
 the one Python call a compiled cell keeps. ``Data``'s docstring lists them.
@@ -1099,18 +1100,19 @@ def mort_rate_base(t):
     the table's first, and past the terminal age the table has none.  An age below the
     table's first, which a moved ``issue_age_min`` could reach, is refused by name,
     where :mod:`~.LTC_JP_S`'s lookup raised ``KeyError``.  From ``Data.mort_table_array``,
-    at the sex's row, :func:`sex_code`, and the attained age, which is its index:
-    ``Data.mort_age_first`` checks the table first, and in cover the age is at most the
-    sex's terminal age, which :func:`proj_len` holds to the table's last for the sex, so
-    the cell reads no padding.
+    at the sex's row, :func:`sex_code`, and the attained age less the table's first, its
+    index: ``Data.mort_age_first`` checks the table first, and in cover the age is at most
+    the sex's terminal age, which :func:`proj_len` holds to the table's last for the sex,
+    so the cell reads no padding.
     """
     if not is_active(t):
         return 0.0
     a = age(t)
-    if a < data.mort_age_first():                                    # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if a < first:
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {a}")
-    return float(data.mort_table_array()[sex_code(), a])             # noqa: F821
+    return float(data.mort_table_array()[sex_code(), a - first])     # noqa: F821
 
 
 def mort_rate(t):

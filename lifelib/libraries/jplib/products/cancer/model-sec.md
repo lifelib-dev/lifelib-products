@@ -558,26 +558,29 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   which a test holds on every value a column can hold, and what it cannot hold it refuses
   (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age, and as wide as the last
-  age and one, 119 as shipped, beside its first age, `mort_age_first`, and each sex's
-  last, `mort_age_last`; `mort_rate` reads it inline at the attained age and the next, as
-  `Cancer_JP_S`'s `mort_rate_at_age` interpolates them. The lapse table is a vector by
-  policy year, `lapse_table_array`, padded at year 0, beside its last year. The incidence
-  table is held by its bands' positions, five years apart from the first,
-  `inc_rate_per_100k` and the sex limb `inc_limb` by sex, each limb `Cancer_JP_S`'s
-  `sex_factor` at the band's midpoint, clamped, and `inc_band_index(t)` is the position of
-  the band `inc_band_at_age` gives, −1 outside cover. The survival ratio is a vector by
-  sex, `survival_rates`, beside the excess hazard and the month's excess survival it
-  gives, `mu_ex` and `excess_surv_mth`, `−ln(S5) / 5` and `exp(−μ / 12)`, computed in
-  `Data` once per sex as `Cancer_JP_S` computes them in its cells. The stay table is held
-  by basis, `all_ages` 0 and `age_band` 1, its rows' ages and days in the order of the
-  ages, `hosp_stay_age_from` and `hosp_stay_mean_days`, beside each basis's count,
-  `hosp_stay_count`, and `hosp_stay_days` scans the basis to its count for the last row at
-  or below the attained age, as `Cancer_JP_S` sorts and filters it. The padding holds NaN
-  where an array holds floats and 0 where it holds ints, and nothing reads it: each cell
-  that reads a table checks its key against the table's extent first, `mort_rate` and
-  `hosp_stay_days` refusing an age below the table by name, the lapse table's year held at
-  its last and the band at the first and the last, as `Cancer_JP_S` holds them.
+  attained age, held from its first age, `mort_age_first`, so that the index is the age
+  less the first, to the last age, 99 wide as shipped, beside each sex's last,
+  `mort_age_last`: sized by the table's own ages, which `Data` holds to one row an age, it
+  pads nothing below the first, so that a table moved whole to far ages is no wider
+  (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*); `mort_rate` reads it inline at
+  the attained age and the next, each less the first, as `Cancer_JP_S`'s
+  `mort_rate_at_age` interpolates them. The lapse table is a vector by policy year,
+  `lapse_table_array`, padded at year 0, beside its last year. The incidence table is held
+  by its bands' positions, five years apart from the first, `inc_rate_per_100k` and the
+  sex limb `inc_limb` by sex, each limb `Cancer_JP_S`'s `sex_factor` at the band's
+  midpoint, clamped, and `inc_band_index(t)` is the position of the band `inc_band_at_age`
+  gives, −1 outside cover. The survival ratio is a vector by sex, `survival_rates`, beside
+  the excess hazard and the month's excess survival it gives, `mu_ex` and
+  `excess_surv_mth`, `−ln(S5) / 5` and `exp(−μ / 12)`, computed in `Data` once per sex as
+  `Cancer_JP_S` computes them in its cells. The stay table is held by basis, `all_ages` 0
+  and `age_band` 1, its rows' ages and days in the order of the ages, `hosp_stay_age_from`
+  and `hosp_stay_mean_days`, beside each basis's count, `hosp_stay_count`, and
+  `hosp_stay_days` scans the basis to its count for the last row at or below the attained
+  age, as `Cancer_JP_S` sorts and filters it. The padding holds NaN where an array holds
+  floats and 0 where it holds ints, and nothing reads it: each cell that reads a table
+  checks its key against the table's extent first, `mort_rate` and `hosp_stay_days`
+  refusing an age below the table by name, the lapse table's year held at its last and the
+  band at the first and the last, as `Cancer_JP_S` holds them.
 - **Codes.** A timing or a kind, which `Cancer_JP_S` spells as text, is an int Reference
   named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2` and `AFT_DECR = 3`, in
   the order of their instants within the month, and `DIAG = 0`, `INSITU = 1`, `HOSP = 2`,
@@ -951,20 +954,23 @@ enters once, and nothing happens before issue.
   reads it, and each sex's rows of the mortality table, the incidence limb, the survival
   ratio and its hazard are `Cancer_JP_S`'s; each padded array holds NaN, or 0 where it
   holds ints, where no file does, and nothing else, and its readers read inside it alone;
-  each `Data` vector is the int64 or float64, of the shape and from the column or file,
-  the `Data` docstring's table states, each code the value the `Projection` docstring's
-  *Codes* states, and each parameterless cell returns a Python number; `spec_sec.py`'s
-  sizes and `sample_sec.py`'s recursion limit are what their comments derive; the runner
-  rebuilds in place exactly when a source is newer than its build; and a label the
-  vectors cannot hold and a code no cell takes are refused.
+  the mortality array is held from the table's first age, so that on a table moved whole by
+  `2**40` it is the shipped array and the first point is refused by name; each `Data`
+  vector is the int64 or float64, of the shape and from the column or file, the `Data`
+  docstring's table states, each code the value the `Projection` docstring's *Codes*
+  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
+  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
+  place exactly when a source is newer than its build; and a label the vectors cannot hold
+  and a code no cell takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest cover
   and oldest ages, where each ledger binds, on the history tests' rows under their own
   References, on keys written as floats and on assumption tables longer than the
-  contract, bit for bit on x86-64; each 2-D cache is unpickled through a temporary of its
-  own shape; every check fails a residual that is not a number as in modelx, and on a
-  build of its own a NaN sent to each bound, draw and residual stays NaN; it refuses what
+  contract, bit for bit on x86-64; `Data`'s mortality array, on a table moved whole by
+  `2**40`, is modelx's, the shipped array; each 2-D cache is unpickled through a temporary
+  of its own shape; every check fails a residual that is not a number as in modelx, and on
+  a build of its own a NaN sent to each bound, draw and residual stays NaN; it refuses what
   modelx refuses, message for message, every refusal of the in-force suite among them,
   raises `IndexError` past its caches and past the table's last row, and raises as a bound
   not finite is set; the deepest cold call of every chain at the longest cover runs on a

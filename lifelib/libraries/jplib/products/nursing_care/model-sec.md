@@ -604,17 +604,20 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   stay labels, which no formula reads. Each decodes as `LTC_JP_S` reads the column, which a
   test holds on every value a column can hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age, and as wide as the last
-  age and one, 119 as shipped, beside its first age, `mort_age_first`, and each sex's
-  last, `mort_age_last`; `mort_rate_base` reads it at the attained age. The lapse table is
-  a vector by policy year, `lapse_table_array`, padded at year 0, beside its last year,
-  `lapse_last_year`, at which `lapse_rate` holds every later year, as `LTC_JP_S`'s lookup
-  does. The prevalence is no table: `Data` holds the logistic's three parameters,
-  `prev_ceil`, `prev_beta` and `prev_x_mid`, from which `prev_rate` computes it at the
-  attained age it reads, as `LTC_JP_S` does (below). The padding holds NaN, and nothing
-  reads it: each cell that reads a table checks its key against the table's extent first,
-  `mort_rate_base` refusing an age below the table by name, the lapse table's year held at
-  its last, and `ann_coh_init` reading a `z` from 1 to the point's count alone.
+  attained age, held from its first age, `mort_age_first`, so that the index is the age
+  less the first, to the last age, 79 wide as shipped, beside each sex's last,
+  `mort_age_last`: sized by the table's own ages, which `Data` holds to one row an age, it
+  pads nothing below the first, so that a table moved whole to far ages is no wider
+  (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*); `mort_rate_base` reads it at the
+  attained age less the first. The lapse table is a vector by policy year,
+  `lapse_table_array`, padded at year 0, beside its last year, `lapse_last_year`, at which
+  `lapse_rate` holds every later year, as `LTC_JP_S`'s lookup does. The prevalence is no
+  table: `Data` holds the logistic's three parameters, `prev_ceil`, `prev_beta` and
+  `prev_x_mid`, from which `prev_rate` computes it at the attained age it reads, as
+  `LTC_JP_S` does (below). The padding holds NaN, and nothing reads it: each cell that
+  reads a table checks its key against the table's extent first, `mort_rate_base` refusing
+  an age below the table by name, the lapse table's year held at its last, and
+  `ann_coh_init` reading a `z` from 1 to the point's count alone.
 - **Codes.** A timing or a kind, which `LTC_JP_S` spells as text, is an int Reference
   named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2` and `AFT_DECR = 3`, in
   the order of their instants within the month, and `LUMP = 0`, `ANNUITY = 1`,
@@ -1014,16 +1017,18 @@ count, new business enters once, and nothing happens before issue.
   text column can hold decodes as `LTC_JP_S` reads it, each sex's rows of the mortality
   table and each grade's share among them; each padded array holds NaN where no file does,
   and nothing else, and its readers read inside it alone, to the last key and past it; the
-  prevalence is `LTC_JP_S`'s logistic, by its bits, at every age a committed frame reads and
-  past the frame, and under a terminal age of 120 and a slope of 10 every value is
-  `LTC_JP_S`'s, where a slope of 16 raises Python's `OverflowError` at `prev_rate`, as
-  `LTC_JP_S`'s does; each `Data` vector is the int64 or float64, of the shape and from the
-  column or file, the `Data` docstring's table states, each code the value the `Projection`
-  docstring's *Codes* states, and each parameterless cell returns a Python number;
-  `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their comments
-  derive; the runner rebuilds in place exactly when a source is newer than its build; the
-  incidence raises Python's message where it divides by zero; and a label the vectors cannot
-  hold and a code no cell takes are refused.
+  mortality array is held from the table's first age, so that on a table moved whole by
+  `2**40` it is the shipped array and the first point is refused by name; the prevalence is
+  `LTC_JP_S`'s logistic, by its bits, at every age a committed frame reads and past the
+  frame, and under a terminal age of 120 and a slope of 10 every value is `LTC_JP_S`'s,
+  where a slope of 16 raises Python's `OverflowError` at `prev_rate`, as `LTC_JP_S`'s does;
+  each `Data` vector is the int64 or float64, of the shape and from the column or file, the
+  `Data` docstring's table states, each code the value the `Projection` docstring's *Codes*
+  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
+  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
+  place exactly when a source is newer than its build; the incidence raises Python's
+  message where it divides by zero; and a label the vectors cannot hold and a code no cell
+  takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, on the two variants where the
@@ -1032,18 +1037,19 @@ count, new business enters once, and nothing happens before issue.
   where the frame leaves lives at its end, on the history tests' rows under their own
   References, on keys written as floats, on assumption tables longer than the contract, and
   where the prevalence is read past the shipped settings and past the frame, bit for bit on
-  x86-64; the cohorts' loops, the lapse table and the claims' total hold at their edges;
-  each 2-D cache is unpickled through a temporary of its own shape; only `prev_rate` reaches
-  a module, calling `math.exp` as `float(...)` of it, and no formula computes on a Python
-  object; every check fails a residual that is not a number as in modelx, and on a build of
-  its own a NaN sent to each bound and residual stays NaN; it reads and refuses every state
-  modelx does, and refuses what modelx refuses, message for message, every refusal of the
-  in-force suite among them, raises `IndexError` past its caches and past the table's last
-  row, and holds or raises as an int Reference it cannot hold is set; the deepest cold call
-  of every chain and of the cohorts' readers at the longest cover runs on a stack of 1 MiB
-  and on the main thread; a Reference set late clears no cache; and `run_sec.py --cython`
-  prints what modelx prints. A test with no compiler holds every C4 comparison's `also` to
-  the codes each cell takes in modelx, row by row.
+  x86-64; `Data`'s mortality array, on a table moved whole by `2**40`, is modelx's, the
+  shipped array; the cohorts' loops, the lapse table and the claims' total hold at their
+  edges; each 2-D cache is unpickled through a temporary of its own shape; only `prev_rate`
+  reaches a module, calling `math.exp` as `float(...)` of it, and no formula computes on a
+  Python object; every check fails a residual that is not a number as in modelx, and on a
+  build of its own a NaN sent to each bound and residual stays NaN; it reads and refuses
+  every state modelx does, and refuses what modelx refuses, message for message, every
+  refusal of the in-force suite among them, raises `IndexError` past its caches and past
+  the table's last row, and holds or raises as an int Reference it cannot hold is set; the
+  deepest cold call of every chain and of the cohorts' readers at the longest cover runs on
+  a stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
+  `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
+  comparison's `also` to the codes each cell takes in modelx, row by row.
 
 The default run covers a core of the splice grid, and of the tests that project committed
 rows or Reference edges one at a time; `JPLIB_SEC_FULL=1` runs every case. The model's

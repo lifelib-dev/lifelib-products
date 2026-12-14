@@ -151,12 +151,12 @@ prem_rate_file          data.prem_rate_table()          prem_rate_table.csv
 No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
 the label accessors read through it. Every other reads :mod:`~.Term_JP_SEC.Data`'s vectors
 and arrays, one element at a time: a model point's attribute at its position,
-``data.issue_age()[idx]``, decoded already into the number the formula needs; the
-mortality table at the sex's row and the attained age,
-``data.mort_table_array()[sex_code(), x]``; the lapse table at the policy year; the pool at
-the point and the lag, ``data.lapse_pool_init()[idx, lag]``, and per policy issued beside
-it; and the premium scale's
-published cells row by row, and its anchor at the sex. ``Data``'s docstring lists them.
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the mortality
+table at the sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), x - data.mort_age_first()]``; the lapse table at the
+policy year; the pool at the point and the lag, ``data.lapse_pool_init()[idx, lag]``, and
+per policy issued beside it; and the premium scale's published cells row by row, and its
+anchor at the sex. ``Data``'s docstring lists them.
 
 .. rubric:: Codes
 
@@ -1058,15 +1058,17 @@ def mort_rate_at_age(x):
     A **[std]** proxy for 生保標準生命表2018（死亡保険用）[REG-R18][R4], with its valuation
     margin still in it and 高度障害 included [REG-R20].  The one cell that reads
     ``Data.mort_table_array`` for the point's sex at an age the projection reaches, at its
-    row :func:`sex_code` and the age, the array's index.  ``Data.mort_age_first`` and
-    ``Data.mort_age_last`` check the table first, and an age outside them is refused,
-    naming the point and the age, where :mod:`~.Term_JP_S`'s lookup raised ``KeyError``,
-    rather than reading the array's padding.
+    row :func:`sex_code` and the age less the table's first, the array's index.
+    ``Data.mort_age_first`` and ``Data.mort_age_last`` check the table first, and an age
+    outside them is refused, naming the point and the age, where :mod:`~.Term_JP_S`'s
+    lookup raised ``KeyError``, rather than reading past the array or, below the first
+    age, at a negative index, which reads from its end.
     """
-    if x < data.mort_age_first() or x > data.mort_age_last():        # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if x < first or x > data.mort_age_last():                        # noqa: F821
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {x}")
-    return float(data.mort_table_array()[sex_code(), x])             # noqa: F821
+    return float(data.mort_table_array()[sex_code(), x - first])     # noqa: F821
 
 
 def mort_table_mean(x, m):
@@ -1108,23 +1110,24 @@ def mort_table_mean_anchor():
     ``Data.prem_anchor_term_y``, from the premium table.  :mod:`~.Term_JP_S`'s
     ``mort_table_mean`` at the anchor's keys, summed as :func:`mort_table_mean` sums, the
     same rates in the same order, so it is the same float; but read from
-    ``Data.mort_table_array`` directly, at each age checked against the table's ages on
-    both sides, and not through :func:`mort_rate_at_age`, whose cache the compiled model
-    sizes for the ages a policy reaches: the anchor's are the premium table's, which no
-    rule of the contract bounds.  An age outside the mortality table is refused as
-    :func:`mort_rate_at_age` refuses it, naming the point and the age, and a term of no
-    years divides by zero, as in :mod:`~.Term_JP_S`.
+    ``Data.mort_table_array`` directly, at each age less the table's first, the age checked
+    against the table's ages on both sides, and not through :func:`mort_rate_at_age`, whose
+    cache the compiled model sizes for the ages a policy reaches: the anchor's are the
+    premium table's, which no rule of the contract bounds.  An age outside the mortality
+    table is refused as :func:`mort_rate_at_age` refuses it, naming the point and the age,
+    and a term of no years divides by zero, as in :mod:`~.Term_JP_S`.
     """
     s = sex_code()
     x = data.prem_anchor_issue_age()[s]                              # noqa: F821
     m = data.prem_anchor_term_y()[s]                                 # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
     total = 0.0
     c = 0.0
     for a in range(x, x + m):
-        if a < data.mort_age_first() or a > data.mort_age_last():    # noqa: F821
+        if a < first or a > data.mort_age_last():                    # noqa: F821
             raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at "
                              f"attained age {a}")
-        q = float(data.mort_table_array()[s, a])                     # noqa: F821
+        q = float(data.mort_table_array()[s, a - first])             # noqa: F821
         u = total + q
         if abs(total) >= abs(q):
             c = c + ((total - u) + q)

@@ -172,12 +172,12 @@ through it, reads the readers' DataFrames, nor any but the engine cell
 :func:`charge_param` and the refusal of :func:`proj_len` that names a point's path by its
 ``fx_path_id``, text no vector holds. Every other reads :mod:`~.FXWholeLife_JP_SEC.Data`'s
 vectors and arrays, one element at a time: a model point's attribute at its position,
-``data.issue_age()[idx]``, decoded already into the number the formula needs; the
-mortality table at the sex's row and the attained age,
-``data.mort_table_array()[sex_code(), a]``, and each sex's terminal age at its row; the
-lapse table at the shape's row and the policy year; each charge item at the shape's row,
-``data.maint_rate()[shape_code()]``; the 低解約返戻金 ramp at the shape's row and the
-completed years; and the FX path at the path's row and the month,
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the mortality
+table at the sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), a - data.mort_age_first()]``, and each sex's terminal
+age at its row; the lapse table at the shape's row and the policy year; each charge item at
+the shape's row, ``data.maint_rate()[shape_code()]``; the 低解約返戻金 ramp at the shape's row
+and the completed years; and the FX path at the path's row and the month,
 ``data.fx_path_array()[fx_path_code(), m]``. ``Data``'s docstring lists them.
 
 .. rubric:: Codes
@@ -1222,9 +1222,10 @@ def coi_rate(t):
     ``mort_be_factor`` does not touch.  Read in cover alone, :func:`is_active`: before
     issue :mod:`~.FXWholeLife_JP_S` reads an age the policy does not have, and below the
     table's first age raises.  The one cell that reads ``Data.mort_table_array``, at the
-    sex's row and the attained age, its index: an age below ``Data.mort_age_first`` is
-    refused, naming the point, where :mod:`~.FXWholeLife_JP_S`'s lookup raised
-    ``KeyError``, so that no padding is read; and cover ends with the sex's terminal age,
+    sex's row and the attained age less the table's first, its index: an age below
+    ``Data.mort_age_first`` is refused, naming the point, where
+    :mod:`~.FXWholeLife_JP_S`'s lookup raised ``KeyError``, so that no negative index is
+    read, which reads from the array's end; and cover ends with the sex's terminal age,
     :func:`omega_age`, so no age past it is read, the padding of a sex whose terminal age
     is below the table's last among them.  :func:`proj_len` refuses a point whose cover
     reads below the table before a report reads a rate, so the refusal is met only where
@@ -1233,10 +1234,11 @@ def coi_rate(t):
     if not is_active(t):
         return 0.0
     a = age(t)
-    if a < data.mort_age_first():                                    # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if a < first:
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {a}")
-    return float(data.mort_table_array()[sex_code(), a])             # noqa: F821
+    return float(data.mort_table_array()[sex_code(), a - first])     # noqa: F821
 
 
 def coi_rate_mth(t):

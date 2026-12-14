@@ -519,29 +519,32 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   but USD. Each decodes as `FXWholeLife_JP_S` reads the column, which a test holds on every
   value a column can hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age, and as wide as the larger
-  terminal age and one, 114 as shipped, beside its first age, `mort_age_first`, and each
-  sex's terminal age, `mort_age_omega`, the first age at which the rate is 1, as
-  `FXWholeLife_JP_S` finds it. The lapse table is `lapse_table_array`, by shape and policy
-  year, padded at year 0, beside its last year, `lapse_last_year`. Each of the charge
-  table's thirteen items is a vector by shape, `maint_rate` and `surr_charge_months` among
-  them, and its four 低解約返戻金 steps, which `FXWholeLife_JP_S` reads by a key it formats,
-  `low_cv_%d`, are `low_cv_array`, by shape and the premium-paying years left, padded at 0.
-  The FX paths are `fx_path_array`, by path and month from the valuation date, each level
-  carried forward to the last month any frame reads, `fx_path_last`, which is `Data`'s
-  int Reference `read_last_mth`, 1,489, the last `t` (*The sample and the spec*, below),
-  beside each path's first, `fx_path_first`. A row past it is held in no array, as
-  `FIA_US_SEC` holds its index paths to `scenario_last_mth()`, though `Data` checks it with
-  the others, so that no row, however far its month, widens the array; `fx_path_beyond`
-  holds, for each path, the first month past it at which the level moves, or −1, and
-  `proj_len()` refuses a point whose frame would read that move (*What it refuses*,
-  below). The padding holds NaN, and nothing reads it: the one cell that reads each array
-  checks its key against the array's extent first, `coi_rate` refusing an age below the
-  mortality table, and `fx_rate` a month before the path's first, by name, where
-  `FXWholeLife_JP_S`'s lookups raised `KeyError` and `IndexError`; cover ends with the
-  sex's terminal age; the policy year is held at the lapse table's last above, as
-  `FXWholeLife_JP_S` holds it, and the month at `read_last_mth`; and the steps are read in
-  cover alone, at one to four years left, `min(years, 4)`.
+  attained age, held from its first age, `mort_age_first`, so that the index is the age
+  less the first, to the larger terminal age, 96 wide as shipped, beside each sex's
+  terminal age, `mort_age_omega`, the first age at which the rate is 1, as
+  `FXWholeLife_JP_S` finds it: sized by the table's own ages, which `Data` holds to one
+  row an age, it pads nothing below the first, so that a table moved whole to far ages is
+  no wider (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*). The lapse table is
+  `lapse_table_array`, by shape and policy year, padded at year 0, beside its last year,
+  `lapse_last_year`. Each of the charge table's thirteen items is a vector by shape,
+  `maint_rate` and `surr_charge_months` among them, and its four 低解約返戻金 steps, which
+  `FXWholeLife_JP_S` reads by a key it formats, `low_cv_%d`, are `low_cv_array`, by shape
+  and the premium-paying years left, padded at 0. The FX paths are `fx_path_array`, by
+  path and month from the valuation date, each level carried forward to the last month any
+  frame reads, `fx_path_last`, which is `Data`'s int Reference `read_last_mth`, 1,489, the
+  last `t` (*The sample and the spec*, below), beside each path's first, `fx_path_first`.
+  A row past it is held in no array, as `FIA_US_SEC` holds its index paths to
+  `scenario_last_mth()`, though `Data` checks it with the others, so that no row, however
+  far its month, widens the array; `fx_path_beyond` holds, for each path, the first month
+  past it at which the level moves, or −1, and `proj_len()` refuses a point whose frame
+  would read that move (*What it refuses*, below). The padding holds NaN, and nothing
+  reads it: the one cell that reads each array checks its key against the array's extent
+  first, `coi_rate` refusing an age below the mortality table, and `fx_rate` a month
+  before the path's first, by name, where `FXWholeLife_JP_S`'s lookups raised `KeyError`
+  and `IndexError`; cover ends with the sex's terminal age; the policy year is held at the
+  lapse table's last above, as `FXWholeLife_JP_S` holds it, and the month at
+  `read_last_mth`; and the steps are read in cover alone, at one to four years left,
+  `min(years, 4)`.
 - **Codes.** A timing or a kind, which `FXWholeLife_JP_S` spells as text, is an int
   Reference named as the text: the count's timings, `BEF_NB = 0`, `BEF_DECR = 1`,
   `BEF_LAPSE = 2` and `AFT_DECR = 3`, in the order of their instants within the month, and
@@ -932,24 +935,27 @@ happens before issue.
   returns `FXWholeLife_JP_S`'s value of its column; each padded array holds NaN where no
   file does and nothing else, and its one reader reads inside it alone, the mortality
   table's and the path's refusing a key below their table by name, asked themselves and
-  through each cell that opens on them; each `Data` vector is the int64 or float64, of the
-  shape and from the column or file, the `Data` docstring's table states, each code the
-  value the `Projection` docstring's *Codes* states, and each parameterless cell returns a
-  Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what
-  their comments derive; the runner rebuilds in place exactly when a source is newer than
-  its build; a label the vectors cannot hold and a code no cell takes are refused; and the
-  zero divisor raises what `FXWholeLife_JP_S` raises.
+  through each cell that opens on them; the mortality array is held from the table's first
+  age, so that on a table moved whole by `2**40` it is the shipped array and the first
+  point is refused by name; each `Data` vector is the int64 or float64, of the shape and
+  from the column or file, the `Data` docstring's table states, each code the value the
+  `Projection` docstring's *Codes* states, and each parameterless cell returns a Python
+  number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
+  comments derive; the runner rebuilds in place exactly when a source is newer than its
+  build; a label the vectors cannot hold and a code no cell takes are refused; and the zero
+  divisor raises what `FXWholeLife_JP_S` raises.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest
   covers, where the cap on mortality binds, on the history tests' rows under their own
   References, on keys written as floats and on assumption tables longer than the contract,
   bit for bit on x86-64, and the order test's `net_cf` in `FXWholeLife_JP_S`'s order on
-  every platform; each 2-D cache is unpickled through a temporary of its own shape; every
-  check fails a residual that is not a number as in modelx, a NaN and an infinite expense
-  inflation among the inputs that make one, and on a build of its own a NaN sent to each
-  cap, clamp, floor and residual stays NaN; it refuses what modelx refuses, message for
-  message, every refusal of the in-force suite among them, raises `IndexError` past its
+  every platform; `Data`'s mortality array, on a table moved whole by `2**40`, is modelx's,
+  the shipped array; each 2-D cache is unpickled through a temporary of its own shape;
+  every check fails a residual that is not a number as in modelx, a NaN and an infinite
+  expense inflation among the inputs that make one, and on a build of its own a NaN sent to
+  each cap, clamp, floor and residual stays NaN; it refuses what modelx refuses, message
+  for message, every refusal of the in-force suite among them, raises `IndexError` past its
   caches and past the table's last row, raises as a bound not finite is set, and holds a
   bound written with a fraction cut toward 0; the deepest cold call of every chain at the
   longest covers runs on a stack of 1 MiB and on the main thread; a Reference set late

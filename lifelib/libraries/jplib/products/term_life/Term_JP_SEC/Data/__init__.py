@@ -115,11 +115,11 @@ into an int. The premium of the term under way, blank where the term under way b
 the valuation date or later, becomes a value, 0.0 where blank, beside a 0/1 flag, so no
 NaN reaches a formula. And each table keyed by more than a number becomes an
 integer-indexed array: the mortality table, keyed by sex and age, is tabled by sex and
-padded from age 0, so that the index is the attained age; the lapse table is a vector by
-policy year; the pool, keyed by point and lag, is tabled by point and lag; the published
-premium cells, keyed by sex, issue age and term, are held row by row, each key and rate a
-vector; and each sex's anchor cell, from which the **[std]** extension prices the cells no
-carrier publishes, is held by sex:
+held from its first age, so that the index is the attained age less the first; the lapse
+table is a vector by policy year; the pool, keyed by point and lag, is tabled by point and
+lag; the published premium cells, keyed by sex, issue age and term, are held row by row,
+each key and rate a vector; and each sex's anchor cell, from which the **[std]** extension
+prices the cells no carrier publishes, is held by sex:
 
 ==============================  =======  ================  =================================
 Cells                           dtype    Shape             From
@@ -1056,24 +1056,27 @@ def mort_table_array():
     [sex, age].
 
     Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
-    ``a`` the attained age ``a``: padded from age 0, as ``basiclife.BasicTerm_SC``'s
-    ``mort_table_array`` pads its table, so that the index **is** the age, and
-    :func:`mort_age_last` plus one wide.  The ages below the table's first, 0 to 19 as
-    shipped, hold NaN, which no formula reads: ``Projection.mort_rate_at_age`` and
-    ``Projection.mort_table_mean_anchor`` refuse an age outside the table, naming the
-    point.  Asks :func:`mort_age_first` first, which checks the table: each sex runs over
-    every age from the first to the last, one row an age, so no cell between them is
-    padding, and each rate is a number from 0 to 1.
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 20 as
+    shipped: the table's ages alone, from the first to :func:`mort_age_last`, 61 wide as
+    shipped.  ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0,
+    so that the index is the age; padded so, a table moved whole to far ages, which every
+    frame refuses by name, would be as wide as its last age when this cell is asked alone,
+    16 TiB at ``2**40`` (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+    ``Projection.mort_rate_at_age`` and ``Projection.mort_table_mean_anchor`` read it at
+    the age less the first, each refusing an age outside the table before it reads, naming
+    the point.  Asks :func:`mort_age_first` first, which checks the table: each sex runs
+    over every age from the first to the last, one row an age, so no cell is padding, and
+    each rate is a number from 0 to 1.
     """
-    mort_age_first()
+    first = mort_age_first()
     last = mort_age_last()
     tbl = mort_table().reset_index()
     ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
     rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
     sexes = tbl["sex"].tolist()
-    out = np.full((2, last + 1), np.nan)                             # noqa: F821
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
     for i in range(len(sexes)):
-        out[("M", "F").index(sexes[i]), ages[i]] = rates[i]
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
     return out
 
 

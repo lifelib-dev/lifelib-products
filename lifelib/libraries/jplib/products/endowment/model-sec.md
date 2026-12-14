@@ -471,21 +471,23 @@ model:
   on that cell. Each decodes as `Endowment_JP_S` reads the column, which a test holds on
   every value a column can hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age, and as wide as its last age
-  and one, 61 as shipped, beside its first and last ages, `mort_age_first` and
-  `mort_age_last`; the lapse table two vectors by policy year, `lapse_rate_array` and
-  `default_rate_array`, padded at year 0, beside its last year; and the staged schedules
-  `benefit_pct_array` and `benefit_pct_cum_array`, each payment and its running total `G`
-  by schedule and anniversary, a row of 0 for none first, and as wide as the last
-  anniversary a schedule pays at and one, 21 as shipped, beside `benefit_k_array`, each
-  schedule's anniversaries in the order of its rows, which `Endowment_JP_S`'s sums run
-  over, to its count, `benefit_count`. The padding holds NaN, or 0 in the array of
-  anniversaries past a schedule's count, and nothing reads it. The one cell that reads
-  each table checks its key against the table's extent first: `mort_rate_at_age` from the
-  table's first age to its last, refusing either side by name; `lapse_rate_base` and
-  `default_rate_py` hold the policy year at the table's last above, as `Endowment_JP_S`
-  does, `lapse_rate_base` reading in cover alone, where the year is 1 or more, and
-  `default_rate_py` refusing an anniversary before issue by name, where
+  attained age, held from its first age, `mort_age_first`, so that the index is the age
+  less the first, to its last, `mort_age_last`, 61 wide as shipped, from 0 to 60: sized by
+  the table's own ages, which `Data` holds to one row an age, it pads nothing below the
+  first, so that a table moved whole to far ages is no wider (JPLIB-SEC-PLAN.md §4,
+  *Decided at the review of M8*); the lapse table two vectors by policy year,
+  `lapse_rate_array` and `default_rate_array`, padded at year 0, beside its last year; and
+  the staged schedules `benefit_pct_array` and `benefit_pct_cum_array`, each payment and
+  its running total `G` by schedule and anniversary, a row of 0 for none first, and as
+  wide as the last anniversary a schedule pays at and one, 21 as shipped, beside
+  `benefit_k_array`, each schedule's anniversaries in the order of its rows, which
+  `Endowment_JP_S`'s sums run over, to its count, `benefit_count`. The padding holds NaN,
+  or 0 in the array of anniversaries past a schedule's count, and nothing reads it. The
+  one cell that reads each table checks its key against the table's extent first:
+  `mort_rate_at_age` from the table's first age to its last, refusing either side by name;
+  `lapse_rate_base` and `default_rate_py` hold the policy year at the table's last above,
+  as `Endowment_JP_S` does, `lapse_rate_base` reading in cover alone, where the year is 1
+  or more, and `default_rate_py` refusing an anniversary before issue by name, where
   `Endowment_JP_S`'s lookup raised `KeyError`; `benefit_pct(k)` is 0 outside the
   schedule's anniversaries, and `benefit_pct_cum(k)` 0 before the first, as
   `Endowment_JP_S`'s schedule is.
@@ -876,29 +878,32 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   reversed; every value each text column can hold decodes as `Endowment_JP_S` reads it, and
   the 契約者's sex reads the blank the endowment cell writes; each padded array holds NaN where
   no file does, or 0 in the array of the schedule's anniversaries, and nothing else, and its
-  one reader refuses a key outside it at both ends or reads inside it alone; each `Data`
-  vector is the int64 or float64, of the shape and from the column or file, the `Data`
-  docstring's table states, each code the value the `Projection` docstring's *Codes* states,
-  and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
-  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
-  place exactly when a source is newer than its build; and a label the vectors cannot hold
-  and a code no cell takes are refused.
+  one reader refuses a key outside it at both ends or reads inside it alone; the mortality
+  array is held from the table's first age, so that on a table moved whole by `2**40` it is
+  the shipped array and the first point is refused by name; each `Data` vector is the int64
+  or float64, of the shape and from the column or file, the `Data` docstring's table
+  states, each code the value the `Projection` docstring's *Codes* states, and each
+  parameterless cell returns a Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s
+  recursion limit are what their comments derive; the runner rebuilds in place exactly when
+  a source is newer than its build; and a label the vectors cannot hold and a code no cell
+  takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest cover
   and oldest age, where each cap on mortality binds, on the history tests' rows under their
   own References, on keys written as floats and on assumption tables longer than the
-  contract, bit for bit on x86-64; each 2-D cache is unpickled through a temporary of its
-  own shape; every check fails a residual that is not a number as in modelx, a NaN and an
-  infinite expense inflation and a count near the largest float among the inputs that make
-  one, and on a build of its own a NaN sent to each cap, floor and residual stays NaN, and
-  each floor at −0.0 and the dynamic clamp at +inf are `Endowment_JP_S`'s own; it refuses
-  what modelx refuses, message for message, every refusal of the in-force suite among them,
-  and raises `IndexError` past its caches and past the table's last row, and raises as a
-  bound not finite is set; the deepest cold call of every chain at the longest cover runs on
-  a stack of 1 MiB and on the main thread; a Reference set late clears no cache; and
-  `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every C4
-  comparison's `also` to the codes each cell takes in modelx, row by row.
+  contract, bit for bit on x86-64; `Data`'s mortality array, on a table moved whole by
+  `2**40`, is modelx's, the shipped array; each 2-D cache is unpickled through a temporary
+  of its own shape; every check fails a residual that is not a number as in modelx, a NaN
+  and an infinite expense inflation and a count near the largest float among the inputs
+  that make one, and on a build of its own a NaN sent to each cap, floor and residual stays
+  NaN, and each floor at −0.0 and the dynamic clamp at +inf are `Endowment_JP_S`'s own; it
+  refuses what modelx refuses, message for message, every refusal of the in-force suite
+  among them, and raises `IndexError` past its caches and past the table's last row, and
+  raises as a bound not finite is set; the deepest cold call of every chain at the longest
+  cover runs on a stack of 1 MiB and on the main thread; a Reference set late clears no
+  cache; and `run_sec.py --cython` prints what modelx prints. A test with no compiler holds
+  every C4 comparison's `also` to the codes each cell takes in modelx, row by row.
 
 The default run covers a core of the splice grid; `JPLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is

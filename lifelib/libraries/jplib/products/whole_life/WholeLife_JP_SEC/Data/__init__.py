@@ -98,10 +98,11 @@ table it selects, M 0 and F 1; the participation basis into a flag, 1 for ``five
 and each module flag into an int. A column that may be blank is a value beside a 0/1 flag:
 the 払済保険金額, 0.0 where blank, beside the flag ``Projection.pua_held`` reads. And each
 table keyed by more than a number becomes an integer-indexed array: the mortality table,
-keyed by sex and age, is tabled by sex and padded from age 0, so that the index is the
-attained age, each sex's terminal age an element of :func:`mort_age_last`; the lapse table
-is a vector by policy year; and the APL cohorts, keyed by point and entry anniversary, are
-tabled by point and ``s``, each of their three columns in an array of one shape:
+keyed by sex and age, is tabled by sex and held from its first age, so that the index is
+the attained age less the first, each sex's terminal age an element of
+:func:`mort_age_last`; the lapse table is a vector by policy year; and the APL cohorts,
+keyed by point and entry anniversary, are tabled by point and ``s``, each of their three
+columns in an array of one shape:
 
 ==============================  =======  =============  ====================================
 Cells                           dtype    Shape          From
@@ -712,8 +713,8 @@ def mort_age_last():
     Element ``s`` is the sex's last age, at which the table gives it a rate of 1 and at no
     other, which :func:`mort_age_first` holds: 109 for M and 113 for F as shipped, where
     :mod:`~.WholeLife_JP_S` found the first age at which the rate is 1 with pandas.
-    ``Projection.omega_age`` reads the point's sex's, and :func:`mort_table_array` is sized
-    from the largest.
+    ``Projection.omega_age`` reads the point's sex's, and :func:`mort_table_array` holds
+    the ages from :func:`mort_age_first` to the largest.
     """
     mort_age_first()
     tbl = mort_table().reset_index()
@@ -1068,24 +1069,29 @@ def mort_table_array():
     [sex, age].
 
     Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
-    ``a`` the attained age ``a``: padded from age 0, as ``basiclife.BasicTerm_SC``'s
-    ``mort_table_array`` pads its table, so that the index **is** the age, and the largest
-    of :func:`mort_age_last` plus one wide, 114 as shipped.  The ages below the table's
-    first, 0 to 14 as shipped, and past a sex's own last, 110 to 113 for M, hold NaN, which
-    no formula reads: ``Projection.mort_rate_at_age``, the one cell that reads the table,
-    refuses an age below the first or past the sex's terminal age, naming the point.  Asks
-    :func:`mort_age_first` first, through :func:`mort_age_last`, which checks the table:
-    each sex runs over every age from the first to its last, one row an age, so no cell
-    between them is padding, and each rate is a number from 0 to 1.
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 15 as
+    shipped: the table's ages alone, from the first to the largest of
+    :func:`mort_age_last`, 99 wide as shipped.  ``basiclife.BasicTerm_SC``'s
+    ``mort_table_array`` pads its table from age 0, so that the index is the age; padded
+    so, a table moved whole to far ages, which every frame refuses by name, would be as
+    wide as its last age when this cell is asked alone, 16 TiB at ``2**40``
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).  The ages past a sex's own last,
+    110 to 113 for M as shipped, hold NaN, which no formula reads:
+    ``Projection.mort_rate_at_age``, the one cell that reads the table, reads it at the age
+    less the first, and refuses an age below the first or past the sex's terminal age,
+    naming the point.  Asks :func:`mort_age_first` first, which checks the table: each sex
+    runs over every age from the first to its last, one row an age, so no cell between them
+    is padding, and each rate is a number from 0 to 1.
     """
-    width = int(max(mort_age_last()[0], mort_age_last()[1])) + 1
+    first = mort_age_first()
+    width = int(max(mort_age_last()[0], mort_age_last()[1])) - first + 1
     tbl = mort_table().reset_index()
     ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
     rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
     sexes = tbl["sex"].tolist()
     out = np.full((2, width), np.nan)                                # noqa: F821
     for i in range(len(sexes)):
-        out[("M", "F").index(sexes[i]), ages[i]] = rates[i]
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
     return out
 
 

@@ -185,8 +185,9 @@ through it, reads the readers' DataFrames, nor any but the two engine cells,
 attribute at its position, ``data.issue_age()[idx]``, decoded already into the number the
 formula needs; the pipeline at the point's row and the lag,
 ``data.locked_pipeline_array()[idx, lag]``; the mortality table at the sex's row and the
-attained age, ``data.mort_table_array()[sex_code(), a]``; the lapse table at the policy
-year; the incidence table and its sex limbs at the band's position,
+attained age less the table's first,
+``data.mort_table_array()[sex_code(), a - data.mort_age_first()]``; the lapse table at the
+policy year; the incidence table and its sex limbs at the band's position,
 :func:`inc_band_index`; the survival ratio, its excess hazard and the month's excess
 survival at the sex's code; and the stay table at the basis's row, scanned to its count.
 ``Data``'s docstring lists them.
@@ -1488,7 +1489,8 @@ def mort_rate_at_age(a):
     interpolated between the two bracketing rows, which is what ``mort_age_offset`` needs,
     and an age past the sex's last row reads that row, as :mod:`~.Cancer_JP_S` reads it.
     ``Data.mort_age_first`` checks the table first, and an age below its first is refused,
-    naming the point and the age, where :mod:`~.Cancer_JP_S`'s lookup raised ``KeyError``.
+    naming the point and the age, where :mod:`~.Cancer_JP_S`'s lookup raised ``KeyError``;
+    each row is read at its age less the first, the array's index.
 
     An engine cell (the Space docstring's *Reporting cells*): :mod:`~.Cancer_JP_S`'s
     formula on ``Data``'s arrays, its ``int`` of the age kept, for a reader who reads the
@@ -1497,16 +1499,17 @@ def mort_rate_at_age(a):
     for a cache, so :func:`mort_rate` reads the table inline, as this does.  The refusal
     prints the age as a float, as the compiled cell holds it.
     """
-    if a < data.mort_age_first():                                    # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if a < first:
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {float(a)}")                          # noqa: F821
     top = int(data.mort_age_last()[sex_code()])                      # noqa: F821
     lo = min(int(a), top)
-    q0 = float(data.mort_table_array()[sex_code(), lo])              # noqa: F821
+    q0 = float(data.mort_table_array()[sex_code(), lo - first])      # noqa: F821
     frac = a - lo
     if frac <= 0.0 or lo >= top:
         return q0
-    q1 = float(data.mort_table_array()[sex_code(), lo + 1])          # noqa: F821
+    q1 = float(data.mort_table_array()[sex_code(), lo + 1 - first])  # noqa: F821
     return q0 + frac * (q1 - q0)
 
 
@@ -1525,18 +1528,19 @@ def mort_rate(t):
     The table rate is :func:`mort_rate_at_age` at ``age(t) + mort_age_offset``, written
     inline, its operations :mod:`~.Cancer_JP_S`'s in its order: ``Data.mort_age_first``
     checks the table first, and an age below its first is refused, naming the point and
-    the age; the age's row is read from ``Data.mort_table_array`` at the sex's row, and an
-    age past the sex's terminal age, ``Data.mort_age_last``, at it.  The integral age
-    below, :mod:`~.Cancer_JP_S`'s ``int(a)``, is counted up from ``age(t)`` while the next
-    is no more than the age and below the terminal age, which is ``min(int(a), top)``,
-    where ``int`` of a double would be a call into Python compiled: the offset is from 0
-    to 1, which :func:`proj_len` holds, so the count stops at ``age(t)`` or the age after
-    it, and at the terminal age whatever the offset.
+    the age; the age's row is read from ``Data.mort_table_array`` at the sex's row and the
+    age less the first, and an age past the sex's terminal age, ``Data.mort_age_last``, at
+    it.  The integral age below, :mod:`~.Cancer_JP_S`'s ``int(a)``, is counted up from
+    ``age(t)`` while the next is no more than the age and below the terminal age, which is
+    ``min(int(a), top)``, where ``int`` of a double would be a call into Python compiled:
+    the offset is from 0 to 1, which :func:`proj_len` holds, so the count stops at
+    ``age(t)`` or the age after it, and at the terminal age whatever the offset.
     """
     if not is_active(t):
         return 0.0
     a = age(t) + mort_age_offset                                     # noqa: F821
-    if a < data.mort_age_first():                                    # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if a < first:
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {float(a)}")                          # noqa: F821
     top = data.mort_age_last()[sex_code()]                           # noqa: F821
@@ -1545,10 +1549,10 @@ def mort_rate(t):
         lo = lo + 1
     if lo > top:
         lo = top
-    rate = float(data.mort_table_array()[sex_code(), lo])            # noqa: F821
+    rate = float(data.mort_table_array()[sex_code(), lo - first])    # noqa: F821
     frac = a - lo
     if not (frac <= 0.0 or lo >= top):
-        q1 = float(data.mort_table_array()[sex_code(), lo + 1])      # noqa: F821
+        q1 = float(data.mort_table_array()[sex_code(), lo + 1 - first])  # noqa: F821
         rate = rate + frac * (q1 - rate)
     q = min(mort_be_factor * rate, 1.0)                              # noqa: F821
     if net_of_cancer:                                                # noqa: F821

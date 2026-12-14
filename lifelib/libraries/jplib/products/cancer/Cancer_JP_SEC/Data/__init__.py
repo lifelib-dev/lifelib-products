@@ -108,16 +108,16 @@ column, True or False or 0 or 1 as read, into an int, ``bool`` of the value as
 :mod:`~.Cancer_JP_S` reads it. The policy's label and the premium mode stay text: no
 formula reads them. And each table keyed by more than a number becomes an
 integer-indexed array: the mortality table, keyed by sex and age, is tabled by sex and
-padded from age 0, so that the index is the attained age, each sex's terminal age beside
-it; the lapse table is a vector by policy year; the incidence table is held by its bands'
-positions, five years apart from the first, the band rate a vector and the sex limb a
-table by sex, each limb :mod:`~.Cancer_JP_S`'s sex factor at the band's midpoint,
-clamped; the survival ratios are a vector by sex, with the excess hazard and the month's
-excess survival it gives, ``-ln(S5) / 5`` and ``exp(-mu / 12)``, computed here once per
-sex as :mod:`~.Cancer_JP_S` computes them; the stay table is held by basis, each basis's
-rows in the order of their ages, the ages and the days a row of a table each, beside the
-basis's number of rows; and the cycle pipeline is tabled by point, each point's cohorts
-in the order of their lags, beside the point's number of them:
+held from its first age, so that the index is the attained age less the first, each sex's
+terminal age beside it; the lapse table is a vector by policy year; the incidence table is
+held by its bands' positions, five years apart from the first, the band rate a vector and
+the sex limb a table by sex, each limb :mod:`~.Cancer_JP_S`'s sex factor at the band's
+midpoint, clamped; the survival ratios are a vector by sex, with the excess hazard and the
+month's excess survival it gives, ``-ln(S5) / 5`` and ``exp(-mu / 12)``, computed here once
+per sex as :mod:`~.Cancer_JP_S` computes them; the stay table is held by basis, each
+basis's rows in the order of their ages, the ages and the days a row of a table each,
+beside the basis's number of rows; and the cycle pipeline is tabled by point, each point's
+cohorts in the order of their lags, beside the point's number of them:
 
 ==============================  =======  ==================  ==============================
 Cells                           dtype    Shape               From
@@ -771,25 +771,28 @@ def mort_table_array():
     float64 [sex, age].
 
     Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
-    ``a`` the attained age ``a``: padded from age 0, as ``basiclife.BasicTerm_SC``'s
-    ``mort_table_array`` pads its table, so that the index **is** the age, and the table's
-    last age plus one wide, 119 as shipped.  The ages below the table's first, 0 to 19 as
-    shipped, and past a sex's own terminal age, 117 and 118 for M as shipped, hold NaN,
-    which no formula reads: ``Projection.mort_rate`` refuses an age below the first,
-    naming the point, and reads every age past the sex's terminal age at it, as
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 20 as
+    shipped: the table's ages alone, from the first to its last, 99 wide as shipped.
+    ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0, so that
+    the index is the age; padded so, a table moved whole to far ages, which every frame
+    refuses by name, would be as wide as its last age when this cell is asked alone, 16 TiB
+    at ``2**40`` (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).  The ages past a
+    sex's own terminal age, 117 and 118 for M as shipped, hold NaN, which no formula reads:
+    ``Projection.mort_rate`` reads it at the age less the first, refuses an age below the
+    first, naming the point, and reads every age past the sex's terminal age at it, as
     :mod:`~.Cancer_JP_S` does.  Asks :func:`mort_age_first` first, which checks the table:
     each sex runs from the first age to its own last, one row an age, so no cell between
     them is padding, and each rate is a number from 0 to 1.  The width is the table's own,
     read from its ages, not :func:`mort_age_last`'s vector.
     """
-    mort_age_first()
+    first = mort_age_first()
     tbl = mort_table().reset_index()
     ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
     rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
     sexes = tbl["sex"].tolist()
-    out = np.full((2, int(ages.max()) + 1), np.nan)                  # noqa: F821
+    out = np.full((2, int(ages.max()) - first + 1), np.nan)          # noqa: F821
     for i in range(len(sexes)):
-        out[("M", "F").index(sexes[i]), ages[i]] = rates[i]
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
     return out
 
 

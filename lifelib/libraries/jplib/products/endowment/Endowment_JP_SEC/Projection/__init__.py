@@ -177,12 +177,12 @@ benefit_schedule_file     data.benefit_schedule_table()         benefit_schedule
 No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
 the label accessors read through it. Every other reads :mod:`~.Endowment_JP_SEC.Data`'s
 vectors and arrays, one element at a time: a model point's attribute at its position,
-``data.issue_age()[idx]``, decoded already into the number the formula needs; the
-mortality table at a life's row and the attained age,
-``data.mort_table_array()[sx, z]``; the surrender and default rates at the policy year;
-and the staged schedule and its running total at the point's schedule and the
-anniversary, ``data.benefit_pct_array()[schedule_code(), k]``. ``Data``'s docstring lists
-them.
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the mortality
+table at a life's row and the attained age less the table's first,
+``data.mort_table_array()[sx, z - data.mort_age_first()]``; the surrender and default rates
+at the policy year; and the staged schedule and its running total at the point's schedule
+and the anniversary, ``data.benefit_pct_array()[schedule_code(), k]``. ``Data``'s docstring
+lists them.
 
 .. rubric:: Codes
 
@@ -1280,15 +1280,16 @@ def mort_rate_at_age(sx, z):
     :func:`mort_rate` and :func:`mort_rate_ph` apply the projection's own multipliers on
     top.  ``sx`` is a life's row of the table, :func:`sex_code` or :func:`ph_sex_code`, 0
     for M and 1 for F, where :mod:`~.Endowment_JP_S` passes the sex's text, and the rate is
-    ``Data.mort_table_array``'s at the row and the age.  ``Data.mort_age_first`` checks the
-    table first, and an age outside it is refused, naming the point and the age, where
-    :mod:`~.Endowment_JP_S`'s lookup raised ``KeyError``; :func:`proj_len` refuses a point
-    whose cover reaches one first.
+    ``Data.mort_table_array``'s at the row and the age less the table's first.
+    ``Data.mort_age_first`` checks the table first, and an age outside it is refused,
+    naming the point and the age, where :mod:`~.Endowment_JP_S`'s lookup raised
+    ``KeyError``; :func:`proj_len` refuses a point whose cover reaches one first.
     """
-    if z < data.mort_age_first() or z > data.mort_age_last():       # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if z < first or z > data.mort_age_last():                        # noqa: F821
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {z}")
-    return float(data.mort_table_array()[sx, z])                     # noqa: F821
+    return float(data.mort_table_array()[sx, z - first])             # noqa: F821
 
 
 def mort_rate(t):

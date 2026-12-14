@@ -478,17 +478,20 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), uklib's `Term_UK_SEC` after it, and 
   as `WholeLife_JP_S` reads the column, which a test holds on every value a column can
   hold, and what it cannot hold it refuses (below).
 - **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
-  attained age, padded from age 0 so that the index is the age, and as wide as the larger
-  terminal age and one, 114 as shipped, beside each sex's terminal age, `mort_age_last`;
-  the lapse rates `lapse_table_array`, by policy year, padded at year 0; and the APL
-  cohorts carried in `pols_apl_init`, `loan_apl_pp_prev_anniv_init` and
-  `loan_apl_pp_init`, by point and entry anniversary, as wide as the most cohorts a point
-  holds, 14 as shipped, beside each point's count of cohorts and its last. The padding
-  holds NaN, and nothing reads it. The one cell that reads each table checks its key
-  against the table's extent first: `mort_rate_at_age` from the table's first age to the
-  sex's terminal age, and each cohort's three accessors from 0 to the point's last cohort.
-  `lapse_rate_base` holds the policy year at the table's last above, as `WholeLife_JP_S`
-  does, and reads in cover alone, where the year is 1 or more.
+  attained age, held from the table's first age, `mort_age_first`, so that the index is
+  the age less the first, to the larger terminal age, 99 wide as shipped, beside each
+  sex's terminal age, `mort_age_last`: sized by the table's own ages, which `Data` holds
+  to one row an age, it pads nothing below the first, so that a table moved whole to far
+  ages is no wider (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*); the lapse rates
+  `lapse_table_array`, by policy year, padded at year 0; and the APL cohorts carried in
+  `pols_apl_init`, `loan_apl_pp_prev_anniv_init` and `loan_apl_pp_init`, by point and
+  entry anniversary, as wide as the most cohorts a point holds, 14 as shipped, beside each
+  point's count of cohorts and its last. The padding holds NaN, and nothing reads it. The
+  one cell that reads each table checks its key against the table's extent first:
+  `mort_rate_at_age` from the table's first age to the sex's terminal age, and each
+  cohort's three accessors from 0 to the point's last cohort. `lapse_rate_base` holds the
+  policy year at the table's last above, as `WholeLife_JP_S` does, and reads in cover
+  alone, where the year is 1 or more.
 - **Codes.** A timing or a kind, which `WholeLife_JP_S` spells as text, is an int
   Reference named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2`,
   `BEF_SPIKE = 3` and `AFT_DECR = 4`, in the order of their instants within the month, and
@@ -841,23 +844,26 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   can hold decodes as `WholeLife_JP_S` reads it, each fraction of an issue age or a year
   above .5, so that a decode that rounded would part; each padded array holds NaN where no
   file does and nothing else, and its one reader refuses a key outside it at both ends, the
-  cohorts' three columns among them; each `Data` vector is the int64 or float64, of the
-  shape and from the column or file, the `Data` docstring's table states, each code the
-  value the `Projection` docstring's *Codes* states, and each parameterless cell returns a
-  Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what
-  their comments derive; the runner rebuilds in place exactly when a source is newer than
-  its build; a label the vectors cannot hold and a code no cell takes are refused; a
-  terminal age past `omega_age_max` is refused; and the zero divisor and the power past the
-  largest float raise what `WholeLife_JP_S` raises, the power from an infinite base
-  returning its infinity, as `WholeLife_JP_S`'s does.
+  cohorts' three columns among them; the mortality array is held from the table's first
+  age, so that on a table moved whole by `2**40` it is the shipped array and the first
+  point is refused by name; each `Data` vector is the int64 or float64, of the shape and
+  from the column or file, the `Data` docstring's table states, each code the value the
+  `Projection` docstring's *Codes* states, and each parameterless cell returns a Python
+  number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
+  comments derive; the runner rebuilds in place exactly when a source is newer than its
+  build; a label the vectors cannot hold and a code no cell takes are refused; a terminal
+  age past `omega_age_max` is refused; and the zero divisor and the power past the largest
+  float raise what `WholeLife_JP_S` raises, the power from an infinite base returning its
+  infinity, as `WholeLife_JP_S`'s does.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest
   cover, where the cap on mortality binds, on the history tests' rows under their own
   References, on keys written as floats and on assumption tables longer than the contract,
-  bit for bit on x86-64; each 2-D cache is unpickled through a temporary of its own shape;
-  every check fails a residual that is not a number as in modelx, a NaN and an infinite
-  expense inflation among the inputs that make one; it refuses what modelx
+  bit for bit on x86-64; `Data`'s mortality array, on a table moved whole by `2**40`, is
+  modelx's, the shipped array; each 2-D cache is unpickled through a temporary of its own
+  shape; every check fails a residual that is not a number as in modelx, a NaN and an
+  infinite expense inflation among the inputs that make one; it refuses what modelx
   refuses, message for message, every refusal of the in-force suite among them, and raises
   `IndexError` past its caches and past the table's last row, and raises as a bound not
   finite is set; the deepest cold call of every chain at the longest cover, the first

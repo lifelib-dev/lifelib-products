@@ -167,12 +167,12 @@ rate_class_file         data.rate_class_table()         rate_class_table.csv
 No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
 the label accessors read through it. Every other reads :mod:`~.IncomeTerm_JP_SEC.Data`'s
 vectors and arrays, one element at a time: a model point's attribute at its position,
-``data.issue_age()[idx]``, decoded already into the number the formula needs; the
-mortality table at the sex's row and the attained age,
-``data.mort_table_array()[sex_code(), a]``; the lapse table at the policy year; the class
-factors at the class's code; the streams past expiry at the point and ``j``,
-``data.annuities_guar_init()[idx, j]``; and the pipeline at the point and the lag, counted
-and per policy issued, ``data.reinst_pipeline_init()[idx, lag]`` and
+``data.issue_age()[idx]``, decoded already into the number the formula needs; the mortality
+table at the sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), a - data.mort_age_first()]``; the lapse table at the
+policy year; the class factors at the class's code; the streams past expiry at the point
+and ``j``, ``data.annuities_guar_init()[idx, j]``; and the pipeline at the point and the
+lag, counted and per policy issued, ``data.reinst_pipeline_init()[idx, lag]`` and
 ``data.reinst_pipeline_frac_init()[idx, lag]``. ``Data``'s docstring lists them.
 
 .. rubric:: Codes
@@ -1041,19 +1041,20 @@ def mort_rate_base(t):
     construction anchored on the individual 生保標準生命表2018（死亡保険用）rates the
     technical notes quote; it **includes 高度障害**.  0 outside cover, where ``age(t)`` is
     not an age the policy reaches in cover.  The one cell that reads
-    ``Data.mort_table_array``, at its row :func:`sex_code` and the age, the array's index.
-    ``Data.mort_age_first`` and ``Data.mort_age_last`` check the table first, and an age
-    outside them is refused, naming the point and the age, where
-    :mod:`~.IncomeTerm_JP_S`'s lookup raised ``KeyError``, rather than reading the array's
-    padding.
+    ``Data.mort_table_array``, at its row :func:`sex_code` and the age less the table's
+    first, the array's index.  ``Data.mort_age_first`` and ``Data.mort_age_last`` check the
+    table first, and an age outside them is refused, naming the point and the age, where
+    :mod:`~.IncomeTerm_JP_S`'s lookup raised ``KeyError``, rather than reading past the
+    array or, below the first age, at a negative index, which reads from its end.
     """
     if not is_active(t):
         return 0.0
     a = age(t)
-    if a < data.mort_age_first() or a > data.mort_age_last():        # noqa: F821
+    first = data.mort_age_first()                                    # noqa: F821
+    if a < first or a > data.mort_age_last():                        # noqa: F821
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {a}")
-    return float(data.mort_table_array()[sex_code(), a])             # noqa: F821
+    return float(data.mort_table_array()[sex_code(), a - first])     # noqa: F821
 
 
 def cohort_frac_init():

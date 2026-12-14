@@ -5159,10 +5159,10 @@ def test_every_decode_is_medical_jp_s_own_on_every_value(tmp_path):
     each decode of :data:`DECODES` is S's comparison of the text, as an int or a bool;
     the issue age S reads with ``int`` is S's ``int`` of its column, a fraction truncated;
     and the sex's row of the mortality table holds S's rate for that sex at every age of
-    the table, and the sex's row of the incidence factors S's column of that sex at every
-    band, so that the rates are S's at every age a frame reads.  T1 and the splice see
-    these through the cells that use them, at the values their points carry; this sees
-    every value, on its own.
+    the table, at the age less the table's first, and the sex's row of the incidence
+    factors S's column of that sex at every band, so that the rates are S's at every age a
+    frame reads.  T1 and the splice see these through the cells that use them, at the
+    values their points carry; this sees every value, on its own.
     """
     points = {i: (base, {**changes, "policy_id": f"MED-JP-8{i:03d}"})
               for i, (base, changes) in enumerate(DECODED, start=1)}
@@ -5184,10 +5184,11 @@ def test_every_decode_is_medical_jp_s_own_on_every_value(tmp_path):
                 want, got = read(sp), p.cells[cell]()
                 if got != want or type(got) is not type(want):
                     found.append(f"{case}: {cell}() is {got!r}, S's text gives {want!r}")
-            row = p.sex_code()
-            for a in range(sec.Data.mort_age_first(), sp.omega_age() + 1):
-                if array[row, a] != rates.loc[(sp.sex(), a)]:
-                    found.append(f"{case}: row {row} at age {a} is {array[row, a]!r}")
+            row, first = p.sex_code(), sec.Data.mort_age_first()
+            for a in range(first, sp.omega_age() + 1):
+                if array[row, a - first] != rates.loc[(sp.sex(), a)]:
+                    found.append(f"{case}: row {row} at age {a} is "
+                                 f"{array[row, a - first]!r}")
             column = "inc_factor_m" if sp.sex() == "M" else "inc_factor_f"
             if list(inc[row]) != [float(v) for v in factors[column]]:
                 found.append(f"{case}: the incidence factors' row {row} is {inc[row]}")
@@ -5204,12 +5205,13 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
     """The padding is NaN, or 0 in an int array, and each array's readers refuse a key
     outside it, by name, at both ends, or read inside it alone.
 
-    ``Data`` tables the mortality rates from age 0, as wide as the table's last age, and
-    the lapse rates from policy year 0, and pads what no file holds with NaN, as its
-    docstring says, so that a read past a check, were one lost, would make every number
-    after it NaN rather than another key's value: each sex's ages below the table's first,
-    20 as shipped, M's past its own terminal age, 117 and 118, and year 0.  Inside, nothing
-    is NaN.  The stay arrays are as wide as the widest band, so on the reshaped table
+    ``Data`` tables the mortality rates from the table's first age, 20 as shipped, and pads
+    nothing below it (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`),
+    to the table's last age, and the lapse rates from policy year 0, and pads what no file
+    holds with NaN, as its docstring says, so that a read past a check, were one lost,
+    would make every number after it NaN rather than another key's value: M's ages past
+    its own terminal age, 117 and 118, and year 0.  Inside, nothing is NaN.  The stay
+    arrays are as wide as the widest band, so on the reshaped table
     (:func:`_reshaped_los`) a band of fewer stays holds 0 days and NaN probability past its
     own, which the stay sums never read: on the point issued at 20, whose 15-34 band holds
     five stays of six, each sum is ``Medical_JP_S``'s on the same table.
@@ -5225,9 +5227,10 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
     data = sec_model.Data
     mort, last = data.mort_table_array(), data.mort_age_last()
     first = data.mort_age_first()
-    assert mort.shape == (2, int(last.max()) + 1) and (first, list(last)) == (20, [116, 118])
-    assert np.isnan(mort[:, :first]).all() and np.isnan(mort[0, 117:]).all()
-    assert not np.isnan(mort[0, first:117]).any() and not np.isnan(mort[1, first:]).any()
+    assert (first, list(last)) == (20, [116, 118])
+    assert mort.shape == (2, int(last.max()) - first + 1) == (2, 99)
+    assert np.isnan(mort[0, 117 - first:]).all()
+    assert not np.isnan(mort[0, :117 - first]).any() and not np.isnan(mort[1]).any()
     lapse = data.lapse_table_array()
     assert lapse.shape == (data.lapse_last_year() + 1,) and np.isnan(lapse[0])
     assert not np.isnan(lapse[1:]).any()
@@ -5240,8 +5243,8 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
         assert p.point_id() == male != point_keys(model)[0] + 1
         _refused(lambda: p.mort_rate_at_age(19),
                  f"point_id {male}: mort_table.csv has no rate at attained age 19")
-        assert p.mort_rate_at_age(117) == p.mort_rate_at_age(116) == mort[0, 116]
-        assert p.mort_rate_at_age(10 ** 6) == mort[0, 116]
+        assert p.mort_rate_at_age(117) == p.mort_rate_at_age(116) == mort[0, 116 - first]
+        assert p.mort_rate_at_age(10 ** 6) == mort[0, 116 - first]
     finally:
         model.close()
     young = extract.index[extract["policy_id"] == "MED-JP-0009"][0]
@@ -5274,6 +5277,45 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model, 
     finally:
         model.close()
         s.close()
+
+
+# The mortality table moved whole by MOVED_AGES, every age that far past any a frame reads
+# and no gap in it, so that every frame refuses it by name before a rate of it is read: its
+# array, asked directly, is held from the table's first age (JPLIB-SEC-PLAN.md §4, *Decided
+# at the review of M8*).
+MOVED_AGES = 2 ** 40
+
+
+def _moved_mortality(table):
+    """*mort_table.csv* with every age moved by :data:`MOVED_AGES`."""
+    return table.assign(age=table["age"] + MOVED_AGES)
+
+
+def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_path):
+    """``Data.mort_table_array()`` holds the table's ages alone, from its first, and pads
+    nothing below it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+
+    Asked directly on the table moved whole by ``2**40`` (:data:`MOVED_AGES`), it is the
+    shipped table's array, every rate in its place, where an array padded from age 0 asked
+    for 16 TiB and raised an unnamed ``MemoryError``; ``Data.mort_age_first()`` is the
+    shipped first age moved; and the first point's frame is refused by name, as it was
+    before.  The compiled model's array is held alike
+    (:func:`test_the_compiled_mortality_array_is_held_from_the_table_s_first_age`).
+    """
+    shipped = sec_model.Data
+    model = mx.read_model(temp_inputs(tmp_path, model_path(SEC),
+                                      edits={MORT: _moved_mortality}),
+                          name=_name("moved_mortality"))
+    try:
+        data = model.Data
+        assert data.mort_age_first() == shipped.mort_age_first() + MOVED_AGES
+        np.testing.assert_array_equal(data.mort_table_array(), shipped.mort_table_array())
+        p = projection(model, point_keys(model)[0])
+        message = (f"point_id {p.point_id()}: mort_table.csv's terminal age for sex M, "
+                   f"{116 + MOVED_AGES}, is above omega_age_max, 118")
+        _refused(p.result_cf, message)
+    finally:
+        model.close()
 
 
 # Data's readers and checks, each a DataFrame or a path, which only the label accessors,
@@ -5357,17 +5399,18 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
 
     The dtype column is held by the dtype test.  The Shape column must name, for every
     vector, a shape this test maps to the arrays' extents, ``[point]`` the table's points,
-    ``[sex, age]`` the two sexes by the mortality table's last age and one, ``[sex]``,
-    ``[policy year]``, ``[band]`` the incidence table's bands and ``[sex, band]`` the two
-    sexes by them, ``[stay band]`` the stay table's bands and ``[stay band, stay]`` them by
-    the widest band's stays, and ``scalar`` a number, and the vector must have that shape.
-    The From column must name only columns of the table the vector reads, the model point
-    table, the incidence table or the stay table, or their values, and only files ``Data``
-    reads; and where it names one column alone, as read or ``0/1``, on a vector by point or
-    by band, the vector must be that column, element by element.  And the *Codes* table
-    must list exactly the timings and the kinds, each with the value the model's Reference
-    of that name holds and the cell it is a code of.  A table the docutils build renders
-    without a fault can still say what the model does not do.
+    ``[sex, age]`` the two sexes by the mortality table's ages, its first to its last,
+    ``[sex]``, ``[policy year]``, ``[band]`` the incidence table's bands and
+    ``[sex, band]`` the two sexes by them, ``[stay band]`` the stay table's bands and
+    ``[stay band, stay]`` them by the widest band's stays, and ``scalar`` a number, and
+    the vector must have that shape.  The From column must name only columns of the table
+    the vector reads, the model point table, the incidence table or the stay table, or
+    their values, and only files ``Data`` reads; and where it names one column alone, as
+    read or ``0/1``, on a vector by point or by band, the vector must be that column,
+    element by element.  And the *Codes* table must list exactly the timings and the
+    kinds, each with the value the model's Reference of that name holds and the cell it is
+    a code of.  A table the docutils build renders without a fault can still say what the
+    model does not do.
     """
     data = sec_model.Data
     source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
@@ -5376,7 +5419,8 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     assert set(rows) == set(_vector_kinds()), set(rows) ^ set(_vector_kinds())
     table = data.model_point_table()
     inc, los = data.incidence_table().reset_index(), data.los_table().reset_index()
-    shapes = {"[point]": (len(table),), "[sex, age]": (2, int(data.mort_age_last().max()) + 1),
+    ages = int(data.mort_age_last().max()) - data.mort_age_first() + 1
+    shapes = {"[point]": (len(table),), "[sex, age]": (2, ages),
               "[sex]": (2,), "[policy year]": (data.lapse_last_year() + 1,),
               "[band]": (data.inc_band_count(),), "[sex, band]": (2, data.inc_band_count()),
               "[stay band]": (data.los_band_count(),),
@@ -7516,6 +7560,30 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_con
         model.close()
     found = compiled_mismatches(build, folder, also=_medical_c4_also)
     assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
+def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_model,
+                                                                         sec_build,
+                                                                         tmp_path):
+    """Compiled, ``Data.mort_table_array()`` asked directly on the table moved whole by
+    ``2**40`` is modelx's, the shipped table's array, and ``Data.mort_age_first()`` the
+    shipped first age moved, where an array padded from age 0 raised ``MemoryError``
+    (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`): both read in a
+    child, each space's class from an extension module.
+    """
+    build = sec_build(SEC)
+    folder = compiled_case(build, tmp_path / "moved", edits={MORT: _moved_mortality})
+    got = run_compiled(folder.parent, build.package.name,
+                       {"refs": {}, "calls": {},
+                        "data": ["mort_age_first", "mort_table_array"]})
+    assert got["exit"] == 0, got["stderr"]
+    assert all(got["compiled"].values()), got["compiled"]
+    shipped = sec_model.Data
+    assert got["data"]["mort_age_first"] == ("ok", shipped.mort_age_first() + MOVED_AGES)
+    kind, array = got["data"]["mort_table_array"]
+    assert kind == "ok", array
+    np.testing.assert_array_equal(array, shipped.mort_table_array())
 
 
 # The model point table's columns that hold whole numbers, which a spreadsheet may save as
