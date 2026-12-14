@@ -550,7 +550,7 @@ jobs:
       fail-fast: false
       matrix:
         module: [term_life, income_guarantee, whole_life, endowment, fx_whole_life, medical, cancer,
-                 nursing_care]
+                 nursing_care, individual_annuity]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

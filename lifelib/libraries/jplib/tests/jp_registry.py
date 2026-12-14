@@ -192,6 +192,8 @@ MODELS = {
                                                "inc_rate", "inc_rate_mth")}),
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
     "Annuity_JP_S": ("products/individual_annuity/Annuity_JP_S", MONTHLY | HOKEN),
+    "Annuity_JP_SEC": ("products/individual_annuity/Annuity_JP_SEC",
+                       MONTHLY | HOKEN | {"twin": "Annuity_JP_S", "stage": "E"}),
 }
 
 
@@ -211,6 +213,10 @@ INPUT_FILES = {
     "Annuity_JP_S": {
         "commute_factor_table.csv", "expense_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_anchor_table.csv", "mort_table.csv",
+        "pricing_table.csv"},
+    "Annuity_JP_SEC": {
+        "commute_factor_table.csv", "expense_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_anchor_table.csv", "mort_table.csv",
         "pricing_table.csv"},
     "Cancer_JP_S": {
         "hosp_stay_table.csv", "incidence_table.csv", "lapse_table.csv",

@@ -6,7 +6,7 @@
 """Input data shared by every by-policy projection.
 
 The seven input CSVs are read here, **once per model**, and referenced from
-:mod:`~.Annuity_JP_S.Projection` as ``data``. :mod:`~.Annuity_JP_S.Projection` is
+:mod:`~.Annuity_JP_SEC.Projection` as ``data``. :mod:`~.Annuity_JP_SEC.Projection` is
 parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its
 own cells cache; if the readers lived there, every model point would re-read every file.
 Holding them in an unparameterized Space reads each file once no matter how many policies
@@ -20,8 +20,21 @@ values — so a diff of the model shows logic changes only. This follows
 *inside* the model through modelx's IOSpec machinery.
 
 The consequence worth knowing: **the model is not portable on its own.** Copying the
-``Annuity_JP_S`` folder without its parent's CSVs produces a model that reads and then
+``Annuity_JP_SEC`` folder without its parent's CSVs produces a model that reads and then
 fails on first evaluation.
+
+**Six of the tables are Annuity_JP_S's.** The mortality, anchor, lapse, pricing, expense
+and commutation tables are the files :mod:`~.Annuity_JP_S` reads, read here in place: one
+copy of each table serves both models, so an edit to one reaches both. The pricing,
+expense and commutation tables are read by :mod:`~.Annuity_JP_S`'s own readers. The other
+three, which :mod:`~.Annuity_JP_S`'s readers sort by their keys, are each read once by a
+cell of the file's rows in the order of its lines: the table's check reads those, so that
+a line it names is the file's, and :mod:`~.Annuity_JP_S`'s reader sorts them, its value
+unchanged. The model point table, ``model_point_table_sec.csv``, is this model's
+own, beside :mod:`~.Annuity_JP_S`'s ``model_point_table.csv``, which this model never
+opens. Three rows of the pricing table, ``int_rate_defer``, ``int_rate_payout`` and
+``loan_rate``, are :mod:`~.Annuity_JP_S`'s rates on the current issue cohort; this model
+reads each point's own from its row instead, the rate its contract was issued on.
 
 :func:`input_dir` resolves the directory from ``_model.path.parent`` at run time, so the
 model works wherever the repository is checked out. Each table has a filename Reference
@@ -30,14 +43,49 @@ and a reader Cells:
 ======================  ==============================  ==========================
 Reference               Cells                           File
 ======================  ==============================  ==========================
-model_point_file        model_point_table()             model_point_table.csv
-mort_table_file         mort_table()                    mort_table.csv
-mort_anchor_file        mort_anchor_table()             mort_anchor_table.csv
-lapse_table_file        lapse_table()                   lapse_table.csv
+model_point_file        model_point_table()             model_point_table_sec.csv
+mort_table_file         mort_table_rows()               mort_table.csv
+mort_anchor_file        mort_anchor_table_rows()        mort_anchor_table.csv
+lapse_table_file        lapse_table_rows()              lapse_table.csv
 pricing_table_file      pricing_table()                 pricing_table.csv
 expense_table_file      expense_table()                 expense_table.csv
 commute_factor_file     commute_factor_table()          commute_factor_table.csv
 ======================  ==============================  ==========================
+
+**The model point table is checked as it is read.** Twelve of its columns are the
+in-force interface: ``policy_count`` and ``duration_mth``, as in ``basiclife.BasicTerm_SE``;
+the basis fixed at issue, ``int_rate_defer``, ``int_rate_payout`` and ``loan_rate``, which
+:mod:`~.Annuity_JP_S` reads from the pricing table; and the opening state of a point in
+force, ``lives_if_init``, ``av_pp_prev_anniv_init``, ``apl_bal_init``, ``loan_pp_init``,
+``div_acc_pp_init``, ``annuity_amount_pp_init`` and ``surv_to_payout_init``, the last five
+each present exactly where a formula reads it and blank everywhere else.
+:func:`model_point_table` refuses a table that lacks a column, repeats a ``point_id``,
+holds a count, a duration, a basis or a state no policy can have, or a policy to be
+issued more than ``future_horizon_mth`` months after the valuation date, 120 as shipped.
+It refuses, too, what :mod:`~.Annuity_JP_S` projects without a word or raises on naming
+nothing (JPLIB-SEC-PLAN.md §6.9, *S's own defects met*): a flag that is not True or False,
+or 0 or 1, since ``bool`` of a blank is True and one text cell makes the column text,
+where ``bool("0")`` is True; a blank ``rate_new``, which ``max(0.0, ·)`` loses; a blank
+``div_rate`` or ``db_ratio``, which raises ``int(nan)`` deep in the annuity's amount; an
+integer column that is not whole, which ``int()`` truncates, 30.6 to 30; a
+``commute_rate`` past 1, which drives the count below 0 with every check passing; a
+guarantee past the payout table's terminal age, of which 58 of 60 instalments are paid
+while the check passes; and the 税制適格特約 claimed where its conditions fail, which
+``tax_rider()`` would refuse but no formula calls. The checks run in turn, and the first
+that fails raises, naming the missing column or every point that fails it.
+
+**Each assumption table is checked before a value of it is read.** Its keys are read by
+their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
+them, is refused, naming the file, the column and its lines; so are keys that repeat or
+leave a gap the projection would read. A value that is blank, text, infinite or outside
+its range is refused, naming the file, the column and its lines, whether or not a point
+reads it. The check of each table is in the cell a projection asks before it reads the
+table: :func:`mort_ages` for the mortality table, :func:`omega_ages` for the anchor table,
+:func:`lapse_rates` for the lapse table, :func:`pricing_values` and
+:func:`expense_values` for the two bases, and :func:`commute_last_year` for the
+commutation factors. A read below a mortality table's first age is refused by the one
+``Projection`` cell that reads the table, naming the point, where :mod:`~.Annuity_JP_S`'s
+lookup raised ``KeyError``.
 
 .. rubric:: The mortality tables are constructions, not copies
 
@@ -46,31 +94,14 @@ stable public URLs, free and in full — anyone can retrieve them and check a ra
 publisher's site terms prohibit reproduction, alteration and transmission to third
 parties without written consent, so **this library ships no copy of either table**.
 
-What :func:`mort_table` reads is a **[std] construction**, and the two tables in it are
-constructed differently because their anchor sets are.
-
-死亡保険用 is the **canonical jplib table**: one file, shared by every product in the library
-that reads 生保標準生命表2018（死亡保険用）, so that the same cell carries the same value and the
-same provenance everywhere. Its anchor rows are rates read from the IAJ table and quoted
-under attribution [REG-R18]; every other age is graduated **log-linearly in age between the
-two neighbouring anchors** — linear in ``ln q`` — evaluated in full double precision and
-rounded to five decimal places. Nothing is extrapolated: both sexes run from an age-0
-anchor to a terminal anchor, so every graduated age lies strictly between two sourced ones.
-Both sexes carry their own sourced anchors; there is no age setback.
-
-年金開始後用 is a Makeham law ``mu(x) = A + B c**x``, ``q(x) = 1 - exp(-mu(x))`` fitted to the
-three published male spot rates in :func:`mort_anchor_table`, with the female rows a
-**four-year age setback [std]** — the setback the published terminal ages imply, 126 against
-122. Only male spot rates were retrieved for that table.
-
-Every row of both files carries a ``provenance`` column saying which construction it came
-from, which rows are sourced anchors, and that the file is not a copy of an IAJ file.
-
-To swap in a licensed or company basis, replace ``mort_table.csv`` with a same-schema
-file, or point ``mort_table_file`` at a different name, then clear the cache. No formula
-changes: the lookup already carries the table name and the sex the Japanese tables need.
-``Projection.check_mort_graduation`` will then report the shipped rates as no longer equal
-to the stated graduation, which is the correct answer once the table is a real one.
+What :func:`mort_table` reads is :mod:`~.Annuity_JP_S`'s **[std] construction**: 死亡保険用
+the canonical jplib table, its anchors quoted under attribution [REG-R18] and joined
+log-linearly in age from 18, the table's first age, and 年金開始後用 a Makeham law fitted to
+three published male spot rates, the female rows a four-year age setback.
+:mod:`~.Annuity_JP_S`'s ``Data`` docstring gives the construction. To swap in a licensed
+or company basis, replace ``mort_table.csv`` with a same-schema file, or point
+``mort_table_file`` at a different name, and clear the cache; the change reaches
+:mod:`~.Annuity_JP_S` too, which reads the same file.
 """
 
 from modelx.serialize.jsonvalues import *
@@ -97,77 +128,330 @@ def input_dir():
 
 
 def model_point_table():
-    """The model point table, read from *model_point_table.csv*.
+    """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  Point 1 is the technical notes' worked-example anchor cell.
+    Indexed by ``point_id``.  Twelve columns are the in-force interface:
+    ``policy_count`` and ``duration_mth``, the completed policy months at the valuation
+    date, as in ``basiclife.BasicTerm_SE``; ``int_rate_defer``, ``int_rate_payout`` and
+    ``loan_rate``, the basis the contract was issued on; and the seven of a point's opening
+    state.  The rest are :mod:`~.Annuity_JP_S`'s, but ``pols_if_init``, which
+    ``policy_count`` replaces, and ``row_kind``, ``source_policy_id`` and ``source_mth``,
+    which record where the generator took each shipped row from and which no formula
+    reads.
+
+    Below, ``n`` is the policy month of the 年金支払開始日, ``12 (annuity_start_age -
+    issue_age)``, ``d_0`` the anniversary on or before the valuation date,
+    ``max(duration_mth, 0) // 12``, and a point *in payout* one valued after ``n``.  The
+    checks run over the whole table at once, and the first that fails raises
+    ``ValueError``, naming the missing column or every point it fails on:
+
+    1. every column a formula or a check reads is present;
+    2. no ``point_id`` appears twice;
+    3. ``policy_id`` is text, which the reports print as it is;
+    4. ``policy_count`` is a number, zero or more;
+    5. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
+       a policy in force, 0 for one issued at the valuation date, negative for one issued
+       later; and a policy in force counts above 0 policies: a point whose policies have
+       all left owes nothing, as :mod:`~.Annuity_JP_S`'s rows do after the 自動振替貸付
+       lapses every policy or every policy commutes, at a count of 0;
+    6. no policy is issued more than ``future_horizon_mth`` months after the valuation
+       date, so ``duration_mth`` is ``-future_horizon_mth`` or more.  At 0 the model takes
+       no future new business, and the message says so; a horizon that is not a finite
+       number, not whole or below 0 is itself refused;
+    7. each of ``tax_rider``, ``apl_on`` and ``loan_on`` is True or False, or 0 or 1, as
+       read: :mod:`~.Annuity_JP_S` reads each with ``bool``, and ``bool`` of a blank, NaN,
+       is True, and of any text, ``"0"`` and ``"False"`` among it, True too;
+    8. ``sex`` is M or F, and ``payout_form`` certain or life_guar;
+    9. ``issue_age``, ``premium_term_y``, ``defer_gap_y``, ``annuity_start_age``,
+       ``payout_term_y`` and ``guar_term_y`` are whole numbers, below ``2**53`` in size,
+       which :mod:`~.Annuity_JP_S` reads with ``int``, so that 30.6 would be 30;
+    10. ``annuity_start_age`` is ``issue_age + premium_term_y + defer_gap_y``, which
+        :mod:`~.Annuity_JP_S` raises on naming no point;
+    11. ``premium_term_y`` and ``defer_gap_y``, the 据置期間, are 0 or more, ``guar_term_y``
+        0 or more, and ``payout_term_y`` 1 or more, where the certain annuity-due factor
+        would divide by 0;
+    12. ``premium_pp`` is a number above 0; ``db_ratio`` and ``commute_rate`` are numbers
+        from 0 to 1, a blank among what fails; ``div_rate`` a number, 0 or more, where a
+        negative 基本年金額 would round up; and ``rate_new`` a finite number;
+    13. the 税制適格特約, where claimed, is the contract the rider allows [S1]: a 保険料払込期間
+        of 10 years or more, a start age of 60 or more, and a payment or guarantee period
+        of 10 years or more, ``payout_term_y`` on the certain form and ``guar_term_y`` on
+        the life form;
+    14. the payout ends at or below the payout table's terminal age for the sex, ω, as
+        :func:`omega_ages` gives it: ``annuity_start_age + guar_term_y`` at most ω on the
+        life form, whose guarantee would otherwise pay past the frame, and
+        ``annuity_start_age + payout_term_y`` at most ω on the certain form, whose cover
+        is then no longer than the life form's at the same issue age; and the start age is
+        at most the deferral table's terminal age, past which the fund's recursion
+        divides by ``1 - q'``, 0 there;
+    15. ``int_rate_defer``, ``int_rate_payout`` and ``loan_rate`` are finite numbers, 0 or
+        more: no 算出方法書 of the product's took a negative rate;
+    16. ``lives_if_init``, the annuitant's survival entering month 0, is a number from 0 to
+        1, 1 on a policy not yet in force, and above 0 on a point valued at or before
+        ``n`` and on a life-form point valued at or after its guarantee's end, where an
+        annuitant who has died leaves no contract; 0 is the state of a point in payout
+        inside its certain period or guarantee whose annuitant has died;
+    17. ``av_pp_prev_anniv_init``, the 保険料積立金 at ``d_0``, before its premium, or on a
+        point in payout the 年金原資 it was struck from, is a finite number, and 0 at
+        ``d_0 = 0``, where :mod:`~.Annuity_JP_S` holds it 0;
+    18. ``apl_bal_init``, the 自動振替貸付 balance at ``d_0``, is a finite number, 0 or
+        more, on a point with ``apl_on`` at ``d_0`` 1 or more, and blank on every other;
+    19. ``loan_pp_init``, the 契約者貸付 at ``d_0``, is a finite number, 0 or more, on a
+        point with ``loan_on`` valued after the draw, ``duration_mth`` above ``12
+        loan_draw_year``, and blank on every other, the draw at the valuation date being
+        month 0's event;
+    20. ``div_acc_pp_init``, the accumulated 契約者配当 at ``d_0``, is a finite number, 0
+        or more, on a point valued at ``d_0`` 1 or more and at or before ``n``, where the
+        基本年金額 is struck in the frame, and blank on every other;
+    21. ``annuity_amount_pp_init``, the 基本年金額 struck at ``n``, is a finite number, 0 or
+        more, on a point in payout, and blank on every other;
+    22. ``surv_to_payout_init``, the annuitant's survival to ``n``, is a number above 0
+        and at most 1 on a life-form point in payout inside its guarantee, at or above
+        ``lives_if_init``, survival only falling, and blank on every other.
     """
-    return pd.read_csv(                                              # noqa: F821
-        input_dir() / model_point_file, index_col="point_id")        # noqa: F821
+    name = model_point_file                                          # noqa: F821
+    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
+    held = ("apl_bal_init", "loan_pp_init", "div_acc_pp_init", "annuity_amount_pp_init",
+            "surv_to_payout_init")
+    read = ("policy_id", "sex", "issue_age", "premium_term_y", "defer_gap_y",
+            "annuity_start_age", "premium_pp", "payout_form", "payout_term_y",
+            "guar_term_y", "db_ratio", "tax_rider", "apl_on", "loan_on", "commute_rate",
+            "div_rate", "rate_new", "policy_count", "duration_mth", "int_rate_defer",
+            "int_rate_payout", "loan_rate", "lives_if_init", "av_pp_prev_anniv_init",
+            *held)
+    for column in read:
+        if column not in table.columns:
+            raise ValueError(f"{name} has no {column} column")
+    repeated = table.index[table.index.duplicated()].unique().tolist()
+    if repeated:
+        raise ValueError(f"{name}: point_id {repeated} appears more than once")
+
+    def number(column):
+        return pd.to_numeric(table[column], errors="coerce")         # noqa: F821
+
+    def refuse(bad, what):
+        points = table.index[bad].tolist()
+        if points:
+            raise ValueError(f"{name}: {what}; it is not at point_id {points}")
+
+    text = table["policy_id"].map(lambda v: isinstance(v, str)).astype(bool)
+    refuse(~text, "policy_id must be text")
+    count = number("policy_count")
+    refuse(~((count >= 0) & (count < float("inf"))),
+           "policy_count must be a number, zero or more")
+    months = number("duration_mth")
+    refuse(~(months % 1 == 0), "duration_mth must be a whole number of months")
+    refuse(~(months.abs() < 2.0 ** 53), "duration_mth must be below 2**53 months")
+    refuse((months > 0) & ~(count > 0),
+           "policy_count must be above 0 on a policy in force, duration_mth above 0: a "
+           "point whose policies have all lapsed, commuted or died owes nothing")
+    horizon = future_horizon_mth                                     # noqa: F821
+    if not horizon - horizon == 0.0:
+        raise ValueError(f"future_horizon_mth must be a finite number of months, not "
+                         f"{float(horizon)}")
+    if not horizon % 1.0 == 0.0:
+        raise ValueError(f"future_horizon_mth must be a whole number of months, not "
+                         f"{float(horizon)}")
+    if horizon < 0:
+        raise ValueError(f"future_horizon_mth must be 0 months or more, not "
+                         f"{int(horizon)}")
+    if horizon == 0:
+        refuse(months < 0, "duration_mth must be 0 or more: this model takes no future "
+                           "new business")
+    refuse(months < -horizon,
+           f"duration_mth must be -{int(horizon)} or more, a policy issued at most "
+           f"{int(horizon)} months after the valuation date")
+    for column in ("tax_rider", "apl_on", "loan_on"):
+        flag = table[column].map(
+            lambda v: isinstance(v, (bool, np.bool_))                # noqa: F821
+            or (isinstance(v, (int, float, np.integer, np.floating))  # noqa: F821
+                and (v == 0 or v == 1))).astype(bool)
+        refuse(~flag, f"{column} must be True or False, or 0 or 1")
+    refuse(~table["sex"].isin(("M", "F")), "sex must be M or F")
+    refuse(~table["payout_form"].isin(("certain", "life_guar")),
+           "payout_form must be certain or life_guar")
+    ints = {}
+    for column in ("issue_age", "premium_term_y", "defer_gap_y", "annuity_start_age",
+                   "payout_term_y", "guar_term_y"):
+        v = number(column)
+        refuse(~(v % 1 == 0), f"{column} must be a whole number")
+        refuse(~(v.abs() < 2.0 ** 53), f"{column} must be below 2**53 in size")
+        ints[column] = v.astype("int64")
+    x, m, d = ints["issue_age"], ints["premium_term_y"], ints["defer_gap_y"]
+    start, k, g = (ints["annuity_start_age"], ints["payout_term_y"],
+                   ints["guar_term_y"])
+    refuse(~(start == x + m + d),
+           "annuity_start_age must be issue_age + premium_term_y + defer_gap_y")
+    refuse(~(m >= 0), "premium_term_y must be 0 or more")
+    refuse(~(d >= 0), "defer_gap_y, the sueoki kikan, must be 0 or more")
+    refuse(~(k >= 1), "payout_term_y must be 1 or more")
+    refuse(~(g >= 0), "guar_term_y must be 0 or more")
+    premium = number("premium_pp")
+    refuse(~((premium > 0) & (premium < float("inf"))),
+           "premium_pp must be a number above 0")
+    for column in ("db_ratio", "commute_rate"):
+        v = number(column)
+        refuse(~((v >= 0) & (v <= 1)), f"{column} must be a number from 0 to 1")
+    v = number("div_rate")
+    refuse(~((v >= 0) & (v < float("inf"))), "div_rate must be a number, 0 or more")
+    v = number("rate_new")
+    refuse(~((v > -float("inf")) & (v < float("inf"))),
+           "rate_new must be a finite number")
+    life = table["payout_form"] == "life_guar"
+    rider = table["tax_rider"].map(bool).astype(bool)
+    term = k.where(~life, g)
+    refuse(rider & ~((m >= 10) & (start >= 60) & (term >= 10)),
+           "the zeisei tekikaku tokuyaku, where claimed, needs a premium_term_y of 10 or "
+           "more, an annuity_start_age of 60 or more, and a payout_term_y on the certain "
+           "form, or a guar_term_y on the life form, of 10 or more")
+    omega = omega_ages()
+    payout = table["sex"].map(lambda s: omega.loc[("annuity_payout_2007", s)])
+    death = table["sex"].map(lambda s: omega.loc[("death_cover_2018", s)])
+    refuse(life & ~(start + g <= payout),
+           "annuity_start_age + guar_term_y must be at most the payout table's terminal "
+           "age for the sex, a guarantee that ends inside the frame")
+    refuse(~life & ~(start + k <= payout),
+           "annuity_start_age + payout_term_y must be at most the payout table's "
+           "terminal age for the sex, so that the certain form's cover is no longer than "
+           "the life form's")
+    refuse(~(start <= death),
+           "annuity_start_age must be at most the death_cover_2018 table's terminal age "
+           "for the sex, past which the fund's recursion divides by 0")
+    for column in ("int_rate_defer", "int_rate_payout", "loan_rate"):
+        v = number(column)
+        refuse(~((v >= 0) & (v < float("inf"))),
+               f"{column} must be a finite number, 0 or more")
+    n = 12 * (start - x)
+    s0 = months.clip(lower=0) // 12
+    lives = number("lives_if_init")
+    refuse(~((lives >= 0) & (lives <= 1)), "lives_if_init must be a number from 0 to 1")
+    refuse((months <= 0) & ~(lives == 1),
+           "lives_if_init must be 1 on a policy not yet in force, duration_mth 0 or less")
+    guarantee_end = n + 12 * g
+    refuse(((months <= n) | (life & (months >= guarantee_end))) & ~(lives > 0),
+           "lives_if_init must be above 0 on a point valued at or before the switch, "
+           "12 (annuity_start_age - issue_age), and on a life-form point valued at or "
+           "after its guarantee's end, where an annuitant who has died leaves no "
+           "contract")
+    fund = number("av_pp_prev_anniv_init")
+    refuse(~((fund > -float("inf")) & (fund < float("inf"))),
+           "av_pp_prev_anniv_init must be a finite number")
+    refuse((s0 == 0) & ~(fund == 0),
+           "av_pp_prev_anniv_init must be 0 at the issue anniversary, duration_mth "
+           "below 12")
+    loan_year = pricing_values().loc["loan_draw_year"]
+    where = {
+        "apl_bal_init": (table["apl_on"].map(bool).astype(bool) & (s0 >= 1),
+                         "on a point with apl_on valued at its first anniversary or "
+                         "later, duration_mth 12 or more"),
+        "loan_pp_init": (table["loan_on"].map(bool).astype(bool)
+                         & (months > 12 * loan_year),
+                         f"on a point with loan_on valued after the draw, duration_mth "
+                         f"above 12 loan_draw_year, {int(12 * loan_year)}"),
+        "div_acc_pp_init": ((s0 >= 1) & (months <= n),
+                            "on a point valued at its first anniversary or later, "
+                            "duration_mth 12 or more, and at or before the switch, "
+                            "12 (annuity_start_age - issue_age)"),
+        "annuity_amount_pp_init": (months > n,
+                                   "on a point valued after the switch, duration_mth "
+                                   "above 12 (annuity_start_age - issue_age)"),
+        "surv_to_payout_init": (life & (months > n) & (months < guarantee_end),
+                                "on a life-form point valued after the switch inside "
+                                "its guarantee, duration_mth above 12 (annuity_start_age "
+                                "- issue_age) and below that plus 12 guar_term_y"),
+    }
+    for column, (read_at, what) in where.items():
+        v = number(column)
+        if column == "surv_to_payout_init":
+            ok, domain = (v > 0) & (v <= 1), "a number above 0 and at most 1"
+        else:
+            ok, domain = (v >= 0) & (v < float("inf")), "a finite number, 0 or more"
+        refuse(read_at & ~ok, f"{column} must be {domain} {what}")
+        refuse(~read_at & table[column].notna(),
+               f"{column} must be blank but {what}, where no formula reads it")
+    survival = number("surv_to_payout_init")
+    refuse(where["surv_to_payout_init"][0] & ~(lives <= survival),
+           "lives_if_init must be at most surv_to_payout_init, survival only falling")
+    return table
+
+
+def mort_table_rows():
+    """*mort_table.csv*'s rows in the order of its lines, the file's one read.
+
+    :func:`mort_ages` checks them, naming the file's lines, and :func:`mort_table` sorts
+    them by their keys.
+    """
+    return pd.read_csv(input_dir() / mort_table_file)                # noqa: F821
 
 
 def mort_table():
     """The [std] mortality rates by table, sex and age, from *mort_table.csv*.
 
-    Two tables live in the file under the ``table`` key: ``death_cover_2018`` for the
-    deferral phase and ``annuity_payout_2007`` for the annuity in payment.  Neither is a
-    copy of a 日本アクチュアリー会 file; both are constructions anchored to the quoted rates in
-    :func:`mort_anchor_table` — 死亡保険用 graduated log-linearly, 年金開始後用 on a Makeham law.
-    See the Space docstring.
+    :mod:`~.Annuity_JP_S`'s reader's value, unchanged: :func:`mort_table_rows` indexed by
+    ``table``, ``sex`` and ``age`` and sorted, as :mod:`~.Annuity_JP_S` reads the file;
+    :func:`mort_ages` checks the table.  Two
+    tables live in the file under the ``table`` key: ``death_cover_2018`` for the deferral
+    phase and ``annuity_payout_2007`` for the annuity in payment.  Neither is a copy of a
+    日本アクチュアリー会 file; both are constructions anchored to the quoted rates in
+    :func:`mort_anchor_table`.  The ``age`` key is an attained 保険年齢, read at
+    ``Projection.age(t)`` on the policy clock.
     """
-    return pd.read_csv(                                              # noqa: F821
-        input_dir() / mort_table_file,                               # noqa: F821
-        index_col=["table", "sex", "age"]).sort_index()
+    return mort_table_rows().set_index(["table", "sex", "age"]).sort_index()
+
+
+def mort_anchor_table_rows():
+    """*mort_anchor_table.csv*'s rows in the order of its lines, the file's one read.
+
+    :func:`omega_ages` checks them, naming the file's lines, and :func:`mort_anchor_table`
+    sorts them by their keys.
+    """
+    return pd.read_csv(input_dir() / mort_anchor_file)               # noqa: F821
 
 
 def mort_anchor_table():
     """The published spot rates each construction is anchored to, and its omega age.
 
-    Read from *mort_anchor_table.csv*: the sourced ages of the canonical 死亡保険用 table, and
-    three spot rates per sex on 年金開始後用.  These are the only published mortality figures in
-    the library's input set: rates quoted and attributed, which the IAJ's terms permit — as
-    opposed to a copy of the table, which they do not.
+    :mod:`~.Annuity_JP_S`'s reader's value, unchanged: :func:`mort_anchor_table_rows`
+    indexed by ``table`` and ``sex`` and sorted; :func:`omega_ages` checks the table.  Read
+    from *mort_anchor_table.csv*: the sourced ages of the canonical 死亡保険用 table, and
+    three spot rates per sex on 年金開始後用.
     """
-    return pd.read_csv(                                              # noqa: F821
-        input_dir() / mort_anchor_file,                              # noqa: F821
-        index_col=["table", "sex"]).sort_index()
+    return mort_anchor_table_rows().set_index(["table", "sex"]).sort_index()
+
+
+def lapse_table_rows():
+    """*lapse_table.csv*'s rows in the order of its lines, the file's one read.
+
+    :func:`lapse_rates` checks them, naming the file's lines, and :func:`lapse_table` sorts
+    them by their keys.
+    """
+    return pd.read_csv(input_dir() / lapse_table_file)               # noqa: F821
 
 
 def lapse_table():
     """The [std] 解約・失効 rates by phase segment, read from *lapse_table.csv*.
 
-    Three segments: ``premium_paying`` carries a duration curve keyed by the first year it
-    applies from, ``defer_gap`` the single rate applying through the 据置期間, and
-    ``pre_annuitisation`` the zero that must apply over the last twelve months before the
-    年金支払開始日.
-
-    The ``from_year`` key is a **0-based count of completed policy years**, not a 1-based
-    policy-year label: its values on ``premium_paying`` are 0, 1, 2, 3 and 10, and
-    ``Projection.lapse_rate_base`` reads them as a step function of
-    ``duration(t) = t // 12`` on the monthly projection index.  The single ``defer_gap``
-    and ``pre_annuitisation`` rows are keyed 0 because the segment, not the duration,
-    selects them.
-
-    The rates are **annual** and are not restated per month: the rate is the observation,
-    and ``Projection.lapse_rate_mth`` derives the monthly decrement from it.
+    :mod:`~.Annuity_JP_S`'s reader's value, unchanged: :func:`lapse_table_rows` indexed by
+    ``segment`` and ``from_year`` and sorted; :func:`lapse_rates` checks the table, and
+    returns it with its keys and rates read by their value, which the projection reads.
+    Three segments: ``premium_paying`` carries a duration curve keyed by the first
+    completed policy year it applies from, ``defer_gap`` the single rate applying through
+    the 据置期間, and ``pre_annuitisation`` the zero that applies over the last twelve
+    months before the 年金支払開始日.  The ``from_year`` key is a 0-based count of completed
+    policy years, read at ``Projection.duration(t)`` on the policy clock.
     """
-    return pd.read_csv(                                              # noqa: F821
-        input_dir() / lapse_table_file,                              # noqa: F821
-        index_col=["segment", "from_year"]).sort_index()
+    return lapse_table_rows().set_index(["segment", "from_year"]).sort_index()
 
 
 def pricing_table():
     """The pricing and module basis, one row per item, from *pricing_table.csv*.
 
-    The two 予定利率, the 予定事業費率 and 年金支払開始時費用, the 解約控除 shape, the two
-    best-estimate mortality factors, the 基本年金額 rounding step and the loan, dividend and
-    dynamic-lapse parameters.  Every row carries its source tag or its **[std]** rationale
-    in the ``provenance`` column.
-
-    Two rows are time quantities, and both are in **years** even though the projection now
-    steps in months: ``loan_draw_year`` = 20 is an anniversary — the 契約者貸付 is drawn at
-    the start of the twenty-first policy year, the month ``t = 240`` — and
-    ``surr_charge_years`` = 10 is an elapsed count of years, the length of the 解約控除
-    run-off, not a point on the frame.
+    :mod:`~.Annuity_JP_S`'s reader, unchanged; :func:`pricing_values` checks the table.
+    Its ``int_rate_defer``, ``int_rate_payout`` and ``loan_rate`` rows are
+    :mod:`~.Annuity_JP_S`'s rates on the current issue cohort, which this model reads from
+    each point's row instead.  Two rows are time quantities in **years**:
+    ``loan_draw_year``, the anniversary the modelled 契約者貸付 is drawn at, and
+    ``surr_charge_years``, the length of the 解約控除 run-off.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / pricing_table_file, index_col="item")          # noqa: F821
@@ -176,9 +460,9 @@ def pricing_table():
 def expense_table():
     """The best-estimate cash expense and commission levels, from *expense_table.csv*.
 
-    These are cash flows.  They are entirely separate from the 予定事業費率 in
-    :func:`pricing_table`, which is a pricing loading living inside the fund; mixing the
-    two double-counts expense in one direction and destroys the calibration in the other.
+    :mod:`~.Annuity_JP_S`'s reader, unchanged; :func:`expense_values` checks the table.
+    These are cash flows, entirely separate from the 予定事業費率 in :func:`pricing_table`,
+    a pricing loading living inside the fund.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / expense_table_file, index_col="item")          # noqa: F821
@@ -187,20 +471,407 @@ def expense_table():
 def commute_factor_table():
     """The published 年金の一括払 factors by remaining instalments.
 
-    Read from *commute_factor_table.csv*: one carrier's table, verbatim over 1-14
-    remaining instalments.  It implies about 0.40% p.a., which is not the composite's
-    payout 予定利率 of 0.65%; the mismatch is a property of the composite and the reason
-    base-run commutation take-up is zero.
+    :mod:`~.Annuity_JP_S`'s reader, unchanged; :func:`commute_last_year` checks the table.
+    One carrier's table, verbatim over 1-14 remaining instalments.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / commute_factor_file,                           # noqa: F821
         index_col="remaining_years")
 
 
+def mort_ages():
+    """The first and last attained age *mort_table.csv* gives a rate for, by table and
+    sex, the table checked first.
+
+    A frame indexed by ``table`` and ``sex``, its columns ``first`` and ``last``.
+    ``Projection.mort_rate_at_age`` asks it before it reads the table, so a table it cannot
+    read is refused before any value of it is.  It reads :func:`mort_table_rows`, the
+    file's rows in the order of its lines, so that a line it names is the file's.  The
+    rules, each over the whole table, the first that fails raising ``ValueError`` and
+    naming the lines, the header line 1:
+
+    1. each ``table`` is ``death_cover_2018`` or ``annuity_payout_2007``, and each ``sex``
+       M or F, the codes the model reads;
+    2. each age is a whole number, read by its value, so ``65.0`` is 65, below ``2**53``
+       in size;
+    3. each table and sex runs from its first age to its last, one row an age, none below
+       0, and each of the four is present: a projection reads a rate at each attained age
+       from the issue age, or the start age, to the terminal age.  Every fault is named in
+       one message: an age below 0 and an age that repeats each with its lines, and each
+       span of ages a table and sex lacks;
+    4. each ``mort_rate`` is a number from 0 to 1, a probability.
+    """
+    name = mort_table_file                                           # noqa: F821
+    tbl = mort_table_rows()
+    lines = tbl.index + 2
+    tables = ("death_cover_2018", "annuity_payout_2007")
+    bad = lines[(~tbl["table"].isin(tables)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: table must be death_cover_2018 or annuity_payout_2007; "
+                         f"it is not on line {bad}")
+    bad = lines[(~tbl["sex"].isin(["M", "F"])).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: sex must be M or F; it is not on line {bad}")
+    def key_faults(column, keys):
+        bad = lines[(~(keys % 1 == 0)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be a whole number; it is not on line {bad}"
+        bad = lines[(~(keys.abs() < 2.0 ** 53)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be below 2**53 in size; it is not on line {bad}"
+        return None
+
+    ages = pd.to_numeric(tbl["age"], errors="coerce")                # noqa: F821
+    fault = key_faults("age", ages)
+    if fault:
+        raise ValueError(fault)
+    ages = ages.astype("int64")
+    faults = []
+    for a in sorted(set(ages[ages < 0])):
+        faults.append(f"age {a}, below 0, is on lines "
+                      f"{lines[(ages == a).to_numpy()].tolist()}")
+    rows = []
+    for table in tables:
+        for s in ("M", "F"):
+            group = ((tbl["table"] == table) & (tbl["sex"] == s) & (ages >= 0)).to_numpy()
+            run = ages[group]
+            for a in sorted(set(run[run.duplicated()])):
+                faults.append(f"{table} sex {s}, age {a} repeats on lines "
+                              f"{lines[group & (ages == a).to_numpy()].tolist()}")
+            held = sorted(set(run))
+            if not held:
+                faults.append(f"no line holds {table} sex {s}")
+                continue
+            spans = [(a + 1, b - 1) for a, b in zip(held, held[1:]) if b > a + 1]
+            for low, high in spans:
+                faults.append(f"no line holds {table} sex {s}, "
+                              + (f"ages {low} to {high}" if high > low else f"age {low}"))
+            rows.append((table, s, held[0], held[-1]))
+    if faults:
+        raise ValueError(f"{name}: each table and sex must run from its first age to its "
+                         f"last, one row an age, none below 0; " + "; ".join(faults))
+    rates = pd.to_numeric(tbl["mort_rate"], errors="coerce")         # noqa: F821
+    bad = lines[(~((rates >= 0) & (rates <= 1))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: mort_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    return pd.DataFrame(rows, columns=["table", "sex", "first", "last"]).set_index(  # noqa: F821
+        ["table", "sex"])
+
+
+def omega_ages():
+    """The terminal age of each table and sex, from *mort_anchor_table.csv*, the table
+    checked first: a Series indexed by ``table`` and ``sex``.
+
+    ``Projection.omega_age`` reads it, :mod:`~.Annuity_JP_S`'s ``omega_age`` of the first
+    anchor row, and the projection takes every age at or past it as certain death.  It
+    asks :func:`mort_ages` first, since a terminal age is checked against the rates the
+    table holds, and reads :func:`mort_anchor_table_rows`, the file's rows in the order of
+    its lines.  The rules, the first that fails raising ``ValueError`` and naming the
+    lines, the header line 1:
+
+    1. each ``table`` is ``death_cover_2018`` or ``annuity_payout_2007``, and each ``sex``
+       M or F;
+    2. each anchor ``age`` and each ``omega_age`` is a whole number, read by its value,
+       below ``2**53`` in size, and each anchor ``mort_rate`` a number from 0 to 1;
+    3. each table and sex holds one ``omega_age`` on every row, and each of the four is
+       present;
+    4. each terminal age is at most one past the last age *mort_table.csv* holds for the
+       table and sex, and above its first, so that every age a projection reads below it
+       has a rate;
+    5. ``annuity_payout_2007`` holds three anchors for each sex, whose rates are above 0
+       and below 1, the three points the graduation check fits a Makeham law through.
+    """
+    name = mort_anchor_file                                          # noqa: F821
+    tbl = mort_anchor_table_rows()
+    lines = tbl.index + 2
+    tables = ("death_cover_2018", "annuity_payout_2007")
+    bad = lines[(~tbl["table"].isin(tables)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: table must be death_cover_2018 or annuity_payout_2007; "
+                         f"it is not on line {bad}")
+    bad = lines[(~tbl["sex"].isin(["M", "F"])).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: sex must be M or F; it is not on line {bad}")
+    def key_faults(column, keys):
+        bad = lines[(~(keys % 1 == 0)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be a whole number; it is not on line {bad}"
+        bad = lines[(~(keys.abs() < 2.0 ** 53)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be below 2**53 in size; it is not on line {bad}"
+        return None
+
+    for column in ("age", "omega_age"):
+        fault = key_faults(column, pd.to_numeric(                    # noqa: F821
+            tbl[column], errors="coerce"))
+        if fault:
+            raise ValueError(fault)
+    rates = pd.to_numeric(tbl["mort_rate"], errors="coerce")         # noqa: F821
+    bad = lines[(~((rates >= 0) & (rates <= 1))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: mort_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    omega = pd.to_numeric(tbl["omega_age"]).astype("int64")          # noqa: F821
+    ages = mort_ages()
+    out = {}
+    for table in tables:
+        for s in ("M", "F"):
+            group = ((tbl["table"] == table) & (tbl["sex"] == s)).to_numpy()
+            held = sorted(set(omega[group]))
+            if not held:
+                raise ValueError(f"{name}: no line holds {table} sex {s}")
+            if len(held) > 1:
+                raise ValueError(f"{name}: {table} sex {s} must hold one omega_age; it "
+                                 f"holds {held} on lines {lines[group].tolist()}")
+            first, last = ages.loc[(table, s), "first"], ages.loc[(table, s), "last"]
+            if not first < held[0] <= last + 1:
+                raise ValueError(
+                    f"{name}: the omega_age of {table} sex {s}, {held[0]}, must be above "
+                    f"{first} and at most {last + 1}, one past the last age "
+                    f"{mort_table_file} holds for it; it is not on lines "  # noqa: F821
+                    f"{lines[group].tolist()}")
+            if table == "annuity_payout_2007":
+                q = rates[group]
+                if len(q) != 3 or not ((q > 0) & (q < 1)).all():
+                    raise ValueError(
+                        f"{name}: annuity_payout_2007 sex {s} must hold three anchors "
+                        f"whose mort_rate is above 0 and below 1; it does not on lines "
+                        f"{lines[group].tolist()}")
+            out[(table, s)] = int(held[0])
+    return pd.Series(out).rename_axis(["table", "sex"])              # noqa: F821
+
+
+def lapse_rates():
+    """*lapse_table.csv*, checked, for ``Projection.lapse_rate_base`` to read: indexed by
+    ``segment`` and ``from_year``, as :mod:`~.Annuity_JP_S`'s reader, its ``lapse_rate``
+    read as floats.
+
+    It reads :func:`lapse_table_rows`, the file's rows in the order of its lines.  The
+    rules, the first that fails raising ``ValueError`` and naming the lines, the header
+    line 1: each ``segment`` is ``premium_paying``, ``defer_gap`` or
+    ``pre_annuitisation``; each ``from_year`` is a whole number, read by its value, below
+    ``2**53`` in size, and 0 or more; no segment repeats a year; ``premium_paying`` holds
+    year 0, so that every duration finds the step it falls in, and ``defer_gap`` and
+    ``pre_annuitisation`` hold year 0, the one row each is read at; and each
+    ``lapse_rate`` is a number from 0 to 1, a probability, past which the monthly rate has
+    no real value.
+    """
+    name = lapse_table_file                                          # noqa: F821
+    tbl = lapse_table_rows()
+    lines = tbl.index + 2
+    segments = ("premium_paying", "defer_gap", "pre_annuitisation")
+    bad = lines[(~tbl["segment"].isin(segments)).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: segment must be premium_paying, defer_gap or "
+                         f"pre_annuitisation; it is not on line {bad}")
+    def key_faults(column, keys):
+        bad = lines[(~(keys % 1 == 0)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be a whole number; it is not on line {bad}"
+        bad = lines[(~(keys.abs() < 2.0 ** 53)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be below 2**53 in size; it is not on line {bad}"
+        return None
+
+    years = pd.to_numeric(tbl["from_year"], errors="coerce")         # noqa: F821
+    fault = key_faults("from_year", years)
+    if fault:
+        raise ValueError(fault)
+    years = years.astype("int64")
+    bad = lines[(years < 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: from_year must be 0 or more; it is not on line {bad}")
+    faults = []
+    for seg in segments:
+        group = (tbl["segment"] == seg).to_numpy()
+        run = years[group]
+        for y in sorted(set(run[run.duplicated()])):
+            faults.append(f"segment {seg}, from_year {y} repeats on lines "
+                          f"{lines[group & (years == y).to_numpy()].tolist()}")
+        if 0 not in set(run):
+            faults.append(f"no line holds segment {seg}, from_year 0")
+    if faults:
+        raise ValueError(f"{name}: each segment must hold from_year 0 and no year twice; "
+                         + "; ".join(faults))
+    rates = pd.to_numeric(tbl["lapse_rate"], errors="coerce")        # noqa: F821
+    bad = lines[(~((rates >= 0) & (rates <= 1))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: lapse_rate must be a number from 0 to 1; it is not on "
+                         f"line {bad}")
+    return tbl.assign(from_year=years, lapse_rate=rates).set_index(
+        ["segment", "from_year"]).sort_index()
+
+
+def pricing_values():
+    """*pricing_table.csv*, checked, for ``Projection.pricing_basis`` to read: its
+    ``value`` as floats, by ``item``.
+
+    The rules, the first that fails raising ``ValueError`` and naming the lines, the
+    header line 1: no item appears twice; each item the projection reads is present; each
+    value is a finite number, :mod:`~.Annuity_JP_S`'s three rates on the current issue
+    cohort among them, which this model reads from each point instead; and each item the
+    projection reads lies in its domain: ``expense_loading``, ``annuitisation_charge``
+    and ``loan_draw_frac`` from 0 to 1, shares of a premium, a fund and a value;
+    ``surr_charge_years`` and ``loan_draw_year``, counts of years, whole, below ``2**53``,
+    and 1 or more and 0 or more, the run-off dividing by its length; ``annuity_round_to``
+    above 0, which the 基本年金額 divides by; ``commute_int_rate`` above 0, which the
+    commutation factor past the table divides by; ``lapse_dyn_cap`` 1 or more, the
+    multiplier's cap above its floor; and every other 0 or more.
+    """
+    def checked(name, tbl, domains):
+        tbl = tbl.reset_index()
+        lines = tbl.index + 2
+        items = tbl["item"].astype(str)
+        faults = [f"item {i} is on lines {lines[(items == i).to_numpy()].tolist()}"
+                  for i in sorted(set(items[items.duplicated()]))]
+        if faults:
+            raise ValueError(f"{name}: each item must have one row; " + "; ".join(faults))
+        for item in domains:
+            if not (items == item).any():
+                raise ValueError(f"{name}: no line holds item {item}")
+        values = pd.to_numeric(tbl["value"], errors="coerce")        # noqa: F821
+        bad = lines[(~((values > -float("inf"))
+                       & (values < float("inf")))).to_numpy()].tolist()
+        if bad:
+            raise ValueError(f"{name}: value must be a finite number; it is not on line "
+                             f"{bad}")
+        out = pd.Series(values.to_numpy(), index=items.to_numpy())   # noqa: F821
+        for item, (test, words) in domains.items():
+            if not test(float(out.loc[item])):
+                line = lines[(items == item).to_numpy()].tolist()
+                raise ValueError(f"{name}: {item} must be {words}; it is not on line "
+                                 f"{line}")
+        return out
+
+    def whole(low):
+        return (lambda v: v % 1.0 == 0.0 and abs(v) < 2.0 ** 53 and v >= low)
+
+    def at_least(low):
+        return lambda v: v >= low
+
+    share = (lambda v: 0.0 <= v <= 1.0, "a number from 0 to 1")
+    domains = {
+        "expense_loading": share,
+        "annuitisation_charge": share,
+        "surr_charge_years": (whole(1), "a whole number of years, below 2**53, 1 or more"),
+        "surr_charge_prems": (at_least(0.0), "a number, 0 or more"),
+        "mort_be_factor_defer": (at_least(0.0), "a number, 0 or more"),
+        "mort_be_factor_payout": (at_least(0.0), "a number, 0 or more"),
+        "annuity_round_to": (lambda v: v > 0.0, "a number above 0"),
+        "div_int_rate": (at_least(0.0), "a number, 0 or more"),
+        "apl_rate": (at_least(0.0), "a number, 0 or more"),
+        "loan_draw_frac": share,
+        "loan_draw_year": (whole(0), "a whole number of years, below 2**53, 0 or more"),
+        "lapse_dyn_phi": (at_least(0.0), "a number, 0 or more"),
+        "lapse_dyn_cap": (at_least(1.0), "a number, 1 or more"),
+        "commute_int_rate": (lambda v: v > 0.0, "a number above 0"),
+    }
+    return checked(pricing_table_file, pricing_table(), domains)    # noqa: F821
+
+
+def expense_values():
+    """*expense_table.csv*, checked, for ``Projection.expense_basis`` to read: its
+    ``value`` as floats, by ``item``.
+
+    The rules, the first that fails raising ``ValueError`` and naming the lines, the
+    header line 1: no item appears twice; each of the seven items is present; each value
+    is a finite number; and each but ``inflation_rate`` is 0 or more, an expense or a
+    commission rate.
+    """
+    def checked(name, tbl, domains):
+        tbl = tbl.reset_index()
+        lines = tbl.index + 2
+        items = tbl["item"].astype(str)
+        faults = [f"item {i} is on lines {lines[(items == i).to_numpy()].tolist()}"
+                  for i in sorted(set(items[items.duplicated()]))]
+        if faults:
+            raise ValueError(f"{name}: each item must have one row; " + "; ".join(faults))
+        for item in domains:
+            if not (items == item).any():
+                raise ValueError(f"{name}: no line holds item {item}")
+        values = pd.to_numeric(tbl["value"], errors="coerce")        # noqa: F821
+        bad = lines[(~((values > -float("inf"))
+                       & (values < float("inf")))).to_numpy()].tolist()
+        if bad:
+            raise ValueError(f"{name}: value must be a finite number; it is not on line "
+                             f"{bad}")
+        out = pd.Series(values.to_numpy(), index=items.to_numpy())   # noqa: F821
+        for item, (test, words) in domains.items():
+            if not test(float(out.loc[item])):
+                line = lines[(items == item).to_numpy()].tolist()
+                raise ValueError(f"{name}: {item} must be {words}; it is not on line "
+                                 f"{line}")
+        return out
+
+    level = (lambda v: v >= 0.0, "a number, 0 or more")
+    domains = {
+        "expense_acq": level, "comm_init_rate": level, "comm_renewal_rate": level,
+        "expense_maint_defer": level, "expense_maint_payout": level,
+        "expense_claim": level,
+        "inflation_rate": (lambda v: True, "a finite number"),
+    }
+    return checked(expense_table_file, expense_table(), domains)    # noqa: F821
+
+
+def commute_last_year():
+    """The last remaining-instalment count *commute_factor_table.csv* gives a factor for,
+    the table checked first.
+
+    ``Projection.commute_factor`` asks it before it reads the table, and prices every
+    longer count on the implied rate, :mod:`~.Annuity_JP_S`'s ``int(tbl.index.max())``.
+    The rules, the first that fails raising ``ValueError`` and naming the lines, the
+    header line 1: each ``remaining_years`` is a whole number, read by its value, below
+    ``2**53`` in size; the counts run from 1, one row a count, without a gap or a repeat,
+    every fault named in one message; and each ``factor`` is a finite number, 0 or more.
+    """
+    name = commute_factor_file                                       # noqa: F821
+    tbl = commute_factor_table().reset_index()
+    lines = tbl.index + 2
+    def key_faults(column, keys):
+        bad = lines[(~(keys % 1 == 0)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be a whole number; it is not on line {bad}"
+        bad = lines[(~(keys.abs() < 2.0 ** 53)).to_numpy()].tolist()
+        if bad:
+            return f"{name}: {column} must be below 2**53 in size; it is not on line {bad}"
+        return None
+
+    keys = pd.to_numeric(tbl["remaining_years"], errors="coerce")    # noqa: F821
+    fault = key_faults("remaining_years", keys)
+    if fault:
+        raise ValueError(fault)
+    keys = keys.astype("int64")
+    faults = []
+    for j in sorted(set(keys[keys < 1])):
+        faults.append(f"remaining_years {j}, below 1, is on lines "
+                      f"{lines[(keys == j).to_numpy()].tolist()}")
+    for j in sorted(set(keys[keys.duplicated() & (keys >= 1)])):
+        faults.append(f"remaining_years {j} repeats on lines "
+                      f"{lines[(keys == j).to_numpy()].tolist()}")
+    held = sorted(set(keys[keys >= 1]))
+    spans = [] if not held or held[0] == 1 else [(1, held[0] - 1)]
+    spans += [(a + 1, b - 1) for a, b in zip(held, held[1:]) if b > a + 1]
+    if not held:
+        spans = [(1, 1)]
+    for low, high in spans:
+        faults.append("no line holds " + (f"remaining_years {low} to {high}" if high > low
+                                          else f"remaining_years {low}"))
+    if faults:
+        raise ValueError(f"{name}: the remaining years must run from 1, one row a count, "
+                         f"without a gap or a repeat; " + "; ".join(faults))
+    factors = pd.to_numeric(tbl["factor"], errors="coerce")          # noqa: F821
+    bad = lines[(~((factors >= 0) & (factors < float("inf")))).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{name}: factor must be a finite number, 0 or more; it is not "
+                         f"on line {bad}")
+    return int(held[-1])
+
+
 # ---------------------------------------------------------------------------
 # References
 
-model_point_file = "model_point_table.csv"
+model_point_file = "model_point_table_sec.csv"
 
 mort_table_file = "mort_table.csv"
 
@@ -214,4 +885,8 @@ expense_table_file = "expense_table.csv"
 
 commute_factor_file = "commute_factor_table.csv"
 
+future_horizon_mth = 120
+
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

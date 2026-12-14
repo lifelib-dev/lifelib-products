@@ -2168,6 +2168,92 @@ def _ltc_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _annuity_basis(item):
+    """S's pricing-table ``item`` on the current issue cohort: the rate the twin, and so
+    each row derived from it, was issued on, fixed at issue (K14)."""
+    return lambda s, d: s.pricing_basis(item)
+
+
+def _annuity_fund(s, d):
+    """V at d_0: S's ``av_pp`` at the anniversary on or before month ``d``, before its
+    premium; on a row in payout, the 年金原資, ``av_pp(n_y)``, which S's loan cap reads."""
+    return s.av_pp(min(d // 12, s.annuitisation_y()))
+
+
+def _annuity_apl(s, d):
+    """S's ``apl_bal(d // 12)`` on a point with the APL valued at its first anniversary or
+    later; blank elsewhere, where no formula reads it."""
+    return s.apl_bal(d // 12) if s.apl_on() and d >= 12 else float("nan")
+
+
+def _annuity_loan(s, d):
+    """S's ``loan_pp(d // 12)`` on a point with the loan valued after its draw, month
+    ``12 loan_draw_year``; blank elsewhere, the draw at month ``d`` being month 0's."""
+    drawn = s.loan_on() and d > 12 * s.pricing_basis("loan_draw_year")
+    return s.loan_pp(d // 12) if drawn else float("nan")
+
+
+def _annuity_dividend(s, d):
+    """S's ``div_acc_pp(d // 12)``, the declared-rate history, on a row valued at its
+    first anniversary or later and at or before the switch, where the 基本年金額 is struck
+    in the frame; blank elsewhere."""
+    return s.div_acc_pp(d // 12) if 12 <= d <= s.annuitisation_t() else float("nan")
+
+
+def _annuity_amount(s, d):
+    """S's ``annuity_amount_pp()``, B struck at the switch, on a row valued after it;
+    blank elsewhere."""
+    return s.annuity_amount_pp() if d > s.annuitisation_t() else float("nan")
+
+
+def _annuity_survival(s, d):
+    """S's ``lives_if(n)`` on a life-form row valued after the switch inside its
+    guarantee, where ``max(1, L(t) / L(n))`` reads it; blank elsewhere."""
+    n = s.annuitisation_t()
+    inside = s.payout_form() == "life_guar" and n < d < n + 12 * s.guar_term_y()
+    return s.lives_if(n) if inside else float("nan")
+
+
+_ANNUITY_STATE = {
+    "lives_if_init": lambda s, d: s.lives_if(d),
+    "av_pp_prev_anniv_init": _annuity_fund,
+    "apl_bal_init": _annuity_apl,
+    "loan_pp_init": _annuity_loan,
+    "div_acc_pp_init": _annuity_dividend,
+    "annuity_amount_pp_init": _annuity_amount,
+    "surv_to_payout_init": _annuity_survival,
+}
+
+_ANNUITY_TWIN_STATE = {
+    "int_rate_defer": _annuity_basis("int_rate_defer"),
+    "int_rate_payout": _annuity_basis("int_rate_payout"),
+    "loan_rate": _annuity_basis("loan_rate"),
+    **_ANNUITY_STATE,
+}
+
+
+# Annuity_JP_SEC's cells of a code: the count's four timings, the claims' four kinds and
+# the fund's three timings inside its year.  No formula reads the count at AFT_DECR, nor
+# at BEF_NB but in the roll-forward's look-ahead; the reports reach every kind, and S's
+# sum the total, which S spells claims(t), its kind None.
+_ANNUITY_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                  "claims": ("ANNUITY", "DEATH", "LAPSE", "COMMUTATION")}
+
+
+def _annuity_c4_also(proj):
+    """What C4 compares of an ``Annuity_JP_SEC`` point beyond its full sweep: every cell
+    of :data:`_ANNUITY_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``, and the fund at its three timings at every anniversary from ``d_0`` to
+    the end of cover."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _ANNUITY_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+    for s in range(proj.duration_init(), proj.proj_years() + 1):
+        for name in ("BEF_PREM", "AFT_PREM", "AFT_INT"):
+            proj.cells["av_pp_at"](s, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is three columns (_TERM_STATE above) and the 復活 pool, a long
     # companion, lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the
@@ -2752,6 +2838,66 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"ann_cohorts_sec.csv": _ltc_cohorts},
         twin_arg_map=_ltc_twin_args,
         c4_also=_ltc_c4_also,
+    ),
+    # Annuity's state is seven columns (_ANNUITY_STATE above), measured at the valuation
+    # instant, each present where a formula reads it and blank elsewhere, and its basis
+    # three: the deferral and payout 予定利率 and the 契約者貸付's rate, S's pricing table's
+    # on the current issue cohort, fixed at issue and so copied from each twin to the rows
+    # derived from it (twin_state alone; JPLIB-SEC-PLAN.md §6.9, K14).  pols_if_init
+    # becomes policy_count (the default), S's pols_if, the contracts with an obligation
+    # open, on both forms, and every S point is new business, so duration_of is the
+    # default too.  Its derived rows, each at a month of the splice grid §6.9 names or
+    # beside one: the anchor cell, point 1, at 125, its surrender charge run off at 120 and
+    # its lapse at 3%; at 360, its last premium paid and its 死亡給付金 grown to the whole
+    # premium (払込満了); at 420, the switch, where the deferral's set strikes B in month 0;
+    # at 431, in payout with B carried; and at 527, a month before its last instalment;
+    # point 2, the female 15-year certain point, at 200, inside its premium term; point 3,
+    # with no 据置期間, at 168, its last premium in month 0; the life-form point 4 at 245,
+    # inside its guarantee with its survival at the switch carried, at 365, past the
+    # guarantee, and at 864, its last row, where mort_rate's cap binds at ω; point 5, all
+    # of whose policies commute, at its switch, 120, the commutation in month 0; point 6,
+    # the 0.70 death-benefit ratio, at 250, inside its 据置期間; the APL point 7 at 30, its
+    # advances engaged with no balance yet, at 50, a balance carried, and at 96, where the
+    # balance passes the cash value and its whole in force lapses in month 0; the loan point
+    # 8 at 241, a month after its draw, its dividends accumulated, and at 425, in payout with
+    # its loan carried; and the life-form anchor, point 9, at 430, inside its guarantee, at
+    # 541, a month past it, and at 1,104, its last row.  The future row is point 8 issued 13
+    # months after the valuation date, more than a year on and off a valuation
+    # anniversary, its draw, its dividends and its switch on the policy clock.  A row valued
+    # after point 7's lapse, from 97, or after point 5's commutation, from 121, owes nothing,
+    # its count 0, and Data refuses it by name.
+    #
+    # No row is read from S under References of its own.  The paths the shipped points
+    # leave unbound take a point's own columns, not References: the 契約者貸付, a declared
+    # dividend, the dynamic lapse and a partial commutation, which T2's splice switches on
+    # on every point, the loan drawn in the 据置期間 among them, and six variants of S's
+    # points, the life form with the APL in its payout, a guarantee of five years and one
+    # of none, the female life form, the dynamic lapse at its cap and k = 5 off the rider
+    # (test_individual_annuity_jp_sec.py).  At the C step C4 is to compare the compiled
+    # model with this one on each bit for bit.  T2's splice grid is built from this spec in
+    # a temporary table, not committed.
+    #
+    # T1 holds on Annuity at any count: S charges acquisition and the initial commission
+    # on the count at t = 0, which on a point issued then is the count issued, as SEC
+    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_individual_annuity_jp_sec.py compares
+    #     the report itself with S's, on every column both hold.
+    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
+    # kinds and its sum() total at stage E, which the C step turns into codes.  C4's also,
+    # _annuity_c4_also, asks the count at every timing, the claims at every kind, and the
+    # fund at every timing of every anniversary from d_0.
+    "Annuity_JP_SEC": SecSpec(
+        twin="Annuity_JP_S",
+        derived=((1, 125), (1, 360), (1, 420), (1, 431), (1, 527), (2, 200), (3, 168),
+                 (4, 245), (4, 365), (4, 864), (5, 120), (6, 250), (7, 30), (7, 50),
+                 (7, 96), (8, 241), (8, 425), (9, 430), (9, 541), (9, 1104)),
+        future=((8, 13),),
+        state=_ANNUITY_STATE,
+        twin_state=_ANNUITY_TWIN_STATE,
+        exempt=frozenset({"result_pols"}),
+        c4_also=_annuity_c4_also,
     ),
 }
 

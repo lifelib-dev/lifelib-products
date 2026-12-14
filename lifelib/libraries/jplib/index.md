@@ -111,7 +111,9 @@ their own and its loan balance as history, `Cancer_JP_SEC` the diagnosed lives s
 each two-year cycle as history, `FXWholeLife_JP_SEC` the 積立金, its 予定利率 benchmark, the
 ratchet's 増加死亡保険金額, the 自動振替貸付 cohort and its advance and the yen paid at issue as
 history, and `LTC_JP_SEC` each 介護年金 cohort in payment, by the months since its
-介護年金支払基準日, as history.
+介護年金支払基準日, as history. `Annuity_JP_SEC` runs in force, in its deferral or its
+payout, carrying the 基本年金額 struck at the 年金支払開始日, the annuitant's survival and the
+basis fixed at issue as history, and compiles from its next step.
 
 **Protection**
 
@@ -140,7 +142,7 @@ history, and `LTC_JP_SEC` each 介護年金 cohort in payment, by the months sin
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [individual annuity (個人年金保険)](products/individual_annuity/index.md) | `Annuity_JP_S` | monthly | 定額個人年金保険: accumulation to the annuitisation proceeds (*nenkin genshi*, 年金原資), then a 10年確定年金 payout, with the tax-qualification rider (*zeisei tekikaku tokuyaku*, 税制適格特約) attached. **Two standard tables in one model** — 死亡保険用 in deferral, 年金開始後用 in payment — and using one for both is a pitfall the tests assert against |
+| [individual annuity (個人年金保険)](products/individual_annuity/index.md) | `Annuity_JP_S`, `Annuity_JP_SEC` | monthly | 定額個人年金保険: accumulation to the annuitisation proceeds (*nenkin genshi*, 年金原資), then a 10年確定年金 payout, with the tax-qualification rider (*zeisei tekikaku tokuyaku*, 税制適格特約) attached. **Two standard tables in one model** — 死亡保険用 in deferral, 年金開始後用 in payment — and using one for both is a pitfall the tests assert against |
 
 (jplib-one-shape)=
 

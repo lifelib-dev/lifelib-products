@@ -3,113 +3,117 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for a Japanese fixed individual annuity.
+"""In-force reference liability cash flow model for a Japanese fixed individual annuity.
 
-:mod:`~.Annuity_JP_S` is the executable counterpart of
-``products/individual_annuity/technical-notes.md`` in the lifelib-products library. It
-projects gross best-estimate liability cash flows for a single-policy model point of
-定額個人年金保険 (*teigaku kojin nenkin hoken*, fixed individual annuity insurance) with the
-税制適格特約 (*zeisei tekikaku tokuyaku*, tax-qualification rider) attached: a deferral
-phase in which a level office premium accumulates into the 保険料積立金 with a survivorship
-release, an annuitisation step at the 年金支払開始日, and a payout phase of 確定年金
-(*kakutei nenkin*, annuity-certain) instalments — or, with the module switched on,
-保証期間付終身年金 (a life annuity with a guarantee period).
+:mod:`~.Annuity_JP_SEC` projects the policy :mod:`~.Annuity_JP_S` projects — a 定額個人年金保険
+(*teigaku kojin nenkin hoken*, fixed individual annuity insurance) with the 税制適格特約
+(*zeisei tekikaku tokuyaku*, tax-qualification rider) attached: a deferral phase in which a
+level office premium accumulates into the 保険料積立金, an annuitisation step at the
+年金支払開始日, and a payout phase of 確定年金 (*kakutei nenkin*, annuity-certain)
+instalments or, with the module switched on, a 保証期間付終身年金 (a life annuity with a
+guarantee period) — from a **valuation date** rather than from issue.  A model point may be
+a policy already in force at that date, in any month of its deferral or its payout, one
+issued at it, or one to be issued in the ten years after it, as in lifelib's
+``basiclife/BasicTerm_SE``, which extends ``basiclife/BasicTerm_S`` the same way.  Its
+formulas are the executable counterpart of ``products/individual_annuity/technical-notes.md``,
+and ``products/individual_annuity/model-sec.md`` explains what running in force changes.
 
-**The product is two contracts joined at one date, and the model is built that way.**
-Before the 年金支払開始日 the liability is a savings fund with a death benefit capped at
-cumulative premiums and a surrender value capped at that; after it the liability is a
-stream of instalments that does not depend on survival at all. The two phases read
-different mortality tables — 生保標準生命表2018（死亡保険用）and 生保標準生命表2007（年金開始後用）— and
-the best-estimate adjustment to those tables **reverses sign** at the join, because the
-first is prudent against death and the second against longevity.
+**It is the library's payout chassis in force.**  The machinery the other products run in
+force, the two clocks, a count read from the model point and a share of it carried by
+recursion, history read and never rebuilt, carries over; what is the annuity's own is a
+policy already **past the switch**, its 基本年金額 struck at the 年金支払開始日 and paid on
+each anniversary after it, the guarantee's instalments paid whether the annuitant lives or
+not, and the life form's survival read as a ratio to the survival at the switch.
 
 **Spaces.** The model contains two:
 
-:mod:`~.Annuity_JP_S.Data`
-    Reads the seven input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+:mod:`~.Annuity_JP_SEC.Data`
+    Reads the six assumption CSVs it shares with :mod:`~.Annuity_JP_S` and its own model
+    point table, and holds their filename References.  It takes no parameters, so each file
+    is read **once per model**.  It checks each table before a value of it is read.
 
-:mod:`~.Annuity_JP_S.Projection`
+:mod:`~.Annuity_JP_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its
-    ``data`` Reference, which resolves to the single :mod:`~.Annuity_JP_S.Data` Space.
+    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
+    Reference, which resolves to the single :mod:`~.Annuity_JP_SEC.Data` Space.
 
-The split matters for more than tidiness. Because ``Projection`` is parameterized, every
+The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
 ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
-would re-read every file for every policy. In ``Data`` they are evaluated **once per
-model**, however many policies are projected.
+would re-read every file for every policy.  In ``Data`` they are evaluated once, however
+many policies are projected.
 
-Input data is **external**: CSVs in the model folder's parent directory, read at run
-time rather than stored inside the model. The model folder itself holds no data, so the
-model and its inputs must travel together.
+Input data is **external**: CSVs in the model folder's parent directory, read at run time
+rather than stored inside the model.  The model folder itself holds no data, so the model
+and its inputs must travel together.
 
-**Projection basis.** **Monthly steps.** The time index ``t`` is **0-based** and counts
-policy months: ``t = 0`` is the month of issue and month ``t`` runs from time ``t`` to time
-``t + 1``. ``proj_len()`` is the number of projected months and the exclusive end of the
-frame, so ``result_cf()`` covers ``t = 0 .. proj_len() - 1`` in ``proj_len()`` rows, twelve
-to the policy year; the attained 保険年齢 is ``x + t // 12``; and the contractual policy year
-is the 1-based label ``1 + t // 12``, derived and never indexed by. Premiums, annuity
-instalments, maintenance expense and commission fall at the start of the month; death
-benefits and surrender payments at the end of it; lapses act on the survivors of mortality,
-death before lapse. Acquisition expense and initial commission fall at ``t = 0``. There are
-no tail states: the 確定年金 pays exactly ``k`` instalments and the contract ends.
+**Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
+date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
+for every model point, however old the policy, and the frame runs ``t = 0, 1, ...,
+proj_len() - 1``, where ``proj_len()`` counts the months from the valuation date to the end
+of cover: the month after the 確定年金's last instalment year, or, on the life form, the
+first month of the payout table's terminal age, 122 for males and 126 for females.
+``duration_mth(t)`` counts the months the policy has been in force,
+``duration_mth_init() + t`` from the model point's ``duration_mth`` at ``t = 0``, and the
+contract runs on it: the attained 保険年齢, which steps on the 契約応当日 and at which both
+mortality tables are read; the lapse table's policy year; the 年払 premium, the 死亡給付金
+and the 解約返戻金 with its 解約控除; the switch at ``n``, the 年金支払開始日, where the
+mortality table, its best-estimate factor and the maintenance expense change and the
+commutation is taken; the instalments on each anniversary from it; the 契約者貸付's draw;
+and renewal commission from the second policy year.  The 保険料積立金 and the module
+balances keep their anniversary index ``s`` in years, as in :mod:`~.Annuity_JP_S`.
+Expense inflation alone runs on ``t``, stepping on each anniversary of the valuation date,
+so the maintenance charge is in valuation-date yen; acquisition and the initial commission
+are charged per policy issued, in the issue month, uninflated, as in
+``basiclife/BasicTerm_SE``.  On a point issued at ``t = 0`` the two clocks coincide, and
+the model computes what :mod:`~.Annuity_JP_S` computes, at any count, except that
+``pols_if_init()`` is the count already in force at the valuation date, 0 for such a
+point, whose policies enter as new business at ``t = 0``.
 
-**Both of this product's own cash flows are annual, and the monthly grid shows them as
-such.** The 年払 premium falls in the anniversary months ``t = 0, 12, …, 12(m - 1)`` and
-the 年金年額 instalment in ``t = n, n + 12, …``, each zero in the eleven months between, so
-the statement is a sawtooth: one large inflow a year for the 保険料払込期間, then one large
-outflow a year through the payout phase, with surrender, death and expense running in every
-month against them. That is the shape of a 定額個人年金保険 and the annual grid could not
-draw it.
+**The opening state.**  A point in force carries, beside its count and its months in
+force, what :mod:`~.Annuity_JP_S` carries into the month it is valued at: the annuitant's
+survival; the 保険料積立金 at the anniversary on or before the valuation date, before its
+premium; on the module points, the 自動振替貸付 balance, the 契約者貸付 and the declared
+dividends accumulated, each at that anniversary; past the switch, the 基本年金額 it struck;
+and, on the life form inside its guarantee, the survival at the switch.  Each is measured
+at the valuation instant, the start of month 0, before any month-0 event, and each is
+present exactly where a formula reads it.  Three rates fixed at issue go with them: the
+deferral and payout 予定利率 and the 契約者貸付's rate, the point's own, which today's
+pricing table need not repeat.
 
-**The contractual values stayed annual, and that is the point of the split.** The
-保険料積立金 is a net-level-premium recursion at the 予定利率 defined at the 年単位の契約応当日,
-and the whole payout phase is bought out of its value at one such date, so ``av_pp``,
-``db_pp``, ``cv_pp``, ``surr_charge_pp``, ``loan_pp``, ``apl_bal`` and ``div_acc_pp`` keep
-an anniversary index in **years** and **none of their numbers moved**. What the monthly
-grid adds is the readings between anniversaries — ``av_at_m`` interpolating the fund
-**[std]**, ``cv_at_m`` applying the sourced 死亡給付金 ceiling month by month, and
-``db_at_m``, which is the contract's own 月払保険料 x 経過月数 wording rather than the
-annual-grid approximation of it the previous model had to carry.
+**What is sourced and what is not.**  As in :mod:`~.Annuity_JP_S`: the contractual
+mechanics are sourced, among them the death benefit as cumulative premiums, the surrender
+value capped at it, the unavailability of surrender from the 年金支払開始日, the
+unconditional 確定年金 instalments and the published commutation factors.  The mortality
+basis is **not** a published table: ``mort_table.csv`` is a [std] construction anchored
+to quoted spot rates, and its ``provenance`` column says so on every row.  The expense
+loading, the surrender charge, the lapse curve, the cash expenses and the best-estimate
+mortality factors are standardizations.  **This model is a mechanics demonstration, not a
+pricing or reserving result.**  Replace the assumption tables with company data, and the
+mortality basis with licensed tables, before drawing any conclusion from the output.
 
-What did **not** change is survivorship at the anniversaries: mortality and 解約・失効
-convert to the month on the effective convention ``r_m = 1 - (1 - r)^(1/12)``, so twelve
-months compound back to the annual rate exactly.
+**Model points.**  ``model_point_table_sec.csv`` is generated from :mod:`~.Annuity_JP_S` and
+its table by ``tools/gen_sec_points.py``, no row typed by hand: the twin of each of
+:mod:`~.Annuity_JP_S`'s nine points, issued at the valuation date; twenty restated in
+force at months that show the opening state, among them the anchor cell past its
+surrender charge, at its last premium, at the switch, in payout with its 基本年金額
+struck and a month before its last instalment; the life-form points inside and past their
+guarantees and in the first month of the terminal age; the commuting point at its switch;
+the 自動振替貸付 point engaged, with a balance carried, and in the month its advances
+fail; and the 契約者貸付 point past its draw and in payout; and the 契約者貸付 point issued
+13 months after the valuation date.
 
-**What is sourced and what is not.** The contractual mechanics are sourced: the death
-benefit as cumulative premiums, the surrender value capped at the death benefit, the
-unavailability of surrender from the 年金支払開始日, the unconditional 確定年金 instalments,
-and the published 年金の一括払 commutation factors. The mortality basis is **not** a
-published table. 標準生命表2018 and the 2007 年金開始後用 table are readable at stable public
-URLs but their publisher's terms prohibit reproduction and transmission, so this library
-ships **no copy of either**: ``mort_table.csv`` is a [std] construction anchored to quoted
-spot rates — the canonical library-wide 死亡保険用 table graduated log-linearly between its
-sourced anchors, and a Makeham law on 年金開始後用 — and its ``provenance`` column says so on
-every row.
-The expense loading, the surrender charge, the lapse curve, the cash expenses and the
-best-estimate mortality factors are standardizations introduced for the reference
-implementation. **This model is a mechanics demonstration, not a pricing or reserving
-result.** Replace the assumption tables with company data, and the mortality basis with
-licensed tables, before drawing any conclusion from the output.
-
-**Model points.** Nine. Point 1 is the anchor cell of the worked example in the technical
-notes and reproduces every figure it displays. The other eight exercise the female basis,
-a 15-year certain period, a zero 据置期間, the 保証期間付終身年金 election, full 年金の一括払
-commutation, the 0.70 tontine death-benefit ratio, the 自動振替貸付 module, and the 契約者貸付
-module run together with a non-zero declared dividend and dynamic lapse. Point 9 is the
-anchor cell with nothing changed but the payout form, so the ¥281,300 life-annuity
-instalment and the ¥638,100 certain one are bought out of the same 年金原資.
-
-**Verification.** ``tests/test_individual_annuity_jp.py`` asserts the notes' worked
-example — the annuitisation quantities, the four deferral rows, the fund and surrender
-value at the crossover, and the payout rows — to the precision the notes display, and
-every product fact the notes list as a modelling pitfall.
+**Verification.**  ``tests/test_model_conventions_jp.py`` holds every twin to
+:mod:`~.Annuity_JP_S` cell by cell, so the worked example of
+``tests/test_individual_annuity_jp.py`` holds on this model with no number copied;
+``tests/test_individual_annuity_jp_sec.py`` holds the rest: each S point restated in force
+at months that straddle the product's events continues its S projection from there, in
+every cell, and future new business is S's projection moved on.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/individual_annuity/Annuity_JP_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/individual_annuity/Annuity_JP_SEC")
+    >>> model.Projection[12].result_cf()     # the anchor cell in force 420 months, at the switch
 """
 
 from modelx.serialize.jsonvalues import *
