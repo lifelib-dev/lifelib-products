@@ -3047,8 +3047,8 @@ def test_a_history_the_contract_does_not_give_is_refused_by_proj_len(
 # refused case written as an int, which the compiled model holds as a C double and prints
 # as float() prints it, "not -1.0" (JPLIB-SEC-PLAN.md §4, *Settled by IncomeTerm's C
 # step*): a refusal that printed one as set would pass every float case.  lapse_beta and
-# lapse_dyn_cap are refused only where they are not finite, which no int is.  The bounds
-# and the tolerances not finite are NONFINITE_DOMAINS'.
+# lapse_dyn_cap are refused only where they are not finite, which no int is.  The bounds,
+# i_loan_max and the tolerances not finite are NONFINITE_DOMAINS'.
 REFERENCES = [
     *[(f"i_loan at {case}", "i_loan", value, readers, outcome)
       for case, value, readers, outcome in (
@@ -3158,31 +3158,35 @@ def test_a_reference_off_its_domain_is_refused(case, ref, value, readers, outcom
         s.close()
 
 
-# The contract's bounds and the two tolerances not finite, as (case, the Reference, the
-# value), each read alike by every point and so refused by name on every point, first in
-# the frame (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*): at
-# NaN a bound bounds nothing, no comparison with NaN holding, and at an infinity it bounds
-# nothing or its refusal's int() raises OverflowError in place of the message; and a
-# tolerance at infinity passes every check whatever it compares, and at NaN or minus
-# infinity fails it whatever it compares.  The compiled model holds each bound as an int and
-# raises as it is set (UNHELD); each tolerance is a double, which the compiled refusal test
-# takes.  Data's horizon not finite is Data's, in the horizon's own test.
+# The contract's bounds, i_loan_max and the two tolerances not finite, as (case, the
+# Reference, the value), each refused by name on every point, first in the frame, a point
+# that does not read it among them (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10,
+# M4 and Term's pool* and *Decided at the review of M5*): at NaN a bound bounds nothing, no
+# comparison with NaN holding, and at an infinity it bounds nothing or its refusal's int()
+# raises OverflowError in place of the message; i_loan_max bounds nothing at +inf, and at
+# NaN or -inf refuses the points with the APL or a loan, which read it as i_loan's ceiling,
+# in words that blame i_loan; and a tolerance at infinity passes every check whatever it
+# compares, and at NaN or minus infinity fails it whatever it compares.  The compiled model
+# holds each bound of the contract as an int and raises as it is set (UNHELD); i_loan_max
+# and each tolerance are doubles, which the compiled refusal test takes.  Data's horizon
+# not finite is Data's, in the horizon's own test.
 NONFINITE_DOMAINS = [
     (f"{ref} at {case}", ref, value)
-    for ref in ("issue_age_min", "issue_age_max", "omega_age_max", "roll_fwd_tol",
-                "val_tol")
+    for ref in ("issue_age_min", "issue_age_max", "omega_age_max", "i_loan_max",
+                "roll_fwd_tol", "val_tol")
     for case, value in (("NaN", math.nan), ("infinity", math.inf),
                         ("minus infinity", -math.inf))]
 
 # The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
-# at every one (J6): each bound at a value at which it breaks, and each tolerance at
-# infinity, the value at which the W1 probe found it vacuous, every check True on every
-# point, where at NaN and minus infinity every check reading it failed already.
+# at every one (J6): each bound at a value at which it breaks, i_loan_max at infinity, at
+# which it bounds nothing, and each tolerance at infinity, the value at which the W1 probe
+# found it vacuous, every check True on every point, where at NaN and minus infinity every
+# check reading it failed already.
 NONFINITE_CORE = frozenset({"issue_age_min at NaN", "issue_age_max at infinity",
-                            "omega_age_max at minus infinity", "roll_fwd_tol at infinity",
-                            "val_tol at infinity"})
+                            "omega_age_max at minus infinity", "i_loan_max at infinity",
+                            "roll_fwd_tol at infinity", "val_tol at infinity"})
 
-# The int References the compiled model holds as C long long s, the bounds of
+# The int References the compiled model holds as C long long s, the contract's bounds of
 # NONFINITE_DOMAINS and Data's horizon, and so the values of them the refusal test cannot
 # set compiled: one is truncated as it is set, 12.5 to 12, and a NaN or an infinity cannot
 # be set at all, which raises as it is set.  The Projection and Data docstrings and
@@ -3201,27 +3205,38 @@ def _held_compiled(refs):
                for ref, value in refs.items())
 
 
+# The extract's point the frame refuses otherwise in the test below: its first, issued at
+# 5, below issue_age_min, the first refusal after the Reference's.
+NOT_ISSUED_AGE = 5
+
+
 @pytest.mark.parametrize(
     "case, ref, value",
     [pytest.param(*c, id=c[0], marks=() if c[0] in NONFINITE_CORE else FULL_ONLY)
      for c in NONFINITE_DOMAINS])
 def test_a_bound_or_a_tolerance_not_finite_is_refused_on_every_point(tmp_path, case, ref,
                                                                      value):
-    """A bound of the contract or a tolerance that is not finite is refused by name on
-    every point, before anything else the frame refuses (T5).
+    """A bound of the contract, ``i_loan_max`` or a tolerance that is not finite is
+    refused by name on every point, before anything else the frame refuses (T5;
+    JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*).
 
     ``issue_age_min``, ``issue_age_max`` and ``omega_age_max`` are read by ``proj_len()``
-    alone, which compares each and prints it as an int, and ``roll_fwd_tol`` and
-    ``val_tol`` by the checks alone (:data:`NONFINITE_DOMAINS`).  On a model read for the
-    value, on the extract labelled otherwise than by position (:func:`_extract`), every
-    point's reports are refused, naming the point by its label and the Reference, its value
-    printed as ``float()`` prints it, by the whole message; and under a tolerance each of
-    the six checks of every point is refused with the same message, so that no check answers
-    on a point whose reports are refused, those over the anniversaries asking ``proj_len()``
-    as those over the months do.  By default each Reference at one value
-    (:data:`NONFINITE_CORE`), and every value with the full grid.
+    alone, which compares each and prints it as an int; ``i_loan_max`` by ``proj_len()``
+    alone, which compares ``i_loan`` with it on a point with the APL or a loan; and
+    ``roll_fwd_tol`` and ``val_tol`` by the checks alone (:data:`NONFINITE_DOMAINS`).  On a
+    model read for the value, on the extract labelled otherwise than by position
+    (:func:`_extract`), its first point issued at an age the contract does not write
+    (:data:`NOT_ISSUED_AGE`), every point's reports are refused, naming the point by its
+    label and the Reference, its value printed as ``float()`` prints it, by the whole
+    message, the point not issued among them, so that no refusal of the frame comes before
+    the Reference's; and under a tolerance each of the six checks of every point is
+    refused with the same message, so that no check answers on a point whose reports are
+    refused, those over the anniversaries asking ``proj_len()`` as those over the months
+    do.  By default each Reference at one value (:data:`NONFINITE_CORE`), and every value
+    with the full grid.
     """
     extract, cohorts = _extract()
+    extract = _set("issue_age", [EXTRACT_LABELS[0]], NOT_ISSUED_AGE)(extract)
     model = mx.read_model(_sec_inputs(tmp_path, extract, cohorts), name=_name("nonfinite"))
     try:
         setattr(model.Projection, ref, value)
@@ -8707,12 +8722,13 @@ def _refusal_cases():
 
 
 # The int References set as the compiled model cannot hold them, as (Reference, value, what
-# the compiled model does as it is set): each bound of NONFINITE_DOMAINS and Data's horizon
-# at NaN and at either infinity, from HORIZONS, which modelx refuses by name on every point
-# and a C long long cannot hold, so that each raises as it is set, before anything
-# computes; and the horizon at 12.5 and -0.5, which modelx refuses as not whole and the
-# compiled model truncates toward 0 as it is set, 12.5 to 12 and -0.5 to 0.  The refusal
-# test holds it to every value of an int Reference its cases leave out, and to no other.
+# the compiled model does as it is set): each of the contract's bounds of NONFINITE_DOMAINS
+# and Data's horizon at NaN and at either infinity, from HORIZONS, which modelx refuses by
+# name on every point and a C long long cannot hold, so that each raises as it is set,
+# before anything computes; and the horizon at 12.5 and -0.5, which modelx refuses as not
+# whole and the compiled model truncates toward 0 as it is set, 12.5 to 12 and -0.5 to 0.
+# The refusal test holds it to every value of an int Reference its cases leave out, and to
+# no other.
 UNHELD = [
     *[(ref, value, ("raised", "ValueError: cannot convert float NaN to integer"
                     if math.isnan(value) else
@@ -8751,21 +8767,20 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     and by the ``Data`` cell that checks the table, so that a compiled ``Data`` cell refuses
     each value its modelx cell refuses; ``Data.future_horizon_mth`` moved past the future
     row, to 0 and below 0, written as an int and as a float (:data:`HORIZONS`); every case
-    of
-    :data:`NOT_ISSUED` and :data:`TERMINAL_AGES`, by ``result_cf`` and ``proj_len``, each
-    bound written as a float among them; every case of :data:`SHORT_COHORT`, by
+    of :data:`NOT_ISSUED` and :data:`TERMINAL_AGES`, by ``result_cf`` and ``proj_len``,
+    each bound written as a float among them; every case of :data:`SHORT_COHORT`, by
     ``result_cf`` and a cohort's accessor; every refused case of :data:`HISTORY`, by
     ``result_cf`` and ``proj_len``, each message whole; every Reference of
     :data:`REFERENCES` that is refused, by the frame on every point that reads it, each
     written as an int among them, and ``i_loan_max`` at each of :data:`LOAN_CEILINGS`;
-    each tolerance of :data:`NONFINITE_DOMAINS` not finite, on every point, by a report and
-    by a check over the anniversaries, the bounds not finite held by :data:`UNHELD`
-    instead; a point past its cover; an age below the mortality table and one past a
-    male's terminal age; a cohort a point does not hold, past its last, in each of the
-    cohorts' columns, on a point holding the cohorts' whole width and on one holding fewer,
-    inside the width, and on a point that holds none; a label the vectors cannot hold, by
-    ``Data.point_id`` (:data:`NOT_HELD`); and the kinds of :data:`CODES_IN_CACHE`, inside
-    the caches, which ``claims`` refuses by its own formula.
+    ``i_loan_max`` and each tolerance of :data:`NONFINITE_DOMAINS` not finite, on every
+    point, by a report and by a check over the anniversaries, the bounds not finite held by
+    :data:`UNHELD` instead; a point past its cover; an age below the mortality table and
+    one past a male's terminal age; a cohort a point does not hold, past its last, in each
+    of the cohorts' columns, on a point holding the cohorts' whole width and on one holding
+    fewer, inside the width, and on a point that holds none; a label the vectors cannot
+    hold, by ``Data.point_id`` (:data:`NOT_HELD`); and the kinds of :data:`CODES_IN_CACHE`,
+    inside the caches, which ``claims`` refuses by its own formula.
 
     And every zero divisor of :data:`ZERO_DIVISORS`, which the model checks before it
     divides, so that compiled it raises Python's ``float division by zero`` as modelx does,

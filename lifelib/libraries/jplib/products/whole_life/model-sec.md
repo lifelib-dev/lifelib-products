@@ -209,12 +209,16 @@ table is checked before a value of it is read.
 `proj_len()` refuses what depends on the projection's References or on the product's
 rules, which `Data` cannot read, naming the point:
 
-- first, on every point, a Reference every point reads that is not a finite number: a
-  bound of the contract, `issue_age_min`, `issue_age_max` or `omega_age_max`, at NaN, which
-  no comparison refuses, or at an infinity, which bounds nothing or whose message's `int()`
-  raises; or a tolerance, `roll_fwd_tol` or `val_tol`, at infinity, which every check
-  would pass whatever it compares, or at NaN or −inf, which every check would fail. Every
-  check reads `proj_len()` first;
+- first, on every point, a Reference any point reads, every point or some, that is not a
+  finite number: a bound of the contract, `issue_age_min`, `issue_age_max` or
+  `omega_age_max`, at NaN, which no comparison refuses, or at an infinity, which bounds
+  nothing or whose message's `int()` raises; `i_loan_max`, `i_loan`'s ceiling on a point
+  with the APL or a loan, at +inf, which bounds nothing, or at NaN or −inf, which refuses
+  those points in words that blame `i_loan`; or a tolerance, `roll_fwd_tol` or `val_tol`,
+  at infinity, which every check would pass whatever it compares, or at NaN or −inf, which
+  every check would fail. Each is refused on every point, a point that does not read it
+  among them, so that a value one point refuses every point refuses. Every check reads
+  `proj_len()` first;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 15 to 80 [S5]. `WholeLife_JP_S` projects an issue age of 81, and below
   the table's first age raises `KeyError`;
@@ -708,7 +712,8 @@ as not a whole number of months. That changes which points are refused, and neve
 of a point both engines accept, since no formula but the refusals reads a bound. So set
 each bound as a whole number. A bound that is not finite cannot be set compiled at all: NaN
 raises `ValueError` and an infinity `OverflowError` as it is set, where modelx refuses it by
-name on every point (a test holds both). A tolerance not finite is refused alike in both.
+name on every point (a test holds both). A tolerance or `i_loan_max` not finite, each a
+double, is refused alike in both.
 
 - What `Data` cannot decode or hold, when the vector is first read, naming every point at
   fault: a `point_id` that is not a whole number, or is `2**53` or more in size; an issue
@@ -819,11 +824,11 @@ holds the family's other rules: every frame opens at `t = 0`, `pols_if` is the
   closing on ten billion policies.
 - **Validation**: each malformed table, companion or assumption table refused by name, each
   bound of the contract refusing the value just past it, cohorts not whole, a history the
-  contract does not give, each Reference off its domain, a bound or a tolerance not finite
-  refused on every point, each value of a Reference every point reads that no point refuses
-  failing `check_net_cf` or changing no number on every committed point, and every state
-  `WholeLife_JP_S` reaches accepted in force, at the shipped rate, the splice's and the
-  約款's 8% ceiling.
+  contract does not give, each Reference off its domain, a bound, `i_loan_max` or a
+  tolerance not finite refused on every point, each value of a Reference every point reads
+  that no point refuses failing `check_net_cf` or changing no number on every committed
+  point, and every state `WholeLife_JP_S` reaches accepted in force, at the shipped rate,
+  the splice's and the 約款's 8% ceiling.
 - **Regeneration**: the committed table and companion are what the generator makes of
   `WholeLife_JP_S` today.
 - **History**: the 契約者貸付 and each APL balance read and not recompounded, at another loan
