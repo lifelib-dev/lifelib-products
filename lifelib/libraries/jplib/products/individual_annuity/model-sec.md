@@ -911,6 +911,47 @@ through each of them, and through each check's residual at both ends of its rang
 build of its own, and finds each value compiled what modelx computes, and each check failing
 on a NaN.
 
+### Speed
+
+`python tools/bench_sec_cy.py jplib/individual_annuity` builds the model into a temporary
+directory and times one block run on three engines: modelx, the export and the compiled
+model. Each engine runs the committed table repeated, in a process of its own, as
+`run_sec.py --block` runs a block, each point projected and then released. `net_cf` is
+`net_cf(t)` summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is
+timed on its `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a
+DataFrame for each point. Each run of the tool takes the fastest of three runs of each
+engine and loop. The tool was run on one build of the model, `--build`, until three of its
+runs had every engine's run start below a 1-minute load of 2, as the tool reports it; each
+time below is the median of those three, with the range of the three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,000 | 0.339 ms (0.334–0.350) | 1.10 ms (1.07–1.11) | 88–89 MB |
+| export | 600 | 4.11 ms (4.10–4.68) | 4.76 ms (4.69–5.27) | 88–89 MB |
+| modelx | 120 | 163 ms (160–166) | 169 ms (168–170) | 137–141 MB |
+
+On `net_cf` the compiled model runs 12.1 times its export (12.1 to 13.4 over the three), and
+on `result_cf`, where reading the report's columns and building the DataFrame take more than
+two-thirds of its time, 4.3 times (4.2 to 4.8); it runs 482 times modelx on `net_cf` (474 to
+482) and 153 on `result_cf` (152 to 159). The committed frames average 382 months, 11,461
+over the 30 points: a month costs about 0.43 ms in modelx and 0.89 µs compiled. Each month
+carries the count at its four timings and the annuitant's survival, and each anniversary the
+fund at its three timings with its 自動振替貸付, 契約者貸付 and dividend balances, in an ItemSpace of
+0.96 MB, which is allocated and cleared, then freed, in turn. The release keeps a block
+flat: the compiled model's peak grew by less than 0.1 MB over its 6,000 points in every run,
+where modelx's grew by 48 to 52 MB over its 120. Reading the seven files and building every
+`Data` vector and array for those points took 0.19 to 0.31 s, and asking each of the
+compiled block's 6,000 points for its frame, the runner's first pass, 0.13 to 0.16 s, each
+point's `proj_len()` checking the References, its contract and its opening state. Every
+engine, loop and run summed `net_cf` over a copy of the table to the same −45,307,032.797,
+to 1e-9 relative.
+
+Measured on 2026-12-15 on a machine running nothing else: 4 CPUs (an Intel Xeon at
+2.10 GHz), the engines' runs starting at a 1-minute load between 0.95 and 1.15; Linux,
+Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy
+2.5.3 and pandas 3.0.5, on one build of the model, `--build`.
+
+
 ## Tests
 
 `tests/test_model_conventions_jp.py` holds the twin identity: on the twin of each of
