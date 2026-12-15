@@ -4455,8 +4455,13 @@ def test_a_read_below_a_table_is_refused_naming_its_point(tmp_path):
     table is cut to start above 20, so that the point issued at 20, twin 5, has no rate or
     no stay at its first attained age; every other point, issued older, reads on.  Above
     the tables every read takes the last row, as in ``Cancer_JP_S``: the terminal age's
-    rate and the last band.  The incidence table, which ``Cancer_JP_S`` reads at its nearer
-    end below its first band, is read so: cut to start at 25, twin 5 reads that band at 20.
+    rate and the last band.  On the mortality table so cut, the engine cell
+    ``mort_rate_at_age``, which no projection cell calls, is asked at 20.0 too and refused
+    alike, as the compiled refusal test asks it (JPLIB-SEC-PLAN.md §4, *Decided at the
+    review of M12*, its third item): the array is held from the table's first age, and a
+    read below it, unguarded, would take the array's end, at the index -1.  The incidence
+    table, which ``Cancer_JP_S`` reads at its nearer end below its first band, is read so:
+    cut to start at 25, twin 5 reads that band at 20.
 
     And a read below the report's first row: the cash flow's residual, which reads the
     month's cells and no report, refuses a month before the valuation date on a point then
@@ -4478,6 +4483,9 @@ def test_a_read_below_a_table_is_refused_naming_its_point(tmp_path):
             for ref, value in refs.items():
                 setattr(model.Projection, ref, value)
             _refused(_point(model, youngest).result_cf, f"point_id {youngest}: {message}")
+            if file == MORT:
+                _refused(lambda: _point(model, youngest).mort_rate_at_age(20.0),
+                         f"point_id {youngest}: {message}")
             assert len(_point(model, anchor).result_cf()) == 924
         finally:
             model.close()
