@@ -848,33 +848,33 @@ and a test runs the compiled runner on the committed points and finds no ItemSpa
 base alive after each collection.
 
 **Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
-which the interpreter's recursion limit does not count, so the compiled model needs no
-limit raised. What it needs is stack. At the longest frames `proj_len()` admits, the
-female life form issued at 20, the youngest issue age, and covered to her terminal age,
-126, 1,273 months, and beside it the certain form deferred to the deferral table's
-terminal age, 113, and paid for 13 years, 1,272 months, issued now or 120 months on, a
-cold call in the frame's last month runs its chain back to `t_entry()`, one cell a month
-and at most 11 more in modelx, which a test holds: the annuitant's survival, `lives_if`,
-1,277 cells deep, and the certain form's `net_cf`, through the count's share over its 93
-years of deferral, 1,127. Compiled with gcc, each head on a row and in a child of its own,
-`Data` read at the chain's foot, the certain form's `net_cf`, its count at `BEF_NB` and
-its share, `pols_if_frac`, need the most, between 240 and 248 KiB: they ran on a thread of
-248 KiB and not of 240. The annuitant's survival needs between 216 and 224 on either form,
-the life form's `net_cf`, count and share between 136 and 144, the certain form's fund at
-the switch and its loan between 64 and 72, and every other head between 24 and 40, alike
-issued now or 120 months on. With `Data` read first, the certain form's three need between
-232 and 240 KiB, the survival between 208 and 216, and every other head within 8 KiB of
-its need above; and every head in one child, `Data` read by the first, between 232 and
-240. That leaves 1 MiB 4.13 times what the deepest chain needs, where JPLIB-SEC-PLAN.md
-K15 asks for twice, so no chain is blocked by policy year; at uklib's CI factors of 1.6 to
-3.2 it would need 397 to 794 KiB there, which a dispatched `cython_jp` run is to show. A
-test runs every chain head at the longest frames, issued now and 120 months on, in a
-thread of 1 MiB, the stack Windows gives a program's main thread unless the program is
-linked for more, and again on the main thread, which is where `run_sec.py --cython` runs.
-MSVC's frames may be larger than gcc's, and the `cython_jp` CI job, which runs the test on
-Windows too, is the check on them. The export recurses in Python instead: the same calls
-need a recursion limit of 2,274 there, and the reports and checks, which run in ascending
-`t`, need 852, so `sample_sec.py` sets 10,000.
+which the interpreter's recursion limit does not count, so the compiled model needs no limit
+raised. What it needs is stack. At the longest frames `proj_len()` admits, the female life
+form issued at 20, the youngest issue age, and covered to her terminal age, 126, 1,273
+months, and beside it the certain form deferred to the deferral table's terminal age, 113,
+and paid for 13 years, 1,272 months, issued now or 120 months on, a cold call in the frame's
+last month runs its chain back to `t_entry()`, one cell a month and at most 11 more in
+modelx, which a test holds: the annuitant's survival, `lives_if`, 1,277 cells deep, and the
+certain form's `net_cf`, through the count's share over its 93 years of deferral, 1,127.
+Compiled with gcc, each head on a row and in a child of its own, `Data` read at the chain's
+foot, the certain form's `net_cf`, its count at `BEF_NB` and its share, `pols_if_frac`, need
+the most, between 240 and 248 KiB: they ran on a thread of 248 KiB and not of 240. The
+annuitant's survival needs between 216 and 224 on either form, the life form's `net_cf`,
+count and share between 136 and 144, the certain form's fund at the switch and its loan
+between 64 and 72, and every other head between 24 and 40, alike issued now or 120 months
+on. With `Data` read first, the certain form's three need between 232 and 240 KiB, the
+survival between 208 and 216, and every other head within 8 KiB of its need above; and every
+head in one child, `Data` read by the first, between 232 and 240. That leaves 1 MiB 4.13
+times what the deepest chain needs, where JPLIB-SEC-PLAN.md K15 asks for twice, so no chain
+is blocked by policy year; at uklib's CI factors of 1.6 to 3.2 it would need 397 to 794 KiB
+there, which a dispatched `cython_jp` run is to show. A test runs every chain head at the
+longest frames, issued now and 120 months on, in a thread of 1 MiB, the stack Windows gives
+a program's main thread unless the program is linked for more, and again on the main thread,
+which is where `run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the
+`cython_jp` CI job, which runs the test on Windows too, is the check on them. The export
+recurses in Python instead: the same calls need a recursion limit there of up to 2,574, the
+annuitant's survival on the life form, and the reports and checks, which run in ascending
+`t`, 852, so `sample_sec.py` sets 11,000, four times the first, rounded up to the thousand.
 
 ### What it refuses
 

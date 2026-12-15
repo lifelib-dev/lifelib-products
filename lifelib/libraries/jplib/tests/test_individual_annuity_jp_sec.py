@@ -5958,19 +5958,22 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
     """``sample_sec.py`` sets the recursion limit its comment derives, before the import.
 
     The export does not raise the recursion limit as modelx does (F7), so the sample sets
-    it, and its comment records the measured need: a cold ``net_cf`` in the last month of
-    the longest deferral, a female point issued at 20 on the certain form, deferred to 113
-    and paid to her terminal age, with every module on, now or 120 months on, needs the
-    limit the comment states in the export, and the reports and checks the sample runs in
-    ascending ``t`` less, from a script's top level (measured at M18).  The limit is four
-    times the first, rounded up to the thousand.  No build can tell a lower limit above the
-    reports' need: a limit of 1,000 builds the same model.  So this holds the limit, read
-    from the sample's code, to the value derived from its comment's need, and holds the
-    call before the import of the export.  A change to the need is measured again and
-    written in the comment.
+    it, and its comment records the measured need of the deepest call the contract allows:
+    a cold ``lives_if``, the survival, the chain that runs deepest, in the last month of
+    the longest cover, a female point issued at 20 on the life form and covered to her
+    terminal age, with every module on, now or 120 months on, needs the limit the comment
+    states in the export, 2,574, above a cold ``net_cf``'s on either form; and the reports
+    and checks the sample runs in ascending ``t`` less, from a script's top level
+    (measured at M18).  The limit is four times the first, rounded up to the thousand,
+    11,000.  No build can tell a lower limit above the reports' need: a limit of 1,000
+    builds the same model.  So this holds the limit, read from the sample's code, to the
+    value derived from its comment's need, the need ``lives_if``'s, and holds the call
+    before the import of the export.  A change to the need is measured again and written
+    in the comment.
     """
     source, comment = _comment("sample_sec.py")
-    need = re.search(r"needs a limit of ([\d,]+) in the export", comment)
+    need = re.search(r"a cold lives_if\b[^.]*?needs a limit of ([\d,]+) in the export",
+                     comment)
     reports = re.search(r"ascending t, need ([\d,]+)", comment)
     assert need and reports, comment
     need, reports = (int(m.group(1).replace(",", "")) for m in (need, reports))
@@ -5984,7 +5987,7 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
     assert len(calls) == 1 and len(imports) == 1, (calls, imports)
     (line, limit), = calls
     assert reports < need and line < imports[0], (reports, need, line, imports)
-    assert limit == -(-4 * need // 1000) * 1000, (limit, need)
+    assert limit == -(-4 * need // 1000) * 1000 == 11_000, (limit, need)
 
 
 def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):

@@ -44,15 +44,16 @@ compiles to ``str``.  Neither needs a trace on anything but text.
 import sys
 
 # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
-# contract allows, a cold net_cf in the last month of the longest deferral, a female point
-# issued at 20 on the certain form, deferred to 113 and paid to her terminal age, 126,
-# 1,272 months, with every module on, issued now or 120 months on, needs a limit of 2,274
-# in the export; the life form's longest cover, 1,273 months, needs 1,609.  The reports
-# and checks below, which run in ascending t, need 852 from a script's top level
-# (measured at M18).  So the build itself needs 852, and the rest is margin for an edit
-# that calls a cell cold.  The limit is four times the first, rounded up to the thousand,
-# 10,000, which a test holds to this comment.
-sys.setrecursionlimit(10_000)
+# contract allows is a cold lives_if, the annuitant's survival, in the last month of the
+# longest cover, the chain that runs deepest: a female point issued at 20 on the life
+# form and covered to her terminal age, 126, 1,273 months, with every module on, issued
+# now or 120 months on, needs a limit of 2,574 in the export; on the certain form,
+# deferred to 113 and paid to 126, 1,272 months, it needs 2,572, and a cold net_cf there
+# 2,274, and 1,609 on the life form.  The reports and checks below, which run in
+# ascending t, need 852 from a script's top level (measured at M18).  So the build itself
+# needs 852, and the rest is margin for an edit that calls a cell cold.  The limit is four
+# times the first, rounded up to the thousand, 11,000, which a test holds to this comment.
+sys.setrecursionlimit(11_000)
 
 from Annuity_JP_SEC_nomx import mx_model  # noqa: E402
 
