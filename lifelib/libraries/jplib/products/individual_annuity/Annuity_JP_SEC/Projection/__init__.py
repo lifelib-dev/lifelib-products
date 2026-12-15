@@ -1130,20 +1130,16 @@ def av_pp(s):
     and at and before which no earlier anniversary is read; 0 at issue and past the
     switch, ``s > n_y``, as :mod:`~.Annuity_JP_S`'s.  On a point in payout every
     anniversary to the switch is at or before ``d_0``, so ``V(n_y)``, the fund at the
-    switch before the loan and the APL are taken from it, is the column.  A table rate of
-    1 at an age the recursion reads makes the divisor 0, which raises
-    ``ZeroDivisionError`` in Python's words, checked before the division, where a
-    compiled division names it otherwise.
+    switch before the loan and the APL are taken from it, is the column.  The divisor is
+    above 0: ``Data`` refuses a table rate of 1 at an age the recursion reads by name,
+    where :mod:`~.Annuity_JP_S` divides by 0 naming nothing.
     """
     if s <= 0 or s > annuitisation_y():
         return 0.0
     if s <= duration_init():
         return av_pp_prev_anniv_init()
     q = mort_rate_pricing(s - 1)
-    value = av_pp_at(s - 1, AFT_INT) - q * db_pp(s)                  # noqa: F821
-    if 1.0 - q == 0.0:
-        raise ZeroDivisionError("float division by zero")
-    return value / (1.0 - q)
+    return (av_pp_at(s - 1, AFT_INT) - q * db_pp(s)) / (1.0 - q)     # noqa: F821
 
 
 def av_pp_at(s, timing):
@@ -1429,9 +1425,10 @@ def annuity_amount_pp():
     every finite quotient, past ``2**63`` and below 0 among them: an ``expense_loading``
     of 1, which ``Data`` accepts, leaves the fund below 0 and a dividend declared on it
     below 0 too.  What ``int`` raises is raised in its words, ``ValueError`` on a NaN and
-    ``OverflowError`` on an infinity, and a factor of 0, which a payout rate too small to
-    move 1 gives, raises ``ZeroDivisionError`` in Python's, each checked before the
-    arithmetic.
+    ``OverflowError`` on an infinity, each checked before the arithmetic.  The factor is
+    above 0: the life form's is 1 or more, and ``Data`` refuses by name a payout rate
+    above 0 too small to move 1, which makes the certain form's 0, where
+    :mod:`~.Annuity_JP_S` divides by 0 naming nothing.
     """
     if duration_mth_init() > annuitisation_t():
         return annuity_amount_pp_init()
@@ -1440,8 +1437,6 @@ def annuity_amount_pp():
               else annuity_due_life_factor())
     gross = (annuity_fund_pp() * (1.0 - annuitisation_charge())
              + div_acc_pp(annuitisation_y()))
-    if factor == 0.0:
-        raise ZeroDivisionError("float division by zero")
     q = gross / factor / step
     if q != q:
         raise ValueError("cannot convert float NaN to integer")
@@ -1521,10 +1516,12 @@ def pols_if_frac(t):
     :func:`surv_to_payout_init` on one valued inside its guarantee, and
     :func:`lives_if_init` after it, where the count is the guarantee's survivors.  The
     ratio is kept where it is NaN, which :mod:`~.Annuity_JP_S`'s ``max`` would read as
-    the guarantee's 1 or 0.  0 before :func:`t_entry` and past ``t = proj_len()``.  A
-    survival of 0 at the switch, which a deferral best-estimate factor that takes every
-    life before it gives, makes the divisor 0, which raises ``ZeroDivisionError`` in
-    Python's words, checked before the division.
+    the guarantee's 1 or 0.  0 before :func:`t_entry` and past ``t = proj_len()``.
+    ``Data`` refuses by name a deferral rate of 1 the survival to the switch reads, which
+    would take every life; but the survival still reaches 0 where it falls below the
+    least float, every rate below 1, which only the projection computes.  The divisor 0
+    there raises ``ZeroDivisionError`` in Python's words, as :mod:`~.Annuity_JP_S` raises
+    it, checked before the division, where a compiled division names it otherwise.
     """
     if t < t_entry() or t > proj_len():
         return 0.0

@@ -71,9 +71,15 @@ where ``bool("0")`` is True; a blank ``rate_new``, which ``max(0.0, ·)`` loses;
 integer column that is not whole, which ``int()`` truncates, 30.6 to 30; a
 ``commute_rate`` past 1, which drives the count below 0 with every check passing; a
 guarantee past the payout table's terminal age, of which 58 of 60 instalments are paid
-while the check passes; and the 税制適格特約 claimed where its conditions fail, which
-``tax_rider()`` would refuse but no formula calls. The checks run in turn, and the first
-that fails raises, naming the missing column or every point that fails it.
+while the check passes; the 税制適格特約 claimed where its conditions fail, which
+``tax_rider()`` would refuse but no formula calls; and the three zero divisors the tables
+and the point's columns decide, on each of which :mod:`~.Annuity_JP_S` raises
+``ZeroDivisionError`` naming nothing: a deferral table's rate of 1 at an age the fund's
+recursion reads; on the life form a best-estimate deferral rate of 1, which takes every
+life, so that the share in payout divides by a survival to the switch of 0; and on the
+certain form a payout rate above 0 too small to move 1, whose annuity factor is 0. The
+checks run in turn, and the first that fails raises, naming the missing column or every
+point that fails it.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
@@ -342,11 +348,21 @@ def model_point_table():
         :func:`omega_ages` gives it: ``annuity_start_age + guar_term_y`` at most ω on the
         life form, whose guarantee would otherwise pay past the frame, and
         ``annuity_start_age + payout_term_y`` at most ω on the certain form, whose cover
-        is then no longer than the life form's at the same issue age; and the start age is
-        at most the deferral table's terminal age, past which the fund's recursion
-        divides by ``1 - q'``, 0 there;
+        is then no longer than the life form's at the same issue age; the start age is at
+        most the deferral table's terminal age, past which the fund's recursion divides by
+        ``1 - q'``, 0 there; and at each age the deferral reads, from ``issue_age + d_0``
+        to ``annuity_start_age - 1``, on a point valued at or before ``n``, the deferral
+        table's rate for the sex is below 1, where the fund's recursion divides by ``1 -
+        q'`` too, and, on the life form, ``mort_be_factor_defer`` times it is below 1,
+        where ``Projection.mort_rate``, ``min(f q, 1.0)``, is 1 and takes every life, and
+        the share in payout divides by the survival to the switch, 0 there.  A rate of 1
+        at the start age is read by neither, and a product an ulp below 1 takes no life
+        whole: each is accepted, as :mod:`~.Annuity_JP_S` runs on each;
     15. ``int_rate_defer``, ``int_rate_payout`` and ``loan_rate`` are finite numbers, 0 or
-        more: no 算出方法書 of the product's took a negative rate;
+        more: no 算出方法書 of the product's took a negative rate; and on a certain-form
+        point valued at or before ``n``, ``int_rate_payout`` is 0 or above ``2**-53``,
+        where a rate that does not move 1, ``1.0 + i == 1.0``, makes the annuity-due
+        factor 0, which the 基本年金額 divides by;
     16. ``lives_if_init``, the annuitant's survival entering month 0, is a number from 0 to
         1, 1 on a policy not yet in force, and above 0 on a point valued at or before
         ``n`` and on a life-form point valued at or after its guarantee's end, where an
@@ -496,12 +512,41 @@ def model_point_table():
     refuse(~(start <= death),
            "annuity_start_age must be at most the death_cover_2018 table's terminal age "
            "for the sex, past which the fund's recursion divides by 0")
+    n = 12 * (start - x)
+    s0 = months.clip(lower=0) // 12
+    rows = mort_table_rows()
+    cover = (rows["table"] == "death_cover_2018").to_numpy()
+    rates = pd.to_numeric(rows["mort_rate"]).to_numpy()              # noqa: F821
+    factor = float(pricing_values().loc["mort_be_factor_defer"])
+
+    def deferral_reads(hit, on):
+        # The points ``on`` whose deferral reads an age where ``hit`` holds for their sex,
+        # from issue_age + d_0 to annuity_start_age - 1, empty from the switch on.
+        found = pd.Series(False, index=table.index)                  # noqa: F821
+        for age, sex in zip(pd.to_numeric(rows["age"])[cover & hit],  # noqa: F821
+                            rows["sex"][cover & hit]):
+            found = found | (on & (table["sex"] == sex) & (x + s0 <= age)
+                             & (start - 1 >= age))
+        return found
+
+    refuse(deferral_reads(rates == 1.0, True),
+           "the death_cover_2018 table's rate for the sex must be below 1 at each age the "
+           "fund's recursion reads, issue_age + max(duration_mth, 0) // 12 to "
+           "annuity_start_age - 1, where it divides by 1 - q', 0 at a rate of 1")
+    refuse(deferral_reads(factor * rates >= 1.0, life),
+           "mort_be_factor_defer times the death_cover_2018 table's rate for the sex must "
+           "be below 1 at each age the deferral reads on the life form, issue_age + "
+           "max(duration_mth, 0) // 12 to annuity_start_age - 1, where a rate of 1 takes "
+           "every life and the share in payout divides by the survival to the switch, 0")
     for column in ("int_rate_defer", "int_rate_payout", "loan_rate"):
         v = number(column)
         refuse(~((v >= 0) & (v < float("inf"))),
                f"{column} must be a finite number, 0 or more")
-    n = 12 * (start - x)
-    s0 = months.clip(lower=0) // 12
+    i = number("int_rate_payout")
+    refuse(~life & (months <= n) & (i > 0) & (1.0 + i == 1.0),
+           "int_rate_payout must be 0 or above 2**-53 on a certain-form point valued at "
+           "or before the switch, 12 (annuity_start_age - issue_age), where a rate that "
+           "does not move 1 makes the annuity factor annuity_amount_pp divides by 0")
     lives = number("lives_if_init")
     refuse(~((lives >= 0) & (lives <= 1)), "lives_if_init must be a number from 0 to 1")
     refuse((months <= 0) & ~(lives == 1),

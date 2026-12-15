@@ -25,15 +25,17 @@ called too.  A code a cell refuses is not called, since a raise is not traced.
 The run takes the committed points alone, at the shipped References, and they leave
 branches untaken: the 契約者貸付 at its cap in the 据置期間, which T2's seventh variant
 reaches on a pricing table of its own; a 基本年金額 struck from a negative quotient, which
-an ``expense_loading`` of 1 reaches; the zero divisors and the non-finite quotient; a NaN
-through each bound; and each power past the largest float, expense inflation's, the
-annuity factor's discount and the payout law's, which the refusals reach.  That is enough
-to type every cell, because every branch of a cell returns the one type its other
-branches return, a count a float in every branch, ``0.0`` or ``False`` outside cover.
-What the compiled model computes on those branches is not traced but tested: the compile
-tests run it there and compare it with modelx, C4 on the splice grid, on T2's variants and
-the seventh on its own pricing table, at the contract's longest covers and on tables past
-the contract, and the refusal test on the overflows and the zero divisors.
+an ``expense_loading`` of 1 reaches; a survival to the switch below the least float,
+which the count's share divides by, and the non-finite quotient; a NaN through each
+bound; and each power past the largest float, expense inflation's, the annuity factor's
+discount and the payout law's, which the refusals reach.  That is enough to type every
+cell, because every branch of a cell returns the one type its other branches return, a
+count a float in every branch, ``0.0`` or ``False`` outside cover.  What the compiled
+model computes on those branches is not traced but tested: the compile tests run it
+there and compare it with modelx, C4 on the splice grid, on T2's variants and the
+seventh on its own pricing table, at the contract's longest covers and on tables past
+the contract, and the refusal test on the overflows and on what Python's arithmetic
+raises.
 
 The label accessors ``sex()`` and ``payout_form()`` each validate their column, as
 ``Annuity_JP_S``'s do, so each returns text or raises, whatever ``Data`` holds, and each

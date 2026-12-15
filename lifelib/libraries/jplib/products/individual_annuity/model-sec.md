@@ -224,13 +224,17 @@ where the certain factor divides by 0; a premium that is not a number above 0, a
 death-benefit ratio or a commutation rate outside 0 to 1, a dividend rate that is not a
 number, 0 or more, and a `rate_new` that is not finite; the 税制適格特約 claimed where its
 conditions fail [S1]; a payout past the payout table's terminal age for the sex, on either
-form, and a start age past the deferral table's; a rate of the basis that is not a finite
-number, 0 or more; and an opening state no policy can have: a survival outside 0 to 1, not 1
-on a point not yet in force, or 0 on a point valued at or before the switch or past its
-guarantee; a fund that is not finite, or not 0 at `d_0 = 0`; and each of the five other
-columns blank where a formula reads it, outside its range there, or present where none does,
-with the survival at the switch no less than the survival at the valuation date, survival
-only falling.
+form, and a start age past the deferral table's; on a point valued at or before the switch,
+a deferral table's rate of 1 at an age the fund's recursion reads, from the age at `d_0` to
+the start age less 1, and on the life form a best-estimate deferral rate of 1 there,
+`mort_be_factor_defer` times the table's; a rate of the basis that is not a finite number, 0
+or more, and on a certain-form point valued at or before the switch a payout rate above 0
+too small to move 1, at most `2**-53`; and an opening state no policy can have: a survival
+outside 0 to 1, not 1 on a point not yet in force, or 0 on a point valued at or before the
+switch or past its guarantee; a fund that is not finite, or not 0 at `d_0 = 0`; and each of
+the five other columns blank where a formula reads it, outside its range there, or present
+where none does, with the survival at the switch no less than the survival at the valuation
+date, survival only falling.
 
 `Data` also checks each assumption table before a value of it is read: each key read by its
 value, so that an age written `35.0` is age 35, whole, below `2**53` in size and unique; the
@@ -286,6 +290,23 @@ Expense and commission levels and expense inflation are not refused there: `Data
 finite, and a rate whose power passes the largest float, expense inflation or the payout
 予定利率, raises Python's `OverflowError`, as `Annuity_JP_S`'s power does. The graduation
 check's powers of `c` and its exponential `Data` holds finite at every age the check reads.
+
+**What divides by 0.** Three inputs make a formula of `Annuity_JP_S`'s divide by 0, where it
+raises `ZeroDivisionError` naming nothing, and the tables and the point's columns decide
+each, so `Data` refuses each by name, in both engines, on exactly the inputs on which
+`Annuity_JP_S` meets its divisor: a deferral table's rate of 1 at an age the fund's
+recursion reads, which divides by `1 − q'`; on the life form a best-estimate deferral rate
+of 1 there, which takes every life, so that the count's share in payout divides by a
+survival to the switch of 0; and on the certain form a payout rate too small to move 1,
+`1 + i` being 1, which makes the annuity factor the 基本年金額 divides by 0. At each edge
+`Annuity_JP_S` runs, and the point is read as it reads it: a rate of 1 at the start age,
+which neither recursion reads; a best-estimate rate an ulp below 1, which takes no life
+whole; and a payout rate of `2**-52`. Two causes only the projection computes, and there
+both engines raise `Annuity_JP_S`'s own words at its cell: a survival to the switch below
+the least float, every rate below 1, `ZeroDivisionError` from the count's share,
+`pols_if_frac`; and the 基本年金額's quotient infinite or NaN, at a rounding step near 0 or a
+premium near the largest float, `OverflowError` or `ValueError` in `int()`'s words from
+`annuity_amount_pp`.
 
 ## The model points
 
@@ -517,15 +538,18 @@ and every cell asked on its own past that check computed what it computed then; 
 frame every cell did too, but one: the death-cover table's graduated rate at an age outside
 its anchors, which no frame reads, where `Annuity_JP_S`'s `max` or `min` of no anchor raised
 `ValueError` naming nothing, and which this model refuses by name, the point, the side and
-the age. Cell by cell, at every argument a full modelx sweep evaluates and at every code,
-the compiled model computes what modelx computes, bit for bit, on the committed points, on
-the points of the splice grid, which take the branches they do not, on the seventh variant,
-whose loan binds its cap in the 据置期間, at the contract's extremes, at the edges of the
-in-force interface, of the References' domains and of every range `Data` holds, where lives
-are left at the frame's end, on the history tests' rows, on keys written as floats, on
-assumption tables longer than the contract and on the mortality table moved whole to far
-ages. The compile tests hold it so on x86-64, and to 1e-12 relative elsewhere, where no run
-has shown it yet.
+the age. At the C step's review, `Data` came to refuse by name the three zero divisors the
+tables and the point's columns decide, on which both engines had raised `Annuity_JP_S`'s
+`ZeroDivisionError`, naming nothing (*The in-force interface*, above); no number moved. Cell
+by cell, at every argument a full modelx sweep evaluates and at every code, the compiled
+model computes what modelx computes, bit for bit, on the committed points, on the points of
+the splice grid, which take the branches they do not, on the seventh variant, whose loan
+binds its cap in the 据置期間, at the contract's extremes, at the edges of the in-force
+interface, of the References' domains and of every range `Data` holds, where lives are left
+at the frame's end, on the history tests' rows, on keys written as floats, on assumption
+tables longer than the contract and on the mortality table moved whole to far ages. The
+compile tests hold it so on x86-64, and to 1e-12 relative elsewhere, where no run has shown
+it yet.
 
 ### Building it
 
@@ -671,10 +695,10 @@ other eight SEC models before this one:
   which `Data` accepts, takes the fund to. So `annuity_amount_pp` takes the whole part in
   doubles, the quotient's size less its fraction, its sign kept, the same double on every
   finite quotient; a NaN raises `ValueError` and an infinity `OverflowError` in `int()`'s
-  words, and a factor of 0, which a payout rate too small to move 1 gives,
-  `ZeroDivisionError` in Python's, each tested before the arithmetic, as `Annuity_JP_S`
-  raises them, where a compiled cast or division would not. A test holds B at quotients
-  below 0 and past `2**63`, compiled and in modelx.
+  words, each tested before the arithmetic, as `Annuity_JP_S` raises them, where a compiled
+  cast would not. The factor is above 0, `Data` refusing by name the payout rate too small
+  to move 1 that would make it 0 (*The in-force interface*, above). A test holds B at
+  quotients below 0 and past `2**63`, compiled and in modelx.
 - **A power past the largest float.** Python's float power raises `OverflowError` past the
   largest float, where C's `pow` gives an infinity. Each power whose base an input the model
   accepts can take past 1 far enough, expense inflation's, the payout 予定利率's discount and
@@ -735,12 +759,12 @@ and the four engine cells, at each item, table and weighting. It runs the commit
 alone: the export reads the CSVs of the directory the build is made in, which in place is
 the product directory. The committed points leave branches untaken: the loan at its cap in
 the 据置期間, the seventh variant's; a NaN through each bound; a power past the largest float, a
-zero divisor and B's quotient not finite, which the refusals reach; and the contract's
-longest covers. That still types every cell, because every branch of a cell returns the one
-type its others return, a count a float in every branch, `0.0` or `False` outside cover, and
-on points that take those branches the compiled model computes modelx's numbers (above). The
-sample also raises the recursion limit, which modelx raises and its export does not (*What a
-compiled run needs*, below).
+survival to the switch below the least float and B's quotient not finite, which the refusals
+reach; and the contract's longest covers. That still types every cell, because every branch
+of a cell returns the one type its others return, a count a float in every branch, `0.0` or
+`False` outside cover, and on points that take those branches the compiled model computes
+modelx's numbers (above). The sample also raises the recursion limit, which modelx raises
+and its export does not (*What a compiled run needs*, below).
 
 `spec_sec.py` sizes each C-array cache, by the names of the cells' parameters, and a
 compiled cache raises `IndexError` for an argument outside it. So each size covers the
@@ -850,8 +874,9 @@ each assumption table a reader cannot read, each point the contract does not iss
 Reference refused off its domain, NaN and infinity among it, every check at a tolerance that
 is not a number, a horizon below a future point, a point past its cover, a state after every
 policy has left, a read below the mortality table, a payout table past `omega_age_max`, each
-power past the largest float, each raise of Python's arithmetic, and what the vectors cannot
-hold, in a cell typed `long long` or `double` as in a Python one.
+zero divisor the inputs decide, each power past the largest float, each raise of Python's
+arithmetic, and what the vectors cannot hold, in a cell typed `long long` or `double` as in
+a Python one.
 
 A message prints each Reference it refuses as `float()` of it, and each bound it names as
 `int()` of it, as the compiled model holds them: so a bound written as a float,
@@ -883,8 +908,10 @@ finite is refused alike in both.
   terminal age closing cover.
 - The death-cover table's graduated rate at an age outside its anchors, which no frame
   reads, by name, the point, the side and the age (above).
-- A zero divisor, B's quotient not finite and each power past the largest float, each with
-  Python's message, by the cell that meets it (above).
+- Each zero divisor the tables and the point's columns decide, by `Data`, naming every point
+  at fault (*The in-force interface*, above); and a survival to the switch below the least
+  float, B's quotient not finite and each power past the largest float, each with Python's
+  message, by the cell that meets it (above).
 - A timing, a kind, a table or a coefficient no cell takes, by the cell, each by one
   message: `invalid timing`, `invalid kind`, `invalid table`, `invalid coefficient`.
 
@@ -997,8 +1024,11 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
   it, and each whole one refused at a fraction; each state past a policy's leaving, and a
   loan past its cap, refused by the frame; each check failing a residual that is NaN, and
   passing no tolerance that is not a number; every state `Annuity_JP_S` reaches accepted in
-  force, but the rows its policies have all left; and the states S's defects take out of
-  range, each refused by the first rule it breaks.
+  force, but the rows its policies have all left; the states S's defects take out of range,
+  each refused by the first rule it breaks; and each zero divisor the tables and the point's
+  columns decide refused by name, on exactly the inputs on which `Annuity_JP_S` divides by
+  0, a row breaking two rules by the first, and each edge where it runs accepted and
+  agreeing with it.
 - **Regeneration**: the committed table is what the generator makes of `Annuity_JP_S`
   today.
 - **History**: each opening column and each rate of the basis read and not recomputed,
@@ -1015,22 +1045,22 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
   the block; an in-force extract without the generator's columns; the runner; the
   docstrings; and what the default run's core of the splice grid reaches.
 - **The C step's representation**, in modelx: `claims(t, ALL)` is `Annuity_JP_S`'s `sum()`
-  of its four kinds by its bits, the four added left to right, on every Python, and no
-  month of a committed row or of a row the splice compares pays three kinds; every value
-  each text column and flag can hold decodes as `Annuity_JP_S` reads it, each table and
-  sex's rows of the mortality table among them; each padded array holds NaN, or −1 in an
-  int array, where no file does, and nothing else, and its readers read inside it alone,
-  to the last key and past it, each mortality table held from its own first age, on the
-  shipped table and on one moved whole past any age a frame reads; the graduated rate is
-  `Annuity_JP_S`'s, by its bits, at every age, and refused by name where `Annuity_JP_S`
-  raised without one; each `Data` vector is the int64 or float64, of the shape and from
-  the column or file, the `Data` docstring's table states, each code the value the
-  `Projection` docstring's *Codes* states, and each parameterless cell returns a Python
-  number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
-  comments derive; the runner rebuilds in place exactly when a source is newer than its
-  build; a zero divisor and B's quotient not finite raise Python's words; B is
-  `Annuity_JP_S`'s whole part of its quotient below 0 and past `2**63`; and a label the
-  vectors cannot hold and a code no cell takes are refused.
+  of its four kinds by its bits, the four added left to right, on every Python, and no month
+  of a committed row or of a row the splice compares pays three kinds; every value each text
+  column and flag can hold decodes as `Annuity_JP_S` reads it, each table and sex's rows of
+  the mortality table among them; each padded array holds NaN, or −1 in an int array, where
+  no file does, and nothing else, and its readers read inside it alone, to the last key and
+  past it, each mortality table held from its own first age, on the shipped table and on one
+  moved whole past any age a frame reads; the graduated rate is `Annuity_JP_S`'s, by its
+  bits, at every age, and refused by name where `Annuity_JP_S` raised without one; each
+  `Data` vector is the int64 or float64, of the shape and from the column or file, the
+  `Data` docstring's table states, each code the value the `Projection` docstring's *Codes*
+  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
+  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
+  place exactly when a source is newer than its build; a survival to the switch below the
+  least float and B's quotient not finite raise Python's words; B is `Annuity_JP_S`'s whole
+  part of its quotient below 0 and past `2**63`; and a label the vectors cannot hold and a
+  code no cell takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, the seventh variant's loan at its

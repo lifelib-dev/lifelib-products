@@ -68,8 +68,10 @@ the rest of the plan's tests (its §5) and the product's own facts:
   holds, of the graduation check's domain and of each bound are accepted; and so is every
   state ``Annuity_JP_S`` reaches, on each set of inputs on which those states differ, but
   the rows its policies have all left, after the APL's lapse and a commutation of every
-  policy, which are refused by name; and the states S's defects take out of range, each
-  refused by the first rule it breaks.
+  policy, which are refused by name; the states S's defects take out of range, each
+  refused by the first rule it breaks; and each zero divisor the tables and the point's
+  columns decide, refused by name on exactly the inputs on which S divides by 0, each
+  edge where S runs accepted.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``Annuity_JP_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the committed rows
@@ -3092,6 +3094,7 @@ MALFORMED = [
      _rule("annuity_start_age + payout_term_y must be at most the payout table's terminal "
            "age for the sex, so that the certain form's cover is no longer than the life "
            "form's", [1])),
+    # It reads the deferral table's rate of 1 at 109 too, the fund's rule after it.
     ("a start past the deferral table's terminal age",
      _then(_set("defer_gap_y", [1], 50), _set("annuity_start_age", [1], 110)),
      _rule("annuity_start_age must be at most the death_cover_2018 table's terminal age "
@@ -5994,33 +5997,202 @@ def test_what_the_c_step_cannot_hold_or_take_is_refused(tmp_path, case, edit, ce
         model.close()
 
 
-# Where an input Data accepts meets a raise of Python's arithmetic, as (case, the edits of
-# the inputs both models read, the edit of both tables, the S point and the call that meets
-# it, what Python raises there, whole): a death-cover rate of 1 at an age the fund's
-# recursion reads, the anchor cell's at anniversary 11, its divisor 1 - q' 0; a deferral
-# best-estimate factor of 1e300, which takes every life in the deferral, so that the life
-# form's share divides by a survival at the switch of 0; a payout rate of 1e-17, too small
-# to move 1, so that the certain form's annuity factor is 0, written into the pricing
-# table, which S reads, and into the column of the SEC table, which S's has not; an
-# annuity_round_to of 5e-324, the smallest float, past which the quotient is an infinity;
-# and a premium of 1.7e308, whose fund is an infinity and its 基本年金額's quotient NaN.
-# S raises each in its arithmetic, a division by 0 or int() of a quotient that is not
-# finite; a compiled division or cast says otherwise or nothing, so each cell checks first
-# and raises Python's words, and the compiled refusal test holds the compiled model to
-# them.
-RAISED_IN_PYTHON = [
-    ("a death-cover rate of 1 the fund reads",
-     {MORT: _written("mort_rate", 1.0, lambda t: (t["table"] == "death_cover_2018")
-                     & (t["age"] == 40))}, None, 1, "av_pp", (11,),
-     "ZeroDivisionError: float division by zero"),
+# The zero divisors the tables and the point's columns decide, which Data refuses by name
+# where Annuity_JP_S divides by 0 naming nothing (JPLIB-SEC-PLAN.md §4, *Decided at the
+# review of M17*, its second item), as (case, the edits of the inputs both models read, the
+# edit of the SEC table, Data's rule, the points it names, the S points asked): a
+# death-cover rate of 1 at an age the fund's recursion reads, from the age at the
+# anniversary on or before the valuation date, issue_age + d_0, to the start age less 1,
+# where it divides by 1 - q' (rule 14); on the life form, mort_be_factor_defer times that
+# rate at 1 or more, Projection.mort_rate's min(f q, 1.0) at 1, which takes every life, so
+# that the share in payout divides by a survival to the switch of 0 (rule 14); and on a
+# certain-form point valued at or before the switch, a payout rate above 0 that does not
+# move 1, 0 < i <= 2**-53, which makes the annuity factor 0 (rule 15).  S reads its payout
+# rate from the pricing table and this model the point's own, so such a case writes both.
+# Each set named is the points whose frames would divide by 0 and no more: the male rate
+# of 1 at 69, read by point 4's twin alone, which starts at 70; at 40, the age row 10,
+# valued at 125, reads first, and point 6's issue age; at 39, which neither reads; the
+# deferral rate of 1 at 69, read by point 4's life form alone; a factor of 1e300 on the two
+# life-form points before the switch; 2**-53 on every certain-form row valued at or before
+# the switch, rows 12 and 20 at it among them, and 1e-17 on point 1's row alone.  S, asked
+# at its points, divides by 0 at exactly the twins named.  Then rows breaking two rules,
+# each named by the first in Data's order (§4, *Decided at the review of M17*, its fourth
+# item): a rate of 1 at 64 and a factor of 1, the fund's rule before the share's on points
+# 4 and 9; the share's before the basis' finite rates, 0 or more; those before the payout
+# rate that does not move 1; and that before the survival's range.  A start past the
+# deferral table's terminal age, which reads its rate of 1 at 109, breaks the start's rule
+# before the fund's (MALFORMED).
+_FUND_DIVISOR = ("the death_cover_2018 table's rate for the sex must be below 1 at each age "
+                 "the fund's recursion reads, issue_age + max(duration_mth, 0) // 12 to "
+                 "annuity_start_age - 1, where it divides by 1 - q', 0 at a rate of 1")
+_SHARE_DIVISOR = ("mort_be_factor_defer times the death_cover_2018 table's rate for the sex "
+                  "must be below 1 at each age the deferral reads on the life form, "
+                  "issue_age + max(duration_mth, 0) // 12 to annuity_start_age - 1, where a "
+                  "rate of 1 takes every life and the share in payout divides by the "
+                  "survival to the switch, 0")
+_FACTOR_DIVISOR = ("int_rate_payout must be 0 or above 2**-53 on a certain-form point "
+                   "valued at or before the switch, 12 (annuity_start_age - issue_age), "
+                   "where a rate that does not move 1 makes the annuity factor "
+                   "annuity_amount_pp divides by 0")
+_CERTAIN_TO_SWITCH = [1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 15, 16, 20, 21, 22, 23, 24, 25, 30]
+
+
+def _death_rate(age, rate):
+    """The mortality table with the death-cover table's male rate at ``age`` ``rate``."""
+    return _written("mort_rate", rate, _death_row("M", age))
+
+
+def _deferral(factor, age, rate):
+    """The pricing table's ``mort_be_factor_defer`` at ``factor`` and the death-cover
+    table's male rate at ``age`` at ``rate``, as edits of the inputs."""
+    return {PRICING: _pricing_with({"mort_be_factor_defer": factor}),
+            MORT: _death_rate(age, rate)}
+
+
+def _payout_rate(rate, points=None):
+    """The edit writing ``int_rate_payout`` ``rate`` into the SEC table at ``points``, or at
+    every row."""
+    return _set("int_rate_payout", ALL_POINTS if points is None else points, rate)
+
+
+DIVISORS = [
+    ("a death-cover rate of 1 at the start age less 1", {MORT: _death_rate(69, 1.0)}, None,
+     _FUND_DIVISOR, [4], S_POINTS),
+    ("a death-cover rate of 1 at the first age a valuation reads",
+     {MORT: _death_rate(40, 1.0)}, None, _FUND_DIVISOR, [1, 6, 7, 9, 10, 22, 23, 24],
+     S_POINTS),
+    ("a death-cover rate of 1 a year before", {MORT: _death_rate(39, 1.0)}, None,
+     _FUND_DIVISOR, [1, 7, 9, 22, 23, 24], S_POINTS),
+    ("a deferral rate of 1 on the life form", _deferral(2.0, 69, 0.5), None,
+     _SHARE_DIVISOR, [4], S_POINTS),
     ("a deferral factor that takes every life",
-     {PRICING: _written("value", 1e300, _key_is("item", "mort_be_factor_defer"))}, None,
+     {PRICING: _pricing_with({"mort_be_factor_defer": 1e300})}, None, _SHARE_DIVISOR,
+     [4, 9], S_POINTS),
+    ("a payout rate that does not move 1",
+     {PRICING: _pricing_with({"int_rate_payout": 2.0 ** -53})}, _payout_rate(2.0 ** -53),
+     _FACTOR_DIVISOR, _CERTAIN_TO_SWITCH, S_POINTS),
+    ("a payout rate of 1e-17 on one point",
+     {PRICING: _pricing_with({"int_rate_payout": 1e-17})}, _payout_rate(1e-17, [1]),
+     _FACTOR_DIVISOR, [1], (1,)),
+    ("a death-cover rate of 1 that takes every life", _deferral(1.0, 64, 1.0), None,
+     _FUND_DIVISOR, [1, 4, 6, 7, 9, 10, 11, 21, 22, 23, 24], ()),
+    ("a deferral rate of 1 and a negative deferral rate", _deferral(2.0, 69, 0.5),
+     _set("int_rate_defer", [4], _BELOW), _SHARE_DIVISOR, [4], ()),
+    ("a negative deferral rate and a payout rate that does not move 1", None,
+     _then(_set("int_rate_defer", [1], _BELOW), _payout_rate(2.0 ** -53, [1])),
+     f"int_rate_defer must be {_FINITE}", [1], ()),
+    ("a payout rate that does not move 1 and a survival past 1", None,
+     _then(_payout_rate(2.0 ** -53, [10]), _set("lives_if_init", [10], _ABOVE)),
+     _FACTOR_DIVISOR, [10], ()),
+]
+
+
+@pytest.mark.parametrize("case, edits, edit, rule, points, s_points", DIVISORS,
+                         ids=[c[0] for c in DIVISORS])
+def test_a_zero_divisor_the_inputs_decide_is_refused_by_name(tmp_path, case, edits, edit,
+                                                             rule, points, s_points):
+    """``Data`` refuses each zero divisor the tables and the point's columns decide, by name,
+    on the points whose frames would divide by 0 and on no other (:data:`DIVISORS`).
+
+    ``Annuity_JP_S`` divides by 0 naming nothing on each: its fund's recursion at a
+    death-cover rate of 1, its life form's share at a deferral rate of 1, and its
+    基本年金額 at a certain factor of 0.  ``Data.model_point_table()`` refuses the table by
+    its rule, naming each point whose frame reads the cause, the rest of the table read as
+    it stands; and S, on the same inputs at the S points the case asks, raises
+    ``ZeroDivisionError`` at exactly those whose twins ``Data`` names.  A row breaking two
+    rules is named by the first.
+    """
+    table = edit(_committed()) if edit is not None else _committed()
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", table, edits), name=_name("divisor"))
+    try:
+        _refused(sec.Data.model_point_table,
+                 f"{TABLE}: {rule}; it is not at point_id {points}")
+    finally:
+        sec.close()
+    if not s_points:
+        return
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=edits),
+                      name=_name("divisor_s"))
+    try:
+        divided = set()
+        for point in s_points:
+            try:
+                _point(s, point).result_cf()
+            except Exception as err:            # S's raise, compared below
+                assert _raised(err).startswith("ZeroDivisionError: "), _raised(err)
+                divided.add(point)
+            _release(s, _key(s, point))
+    finally:
+        s.close()
+    assert divided == set(s_points) & set(points), (sorted(divided), points)
+
+
+# The edges of DIVISORS's rules, each accepted and read as Annuity_JP_S reads it, as (case,
+# the edits of the inputs both models read, the edit of the SEC table, the S point whose
+# twin reads the edge, what the edge holds there): the male death-cover rate of 1 at 70,
+# point 4's start age, which neither its fund nor its deferral reads; the deferral rate an
+# ulp below 1, 2 (0.5 - 2**-54) at 69, which leaves 2**-53 of point 4's lives through the
+# year, its survival to the switch above 0 and below 2**-52; and the payout rate an ulp
+# above 2**-53, which 1 + i rounds to 1 + 2**-52, and 2**-52, on every certain-form row,
+# each moving 1, its factor above 0.
+DIVISOR_EDGES = [
+    ("a death-cover rate of 1 at the start age", {MORT: _death_rate(70, 1.0)}, None, 4,
+     lambda p: p.mort_rate_pricing(p.annuity_start_age() - p.issue_age()) == 1.0),
+    ("a deferral rate an ulp below 1", _deferral(2.0, 69, 0.5 - 2.0 ** -54), None, 4,
+     lambda p: 0.0 < p.lives_if(p.annuitisation_t()) < 2.0 ** -52),
+    *[(case, {PRICING: _pricing_with({"int_rate_payout": rate})}, _payout_rate(rate), 1,
+       lambda p: 1.0 + p.int_rate_payout() > 1.0 and p.annuity_due_factor() > 0.0)
+      for case, rate in (("a payout rate an ulp above 2**-53",
+                          math.nextafter(2.0 ** -53, 1.0)),
+                         ("a payout rate of 2**-52", 2.0 ** -52))],
+]
+
+
+@pytest.mark.parametrize("case, edits, edit, s_point, edge", DIVISOR_EDGES,
+                         ids=[c[0] for c in DIVISOR_EDGES])
+def test_a_zero_divisor_s_edge_is_accepted_and_read_as_s_reads_it(tmp_path, case, edits,
+                                                                   edit, s_point, edge):
+    """At the edge of each rule of :data:`DIVISORS`, ``Data`` accepts the table, and the
+    twin of the S point that reads the edge agrees with ``Annuity_JP_S``, which runs there:
+    its frames and every cell S caches, to 1e-9 relative with no floor
+    (:data:`DIVISOR_EDGES`).  The compiled model is held to modelx there
+    (:func:`test_the_compiled_model_computes_what_modelx_computes_at_the_domains_edges`).
+    """
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=edits),
+                      name=_name("divisor_edge_s"))
+    table = edit(_committed()) if edit is not None else _committed()
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", table, edits),
+                        name=_name("divisor_edge"))
+    try:
+        sec.Data.model_point_table()
+        p = _row(sec, "twin", s_point, 0)
+        assert edge(p)
+        found = _compare(_point(s, s_point), p, 0, SPLICE_EXEMPT)
+        assert not found, found[:10]
+    finally:
+        sec.close()
+        s.close()
+
+
+# Where an input Data accepts meets a raise of Python's arithmetic that only the projection
+# computes, as (case, the edits of the inputs both models read, the edit of both tables,
+# the S point and the call that meets it, what Python raises there, whole): a survival
+# that falls below the least float, every rate below 1, the male death-cover rates from 18
+# to 108 at 0.5 and the deferral factor at 2 - 2**-51, so that a year of the deferral
+# leaves 2**-52 of the lives and 35 years of point 9's leave 0, which its life form's share
+# in payout divides by, where point 4's 20 years leave 2**-1040; an annuity_round_to of
+# 5e-324, the smallest float, past which the quotient is an infinity; and a premium of
+# 1.7e308, whose fund is an infinity and its 基本年金額's quotient NaN.  S raises each in
+# its arithmetic, a division by 0 or int() of a quotient that is not finite; a compiled
+# division or cast says otherwise or nothing, so each cell checks first and raises Python's
+# words, and the compiled refusal test holds the compiled model to them.  The zero divisors
+# the tables and the point's columns decide Data refuses by name (DIVISORS).
+RAISED_IN_PYTHON = [
+    ("a survival that falls below the least float",
+     {PRICING: _pricing_with({"mort_be_factor_defer": 2.0 - 2.0 ** -51}),
+      MORT: _written("mort_rate", 0.5, lambda t: (t["table"] == "death_cover_2018")
+                     & (t["sex"] == "M") & (t["age"] < 109))}, None,
      9, "pols_if_frac", (421,), "ZeroDivisionError: float division by zero"),
-    ("a payout rate too small to move 1",
-     {PRICING: _written("value", 1e-17, _key_is("item", "int_rate_payout"))},
-     lambda t: _set("int_rate_payout", [1], 1e-17)(t) if "int_rate_payout" in t else t,
-     1, "annuity_amount_pp", (),
-     "ZeroDivisionError: float division by zero"),
     ("the smallest step",
      {PRICING: _written("value", 5e-324, _key_is("item", "annuity_round_to"))}, None, 1,
      "annuity_amount_pp", (), "OverflowError: cannot convert float infinity to integer"),
@@ -6040,12 +6212,14 @@ def test_what_python_s_arithmetic_raises_is_raised_in_python_s_words(
     A division by 0 raises ``ZeroDivisionError`` in Python and divides to an infinity or a
     NaN in C, and ``int()`` of a quotient that is not finite raises ``ValueError`` or
     ``OverflowError`` in Python and casts to a garbage integer in C, so each cell that
-    divides by what an input can make 0, or rounds what an input can make not finite,
-    checks first and raises Python's own words: the fund's recursion, the life form's
-    share, and the 基本年金額, which takes the whole part of its quotient in floats, so
-    that a quotient past ``2**63`` is held.  On the twin of the S point, read with its S
-    row, the cell and the report raise the line, whole; and S's report raises the error's
-    type, in whatever words the Python running gives it.
+    divides by what only the projection can make 0, or rounds what it can make not finite,
+    checks first and raises Python's own words: the life form's share, whose survival to
+    the switch falls below the least float with every rate below 1, and the 基本年金額,
+    which takes the whole part of its quotient in floats, so that a quotient past ``2**63``
+    is held.  On the twin of the S point, read with its S row, the cell and the report
+    raise the line, whole; and S's report raises the error's type, in whatever words the
+    Python running gives it.  ``Data`` refuses by name the zero divisors the inputs decide
+    (:func:`test_a_zero_divisor_the_inputs_decide_is_refused_by_name`).
     """
     s_table = edit(_s_table()) if edit is not None else None
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=s_table,
@@ -8481,9 +8655,10 @@ def _domain_cases(tmp_path):
     1,104, read from S at the factor by the generator, as the lives' test at the frame's
     end reads them; the anchors and the rate at the edge of the graduation check's domain
     (:data:`DOMAIN_EDGE`), on the twins that read them; each of B's quotients of
-    :data:`ROUNDED`, below 0 and past ``2**63``; and the tables at the edges of the
-    ranges ``Data`` holds, every item at its edge (:func:`_range_edges`).  Each S is
-    closed, its points released, before the rows are returned.
+    :data:`ROUNDED`, below 0 and past ``2**63``; the edges of the zero divisors ``Data``
+    refuses (:data:`DIVISOR_EDGES`), on the twin that reads each; and the tables at the
+    edges of the ranges ``Data`` holds, every item at its edge (:func:`_range_edges`).
+    Each S is closed, its points released, before the rows are returned.
     """
     committed = _committed()
     cases = [("the in-force interface's edges", _interface_edges(), None)]
@@ -8508,6 +8683,10 @@ def _domain_cases(tmp_path):
         table = edit(committed) if edit is not None else committed
         cases.append((f"B at {case}", table.loc[[_label(committed, "twin", s_point, 0)]],
                       edits))
+    for case, edits, edit, s_point, _ in DIVISOR_EDGES:
+        table = edit(committed) if edit is not None else committed
+        cases.append((f"a zero divisor's edge, {case}",
+                      table.loc[[_label(committed, "twin", s_point, 0)]], edits))
     cases.append(("each range Data holds at its edge", *_range_edges()))
     return cases
 
@@ -8570,14 +8749,17 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_domains_edges(
     month, and the count carried out of it, all above 0 (:data:`LEFT_AT_END`).  The
     graduation check's domain at its edge (:data:`DOMAIN_EDGE`); B's quotient below 0 and
     past ``2**63``, where it must be S's whole part in floats bit for bit, and not a
-    floor's or a C integer's (:data:`ROUNDED`); and every range ``Data`` holds at its edge
+    floor's or a C integer's (:data:`ROUNDED`); the edge of each zero divisor ``Data``
+    refuses, where ``Annuity_JP_S`` runs, the survival to the switch below ``2**-52``
+    among them (:data:`DIVISOR_EDGES`); and every range ``Data`` holds at its edge
     (:func:`_range_edges`).  Each case of :func:`_domain_cases` goes beside the build, and
     the compiled model must agree with modelx everywhere, what the frame leaves at its end
     among it, every value bit for bit.
     """
     build = sec_build(SEC)
     cases = _domain_cases(tmp_path / "s")
-    assert len(cases) == 3 + len(LEFT_AT_END) + len(ROUNDED), [c for c, *_ in cases]
+    assert len(cases) == 3 + len(LEFT_AT_END) + len(ROUNDED) + len(DIVISOR_EDGES), [
+        c for c, *_ in cases]
     found = []
     for n, (case, rows, edits) in enumerate(cases):
         folder = _compiled_case(build, tmp_path / f"edge{n}", rows, edits)
@@ -9331,6 +9513,10 @@ def _refusal_cases():
     for case, edits, edit, s_point, cell, args, _ in RAISED_IN_PYTHON:
         cases.append((case, extract(edit), edits, {},
                       [(twin(s_point), cell, args), (twin(s_point), "result_cf", ())], ()))
+    for case, edits, edit, _, points, _ in DIVISORS:
+        cases.append((case, extract(edit), edits, {},
+                      [(at(points[0]), cell, ()) for cell in ("proj_len", "result_cf")],
+                      ("model_point_table",)))
     future = at(_label(committed, "future", 8, -13))
     for horizon in HORIZONS:
         refs = {"Data.future_horizon_mth": horizon}
@@ -9432,7 +9618,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     infinity, so that it raises the platform's ``OverflowError`` as modelx does; each
     raise of Python's arithmetic of :data:`RAISED_IN_PYTHON`, a division by zero and the
     whole part of a quotient that is not finite, by the cell and the report, in Python's
-    own words, which a compiled division or cast would not give; ``Data``'s
+    own words, which a compiled division or cast would not give; each zero divisor the
+    inputs decide (:data:`DIVISORS`), by ``proj_len`` and ``result_cf`` on the first point
+    named and by ``Data``'s table, which refuses it by name; ``Data``'s
     ``future_horizon_mth`` below the future point, at 0 and below 0, as an int and as a
     float (:data:`HORIZONS`), by a projection and by ``Data``'s table, a ``Data``
     Reference set as a ``Projection`` one is; a point past its cover; a state after every
