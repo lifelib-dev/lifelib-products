@@ -93,12 +93,12 @@ uslib takes `MYGA` and `RILA` and uklib takes `IP` and `ULB` from the trade's ow
 Japanese products have no Latin short form in circulation. So the pairing of model to product is
 written down here and in `tests/jp_registry.py` rather than inferred.
 
-Each product is to carry a second model, `<short name>_JP_SEC`, derived from its `_S` model, as
+Each product carries a second model, `<short name>_JP_SEC`, derived from its `_S` model, as
 each of [uslib](../uslib/index.md)'s and [uklib](../uklib/index.md)'s products does. `E` is for
 running **in force**: `t` counts months from a valuation date shared by every model point, and a
 model point may be a policy issued at that date, one already in force at it, in any month of its
 policy year, or one written after it, as in `basiclife/BasicTerm_SE`. `C` is for compiling, as
-`basiclife/BasicTerm_SC` does, which each model's next step adds. On the `_S` model's points,
+`basiclife/BasicTerm_SC` does, a step each model has taken. On the `_S` model's points,
 each projected from its issue, an `_SEC` model reproduces its `_S` model cell by cell; and a
 point restated in force at any month continues the `_S` projection from that month, opened with
 the state the `_S` model carries into it, its expenses apart, which inflate from the valuation
@@ -113,7 +113,37 @@ the ratchet's 増加死亡保険金額, the 自動振替貸付 cohort and its ad
 issue as history, `LTC_JP_SEC` each 介護年金 cohort in payment, by the months since its
 介護年金支払基準日, as history, and `Annuity_JP_SEC`, in its deferral or its payout, the
 基本年金額 struck at the 年金支払開始日, the annuitant's survival and the basis fixed at issue
-as history.
+as history. So every product has its in-force model, and every one compiles.
+
+**Compiled speed.** Each `_SEC` model's `model-sec.md` records what compiling buys, timed by
+`tools/bench_sec_cy.py`: one block of the committed model points repeated, each engine in a
+process of its own, the fastest of three runs, the tool run until three of its runs had every
+engine's run start below a 1-minute load of 2. The figures below are `net_cf(t)` summed over
+each point's frame, the projection alone, in milliseconds a point, each the median of those
+three runs, and the ratios are each page's own, the median of its three runs' ratios. All
+nine were timed on a 4-CPU Linux machine between 2026-12-01 and 2026-12-15, four of them
+beside other work, on a CPU that reported 2.10 GHz, or 2.30 GHz for `FXWholeLife_JP_SEC` and
+`LTC_JP_SEC`, as each `model-sec.md` records, so the figures compare engines within a row
+better than products across rows. The export is the model as plain Python, `modelx`'s
+export, before compiling; `modelx` is the `_SEC` model itself. Compiled, a point of medical
+costs the most, over frames that average 606 months, each month carrying the two limbs'
+rooms and ledgers, four sums over a band's stays and the riders' ledgers. In modelx a point
+of nursing care costs the most, over frames that average 600 months, each month carrying the
+active share, the four ledgers' shares with their entrants and terminations, and the
+annuity cohorts in payment, each on its care-state survival, up to 108 months of it. As the
+export, the two cost about the same.
+
+| Product | Model | Compiled | Export | modelx | Compiled vs export | Compiled vs modelx |
+|---|---|---|---|---|---|---|
+| term life (定期保険) | [`Term_JP_SEC`](products/term_life/model-sec.md) | 0.819 ms | 11.3 ms | 274 ms | 13.9× | 341× |
+| survivor income term (収入保障保険) | [`IncomeTerm_JP_SEC`](products/income_guarantee/model-sec.md) | 0.171 ms | 2.14 ms | 70.0 ms | 12.6× | 409× |
+| whole life (終身保険) | [`WholeLife_JP_SEC`](products/whole_life/model-sec.md) | 1.43 ms | 20.2 ms | 662 ms | 13.8× | 458× |
+| endowment (養老保険) | [`Endowment_JP_SEC`](products/endowment/model-sec.md) | 0.340 ms | 4.02 ms | 121 ms | 12.1× | 363× |
+| FX whole life (外貨建終身保険) | [`FXWholeLife_JP_SEC`](products/fx_whole_life/model-sec.md) | 1.09 ms | 11.2 ms | 405 ms | 10.4× | 366× |
+| medical (医療保険) | [`Medical_JP_SEC`](products/medical/model-sec.md) | 2.97 ms | 27.6 ms | 616 ms | 9.3× | 207× |
+| cancer (がん保険) | [`Cancer_JP_SEC`](products/cancer/model-sec.md) | 1.89 ms | 22.7 ms | 807 ms | 12.1× | 424× |
+| nursing care (介護保険) | [`LTC_JP_SEC`](products/nursing_care/model-sec.md) | 1.46 ms | 27.3 ms | 1,030 ms | 18.7× | 703× |
+| individual annuity (個人年金保険) | [`Annuity_JP_SEC`](products/individual_annuity/model-sec.md) | 0.352 ms | 3.88 ms | 162 ms | 11.0× | 460× |
 
 **Protection**
 
@@ -149,9 +179,10 @@ as history.
 ### One shape, enforced
 
 Every model has the same two Spaces — `Data` reads the input CSVs once per model, and
-`Projection` is parameterized by `point_id` — with inputs as **external** CSVs beside `run.py`,
-so the model folder holds formulas and nothing else. `Projection`'s docstring carries the mapping
-from the technical notes' actuarial symbols to the cells names.
+`Projection` is parameterized by `point_id`, or by its position, `idx`, in an `_SEC` model —
+with inputs as **external** CSVs beside `run.py`, so the model folder holds formulas and
+nothing else. `Projection`'s docstring carries the mapping from the technical notes' actuarial
+symbols to the cells names.
 
 That shape is asserted rather than merely described: `tests/test_model_conventions_jp.py` applies
 it to every model in the registry, and each model additionally has its own test module for its
@@ -277,8 +308,10 @@ or read it and take the cash flow statement:
 >>> model.Projection[1].result_cf()
 ```
 
-`Projection` takes a `point_id`; `Projection[1]` is each model's worked-example anchor cell.
-`result_cf()` returns a tidy `DataFrame` indexed by `t` with one column per cash flow line.
+`Projection` takes a `point_id`; `Projection[1]` is each `_S` model's worked-example anchor
+cell, whose twin an `_SEC` model's `Projection`, keyed by the row's position, `idx`, holds at
+`Projection[0]`. `result_cf()` returns a tidy `DataFrame` indexed by `t` with one column per
+cash flow line.
 
 The time index `t` is 0-based and, in every `_S` model of this library, counts **policy months**:
 `t = 0` is the issue month of a policy projected from issue, month `t` runs from time `t` to
