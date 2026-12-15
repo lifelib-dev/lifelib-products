@@ -2230,8 +2230,14 @@ MATURITY_AGES = ("issue_age + policy_term must be a maturity age the contract wr
                  "education cell, 17, 18, 20, 21 or 22")
 
 MALFORMED = [
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *BASIS, *STATE)],
+      for column in ("policy_count", "duration_mth", *BASIS, *STATE, "policy_id", "cell",
+                     "sex", "issue_age", "ph_sex", "ph_issue_age", "sum_assured",
+                     "policy_term", "prem_term", "premium_annual", "schedule_id", "waiver",
+                     "apl_elected", "apl_default_mult", "pol_loan_util", "dividend_type",
+                     "dyn_lapse", "mort_adj", "wv_load", "wv_frac", "wv_lapse_mult")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[14]].assign(policy_id="EN-JP-9099")]),
      "{file}: point_id [14] appears more than once"),

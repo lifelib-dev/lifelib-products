@@ -1798,9 +1798,13 @@ MALFORMED = [
     ("issued beyond the horizon", _set("duration_mth", [21], -121),
      "{file}: duration_mth must be -120 or more, a policy issued at most 120 months after "
      "the valuation date; it is not at point_id [21]"),
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *STATE, "guar_m", "premium_monthly",
-                     "reinstatement")],
+      for column in ("policy_count", "duration_mth", *STATE, "sex", "issue_age",
+                     "expiry_age", "guar_m", "annuity_mth", "rate_class",
+                     "premium_monthly", "premium_mode", "commutation", "living_needs",
+                     "wop", "reinstatement")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[10]].assign(policy_id="IG-JP-9099")]),
      "{file}: point_id [10] appears more than once"),

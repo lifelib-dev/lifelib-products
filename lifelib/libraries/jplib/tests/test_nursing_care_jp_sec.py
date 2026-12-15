@@ -2854,8 +2854,15 @@ _SHARE = "a number from 0 to 1"
 _AMOUNT = "a number, zero or more"
 
 MALFORMED = [
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *STATE)],
+      for column in ("policy_count", "duration_mth", *STATE, "policy_id", "issue_age",
+                     "sex", "lump_amount", "annuity_amount", "grade_lump", "grade_annuity",
+                     "grade_waiver", "annuity_max", "annuity_test", "rec_rate",
+                     "company_limb", "dementia_rider", "dementia_amount", "mci_fraction",
+                     "waiting_1y", "sel_lapse_lambda", "premium", "prem_mode",
+                     "prem_period")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[10]].assign(policy_id="LTC-009099")]),
      "{file}: point_id [10] appears more than once"),

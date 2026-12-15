@@ -274,7 +274,7 @@ def model_point_table():
     The checks run over the whole table at once, and the first that fails raises
     ``ValueError``, naming the missing column or every point it fails on:
 
-    1. the nine in-force columns are present;
+    1. every column a formula or a check reads is present, ``point_id`` among them;
     2. no ``point_id`` appears twice;
     3. ``policy_count`` is a number, zero or more;
     4. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
@@ -335,12 +335,18 @@ def model_point_table():
         by.
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
-    for column in ("policy_count", "duration_mth", "pols_if_apl_init", "loan_pp_init",
-                   "av_pp_init", "av0_pp_init", "idb_pp_init", "premium_jpy0_init",
-                   "fx_path_id"):
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    read = ("point_id", "policy_count", "duration_mth", "pols_if_apl_init", "loan_pp_init",
+            "av_pp_init", "av0_pp_init", "idb_pp_init", "premium_jpy0_init", "fx_path_id",
+            "shape", "sex", "issue_age", "currency", "sum_assured", "premium_mth",
+            "single_premium", "prem_months", "credit_rate", "guar_floor", "rate_period_y",
+            "mva_delta", "low_cv", "idb_ratchet", "idb_basis", "target_on", "target_g",
+            "target_action", "dyn_lapse", "apl_on", "yen_in", "yen_out", "fx_ttm",
+            "fx_spread", "fx_path", "mort_adj")
+    for column in read:
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")

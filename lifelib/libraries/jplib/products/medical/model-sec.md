@@ -174,27 +174,27 @@ The model reads every column; `row_kind`, `source_policy_id`, `source_mth` and
 and an administration extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the eleven in-force columns; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a flag, `min_days_5`, `adv_rider`,
-`lump_rider`, `tokusoku_3dis`, `waiver_3dis` or `surg_after_limit`, that is not True or
-False, or 0 or 1, since `Medical_JP_S` reads each with `bool`, and `bool` of a blank or of
-the text "False" is True; a chassis, a sex, a premium period or a premium mode it does not
-know; an issue age that is not a finite number below `2**53` in size; a per-hospitalization
-limit other than 60 or 120 days, or a daily amount other than ¥3,000, ¥5,000, ¥8,000,
-¥10,000, ¥12,000 or ¥15,000, the contract's menus (`product-spec.md`), held as a code is to
-its set; an aggregate limit or a premium that is not a number above 0, or a surgery multiple
-that is not a number, zero or more; a share outside 0 to 1, a day ledger outside 0 to the
-point's `limit_agg`, a rider's ledger that is not a number, zero or more, and a flag that is
-not 0 or 1; a point not yet in force with any state but its issue values, nothing lapsed,
-the whole cohort in force and every ledger, flag and share 0; and a rider's ledger or flag
-other than 0 on a point without the rider. `Data` also checks each assumption table before
-a value of it is read: each key whole, below `2**53` in size and unique, the mortality
-table's ages running one row an age from its first to each sex's terminal age, every rate a
-number in its range, and each length-of-stay band's probabilities summing to 1 within
-`los_prob_tol`, `1e-12`. Each of its two References is refused by name where it is not a
-finite number, which every point reads alike: `future_horizon_mth`, which at NaN or
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` twice; a count that is not a number, zero or more; a
+`duration_mth` that is not a whole number of months below `2**53` in size, or that issues a
+policy more than `future_horizon_mth` months after the valuation date; a flag, `min_days_5`,
+`adv_rider`, `lump_rider`, `tokusoku_3dis`, `waiver_3dis` or `surg_after_limit`, that is not
+True or False, or 0 or 1, since `Medical_JP_S` reads each with `bool`, and `bool` of a blank
+or of the text "False" is True; a chassis, a sex, a premium period or a premium mode it does
+not know; an issue age that is not a finite number below `2**53` in size; a
+per-hospitalization limit other than 60 or 120 days, or a daily amount other than ¥3,000,
+¥5,000, ¥8,000, ¥10,000, ¥12,000 or ¥15,000, the contract's menus (`product-spec.md`), held
+as a code is to its set; an aggregate limit or a premium that is not a number above 0, or a
+surgery multiple that is not a number, zero or more; a share outside 0 to 1, a day ledger
+outside 0 to the point's `limit_agg`, a rider's ledger that is not a number, zero or more,
+and a flag that is not 0 or 1; a point not yet in force with any state but its issue values,
+nothing lapsed, the whole cohort in force and every ledger, flag and share 0; and a rider's
+ledger or flag other than 0 on a point without the rider. `Data` also checks each assumption
+table before a value of it is read: each key whole, below `2**53` in size and unique, the
+mortality table's ages running one row an age from its first to each sex's terminal age,
+every rate a number in its range, and each length-of-stay band's probabilities summing to 1
+within `los_prob_tol`, `1e-12`. Each of its two References is refused by name where it is
+not a finite number, which every point reads alike: `future_horizon_mth`, which at NaN or
 infinity would admit a policy issued any time and at minus infinity break its own message,
 and `los_prob_tol`, which at infinity would pass any band and at NaN or minus infinity fail
 every one; and the horizon where it is not a whole number of months, which the compiled

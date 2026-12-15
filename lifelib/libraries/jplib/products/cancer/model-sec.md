@@ -191,15 +191,15 @@ The model reads every column; `row_kind`, `source_policy_id`, `source_mth` and
 and an administration extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the eleven in-force columns; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
-a whole number of months, 0 or more; a flag, `adv_rider`, `disch_rider` or
-`repeat_conditioned`, that is not True or False, or 0 or 1, since `Cancer_JP_S` reads each
-with `bool`, and `bool` of a blank or of the text "False" is True; a `policy_id` that is not
-text, which `Cancer_JP_S` reads with `str`, so that a blank would be the label `nan`; a
-chassis, a sex, a premium period, a premium mode or a waiver trigger it does not know; an
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` twice; a count that is not a number, zero or more; a
+`duration_mth` that is not a whole number of months below `2**53` in size, or that issues a
+policy more than `future_horizon_mth` months after the valuation date, a horizon itself
+refused unless it is a whole number of months, 0 or more; a flag, `adv_rider`, `disch_rider`
+or `repeat_conditioned`, that is not True or False, or 0 or 1, since `Cancer_JP_S` reads
+each with `bool`, and `bool` of a blank or of the text "False" is True; a `policy_id` that
+is not text, which `Cancer_JP_S` reads with `str`, so that a blank would be the label `nan`;
+a chassis, a sex, a premium period, a premium mode or a waiver trigger it does not know; an
 issue age, a cycle, a waiting period or a treatment cap that is not a whole number below
 `2**53` in size, which `Cancer_JP_S` reads with `int`, so that a cycle of 2.5 would be 2;
 an amount that is not a number, zero or more, a premium that is not a number above 0, and

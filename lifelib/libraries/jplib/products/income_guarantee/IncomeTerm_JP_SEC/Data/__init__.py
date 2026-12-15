@@ -232,9 +232,10 @@ def model_point_table():
     The checks run over the whole table at once, and the first that fails raises
     ``ValueError``, naming the missing column or every point it fails on:
 
-    1. every column the projection reads is present: the five of the in-force interface,
-       then ``sex``, ``issue_age``, ``expiry_age``, ``guar_m``, ``annuity_mth``,
-       ``rate_class``, ``premium_monthly``, ``premium_mode`` and the four module flags;
+    1. every column the projection reads is present: ``point_id``, the five of the
+       in-force interface, then ``sex``, ``issue_age``, ``expiry_age``, ``guar_m``,
+       ``annuity_mth``, ``rate_class``, ``premium_monthly``, ``premium_mode`` and the four
+       module flags;
     2. no ``point_id`` appears twice;
     3. ``policy_count`` is a number, zero or more;
     4. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
@@ -283,13 +284,14 @@ def model_point_table():
         where every claim's stream runs past expiry.
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
-    for column in ("policy_count", "duration_mth", "annuities_expiry_init",
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    for column in ("point_id", "policy_count", "duration_mth", "annuities_expiry_init",
                    "wop_waived_frac_init", "cohort_frac_init", "sex", "issue_age",
                    "expiry_age", "guar_m", "annuity_mth", "rate_class", "premium_monthly",
                    "premium_mode", "commutation", "living_needs", "wop", "reinstatement"):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")

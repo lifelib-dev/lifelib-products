@@ -183,14 +183,14 @@ record where the generator took each shipped row from, it never reads, and an
 administration extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the nine in-force columns; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date; a flag, `low_cv`, `idb_ratchet`,
-`target_on`, `dyn_lapse`, `apl_on`, `yen_in`, `yen_out` or `fx_path`, that is not True or
-False, 1 or 0, since `FXWholeLife_JP_S` reads each with `bool`, and `bool` of a blank is
-True; a `shape`, a `sex`, a `currency`, an `idb_basis` or a `target_action` it does not
-know, an AUD point among them, which `FXWholeLife_JP_S` projects as if it were USD; an
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` twice; a count that is not a number, zero or more; a
+`duration_mth` that is not a whole number of months below `2**53` in size, or that issues a
+policy more than `future_horizon_mth` months after the valuation date; a flag, `low_cv`,
+`idb_ratchet`, `target_on`, `dyn_lapse`, `apl_on`, `yen_in`, `yen_out` or `fx_path`, that is
+not True or False, 1 or 0, since `FXWholeLife_JP_S` reads each with `bool`, and `bool` of a
+blank is True; a `shape`, a `sex`, a `currency`, an `idb_basis` or a `target_action` it does
+not know, an AUD point among them, which `FXWholeLife_JP_S` projects as if it were USD; an
 issue age, a premium term or a 積立利率適用期間 that is not a whole number, 0 or more; a sum
 assured of 0 or less; on the LEVEL shape a monthly premium of 0 or less or a single
 premium, and on the SINGLE shape a single premium of 0 or less, a monthly premium or a

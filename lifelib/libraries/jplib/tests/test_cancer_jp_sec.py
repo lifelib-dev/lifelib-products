@@ -2652,8 +2652,15 @@ def _rider(column, points):
 _SHARE = "a number from 0 to 1"
 
 MALFORMED = [
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *STATE)],
+      for column in ("policy_count", "duration_mth", *STATE, "policy_id", "chassis",
+                     "issue_age", "sex", "base_amount", "diag_benefit", "cycle_months",
+                     "insitu_pct", "daily_amount", "surg_mult", "treat_benefit",
+                     "treat_cap", "outp_daily", "wait_months", "prem_period", "premium",
+                     "prem_mode", "waiver_trigger", "adv_rider", "disch_rider",
+                     "repeat_conditioned")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[10]].assign(policy_id="CA-009099")]),
      "{file}: point_id [10] appears more than once"),

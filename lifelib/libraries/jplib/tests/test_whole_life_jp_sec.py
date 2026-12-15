@@ -2229,8 +2229,13 @@ PUA_BLANK = ("pua_sum_assured_init must be blank where no conversion was made be
              "valuation month")
 
 MALFORMED = [
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *BASIS, *STATE)],
+      for column in ("policy_count", "duration_mth", *BASIS, *STATE, "sex", "issue_age",
+                     "sum_assured", "prem_term", "premium_annual", "low_cv", "low_cv_rate",
+                     "apl_elected", "default_rate", "pol_loan_util", "pol_loan_year",
+                     "dividend_type", "lapse_spike", "dyn_lapse", "mort_adj", "pua_year")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[14]].assign(policy_id="WL-JP-9099")]),
      "{file}: point_id [14] appears more than once"),

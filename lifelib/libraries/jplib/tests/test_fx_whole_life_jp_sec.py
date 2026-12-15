@@ -2446,8 +2446,15 @@ NO_UPLIFT = ("idb_pp_init must be 0 on the SINGLE shape and on a point without t
              "ratchet, neither of which reads it")
 
 MALFORMED = [
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *STATE, "fx_path_id")],
+      for column in ("policy_count", "duration_mth", *STATE, "fx_path_id", "shape", "sex",
+                     "issue_age", "currency", "sum_assured", "premium_mth",
+                     "single_premium", "prem_months", "credit_rate", "guar_floor",
+                     "rate_period_y", "mva_delta", "low_cv", "idb_ratchet", "idb_basis",
+                     "target_on", "target_g", "target_action", "dyn_lapse", "apl_on",
+                     "yen_in", "yen_out", "fx_ttm", "fx_spread", "fx_path", "mort_adj")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[14]].assign(policy_id="FXWL-JP-9099")]),
      "{file}: point_id [14] appears more than once"),

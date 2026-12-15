@@ -229,7 +229,7 @@ def model_point_table():
     The checks run over the whole table at once, and the first that fails raises
     ``ValueError``, naming the missing column or every point it fails on:
 
-    1. the five in-force columns are present;
+    1. every column a formula or a check reads is present, ``point_id`` among them;
     2. no ``point_id`` appears twice;
     3. ``policy_count`` is a number, zero or more;
     4. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
@@ -272,11 +272,15 @@ def model_point_table():
         decline at the end of its term divides by it.
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
-    for column in ("policy_count", "duration_mth", "premium_mth_pp_init",
-                   "wop_waived_frac_init", "cohort_frac_init"):
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    read = ("point_id", "policy_count", "duration_mth", "premium_mth_pp_init",
+            "wop_waived_frac_init", "cohort_frac_init", "sex", "issue_age", "term_type",
+            "term_y", "expiry_age", "renew_ceiling", "sum_assured", "premium_mode",
+            "living_needs", "wop", "reinstatement", "contract_boundary")
+    for column in read:
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")

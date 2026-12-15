@@ -175,27 +175,27 @@ record where the generator took each shipped row from, it never reads, and an
 administration extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the eight in-force columns; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date, a horizon that is not a finite number
-of months refused first, since at NaN no point would be, and one that is not a whole number
-of months, which the compiled model would cut as it is set; a flag, `low_cv`, `apl_elected`
-or `dyn_lapse`, that is not 0 or 1, since `WholeLife_JP_S` reads each with `bool`, and
-`bool` of a blank is True; a `sex` or a `dividend_type` it does not know; an issue age, a
-premium term, a conversion year or a loan year that is not a finite number below `2**53` in
-size; a conversion or loan year of 1, the policy year of issue; a sum assured off the
-contract's band, ¥2,000,000 to ¥50,000,000 in units of ¥1,000,000, and a premium of 0 or
-less; a premium term off the contract's menu, 終身払, 5, 10, 15, 20 years to an issue age of
-75, or to an age from 50 to 80 at least 10 years on, a 5-year term below ¥10,000,000
-(`product-spec.md`); a suppression factor outside 0 to 1, or other than 1 on the ordinary
-form; a default rate, a loan utilization or a cliff surge outside 0 to 1, and a mortality
-factor that is not a finite number, 0 or more; a basis rate that is not a finite number,
-0 or more, since no 算出方法書 of the product's took a negative rate and at one the value can
-pass the sum assured, or an acquisition deduction outside 0 to 1; a balance that is not a
-finite number, 0 or more; a point not yet in force carrying a balance, a pair apart on a
-point valued on an anniversary, a 契約者貸付 before its draw, a year-opening balance in the
-draw's year other than 0, or a pair apart after it; a 払済保険金額 missing where the
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` twice; a count that is not a number, zero or more; a
+`duration_mth` that is not a whole number of months below `2**53` in size, or that issues a
+policy more than `future_horizon_mth` months after the valuation date, a horizon that is not
+a finite number of months refused first, since at NaN no point would be, and one that is not
+a whole number of months, which the compiled model would cut as it is set; a flag, `low_cv`,
+`apl_elected` or `dyn_lapse`, that is not 0 or 1, since `WholeLife_JP_S` reads each with
+`bool`, and `bool` of a blank is True; a `sex` or a `dividend_type` it does not know; an
+issue age, a premium term, a conversion year or a loan year that is not a finite number
+below `2**53` in size; a conversion or loan year of 1, the policy year of issue; a sum
+assured off the contract's band, ¥2,000,000 to ¥50,000,000 in units of ¥1,000,000, and a
+premium of 0 or less; a premium term off the contract's menu, 終身払, 5, 10, 15, 20 years to
+an issue age of 75, or to an age from 50 to 80 at least 10 years on, a 5-year term below
+¥10,000,000 (`product-spec.md`); a suppression factor outside 0 to 1, or other than 1 on the
+ordinary form; a default rate, a loan utilization or a cliff surge outside 0 to 1, and a
+mortality factor that is not a finite number, 0 or more; a basis rate that is not a finite
+number, 0 or more, since no 算出方法書 of the product's took a negative rate and at one the
+value can pass the sum assured, or an acquisition deduction outside 0 to 1; a balance that
+is not a finite number, 0 or more; a point not yet in force carrying a balance, a pair apart
+on a point valued on an anniversary, a 契約者貸付 before its draw, a year-opening balance in
+the draw's year other than 0, or a pair apart after it; a 払済保険金額 missing where the
 conversion came before the valuation month, or present elsewhere; and a 契約者貸付 drawn
 before a 払済保険 conversion, which the conversion would buy net of, and which would then be
 tested again against a value already net of it, `WholeLife_JP_S`'s own defect

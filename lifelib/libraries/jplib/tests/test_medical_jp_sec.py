@@ -1859,8 +1859,14 @@ MALFORMED = [
     ("issued beyond the horizon", _set("duration_mth", [17], -121),
      "{file}: duration_mth must be -120 or more, a policy issued at most 120 months after "
      "the valuation date; it is not at point_id [17]"),
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *STATE)],
+      for column in ("policy_count", "duration_mth", *STATE, "chassis", "issue_age", "sex",
+                     "daily_amount", "limit_per_hosp", "limit_agg", "prem_period",
+                     "premium", "prem_mode", "surg_mult_ih", "surg_mult_op", "min_days_5",
+                     "adv_rider", "lump_rider", "tokusoku_3dis", "waiver_3dis",
+                     "surg_after_limit")],
     ("a repeated point_id",
      lambda t: pd.concat([t, t.loc[[10]].assign(policy_id="MED-JP-9099")]),
      "{file}: point_id [10] appears more than once"),

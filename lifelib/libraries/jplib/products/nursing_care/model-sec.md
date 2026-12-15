@@ -202,11 +202,11 @@ where the generator took each shipped row from, it never reads, and an administr
 need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the nine in-force columns; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date, the horizon itself refused when it
-is not a finite, whole number of months, 0 or more; a flag, `company_limb`,
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` twice; a count that is not a number, zero or more; a
+`duration_mth` that is not a whole number of months below `2**53` in size, or that issues a
+policy more than `future_horizon_mth` months after the valuation date, the horizon itself
+refused when it is not a finite, whole number of months, 0 or more; a flag, `company_limb`,
 `dementia_rider` or `waiting_1y`, that is not True or False, or 0 or 1, since `LTC_JP_S`
 reads each with `bool`, and `bool` of a blank or of the text "False" is True; a
 `policy_id` that is not text; a sex, an annuity test, a premium mode but monthly or a

@@ -183,9 +183,9 @@ record where the generator took each shipped row from, it never reads, and an
 administration extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without a column the projection reads; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
+or every point at fault: a table without `point_id` or a column the projection reads; a
+`point_id` twice; a count that is not a number, zero or more; a `duration_mth` that is not a
+whole number of months below `2**53` in size, or that issues a policy more than
 `future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
 a whole number of months, 0 or more; a module flag, `commutation`,
 `living_needs`, `wop` or `reinstatement`, that is not 0 or 1, True or False, since

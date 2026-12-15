@@ -244,7 +244,7 @@ def model_point_table():
     The checks run over the whole table at once, and the first that fails raises
     ``ValueError``, naming the missing column or every point it fails on:
 
-    1. the eleven in-force columns are present;
+    1. every column a formula or a check reads is present, ``point_id`` among them;
     2. no ``point_id`` appears twice;
     3. ``policy_count`` is a number, zero or more;
     4. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
@@ -294,13 +294,18 @@ def model_point_table():
     ``Projection.term_rate`` ends at the close of month 0, and is read.
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
     state = ("lapse_cum_init", "cohort_frac_init", "agg_days_dis_init",
              "agg_days_acc_init", "adv_paid_init", "adv_exhausted_init",
              "lump_count_init", "lump_exhausted_init", "waived_init")
-    for column in ("policy_count", "duration_mth", *state):
+    read = ("point_id", "policy_count", "duration_mth", *state, "chassis", "issue_age",
+            "sex", "daily_amount", "limit_per_hosp", "limit_agg", "prem_period", "premium",
+            "prem_mode", "surg_mult_ih", "surg_mult_op", "min_days_5", "adv_rider",
+            "lump_rider", "tokusoku_3dis", "waiver_3dis", "surg_after_limit")
+    for column in read:
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")

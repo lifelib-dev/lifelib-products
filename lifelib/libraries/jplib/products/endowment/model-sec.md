@@ -172,11 +172,11 @@ record where the generator took each shipped row from, it never reads, and an
 administration extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the eight in-force columns; a `point_id`
-twice; a count that is not a number, zero or more; a `duration_mth` that is not a whole
-number of months below `2**53` in size, or that issues a policy more than
-`future_horizon_mth` months after the valuation date, a horizon itself refused unless it is
-a whole number of months, 0 or more; a flag, `waiver`, `apl_elected` or
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` twice; a count that is not a number, zero or more; a
+`duration_mth` that is not a whole number of months below `2**53` in size, or that issues a
+policy more than `future_horizon_mth` months after the valuation date, a horizon itself
+refused unless it is a whole number of months, 0 or more; a flag, `waiver`, `apl_elected` or
 `dyn_lapse`, that is not 0 or 1, since `Endowment_JP_S` reads each with `bool`, and `bool`
 of a blank is True; a `policy_id` that is not text, which `Endowment_JP_S` reads with
 `str`, so that a blank would be the label `nan`; a `cell`, a `sex` or a `dividend_type` it

@@ -214,7 +214,7 @@ def model_point_table():
     The checks run over the whole table at once, and the first that fails raises
     ``ValueError``, naming the missing column or every point it fails on:
 
-    1. the eight in-force columns are present;
+    1. every column a formula or a check reads is present, ``point_id`` among them;
     2. no ``point_id`` appears twice;
     3. ``policy_count`` is a number, zero or more;
     4. ``duration_mth`` is a whole number of months, below ``2**53`` in size: positive for
@@ -269,11 +269,16 @@ def model_point_table():
         keeps the loan, netting it twice (JPLIB-SEC-PLAN.md §6.3).
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
-    for column in ("policy_count", "duration_mth", "i_cv", "acq_dedn_rate", "i_std",
-                   "loan_pp_prev_anniv_init", "loan_pp_init", "pua_sum_assured_init"):
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    read = ("point_id", "policy_count", "duration_mth", "i_cv", "acq_dedn_rate", "i_std",
+            "loan_pp_prev_anniv_init", "loan_pp_init", "pua_sum_assured_init", "sex",
+            "issue_age", "sum_assured", "prem_term", "premium_annual", "low_cv",
+            "low_cv_rate", "apl_elected", "default_rate", "pol_loan_util", "pol_loan_year",
+            "dividend_type", "lapse_spike", "dyn_lapse", "mort_adj", "pua_year")
+    for column in read:
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
