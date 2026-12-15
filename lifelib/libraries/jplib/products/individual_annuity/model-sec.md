@@ -936,10 +936,15 @@ there; `commute_factor(77)` and `commute_factor(−1)`, which modelx answers wit
 annuity and with 0; a table code of 2 or −1, which modelx refuses as `invalid table`; a rate
 at an age of 127, which modelx gives as 1, or the law's, and of −1, which it refuses naming
 the point; and `makeham_coeff` at a `k` of 127, which modelx refuses as
-`invalid coefficient`. An `idx` past the last row is refused in both, with an `IndexError`
-at the first read of a vector, and `Projection[-1]` reads every vector at its last element
-in both, so it is the table's last point, under that point's own `point_id()`; the compiled
-refusal test holds both against modelx.
+`invalid coefficient`. So do four cells inside their own caches that read past another's:
+`mort_rate_pricing(s)` at an attained age of 127 or more, which reads the rate there, past
+the ages' cache, where modelx gives 1; and on the longest life row
+`pols_if_at(1394, AFT_DECR)`, and on that row the two roll-forward residuals at 1,394,
+inside `t`'s cache, which read the count, or the survival, at 1,395, past it, where modelx
+gives 0, as on every row. An `idx` past the last row is refused in both, with an
+`IndexError` at the first read of a vector, and `Projection[-1]` reads every vector at its
+last element in both, so it is the table's last point, under that point's own `point_id()`;
+the compiled refusal test holds both against modelx.
 
 An annual rate above 1 is not refused but capped, in both: `mort_rate` and `lapse_rate` cap
 the product at 1, the bound second, as `Annuity_JP_S` does, and a compile test holds the two

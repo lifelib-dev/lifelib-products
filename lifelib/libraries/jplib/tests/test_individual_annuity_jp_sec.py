@@ -9665,10 +9665,12 @@ IDX_EDGES = [(30, "point_id", ()), (30, "result_cf", ()), (-1, "point_id", ()),
 # cache, and a policy month either side of u's; a j either side of its cache, on the
 # twin of the point commuting every policy; a table past the two codes, and before them,
 # in each cell of a table; an age past the x cache, at which modelx's rate is 1 and its
-# graduated rate the law's, and before it, which modelx refuses naming the point; and a
-# coefficient past the x width.  modelx answers a month, an anniversary or a policy month
-# outside cover with zero, or the fund's value its recursion reads there, a j outside the
-# commutation with zero or the implied annuity, and refuses a code it does not take.
+# graduated rate the law's, and before it, which modelx refuses naming the point; a
+# coefficient past the x width; and a cell inside its own cache that reads past another's,
+# the 予定死亡率 at an anniversary whose attained age, 127, is past the x cache.  modelx
+# answers a month, an anniversary or a policy month outside cover with zero, or the fund's
+# value its recursion reads there, a j outside the commutation with zero or the implied
+# annuity, an age at or past ω with 1, and refuses a code it does not take.
 COMPILED_ONLY = [
     (1, "net_cf", (1395,), ("ok", 0.0)), (1, "net_cf", (-1,), ("ok", 0.0)),
     (1, "pols_if_at", (1395, 0), ("ok", 0.0)),
@@ -9688,6 +9690,21 @@ COMPILED_ONLY = [
                 f"annuity_payout_2007 rate at attained age -1 for sex M; its first age is "
                 f"50")),
     (1, "makeham_coeff", (1, 127), ("raised", "ValueError: invalid coefficient")),
+    (1, "mort_rate_pricing", (97,), ("ok", 1.0)),
+]
+
+# The other cells inside their own caches that read past another's, compiled alone, on the
+# longest life row, issued 120 months on, the second of _longest_rows(), as (call,
+# arguments, what modelx does): the 予定死亡率 at its last anniversary, 107, at the
+# attained age 127, past the x cache; and in the month 1,394, inside the t cache, past the
+# longest frame's month after, the count after the month's decrements and the two
+# roll-forward residuals, which read the count, or the survival, at 1,395, past it.  Every
+# row reads past the caches there alike.
+COMPILED_ONLY_LONGEST = [
+    ("mort_rate_pricing", (107,), ("ok", 1.0)),
+    ("pols_if_at", (1394, 3), ("ok", 0.0)),
+    ("check_pols_roll_fwd_resid", (1394,), ("ok", 0.0)),
+    ("check_lives_roll_fwd_resid", (1394,), ("ok", 0.0)),
 ]
 
 
@@ -9865,8 +9882,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     formula.
     And the calls that are the compiled model's alone to refuse (:data:`COMPILED_ONLY`): a
     month, an anniversary, a policy month, a ``j`` and an age past their caches either
-    side, a timing, a kind and a table past their codes, and a coefficient past its
-    width, each raising ``IndexError`` compiled, beside what modelx does.  And
+    side, a timing, a kind and a table past their codes, a coefficient past its width,
+    and the four cells inside their own caches that read past another's, the 予定死亡率 at
+    an attained age of 127 and, on the longest life row (:data:`COMPILED_ONLY_LONGEST`),
+    the count after the month's decrements and the two roll-forward residuals at 1,394,
+    each raising ``IndexError`` compiled, beside what modelx does.  And
     ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`): one past the last
     row raises ``IndexError`` in both engines, compared by its type, the words being each
     engine's own, and ``-1`` is the last row in both, its every outcome the last row's and
@@ -9889,6 +9909,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     cases.append(("compiled only", extract, None, {},
                   [(position[point], cell, args) for point, cell, args, _ in COMPILED_ONLY],
                   ()))
+    longest, _ = _longest_rows()
+    cases.append(("compiled only, on the longest life row", longest, None, {},
+                  [(1, cell, args) for cell, args, _ in COMPILED_ONLY_LONGEST], ()))
     cases.append((IDX_CASE, extract, None, {}, IDX_EDGES, ()))
     root = tmp_path / "refused"
     compiled_case(build, root / "base")
@@ -9911,7 +9934,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
         wants.append((want, want_data))
     got = _run_cases(root / "base", build.package.name, jobs, tmp_path)
     found, refused, edges = [], 0, {}
-    only = iter(COMPILED_ONLY)
+    only = iter([*(does for *_, does in COMPILED_ONLY),
+                 *(does for *_, does in COMPILED_ONLY_LONGEST)])
     for (case, *_, calls, data), (files, *_), (want, want_data), (have, have_data) in zip(
             cases, jobs, wants, got, strict=True):
         have = [_named(did, files) for did in have]
@@ -9928,8 +9952,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
                 elif compiled_did != modelx_did:
                     found.append(f"{where}: compiled {compiled_did}, modelx {modelx_did}")
                 continue
-            if case == "compiled only":
-                *_, does = next(only)
+            if case.startswith("compiled only"):
+                does = next(only)
                 if (modelx_did[0] != "ok") if does is None else (modelx_did != does):
                     found.append(f"{where}: modelx {modelx_did}, not {does or 'a number'}")
                 if (compiled_did[0], str(compiled_did[1]).split(":")[0]) != (
