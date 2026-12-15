@@ -13,8 +13,9 @@ Term's pool*); M5 and M11, the E steps of Endowment and Cancer, 2026-12-06 and 2
 *Record — M6*); M7 and M12, FXWholeLife's E step and Cancer's C step, 2026-12-08 (§6.5,
 *Record — M7*; §6.7, *Record — M12*); M8, FXWholeLife's C step, 2026-12-10 (§6.5,
 *Record — M8*); M13 and M14, LTC's E and C steps, 2026-12-13 (§6.8, *Record — M13* and
-*Record — M14*); M17, Annuity's E step, 2026-12-15 (§6.9, *Record — M17*). Under way: the
-Close (M19), its carried items. Not started: M18.
+*Record — M14*); M17, Annuity's E step, 2026-12-15 (§6.9, *Record — M17*); the Close's first
+part, the items carried to it on the eight, 2026-12-15 (§7, *Record — M19*). Under way: M18,
+Annuity's C step. Not started: the Close's second part.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -1511,6 +1512,24 @@ Phase 2 template; and every item §0 lists. In short:
   - *`Data`'s rules are held in their order,* by rows each breaking two rules and named by
     the first, one in each stretch of the list: a numbered list whose order no test holds
     can be reordered without a failure.
+- **Decided at the review of the Close's first part** (2026-12-15; *Record — M19*), for
+  every later step:
+  - *`Data` reads its table unindexed and refuses a table without a column a formula or a
+    check reads, by name, `point_id` first,* and only then indexes it by `point_id`. A
+    column a label alone reads stays as S has it; a column nothing reads is accepted, and
+    the page names it. Each of the eight `Data` met a bare `KeyError`, or pandas' message on
+    a table without `point_id`, for up to 26 of its columns, and Endowment's label moved one
+    such failure unnamed (*Decided at the review of M12*, its fifth item).
+  - *Every bound `Data` sets below `2**53` is scanned against the module's cases,* and each
+    key or int column without a case at `2**53` gains one, named by its bound's message.
+    Thirteen had none on the eight: two keys *Record — M8*'s scan missed, two keys built
+    after it, and nine int columns sharing a bound a case already held.
+  - *A test holds a refusal by its whole message,* not by the point's head, which any named
+    refusal passes, a reader's own guard among them; and the refusal a moved or cut table
+    meets is asked compiled as well as in modelx.
+  - *A guard a compiled test asks is asked in modelx too,* wherever a modelx call reaches
+    it: Cancer's engine reader's guard below its table was held compiled alone, and a fault
+    moving it passed the whole module in modelx.
 
 ---
 
@@ -15879,8 +15898,819 @@ FXWholeLife's at 280, Cancer's at 240 and LTC's at 208. Twenty macOS jobs GitHub
 runner for were run again until each ran, the last ten on the third attempt. M17, Annuity's
 E step, which the owner's request started that day, is done: its review's ten findings were
 answered in `7261acc` and landed with it, and §6.9 was corrected where the review showed it
-wrong (§6.9, *Record — M17*). The Close's carried items (M19) are being built beside it.
-M18, Annuity's C step, starts now, and the Close's last part follows it.
+wrong (§6.9, *Record — M17*). The Close's first part, the items carried to it on the eight
+products landed before, built beside it, is done: its review's seven findings were answered
+in `165c7b1` to `6e2be60`, and it landed on 2026-12-15 (*Record — M19*, below). M18,
+Annuity's C step, is under way, and the Close's second part follows it.
+
+### Record — M19, under way
+
+The Close takes up §7's row and the items the product records carry into it, in two parts.
+The first, the items carried to the Close on the eight products landed before it, was built
+beside M17 and M18 and landed on 2026-12-15 (*The first part*, below). The second follows
+M18: Annuity's carried items; jplib's `index.md`, its speed table and its sentences on the
+compiled models; the README's and MERGE.md's lines; the pages' columns no cell reads; the
+`test` job's one process, measured as CI runs it; T6's floor, recorded as the owner kept it;
+every gate of §7 on the final tree; and the Tests workflow dispatched on that tree. Its
+record completes this one.
+
+#### The first part, the carried items, done 2026-12-15
+
+**The carried items.**
+
+Built in seven commits on `jp-sec/close`, on `927fbff`, the plan with M14's record:
+`git merge --ff-only claude/sharp-galileo-4xqc1l` found the branch up to date, and
+`git log --oneline -1` read `927fbff JPLIB-SEC-PLAN.md: M14, LTC's C step, done`. M17 landed
+beside the work, `claude/sharp-galileo-4xqc1l` moving to `7261acc`, Annuity's E step and its
+rework, and then to `358bc07`, its record. So after the build's shards and three of its full
+grids had run on the seventh commit, `92a58b3`, `git rebase claude/sharp-galileo-4xqc1l`
+remade all seven on `358bc07`, with no conflict: no file the branch changes is one M17
+changed, `git range-diff` finds each commit's patch the same, and the new head, `9655d61`,
+is `92a58b3`'s tree with M17's changes alone. The rest of the build's gate ran on `9655d61`,
+and what the rebase reaches ran again there. The review, at `9655d61`, found seven findings
+and moved no number. The coordinator decided each, and the two asks the build left, and the
+rework answers them in six commits on `9655d61`, its head `6e2be60` (*Review and rework*).
+The base did not move again: the coordinator's held gate ran on `6e2be60`,
+`git rebase claude/sharp-galileo-4xqc1l` finding the branch up to date on `358bc07`, and
+each of its items passed (*Gate*). Each item is the plan's, named with where the plan
+carried it from, and each was read where it is written before anything changed. Items 1 to 5
+change the eight models or their tests; item 6 measured each module's default run alone,
+each within 4.5 GiB, LTC's highest, at 4,224 MiB at the build and 4,363 on the final tree,
+so that no module's models were scoped, and each within J6's five minutes at the build but
+Cancer's and LTC's, which stand past it as their records have them, where on the final tree,
+the machine slower than at the build, Term's and WholeLife's are past it too, by 10 to 27 s
+in two runs each, and FXWholeLife's and Medical's in one run of two, `9655d61`'s tree as
+slow or slower beside them (*Measured*); item 7 searched the plan and lists what it found
+(*Carried*). No shipped number moved: every model's committed points are current, its
+fingerprint reproduced, and C4 bit for bit where it was. 53 faults were injected on the
+final tree, all caught: the build's 31, one of which, Term's lower guard dropped and asked
+compiled, was missed at the build's first run and is caught since the sixth commit made
+Term's compiled refusal test ask the reader itself on either side of the table; and the
+rework's 22, the review's B8 among them, Cancer's engine reader's guard moved below the
+table, which the review's modelx runs missed (*Faults*). Item 3's commit was remade twice:
+before the build's gate, to take its pages' lists and its compiled run; and after that
+gate's first full grids, which found the module's docstring-table test failing in Term's,
+IncomeTerm's and WholeLife's, to take that test's new mapping of the array's shape
+(*Departures and precisions*, item 10). Each time the later commits were replayed onto it,
+their changes the same; nothing was pushed. The seventh commit, item 3's third, makes its
+compiled test read the shipped model unswept, after the build's shards on the sixth found
+that test raising two shards' peaks by 1.3 GiB (*Departures and precisions*, item 11). Each
+model's deepest compiled chain stays where its record has it. No CSV changed. No shared
+helper of `jp_sec_support.py` and no fixture of `conftest.py` changed, so no item waited on
+the coordinator. At landing the coordinator decided the rework's two asks (*Review and
+rework*, *Asks*), and the thirteen commits landed as built, by fast-forward (*Gate*).
+
+| Item | Commits, on `358bc07` | Before the rebase |
+|---|---|---|
+| 1. A horizon that is not whole refused by name, in five models | `184f978` | `0856db9` |
+| 2. Endowment's label, `str()` of its column | `18fee11` | `9ac8404` |
+| 3. The mortality arrays held from the table's first age, in all eight | `1b686e5`; `b92d6a2`, Term's compiled reader asked either side; `9655d61`, the compiled test reading the shipped model unswept | `2a5293c`; `e7a6908`; `92a58b3` |
+| 4. The table keys held at `2**53` | `7992bef` | `1e42f11` |
+| 5. WholeLife's `i_loan_max` not finite refused on every point, first | `8e421cd` | `affb393` |
+| Review and rework, finding 5: WholeLife's first list opens with what it holds | `165c7b1` | — |
+| Finding 2: Endowment's rule 7 held in its place by two rows | `d3a172f` | — |
+| Finding 4: each int key and column `Data` bounds, held at `2**53` | `92b90db` | — |
+| Finding 1: a table without a column `Data` reads, refused by name | `7f157b8` | — |
+| Finding 3: the moved table's refusal held whole, and compiled | `d5cccf4` | — |
+| Finding 7: Cancer's engine reader asked below the table in modelx | `6e2be60` | — |
+
+Each commit carries its tests, its docstrings and its pages, and each is signed with the two
+trailers; none holds `index.md`, which is the Close's second part's.
+
+**What exists now.**
+- *A horizon that is not whole is refused by name* (item 1; §4, *Decided at the review of
+  M12*, its first item; *Record — M12*, *Carried*; *Record — M8*, *Carried*).
+  `Data.model_point_table()` of `Term_JP_SEC`, `IncomeTerm_JP_SEC`, `WholeLife_JP_SEC`,
+  `Endowment_JP_SEC` and `Medical_JP_SEC` refuses a `future_horizon_mth` that is not a whole
+  number of months, "future_horizon_mth must be a whole number of months, not 12.5", after
+  its refusal of one not finite and before its refusal of one below 0, as `Cancer_JP_SEC`'s
+  has since M12's review and `FXWholeLife_JP_SEC`'s since M8. Each of the five modules holds
+  a copy of Cancer's `HORIZONS`, 12.5 and −0.5 among them as not whole, in its horizon test,
+  each refusal held by its words; its compiled refusal test sets the horizon on `Data`,
+  counts it among the int References, runs every horizon the compiled model can hold, and
+  `UNHELD` holds what it does with the others, 12.5 as 12 and −0.5 as 0, NaN and either
+  infinity raising as set, the values left out of every case source being `UNHELD`'s and no
+  other. IncomeTerm's count of refusals naming a point on `Data`'s extract goes from 70 to
+  73, the three horizons that name the future point. Each horizon test fails on its model
+  with the check dropped, the model as it was (*Faults*).
+- *Endowment's label* (item 2; *Record — M12*, *Carried*; §4, *Decided at the review of
+  M12*, its second item). `policy_id` returns `str()` of its column and refuses nothing,
+  Cancer's form; `Data.model_point_table()` refuses a `policy_id` that is not text, its rule
+  7, naming the file, the column and every point at fault; `spec_sec.py` declares the
+  label's return type `object`, the one return type it gives. `MALFORMED` gains a blank
+  `policy_id` and ids that are all numbers, each refused naming its points, and, since the
+  rework, two rows that each break the check and a rule beside it, which hold it in its
+  place (*Review and rework*, item 2); and the label test reads the committed model's table
+  with the number 10001 and a blank, which the label returns as `'10001'` and `'nan'`. The
+  page's departures table gains the label's row. Before the change the label test failed,
+  the label raising "invalid policy_id", and `Data` refused neither new table.
+- *The mortality arrays, held from the table's first age* (item 3; §4, *Decided at the
+  review of M8*, its first item; *Record — M8*, *Carried* and *Review and rework*, item 7,
+  the scan; *Record — M13* and *Record — M14*, which carried it on). In each of the eight
+  models `Data.mort_table_array()` is float64 [sex, age − first], `first` being
+  `mort_age_first()`: the table's ages alone, from its first to its last, where it was
+  padded from age 0. The shipped widths, by first and last age:
+
+  | Model | First | Last | Width | Was |
+  |---|---|---|---|---|
+  | `Term_JP_SEC` | 20 | 80 | 61 | 81 |
+  | `IncomeTerm_JP_SEC` | 20 | 89 | 70 | 90 |
+  | `WholeLife_JP_SEC` | 15 | 113, F; 109, M | 99 | 114 |
+  | `Endowment_JP_SEC` | 0 | 60 | 61 | 61 |
+  | `FXWholeLife_JP_SEC` | 18 | 113, F; 109, M | 96 | 114 |
+  | `Medical_JP_SEC` | 20 | 118, F; 116, M | 99 | 119 |
+  | `Cancer_JP_SEC` | 20 | 118, F; 116, M | 99 | 119 |
+  | `LTC_JP_SEC` | 40 | 118, F; 116, M | 79 | 119 |
+
+  The cells that read it read at the age less the first, each having asked
+  `Data.mort_age_first()` already for its guard: Term's `mort_rate_at_age` and
+  `mort_table_mean_anchor`, IncomeTerm's `mort_rate_base`, WholeLife's, Endowment's and
+  Medical's `mort_rate_at_age`, FXWholeLife's `coi_rate`, Cancer's `mort_rate_at_age` and
+  `mort_rate`, and LTC's `mort_rate_base`: ten cells, each a compiled projection formula,
+  and twelve reads, Cancer's two cells reading the array twice each, at the age's row and
+  the next (*Review and rework*, item 10). A table moved whole by `2**40` is no wider than
+  the shipped one, and asked directly the array is the shipped array, its first age moved;
+  before, it was 16 TiB, an unnamed `MemoryError`. Two tests in each module hold it, in
+  modelx and compiled: `test_the_mortality_array_is_held_from_the_table_s_first_age` and
+  `test_the_compiled_mortality_array_is_held_from_the_table_s_first_age` move the shipped
+  table by `MOVED_AGES`, `2**40`, and ask the array directly: its first age is the shipped
+  one plus `2**40` and the array equal to the shipped one, the compiled test's read in a
+  child and held to modelx's on the shipped model read afresh, no point swept. The modelx
+  test has the first point's frame refused by name too, its whole message held: by
+  `proj_len()`'s check of the terminal age in WholeLife's, FXWholeLife's, Medical's and
+  LTC's modules, and of the ages the cover reads in Endowment's, and by the mortality reader
+  in Term's, IncomeTerm's and Cancer's, `proj_len()` answering; and the compiled test asks
+  the first point's `proj_len` and `result_cf` on the moved table in its child, each held to
+  modelx's (*Review and rework*, item 3). Before the change the sixteen failed, each raising
+  `MemoryError`. The decode and padding tests read the array at the age less the first, at
+  the shapes it now has; Endowment's, whose shipped table starts at 0, also on a table cut
+  to the ages from 31, so that a reader indexed by the age is caught there. Each module's
+  docstring-table test maps the Shape column's `[sex, age]` to the two sexes by the table's
+  ages, its first to its last, where it mapped it to the last age and one. Term's compiled
+  refusal test asks `mort_rate_at_age` itself at 30 and 51 on the table cut to 31 to 50, as
+  WholeLife's, IncomeTerm's and Endowment's ask their readers, so that modelx must refuse
+  each by name and the compiled model alike; its count of refusals naming a point on an
+  extract goes from 413 to 415. Cancer's test of a read below its tables asks its engine
+  cell `mort_rate_at_age(20.0)` on the mortality table cut to start at 21, refused by its
+  whole message in modelx by default, as its compiled refusal test asks it (*Review and
+  rework*, item 7). Each page's lists of what the C step's representation and the compiled
+  model are held to name the two tests.
+- *The table keys at `2**53`* (item 4; §4, *Decided at the review of M8*, its second item;
+  *Record — M8*, *Carried* and *Review and rework*, item 7, the scan). WholeLife's
+  `UNREADABLE` gains a mortality age and a lapse policy year of `2**53`, each refused by
+  name on its line, its `MALFORMED_COHORT` an entry anniversary `s` of `2**53`, and Term's
+  `MALFORMED_POOL` a `lag` of `2**53`. The compiled refusal tests read the same lists, so
+  each is refused alike compiled, by the `Data` reader that checks the file. No model
+  changed: each bound was there, `~(v.abs() < 2.0 ** 53)`. Term's page already said each int
+  column's bound is held at exactly `2**53`, which the pool's `lag` now is. *Record — M8*'s
+  scan, which found these four and no other, missed four more, two of them built before it;
+  the rework holds each int key and column the eight `Data` readers bound at `2**53`
+  (*Review and rework*, item 4).
+- *WholeLife's `i_loan_max`* (item 5; §4, *Decided at the review of M5*, its first item;
+  *Record — M5*, *Departures and precisions*, item 1, and *Review and rework*, item 5).
+  `proj_len()` refuses `i_loan_max` not a finite number on every point, a point that does
+  not read it among them, beside the contract's bounds and the two tolerances and before any
+  refusal of the point, in W1's shape, "point_id 123: i_loan_max must be a finite number,
+  not inf" on the extract's first point. Its range stays on the points that read it as
+  `i_loan`'s ceiling, the nine with the APL or a 契約者貸付. `NONFINITE_DOMAINS` takes it at
+  NaN and either infinity, +inf by default, the value at which it bounded nothing; the
+  test's extract now issues its first point at 5, below `issue_age_min`, so that a refusal
+  placed after the issue age's is caught, Endowment's form since M5's rework. The compiled
+  model holds it as a double, so the compiled refusal test, which reads `NONFINITE_DOMAINS`,
+  compares each value compiled, by a report and a check on every point. Before the change
+  the three new cases failed on the full grid, the extract's first point refused for its
+  issue age where `i_loan_max`'s refusal was due, and the other fifteen passed.
+- *Each module's default run* (item 6; §4, *Decided at the review of M13*, its third item;
+  *Record — Term's pool*, *Carried into later products*, "Models scoped to classes"):
+  measured alone on the final tree, each peaks within 4.5 GiB, 4,608 MiB, LTC's highest at
+  4,363 MiB, 245 inside it and 139 above the build's 4,224, and Cancer's next at 3,946. So
+  no module was brought within it, no model was scoped further and nothing changed for it:
+  Term's module, whose models *Record — Term's pool* left to be scoped at M19 if a later
+  gate's peak needed it, peaks at 2,109 MiB. At the build each took J6's five minutes or
+  less, Term's with 9 s to spare and WholeLife's after a first run past it that the base's
+  runs show was the machine's, but Cancer's, 7 min 8 s, and LTC's, 8 min 15 s and 8 min 45
+  s, which stand past it as §4's M11 decision allows and their records have them, LTC's on
+  the base too, in 502.7 s. On the final tree, the machine slower than at the build, Term's
+  and WholeLife's took 325.7 and 309.9 s in the gate's runs and 327.0 and 317.5 s in the
+  next, past J6 by 10 to 27 s, and FXWholeLife's and Medical's 326.5 and 312.9 s, past it,
+  and then 299.8 and 290.9 s, within it; `9655d61`'s tree, run alone beside the second runs,
+  took 346.0, 321.8, 355.0 and 289.4 s, so that the rework costs no time a run can tell from
+  the machine's, and the final gate times the four again (*Carried*). Cancer's and LTC's
+  stand past it as before. LTC's peak is 138 MiB above `9655d61`'s tree's beside it, the
+  rework's, and within the range *Record — M14* has for the module (*Measured*).
+- *A table without a column `Data` reads, refused by name* (the rework, finding 1; §4,
+  *Decided at the review of M17*, its second item). Each of the eight `Data` reads the model
+  point table unindexed, refuses it when a column a formula or a check reads is missing,
+  `point_id` first, "model_point_table_sec.csv has no point_id column", LTC's form, and only
+  then indexes it by `point_id`, so that a table without `point_id`, which met pandas'
+  "Index point_id invalid", and one without a column a cell or a check reads, which met
+  `KeyError`, are each refused by name; rule 1 of each `Data` docstring and page says so. A
+  column nothing reads is accepted, as it was. Each module's `MALFORMED` holds the table
+  without `point_id` and without each column `Data` reads, in modelx and compiled (*Review
+  and rework*, item 1).
+
+**Departures and precisions.**
+1. *Item 3's form: each array from the table's first age, in all eight.* The plan left two
+   forms, the array sized from the table's first age or that age bounded by the contract,
+   and asked for the form that changes fewest cells and no compiled projection formula
+   where it can. Bounding the first age by the contract would leave the readers as they
+   were, but the contract's bounds are `Projection` References, which `Data` cannot read
+   without moving or freezing them (§4, *Decided at the review of M14*, its first item,
+   where LTC's build's `read_last_age` froze `omega_age_max`): no `Data` of the eight reads
+   one. A bound of `Data`'s own, beside `issue_age_min`, would have to be kept in step with
+   it by hand, and would not bound every read: Term's `mort_table_mean_anchor` reads the
+   premium table's anchor ages, which no rule of the contract bounds. Holding the array
+   from the first age needs no Reference: it changes one `Data` cell in each model and the
+   cells that read the array, one in six models and two in Term's and Cancer's, each now
+   subtracting the first age, which it asked for already. So every form moves a compiled
+   projection formula or adds a Reference `Data` cannot hold; the first moves the fewest
+   cells and no Reference, and is taken in all eight. No number moves: each reader reads
+   the same rate at the same age.
+2. *Below the first age the array holds nothing.* Padded from 0, a read below the first age
+   met NaN; held from the first, it would meet a negative index, which wraps to the array's
+   end in modelx and in the compiled model, whose wraparound is on. Every reader refused an
+   age below the first by name before it read, and still does; the guard tests read on each
+   side of the table, in modelx and, since the sixth commit, compiled, and a fault dropping
+   Term's lower guard is caught in both (*Faults*).
+3. *Endowment's shipped table starts at age 0*, so its array is as wide as before and its
+   reader's index the same on the shipped table: a reader that dropped the first age would
+   pass every test on the shipped table. Its padding test reads a table cut to the ages
+   from 31 to 60 too, where the shape and every read hold the first age (*Faults*).
+4. *Item 5 widens what WholeLife refuses.* At +inf `i_loan_max` was accepted on every point
+   and every point projected; at NaN or −inf the nine points with the APL or a loan were
+   refused in words that blamed `i_loan`, and the other fourteen projected (*Record — M4*,
+   *Review and rework*, item 7, the W1 probe's table). Now each value is refused on all
+   23, by `i_loan_max`'s name. No committed point changes: the shipped value, 0.08, is
+   finite. The 契約者貸付's ceiling stays a double, as a rate.
+5. *Item 4 is a test alone.* Each key and column was bounded before; a case at `2**53`
+   catches a bound written as `<=`, which a case at 1e19, past int64, cannot, either bound
+   refusing it, and the key dropped from its bound's loop (*Faults*).
+6. *Item 1's line of one word.* Item 1's commit left the word "of" alone on a line of
+   WholeLife's compiled refusal test's docstring; item 5's commit, which changes that
+   paragraph, rewraps it.
+7. *M5's rule beyond `i_loan_max`.* The rule reads "a Reference any point reads, every point
+   or some, is refused by name on every point when it is not a finite number, first in
+   `proj_len()`". Of the models built before it, the plan carried WholeLife's `i_loan_max`
+   alone to the Close, and only it changed. Those models hold others on their points alone,
+   or on every point after the contract's checks, among them: WholeLife's `lapse_beta` and
+   `lapse_dyn_cap`, refused not finite on the dynamic surrender's points alone, its
+   `loan_cap_pay`, `loan_cap_paidup`, `div_period` and `div_spread`, held by range on their
+   points alone, and its `i_loan`, refused on every point after the contract's checks;
+   Term's `reinstate_window` and IncomeTerm's `commute_rate`, `reinst_int_rate` and
+   `sel_lapse_ref`, refused on every point after them; and Medical's `teiki_expiry_age`,
+   `teiki_renewal_term`, `prem_period_end_age`, `share_3dis`, `adv_freq` and
+   `waiver_inc_mult`, checked on their points alone, and its other References on every point
+   after the contract's checks. None was carried, and none changed. The coordinator decided
+   at the review that the rule is not extended: it binds the steps after M5, and the plan
+   carried `i_loan_max` alone, so these stay the References left (*Review and rework*, item
+   8).
+8. *Item 6's citation.* The brief names Term's *Record — M1*, *Carried*, "Models scoped to
+   classes"; the plan holds it in *Record — Term's pool*, *Carried into later products*,
+   "*Models scoped to classes* for Term's module, at M19, if a later gate's peak needs
+   it", and its *Settled by WholeLife's E step* list, "gap left, a restructuring the
+   module's peak does not need".
+9. *The shards ran by default*, as the brief's gate names them, not under
+   `JPLIB_SEC_FULL=1`; the full grid ran in modelx alone. The coordinator decided at the
+   review that they run under `JPLIB_SEC_FULL=1` before this part lands, as each C step's
+   gate has them, since item 3 changes a compiled projection formula in all eight
+   (*Review and rework*, item 9). They ran so on the final tree, each passing (*Measured*).
+10. *Item 3's docstring-table tests.* Each module's test of its `Data` docstring's table
+    mapped the Shape `[sex, age]` to the two sexes by the table's last age and one, the
+    array's width while it was padded from 0. Item 3's runs asked the tests they named, by
+    `-k`, and not this one, so the commit as first made kept that mapping, which fails on
+    every model whose table starts above age 0. The build's first full grids, on the tree as
+    it then was, found it in Term's, IncomeTerm's and WholeLife's, "mort_table_array: the
+    Shape [sex, age] is (2, 81), the vector (2, 61)" in Term's, and passed Endowment's,
+    whose table starts at 0. The test now maps it to the table's ages, its first to its
+    last. Item 3's commit was remade with it, the eight tests passed, and every step of the
+    build's gate ran again.
+11. *Item 3's compiled test and the shards' peaks.* As first made, each module's compiled
+    array test read modelx's shipped array and first age from `sec_model`, the committed
+    model with every point swept and frozen out of the collector to the module's end, which
+    no other compiled test reads but IncomeTerm's on tables past the contract. So each shard
+    paid that sweep for two `Data` cells and held it to its end: on the sixth commit the
+    `medical` shard peaked at 4,299 MiB, where on the base, `927fbff`, it peaked at 2,973,
+    and the `nursing_care` shard at 5,059 MiB, where *Record — M14* has 3,760, beside a C4
+    child of about 1.2 GB, which Medical's `C4_CHUNK` keeps clear of a 7 GB runner with both
+    processes counted. The seventh commit reads the shipped model afresh, sweeps no point
+    and closes it, and the two shards peaked at 2,937 and 3,748 MiB. The other shards peaked
+    alike on both trees, within 20 MiB, but IncomeTerm's, which sweeps the committed model
+    for its test past the contract all the same, at 2,407 and then 2,471 MiB (*Measured*).
+12. *`Annuity_JP_SEC` and the tests changed in all eight.* No test changed here reads
+    `Annuity_JP_SEC`: each is in one of the eight models' modules, and none reads the
+    registry's list of models. Both conventions suites, which read every registered model
+    and which no commit here changes, ran with Annuity registered at stage E (*Gate*). The
+    tests item 3 changed or added in every module have no counterpart at Annuity's stage,
+    and cannot hold there yet: its `Data` holds no mortality array, its
+    `Projection.mort_rate_at_age` reading `Data.mort_table()` by table, sex and age and
+    refusing an age below the table's first by name, as item 3's readers do. M18, which
+    compiles it, builds its array in the form item 3 lands, from the table's first age, and
+    holds it with item 3's tests (*Record — M17*, ask 4). Item 1's rule holds in Annuity's
+    `Data` already, the horizon refused by name when not finite, not whole or below 0, in
+    that order, Cancer's.
+
+**Measured.** On the 4-CPU Linux machine, Python 3.13.18, gcc 13.3.0, modelx 0.33.0,
+modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, one heavy run of the
+builder's at a time, others' runs beside some of them, each default run alone; each peak is
+`wait4`'s for the largest process, in MiB. The final tree's figures are the held gate's, on
+`6e2be60`, run from 08:32 to 16:07; the build's stand beside them.
+- *Each module's default run* (item 6), `-m "not cython"`, alone, on the final tree, against
+  J6's 5 minutes and §4's 4.5 GiB, 4,608 MiB:
+  | Module | Tests | Time | Peak | Load | J6 | At the build, on `9655d61` | Its record's last |
+  |---|---|---|---|---|---|---|---|
+  | `term_life` | 380 passed, 257 skipped, 11 deselected | 5 min 26 s (325.7 s; 333.1 s wall) | 2,109 MiB | 1.00 to 1.07 | past, by 26 s | 366 passed in 290.8 s, 2,117 MiB | *Record — Term's pool*: 364 and 257 in 291.2 s, then 271.2 s, 2.13 GB |
+  | `income_guarantee` | 396 passed, 290 skipped, 15 deselected | 4 min 26 s (266.5 s; 273.0 s wall) | 2,430 MiB | 1.07 to 1.07 | within, 34 s to spare | 386 passed in 236.1 s, 2,414 MiB | *Record — Term's pool*: 385 and 290 in 231.1 s, 2.42 GB |
+  | `whole_life` | 308 passed, 281 skipped, 16 deselected | 5 min 10 s (309.9 s; 310.9 s wall) | 2,831 MiB | 1.07 to 1.00 | past, by 10 s | 288 passed in 278.0 s, at first 315.6 s, 2,839 MiB | *Record — M4*: 283 and 279 in 259.9 s, 2,838 MiB |
+  | `endowment` | 320 passed, 280 skipped, 18 deselected | 2 min 12 s (132.2 s; 133.0 s wall) | 805 MiB | 1.00 to 1.00 | within, 2 min 48 s to spare | 294 passed in 122.5 s, 805 MiB | *Record — M6*: 290 and 280 in 134.1 s, 804 MiB |
+  | `fx_whole_life` | 356 passed, 258 skipped, 15 deselected | 5 min 27 s (326.5 s; 327.7 s wall) | 1,402 MiB | 1.00 to 1.08 | past, by 27 s | 326 passed in 279.4 s, 1,403 MiB | *Record — M8*: 325 and 258 in 250.1 s, 1,402 MiB |
+  | `medical` | 394 passed, 283 skipped, 13 deselected | 5 min 13 s (312.9 s; 320.4 s wall) | 3,481 MiB | 1.08 to 1.00 | past, by 13 s | 375 passed in 265.9 s, 3,487 MiB | *Record — M10*: 374 and 283 in 276.9 s, 3,473 MiB |
+  | `cancer` | 441 passed, 398 skipped, 14 deselected | 8 min 27 s (506.8 s; 519.8 s wall) | 3,946 MiB | 1.00 to 1.09 | past, by 3 min 27 s, as it stands | 415 passed in 427.6 s, 3,962 MiB | *Record — M12*: 414 and 398 in 472.6 s, 3,952 MiB |
+  | `nursing_care` | 345 passed, 385 skipped, 20 deselected | 8 min 33 s (513.2 s; 514.1 s wall) | 4,363 MiB | 1.09 to 1.08 | past, by 3 min 33 s, as it stands | 324 passed in 494.9 s and 525.5 s, 4,224 MiB | *Record — M14*: 323 and 385 in 429.3 s, 4,229 MiB |
+
+  Each count is the build's and the rework's new cases, 14, 10, 20, 26, 30, 19, 26 and 21 in
+  the table's order, each a case of a table `Data` refuses. Each peak is within 4,608 MiB,
+  LTC's highest at 4,363 MiB, 245 inside it and 139 above the build's, the others within 16
+  MiB of the build's. Each run took 8 to 19 per cent longer than the build's, but LTC's,
+  which falls between the build's two, the load 1.00 to 1.09 and nothing else heavy running;
+  so four modules within J6 at the build are past it here, Term's, WholeLife's,
+  FXWholeLife's and Medical's, by 10 to 27 s. At the build WholeLife's module took 315.6 s
+  at first, past J6 by 16 s, and alone again 278.0 s, where the base's, `927fbff`'s, took
+  279.8 s, so that those 37 s were the machine's, which this plan's records have seen run a
+  fifth to a quarter slower within a day (*Record — M7*); Term's on `927fbff` took 290.3 s,
+  its peak 2,134 MiB; and LTC's took 494.9 and 525.5 s, the base's 502.7 s between them,
+  past *Record — M14*'s 429.3 s on both trees alike.
+
+  After the gate the four and LTC's ran again alone, from 16:16 to 17:18, each on
+  `9655d61`'s tree and then on the final tree, back to back, the load 1.00 to 1.18:
+
+  | Module | On `9655d61`'s tree | On the final tree |
+  |---|---|---|
+  | `term_life` | 366 passed in 5 min 46 s (346.0 s; 353.4 s wall), 2,120 MiB | 380 passed in 5 min 27 s (327.0 s; 334.0 s wall), 2,109 MiB |
+  | `whole_life` | 288 passed in 5 min 22 s (321.8 s; 322.9 s wall), 2,842 MiB | 308 passed in 5 min 18 s (317.5 s; 318.6 s wall), 2,836 MiB |
+  | `fx_whole_life` | 326 passed in 5 min 55 s (355.0 s; 356.1 s wall), 1,403 MiB | 356 passed in 5 min 0 s (299.8 s; 300.6 s wall), 1,402 MiB |
+  | `medical` | 375 passed in 4 min 49 s (289.4 s; 296.2 s wall), 3,479 MiB | 394 passed in 4 min 51 s (290.9 s; 297.8 s wall), 3,471 MiB |
+  | `nursing_care` | 324 passed in 9 min 24 s (564.2 s; 565.1 s wall), 4,225 MiB | 345 passed in 9 min 3 s (542.5 s; 543.5 s wall), 4,363 MiB |
+
+  `9655d61`'s tree, which took J6's five minutes or less in each of the four at the build,
+  took as long as the final tree or longer, and past J6 in three of them: the time the four
+  lost since the build is the machine's, and the rework's cases cost none a run can tell
+  from the machine's spread, which put the final tree's two runs of FXWholeLife's module 27
+  s apart. On the final tree Term's and WholeLife's modules stand past J6 in both runs, by
+  26 and 27 s and by 10 and 18 s, and FXWholeLife's and Medical's past it in the gate's run
+  and within it in the second, by 0.2 and 9.1 s. LTC's peak is 138 MiB above `9655d61`'s
+  tree's beside it, in both of the final tree's runs, so the rework raised it; it lies
+  within the 4,229 to 4,383 MiB *Record — M14* has for the module's default runs on its
+  build's tree and its final one.
+- *The full grid*, `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, `-m "not cython"`, on the
+  final tree, in one slot, others' runs in the other for most of them; the build's on
+  `9655d61` but where the table names `92a58b3`:
+  | Module | Tests | Time | Peak | Load | At the build |
+  |---|---|---|---|---|---|
+  | `term_life` | 637 passed, 11 deselected | 8 min 6 s (486.1 s; 491.5 s wall) | 2,404 MiB | 2.00 to 2.13 | 623 passed in 505.3 s, 2,151 MiB |
+  | `income_guarantee` | 686 passed, 15 deselected | 6 min 43 s (402.7 s; 408.6 s wall) | 2,410 MiB | 2.13 to 2.23 | 676 passed in 431.7 s, 2,396 MiB |
+  | `whole_life` | 589 passed, 16 deselected | 19 min 43 s (1,183.2 s; 1,184.1 s wall) | 4,685 MiB | 2.23 to 2.14 | 569 passed in 1,048.8 s, 4,930 MiB |
+  | `endowment` | 600 passed, 18 deselected | 4 min 57 s (296.8 s; 297.5 s wall) | 917 MiB | 2.14 to 2.02 | 574 passed in 275.6 s, 836 MiB |
+  | `fx_whole_life` | 614 passed, 15 deselected | 19 min 38 s (1,177.6 s; 1,178.3 s wall) | 1,973 MiB | 2.02 to 1.00 | 584 passed in 1,199.4 s, 1,973 MiB, on `92a58b3` |
+  | `medical` | 677 passed, 13 deselected | 13 min 49 s (828.5 s; 835.1 s wall) | 3,469 MiB | 1.00 to 1.00 | 658 passed in 763.2 s, 3,472 MiB, on `92a58b3` |
+  | `cancer` | 839 passed, 14 deselected | 22 min 41 s (1,360.8 s; 1,374.3 s wall) | 3,965 MiB | 1.00 to 1.01 | 813 passed in 1,243.5 s, 3,950 MiB, on `92a58b3` |
+  | `nursing_care` | 730 passed, 20 deselected | 37 min 37 s (2,257.4 s; 2,258.5 s wall) | 6,062 MiB | 1.01 to 2.07 | 709 passed in 1,808.8 s, 6,207 MiB |
+
+  Each count is the build's and the rework's new cases. Term's peak is 253 MiB above the
+  build's and Endowment's 81, where WholeLife's is 245 below and LTC's 145; §4 bounds the
+  default run's peak, not the full grid's.
+- *The shards*, by default and under `JPLIB_SEC_FULL=1`,
+  `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=<shard> python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`, on the final tree, in one slot, others' runs in the
+  other for most of them; each model's shard warning once, from its stack test, naming the
+  sizes it named at the build, and `toolchain`'s not at all; the build's on `92a58b3`, the
+  `medical` and `nursing_care` shards on its files before it was made
+  (*Departures and precisions*, item 11):
+  | Shard | By default | Peak | Under `JPLIB_SEC_FULL=1` | Peak | At the build, by default | Its record's last, by default |
+  |---|---|---|---|---|---|---|
+  | `term_life` | 14 passed in 5 min 21 s (321.2 s) | 3,453 MiB | 14 passed in 8 min 24 s (503.7 s) | 3,553 MiB | 14 in 319.3 s, 3,452 MiB | *Record — Term's pool*: 13 in 307 s, 3.36 GB |
+  | `income_guarantee` | 18 passed in 4 min 54 s (294.2 s) | 2,326 MiB | 18 passed in 7 min 21 s (440.7 s) | 2,333 MiB | 18 in 270.7 s, 2,471 MiB | *Record — M16*: 15 in 247 s, 2.30 GB |
+  | `whole_life` | 19 passed in 13 min 2 s (782.0 s) | 2,303 MiB | 19 passed in 21 min 10 s (1,270.0 s) | 2,302 MiB | 19 in 691.0 s, 2,418 MiB | *Record — M4*: 16 in 695 s, 2,281 MiB |
+  | `endowment` | 21 passed in 6 min 43 s (403.2 s) | 889 MiB | 21 passed in 9 min 6 s (546.4 s) | 896 MiB | 21 in 362.1 s, 881 MiB | *Record — M6*: 20 in 406.4 s, 881 MiB |
+  | `fx_whole_life` | 18 passed in 12 min 49 s (769.2 s) | 3,147 MiB | 18 passed in 20 min 27 s (1,226.8 s) | 3,147 MiB | 18 in 708.1 s, 3,140 MiB | *Record — M8*: 17 in 752.7 s, 3,136 MiB |
+  | `medical` | 16 passed in 9 min 28 s (567.9 s) | 2,933 MiB | 16 passed in 18 min 27 s (1,107.2 s) | 2,935 MiB | 16 in 564.7 s, 2,937 MiB | *Record — M10*: 15 in 492.7 s, 2,919 MiB |
+  | `cancer` | 17 passed in 13 min 10 s (790.2 s) | 2,746 MiB | 17 passed in 24 min 4 s (1,444.0 s) | 2,747 MiB | 17 in 710.1 s, 2,743 MiB | *Record — M12*: 16 in 813.9 s, 2,737 MiB |
+  | `nursing_care` | 23 passed in 15 min 40 s (940.2 s) | 3,770 MiB | 23 passed in 33 min 38 s (2,017.7 s) | 3,770 MiB | 23 in 945.4 s, 3,748 MiB | *Record — M14*: 22 in 875.2 s, 3,760 MiB |
+  | `toolchain` | 1 passed in 48 s (47.9 s) | 368 MiB | 1 passed in 49 s (49.3 s) | 368 MiB | 1 in 42.7 s, 368 MiB | *Record — M14*: 1 in 43.5 s, 368 MiB |
+
+  The counts are the build's: the rework adds no compiled test, and changes the compiled
+  array test's job. Each default shard peaks within 22 MiB of the build's but IncomeTerm's
+  and WholeLife's, 145 and 115 MiB below. Under `JPLIB_SEC_FULL=1` each peaks within 7 MiB
+  of its default run but Term's, 100 MiB above, and takes 1.4 to 2.1 times as long,
+  `toolchain` the same; *Record — M10*, *Record — M12* and *Record — M14* have Medical's at
+  925.4 s, Cancer's at 1,409.5 s and LTC's at 1,804.5 s under it, each one test fewer.
+- *Stack*, by the stack test patched in a scratch copy of `9655d61`'s tree to run each head
+  cold in a child of its own at the two sizes its record brackets the model's deepest chain
+  with, `Data` read at the chain's foot, on a build of each model: Term's `net_cf` and
+  `pols_if_at` on 192 KiB and not on 184; IncomeTerm's `net_cf` on 224 and not 216;
+  WholeLife's `pols_apl_in` on 280 and not 272; Endowment's `pols_wv` and `pols_wv_at` on
+  160 and not 152; FXWholeLife's `av0_pp` on 280 and not 272; Medical's `net_cf` and
+  `pols_if_at` on 312 and not 304; Cancer's `adv_paid` on 240 and not 232; and LTC's
+  `care_n_frac` on 208 and not 200; each child that failed ending by SIGSEGV, exit −11, and
+  every other head running on the smaller size. So each deepest chain stays where its record
+  has it, item 3's subtraction adding no depth; 8 passed in 22 min 38 s (1,358.0 s), its
+  peak 1,069 MiB. The rework changes no projection formula, and the stack test in each
+  shard, by default and on the full grid, names the sizes it named at the build (above).
+- *The items' runs.* Item 3 before the change, the sixteen new tests on the models as they
+  were: 16 failed in 1,145.3 s, its peak 5,167 MiB, modelx's eight each `_ArrayMemoryError`,
+  "Unable to allocate 16.0 TiB", for an array of shape (2, 1,099,511,627,837) to (2,
+  1,099,511,627,895), and the compiled eight each `MemoryError` in the child; after it, the
+  decode, padding and new modelx tests, 24 passed in 242.0 s, 3,013 MiB, and compiled by
+  default, the new tests, C3's typing test and every C4 comparison of the eight models, 70
+  passed in 3,223.7 s, 4,049 MiB. Item 1's five compiled refusal tests, 5 passed in 730.7 s;
+  item 2's compiled C3, C4 and refusal test, 3 passed in 139.4 s. Item 5 before the change,
+  on the full grid: 3 failed and 15 passed in 6.0 s; after it, with item 4's, 68 and 26
+  passed in 16.2 and 10.0 s, and the two modules' compiled refusal tests, 2 passed in 307.2
+  s. Term's compiled refusal test after the sixth commit, 1 passed in 137.1 s, and its label
+  count on the full grid in 6.2 s. The eight docstring-table tests with item 3's remade
+  commit, 8 passed in 223.0 s, 3,047 MiB.
+- *The rework's runs.* The probe of each model's `Data` with each column of its table
+  dropped, on `9655d61`'s tree and on the rework's `Data` files before they were committed,
+  which are the final tree's, with the moved table's frames on `9655d61`: 12.1 s, its peak
+  102 MiB. The default runs of the rework's first five commits, on `9620a3a`, in one slot
+  beside others' runs, from 07:50 to 08:20: Term's 380 passed in 276.6 s, IncomeTerm's 396
+  in 219.4 s, WholeLife's 308 in 259.7 s, Endowment's 320 in 108.5 s, FXWholeLife's 356 in
+  260.9 s and Medical's 394 in 248.0 s, the final tree's counts, and Cancer's 320 passed
+  with 121 errors in 437.0 s, its malformed tests' fixture raising `KeyError: 'point_id'`
+  (*Review and rework*); LTC's was stopped for the coordinator's last findings. After the
+  helper's mending, Cancer's malformed tests, 121 passed in 2.9 s, and its read-below test
+  with finding 7's call, 1 passed in 9.2 s.
+
+**Gate.** Every item of the coordinator's held gate, on the final tree, `6e2be60`, the
+thirteen commits on `358bc07`, which the base still is:
+`git rebase claude/sharp-galileo-4xqc1l` finds the branch up to date. One heavy run of the
+builder's at a time, each through the shared runner, from 08:32 to 16:07:
+- `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=<shard> python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`, the eight models' shards and `toolchain`, by default
+  and under `JPLIB_SEC_FULL=1`: each passed (*Measured*).
+- Each module on the full grid, `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`,
+  `-m "not cython"`, and by default, measured alone (item 6): each passed (*Measured*).
+- jplib's suite without the SEC modules, `-m "not cython"`: 1,548 passed, 18 skipped and 25
+  deselected in 20 min 58 s (1,257.6 s; 1,261.4 s wall), its peak 4,203 MiB, the load 2.07
+  at its start, the build's counts; both conventions suites among them,
+  `test_model_conventions_jp.py` 511 passed and 18 skipped and
+  `test_compiled_conventions_jp.py` 85 passed, as at the build, with `Annuity_JP_SEC`
+  registered at stage E; and the page test,
+  `test_the_runner_and_its_page_build_with_the_library_s_own_tool`, a case a model.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the nine models: each
+  table current and each fingerprint reproduced, `LTC_JP_SEC`'s table in 16.2 s and its
+  fingerprint in 36.0 s, its peak 2,735 MiB, `Annuity_JP_SEC`'s in 3.4 and 11.8 s.
+- `check_sec_harness.py`: each copy agrees with uslib's outside the product specs, 149
+  statements compared; uslib's 77 and uklib's 76 set aside as each library's own, and
+  uslib's 77 and jplib's 88.
+- `md_lint.py lifelib/libraries/jplib`: 0;
+  `gen_scaffolding.py lifelib/libraries/jplib --dry-run`: 0 files.
+- `doccheck.py`: 585 pages, 0 warnings or errors, in 224.2 s, its peak 1,760 MiB.
+- 53 faults injected on `6e2be60`, the build's 31 and the rework's 22, all caught, and three
+  of the rework's on `9655d61`'s tree, each passing there (*Faults*).
+- Each commit signed, its two trailers present;
+  `git range-diff 9655d61..9620a3a 9655d61..6e2be60` finds the rework's first five the
+  patches they were but finding 4's, which takes the helper's mending (*Review and rework*).
+- No CSV changed, so no names search was due. The rework's test lines read no other
+  library's file.
+
+At the build the same gate passed on `9655d61`, the shards by default alone, and the shards
+and FXWholeLife's, Medical's and Cancer's full grids on `92a58b3`, before the rebase, which
+changed none of the eight models' files, pages or test modules; each model's deepest
+compiled chain at its record's two sizes stood where its record has it, and 31 faults were
+injected there, all caught (*Measured*, *Faults*).
+
+At landing, `6e2be60` fast-forwarded the branch from `358bc07` and was pushed. On the landed
+tree `check_sec_harness.py` passed, 149 statements compared; `md_lint.py` over jplib and
+over the plan found 0, and `gen_scaffolding.py lifelib/libraries/jplib --dry-run` 0 files;
+7,737 tests were collected; the nine models' generated files were current and each
+fingerprint reproduced; and no CSV, no S model, no file of Annuity's, no shared file and no
+other library's had changed since `358bc07`. The eight modules' default runs, `-m "not
+cython"`, each passed, one after another on one slot, the other left to M18's rework, the
+1-minute load 1.0 to 2.2 at their ends: Term's 380 tests in 355.7 s, its peak 2,109 MiB;
+IncomeTerm's 396 in 284.7 s, 2,430 MiB; WholeLife's 308 in 287.5 s, 2,836 MiB; Endowment's
+320 in 123.7 s, 806 MiB; FXWholeLife's 356 in 287.8 s, 1,402 MiB; Medical's 394 in 264.9 s,
+3,472 MiB; Cancer's 441 in 481.0 s, 3,946 MiB; and LTC's 345 in 551.7 s, 4,363 MiB, each
+peak the gate's. Term's, beside another run, is not J6's measure, which is taken alone; the
+Close's final gate times it alone again (*Carried*). `doccheck.py` built 585 pages with 0
+warnings or errors in 296.0 s, its peak 1,761 MiB.
+
+**Faults.** Each fault was injected into a scratch copy of the tree as committed, one at a
+time, by a script of the builder's, and each run was held to the test meant to catch it, a
+fault being caught when that test failed. On the final tree, `6e2be60`, 53 were injected and
+all were caught: the build's 31 again, 27 run in modelx and 4 compiled, each compiled one on
+a build of its own, in 980.9 s, its peak 2,958 MiB; and the rework's 22, 21 in modelx and 1
+compiled, in 138.6 s, its peak 717 MiB. Three of the rework's, those that fault what its
+changed tests newly hold, ran on `9655d61`'s tree too, and each passed there, so that the
+change is what catches them: Endowment's check of the ages the cover reads, dropped and
+written to overflow compiled, and Cancer's engine reader's guard moved below the table
+(104.6 s). At the build the 31 were injected on `9655d61`, all caught, as they were on the
+sixth commit as first made, `450539f`. At the first run, on the tree before the sixth
+commit, 30 were caught and one missed: Term's lower guard dropped, asked compiled, passed
+the compiled refusal test, which asked the reports alone on the table cut to 31 to 50, the
+first point's report refused all the same, past the table's top, in both engines alike. The
+sixth commit makes the case ask the reader itself on either side, and the fault is caught,
+"an age outside the mortality table: idx 0: mort_rate_at_age(30,): modelx returned, where a
+refusal was meant".
+
+The rework's, each caught by the test named:
+- *A missing column `Data` reads let through* (finding 1): the table read with `point_id` as
+  its index again, unchecked, in Term's, IncomeTerm's and LTC's `Data`; and a column dropped
+  from those `Data` checks for, `policy_id` in Endowment's and Cancer's, `sex` in
+  WholeLife's, `fx_path` in FXWholeLife's and `chassis` in Medical's. The malformed in-force
+  test's case of the table without that column, in each module.
+- *Rule 7's text check moved* (finding 2): after the cell's, and before rule 6's flags.
+  Endowment's malformed in-force test, `numeric policy_ids and an unknown cell` and
+  `a flag of 2 and a blank policy_id`.
+- *A key or column let through at `2**53`* (finding 4): the companion's `point_id` let past
+  its bound, the loop's other key kept, in Term's pool, WholeLife's cohorts and Cancer's
+  pipeline; Medical's `band_start`, `stay_days`' kept; WholeLife's `prem_term`,
+  `issue_age`'s kept; Cancer's `wait_months`, the loop's others kept; Endowment's
+  `ph_issue_age` and FXWholeLife's charge table's months, each bound written `<=`; and
+  Cancer's pipeline's `point_id` column left unchecked. Each new case.
+- *The moved table's frame let through* (finding 3): Endowment's `proj_len()` check of the
+  ages the cover reads dropped: the modelx moved-table test, which holds that check's whole
+  message; and the check written `x * x < first * first`, which a C `long long` overflows at
+  `2**40`, so that compiled alone `proj_len()` returns 360 and `result_cf` meets the
+  reader's refusal, "point_id 1: mort_table.csv has no rate at attained age 30", where
+  modelx refuses at `proj_len()`: the compiled array test. Both pass on `9655d61`'s tree.
+- *Cancer's engine reader asked below its table* (finding 7): `mort_rate_at_age`'s guard
+  moved 100,000 below the table's first age. The modelx read-below test, the call returning;
+  it passes on `9655d61`'s tree, as the review found.
+
+The build's:
+- *A horizon not whole let through:* `Data`'s check of a whole horizon dropped, in each of
+  the five models. Each module's horizon test.
+- *The whole check before the finite one:* WholeLife's two checks swapped, so that a NaN or
+  an infinity meets `% 1` first. The horizon test.
+- *The label returned as its column:* Endowment's `policy_id` without `str()`. The label
+  test, the number 10001 returned as a number.
+- *A label not text let through:* `Data`'s rule 7 dropped. The malformed in-force test, its
+  blank `policy_id`.
+- *The label typed `str`:* `spec_sec.py`'s `object` dropped. C3, on a build.
+- *The array sized from age 0 again,* filled from the first, in each of the eight models.
+  Each padding test, by the array's shape, (2, 81) for (2, 61) in Term's; and in
+  FXWholeLife's, asked compiled on the moved table, on a build, the compiled test, "Unable
+  to allocate 16.0 TiB".
+- *The array one age short:* Term's. The padding test, a read inside the table raising.
+- *A reader indexed by the age:* Endowment's `mort_rate_at_age` at `[sx, z]`, the padding
+  test on the table cut to 31 to 60; Term's `mort_table_mean_anchor` at the anchor age, the
+  S sums' test, a sum parting from S's by more than 1e-12.
+- *A reader's lower guard dropped:* Term's `mort_rate_at_age`. The padding test in modelx;
+  compiled, on a build, the compiled refusal test since the sixth commit.
+- *A key let through at `2**53`,* its bound written `<=`: Term's pool's `lag`, WholeLife's
+  cohorts' `s`, its mortality age and its lapse policy year. Each case at `2**53`.
+- *`i_loan_max` not finite let through:* the check dropped. The not-finite test at +inf;
+  compiled, on a build, the compiled refusal test, "i_loan_max at NaN: idx 0: result_cf():
+  modelx returned, where a refusal was meant".
+- *The check after the issue age's:* moved below the issue-age refusal. The not-finite test
+  at +inf, by default.
+- *The check on the points that read it alone:* confined to the points with the APL or a
+  loan. The not-finite test at +inf, by default.
+
+**Carried.**
+- *Every item the plan carries to the Close on the eight* (item 7), from a search of the
+  plan for `M19` and "the Close", each hit read:
+  - §4, *Decided at the review of M12*, its first item, with *Record — M12*, *Carried*, and
+    *Record — M8*, *Carried*: item 1, done.
+  - §4, *Decided at the review of M12*, its second item, with *Record — M12*, *Carried* and
+    *Review and rework*, item 2: item 2, done.
+  - §4, *Decided at the review of M8*, its first item, with *Record — M8*, *Carried*, its
+    landing and *Review and rework*, item 7, *Record — M13* and *Record — M14*, and
+    *Record — M17*, *Carried*, "The mortality array's padding from age 0", which leaves it
+    to this part and Annuity's to M18: item 3, done.
+  - §4, *Decided at the review of M8*, its second item, with *Record — M8*, *Carried* and
+    *Review and rework*, item 7, and *Record — M17*, which leaves the table keys untested at
+    `2**53` the Close's for the products before Annuity: item 4, done, with the thirteen
+    keys and columns the review's scan and the rework's found untested there (*Review and
+    rework*, item 4).
+  - §4, *Decided at the review of M5*, its first item, with *Record — M5*, *Departures and
+    precisions*, item 1, and *Review and rework*, item 5: item 5, done.
+  - §4, *Decided at the review of M13*, its third item, and *Record — Term's pool*, *Carried
+    into later products*, "Models scoped to classes": item 6, measured: no module's peak
+    needs its models scoped, Term's 2,109 MiB on the final tree, so none was.
+  - §4, *Decided at the review of M14*, its C3 on module calls: not carried to the Close
+    (*Record — M14*, *Carried*); the change, if made, starts in uslib's copy.
+- *The Close's second part's*, listed and left:
+  - *T6's absolute floor*, for the owner (§4, *Decided at the review of M7*; *Record — M7*,
+    *Carried*; *Record — M8*, *Carried*; *Record — M14*, *Carried*), which the owner keeps
+    at 1e-12, the Close recording that the fingerprint check, C2 at 1e-12 relative, catches
+    what the floor misses (*Record — M17*, ask 4, and §7), and the shared harness's T6
+    comment, which the orchestrator carries (*Record — M15*).
+  - *The `test` job's one process* (*Record — M17*, finding 10, D11, and *Carried*): every
+    library's suite in one process, as CI runs it, measured at the Close, and the Tests
+    workflow dispatched on the final tree, which confirms it on macOS (§7).
+  - jplib's `index.md`: "is to carry" becomes "carries", and its speed table takes the
+    compiled models' rows (*Record — M1*, its C list; *Record — M2*, *For M19*; J8).
+  - The README and MERGE lines, Annuity's own carried items (M17, M18), its mortality array
+    among them, which M18 builds in the form item 3 lands (*Record — M17*, ask 4), and the
+    final gates (§7, M19).
+- *Decided at landing*: the rework's two asks (*Review and rework*, *Asks*). *For the
+  Close's final gate*: J6 on Term's and WholeLife's modules, past it on the final tree by 10
+  to 27 s in two runs alone each, and on FXWholeLife's and Medical's, past it in one run of
+  two, on a machine on which `9655d61`'s tree, within J6 at the build in all four, took as
+  long or longer, past it in three, so that each is timed alone again on the final tree; and
+  LTC's default run's peak, 4,363 MiB on the final tree, 245 inside §4's 4.5 GiB, 138 above
+  `9655d61`'s tree's run beside it and within the range *Record — M14* has for the module
+  (*Measured*). Cancer's and LTC's default runs stand past J6 as decided, LTC's a minute or
+  more slower than *Record — M14* has it, on the base's tree as on the final one
+  (*Measured*).
+
+**Review and rework.** The review, at `9655d61`, re-ran what the seven commits reach on rows
+of its own and moved no number: in modelx, `358bc07`'s models against `9655d61`'s on 392
+rows, 11,680,987 values, none apart; compiled, 11,681,414 values, none apart, base against
+new and compiled against modelx; each model's readers asked directly past `proj_len()`'s
+checks, 204 calls in four runs, none apart between the trees; and the 17 References
+departure 7 names at NaN and either infinity, 51 settings on every shipped point, each
+refused by name or reaching no number, alike compiled. It injected 22 faults and 19 were
+caught: B5, Endowment's text check moved after every other rule, was missed (finding 2), and
+so were B8m and B8f, Cancer's engine reader's lower guard moved 100,000 below the table,
+held to the module's modelx tests (finding 7). It found seven findings, and counted ten
+cells that read the array where this record said eleven. The coordinator decided each, and
+the two asks this record left: M5's rule is not extended, and the shards run under
+`JPLIB_SEC_FULL=1` before this part lands. The rework answers the findings in six commits on
+`9655d61`, the base unmoved: `165c7b1` (finding 5), `d3a172f` (finding 2), `92b90db`
+(finding 4), `7f157b8` (finding 1), `d5cccf4` (finding 3) and `6e2be60` (finding 7); this
+record answers finding 6 and the count, and corrects what findings 3 and 4 found it saying.
+The first five were made first as `e91b864` to `9620a3a`, and their default runs found 121
+of Cancer's tests erroring at setup: finding 4's new case of a pipeline without its
+`point_id` column met the test helper that writes the extract's labels into a pipeline,
+which read that column. So the five were remade on `9655d61`, the helper mended in finding
+4's commit and the other four the same patches (`git range-diff`), and finding 7's commit
+came after them. No shipped number moved: no CSV, committed point or fingerprint changed,
+and each `Data` reads the table it read before, read unindexed and then indexed by
+`point_id`, which is the table read with `point_id` as its index on each shipped table and
+on labels written as floats, text, blanks or twice.
+
+1. *`Data` refuses a table without a column it reads, by name* (finding 1, `7f157b8`; §4,
+   *Decided at the review of M17*, its second item). Item 2's rule 7 read Endowment's
+   `policy_id` before anything checked that the column was there: a table without it, which
+   `Data` accepted at `358bc07`, its first frame projecting and the label alone raising when
+   asked, met a bare `KeyError: 'policy_id'` on every frame at `9655d61`, a refusal item 2
+   moved and neither its commit nor this record named (§4, *Decided at the review of M12*,
+   its fifth item). Cancer's `Data` has met the same `KeyError` since M12. A probe of each
+   of the eight models' `Data`, alone, the shipped table with each of its columns dropped in
+   turn, `Data.model_point_table()` asked and then every `Data` cell that takes no argument,
+   found at `9655d61`:
+
+   | Model | Named | Unnamed, `KeyError` in `Data.model_point_table()` | Read by nothing, accepted |
+   |---|---|---|---|
+   | `Term_JP_SEC` | 5 | 12: `sex`, `issue_age`, `term_type`, `term_y`, `expiry_age`, `renew_ceiling`, `sum_assured`, `premium_mode`, `living_needs`, `wop`, `reinstatement`, `contract_boundary` | `policy_id`, `note`, `row_kind`, `source_policy_id`, `source_mth` |
+   | `IncomeTerm_JP_SEC` | 17 | none | `policy_id`, `row_kind`, `source_policy_id`, `source_mth` |
+   | `WholeLife_JP_SEC` | 8 | 16: `sex`, `issue_age`, `sum_assured`, `prem_term`, `premium_annual`, `low_cv`, `low_cv_rate`, `apl_elected`, `default_rate`, `pol_loan_util`, `pol_loan_year`, `dividend_type`, `lapse_spike`, `dyn_lapse`, `mort_adj`, `pua_year` | `policy_id`, `row_kind`, `source_policy_id`, `source_mth` |
+   | `Endowment_JP_SEC` | 8 | 21: `policy_id`, `cell`, `sex`, `issue_age`, `ph_sex`, `ph_issue_age`, `sum_assured`, `policy_term`, `prem_term`, `premium_annual`, `schedule_id`, `waiver`, `apl_elected`, `apl_default_mult`, `pol_loan_util`, `dividend_type`, `dyn_lapse`, `mort_adj`, `wv_load`, `wv_frac`, `wv_lapse_mult` | `row_kind`, `source_policy_id`, `source_mth` |
+   | `FXWholeLife_JP_SEC` | 9 | 26: `shape`, `sex`, `issue_age`, `currency`, `sum_assured`, `premium_mth`, `single_premium`, `prem_months`, `credit_rate`, `guar_floor`, `rate_period_y`, `mva_delta`, `low_cv`, `idb_ratchet`, `idb_basis`, `target_on`, `target_g`, `target_action`, `dyn_lapse`, `apl_on`, `yen_in`, `yen_out`, `fx_ttm`, `fx_spread`, `fx_path`, `mort_adj` | `policy_id`, `row_kind`, `source_policy_id`, `source_mth` |
+   | `Medical_JP_SEC` | 11 | 17: `chassis`, `issue_age`, `sex`, `daily_amount`, `limit_per_hosp`, `limit_agg`, `prem_period`, `premium`, `prem_mode`, `surg_mult_ih`, `surg_mult_op`, `min_days_5`, `adv_rider`, `lump_rider`, `tokusoku_3dis`, `waiver_3dis`, `surg_after_limit` | `policy_id`, `issue_date`, `row_kind`, `source_policy_id`, `source_mth`, `source_refs` |
+   | `Cancer_JP_SEC` | 11 | 21: `policy_id`, `chassis`, `issue_age`, `sex`, `base_amount`, `diag_benefit`, `cycle_months`, `insitu_pct`, `daily_amount`, `surg_mult`, `treat_benefit`, `treat_cap`, `outp_daily`, `wait_months`, `prem_period`, `premium`, `prem_mode`, `waiver_trigger`, `adv_rider`, `disch_rider`, `repeat_conditioned` | `issue_date`, `row_kind`, `source_policy_id`, `source_mth`, `source_refs` |
+   | `LTC_JP_SEC` | 29 | none | `row_kind`, `source_policy_id`, `source_mth` |
+
+   And in each of the eight a table without `point_id` met pandas' "Index point_id invalid".
+   Each `Data` now reads the table unindexed, refuses a table without a column a formula or
+   a check reads, `point_id` first, each in LTC's words, "model_point_table_sec.csv has no
+   policy_id column", and only then indexes it by `point_id`; rule 1 of each `Data`
+   docstring and page says so. On the final tree the probe finds every column a formula or a
+   check reads refused by name in each of the eight, and the rest accepted. So these
+   refusals moved, each to a refusal by name: Endowment's table without `policy_id`, which
+   projected at `358bc07` and met `KeyError` at `9655d61`; Cancer's without it, which has
+   met `KeyError` since M12; a table without any column the third column above lists, each
+   of which met `KeyError`; and a table without `point_id`, which met pandas' message. A
+   column a label alone read would stay as S has it, the label raising when asked; none is
+   left among the eight, each label's column being one `Data` decodes or checks, `policy_id`
+   held to text in Endowment's, Cancer's and LTC's, so that each is refused by name. A
+   column nothing reads stays as it was, accepted: `policy_id` in Term's, IncomeTerm's,
+   WholeLife's, FXWholeLife's and Medical's tables, which have no label of it,
+   `run_sec.py`'s report alone reading it and raising `KeyError` when it asks; Term's
+   `note`; Medical's and Cancer's `issue_date`; and the columns that record where the
+   generator took each row from. Each module's `MALFORMED` gains the table without
+   `point_id`, and its cases of a table without a column range over every column `Data`
+   reads, each refused alike compiled by the compiled refusal test, which reads the same
+   list. `Annuity_JP_SEC`, M17's and M18's, is not among the eight: the probe finds its
+   `Data` naming every column but `point_id`, which meets pandas' message (*Asks*).
+
+2. *Rule 7's text check held in its place* (finding 2, `d3a172f`; §4,
+   *Decided at the review of M17*, its fourth item). Endowment's `MALFORMED` gains two rows,
+   each breaking the check and a rule beside it, each named by the first it breaks: ids that
+   are all numbers with an unknown `cell`, refused for the ids on every point, "policy_id
+   must be text"; and a flag of 2 with a blank `policy_id`, refused by rule 6 for the flag,
+   on every point, the flag column read back as text, as the row "a flag of 2" is. The check
+   moved after the cell's fails the first, and moved before the flags the second (*Faults*).
+
+3. *The moved table's refusal, held whole and compiled* (finding 3, `d5cccf4`). The record
+   said that Medical's, Cancer's and LTC's modules hold the moved table's refusal by its
+   whole message because they "hold their refusals so", and the others by the point's head.
+   That was wrong: in Term's, IncomeTerm's, WholeLife's, Endowment's and FXWholeLife's
+   modules this call was the one that held the point's head alone, which any named refusal
+   passes, a reader's own guard among them; their other calls hold the message's words. The
+   five now hold the whole message: in Term's and IncomeTerm's the mortality reader's,
+   "point_id 1: mort_table.csv has no rate at attained age 30", `proj_len()` answering; in
+   WholeLife's and FXWholeLife's `proj_len()`'s refusal of the terminal age, its moved age
+   written `109 + MOVED_AGES`; and in Endowment's its refusal of the ages the cover reads,
+   `MOVED_AGES` to `60 + MOVED_AGES`. No compiled test asked for a frame on the moved table:
+   each module's compiled array test now asks the first point's `proj_len` and `result_cf`
+   in its child, each held to modelx's, read from the moved table afresh and closed, the
+   refusal in modelx's words, at `proj_len()` in five models and at the reader `result_cf`
+   reaches in Term's, IncomeTerm's and Cancer's. The docstrings of both tests say whose
+   refusal each holds. Endowment's check of the ages the cover reads dropped fails the
+   modelx test, and written so that a C `long long` overflows at `2**40`, compiled alone,
+   the compiled one; neither fails on `9655d61`'s tree (*Faults*).
+
+4. *Each int key and column at `2**53`* (finding 4, `92b90db`; §4,
+   *Decided at the review of M8*, its second item). *Record — M8*'s scan found four keys
+   untested at `2**53` and said "No other model's key is unbounded or untested", and item 4
+   held those four. The scan missed two keys built before it, Term's pool's `point_id` and
+   WholeLife's cohorts' `point_id`, and two keys came after it, Cancer's pipeline's
+   `point_id` and Medical's length-of-stay `band_start`, each sharing its bound with a key
+   tested there. A scan of every bound below `2**53` in the eight `Data` modules against the
+   eight modules' cases found nine int columns more without a case there, each sharing its
+   bound too: WholeLife's `prem_term` and `pol_loan_year`, Endowment's `policy_term` and
+   `ph_issue_age`, FXWholeLife's `prem_months` and `rate_period_y` and its charge table's
+   months, and Cancer's `cycle_months` and `wait_months`. Each of the thirteen gains a case
+   at `2**53`, named by its bound's message; Cancer's pipeline gains the table without its
+   `point_id` column, which no case read, and the test helper that writes the extract's
+   labels into a pipeline leaves one without the column as it is. Each bound and its case
+   follow, `duration_mth`, `issue_age`, the mortality table's `age` and the lapse table's
+   `policy_year` held in each model by `durations of 2**53 months at two points`,
+   `an issue age of 2**53`, `an age of 2**53` and `a policy year of 2**53`, FXWholeLife's
+   last two `at 2**53`:
+
+   | Model | File: each key or int column, by its case at `2**53` |
+   |---|---|
+   | `Term_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`, `durations of 2**53 months at two points`; `issue_age`, `an issue age of 2**53`; `renew_ceiling`, `a renewal ceiling of 2**53`; `term_y`, `a term of 2**53 years on a nen point`; `expiry_age`, `an expiry of 2**53 on a sai point`; `point_id`, `a label of 2**53`. `lapse_pool_sec.csv`: `point_id`, `a point_id of 2**53 in the pool` (new); `lag`, `a lag of 2**53`. `prem_rate_table.csv`: `issue_age` and `term_y`, `an issue age of 2**53 in the premium table` and `a term of 2**53 in the premium table`. `mort_table.csv`: `age`, `an age of 2**53`. `lapse_table.csv`: `policy_year`, `a policy year of 2**53` |
+   | `IncomeTerm_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `expiry_age`, `an expiry age of 2**53`; `point_id`, `a label of 2**53`. `annuities_guar_sec.csv`: `point_id`, `a point_id of 2**53 in the streams`; `j`, `a j of 2**53`. `reinst_pipeline_sec.csv`: `point_id`, `a point_id of 2**53 in the pipeline`; `lag`, `a lag of 2**53`. `mort_table.csv`: `age`. `lapse_table.csv`: `policy_year` |
+   | `WholeLife_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `prem_term`, `a premium term of 2**53` (new); `pua_year`, `a conversion year of 2**53`; `pol_loan_year`, `a loan year of 2**53` (new); `point_id`, `a label of 2**53`. `apl_cohort_sec.csv`: `point_id`, `a point_id of 2**53 in the cohorts` (new); `s`, `an entry anniversary of 2**53`. `mort_table.csv`: `age`. `lapse_table.csv`: `policy_year` |
+   | `Endowment_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `policy_term`, `a term of 2**53` (new); `prem_term`, `a premium term of 2**53`; `ph_issue_age`, `a 契約者 age of 2**53` (new); `point_id`, `a label of 2**53`. `mort_table.csv`: `age`. `lapse_table.csv`: `policy_year` |
+   | `FXWholeLife_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `prem_months`, `a premium term of 2**53` (new); `rate_period_y`, `a rate period of 2**53` (new); `point_id`, `a label of 2**53`. `fx_path_sec.csv`: `month`, `a month at 2**53`. `charge_table.csv`: a number of months, `a number of months of 2**53` (new). `mort_table.csv`: `age`, `an age at 2**53`. `lapse_table.csv`: `policy_year`, `a policy year at 2**53` |
+   | `Medical_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `point_id`, `a label of 2**53`. `incidence_table.csv`: `age_start`, `a band edge of 2**53`. `los_table.csv`: `band_start`, `a band start of 2**53` (new); `stay_days`, `a stay of 2**53 days`. `mort_table.csv`: `age`. `lapse_table.csv`: `policy_year` |
+   | `Cancer_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `cycle_months`, `a cycle of 2**53` (new); `wait_months`, `a wait of 2**53` (new); `treat_cap`, `a treatment cap of 2**53`; `point_id`, `a label of 2**53`. `locked_pipeline_sec.csv`: `point_id`, `a point_id of 2**53` (new); `lag`, `a lag of 2**53`. `incidence_table.csv`: `band_start`, `a band edge of 2**53`. `hosp_stay_table.csv`: `age_from`, `a stay band of 2**53`. `mort_table.csv`: `age`. `lapse_table.csv`: `policy_year` |
+   | `LTC_JP_SEC` | `model_point_table_sec.csv`: `duration_mth`; `issue_age`; `annuity_max`, `an annuity_max of 2**53`; `point_id`, `a label of 2**53`. `ann_cohorts_sec.csv`: `point_id`, `a point_id of 2**53`; `z`, `a z of 2**53`. `mort_table.csv`: `age`. `lapse_table.csv`: `policy_year` |
+
+   No model changed. A bound written `<=`, and a key dropped from its bound's loop, are each
+   caught (*Faults*).
+
+5. *WholeLife's first list* (finding 5, `165c7b1`). Item 5's commit opened the list of what
+   `proj_len()` refuses first with M5's rule's class, "a Reference any point reads, every
+   point or some", which three of the model's References contradict: `i_loan`, refused not
+   finite only after the contract's checks, and `lapse_beta` and `lapse_dyn_cap`, only on
+   the dynamic surrender's points. The docstring and the page open the list with what it
+   holds: "these References, on every point, first, each when it is not a finite number". No
+   formula changed.
+
+6. *Cancer's `HORIZONS`* (finding 6). Each of the five modules holds a copy of Cancer's
+   list, the same text; nothing reads Cancer's, and nothing holds the copies equal.
+   *What exists now* says so.
+
+7. *Cancer's engine reader asked below the table in modelx* (finding 7, `6e2be60`; §4,
+   *Decided at the review of M12*, its third item). Cancer's `mort_rate_at_age(a)`, the
+   engine cell no projection cell calls, reads the array at the age less the first since
+   item 3, so that below the table its guard alone stands between the call and a read at the
+   index −1, the array's end, where at `358bc07` an unguarded read took a padded NaN. Its
+   compiled refusal test asked it below the table, in modelx and compiled, and no modelx
+   test did: the review's fault moving the guard 100,000 below the first age was caught by
+   the compiled test alone, Cancer's whole module passing it in modelx by default.
+   `test_a_read_below_a_table_is_refused_naming_its_point` now asks the youngest point's
+   `mort_rate_at_age(20.0)` on the mortality table cut to start at 21, refused with its
+   whole message, "mort_table.csv has no rate at attained age 20.0" after the point's label,
+   the message `mort_rate`'s case holds. The fault fails it, and on `9655d61`'s tree passes
+   it (*Faults*). A fault in each of the other nine cells that read the array is caught in
+   modelx by default, by the review's faults and the builder's.
+
+8. *M5's rule* (the build's first ask). The coordinator decided that the rule is not
+   extended: it binds the steps after M5, and the plan carried `i_loan_max` alone. So
+   *Departures and precisions*, item 7, keeps its list as the References left, and no code
+   changed.
+
+9. *The shards under `JPLIB_SEC_FULL=1`* (the build's second ask). The coordinator decided
+   that they run so before this part lands, as each C step's gate has them, since item 3
+   changes a compiled projection formula in all eight. They ran so on the final tree, each
+   passing (*Measured*).
+
+10. *The cells that read the array* (the review's count). *What exists now* said that eleven
+    cells read it. They are ten, as departure 1 counts them, one `Data` cell's array read by
+    one cell in six models and two in Term's and Cancer's: Term's `mort_rate_at_age` and
+    `mort_table_mean_anchor`, IncomeTerm's `mort_rate_base`, WholeLife's, Endowment's and
+    Medical's `mort_rate_at_age`, FXWholeLife's `coi_rate`, Cancer's `mort_rate_at_age` and
+    `mort_rate`, and LTC's `mort_rate_base`. Cancer's two read it twice each, at the age's
+    row and the next, so the ten make twelve reads. *What exists now* says so.
+
+*The rework's faults* are under *Faults*: 22, injected on the final tree, all caught, three
+of them on `9655d61`'s tree too, each passing there, beside the build's 31, again all
+caught. *The rework's gate* is under *Gate*, its figures under *Measured*.
+
+*Asks.* Two, neither changed here, each decided by the coordinator at landing:
+- *The columns the pages say the model never reads.* Each of the eight pages says "The model
+  reads every column; `row_kind`, `source_policy_id` and `source_mth`, which record where
+  the generator took each shipped row from, it never reads", Medical's and Cancer's naming
+  `source_refs` too. The probe finds three more that no cell or check reads, each accepted
+  when missing: `policy_id` in Term's, IncomeTerm's, WholeLife's, FXWholeLife's and
+  Medical's tables, which `run_sec.py`'s report alone reads, raising `KeyError` when it
+  asks; Term's `note`; and Medical's and Cancer's `issue_date`. Decided: the pages name
+  them. The Close's second part makes each page name every column no cell or check reads,
+  and say that `run_sec.py`'s report alone reads `policy_id`; `Data` does not hold the
+  runner's column, which no formula of S's reads. M18 makes Annuity's page true in the same
+  form.
+- *`Annuity_JP_SEC`'s `point_id`.* Its `Data` names each missing column it reads but
+  `point_id`, whose absence meets pandas' "Index point_id invalid", as the eight's did
+  before finding 1. Decided: M18's rework takes finding 1's form there, as it takes
+  findings 3's and 4's.
 
 ---
 
