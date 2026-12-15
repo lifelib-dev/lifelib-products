@@ -206,30 +206,31 @@ where the generator took each shipped row from, it never reads, and an administr
 extract need not carry them.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
-or every point at fault: a table without one of the columns a formula or a check reads; a
-`point_id` that is not a whole number below `2**53` in size, read by its value, so that a
-label written `3.0` is 3, naming every label at fault, or one twice; a `policy_id` that is
-not text; a count that is not a number, zero or more, or that is 0 on a point in force,
-whose policies have all left and owe nothing; a `duration_mth` that is not a whole number of
-months below `2**53` in size, or that issues a policy more than `future_horizon_mth` months
-after the valuation date, the horizon itself refused when it is not a finite, whole number
-of months, 0 or more; a flag, `tax_rider`, `apl_on` or `loan_on`, that is not True or False,
-or 0 or 1, since `Annuity_JP_S` reads each with `bool`, and `bool` of a blank or of the text
-"0" is True; a sex but M or F, and a payout form but `certain` or `life_guar`; an issue age,
-a premium term, a 据置期間, a start age, a payout term or a guarantee that is not a whole number
-below `2**53` in size, which `Annuity_JP_S` reads with `int`, so that 30.6 would be 30; a
-start age that is not the issue age plus the premium term and the 据置期間; a premium term, a
-据置期間 or a guarantee below 0, and a payout term below 1, where the certain factor divides by
-0; a premium that is not a number above 0, a death-benefit ratio or a commutation rate
-outside 0 to 1, a dividend rate that is not a number, 0 or more, and a `rate_new` that is
-not finite; the 税制適格特約 claimed where its conditions fail [S1]; a payout past the payout
-table's terminal age for the sex, on either form, and a start age past the deferral table's;
-a rate of the basis that is not a finite number, 0 or more; and an opening state no policy
-can have: a survival outside 0 to 1, not 1 on a point not yet in force, or 0 on a point
-valued at or before the switch or past its guarantee; a fund that is not finite, or not 0 at
-`d_0 = 0`; and each of the five other columns blank where a formula reads it, outside its
-range there, or present where none does, with the survival at the switch no less than the
-survival at the valuation date, survival only falling.
+or every point at fault: a table without one of the columns a formula or a check reads,
+`point_id` among them; a `point_id` that is not a whole number below `2**53` in size, read
+by its value, so that a label written `3.0` is 3, naming every label at fault, or one twice;
+a `policy_id` that is not text; a count that is not a number, zero or more, or that is 0 on
+a point in force, whose policies have all left and owe nothing; a `duration_mth` that is not
+a whole number of months below `2**53` in size, or that issues a policy more than
+`future_horizon_mth` months after the valuation date, the horizon itself refused when it is
+not a finite, whole number of months, 0 or more; a flag, `tax_rider`, `apl_on` or `loan_on`,
+that is not True or False, or 0 or 1, since `Annuity_JP_S` reads each with `bool`, and
+`bool` of a blank or of the text "0" is True; a sex but M or F, and a payout form but
+`certain` or `life_guar`; an issue age, a premium term, a 据置期間, a start age, a payout term
+or a guarantee that is not a whole number below `2**53` in size, which `Annuity_JP_S` reads
+with `int`, so that 30.6 would be 30; a start age that is not the issue age plus the premium
+term and the 据置期間; a premium term, a 据置期間 or a guarantee below 0, and a payout term below 1,
+where the certain factor divides by 0; a premium that is not a number above 0, a
+death-benefit ratio or a commutation rate outside 0 to 1, a dividend rate that is not a
+number, 0 or more, and a `rate_new` that is not finite; the 税制適格特約 claimed where its
+conditions fail [S1]; a payout past the payout table's terminal age for the sex, on either
+form, and a start age past the deferral table's; a rate of the basis that is not a finite
+number, 0 or more; and an opening state no policy can have: a survival outside 0 to 1, not 1
+on a point not yet in force, or 0 on a point valued at or before the switch or past its
+guarantee; a fund that is not finite, or not 0 at `d_0 = 0`; and each of the five other
+columns blank where a formula reads it, outside its range there, or present where none does,
+with the survival at the switch no less than the survival at the valuation date, survival
+only falling.
 
 `Data` also checks each assumption table before a value of it is read: each key read by its
 value, so that an age written `35.0` is age 35, whole, below `2**53` in size and unique; the
@@ -1032,27 +1033,27 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
   vectors cannot hold and a code no cell takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
-  every code, on the committed points, on the splice grid, the seventh variant's loan at
-  its cap in the 据置期間 among it, at the contract's longest covers and its longest
-  commutation, at the edges of the in-force interface, of the References' domains and of
-  every range `Data` holds, below the shipped payout factor, where the frame leaves lives
-  at its end, at B's quotients below 0 and past `2**63`, on the history tests' rows under
-  their own References, on keys written as floats, on assumption tables longer than the
-  contract and in any order, and on the mortality table moved whole, bit for bit on
-  x86-64; the commutation factors, the lapse steps, each mortality table, the guarantee,
-  the certain form's instalments, the deferral's premiums and the loan hold at their
-  edges; each 2-D cache is unpickled through a temporary of its own shape; only
+  every code, on the committed points, on the splice grid, the seventh variant's loan at its
+  cap in the 据置期間 among it, at the contract's longest covers and its longest commutation, at
+  the edges of the in-force interface, of the References' domains and of every range `Data`
+  holds, below the shipped payout factor, where the frame leaves lives at its end, at B's
+  quotients below 0 and past `2**63`, on the history tests' rows under their own References,
+  on keys written as floats, on assumption tables longer than the contract and in any order,
+  and on the mortality table moved whole, its first frame refused in modelx's words, bit for
+  bit on x86-64; the commutation factors, the lapse steps, each mortality table, the
+  guarantee, the certain form's instalments, the deferral's premiums and the loan hold at
+  their edges; each 2-D cache is unpickled through a temporary of its own shape; only
   `makeham_coeff` and `mort_rate_graduated` reach a module, calling `math.log` and
-  `math.exp` as `float(...)` of them, and no formula computes on a Python object; on a
-  build of its own a NaN sent to each bound stays NaN, and each check fails a residual
-  that is NaN, as in modelx; it reads and refuses every state modelx does, and refuses
-  what modelx refuses, message for message, every refusal of the in-force suite and every
-  raise of Python's arithmetic among them, raises `IndexError` past its caches and past
-  the table's last row, and holds or raises as an int Reference it cannot hold is set;
-  the deepest cold call of every chain at the longest covers runs on a stack of 1 MiB and
-  on the main thread; a Reference set late clears no cache; and `run_sec.py --cython`
-  prints what modelx prints. A test with no compiler holds every C4 comparison's `also`
-  to the codes each cell takes in modelx, row by row.
+  `math.exp` as `float(...)` of them, and no formula computes on a Python object; on a build
+  of its own a NaN sent to each bound stays NaN, and each check fails a residual that is
+  NaN, as in modelx; it reads and refuses every state modelx does, and refuses what modelx
+  refuses, message for message, every refusal of the in-force suite and every raise of
+  Python's arithmetic among them, raises `IndexError` past its caches and past the table's
+  last row, and holds or raises as an int Reference it cannot hold is set; the deepest cold
+  call of every chain at the longest covers runs on a stack of 1 MiB and on the main thread;
+  a Reference set late clears no cache; and `run_sec.py --cython` prints what modelx prints.
+  A test with no compiler holds every C4 comparison's `also` to the codes each cell takes in
+  modelx, row by row.
 
 The default run covers a core of the splice grid, and of the tests that project committed
 rows or Reference edges one at a time; `JPLIB_SEC_FULL=1` runs every case. The model's

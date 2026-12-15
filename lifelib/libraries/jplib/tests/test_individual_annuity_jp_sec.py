@@ -112,12 +112,13 @@ the rest of the plan's tests (its §5) and the product's own facts:
   on histories of their own, at the edges of the References' domains and of the tables'
   ranges, on keys written as floats, on tables past the contract, on the mortality table
   moved whole and where the loops and the readers show their edges, each with the
-  model's ``also``; each two-dimensional cache through a pickle; the Python the formulas
-  call; the refusals, message for message; every state S reaches, read or refused as
-  modelx reads or refuses it; every check failing a residual that is not a number, and a
-  NaN sent to a bound; the deepest cold call of each chain on a 1 MiB stack and on the
-  main thread; a Reference set late; and the runner.  ``test_compiled_conventions_jp.py``
-  holds C3, C4 on the committed points, with the same ``also``, and the release.
+  model's ``also``, the moved table's first frame refused in modelx's words; each
+  two-dimensional cache through a pickle; the Python the formulas call; the refusals,
+  message for message; every state S reaches, read or refused as modelx reads or
+  refuses it; every check failing a residual that is not a number, and a NaN sent to a
+  bound; the deepest cold call of each chain on a 1 MiB stack and on the main thread; a
+  Reference set late; and the runner.  ``test_compiled_conventions_jp.py`` holds C3, C4
+  on the committed points, with the same ``also``, and the release.
 
 SEC month ``t`` is S month ``t + source_mth`` throughout, the direction in which
 ``jp_sec_support`` takes its ``t_offset``: ``d`` for a point restated at S month ``d``,
@@ -2947,8 +2948,16 @@ _RIDER = ("the zeisei tekikaku tokuyaku, where claimed, needs a premium_term_y o
 _SUM_AGE = "annuity_start_age must be issue_age + premium_term_y + defer_gap_y"
 
 MALFORMED = [
+    # A table without a column a formula or a check reads is refused by name, point_id
+    # first; the generator's three columns, which no formula reads, are not required.
+    ("no point_id column", lambda t: t.reset_index(drop=True),
+     "{file} has no point_id column"),
     *[(f"no {column} column", _drop(column), f"{{file}} has no {column} column")
-      for column in ("policy_count", "duration_mth", *BASIS, *STATE)],
+      for column in ("policy_count", "duration_mth", *BASIS, *STATE, "policy_id", "sex",
+                     "issue_age", "premium_term_y", "defer_gap_y", "annuity_start_age",
+                     "premium_pp", "payout_form", "payout_term_y", "guar_term_y",
+                     "db_ratio", "tax_rider", "apl_on", "loan_on", "commute_rate",
+                     "div_rate", "rate_new")],
     # A label is read by its value, as the family's compiled models read it: each that is
     # not a whole number below 2**53 in size is named, as the file writes it.
     ("a point_id with a fraction", lambda t: t.rename(index={12: 12.5}),
@@ -3019,8 +3028,16 @@ MALFORMED = [
      _rule("issue_age must be below 2**53 in size", [1])),
     ("a text premium term", _set("premium_term_y", [2], "ten"),
      _rule("premium_term_y must be a whole number", [2])),
+    ("a premium term of 2**53", _set("premium_term_y", [2], 2.0 ** 53),
+     _rule("premium_term_y must be below 2**53 in size", [2])),
+    ("a 据置期間 of 2**53", _set("defer_gap_y", [3], 2.0 ** 53),
+     _rule("defer_gap_y must be below 2**53 in size", [3])),
+    ("a start age of 2**53", _set("annuity_start_age", [5], 2.0 ** 53),
+     _rule("annuity_start_age must be below 2**53 in size", [5])),
     ("a fractional guarantee", _set("guar_term_y", [4], 9.5),
      _rule("guar_term_y must be a whole number", [4])),
+    ("a guarantee of 2**53", _set("guar_term_y", [9], 2.0 ** 53),
+     _rule("guar_term_y must be below 2**53 in size", [9])),
     ("a payout term of 2**53", _set("payout_term_y", [1], 2.0 ** 53),
      _rule("payout_term_y must be below 2**53 in size", [1])),
     ("a start age that is not the sum", _set("annuity_start_age", [1], 66),
@@ -3765,6 +3782,9 @@ UNREADABLE = [
      f"{ANCHOR}: omega_age must be a whole number; it is not on line [49]"),
     ("an anchor age of 2**53", ANCHOR, _written("age", 2.0 ** 53, _payout_row("M", 80)),
      "omega_ages", f"{ANCHOR}: age must be below 2**53 in size; it is not on line [50]"),
+    ("an omega age of 2**53", ANCHOR,
+     _written("omega_age", 2.0 ** 53, _payout_row("M", 60)), "omega_ages",
+     f"{ANCHOR}: omega_age must be below 2**53 in size; it is not on line [49]"),
     ("two omega ages for a table", ANCHOR,
      _written("omega_age", 123, _payout_row("M", 80)), "omega_ages",
      f"{ANCHOR}: annuity_payout_2007 sex M must hold one omega_age; it holds [122, 123] "
@@ -3880,6 +3900,9 @@ UNREADABLE = [
      _priced("surr_charge_years", "a whole number of years, below 2**53, 1 or more", 6)),
     ("a run-off of 0", PRICING,
      _written("value", 0, _key_is("item", "surr_charge_years")), "pricing_values",
+     _priced("surr_charge_years", "a whole number of years, below 2**53, 1 or more", 6)),
+    ("a run-off of 2**53", PRICING,
+     _written("value", 2.0 ** 53, _key_is("item", "surr_charge_years")), "pricing_values",
      _priced("surr_charge_years", "a whole number of years, below 2**53, 1 or more", 6)),
     ("a draw year not whole", PRICING,
      _written("value", 20.5, _key_is("item", "loan_draw_year")), "pricing_values",
@@ -5490,6 +5513,12 @@ def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model):
 # (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
 MOVED_AGES = 2 ** 40
 
+# Data's refusal of the moved table, whole: the anchor table's first terminal age is no
+# longer inside it.
+MOVED_REFUSAL = (f"{ANCHOR}: the omega_age of death_cover_2018 sex M, 109, must be above "
+                 f"{18 + MOVED_AGES} and at most {110 + MOVED_AGES}, one past the last age "
+                 f"{MORT} holds for it; it is not on lines {list(range(2, 27))}")
+
 
 def _moved_mortality(table):
     """*mort_table.csv* with every age moved by :data:`MOVED_AGES`."""
@@ -5505,7 +5534,8 @@ def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_p
     ask for 16 TiB and raise an unnamed ``MemoryError``; ``Data.mort_age_first()`` is the
     shipped first ages moved; and the model point table is refused by name as it is read,
     before any frame, as the E model refuses it: the anchor table's terminal ages are no
-    longer inside the moved table.  The compiled model's array is held alike
+    longer inside the moved table, its whole message held (:data:`MOVED_REFUSAL`).  The
+    compiled model's array and the first point's frame are held alike
     (:func:`test_the_compiled_mortality_array_is_held_from_the_table_s_first_age`).
     """
     shipped = sec_model.Data
@@ -5517,10 +5547,7 @@ def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_p
         np.testing.assert_array_equal(data.mort_age_first(),
                                       shipped.mort_age_first() + MOVED_AGES)
         np.testing.assert_array_equal(data.mort_table_array(), shipped.mort_table_array())
-        _refused(data.model_point_table,
-                 f"{ANCHOR}: the omega_age of death_cover_2018 sex M, 109, must be above "
-                 f"{18 + MOVED_AGES} and at most {110 + MOVED_AGES}, one past the last "
-                 f"age {MORT} holds for it; it is not on lines {list(range(2, 27))}")
+        _refused(data.model_point_table, MOVED_REFUSAL)
     finally:
         model.close()
 
@@ -8708,12 +8735,17 @@ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_bui
     (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`): both read in a
     child, each space's class from an extension module.  Modelx's are read from the
     shipped model read afresh, no point swept, and closed: ``sec_model`` would sweep the
-    committed model for them and hold it to the module's end.
+    committed model for them and hold it to the module's end.  And the first point's
+    ``proj_len`` and ``result_cf`` on the moved table, asked in the same child, raise
+    modelx's error with modelx's words, ``Data``'s refusal of the anchor table's terminal
+    age, whole (:data:`MOVED_REFUSAL`), modelx's read from the moved table afresh and
+    closed.  The point is asked at its position, ``Projection[0]``, a table ``Data``
+    refuses having no keys to give.
     """
     build = sec_build(SEC)
     folder = compiled_case(build, tmp_path / "moved", edits={MORT: _moved_mortality})
     got = run_compiled(folder.parent, build.package.name,
-                       {"refs": {}, "calls": {},
+                       {"refs": {}, "calls": {0: [("proj_len", ()), ("result_cf", ())]},
                         "data": ["mort_age_first", "mort_table_array"]})
     assert got["exit"] == 0, got["stderr"]
     assert all(got["compiled"].values()), got["compiled"]
@@ -8728,6 +8760,14 @@ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_bui
         np.testing.assert_array_equal(array, shipped.mort_table_array())
     finally:
         model.close()
+    moved = mx.read_model(folder, name=_name("moved_mortality"))
+    try:
+        p = moved.Projection[0]
+        want = [_did(p.proj_len), _did(p.result_cf)]
+    finally:
+        moved.close()
+    assert want == [("raised", f"ValueError: {MOVED_REFUSAL}")] * 2, want
+    assert got["values"][0] == want, got["values"]
 
 
 # The twins whose commutation reads the factor table at its last key, 14, and past it, 15,

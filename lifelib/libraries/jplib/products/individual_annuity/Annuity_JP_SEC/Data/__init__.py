@@ -303,7 +303,7 @@ def model_point_table():
     checks run over the whole table at once, and the first that fails raises
     ``ValueError``, naming the missing column or every point it fails on:
 
-    1. every column a formula or a check reads is present;
+    1. every column a formula or a check reads is present, ``point_id`` among them;
     2. each ``point_id`` is a whole number, read by its value, so that a label written
        ``3.0`` is 3, and below ``2**53`` in size, as the family's compiled models hold
        it, a refusal naming every label at fault, text and a blank among them; and no
@@ -380,10 +380,10 @@ def model_point_table():
         ``lives_if_init``, survival only falling, and blank on every other.
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
     held = ("apl_bal_init", "loan_pp_init", "div_acc_pp_init", "annuity_amount_pp_init",
             "surv_to_payout_init")
-    read = ("policy_id", "sex", "issue_age", "premium_term_y", "defer_gap_y",
+    read = ("point_id", "policy_id", "sex", "issue_age", "premium_term_y", "defer_gap_y",
             "annuity_start_age", "premium_pp", "payout_form", "payout_term_y",
             "guar_term_y", "db_ratio", "tax_rider", "apl_on", "loan_on", "commute_rate",
             "div_rate", "rate_new", "policy_count", "duration_mth", "int_rate_defer",
@@ -392,6 +392,7 @@ def model_point_table():
     for column in read:
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
     bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
     if bad:
