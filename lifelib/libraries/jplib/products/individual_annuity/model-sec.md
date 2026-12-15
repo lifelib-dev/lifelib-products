@@ -476,6 +476,7 @@ this model lacked would fail it.
 | `claims`, `pols_death` (S's first defect) | the 死亡給付金 on every death after the guarantee | the same, kept | `Annuity_JP_S` holds the formula; the fix goes to `Annuity_JP_S` first |
 | `pols_death`, `pols_commute` (S's second defect) | with no guarantee, the commuted counted as deaths at the switch | the same, kept | As the first |
 | `mort_rate`, `pols_if_frac` (S's fourth defect) | lives left at the frame's end at a payout factor below 1 | the same, kept | As the first |
+| `av_pp`, `loan_pp`, `div_acc_pp`, `annuity_amount_pp` (S's fifth defect) | below 0 at an `expense_loading` of 1 | the same, kept, each state a policy in force cannot have refused | As the first |
 
 Every `min` and `max` the projection takes keeps `Annuity_JP_S`'s operands in its order
 wherever they are numbers, and keeps a NaN that reaches it, so that a check reading it
@@ -485,7 +486,7 @@ there as it stands; every other bound is tested for NaN before the `min` or `max
 on the 解約返戻金, a NaN survival as the guarantee's 1, and a NaN fall in the count as no
 deaths.
 
-`Annuity_JP_S` has four defects this model meets:
+`Annuity_JP_S` has five defects this model meets:
 
 1. **The life form pays the deferral 死亡給付金 on every death after the guarantee.**
    `claims(t, "DEATH")` is the 死亡給付金 at the elapsed policy month, `ρ P m` in payout,
@@ -514,6 +515,17 @@ deaths.
    every life at the shipped factor, 1.10; below 1, which the factor's domain accepts, the
    last month's survivors are carried out of the frame with no cash flow after it. Both
    models keep it.
+5. **At an `expense_loading` of 1, which its domain accepts, the fund falls below 0, and
+   what is read from it with it.** No net premium reaches the fund, which the death
+   benefit's cost takes below 0 from the first anniversary, and `Annuity_JP_S` carries it
+   on: the loan drawn at anniversary 20 is half a 解約返戻金 below 0, the dividend declared on
+   the fund accumulates below 0, and the 基本年金額 struck from a 年金原資 floored at 0 and
+   that dividend is below 0, −¥700 on point 1, or 0 where the quotient is above −1, on
+   point 5. Restated in force, a state no policy can have is refused by the first rule it
+   breaks: a 契約者貸付 below 0, after the draw; without the loan's rows, an accumulated
+   dividend below 0; and without the dividend's, a 基本年金額 below 0 on a point in payout
+   before the draw, whose switch comes at or before it. The rest, the fund and the
+   基本年金額 below 0, are read, each frame continuing `Annuity_JP_S`'s. Both models keep it.
 
 `Annuity_JP_S`'s published fund `av_at_m` falls to 0 over the first payout year from the
 fund at the switch, `av_pp(n_y)`, ¥5,739,691.90 at month 421 on the anchor cell, and its
@@ -1025,10 +1037,11 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
   loan past its cap, refused by the frame; each check failing a residual that is NaN, and
   passing no tolerance that is not a number; every state `Annuity_JP_S` reaches accepted in
   force, but the rows its policies have all left; the states S's defects take out of range,
-  each refused by the first rule it breaks; and each zero divisor the tables and the point's
-  columns decide refused by name, on exactly the inputs on which `Annuity_JP_S` divides by
-  0, a row breaking two rules by the first, and each edge where it runs accepted and
-  agreeing with it.
+  each refused by the first rule it breaks, those an `expense_loading` of 1 takes below 0
+  among them, the rest read as `Annuity_JP_S` reads them; and each zero divisor the tables
+  and the point's columns decide refused by name, on exactly the inputs on which
+  `Annuity_JP_S` divides by 0, a row breaking two rules by the first, and each edge where it
+  runs accepted and agreeing with it.
 - **Regeneration**: the committed table is what the generator makes of `Annuity_JP_S`
   today.
 - **History**: each opening column and each rate of the basis read and not recomputed,

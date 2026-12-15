@@ -338,8 +338,9 @@ def model_point_table():
         0 or more, and ``payout_term_y`` 1 or more, where the certain annuity-due factor
         would divide by 0;
     12. ``premium_pp`` is a number above 0; ``db_ratio`` and ``commute_rate`` are numbers
-        from 0 to 1, a blank among what fails; ``div_rate`` a number, 0 or more, where a
-        negative 基本年金額 would round up; and ``rate_new`` a finite number;
+        from 0 to 1, a blank among what fails; ``div_rate`` a number, 0 or more, the
+        契約者配当 being a share of surplus, 0 where there is none, and never a charge; and
+        ``rate_new`` a finite number;
     13. the 税制適格特約, where claimed, is the contract the rider allows [S1]: a 保険料払込期間
         of 10 years or more, a start age of 60 or more, and a payment or guarantee period
         of 10 years or more, ``payout_term_y`` on the certain form and ``guar_term_y`` on

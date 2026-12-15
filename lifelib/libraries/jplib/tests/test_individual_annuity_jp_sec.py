@@ -69,9 +69,9 @@ the rest of the plan's tests (its §5) and the product's own facts:
   state ``Annuity_JP_S`` reaches, on each set of inputs on which those states differ, but
   the rows its policies have all left, after the APL's lapse and a commutation of every
   policy, which are refused by name; the states S's defects take out of range, each
-  refused by the first rule it breaks; and each zero divisor the tables and the point's
-  columns decide, refused by name on exactly the inputs on which S divides by 0, each
-  edge where S runs accepted.
+  refused by the first rule it breaks, those an ``expense_loading`` of 1 takes below 0
+  among them; and each zero divisor the tables and the point's columns decide, refused
+  by name on exactly the inputs on which S divides by 0, each edge where S runs accepted.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``Annuity_JP_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the committed rows
@@ -3239,6 +3239,139 @@ class TestMalformed:
         model.Data.model_point_file = files[case]
         _refused(model.Data.model_point_table,
                  _relabelled(message.format(file=files[case])))
+
+
+# ---------------------------------------------------------------------------
+# T5 -- the states an expense_loading of 1 takes below 0
+
+# The every-state set on the pricing table (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+# M13*, its first item): S's nine points with every module the splice switches on, the
+# dividend and the loan among them, at an expense_loading of 1, which Data accepts.  No net
+# premium reaches the fund, which the death benefit's cost takes below 0 from the first
+# anniversary, and S carries it on: the loan drawn at anniversary 20 is half a cash value
+# below 0, the dividend declared on the fund accumulates below 0, and the 基本年金額 struck
+# from a 年金原資 floored at 0 and that dividend is below 0, -¥700 on point 1, or 0 where
+# the quotient is above -1, on point 5.  Restated in force by the generator, a state is
+# refused by the first rule it breaks, each a state S's arithmetic reaches and a policy in
+# force cannot have:
+#
+# loan, a loan below 0, after the draw, refused by rule 19;
+# dividend, without the loan's rows, an accumulated dividend below 0, from the second
+#   anniversary to the switch, refused by rule 20;
+# amount, without the dividend's rows, a 基本年金額 below 0 on a point in payout before the
+#   loan's draw, points 3 and 4, whose switch comes at or before it, refused by rule 21;
+# read, the rest: the twins and the rows of the first two policy years, whose fund is below
+#   0 from the first anniversary, accepted, each frame continuing S's and striking S's
+#   基本年金額 below 0 at the switch; held against S, frames and cells, on each point's
+#   latest such row by default, and on the full grid every row's frames too;
+# left, past point 5's commutation of every policy, refused as every such state is.
+LOADED_EDITS = {**SPLICED_EDITS, PRICING: _pricing_with({"expense_loading": 1.0})}
+LOADED_REFUSED = {
+    "loan": ("loan_pp_init", _LOAN),
+    "dividend": ("div_acc_pp_init", _DIV),
+    "amount": ("annuity_amount_pp_init", _AMOUNT),
+}
+
+
+def _loaded_s(root):
+    """S read on the loaded set's inputs, every module switched on (:data:`LOADED_EDITS`)."""
+    return mx.read_model(temp_inputs(root, model_path(TWIN),
+                                     model_points=_switched_on(_s_table()),
+                                     edits=LOADED_EDITS), name=_name("loaded_s"))
+
+
+def _loaded_tables(root, s):
+    """The loaded set's tables, restated by the generator out of ``s`` (:func:`_loaded_s`),
+    as ``{stage: (folder, table, the labels refused)}`` in :data:`LOADED_REFUSED`'s order,
+    then ``"read"`` and ``"left"``: each stage's table the one before less the rows it
+    refuses, the derived rows whose column is below 0, beside the twins; ``"read"`` none
+    refused, and ``"left"`` the months every policy has left, all its derived rows."""
+    points = list(_s_table().index)
+    reached, left = _states(s, points)
+    folder, table = _restated(root / "loan", s, reached, points, LOADED_EDITS)
+    stages = {}
+    for stage, (column, _) in LOADED_REFUSED.items():
+        if stage != "loan":
+            folder = _sec_inputs(root / stage, table, LOADED_EDITS)
+        below = (table["row_kind"] == "derived") & (table[column] < 0.0)
+        stages[stage] = (folder, table, table.loc[below, "point_id"].tolist())
+        table = table[~below]
+    stages["read"] = (_sec_inputs(root / "read", table, LOADED_EDITS), table, [])
+    folder, table = _restated(root / "left", s, left, points, LOADED_EDITS)
+    stages["left"] = (folder, table,
+                      table.loc[table["row_kind"] == "derived", "point_id"].tolist())
+    return stages
+
+
+def test_the_states_an_expense_loading_of_1_reaches_are_refused_or_read_as_s(tmp_path):
+    """Every state ``Annuity_JP_S`` reaches at an ``expense_loading`` of 1 with every module
+    switched on is refused by the first rule it breaks, or read in force as S reads it
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M13*, its first item; the loaded set's
+    states, above :data:`LOADED_REFUSED`).
+
+    Each point is restated at the edges of its windows, or with ``JPLIB_SEC_FULL=1`` at
+    every month (:func:`_every_state_months`), into one table beside its twins
+    (:func:`_loaded_tables`).  ``Data`` refuses it, naming exactly the rows whose loan is
+    below 0, by rule 19; less those, the rows whose accumulated dividend is below 0, by
+    rule 20; less those, the rows in payout whose 基本年金額 is below 0, by rule 21; and
+    reads the rest, no row's ``proj_len()`` refusing it, the fund below 0 on each row past
+    the first anniversary and each frame striking ``Annuity_JP_S``'s 基本年金額, below 0
+    on every point but 5.  Each point's latest row read agrees with S from its month, its
+    frames and every cell S caches, to 1e-9 relative with no floor; with
+    ``JPLIB_SEC_FULL=1`` every row read agrees in its frames too.  The months every policy
+    has left are refused by their rule.
+    """
+    s = _loaded_s(tmp_path / "s")
+    try:
+        stages = _loaded_tables(tmp_path, s)
+        for stage, (column, what) in LOADED_REFUSED.items():
+            folder, table, labels = stages[stage]
+            assert labels, stage
+            message = _present(column, _FINITE, what, labels).format(file=TABLE)
+            assert _refused_in_force(folder) == [f"Data: ValueError: {message}"], stage
+        folder, table, _ = stages["read"]
+        assert _refused_in_force(folder) == []
+        derived = table[table["row_kind"] == "derived"]
+        assert set(derived["source_mth"]) == set(range(1, 24)), sorted(
+            set(derived["source_mth"]))
+        assert (derived.loc[derived["source_mth"] >= 12, "av_pp_prev_anniv_init"]
+                < 0.0).all()
+        amounts = {p: _point(s, p).annuity_amount_pp() for p in S_POINTS}
+        assert all(b < 0.0 for p, b in amounts.items() if p != 5), amounts
+        assert amounts[5] == 0.0, amounts
+        model = mx.read_model(folder, name=_name("loaded"))
+        try:
+            found = []
+            for p in S_POINTS:
+                rows = derived[derived["source_policy_id"] == _policy_of(p)]
+                label, month = (int(v) for v in rows.loc[rows["source_mth"].idxmax(),
+                                                         ["point_id", "source_mth"]])
+                sec_proj = _point(model, label)
+                assert sec_proj.annuity_amount_pp() == amounts[p], p
+                found += [f"point {p} at {month}: {line}" for line in _compare(
+                    _point(s, p), sec_proj, month, SPLICE_EXEMPT)]
+                _release(model, _key(model, label))
+            if SEC_FULL:
+                for label, p_id, month in derived[["point_id", "source_policy_id",
+                                                   "source_mth"]].itertuples(index=False):
+                    p = [q for q in S_POINTS if _policy_of(q) == p_id][0]
+                    found += [f"point {p} at {month}: {report}: {line}"
+                              for report in REPORTS for line in frame_mismatches(
+                                  _point(s, p).cells[report](),
+                                  _point(model, label).cells[report](), t_offset=month,
+                                  atol=0.0)]
+                    _release(model, _key(model, label))
+            assert not found, found[:10]
+        finally:
+            model.close()
+        folder, table, labels = stages["left"]
+        assert set(table.loc[table["row_kind"] == "derived", "source_policy_id"]) == {
+            _policy_of(5)}
+        assert _refused_in_force(folder) == [
+            f"Data: ValueError: {TABLE}: {_LEFT}; it is not at point_id {labels}"]
+    finally:
+        _release_all(s)
+        s.close()
 
 
 def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path):
@@ -9759,7 +9892,10 @@ def _every_state_cases(root):
     every policy has left, in another, refused (:func:`_states`).  And each set of
     :data:`DEFECT_SETS`, its S point restated at its months, refused, as
     :func:`test_a_state_s_s_defects_take_out_of_range_is_refused_by_the_first_rule_it_breaks`
-    restates them.  Each S is closed, its points released, before the cases are returned.
+    restates them.  And each table of the loaded set, every module switched on at an
+    ``expense_loading`` of 1, its rows refused stage by stage and the rest read
+    (:func:`_loaded_tables`).  Each S is closed, its points released, before the cases are
+    returned.
     """
     sets = {"shipped": (_s_table(), None), "spliced": (_s_table_with_variants(),
                                                        SPLICED_EDITS),
@@ -9799,6 +9935,13 @@ def _every_state_cases(root):
             s.close()
         cases.append((f"defect {tag}", _sec_inputs(root / f"defect_{tag}", rows),
                       len(rows), True))
+    s = _loaded_s(root / "s_loaded")
+    try:
+        for stage, (folder, table, _) in _loaded_tables(root / "loaded", s).items():
+            cases.append((f"loaded, {stage}", folder, len(table), stage != "read"))
+    finally:
+        _release_all(s)
+        s.close()
     return cases
 
 
@@ -9815,7 +9958,9 @@ def test_the_compiled_model_reads_and_refuses_every_state_modelx_does(sec_build,
     words, would part from modelx on the states no other comparison reaches, so each table
     of :func:`_every_state_cases` goes beside the build: S as shipped, the splice's and
     the priced variant's, its rows read and its rows every policy has left each in a table
-    of their own, and each set of :data:`DEFECT_SETS`; and each row's frame,
+    of their own, each set of :data:`DEFECT_SETS`, and each table of the loaded set, an
+    ``expense_loading`` of 1, refused by rules 19, 20 and 21 in turn and read
+    (:func:`_loaded_tables`); and each row's frame,
     ``proj_len()``, which reads the table first and then holds the row to the contract,
     must be modelx's in the compiled model, the same number of months, or the same
     refusal, word for word, in every row: by default at the edges of each point's
@@ -9827,7 +9972,8 @@ def test_the_compiled_model_reads_and_refuses_every_state_modelx_does(sec_build,
     root = tmp_path / "states"
     cases = _every_state_cases(root / "inputs")
     assert {case.split(",")[0] for case, *_ in cases} == {
-        "shipped", "spliced", "drawn", *(f"defect {tag}" for tag in DEFECT_SETS)}
+        "shipped", "spliced", "drawn", *(f"defect {tag}" for tag in DEFECT_SETS),
+        "loaded"}
     compiled_case(build, root / "base")
     jobs, wants = [], []
     for case, folder, count, _ in cases:
