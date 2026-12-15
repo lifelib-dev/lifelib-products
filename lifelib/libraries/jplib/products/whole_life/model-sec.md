@@ -209,16 +209,15 @@ table is checked before a value of it is read.
 `proj_len()` refuses what depends on the projection's References or on the product's
 rules, which `Data` cannot read, naming the point:
 
-- first, on every point, a Reference any point reads, every point or some, that is not a
-  finite number: a bound of the contract, `issue_age_min`, `issue_age_max` or
-  `omega_age_max`, at NaN, which no comparison refuses, or at an infinity, which bounds
-  nothing or whose message's `int()` raises; `i_loan_max`, `i_loan`'s ceiling on a point
-  with the APL or a loan, at +inf, which bounds nothing, or at NaN or −inf, which refuses
-  those points in words that blame `i_loan`; or a tolerance, `roll_fwd_tol` or `val_tol`,
-  at infinity, which every check would pass whatever it compares, or at NaN or −inf, which
-  every check would fail. Each is refused on every point, a point that does not read it
-  among them, so that a value one point refuses every point refuses. Every check reads
-  `proj_len()` first;
+- these References, on every point, first, each when it is not a finite number: a bound of
+  the contract, `issue_age_min`, `issue_age_max` or `omega_age_max`, at NaN, which no
+  comparison refuses, or at an infinity, which bounds nothing or whose message's `int()`
+  raises; `i_loan_max`, `i_loan`'s ceiling on a point with the APL or a loan, at +inf,
+  which bounds nothing, or at NaN or −inf, which refuses those points in words that blame
+  `i_loan`; or a tolerance, `roll_fwd_tol` or `val_tol`, at infinity, which every check
+  would pass whatever it compares, or at NaN or −inf, which every check would fail. Each
+  is refused on every point, a point that does not read it among them, so that a value one
+  point refuses every point refuses. Every check reads `proj_len()` first;
 - a point the contract does not issue: an issue age outside `issue_age_min` to
   `issue_age_max`, 15 to 80 [S5]. `WholeLife_JP_S` projects an issue age of 81, and below
   the table's first age raises `KeyError`;

@@ -831,20 +831,20 @@ def proj_len():
 
     It refuses, raising ``ValueError`` naming the point, each in this order:
 
-    * on every point, first, a Reference any point reads, every point or some, that is
-      not a finite number: a bound of the contract, ``issue_age_min``, ``issue_age_max``
-      or ``omega_age_max``, which only refusals read, at NaN bounding nothing, no
-      comparison with NaN holding, and at an infinity bounding nothing, or its refusal's
-      ``int()`` raising ``OverflowError`` in place of the message; ``i_loan_max``, the
-      ceiling of ``i_loan`` on the points with the APL or a 契約者貸付, below, bounding
-      nothing at +inf, and at NaN or -inf refusing those points in words that blame
-      ``i_loan``; and a tolerance, ``roll_fwd_tol`` or ``val_tol``, at infinity passing
-      every check whatever it compares, and at NaN or minus infinity failing it whatever
-      it compares, every check reading this cell first.  Each is refused on every point, a
-      point that does not read it among them, so that a value one point refuses every
-      point refuses (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
-      pool* and *Decided at the review of M5*).  The compiled model holds each bound of
-      the contract as an int, and raises as either is set;
+    * these References, on every point, first, each when it is not a finite number: a
+      bound of the contract, ``issue_age_min``, ``issue_age_max`` or ``omega_age_max``,
+      which only refusals read, at NaN bounding nothing, no comparison with NaN holding,
+      and at an infinity bounding nothing, or its refusal's ``int()`` raising
+      ``OverflowError`` in place of the message; ``i_loan_max``, the ceiling of
+      ``i_loan`` on the points with the APL or a 契約者貸付, below, bounding nothing at
+      +inf, and at NaN or -inf refusing those points in words that blame ``i_loan``; and
+      a tolerance, ``roll_fwd_tol`` or ``val_tol``, at infinity passing every check
+      whatever it compares, and at NaN or minus infinity failing it whatever it compares,
+      every check reading this cell first.  Each is refused on every point, a point that
+      does not read it among them, so that a value one point refuses every point refuses
+      (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool* and
+      *Decided at the review of M5*).  The compiled model holds each bound of the
+      contract as an int, and raises as either is set;
     * a point the contract does not issue: an issue age below ``issue_age_min``, 15, or
       above ``issue_age_max``, 80 [S5].  ``Data`` refuses a premium term or a sum assured
       the contract does not write, as it refuses a code outside its set;
