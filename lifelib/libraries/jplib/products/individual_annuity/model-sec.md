@@ -971,28 +971,28 @@ time below is the median of those three, with the range of the three beside it:
 
 | Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
 |---|---|---|---|---|
-| compiled | 6,000 | 0.339 ms (0.334–0.350) | 1.10 ms (1.07–1.11) | 88–89 MB |
-| export | 600 | 4.11 ms (4.10–4.68) | 4.76 ms (4.69–5.27) | 88–89 MB |
-| modelx | 120 | 163 ms (160–166) | 169 ms (168–170) | 137–141 MB |
+| compiled | 6,000 | 0.352 ms (0.334–0.383) | 1.08 ms (1.05–1.09) | 88–89 MB |
+| export | 600 | 3.88 ms (3.71–4.29) | 4.85 ms (4.68–4.96) | 88–89 MB |
+| modelx | 120 | 162 ms (151–162) | 177 ms (168–182) | 137–141 MB |
 
-On `net_cf` the compiled model runs 12.1 times its export (12.1 to 13.4 over the three), and
+On `net_cf` the compiled model runs 11.0 times its export (9.7 to 12.2 over the three), and
 on `result_cf`, where reading the report's columns and building the DataFrame take more than
-two-thirds of its time, 4.3 times (4.2 to 4.8); it runs 482 times modelx on `net_cf` (474 to
-482) and 153 on `result_cf` (152 to 159). The committed frames average 382 months, 11,461
-over the 30 points: a month costs about 0.43 ms in modelx and 0.89 µs compiled. Each month
+two-thirds of its time, 4.5 times (4.3 to 4.6); it runs 460 times modelx on `net_cf` (394 to
+484) and 163 on `result_cf` (154 to 169). The committed frames average 382 months, 11,461
+over the 30 points: a month costs about 0.42 ms in modelx and 0.92 µs compiled. Each month
 carries the count at its four timings and the annuitant's survival, and each anniversary the
 fund at its three timings with its 自動振替貸付, 契約者貸付 and dividend balances, in an ItemSpace of
 0.96 MB, which is allocated and cleared, then freed, in turn. The release keeps a block
 flat: the compiled model's peak grew by less than 0.1 MB over its 6,000 points in every run,
-where modelx's grew by 48 to 52 MB over its 120. Reading the seven files and building every
-`Data` vector and array for those points took 0.19 to 0.31 s, and asking each of the
-compiled block's 6,000 points for its frame, the runner's first pass, 0.13 to 0.16 s, each
+where modelx's grew by 48 to 51 MB over its 120. Reading the seven files and building every
+`Data` vector and array for those points took 0.21 to 0.32 s, and asking each of the
+compiled block's 6,000 points for its frame, the runner's first pass, 0.13 to 0.17 s, each
 point's `proj_len()` checking the References, its contract and its opening state. Every
 engine, loop and run summed `net_cf` over a copy of the table to the same −45,307,032.797,
 to 1e-9 relative.
 
 Measured on 2026-12-15 on a machine running nothing else: 4 CPUs (an Intel Xeon at
-2.10 GHz), the engines' runs starting at a 1-minute load between 0.95 and 1.15; Linux,
+2.10 GHz), the engines' runs starting at a 1-minute load between 1.00 and 1.13; Linux,
 Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy
 2.5.3 and pandas 3.0.5, on one build of the model, `--build`.
 
