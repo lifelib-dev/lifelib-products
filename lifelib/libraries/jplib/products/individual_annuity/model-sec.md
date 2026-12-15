@@ -201,9 +201,13 @@ loan rate goes by cohort [S11]. At 1.00%, a 0.60% contract's 年金原資 and �
 `rate_new`, the new-business rate the dynamic lapse compares with the deferral rate, stays
 the point's one flat rate, as in `Annuity_JP_S`.
 
-The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which record
-where the generator took each shipped row from, it never reads, and an administration
-extract need not carry them.
+The model reads every column but the three that record where the generator took each shipped
+row from, `row_kind`, `source_policy_id` and `source_mth`: no cell or check reads them, and
+an administration extract need not carry them. `run_sec.py`'s report reads them where the
+table has `row_kind`, to name the row of `Annuity_JP_S`'s table each point was taken from,
+and leaves that out where the table has none; a table with `row_kind` but without either of
+the other two meets `KeyError` there. `policy_id`, which no formula reads, `Data` holds to
+text, and the report names each point by it.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads,
