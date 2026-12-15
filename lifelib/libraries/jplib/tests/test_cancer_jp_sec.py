@@ -5866,6 +5866,87 @@ def test_an_in_force_extract_needs_none_of_the_generator_columns(sec_model, tmp_
         model.close()
 
 
+# The columns no cell or check reads (JPLIB-SEC-PLAN.md §4, *Decided at the review of the
+# Close's first part*, its first item: a column nothing reads is accepted, and the page
+# names it; §7, *Record — M19*).  ``Data`` refuses by name a table without any column a
+# formula or a check reads, as the malformed cases hold, and accepts one without any other.
+
+
+def _page_unread():
+    """The columns ``model-sec.md`` names as read by no cell or check, ``{file: [column]}``.
+
+    The page's paragraph that opens "The model reads every column" names them: for each
+    "every column" in it, of the file named after it, or of :data:`TABLE` where it names
+    none, the columns in backticks between the "but" that follows it and the next colon,
+    and none where no "but" follows.
+    """
+    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+    (paragraph,) = [p for p in page.split("\n\n")
+                    if p.startswith("The model reads every column")]
+    unread = {}
+    for found in re.finditer(r"every column(?: of `([^`]+)`)?(?: but ([^:]*):)?",
+                             " ".join(paragraph.split())):
+        unread[found.group(1) or TABLE] = re.findall(r"`([^`]+)`", found.group(2) or "")
+    return unread
+
+
+def _columns(table):
+    """A table's columns as its file holds them, a named index first."""
+    return [*(name for name in table.index.names if name is not None), *table.columns]
+
+
+def _refused_without(file, committed, cases):
+    """The columns of ``file`` that ``cases`` hold a table refused without, by name.
+
+    A case holds one where its message is that the file has no such column, the file
+    named by ``{file}`` or by its own name; its edit, applied to the ``committed`` file,
+    must take out that column and no other; and no column is held twice.
+    """
+    refused = []
+    for case, edit, message in cases:
+        found = re.fullmatch(r"(?:\{file\}|" + re.escape(file) + r") has no (\w+) column",
+                             message)
+        if found is not None:
+            gone = set(_columns(committed)) - set(_columns(edit(committed.copy())))
+            assert gone == {found.group(1)}, (case, gone)
+            refused.append(found.group(1))
+    assert len(refused) == len(set(refused)), refused
+    return refused
+
+
+def test_the_page_names_every_column_no_cell_or_check_reads(tmp_path):
+    """``model-sec.md`` names each column of the model's own tables that no cell or check
+    reads, and no other.
+
+    The columns ``Data`` accepts a table without are its committed columns less those the
+    module's malformed cases hold it refused without, by name, :data:`MALFORMED`'s for the
+    model point table and :data:`PIPELINE_MALFORMED`'s for the pipeline, each case's edit
+    taking its column out of the committed file.  They are the columns the page names, table
+    by table, in the file's order.  Read on the committed tables without every column the
+    page names, the model answers every ``Data`` cell that takes no argument, and projects
+    its first point in force.  A column dropped from the page's list, or one named there
+    that a case holds refused, fails.
+    """
+    tables = {TABLE: (_committed(), MALFORMED),
+              PIPELINE: (_committed_pipeline(), PIPELINE_MALFORMED)}
+    unread = {}
+    for file, (table, cases) in tables.items():
+        refused = _refused_without(file, table, cases)
+        unread[file] = [column for column in _columns(table) if column not in refused]
+    assert _page_unread() == unread, (_page_unread(), unread)
+    folder = _sec_inputs(tmp_path, tables[TABLE][0].drop(columns=unread[TABLE]),
+                         tables[PIPELINE][0].drop(columns=unread[PIPELINE]))
+    model = mx.read_model(folder, name=_name("unread"))
+    try:
+        for cell in model.Data.cells.values():
+            if not cell.parameters:
+                cell()
+        table = model.Data.model_point_table()
+        _point(model, table.index[table["duration_mth"] > 0][0]).result_cf()
+    finally:
+        model.close()
+
+
 # ---------------------------------------------------------------------------
 # The runner
 

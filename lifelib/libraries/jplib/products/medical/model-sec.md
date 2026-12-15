@@ -169,9 +169,16 @@ does, accepting a distortion confined to the termination's boundary, because the
 identity and the splice compare the two models month by month. One limb at its limit ends
 nothing, [S9] needing both.
 
-The model reads every column; `row_kind`, `source_policy_id`, `source_mth` and
-`source_refs`, which record where the generator took each shipped row from, it never reads,
-and an administration extract need not carry them.
+The model reads every column but six, `policy_id`, `issue_date` and the four that record
+where the generator took each shipped row from, `row_kind`, `source_policy_id`, `source_mth`
+and `source_refs`: no cell or check reads them, and an administration extract need not carry
+the generator's four. `run_sec.py`'s report reads the first three of those where the table
+has `row_kind`, to name the row of `Medical_JP_S`'s table each point was taken from, and
+leaves that out where the table has none; a table with `row_kind` but without either of the
+other two meets `KeyError` there. It does not read `source_refs`, the References a row was
+read from `Medical_JP_S` under, nor `issue_date`, the calendar date `Medical_JP_S`'s table
+carries for its reader. The report names each point by its `policy_id`, and meets
+`KeyError` on a table without the column.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads,

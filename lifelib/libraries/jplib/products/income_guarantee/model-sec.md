@@ -178,9 +178,15 @@ reinstatement point, lapses that come back into cover (JPLIB-SEC-PLAN.md §9 ite
 *Record — M1*, *Carried*). Held per policy in force, as M15 first held them, the lapses of
 such a point were lost, and its reinstatements with them.
 
-The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which
-record where the generator took each shipped row from, it never reads, and an
-administration extract need not carry them.
+The model reads every column of `model_point_table_sec.csv` but four, `policy_id` and the
+three that record where the generator took each shipped row from, `row_kind`,
+`source_policy_id` and `source_mth`: no cell or check reads them, and an administration
+extract need not carry the generator's three. `run_sec.py`'s report reads those three where
+the table has `row_kind`, to name the row of `IncomeTerm_JP_S`'s table each point was taken
+from, and leaves that out where the table has none; a table with `row_kind` but without
+either of the other two meets `KeyError` there. The report names each point by its
+`policy_id`, and meets `KeyError` on a table without the column. The model reads every
+column of `annuities_guar_sec.csv` and every column of `reinst_pipeline_sec.csv`.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without `point_id` or a column the projection reads; a

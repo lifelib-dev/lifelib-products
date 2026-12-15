@@ -186,9 +186,17 @@ female point past 100, where the sex limb is 0; no `Cancer_JP_S` run at the ship
 frequency sets the flag. The treatment ledger needs none: its cap is the point's
 `treat_cap`, a term of the contract no Reference moves.
 
-The model reads every column; `row_kind`, `source_policy_id`, `source_mth` and
-`source_refs`, which record where the generator took each shipped row from, it never reads,
-and an administration extract need not carry them.
+The model reads every column of `model_point_table_sec.csv` but five, `issue_date` and the
+four that record where the generator took each shipped row from, `row_kind`,
+`source_policy_id`, `source_mth` and `source_refs`: no cell or check reads them, and an
+administration extract need not carry the generator's four. `run_sec.py`'s report reads the
+first three of those where the table has `row_kind`, to name the row of `Cancer_JP_S`'s
+table each point was taken from, and leaves that out where the table has none; a table with
+`row_kind` but without either of the other two meets `KeyError` there. It does not read
+`source_refs`, the References a row was read from `Cancer_JP_S` under, nor `issue_date`, the
+calendar date `Cancer_JP_S`'s table carries for its reader. `policy_id`, which no formula
+reads, `Data` holds to text, the label `policy_id()` returns, and the report names each
+point by it. The model reads every column of `locked_pipeline_sec.csv`.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads,

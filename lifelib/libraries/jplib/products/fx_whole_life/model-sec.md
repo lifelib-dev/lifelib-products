@@ -178,9 +178,17 @@ dead zone, the commission windows, the top-up dates and the prospective benchmar
 the declared rate in force, the floor fixed at issue and the rate move since the rate was
 set, as at the valuation date. A point in force has not converted.
 
-The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which
-record where the generator took each shipped row from, it never reads, and an
-administration extract need not carry them.
+The model reads every column of `model_point_table_sec.csv` but four, `policy_id` and the
+three that record where the generator took each shipped row from, `row_kind`,
+`source_policy_id` and `source_mth`: no cell or check reads them, and an administration
+extract need not carry the generator's three. `run_sec.py`'s report reads those three where
+the table has `row_kind`, to name the row of `FXWholeLife_JP_S`'s table each point was taken
+from, and leaves that out where the table has none; a table with `row_kind` but without
+either of the other two meets `KeyError` there. The report names each point by its
+`policy_id`, and meets `KeyError` on a table without the column. The model reads every
+column of `fx_path_sec.csv` but one, `provenance`: no cell or check reads it, nor does the
+report. It is the citation `FXWholeLife_JP_S`'s `fx_path_table.csv` gives each level, which
+the generator copies to each path.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads,

@@ -159,9 +159,16 @@ per policy issued, which a count scaled leaves alone, as it leaves `cohort_frac_
 a point in cover that counts no policy in force keeps the lapses its pool can take back,
 and reinstates them, where a pool written per policy in force would hold none.
 
-The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which
-record where the generator took each shipped row from, it never reads, and an
-administration extract need not carry them.
+The model reads every column of `model_point_table_sec.csv` but five, `policy_id`, `note`
+and the three that record where the generator took each shipped row from, `row_kind`,
+`source_policy_id` and `source_mth`: no cell or check reads them, and an administration
+extract need not carry the generator's three. `run_sec.py`'s report reads those three where
+the table has `row_kind`, to name the row of `Term_JP_S`'s table each point was taken from,
+and leaves that out where the table has none; a table with `row_kind` but without either of
+the other two meets `KeyError` there. The report names each point by its `policy_id`, and
+meets `KeyError` on a table without the column; `note`, the description `Term_JP_S`'s table
+gives each point for its reader, it does not read. The model reads every column of
+`lapse_pool_sec.csv`.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads,

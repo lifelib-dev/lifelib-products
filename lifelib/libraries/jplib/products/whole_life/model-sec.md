@@ -170,9 +170,15 @@ averages, since the APL exhausts at a duration that depends on when its loan sta
 | `loan_apl_pp_prev_anniv_init` | yen per policy, 0 or more | the anniversary on or before the valuation date, before its advance | the cohort's APL balance, `loan_apl_pp(d0, s)` |
 | `loan_apl_pp_init` | yen per policy, 0 or more | the start of month 0 | the same with that anniversary's advance added, mid-year; on an anniversary the two are equal |
 
-The model reads every column; `row_kind`, `source_policy_id` and `source_mth`, which
-record where the generator took each shipped row from, it never reads, and an
-administration extract need not carry them.
+The model reads every column of `model_point_table_sec.csv` but four, `policy_id` and the
+three that record where the generator took each shipped row from, `row_kind`,
+`source_policy_id` and `source_mth`: no cell or check reads them, and an administration
+extract need not carry the generator's three. `run_sec.py`'s report reads those three where
+the table has `row_kind`, to name the row of `WholeLife_JP_S`'s table each point was taken
+from, and leaves that out where the table has none; a table with `row_kind` but without
+either of the other two meets `KeyError` there. The report names each point by its
+`policy_id`, and meets `KeyError` on a table without the column. The model reads every
+column of `apl_cohort_sec.csv`.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault: a table without one of the columns a formula or a check reads,
