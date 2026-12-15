@@ -1,11 +1,11 @@
 # Plan — `*_FR_SEC`: frlib models that run in force, then compile
 
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
-drafted the same day. Phase 0 (M0) is built and reviewed (§3, *Record — M0*), its gate
-but for the dispatched CI run, which waits on the owner. Like USLIB-SEC-PLAN.md and
-UKLIB-SEC-PLAN.md, this document is both
-the specification and the record: each milestone records what it actually did, including
-where the implementation departed from the plan.
+drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
+workflow's run 72 (§3, *Record — M0*); M1, TD in force, is under way (§7). Like
+USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and the
+record: each milestone records what it actually did, including where the implementation
+departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -485,7 +485,7 @@ harness check passes on both copies, and the build tool's check on three; docche
 zero; a dispatched run of the workflow is green, `cython_fr`'s `toolchain` legs on Linux
 and Windows among it.
 
-### Record — M0, built 2026-12-03
+### Record — M0, done 2026-12-15
 
 Built as specified, in 23 commits after the plan's own, `d38f039` to `45313c5`, each one
 item of the list above or part of one, and ten more after the review, to `0b5f47f`. Three
@@ -701,8 +701,15 @@ shown by the fault it now catches.
   and the review's; their tests that read a changed shared file pass, 441 in the review's
   run; their `toolchain` legs pass here, in 20 s and 21 s; and uklib's tests of the check
   pass, 98 after the fixes.
-- In CI: the dispatched run of the Tests workflow, which M0's exit requires, waits on the
-  owner's go-ahead to push the branch and dispatch it (K19).
+- In CI, Tests run 72 on `92f6968`, dispatched 2026-12-15, the gate's dispatched run: all
+  114 jobs passed, 1 h 34 min from dispatch to the last.
+  - `cython_fr`'s `toolchain` legs: 1 passed, 1,132 deselected, in 20.9 s on Ubuntu with
+    gcc and 38.1 s on Windows with MSVC, each leg a minute and a half or less.
+  - The `test` job's Ubuntu leg on Python 3.14 went from 7,258 passed and 129 skipped in
+    45 min 41 s, in run 70 on `4de4d35`, `main` before this plan, to 7,560 passed and 152
+    skipped in 41 min 13 s: frlib's 293 new passes and uklib's 9, and frlib's 22 new skips
+    and its toolchain compile, which that job, installing no compiler, skips.
+  - The harness check's step takes under a second.
 
 **Carried into M1 and after.**
 - `sec_fr` comes with M1's first module, `TD_FR_SEC`'s.
