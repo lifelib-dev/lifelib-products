@@ -25,8 +25,8 @@
 # uslib's jobs `cython` and `sec`, their names when the plans' records were written.
 #
 # `cython_fr` is the same job over frlib's compile tests, its shards frlib's own, the
-# toolchain's alone until an frlib SEC model reaches stage "EC" (FRLIB-SEC-PLAN.md V7).
-# `sec_fr`, over frlib's `_FR_SEC` modules, comes with the first of them, TD_FR_SEC's (M1).
+# toolchain's alone until an frlib SEC model reaches stage "EC" (FRLIB-SEC-PLAN.md V7), and
+# `sec_fr` is the `sec_uk` job over frlib's `_FR_SEC` modules, TD_FR_SEC's the first.
 #
 # A pull request runs what its change can reach, and nothing else. A job ahead of the rest,
 # `changes`, reads the paths the pull request's merge commit changes and selects the
@@ -38,10 +38,10 @@
 # deselects the tests of the libraries not selected, so that on a pull request as on main
 # every library's conftest.py, registry and test modules are imported together, and the
 # tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected,
-# `cython_uk` and `sec_uk` where uklib is, and `cython_fr` where frlib is; a pull request
-# that reaches no library runs no job but `changes`. A push to main and a manual run select
-# nothing: they run all of it, every library in every job, whatever `changes` gives, so
-# that what a pull request leaves out runs as it lands.
+# `cython_uk` and `sec_uk` where uklib is, and `cython_fr` and `sec_fr` where frlib is; a
+# pull request that reaches no library runs no job but `changes`. A push to main and a
+# manual run select nothing: they run all of it, every library in every job, whatever
+# `changes` gives, so that what a pull request leaves out runs as it lands.
 
 name: Tests
 
@@ -507,3 +507,60 @@ jobs:
       run: >-
         pytest -q --durations=10
         lifelib/libraries/uklib/tests/test_${{ matrix.module }}_uk_sec.py
+
+  sec_fr:
+    # frlib's `_FR_SEC` test modules, one to a leg, as the `sec_uk` job runs uklib's
+    # (FRLIB-SEC-PLAN.md V7). Each module runs a core of its splice grid by default, and
+    # the rest of the grid, marked `sec_full`, skips unless FRLIB_SEC_FULL is 1. The core
+    # runs on Windows and macOS, the full grid, which holds the core, on Linux; one Python,
+    # as in the `sec_uk` job. A product's E step adds its module to the list, and
+    # test_compiled_conventions_fr.py, in the `test` job, fails until the list is exactly
+    # the product directories of frlib's registered SEC models.
+    name: SEC frlib ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
+    # On a pull request, where `changes` selects frlib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.frlib == 'true'
+    runs-on: ${{ matrix.os }}
+    # Measured locally, with another run beside it, TD_FR_SEC's module took four minutes
+    # over its core and eight over its full grid. The hour is the `sec_uk` job's, room for
+    # the larger products to come, and fails a hung leg long before the six-hour default.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [temporaire_deces]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        grid: [core, full]
+        exclude:
+          - {os: ubuntu-latest, grid: core}
+          - {os: windows-latest, grid: full}
+          - {os: macos-latest, grid: full}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Install docutils for the docstring parse tests
+      # As in the `sec_uk` job: the full-grid legs install docutils and set
+      # FRLIB_REQUIRE_DOCUTILS below, under which a skipped `docutils` test fails.
+      if: matrix.grid == 'full'
+      run: pip install docutils
+
+    - name: Run the module with pytest
+      env:
+        FRLIB_SEC_FULL: ${{ matrix.grid == 'full' && '1' || '' }}
+        FRLIB_REQUIRE_DOCUTILS: ${{ matrix.grid == 'full' && '1' || '' }}
+      run: >-
+        pytest -q --durations=10
+        lifelib/libraries/frlib/tests/test_${{ matrix.module }}_fr_sec.py

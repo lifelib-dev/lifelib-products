@@ -108,8 +108,7 @@ MONTHLY = {"grid": "monthly", "age_basis": "ALB", "discounted": False}
 # "reporting_columns" where a label returns another column, "python_calls" where a cell
 # keeps a Python builtin and "engine" where it keeps S's cells a compiled cell does not
 # call; "closing_pols_if": True on Rente_FR_SEC alone.  Each is entered directly after its
-# twin, with its INPUT_FILES set below.  No SEC model is registered yet: TD_FR_SEC is the
-# first, at M1 (FRLIB-SEC-PLAN.md §7).
+# twin, with its INPUT_FILES set below.  TD_FR_SEC is the first (FRLIB-SEC-PLAN.md §7).
 MODELS = {
     # Épargne (savings)
     "Euro_FR_S": ("products/assurance_vie_euro/Euro_FR_S", MONTHLY),
@@ -120,6 +119,8 @@ MODELS = {
     "Rente_FR_S": ("products/rente_viagere/Rente_FR_S", MONTHLY),
     # Prévoyance (protection)
     "TD_FR_S": ("products/temporaire_deces/TD_FR_S", MONTHLY),
+    "TD_FR_SEC": ("products/temporaire_deces/TD_FR_SEC",
+                  {**MONTHLY, "twin": "TD_FR_S", "stage": "E"}),
     "ADE_FR_S": ("products/assurance_emprunteur/ADE_FR_S", MONTHLY),
     "Obseques_FR_S": ("products/obseques/Obseques_FR_S", MONTHLY),
     "Dep_FR_S": ("products/dependance/Dep_FR_S", MONTHLY),
@@ -159,6 +160,9 @@ INPUT_FILES = {
     "TD_FR_S": {
         "benefit_schedule.csv", "freq_loading_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "premium_rate_table.csv"},
+    "TD_FR_SEC": {
+        "benefit_schedule.csv", "freq_loading_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv", "premium_rate_table.csv"},
     "UC_FR_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "plancher_rate_table.csv", "uc_scenario_table.csv"},

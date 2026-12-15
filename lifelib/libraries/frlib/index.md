@@ -99,6 +99,20 @@ has, and expenses and the elected *fractionnement* falling where they are incurr
 grids agree on the in-force at every anniversary and on every anniversary-dated contractual
 quantity; they differ on cash flow timing, which is what the monthly grid is for.
 
+Each product is to carry a second model, `<product>_FR_SEC`, derived from its `_S` model, as
+each of [uslib](../uslib/index.md)'s and [uklib](../uklib/index.md)'s products does. `E` is
+for running **in force**: `t` counts months from a valuation date shared by every model
+point, and a model point may be a policy issued at that date, one already in force at it, in
+any month of its policy year, or one written after it, as in `basiclife/BasicTerm_SE`. `C`
+is for compiling, as `basiclife/BasicTerm_SC` does, which each model's next step adds. On
+the `_S` model's new-business points, issued at the valuation date, an `_SEC` model
+reproduces its `_S` model cell by cell. A policy restated in force at any month continues
+the `_S` projection from that month on, its expenses apart, which inflate from the valuation
+date: it opens with the state the `_S` model carries into that month, and that state is
+history, the cotisations already struck among it, which no assumption changed at the
+valuation date reaches back to. Each `model-sec.md` says what running in force changes.
+`TD_FR_SEC` is the first: it runs in force, and does not yet compile.
+
 **Épargne**
 
 | Product | Model | Grid | Representative design |
@@ -118,7 +132,7 @@ quantity; they differ on cash flow timing, which is what the monthly grid is for
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [Temporaire décès](products/temporaire_deces/index.md) | `TD_FR_S` | monthly | Individual term cover in the French form: the premium is a **cotisation annuelle révisable par âge** that rises each year with attained age, with the level alternative as a model point column; PTIA accelerates the death capital and is never paid twice; the first-year suicide void; and no surrender or paid-up value of any kind. Contractually annual end to end, so the tariff, the suicide year and the *délai d'attente* sit on the anniversary and the finer grid buys the *fractionnement* and the timing of claims |
+| [Temporaire décès](products/temporaire_deces/index.md) | `TD_FR_S`, `TD_FR_SEC` | monthly | Individual term cover in the French form: the premium is a **cotisation annuelle révisable par âge** that rises each year with attained age, with the level alternative as a model point column; PTIA accelerates the death capital and is never paid twice; the first-year suicide void; and no surrender or paid-up value of any kind. Contractually annual end to end, so the tariff, the suicide year and the *délai d'attente* sit on the anniversary and the finer grid buys the *fractionnement* and the timing of claims |
 | [Assurance emprunteur](products/assurance_emprunteur/index.md) | `ADE_FR_S` | monthly | The cover sold with a mortgage, over a **deterministic amortising loan** the model computes: décès and PTIA paying `CRD × quotité`, ITT paying the *échéance* after a *franchise* and for at most 1 095 days, IPT beyond the 66% threshold — with age limits that differ **by guarantee**, so cover can end before the loan does, and *résiliation à tout moment* under the *loi Lemoine* as the behavioural heart |
 | [Contrat obsèques](products/obseques/index.md) | `Obseques_FR_S` | monthly | Small guaranteed-acceptance *vie entière* on three premium forms — *prime unique*, *primes temporaires*, *primes viagères* — the last of which can and does pay in more than the capital. The *délai de carence* is two benefits, not one: a refund of premiums on death by illness inside it, the full capital on accidental death from day one. The capital is revalued annually and is a state variable |
 | [Dépendance](products/dependance/index.md) | `Dep_FR_S` | monthly | Individual LTC paying a *rente viagère* on entry into dependence, with *dépendance partielle* at half the *rente totale* and a *capital d'équipement* paid once. A multi-state projection with **state-dependent mortality**, a *carence* that varies by cause and a *franchise* that runs from recognition, and *mise en réduction* — a lapsing policyholder keeps a reduced *rente* rather than nothing |
@@ -164,7 +178,8 @@ years the policy has already run, which is why the frame's start is asserted as 
 from `t_first` rather than pinned to 0. This is lifelib's own convention
 (`basiclife/BasicTerm_S`, `savings/CashValue_SE`: `for t in range(proj_len())`). A
 contractual policy year is the 1-based label `duration(t) + 1` and is derived, never indexed
-by.
+by. An `_SEC` model counts `t` from its valuation date instead, the same month for every
+model point, and its `model-sec.md` sets out the two clocks.
 
 (frlib-france-specific)=
 
@@ -297,18 +312,20 @@ python -m pytest tests -q
   - The liability cash flow model on paper: state variables, recursions, processing order, worked example.
 * - `products/<product>/model.md`
   - How the model implements those notes — what was standardized, what diverges, what the tests cover.
+* - `products/<product>/model-sec.md`
+  - Where the product has an `_SEC` model: how it extends the `_S` one — the in-force interface, the two clocks, the departures.
 * - `products/<product>/sources.md`
   - Every source the product's documents cite, with URLs, access dates and retrieval status.
 * - `products/<product>/<Model>/`
   - The modelx model itself. Formulas only — no embedded data.
 * - `products/<product>/*.csv`
-  - The model's inputs, external to the model folder so they can be edited or swapped in place.
+  - The model's inputs, external to the model folder so they can be edited or swapped in place. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, each generated from the `_S` model and its inputs and checked against them by the tests.
 * - `products/<product>/run.py`
-  - Reads the model and prints its cash flow statement.
+  - Reads the model and prints its cash flow statement. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block.
 * - `references/`
   - The cross-product regulatory and actuarial bibliography, cited as `[REG-R#]`.
 * - `tests/`
-  - One module per model for its worked example and invariants, plus `test_model_conventions_fr.py` for the house style, and `fr_registry.py` carrying the model registry.
+  - One module per model for its worked example and invariants, plus `test_model_conventions_fr.py` for the house style, `fr_registry.py` carrying the model registry, and `fr_sec_support.py`, the comparisons and the generator the `_SEC` tests share.
 * - `_research/`
   - The raw research notes every citation traces back to. Provenance, not documentation — kept in the source repository, neither rendered nor packaged with lifelib.
 ```

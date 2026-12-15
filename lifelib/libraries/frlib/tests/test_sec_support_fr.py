@@ -8,8 +8,8 @@ variables, ``FRLIB_*``, and its models, so that the copy is held here to what us
 uklib's suites hold theirs to.  The module imports nothing from uslib or uklib: a
 ``lifelib.create()`` copy of frlib carries this folder and no other library's.
 
-Phase 0 builds the SEC test machinery before any frlib SEC model exists, so it is tested
-here on what does exist.  ``TD_FR_S``, frlib's template (FRLIB-SEC-PLAN.md §7), is compared
+Phase 0 built the SEC test machinery before any frlib SEC model existed, so it is tested
+here on what did exist.  ``TD_FR_S``, frlib's template (FRLIB-SEC-PLAN.md §7), is compared
 with a second read of itself, where the twin identity must hold exactly and must break where
 a Reference is changed.  Small synthetic models stand in where a difference of a given kind
 must be seen.  And a synthetic :class:`SecSpec`, never registered except under
@@ -37,13 +37,13 @@ must be seen.  And a synthetic :class:`SecSpec`, never registered except under
   the twin's own entry month, and a future row of a point in force.  ``PER_FR_S``'s points
   in force would not do: S opens them at ``t = 0``, on the valuation clock, so they reach
   the third refusal alone.
-* Toy registry entries.  frlib registers no SEC model yet, so a test that asks the registry
-  about one asks about a toy entry, ``Toy_FR_SEC``, put in ``fr_registry.MODELS`` under
-  ``monkeypatch``, as uklib's asked about ``Toy_UK_SEC``.  The block-sum check reads a toy
-  runner's ``add``, as frlib has no runner yet; and the benchmark test finds ``tools/``
-  from ``TD_FR_S``'s folder.
+* Toy registry entries.  A test that asks the registry about an SEC model asks about a toy
+  entry, ``Toy_FR_SEC``, put in ``fr_registry.MODELS`` under ``monkeypatch``, as uklib's
+  asked about ``Toy_UK_SEC``, so that it rests on no product's own.  The block-sum check
+  reads a toy runner's ``add``; and the benchmark test finds ``tools/`` from ``TD_FR_S``'s
+  folder.
 * Dropped: one test, of a function among uklib's product specs, which ``fr_sec_support``
-  leaves out with the rest of them, its ``SEC_SPECS`` being empty (V3), so that the
+  leaves out with the rest of them, its product specs being frlib's own (V3), so that the
   function is not there to test:
   ``test_the_also_passes_over_a_single_life_s_second_life_alone``, of ``_ask_every_life``,
   the ``also`` with which Term_UK_SEC's and CI_UK_SEC's specs ask the cells of a life,
@@ -2662,7 +2662,7 @@ def test_the_block_sum_check_holds_a_runner_to_groupby_bit_for_bit(tmp_path):
     of unequal lengths to ``groupby``'s sum, bit for bit, and a plain running sum, which
     departs by an ulp, is a fault; so are a frame not finite, where ``groupby`` skips a
     NaN, and one not indexed from 0.  :func:`runner_add` reads ``add`` from a runner
-    without running it: here a toy's, since frlib has no runner yet."""
+    without running it: here a toy's, whose frames are the test's own."""
     from fr_sec_support import block_sum_faults, runner_add
 
     def plain(total, compensation, frame):

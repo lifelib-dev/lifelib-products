@@ -1160,7 +1160,135 @@ class SecSpec:
 # is uslib's harness, held to uslib/tests/sec_support.py by tools/check_sec_harness.py
 # (FRLIB-SEC-PLAN.md V3).
 
-SEC_SPECS: dict[str, SecSpec] = {}
+
+def _td_year_opening_ratio(s, d):
+    """``TD_FR_S``'s cumulative lapse ratio at the anniversary that opened month ``d``'s
+    policy year: S's own ``lapse_cum(12 * duration(d))``, which its selective-lapsation
+    loading reads all year.  On an anniversary that is ``lapse_cum(d)``, and in the first
+    policy year the ratio at issue, 0."""
+    return s.lapse_cum(12 * s.duration(d))
+
+
+def _td_cohort_in_force(s, d):
+    """The share of ``TD_FR_S``'s issued cohort in force entering month ``d``: its count
+    over the count it issues, ``pols_if(d) / pols_if_init()``, 1 at issue."""
+    return s.pols_if(d) / s.pols_if_init()
+
+
+def _td_drift_given(s, d):
+    """The factor the drift has put on ``TD_FR_S``'s card before month ``d``'s own events.
+
+    S holds no cells of it: its ``prem_rate(t)`` multiplies the card by
+    ``(1 + tariff_drift) ** duration(t)``.  The opening state is measured before any month-
+    ``d`` event, and an anniversary's re-rating is one, the restated row's month 0's, made
+    at the drift of its valuation date (USLIB-SEC-PLAN.md D6, as precised at its M7).  So it
+    is the factor of month ``d - 1``: mid-year that of the policy year under way, and on an
+    anniversary that of the year it closes.  1 at issue.  The file S reads is the card each
+    policy was issued on, so every re-rating since is one it does not hold, which is what
+    the column is for.
+    """
+    return (1.0 + s.tariff_drift) ** s.duration(d - 1) if d > 0 else 1.0
+
+
+def _td_cotisation(s, d):
+    """``TD_FR_S``'s annual cotisation of the policy year entering month ``d``, its fee
+    included: ``prem_pp(d - 1)``, at the instant :func:`_td_drift_given` reads the drift, so
+    on an anniversary the closing year's.  0 at issue, where none has been struck."""
+    return s.prem_pp(d - 1) if d > 0 else 0.0
+
+
+def _td_cotisation_before(s, d):
+    """``TD_FR_S``'s annual cotisation of the policy year before :func:`_td_cotisation`'s,
+    ``prem_pp(d - 12)``, where the SEC model reads it, on a row restated mid-year from its
+    second policy year on; ``None``, a blank cell, on every other."""
+    return s.prem_pp(d - 12) if d > 12 and d % 12 != 0 else None
+
+
+def _td_collected(s, d):
+    """The cotisations ``TD_FR_S`` collected before month ``d``, per policy: its
+    ``prem_refund_pp(d - 1)``, month ``d``'s own instalment being the restated row's.  0 at
+    issue."""
+    return s.prem_refund_pp(d - 1) if d > 0 else 0.0
+
+
+def _td_level(s, d):
+    """The level cotisation, ``TD_FR_S``'s own column on new business and on the
+    ``revisable`` form; on a ``constante`` row in force the one struck at issue, S's
+    ``prem_level_pp()``, whether its point supplies it or derives it by equivalence."""
+    if d > 0 and s.premium_form() == "constante":
+        return s.prem_level_pp()
+    return s.level_premium()
+
+
+# TD_FR_SEC's opening state (USLIB-SEC-PLAN.md D6; FRLIB-SEC-PLAN.md §6.1): what TD_FR_S
+# carries into month d, before any month-d event, each an amount per policy or a ratio, so
+# that policy_count is the one weight.  The cumulative lapse ratio, S's lapse_cum(d), and at
+# the anniversary that opened the policy year under way (_td_year_opening_ratio); the share
+# of the issued cohort in force (_td_cohort_in_force); the drift already given
+# (_td_drift_given); the annual cotisation of the year under way, and of the year before it
+# where the last renewal's rise is history (_td_cotisation, _td_cotisation_before); the
+# cotisations collected (_td_collected); and level_premium, S's own column, which on a
+# constante row in force is the cotisation struck at issue (_td_level).  At a twin's
+# source_mth, 0 on every S point, these are the issue values: 0 for the ratios and the
+# amounts, 1 for the share and the factor, no cotisation before, and S's own level_premium.
+_TD_STATE = {
+    "lapse_cum_init": lambda s, d: s.lapse_cum(d),
+    "lapse_cum_prev_anniv_init": _td_year_opening_ratio,
+    "cohort_frac_init": _td_cohort_in_force,
+    "tariff_factor_init": _td_drift_given,
+    "prem_pp_init": _td_cotisation,
+    "prem_pp_prev_init": _td_cotisation_before,
+    "prem_refund_pp_init": _td_collected,
+    "level_premium": _td_level,
+}
+
+
+SEC_SPECS: dict[str, SecSpec] = {
+    # TD's state is seven columns and S's own level_premium (_TD_STATE above), with no
+    # companion.  pols_if_init becomes policy_count (the default), and every S point is new
+    # business, so duration_of is the default too.  The derived rows are the anchor cell at
+    # 54, mid-way through policy year 5, the first whose opening ratio is past the
+    # selective-lapsation reference; the constante point whose level cotisation S derives,
+    # on its fifth anniversary, 60; the monthly payer at 30, six instalments of its year
+    # under way behind it and six to come; the waiting-period point at 6, inside its window;
+    # the quarterly payer at 90, past its PTIA cover's end; and the anchor cell in its last
+    # covered month, 203, a one-row frame.  The future row is the waiting-period point
+    # issued 13 months after the valuation date: more than a year on and off a valuation
+    # anniversary, so that the months before issue read policy years -1 and 0, policy month
+    # -12 among them, where Python's remainder makes an instalment due and the window looks
+    # open.  T2's splice grid is built from this spec in a temporary table, not committed.
+    #
+    # And two rows S reaches only under a drift of their own (derived_refs).  At the shipped
+    # drift of 0 the card has been re-rated on no point, so no other committed row carries a
+    # tariff factor apart from 1, and the fingerprint would freeze no drift history: the
+    # anchor cell at 66, mid-year, and the half-yearly payer at 72, on an anniversary, each
+    # from S run under a drift of 2 %.
+    #
+    # T1 holds on TD at any count: S charges acquisition on the count in force at t = 0,
+    # which on a point issued then is the count issued, as SEC charges it on pols_new_biz.
+    # It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_temporaire_deces_fr_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    #
+    # Phase 2 sizes its caches from the contract:
+    #   t 0..805: 57 years of cover, issue_age_min 18 to cover_end_age_max 75, issued
+    #     future_horizon_mth, 120 months, after the valuation date, a frame of 804 months,
+    #     its month after, and the roll-forward's t + 1 there;
+    #   y 0..57, the policy years of cover and the one pols_tariff closes on.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, cover past
+    # cover_end_age_max and a point with no month of cover left, each naming the point.
+    "TD_FR_SEC": SecSpec(
+        twin="TD_FR_S",
+        derived=((1, 54), (2, 60), (4, 30), (9, 6), (8, 90), (1, 203)),
+        future=((9, 13),),
+        state=_TD_STATE,
+        twin_state=_TD_STATE,
+        exempt=frozenset({"result_pols"}),
+        derived_refs={(1, 66): {"tariff_drift": 0.02}, (10, 72): {"tariff_drift": 0.02}},
+    ),
+}
 
 # <<< product specs
 

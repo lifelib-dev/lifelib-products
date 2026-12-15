@@ -843,12 +843,13 @@ def test_every_c4_comparison_passes_the_model_s_own_also():
     which would hide what it passes, and the module may use one only by calling it by its
     name.  And C4 on the committed points here must pass ``spec_c4_also`` of the model
     under test, which :func:`test_c4_on_the_committed_points_passes_the_spec_s_also` holds
-    to the spec's.  Read statically, so it needs no compiler; with no frlib SEC model it
-    reads this module alone.
+    to the spec's.  A model at stage ``"E"`` has no compiled model to compare, and its C
+    step names its ``also``.  Read statically, so it needs no compiler; with no frlib model
+    at stage ``"EC"`` it reads this module alone.
     """
     harness = ast.parse(HARNESS.read_text(encoding="utf-8"))
     found = []
-    for name in SEC_MODELS:
+    for name in EC_MODELS:
         spec = SEC_SPECS.get(name)
         assert spec is not None and spec.c4_also is not None, f"{name} gives C4 no also"
         module = LIB / "tests" / f"test_{model_path(name).parent.name}_fr_sec.py"
@@ -995,12 +996,16 @@ FR_TESTS = "lifelib/libraries/frlib/tests"
 
 # The job frlib's SEC test modules run in, one to a leg, as uslib's run in the "sec_us" job
 # and uklib's in "sec_uk" (FRLIB-SEC-PLAN.md V7).  The test job leaves out every
-# test_*_fr_sec.py.  It comes with the first frlib SEC model's module (M1).
+# test_*_fr_sec.py.
 SEC_JOB = "sec_fr"
 
 # What sets a variable to '1' on a sec_fr leg of the full grid alone, as the sec_us job sets
 # uslib's, with its whitespace taken out.
 ON_THE_FULL_GRID = "${{matrix.grid=='full'&&'1'||''}}"
+
+# The legs each module runs on there, as (os, grid) (FRLIB-SEC-PLAN.md V6, V7): the full
+# grid, which holds the core, on Linux, and the core on Windows and macOS.
+SEC_LEGS = {("ubuntu-latest", "full"), ("windows-latest", "core"), ("macos-latest", "core")}
 
 
 def _steps(job):
@@ -1038,6 +1043,34 @@ def _steps(job):
                 keys[key] = f"{keys[key]} {line.strip()}".strip()
         steps.append(keys)
     return steps
+
+
+def _excluded(job):
+    """The entries of ``job``'s matrix's ``exclude:``, each ``{key: value}``, written on a
+    line of its own, ``- {os: ..., grid: ...}``, or over several; none where it has none."""
+    level, entries = None, []
+    for line in job:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent, item = len(line) - len(line.lstrip()), line.lstrip().startswith("- ")
+        if level is None:
+            level = indent if re.fullmatch(r"\s+exclude:\s*", line) else None
+        elif indent < level or (indent == level and not item):
+            break
+        elif item:
+            entries.append(line.strip()[2:])
+        else:
+            entries[-1] += " " + line.strip()
+    return [dict(re.findall(r"([\w-]+):\s*['\"]?([\w./-]+)", entry)) for entry in entries]
+
+
+def _legs(job, *keys):
+    """The legs of ``job``'s matrix, one value of each of ``keys`` to a leg, as GitHub makes
+    them: every combination of the keys' lists but those an ``exclude:`` entry matches."""
+    excluded = _excluded(job)
+    lists = [_matrix_list(job, key) or [] for key in keys]
+    return {leg for leg in itertools.product(*lists)
+            if not any(entry.items() <= dict(zip(keys, leg)).items() for entry in excluded)}
 
 
 def _variable(job, step, name):
@@ -1141,15 +1174,13 @@ def test_the_cython_job_fails_a_skip_and_collects_frlib_alone():
     frlib's.  The variable is read as the step that runs pytest sees it, the job's or its
     own.
 
-    And three ways a leg could leave out what M0's exit and V7 ask of it.  The legs run on
-    Linux and Windows, ``os: [ubuntu-latest, windows-latest]``, gcc and MSVC each the
-    other's check; and ``FRLIB_SEC_FULL`` is ``'1'`` on Linux alone, as the step sees it,
-    so that the compiled grids run at full size there.  pytest takes no option beyond
-    those that say how it reports and ``-m`` (:func:`_options_beyond_the_run`), ``-k``,
-    ``--deselect`` and ``--ignore`` among them, since a leg that left a compile test out
-    would be green; and no ``PYTEST_ADDOPTS`` or ``PYTEST_PLUGINS``, the workflow's, the
-    job's or the step's, which could do the same unseen, as the 3.11 step is held.  It
-    skips as :func:`test_the_cython_job_runs_every_shard` does.
+    And three ways a leg could leave out what M0's exit and V7 ask of it.  Every shard runs
+    on Linux and Windows, ``os: [ubuntu-latest, windows-latest]`` with no leg excluded
+    (:func:`_legs`), gcc and MSVC each the other's check; and ``FRLIB_SEC_FULL`` is ``'1'``
+    on Linux alone, as the step sees it, so that the compiled grids run at full size there.
+    And nothing in the job lets a leg that left a compile test out, or failed one, be green
+    (:func:`_unseen`), as the 3.11 step is held.  It skips as
+    :func:`test_the_cython_job_runs_every_shard` does.
     """
     tool = LIB.parents[2] / "tools" / "build_sec_cy.py"
     if not (WORKFLOW.is_file() and tool.is_file()):
@@ -1179,21 +1210,47 @@ def test_the_cython_job_fails_a_skip_and_collects_frlib_alone():
     assert systems == ["ubuntu-latest", "windows-latest"], (
         f"the {JOB} job runs on {systems}, not on [ubuntu-latest, windows-latest]: each "
         f"shard compiles under gcc and under MSVC")
+    missing = set(itertools.product(cython_shards(), systems)) - _legs(job, "shard", "os")
+    assert not missing, f"the {JOB} job's matrix leaves out the legs {sorted(missing)}"
     full = _variable(job, step, "FRLIB_SEC_FULL")
     assert full is not None and "".join(full.split()) == ON_LINUX, (
         f"the {JOB} job runs pytest under FRLIB_SEC_FULL {full!r}, not "
         f"${{{{ matrix.os == 'ubuntu-latest' && '1' || '' }}}}: the compiled grids run at "
         f"full size on Linux")
+    unseen = _unseen(job, step, WORKFLOW.read_text(encoding="utf-8"))
+    assert not unseen, f"the {JOB} job could be green unseen: {'; '.join(unseen)}"
+
+
+def _unseen(job, step, text):
+    """How ``step`` of ``job``, the one that runs pytest, could be green and leave a test
+    out or hide its failure, as the workflow ``text`` writes it; empty where it could not.
+
+    pytest takes no option beyond those that say how it reports and ``-m``
+    (:func:`_options_beyond_the_run`), ``-k``, ``--deselect`` and ``--ignore`` among them;
+    no ``PYTEST_ADDOPTS`` or ``PYTEST_PLUGINS``, the workflow's, the job's or the step's,
+    passes it one unseen; and the step runs on every leg and fails it where it fails, as
+    does the job (:func:`_runs_on_every_leg`).
+    """
+    found = []
     beyond = _options_beyond_the_run(step["run"])
-    assert not beyond, (
-        f"the {JOB} job runs pytest with {beyond}, beyond -q, -r, --durations and -m: "
-        f"a leg that left a compile test out would be green: {step['run']}")
-    everywhere = _workflow_env(WORKFLOW.read_text(encoding="utf-8"))
+    if beyond:
+        found.append(f"pytest takes {beyond}, beyond -q, -r, --durations and -m: "
+                     f"{step['run']}")
+    everywhere = _workflow_env(text)
     for variable in ("PYTEST_ADDOPTS", "PYTEST_PLUGINS"):
         given = _variable(job, step, variable)
-        assert given is None, f"the {JOB} job runs pytest under {variable} {given!r}"
-        assert not re.search(rf"(?<!\w){variable}\s*:", everywhere), (
-            f"the workflow runs every step under {variable}: env: {everywhere}")
+        if given is not None:
+            found.append(f"pytest runs under {variable} {given!r}")
+        if re.search(rf"(?<!\w){variable}\s*:", everywhere):
+            found.append(f"the workflow runs every step under {variable}: env: "
+                         f"{everywhere}")
+    if not _runs_on_every_leg(step):
+        found.append(f"its step runs under if: {step.get('if')!r} and continue-on-error: "
+                     f"{step.get('continue-on-error')!r}")
+    if _job_key(job, "continue-on-error") not in (None, "false"):
+        found.append(f"the job runs under continue-on-error: "
+                     f"{_job_key(job, 'continue-on-error')!r}")
+    return found
 
 
 # What runs each of frlib's own jobs on a pull request, as uslib's and uklib's run on
@@ -1225,10 +1282,9 @@ def test_frlib_s_jobs_run_where_changes_selects_frlib():
     empty string, and run on no pull request.  So each of the two jobs that the workflow
     holds must need ``changes`` and run under ``github.event_name != 'pull_request' ||
     needs.changes.outputs.frlib == 'true'``, and the ``changes`` job must give the output
-    from its selector's step, ``${{ steps.select.outputs.frlib }}``.  ``sec_fr`` is held
-    from the commit that adds it, with M1's first module.  It skips where the workflow or
-    ``tools/`` is absent, as from a ``lifelib.create()`` copy, and where neither job is in
-    the workflow, which the tests of each job hold.
+    from its selector's step, ``${{ steps.select.outputs.frlib }}``.  It skips where the
+    workflow or ``tools/`` is absent, as from a ``lifelib.create()`` copy, and where neither
+    job is in the workflow, which the tests of each job hold.
     """
     if not (WORKFLOW.is_file() and (LIB.parents[2] / "tools").is_dir()):
         pytest.skip("the workflow and tools/ are this repository's, and one is absent")
@@ -1553,13 +1609,18 @@ def test_the_sec_fr_job_runs_every_sec_module():
     with its ``test_<module>_fr_sec.py``; a ``grid`` whose ``full`` legs set
     ``FRLIB_SEC_FULL`` and ``FRLIB_REQUIRE_DOCUTILS`` to ``'1'`` for the step that runs
     pytest, so that the full splice grid runs there and a docstring parse test that skips
-    fails; and that step's pytest names
-    ``lifelib/libraries/frlib/tests/test_${{ matrix.module }}_fr_sec.py``.  So the list must
-    be exactly the product directories of the registered SEC models, each once, and no
-    ``test_*_fr_sec.py`` may lie outside it.  It skips where the workflow or ``tools/`` is
-    absent, as from a ``lifelib.create()`` copy or from lifelib, and while the job would
+    fails; and that step's pytest, the job's only one, collects
+    ``lifelib/libraries/frlib/tests/test_${{ matrix.module }}_fr_sec.py`` whole and nothing
+    else.  So the list must be exactly the product directories of the registered SEC models,
+    each once, and no ``test_*_fr_sec.py`` may lie outside it.  Each module must run on the
+    three legs of :data:`SEC_LEGS`, none of its own left out by the matrix's ``exclude:``
+    (:func:`_legs`), and on no other: without the full grid's the cases beyond the core run
+    nowhere.  And nothing in the job may let a leg that left a test out, or failed one, be
+    green (:func:`_unseen`), as the ``cython_fr`` job is held.  It skips where the workflow
+    or ``tools/`` is
+    absent, as from a ``lifelib.create()`` copy or from lifelib, and where the job would
     have nothing to run: no frlib SEC model registered, no ``test_*_fr_sec.py``, and no
-    ``sec_fr`` job, as now, until M1.  From the first of them on, a missing job fails.
+    ``sec_fr`` job.  With any of them, a missing job fails.
     """
     if not (WORKFLOW.is_file() and (LIB.parents[2] / "tools").is_dir()):
         pytest.skip(f"the {SEC_JOB} job's workflow and tools/ are this repository's, and "
@@ -1590,13 +1651,22 @@ def test_the_sec_fr_job_runs_every_sec_module():
     assert not stray, (
         f"{stray} lie outside the {SEC_JOB} job's list {listed}, and the test job leaves "
         f"them out: they run in no CI job")
-    assert "full" in (_matrix_list(job, "grid") or []), (
-        f"the {SEC_JOB} job's matrix has no full grid, grid: [core, full]")
-    path = re.escape(FR_TESTS) + r"/test_\$\{\{\s*matrix\.module\s*\}\}_fr_sec\.py"
-    runs = [step for step in _steps(job)
-            if re.search(rf"\bpytest\b.*\s{path}(\s|$)", step.get("run", ""))]
-    assert runs, (f"no step of the {SEC_JOB} job runs pytest on "
-                  f"{FR_TESTS}/test_${{{{ matrix.module }}}}_fr_sec.py")
+    legs = _legs(job, "module", "os", "grid")
+    every = {(module, *leg) for module in want for leg in SEC_LEGS}
+    assert legs == every, (
+        f"the {SEC_JOB} job's matrix leaves out the legs {sorted(every - legs)} and adds "
+        f"{sorted(legs - every)}: each module runs its full grid on Linux, its core on "
+        f"Windows and macOS")
+    runs = [step for step in _steps(job) if _pytest_args(step.get("run", "")) is not None]
+    assert len(runs) == 1, (
+        f"the {SEC_JOB} job has {len(runs)} steps that run pytest, not one")
+    marks, paths = _pytest_args(runs[0]["run"])
+    assert not marks and paths == [f"{FR_TESTS}/test_${{{{matrix.module}}}}_fr_sec.py"], (
+        f"the {SEC_JOB} job's pytest selects {marks or 'every mark'} of {paths}, not the "
+        f"whole of {FR_TESTS}/test_${{{{ matrix.module }}}}_fr_sec.py alone: "
+        f"{runs[0]['run']}")
+    unseen = _unseen(job, runs[0], WORKFLOW.read_text(encoding="utf-8"))
+    assert not unseen, f"the {SEC_JOB} job could be green unseen: {'; '.join(unseen)}"
     for variable in ("FRLIB_SEC_FULL", "FRLIB_REQUIRE_DOCUTILS"):
         given = _variable(job, runs[0], variable)
         assert given is not None and "".join(given.split()) == ON_THE_FULL_GRID, (

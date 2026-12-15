@@ -1253,6 +1253,10 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
     compared over the months before the SEC frame's last, where the two run alike, its
     product module holding the rest.
 
+    And no exemption may be idle: each cell the product's spec exempts must depart from S's
+    on some twin compared, since a cell exempted without need is compared nowhere, and an
+    error in it passes.
+
     At least one pair must be compared. Every S table has new-business points, so an empty
     comparison means the twins have gone missing, and a check that compares nothing is how
     coverage disappears without a failure.
@@ -1276,6 +1280,7 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
     exempt = TWIN_EXEMPT_DEFAULT | (spec.exempt if spec is not None else frozenset())
     arg_map = spec.twin_arg_map if spec is not None else None
     floors = TWIN_FLOORS.get(name, {})
+    idle = set(spec.exempt) if spec is not None else set()
     _base_sweep(model)
     mark = len(read_log)
     try:
@@ -1307,12 +1312,18 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
                 found += twin_mismatches(s_proj, sec_proj, exempt=others, arg_map=pair_map,
                                          codes=codes(sec_proj), atol=floor)
             mismatches += [f"point {point_id}: {m}" for m in found]
+            idle = {cell for cell in idle if not twin_mismatches(
+                s_proj, sec_proj, exempt=set(s_proj.cells) - {cell}, arg_map=pair_map,
+                codes=codes(sec_proj), atol=0.0, limit=1)}
     finally:
         del read_log[mark:]
     assert pairs, f"{name}: no SEC row is the new-business twin of a {twin} row"
     assert not mismatches, (
         f"{name} differs from {twin} in {len(mismatches)} places, first:\n  "
         + "\n  ".join(mismatches[:20]))
+    assert not idle, (
+        f"{name}'s spec exempts {sorted(idle)} from T1, and on no twin does it depart from "
+        f"{twin}, so nothing compares it")
 
 
 @sec_family

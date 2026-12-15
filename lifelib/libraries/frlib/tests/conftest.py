@@ -35,10 +35,9 @@ holds its product module's compile tests and its cases of
 The ``sec_full`` marker is registered here for the same reason.  It marks the cases of an
 SEC model's full splice grid beyond the core that runs by default, which skip, with the
 reason shown, unless ``FRLIB_SEC_FULL=1`` is set (FRLIB-SEC-PLAN.md V6), and
-``pytest -m sec_full`` selects them.  CI's ``sec_fr`` job, which comes with the first SEC
-model's module (V7), sets it on its Linux legs, one module to a leg, so they run in every
-CI run, and the ``cython_fr`` job on its Linux leg, where the compiled grids run at full
-size.
+``pytest -m sec_full`` selects them.  CI's ``sec_fr`` job (V7) sets it on its Linux legs,
+one module to a leg, so they run in every CI run, and the ``cython_fr`` job on its Linux
+leg, where the compiled grids run at full size.
 
 The ``docutils`` marker is registered here for the same reason.  It marks the tests that
 read a model's docstrings through docutils as the docs build does, which skip where
