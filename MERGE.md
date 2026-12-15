@@ -44,9 +44,15 @@ relative or library-root-relative, so nothing inside names its own location. Eac
 is already called by its library name — the anchors, the `automodule` paths and the package
 names all say `uslib`, `uklib` and `jplib` today.
 
-That takes the compiler with them. uslib and uklib each carry `build_sec_cy.py` at their
-root, the tool that compiles their `_SEC` models with modelx-cython, one file in both and
-held so by uklib's suite. Each `run_sec.py --cython` builds with it, each `model-sec.md`
+That takes the compiler with them. uslib, uklib and jplib each carry `build_sec_cy.py` at
+their root, the tool that compiles their `_SEC` models with modelx-cython, today one file in
+all three, byte for byte, jplib's copied from uklib's. Nothing holds the copies to each
+other. Each library's suite holds its own copy, its `MODELX_CYTHON` to
+`requirements-cython.txt`'s pin and the directives each of its builds writes, and compiles
+the library's models with it, and no library's tests read another library's copy, since a
+library's tests read no other library's files (CLAUDE.md). A tool under `tools/` that the
+`test` job runs would hold the three alike, as `tools/check_sec_harness.py` holds the SEC
+harnesses, and none does yet. Each `run_sec.py --cython` builds with it, each `model-sec.md`
 gives `python build_sec_cy.py <product>` as the build, and the compile tests load it, so a
 build works in lifelib and in a `lifelib.create()` copy as it does here. Until 2026-11-27
 the tool lived in this repository's `tools/`, which this step does not copy, and lifelib
@@ -102,9 +108,9 @@ PyPI: 0.14.0 to 0.17.2 carry the notes.
 install_requires=['modelx>=0.31.0']       # -> 'modelx>=0.32'
 ```
 
-The twenty-eight models are serialized with modelx serializer v8. modelx 0.31.1 cannot read
-them; `read_model` fails outright rather than degrading. This is a hard requirement of the
-merge, not a preference.
+The fifty-six models, each product's `_S` model and the `_SEC` model beside it, are
+serialized with modelx serializer v8. modelx 0.31.1 cannot read them; `read_model` fails
+outright rather than degrading. This is a hard requirement of the merge, not a preference.
 
 ## 4. `doc/source/conf.py` — nothing to add, one thing to keep
 
@@ -121,7 +127,7 @@ library document, and the page tree mirrors the library tree so the authored rel
 keep resolving. Nothing is copied and nothing is generated at build time.
 
 Copy `doc/source/libraries/uslib/` (146 files), `doc/source/libraries/uklib/` (86 files) and
-`doc/source/libraries/jplib/` (74 files) from this repository into lifelib's
+`doc/source/libraries/jplib/` (110 files) from this repository into lifelib's
 `doc/source/libraries/` as they stand. All of them come
 from `python tools/gen_scaffolding.py lifelib/libraries/<lib>`, and every include path they
 carry is already the one lifelib needs — `../../../../../../lifelib/libraries/uslib/…`,
@@ -131,10 +137,11 @@ libraries sit at that same path in this repository. Nothing here needs regenerat
 Those trees also carry the autodoc pages — `<Model>/<Model>.rst` and one
 `<Model>/<Space>.rst` per Space, following `annuallife/TradLife_A.rst` — which deliberately
 do **not** live in the libraries: they are Sphinx plumbing, and a `lifelib.create()` copy is
-better without them. Each model has a folder of its own, in every library, because a uslib
-or uklib product can hold two models whose Spaces share their names: its `<Name>_US_S` and
-the `<Name>_US_SEC` beside it (USLIB-SEC-PLAN.md D9), or its `<Name>_UK_S` and the
-`<Name>_UK_SEC` beside it (UKLIB-SEC-PLAN.md U1). A model page's URL is therefore
+better without them. Each model has a folder of its own, in every library, because a
+uslib, uklib or jplib product can hold two models whose Spaces share their names: its
+`<Name>_US_S` and the `<Name>_US_SEC` beside it (USLIB-SEC-PLAN.md D9), its `<Name>_UK_S`
+and the `<Name>_UK_SEC` beside it (UKLIB-SEC-PLAN.md U1), or its `<Name>_JP_S` and the
+`<Name>_JP_SEC` beside it (JPLIB-SEC-PLAN.md J1). A model page's URL is therefore
 `libraries/<lib>/products/<slug>/<Model>/<Model>.html`.
 
 `_research/` is excluded by simply having no pages, so there is no `exclude_patterns` entry
