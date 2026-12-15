@@ -3234,6 +3234,9 @@ UNREADABLE = [
     ("a stay of 2**53 days", LOS, _written("stay_days", 2.0 ** 53, _los(65, 160)),
      "los_age_first",
      f"{LOS}: stay_days must be below 2**53 in size; it is not on line [21]", 1),
+    ("a band start of 2**53", LOS, _written("band_start", 2.0 ** 53, _los(65, 160)),
+     "los_age_first",
+     f"{LOS}: band_start must be below 2**53 in size; it is not on line [21]", 1),
     ("a band and stay twice", LOS, _repeated(_los(15, 8)), "los_age_first",
      f"{LOS}: each band_start and stay_days must have one row; band_start 15, stay_days 8 "
      f"is on lines [8, 22]", 1),

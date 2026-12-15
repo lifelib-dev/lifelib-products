@@ -1908,6 +1908,8 @@ MALFORMED_POOL = [
     # (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
     ("a lag of 2**53", _cell(1, "lag", 2.0 ** 53),
      f"{POOL}: lag must be below 2**53 in size; it is not on line [3]"),
+    ("a point_id of 2**53 in the pool", _cell(2, "point_id", 2.0 ** 53),
+     f"{POOL}: point_id must be below 2**53 in size; it is not on line [4]"),
     ("a point the table lacks", _extra(point_id=99, lag=1, lapse_pool_init=0.0),
      f"{POOL}: point_id [99] on line [290] is no point of {TABLE}"),
     ("a lag twice", _extra(point_id=10, lag=3, lapse_pool_init=0.004),

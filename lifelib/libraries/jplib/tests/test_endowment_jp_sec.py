@@ -2299,6 +2299,8 @@ MALFORMED = [
      _not_at("issue_age must be 0 or more", [6])),
     ("a blank term", _set("policy_term", [4], float("nan")),
      _not_at("policy_term must be a finite number", [4])),
+    ("a term of 2**53", _set("policy_term", [4], 2.0 ** 53),
+     _not_at("policy_term must be below 2**53 in size", [4])),
     ("a blank premium term", _set("prem_term", [5], float("nan")),
      _not_at("prem_term must be a finite number", [5])),
     ("a premium term of 2**53", _set("prem_term", [7], 2.0 ** 53),
@@ -2311,6 +2313,9 @@ MALFORMED = [
      _not_at("ph_issue_age must be a finite number, 0 or more and below 2**53, on the "
              "education cell", [4])),
     ("a negative 契約者 age", _set("ph_issue_age", [5], -1),
+     _not_at("ph_issue_age must be a finite number, 0 or more and below 2**53, on the "
+             "education cell", [5])),
+    ("a 契約者 age of 2**53", _set("ph_issue_age", [5], 2.0 ** 53),
      _not_at("ph_issue_age must be a finite number, 0 or more and below 2**53, on the "
              "education cell", [5])),
     ("the waiver on the endowment cell", _set("waiver", [1], True),

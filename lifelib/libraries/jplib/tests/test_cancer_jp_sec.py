@@ -667,7 +667,9 @@ def _extract_label(point):
 
 def _relabel_pipeline(pipeline):
     """``pipeline`` with each committed label written as the extract's, a label the table
-    does not hold left as it is."""
+    does not hold left as it is, and a pipeline without the column as it is."""
+    if "point_id" not in pipeline.columns:
+        return pipeline
     relabel = dict(zip(_committed().index, EXTRACT_LABELS))
     return pipeline.assign(point_id=[relabel.get(p, p) for p in pipeline["point_id"]])
 
@@ -2720,8 +2722,12 @@ MALFORMED = [
      "{file}: cycle_months must be a whole number; it is not at point_id [1]"),
     ("a text cycle", _set("cycle_months", [2], "24m"),
      "{file}: cycle_months must be a whole number; it is not at point_id [2]"),
+    ("a cycle of 2**53", _set("cycle_months", [1], 2.0 ** 53),
+     "{file}: cycle_months must be below 2**53 in size; it is not at point_id [1]"),
     ("a negative wait", _set("wait_months", [1], -1),
      "{file}: wait_months must be 0 or more; it is not at point_id [1]"),
+    ("a wait of 2**53", _set("wait_months", [1], 2.0 ** 53),
+     "{file}: wait_months must be below 2**53 in size; it is not at point_id [1]"),
     ("a treatment cap of 2**53", _set("treat_cap", [4], 2.0 ** 53),
      "{file}: treat_cap must be below 2**53 in size; it is not at point_id [4]"),
     ("a negative treatment cap", _set("treat_cap", [4], -12),
@@ -2855,6 +2861,7 @@ def _lag_rule(line):
 
 
 PIPELINE_MALFORMED = [
+    ("no point_id column", _drop("point_id"), "{file} has no point_id column"),
     ("no lag column", _drop("lag"), "{file} has no lag column"),
     ("no pols_locked_init column", _drop("pols_locked_init"),
      "{file} has no pols_locked_init column"),
@@ -2864,6 +2871,9 @@ PIPELINE_MALFORMED = [
      f"{{file}}: point_id must be a whole number; it is not on line [{_line_of(10, 1)}]"),
     ("a lag of 2**53", _cell(10, 1, "lag", 2.0 ** 53),
      f"{{file}}: lag must be below 2**53 in size; it is not on line [{_line_of(10, 1)}]"),
+    ("a point_id of 2**53", _cell(10, 1, "point_id", 2.0 ** 53),
+     f"{{file}}: point_id must be below 2**53 in size; it is not on line "
+     f"[{_line_of(10, 1)}]"),
     ("a row on no point", _append(99, 1, 0.0),
      f"{{file}}: point_id [99] on line [{_APPENDED}] is no point of {{table}}"),
     ("a repeated lag", _append(9, 1, 0.0),
