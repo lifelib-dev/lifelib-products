@@ -5028,7 +5028,8 @@ def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_p
     shipped table's array, every rate in its place, where an array padded from age 0 asked
     for 16 TiB and raised an unnamed ``MemoryError``; ``Data.mort_age_first()`` is the
     shipped first age moved; and the first point's frame is refused by name, as it was
-    before.  The compiled model's array is held alike
+    before, by the mortality reader, its whole message held.  The compiled model's
+    array and the first point's frame are held alike
     (:func:`test_the_compiled_mortality_array_is_held_from_the_table_s_first_age`).
     """
     shipped = sec_model.Data
@@ -5040,7 +5041,8 @@ def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_p
         assert data.mort_age_first() == shipped.mort_age_first() + MOVED_AGES
         np.testing.assert_array_equal(data.mort_table_array(), shipped.mort_table_array())
         p = projection(model, point_keys(model)[0])
-        _refused(p.result_cf, f"point_id {p.point_id()}: ")
+        _refused_exactly(p.result_cf, f"point_id {p.point_id()}: mort_table.csv has no "
+                                      f"rate at attained age 30")
     finally:
         model.close()
 
@@ -7394,12 +7396,15 @@ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_bui
     (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`): both read in a
     child, each space's class from an extension module.  Modelx's are read from the shipped
     model read afresh, no point swept, and closed: ``sec_model`` would sweep the committed
-    model for them and hold it to the module's end.
+    model for them and hold it to the module's end.  And the first point's ``proj_len`` and
+    ``result_cf`` on the moved table, asked in the same child, are modelx's, modelx's
+    read from the moved table afresh and closed: ``proj_len`` the same frame, and
+    ``result_cf`` the mortality reader's refusal, in modelx's words.
     """
     build = sec_build(SEC)
     folder = compiled_case(build, tmp_path / "moved", edits={MORT: _moved_mortality})
     got = run_compiled(folder.parent, build.package.name,
-                       {"refs": {}, "calls": {},
+                       {"refs": {}, "calls": {0: [("proj_len", ()), ("result_cf", ())]},
                         "data": ["mort_age_first", "mort_table_array"]})
     assert got["exit"] == 0, got["stderr"]
     assert all(got["compiled"].values()), got["compiled"]
@@ -7413,6 +7418,15 @@ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_bui
         np.testing.assert_array_equal(array, shipped.mort_table_array())
     finally:
         model.close()
+    moved = mx.read_model(folder, name=_name("moved_mortality"))
+    try:
+        p = projection(moved, point_keys(moved)[0])
+        want = [_did(p.proj_len), _did(p.result_cf)]
+    finally:
+        moved.close()
+    assert want[1][0] == "raised", want
+    assert want[1][1].startswith("ValueError: point_id "), want
+    assert got["values"][0] == want, got["values"]
 
 
 def _did(call):
