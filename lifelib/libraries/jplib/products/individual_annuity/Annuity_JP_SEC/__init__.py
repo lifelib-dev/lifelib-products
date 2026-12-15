@@ -30,12 +30,16 @@ not, and the life form's survival read as a ratio to the survival at the switch.
 :mod:`~.Annuity_JP_SEC.Data`
     Reads the six assumption CSVs it shares with :mod:`~.Annuity_JP_S` and its own model
     point table, and holds their filename References.  It takes no parameters, so each file
-    is read **once per model**.  It checks each table before a value of it is read.
+    is read **once per model**.  It checks each table before a value of it is read, and
+    hands the projection what the files hold as numpy vectors and arrays of numbers, one
+    element per model point or per key, and as numbers.
 
 :mod:`~.Annuity_JP_SEC.Projection`
-    The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1.  It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.Annuity_JP_SEC.Data` Space.
+    The by-policy projection, parameterized by ``idx``, the position of a model point in
+    the ``Data`` vectors, as ``basiclife.BasicTerm_SC`` is: ``Projection[0]`` is an
+    ItemSpace projecting the table's first row, model point 1, and its ``point_id()`` is
+    that label.  It reaches the inputs through its ``data`` Reference, which resolves to
+    the single :mod:`~.Annuity_JP_SEC.Data` Space.
 
 The split matters for more than tidiness.  Because ``Projection`` is parameterized, every
 ``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
@@ -45,6 +49,26 @@ many policies are projected.
 Input data is **external**: CSVs in the model folder's parent directory, read at run time
 rather than stored inside the model.  The model folder itself holds no data, so the model
 and its inputs must travel together.
+
+**Compiled.**  The model compiles under modelx-cython into C-typed code, as
+``basiclife/BasicTerm_SC`` does, from the two inputs beside it: ``sample_sec.py``, the run
+that types each cell, and ``spec_sec.py``, the length of each cell's cache.
+``Projection``'s cells read every model point attribute a projection cell uses as a C
+number from a ``Data`` vector at ``idx``, and every table as an array indexed by integers
+or as a number, but the graduated rate the graduation check compares, whose Makeham law
+and log-linear interpolation two cells compute at the age they read, with Python's
+``math.log``, ``math.exp`` and ``round``, the Python calls a compiled cell keeps; a timing,
+a kind or a mortality table is an int code, and the claims' total a code of its own; a
+text column is decoded into the number a formula branches on, the sex into its row of the
+mortality tables and the payout form into a flag; and every cell but the two reports,
+``model_point``, the two label accessors and the four engine cells of a text parameter,
+``pricing_basis``, ``expense_basis``, ``mort_anchor_ages`` and ``lapse_rate_mean``, which
+no compiled cell calls, returns a C ``bint``, ``long long`` or ``double``, the seven checks
+among them, cached as a single value or in a C array sized from the contract.  modelx
+reads and runs the same formulas, and computes the same numbers.
+``products/individual_annuity/model-sec.md`` says how to compile and run it, and what the
+compiled model does not do as modelx does: it clears no cache when a Reference is set, so
+every Reference is set on a model just imported.
 
 **Projection basis.** Monthly steps on two clocks.  ``t`` counts months from the valuation
 date, 0-based, as ``basiclife/BasicTerm_SE`` counts them: ``t = 0`` is the valuation month
@@ -113,7 +137,7 @@ Example:
 
     >>> import modelx as mx
     >>> model = mx.read_model("products/individual_annuity/Annuity_JP_SEC")
-    >>> model.Projection[12].result_cf()     # the anchor cell in force 420 months, at the switch
+    >>> model.Projection[11].result_cf()     # point 12: the anchor cell at its switch
 """
 
 from modelx.serialize.jsonvalues import *

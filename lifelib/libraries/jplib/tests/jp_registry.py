@@ -193,7 +193,17 @@ MODELS = {
     # Annuity — the one product quoted on 保険年齢 rather than 満年齢
     "Annuity_JP_S": ("products/individual_annuity/Annuity_JP_S", MONTHLY | HOKEN),
     "Annuity_JP_SEC": ("products/individual_annuity/Annuity_JP_SEC",
-                       MONTHLY | HOKEN | {"twin": "Annuity_JP_S", "stage": "E"}),
+                       MONTHLY | HOKEN | {"twin": "Annuity_JP_S", "stage": "EC",
+                                          "param": "idx",
+                                          "reporting": ("sex", "payout_form"),
+                                          "python_calls": {
+                                              "makeham_coeff": ("math.log",),
+                                              "mort_rate_graduated": ("math.exp",
+                                                                      "math.log",
+                                                                      "round")},
+                                          "engine": ("pricing_basis", "expense_basis",
+                                                     "mort_anchor_ages",
+                                                     "lapse_rate_mean")}),
 }
 
 

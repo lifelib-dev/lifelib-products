@@ -2,19 +2,20 @@
 
 ``Annuity_JP_SEC`` is ``Annuity_JP_S`` taught to run in force at a valuation date
 (JPLIB-SEC-PLAN.md, milestone M17, after UKLIB-SEC-PLAN.md's and USLIB-SEC-PLAN.md's Phase
-1).  It runs on two clocks: ``t`` counts months from the valuation date, the same month for
-every model point, and ``duration_mth(t)`` counts the months the policy has been in force,
-``duration_mth_init() + t``.  A model point may be a policy already in force at the
-valuation date, in its deferral or its payout, one issued at it, or one to be issued after
-it, as in ``basiclife/BasicTerm_SE``.  A policy in force opens with seven columns of state
-beside its count, each measured at the valuation instant: the annuitant's survival; the
-保険料積立金 at the anniversary on or before the valuation date, before its premium, or on
-a point past the switch the fund there, ``av_pp(n_y)``, before the loan and the APL are
-taken from it; the 自動振替貸付 balance, the 契約者貸付 and the declared dividends
-accumulated, each at that anniversary, where a formula reads them; the 基本年金額 struck at
-the switch, on a point past it; and the survival at the switch, on a life-form point
-inside its guarantee.  Three more columns hold the basis the contract was issued on: the
-deferral and payout 予定利率 and the 契約者貸付's rate.
+1), and represented so that it compiles under modelx-cython (milestone M18, the C step,
+after their Phase 2).  It runs on two clocks: ``t`` counts months from the valuation date,
+the same month for every model point, and ``duration_mth(t)`` counts the months the policy
+has been in force, ``duration_mth_init() + t``.  A model point may be a policy already in
+force at the valuation date, in its deferral or its payout, one issued at it, or one to be
+issued after it, as in ``basiclife/BasicTerm_SE``.  A policy in force opens with seven
+columns of state beside its count, each measured at the valuation instant: the annuitant's
+survival; the 保険料積立金 at the anniversary on or before the valuation date, before its
+premium, or on a point past the switch the fund there, ``av_pp(n_y)``, before the loan and
+the APL are taken from it; the 自動振替貸付 balance, the 契約者貸付 and the declared
+dividends accumulated, each at that anniversary, where a formula reads them; the 基本年金額
+struck at the switch, on a point past it; and the survival at the switch, on a life-form
+point inside its guarantee.  Three more columns hold the basis the contract was issued on:
+the deferral and payout 予定利率 and the 契約者貸付's rate.
 
 The worked example is not restated here.  On a point issued at the valuation date the two
 clocks coincide and the model is ``Annuity_JP_S``, and ``test_model_conventions_jp.py``
@@ -85,13 +86,38 @@ the rest of the plan's tests (its §5) and the product's own facts:
   residual that is NaN; the values outside cover; the block; an in-force extract; the
   runner; the docstrings; the shared input tables; the names the product has no use for;
   and what the default grid reaches.
-* C4's also: the spec's ``c4_also``, which C4 passes from the C step on, asks the count at
-  every timing and the claims at every kind in every month, and the fund at every timing
+* The C step's representation, in modelx: the claims' total, a code of its own, is S's
+  ``sum()`` of its four kinds to the last bit on every Python, no month paying three; each
+  decode is S's reading of its text, on every value a column can hold; each padded array
+  holds NaN where no file holds a key, and its readers read inside what the file holds,
+  each mortality table from its own first age; each ``Data`` vector is the int64 or
+  float64 its docstring states, and the docstring's tables give each vector's shape and
+  source and each code; each parameterless cell returns a Python number; the spec's sizes
+  and the sample's recursion limit are what their comments derive; the runner rebuilds
+  exactly when a source is newer; what the vectors cannot hold, or a cell cannot take, is
+  refused; what Python's arithmetic raises is raised in its words; and the 基本年金額
+  takes S's whole part of its quotient.  The graduated rate is S's at every age, in
+  :class:`TestAgainstS`, and refused by name where S raised without one.
+* C4's also: the spec's ``c4_also``, which C4 passes, asks the count at every timing and
+  the claims at every kind and their total in every month, and the fund at every timing
   of every anniversary, which the full sweep leaves partly unasked (UKLIB-SEC-PLAN.md,
-  M15).
+  M15); a test of the splice's class, which needs no compiler, holds it to the codes each
+  cell takes in modelx, row by row, and runs it on one committed row of each kind, and on
+  every committed row with ``JPLIB_SEC_FULL=1``.
 * C2, the fingerprint: every committed point computes what the model computed when its E
-  step ended, frozen below its test, in a commit of its own, before its C step changes
+  step ended, frozen below its test, in a commit of its own, before its C step changed
   anything (USLIB-SEC-PLAN.md §5.4).
+* Compiled, the tests marked ``cython``, after the fingerprint: C4 on the splice grid, bit
+  for bit, the 契約者貸付 at its cap in the 据置期間 among it, at the contract's extremes,
+  on histories of their own, at the edges of the References' domains and of the tables'
+  ranges, on keys written as floats, on tables past the contract, on the mortality table
+  moved whole and where the loops and the readers show their edges, each with the
+  model's ``also``; each two-dimensional cache through a pickle; the Python the formulas
+  call; the refusals, message for message; every state S reaches, read or refused as
+  modelx reads or refuses it; every check failing a residual that is not a number, and a
+  NaN sent to a bound; the deepest cold call of each chain on a 1 MiB stack and on the
+  main thread; a Reference set late; and the runner.  ``test_compiled_conventions_jp.py``
+  holds C3, C4 on the committed points, with the same ``also``, and the release.
 
 SEC month ``t`` is S month ``t + source_mth`` throughout, the direction in which
 ``jp_sec_support`` takes its ``t_offset``: ``d`` for a point restated at S month ``d``,
@@ -118,12 +144,18 @@ once, serves every test before the last two classes.  S as shipped, swept once, 
 each class that reads it (``s_model``): the splice's every-state test, and
 ``TestAgainstS``, which holds every other test that reads S and runs after every other
 test but ``TestHistory``.  ``TestAgainstS`` releases the committed model's points as it
-opens, so that S's sweep never stands beside the committed sweep.  Each splice row is
-released once it has been read (``_release``), as ``run_sec.py --block`` releases its
-points.  The splice's S points are swept as the cases first need them (``_swept``), so the
-default run sweeps only the core's.  Each swept model is frozen out of the collector
-(``_freeze``), and a class's fixture releases its models' points as it closes them
-(``_release_all``), so that their memory serves the tests after it.
+opens and after each of its tests, so that S's sweep never stands beside the committed
+sweep.  Each splice row is released once it has been read (``_release``), as ``run_sec.py
+--block`` releases its points.  The splice's S points are swept as the cases first need
+them (``_swept``), so the default run sweeps only the core's.  Each swept model is frozen
+out of the collector (``_freeze``), and a class's fixture releases its models' points as it
+closes them (``_release_all``), so that their memory serves the tests after it.  The
+compiled tests, marked ``cython``, which ``-m "not cython"`` leaves out, read neither the
+committed sweep nor ``s_model``: each reads a build (``sec_build``, ``nan_build``) and
+models of its own, closed as it ends, and compares :data:`C4_CHUNK` rows at a time
+(:func:`_chunked_mismatches`); and they run after the fingerprint and before
+``TestAgainstS`` and ``TestHistory``, so that in a run of the whole module no build stands
+beside the committed sweep and S's at once.
 
 Every test keeps four rules.  Each model is read under a name of its own and closed:
 ``conftest.individual_annuity`` reads S under its default name, and reading a model under a
@@ -136,22 +168,28 @@ hand: the keys come from ``jp_registry.point_keys`` and the ItemSpaces from
 policy and its month (``_row``), so neither a renumbered table nor the C step's positions
 can point a test at the wrong row.  And a timing or a kind is passed through ``_code``,
 which gives the model's int Reference of its name where the model has one, as at stage
-``"EC"`` it will, and the string at stage ``"E"``; every comparison with S passes
-``jp_sec_support.codes``, ``{}`` at stage ``"E"``, and the splice's argument map
-(:func:`_arg_map`).
+``"EC"`` it does, and the string at stage ``"E"``; every comparison with S passes
+``jp_sec_support.codes`` and the splice's argument map, the spec's ``twin_arg_map`` within
+it, which turns S's ``claims(t, None)``, its total, into ``claims(t, ALL)``, and S's
+mortality tables, named by their file keys, into their codes (:func:`_arg_map`).
 """
 import ast
 import dataclasses
 import gc
+import importlib.machinery
 import inspect
 import io
 import itertools
+import json
 import math
 import os
+import pathlib
+import pickle
 import re
 import shutil
 import subprocess
 import sys
+import types
 import unicodedata
 import warnings
 
@@ -160,12 +198,15 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from jp_registry import model_path, point_keys, projection
+from jp_registry import meta, model_path, point_keys, projection
 from jp_sec_support import (
     SEC_SPECS, TWIN_EXEMPT_DEFAULT, build_sec_table, check_generated, codes,
-    fingerprint_mismatches, frame_mismatches, full_sweep, generated_columns, sweep,
-    temp_inputs, twin_mismatches)
-from jp_sec_support import _ANNUITY_CODED, _annuity_c4_also, _default_reads, _float_texts
+    compiled_case, compiled_mismatches, exact_here, fingerprint_mismatches,
+    frame_mismatches, full_sweep, generated_columns, reporting_cells, require_cython,
+    run_compiled, spec_c4_also, sweep, temp_inputs, twin_mismatches)
+from jp_sec_support import (
+    _C_FORMULA, _ANNUITY_CODED, _ANNUITY_FUND_TIMINGS, _annuity_c4_also, _default_reads,
+    _float_texts)
 
 SEC, TWIN = "Annuity_JP_SEC", "Annuity_JP_S"
 TABLE = "model_point_table_sec.csv"
@@ -550,13 +591,15 @@ BY_ANNIVERSARY = ("prem_to_av_pp", "av_pp", "av_pp_at", "db_pp", "db_pp_net",
                   "div_credit_pp", "div_acc_pp", "mort_rate_pricing", "check_fund_resid")
 
 # The opening state, in the table's order, the basis fixed at issue before it, and the
-# cells running in force adds to Annuity_JP_S's, each of which the symbol map must name.
+# cells running in force and compiling add to Annuity_JP_S's, each of which the symbol map
+# must name: from stage EC the label and the decodes, the sex's row and the life form's
+# flag.
 BASIS = ("int_rate_defer", "int_rate_payout", "loan_rate")
 STATE = ("lives_if_init", "av_pp_prev_anniv_init", "apl_bal_init", "loan_pp_init",
          "div_acc_pp_init", "annuity_amount_pp_init", "surv_to_payout_init")
 NEW_CELLS = (*STATE, "policy_count", "duration_mth_init", "duration_mth", "duration_init",
              "t_entry", "is_active", "end_mth", "pols_new_biz", "pols_if_frac",
-             "loan_rate")
+             "loan_rate", "point_id", "sex_code", "is_life_form")
 
 INFLATION = 0.01        # the shipped inflation_rate, which the inflation test reads
 
@@ -1341,17 +1384,19 @@ def _settle(records, case, model, key):
     ``case`` is the row's (row_kind, S point, source_mth) and ``key`` its registry key in
     ``model``, the splice's SEC model.  A T2 or T3 case calls this once it has compared the
     row, whatever the comparison found, so the row is released either way.  The record is
-    :func:`_rule_breaches`'s, with the row's :func:`_branches`, and a row that raises is
-    recorded as raising, which the rules test reports.
+    :func:`_rule_breaches`'s, with the row's :func:`_branches` and the kinds of claims it
+    pays together, with each month whose total is apart from them (:func:`_kinds_paid`),
+    and a row that raises is recorded as raising, which the rules test reports.
     """
     try:
         proj = projection(model, key)
         record = _rule_breaches(proj)
         record["branches"] = _branches(proj)
+        record["paid"], record["apart"] = _kinds_paid(proj)
         record["failed"] = None
     except Exception as err:                    # recorded, and reported by the rules test
         record = {"negative": [], "early": [], "ahead": [], "raised": [],
-                  "branches": set(), "failed": _raised(err)}
+                  "branches": set(), "paid": set(), "apart": [], "failed": _raised(err)}
     finally:
         _release(model, key, collect=True)
     records[case] = record
@@ -1383,7 +1428,7 @@ def _outside_cover_faults(p, where):
     """Where ``p``, an ItemSpace, departs from OUTSIDE_COVER.
 
     Every cell of :data:`OUTSIDE_COVER`, ``pols_if_at`` at each of its four timings, and
-    ``claims`` at each kind and its total, ``None``, in every month before issue and at
+    ``claims`` at each kind and their total, ``ALL``, in every month before issue and at
     ``t = proj_len()``, the first month after cover, which the count's look-ahead reads,
     against :data:`OUTSIDE_COVER`; :data:`CARRIED`, the count and its share, 0 there too,
     the certain form's matured and every life on the life form having died in the terminal
@@ -1416,8 +1461,7 @@ def _outside_cover_faults(p, where):
         calls = [(name, (t,), want) for name, want in OUTSIDE_COVER.items()]
         calls += [(name, (t,), 0.0) for name in CARRIED]
         calls += [("pols_if_at", (t, _code(p, timing)), 0.0) for timing in TIMINGS]
-        calls += [("claims", (t, _code(p, kind)), 0.0) for kind in KINDS]
-        calls += [("claims", (t, None), 0.0)]
+        calls += [("claims", (t, _code(p, kind)), 0.0) for kind in (*KINDS, "ALL")]
         for name, args, want in calls:
             ask(name, args, want)
     read = {name: sorted(t for t in p.cells[name].keys()
@@ -1547,8 +1591,9 @@ _LEFT = ("policy_count must be above 0 on a policy in force, duration_mth above 
 
 class TestTheSplice:
     """T2 and T3 on the splice's grid, and the tests that read its models or its rows'
-    records: the rules, the guards on its future rows, the block, the core's reach and
-    every state S reaches."""
+    records: the rules, the guards on its future rows, the block, the core's reach, the
+    kinds of claims its rows pay together, the codes C4's also asks of them, and every
+    state S reaches."""
 
     # ---------------------------------------------------------------------------
     # T2 -- the splice
@@ -1869,6 +1914,121 @@ class TestTheSplice:
                 f"the full grid alone reaches: {sorted(beyond - reached)}")
 
     # ---------------------------------------------------------------------------
+    # The C step's claims' total and C4's also, on the splice's rows
+
+    @pytest.mark.parametrize("grid", GRIDS)
+    def test_no_month_of_a_splice_row_pays_three_kinds(self, request, splice_records,
+                                                        grid):
+        """No month of a row T2 and T3 compare pays more than two kinds of claims, and each
+        month's total, ``ALL``, is the four kinds added left to right from 0.0 and their
+        ``sum()``, by ``float.hex`` (JPLIB-SEC-PLAN.md §6.9, *C*).
+
+        So the C step's total, added left to right, is ``Annuity_JP_S``'s ``sum()`` on
+        every Python on the splice's rows too, which switch on the commutation of 30% on
+        every point, the loan, the dividend and the dynamic lapse, and add the variants,
+        the life form with no guarantee among them, whose commuted value is 0
+        (:func:`test_the_all_total_is_s_sum_bit_for_bit_and_no_month_pays_three_kinds`).
+        Each row was scanned by the case that compared it (:func:`_settle`,
+        :func:`_kinds_paid`), and a row no case has scanned is scanned here; the core's
+        rows must pay each pair of :data:`PAIRS`, the commutation beside the instalment
+        among them, so that the scan meets two kinds at once, and no three.
+        """
+        cases = [case for case in GRID if (case in CORE_GRID) == (grid == "core")]
+        together, apart, failed = set(), [], []
+        for case in cases:
+            record, where = _record_of(request, splice_records, case), _case_id(*case)
+            together |= record["paid"]
+            apart += [f"{where}, t = {t}" for t in record["apart"]]
+            if record["failed"]:
+                failed.append(f"{where}: {record['failed']}")
+        assert cases and not failed, failed[:10]
+        assert not apart, f"totals apart from the kinds: {apart[:10]}"
+        pairs = {kinds for kinds in together if len(kinds) > 1}
+        assert pairs <= PAIRS, f"a month pays three kinds or more: {pairs - PAIRS}"
+        if grid == "core":
+            assert pairs == PAIRS, pairs
+
+    def test_the_c4_comparisons_ask_every_code_on_every_row(self, spliced, spliced_drawn):
+        """C4's ``also`` asks every code its cells take, in every month and at every
+        anniversary of every row.
+
+        Nothing in a comparison shows what it leaves out: dropped from
+        :func:`_annuity_c4_also`, a code is simply not compared, and no formula reads the
+        count at ``AFT_DECR``, only at ``BEF_NB``, the roll-forward's look-ahead,
+        ``BEF_DECR``, the report, and ``BEF_LAPSE``, nor a kind in the month after the
+        frame, nor the fund at a timing past the switch.  So the cells of a code are read
+        from the model, each of a month or an anniversary and a timing or a kind
+        (:func:`_coded_cells`), the count, the claims and the fund; and what each takes is
+        derived in modelx, not read from :data:`CODED`: on a fresh read of the committed
+        model, and on every row of the splice grid this run selects, on each of its two
+        SEC models, the twins, the rows restated in force and the future rows among them,
+        each such cell is asked every code in the caches' one inner width, 0 to 6, at the
+        row's first month on the books or its first anniversary the also asks, and the
+        codes it takes are those it does not refuse, ``invalid timing`` or ``invalid
+        kind`` (:func:`_codes_taken`): the count's four timings, whose 4 to 6, inside the
+        width, the count refuses; the fund's three, 4 to 6, whose 0 to 3 the fund
+        refuses; and the claims' four kinds and their total, ``ALL``, whose 5 and 6 the
+        claims refuse.  :data:`CODED` must name exactly the codes each takes, by the
+        model's own References, row by row.
+
+        Then :func:`_annuity_c4_also` is run on a stand-in of each of those rows
+        (:class:`_Asked`), one at a time, which records what the also itself asks: it must
+        ask each cell of a code at every code the cell takes on the row, in every month of
+        the frame and the month after it, or at every anniversary from ``d_0`` to the end
+        of cover, and no other, so that a code left out, or one too many, on one kind of
+        row fails here, where a union over the rows would pass it.  On one committed row of
+        each kind, :data:`ALSO_CORE`, the also is run on the row itself too, and raises
+        nothing, and with ``JPLIB_SEC_FULL=1`` on every committed row (J6).  And it must be
+        the spec's ``c4_also``, which the conventions' C4 on the committed points passes
+        (``jp_sec_support.spec_c4_also``).  Needs no compiler.
+        """
+        width, found, rows = _inner_width(), [], 0
+        fresh = mx.read_model(model_path(SEC), name=_name("codes"))
+        try:
+            table = fresh.Data.model_point_table()
+            assert sorted(kind for kind, *_ in ALSO_CORE) == sorted(set(table["row_kind"]))
+            also = set(table.index) if SEC_FULL else {_label(table, *row)
+                                                      for row in ALSO_CORE}
+            for name, model in (("committed", fresh), ("spliced", spliced[1]),
+                                ("drawn", spliced_drawn[1])):
+                for key, label in zip(point_keys(model),
+                                      model.Data.model_point_table().index):
+                    p = projection(model, key)
+                    where = f"{name} row {label}"
+                    taken, lines = _codes_taken(p, width)
+                    found += [f"{where}: {line}" for line in lines]
+                    named = {cell: {_code(p, n) for n in names}
+                             for cell, names in CODED.items()}
+                    if named != taken:
+                        found.append(f"{where}: the cells of a code take {taken} in "
+                                     f"modelx, CODED names {named}")
+                    stand_in = _Asked(p)
+                    _annuity_c4_also(stand_in)
+                    params = _coded_cells(p)
+                    want = {cell: {(k, code) for k in _keys_asked(p, params[cell][0])
+                                   for code in codes_}
+                            for cell, codes_ in taken.items()}
+                    if stand_in.asked != want:
+                        apart = {cell: sorted(stand_in.asked.get(cell, set())
+                                              ^ want.get(cell, set()))[:4]
+                                 for cell in {*want, *stand_in.asked}
+                                 if stand_in.asked.get(cell) != want.get(cell)}
+                        found.append(f"{where}: asked or missed {apart}")
+                    if name == "committed" and label in also:
+                        try:
+                            _annuity_c4_also(p)
+                        except Exception as err:    # reported with the row
+                            found.append(f"{where}: the also raised {_raised(err)}")
+                    rows += 1
+                    if name != "committed":
+                        _release(model, key)
+        finally:
+            fresh.close()
+        assert rows > len(_committed()) and not found, (rows, found[:10])
+        assert SPEC.c4_also is _annuity_c4_also, SPEC.c4_also
+        assert spec_c4_also(SEC) is _annuity_c4_also
+
+    # ---------------------------------------------------------------------------
     # T5 -- every state S reaches
 
     def test_every_state_s_reaches_is_accepted_in_force(self, s_model, spliced,
@@ -2167,12 +2327,15 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # How deep a cold call may run beyond its chain, one cell a month from its month back to
 # t_entry() (D5), or three cells an anniversary back to d_0, the fund's own recursion
 # through its timings: the cells above the chain and those below it, the first month's
-# rates and Data's first reads of its tables.  Measured at M17 on a model just read, at
+# rates and Data's first reads of its tables.  Measured at M18 on a model just read, at
 # the longest cover with every module on, on either form, issued now or 120 months on: a
-# cold net_cf in the last month runs 10 cells beyond its chain, the count before new
-# business 8, the APL's balance 7, the count's share and the dividends 6, the annuitant's
-# survival 5, the loan 4 and the fund 3.  Term's 16, as for uslib's and uklib's Term
-# (USLIB-SEC-PLAN.md D5).  Any chain of two cells a month runs a frame's length beyond.
+# cold net_cf in the last month runs 11 cells beyond its chain on the certain form, whose
+# first reads are the lapse table's, and 10 on the life form, the count before new
+# business 8, the count's share and the APL's balance 6, the annuitant's survival and the
+# dividends 5, the loan 3 and the fund 2; at M17, before the C step, net_cf 10 on either
+# form, the APL's balance 7, the dividends 6, the loan 4 and the fund 3.  Term's 16, as
+# for uslib's and uklib's Term (USLIB-SEC-PLAN.md D5).  Any chain of two cells a month
+# runs a frame's length beyond.
 CHAIN_OVERHEAD = 16
 
 # Each chain of the model and the cell that heads it, called cold, each on an ItemSpace
@@ -2380,21 +2543,25 @@ def _is_text(node):
 
 
 def _text_faults(cells):
-    """Each place ``cells``' formula formats text, or raises other than a constant, as
+    """Each place ``cells``' formula builds text, or raises other than a constant, as
     ``(line, what)``.
 
     Every ``raise`` must call one exception on one string constant, ``raise
     ValueError("invalid timing")``, nothing else: a message built anywhere, at the raise
     or into a local before it, is code in the cell's frame.  And nothing else in the
-    formula may format text, the docstring and those constants apart: no f-string, no call
-    of :data:`TEXT_CALLS` or :data:`TEXT_METHODS` and no name of the first, and no ``+``
-    or ``%`` with text either side (:func:`_is_text`).  A ``+`` on numbers,
-    ``duration_mth_init() + t``, formats none.  uklib's form also refuses every other
-    string constant.  At stage E this model's timings and kinds are strings,
-    ``"BEF_NB"`` and ``"DEATH"``, which its chain cells compare, so that half waits for
-    the C step, which makes them int codes.
+    formula may build text, the docstring and those constants apart: no f-string, no other
+    string constant, no call of :data:`TEXT_CALLS` or :data:`TEXT_METHODS` and no name of
+    the first, and no ``+`` or ``%`` with text either side (:func:`_is_text`).  A ``+`` on
+    numbers, ``duration_mth_init() + t``, builds none.  This is uklib's form whole
+    (UKLIB-SEC-PLAN.md, M10): at stage E this model's timings and kinds were strings,
+    ``"BEF_NB"`` and ``"DEATH"``, which its chain cells compared, and the half that
+    refuses every other string constant waited for the C step, which made them int codes.
     """
     func = ast.parse(cells.formula.source).body[0]
+    body = func.body
+    doc = (body[0].value if body and isinstance(body[0], ast.Expr)
+           and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
+           else None)
     raised, faults = set(), []
     for node in ast.walk(func):
         if isinstance(node, ast.Raise):
@@ -2406,10 +2573,12 @@ def _text_faults(cells):
             else:
                 faults.append((node.lineno, "raises other than one string constant"))
     for node in ast.walk(func):
-        if node in raised:
+        if node is doc or node in raised:
             continue
         if isinstance(node, ast.JoinedStr):
             faults.append((node.lineno, "an f-string"))
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            faults.append((node.lineno, f"the text {node.value!r}"))
         elif isinstance(node, ast.Name) and node.id in TEXT_CALLS:
             faults.append((node.lineno, f"{node.id}, which makes text"))
         elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
@@ -2479,8 +2648,9 @@ class TestTheColdChains:
         (:func:`cold_calls`).  A cell the stack held twice or more at any point of the call
         is one a chain recurses through, on the deepest path or on a chain that runs once
         the deepest is cached; none of them may raise other than one exception on one
-        string constant, nor format text anywhere in its formula (:func:`_text_faults`):
-        the frame holds a message's code whether or not its branch runs.
+        string constant, nor build text or hold any other string constant anywhere in its
+        formula (:func:`_text_faults`): the frame holds a message's code whether or not
+        its branch runs.
         :data:`CHAIN_CELLS` must be among the cells checked, or the test would check less
         than it says.
         """
@@ -3354,26 +3524,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     apl = _label(committed, "derived", 7, 50)
     loan = _label(committed, "derived", 8, 241)
     flags = ("tax_rider", "apl_on", "loan_on")
-    table = committed.copy()
-    table = _set("policy_count", [1, future], 0.0)(table)
-    table = table.assign(duration_mth=table["duration_mth"].astype(float))
-    table = _set("duration_mth", [future], -120.0)(table)
-    table = table.assign(**{f: table[f].astype(bool) for f in flags})
-    table = _set("lives_if_init", [dead], 0.0)(table)
-    edges = {2: {"issue_age": 20, "premium_term_y": 40, "defer_gap_y": 5},
-             3: {"issue_age": 55, "premium_term_y": 10, "defer_gap_y": 0},
-             5: {"issue_age": 40, "premium_term_y": 10, "defer_gap_y": 0,
-                 "annuity_start_age": 50, "tax_rider": False},
-             4: {"guar_term_y": 52, "db_ratio": 0.0},
-             6: {"payout_term_y": 57, "commute_rate": 0.0},
-             9: {"defer_gap_y": 49, "annuity_start_age": 109, "guar_term_y": 13}}
-    for point, columns in edges.items():
-        for column, value in columns.items():
-            table = _set(column, [point], value)(table)
-    for point in (2, 3):
-        x, m, d = (table.at[point, c] for c in ("issue_age", "premium_term_y",
-                                                  "defer_gap_y"))
-        table = _set("annuity_start_age", [point], int(x) + int(m) + int(d))(table)
+    table = _interface_edges()
     model = mx.read_model(_sec_inputs(tmp_path, table), name=_name("edges"))
     try:
         read = model.Data.model_point_table()
@@ -3948,7 +4099,7 @@ def test_the_graduation_check_s_domain_is_accepted_at_its_edge(tmp_path):
     try:
         assert sec.Data.omega_ages()[("death_cover_2018", "M")] == 109
         s_proj, sec_proj = _point(s, 1), _row(sec, "twin", 1, 0)
-        assert sec_proj.mort_rate_at_age("death_cover_2018", 31) == 0.0
+        assert sec_proj.mort_rate_at_age(_code(sec_proj, "DEATH_COVER_2018"), 31) == 0.0
         resid = [[p.check_mort_graduation_resid(t) for t in range(p.proj_len())]
                  for p in (s_proj, sec_proj)]
         assert resid[0] == resid[1]
@@ -3983,7 +4134,7 @@ def test_a_read_below_the_mortality_table_is_refused_naming_its_point(tmp_path):
         message = (f"point_id {anchor}: mort_table.csv has no death_cover_2018 rate at "
                    f"attained age 30 for sex M; its first age is 31")
         p = _point(model, anchor)
-        _refused(lambda: p.mort_rate_at_age("death_cover_2018", 30), message)
+        _refused(lambda: p.mort_rate_at_age(_code(p, "DEATH_COVER_2018"), 30), message)
         _refused(lambda: p.mort_rate_base(0), message)
         _refused(p.result_cf, message)
         message = (f"point_id {older}: mort_table.csv has no annuity_payout_2007 rate at "
@@ -4137,11 +4288,12 @@ def test_every_table_reads_the_same_in_any_row_order(tmp_path, grid):
                     a, b = mine.cells[cell](), want.cells[cell]()
                     if a != b:
                         found.append(f"point {label}, {cell}: {a!r}, not {b!r}")
-            for cell, table in (("makeham_coeff", "annuity_payout_2007"),
-                                ("mort_anchor_ages", "death_cover_2018")):
-                a, b = mine.cells[cell](table), want.cells[cell](table)
+            payout = _code(mine, "ANNUITY_PAYOUT_2007")
+            for cell, args in (*(("makeham_coeff", (payout, k)) for k in range(3)),
+                               ("mort_anchor_ages", ("death_cover_2018",))):
+                a, b = mine.cells[cell](*args), want.cells[cell](*args)
                 if a != b:
-                    found.append(f"point {label}, {cell}({table!r}): {a!r}, not {b!r}")
+                    found.append(f"point {label}, {cell}{args}: {a!r}, not {b!r}")
             _release(turned, _key(turned, label))
             _release(shipped, _key(shipped, label))
         assert not found, found[:10]
@@ -4288,8 +4440,8 @@ def test_the_switch_runs_on_the_policy_clock(sec_model, tmp_path):
     on.
     """
     early = _row(sec_model, "derived", 1, 360)
-    assert [early.mort_table_name(t) for t in (59, 60)] == ["death_cover_2018",
-                                                           "annuity_payout_2007"]
+    assert [early.mort_table_name(t) for t in (59, 60)] == [
+        _code(early, "DEATH_COVER_2018"), _code(early, "ANNUITY_PAYOUT_2007")]
     factors = [early.pricing_basis(f"mort_be_factor_{phase}") for phase in ("defer", "payout")]
     assert [early.mort_be_factor(t) for t in (59, 60)] == factors and factors[0] != factors[1]
     assert [early.mort_rate(t) for t in (59, 60)] == [
@@ -4354,8 +4506,7 @@ NAN_BOUNDS = [
      [("lapse_rate", (0,)), ("lapse_rate_mth", (0,)), ("pols_lapse", (0,)),
       ("pols_if_frac", (1,))], (("lapse_rate_base", (0,)),)),
     ("the dynamic lapse's floor at 1 and cap, a NaN phi", 8,
-     [("lapse_dyn_factor", (0,)), ("lapse_rate", (0,))],
-     (("pricing_basis", ("lapse_dyn_phi",)),)),
+     [("lapse_dyn_factor", (0,)), ("lapse_rate", (0,))], (("Data.lapse_dyn_phi", ()),)),
     ("the dynamic lapse's floor at 0, a NaN new-business rate", 8,
      [("lapse_dyn_factor", (0,)), ("lapse_rate", (0,))], (("rate_new", ()),)),
     ("the floors net of the balances, a NaN loan", 8,
@@ -4372,10 +4523,10 @@ NAN_BOUNDS = [
      (("db_at_m", (61,)),)),
     ("the surrender charge's run-off floor", 1,
      [("surr_charge_pp", (5,)), ("surr_charge_at_m", (61,)), ("cv_pp", (5,)),
-      ("cv_at_m", (61,))], (("pricing_basis", ("surr_charge_years",)),)),
+      ("cv_at_m", (61,))], (("Data.surr_charge_years", ()),)),
     ("the 年金原資's floor", 1, [("annuity_fund_pp", ())], (("av_pp", (35,)),)),
     ("the annuity factor's weight, a NaN survival", 9, [("annuity_due_life_factor", ())],
-     (("mort_rate_at_age", ("annuity_payout_2007", 70)),)),
+     (("mort_rate_at_age", ("ANNUITY_PAYOUT_2007", 70)),)),
     ("the life form's count, a NaN survival", 9,
      [("pols_if_frac", (425,)), ("pols_if", (425,))], (("lives_if", (425,)),)),
     ("the deaths' floor past the guarantee", 9, [("pols_death", (600,))],
@@ -4394,14 +4545,19 @@ def test_a_nan_that_reaches_a_bound_stays_nan(bound, s_point, calls, put):
     holds, so with its bound first each would turn a NaN into the bound, and with its bound
     second a NaN bound into no bound.  Each of :data:`NAN_BOUNDS` keeps
     ``Annuity_JP_S``'s operands where they are numbers, and the NaN where one is not.  The
-    value is set in a cell of the twin of the S point, on a model read for the test, and
-    every call must give the float NaN.
+    value is set in a cell of the twin of the S point, a table named by its code, or in
+    the ``Data`` cell the projection reads a pricing value from, on a model read for the
+    test, and every call must give the float NaN.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan"))
     try:
         p = _row(model, "twin", s_point, 0)
         for name, args in put:
-            p.cells[name][args] = float("nan")
+            if name.startswith("Data."):
+                model.Data.cells[name[len("Data."):]][args] = float("nan")
+                continue
+            p.cells[name][tuple(_code(p, a) if isinstance(a, str) else a
+                                for a in args)] = float("nan")
         lost = [f"{name}{args} = {value!r}" for name, args in calls
                 for value in [p.cells[name](*args)]
                 if not (type(value) is float and math.isnan(value))]
@@ -4847,26 +5003,23 @@ exec(compile(source, where, "exec"), {"__name__": "__main__", "__file__": where}
 """
 
 
-def test_run_sec_cython_stops_saying_why_at_stage_e(tmp_path):
-    """``run_sec.py --cython`` stops with the build tool's message at stage E, and outside
-    a library says it cannot build.
+def test_run_sec_says_a_product_outside_a_library_cannot_build(tmp_path):
+    """``run_sec.py --cython`` stops, saying it cannot build, outside a library.
 
     The runner is Term's as it stands, ``--cython``, ``--build`` and ``_tool()`` included
     (USLIB-SEC-PLAN.md §7.1, *Record — M14*, *Carried into Phase 1*; UKLIB-SEC-PLAN.md
-    §6.1, *Record — M1*), so that the C step changes nothing in it.  At stage E the model
-    has no ``sample_sec.py``, and ``--cython`` runs the library's ``build_sec_cy.py``,
-    which refuses, naming the missing sample; the runner then exits nonzero, having printed
-    nothing, and says the build failed.  A product directory taken out of its library has
-    no tool above it, wherever it is put: beside a copy of the model and its inputs, and in
-    a ``products/`` folder whose parent carries no tool; each must exit nonzero having
-    printed nothing, and say why.  None needs modelx-cython, since none gets as far as
-    compiling.
+    §6.1, *Record — M1*), so that the C step changed nothing in its code.  ``--cython``
+    builds with the ``build_sec_cy.py`` the library carries at its root, beside
+    ``products/``, so that lifelib and every ``lifelib.create()`` copy of the library build
+    as the source repository does; at stage E it stopped there with the tool's message
+    that the model had no ``sample_sec.py``, and from the C step on it builds and runs
+    (:func:`test_run_sec_prints_the_compiled_model_as_it_prints_modelx`).  A product
+    directory taken out of its library has no tool above it, wherever it is put: beside a
+    copy of the model and its inputs, and in a ``products/`` folder whose parent carries no
+    tool.  Each must exit nonzero having printed nothing, and say why.  Neither needs
+    modelx-cython, since neither gets as far as building.
     """
     runner = model_path(SEC).parent / "run_sec.py"
-    done = _run_sec(runner, "1", "--cython", check=False)
-    stderr = done.stderr.decode(errors="replace")
-    assert done.returncode != 0 and done.stdout == b"", stderr
-    assert "sample_sec.py" in stderr and "the build failed" in stderr, stderr
     copy = _sec_inputs(tmp_path / "copy", _committed()).parent / "run_sec.py"
     shutil.copy(runner, copy)
     shallow = tmp_path / "shallow.py"
@@ -5033,61 +5186,1005 @@ def test_running_in_force_adds_none_of_the_names_the_product_has_no_use_for(sec_
     assert not [n for n in NEW_CELLS if "maturity" in n or "benefit" in n]
     twin = _row(sec_model, "twin", 1, 0)
     assert not {"claims_maturity", "claims_dividend"} & set(twin.result_cf().columns)
-    _refused(lambda: twin.claims(420, "MATURITY"), "invalid kind")
+    assert "MATURITY" not in names
+    _refused(lambda: twin.claims(420, _code(twin, "ALL") + 1), "invalid kind")
+
+
+# ---------------------------------------------------------------------------
+# The C step's representation (JPLIB-SEC-PLAN.md §6.9, *C*)
+#
+# Data decodes each model point's text into the number the projection reads, and turns
+# each table into an array indexed by integers, or a number (USLIB-SEC-PLAN.md R5-R8); the
+# graduated rate is S's formula of its age, computed with Python's math.log and math.exp
+# and the builtin round, which the registry admits in mort_rate_graduated and
+# makeham_coeff alone (R16); a timing, a kind and a mortality table are int codes, and the
+# claims' total is a code of its own, S's four kinds added left to right in S's order (R9,
+# R12).  These tests hold the representation in modelx, with no compiler, in seconds: the
+# compiled section after the fingerprint holds the compiled model to modelx on it.
+
+
+def _twins(tmp_path, points, edits=None, tag="twins"):
+    """S and SEC read on copies of their inputs holding the rows ``points`` names, as
+    ``(s, sec)``.
+
+    ``points`` is ``{label: (S point, changes)}``: S's row of each S point, with
+    ``changes`` made, goes into S's table under ``label``, and the committed twin of the S
+    point, with the same changes, into SEC's, its ``source_policy_id`` the row's
+    ``policy_id``.  A twin opens on its issue values whatever the columns it shares with S
+    hold, so this is the row the generator makes of the changed S row, as T6 holds of every
+    committed twin, read without projecting S to find each row's first month.  ``edits``
+    changes the other inputs of both, as :func:`jp_sec_support.temp_inputs` takes them
+    (JPLIB-SEC-PLAN.md, *Record -- M10*, *Carried*: a representation test reads twins from
+    committed rows).
+    """
+    s_table, committed = _s_table(), _committed()
+    s_rows, sec_rows = [], []
+    for label, (base, changes) in points.items():
+        index = pd.Index([label], name="point_id")
+        s_rows.append(s_table.loc[[base]].assign(**changes).set_axis(index))
+        sec_rows.append(committed.loc[[_label(committed, "twin", base, 0)]]
+                        .assign(**changes).set_axis(index))
+    sec_table = pd.concat(sec_rows)
+    sec_table["source_policy_id"] = sec_table["policy_id"]
+    s = mx.read_model(temp_inputs(tmp_path / tag / "s", model_path(TWIN),
+                                  model_points=pd.concat(s_rows), edits=edits),
+                      name=_name(f"{tag}_s"))
+    try:
+        sec = mx.read_model(_sec_inputs(tmp_path / tag / "sec", sec_table, edits),
+                            name=_name(tag))
+    except BaseException:
+        s.close()
+        raise
+    return s, sec
+
+
+# The kinds of claims a month pays together, by their names in S's order, where two pay:
+# the deferral's deaths and lapses; the switch's first instalment beside the commutation,
+# or beside the deaths on the life form with no guarantee, whose commuted value is 0; and
+# the instalments beside the deaths after the guarantee on the life form.  No month pays
+# three (test_the_all_total_is_s_sum_bit_for_bit_and_no_month_pays_three_kinds).  The
+# committed points pay the first and the last, none of them commuting a part of its
+# policies; the splice, which commutes 30% on every point, pays the second
+# (TestTheSplice.test_no_month_of_a_splice_row_pays_three_kinds).
+PAIRS = {("DEATH", "LAPSE"), ("ANNUITY", "COMMUTATION"), ("ANNUITY", "DEATH")}
+COMMITTED_PAIRS = {("DEATH", "LAPSE"), ("ANNUITY", "DEATH")}
+
+
+def _kinds_paid(proj):
+    """``(paid, apart)`` on point ``proj``: the kinds of claims paid together in each month
+    of the frame and the month after it, a set of tuples of their names in S's order, and
+    each month whose total, ``ALL``, is not, by ``float.hex``, both the four kinds added
+    left to right from 0.0 in S's order and their ``sum()`` on the Python running."""
+    codes_ = [_code(proj, kind) for kind in KINDS]
+    total, paid, apart = _code(proj, "ALL"), set(), []
+    for t in range(proj.proj_len() + 1):
+        values = [proj.claims(t, code) for code in codes_]
+        paid.add(tuple(kind for kind, v in zip(KINDS, values) if v != 0.0))
+        got = proj.claims(t, total)
+        plain = 0.0 + values[0] + values[1] + values[2] + values[3]
+        if (type(got) is not float or got.hex() != plain.hex()
+                or got.hex() != float(sum(values)).hex()):
+            apart.append(t)
+    return paid, apart
+
+
+def test_the_all_total_is_s_sum_bit_for_bit_and_no_month_pays_three_kinds(sec_model):
+    """``claims(t, ALL)`` is ``Annuity_JP_S``'s ``claims(t)``, the ``sum()`` of its four
+    kinds, to the last bit, on every Python, since no month pays more than two kinds.
+
+    S totals its four kinds with ``sum()``, which from Python 3.12 compensates and on 3.11
+    adds left to right, and ``ALL`` adds them left to right from 0.0, in S's order, with
+    no compensated loop (JPLIB-SEC-PLAN.md §6.9, *C*).  The two agree to the last bit
+    wherever at most two kinds are not 0: the sum of two numbers is their one rounded
+    ``+``, compensated or not, and adding a zero moves no bit.  And no month pays three,
+    on any point ``Data`` accepts: the deferral pays deaths and lapses alone, no
+    instalment before the switch and no commutation outside its month; from the switch no
+    lapse is paid; and the commutation's month pays no death but on the life form with no
+    guarantee, whose commuted value, the factor for no instalments left, is 0, so that it
+    pays no commutation (:data:`PAIRS`).  So no floor is needed, as Cancer's was, and the
+    ``test`` job's 3.11 step need not run this: 3.11's ``sum()`` gives the same bits.
+
+    On every committed point, in every month of the frame and the month after it, the
+    total must be, by ``float.hex``, the four added left to right and their ``sum()`` on
+    the Python running (:func:`_kinds_paid`), and the kinds paid together must make no
+    three and exactly the pairs the committed points pay (:data:`COMMITTED_PAIRS`), so
+    that the comparison meets two kinds at once.  The splice's rows are held alike on
+    every row they compare, the commutation beside the instalment among them
+    (:meth:`TestTheSplice.test_no_month_of_a_splice_row_pays_three_kinds`); the total is
+    S's ``claims(t)`` itself on every twin of S's new business, in :class:`TestAgainstS`,
+    which reads S as shipped
+    (:meth:`TestAgainstS.test_the_claims_total_is_s_sum_in_s_order`); and every C4
+    comparison of the compiled model holds the compiled total to this one's, the also
+    asking ``ALL`` in every month, on the committed points in
+    ``test_compiled_conventions_jp.py`` and on the splice grid here.
+    """
+    found, together = [], set()
+    for key, label in zip(point_keys(sec_model), sec_model.Data.model_point_table().index):
+        paid, apart = _kinds_paid(projection(sec_model, key))
+        together |= paid
+        found += [f"point {label}, t = {t}" for t in apart]
+    assert not found, found[:10]
+    assert {kinds for kinds in together if len(kinds) > 1} == COMMITTED_PAIRS, together
+    assert PAIRS > COMMITTED_PAIRS
+
+
+# One S point per value a decoded column can hold, as (the S point it changes, the columns
+# it changes): each sex, each payout form, and each flag both ways, on the points that
+# ship it so.  Data refuses a sex but M or F, a payout form but certain or life_guar, and a
+# flag but True or False, 0 or 1, so no other value is read.  Each flag is read as S's
+# table writes it, 0 or 1, and as True or False (FLAG_FORMS).
+FLAGS = ("tax_rider", "apl_on", "loan_on")
+DECODED = [
+    (1, {"sex": "M"}), (2, {"sex": "F"}),
+    (1, {"payout_form": "certain"}), (9, {"payout_form": "life_guar"}),
+    *[(p, {flag: value}) for flag, on, off in (("tax_rider", 1, 6), ("apl_on", 7, 1),
+                                               ("loan_on", 8, 1))
+      for p, value in ((on, 1), (off, 0))],
+]
+FLAG_FORMS = {"0/1": int, "True/False": bool}
+
+# The cells each decoded point is compared on, Annuity_JP_S's own, which read the text or
+# the flag themselves, or the sex's payout table, and the decodes here, each against S's
+# reading of the text: the sex's row and the life form's flag.
+DECODING_CELLS = ("sex", "payout_form", "tax_rider", "apl_on", "loan_on", "issue_age",
+                  "annuity_start_age", "payout_term_y", "guar_term_y", "annuitisation_y",
+                  "annuitisation_t", "proj_years", "proj_len", "annuity_due_factor",
+                  "annuity_due_life_factor", "annuity_fund_pp", "annuity_amount_pp",
+                  "commute_value_pp")
+DECODES = {"sex_code": lambda s: ("M", "F").index(s.sex()),
+           "is_life_form": lambda s: s.payout_form() == "life_guar"}
+TABLES = ("death_cover_2018", "annuity_payout_2007")
+
+
+def test_every_decode_is_annuity_jp_s_own_on_every_value(tmp_path):
+    """``Data`` decodes every value a column can hold as ``Annuity_JP_S``'s cells read it.
+
+    A point of each case of :data:`DECODED` goes into a copy of S's table, and its twin
+    into a copy of SEC's, as :func:`_twins` reads them, once with each flag written as S's
+    table writes it, 0 or 1, and once as True or False, every row's flags so
+    (:data:`FLAG_FORMS`).  On each pair every cell of :data:`DECODING_CELLS` agrees
+    exactly, in value and in type, the labels and the flags among them, the floats by
+    ``float.hex``; each decode of :data:`DECODES` is S's reading of the text, the sex's row
+    and the life form's flag; and for each table, as its code names it, the sex's row of
+    the mortality array holds S's rate for that sex at every age of the table, from the
+    row's first age, ``mort_rate_at_age`` is S's at every age from the first to one past
+    the terminal age, and the terminal age is S's ``omega_age``.  T1 and the splice see
+    these through the cells that use them, at the values their points carry; this sees
+    every value, on its own.
+    """
+    found = []
+    s_table = _s_table()
+    for form, kind in FLAG_FORMS.items():
+        points = {}
+        for i, (base, changes) in enumerate(DECODED, start=1):
+            flags = {flag: kind(s_table.at[base, flag]) for flag in FLAGS}
+            changes = {**flags, **{c: kind(v) if c in FLAGS else v
+                                   for c, v in changes.items()}}
+            points[i] = (base, {**changes, "policy_id": f"JP-ANN-8{i:03d}"})
+        s, sec = _twins(tmp_path, points, tag=f"decoded_{kind.__name__}")
+        try:
+            array, first = sec.Data.mort_table_array(), sec.Data.mort_age_first()
+            omega = sec.Data.omega_age_array()
+            for label, (base, changes) in zip(points, DECODED):
+                case = f"S point {base} with {changes}, flags as {form}"
+                sp, p = _point(s, label), _point(sec, label)
+                for cell in DECODING_CELLS:
+                    want, got = sp.cells[cell](), p.cells[cell]()
+                    same = (type(got) is float and got.hex() == want.hex()
+                            if type(want) is float else
+                            got == want and type(got) is type(want))
+                    if not same:
+                        found.append(f"{case}: {cell}() is {got!r}, S {want!r}")
+                for cell, read in DECODES.items():
+                    want, got = read(sp), p.cells[cell]()
+                    if got != want or type(got) is not type(want):
+                        found.append(f"{case}: {cell}() is {got!r}, S's text gives "
+                                     f"{want!r}")
+                for name in TABLES:
+                    code = _code(p, name.upper())
+                    row = 2 * code + p.sex_code()
+                    if not int(omega[row]) == sp.omega_age(name) == p.omega_age(code):
+                        found.append(f"{case}: {name}'s row {row} ends at {omega[row]}, "
+                                     f"S's omega_age {sp.omega_age(name)}")
+                    rates = s.Data.mort_table()["mort_rate"]
+                    for a in range(int(first[row]), sp.omega_age(name) + 2):
+                        want = sp.mort_rate_at_age(name, a)
+                        if p.mort_rate_at_age(code, a).hex() != float(want).hex():
+                            found.append(f"{case}: mort_rate_at_age({code}, {a})")
+                        if a <= sp.omega_age(name) and float(
+                                array[row, a - int(first[row])]) != float(
+                                rates.loc[(name, sp.sex(), a)]):
+                            found.append(f"{case}: {name}'s row {row} at age {a}")
+        finally:
+            sec.close()
+            s.close()
+    assert not found, found[:20]
+
+
+def test_every_padded_array_holds_its_padding_and_no_reader_reads_it(sec_model):
+    """The padding is NaN, or -1 in an int array, and each array's readers read inside
+    what the file holds alone, to the last key and past it.
+
+    ``Data`` tables the mortality rates by table and sex, each row from its own first age
+    and as wide as the longest row, the death-cover table's female 18 to 113, and pads
+    each shorter row past its last age; the anchors by table and sex, as wide as the most
+    anchors a row holds, and pads each row past its count; and the commutation factors by
+    the instalments left, from 0, which no instalment count is: as its docstring says,
+    so that a read past a check, were one lost, would make every number after it NaN, or
+    an anchor's age -1, rather than another key's value.  Inside, nothing is padding, and
+    the lapse steps, rows of the steps alone, hold none.
+
+    The readers: the table rate is read at the attained age, below the row's terminal age,
+    and is 1 unread at it and past it, on every committed point in every month of cover,
+    so that each of the four rows is read, the male payout row to 121, below its terminal
+    age, 122, and never at it; the lapse step at the last step at or below the policy
+    year, to the steps' last key, 10, and past it; and the commutation factor at each count
+    from the table's first to its last, 14, by its key, and past it by the implied rate,
+    and 0 at no instalment left.  The rows' first ages and the deferral table's last are
+    read by no committed frame, and the compiled readers' test asks the reader there
+    (:func:`test_the_compiled_loops_and_readers_hold_at_their_edges`).  Below a mortality
+    table the reader refuses, naming the point
+    (:func:`test_a_read_below_the_mortality_table_is_refused_naming_its_point`).
+    """
+    data = sec_model.Data
+    mort, first, ages = data.mort_table_array(), data.mort_age_first(), data.mort_ages()
+    keys = [(name, sex) for name in TABLES for sex in ("M", "F")]
+    last = [int(ages.loc[key, "last"]) for key in keys]
+    assert (list(first), last) == ([18, 18, 50, 50], [109, 113, 122, 126])
+    assert list(data.omega_age_array()) == last
+    assert mort.shape == (4, max(b - a for a, b in zip(first, last)) + 1) == (4, 96)
+    for row in range(4):
+        held = last[row] - int(first[row]) + 1
+        assert not np.isnan(mort[row, :held]).any() and np.isnan(mort[row, held:]).all()
+    count, anchor_ages = data.mort_anchor_count(), data.mort_anchor_age_array()
+    anchor_rates = data.mort_anchor_rate_array()
+    assert list(count) == [25, 22, 3, 3] and anchor_ages.shape == anchor_rates.shape == (
+        4, 25)
+    for row, n in enumerate(count):
+        assert (anchor_ages[row, n:] == -1).all() and np.isnan(anchor_rates[row, n:]).all()
+        assert (anchor_ages[row, :n] >= 0).all()
+        assert not np.isnan(anchor_rates[row, :n]).any()
+        assert list(anchor_ages[row, :n]) == sorted(anchor_ages[row, :n]), row
+    factors, last_count = data.commute_factor_array(), data.commute_last_year()
+    assert factors.shape == (last_count + 1,) and last_count == 14 and np.isnan(factors[0])
+    assert not np.isnan(factors[1:]).any()
+    steps, step_rates = data.lapse_step_years(), data.lapse_step_rates()
+    assert data.lapse_step_count() == len(steps) == len(step_rates) == 5
+    assert list(steps) == [0, 1, 2, 3, 10] and not np.isnan(step_rates).any()
+    found, read, years = [], set(), set()
+    for key, label in zip(point_keys(sec_model), data.model_point_table().index):
+        p = projection(sec_model, key)
+        for t in range(p.proj_len()):
+            if not p.is_active(t):
+                continue
+            code, a = p.mort_table_name(t), p.age(t)
+            row = 2 * code + p.sex_code()
+            if a >= last[row]:
+                want = 1.0
+            else:
+                want = float(mort[row, a - int(first[row])])
+                read.add((row, a - int(first[row])))
+            if p.mort_rate_base(t) != want:
+                found.append(f"point {label}: mort_rate_base({t}) at age {a}")
+            d = p.duration(t)
+            if d < p.premium_term_y() and d < p.annuitisation_y() - 1:
+                step = max(i for i, y in enumerate(steps) if y <= d)
+                years.add(min(d, int(steps[-1]) + 1))
+                if p.lapse_rate_base(t) != float(step_rates[step]):
+                    found.append(f"point {label}: lapse_rate_base({t}) in year {d}")
+    i = data.commute_int_rate()
+    for j in range(-1, last_count + 3):
+        want = (0.0 if j <= 0 else float(factors[j]) if j <= last_count
+                else (1.0 - (1.0 + i) ** (-j)) / i * (1.0 + i))
+        if p.commute_factor(j) != want:
+            found.append(f"commute_factor({j}) is {p.commute_factor(j)!r}, not {want!r}")
+    assert not found, found[:10]
+    assert {row for row, _ in read} == {0, 1, 2, 3}
+    assert (2, 121 - 50) in read and (2, 122 - 50) not in read
+    assert {int(steps[-1]), int(steps[-1]) + 1} <= years, sorted(years)[-3:]
+
+
+# The mortality table moved whole by MOVED_AGES, every age that far past any a frame reads
+# and no gap in it, so that the model point table's reading refuses it by name before a
+# rate of it is read: its array, asked directly, is held from each row's first age
+# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+MOVED_AGES = 2 ** 40
+
+
+def _moved_mortality(table):
+    """*mort_table.csv* with every age moved by :data:`MOVED_AGES`."""
+    return table.assign(age=table["age"] + MOVED_AGES)
+
+
+def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_path):
+    """``Data.mort_table_array()`` holds the table's ages alone, each row from its own first
+    age, and pads nothing below it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+
+    Asked directly on the table moved whole by ``2**40`` (:data:`MOVED_AGES`), it is the
+    shipped table's array, every rate in its place, where an array padded from age 0 would
+    ask for 16 TiB and raise an unnamed ``MemoryError``; ``Data.mort_age_first()`` is the
+    shipped first ages moved; and the model point table is refused by name as it is read,
+    before any frame, as the E model refuses it: the anchor table's terminal ages are no
+    longer inside the moved table.  The compiled model's array is held alike
+    (:func:`test_the_compiled_mortality_array_is_held_from_the_table_s_first_age`).
+    """
+    shipped = sec_model.Data
+    model = mx.read_model(temp_inputs(tmp_path, model_path(SEC),
+                                      edits={MORT: _moved_mortality}),
+                          name=_name("moved_mortality"))
+    try:
+        data = model.Data
+        np.testing.assert_array_equal(data.mort_age_first(),
+                                      shipped.mort_age_first() + MOVED_AGES)
+        np.testing.assert_array_equal(data.mort_table_array(), shipped.mort_table_array())
+        _refused(data.model_point_table,
+                 f"{ANCHOR}: the omega_age of death_cover_2018 sex M, 109, must be above "
+                 f"{18 + MOVED_AGES} and at most {110 + MOVED_AGES}, one past the last "
+                 f"age {MORT} holds for it; it is not on lines {list(range(2, 27))}")
+    finally:
+        model.close()
+
+
+def _set_reference(model, ref, value):
+    """Set ``ref`` on ``model``'s ``Projection``, or, named ``"Data.<name>"``, on its
+    ``Data``, as the compiled refusals' child sets it."""
+    if ref.startswith("Data."):
+        setattr(model.Data, ref[len("Data."):], value)
+    else:
+        setattr(model.Projection, ref, value)
+
+
+# Data's readers and checks, each a DataFrame, a Series or a path, which only the label
+# accessors, the reports, the engine cells and Data's own cells read.  Every other Data
+# cell is a vector, an int or a float in the Data docstring's table of its vectors.
+READERS = ("input_dir", "model_point_table", "mort_table_rows", "mort_table",
+           "mort_anchor_table_rows", "mort_anchor_table", "lapse_table_rows", "lapse_table",
+           "pricing_table", "expense_table", "commute_factor_table", "mort_ages",
+           "omega_ages", "lapse_rates", "pricing_values", "expense_values")
+FUND_TIMINGS = _ANNUITY_FUND_TIMINGS
+
+
+def _docstring_table(source, head_words):
+    """A docstring's table, row by row: ``[[column text, ...], ...]``, the columns cut by
+    the widths of the rule above the header that starts with ``head_words``, the last
+    column running to the line's end, and a line whose first column is blank joined to the
+    row above it, column by column."""
+    lines = ast.get_docstring(ast.parse(source)).splitlines()
+    head = next(i for i, line in enumerate(lines)
+                if line.split()[:len(head_words)] == list(head_words))
+    starts = [m.start() for m in re.finditer(r"=+", lines[head - 1])]
+    rows = []
+    for line in lines[head + 2:]:
+        if line.startswith("="):
+            break
+        cells = [line[a:b].strip() for a, b in zip(starts, starts[1:] + [None])]
+        if cells[0]:
+            rows.append(cells)
+        else:
+            rows[-1] = [" ".join(x for x in (old, new) if x)
+                        for old, new in zip(rows[-1], cells)]
+    return rows
+
+
+def _vector_kinds():
+    """The Data docstring's table of its vectors, as {cell: "int64", "float64", "int" or
+    "float"}."""
+    source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
+    kinds = {}
+    for cells in _docstring_table(source, ("Cells", "dtype")):
+        name = re.match(r"(\w+)\(\)", cells[0]).group(1)
+        assert name not in kinds, name
+        kinds[name] = cells[1]
+    return kinds
+
+
+def test_each_data_vector_is_the_int64_or_float64_its_docstring_states(sec_model):
+    """Every ``Data`` cell but the readers is the int64 or float64 array, or the int or the
+    float, that the Data docstring's table of its vectors states.
+
+    That is what compiles to a typed memoryview or a C ``long long`` or ``double`` (the
+    Data docstring): an array of bools, objects or text compiles as a Python object, and so
+    does a check returned as a numpy int.  The typing guard, C3, finds that in the compiled
+    model's declarations; this finds it in seconds, in every run, naming the cell.  And
+    each vector is of R5's kind, int64 for ages, months, years, flags, codes and counts of
+    rows and keys, float64 for counts of policies, amounts, rates and factors, as the
+    table states it: a month held as a float64 reads the same numbers, and compiled reads
+    a double through ``int()``, Python arithmetic, which neither C3 nor C5 sees.  Every
+    cell is in the table, and every cell the table names is a cell.
+    """
+    data = sec_model.Data
+    kinds = _vector_kinds()
+    vectors = {name for name, cells in data.cells.items()
+               if not cells.parameters and name not in READERS}
+    assert set(kinds) == vectors, set(kinds) ^ vectors
+    assert set(kinds.values()) == {"int64", "float64", "int", "float"}, set(kinds.values())
+    found = []
+    for name, kind in kinds.items():
+        value = data.cells[name]()
+        if kind in ("int", "float"):
+            if type(value) is not {"int": int, "float": float}[kind]:
+                found.append(f"{name}: {type(value).__name__}, not an {kind}")
+        elif not (isinstance(value, np.ndarray) and value.dtype == np.dtype(kind)):
+            found.append(f"{name}: {getattr(value, 'dtype', type(value).__name__)}, not "
+                         f"{kind}")
+    assert not found, found
+    assert set(READERS) < set(data.cells)
+
+
+def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(sec_model):
+    """The ``Data`` docstring's table of its vectors states each vector's shape and source,
+    and the ``Projection`` docstring's *Codes* table each code's value, as the model holds
+    them.
+
+    The dtype column is held by the dtype test.  The Shape column must name, for every
+    vector, a shape this test maps to the arrays' extents, ``[point]`` the table's points,
+    ``[table × sex]`` the two tables' two sexes, ``[table × sex, age]`` them by the longest
+    row the mortality table holds, ``[table × sex, anchor]`` them by the most anchors a row
+    holds, ``[step]`` the lapse steps, ``[instalments left]`` the commutation table's last
+    count and one, and ``scalar`` a number, and the vector must have that shape.  The From
+    column must name only columns of the model point table, or their values, on a vector by
+    point, and only files ``Data`` reads; and where it names one column alone, as read or
+    ``0/1``, on a vector by point, the vector must be that column, element by element.
+    And the *Codes* table must list exactly the count's timings, the fund's, the kinds,
+    ``ALL`` after them, and the two tables, each with the value the model's Reference of
+    that name holds and the cell it is a code of, the tables' each a table's.  A table the
+    docutils build renders without a fault can still say what the model does not do.
+    """
+    data = sec_model.Data
+    source = (model_path(SEC) / "Data" / "__init__.py").read_text(encoding="utf-8")
+    rows = {re.match(r"(\w+)\(\)", cells[0]).group(1): cells[1:]
+            for cells in _docstring_table(source, ("Cells", "dtype"))}
+    assert set(rows) == set(_vector_kinds()), set(rows) ^ set(_vector_kinds())
+    table = data.model_point_table()
+    ages = data.mort_ages()
+    shapes = {"[point]": (len(table),), "[table × sex]": (4,),
+              "[table × sex, age]": (4, int((ages["last"] - ages["first"]).max()) + 1),
+              "[table × sex, anchor]": (4, int(data.mort_anchor_count().max())),
+              "[step]": (data.lapse_step_count(),),
+              "[instalments left]": (data.commute_last_year() + 1,), "scalar": ()}
+    files = {data.model_point_file, data.mort_table_file, data.mort_anchor_file,
+             data.lapse_table_file, data.pricing_table_file, data.expense_table_file,
+             data.commute_factor_file}
+    known = set(table.columns) | {
+        v for c in table.columns if not pd.api.types.is_numeric_dtype(table[c])
+        for v in table[c].dropna().unique() if isinstance(v, str)}
+    found = []
+    for name, (dtype, shape, came) in rows.items():
+        value = data.cells[name]()
+        if shape not in shapes:
+            found.append(f"{name}: the Shape {shape!r} is none this test knows")
+        elif np.shape(value) != shapes[shape]:
+            found.append(f"{name}: the Shape {shape} is {shapes[shape]}, the vector "
+                         f"{np.shape(value)}")
+        if not came:
+            found.append(f"{name}: no From")
+        for file in re.findall(r"\*([\w.]+\.csv)\*", came):
+            if file not in files:
+                found.append(f"{name}: From names {file}, which Data does not read")
+        if shape != "[point]":
+            continue
+        for column in re.findall(r"``(\w+)``", came):
+            if column not in known:
+                found.append(f"{name}: From names {column}, no column or value of its "
+                             f"table")
+        alone = re.fullmatch(r"``(\w+)``(, 0/1)?", came)
+        if alone:
+            cells = pd.to_numeric(table[alone.group(1)], errors="coerce")
+            if not np.array_equal(value, cells.to_numpy(dtype=dtype),
+                                  equal_nan=dtype == "float64"):
+                found.append(f"{name}: From {came!r}, and the vector is not that column")
+    proj_source = (model_path(SEC) / "Projection" / "__init__.py").read_text(
+        encoding="utf-8")
+    codes_ = _docstring_table(proj_source, ("Reference", "Value", "Meaning"))
+    refs = sec_model.Projection.refs
+    tables = [name.upper() for name in TABLES]
+    assert [c[0] for c in codes_] == [*TIMINGS, *FUND_TIMINGS, *KINDS, "ALL", *tables], (
+        [c[0] for c in codes_])
+    for code, value, meaning in codes_:
+        cell = ("pols_if_at" if code in TIMINGS else "av_pp_at" if code in FUND_TIMINGS
+                else None if code in tables else "claims")
+        head = f":func:`{cell}`" if cell else "the "
+        if int(value) != refs[code] or not meaning.startswith(head):
+            found.append(f"*Codes*: {code} {value} {meaning!r}, the model's {code} "
+                         f"{refs[code]}, a code of {cell or 'a table'}")
+    assert not found, found
+
+
+def test_every_parameterless_cell_returns_a_python_number(sec_model):
+    """Every parameterless cell but the reporting ones returns a Python int, float or bool.
+
+    R11: a ``Projection`` cell that reads a ``Data`` vector converts the element, ``int()``,
+    ``float()`` or ``bool()``, so that modelx returns a Python number, as the compiled cell
+    does, and not a numpy scalar, whose arithmetic and printing differ, and which C4
+    compares as a kind of its own.  A conversion left out moves no number and still
+    compiles, so it is asserted here: on every committed point, each parameterless cell
+    outside :func:`jp_sec_support.reporting_cells` returns exactly an ``int``, a ``float``
+    or a ``bool``.
+    """
+    space = sec_model.Projection
+    reporting = reporting_cells(SEC, space)
+    names = sorted(name for name, cell in space.cells.items()
+                   if not cell.parameters and name not in reporting)
+    assert {"point_id", "sex_code", "is_life_form", "issue_age", "duration_mth_init",
+            "tax_rider", "apl_on", "loan_on", "policy_count", "lives_if_init",
+            "annuity_amount_pp_init", "annuity_fund_pp", "annuity_amount_pp",
+            "commute_value_pp"} <= set(names)
+    found = []
+    for key in point_keys(sec_model):
+        proj = projection(sec_model, key)
+        found += [f"{key}: {name} {type(value).__name__}" for name in names
+                  if type(value := proj.cells[name]()) not in (int, float, bool)]
+    assert not found, found
+
+
+def _references(space):
+    """The References a space's ``__init__.py`` assigns, a name to a literal value."""
+    source = (model_path(SEC) / space / "__init__.py").read_text(encoding="utf-8")
+    return {node.targets[0].id: node.value.value for node in ast.parse(source).body
+            if isinstance(node, ast.Assign) and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and isinstance(node.value, ast.Constant)}
+
+
+def _comment(file):
+    """``file`` beside the model, and its comment lines joined into one line."""
+    source = (model_path(SEC).parent / file).read_text(encoding="utf-8")
+    return source, " ".join(line.lstrip("# ") for line in source.splitlines()
+                            if line.startswith("#"))
+
+
+def test_the_spec_sizes_each_cache_as_its_comment_derives():
+    """``spec_sec.py`` gives each cache the size its comment derives from the contract.
+
+    The spec check, C3, holds the compiled caches to the spec, and C4 at the contract's
+    extremes holds the spec to the largest argument a projection reads; neither sees a
+    size above the comment's, and the sample can hide one below it, mx2cy raising a size to
+    the largest argument the sample passes, plus one (JPLIB-SEC-PLAN.md §4, *Settled by
+    IncomeTerm's C step*).  So this reads the spec as mx2cy does, and the bounds of the
+    contract from the model's own References, and holds each size to the comment's
+    derivation from them: ``t`` to ``12 * (omega_age_max - issue_age_min) + 1 +
+    future_horizon_mth + 2``, the longest cover, the female life form issued at 20, issued
+    at the horizon, its month after, where C4's full sweep evaluates every cell of ``t``,
+    and the month after that, which the roll-forward's residual reads there; the
+    anniversary ``s`` to ``omega_age_max - issue_age_min + 2``; the elapsed policy month
+    ``u`` to ``12 * (omega_age_max - issue_age_min) + 2``; the instalments given up ``j``
+    to ``omega_age_max - annuity_start_age_min + 1``; and the ages ``x``, beside the two
+    tables, to ``omega_age_max + 1``.  So ``t`` is 1,395, ``s`` 108, ``u`` 1,274, ``j`` 77
+    and the ages 127, as JPLIB-SEC-PLAN.md §6.9's C list has them.  The 2-D caches of one
+    outer size share one inner width, ``t``'s the timings' 7 beside the kinds' 5 and
+    ``table``'s the ages' 127 beside the coefficients' 3, since gcc refuses two widths of
+    one outer size and MSVC, which builds the Windows leg, accepts them (UKLIB-SEC-PLAN.md
+    §6.3, *Record -- M8*); and the codes are dense from 0, ints, as the caches index them.
+    A change to a bound or a size is derived again in the comment and here.
+    """
+    source, comment = _comment("spec_sec.py")
+    for formula in ("12 * (omega_age_max - issue_age_min) + 1 + future_horizon_mth + 2",
+                    "omega_age_max - issue_age_min + 2",
+                    "12 * (omega_age_max - issue_age_min) + 2",
+                    "omega_age_max - annuity_start_age_min + 1",
+                    "2 by omega_age_max + 1"):
+        assert formula in comment, formula
+    sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
+    proj, data = _references("Projection"), _references("Data")
+    for names in ((*TIMINGS, *FUND_TIMINGS), (*KINDS, "ALL"),
+                  tuple(name.upper() for name in TABLES)):
+        values = [proj[name] for name in names]
+        assert values == list(range(len(names))), (names, values)
+        assert all(type(v) is int for v in values), (names, values)
+    years = proj["omega_age_max"] - proj["issue_age_min"]
+    t = 12 * years + 1 + data["future_horizon_mth"] + 2
+    s, u = years + 2, 12 * years + 2
+    j = proj["omega_age_max"] - proj["annuity_start_age_min"] + 1
+    width, ages = max(len(TIMINGS) + len(FUND_TIMINGS), len(KINDS) + 1), proj[
+        "omega_age_max"] + 1
+    assert sizes == {"t": t, ("t", "timing"): (t, width), ("t", "kind"): (t, width),
+                     "s": s, ("s", "timing"): (s, width), "u": u, "j": j,
+                     "table": len(TABLES), ("table", "x"): (len(TABLES), ages),
+                     ("table", "k"): (len(TABLES), ages)}, sizes
+    outer = {}
+    for size in sizes.values():
+        if isinstance(size, tuple):
+            outer.setdefault(size[0], set()).add(size[1])
+    assert all(len(widths) == 1 for widths in outer.values()), outer
+    assert (t, width, s, u, j, ages) == (1395, 7, 108, 1274, 77, 127)
+
+
+def test_the_sample_raises_the_recursion_limit_its_comment_derives():
+    """``sample_sec.py`` sets the recursion limit its comment derives, before the import.
+
+    The export does not raise the recursion limit as modelx does (F7), so the sample sets
+    it, and its comment records the measured need: a cold ``net_cf`` in the last month of
+    the longest deferral, a female point issued at 20 on the certain form, deferred to 113
+    and paid to her terminal age, with every module on, now or 120 months on, needs the
+    limit the comment states in the export, and the reports and checks the sample runs in
+    ascending ``t`` less, from a script's top level (measured at M18).  The limit is four
+    times the first, rounded up to the thousand.  No build can tell a lower limit above the
+    reports' need: a limit of 1,000 builds the same model.  So this holds the limit, read
+    from the sample's code, to the value derived from its comment's need, and holds the
+    call before the import of the export.  A change to the need is measured again and
+    written in the comment.
+    """
+    source, comment = _comment("sample_sec.py")
+    need = re.search(r"needs a limit of ([\d,]+) in the export", comment)
+    reports = re.search(r"ascending t, need ([\d,]+)", comment)
+    assert need and reports, comment
+    need, reports = (int(m.group(1).replace(",", "")) for m in (need, reports))
+    tree = ast.parse(source)
+    calls = [(node.lineno, node.args[0].value) for node in ast.walk(tree)
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+             and node.func.attr == "setrecursionlimit"
+             and isinstance(node.args[0], ast.Constant)]
+    imports = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+               and node.module == f"{SEC}_nomx"]
+    assert len(calls) == 1 and len(imports) == 1, (calls, imports)
+    (line, limit), = calls
+    assert reports < need and line < imports[0], (reports, need, line, imports)
+    assert limit == -(-4 * need // 1000) * 1000, (limit, need)
+
+
+def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):
+    """``run_sec.py --cython`` rebuilds its package where, and only where, it is stale.
+
+    ``compiled_model`` builds in place when no build for this interpreter is there, or
+    when the model, ``sample_sec.py``, ``spec_sec.py`` or the tool is newer than it, and
+    otherwise imports what is there.  So its three functions are read from the runner,
+    which runs the model when imported, and run here on a fake product in a fake library:
+    empty sources, the library's tool at its root, where ``_tool`` finds it, and an empty
+    file standing for the extension module, their times set by ``os.utime``, with the build
+    and the import stubbed, so that nothing is built or imported.  Built after every
+    source, it must not build; with any one source newer than the build, or no build, it
+    must, and say so on stderr.
+    """
+    tree = ast.parse((model_path(SEC).parent / "run_sec.py").read_text(encoding="utf-8"))
+    found = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+             and node.name in ("_built", "_tool", "compiled_model")]
+    assert len(found) == 3
+    here = tmp_path / "products" / "product"
+    tool = tmp_path / "build_sec_cy.py"
+    sources = [here / SEC / "Projection" / "__init__.py",
+               here / SEC / "Data" / "__init__.py", here / SEC / "__init__.py",
+               here / "sample_sec.py", here / "spec_sec.py", tool]
+    for path in sources:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+    suffix = importlib.machinery.EXTENSION_SUFFIXES[0]
+    built = here / f"{SEC}_nomx_cy" / f"_mx_classes{suffix}"
+    built.parent.mkdir()
+    builds = []
+
+    class Imported(Exception):
+        """Raised by the stubbed import, once the runner has decided."""
+
+    def run(args, **kwargs):
+        builds.append(args)
+        return types.SimpleNamespace(returncode=0)
+
+    def import_module(name):
+        raise Imported(name)
+
+    stub = types.SimpleNamespace(path=[], modules={}, executable=sys.executable,
+                                 exit=sys.exit, stderr=None)
+    space = {"HERE": here, "NAME": SEC, "SUFFIXES": (suffix,), "Path": pathlib.Path,
+             "sys": stub, "subprocess": types.SimpleNamespace(run=run, DEVNULL=None),
+             "importlib": types.SimpleNamespace(import_module=import_module)}
+    exec(compile(ast.Module(found, []), "run_sec.py", "exec"), space)
+
+    def rebuilt(newer=None):
+        base = 1_000_000_000
+        for path in sources:
+            os.utime(path, (base, base))
+        if built.exists():
+            os.utime(built, (base + 10, base + 10))
+        if newer is not None:
+            os.utime(newer, (base + 20, base + 20))
+        builds.clear()
+        said = []
+        stub.stderr = types.SimpleNamespace(write=said.append, flush=lambda: None)
+        with pytest.raises(Imported):
+            space["compiled_model"](None)
+        assert ("building" in "".join(said)) == bool(builds)
+        return builds == [[sys.executable, str(tool), str(here)]]
+
+    built.write_bytes(b"")
+    assert not rebuilt(), "built after every source, the runner rebuilt"
+    for source in sources:
+        assert rebuilt(source), f"{source.name} newer than the build, the runner did not"
+    built.unlink()
+    assert rebuilt(), "with no build, the runner did not build"
+
+
+# What the C step's Data cannot hold, or a cell cannot take, as (case, the table's edit,
+# the call, its arguments, the message): a point_id that is not a whole number below
+# 2**53, which the table's reader refuses as it reads the file, and Data.point_id as the
+# family's compiled models hold it, here asked of the anchor cell's twin; a timing past
+# the count's codes, the fund's first, inside the caches' width, and one outside it; a
+# timing past the fund's, the count's last, inside it; a kind inside the width past the
+# codes and one outside it; a table past the two, in each cell of a table; and a Makeham
+# coefficient past A, B and c, inside the width the ages give the cache of a table, each
+# refused by the cell, ValueError and its message, as Annuity_JP_S's are where S has the
+# cell.
+NOT_HELD = [
+    ("a label with a fraction", lambda t: t.rename(index={1: 1.5}), None, (),
+     f"{TABLE}: point_id must be a whole number; [1.5] is not"),
+    ("a label of 2**53", lambda t: t.rename(index={1: 2 ** 53}), None, (),
+     f"{TABLE}: point_id must be below 2**53 in size; [{2 ** 53}] is not"),
+    ("a fund timing the count does not take", None, "pols_if_at", (0, "BEF_PREM"),
+     "invalid timing"),
+    ("a timing no cell takes", None, "pols_if_at", (0, 7), "invalid timing"),
+    ("a count timing the fund does not take", None, "av_pp_at", (0, "AFT_DECR"),
+     "invalid timing"),
+    ("a kind inside the width no cell takes", None, "claims", (0, 5), "invalid kind"),
+    ("a kind no cell takes", None, "claims", (0, 7), "invalid kind"),
+    ("a table no cell takes", None, "omega_age", (2,), "invalid table"),
+    ("a table no cell takes, by age", None, "mort_rate_at_age", (2, 60), "invalid table"),
+    ("a table no cell takes, graduated", None, "mort_rate_graduated", (2, 60),
+     "invalid table"),
+    ("the death-cover table's law", None, "makeham_coeff", ("DEATH_COVER_2018", 0),
+     "invalid table"),
+    ("a coefficient inside the width", None, "makeham_coeff", ("ANNUITY_PAYOUT_2007", 3),
+     "invalid coefficient"),
+]
+
+
+@pytest.mark.parametrize("case, edit, cell, args, message", NOT_HELD,
+                         ids=[c[0] for c in NOT_HELD])
+def test_what_the_c_step_cannot_hold_or_take_is_refused(tmp_path, case, edit, cell, args,
+                                                        message):
+    """A label the vectors cannot hold, and a code no cell takes, are refused.
+
+    The table's reader refuses a label that is not a whole number, or is ``2**53`` or more
+    in size, naming every such label, as it reads the file, and so every frame and the
+    label's vector, which reads the table first; and ``Data.point_id``, which reads each
+    label by value, refuses it by the same rule, as the family's compiled models hold it,
+    when it reads a table handed to it by another route: here the edited table set as the
+    reader's value on the committed model, and the label's vector asked.  And a timing, a
+    kind, a table or a coefficient past the codes is refused by the cell
+    (:data:`NOT_HELD`), on the twin of the anchor cell: the fund's timings in the count's
+    cell and the count's in the fund's, the kind 5 and the coefficient 3, inside the
+    widths, in either engine; compiled, a code past a cache raises ``IndexError``
+    instead, which the compiled refusal test holds.
+    """
+    if edit is None:
+        model = mx.read_model(model_path(SEC), name=_name("not_held"))
+        try:
+            p = _row(model, "twin", 1, 0)
+            args = tuple(_code(p, a) if isinstance(a, str) else a for a in args)
+            _refused(lambda: p.cells[cell](*args), message)
+        finally:
+            model.close()
+        return
+    model = _read_edited(tmp_path, edit)
+    try:
+        _refused(model.Data.model_point_table, message)
+        _refused(model.Data.point_id, message)
+    finally:
+        model.close()
+    model = mx.read_model(model_path(SEC), name=_name("handed"))
+    try:
+        model.Data.cells["model_point_table"][()] = edit(model.Data.model_point_table())
+        _refused(model.Data.point_id, message)
+    finally:
+        model.close()
+
+
+# Where an input Data accepts meets a raise of Python's arithmetic, as (case, the edits of
+# the inputs both models read, the edit of both tables, the S point and the call that meets
+# it, what Python raises there, whole): a death-cover rate of 1 at an age the fund's
+# recursion reads, the anchor cell's at anniversary 11, its divisor 1 - q' 0; a deferral
+# best-estimate factor of 1e300, which takes every life in the deferral, so that the life
+# form's share divides by a survival at the switch of 0; a payout rate of 1e-17, too small
+# to move 1, so that the certain form's annuity factor is 0, written into the pricing
+# table, which S reads, and into the column of the SEC table, which S's has not; an
+# annuity_round_to of 5e-324, the smallest float, past which the quotient is an infinity;
+# and a premium of 1.7e308, whose fund is an infinity and its 基本年金額's quotient NaN.
+# S raises each in its arithmetic, a division by 0 or int() of a quotient that is not
+# finite; a compiled division or cast says otherwise or nothing, so each cell checks first
+# and raises Python's words, and the compiled refusal test holds the compiled model to
+# them.
+RAISED_IN_PYTHON = [
+    ("a death-cover rate of 1 the fund reads",
+     {MORT: _written("mort_rate", 1.0, lambda t: (t["table"] == "death_cover_2018")
+                     & (t["age"] == 40))}, None, 1, "av_pp", (11,),
+     "ZeroDivisionError: float division by zero"),
+    ("a deferral factor that takes every life",
+     {PRICING: _written("value", 1e300, _key_is("item", "mort_be_factor_defer"))}, None,
+     9, "pols_if_frac", (421,), "ZeroDivisionError: float division by zero"),
+    ("a payout rate too small to move 1",
+     {PRICING: _written("value", 1e-17, _key_is("item", "int_rate_payout"))},
+     lambda t: _set("int_rate_payout", [1], 1e-17)(t) if "int_rate_payout" in t else t,
+     1, "annuity_amount_pp", (),
+     "ZeroDivisionError: float division by zero"),
+    ("the smallest step",
+     {PRICING: _written("value", 5e-324, _key_is("item", "annuity_round_to"))}, None, 1,
+     "annuity_amount_pp", (), "OverflowError: cannot convert float infinity to integer"),
+    ("a premium near the largest float", None, _set("premium_pp", [1], 1.7e308), 1,
+     "annuity_amount_pp", (), "ValueError: cannot convert float NaN to integer"),
+]
+
+
+@pytest.mark.parametrize("case, edits, edit, s_point, cell, args, line", RAISED_IN_PYTHON,
+                         ids=[c[0] for c in RAISED_IN_PYTHON])
+def test_what_python_s_arithmetic_raises_is_raised_in_python_s_words(
+        tmp_path, case, edits, edit, s_point, cell, args, line):
+    """Each raise of Python's arithmetic an accepted input meets is raised in Python's
+    words, by the cell that meets it and by its report, as ``Annuity_JP_S`` raises it
+    (:data:`RAISED_IN_PYTHON`).
+
+    A division by 0 raises ``ZeroDivisionError`` in Python and divides to an infinity or a
+    NaN in C, and ``int()`` of a quotient that is not finite raises ``ValueError`` or
+    ``OverflowError`` in Python and casts to a garbage integer in C, so each cell that
+    divides by what an input can make 0, or rounds what an input can make not finite,
+    checks first and raises Python's own words: the fund's recursion, the life form's
+    share, and the 基本年金額, which takes the whole part of its quotient in floats, so
+    that a quotient past ``2**63`` is held.  On the twin of the S point, read with its S
+    row, the cell and the report raise the line, whole; and S's report raises the error's
+    type, in whatever words the Python running gives it.
+    """
+    s_table = edit(_s_table()) if edit is not None else None
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=s_table,
+                                  edits=edits), name=_name("raised_s"))
+    table = edit(_committed()) if edit is not None else _committed()
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", table, edits), name=_name("raised"))
+    try:
+        p = _row(sec, "twin", s_point, 0)
+        for call in (lambda: p.cells[cell](*args), p.result_cf):
+            with pytest.raises(Exception) as excinfo:
+                call()
+            assert _raised(excinfo.value) == line, str(excinfo.value)
+        with pytest.raises(Exception) as excinfo:
+            _point(s, s_point).result_cf()
+        assert _raised(excinfo.value).startswith(line.split(":")[0] + ": "), (
+            str(excinfo.value))
+    finally:
+        sec.close()
+        s.close()
+
+
+# The 基本年金額 at a quotient below 0 and at one past 2**63, as (case, the edits of the
+# inputs both models read, the edit of both tables, the S point): an expense_loading of 1,
+# which Data accepts, takes the fund to 0, and the dividend declared on the loan point,
+# its accumulation below 0 under the loan, leaves the quotient between -5 and -4; and a
+# premium of 1e25 takes it past 2**63.
+ROUNDED = [
+    ("a quotient below 0",
+     {PRICING: _written("value", 1.0, _key_is("item", "expense_loading"))}, None, 8),
+    ("a quotient past 2**63", None, _set("premium_pp", [1], 1e25), 1),
+]
+
+
+@pytest.mark.parametrize("case, edits, edit, s_point", ROUNDED,
+                         ids=[c[0] for c in ROUNDED])
+def test_the_basic_annuity_takes_s_whole_part_of_its_quotient(tmp_path, case, edits, edit,
+                                                               s_point):
+    """The 基本年金額 is ``Annuity_JP_S``'s ``float(int(q)) * annuity_round_to``, toward 0,
+    in floats, at a quotient below 0 and at one past ``2**63`` (:data:`ROUNDED`).
+
+    S rounds by ``int()``, toward 0, and the model takes the quotient's whole part in
+    floats, its size less its fraction, its sign kept, which is the double's floor at a
+    quotient of 0 or more and S's truncation below 0: an ``expense_loading`` of 1 takes a
+    quotient below 0, where the floor would round away from 0, and the 基本年金額 must be
+    S's, by ``float.hex``, and not the floor's; and past ``2**63``, where a cast to a C
+    integer would overflow, the double is whole and must be S's too.
+    """
+    s_table = edit(_s_table()) if edit is not None else None
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=s_table,
+                                  edits=edits), name=_name("rounded_s"))
+    table = edit(_committed()) if edit is not None else _committed()
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", table, edits), name=_name("rounded"))
+    try:
+        p, sp = _row(sec, "twin", s_point, 0), _point(s, s_point)
+        step = p.pricing_basis("annuity_round_to")
+        factor = (p.annuity_due_life_factor() if p.is_life_form()
+                  else p.annuity_due_factor())
+        q = (p.annuity_fund_pp() * (1.0 - p.annuitisation_charge())
+             + p.div_acc_pp(p.annuitisation_y())) / factor / step
+        got, want = p.annuity_amount_pp(), sp.annuity_amount_pp()
+        assert got.hex() == float(want).hex() == (float(int(q)) * step).hex(), (got, want)
+        if q < 0.0:
+            assert -5.0 < q < -4.0 and math.floor(q) * step != got
+        else:
+            assert q > 2.0 ** 63
+    finally:
+        sec.close()
+        s.close()
 
 
 # ---------------------------------------------------------------------------
 # C4's also
+#
+# The spec's c4_also, _annuity_c4_also, which C4 passes on every compiled comparison, asks
+# what the full sweep leaves unasked.  TestTheSplice holds it to what each row takes in
+# modelx (test_the_c4_comparisons_ask_every_code_on_every_row), with these.
 
 
-# The rows C4's also is asked of by default, as (row_kind, S point, source_mth), a row of
+# The rows C4's also is run on by default, as (row_kind, S point, source_mth), a row of
 # each kind: the twin of the point whose every policy commutes, which pays the commutation
 # kind; the life form at its terminal age, in force; and the point issued 13 months on,
 # with months before issue.  Every other row runs on the full grid (J6).
 ALSO_CORE = (("twin", 5, 0), ("derived", 4, 864), ("future", 8, -13))
 
+# The cells C4 asks at every code, each with the names of the codes it takes, read from the
+# model's own References (_code): the harness's, which its _annuity_c4_also, the spec's
+# c4_also, asks in every month of every row, the count's and the claims', and at every
+# anniversary from d_0 to the end of cover, the fund's.  What each takes is derived in
+# modelx, row by row, and this must name exactly that
+# (test_the_c4_comparisons_ask_every_code_on_every_row).
+CODED = {**_ANNUITY_CODED, "av_pp_at": _ANNUITY_FUND_TIMINGS}
 
-@pytest.mark.parametrize("grid", GRIDS)
-def test_c4_s_also_asks_every_code_in_every_month_and_raises_nothing(grid):
-    """The spec's ``c4_also``, which C4 passes from the C step on, asks each cell of a code
-    at every code it takes, in every month ``t = 0 .. proj_len()`` of every committed
-    point, and the fund at each of its timings at every anniversary from ``d_0`` to the end
-    of cover, and raises nothing (``jp_sec_support.SecSpec``): the rows of
-    :data:`ALSO_CORE` by default, every other with ``JPLIB_SEC_FULL=1`` (:data:`GRIDS`).
 
-    The full sweep reaches a cell of a code only at the codes some swept cell asks of it,
-    and no formula reads the count at ``AFT_DECR`` in the frame's last month, nor at
-    ``BEF_LAPSE`` or ``AFT_DECR`` outside cover, nor a claim kind past the frame, nor the
-    fund at a timing past the switch: the compiled model's values there would go
-    uncompared but for the also.  So on a model just read, where nothing else has asked,
-    the also asks the count at each of :data:`TIMINGS` and the claims at each of
-    :data:`KINDS`, the codes the model's cells take, read here and not from the also's own
-    list, in every month, and the fund at its three timings: S's strings at stage E
-    (``jp_sec_support._code_of``).
+def _coded_cells(proj):
+    """``{cell: its parameters}`` for every cell of ``proj`` that takes a code: each of a
+    month or an anniversary and a timing or a kind, read from the space, so that such a
+    cell added later, under whatever name, is held with the others."""
+    return {name: tuple(cells.parameters) for name, cells in proj.cells.items()
+            if len(cells.parameters) == 2 and cells.parameters[0] in ("t", "s")
+            and cells.parameters[1] in ("timing", "kind")}
+
+
+def _inner_width():
+    """The one inner width ``spec_sec.py`` gives the caches of a month or an anniversary
+    and a code."""
+    source, _ = _comment("spec_sec.py")
+    sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
+    (width,) = {size[1] for key, size in sizes.items()
+                if isinstance(size, tuple) and key[1] in ("timing", "kind")}
+    return width
+
+
+def _keys_asked(proj, parameter):
+    """Where the also asks a cell of a code whose first parameter is ``parameter``: every
+    month of the frame and the month after it, ``t``, or every anniversary from ``d_0`` to
+    the end of cover, ``s``."""
+    if parameter == "t":
+        return range(proj.proj_len() + 1)
+    return range(proj.duration_init(), proj.proj_years() + 1)
+
+
+def _codes_taken(proj, width):
+    """``({cell: codes}, lines)``: the codes each cell of :func:`_coded_cells` takes on
+    point ``proj``, in modelx, and a line for each other raise.
+
+    Each such cell is asked every code of the caches' inner width, ``width``, at the
+    point's first month on the books or its first anniversary the also asks, and the codes
+    it takes are those it does not refuse by its parameter's name, ``invalid timing`` or
+    ``invalid kind``.  A refused call caches nothing.
     """
-    assert SPEC.c4_also is _annuity_c4_also, SPEC.c4_also
-    assert _ANNUITY_CODED == {"pols_if_at": TIMINGS, "claims": KINDS}
-    model = mx.read_model(model_path(SEC), name=_name("also"))
-    try:
-        table = model.Data.model_point_table()
-        rows = _rows_of(table, ALSO_CORE, grid)
-        for key, label in zip(point_keys(model), table.index):
-            if label not in rows:
+    taken, lines = {}, []
+    for cell, parameters in sorted(_coded_cells(proj).items()):
+        key = _keys_asked(proj, parameters[0])[0]
+        taken[cell] = set()
+        for code in range(width):
+            try:
+                proj.cells[cell](key, code)
+            except Exception as err:            # a code the cell does not take
+                if _raised(err) != f"ValueError: invalid {parameters[-1]}":
+                    lines.append(f"{cell}{(key, code)} raised {_raised(err)}")
                 continue
-            p = projection(model, key)
-            _annuity_c4_also(p)
-            for cell, names in (("pols_if_at", TIMINGS), ("claims", KINDS)):
-                asked = set(_cached_args(p.cells[cell]))
-                want = {(t, _code(p, name)) for t in range(p.proj_len() + 1)
-                        for name in names}
-                assert want <= asked, (key, cell, sorted(want - asked)[:3])
-            asked = set(_cached_args(p.cells["av_pp_at"]))
-            want = {(s, _code(p, name)) for s in range(p.duration_init(), p.proj_years() + 1)
-                    for name in ("BEF_PREM", "AFT_PREM", "AFT_INT")}
-            assert want <= asked, (key, "av_pp_at", sorted(want - asked)[:3])
-            _release(model, key)
-    finally:
-        model.close()
+            taken[cell].add(code)
+    return taken, lines
+
+
+class _Asked:
+    """A stand-in for a point, which records what :func:`_annuity_c4_also` asks of each cell
+    of a code, the arguments of each call, over the point's frame and its anniversaries;
+    its References, its frame and its anniversaries are the point's own."""
+
+    def __init__(self, proj):
+        self.refs, self.months, self.asked = proj.refs, proj.proj_len(), {}
+        self.first, self.years = proj.duration_init(), proj.proj_years()
+        self.cells = {name: self._cell(name) for name in _coded_cells(proj)}
+
+    def _cell(self, name):
+        return lambda *args: self.asked.setdefault(name, set()).add(args)
+
+    def proj_len(self):
+        return self.months
+
+    def duration_init(self):
+        return self.first
+
+    def proj_years(self):
+        return self.years
 
 
 # ---------------------------------------------------------------------------
@@ -7016,6 +8113,1947 @@ FINGERPRINT = {
 
 
 # ---------------------------------------------------------------------------
+# Compiled (JPLIB-SEC-PLAN.md J2, the C step, after USLIB-SEC-PLAN.md's Phase 2)
+#
+# These compile the model, once a session, into a temporary directory (conftest.sec_build),
+# and run the compiled package in a child process only.  They skip without modelx-cython or
+# a C compiler, and the cython_jp CI job, which sets JPLIB_REQUIRE_CYTHON=1, fails a skip.
+# test_compiled_conventions_jp.py checks the compiled model's types, its caches and its
+# release, and compares it with modelx on the committed points, where the mortality caps
+# bind at the terminal ages, the life form pays past its guarantee and point 5 commutes
+# every policy, at the shipped References; these hold what is Annuity's own: the
+# comparison on the splice grid, bit for bit, every module switched on and the loan at its
+# cap in the 据置期間 among it, at the contract's longest covers, at the edges of the
+# References' domains and of the tables' ranges, on histories of their own, on keys
+# written as floats, on tables past the contract and on the mortality table moved whole;
+# the loops and the readers at their edges; the 2-D caches as they are unpickled and the
+# Python the formulas call; the refusals, and every state of S's read or refused as modelx
+# reads or refuses it; the NaNs sent to a bound or a residual; the deepest calls on a
+# 1 MiB stack; a Reference set late; and the runner.
+#
+# Every C4 comparison here passes the model's also, _annuity_c4_also, the spec's c4_also,
+# which the conventions' C4 passes on the committed points: the count at every timing and
+# the claims at every kind and their total, ALL, in every month of the frame and the month
+# after it, and the fund at every timing of every anniversary from d_0 to the end of cover
+# (UKLIB-SEC-PLAN.md, M15).  TestTheSplice's
+# test_the_c4_comparisons_ask_every_code_on_every_row, which needs no compiler, holds it to
+# the codes each cell takes in modelx, row by row.
+
+
+def _as_modelx(have, want):
+    """Whether a compiled value is modelx's: identical where ``exact_here()``, as on
+    x86-64, and to 1e-12 relative elsewhere, as C4 compares (jp_sec_support)."""
+    return have == want if exact_here() else have == pytest.approx(want, rel=1e-12, abs=0)
+
+
+def _mismatch_lines(found):
+    return f"{len(found)} mismatches, first:\n  " + "\n  ".join(found[:50])
+
+
+def _compiled_case(build, dest, table=None, edits=None):
+    """A directory where modelx and the compiled model read the same inputs
+    (``jp_sec_support.compiled_case``); its model folder.
+
+    Its SEC table is ``table``, by default the committed one, indexed by ``point_id``, and
+    every other input is changed by ``edits``, as :func:`jp_sec_support.temp_inputs` takes
+    them.
+    """
+    return compiled_case(build, dest, model_points=_committed() if table is None else table,
+                         edits=edits)
+
+
+# How many rows of a grid C4 compares at once, counting both processes, the pytest process
+# and its child, which each hold a chunk at once (JPLIB-SEC-PLAN.md §4, *Decided at the
+# reviews of M10, M4 and Term's pool*).  compiled_mismatches sweeps every row of its case
+# in one modelx read and keeps every value of every row, in the parent and in the child,
+# until it compares them.  An Annuity row runs at most 1,393 months, and its count, its
+# claims and its survival cache a value a month, its fund three a year: a row of the
+# splice's grid holds about as many as an LTC row.  Measured at M18, the splice grid's
+# core, compared ten rows at a time, peaks inside a runner's 7 GB; the shard's peaks, the
+# process tree's among them, are in the record.
+C4_CHUNK = 10
+
+
+def _chunked_mismatches(build, root, table, *, refs=None, edits=None, exact=None,
+                        size=C4_CHUNK):
+    """C4 on the rows of ``table``, ``size`` at a time: each chunk beside the build in a
+    directory of its own under ``root``, its other inputs changed by ``edits``
+    (:func:`_compiled_case`), compared under ``refs`` with the model's ``also``
+    (``jp_sec_support.compiled_mismatches``), bit for bit where ``exact`` is True, and
+    removed, and collected, before the next, so that no comparison holds more than a
+    chunk's values.  The mismatches, each naming the chunk's first row."""
+    found = []
+    for start in range(0, len(table), size):
+        case = _compiled_case(build, root / f"chunk{start}", table.iloc[start:start + size],
+                              edits)
+        found += [f"rows {start} on: {line}" for line in compiled_mismatches(
+            build, case, refs=refs, exact=exact, also=_annuity_c4_also)]
+        shutil.rmtree(case.parent)
+        gc.collect()
+    return found
+
+
+def _compiled_grid(tmp_path):
+    """The splice grid this run selects, built from S as the splice builds it
+    (:func:`spliced`, :func:`spliced_drawn`), each S closed and its points released before
+    any comparison: ``[(tag, the generated SEC table indexed by point_id, the edits of its
+    inputs)]``, the main pair's and the priced variant's, on its own pricing table."""
+    grids = []
+    for tag, s_table, edits, priced in (
+            ("main", _s_table_with_variants(), SPLICED_EDITS, False),
+            ("drawn", _priced_table(), PRICED_EDITS, True)):
+        s = mx.read_model(temp_inputs(tmp_path / f"s_{tag}", model_path(TWIN),
+                                      model_points=s_table, edits=edits),
+                          name=_name(f"grid_s_{tag}"))
+        try:
+            derived = [(p, d) for _, p, d in _selected(SPLICES, CORE_SPLICES)
+                       if (p in PRICED_VARIANTS) == priced]
+            futures = () if priced else tuple(_selected(FUTURES, CORE_FUTURES))
+            spec = dataclasses.replace(SPEC, derived=tuple(derived), future=futures,
+                                       derived_refs={})
+            table, companions = build_sec_table(spec, s)
+        finally:
+            _release_all(s)
+            s.close()
+            gc.collect()
+        assert companions == {}
+        grids.append((tag, table.set_index("point_id"), edits))
+    return grids
+
+
+# The row where the 契約者貸付 binds its cap in the 据置期間, a path no derived row of S's
+# points can bind, the core's, as (row_kind, S point, source_mth): T2's seventh variant,
+# drawn whole at anniversary 20 on its own pricing table (PRICED_VARIANTS).
+BINDING_ROW = ("derived", 16, 252)
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_on_the_splice_grid(sec_build,
+                                                                             tmp_path):
+    """C4 on the branches, bit for bit: compiled, every cell of the splice grid is
+    modelx's, on every platform, as C2 holds the committed rows.
+
+    The sample traces the committed points alone, and they leave branches untaken, which
+    are typed all the same, because every branch of a cell returns the one type the
+    others return (``sample_sec.py``).  What the compiled model computes on them is held
+    here: the splice grid's rows, S's points and its variants as twins, restated in force
+    at T2's months and issued later, under the splice's inputs, every module that ships
+    off switched on in the tables (:data:`SWITCHED_ON`), which no committed row carries:
+    the 契約者貸付, a declared dividend, the dynamic lapse and a partial commutation; the
+    variants, the life form's APL in payout, a guarantee of five years and one of none,
+    the female life form, the dynamic lapse at its cap and five instalments; and the
+    seventh variant on its own pricing table, the loan drawn whole, at its cap in the
+    据置期間 (:data:`BINDING_ROW`).  The grid is the one this run selects, the core by
+    default and the full grid under ``JPLIB_SEC_FULL=1``, and the test carries no
+    ``sec_full`` mark, since a skipped compile test fails the cython_jp job.  The grid's
+    tables are generated first, each S released (:func:`_compiled_grid`); they then go
+    beside the build :data:`C4_CHUNK` rows at a time, modelx sweeps every point fully, and
+    the compiled model must agree at every argument modelx caches, bit for bit
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M13*; §6.9, *Record — M17*), with
+    every raise and every ``Data`` array (``jp_sec_support.compiled_mismatches``).
+    """
+    build = sec_build(SEC)
+    found, compared = [], set()
+    for tag, table, edits in _compiled_grid(tmp_path / "grid"):
+        compared |= set(zip(table["source_policy_id"], table["source_mth"]))
+        found += [f"{tag}: {line}" for line in _chunked_mismatches(
+            build, tmp_path / tag, table, edits=edits, exact=True)]
+    _, s_point, month = BINDING_ROW
+    assert (_policy_of(s_point), month) in compared, sorted(compared)[:5]
+    assert not found, _mismatch_lines(found)
+
+
+# The commutation's longest: the certain form from annuity_start_age_min, 50, to the female
+# payout table's terminal age, 126, 76 instalments, ten premiums from 20 and a 据置期間 of
+# 20 years, commuting 30% at the switch, so that its commuted value reads the factor of 76
+# instalments, the furthest j spec_sec.py sizes for.  The 税制適格特約 is not claimed, its
+# start below 60.
+LONGEST_COMMUTED = {"premium_term_y": 10, "defer_gap_y": 20, "annuity_start_age": 50,
+                    "payout_form": "certain", "payout_term_y": 76, "tax_rider": 0}
+
+
+def _contract_extremes():
+    """The rows at the contract's extremes: the longest covers of :func:`_longest_rows`,
+    each form issued now and 120 months on, and :data:`LONGEST_COMMUTED`, S point 8's twin
+    issued at 20 with every module on, under a label of its own."""
+    rows, _ = _longest_rows()
+    committed = _committed()
+    twin = _label(committed, "twin", 8, 0)
+    commuted = committed.loc[[twin]].assign(
+        issue_age=YOUNGEST, **LONGEST_COMMUTED, **SWITCHED_ON,
+        commute_rate=SWITCHED_COMMUTATION).set_axis([rows.index.max() + 1])
+    return pd.concat([rows, commuted]).rename_axis("point_id")
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_at_the_contract_extremes(
+        sec_build, tmp_path):
+    """C4 where the caches end: the contract's longest covers, every cell compiled.
+
+    The rows of :func:`_contract_extremes`: the female life form issued at 20 to her
+    terminal age, 126, 1,273 months, and the certain form deferred to the deferral table's
+    terminal age, each issued now and 120 months on, every module on; and the certain form
+    from 50 to 126, commuting 30% of its 76 instalments.  They read every cache as far as
+    ``spec_sec.py`` sizes it for: ``t`` to 1,394, the count the roll-forward reads in the
+    month after the month after the 1,393-month frame, beside it the timings and the kinds
+    at every code; ``s`` to 107, the anniversary after the last of the longest cover, the
+    fund at its timings; ``u`` to 1,273, its policy months; ``x`` to 126, the payout
+    table's terminal age, at which the rate is 1; and ``j`` to 76, the instalments a
+    commutation gives up.  The reach is asserted in modelx first, each row released once
+    read.  modelx then sweeps every row fully, and the compiled model must agree
+    everywhere.  A cache one too small for the contract raises ``IndexError`` compiled
+    where modelx reads on, and fails here, though the spec check passes it and the sample,
+    which traces the committed points, passes no ``t`` past 1,106: this holds the caches
+    to the contract, and not the contract to the sample.
+    """
+    build = sec_build(SEC)
+    folder = _compiled_case(build, tmp_path / "extremes", _contract_extremes())
+    model = mx.read_model(folder, name=_name("extremes"))
+    limit = mx.get_recursion()
+    mx.set_recursion(5000)
+    try:
+        reach = {"t": set(), "s": set(), "u": set(), "x": set(), "j": set()}
+        for key in point_keys(model):
+            p = projection(model, key)
+            full_sweep(p)
+            _annuity_c4_also(p)
+            reach["t"] |= {args[0] for args in _cached_args(p.cells["pols_if_at"])}
+            reach["s"] |= {args[0] for args in _cached_args(p.cells["av_pp_at"])}
+            reach["u"] |= {args[0] for name in ("av_at_m", "db_at_m", "cv_at_m")
+                           for args in _cached_args(p.cells[name])}
+            reach["x"] |= {args[1] for args in _cached_args(p.cells["mort_rate_at_age"])}
+            reach["j"] |= {args[0] for args in _cached_args(p.cells["commute_factor"])}
+            del p
+            _release(model, key, collect=True)
+        top = {name: max(values) for name, values in reach.items()}
+        assert top == {"t": 1394, "s": 107, "u": 1273, "x": 126, "j": 76}, top
+    finally:
+        mx.set_recursion(limit)
+        model.close()
+    found = compiled_mismatches(build, folder, also=_annuity_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
+def _histories(tmp_path):
+    """The rows whose history the inputs they are projected under would not rebuild, as
+    (case, the rows): the rows of :data:`HISTORY_ROWS`, read from S under
+    :data:`HISTORY_PRICING` and point 8's dividend of :data:`HISTORY_DIVIDEND` by the
+    generator and projected at the shipped tables (:class:`TestHistory`); and the
+    balances :class:`TestHistory` writes into committed rows by hand, each under a label
+    of its own: the anchor cell at 125 with its fund at 1.5 times its own, the APL point
+    at 50 with its balance at half, the loan point at 241 with its loan at half, the life
+    form at 245 with its survival at the switch at 0.95, the anchor cell at 431 with its
+    B at 500,000 and the female certain point at 200 with its dividends at 1,000 yen.  S is
+    closed, its points released, before the rows are returned.
+    """
+    points = _s_table().loc[sorted({p for p, _ in HISTORY_ROWS})]
+    points = _set("div_rate", [8], HISTORY_DIVIDEND)(points)
+    pricing = _then(*[_written("value", v, _key_is("item", k))
+                      for k, v in HISTORY_PRICING.items()])
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=points,
+                                  edits={PRICING: pricing}),
+                      name=_name("histories_s"))
+    try:
+        spec = dataclasses.replace(SPEC, derived=HISTORY_ROWS, future=(), derived_refs={})
+        table, _ = build_sec_table(spec, s)
+    finally:
+        _release_all(s)
+        s.close()
+    table = table[table["row_kind"] == "derived"].set_index("point_id")
+    assert len(table) == len(HISTORY_ROWS), list(table.index)
+    committed = _committed()
+    label = {key: _label(committed, "derived", *key)
+             for key in ((1, 125), (7, 50), (8, 241), (4, 245), (1, 431), (2, 200))}
+    written = [
+        (label[1, 125], "av_pp_prev_anniv_init",
+         1.5 * float(committed.at[label[1, 125], "av_pp_prev_anniv_init"])),
+        (label[7, 50], "apl_bal_init", 0.5 * float(committed.at[label[7, 50],
+                                                               "apl_bal_init"])),
+        (label[8, 241], "loan_pp_init", 0.5 * float(committed.at[label[8, 241],
+                                                                "loan_pp_init"])),
+        (label[4, 245], "surv_to_payout_init", 0.95),
+        (label[1, 431], "annuity_amount_pp_init", 500000.0),
+        (label[2, 200], "div_acc_pp_init", 1000.0)]
+    rows = []
+    for n, (row, column, value) in enumerate(written):
+        edited = _set(column, [row], value)(committed).loc[[row]]
+        edited.index = pd.Index([201 + n], name="point_id")
+        rows.append(edited)
+    return [("the history rows", table), ("the balances written by hand", pd.concat(rows))]
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_on_histories_of_their_own(
+        sec_build, tmp_path):
+    """C4 on history the inputs a row is projected under would not rebuild, each cell
+    compiled as in modelx (UKLIB-SEC-PLAN.md K14; JPLIB-SEC-PLAN.md §4, *Decided at the
+    review of M5*).
+
+    A row opens on the basis and the balances its columns hold, whatever the pricing table
+    it is projected under would have given: the rows of :data:`HISTORY_ROWS`, read from S
+    under the cohort's rates before the 2025 revision and a declared dividend of 0.5%, and
+    projected at the shipped rates; and the balances written by hand into committed rows,
+    the fund, the APL's balance, the loan, the survival at the switch, B and the
+    dividends, each a value no S run reaches (:func:`_histories`).  Each set goes beside
+    the build, and the compiled model must agree with modelx everywhere, each check's
+    verdict among it.
+    """
+    build = sec_build(SEC)
+    found = []
+    for n, (case, rows) in enumerate(_histories(tmp_path / "s")):
+        folder = _compiled_case(build, tmp_path / f"history{n}", rows)
+        found += [f"{case}: {line}" for line in compiled_mismatches(
+            build, folder, also=_annuity_c4_also)]
+        shutil.rmtree(folder.parent)
+    assert not found, _mismatch_lines(found)
+
+
+def _interface_edges():
+    """The committed table at the edges of the in-force interface
+    (:func:`test_the_edges_of_the_in_force_interface_are_accepted`): a count of 0 issued
+    at and after the valuation date, the months written as floats, a policy issued 120
+    months on, the flags written as ``True`` and ``False``, an annuitant who has died
+    inside the guarantee, and the contract's edges, an issue age of 20 and of 55, a start
+    of 50, a guarantee and a certain period to the payout table's terminal age, a start at
+    the deferral table's terminal age, a 死亡給付金 ratio and a commutation of 0, and a
+    据置期間 of 0."""
+    committed = _committed()
+    future = _label(committed, "future", 8, -13)
+    dead = _label(committed, "derived", 4, 245)
+    flags = ("tax_rider", "apl_on", "loan_on")
+    table = _set("policy_count", [1, future], 0.0)(committed.copy())
+    table = table.assign(duration_mth=table["duration_mth"].astype(float))
+    table = _set("duration_mth", [future], -120.0)(table)
+    table = table.assign(**{f: table[f].astype(bool) for f in flags})
+    table = _set("lives_if_init", [dead], 0.0)(table)
+    edges = {2: {"issue_age": 20, "premium_term_y": 40, "defer_gap_y": 5},
+             3: {"issue_age": 55, "premium_term_y": 10, "defer_gap_y": 0},
+             5: {"issue_age": 40, "premium_term_y": 10, "defer_gap_y": 0,
+                 "annuity_start_age": 50, "tax_rider": False},
+             4: {"guar_term_y": 52, "db_ratio": 0.0},
+             6: {"payout_term_y": 57, "commute_rate": 0.0},
+             9: {"defer_gap_y": 49, "annuity_start_age": 109, "guar_term_y": 13}}
+    for point, columns in edges.items():
+        for column, value in columns.items():
+            table = _set(column, [point], value)(table)
+    for point in (2, 3):
+        x, m, d = (table.at[point, c] for c in ("issue_age", "premium_term_y",
+                                                  "defer_gap_y"))
+        table = _set("annuity_start_age", [point], int(x) + int(m) + int(d))(table)
+    return table
+
+
+def _domain_cases(tmp_path):
+    """Each set of inputs at the edges of the domains that the frame accepts, as (case,
+    the rows, the edits of the other inputs).
+
+    The committed table at the edges of the in-force interface, every bound at the edge a
+    point reaches (:func:`_interface_edges`); each payout best-estimate factor of
+    :data:`LEFT_AT_END`, below 1, at which the terminal age's rate is below 1 and lives are
+    left at the frame's end, on the life form's twin and its row restated at S month
+    1,104, read from S at the factor by the generator, as the lives' test at the frame's
+    end reads them; the anchors and the rate at the edge of the graduation check's domain
+    (:data:`DOMAIN_EDGE`), on the twins that read them; each of B's quotients of
+    :data:`ROUNDED`, below 0 and past ``2**63``; and the tables at the edges of the
+    ranges ``Data`` holds, every item at its edge (:func:`_range_edges`).  Each S is
+    closed, its points released, before the rows are returned.
+    """
+    committed = _committed()
+    cases = [("the in-force interface's edges", _interface_edges(), None)]
+    for factor in LEFT_AT_END:
+        edits = {**SPLICED_EDITS, PRICING: _payout_factor(factor)}
+        s = mx.read_model(temp_inputs(tmp_path / f"s{factor}", model_path(TWIN),
+                                      model_points=_s_table().loc[[9]], edits=edits),
+                          name=_name("domain_s"))
+        try:
+            spec = dataclasses.replace(SPEC, derived=((9, 1104),), future=(),
+                                       derived_refs={})
+            table, _ = build_sec_table(spec, s)
+        finally:
+            _release_all(s)
+            s.close()
+        cases.append((f"lives left at the frame's end, mort_be_factor_payout at {factor}",
+                      table.set_index("point_id"), edits))
+    twins = [_label(committed, "twin", p, 0) for p in (1, 9)]
+    cases.append(("the graduation check's domain at its edge", committed.loc[twins],
+                  DOMAIN_EDGE))
+    for case, edits, edit, s_point in ROUNDED:
+        table = edit(committed) if edit is not None else committed
+        cases.append((f"B at {case}", table.loc[[_label(committed, "twin", s_point, 0)]],
+                      edits))
+    cases.append(("each range Data holds at its edge", *_range_edges()))
+    return cases
+
+
+def _range_edges():
+    """The committed table and the assumption tables at the edges of the ranges ``Data``
+    holds, as :func:`test_each_range_data_holds_is_read_at_its_edge` writes them, but the
+    rounding step, which at the least float above 0 takes B's quotient past the floats, a
+    raise the compiled refusal test holds (:data:`RAISED_IN_PYTHON`): ``(table, edits)``."""
+    committed = _committed()
+    life = _label(committed, "derived", 4, 245)
+    least = _held(math.nextafter(0.0, 1.0), 1.0)
+    at_edges = {(6, "db_ratio"): 0.0, (3, "commute_rate"): 1.0, (2, "div_rate"): 0.0,
+                (10, "int_rate_defer"): 0.0, (2, "int_rate_payout"): 0.0,
+                (8, "loan_rate"): 0.0, (1, "premium_pp"): least,
+                (_label(committed, "derived", 7, 30), "apl_bal_init"): 0.0,
+                (_label(committed, "derived", 8, 425), "loan_pp_init"): 0.0,
+                (_label(committed, "derived", 2, 200), "div_acc_pp_init"): 0.0,
+                (_label(committed, "derived", 1, 431), "annuity_amount_pp_init"): 0.0,
+                (_label(committed, "derived", 9, 430), "lives_if_init"): 0.0,
+                (_label(committed, "derived", 9, 430), "surv_to_payout_init"): 1.0,
+                (life, "lives_if_init"): float(committed.at[life, "surv_to_payout_init"])}
+    table = _then(*[_set(c, [p], v) for (p, c), v in at_edges.items()])(committed)
+    pricing = {"expense_loading": 1.0, "annuitisation_charge": 0.0, "surr_charge_years": 1,
+               "surr_charge_prems": 0.0, "mort_be_factor_defer": 0.0,
+               "mort_be_factor_payout": 0.0, "div_int_rate": 0.0, "apl_rate": 0.0,
+               "loan_draw_frac": 1.0, "loan_draw_year": 0, "lapse_dyn_phi": 0.0,
+               "lapse_dyn_cap": 1.0, "commute_int_rate": least}
+    expense = {"expense_acq": 0.0, "comm_init_rate": 0.0, "comm_renewal_rate": 0.0,
+               "expense_maint_defer": 0.0, "expense_maint_payout": 0.0,
+               "expense_claim": 0.0}
+    edits = {
+        MORT: _written("mort_rate", 0.0, _death_row("M", 31)),
+        ANCHOR: _written("omega_age", 123, _anchors("annuity_payout_2007", "M")),
+        LAPSE: _then(_written("lapse_rate", 0.0, _segment("premium_paying", 1)),
+                     _written("lapse_rate", 1.0, _segment("premium_paying", 2))),
+        PRICING: _then(*[_written("value", v, _key_is("item", k))
+                         for k, v in pricing.items()]),
+        EXPENSE: _then(*[_written("value", v, _key_is("item", k))
+                         for k, v in expense.items()]),
+        COMMUTE: _written("factor", 0.0, _key_is("remaining_years", 1)),
+    }
+    return table, edits
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_at_the_domains_edges(
+        sec_build, tmp_path):
+    """C4 at the edges of the domains the frame accepts, compiled as in modelx, the lives
+    left at the frame's end below the shipped payout factor among them (JPLIB-SEC-PLAN.md
+    §4, *Decided at the review of M13*).
+
+    Each bound is a Reference that ``proj_len()`` holds a point to, and the edges it
+    accepts take the cells where no committed row takes them: an issue age of 20 and of
+    55, a start of 50, a guarantee and a certain period to the payout table's terminal
+    age, and a start at the deferral table's, beside the in-force interface's own edges
+    (:func:`_interface_edges`).  Below the shipped payout factor, which its domain
+    accepts, the terminal age's rate is below 1, and the frame leaves lives in force at
+    its end, as ``Annuity_JP_S`` does: the count, the deaths and the survival of the last
+    month, and the count carried out of it, all above 0 (:data:`LEFT_AT_END`).  The
+    graduation check's domain at its edge (:data:`DOMAIN_EDGE`); B's quotient below 0 and
+    past ``2**63``, where it must be S's whole part in floats bit for bit, and not a
+    floor's or a C integer's (:data:`ROUNDED`); and every range ``Data`` holds at its edge
+    (:func:`_range_edges`).  Each case of :func:`_domain_cases` goes beside the build, and
+    the compiled model must agree with modelx everywhere, what the frame leaves at its end
+    among it, every value bit for bit.
+    """
+    build = sec_build(SEC)
+    cases = _domain_cases(tmp_path / "s")
+    assert len(cases) == 3 + len(LEFT_AT_END) + len(ROUNDED), [c for c, *_ in cases]
+    found = []
+    for n, (case, rows, edits) in enumerate(cases):
+        folder = _compiled_case(build, tmp_path / f"edge{n}", rows, edits)
+        found += [f"{case}: {line}" for line in compiled_mismatches(
+            build, folder, exact=True, also=_annuity_c4_also)]
+        shutil.rmtree(folder.parent)
+    assert not found, _mismatch_lines(found)
+
+
+# Each assumption table's numeric keys, written as floats by the compiled float-key test,
+# as the float-key test writes them (test_a_key_written_as_a_float_reads_as_annuity_jp_s_
+# reads_it).
+FLOAT_KEYS = {MORT: lambda t: t.assign(age=t["age"].astype(float)),
+              ANCHOR: lambda t: t.assign(age=t["age"].astype(float),
+                                         omega_age=t["omega_age"].astype(float)),
+              LAPSE: lambda t: t.assign(from_year=t["from_year"].astype(float)),
+              COMMUTE: lambda t: t.assign(remaining_years=t["remaining_years"]
+                                          .astype(float))}
+
+
+@pytest.mark.cython
+def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_build,
+                                                                         tmp_path):
+    """C4 on keys written as floats: the compiled model reads 65.0 as 65, as modelx does.
+
+    The committed table with its labels written ``1.0`` to ``30.0`` and its whole columns
+    and flags as floats (:data:`WHOLE_COLUMNS`), and each assumption table's keys as
+    floats (:data:`FLOAT_KEYS`).  ``Data`` reads each by value, so first, in seconds,
+    modelx's ``Data`` on the floats is held to its ``Data`` on the same rows as written:
+    every array of the same dtype and values, and every number of the same type and value,
+    ``fund_unknown``'s NaN a NaN, so that a key read as a float fails here, naming its
+    cell, and not in the compiled sweep.  Then, a chunk at a time
+    (:func:`_chunked_mismatches`), modelx sweeps every point, and the compiled model must
+    agree everywhere, every ``Data`` array included, in dtype and shape.
+    """
+    build = sec_build(SEC)
+    rows = _committed()
+    as_written = mx.read_model(_sec_inputs(tmp_path / "ints", rows), name=_name("ints"))
+    floats = rows.assign(**{c: rows[c].astype(float) for c in WHOLE_COLUMNS})
+    floats.index = pd.Index(rows.index.astype(float), name="point_id")
+    folder = _compiled_case(build, tmp_path / "floats", floats, FLOAT_KEYS)
+    written = pd.read_csv(folder.parent / TABLE)
+    assert all(written[c].dtype == float for c in ("point_id", *WHOLE_COLUMNS))
+    model = mx.read_model(folder, name=_name("floats"))
+    try:
+        apart = []
+        for name, cells in as_written.Data.cells.items():
+            if cells.parameters or name in READERS:
+                continue
+            want, got = cells(), model.Data.cells[name]()
+            if isinstance(want, np.ndarray):
+                if not (isinstance(got, np.ndarray) and got.dtype == want.dtype
+                        and np.array_equal(got, want, equal_nan=want.dtype.kind == "f")):
+                    apart.append(f"{name}: {getattr(got, 'dtype', type(got))}")
+            elif type(got) is not type(want) or not (got == want
+                                                     or (got != got and want != want)):
+                apart.append(f"{name}: {got!r}, not {want!r}")
+        assert not apart, apart
+    finally:
+        model.close()
+        as_written.close()
+    found = _chunked_mismatches(build, tmp_path / "chunks", floats, edits=FLOAT_KEYS)
+    assert not found, _mismatch_lines(found)
+
+
+# Where the tables past the contract carry each table: the mortality rows to age 0, each
+# (table, sex) at its first rate below it, and the death-cover anchors from age 0, at the
+# rate of their first; a lapse step from year 40 in the premium-paying segment, at year
+# 10's rate, past every premium term the contract issues; and the commutation factors to
+# 20 instalments, each past 14 the last factor plus as many tenths as it is past it.
+PAST_LAPSE_YEAR = 40
+PAST_COMMUTE_LAST = 20
+
+
+def _tables_past_the_contract(table, file):
+    """Each assumption table reshaped past what the contract reads, its rows out of order,
+    an edit of ``file``.
+
+    The mortality table from age 0, each table's and sex's ages below its first at its
+    first age's rate, and the death-cover anchors from age 0 at their first anchor's rate,
+    since ``Data`` asks them to hold the table's first age (``Data.omega_ages``, rule 9);
+    the lapse table with a premium-paying step from year :data:`PAST_LAPSE_YEAR`, at year
+    10's rate; and the commutation factors to :data:`PAST_COMMUTE_LAST` instalments.  Each
+    table's rows the added ones first, then the rest in reverse, and the pricing and
+    expense tables reversed.
+    """
+    if file == MORT:
+        parts = []
+        for (name, sex), rows in table.groupby(["table", "sex"], sort=False):
+            first = int(rows["age"].min())
+            parts += [rows[rows["age"] == first].assign(age=a) for a in range(first)]
+        return pd.concat([*parts, table.iloc[::-1]], ignore_index=True)
+    if file == ANCHOR:
+        cover = table[table["table"] == "death_cover_2018"]
+        firsts = cover.loc[cover.groupby("sex", sort=False)["age"].idxmin()]
+        return pd.concat([firsts.assign(age=0), table.iloc[::-1]], ignore_index=True)
+    if file == LAPSE:
+        last = table[(table["segment"] == "premium_paying") & (table["from_year"] == 10)]
+        return pd.concat([last.assign(from_year=PAST_LAPSE_YEAR), table.iloc[::-1]],
+                         ignore_index=True)
+    if file == COMMUTE:
+        last = table[table["remaining_years"] == 14]
+        factor = float(last["factor"].iloc[0])
+        added = [last.assign(remaining_years=j, factor=factor + 0.1 * (j - 14))
+                 for j in range(PAST_COMMUTE_LAST, 14, -1)]
+        return pd.concat([*added, table.iloc[::-1]], ignore_index=True)
+    return table.iloc[::-1].reset_index(drop=True)
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_contract(
+        sec_build, tmp_path):
+    """C4 where the assumption tables' keys lie past what the contract reads, and in any
+    order: each table's lookup reads the table's own extent, not a cache, and each array
+    is built from its table sorted by its key (JPLIB-SEC-PLAN.md §4, *Settled by Term's C
+    step* and *Decided at the review of M8*; §6.9, *C*).
+
+    The mortality table from age 0, so that each array is held from age 0 by the table
+    and as wide as the table it holds, and the death-cover anchors from age 0, one more
+    each; a lapse step from year 40, which no premium term reaches, so that every
+    premium-paying year from 10 reads year 10's rate as before and the step vector is one
+    longer; and the commutation factors to 20 instalments, so that the factor of 15 to 20
+    is the table's and not the implied annuity's; each table's rows added first and the
+    rest in reverse, the pricing and expense tables reversed, and the model point table in
+    reverse too (:func:`_tables_past_the_contract`).  No key a file gives sizes a cache:
+    the arrays are ``Data``'s, read by their positions.  The committed points go beside
+    the build with those tables, and the compiled model must agree with modelx
+    everywhere, every ``Data`` array, its padding among it, included.
+    """
+    build = sec_build(SEC)
+    edits = {file: (lambda t, f=file: _tables_past_the_contract(t, f))
+             for file in (MORT, ANCHOR, LAPSE, PRICING, EXPENSE, COMMUTE)}
+    turned = _committed().iloc[::-1]
+    folder = _compiled_case(build, tmp_path / "past", turned, edits)
+    model = mx.read_model(folder, name=_name("past"))
+    try:
+        data = model.Data
+        facts = (list(data.mort_age_first()), data.commute_last_year(),
+                 list(data.lapse_step_years()), list(data.model_point_table().index[:2]))
+        assert facts == ([0, 0, 0, 0], PAST_COMMUTE_LAST, [0, 1, 2, 3, 10, PAST_LAPSE_YEAR],
+                         [30, 29]), facts
+    finally:
+        model.close()
+    shutil.rmtree(folder.parent)
+    found = _chunked_mismatches(build, tmp_path / "chunks", turned, edits=edits)
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
+def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_build,
+                                                                         tmp_path):
+    """Compiled, ``Data.mort_table_array()`` asked directly on the table moved whole by
+    ``2**40`` is modelx's, the shipped table's array, and ``Data.mort_age_first()`` the
+    shipped first ages moved, where an array padded from age 0 would ask for 16 TiB
+    (:func:`test_the_mortality_array_is_held_from_the_table_s_first_age`): both read in a
+    child, each space's class from an extension module.  Modelx's are read from the
+    shipped model read afresh, no point swept, and closed: ``sec_model`` would sweep the
+    committed model for them and hold it to the module's end.
+    """
+    build = sec_build(SEC)
+    folder = compiled_case(build, tmp_path / "moved", edits={MORT: _moved_mortality})
+    got = run_compiled(folder.parent, build.package.name,
+                       {"refs": {}, "calls": {},
+                        "data": ["mort_age_first", "mort_table_array"]})
+    assert got["exit"] == 0, got["stderr"]
+    assert all(got["compiled"].values()), got["compiled"]
+    model = mx.read_model(model_path(SEC), name=_name("shipped_mortality"))
+    try:
+        shipped = model.Data
+        kind, first = got["data"]["mort_age_first"]
+        assert kind == "ok", first
+        np.testing.assert_array_equal(first, shipped.mort_age_first() + MOVED_AGES)
+        kind, array = got["data"]["mort_table_array"]
+        assert kind == "ok", array
+        np.testing.assert_array_equal(array, shipped.mort_table_array())
+    finally:
+        model.close()
+
+
+# The twins whose commutation reads the factor table at its last key, 14, and past it, 15,
+# the implied annuity's: S point 2's, the female certain point, at 14 and 15 instalments,
+# commuting 30% at the switch, each under a label of its own, as (label, payout_term_y).
+COMMUTED_EDGES = ((41, 14), (42, 15))
+
+
+def _commuted_edges():
+    """The rows of :data:`COMMUTED_EDGES`, each S point 2's twin with its instalments and
+    a commutation of :data:`SWITCHED_COMMUTATION`."""
+    committed = _committed()
+    twin = committed.loc[[_label(committed, "twin", 2, 0)]]
+    rows = []
+    for label, years in COMMUTED_EDGES:
+        row = twin.assign(payout_term_y=years, commute_rate=SWITCHED_COMMUTATION)
+        row.index = pd.Index([label], name="point_id")
+        rows.append(row)
+    return pd.concat(rows)
+
+
+# The mortality reader asked directly at each table's edges, on the twin of a point of
+# each sex, as (S point, table, ages): below the table's first age, a refusal naming the
+# point; at its first age, at its last below ω, at ω and past ω, 1; the female payout
+# table's past ω, 127, is past the cache, the compiled model's alone to refuse
+# (COMPILED_ONLY).
+READER_EDGES = ((1, "DEATH_COVER_2018", (17, 18, 108, 109, 110)),
+                (2, "DEATH_COVER_2018", (17, 18, 112, 113, 114)),
+                (1, "ANNUITY_PAYOUT_2007", (49, 50, 121, 122, 123)),
+                (2, "ANNUITY_PAYOUT_2007", (49, 50, 125, 126)))
+
+
+@pytest.mark.cython
+def test_the_compiled_loops_and_readers_hold_at_their_edges(sec_build, tmp_path):
+    """C4 where a compiled loop or reader's edges show, each edge asserted in modelx first
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+
+    * The commutation factors' reader at the table's last key, 14, and past it, 15, the
+      implied annuity's, on S point 2's twin at 14 and 15 instalments, commuting 30%
+      (:data:`COMMUTED_EDGES`).
+    * The lapse steps' reader at the last step, year 10, and past it, on the anchor
+      cell's twin, which pays premiums for 30 years: years 9, 10 and 11 read steps 3, 10
+      and 10.
+    * The edges of the payout, the deferral and the loan: the guarantee's last
+      instalment and the first month after it on the life form's twin, its count
+      guaranteed through the first and read from the survival from the second; the
+      certain form's last instalment on the anchor cell's twin, and no instalment after
+      it; the deferral's last premium on the anchor cell's twin, at anniversary 29, and
+      none at 30; the loan's draw anniversary on the loan point's twin, no balance before
+      20 and a balance from it; and the first payout year's interpolation on the anchor
+      cell's twin, the fund falling from ``V(35)`` to 0 through the year of the switch.
+    The rows go beside the build in one case, and the compiled model must agree with
+    modelx at every argument modelx caches, each loop's every iteration among them.  And
+    the mortality reader is asked directly at each table's edges, for each sex, in a child
+    of the compiled model (:data:`READER_EDGES`): below the first age it refuses, naming
+    the point, at the first age and below ω it reads the array, and from ω it is 1,
+    without a read, each as modelx gives it.
+    """
+    build = sec_build(SEC)
+    committed = _committed()
+    twins = {p: _label(committed, "twin", p, 0) for p in (1, 2, 8, 9)}
+    rows = pd.concat([committed.loc[list(twins.values())], _commuted_edges()])
+    folder = _compiled_case(build, tmp_path / "edges", rows)
+    model = mx.read_model(folder, name=_name("edges"))
+    calls, want = {}, {}
+    try:
+        for label, years in COMMUTED_EDGES:
+            p = _point(model, label)
+            p.commute_value_pp()
+            assert set(_cached_args(p.cells["commute_factor"])) == {(years,)}, label
+        assert model.Data.commute_last_year() == 14
+        anchor, life, loan = (_point(model, twins[p]) for p in (1, 9, 8))
+        assert [anchor.lapse_rate_base(12 * y) for y in (9, 10, 11)] == [
+            float(model.Data.lapse_step_rates()[k]) for k in (3, 4, 4)]
+        n = anchor.annuitisation_t()
+        last = n + 12 * (anchor.payout_term_y() - 1)
+        assert anchor.claims(last, _code(anchor, "ANNUITY")) > 0.0
+        assert anchor.claims(last + 12, _code(anchor, "ANNUITY")) == 0.0
+        paid = 12 * (anchor.premium_term_y() - 1)
+        assert anchor.premiums(paid) > 0.0 == anchor.premiums(paid + 12)
+        assert anchor.av_at_m(n) == anchor.av_pp(anchor.annuitisation_y()) > 0.0
+        assert 0.0 < anchor.av_at_m(n + 11) < anchor.av_at_m(n + 1)
+        assert anchor.av_pp(anchor.annuitisation_y() + 1) == 0.0
+        start = life.annuitisation_t()
+        end = start + 12 * life.guar_term_y()
+        assert life.pols_if(start + 1) == life.pols_if(end - 1) > life.pols_if(end + 1)
+        draw = model.Data.loan_draw_year()
+        assert loan.loan_pp(draw - 1) == 0.0 < loan.loan_pp(draw)
+        for s_point, table, ages in READER_EDGES:
+            key = _key(model, twins[s_point])
+            p = projection(model, key)
+            code = _code(p, table)
+            calls[key] = [("mort_rate_at_age", (code, x)) for x in ages]
+            want[key] = [_did(lambda: p.mort_rate_at_age(code, x)) for x in ages]
+            omega = p.omega_age(code)
+            assert [d[0] for d in want[key]] == ["raised", *["ok"] * (len(ages) - 1)]
+            assert [d[1] for d in want[key]][ages.index(omega):] == [1.0] * (
+                len(ages) - ages.index(omega)), (s_point, table)
+    finally:
+        model.close()
+    found = compiled_mismatches(build, folder, also=_annuity_c4_also)
+    assert not found, _mismatch_lines(found)
+    got = run_compiled(folder.parent, build.package.name, {"refs": {}, "calls": calls})
+    assert got["exit"] == 0, got["stderr"]
+    assert all(got["compiled"].values()), got["compiled"]
+    apart = [f"{key}: {cell}{args}: compiled {have}, modelx {did}"
+             for key in calls
+             for (cell, args), have, did in zip(calls[key], got["values"][key], want[key],
+                                                strict=True)
+             if have != did]
+    assert not apart, apart
+
+
+def _two_d_caches():
+    """``{cell: (outer, width)}``: each cell of ``Projection`` whose parameters
+    ``spec_sec.py`` sizes in two dimensions, the cells read from the space's own formulas,
+    so that a 2-D cache added later is held with the others."""
+    source, _ = _comment("spec_sec.py")
+    sizes = ast.literal_eval(source)["spaces"]["Projection"]["cells_param_size"]
+    formulas = (model_path(SEC) / "Projection" / "__init__.py").read_text(encoding="utf-8")
+    caches = {}
+    for node in ast.parse(formulas).body:
+        if isinstance(node, ast.FunctionDef):
+            params = tuple(arg.arg for arg in node.args.args)
+            if len(params) > 1 and isinstance(sizes.get(params), tuple):
+                caches[node.name] = sizes[params]
+    return caches
+
+
+_TWO_D = r"^  \w+(?: \w+)* ({name})\[(\d+)\]\[(\d+)\];$"
+
+
+def _unpickled_through(source):
+    """What the generated C ``source`` declares and its unpickle function,
+    ``__pyx_unpickle__c_Projection__set_state``, does, as three dicts: each 2-D C-array
+    member of the compiled ``Projection``'s struct, a cache's values or flags, by its
+    declared shape, ``{member: (outer, width)}``; each member the function reads back
+    through a 2-D temporary, by the length and the inner width the converter is called
+    with, ``{member: (outer, width, temporary)}``; and each 2-D temporary of the function
+    by its declared shape, ``{temporary: (outer, width)}``."""
+    struct = re.search(r"\nstruct __pyx_obj_\w+__c_Projection \{\n(.*?)\n\};\n", source,
+                       re.S)
+    match = re.search(r"\nstatic PyObject \*__pyx_f_\w+___pyx_unpickle__c_Projection__set_"
+                      r"state\(struct \w+ \*__pyx_v___pyx_result, PyObject \*\w+\) \{\n"
+                      r"(.*?)\n\}\n", source, re.S)
+    assert struct and match, "no Projection struct or unpickle function in the generated C"
+    members = {name: (int(outer), int(width)) for name, outer, width in re.findall(
+        _TWO_D.format(name=r"_(?:v|has)_\w+"), struct.group(1), re.M)}
+    body = match.group(1)
+    declared = {name: (int(outer), int(width)) for name, outer, width in re.findall(
+        _TWO_D.format(name=r"__pyx_t_\d+"), body, re.M)}
+    read, pending = {}, None
+    for line in body.splitlines():
+        call = re.search(r"__Pyx_carray_from_py_\w+?___5b_(\d+)_5d_\(\w+, (__pyx_t_\d+), "
+                         r"(\d+)\)", line)
+        if call:
+            pending = (int(call.group(3)), int(call.group(1)), call.group(2))
+            continue
+        copy = re.search(r"memcpy\(&\(__pyx_v___pyx_result->(\w+)\[0\]\), (__pyx_t_\d+), ",
+                         line)
+        if copy and pending and copy.group(2) == pending[2]:
+            read[copy.group(1)], pending = pending, None
+    return members, read, declared
+
+
+def _unpickle_faults(source, caches):
+    """Where the generated C ``source`` reads a 2-D cache back other than through a
+    temporary of its own shape as a point is unpickled, a line each
+    (:func:`_unpickled_through`): every 2-D member of the compiled ``Projection``, and the
+    values and flags of each cache of ``caches``, ``{cell: (outer, width)}``, at that
+    shape, must be read through a temporary declared with the member's own outer size and
+    inner width, by a converter of that width called with that length, and no temporary
+    may serve two shapes."""
+    members, read, declared = _unpickled_through(source)
+    found, temporaries = [], {}
+    for cell, shape in caches.items():
+        for member in (f"_v_{cell}", f"_has_{cell}"):
+            if members.get(member) != shape:
+                found.append(f"{member}: declared {members.get(member)}, where "
+                             f"spec_sec.py sizes {cell} {shape}")
+    for member, shape in sorted(members.items()):
+        if member not in read:
+            found.append(f"{member}: read back through no 2-D temporary")
+            continue
+        length, inner, temporary = read[member]
+        temporaries.setdefault(shape, set()).add(temporary)
+        if (length, inner) != shape or declared.get(temporary) != shape:
+            found.append(f"{member}, a {shape[0]} by {shape[1]} cache: read with a "
+                         f"converter of width {inner} and length {length} through "
+                         f"{temporary}, declared {declared.get(temporary)}")
+    found += [f"{a} and {b} share a temporary" for a, ta in temporaries.items()
+              for b, tb in temporaries.items() if a < b and ta & tb]
+    return found
+
+
+@pytest.mark.cython
+def test_each_2d_cache_is_unpickled_through_a_temporary_of_its_shape(sec_build):
+    """As a compiled point is unpickled, each 2-D cache is read back through a temporary
+    of its own shape (UKLIB-SEC-PLAN.md §6.3, *Record -- M8*, its review).
+
+    Cython's unpickle code reads each C-array cache back through a temporary, with a
+    converter named by the inner type, and pools its temporaries by C type, its C-array
+    types comparing equal on the outer size and the element type, the inner size not
+    compared: so the caches of one outer size share a temporary of the first one's shape
+    for their values, and another for their flags (``spec_sec.py``).  That is why the
+    count's cache of the timings and the claims' cache of the kinds, both 1,395 months
+    long, take one inner width, the seven codes of the timings, and why the fund's, 108
+    anniversaries long, takes it too, and the three caches of a table, the rate at an age,
+    the graduated rate and the Makeham coefficients, 2 tables long, take the ages' 127
+    (§6.9, *C*).  Were two widths of one outer size apart, a cache would be read into a
+    temporary of another's shape: gcc and clang refuse the build under
+    ``-Werror=incompatible-pointer-types``, which the library's ``build_sec_cy.py`` passes
+    on Linux and macOS, and the spec test holds the sizes, but MSVC, on the ``cython_jp``
+    job's Windows legs, only warns, and the build would write past the narrower array.  So
+    this reads the generated C, which Cython writes alike for every compiler: in
+    ``__pyx_unpickle__c_Projection__set_state``, every 2-D member of the compiled
+    ``Projection``'s struct, values and flags, the caches ``spec_sec.py`` sizes in two
+    dimensions among them, at its sizes (:func:`_two_d_caches`), is read through a 2-D
+    temporary declared with the member's own shape, by a converter of that width called
+    with that length (:func:`_unpickle_faults`), and no temporary serves two shapes, so
+    that a 2-D cache added later is held too.  A layout this cannot read fails here,
+    rather than passing unread.
+    """
+    build = sec_build(SEC)
+    caches = _two_d_caches()
+    assert caches == {"pols_if_at": (1395, 7), "av_pp_at": (108, 7),
+                      "mort_rate_at_age": (2, 127), "claims": (1395, 7),
+                      "makeham_coeff": (2, 127), "mort_rate_graduated": (2, 127)}, caches
+    source = (build.package / "_mx_classes.c").read_text(encoding="utf-8", errors="replace")
+    found = _unpickle_faults(source, caches)
+    assert not found, found
+
+
+_C_MEMBER = re.compile(r"__pyx_v_self->(\w+)")
+_C_METHOD_CALL = re.compile(
+    r"__pyx_callargs\[\d+\] = \{(__pyx_t_\d+)\b[^}]*\};\s*__pyx_t_\d+ = "
+    r"__Pyx_PyObject_FastCallMethod\(\(PyObject\*\)__pyx_mstate_global->__pyx_n_u_(\w+),")
+_C_SET_FROM_MEMBER = re.compile(r"__pyx_t_\d+ = __pyx_v_self->(\w+);")
+_C_ARITHMETIC = re.compile(
+    r"\b((?:__Pyx_)?PyNumber_\w+|__Pyx_Py(?:Float|Int)_\w+?(?:CObj|ObjC))\(")
+
+
+def _python_in_formulas(source, modules, admitted, reporting):
+    """Where the generated C ``source`` runs Python in a ``Projection`` formula outside
+    ``reporting`` that C3 does not look for, a line each; and the module functions each
+    formula calls, ``{cell: {"math.exp", ...}}``.
+
+    A formula reads a module Reference of ``Projection``, ``modules`` ``{name: module}``,
+    as the Space's member, ``__pyx_v_self->math``, into a temporary, and calls its
+    function as a method of it, by the function's interned name, ``__pyx_n_u_exp``, the
+    temporary the first of the call's arguments: each function so called must be one the
+    registry's ``"python_calls"``, ``admitted`` ``{cell: ("math.exp", ...)}``, admits in
+    that cell, and a formula that reads a module must call one.  A method of another
+    object is not the module's, though its name be: the power guard's ``float.__pow__``,
+    whose interned name is ``__pyx_n_u_pow``, is called on ``PyFloat_Type``.  And no
+    formula may compute on a Python object, by ``PyNumber_Add``, ``PyNumber_Float`` or a
+    helper of Cython's mixing a Python number with a C one, ``__Pyx_PyFloat_AddCObj``: an
+    admitted call's result is a C double at once, as ``float(...)`` makes it.
+    """
+    found, looked_up = [], {}
+    for match in _C_FORMULA.finditer(source):
+        cell, body = match.group(1), match.group(2)
+        if cell in reporting:
+            continue
+        calls = {}
+        for call in _C_METHOD_CALL.finditer(body):
+            receiver, name = call.group(1), call.group(2)
+            last = body.rfind(f"{receiver} = ", 0, call.start())
+            member = _C_SET_FROM_MEMBER.match(body, last) if last >= 0 else None
+            if member is not None:
+                calls.setdefault(member.group(1), set()).add(name)
+        for module in sorted(set(_C_MEMBER.findall(body)) & set(modules)):
+            names = {f"{module}.{name}" for name in calls.get(module, ())}
+            looked_up.setdefault(cell, set()).update(names)
+            unadmitted = sorted(names - set(admitted.get(cell, ())))
+            if unadmitted or not names:
+                found.append(f"Projection.{cell} reads the module {module} and calls "
+                             f"{', '.join(unadmitted) or 'no function of it'}, which its "
+                             f"python_calls do not admit")
+        computed = sorted(set(_C_ARITHMETIC.findall(body)))
+        if computed:
+            found.append(f"Projection.{cell} computes on a Python object: "
+                         f"{', '.join(computed)}")
+    return found, looked_up
+
+
+@pytest.mark.cython
+def test_the_compiled_projection_calls_python_in_the_graduation_alone(sec_build):
+    """Compiled, ``makeham_coeff`` and ``mort_rate_graduated`` alone call Python's
+    ``math``, and only as ``float(...)``, as the registry's ``"python_calls"`` admits them
+    (R16; JPLIB-SEC-PLAN.md §4, *Decided at the review of M14*, item 1).
+
+    The graduated rate stays a formula of its age in its cell, as ``Annuity_JP_S`` has it,
+    with no table to hold: ``makeham_coeff`` takes the payout anchors' logs,
+    ``math.log``, and ``mort_rate_graduated`` the Makeham law's and the log-linear
+    interpolation's, ``math.log`` and ``math.exp``, and rounds the rate to five places by
+    the builtin ``round``, which C3 holds by name.  C5 holds the formulas' source to the
+    admission (``_admitted_call``); C3, which reads the generated C, faults a Python
+    builtin a cell calls and a Python object a cell keeps as a local, but not a module's
+    function, which a formula reaches through the Space's member and calls by name, its
+    locals C doubles all the same (USLIB-SEC-PLAN.md §7.8, *C3 on module calls*,
+    deferred).  Nor the call's result taken unconverted: ``1.0 + math.exp(...)`` adds in
+    Python, through temporaries C3 does not read.  So this reads the generated C
+    (:func:`_python_in_formulas`): outside the reporting cells, the formulas that read a
+    module Reference of ``Projection`` and the functions they call on it are exactly what
+    the registry admits of the module, and no formula computes on a Python object.
+    A layout this cannot read fails here, rather than passing unread, since the two cells'
+    calls must be found.
+    """
+    build = sec_build(SEC)
+    model = mx.read_model(model_path(SEC), name=_name("calls"))
+    try:
+        proj = model.Projection
+        reporting = reporting_cells(SEC, proj)
+        modules = {name: value for name, value in proj.refs.items()
+                   if isinstance(value, types.ModuleType) and not name.startswith("_")}
+    finally:
+        model.close()
+    admitted = meta(SEC)["python_calls"]
+    assert admitted == {"makeham_coeff": ("math.log",),
+                        "mort_rate_graduated": ("math.exp", "math.log", "round")}, admitted
+    assert sorted(modules) == ["math", "pd"], sorted(modules)
+    source = (build.package / "_mx_classes.c").read_text(encoding="utf-8", errors="replace")
+    found, looked_up = _python_in_formulas(source, modules, admitted, reporting)
+    assert not found, found
+    assert looked_up == {"makeham_coeff": {"math.log"},
+                         "mort_rate_graduated": {"math.exp", "math.log"}}, looked_up
+
+
+def _did(call):
+    """``("ok", value)`` or ``("raised", "Type: message")``, as the compiled runner reports
+    a call, modelx's ``FormulaError`` unwrapped to the error it carries."""
+    try:
+        return ("ok", call())
+    except Exception as err:            # the outcome compared with the compiled one
+        return ("raised", _raised(err))
+
+
+# The compiled refusals' child: one process, which imports the compiled package once and
+# runs each case on a fresh instance of the model, whose Data reads the case's own copies
+# of the seven files by absolute path.  A refusal names a file by its Reference, so the
+# child's names the path, and the test writes each path as the file's name (_named), as
+# modelx, reading the files by name, writes it.  Each point's ItemSpace is deleted once its
+# calls are made, and collected 25 at a time, as run_sec.py --block releases its points,
+# and each case's model once its case is done.
+REFUSALS_CHILD = '''\
+import gc, pickle, sys
+case_root, package, job_path, result_path = sys.argv[1:5]
+sys.path.insert(0, case_root)
+import importlib
+module = importlib.import_module(package + "._mx_model")
+with open(job_path, "rb") as f:
+    cases = pickle.load(f)
+def did(call):
+    try:
+        value = call()
+    except Exception as err:
+        return ("raised", f"{type(err).__name__}: {err}")
+    return ("ok", value)
+results = []
+for files, refs, calls, data in cases:
+    model = getattr(module, "_c_" + module.mx_model._name)()
+    for ref, path in files.items():
+        setattr(model.Data, ref, path)
+    for ref, value in refs.items():
+        if ref.startswith("Data."):
+            setattr(model.Data, ref[len("Data."):], value)
+        else:
+            setattr(model.Projection, ref, value)
+    values, released = [], 0
+    for n, (idx, cell, args) in enumerate(calls):
+        values.append(did(lambda: getattr(model.Projection[idx], cell)(*args)))
+        if n + 1 == len(calls) or calls[n + 1][0] != idx:
+            try:
+                del model.Projection[idx]
+            except Exception:
+                pass
+            released += 1
+            if released % 25 == 0:
+                gc.collect()
+    read = [did(lambda: getattr(model.Data, name)()) for name in data]
+    results.append((values, read))
+    del model
+    gc.collect()
+with open(result_path, "wb") as f:
+    pickle.dump(results, f)
+'''
+
+
+def _run_cases(root, package, jobs, tmp_path, timeout=1800):
+    """Run ``jobs``, each ``(files, refs, calls, data)``, in one child of
+    :data:`REFUSALS_CHILD` on the compiled ``package`` beside ``root``: what each did,
+    ``[(values, read), ...]``."""
+    job, result = tmp_path / "cases.pickle", tmp_path / "results.pickle"
+    job.write_bytes(pickle.dumps(jobs))
+    child = tmp_path / "refusals_child.py"
+    child.write_text(REFUSALS_CHILD, encoding="utf-8")
+    done = subprocess.run([sys.executable, "-P", str(child), str(root), package,
+                           str(job), str(result)],
+                          capture_output=True, text=True, timeout=timeout)
+    assert done.returncode == 0, done.stderr[-4000:]
+    return pickle.loads(result.read_bytes())
+
+
+# The files a case holds its own copy of, by the Data Reference that names each.
+CASE_FILES = {"model_point_file": TABLE, "mort_table_file": MORT,
+              "mort_anchor_file": ANCHOR, "lapse_table_file": LAPSE,
+              "pricing_table_file": PRICING, "expense_table_file": EXPENSE,
+              "commute_factor_file": COMMUTE}
+
+
+def _named(outcome, files):
+    """A compiled outcome with each of a case's ``files``, ``{Reference: absolute path}``,
+    written as the file's name in its message, as modelx's ``Data`` names it."""
+    if outcome[0] != "raised":
+        return outcome
+    text = outcome[1]
+    for path in files.values():
+        text = text.replace(path, pathlib.Path(path).name)
+    return ("raised", text)
+
+
+# The int References the compiled model holds as C long long s, and so the values of them
+# the refusal test cannot set compiled: a bound or the horizon is truncated as it is set,
+# 20.5 to 20, and a NaN or an infinity cannot be set at all, which raises as it is set.
+# The Projection and Data docstrings and model-sec.md say to set each whole; the refusal
+# test holds what the compiled model does with each such value (UNHELD), and compares
+# every other case.
+INT_REFERENCES = ("issue_age_min", "issue_age_max", "annuity_start_age_min",
+                  "omega_age_max", "Data.future_horizon_mth")
+
+
+def _held_compiled(refs):
+    """Whether the compiled model holds every Reference of ``refs`` as set: a value of an
+    int Reference (:data:`INT_REFERENCES`) that is a whole, finite number."""
+    return all(ref not in INT_REFERENCES
+               or (isinstance(value, (int, float)) and math.isfinite(value)
+                   and value == int(value))
+               for ref, value in refs.items())
+
+
+def _projection_code(name):
+    """The int a code of ``Projection`` is, read from its source (:func:`_references`)."""
+    return _references("Projection")[name]
+
+
+# The horizons the horizon's test sets that the model refuses, each by the future point and
+# by Data's table (test_the_future_horizon_is_a_reference_that_bounds_future_business):
+# below the future point's 13 months, written as an int and as a float, at 0, below 0, not
+# whole and not finite.
+HORIZONS = (12, 0, -1, 12.0, -1.0, 12.5, math.nan, math.inf, -math.inf)
+
+# Codes no cell takes, inside the caches spec_sec.py sizes, each refused by its cell's own
+# formula, in both engines, as (call, arguments), on the anchor cell's twin: a fund timing
+# in the count's cache and a count timing in the fund's, in the first month or anniversary
+# and the cache's last, the kinds 5 and 6, inside the width the timings give the claims'
+# cache, the death-cover table's law and a coefficient past c, inside the width the ages
+# give a table's cache, and the mortality reader and the graduated rate at the ages 0 and
+# 126, the cache's ends, outside the death-cover table and its anchors, each refused
+# naming the point.
+CODES_IN_CACHE = [("pols_if_at", (0, 4)), ("pols_if_at", (1394, 6)),
+                  ("av_pp_at", (0, 3)), ("av_pp_at", (107, 0)),
+                  ("claims", (0, 5)), ("claims", (1394, 6)),
+                  ("makeham_coeff", (0, 0)), ("makeham_coeff", (1, 3)),
+                  ("makeham_coeff", (1, 126)), ("mort_rate_at_age", (0, 0)),
+                  ("mort_rate_graduated", (0, 0)), ("mort_rate_graduated", (0, 126))]
+
+# Projection's idx past the extract's last row, 30, and -1, beside the last row, 29, as
+# (position, cell, arguments): past the last row the first read of a vector raises
+# IndexError in both engines, each in its own words, and -1 reads every vector at its last
+# element in both, so it is the last point, under that point's own point_id.
+IDX_CASE = "an idx past the table and one before it"
+IDX_EDGES = [(30, "point_id", ()), (30, "result_cf", ()), (-1, "point_id", ()),
+             (-1, "proj_len", ()), (-1, "net_cf", (0,)), (29, "point_id", ()),
+             (29, "proj_len", ()), (29, "net_cf", (0,))]
+
+# Calls past the caches spec_sec.py sizes, which raise IndexError in the compiled model
+# alone, as (the committed point, call, arguments, what modelx does, None for a number):
+# a month either side of the t cache, on the anchor cell's twin, and the count's month
+# past it; a timing and a kind past their codes; an anniversary either side of the s
+# cache, and a policy month either side of u's; a j either side of its cache, on the
+# twin of the point commuting every policy; a table past the two codes, and before them,
+# in each cell of a table; an age past the x cache, at which modelx's rate is 1 and its
+# graduated rate the law's, and before it, which modelx refuses naming the point; and a
+# coefficient past the x width.  modelx answers a month, an anniversary or a policy month
+# outside cover with zero, or the fund's value its recursion reads there, a j outside the
+# commutation with zero or the implied annuity, and refuses a code it does not take.
+COMPILED_ONLY = [
+    (1, "net_cf", (1395,), ("ok", 0.0)), (1, "net_cf", (-1,), ("ok", 0.0)),
+    (1, "pols_if_at", (1395, 0), ("ok", 0.0)),
+    (1, "pols_if_at", (0, 7), ("raised", "ValueError: invalid timing")),
+    (1, "claims", (0, 7), ("raised", "ValueError: invalid kind")),
+    (1, "av_pp_at", (108, 6), ("ok", 0.0)), (1, "av_pp", (-1,), ("ok", 0.0)),
+    (1, "av_at_m", (1274,), ("ok", 0.0)), (1, "av_at_m", (-1,), ("ok", 0.0)),
+    (5, "commute_factor", (77,), None), (5, "commute_factor", (-1,), ("ok", 0.0)),
+    (1, "omega_age", (2,), ("raised", "ValueError: invalid table")),
+    (1, "omega_age", (-1,), ("raised", "ValueError: invalid table")),
+    (1, "mort_rate_at_age", (2, 60), ("raised", "ValueError: invalid table")),
+    (1, "mort_rate_graduated", (2, 60), ("raised", "ValueError: invalid table")),
+    (1, "mort_rate_at_age", (1, 127), ("ok", 1.0)),
+    (1, "mort_rate_graduated", (1, 127), None),
+    (1, "mort_rate_at_age", (1, -1),
+     ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: {MORT} has no "
+                f"annuity_payout_2007 rate at attained age -1 for sex M; its first age is "
+                f"50")),
+    (1, "makeham_coeff", (1, 127), ("raised", "ValueError: invalid coefficient")),
+]
+
+
+def _refusal_cases():
+    """Every refusal the compiled model must make as modelx does, as (case, the table, the
+    edits of the assumption tables, the References, [(position, cell, arguments)], the
+    Data cells to read).
+
+    Each table is an extract, labelled otherwise than by position (:data:`EXTRACT_LABELS`),
+    so that a refusal naming a point by ``idx + 1`` names another; a case that edits the
+    committed table edits it first, by its own labels, and is then relabelled.  A
+    position, not a label, since a table ``Data`` refuses has no keys to give: each is the
+    row's place in the table written, ``Projection``'s ``idx``, which the test indexes
+    ``Projection`` by in modelx too.  A case that sets an int Reference to a value the
+    compiled model cannot hold as set is left out (:func:`_held_compiled`), and held by
+    itself instead (:data:`UNHELD`).
+    """
+    committed = _committed()
+    relabel = dict(zip(committed.index, EXTRACT_LABELS))
+
+    def extract(edit=None):
+        table = edit(committed) if edit is not None else committed
+        return table.rename(index=relabel)
+
+    def at(point):
+        return list(committed.index).index(point)
+
+    def twin(s_point):
+        return at(_label(committed, "twin", s_point, 0))
+
+    cases = []
+    for case, edit, _ in MALFORMED:
+        cases.append((case, extract(edit), None, {}, [(0, "result_cf", ())],
+                      ("model_point_table",)))
+    for case, file, edit, cell, _ in UNREADABLE:
+        cases.append((case, extract(), {file: edit}, {}, [(twin(1), "result_cf", ())],
+                      (cell,)))
+    for case, edit, refs, point, _ in NOT_ISSUED:
+        if _held_compiled(refs):
+            cases.append((case, extract(edit), None, refs,
+                          [(at(point), cell, ()) for cell in ("result_cf", "proj_len")],
+                          ()))
+    for case, refs, _ in DOMAINS:
+        if _held_compiled(refs):
+            cases.append((case, extract(), None, refs,
+                          [(i, "result_cf", ()) for i in range(len(committed))], ()))
+    rows = [at(_label(committed, *row)) for row in (("twin", 1, 0), ("derived", 4, 245),
+                                                    ("future", 8, -13))]
+    cases.append(("roll_fwd_tol at NaN, by every check", extract(), None,
+                  {"roll_fwd_tol": math.nan},
+                  [(i, check, ()) for i in rows for check, _ in CHECKS], ()))
+    for case, edits, sec_edit, s_point, cell, args in OVERFLOWS:
+        cases.append((case, extract(sec_edit), edits, {},
+                      [(twin(s_point), cell, args), (twin(s_point), "result_cf", ())], ()))
+    for case, edits, edit, s_point, cell, args, _ in RAISED_IN_PYTHON:
+        cases.append((case, extract(edit), edits, {},
+                      [(twin(s_point), cell, args), (twin(s_point), "result_cf", ())], ()))
+    future = at(_label(committed, "future", 8, -13))
+    for horizon in HORIZONS:
+        refs = {"Data.future_horizon_mth": horizon}
+        if _held_compiled(refs):
+            cases.append((f"future_horizon_mth at {horizon!r}", extract(), None, refs,
+                          [(future, "result_cf", ())], ("model_point_table",)))
+    moved = _label(committed, "derived", 1, 527)
+    cases.append(("past its cover", extract(_set("duration_mth", [moved], 540)), None, {},
+                  [(at(moved), cell, ()) for cell in ("result_cf", "proj_len")], ()))
+    lapse = _label(committed, "derived", 7, 96)
+    commute = _label(committed, "derived", 5, 120)
+    loan = _label(committed, "derived", 8, 241)
+    model = mx.read_model(model_path(SEC), name=_name("left"))
+    try:
+        amount = _point(model, commute).annuity_amount_pp()
+        cap = _point(model, loan).cv_pp(20)
+    finally:
+        model.close()
+    left = _then(_set("duration_mth", [lapse], 97), _set("duration_mth", [commute], 121),
+                 _set("annuity_amount_pp_init", [commute], amount),
+                 _set("div_acc_pp_init", [commute], float("nan")),
+                 _set("loan_pp_init", [loan], math.nextafter(cap, math.inf)))
+    cases.append(("a state after every policy has left", extract(left), None, {},
+                  [(at(p), "result_cf", ()) for p in (lapse, commute, loan)], ()))
+    cut = (lambda t: ((t["table"] == "death_cover_2018") & (t["sex"] == "M")
+                      & (t["age"] < 31))
+           | ((t["table"] == "annuity_payout_2007") & (t["sex"] == "M") & (t["age"] < 61)))
+    death = _projection_code("DEATH_COVER_2018")
+    cases.append(("a read below the mortality table", extract(), {MORT: _dropped(cut)}, {},
+                  [(twin(1), "mort_rate_at_age", (death, 30)),
+                   (twin(1), "mort_rate_base", (0,)), (twin(1), "result_cf", ()),
+                   (twin(3), "mort_rate_base", (180,)), (twin(3), "result_pols", ())], ()))
+    female = [at(p) for p in committed.index[committed["sex"] == "F"]]
+    past = _written("omega_age", 127, _anchors("annuity_payout_2007", "F"))
+    cases.append(("a payout table past omega_age_max", extract(), {ANCHOR: past}, {},
+                  [(i, "result_cf", ()) for i in female], ()))
+    for case, edit, cell, args, _ in NOT_HELD:
+        if edit is not None:
+            cases.append((case, edit(committed), None, {}, [(0, "point_id", ())],
+                          ("model_point_table", "point_id")))
+    cases.append(("codes no cell takes, inside the caches", extract(), None, {},
+                  [(twin(1), cell, args) for cell, args in CODES_IN_CACHE], ()))
+    return cases
+
+
+def _unheld(value):
+    """What the compiled model does as an int Reference is set to ``value``, NaN or an
+    infinity: the error Python's ``int()`` of it raises."""
+    if math.isnan(value):
+        return ("raised", "ValueError: cannot convert float NaN to integer")
+    return ("raised", "OverflowError: cannot convert float infinity to integer")
+
+
+# The int References set as the compiled model cannot hold them, as (Reference, value, what
+# the compiled model does as it is set): each bound written with a fraction, from DOMAINS,
+# and the horizon written with one, from HORIZONS, held truncated toward 0, 20.5 as 20,
+# which modelx refuses as not whole; and each not finite, from DOMAINS and HORIZONS, which
+# modelx refuses by name, raising as it is set.  The refusal test holds it to every value
+# of an int Reference its cases leave out, and to no other.
+UNHELD = [("issue_age_min", 20.5, ("ok", 20)), ("issue_age_max", 55.5, ("ok", 55)),
+          ("annuity_start_age_min", 49.5, ("ok", 49)),
+          ("omega_age_max", 126.5, ("ok", 126)),
+          ("Data.future_horizon_mth", 12.5, ("ok", 12)),
+          *[(ref, value, _unheld(value)) for ref in INT_REFERENCES
+            for value in (math.nan, math.inf, -math.inf)]]
+
+UNHELD_CHILD = '''\
+import pickle, sys
+sys.path.insert(0, sys.argv[1])
+model = __import__(sys.argv[2]).mx_model
+results = []
+for ref, value in pickle.loads(bytes.fromhex(sys.argv[3])):
+    space, name = ((model.Data, ref[len("Data."):]) if ref.startswith("Data.")
+                   else (model.Projection, ref))
+    try:
+        setattr(space, name, value)
+        results.append(("ok", getattr(space, name)))
+    except Exception as err:
+        results.append(("raised", f"{type(err).__name__}: {err}"))
+print(pickle.dumps(results).hex())
+'''
+
+
+@pytest.mark.cython
+def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+    """Compiled, the model refuses what modelx refuses, with modelx's error and message.
+
+    A ``ValueError`` raised in a cell typed ``long long`` or ``double`` propagates out of
+    the compiled model as out of modelx.  So, each on its own inputs and References
+    (:func:`_refusal_cases`), on an extract labelled otherwise than by position: every
+    case of :data:`MALFORMED`, refused by a projection and by the ``Data`` reader that
+    checks the file; every case of :data:`UNREADABLE`, by a projection and by the
+    ``Data`` cell that checks the table, so that a compiled ``Data`` cell refuses each
+    value its modelx cell refuses; every case of :data:`NOT_ISSUED`, by ``result_cf`` and
+    ``proj_len``, each bound moved and written as a float among them; the tolerance of
+    :data:`DOMAINS` outside its domain, by the frame on every point, and at NaN by every
+    check of a row of each kind; each overflow of :data:`OVERFLOWS`, by the cell that
+    meets it and the report, where the cell calls Python's own power where C's gives an
+    infinity, so that it raises the platform's ``OverflowError`` as modelx does; each
+    raise of Python's arithmetic of :data:`RAISED_IN_PYTHON`, a division by zero and the
+    whole part of a quotient that is not finite, by the cell and the report, in Python's
+    own words, which a compiled division or cast would not give; ``Data``'s
+    ``future_horizon_mth`` below the future point, at 0 and below 0, as an int and as a
+    float (:data:`HORIZONS`), by a projection and by ``Data``'s table, a ``Data``
+    Reference set as a ``Projection`` one is; a point past its cover; a state after every
+    policy has left; a read below the mortality table, by its reader,
+    ``mort_rate_at_age``, which below the table would otherwise read the array held from
+    its first age at a negative index, by ``mort_rate_base`` and by the reports; a payout
+    table past ``omega_age_max``, on every point of that sex; a label the vectors cannot
+    hold, by ``Data``'s table and by ``Data.point_id`` (:data:`NOT_HELD`); and the codes
+    of :data:`CODES_IN_CACHE`, inside the caches, which each cell refuses by its own
+    formula.
+    And the calls that are the compiled model's alone to refuse (:data:`COMPILED_ONLY`): a
+    month, an anniversary, a policy month, a ``j`` and an age past their caches either
+    side, a timing, a kind and a table past their codes, and a coefficient past its
+    width, each raising ``IndexError`` compiled, beside what modelx does.  And
+    ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`): one past the last
+    row raises ``IndexError`` in both engines, compared by its type, the words being each
+    engine's own, and ``-1`` is the last row in both, its every outcome the last row's and
+    modelx's, which a build without bounds checks, or without Python's negative indices,
+    would part from.  And the bounds and the horizon of :data:`UNHELD`, set as the
+    compiled model cannot hold them, which it truncates or refuses as they are set, as the
+    Projection and ``Data`` docstrings say: every value of an int Reference the cases
+    above leave out, and no other.
+    The compiled model runs every case in one child, each on a fresh instance of the model
+    that reads the case's own copies of the seven files by absolute path
+    (:data:`REFUSALS_CHILD`), each path in a message written as the file's name, as modelx
+    names it (:func:`_named`), and modelx reads each case afresh.
+    """
+    build = sec_build(SEC)
+    cases = _refusal_cases()
+    plain = len(cases)
+    committed = _committed()
+    extract = committed.rename(index=dict(zip(committed.index, EXTRACT_LABELS)))
+    position = {point: list(committed.index).index(point) for point in committed.index}
+    cases.append(("compiled only", extract, None, {},
+                  [(position[point], cell, args) for point, cell, args, _ in COMPILED_ONLY],
+                  ()))
+    cases.append((IDX_CASE, extract, None, {}, IDX_EDGES, ()))
+    root = tmp_path / "refused"
+    compiled_case(build, root / "base")
+    jobs, wants = [], []
+    for i, (case, table, edits, refs, calls, data) in enumerate(cases):
+        folder = temp_inputs(root / f"case{i:03d}", model_path(SEC), model_points=table,
+                             model_point_file=TABLE, edits=edits)
+        model = mx.read_model(folder, name=_name("refused"))
+        try:
+            for ref, value in refs.items():
+                _set_reference(model, ref, value)
+            want = [_did(lambda: model.Projection[idx].cells[cell](*args))
+                    for idx, cell, args in calls]
+            want_data = [_did(model.Data.cells[name]) for name in data]
+        finally:
+            model.close()
+        files = {ref: str((folder.parent / name).resolve())
+                 for ref, name in CASE_FILES.items()}
+        jobs.append((files, refs, calls, data))
+        wants.append((want, want_data))
+    got = _run_cases(root / "base", build.package.name, jobs, tmp_path)
+    found, refused, edges = [], 0, {}
+    only = iter(COMPILED_ONLY)
+    for (case, *_, calls, data), (files, *_), (want, want_data), (have, have_data) in zip(
+            cases, jobs, wants, got, strict=True):
+        have = [_named(did, files) for did in have]
+        have_data = [_named(did, files) for did in have_data]
+        for (idx, cell, args), modelx_did, compiled_did in zip(calls, want, have,
+                                                              strict=True):
+            where = f"{case}: idx {idx}: {cell}{args}"
+            if case == IDX_CASE:
+                edges[idx, cell, args] = (modelx_did, compiled_did)
+                if idx == 30:
+                    for engine, did in (("modelx", modelx_did), ("compiled", compiled_did)):
+                        if (did[0], str(did[1]).split(":")[0]) != ("raised", "IndexError"):
+                            found.append(f"{where}: {engine} {did}, not IndexError")
+                elif compiled_did != modelx_did:
+                    found.append(f"{where}: compiled {compiled_did}, modelx {modelx_did}")
+                continue
+            if case == "compiled only":
+                *_, does = next(only)
+                if (modelx_did[0] != "ok") if does is None else (modelx_did != does):
+                    found.append(f"{where}: modelx {modelx_did}, not {does or 'a number'}")
+                if (compiled_did[0], str(compiled_did[1]).split(":")[0]) != (
+                        "raised", "IndexError"):
+                    found.append(f"{where}: compiled {compiled_did}, not IndexError")
+                continue
+            if modelx_did[0] != "raised":
+                found.append(f"{where}: modelx returned, where a refusal was meant")
+            elif compiled_did != modelx_did:
+                found.append(f"{where}: compiled {compiled_did}, modelx {modelx_did}")
+            refused += 1
+        for name, modelx_did, compiled_did in zip(data, want_data, have_data, strict=True):
+            if modelx_did[0] != "raised":
+                found.append(f"{case}: Data.{name}: modelx returned, where a refusal was "
+                             f"meant")
+            elif compiled_did != modelx_did:
+                found.append(f"{case}: Data.{name}: compiled {compiled_did}, modelx "
+                             f"{modelx_did}")
+            refused += 1
+    for (idx, cell, args), outcomes in edges.items():
+        if idx == -1 and outcomes != edges[29, cell, args]:
+            found.append(f"{IDX_CASE}: {cell}{args} at idx -1 is {outcomes}, at the last "
+                         f"row {edges[29, cell, args]}")
+    assert edges[-1, "point_id", ()][0] == ("ok", EXTRACT_LABELS[-1]), edges
+    assert not found, "\n".join(found[:40])
+    assert refused == sum(len(calls) + len(data) for *_, calls, data in cases[:plain])
+    left_out = {case for case, refs, _ in DOMAINS if not _held_compiled(refs)}
+    bounds = ("issue_age_min", "issue_age_max", "annuity_start_age_min", "omega_age_max")
+    assert left_out == {
+        *(f"{ref} at a fraction" for ref in bounds),
+        *(f"{ref} at {case}" for ref in bounds
+          for case in ("NaN", "infinity", "minus infinity"))}, left_out
+    assert all(_held_compiled(refs) for _, _, refs, *_ in NOT_ISSUED)
+    unheld = {(ref, repr(value))
+              for refs in (*(refs for _, refs, _ in DOMAINS),
+                           *({"Data.future_horizon_mth": h} for h in HORIZONS))
+              for ref, value in refs.items() if not _held_compiled({ref: value})}
+    assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
+    done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
+                           build.package.name,
+                           pickle.dumps([(ref, value) for ref, value, _ in UNHELD]).hex()],
+                          capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-4000:]
+    held = pickle.loads(bytes.fromhex(done.stdout.split()[-1]))
+    assert held == [does for *_, does in UNHELD], held
+
+
+def _every_state_cases(root):
+    """Every state of ``Annuity_JP_S``'s the every-state tests restate, each table of them
+    a case, as (case, the model folder, the rows' count, whether modelx's ``Data`` or
+    frame refuses every row).
+
+    Each set of inputs on which the states differ, as
+    :meth:`TestTheSplice.test_every_state_s_reaches_is_accepted_in_force` restates them:
+    S as shipped, the splice's, every module switched on and the variants appended, and
+    the priced variant's on its own pricing table, each point restated at the months
+    :func:`_every_state_months` gives, by default the edges of its windows and with
+    ``JPLIB_SEC_FULL=1`` every month, in one table beside its twins, read; and the months
+    every policy has left, in another, refused (:func:`_states`).  And each set of
+    :data:`DEFECT_SETS`, its S point restated at its months, refused, as
+    :func:`test_a_state_s_s_defects_take_out_of_range_is_refused_by_the_first_rule_it_breaks`
+    restates them.  Each S is closed, its points released, before the cases are returned.
+    """
+    sets = {"shipped": (_s_table(), None), "spliced": (_s_table_with_variants(),
+                                                       SPLICED_EDITS),
+            "drawn": (_priced_table(), PRICED_EDITS)}
+    cases = []
+    for tag, (s_table, edits) in sets.items():
+        s = mx.read_model(temp_inputs(root / f"s_{tag}", model_path(TWIN),
+                                      model_points=s_table, edits=edits),
+                          name=_name(f"every_s_{tag}"))
+        try:
+            points = list(s_table.index)
+            reached, aside = _states(s, points)
+            for name, states, refused in (("read", reached, False),
+                                          ("left", aside, True)):
+                if states:
+                    folder, rows = _restated(root / f"{tag}_{name}", s, states, points,
+                                             edits)
+                    cases.append((f"{tag}, {name}", folder, len(rows), refused))
+        finally:
+            _release_all(s)
+            s.close()
+            gc.collect()
+    for tag, (s_point, changes, months, _) in sorted(DEFECT_SETS.items()):
+        table = _s_table().loc[[s_point]]
+        for column, value in changes.items():
+            table = table.assign(**{column: table[column].astype(object)})
+            table.loc[s_point, column] = value
+        s = mx.read_model(temp_inputs(root / f"s_defect_{tag}", model_path(TWIN),
+                                      model_points=table),
+                          name=_name("every_s_defect"))
+        try:
+            spec = dataclasses.replace(SPEC, derived=tuple((s_point, d) for d in months),
+                                       future=(), derived_refs={})
+            rows, _ = build_sec_table(spec, s)
+        finally:
+            _release_all(s)
+            s.close()
+        cases.append((f"defect {tag}", _sec_inputs(root / f"defect_{tag}", rows),
+                      len(rows), True))
+    return cases
+
+
+@pytest.mark.cython
+def test_the_compiled_model_reads_and_refuses_every_state_modelx_does(sec_build, tmp_path):
+    """Compiled, the model reads every state of ``Annuity_JP_S``'s that modelx reads, and
+    refuses the rest with modelx's message, and nothing more (JPLIB-SEC-PLAN.md §4,
+    *Decided at the review of M13*).
+
+    ``Data`` holds what S holds in every state it reaches, and each share's range, and the
+    every-state tests hold modelx to it: each state of S's is read in force, or, where
+    every policy has left or S's defects take it out of range, refused by name.  A
+    compiled ``Data`` or frame that refused one state more, or one fewer, or in other
+    words, would part from modelx on the states no other comparison reaches, so each table
+    of :func:`_every_state_cases` goes beside the build: S as shipped, the splice's and
+    the priced variant's, its rows read and its rows every policy has left each in a table
+    of their own, and each set of :data:`DEFECT_SETS`; and each row's frame,
+    ``proj_len()``, which reads the table first and then holds the row to the contract,
+    must be modelx's in the compiled model, the same number of months, or the same
+    refusal, word for word, in every row: by default at the edges of each point's
+    windows, and with ``JPLIB_SEC_FULL=1`` at every month of every frame.  The compiled
+    model runs every table in one child (:data:`REFUSALS_CHILD`), each path in a message
+    written as the file's name.
+    """
+    build = sec_build(SEC)
+    root = tmp_path / "states"
+    cases = _every_state_cases(root / "inputs")
+    assert {case.split(",")[0] for case, *_ in cases} == {
+        "shipped", "spliced", "drawn", *(f"defect {tag}" for tag in DEFECT_SETS)}
+    compiled_case(build, root / "base")
+    jobs, wants = [], []
+    for case, folder, count, _ in cases:
+        calls = [(i, "proj_len", ()) for i in range(count)]
+        model = mx.read_model(folder, name=_name("states"))
+        try:
+            wants.append([_did(lambda: model.Projection[idx].cells[cell](*args))
+                          for idx, cell, args in calls])
+        finally:
+            model.close()
+        files = {ref: str((folder.parent / name).resolve())
+                 for ref, name in CASE_FILES.items()}
+        jobs.append((files, {}, calls, ()))
+    got = _run_cases(root / "base", build.package.name, jobs, tmp_path)
+    found, read, refused = [], 0, 0
+    for (case, _, _, refusing), (files, *_), want, (have, _) in zip(
+            cases, jobs, wants, got, strict=True):
+        have = [_named(did, files) for did in have]
+        kinds = {did[0] for did in want}
+        if kinds != ({"raised"} if refusing else {"ok"}):
+            found.append(f"{case}: modelx did {sorted(kinds)}")
+        for idx, (modelx_did, compiled_did) in enumerate(zip(want, have, strict=True)):
+            if compiled_did != modelx_did:
+                found.append(f"{case}: row {idx}: compiled {compiled_did}, modelx "
+                             f"{modelx_did}")
+        read += 0 if refusing else len(want)
+        refused += len(want) if refusing else 0
+    assert not found, "\n".join(found[:40])
+    assert read and refused, (read, refused)
+
+
+# Where the NaN build of nan_build makes each residual NaN, by the formula
+# test_a_check_fails_a_residual_that_is_not_a_number puts in its place, as an expression of
+# the cell's month or anniversary; and the index each is NaN at on a point.
+NAN_WHERE = {_nan_at_the_first_month: "t == 0",
+             _nan_in_the_last_month: "t == proj_len() - 1",
+             _nan_at_the_first_anniversary: "s == duration_init()",
+             _nan_in_the_last_year: "s == proj_years() - 1"}
+NAN_INDEX = {_nan_at_the_first_month: lambda p: 0,
+             _nan_in_the_last_month: lambda p: p.proj_len() - 1,
+             _nan_at_the_first_anniversary: lambda p: p.duration_init(),
+             _nan_in_the_last_year: lambda p: p.proj_years() - 1}
+
+
+def _nan_ends(check):
+    """The two formulas that make ``check``'s residual NaN at either end of its range."""
+    if check == "check_fund":
+        return (_nan_at_the_first_anniversary, _nan_in_the_last_year)
+    return (_nan_at_the_first_month, _nan_in_the_last_month)
+
+
+# The row of NAN_BOUNDS whose NaN the compiled model cannot hold: the surrender charge's
+# run-off reads its years from Data's int, a C long long compiled, which holds no NaN, so
+# no NaN reaches its floor compiled, and the bound is held in modelx alone.
+NAN_UNFED = frozenset({"the surrender charge's run-off floor"})
+
+# The instalments' total from the valuation date, NaN in a month between two instalment
+# dates (test_the_instalment_check_fails_a_total_that_is_not_a_number): on the anchor cell
+# at its switch, the instalment of month 1, as (row, cell, where).
+NAN_TOTAL = (("derived", 1, 420), "annuity_pp", "t == 1")
+
+
+def _nan_put(name, args):
+    """The feed of a NaN put in ``name`` at ``args`` by :data:`NAN_BOUNDS`, as (cell,
+    where): ``where`` an expression of the cell's parameters, a code by its Reference's
+    name, or None for a cell of no parameter, ``Data``'s among them."""
+    if name.startswith("Data.") or not args:
+        return (name, None)
+    source = (model_path(SEC) / "Projection" / "__init__.py").read_text(encoding="utf-8")
+    (node,) = [node for node in ast.parse(source).body
+               if isinstance(node, ast.FunctionDef) and node.name == name]
+    params = [arg.arg for arg in node.args.args]
+    return (name, " and ".join(f"{p} == {a}" for p, a in zip(params, args, strict=True)))
+
+
+# The cells the NaN build feeds a NaN through, each at a place of its own, from 1: the
+# value each row of NAN_BOUNDS but NAN_UNFED sets NaN, each check's residual at either end
+# of its range, and the instalment of NAN_TOTAL, as (cell, where), where None for every
+# call.
+NAN_FEEDS = (*dict.fromkeys(_nan_put(name, args)
+                            for bound, _, _, put in NAN_BOUNDS if bound not in NAN_UNFED
+                            for name, args in put),
+             *((resid, NAN_WHERE[formula]) for check, resid in CHECKS
+               for formula in _nan_ends(check)),
+             NAN_TOTAL[1:])
+
+
+@pytest.fixture(scope="module")
+def nan_build(tmp_path_factory):
+    """``Annuity_JP_SEC`` compiled with a switch that sends a NaN through one cell of
+    :data:`NAN_FEEDS`, in a copy of the product directory of its own: the compiled form of
+    :func:`test_a_nan_that_reaches_a_bound_stays_nan`'s,
+    :func:`test_a_check_fails_a_residual_that_is_not_a_number`'s and
+    :func:`test_the_instalment_check_fails_a_total_that_is_not_a_number`'s models.
+
+    The copy is the product directory's, its sample and spec among them, outside the
+    tree, with an int Reference ``nan_feed``, 0, in ``Projection`` and in ``Data``, and at
+    the head of each cell of :data:`NAN_FEEDS` a branch that returns NaN where
+    ``nan_feed`` is the cell's place there, from 1, at the arguments its feed names, a
+    residual's at the end of its check's range the formula names (:data:`NAN_WHERE`);
+    built by the library's ``build_sec_cy.py`` in place.  The sample runs at ``nan_feed``
+    0, so no branch is taken where the cells are typed, and each returns the float its
+    cell returns.  The session's own build is the committed model's and is left as it is.
+    Returns the copy's directory and its package, or skips, as every compile test does,
+    where nothing can compile.
+    """
+    tool = require_cython()
+    root = tmp_path_factory.mktemp("nan_build")
+    product = root / "products" / "individual_annuity"
+    shutil.copytree(model_path(SEC).parent, product,
+                    ignore=shutil.ignore_patterns("__pycache__", "*_nomx*", "build", "*.so",
+                                                  "setup.py"))
+    for space in ("Projection", "Data"):
+        source = product / SEC / space / "__init__.py"
+        text = source.read_text(encoding="utf-8")
+        cells = {node.name: node for node in ast.parse(text).body
+                 if isinstance(node, ast.FunctionDef)}
+        branches = {}
+        for place, (cell, where) in enumerate(NAN_FEEDS, start=1):
+            owner, _, name = cell.rpartition(".")
+            if (owner or "Projection") != space:
+                continue
+            body = cells[name].body
+            first = body[1] if isinstance(body[0], ast.Expr) else body[0]
+            test = f"nan_feed == {place}" + ("" if where is None else f" and {where}")
+            branches.setdefault(first.lineno - 1, []).append(
+                f"    if {test}:\n        return float(\"nan\")\n")
+        assert branches, space
+        lines = text.splitlines(keepends=True)
+        for line in sorted(branches, reverse=True):
+            lines[line:line] = branches[line]
+        text = "".join(lines)
+        anchor = "\nidx = 0\n" if space == "Projection" else "\nfuture_horizon_mth = 120\n"
+        assert text.count(anchor) == 1, space
+        source.write_text(text.replace(anchor, f"{anchor}\nnan_feed = 0\n"),
+                          encoding="utf-8")
+    package = tool.build(product, model=SEC)
+    return product, package
+
+
+def _fed_compiled(product, package, rows, tmp_path):
+    """What the NaN build of :func:`nan_build` gives ``rows`` that is not as each row
+    expects, or, compiled, not what modelx computes on the same copy: each row ``(case,
+    the feed's place, the committed row read, as (row_kind, S point, source_mth), the
+    calls)``, a call ``(cell, arguments or a formula of NAN_INDEX, expect)``, ``expect``
+    None for the float NaN or False for the bool.  The compiled calls run in one child
+    (:data:`REFUSALS_CHILD`), on a fresh instance of the compiled model a row, its feed
+    set in both spaces first; the lines found, in the rows' order.
+    """
+    committed = _committed()
+    models, jobs, asked, found = [], [], [], []
+    try:
+        for case, feed, row, calls in rows:
+            position = list(committed.index).index(_label(committed, *row))
+            model = mx.read_model(product / SEC, name=_name("nan_build"))
+            models.append(model)
+            model.Projection.nan_feed = feed
+            model.Data.nan_feed = feed
+            p = projection(model, position)
+            these = []
+            for name, args, expect in calls:
+                args = ((NAN_INDEX[args](p),) if callable(args)
+                        else tuple(_code(p, a) if isinstance(a, str) else a for a in args))
+                these.append((name, args, expect, _did(lambda: p.cells[name](*args))))
+            asked.append((case, these))
+            jobs.append(({}, {"nan_feed": feed, "Data.nan_feed": feed},
+                         [(position, name, args) for name, args, *_ in these], ()))
+        got = _run_cases(product, package.name, jobs, tmp_path)
+        for (case, these), (have, _) in zip(asked, got, strict=True):
+            for (name, args, expect, modelx_did), compiled_did in zip(these, have,
+                                                                    strict=True):
+                where = f"{case}: {name}{args}"
+                for engine, (kind, value) in (("modelx", modelx_did),
+                                              ("compiled", compiled_did)):
+                    if kind != "ok":
+                        found.append(f"{where}: {engine} raised {value}")
+                    elif expect is False:
+                        if value is not False:
+                            found.append(f"{where}: {engine} {value!r}, not False")
+                    elif not (type(value) is float and math.isnan(value)):
+                        found.append(f"{where}: {engine} {value!r}, not NaN")
+    finally:
+        for model in models:
+            model.close()
+    return found
+
+
+@pytest.mark.cython
+def test_a_nan_sent_to_a_compiled_bound_or_residual_stays_nan(nan_build, tmp_path):
+    """Compiled, a NaN that reaches a bound stays NaN, and a check fails a residual NaN at
+    either end of its range and a total NaN between two instalments, as in modelx
+    (:func:`test_a_nan_that_reaches_a_bound_stays_nan`,
+    :func:`test_a_check_fails_a_residual_that_is_not_a_number`,
+    :func:`test_the_instalment_check_fails_a_total_that_is_not_a_number`).
+
+    ``min`` and ``max`` keep their first argument unless a later one compares past it, and
+    no comparison with NaN holds, so each bound of ``Annuity_JP_S``'s keeps its operands
+    in their order wherever they are numbers, and the NaN where one is not
+    (:data:`NAN_BOUNDS`): the mortality and lapse caps, the dynamic lapse's floors and
+    cap, the floors net of the balances, the loan's cap, the cash value's floor and caps,
+    the 年金原資's floor, the annuity factor's weight, the life form's count and the
+    deaths' floor.  Compiled, each is a C comparison of two doubles, which must keep
+    Python's order: a ``fmin`` or a bound first would turn the NaN into the bound.  No
+    input the model accepts sends a NaN there, nor makes a residual NaN at one index, so
+    the build of :func:`nan_build` feeds the value each row sets NaN, each residual NaN at
+    either end of its check's range, and the instalment between two instalment dates
+    (:data:`NAN_FEEDS`), all in one child (:func:`_fed_compiled`): every call of each row
+    of :data:`NAN_BOUNDS` must give the float NaN, but the surrender charge's run-off,
+    whose years are an int compiled (:data:`NAN_UNFED`); each check of :data:`CHECKS`
+    must be the bool False with its residual NaN at the first and at the last index of its
+    range, on the life form's twin, so that a compiled loop a month or a year short, or
+    late, fails; and the instalment check False with the total NaN, on the anchor cell at
+    its switch; each in modelx on the same copy at the same feed alike.
+    """
+    product, package = nan_build
+    feeds = {feed: place for place, feed in enumerate(NAN_FEEDS, start=1)}
+    rows = []
+    for bound, s_point, calls, put in NAN_BOUNDS:
+        if bound in NAN_UNFED:
+            continue
+        (feed,) = [feeds[_nan_put(name, args)] for name, args in put]
+        rows.append((bound, feed, ("twin", s_point, 0),
+                     [(name, args, None) for name, args in calls]))
+    rows += [(f"{check}, its residual NaN where {NAN_WHERE[formula]}",
+              feeds[(resid, NAN_WHERE[formula])], ("twin", 9, 0),
+              [(resid, formula, None), (check, (), False)])
+             for check, resid in CHECKS for formula in _nan_ends(check)]
+    row, cell, where = NAN_TOTAL
+    rows.append(("the instalments' total NaN", feeds[(cell, where)], row,
+                 [(cell, (1,), None), ("check_annuity_total", (), False)]))
+    assert len(rows) == len(NAN_BOUNDS) - len(NAN_UNFED) + 2 * len(CHECKS) + 1
+    found = _fed_compiled(product, package, rows, tmp_path)
+    assert not found, "\n".join(found[:40])
+
+
+# The cold calls the stack test makes compiled, in a thread whose stack is reserved at each
+# of these sizes in KiB, and then on the main thread.  1 MiB is the size asserted; the
+# others bracket what the calls need, and the test reports the smallest that ran.
+STACK_KIB = (128, 192, 256, 288, 320, 384, 512, 768, 1024, 2048)
+# How long the stack test waits for each child, in seconds: one runs in a few seconds, more
+# under load.  A bracketing size may kill its child on a stack overflow by design, and
+# where the overflow hangs instead, as Windows Error Reporting could, the wait ends sooner
+# than for the two runs asserted, and the size is recorded as timed out.
+BRACKET_TIMEOUT, ASSERTED_TIMEOUT = 120, 300
+
+
+def _every_shape_rows():
+    """The contract's longest covers, and each chain head on a row of its own.
+
+    The rows of :func:`_longest_rows`: S point 8's twin issued at 20 on the life form to
+    126 and on the certain form deferred to 113, every module on, now and 120 months on,
+    1,273 and 1,393 months on the life form and 1,272 and 1,392 on the certain, each
+    copied once for each of :data:`CHAIN_HEADS` under a label of its own, so that each
+    runs cold on an ItemSpace of its own: the count, its share and the annuitant's
+    survival, ``net_cf`` over them, the fund at the switch, the APL, the loan and the
+    dividends.  Returns ``(rows, heads)``, each head ``(label, cell, its timing or None,
+    where it is called, the row's proj_len(), its t_entry())``.
+    """
+    rows, frames = _longest_rows()
+    top = int(_committed().index.max()) + 100
+    copies, heads = [], []
+    for label, months, entry in frames:
+        for cell, timing, where in CHAIN_HEADS:
+            top += 1
+            row = rows.loc[[label]]
+            row.index = pd.Index([top], name="point_id")
+            copies.append(row)
+            heads.append((top, cell, timing, where, months, entry))
+    return pd.concat(copies), heads
+
+
+@pytest.mark.cython
+def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path):
+    """The deepest calls the contract allows run compiled on a 1 MiB stack (F7, K15).
+
+    On the rows of :func:`_every_shape_rows`: the contract's longest covers, the female
+    life form issued at 20 to her terminal age, 126, and the certain form deferred to
+    113, every module on, issued now and 120 months on, its frame 1,393 months, the
+    longest ``proj_len()`` admits (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10,
+    M4 and Term's pool*).  Each chain head of :data:`CHAIN_HEADS`, cold in the frame's
+    last month, at the switch or at the frame's last anniversary, on a row of its own,
+    runs its chain one cell a month, or three or one a year, back to ``t_entry()`` or
+    ``d_0``, as many cells deep and at most :data:`CHAIN_OVERHEAD` more in modelx on a
+    model just read (:class:`TestTheColdChains`): the annuitant's survival in the last
+    month of the life form issued 120 months on, 1,393 months to ``t_entry()``, the
+    deepest of jplib's.  Compiled each runs on the C stack, which the interpreter's
+    recursion limit does not count.  1 MiB is the stack MSVC gives an executable's main
+    thread unless the executable asks for more: a host that embeds Python, where
+    python.exe itself asks for 2,000,000 bytes.  A thread whose stack is reserved at 1 MiB
+    stands in for it on every platform (``jp_sec_support.run_compiled``), and in one each
+    call runs cold and returns modelx's number, identically on x86-64
+    (``jp_sec_support.exact_here``) and to 1e-12 elsewhere.  A stack too small kills the
+    child, and the test fails naming the stack.  The thread's stack is read back too, from
+    Windows or from glibc, and must be at most 1 MiB and a page: a stand-in larger than
+    asked for would stand for nothing.  And the calls run again on the child's main
+    thread, which is what ``run_sec.py --cython`` runs on.
+
+    The calls run first at each size of :data:`STACK_KIB`, before anything is asserted,
+    and every size's outcome goes into a warning, which the job's summary shows, and into
+    the failure, if there is one: the smallest size that ran bounds the stack the chains
+    need on the compiler at hand.  A size below the need kills its child on a stack
+    overflow, by design.  Each bracketing child is waited for :data:`BRACKET_TIMEOUT`
+    seconds and the two asserted runs :data:`ASSERTED_TIMEOUT`, so that an overflow that
+    hangs, rather than ends its child, costs minutes, not the job's hour, and a bracketing
+    size that timed out is recorded as such.
+    """
+    build = sec_build(SEC)
+    rows, heads = _every_shape_rows()
+    folder = _compiled_case(build, tmp_path / "longest", rows)
+    model = mx.read_model(folder, name=_name("longest"))
+    calls, want = {}, {}
+    limit = mx.get_recursion()
+    mx.set_recursion(5000)
+    try:
+        for label, cell, timing, where, months, entry in heads:
+            key = _key(model, label)
+            proj = projection(model, key)
+            assert (proj.proj_len(), proj.t_entry()) == (months, entry), label
+            last = {"month": months - 1, "switch": proj.annuitisation_y(),
+                    "year": proj.proj_years() - 1}[where]
+            args = (last,) if timing is None else (last, _code(proj, timing))
+            calls[key] = [(cell, args)]
+            want[key] = proj.cells[cell](*args)
+            del proj
+            _release(model, key, collect=True)
+    finally:
+        mx.set_recursion(limit)
+        model.close()
+    assert {cell for _, cell, *_ in heads} == {cell for cell, *_ in CHAIN_HEADS}
+    assert {months for *_, months, _ in heads} == {1272, 1273, 1392, 1393}
+    job = {"refs": {}, "calls": calls}
+
+    def child(timeout, **where):
+        """The job in a child, at one stack, or what it did instead of running."""
+        try:
+            return run_compiled(folder.parent, build.package.name, job, timeout=timeout,
+                                **where)
+        except subprocess.TimeoutExpired:
+            return {"exit": f"none, timed out after {timeout} s", "stderr": ""}
+
+    runs = {f"a {kib} KiB thread": child(ASSERTED_TIMEOUT if kib == 1024
+                                         else BRACKET_TIMEOUT, stack_kib=kib)
+            for kib in STACK_KIB}
+    runs["the main thread"] = child(ASSERTED_TIMEOUT, main_thread=True)
+    ran = [kib for kib in STACK_KIB if runs[f"a {kib} KiB thread"]["exit"] == 0]
+    late = [kib for kib in STACK_KIB
+            if str(runs[f"a {kib} KiB thread"]["exit"]).startswith("none")]
+    record = (f"the compiled cold chains at the longest cover ran on a thread of "
+              f"{ran or 'no size'} KiB and not of "
+              f"{[kib for kib in STACK_KIB if kib not in ran]} KiB"
+              f"{f', timed out at {late} KiB' if late else ''}; on the main thread "
+              f"{'they ran' if runs['the main thread']['exit'] == 0 else 'they failed'}")
+    warnings.warn(record, UserWarning)
+    for where in ("a 1024 KiB thread", "the main thread"):
+        got = runs[where]
+        assert got["exit"] == 0, (
+            f"the compiled model's deepest cold calls failed on {where}, exit code "
+            f"{got['exit']} ({record}):\n{got['stderr']}")
+        assert all(got["compiled"].values()), got["compiled"]
+        for key, value in want.items():
+            assert got["values"][key][0][0] == "ok", (where, got["values"][key])
+            have = got["values"][key][0][1]
+            assert _as_modelx(have, value), (where, have, value)
+        reserved = got["stack"]["reserved"]
+        if where == "a 1024 KiB thread" and reserved is not None:
+            assert reserved <= (1 << 20) + 4096, (
+                f"the thread has {reserved} bytes of stack, not 1 MiB")
+
+
+# A compiled model's Reference set after it has computed, in a child of its own: what the
+# base Projection, an ItemSpace made before the change and one made after give for
+# check_net_cf(), before roll_fwd_tol is set to -1 and after.
+STALE_CHILD = """\
+import json, sys
+sys.path.insert(0, sys.argv[1])
+model = __import__(sys.argv[2]).mx_model
+p = model.Projection
+early = p[9]
+values = [p.check_net_cf(), early.check_net_cf()]
+p.roll_fwd_tol = -1.0
+values += [p.check_net_cf(), early.check_net_cf(), p[10].check_net_cf()]
+print(json.dumps(values))
+"""
+
+
+@pytest.mark.cython
+def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(sec_build, tmp_path):
+    """Compiled, a Reference set after a Space has computed leaves its values as they were.
+
+    modelx recomputes what a Reference reaches when it is set.  The compiled model clears
+    no cache: the base ``Projection``, and an ItemSpace made before the Reference was set,
+    keep the values they computed, and only an ItemSpace made afterwards, which takes the
+    References when it is made, computes with the new value.  The Projection docstring
+    and ``model-sec.md`` say so, and tell a user to set every Reference on a model just
+    imported.  This holds the compiled model to what they say, on ``roll_fwd_tol``, the
+    one float Reference of ``Projection``, which at -1, below every residual's size, turns
+    ``check_net_cf()`` False on every point: the base ``Projection``, the anchor cell's
+    twin at ``idx`` 0, the anchor cell in force 125 months, at ``idx`` 9, made before, and
+    the anchor cell in force 360 months, at ``idx`` 10, made after, so that a
+    modelx-cython that began to clear caches would be seen here, and the advice changed
+    with it.
+    """
+    build = sec_build(SEC)
+    folder = _compiled_case(build, tmp_path / "stale")
+    child = tmp_path / "stale_child.py"
+    child.write_text(STALE_CHILD, encoding="utf-8")
+    done = subprocess.run([sys.executable, "-P", str(child), str(folder.parent),
+                           build.package.name], capture_output=True, text=True,
+                          timeout=300)
+    assert done.returncode == 0, done.stderr
+    base, early, base_after, early_after, late = json.loads(done.stdout.splitlines()[-1])
+    model = mx.read_model(folder, name=_name("stale"))
+    try:
+        p = model.Projection
+        before = (p.check_net_cf(), projection(model, 9).check_net_cf())
+        p.roll_fwd_tol = -1.0
+        fresh = (p.check_net_cf(), projection(model, 9).check_net_cf(),
+                 projection(model, 10).check_net_cf())
+    finally:
+        model.close()
+    assert (base, early) == before == (True, True), (base, early, before)
+    assert fresh == (False, False, False), fresh
+    assert (base_after, early_after) == (base, early), "the compiled model cleared a cache"
+    assert late is False, late
+
+
+@pytest.mark.cython
+def test_run_sec_prints_the_compiled_model_as_it_prints_modelx(sec_build, tmp_path):
+    """``run_sec.py --cython`` prints, for a point and for the block, what modelx prints.
+
+    Each run in an interpreter of its own, as a user runs it.  With ``--build`` it runs the
+    session's build, so nothing is built in the tree, and it checks for itself that the
+    package it imported is compiled.  Line for line, the compiled model's output is
+    modelx's: point 17's description, the life form in payout at 245 with its state at the
+    valuation date, its first twelve rows of cash flows and counts; point 25's, the loan
+    point at 241; and the block's lines for each point, its first twelve rows and its
+    first twelve projection years.  The same output is what a runner that ignored
+    ``--build`` and ran modelx would print, so the runner is also given a directory that
+    holds no build, and must refuse it, saying so, rather than print anything.
+    """
+    build = sec_build(SEC)
+    runner = model_path(SEC).parent / "run_sec.py"
+    for args in (("17",), ("25",), ("--block",)):
+        expected = _run_sec(runner, *args)
+        assert _run_sec(runner, *args, "--cython", "--build", str(build.out)) == expected
+    empty = tmp_path / "no_build"
+    empty.mkdir()
+    done = _run_sec(runner, "17", "--build", str(empty), check=False)
+    stderr = done.stderr.decode(errors="replace")
+    assert done.returncode != 0 and done.stdout == b"", stderr
+    assert f"holds no build of {SEC} for this interpreter" in stderr, stderr
+
+
+# ---------------------------------------------------------------------------
 # Against Annuity_JP_S as shipped (JPLIB-SEC-PLAN.md J6)
 
 
@@ -7244,36 +10282,42 @@ class TestAgainstS:
         assert payout == 11
 
     def test_the_claims_total_is_s_sum_in_s_order(self, sec_model, s_model):
-        """``claims(t)`` is ``Annuity_JP_S``'s ``sum()`` of its four kinds in its order, bit
-        for bit, in every month (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
+        """``claims(t, ALL)`` is ``Annuity_JP_S``'s ``claims(t)``, the ``sum()`` of its four
+        kinds in its order, bit for bit, in every month (JPLIB-SEC-PLAN.md §4, *Decided at
+        the review of M12*; §6.9, *C*).
 
         A float sum depends on its order, and ``sum()`` on the Python it runs on, so the
-        total is held to S's, and to the four kinds summed in S's order on the Python
-        running, on the loan point's twin, which pays the death benefit, the cash value net
-        of its loan and every instalment, and on the life form's twin, which pays the death
-        benefit after its guarantee beside its instalments.  No month of theirs holds kinds
-        whose sum another order changes, so on a fresh read of each model the loan point's
-        kinds in month 0 are set to 1, half its last place, ``2**-53``, and two amounts
-        below the half's own last place, ``2**-106`` and ``2**-113``.  In S's order the half
-        ties and rounds to 1, and the two after it are lost, by a plain sum, Python 3.11's,
-        and by the compensated one of 3.12 on alike: the total is 1.  Added right to left,
-        or exactly, the two break the tie, and it is ``1 + 2**-52``.
+        total is held to S's by ``float.hex``, and to the four kinds summed in S's order
+        on the Python running, on the loan point's twin, which pays the death benefit, the
+        cash value net of its loan and every instalment, and on the life form's twin,
+        which pays the death benefit after its guarantee beside its instalments.  No month
+        of theirs holds kinds whose sum another order changes, so on a fresh read of each
+        model the loan point's kinds in month 0 are set to 1, half its last place,
+        ``2**-53``, and two amounts below the half's own last place, ``2**-106`` and
+        ``2**-113``.  In S's order the half ties and rounds to 1, and the two after it are
+        lost, by a plain sum, Python 3.11's, by the compensated one of 3.12 on, and by
+        ``ALL``'s ``+`` from 0.0, left to right, alike: the total is 1.  Added right to
+        left, or exactly, the two break the tie, and it is ``1 + 2**-52``.
         """
         for s_point in (8, 9):
             twin, s = _row(sec_model, "twin", s_point, 0), _point(s_model, s_point)
+            total = _code(twin, "ALL")
             for t in range(twin.proj_len()):
                 kinds = [twin.claims(t, _code(twin, kind)) for kind in KINDS]
-                assert twin.claims(t) == sum(kinds) == s.claims(t), (s_point, t)
+                got = twin.claims(t, total)
+                assert got.hex() == float(sum(kinds)).hex() == float(s.claims(t)).hex(), (
+                    s_point, t)
         tie = (1.0, 2.0 ** -53, 2.0 ** -106, 2.0 ** -113)
         assert sum(tie) == 1.0 < sum(tie[::-1]) == math.fsum(tie) == 1.0 + 2.0 ** -52
-        for path, point in ((model_path(SEC), lambda m: _row(m, "twin", 8, 0)),
-                            (model_path(TWIN), lambda m: _point(m, 8))):
+        for path, point, total in ((model_path(SEC), lambda m: _row(m, "twin", 8, 0), "ALL"),
+                                   (model_path(TWIN), lambda m: _point(m, 8), None)):
             model = mx.read_model(path, name=_name("order"))
             try:
                 p = point(model)
                 for kind, value in zip(KINDS, tie):
                     p.cells["claims"][0, _code(p, kind)] = value
-                assert p.claims(0) == 1.0, path.name
+                args = (0,) if total is None else (0, _code(p, total))
+                assert p.claims(*args) == 1.0, path.name
             finally:
                 model.close()
 
@@ -7290,11 +10334,63 @@ class TestAgainstS:
         """
         for s_point, terminal in ((9, 1104), (4, 864)):
             mine, theirs = _row(sec_model, "twin", s_point, 0), _point(s_model, s_point)
-            assert mine.age(terminal) == 122 == mine.omega_age("annuity_payout_2007")
+            assert mine.age(terminal) == 122 == mine.omega_age(
+                _code(mine, "ANNUITY_PAYOUT_2007"))
             assert mine.mort_be_factor(terminal) * mine.mort_rate_base(terminal) > 1.0
             for p in (mine, theirs):
                 assert p.mort_rate(terminal - 1) < 1.0 == p.mort_rate(terminal)
             assert mine.mort_rate(terminal - 1) == theirs.mort_rate(terminal - 1)
+
+    def test_the_graduated_rate_is_s_at_every_age(self, sec_model, s_model):
+        """``mort_rate_graduated`` and ``makeham_coeff`` are ``Annuity_JP_S``'s, bit for
+        bit, at every age a cache of a table holds, and outside the death-cover anchors
+        the graduated rate is refused by name where S's raised an unnamed ``ValueError``.
+
+        The graduated rate is S's formula of its age, its ``math`` calls Python's own,
+        which the registry admits in these two cells alone (JPLIB-SEC-PLAN.md §6.9, *C*,
+        as corrected at M17's landing); a table with rows would be held to the furthest
+        key a projection reads, and a formula needs no such bound.  On the twins of the
+        anchor cell and of S point 2, a man and a woman, at every age from 0 to
+        ``omega_age_max``: the payout law's rate, and its three coefficients, by
+        ``float.hex``; and the death-cover rate at every age from the sex's first anchor
+        to its last.  Below the first and above the last a frame never reads it, the
+        cover's ages lying inside the anchors, and S raises ``ValueError`` from its
+        ``max`` or ``min`` of no anchor; this model refuses by name, the point, the side
+        and the age: the one value of the C step's that moves, on the graduated rate
+        called on its own past what a frame reads.
+        """
+        found = []
+        omega = sec_model.Projection.omega_age_max
+        for s_point in (1, 2):
+            p, sp = _row(sec_model, "twin", s_point, 0), _point(s_model, s_point)
+            payout, death = _code(p, "ANNUITY_PAYOUT_2007"), _code(p, "DEATH_COVER_2018")
+            coeffs = sp.makeham_coeff("annuity_payout_2007")
+            for k in range(3):
+                if p.makeham_coeff(payout, k).hex() != coeffs[k].hex():
+                    found.append(f"S point {s_point}: makeham_coeff({payout}, {k})")
+            anchors = sp.mort_anchor_ages("death_cover_2018")
+            for x in range(omega + 1):
+                got = p.mort_rate_graduated(payout, x)
+                want = sp.mort_rate_graduated("annuity_payout_2007", x)
+                if got.hex() != float(want).hex():
+                    found.append(f"S point {s_point}: the payout law at {x}")
+                if anchors[0] <= x <= anchors[-1]:
+                    got = p.mort_rate_graduated(death, x)
+                    want = sp.mort_rate_graduated("death_cover_2018", x)
+                    if got.hex() != float(want).hex():
+                        found.append(f"S point {s_point}: the death-cover rate at {x}")
+                    continue
+                side = "below" if x < anchors[0] else "above"
+                _refused(lambda: p.mort_rate_graduated(death, x),
+                         f"point_id {p.point_id()}: {ANCHOR} has no death_cover_2018 "
+                         f"anchor {side} attained age {x} for sex {p.sex()}, which the "
+                         f"interpolation reads")
+                with pytest.raises(Exception) as excinfo:
+                    sp.mort_rate_graduated("death_cover_2018", x)
+                assert re.fullmatch(r"ValueError: (max|min)\(\) (iterable argument is "
+                                    r"empty|arg is an empty sequence)",
+                                    _raised(excinfo.value)), str(excinfo.value)
+        assert not found, found[:10]
 
     # ---------------------------------------------------------------------------
     # The docstrings and the shared tables
@@ -7585,9 +10681,10 @@ class TestHistory:
         assert life.pols_death(114) == life.pols_if(114) - life.pols_if(115) > 0.0
         assert life.duration_mth(115) - life.annuitisation_t() == 12 * life.guar_term_y()
         twin = _row(sec_model, "twin", 9, 0)
+        payout = _code(twin, "ANNUITY_PAYOUT_2007")
         total, surv = 0.0, 1.0
         for j, age in enumerate(range(65, 123)):
             total += max(1.0 if j < 10 else 0.0, surv) / (1.0 + twin.int_rate_payout()) ** j
-            surv = surv * (1.0 - twin.mort_rate_at_age("annuity_payout_2007", age))
+            surv = surv * (1.0 - twin.mort_rate_at_age(payout, age))
         assert twin.annuity_due_life_factor() == total
-        assert twin.omega_age("annuity_payout_2007") == 122
+        assert twin.omega_age(payout) == 122

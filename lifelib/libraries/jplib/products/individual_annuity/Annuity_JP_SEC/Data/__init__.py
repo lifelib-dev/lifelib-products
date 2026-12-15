@@ -7,10 +7,10 @@
 
 The seven input CSVs are read here, **once per model**, and referenced from
 :mod:`~.Annuity_JP_SEC.Projection` as ``data``. :mod:`~.Annuity_JP_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its
-own cells cache; if the readers lived there, every model point would re-read every file.
-Holding them in an unparameterized Space reads each file once no matter how many policies
-are projected.
+parameterized by ``idx``, the position of a model point in the table, so each
+``Projection[i]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file. Holding them in an unparameterized
+Space reads each file once no matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/individual_annuity/``, rather than data stored inside the model. The model
@@ -81,12 +81,13 @@ them, is refused, naming the file, the column and its lines; so are keys that re
 leave a gap the projection would read. A value that is blank, text, infinite or outside
 its range is refused, naming the file, the column and its lines, whether or not a point
 reads it. The check of each table is in the cell a projection asks before it reads the
-table: :func:`mort_ages` for the mortality table, :func:`omega_ages` for the anchor table,
-:func:`lapse_rates` for the lapse table, :func:`pricing_values` and
-:func:`expense_values` for the two bases, and :func:`commute_last_year` for the
+table, and the one its arrays and extents are sized from: :func:`mort_ages` for the
+mortality table, beside :func:`mort_age_first`; :func:`omega_ages` for the anchor table;
+:func:`lapse_rates` for the lapse table; :func:`pricing_values` and
+:func:`expense_values` for the two bases; and :func:`commute_last_year` for the
 commutation factors. A read below a mortality table's first age is refused by the one
 ``Projection`` cell that reads the table, naming the point, where :mod:`~.Annuity_JP_S`'s
-lookup raised ``KeyError``.
+lookup raised ``KeyError``: ``mort_rate_at_age``.
 
 The anchors are held, besides, inside the domain of the graduation check that reads them,
 :mod:`~.Annuity_JP_S`'s Makeham law fitted through the payout table's three and its
@@ -95,6 +96,153 @@ would raise, naming nothing, ``ZeroDivisionError``, ``OverflowError``, ``TypeErr
 ``ValueError``, or would fit a law through ages it does not take, :func:`omega_ages`
 refuses the anchors, or the rate whose log the check takes, by name, before any point
 reads them (JPLIB-SEC-PLAN.md §9 item 7: S's defect, refused in the SEC model only).
+
+**The vectors.** The readers and the checks return what the files hold, and no
+:mod:`~.Annuity_JP_SEC.Projection` cell but ``model_point``, a reporting cell, and the
+label accessors that read through it, reads them; nor does any but three of the four
+engine cells, ``pricing_basis``, ``expense_basis`` and ``mort_anchor_ages``, kept for a
+reader and for the comparison with :mod:`~.Annuity_JP_S`, which no compiled cell calls.
+The others read the arrays and numbers below instead, an array one element at a time, a
+model point's attribute being the element at its position, ``data.issue_age()[idx]``.
+That is what lets the model compile to C, as ``basiclife.BasicTerm_SC`` does: each array
+is a numpy vector or table of int64 or float64, which compiles to a typed memoryview,
+never one of bools, objects or text, and each count, extent, bound or rate is an int or a
+float.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.Annuity_JP_S` reads each value: the sex into the row of the mortality
+tables it selects, M 0 and F 1; the payout form into a flag, 1 where it is ``life_guar``,
+:mod:`~.Annuity_JP_S`'s ``payout_form() == "certain"`` negated; and each flag column, True
+or False or 0 or 1 as read, into an int, ``bool`` of the value as :mod:`~.Annuity_JP_S`
+reads it. The policy's label and the three columns that record where the generator took a
+row from stay text: no formula reads them. And each table keyed by more than a number
+becomes an integer-indexed array, or a number. The two mortality tables, keyed by table,
+sex and age, are tabled by table and sex, row ``2 * table + sex`` in the numbering of
+``Projection``'s table codes, each row held from its own first age, :func:`mort_age_first`,
+each row's terminal age beside it; the anchors are tabled by table and sex alike, each
+row's in the order of their ages, beside its count; the lapse table's premium-paying
+segment is held as its steps, their keys and their rates by step, beside their count, and
+the one row of each other segment that a formula reads as a float; the commutation factors
+are a vector by the instalments left; and each row of the pricing table but the three
+rates this model reads from the point, and each row of the expense table, is a float, or
+an int where it is a whole number of years, ``surr_charge_years`` and ``loan_draw_year``:
+
+==============================  =======  =====================  ===========================
+Cells                           dtype    Shape                  From
+==============================  =======  =====================  ===========================
+point_id()                      int64    [point]                the table's index
+issue_age()                     int64    [point]                ``issue_age``
+sex_code()                      int64    [point]                ``sex``: 0 for M, 1 for F
+premium_term_y()                int64    [point]                ``premium_term_y``
+defer_gap_y()                   int64    [point]                ``defer_gap_y``
+annuity_start_age()             int64    [point]                ``annuity_start_age``
+premium_pp()                    float64  [point]                ``premium_pp``
+is_life_form()                  int64    [point]                ``payout_form``, 1 where
+                                                                ``life_guar``
+payout_term_y()                 int64    [point]                ``payout_term_y``
+guar_term_y()                   int64    [point]                ``guar_term_y``
+db_ratio()                      float64  [point]                ``db_ratio``
+tax_rider()                     int64    [point]                ``tax_rider``, 0/1
+apl_on()                        int64    [point]                ``apl_on``, 0/1
+loan_on()                       int64    [point]                ``loan_on``, 0/1
+commute_rate()                  float64  [point]                ``commute_rate``
+div_rate()                      float64  [point]                ``div_rate``
+rate_new()                      float64  [point]                ``rate_new``
+policy_count()                  float64  [point]                ``policy_count``
+duration_mth()                  int64    [point]                ``duration_mth``
+int_rate_defer()                float64  [point]                ``int_rate_defer``
+int_rate_payout()               float64  [point]                ``int_rate_payout``
+loan_rate()                     float64  [point]                ``loan_rate``
+lives_if_init()                 float64  [point]                ``lives_if_init``
+av_pp_prev_anniv_init()         float64  [point]                ``av_pp_prev_anniv_init``
+apl_bal_init()                  float64  [point]                ``apl_bal_init``, NaN if
+                                                                blank
+loan_pp_init()                  float64  [point]                ``loan_pp_init``, NaN if
+                                                                blank
+div_acc_pp_init()               float64  [point]                ``div_acc_pp_init``, NaN if
+                                                                blank
+annuity_amount_pp_init()        float64  [point]                ``annuity_amount_pp_init``,
+                                                                NaN if blank
+surv_to_payout_init()           float64  [point]                ``surv_to_payout_init``,
+                                                                NaN if blank
+mort_age_first()                int64    [table × sex]          *mort_table.csv*, checked
+mort_table_array()              float64  [table × sex, age]     *mort_table.csv*
+omega_age_array()               int64    [table × sex]          *mort_anchor_table.csv*,
+                                                                checked
+mort_anchor_count()             int64    [table × sex]          *mort_anchor_table.csv*
+mort_anchor_age_array()         int64    [table × sex, anchor]  *mort_anchor_table.csv*
+mort_anchor_rate_array()        float64  [table × sex, anchor]  *mort_anchor_table.csv*
+lapse_step_count()              int      scalar                 *lapse_table.csv*, checked
+lapse_step_years()              int64    [step]                 *lapse_table.csv*
+lapse_step_rates()              float64  [step]                 *lapse_table.csv*
+lapse_rate_defer_gap()          float    scalar                 *lapse_table.csv*
+lapse_rate_pre_annuitisation()  float    scalar                 *lapse_table.csv*
+commute_last_year()             int      scalar                 *commute_factor_table.csv*,
+                                                                checked
+commute_factor_array()          float64  [instalments left]     *commute_factor_table.csv*
+expense_loading()               float    scalar                 *pricing_table.csv*,
+                                                                checked
+annuitisation_charge()          float    scalar                 *pricing_table.csv*
+surr_charge_years()             int      scalar                 *pricing_table.csv*
+surr_charge_prems()             float    scalar                 *pricing_table.csv*
+mort_be_factor_defer()          float    scalar                 *pricing_table.csv*
+mort_be_factor_payout()         float    scalar                 *pricing_table.csv*
+annuity_round_to()              float    scalar                 *pricing_table.csv*
+div_int_rate()                  float    scalar                 *pricing_table.csv*
+apl_rate()                      float    scalar                 *pricing_table.csv*
+loan_draw_frac()                float    scalar                 *pricing_table.csv*
+loan_draw_year()                int      scalar                 *pricing_table.csv*
+lapse_dyn_phi()                 float    scalar                 *pricing_table.csv*
+lapse_dyn_cap()                 float    scalar                 *pricing_table.csv*
+commute_int_rate()              float    scalar                 *pricing_table.csv*
+expense_acq()                   float    scalar                 *expense_table.csv*,
+                                                                checked
+comm_init_rate()                float    scalar                 *expense_table.csv*
+comm_renewal_rate()             float    scalar                 *expense_table.csv*
+expense_maint_defer()           float    scalar                 *expense_table.csv*
+expense_maint_payout()          float    scalar                 *expense_table.csv*
+expense_claim()                 float    scalar                 *expense_table.csv*
+inflation_rate()                float    scalar                 *expense_table.csv*
+fund_unknown()                  float    scalar                 NaN: no file gives it
+==============================  =======  =====================  ===========================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.Annuity_JP_SEC.Projection`. The compiler types an array cell as a memoryview only
+once it has seen that every use of it, in either Space, is an element read: one ``len()``,
+slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
+So an array derived here reads the table's column, or another cell's array element by
+element, and a width comes from a table or an extent cell.
+
+**No array is sized by a key a file gives** (JPLIB-SEC-PLAN.md §4, *Decided at the review
+of M8*). The lapse table's steps are held as rows, not filled out by policy year: a step's
+key is a year the file gives, and a vector by year would be as long as the last key, 8 TiB
+at ``2**40``, which :func:`lapse_rates` accepts and :mod:`~.Annuity_JP_S` reads.
+``Projection.lapse_rate_base`` reads the last step at or below the completed policy years
+by a loop over the steps, as :mod:`~.Annuity_JP_S`'s
+``max(y for y in seg.index if y <= d)`` does. The mortality arrays are held from each
+row's first age, as wide as the longest row, and the anchors' arrays as wide as the most
+anchors a row holds, so that a table moved whole to far ages, which every frame refuses
+by name, is no wider.
+
+**The graduated rate is not tabled by age.** ``Projection.mort_rate_graduated``, the rate
+the graduation check compares, computes :mod:`~.Annuity_JP_S`'s Makeham law at the age it
+reads, or its log-linear interpolation between the death-cover table's anchors, and
+``Projection.makeham_coeff`` fits the law through the payout table's anchors, with Python's
+``math.log`` and ``math.exp``, and ``round``, the calls a compiled projection cell of this
+model keeps, admitted in those two cells alone, so that every age has
+:mod:`~.Annuity_JP_S`'s rate.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53``
+in size, when :func:`point_id` is first read, as a refusal reads it.
+:func:`model_point_table` has already refused an age, a term or a duration that is not a
+whole number below ``2**53`` in size, which numpy would otherwise cast to the least int64
+without a word, and :func:`mort_ages`, :func:`omega_ages`, :func:`lapse_rates`,
+:func:`pricing_values` and :func:`commute_last_year` an age, a key or a count of years
+likewise. Each padded array pads what no file holds, NaN where it holds floats and -1
+where it holds ints, and its readers read inside what the file holds alone: the mortality
+rates past a row's last age, the anchors past a row's count, and the commutation factor
+at no instalments left.
 
 .. rubric:: The mortality tables are constructions, not copies
 
@@ -110,7 +258,8 @@ three published male spot rates, the female rows a four-year age setback.
 :mod:`~.Annuity_JP_S`'s ``Data`` docstring gives the construction. To swap in a licensed
 or company basis, replace ``mort_table.csv`` with a same-schema file, or point
 ``mort_table_file`` at a different name, and clear the cache; the change reaches
-:mod:`~.Annuity_JP_S` too, which reads the same file.
+:mod:`~.Annuity_JP_S` too, which reads the same file. A compiled model clears no cache,
+so there the name is set on a package just imported, before anything is read.
 """
 
 from modelx.serialize.jsonvalues import *
@@ -987,6 +1136,597 @@ def commute_last_year():
         raise ValueError(f"{name}: factor must be a finite number, 0 or more; it is not "
                          f"on line {bad}")
     return int(held[-1])
+
+
+# --- the vectors: what Projection reads, one element at a time ---
+
+def point_id():
+    """The label of each point, ``point_id``, an int64 vector in the table's order.
+
+    ``Projection.point_id`` reads it at the point's position, for the refusals that name
+    a point.  :func:`model_point_table` has refused a label that is not a whole number
+    below ``2**53`` in size as it read the file; the same rule is held here, as the
+    family's compiled models hold it, so that a table handed to the projection by another
+    route, with a label of 1.5 or ``2**53`` among its index, is refused by name when this
+    cell is first read, naming every label at fault, rather than cast by numpy, 1.5 to 1,
+    without a word.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.astype("float64").abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def issue_age():
+    """``issue_age``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["issue_age"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def sex_code():
+    """The sex as the row of the mortality tables it selects, int64 [point]: 0 for M, 1
+    for F.
+
+    Read element by element as :mod:`~.Annuity_JP_S` compares the text, ``("M",
+    "F").index`` of the value; :func:`model_point_table` has refused any other value, so
+    each element is 0 or 1.  ``Projection.sex_code`` reads it, and the row of a table and
+    sex in :func:`mort_age_first`, :func:`mort_table_array`, :func:`omega_age_array` and
+    the anchors' arrays is ``2 * table + sex_code``.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def premium_term_y():
+    """``premium_term_y``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["premium_term_y"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def defer_gap_y():
+    """``defer_gap_y``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["defer_gap_y"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def annuity_start_age():
+    """``annuity_start_age``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["annuity_start_age"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def premium_pp():
+    """``premium_pp``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["premium_pp"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def is_life_form():
+    """The payout form as a flag, int64 [point]: 0 where it is ``certain``, the 確定年金,
+    and 1 otherwise, ``life_guar``, the 保証期間付終身年金.
+
+    :mod:`~.Annuity_JP_S`'s formulas branch on ``payout_form() == "certain"``, and this
+    is that comparison, made element by element and negated; :func:`model_point_table`
+    has refused any value but the two, so 1 is ``life_guar`` exactly.
+    ``Projection.is_life_form`` reads it.
+    """
+    forms = model_point_table()["payout_form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = 0 if forms[i] == "certain" else 1
+    return out
+
+
+def payout_term_y():
+    """``payout_term_y``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["payout_term_y"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def guar_term_y():
+    """``guar_term_y``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["guar_term_y"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def db_ratio():
+    """``db_ratio``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["db_ratio"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def tax_rider():
+    """The 税制適格特約 flag, ``tax_rider``, int64 [point]: ``bool`` of the value, 1 or 0.
+
+    :mod:`~.Annuity_JP_S` reads each flag as ``bool(model_point()[column])``, and this is
+    that reading, made element by element.  :func:`model_point_table` has refused a value
+    that is not True or False, or 0 or 1, rule 7, so each element is the flag's value, a
+    NaN, a 2 or a 0.5, which ``bool`` reads as on, never reaching it: no ``Projection``
+    Reference ships as a bool, and the flags are columns, held by ``Data`` alike in both
+    engines (JPLIB-SEC-PLAN.md §4, *Decided at the review of M6*).
+    """
+    flags = model_point_table()["tax_rider"].tolist()
+    out = np.zeros(len(flags), dtype="int64")                        # noqa: F821
+    for i in range(len(flags)):
+        out[i] = 1 if bool(flags[i]) else 0
+    return out
+
+
+def apl_on():
+    """The 自動振替貸付 flag, ``apl_on``, int64 [point], read as :func:`tax_rider` is."""
+    flags = model_point_table()["apl_on"].tolist()
+    out = np.zeros(len(flags), dtype="int64")                        # noqa: F821
+    for i in range(len(flags)):
+        out[i] = 1 if bool(flags[i]) else 0
+    return out
+
+
+def loan_on():
+    """The 契約者貸付 flag, ``loan_on``, int64 [point], read as :func:`tax_rider` is."""
+    flags = model_point_table()["loan_on"].tolist()
+    out = np.zeros(len(flags), dtype="int64")                        # noqa: F821
+    for i in range(len(flags)):
+        out[i] = 1 if bool(flags[i]) else 0
+    return out
+
+
+def commute_rate():
+    """``commute_rate``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["commute_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def div_rate():
+    """``div_rate``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["div_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def rate_new():
+    """``rate_new``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["rate_new"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def policy_count():
+    """``policy_count``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """``duration_mth``, int64 [point]."""
+    return pd.to_numeric(model_point_table()["duration_mth"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def int_rate_defer():
+    """``int_rate_defer``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["int_rate_defer"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def int_rate_payout():
+    """``int_rate_payout``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["int_rate_payout"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def loan_rate():
+    """``loan_rate``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["loan_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def lives_if_init():
+    """``lives_if_init``, float64 [point]."""
+    return pd.to_numeric(model_point_table()["lives_if_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def av_pp_prev_anniv_init():
+    """``av_pp_prev_anniv_init``, float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["av_pp_prev_anniv_init"]).to_numpy(dtype="float64")
+
+
+def apl_bal_init():
+    """``apl_bal_init``, float64 [point], NaN where the column is blank, on every point
+    no formula reads it on (:func:`model_point_table`, rule 21)."""
+    return pd.to_numeric(model_point_table()["apl_bal_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def loan_pp_init():
+    """``loan_pp_init``, float64 [point], NaN where the column is blank."""
+    return pd.to_numeric(model_point_table()["loan_pp_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def div_acc_pp_init():
+    """``div_acc_pp_init``, float64 [point], NaN where the column is blank."""
+    return pd.to_numeric(model_point_table()["div_acc_pp_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def annuity_amount_pp_init():
+    """``annuity_amount_pp_init``, float64 [point], NaN where the column is blank."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["annuity_amount_pp_init"]).to_numpy(dtype="float64")
+
+
+def surv_to_payout_init():
+    """``surv_to_payout_init``, float64 [point], NaN where the column is blank."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["surv_to_payout_init"]).to_numpy(dtype="float64")
+
+
+def mort_age_first():
+    """The first age of each mortality table and sex, int64 [table × sex], the table
+    checked first.
+
+    Row ``2 * table + sex`` is the table, ``death_cover_2018`` 0 and
+    ``annuity_payout_2007`` 1, as ``Projection``'s codes ``DEATH_COVER_2018`` and
+    ``ANNUITY_PAYOUT_2007`` number them, and the sex, M 0 and F 1, as :func:`sex_code`
+    numbers it: 18, 18, 50 and 50 as shipped.  From :func:`mort_ages`, the table's check,
+    which holds each table and sex to a run from its first age to its last, one row an
+    age.  ``Projection.mort_rate_at_age`` reads it twice: to refuse an age below the
+    row's first by name, and to read :func:`mort_table_array` at the age less the first.
+    """
+    ages = mort_ages()
+    out = np.zeros(4, dtype="int64")                                 # noqa: F821
+    for row in range(4):
+        key = (("death_cover_2018", "annuity_payout_2007")[row // 2], ("M", "F")[row % 2])
+        out[row] = int(ages.loc[key, "first"])
+    return out
+
+
+def mort_table_array():
+    """The mortality rates, float64 [table × sex, age], each row held from its own first
+    age.
+
+    Row ``2 * table + sex`` as :func:`mort_age_first` numbers it, and column ``a -
+    first`` the attained age ``a``, ``first`` being the row's first age: the table's
+    ages alone, from each row's first to its last, as wide as the longest row, 96 as
+    shipped, the death-cover table's female rows from 18 to 113.  Padded from age 0, a
+    table moved whole to far ages, which every frame refuses by name, would be as wide as
+    its last age when this cell is asked alone, 16 TiB at ``2**40``; held from each row's
+    first age it is no wider (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).  Past
+    a row's last age the row holds NaN, which no formula reads:
+    ``Projection.mort_rate_at_age`` returns 1 at the row's terminal age,
+    :func:`omega_age_array`, and past it, which :func:`omega_ages` holds at one past the
+    row's last age or below, refuses an age below the first by name, and reads the row
+    at the age less the first in between.  Asks :func:`mort_ages` first, which checks
+    the table: each row runs from its first age to its last, one row an age, so no cell
+    between them is padding, and each rate is a number from 0 to 1.  Each element is
+    placed by its own key, so the order of the file's lines moves none.
+    """
+    ages = mort_ages()
+    names = ("death_cover_2018", "annuity_payout_2007")
+    firsts = [int(ages.loc[(names[row // 2], ("M", "F")[row % 2]), "first"])
+              for row in range(4)]
+    width = int((ages["last"] - ages["first"]).max()) + 1
+    tbl = mort_table_rows()
+    keys = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    tables = tbl["table"].tolist()
+    sexes = tbl["sex"].tolist()
+    out = np.full((4, width), np.nan)                                # noqa: F821
+    for i in range(len(sexes)):
+        row = 2 * names.index(tables[i]) + ("M", "F").index(sexes[i])
+        out[row, keys[i] - firsts[row]] = rates[i]
+    return out
+
+
+def omega_age_array():
+    """The terminal age of each mortality table and sex, int64 [table × sex], the
+    anchor table checked first.
+
+    Row ``2 * table + sex`` as :func:`mort_age_first` numbers it: 109, 113, 122 and 126
+    as shipped.  From :func:`omega_ages`, the anchor table's check, which holds each to
+    above the row's first age and at most one past its last; ``Projection.omega_age``
+    reads it at the table's row for the point's sex.
+    """
+    omega = omega_ages()
+    out = np.zeros(4, dtype="int64")                                 # noqa: F821
+    for row in range(4):
+        key = (("death_cover_2018", "annuity_payout_2007")[row // 2], ("M", "F")[row % 2])
+        out[row] = int(omega.loc[key])
+    return out
+
+
+def mort_anchor_count():
+    """How many anchors each mortality table and sex holds, int64 [table × sex], the
+    anchor table checked first: 25, 22, 3 and 3 as shipped.
+
+    Row ``2 * table + sex`` as :func:`mort_age_first` numbers it.  The anchors' arrays,
+    :func:`mort_anchor_age_array` and :func:`mort_anchor_rate_array`, hold a row's
+    anchors at ``0`` to its count less 1, and ``Projection.mort_rate_graduated`` reads no
+    further.
+    """
+    omega_ages()
+    tbl = mort_anchor_table_rows()
+    names = ("death_cover_2018", "annuity_payout_2007")
+    out = np.zeros(4, dtype="int64")                                 # noqa: F821
+    for row in range(4):
+        out[row] = int(((tbl["table"] == names[row // 2])
+                        & (tbl["sex"] == ("M", "F")[row % 2])).sum())
+    return out
+
+
+def mort_anchor_age_array():
+    """The anchors' ages, int64 [table × sex, anchor], each row ascending, -1 past its
+    count.
+
+    Row ``2 * table + sex`` as :func:`mort_age_first` numbers it, and its anchors in the
+    order of their ages, as :mod:`~.Annuity_JP_S`'s ``mort_anchor_ages`` sorts them, from
+    0 to :func:`mort_anchor_count` less 1; as wide as the most anchors a row holds, 25 as
+    shipped.  The elements past a row's count hold -1, which no formula reads:
+    ``Projection.mort_rate_graduated`` reads a row from 0 to its count less 1, and
+    ``Projection.makeham_coeff`` the payout table's first three, which :func:`omega_ages`
+    holds to exactly three.  Asks :func:`omega_ages` first, which checks the anchors: each
+    age is a whole number below ``2**53`` in size, so the cast moves none.  The width comes
+    from the rows, not from an age, so no age sizes the array.
+    """
+    width = 0
+    for row in range(4):
+        width = max(width, int(mort_anchor_count()[row]))
+    tbl = mort_anchor_table_rows()
+    names = ("death_cover_2018", "annuity_payout_2007")
+    ages = pd.to_numeric(tbl["age"]).astype("int64")                 # noqa: F821
+    out = np.full((4, width), -1, dtype="int64")                     # noqa: F821
+    for row in range(4):
+        group = ((tbl["table"] == names[row // 2])
+                 & (tbl["sex"] == ("M", "F")[row % 2])).to_numpy()
+        held = sorted(ages[group].tolist())
+        for j in range(len(held)):
+            out[row, j] = held[j]
+    return out
+
+
+def mort_anchor_rate_array():
+    """The anchors' quoted rates, float64 [table × sex, anchor], in the order of
+    :func:`mort_anchor_age_array`, NaN past each row's count.
+
+    ``Projection.makeham_coeff`` fits its Makeham law through the payout table's three,
+    the rates of the anchor table, as :mod:`~.Annuity_JP_S`'s ``makeham_coeff`` reads
+    them, in the order of their ages; the death-cover table's are carried for the same
+    shape, and no formula reads them, :mod:`~.Annuity_JP_S`'s interpolation reading the
+    mortality table at each anchor's age instead.  Each row's anchors are sorted by age,
+    a tie kept in the order of the file's lines; :func:`omega_ages` holds the payout
+    table's three ages distinct.
+    """
+    width = 0
+    for row in range(4):
+        width = max(width, int(mort_anchor_count()[row]))
+    tbl = mort_anchor_table_rows()
+    names = ("death_cover_2018", "annuity_payout_2007")
+    ages = pd.to_numeric(tbl["age"]).astype("int64").tolist()       # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).astype("float64").tolist()  # noqa: F821
+    out = np.full((4, width), np.nan)                                # noqa: F821
+    for row in range(4):
+        group = ((tbl["table"] == names[row // 2])
+                 & (tbl["sex"] == ("M", "F")[row % 2])).to_numpy()
+        held = sorted((ages[i], i) for i in range(len(ages)) if group[i])
+        for j in range(len(held)):
+            out[row, j] = rates[held[j][1]]
+    return out
+
+
+def lapse_step_count():
+    """How many steps the premium-paying segment of *lapse_table.csv* holds, an int, the
+    table checked first: 5 as shipped, its ``from_year`` 0, 1, 2, 3 and 10."""
+    return int(len(lapse_rates().loc["premium_paying"]))
+
+
+def lapse_step_years():
+    """The premium-paying segment's ``from_year`` keys, int64 [step], ascending.
+
+    ``Projection.lapse_rate_base`` reads the rate of the last step at or below the
+    completed policy years, :mod:`~.Annuity_JP_S`'s ``max(y for y in seg.index if y <=
+    d)``, by a loop over these, which :func:`lapse_rates` holds to whole numbers below
+    ``2**53`` in size, 0 among them and none twice.  The segment's steps are held as rows,
+    one element a step, not filled out by policy year, since a step's key is a year the
+    file gives, which would size such a vector: a last step at ``2**40``, which
+    :func:`lapse_rates` accepts and :mod:`~.Annuity_JP_S` reads, would ask 8 TiB for it
+    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+    """
+    seg = lapse_rates().loc["premium_paying"]
+    out = np.zeros(len(seg), dtype="int64")                          # noqa: F821
+    keys = sorted(int(y) for y in seg.index)
+    for j in range(len(keys)):
+        out[j] = keys[j]
+    return out
+
+
+def lapse_step_rates():
+    """The premium-paying segment's rates, float64 [step], in the order of
+    :func:`lapse_step_years`."""
+    seg = lapse_rates().loc["premium_paying"]
+    out = np.zeros(len(seg), dtype="float64")                        # noqa: F821
+    keys = sorted(int(y) for y in seg.index)
+    for j in range(len(keys)):
+        out[j] = float(seg.loc[keys[j], "lapse_rate"])
+    return out
+
+
+def lapse_rate_defer_gap():
+    """The 据置期間's lapse rate, a float: the ``defer_gap`` segment's ``from_year`` 0,
+    the one row of it :mod:`~.Annuity_JP_S` reads, 0.010 as shipped."""
+    return float(lapse_rates().loc[("defer_gap", 0), "lapse_rate"])
+
+
+def lapse_rate_pre_annuitisation():
+    """The lapse rate in the year before the 年金支払開始日, a float: the
+    ``pre_annuitisation`` segment's ``from_year`` 0, the one row of it
+    :mod:`~.Annuity_JP_S` reads, 0 as shipped."""
+    return float(lapse_rates().loc[("pre_annuitisation", 0), "lapse_rate"])
+
+
+def commute_factor_array():
+    """The 年金の一括払 factors, float64 [remaining instalments], from
+    *commute_factor_table.csv*.
+
+    Element ``j`` is the factor at ``j`` instalments left, from 1 to
+    :func:`commute_last_year`, 14 as shipped, which checks the table first: the counts
+    run from 1 without a gap or a repeat, so the array is as wide as the file's rows and
+    one, and no count sizes it past them.  Element 0, no count, holds NaN, which no
+    formula reads: ``Projection.commute_factor`` returns 0 at a count of 0 or less, reads
+    a count from 1 to the last here, and prices a longer one on the implied rate.
+    """
+    last = commute_last_year()
+    tbl = commute_factor_table().reset_index()
+    keys = pd.to_numeric(tbl["remaining_years"]).to_numpy(dtype="int64")  # noqa: F821
+    factors = pd.to_numeric(tbl["factor"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(last + 1, np.nan)                                  # noqa: F821
+    for i in range(len(keys)):
+        out[keys[i]] = factors[i]
+    return out
+
+
+def expense_loading():
+    """The 予定事業費率 on premium, ``expense_loading`` of *pricing_table.csv*, a float,
+    the table checked first by :func:`pricing_values`."""
+    return float(pricing_values().loc["expense_loading"])
+
+
+def annuitisation_charge():
+    """The 年金支払開始時費用 on the 年金原資, ``annuitisation_charge``, a float."""
+    return float(pricing_values().loc["annuitisation_charge"])
+
+
+def surr_charge_years():
+    """The years the 解約控除 runs off over, ``surr_charge_years``, an int.
+
+    :func:`pricing_values` holds it to a whole number of years below ``2**53``, 1 or
+    more, so the cast moves nothing; ``Projection.surr_charge_pp`` and
+    ``Projection.surr_charge_at_m`` compute in floats on it as :mod:`~.Annuity_JP_S`
+    does.
+    """
+    return int(pricing_values().loc["surr_charge_years"])
+
+
+def surr_charge_prems():
+    """The 解約控除 at issue in annual premiums, ``surr_charge_prems``, a float."""
+    return float(pricing_values().loc["surr_charge_prems"])
+
+
+def mort_be_factor_defer():
+    """The best-estimate factor on the death-cover table, ``mort_be_factor_defer``, a
+    float."""
+    return float(pricing_values().loc["mort_be_factor_defer"])
+
+
+def mort_be_factor_payout():
+    """The best-estimate factor on the payout table, ``mort_be_factor_payout``, a
+    float."""
+    return float(pricing_values().loc["mort_be_factor_payout"])
+
+
+def annuity_round_to():
+    """The step the 基本年金額 is struck down to, ``annuity_round_to``, a float."""
+    return float(pricing_values().loc["annuity_round_to"])
+
+
+def div_int_rate():
+    """The rate accumulated 契約者配当 earn, ``div_int_rate``, a float."""
+    return float(pricing_values().loc["div_int_rate"])
+
+
+def apl_rate():
+    """The 自動振替貸付's rate, ``apl_rate``, a float."""
+    return float(pricing_values().loc["apl_rate"])
+
+
+def loan_draw_frac():
+    """The share of the cash value a 契約者貸付 draws, ``loan_draw_frac``, a float."""
+    return float(pricing_values().loc["loan_draw_frac"])
+
+
+def loan_draw_year():
+    """The anniversary the 契約者貸付 is drawn at, ``loan_draw_year``, an int.
+
+    :func:`pricing_values` holds it to a whole number of years below ``2**53``, 0 or
+    more, so the cast moves nothing, and each comparison ``Projection`` makes with it, of
+    an anniversary or of a policy month, is the one :mod:`~.Annuity_JP_S` makes with the
+    float, at every value the check accepts.
+    """
+    return int(pricing_values().loc["loan_draw_year"])
+
+
+def lapse_dyn_phi():
+    """The dynamic lapse's slope, ``lapse_dyn_phi``, a float."""
+    return float(pricing_values().loc["lapse_dyn_phi"])
+
+
+def lapse_dyn_cap():
+    """The dynamic lapse's cap, ``lapse_dyn_cap``, a float."""
+    return float(pricing_values().loc["lapse_dyn_cap"])
+
+
+def commute_int_rate():
+    """The rate a commutation past the factor table is priced on, ``commute_int_rate``,
+    a float."""
+    return float(pricing_values().loc["commute_int_rate"])
+
+
+def expense_acq():
+    """The acquisition expense per policy issued, ``expense_acq`` of
+    *expense_table.csv*, a float, the table checked first by :func:`expense_values`."""
+    return float(expense_values().loc["expense_acq"])
+
+
+def comm_init_rate():
+    """The initial commission on the first premium, ``comm_init_rate``, a float."""
+    return float(expense_values().loc["comm_init_rate"])
+
+
+def comm_renewal_rate():
+    """The renewal commission on later premiums, ``comm_renewal_rate``, a float."""
+    return float(expense_values().loc["comm_renewal_rate"])
+
+
+def expense_maint_defer():
+    """The annual maintenance expense in the deferral, ``expense_maint_defer``, a
+    float."""
+    return float(expense_values().loc["expense_maint_defer"])
+
+
+def expense_maint_payout():
+    """The annual maintenance expense in payout, ``expense_maint_payout``, a float."""
+    return float(expense_values().loc["expense_maint_payout"])
+
+
+def expense_claim():
+    """The expense per death claim, ``expense_claim``, a float."""
+    return float(expense_values().loc["expense_claim"])
+
+
+def inflation_rate():
+    """The annual expense inflation, ``inflation_rate``, a float."""
+    return float(expense_values().loc["inflation_rate"])
+
+
+def fund_unknown():
+    """NaN, a float: the 年金原資 on a point valued after the switch, which no column
+    gives.
+
+    :mod:`~.Annuity_JP_S` has no such point; ``Projection.annuity_fund_pp`` returns
+    ``float("nan")`` on one, which no formula reads, the 基本年金額 being read from the
+    point instead.  A compiled formula holds no text, so it reads the value here, as
+    ``RILA_US_SEC``'s ``Data.cap_uncapped()`` holds its ``+inf``.
+    """
+    return float("nan")
 
 
 # ---------------------------------------------------------------------------

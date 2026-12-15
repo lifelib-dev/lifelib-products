@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -21,6 +25,8 @@ Cells Descriptions
 .. autofunction:: premium_pp
 
 .. autofunction:: payout_form
+
+.. autofunction:: is_life_form
 
 .. autofunction:: payout_term_y
 

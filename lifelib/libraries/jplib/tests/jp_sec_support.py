@@ -2234,26 +2234,54 @@ _ANNUITY_TWIN_STATE = {
 }
 
 
-# Annuity_JP_SEC's cells of a code: the count's four timings, the claims' four kinds and
-# the fund's three timings inside its year.  No formula reads the count at AFT_DECR, nor
-# at BEF_NB but in the roll-forward's look-ahead; the reports reach every kind, and S's
-# sum the total, which S spells claims(t), its kind None.
+# Annuity_JP_SEC's cells of a code: the count's four timings and the claims' four kinds
+# and their total, in every month, and the fund's three timings inside its year, at every
+# anniversary.  No formula reads the count at AFT_DECR, nor at BEF_NB but in the
+# roll-forward's look-ahead; the reports reach every kind, and net_cf the total, ALL,
+# which S spells claims(t), its kind None.
 _ANNUITY_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-                  "claims": ("ANNUITY", "DEATH", "LAPSE", "COMMUTATION")}
+                  "claims": ("ANNUITY", "DEATH", "LAPSE", "COMMUTATION", "ALL")}
+_ANNUITY_FUND_TIMINGS = ("BEF_PREM", "AFT_PREM", "AFT_INT")
 
 
 def _annuity_c4_also(proj):
     """What C4 compares of an ``Annuity_JP_SEC`` point beyond its full sweep: every cell
     of :data:`_ANNUITY_CODED` at every code it takes, in every month ``t = 0 ..
-    proj_len()``, and the fund at its three timings at every anniversary from ``d_0`` to
-    the end of cover."""
+    proj_len()``, and the fund at its three timings, :data:`_ANNUITY_FUND_TIMINGS`, at
+    every anniversary from ``d_0`` to the end of cover."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _ANNUITY_CODED.items():
             for name in names:
                 proj.cells[cell](t, _code_of(proj, name))
     for s in range(proj.duration_init(), proj.proj_years() + 1):
-        for name in ("BEF_PREM", "AFT_PREM", "AFT_INT"):
+        for name in _ANNUITY_FUND_TIMINGS:
             proj.cells["av_pp_at"](s, _code_of(proj, name))
+
+
+# The cells that name a mortality table, by its key in S and by its code in SEC.
+_ANNUITY_TABLE_CELLS = frozenset({"omega_age", "mort_rate_at_age", "mort_rate_graduated"})
+
+
+def _annuity_twin_args(name, args):
+    """``Annuity_JP_S``'s keys as ``Annuity_JP_SEC`` takes them at stage ``"EC"`` (R9, R10,
+    R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``,
+    which :func:`codes` then turns into the int, as it turns S's kinds and timings.  S
+    names a mortality table by its file key, ``"death_cover_2018"`` or
+    ``"annuity_payout_2007"``, in ``omega_age``, ``mort_rate_at_age`` and
+    ``mort_rate_graduated``, and SEC by its code, the key in capitals, so the key is
+    mapped to its capitals, which :func:`codes` turns into the int.  Every other key, and
+    every other cell's arguments, pass as they are, SEC's own codes among them, where a
+    comparison of two SEC models passes it SEC's keys; ``mort_anchor_ages``, an engine
+    cell, keeps S's text.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name in _ANNUITY_TABLE_CELLS and args and isinstance(args[0], str):
+        return (args[0].upper(), *args[1:])
+    return args
 
 
 SEC_SPECS: dict[str, SecSpec] = {
@@ -2875,21 +2903,55 @@ SEC_SPECS: dict[str, SecSpec] = {
     # on every point, the loan drawn in the 据置期間 among them, and six variants of S's
     # points, the life form with the APL in its payout, a guarantee of five years and one
     # of none, the female life form, the dynamic lapse at its cap and k = 5 off the rider
-    # (test_individual_annuity_jp_sec.py).  At the C step C4 is to compare the compiled
-    # model with this one on each bit for bit.  T2's splice grid is built from this spec in
-    # a temporary table, not committed.
+    # (test_individual_annuity_jp_sec.py), and a seventh, on a pricing table of its own,
+    # the 契約者貸付 drawn whole, at its cap in the 据置期間.  From the C step on, C4
+    # compares the compiled model with this one on each bit for bit.  T2's splice grid is
+    # built from this spec in a temporary table, not committed.
     #
     # T1 holds on Annuity at any count: S charges acquisition and the initial commission
     # on the count at t = 0, which on a point issued then is the count issued, as SEC
-    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    # charges them on pols_new_biz.  It skips three S cells besides the default three:
     #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_individual_annuity_jp_sec.py compares
     #     the report itself with S's, on every column both hold.
-    # Every other S cell is SEC's, at S's arguments: claims(t, kind=None) keeps S's text
-    # kinds and its sum() total at stage E, which the C step turns into codes.  C4's also,
-    # _annuity_c4_also, asks the count at every timing, the claims at every kind, and the
-    # fund at every timing of every anniversary from d_0.
+    #   mort_table_name: SEC's returns the month's table as its code, DEATH_COVER_2018 or
+    #     ANNUITY_PAYOUT_2007, where S's returns its file key, text no code can stand for
+    #     (R10); test_individual_annuity_jp_sec.py holds each month's code to S's key.
+    #   makeham_coeff: S's returns the payout law as a tuple, (A, B, c), and SEC's takes
+    #     the coefficient's place beside the table, makeham_coeff(table, k), k 0 to 2
+    #     (R10); test_individual_annuity_jp_sec.py holds each to S's tuple bit for bit.
+    # At stage EC (M18), S's timings and kinds are SEC's int codes, BEF_NB to AFT_INT and
+    # ANNUITY to COMMUTATION, which codes maps, and S's claims(t, None) keys, the kind=None
+    # total its net_cf caches, are SEC's code ALL, the explicit left-to-right + of the four
+    # kinds where S sums them; S's tables, named by their file keys, are SEC's codes
+    # DEATH_COVER_2018 and ANNUITY_PAYOUT_2007.  The spec's twin_arg_map,
+    # _annuity_twin_args, maps None to "ALL" and each table's key to its capitals, and
+    # codes maps them.  S's label accessors stay S's, called by reporting and T1 alone:
+    # sex() and payout_form() each return their column.  S's pricing_basis(item),
+    # expense_basis(item), mort_anchor_ages(table) and lapse_rate_mean(weighting), of a
+    # text parameter, are SEC's engine cells, which no compiled cell calls, Data holding
+    # each item, the anchors and the lapse steps as numbers: T1 compares each at every
+    # argument S's sweep asks.  Every other S cell is SEC's, at S's arguments.  C4's
+    # also, _annuity_c4_also, asks the count at every timing and the claims at every kind
+    # and their total in every month, and the fund at every timing of every anniversary
+    # from d_0.
+    #
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..1394: a life-form cover of 1,273 months from issue_age_min, 20, to the first
+    #     month of omega_age_max, 126, a female point's terminal age, issued
+    #     future_horizon_mth, 120 months, after the valuation date, a frame of 1,393
+    #     months, its month after, and the roll-forward's t + 1 there;
+    #   s 0..107, the anniversaries of that cover, and u 0..1273, its elapsed policy months;
+    #   j 0..76, the instalments a commutation gives up, to omega_age_max less
+    #     annuity_start_age_min;
+    #   (table, x), the two tables by the attained ages 0..126, and (table, k), the payout
+    #     law's three coefficients, in the one inner width of the outer size 2.
+    # proj_len() refuses an issue age below issue_age_min, a start below
+    # annuity_start_age_min and a payout table's terminal age above omega_age_max, each
+    # naming the point, and Data a certain period or a guarantee past that terminal age.
+    # The ages index Data's mortality arrays, each read from the table's first age, and the
+    # anchors Data's arrays by their place.
     "Annuity_JP_SEC": SecSpec(
         twin="Annuity_JP_S",
         derived=((1, 125), (1, 360), (1, 420), (1, 431), (1, 527), (2, 200), (3, 168),
@@ -2898,7 +2960,8 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((8, 13),),
         state=_ANNUITY_STATE,
         twin_state=_ANNUITY_TWIN_STATE,
-        exempt=frozenset({"result_pols"}),
+        exempt=frozenset({"result_pols", "mort_table_name", "makeham_coeff"}),
+        twin_arg_map=_annuity_twin_args,
         c4_also=_annuity_c4_also,
     ),
 }
