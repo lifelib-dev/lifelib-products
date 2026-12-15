@@ -99,7 +99,8 @@ the rest of the plan's tests (its §5) and the product's own facts:
   exactly when a source is newer; what the vectors cannot hold, or a cell cannot take, is
   refused; what Python's arithmetic raises is raised in its words; and the 基本年金額
   takes S's whole part of its quotient.  The graduated rate is S's at every age, in
-  :class:`TestAgainstS`, and refused by name where S raised without one.
+  :class:`TestAgainstS`, on the shipped tables and on death-cover tables flat at a half
+  of its fifth decimal, and refused by name where S raised without one.
 * C4's also: the spec's ``c4_also``, which C4 passes, asks the count at every timing and
   the claims at every kind and their total in every month, and the fund at every timing
   of every anniversary, which the full sweep leaves partly unasked (UKLIB-SEC-PLAN.md,
@@ -115,12 +116,13 @@ the rest of the plan's tests (its §5) and the product's own facts:
   ranges, on keys written as floats, on tables past the contract, on the mortality table
   moved whole and where the loops and the readers show their edges, each with the
   model's ``also``, the moved table's first frame refused in modelx's words; each
-  two-dimensional cache through a pickle; the Python the formulas call; the refusals,
-  message for message; every state S reaches, read or refused as modelx reads or
-  refuses it; every check failing a residual that is not a number, and a NaN sent to a
-  bound; the deepest cold call of each chain on a 1 MiB stack and on the main thread; a
-  Reference set late; and the runner.  ``test_compiled_conventions_jp.py`` holds C3, C4
-  on the committed points, with the same ``also``, and the release.
+  two-dimensional cache through a pickle; the Python the formulas call; the graduated
+  rate at a half of its fifth decimal, against S; the refusals, message for message;
+  every state S reaches, read or refused as modelx reads or refuses it; every check
+  failing a residual that is not a number, and a NaN sent to a bound; the deepest cold
+  call of each chain on a 1 MiB stack and on the main thread; a Reference set late; and
+  the runner.  ``test_compiled_conventions_jp.py`` holds C3, C4 on the committed points,
+  with the same ``also``, and the release.
 
 SEC month ``t`` is S month ``t + source_mth`` throughout, the direction in which
 ``jp_sec_support`` takes its ``t_offset``: ``d`` for a point restated at S month ``d``,
@@ -9412,6 +9414,100 @@ def test_the_compiled_projection_calls_python_in_the_graduation_alone(sec_build)
                          "mort_rate_graduated": {"math.exp", "math.log"}}, looked_up
 
 
+# The graduated rate at a half of its fifth decimal.  No interpolated rate of the shipped
+# anchors comes nearer such a half than 9.1e-5 of a unit in the fifth place, so the shipped
+# tables cannot tell S's round(rate, 5) from a half-up in C's arithmetic,
+# round(float(int(rate * 1e5 + 0.5)) / 1e5, 5) or its cast taken in doubles.  Each rate
+# here, written over every death-cover rate below 1 (_flat), makes the log-linear rate
+# between two anchors exp(log(r)), 0x1.7635e74299d88p-9 and 0x1.9862f5989df11p-2, each
+# just below the half: round gives 0.00285 and 0.39881, a half-up 0.00286 and 0.39882.
+FLAT_RATES = (0.002855, 0.398815)
+
+
+def _flat(rate):
+    """The edits writing ``rate`` over every death-cover rate below 1: in the mortality
+    table, whose rates at the anchor ages the interpolation reads, and in the anchor
+    table.  The terminal age's rate of 1 stays, which ``mort_rate_at_age`` takes there."""
+    def below_1(table):
+        return ((table["table"] == "death_cover_2018")
+                & (pd.to_numeric(table["mort_rate"]) < 1.0))
+    return {MORT: _written("mort_rate", rate, below_1),
+            ANCHOR: _written("mort_rate", rate, below_1)}
+
+
+def _flat_s(root, rate):
+    """``Annuity_JP_S``'s graduated death-cover rate on :func:`_flat`'s tables at ``rate``,
+    ``{s_point: {age: rate}}``, on S points 1 and 2, a man and a woman, at every age from
+    the sex's first anchor to its last."""
+    s = mx.read_model(temp_inputs(root, model_path(TWIN), edits=_flat(rate)),
+                      name=_name("flat_s"))
+    try:
+        values = {}
+        for s_point in (1, 2):
+            sp = _point(s, s_point)
+            anchors = sp.mort_anchor_ages("death_cover_2018")
+            values[s_point] = {x: float(sp.mort_rate_graduated("death_cover_2018", x))
+                               for x in range(anchors[0], anchors[-1] + 1)}
+    finally:
+        s.close()
+    return values
+
+
+def _at_the_half(rate, values):
+    """How many of ``values``, :func:`_flat_s`'s for ``rate``, are its rate at the half,
+    each sex's: every age between two anchors below the terminal one; and that a half-up
+    would part from them."""
+    at = math.exp(math.log(rate))
+    assert round(at, 5) != float(int(at * 1e5 + 0.5)) / 1e5, rate
+    return [sum(value == round(at, 5) for value in ages.values())
+            for ages in values.values()]
+
+
+@pytest.mark.cython
+def test_the_compiled_graduated_rate_is_s_at_a_fifth_decimal_half(sec_build, tmp_path):
+    """Compiled, ``mort_rate_graduated`` is ``Annuity_JP_S``'s at every age of the
+    death-cover tables flat at :data:`FLAT_RATES`, by ``float.hex``, held against S.
+
+    The C of the builtin ``round`` is Python's own (C3; the graduation's generated-C test
+    above), which no shipped age tells from a half-up in C's arithmetic.  On the death-cover
+    table's every rate below 1 written at 0.002855, and then at 0.398815, the log-linear
+    rate between two anchors lands just below a half of its fifth decimal, 64 ages of the
+    man's and 72 of the woman's, where S's ``round`` takes it down and a half-up takes it
+    up.  On the twins of S points 1 and 2, at every age from the sex's first anchor to its
+    last, each table read by the compiled model from its case's own copies of the files
+    (:data:`REFUSALS_CHILD`), against S read on the same tables, as the modelx test in
+    :class:`TestAgainstS` holds the source; a fault in the source moves the two engines
+    alike, and S alone does not move.
+    """
+    build = sec_build(SEC)
+    root = tmp_path / "flat"
+    compiled_case(build, root / "base")
+    committed = _committed()
+    death = _projection_code("DEATH_COVER_2018")
+    jobs, wants = [], []
+    for i, rate in enumerate(FLAT_RATES):
+        want = _flat_s(root / f"s{i}", rate)
+        assert _at_the_half(rate, want) == [64, 72], rate
+        folder = _sec_inputs(root / f"case{i}", committed, _flat(rate))
+        files = {ref: str((folder.parent / name).resolve())
+                 for ref, name in CASE_FILES.items()}
+        calls = [(list(committed.index).index(_label(committed, "twin", s_point, 0)),
+                  "mort_rate_graduated", (death, x))
+                 for s_point, ages in want.items() for x in ages]
+        jobs.append((files, {}, calls, ()))
+        wants.append([(s_point, x, value) for s_point, ages in want.items()
+                      for x, value in ages.items()])
+    got = _run_cases(root / "base", build.package.name, jobs, tmp_path)
+    found = []
+    for rate, want, (have, _) in zip(FLAT_RATES, wants, got, strict=True):
+        for (s_point, x, value), did in zip(want, have, strict=True):
+            if did[0] != "ok" or float(did[1]).hex() != value.hex():
+                found.append(f"{rate}: S point {s_point}: age {x}: compiled {did}, S "
+                             f"{value!r}")
+    assert sum(map(len, wants)) == 2 * (92 + 96)
+    assert not found, found[:10]
+
+
 def _did(call):
     """``("ok", value)`` or ``("raised", "Type: message")``, as the compiled runner reports
     a call, modelx's ``FormulaError`` unwrapped to the error it carries."""
@@ -10764,6 +10860,44 @@ class TestAgainstS:
                 assert re.fullmatch(r"ValueError: (max|min)\(\) (iterable argument is "
                                     r"empty|arg is an empty sequence)",
                                     _raised(excinfo.value)), str(excinfo.value)
+        assert not found, found[:10]
+
+    def test_the_graduated_rate_is_s_at_a_fifth_decimal_half(self, tmp_path):
+        """``mort_rate_graduated`` is ``Annuity_JP_S``'s at every age of the death-cover
+        tables flat at :data:`FLAT_RATES`, bit for bit, where its rate lands at a half of
+        its fifth decimal.
+
+        The shipped anchors' interpolated rates come no nearer such a half than 9.1e-5 of a
+        unit in the fifth place, so they cannot tell S's ``round(rate, 5)`` from a half-up
+        in C's arithmetic.  On the death-cover table's every rate below 1 written at
+        0.002855, and then at 0.398815, in the mortality table, whose rates at the anchor
+        ages the interpolation reads, and in the anchor table (:func:`_flat`), ``Data``
+        reads the committed table, and between two anchors below the terminal one the rate
+        is ``exp(log(r))``, just below the half: 64 ages of the man's and 72 of the
+        woman's, which S's ``round`` takes to 0.00285 and 0.39881 and a half-up to 0.00286
+        and 0.39882.  On the twins of S points 1 and 2, at every age from the sex's first
+        anchor to its last, the anchors and the ages beside the terminal one among them, by
+        ``float.hex``.  Compiled, in the shard, by
+        :func:`test_the_compiled_graduated_rate_is_s_at_a_fifth_decimal_half`.
+        """
+        found = []
+        for i, rate in enumerate(FLAT_RATES):
+            want = _flat_s(tmp_path / f"s{i}", rate)
+            assert _at_the_half(rate, want) == [64, 72], rate
+            model = mx.read_model(_sec_inputs(tmp_path / f"e{i}", _committed(), _flat(rate)),
+                                  name=_name("flat"))
+            try:
+                assert len(model.Data.model_point_table()) == 30
+                for s_point, ages in want.items():
+                    p = _row(model, "twin", s_point, 0)
+                    death = _code(p, "DEATH_COVER_2018")
+                    for x, value in ages.items():
+                        got = p.mort_rate_graduated(death, x)
+                        if got.hex() != value.hex():
+                            found.append(f"{rate}: S point {s_point}: age {x}: {got!r}, S "
+                                         f"{value!r}")
+            finally:
+                model.close()
         assert not found, found[:10]
 
     # ---------------------------------------------------------------------------

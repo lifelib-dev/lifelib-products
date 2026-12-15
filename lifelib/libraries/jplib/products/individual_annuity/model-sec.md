@@ -1065,15 +1065,16 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
   no file does, and nothing else, and its readers read inside it alone, to the last key and
   past it, each mortality table held from its own first age, on the shipped table and on one
   moved whole past any age a frame reads; the graduated rate is `Annuity_JP_S`'s, by its
-  bits, at every age, and refused by name where `Annuity_JP_S` raised without one; each
-  `Data` vector is the int64 or float64, of the shape and from the column or file, the
-  `Data` docstring's table states, each code the value the `Projection` docstring's *Codes*
-  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes and
-  `sample_sec.py`'s recursion limit are what their comments derive; the runner rebuilds in
-  place exactly when a source is newer than its build; a survival to the switch below the
-  least float and B's quotient not finite raise Python's words; B is `Annuity_JP_S`'s whole
-  part of its quotient below 0 and past `2**63`; and a label the vectors cannot hold and a
-  code no cell takes are refused.
+  bits, at every age, on the shipped tables and on death-cover tables flat at a rate whose
+  interpolation lands at a half of its fifth decimal, and refused by name where
+  `Annuity_JP_S` raised without one; each `Data` vector is the int64 or float64, of the
+  shape and from the column or file, the `Data` docstring's table states, each code the
+  value the `Projection` docstring's *Codes* states, and each parameterless cell returns a
+  Python number; `spec_sec.py`'s sizes and `sample_sec.py`'s recursion limit are what their
+  comments derive; the runner rebuilds in place exactly when a source is newer than its
+  build; a survival to the switch below the least float and B's quotient not finite raise
+  Python's words; B is `Annuity_JP_S`'s whole part of its quotient below 0 and past `2**63`;
+  and a label the vectors cannot hold and a code no cell takes are refused.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, the seventh variant's loan at its
@@ -1087,15 +1088,16 @@ also holds the family's other rules: every frame opens at `t = 0`, `pols_if` is 
   guarantee, the certain form's instalments, the deferral's premiums and the loan hold at
   their edges; each 2-D cache is unpickled through a temporary of its own shape; only
   `makeham_coeff` and `mort_rate_graduated` reach a module, calling `math.log` and
-  `math.exp` as `float(...)` of them, and no formula computes on a Python object; on a build
-  of its own a NaN sent to each bound stays NaN, and each check fails a residual that is
-  NaN, as in modelx; it reads and refuses every state modelx does, and refuses what modelx
-  refuses, message for message, every refusal of the in-force suite and every raise of
-  Python's arithmetic among them, raises `IndexError` past its caches and past the table's
-  last row, and holds or raises as an int Reference it cannot hold is set; the deepest cold
-  call of every chain at the longest covers runs on a stack of 1 MiB and on the main thread;
-  a Reference set late clears no cache; and `run_sec.py --cython` prints what modelx prints.
-  A test with no compiler holds every C4 comparison's `also` to the codes each cell takes in
+  `math.exp` as `float(...)` of them, and no formula computes on a Python object, the
+  graduated rate `Annuity_JP_S`'s at every age of the flat tables; on a build of its own a
+  NaN sent to each bound stays NaN, and each check fails a residual that is NaN, as in
+  modelx; it reads and refuses every state modelx does, and refuses what modelx refuses,
+  message for message, every refusal of the in-force suite and every raise of Python's
+  arithmetic among them, raises `IndexError` past its caches and past the table's last row,
+  and holds or raises as an int Reference it cannot hold is set; the deepest cold call of
+  every chain at the longest covers runs on a stack of 1 MiB and on the main thread; a
+  Reference set late clears no cache; and `run_sec.py --cython` prints what modelx prints. A
+  test with no compiler holds every C4 comparison's `also` to the codes each cell takes in
   modelx, row by row.
 
 The default run covers a core of the splice grid, and of the tests that project committed
