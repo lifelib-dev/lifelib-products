@@ -2270,6 +2270,15 @@ MALFORMED = [
      _not_at("policy_id must be text", [6])),
     ("numeric policy_ids", lambda t: t.assign(policy_id=range(10001, 10001 + len(t))),
      _not_at("policy_id must be text", EVERY_POINT)),
+    # The text check held in its place, at the head of rule 7, by a row breaking it and
+    # the rule on either side of it, each named by the first it breaks (JPLIB-SEC-PLAN.md
+    # §4, *Decided at the review of M17*, its fourth item).
+    ("numeric policy_ids and an unknown cell",
+     lambda t: _set("cell", [1], "term")(t.assign(policy_id=range(10001, 10001 + len(t)))),
+     _not_at("policy_id must be text", EVERY_POINT)),
+    ("a flag of 2 and a blank policy_id",
+     lambda t: _set("policy_id", [3], float("nan"))(_set("dyn_lapse", [6], 2)(t)),
+     _not_at("dyn_lapse must be True or False, 1 or 0", EVERY_POINT)),
     ("an unknown cell", _set("cell", [1], "term"),
      _not_at("cell must be endowment or education", [1])),
     ("an unknown sex", _set("sex", [2], "X"), _not_at("sex must be M or F", [2])),
