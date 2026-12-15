@@ -10075,21 +10075,24 @@ def test_the_compiled_model_reads_and_refuses_every_state_modelx_does(sec_build,
     *Decided at the review of M13*).
 
     ``Data`` holds what S holds in every state it reaches, and each share's range, and the
-    every-state tests hold modelx to it: each state of S's is read in force, or, where
-    every policy has left or S's defects take it out of range, refused by name.  A
-    compiled ``Data`` or frame that refused one state more, or one fewer, or in other
-    words, would part from modelx on the states no other comparison reaches, so each table
-    of :func:`_every_state_cases` goes beside the build: S as shipped, the splice's and
-    the priced variant's, its rows read and its rows every policy has left each in a table
-    of their own, each set of :data:`DEFECT_SETS`, and each table of the loaded set, an
+    every-state tests hold modelx to it: each state of S's is read in force, or, where every
+    policy has left or S's defects take it out of range, refused by name.  A compiled
+    ``Data`` or frame that refused one state more, or one fewer, or in other words, would
+    part from modelx on the states no other comparison reaches, so each table of
+    :func:`_every_state_cases` goes beside the build: S as shipped, the splice's and the
+    priced variant's, its rows read and its rows every policy has left each in a table of
+    their own, each set of :data:`DEFECT_SETS`, and each table of the loaded set, an
     ``expense_loading`` of 1, refused by rules 19, 20 and 21 in turn and read
-    (:func:`_loaded_tables`); and each row's frame,
-    ``proj_len()``, which reads the table first and then holds the row to the contract,
-    must be modelx's in the compiled model, the same number of months, or the same
-    refusal, word for word, in every row: by default at the edges of each point's
-    windows, and with ``JPLIB_SEC_FULL=1`` at every month of every frame.  The compiled
-    model runs every table in one child (:data:`REFUSALS_CHILD`), each path in a message
-    written as the file's name.
+    (:func:`_loaded_tables`); and each row's frame, ``proj_len()``, which reads the table
+    first and then holds the row to the contract, must be modelx's in the compiled model,
+    the same number of months, or the same refusal, word for word, in every row: by default
+    at the edges of each point's windows, and with ``JPLIB_SEC_FULL=1`` at every month of
+    every frame.  Where ``Data`` refuses the table, every row's frame raises that one
+    refusal, which names each row that breaks the rule, and asking each row would check the
+    whole table again for each, its time growing as the square of the rows: there ``Data``'s
+    table is asked itself, and the frame at the first row and the last.  The compiled model
+    runs every table in one child (:data:`REFUSALS_CHILD`), each path in a message written
+    as the file's name.
     """
     build = sec_build(SEC)
     root = tmp_path / "states"
@@ -10098,32 +10101,38 @@ def test_the_compiled_model_reads_and_refuses_every_state_modelx_does(sec_build,
         "shipped", "spliced", "drawn", *(f"defect {tag}" for tag in DEFECT_SETS),
         "loaded"}
     compiled_case(build, root / "base")
-    jobs, wants = [], []
+    jobs, wants, asked = [], [], []
     for case, folder, count, _ in cases:
-        calls = [(i, "proj_len", ()) for i in range(count)]
         model = mx.read_model(folder, name=_name("states"))
         try:
-            wants.append([_did(lambda: model.Projection[idx].cells[cell](*args))
-                          for idx, cell, args in calls])
+            table = _did(model.Data.cells["model_point_table"])
+            reads = table[0] == "ok"
+            calls = [(i, "proj_len", ()) for i in (range(count) if reads
+                                                    else sorted({0, count - 1}))]
+            data = () if reads else ("model_point_table",)
+            wants.append([*(_did(lambda: model.Projection[idx].cells[cell](*args))
+                            for idx, cell, args in calls), *([] if reads else [table])])
         finally:
             model.close()
+        asked.append([*(f"row {idx}" for idx, *_ in calls),
+                      *(f"Data.{name}" for name in data)])
         files = {ref: str((folder.parent / name).resolve())
                  for ref, name in CASE_FILES.items()}
-        jobs.append((files, {}, calls, ()))
+        jobs.append((files, {}, calls, data))
     got = _run_cases(root / "base", build.package.name, jobs, tmp_path)
     found, read, refused = [], 0, 0
-    for (case, _, _, refusing), (files, *_), want, (have, _) in zip(
-            cases, jobs, wants, got, strict=True):
-        have = [_named(did, files) for did in have]
+    for (case, _, count, refusing), (files, *_), want, what, (have, have_data) in zip(
+            cases, jobs, wants, asked, got, strict=True):
+        have = [_named(did, files) for did in [*have, *have_data]]
         kinds = {did[0] for did in want}
         if kinds != ({"raised"} if refusing else {"ok"}):
             found.append(f"{case}: modelx did {sorted(kinds)}")
-        for idx, (modelx_did, compiled_did) in enumerate(zip(want, have, strict=True)):
+        for where, modelx_did, compiled_did in zip(what, want, have, strict=True):
             if compiled_did != modelx_did:
-                found.append(f"{case}: row {idx}: compiled {compiled_did}, modelx "
+                found.append(f"{case}: {where}: compiled {compiled_did}, modelx "
                              f"{modelx_did}")
-        read += 0 if refusing else len(want)
-        refused += len(want) if refusing else 0
+        read += 0 if refusing else count
+        refused += count if refusing else 0
     assert not found, "\n".join(found[:40])
     assert read and refused, (read, refused)
 
