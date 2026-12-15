@@ -1974,7 +1974,8 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path, grid):
 # (test_new_business_joins_the_count_before_decrements), and is not repeated here.
 
 
-def test_the_count_rolls_forward_through_new_business_decrements_and_exits(sec_model):
+@pytest.mark.parametrize("grid", GRIDS)
+def test_the_count_rolls_forward_through_new_business_decrements_and_exits(sec_model, grid):
     """The count leaves month t by its deaths, surrenders, APL exhaustions and the loan
     excess.
 
@@ -1990,14 +1991,25 @@ def test_the_count_rolls_forward_through_new_business_decrements_and_exits(sec_m
     columns, indexed by ``t`` over the frame: ``pols_if`` at ``t + 1`` is ``pols_if`` less
     the outflows at ``t`` plus the new business of ``t + 1``, and row 0 opens from
     ``pols_if_init()`` and the APL cohorts carried in.
+
+    The default run takes :data:`CORE_POINTS`, among which each of the four outflows is
+    nonzero somewhere, as the test asserts, the APL cohorts are carried in and enter, and a
+    point is issued after the valuation date; and the full grid the other committed points,
+    so that the default run stays within J6's five minutes (JPLIB-SEC-PLAN.md §7, *Record —
+    M19*, the Close's second part, item 7).
     """
     table = sec_model.Data.model_point_table()
+    outflows = ("pols_death", "pols_lapse", "pols_apl_exit", "pols_loan_exit")
+    nonzero = set()
     for key, point_id in zip(point_keys(sec_model), table.index):
+        if not _on_grid(grid, point_id):
+            continue
         p = projection(sec_model, key)
         bef_nb, bef_decr, aft = (_code(p, c) for c in ("BEF_NB", "BEF_DECR", "AFT_DECR"))
         for t in range(p.proj_len()):
             out = (p.pols_death(t) + p.pols_lapse(t) + p.pols_apl_exit(t)
                    + p.pols_loan_exit(t))
+            nonzero.update(name for name in outflows if p.cells[name](t) != 0.0)
             moved = p.pols_if_at(t, bef_decr) - p.pols_if_at(t + 1, bef_nb)
             assert moved == pytest.approx(out, abs=1e-12), (point_id, t)
             assert p.pols_if_at(t + 1, bef_nb) == pytest.approx(
@@ -2006,11 +2018,12 @@ def test_the_count_rolls_forward_through_new_business_decrements_and_exits(sec_m
         pols = p.result_pols()
         assert list(pols.columns) == RESULT_POLS, point_id
         assert pols.index.name == "t" and list(pols.index) == list(range(p.proj_len()))
-        outflows = ["pols_death", "pols_lapse", "pols_apl_exit", "pols_loan_exit"]
-        carried = (pols["pols_if"] - pols[outflows].sum(axis=1)).shift(1)
+        carried = (pols["pols_if"] - pols[list(outflows)].sum(axis=1)).shift(1)
         opening = p.pols_if_init() + sum(n for _, n in _carried(p))
         expected = carried.fillna(opening) + pols["pols_new_biz"]
         assert ((pols["pols_if"] - expected).abs() <= 1e-12).all(), point_id
+    if grid == "core":
+        assert nonzero == set(outflows), f"0 on every core point: {set(outflows) - nonzero}"
 
 
 # What T4 multiplies the counts by: not a whole number, because a count of policies need

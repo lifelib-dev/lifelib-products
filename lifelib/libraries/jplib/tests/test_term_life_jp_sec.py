@@ -107,8 +107,12 @@ reach every branch, every opening-state column, every kind of valuation month an
 sides of every ``min`` and ``max`` the full grid reaches, which
 ``test_the_core_grid_reaches_every_branch`` asserts.  The other cases, and the rules test's
 scan of their rows, carry the ``sec_full`` marker and are skipped, with the reason shown,
-unless ``JPLIB_SEC_FULL=1`` is set.  They are never dropped: one leg of the CI matrix sets
-it, and ``JPLIB_SEC_FULL=1 python -m pytest -m sec_full
+unless ``JPLIB_SEC_FULL=1`` is set.  So do the other cases of T4's two tests over the
+committed points and of the float keys' test (``GRIDS``), as in WholeLife_JP_SEC's module:
+the default run takes four points among which every counted cell is nonzero and each count
+check's scaling shows (``CORE_POINTS``), or two where the test asks only how a table is read
+(``KEYED_POINTS``), and the full grid the rest.  They are never dropped: one leg of the CI
+matrix sets it, and ``JPLIB_SEC_FULL=1 python -m pytest -m sec_full
 lifelib/libraries/jplib/tests/test_term_life_jp_sec.py`` runs them alone.  Each splice row
 is released once it has been read (``_release``), as ``run_sec.py --block`` releases its
 points.
@@ -311,6 +315,19 @@ FULL_ONLY = (pytest.mark.sec_full,
              pytest.mark.skipif(not SEC_FULL, reason="the full splice grid runs with "
                                 "JPLIB_SEC_FULL=1 (JPLIB-SEC-PLAN.md J6)"))
 
+# The tests below that ran over every committed point by default, T4's two and the float
+# keys', run the core's by default and the rest on the full grid (GRIDS), as
+# WholeLife_JP_SEC's do, so that the default run stays within J6's five minutes
+# (JPLIB-SEC-PLAN.md §7, *Record — M19*, the Close's second part, item 7): the waiver
+# point at 64, a share waived beside its pool; the reinstatement point at 125, in its
+# second term, reinstating from its pool; the 歳満了 annual payer with living needs, at
+# issue; and the waiver point issued 13 months on; each by what it is, among which every
+# counted cell is nonzero under the splice's switches and each of the four count checks'
+# residuals passes its unscaled tolerance at a million policies (CORE_POINTS, below the
+# helpers).
+CORE_ROWS = (("derived", 7, 64), ("derived", 8, 125), ("twin", 9, 0), ("future", 7, -13))
+GRIDS = [pytest.param("core", id="core"), pytest.param("full", id="full", marks=FULL_ONLY)]
+
 # What the splice sets in both models, S and SEC alike, before either evaluates anything.
 # Expense inflation is the one input Term reads on the valuation clock (D7): S inflates
 # from issue and SEC from the valuation date, so at the shipped 1% the expenses of a point
@@ -507,6 +524,22 @@ def _committed():
 def _committed_pool():
     """The committed pool as the file holds it, unvalidated, on a default index."""
     return pd.read_csv(model_path(SEC).parent / POOL)
+
+
+# The labels of CORE_ROWS in the committed table.
+CORE_POINTS = tuple(_label(_committed(), *row) for row in CORE_ROWS)
+
+# The committed points the default run compares where a test asks only how a table is read,
+# not how a flow is made: the reinstatement point at 125, whose frame reads the premium
+# table at each renewal, and the point issued 13 months on, whose duration_mth is below 0
+# and whose issue reads it.  The full grid compares the rest.
+KEYED_POINTS = CORE_POINTS[1], CORE_POINTS[3]
+
+
+def _on_grid(grid, label, core=CORE_POINTS):
+    """Whether committed point ``label`` is one the ``grid`` case of a test runs on, the
+    default run's ``core``, :data:`CORE_POINTS` unless a test names its own."""
+    return (label in core) == (grid == "core")
 
 
 def _sec_inputs(tmp_path, table, pool=None, edits=None):
@@ -1448,7 +1481,8 @@ COUNT_FACTOR = 2.5
 CANCELLING = frozenset({"net_cf"})
 
 
-def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
+@pytest.mark.parametrize("grid", GRIDS)
+def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path, grid):
     """``policy_count`` is a weight: 2.5 times the count, 2.5 times every flow, the same per
     policy.
 
@@ -1475,8 +1509,10 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
     point's count: JPLIB-SEC-PLAN.md §6.1's
     ``cohort_frac_init * pols_if(t) / policy_count()``, written left to right, moves the
     mortality it loads by an ulp in 1,426 of the committed points' 5,940 months here
-    (USLIB-SEC-PLAN.md §5.2, T4, precised at M11).  Each counted cell but the residuals is
-    nonzero on some point.
+    (USLIB-SEC-PLAN.md §5.2, T4, precised at M11).
+
+    The default run takes :data:`CORE_POINTS`, on which each counted cell but the
+    residuals is nonzero somewhere, and the full grid the other committed points.
     """
     table = _committed()
     # The pool's lives per policy issued go back as the committed file writes them, text
@@ -1493,7 +1529,10 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
         for model in (base, scaled):
             for ref, value in SWITCHED_ON.items():
                 setattr(model.Projection, ref, value)
-        for key, scaled_key in zip(point_keys(base), point_keys(scaled)):
+        for key, scaled_key, label in zip(point_keys(base), point_keys(scaled),
+                                          table.index):
+            if not _on_grid(grid, label):
+                continue
             one, many = projection(base, key), projection(scaled, scaled_key)
             sweep(one)
             _sweep_s(one)
@@ -1530,10 +1569,12 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path):
         scaled.close()
         base.close()
     want = set(counted) - RESIDUALS
-    assert want <= nonzero, f"0 on every point: {sorted(want - nonzero)}"
+    if grid == "core":
+        assert want <= nonzero, f"0 on every core point: {sorted(want - nonzero)}"
 
 
-def test_the_checks_close_on_a_million_policies(tmp_path):
+@pytest.mark.parametrize("grid", GRIDS)
+def test_the_checks_close_on_a_million_policies(tmp_path, grid):
     """The count checks scale their tolerances with the count, and close at 1e6.
 
     A residual is rounding on that many lives, so ``check_pols_roll_fwd``,
@@ -1546,7 +1587,9 @@ def test_the_checks_close_on_a_million_policies(tmp_path):
     counted with them: every check closes on each, and on some point the largest residual
     of each of the four exceeds its unscaled tolerance, so the scaling is
     what closes it (USLIB-SEC-PLAN.md §5.2, T4, precised at M10).  The premium-level check
-    holds a per-policy amount, and keeps ``Term_JP_S``'s tolerance.
+    holds a per-policy amount, and keeps ``Term_JP_S``'s tolerance.  The default run takes
+    :data:`CORE_POINTS`, and the full grid the other committed points, each set showing
+    every scaling at work.
     """
     table, pool = _committed(), _committed_pool()
     per_policy = (1e6 / table["policy_count"]).reindex(pool["point_id"]).to_numpy()
@@ -1557,6 +1600,8 @@ def test_the_checks_close_on_a_million_policies(tmp_path):
     past = set()
     try:
         for key, point_id in zip(point_keys(model), table.index):
+            if not _on_grid(grid, point_id):
+                continue
             p = projection(model, key)
             assert p.policy_count() == 1e6
             for check in ("check_pols_roll_fwd", "check_lapse_pool", "check_pols_payer",
@@ -3143,13 +3188,15 @@ def test_a_read_beyond_the_mortality_table_is_refused_naming_its_point(tmp_path)
         model.close()
 
 
-def test_a_key_written_as_a_float_reads_as_term_jp_s_reads_it(sec_model, tmp_path):
+@pytest.mark.parametrize("grid", GRIDS)
+def test_a_key_written_as_a_float_reads_as_term_jp_s_reads_it(sec_model, tmp_path, grid):
     """A key written ``35.0`` is the key 35, in every table and in every extent.
 
     ``Term_JP_S``'s lookups match a float key to the int the projection asks, so a table
     written by a tool that writes every number with a decimal point reads the same.  Each
     assumption table's keys and the model point table's ``duration_mth`` are written as
-    floats, and every committed point projects what the committed tables project, exactly.
+    floats, and every committed point projects what the committed tables project, exactly:
+    :data:`KEYED_POINTS` by default, and the others with the full grid.
     """
     def as_float(*columns):
         return lambda table: table.assign(**{c: table[c].astype(float) for c in columns})
@@ -3159,6 +3206,8 @@ def test_a_key_written_as_a_float_reads_as_term_jp_s_reads_it(sec_model, tmp_pat
     model = _read_edited(tmp_path, as_float("duration_mth"), edits=edits)
     try:
         for point_id in _committed().index:
+            if not _on_grid(grid, point_id, KEYED_POINTS):
+                continue
             for report in ("result_cf", "result_pols"):
                 assert frame_mismatches(_point(sec_model, point_id).cells[report](),
                                         _point(model, point_id).cells[report](),
