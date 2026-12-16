@@ -1,21 +1,23 @@
 # Plan — `*_JP_SEC`: jplib models that run in force, then compile
 
-**Status:** Paused 2026-12-01 at the owner's instruction; the three steps it stopped inside
-were each resumed at the owner's instruction and are done, M10 the same day and M4 and
-Term's pool step on 2026-12-02 (§7, *Paused*). Done: M0, 2026-11-30 (§3, *Record — M0* and
-*Record — M0 item 0*); M1 and M2, Term's E and C steps, 2026-11-30 (§6.1, *Record — M1* and
-*Record — M2*); M15, M9 and M3, the E steps of IncomeTerm, Medical and WholeLife, and M16
-and M10, the C steps of IncomeTerm and Medical, 2026-12-01 (§6.2, *Record — M15* and
-*Record — M16*; §6.6, *Record — M9* and *Record — M10*; §6.3, *Record — M3*); M4,
-WholeLife's C step, and Term's pool step, 2026-12-02 (§6.3, *Record — M4*; §6.1, *Record —
-Term's pool*); M5 and M11, the E steps of Endowment and Cancer, 2026-12-06 and 2026-12-07
-(§6.4, *Record — M5*; §6.7, *Record — M11*); M6, Endowment's C step, 2026-12-07 (§6.4,
-*Record — M6*); M7 and M12, FXWholeLife's E step and Cancer's C step, 2026-12-08 (§6.5,
-*Record — M7*; §6.7, *Record — M12*); M8, FXWholeLife's C step, 2026-12-10 (§6.5,
-*Record — M8*); M13 and M14, LTC's E and C steps, 2026-12-13 (§6.8, *Record — M13* and
-*Record — M14*); M17 and M18, Annuity's E and C steps, 2026-12-15 (§6.9, *Record — M17* and
-*Record — M18*); the Close's first part, the items carried to it on the eight, 2026-12-15
-(§7, *Record — M19*). Under way: the Close's second part.
+**Status:** Closed 2026-12-16: every milestone of §7 is done, and all nine products run in
+force and compile (§7, *Record — M19*). The work was paused 2026-12-01 at the owner's
+instruction; the three steps it stopped inside were each resumed at the owner's instruction
+and are done, M10 the same day and M4 and Term's pool step on 2026-12-02 (§7, *Paused*).
+Done: M0, 2026-11-30 (§3, *Record — M0* and *Record — M0 item 0*); M1 and M2, Term's E and C
+steps, 2026-11-30 (§6.1, *Record — M1* and *Record — M2*); M15, M9 and M3, the E steps of
+IncomeTerm, Medical and WholeLife, and M16 and M10, the C steps of IncomeTerm and Medical,
+2026-12-01 (§6.2, *Record — M15* and *Record — M16*; §6.6, *Record — M9* and *Record — M10*;
+§6.3, *Record — M3*); M4, WholeLife's C step, and Term's pool step, 2026-12-02 (§6.3,
+*Record — M4*; §6.1, *Record — Term's pool*); M5 and M11, the E steps of Endowment and
+Cancer, 2026-12-06 and 2026-12-07 (§6.4, *Record — M5*; §6.7, *Record — M11*); M6,
+Endowment's C step, 2026-12-07 (§6.4, *Record — M6*); M7 and M12, FXWholeLife's E step and
+Cancer's C step, 2026-12-08 (§6.5, *Record — M7*; §6.7, *Record — M12*); M8, FXWholeLife's C
+step, 2026-12-10 (§6.5, *Record — M8*); M13 and M14, LTC's E and C steps, 2026-12-13 (§6.8,
+*Record — M13* and *Record — M14*); M17 and M18, Annuity's E and C steps, 2026-12-15 (§6.9,
+*Record — M17* and *Record — M18*); and the Close, M19, its first part 2026-12-15 and its
+second 2026-12-16 (§7, *Record — M19*). The Tests workflow is dispatched on the final tree,
+and its run is recorded there.
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -1396,7 +1398,9 @@ Phase 2 template; and every item §0 lists. In short:
   - *T6's drift floor is carried to the Close (M19),* for the owner: the shared harness's
     absolute floor of 1e-12 let a drift of 1e-9 pass on a count of 5.79e-4 at M7, which the
     fingerprint caught, and a floor relative to each column's magnitude belongs in uslib's
-    harness first, reaching jplib's through `check_sec_harness.py`.
+    harness first, reaching jplib's through `check_sec_harness.py`. The owner kept the floor
+    at 1e-12 on 2026-12-14: C2's fingerprint check, at 1e-12 relative, catches what it
+    misses, as it caught M7's drift (§7, *Paused*, and *Record — M19*, *The second part*).
 - **Decided at the review of M12** (2026-12-08; *Record — M12*), for every later step:
   - *An int Reference is refused by name in modelx when it is not whole,* printing
     `float()` of it: compiled, a `long long` cuts a fraction as it is set, and the engines
@@ -1551,6 +1555,26 @@ Phase 2 template; and every item §0 lists. In short:
     sample's limit is four times the deepest (*Record — M2*, *Carried*).
   - *The compiled-only list names each cell inside its cache that reads past another cell's
     cache,* not only the read: such a cell raises compiled where modelx returns.
+- **Decided at the review of the Close's second part** (2026-12-16; *Record — M19*), for
+  later work:
+  - *J6 is read against the machine's hour.* The same tests took 0.87 to 1.25 times as long
+    from one hour to another here, and a fixed workload timed beside the runs moved with
+    them. So a module whose margin under five minutes is inside that spread stands at J6's
+    edge, and its record gives every run alone, with the hour's factor, beside what the next
+    cut would save and which kind of case it would drop.
+  - *A test releases each model it reads before it closes it,* where its module's fixtures
+    release theirs, so that the module's peak does not hang on when the cyclic collector
+    runs: WholeLife's every-state test left about 1.9 GiB of closed models to it, and its
+    full grid's peak moved by 922 MiB with the collector's timing alone.
+  - *A page's claim about what reads a column is held where it can break:* every formula of
+    every space, the checks among them, by the string constants of its source; the runner's
+    names against the page's sentences on its report; and, on the full grid, every committed
+    point swept with its checks on the tables without those columns. A check on `Data` and
+    one projection held a page's list but missed a check, a cell off that point's path, the
+    runner and the count word reading or saying otherwise.
+  - *A record says what a tool holds by the tool's own contract:* `check_sec_harness.py`
+    compares statements as `ast.unparse` writes them, so the harnesses' comments are held by
+    nothing, and a change to one is made in the three copies by hand.
 
 ---
 
@@ -17068,18 +17092,20 @@ in `165c7b1` to `6e2be60`, and it landed on 2026-12-15 (*Record — M19*, below)
 Annuity's C step, is done too: its review's five findings were answered in `c8b5aa8` to
 `4f900ef` and landed with it, before the dispatched run as §4's M12 rule allows, its deepest
 chain needing 248 KiB, and §6.9's C list was corrected where the review showed it wrong
-(§6.9, *Record — M18*). The Close's second part is under way.
+(§6.9, *Record — M18*). The Close's second part followed: its review's eight findings were
+answered in `8ba03e0` to `4d079d2`, and it landed on 2026-12-16, closing the plan (*Record —
+M19*, below).
 
-### Record — M19, under way
+### Record — M19, done 2026-12-16
 
-The Close takes up §7's row and the items the product records carry into it, in two parts.
-The first, the items carried to the Close on the eight products landed before it, was built
-beside M17 and M18 and landed on 2026-12-15 (*The first part*, below). The second follows
-M18: Annuity's carried items; jplib's `index.md`, its speed table and its sentences on the
-compiled models; the README's and MERGE.md's lines; the pages' columns no cell reads; the
-`test` job's one process, measured as CI runs it; T6's floor, recorded as the owner kept it;
-every gate of §7 on the final tree; and the Tests workflow dispatched on that tree. Its
-record completes this one.
+The Close took up §7's row and the items the product records carry into it, in two parts,
+and closes the plan. The first, the items carried to the Close on the eight products landed
+before it, was built beside M17 and M18 and landed on 2026-12-15 (*The first part*, below).
+The second followed M18: Annuity's carried items; jplib's `index.md`, its speed table and
+its sentences on the compiled models; the README's and MERGE.md's lines; the pages' columns
+no cell reads; the `test` job's one process, measured as CI runs it; T6's floor, recorded as
+the owner kept it; every gate of §7 on the final tree; and the Tests workflow dispatched on
+that tree. It landed on 2026-12-16 (*The second part*, below).
 
 #### The first part, the carried items, done 2026-12-15
 
@@ -17878,6 +17904,1000 @@ caught. *The rework's gate* is under *Gate*, its figures under *Measured*.
   `point_id`, whose absence meets pandas' "Index point_id invalid", as the eight's did
   before finding 1. Decided: M18's rework takes finding 1's form there, as it takes
   findings 3's and 4's.
+
+#### The second part, the documents and the final gate, done 2026-12-16
+
+**The documents and the gate.**
+
+Built in four commits on `jp-sec/close`. `git merge --ff-only claude/sharp-galileo-4xqc1l`
+brought the branch from the first part's `6e2be60` to `4f900ef`, M18's last commit, `git
+status` clean; `git log --oneline -1` read `4f900ef Annuity_JP_SEC docs: the columns no cell
+or check reads, named`. The first three, items 2 to 4, were built on it. M18's record then
+landed as `43e014d`, changing `JPLIB-SEC-PLAN.md` alone, and `git rebase
+claude/sharp-galileo-4xqc1l` remade the three on it without a conflict, `git range-diff
+4f900ef..9389c4f 43e014d..2a8deeb` finding each patch the same. The gate began on that tree,
+`2a8deeb`. Its J6 runs found Term's and WholeLife's default runs past five minutes in two
+runs alone each, so the fourth commit, `027a9ca`, brings each within by cuts that drop no
+kind of test case, as item 7 asks, and the coordinator accepted them. That tree, `027a9ca`,
+on `43e014d`, was reviewed, finding nothing in the numbers, three gaps in what the tests and
+the measurements hold and five in the prose, and the rework is seven commits more on it, the
+last, `4d079d2`, the final tree: each page's columns held against the model's formulas and
+its runner, each model a test reads released before it is closed, the cuts left that keep
+every kind of case in WholeLife's default run and in FXWholeLife's and Medical's, whose runs
+alone passed five minutes too, and the prose. Those three runs stand at J6's edge under §4's
+M11 rule, past five minutes in this machine's slower hours; the rework's gate ran on the
+final tree's files, and its faults came out as meant, but two first written for one test,
+which showed nothing and were written again (*Review and rework*). Each step of the reviewed
+tree's gate names the tree it ran on: what ran on `2a8deeb` alone the fourth commit cannot
+reach, since it changes Term's and WholeLife's test modules alone, which the `test` job
+leaves out, and what reads them, their own runs, their faults, their fingerprints and
+jplib's suite, ran again on `027a9ca` (*Gate*). Items 1, 5 and 6 change no file: item 1
+lists Annuity's carried items and where each was done, item 5 records T6's floor and its
+comment as the owner keeps them, and item 6 measures. No model's numbers move and no S model
+changes: no formula, CSV, committed point or fingerprint changed, each table current and
+each fingerprint reproduced. No shared helper of `jp_sec_support.py`, no fixture of
+`conftest.py` and no harness file of any library changed, so no item waited on the
+coordinator. A container restart at 00:44 on 2026-12-16 killed every process in the gate's
+shard of Endowment's and lost nothing committed; the gate went on from that shard, every
+step before it having finished. 41 faults were injected, each coming out as meant; four
+more, first written for the float keys' cut, proved equivalent, the full grid passing them
+as the core does, and two that a key written as a float reaches took their place (*Faults*).
+The `test` job's one process peaks at 7,048 MiB, above 5.5 GiB, and past the 7 GB of macOS's
+runners counted in decimal gigabytes, its peak in krlib's conventions; the coordinator was
+told at once, and nothing changed for it (*Measured*, *Carried*).
+
+**Commits.**
+
+| Item | Commit, on `43e014d` | Before the rebase, on `4f900ef` |
+|---|---|---|
+| 2. The pages' columns no cell or check reads, each page's list held by a test | `f00163a` | `1bde2d2` |
+| 3. jplib's `index.md`: the SEC paragraph, *Compiled speed*, and two lines more | `96de007` | `3d92c6f` |
+| 4. README.md and MERGE.md | `2a8deeb` | `9389c4f` |
+| 7. Term's and WholeLife's default runs within J6 | `027a9ca` | — |
+| The review's second finding: each page's columns held against the model's formulas and its runner | `8ba03e0` | — |
+| The review's third: each model a test reads released before it is closed | `30c2bb1` | — |
+| The review's first: WholeLife's ten-billion and block cases on two points | `19c031a` | — |
+| The review's fifth to seventh: `index.md`'s C step phrases, the pages' `[std]`, MERGE.md's count | `a324478` | — |
+| The review's first, for FXWholeLife: its default run on fewer committed points | `57f7e8b` | — |
+| The review's first, for WholeLife again: its cold sweep and committed rows on the core | `ad7ecd5` | — |
+| The review's first, for Medical: its runner's block on two points | `4d079d2` | — |
+
+Each commit carries its tests and pages, and each is signed with the two trailers.
+
+**What exists now.**
+- *Annuity's carried items* (item 1). A search of *Record — M17* and *Record — M18* in §6.9,
+  and of §4, for `M19`, "the Close" and `Close`, each hit read where it is written, finds
+  these, each done at M18, done here, or left with its owner:
+  - *The mortality array padded from age 0* (§4, *Decided at the review of M8*, its first
+    item; *Record — M17*, its C list and *The mortality array's padding from age 0*, ask 4):
+    done at M18, `f85af6d`, each table's row held from its own first age in the form the
+    first part landed as `1b686e5`; the moved table's refusal held whole and asked compiled
+    in `c8b5aa8`, the form of `d5cccf4`.
+  - *Table keys untested at `2**53`* (*Record — M17*, "stay the Close's for the other
+    products; Annuity's are tested"): Annuity's keys were tested from its E step, `b8f02ad`;
+    its int columns and two more keys gained cases at M18, `c8b5aa8`, the form of `92b90db`.
+  - *A table without `point_id`, refused by name* (the first part's *Asks*, "M18's rework
+    takes finding 1's form there"): done at M18, `c8b5aa8`, the form of `7f157b8`.
+  - *The columns no cell or check reads, named on the page* (§4, *Decided at the review of
+    the Close's first part*, its first item; the first part's *Asks*): done at M18,
+    `4f900ef`, and held by a test here, `f00163a` (item 2).
+  - *T6's absolute floor* (§4, *Decided at the review of M7*; *Record — M17*, *Carried*, and
+    its ask 4): recorded here as the owner keeps it, item 5; no harness changed.
+  - *The `test` job's one process* (*Record — M17*, its finding 10, D11, and *Carried*, *The
+    suite's peak*): measured here, item 6.
+  - *J6 and §4's 4.5 GiB on every module's default run* (§4, *Decided at the review of M13*,
+    its third item; *Record — M18*, *Carried*, *J6*): measured here, item 7.
+  - *jplib's `index.md`*, its sentence on the C step (*Record — M18*, *Carried*, "the
+    Close's text to settle"): done here, `96de007` (item 3).
+  - *Python's arithmetic and `Data`*, *M17's line on the gross* and *§6.9's C list as
+    written* (*Record — M18*, *Carried*): the coordinator's, done at M18's landing in
+    `43e014d`, which added §4's *Decided at the review of M18*, amended M17's *Carried* line
+    and corrected §6.9's *C* list.
+  - *The first part's rework, taken for Annuity* (*Record — M18*, *Carried*): done at M18,
+    `c8b5aa8`, "so the Close need not take Annuity as its ninth for them".
+  - *The run dispatched on the final tree*, which confirms the one process on macOS (*Record
+    — M17*, *Carried*) and shows the compiled stack's bracket on CI's runners, Annuity's
+    deepest chain needing 240 to 248 KiB here (*Record — M18*, *Carried*): the
+    coordinator's, after this part lands (§7).
+- *The pages' columns no cell or check reads* (item 2; §4, *Decided at the review of the
+  Close's first part*, its first item; the first part's *Asks*, decided: the pages name
+  them). A probe of each model's own tables on `4f900ef`, whose models are the final tree's,
+  each column dropped in turn, `Data`'s every cell without a parameter asked and the first
+  point's frame and report projected, finds `Data` taking a table without these and refusing
+  every other column by name:
+
+  | Model | `model_point_table_sec.csv` | Its companions |
+  |---|---|---|
+  | `Term_JP_SEC` | `policy_id`, `note`, `row_kind`, `source_policy_id`, `source_mth` | `lapse_pool_sec.csv`: none |
+  | `IncomeTerm_JP_SEC` | `policy_id`, `row_kind`, `source_policy_id`, `source_mth` | `annuities_guar_sec.csv`, `reinst_pipeline_sec.csv`: none |
+  | `WholeLife_JP_SEC` | `policy_id`, `row_kind`, `source_policy_id`, `source_mth` | `apl_cohort_sec.csv`: none |
+  | `Endowment_JP_SEC` | `row_kind`, `source_policy_id`, `source_mth` | — |
+  | `FXWholeLife_JP_SEC` | `policy_id`, `row_kind`, `source_policy_id`, `source_mth` | `fx_path_sec.csv`: `provenance` |
+  | `Medical_JP_SEC` | `policy_id`, `issue_date`, `row_kind`, `source_policy_id`, `source_mth`, `source_refs` | — |
+  | `Cancer_JP_SEC` | `issue_date`, `row_kind`, `source_policy_id`, `source_mth`, `source_refs` | `locked_pipeline_sec.csv`: none |
+  | `LTC_JP_SEC` | `row_kind`, `source_policy_id`, `source_mth` | `ann_cohorts_sec.csv`: none |
+  | `Annuity_JP_SEC` | `row_kind`, `source_policy_id`, `source_mth` | — |
+
+  The first part's probe found the same on the model point tables; the paths' `provenance`,
+  `FXWholeLife_JP_S`'s citation of each level, which the generator copies to each path, it
+  did not ask. Each of the eight pages' paragraph "The model reads every column" now takes
+  the form M18 gave Annuity's: it names each of the model's own tables' columns no cell or
+  check reads, in the file's order, naming the file where the model has a companion, and
+  says which `run_sec.py`'s report reads: the generator's `row_kind`, `source_policy_id` and
+  `source_mth` where the table has `row_kind`, to name the row of S's table each point was
+  taken from, a table with `row_kind` but without either of the other two meeting `KeyError`
+  there; `policy_id`, by which it names each point, a table without it meeting `KeyError`
+  there in the five models whose `Data` takes one, and in the other four `Data` holding it
+  to text; and none of `source_refs`, `note`, `issue_date` and the paths' `provenance`. Each
+  paragraph closes with the companions whose every column is read. Annuity's keeps M18's
+  paragraph, which the test reads as written.
+- *Each page's list held by a test* (item 2). Each of the nine modules gains
+  `test_the_page_names_every_column_no_cell_or_check_reads`. For each of the model's own
+  tables, the model point table and each `*_sec.csv` companion, it reads from the module's
+  malformed cases the columns `Data` refuses a table without: each case whose message is
+  that the file has no such column, its edit applied to the committed file and taking out
+  that column and no other, no column held twice. The committed file's other columns, in its
+  order, must be the page's list for that table, read from the paragraph that opens "The
+  model reads every column": after each "every column" in it, of the file it names or of the
+  model point table where it names none, the backticked names between "but" and the next
+  colon. Then a model read on the committed tables without every column the page names
+  answers every `Data` cell without a parameter and projects its first point in force.
+  FXWholeLife's `UNREADABLE` gains the paths without `fx_path_id` and without `month`, each
+  refused by name, which no case held, so that the paths' list is read from the module's
+  cases too; its compiled refusal test reads them as it reads the list's others. The test
+  takes 1.9 s at most, in LTC's module, its model read among them, and under 0.5 s in
+  IncomeTerm's, Endowment's and Annuity's. The review's second finding gave it the model's
+  formulas, the runner's names and a case on the full grid (*Review and rework*).
+- *jplib's `index.md`* (item 3; J8; §7's row; *Record — M1*, its C list; *Record — M2*, *For
+  M19*; *Record — M18*, *Carried*). The SEC paragraph: each product *carries* its `_JP_SEC`
+  model, where it was "to carry" one; `C` is for compiling, "a step each model has taken",
+  where it was "which each model's next step adds", which described a model still to come;
+  Annuity's sentence says that it compiles, as M18's `6761f6a` made it; and the paragraph
+  ends as uklib's does, "So every product has its in-force model, and every one compiles."
+  *Compiled speed* follows, a paragraph and a table in the form of uklib's, nine rows in the
+  order of the product tables, each linking its model's `model-sec.md` and giving C6 as that
+  page records it, `net_cf` a point compiled, as the export and in modelx, and the two
+  ratios. The paragraph says how they were timed, as uklib's does: each figure the median of
+  three runs of `tools/bench_sec_cy.py` whose every engine's run started below a load of 2,
+  between 2026-12-01 and 2026-12-15, four of the nine beside other work, on a CPU that
+  reported 2.10 GHz or, for FXWholeLife's and LTC's, 2.30 GHz, so that a row compares
+  engines better than rows compare products (§4, *Decided at the review of M8*). And, from
+  the pages: compiled, a point of medical costs the most, 2.97 ms, over frames that average
+  606 months, each month carrying the two limbs' rooms and ledgers, four sums over a band's
+  stays and the riders' ledgers; in modelx one of nursing care, 1,030 ms, over frames that
+  average 600 months, each month carrying the active share, the four ledgers' shares with
+  their entrants and terminations, and the annuity cohorts in payment, each on its
+  care-state survival, up to 108 months of it; as the export the two cost about the same,
+  27.6 and 27.3 ms. Two more lines the SEC models made untrue: *One shape, enforced* said
+  every model's `Projection` is parameterized by `point_id`, and an `_SEC` model's is keyed
+  by its position, `idx`, as uslib's index says; and *How to use the library* said
+  `Projection[1]` is each model's anchor cell, which in an `_SEC` model is `Projection[0]`,
+  each committed table's first row being the twin of S's point 1.
+- *README.md and MERGE.md* (item 4; J8). README: the status sentence names jplib's nine
+  `_SEC` models beside uslib's twelve and uklib's seven, `JPLIB-SEC-PLAN.md` linked beside
+  the other two plans; and the folder listing's three `uslib, uklib:` lines name jplib.
+  jplib's row of the coverage table says of its models what uslib's and uklib's say of
+  theirs, "specs, technical notes and all N models; builds as a library", and stays.
+  MERGE.md: §1's paragraph on `build_sec_cy.py`, which said the tool was "one file in both
+  and held so by uklib's suite", which `4d6ed98` ended, says that uslib, uklib and jplib
+  each carry it, one file in all three today, byte for byte, and that nothing holds the
+  copies to each other: each library's suite holds its own copy, its `MODELX_CYTHON` to
+  `requirements-cython.txt`'s pin and the directives its builds write, and compiles with it;
+  no library's tests read another library's copy (CLAUDE.md); and no tool under `tools/`
+  compares them, as `tools/check_sec_harness.py` compares the harnesses. §3's "twenty-eight
+  models" are fifty-six, each product's `_S` model and the `_SEC` model beside it, every
+  `_system.json` of the three libraries giving serializer 8. §4's page counts are the final
+  tree's, `doc/source/libraries/uslib/` 146 files, `uklib/` 86 and `jplib/` 110, where it
+  had jplib's 74; and its paragraph on a model's folder of its own gives a jplib product's
+  `_JP_S` and `_JP_SEC` (J1) beside uslib's and uklib's pairs.
+- *T6's floor and the harness's T6 comment* (item 5; §4, *Decided at the review of M7*;
+  *Record — M15*'s decisions, the comment carried to the close; *Record — M17*, ask 4). The
+  owner keeps T6's absolute floor at 1e-12. The comment above `_DRIFT_RTOL` in
+  `jp_sec_support.py` says that T6 reads a float cell by its value, to these tolerances,
+  "Far tighter than the 1e-9 of every comparison above, so nothing T2 could see passes here;
+  far looser than the last-bit differences between platforms' parsers and libms, so none of
+  those fails here." `_close` passes two cells where `|a − b| ≤ 1e-12 + 1e-12 max(|a|,|b|)`,
+  so below a magnitude of 1 the absolute floor governs, and below `1e-12 / (1e-9 − 1e-12)`,
+  about 1.001e-3, it passes a difference T2, at 1e-9 relative with no floor, sees: the
+  comment's "nothing T2 could see passes here" is untrue for a cell below about 1e-3, as
+  M7's count of 5.79e-4 moved by 1e-9 relative, and M15's review's stream row of 5.1e-5
+  moved by 9e-13, 1.8e-8 relative, each passed T6. C2, the fingerprint, holds each frozen
+  value to 1e-12 of its column's own magnitude with no absolute floor, and catches what the
+  floor misses: on the final tree's files FXWholeLife's point 10's count moved by 1e-9
+  relative, and IncomeTerm's stream row of 4.9e-5 moved by 9e-13, each pass
+  `gen_sec_points.py --check` and fail `gen_sec_fingerprint.py --check` (*Faults*). The
+  comment is the same text in the three harness copies, uslib's, uklib's and jplib's, and no
+  check holds it: `tools/check_sec_harness.py` compares the copies' statements as
+  `ast.unparse` writes them, so that comments do not count. So a change to it is made in all
+  three by hand; a change to the floor, being code, is held. No harness file of any library
+  changed.
+- *The `test` job's one process* (item 6). Its line as `.github/workflows/tests.yml` runs it
+  on a push, the deselection empty: `pytest -q --durations=10
+  --ignore-glob='*test_*_us_sec.py' --ignore-glob='*test_*_uk_sec.py'
+  --ignore-glob='*test_*_jp_sec.py'`, from the repository root, every library collected in
+  one process, alone on the machine. The job installs `requirements.txt` alone, so the run
+  took an environment of that file's four packages at this machine's versions, modelx
+  0.33.0, pandas 3.0.5, numpy 2.5.3 and pytest 9.1.1, on Python 3.13.18, without
+  modelx-cython or docutils, so that the compile tests and the docstring tests skip as they
+  do in the job; in this machine's own environment, which has both, the compile tests would
+  compile every SEC model of three libraries. 7,913 passed and 166 skipped, in 1 h 11 min 37
+  s, its peak 7,048 MiB; traced per test on `027a9ca`, 6,892 MiB, in krlib's conventions
+  (*Measured*). Nothing changed for it.
+- *J6 on the reviewed tree* (item 7; §4, *Decided at the review of M13*, its third item, and
+  *Decided at the review of M11*, its fifth). Each module's default run alone, on `2a8deeb`:
+  each within §4's 4.5 GiB; within J6's five minutes but Cancer's and LTC's, which stand
+  past it as decided, and Term's and WholeLife's, past it in both of two runs, by 2.6 and
+  12.8 s and by 2.7 and 2.3 s. Each is brought within by cuts that drop no kind of test
+  case, `027a9ca`: the tests of each that ran over every committed point by default now run
+  a core of them, the form WholeLife's module takes for its others, and the rest on the full
+  grid, each in a `full` case the default run skips. Term's module gains WholeLife's
+  `CORE_ROWS`, `CORE_POINTS`, `KEYED_POINTS`, `GRIDS` and `_on_grid`; its core is four
+  committed points, each by what it is: point 12, the waiver point at 64, a share waived
+  beside its pool; point 13, the reinstatement point at 125, reinstating in its second term;
+  point 9, the 歳満了 annual payer with living needs, at issue; and point 18, the waiver point
+  issued 13 months on. A probe of the eighteen found every counted cell but the residuals
+  nonzero among the four under the splice's switches, `pols_reinstate` on point 13 alone of
+  them, and each count check's residual past its unscaled tolerance at a million policies on
+  one of them, the cash flow statement's on point 9 alone.
+
+  | Cut | What the default run no longer holds, which the full grid does | Its default case, before and after | The faults its default case still catches |
+  |---|---|---|---|
+  | Term's T4 scaling test | the count scaled on 14 committed points, 1 to 8, 10, 11 and 14 to 17; the four of the core remain, on which it asserts every counted cell nonzero | 25.6 s, 6.3 s | the cohort's share read as a ratio to the count, which moves a per-policy value; the share's pool read from the counted column; the counted pool read from the per-issued one; the count read as whole policies; a core without point 13, `pols_reinstate` 0 on it |
+  | Term's million test | the four checks at a million policies on the same 14 points; it asserts each scaling at work on each set | 11.6 s, 1.7 s | each of the four checks' tolerances unscaled, the roll-forward's, the pool's, the payers' and the cash flow statement's; a core without point 9, the cash flow statement's scaling unseen |
+  | Term's float keys' test | the 16 points but `KEYED_POINTS`, points 13 and 18, each reading every table the test writes as floats | 10.1 s, 0.8 s | the mortality array and the lapse array each indexed by its keys as written, which a float key reaches |
+  | WholeLife's count roll-forward test | the roll-forward on 19 committed points; its module's four core points remain, on which it now asserts each of the four outflows nonzero | 16.2 s, 3.3 s | `result_pols` without the APL exits, caught at point 13, and without the loan excess, at point 17; a core without point 17, the loan excess 0 on it |
+
+  Before the cuts, alone, Term's module took 302.6 and 312.8 s and WholeLife's 302.7 and
+  302.3 s; after them 261.8 and 274.4 s, and 271.4 and 286.0 s, each within five minutes.
+  The cuts do not raise Term's default peak: alone it peaked at 2,118 and 2,069 MiB before
+  them and at 2,181 and 2,192 after, and at 2,065 in the review's run after them, the runs'
+  spread. They raise WholeLife's by 195 MiB, to 3,031 MiB in each run after them, inside 4.5
+  GiB by 1,577 (*Measured*).
+
+  Term's page is unchanged: its *Tests* says that the default run covers a core of the
+  splice grid and `JPLIB_SEC_FULL=1` every case, as WholeLife's, Endowment's and
+  FXWholeLife's say of modules that take cores of their committed points too, where
+  Medical's, Cancer's, LTC's and Annuity's add "and of the tests that project committed rows
+  or Reference edges one at a time". The fourth commit's message gives each cut test's time
+  as the build measured it beside other work, 5.5, 2.0 and 3.4 s; the table gives the first
+  run alone on `027a9ca`. The review found WholeLife's margins, 28.6 and 14.0 s, inside the
+  spread of its runs alone, and the rework took three cuts more in WholeLife's module, three
+  in FXWholeLife's and one in Medical's (*Review and rework*).
+
+**Measured.** On the 4-CPU Linux machine, 15.7 GiB and no swap, Python 3.13.18, gcc 13.3.0,
+modelx 0.33.0, modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5; one heavy
+run of the builder's at a time, through the shared runner, each J6 run and the one process
+alone, the others in one slot; each peak is `wait4`'s for the largest process, `ru_maxrss`
+over 1,024, in MiB; the loads are the 1-minute load as each run started and ended. The gate
+ran from 19:28 on 2026-12-15 to 03:54 on 2026-12-16.
+- *The `test` job's one process* (item 6), on `2a8deeb`, alone, from 19:38 to 20:50:
+
+  | Run | Tests | Time | Peak | Load |
+  |---|---|---|---|---|
+  | The job's line, in `requirements.txt`'s environment | 7,913 passed, 166 skipped, 2 warnings | 1 h 11 min 37 s (4,297.1 s; 4,303.8 s wall) | 7,048 MiB, the pytest process's, 2,038 s in | 0.93 to 1.05 |
+  | *Record — M0*'s, three libraries, `-m "not cython"` | 3,825 passed, 74 skipped, 60 deselected, 2 warnings | 32 min 37 s (1,956.5 s; 1,959.8 s wall) | 4,059 MiB | — |
+
+  M0's peak is this measure: its run's log ends with the line of the same script of the
+  builder's, "peak RSS 4059 MB", which prints `ru_maxrss` over 1,024, so its 4,059 MB are
+  MiB. The two runs are not one suite, though: M0's collected three libraries, with
+  modelx-cython installed and the compile tests deselected, and the job now collects six. A
+  sampler of the process tree every quarter second found the pytest process alone at the
+  peak. 7,048 MiB are 6.88 GiB, or 7.39 GB: above §4's 4.5 GiB and above 5.5 GiB; past
+  macOS's 7 GB counted in decimal gigabytes, and 120 MiB short of it counted in binary.
+
+  In CI, the Tests workflow's run on `927fbff`, as the coordinator gives it: the `test` job
+  passed 7,872 tests and skipped 162 on every leg, with the 2 warnings; on macOS its pytest
+  took 1,865.9 s on Python 3.12, 3,009.6 s on 3.14, 3,337.6 s on 3.11 and 4,784.1 s on 3.13,
+  its slowest leg, 80.8 min of the job's 90; on Ubuntu 3.11 3,275.0 s, and on Windows 3.11
+  3,747.6 s. Every macOS leg passed; the attempts GitHub cancelled were its capacity's, "The
+  job was not acquired by Runner of type hosted even after multiple attempts", not memory.
+  On the slow legs krlib's `test_pols_if_is_the_start_of_period_count[Cancer_KR_S]` took
+  235.7 s on 3.13, and delib's `test_every_model_point_projects[RV_DE_S]`, run first, 169.1
+  s against 33.6 s. Here the ten slowest took 40.7 to 60.8 s each, krlib's
+  `test_every_model_point_projects[CI_KR_S]` the slowest, and `Cancer_KR_S`'s 47.2 s.
+
+  Traced per test on `027a9ca`, the job's line ran again in the same environment, with a
+  plugin of the builder's that writes after each test the process's resident size, its peak
+  so far and the modelx models open, and without `--durations`, in one slot, nothing else
+  heavy running, from 02:42 to 03:54: 7,913 passed and 166 skipped, with the 2 warnings, in
+  1 h 11 min 30 s (4,289.6 s; 4,297.5 s wall), its peak 6,892 MiB, the load 1.00 to 1.00.
+  Each library, in the order the job collects them, by its resident size after its first
+  test and after its last:
+
+  | Library | Tests | After its first test | After its last | Its rise | The largest after one of its tests |
+  |---|---|---|---|---|---|
+  | delib | 1,134 | 193 MiB | 2,350 MiB | +2,157 MiB | 5,115 MiB |
+  | frlib | 817 | 2,350 MiB | 2,518 MiB | +168 MiB | 2,699 MiB |
+  | jplib | 1,599 | 2,518 MiB | 3,027 MiB | +509 MiB | 5,427 MiB |
+  | krlib | 1,711 | 3,027 MiB | 3,485 MiB | +458 MiB | 6,545 MiB |
+  | uklib | 1,131 | 3,485 MiB | 3,608 MiB | +123 MiB | 4,400 MiB |
+  | uslib | 1,687 | 3,608 MiB | 3,691 MiB | +83 MiB | 4,730 MiB |
+
+  No model is open after any library's last test. The peak comes in krlib's
+  `test_model_conventions_kr.py::test_pols_if_is_the_start_of_period_count[Cancer_KR_S]`,
+  2,156 s in, the resident size 3,872 MiB after it:
+  `test_every_model_point_projects[CI_KR_S]`, 29 tests before, raised the resident size by
+  3,079 MiB, to 6,268, and it stayed at 6,268 to 6,545 through `CI_KR_S`'s last two tests
+  and the 26 of `Cancer_KR_S` before its count test, one model open, until that test. By
+  this trace's times the first run's peak, 2,038 s in, falls in the same module, which ran
+  from 1,986 to 2,354 s here. The ten largest per-test rises of the resident size:
+  - +3,239 MiB, delib,
+    `test_model_conventions_de.py::test_every_model_point_projects[RV_DE_S]`;
+  - +3,079 MiB, krlib,
+    `test_model_conventions_kr.py::test_every_model_point_projects[CI_KR_S]`;
+  - +1,248 MiB, delib,
+    `test_model_conventions_de.py::test_pols_if_is_the_start_of_period_count[Pflege_DE_S]`;
+  - +1,164 MiB, jplib,
+    `test_compiled_conventions_jp.py::test_the_runner_sums_the_block_as_groupby_does[LTC_JP_SEC]`;
+  - +1,159 MiB, jplib,
+    `test_model_conventions_jp.py::test_new_business_twins_agree_with_s_cell_by_cell[LTC_JP_SEC]`;
+  - +1,063 MiB, jplib,
+    `test_model_conventions_jp.py::test_every_model_point_projects[LTC_JP_SEC]`;
+  - +1,007 MiB, jplib,
+    `test_model_conventions_jp.py::test_every_sec_frame_starts_at_the_valuation_date[LTC_JP_SEC]`;
+  - +952 MiB, jplib,
+    `test_model_conventions_jp.py::test_new_business_twins_agree_with_s_cell_by_cell[Cancer_JP_SEC]`;
+  - +905 MiB, uslib,
+    `test_model_conventions.py::test_new_business_twins_agree_with_s_cell_by_cell[VA_US_SEC]`;
+  - +862 MiB, krlib,
+    `test_model_conventions_kr.py::test_every_model_point_projects[WholeLife_KR_S]`.
+
+  Two tests CI's slow legs were slow in are here: delib's `RV_DE_S` projection, the largest
+  rise, and krlib's `Cancer_KR_S` count, at the peak. jplib's own share of the rise is +509
+  MiB over its tests, of +3,498 from the first test to the last.
+
+  jplib's modules close each model at its fixture's teardown, and leave none open after
+  their last test; but a closed model's memory stays resident until the collector's next
+  full pass. In the trace, `LTC_JP_SEC`'s tests in `test_model_conventions_jp.py` raise the
+  resident size from 2,842 to 5,028 MiB, and it stays above 5,000 through the 25 tests of
+  `FXWholeLife_JP_S` after them, one model open, to fall to 3,134 in `Medical_JP_SEC`'s
+  first test, where jplib's own peak, 5,552 MiB, comes; in `test_compiled_conventions_jp.py`
+  the runner test on `LTC_JP_SEC` raises it 1,164 MiB, to 3,847, held through that model's
+  last test and the next model's first two. The two modules on those three models' cases
+  alone, `-k 'LTC_JP_SEC or FXWholeLife_JP_S or Medical_JP_SEC'`, on `027a9ca` in the job's
+  environment, twice, from 03:57 to 04:09, show it. As they stand: 147 passed and 13 skipped
+  in 336.0 s, the peak 4,368 MiB, the resident size 4,109 MiB after `LTC_JP_SEC`'s last test
+  in the conventions module and 4,111 after `FXWholeLife_JP_S`'s first. With a scratch
+  plugin collecting garbage after each test's teardown: the same tests in 418.5 s, the peak
+  4,070 MiB, the resident size falling from 4,069 MiB after `LTC_JP_SEC`'s last test to 981
+  after `FXWholeLife_JP_S`'s first, and in the compiled conventions 385 MiB after
+  `LTC_JP_SEC`'s last test, where it is 2,648 as the module stands. So each of the two
+  modules holds 2 to 3 GiB of a closed model past its teardown, which a collection there
+  frees at once, at a cost in time, here a quarter. Neither holds it past its own end in the
+  job, whose jplib tests end 509 MiB above where they began, and neither reaches the job's
+  peak, which comes after jplib's last test. The same shape, a projection's memory resident
+  past its tests, stands at that peak in krlib's conventions; a collection there was not
+  measured.
+- *Each module's default run* (item 7), `-m "not cython"`, alone, against J6's 5 minutes and
+  §4's 4.5 GiB, 4,608 MiB:
+
+  | Module | Tests | Time | Peak | Load | J6 |
+  |---|---|---|---|---|---|
+  | `term_life` | 381 passed, 257 skipped, 11 deselected | 5 min 3 s (302.6 s; 309.0 s wall), and again 5 min 13 s (312.8 s; 320.3 s wall) | 2,118 MiB, 2,069 | 1.05 to 1.00, 0.92 to 1.30 | past, by 2.6 and 12.8 s |
+  | the same, cut | 381 passed, 260 skipped, 11 deselected | 4 min 22 s (261.8 s; 267.4 s wall), and again 4 min 34 s (274.4 s; 280.5 s wall) | 2,181 MiB, 2,192 | 0.58 to 1.00, 1.41 to 1.01 | within, by 38.2 and 25.6 s |
+  | `income_guarantee` | 397 passed, 290 skipped, 15 deselected | 4 min 8 s (248.0 s; 256.3 s wall) | 2,416 MiB | 1.00 to 1.00 | within, by 52.0 s |
+  | `whole_life` | 309 passed, 281 skipped, 16 deselected | 5 min 3 s (302.7 s; 303.9 s wall), and again 5 min 2 s (302.3 s; 303.3 s wall) | 2,836 MiB, 2,835 | 1.00 to 1.00, 1.30 to 1.00 | past, by 2.7 and 2.3 s |
+  | the same, cut | 309 passed, 282 skipped, 16 deselected | 4 min 31 s (271.4 s; 272.1 s wall), and again 4 min 46 s (286.0 s; 286.9 s wall) | 3,031 MiB, 3,031 | 1.00 to 1.00, 1.01 to 1.03 | within, by 28.6 and 14.0 s |
+  | `endowment` | 321 passed, 280 skipped, 18 deselected | 2 min 3 s (122.7 s; 123.5 s wall) | 806 MiB | 1.00 to 1.30 | within, by 2 min 57 s |
+  | `fx_whole_life` | 359 passed, 258 skipped, 15 deselected | 4 min 47 s (286.9 s; 287.7 s wall) | 1,403 MiB | 1.30 to 1.00 | within, by 13.1 s |
+  | `medical` | 395 passed, 283 skipped, 13 deselected | 4 min 37 s (277.5 s; 283.6 s wall) | 3,481 MiB | 1.00 to 1.00 | within, by 22.6 s |
+  | `cancer` | 442 passed, 398 skipped, 14 deselected | 7 min 23 s (443.2 s; 456.4 s wall) | 3,951 MiB | 1.00 to 1.13 | past, by 2 min 23 s, as it stands |
+  | `nursing_care` | 346 passed, 385 skipped, 20 deselected | 8 min 43 s (523.0 s; 524.0 s wall) | 4,364 MiB | 1.13 to 1.00 | past, by 3 min 43 s, as it stands |
+  | `individual_annuity` | 365 passed, 358 skipped, 17 deselected | 3 min 39 s (219.5 s; 220.4 s wall) | 1,362 MiB | 1.00 to 1.00 | within, by 80.5 s |
+
+  The uncut rows ran on `2a8deeb`, from 20:50 to 21:46, Term's and WholeLife's second runs
+  last; the cut ones on `027a9ca`, from 22:03 to 22:12 and from 02:22 to 02:32. Each count
+  is the first part's final tree's, or M18's, and the page test, and FXWholeLife's two new
+  cases; the cuts move none, each cut test gaining a `full` case that the default run skips.
+  Each peak is within 4,608 MiB, LTC's the highest, 244 inside it. Against the first part's
+  runs alone on its final tree, each module took 2 to 13 per cent less time, the machine
+  quicker than then, but LTC's, which falls between that part's two, 513.2 and 542.5 s;
+  Annuity's took 219.5 s, where *Record — M18* has 208.6 s. Each uncut first run's peak is
+  within 14 MiB of the first part's, or M18's; Term's second run peaked 49 MiB below its
+  first.
+
+  Term's cut runs peaked at 2,181 and 2,192 MiB, and the review's at 2,065, where its uncut
+  runs peaked at 2,118 and 2,069: the runs' spread, not the cut's. WholeLife's cut raises
+  its peak by 195 MiB, to 3,031 MiB in both runs, 1,577 inside 4.5 GiB. WholeLife's module
+  was traced per test, a plugin of the builder's logging the resident size after each, on
+  `027a9ca` and on `2a8deeb` back to back, from 02:32 to 02:42. On `2a8deeb` the
+  roll-forward over every committed point took the resident size from 1,070 to 1,566 MiB
+  early in the module, its count cells cached for the tests after it; on the core it stays
+  at 1,070, and those cells are first computed in `TestBesideS`, beside S's swept model,
+  whose `result_pols` test raises it 542 MiB, where on `2a8deeb` it raised it 16. The
+  class's peak is 3,030 MiB, in `test_the_basis_is_the_point_s_own`, where `2a8deeb`'s was
+  2,836, in `test_the_apl_cohorts_are_read_from_the_companion`; and the module ends 62 MiB
+  lower, at 1,285 MiB resident.
+- *The full grid*, `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, `-m "not cython"`, on
+  `027a9ca`, from 22:12 to 00:22:
+
+  | Module | Tests | Time | Peak | Load | The first part's final tree |
+  |---|---|---|---|---|---|
+  | `term_life` | 641 passed, 11 deselected | 8 min 42 s (521.7 s; 527.3 s wall) | 2,400 MiB | 1.00 to 1.00 | 637 in 486.1 s, 2,404 MiB |
+  | `income_guarantee` | 687 passed, 15 deselected | 6 min 46 s (406.4 s; 412.3 s wall) | 2,403 MiB | 1.00 to 0.96 | 686 in 402.7 s, 2,410 MiB |
+  | `whole_life` | 591 passed, 16 deselected | 17 min 33 s (1,053.1 s; 1,053.9 s wall) | 5,607 MiB | 0.96 to 1.00 | 589 in 1,183.2 s, 4,685 MiB |
+  | `endowment` | 601 passed, 18 deselected | 4 min 34 s (274.2 s; 274.9 s wall) | 917 MiB | 1.00 to 1.01 | 600 in 296.8 s, 917 MiB |
+  | `fx_whole_life` | 617 passed, 15 deselected | 18 min 15 s (1,095.0 s; 1,095.7 s wall) | 1,973 MiB | 1.01 to 1.00 | 614 in 1,177.6 s, 1,973 MiB |
+  | `medical` | 678 passed, 13 deselected | 11 min 57 s (716.9 s; 722.2 s wall) | 3,469 MiB | 1.00 to 1.00 | 677 in 828.5 s, 3,469 MiB |
+  | `cancer` | 840 passed, 14 deselected | 19 min 14 s (1,154.2 s; 1,166.4 s wall) | 3,960 MiB | 1.00 to 1.14 | 839 in 1,360.8 s, 3,965 MiB |
+  | `nursing_care` | 731 passed, 20 deselected | 31 min 3 s (1,863.0 s; 1,863.9 s wall) | 6,062 MiB | 1.14 to 1.00 | 730 in 2,257.4 s, 6,062 MiB |
+  | `individual_annuity` | 723 passed, 17 deselected | 10 min 53 s (653.3 s; 654.1 s wall) | 1,363 MiB | 1.00 to 1.00 | *Record — M18*: 722 in 773.4 s, 1,363 MiB |
+
+  Each count is the first part's, or M18's, and the new cases: the page test in each,
+  FXWholeLife's two paths without a column, and the `full` case of each cut test. Each peak
+  is within 7 MiB of the first part's but WholeLife's, 922 MiB above it, which this part did
+  not trace: on the full grid the roll-forward's two cases run back to back, every committed
+  point's count cells computed there as before, so the default run's trace does not explain
+  it. §4 bounds the default run's peak, not the full grid's; the review's third finding
+  traced it (*Review and rework*).
+- *The shards*, `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=<shard> python -m pytest -m
+  cython lifelib/libraries/jplib/tests -q`, by default, on `027a9ca`, from 00:21 to 02:02,
+  the restart killing the first run of Endowment's, which ran again from 00:49:
+
+  | Shard | Tests | Time | Peak | Load | The first part's final tree |
+  |---|---|---|---|---|---|
+  | `toolchain` | 1 passed | 50 s (50.1 s; 51.8 s wall) | 369 MiB | 1.00 to 1.13 | 1 in 47.9 s, 368 MiB |
+  | `term_life` | 14 passed, 1 warning | 5 min 5 s (304.6 s; 307.8 s wall) | 3,388 MiB | 1.13 to 1.08 | 14 in 321.2 s, 3,453 MiB |
+  | `income_guarantee` | 18 passed, 1 warning | 3 min 52 s (231.9 s; 236.5 s wall) | 2,329 MiB | 1.08 to 1.02 | 18 in 294.2 s, 2,326 MiB |
+  | `whole_life` | 19 passed, 1 warning | 10 min 4 s (604.1 s; 604.9 s wall) | 2,367 MiB | 1.02 to 1.00 | 19 in 782.0 s, 2,303 MiB |
+  | `endowment` | 21 passed, 1 warning | 7 min 29 s (448.5 s; 450.4 s wall) | 889 MiB | 0.36 to 1.05 | 21 in 403.2 s, 889 MiB |
+  | `fx_whole_life` | 18 passed, 1 warning | 13 min 20 s (799.7 s; 800.8 s wall) | 3,155 MiB | 1.05 to 1.13 | 18 in 769.2 s, 3,147 MiB |
+  | `medical` | 16 passed, 1 warning | 9 min 26 s (566.5 s; 567.5 s wall) | 2,934 MiB | 1.13 to 1.00 | 16 in 567.9 s, 2,933 MiB |
+  | `cancer` | 17 passed, 1 warning | 13 min 45 s (825.0 s; 832.1 s wall) | 2,748 MiB | 1.00 to 1.11 | 17 in 790.2 s, 2,746 MiB |
+  | `nursing_care` | 23 passed, 1 warning | 17 min 6 s (1,025.6 s; 1,026.9 s wall) | 3,740 MiB | 1.11 to 1.05 | 23 in 940.2 s, 3,770 MiB |
+  | `individual_annuity` | 20 passed, 1 warning | 11 min 44 s (704.5 s; 705.8 s wall) | 1,264 MiB | 1.05 to 1.06 | *Record — M18*: 20 in 623.3 s, 1,279 MiB |
+
+  The counts are the first part's and M18's: this part adds no compiled test. FXWholeLife's
+  compiled refusal test reads the paths' two new cases among its others. Each model's
+  warning is its stack test's record, naming the sizes that the first part's final tree's
+  shard named, and Annuity's those M18's names, on 256 KiB and not 192. Each peak is within
+  65 MiB of the first part's or M18's.
+- *jplib's suite without the SEC modules*, `-m "not cython"`, on `027a9ca`, from 02:02 to
+  02:22: 1,553 passed, 18 skipped and 28 deselected, *Record — M18*'s counts, in 19 min 35 s
+  (1,175.0 s; 1,179.2 s wall), its peak 4,657 MiB, the load 1.06 to 1.00. M18's took 1,351.7
+  s at 4,658 MiB beside other runs.
+- *The checks:* the generators' and the fingerprints' for the nine, on `2a8deeb`, in 256.1
+  s, their peak 2,735 MiB, the load 0.43 to 1.07; Term's and WholeLife's fingerprints again
+  on `027a9ca`, in 36.9 s, their peak 1,658 MiB, the load 1.00 to 1.00; `doccheck.py` on
+  `2a8deeb`, in 251.9 s, its peak 1,746 MiB, the load 1.07 to 1.00.
+
+**Gate.** Every item of §7's, on the reviewed tree, the four commits on `43e014d`, which the
+base still is (the gate after the rework, on the final tree, is under *Review and rework*):
+`git rebase claude/sharp-galileo-4xqc1l` remade the first three on it, and the branch had
+not moved at the gate's end. One heavy run of the builder's at a time, each through the
+shared runner, J6's and the one process alone, from 19:28 to 03:54. What ran on `2a8deeb`
+alone is what the fourth commit cannot reach: it changes Term's and WholeLife's test modules
+alone, outside their fingerprint blocks, which the `test` job leaves out, no page or harness
+check reads, and `gen_sec_fingerprint.py` reads for those blocks alone. What reads them
+otherwise ran on `027a9ca`: their own runs, their faults and fingerprints, and jplib's
+suite, whose compiled conventions parse each module's compile tests and the workflow's
+Python 3.11 step, which names five of the two modules' tests by node id, none of them
+changed.
+- Each of the nine modules by default, alone (item 7), on `2a8deeb`, and Term's and
+  WholeLife's twice more on `027a9ca`: each passed (*Measured*).
+- Each module on the full grid, `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, `-m "not
+  cython"`, on `027a9ca`: each passed, 6,109 tests (*Measured*).
+- `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=<shard> python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`, the nine models' shards and `toolchain`, by default, on
+  `027a9ca`: each passed, 166 tests and `toolchain`'s 1 (*Measured*).
+- jplib's suite without the SEC modules, `-m "not cython"`, on `027a9ca`: 1,553 passed and
+  18 skipped.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the nine models, on
+  `2a8deeb`: each "the generated files are current" and "reproduces its fingerprint"; and on
+  `027a9ca` the fingerprints of Term's and WholeLife's, each "reproduces its fingerprint".
+- `check_sec_harness.py`, on `2a8deeb`: each copy agrees with uslib's outside the product
+  specs, 149 statements compared, uslib's 77 and uklib's 76 set aside, and uslib's 77 and
+  jplib's 91; exit 0.
+- `md_lint.py` over jplib, on `2a8deeb`: 0; its `check` on README.md and on MERGE.md, each
+  file read by the tool's function, its command line taking a directory alone: none.
+- `gen_scaffolding.py lifelib/libraries/jplib --dry-run`, on `2a8deeb`: 0 files.
+- `doccheck.py`, on `2a8deeb`: 585 pages, 0 warnings or errors.
+- Item 6, the `test` job's one process, alone, on `2a8deeb`: 7,913 passed and 166 skipped;
+  and again on `027a9ca`, traced per test: 7,913 passed and 166 skipped, its peak 6,892 MiB,
+  in krlib's conventions (*Measured*).
+- The faults of the tests added or changed, on `2a8deeb`, on `7031cfb`, `027a9ca`'s tree
+  before its message was amended, and on `027a9ca`: 41, each as meant, and four found
+  equivalent and replaced (*Faults*).
+- Each commit signed, its two trailers present; `git range-diff 4f900ef..9389c4f
+  43e014d..2a8deeb` finds the three patches the same.
+- No CSV changed, so no names search was due. The tests added read their own library's
+  pages, tables and models alone.
+
+**Faults.** Each was injected into a scratch copy of the named tree's jplib, `tools/`, the
+requirements and the workflow, as `git archive` writes them, one at a time, by a script of
+the builder's, and each run was held to the test or the check meant to catch it, a fault
+being caught when that test failed or that check exited non-zero. 49 runs: 41 faults came
+out as meant, and 8 runs showed four faults equivalent.
+
+Item 2's fourteen, on `2a8deeb`, each caught by the module's
+`test_the_page_names_every_column_no_cell_or_check_reads`:
+- *A column dropped from a page's list*, one in each of the nine pages: Term's `note`,
+  IncomeTerm's `policy_id`, WholeLife's `source_mth`, Endowment's `row_kind`, FXWholeLife's
+  paths' `provenance`, Medical's `issue_date`, Cancer's `source_refs`, LTC's
+  `source_policy_id` and Annuity's `source_mth`.
+- *A column named that `Data` refuses a table without*: `sex` on Term's page; and a
+  companion's, the streams' `j`, on IncomeTerm's.
+- *A malformed case dropped*, so that a column `Data` reads is held by no case: WholeLife's
+  table without `pua_year`, and FXWholeLife's paths without `month`, item 2's own case.
+- *A check reading a column the page names*: Term's `Data` reading `note`, which the test's
+  read of the tables without it meets as `KeyError: 'note'`.
+
+The five of them in Term's and WholeLife's modules, which the fourth commit changes, ran
+again on `027a9ca`, each caught again: Term's page without `note` and naming `sex`,
+WholeLife's page without `source_mth`, WholeLife's `MALFORMED` without its table lacking
+`pua_year`, and Term's `Data` reading `note`.
+
+Item 5's five, on `2a8deeb`, on the committed files, each a check run as the gate runs it:
+- FXWholeLife's point 10's count, 5.7885e-4, moved by 1e-9 relative, 5.8e-13: T6,
+  `gen_sec_points.py --check`, passes, "the generated files are current"; C2,
+  `gen_sec_fingerprint.py --check`, fails, 72 departures, among them "point 10:
+  result_pols['pols_lapse'] at t=74 is 4.840237437921763e-09, frozen 4.840237433081891e-09".
+- IncomeTerm's stream row of point 19 at `j` 11, 4.8996e-5, moved by 9e-13, 1.8e-8 relative:
+  T6 passes; C2 fails, 26 departures, "point 19: result_pols['annuities_if'] at t=17 is
+  0.0009360265822370694, frozen 0.0009360265813370688".
+- The same row moved by 3e-12, past the floor: T6 fails, "1 differences from what S now
+  generates", the control.
+
+The nineteen ran in 64.2 s wall, their peak 1,563 MiB, and the five again in 16.5 s, their
+peak 140 MiB.
+
+Item 7's, on `7031cfb`, each held to the cut test's default case, `[core]`:
+- *Term's T4 scaling test*: the cohort's share read as a ratio to the count,
+  `cohort_frac_init() * pols_if(t) / policy_count()`, which moves a per-policy value at 2.5
+  times the count; the share's pool read from the counted column, and the counted pool from
+  the per-issued one; the count read as whole policies; and a core with S point 1's row at
+  month 130 in place of the reinstatement point, "0 on every core point:
+  ['pols_reinstate']". Each caught.
+- *Term's million test*: each of the four checks' tolerance unscaled, the roll-forward's,
+  the pool's, the payers' and the cash flow statement's; and a core with S point 1's twin in
+  place of the living-needs point, the cash flow statement's scaling unseen. Each caught.
+- *Term's float keys' test*: as first written, four faults that leave a key or a duration as
+  written where `Data` reads it, the mortality table's ages, the lapse table's years, the
+  premium table's keys and the durations; each passed the core, and each passed the full
+  grid too, every case of it, a whole number written as a float reading there as the int
+  does, so that no case can tell them from the tree. Two faults a key written as a float
+  does reach took their place: the mortality array and the lapse array each indexed by its
+  keys as written, `tbl["age"].to_numpy()` and `tbl["policy_year"].to_numpy()`, each caught
+  on the core and on the full grid, `IndexError`.
+- *WholeLife's count roll-forward test*: `result_pols` without the APL exits, caught at
+  point 13, and without the loan excess, at point 17; and a core with S point 6's row at
+  month 168 in place of the loan point, S point 7's at 624, "0 on every core point:
+  {'pols_loan_exit'}". Each caught.
+
+The first seventeen, thirteen caught and the four equivalent, ran in 198.7 s wall, their
+peak 1,843 MiB; the four on the full grid in 95.9 s, their peak 1,169 MiB; and the four that
+took their place, two on the core and two on the full grid, in 70.4 s, their peak 745 MiB.
+
+**Review and rework.** The review of the four commits, made on `027a9ca`, found nothing in
+the numbers: three gaps in what the tests and the measurements hold, and five in the
+record's and the pages' prose. The coordinator's decisions, D1 to D10, settled each, and the
+rework is seven commits more on `027a9ca`, the last, `4d079d2`, the final tree and the
+branch's head, on `43e014d`, which the base still is. It changes tests and documents alone,
+as D10 asks: `git diff --name-only 027a9ca 4d079d2` is the nine SEC test modules, the nine
+`model-sec.md`, jplib's `index.md` and `MERGE.md`; no model, CSV, companion, harness, tool,
+workflow or plan file. Each commit is signed, its author and committer `Claude
+<noreply@anthropic.com>`, with the two trailers.
+
+| Finding | How it was settled | Commit |
+|---|---|---|
+| 1. WholeLife's default run stands at J6's edge, the cut's margins inside the machine's spread | D1: the cuts left that keep every kind of case taken, WholeLife's three, and FXWholeLife's three and Medical's one, their runs alone having passed five minutes too; each run alone three times on the final tree, each at J6's edge under M11, past five minutes in this machine's slower hours | `19c031a`, `57f7e8b`, `ad7ecd5`, `4d079d2` |
+| 2. The page test holds each page's list against `Data` alone | D2: the default case holds the count words, the model's formulas and the runner's names besides; the full grid sweeps every point on the reduced tables with its checks and runs the runner as the page says | `8ba03e0` |
+| 3. WholeLife's full-grid peak rose with the collector's timing | D3: every model a test reads, in the six modules that release their models, released before it is closed; the full grid traced again | `30c2bb1` |
+| 4. The record says `check_sec_harness.py` holds the T6 comment | D4: item 5 and *Carried* corrected | the record |
+| 5. `index.md` keeps two phrases with the C step still to come | D5: both dropped | `a324478` |
+| 6. The nine `model-sec.md` carry no citation definitions | D6: `gen_citation_links.py` run on jplib | `a324478` |
+| 7. MERGE.md's "seventy more dollar signs" | D7: seventy-six | `a324478` |
+| 8. The record's Term-peak sentence; `96de007`'s "within 1 %" | D8: the sentence corrected, the message kept | the record |
+
+- *Finding 1, J6* (D1; §4, *Decided at the review of M11*, its fifth item). WholeLife's
+  default run takes the three cuts left that keep every kind of case:
+  - Two cored tests ask of their points only that a scaling work or a block sum, and take
+    two of `CORE_POINTS` by default, `LIGHT_POINTS`, the dividend point at 59 and the APL
+    point issued 13 months on (`19c031a`): the ten-billion test, on each of whose two every
+    count check's residual passes its unscaled tolerance, as it asserts, the second's count
+    on the books read at its issue, the splice's variant 13 at 421 still holding the APL
+    cohorts' part of the scale; and the runner's block, two frames of two lengths and two
+    standings summed row by row. The full grid takes the other committed points, the APL
+    point at 30 and the loan point at its excess among them. The two default cases took 7.2
+    and 6.2 s in the first run alone on `a324478`, where they took 9.75 and 7.79 s on
+    `027a9ca`: about 4 s.
+  - The cold sweep, `sec_read`, which records for the clock and depth test what the
+    committed model meets swept under a recursion limit of 80, swept every committed point,
+    33.4 s of that run's 296.2. It sweeps `CORE_POINTS` by default and every committed point
+    on the full grid (`ad7ecd5`), as FXWholeLife's module has since its E step: each of the
+    four frames, 325 to 962 months, is longer than the limit, so that a backward recursion
+    in any cell the sweep reaches fails on the core as on every point (S1, *Faults*), and
+    the full grid sweeps the twins and the other rows under the limit as before (S2). The
+    points are released by the ItemSpaces' own keys, so that none the sweep did not make is
+    asked for.
+  - The committed rows against S compare `CORE_POINTS` by default, three rows restated in
+    force and the one issued later, and the other nine on the full grid (`ad7ecd5`), as
+    FXWholeLife's module has since its E step. The fingerprint holds every committed row by
+    default (C2): C1, which no core point shows, passes the default case and fails the full
+    one and the fingerprint.
+
+  In the first run alone on the final tree the sweep took 9.3 s and the committed rows'
+  default case 1.5 s, where they took 34.6 and 9.8 s on `57f7e8b` at 12:21, the tests
+  `ad7ecd5` leaves taking 1.24 times as long in that run as at 12:21, the median over them:
+  the two cuts save about 36 s at one speed. FXWholeLife's run alone passed five minutes
+  too, 322.6 s on `a324478`, and D1 gives it the same course (`57f7e8b`); its cold sweep and
+  committed rows have taken the core since its E step. Its C4 codes test, which asks every
+  coded cell every code and runs C4's also on every row of a fresh read of the committed
+  model and of the splice grid the run selects, 58 rows and 36.7 s of that run, takes the
+  committed model's `CORE_POINTS` by default beside the splice's 30 rows, which hold every
+  kind of row the committed 28 do, and every committed point on the full grid; its
+  ten-billion test takes `MANY_POINTS`, the APL point at 5, on which every count check's
+  residual passes its unscaled tolerance, beside its four rows of the scalings no committed
+  point shows, the point issued at the horizon among them; and its runner's block
+  `BLOCK_POINTS`, the surrendering point at 32 and the path point issued 13 months on. The
+  three default cases took 18.8, 4.2 and 7.3 s alone before the commit, where they took
+  36.7, 9.3 and 13.1 s on `a324478`; the full grid takes the rest. Medical's run alone
+  passed five minutes on `ad7ecd5`, 339.8 s at 12:54, its module `a324478`'s, which took
+  295.5 s at 07:08, and D1 gives it the same course (`4d079d2`): its runner test runs the
+  block of a copy of the table holding `BLOCK_POINTS` by default, point 10, restated in
+  force at S's month 60, and point 17, to be issued 13 months on, two frames of two lengths
+  and two standings, and point 10 alone, as WholeLife's and FXWholeLife's runner tests run
+  theirs; the full grid runs the anchor cell, points 6 and 17 and the committed table's
+  block, its 22 points. With its fixture the test took 38.7 s, and 53.2 s before the commit,
+  as its faults' bases ran eleven minutes apart.
+
+  No further cut keeps every kind. What each default run holds besides is a kind §4's M11
+  decision keeps in Cancer's, or the fewest points a test's assertion allows: T2's core at
+  the reach its test asserts, WholeLife's splice class 70.7 s in its first run alone,
+  FXWholeLife's 64.6 s and Medical's fixture 19.5 s at 12:54; the held test over every
+  committed point, 9.5 s in WholeLife's; C2's fingerprint over every committed point;
+  Medical's committed sweep, 30.8 s at 12:54, which its fingerprint and most of its tests
+  read, as Cancer's tests read Cancer's; and the cored tests on the four points their
+  nonzero assertions need, or the rows their reads, scalings or chains do. The next cut in
+  WholeLife's, the held test on the core, or on the shortest frame of each kind, as
+  FXWholeLife's takes it on its `HELD_POINTS` since its E step, would save about 8 s and
+  drop from the default run the held test over every committed point, which M11 names; in
+  FXWholeLife's, the fingerprint test, 20.4 s with the close after it, would drop C2; in
+  Medical's, its committed sweep on a core would leave each test that reads it to compute
+  its points again, the sweep that M11 names, and T2's core below its 28 would drop the
+  reach its test asserts.
+
+  Each module's default run, `-m "not cython"`, alone, against J6's five minutes and §4's
+  4.5 GiB, on the final tree's files: Term's, IncomeTerm's, Endowment's, Cancer's, LTC's and
+  Annuity's on `a324478`, whose files they read no later commit changes, once each, as D9
+  asks; FXWholeLife's on `57f7e8b`, and WholeLife's and Medical's on `4d079d2`, three times
+  each; beside the review's on `027a9ca` and the builder's last before the rework:
+
+  | Module | Tests | Time | Peak | Load | J6 | The review's | The builder's last |
+  |---|---|---|---|---|---|---|---|
+  | `term_life` | 381 passed, 261 skipped, 11 deselected | 4 min 44 s (283.9 s; 289.6 s wall) | 2,188 MiB | 1.02 to 1.00 | within, by 16.1 s | 265.0 s | 261.8 and 274.4 s |
+  | `income_guarantee` | 397 passed, 291 skipped, 15 deselected | 4 min 17 s (256.8 s; 263.3 s wall) | 2,432 MiB | 1.00 to 1.00 | within, by 43.2 s | — | 248.0 s |
+  | `whole_life` | 309 passed, 284 skipped, 16 deselected | 5 min 31 s (330.7 s; 332.1 s wall), 5 min 25 s (324.6 s; 325.6 s wall) and 5 min 26 s (326.1 s; 327.1 s wall) | 2,531, 2,530 and 2,530 MiB | 1.00 to 1.20, 1.00 to 1.00 and 1.00 to 1.16 | past, by 30.7, 24.6 and 26.1 s | 317.2, 300.3 and 283.7 s | 271.4 and 286.0 s |
+  | `endowment` | 321 passed, 281 skipped, 18 deselected | 2 min 4 s (124.0 s; 124.8 s wall) | 769 MiB | 1.00 to 1.00 | within, by 2 min 56 s | — | 122.7 s |
+  | `fx_whole_life` | 359 passed, 259 skipped, 15 deselected | 4 min 38 s (278.3 s; 279.3 s wall), 5 min 41 s (341.0 s; 342.0 s wall) and 5 min 30 s (330.3 s; 331.5 s wall) | 1,402 MiB, each | 0.34 to 1.04, 1.00 to 1.00 and 1.41 to 1.00 | within, by 21.7 s; past, by 41.0 and 30.3 s | 297.6 s | 286.9 s |
+  | `medical` | 395 passed, 284 skipped, 13 deselected | 5 min 56 s (355.8 s; 362.2 s wall), 5 min 5 s (305.2 s; 313.0 s wall) and 4 min 49 s (289.1 s; 296.3 s wall) | 3,471, 3,472 and 3,481 MiB | 1.12 to 1.00, 1.00 to 1.00 and 1.16 to 1.00 | past, by 55.8 and 5.2 s; within, by 10.9 s | 293.5 s | 277.5 s |
+  | `cancer` | 442 passed, 399 skipped, 14 deselected | 7 min 56 s (475.7 s; 476.6 s wall) | 3,940 MiB | 1.06 to 1.00 | past, by 2 min 56 s, as it stands | — | 443.2 s |
+  | `nursing_care` | 346 passed, 386 skipped, 20 deselected | 9 min 23 s (562.7 s; 563.7 s wall) | 4,215 MiB | 1.00 to 1.00 | past, by 4 min 23 s, as it stands | — | 523.0 s |
+  | `individual_annuity` | 365 passed, 359 skipped, 17 deselected | 4 min 7 s (246.7 s; 247.7 s wall) | 1,361 MiB | 1.00 to 1.00 | within, by 53.3 s | — | 219.5 s |
+
+  Each count is the builder's last and the page test's full case, which the default run
+  skips, and WholeLife's the committed rows' full case too. Each peak is within 4.5 GiB,
+  LTC's the highest at 4,215 MiB, 393 inside it. The machine's speed moved through the gate,
+  the same tests taking longer in some hours than in others. For each run, the median, over
+  the tests no commit changed between it and its module's first run here, of each test's
+  time in it over its time in that run: WholeLife's, against its run at 06:56, 0.87 in the
+  builder's run at 22:07 the night before, 0.92 at 02:27 and 0.99 at 20:59, and 1.20 at
+  07:35, 1.17 at 10:44, 1.04 at 12:21 and 1.25 at 13:00, 1.23 at 13:17 and 1.20 at 13:27,
+  the last three on the final tree; FXWholeLife's, against its run at 08:26, 0.90 at 21:06
+  the night before, 1.09 at 07:03, 1.18 at 10:12 and 1.15 at 12:15; and Medical's, against
+  its run at 07:08, 0.93 at 21:11 the night before and 1.10 at 12:54, and on the final tree
+  1.23 at 13:10, 1.04 at 13:22 and 1.03 at 13:33. A fixed workload of Python and numpy,
+  timed alone before each run from 12:54 on, took 0.274 to 0.478 s for its loop, where it
+  took 0.277 s at 08:18: it moves with the hour too, though not run for run with the tests'
+  medians. The CPUs' stolen share stayed at 1.1 to 2.1 % of their busy time and io stalls
+  under a second a run, so the moves are the host's speed, not this machine's load or its
+  disk; WholeLife's run at 07:35, 499.8 s, also stalled, its ten-billion test taking 73.7 s
+  where it took 7.2 s at 06:56, and no sampler ran then. WholeLife's every run alone:
+
+  | Its module | Runs alone |
+  |---|---|
+  | `2a8deeb`'s, before the cuts | 302.7 s at 20:59 and 302.3 s at 21:41, the builder's |
+  | `027a9ca`'s, the roll-forward on the core | 271.4 s at 22:07 and 286.0 s at 02:27, the builder's; 317.2, 300.3 and 283.7 s, the review's |
+  | `a324478`'s and `57f7e8b`'s, the ten-billion and block cases on `LIGHT_POINTS` | 296.2 s at 06:56, 499.8 s at 07:35, 359.0 s at 10:44 and 309.8 s at 12:21 |
+  | `4d079d2`'s, the cold sweep and committed rows on the core | 330.7 s at 13:00, 324.6 s at 13:17 and 326.1 s at 13:27 |
+
+  So WholeLife's, FXWholeLife's and Medical's default runs stand at J6's edge under M11, as
+  D1 has it: every cut that keeps every kind of case taken, each passes five minutes in this
+  machine's slower hours, in which WholeLife's three runs on the final tree all fell, and is
+  within them at the speed of its first run here: scaled by their tests' medians,
+  WholeLife's three come to about 265, 264 and 271 s at the speed of 06:56 and Medical's to
+  about 288, 293 and 280 s at that of 07:08, and FXWholeLife's took 278.3 s at that of
+  08:26. The next cut in each drops a kind (above). Term's margin, 16.1 s at 06:47, is
+  inside the spread too, though its four runs alone since its cuts, the builder's three and
+  the review's, were each within five minutes.
+
+- *Finding 2, the page test* (D2; `8ba03e0`). Each of the nine modules' page test now holds
+  by default, besides the page's list against the columns `Data` refuses a table without:
+  each count word of a list against the names after it there, "five" before five names and
+  "the three" before the generator's three; that no formula of the model, every cells' of
+  every space and each space's own, the checks among them, names a listed column as a string
+  constant, the constants read from each formula's source by `ast`; and that `run_sec.py`
+  names, of the listed columns, those the page says its report reads and no other, the
+  page's sentences on the report read clause by clause and saying of each listed column once
+  whether the report reads it. Read on the committed tables without every listed column, the
+  model then answers every `Data` cell and projects its first point in force, as before. The
+  default case took under 0.5 s to 2.7 s a module in the runs alone above, LTC's the
+  longest. On the full grid, a case of its own, on those tables, every committed point is
+  swept with its checks (`sweep`: `result_cf`, every other report and every check), each
+  check `True`, each point released after; and `run_sec.py` runs as the page says it runs:
+  on the tables without every listed column but those the report names a point by, for the
+  first point in force and `--block`, printing no row's origin; on the tables without every
+  listed column, `KeyError` naming the column the report names a point by, where it names
+  one; and on the committed tables without each column the report reads, alone, `KeyError`
+  naming it, but for `row_kind`, without which the point prints with no origin. The full
+  case took 12.8 s (Endowment) to 93.2 s (LTC) a module, in one process on the final test
+  code from 06:15 to 06:22, and 15.0 s to 96.8 s, the same two, in the gate's runs.
+  IncomeTerm's module gains `GRIDS` for it. The review's P1, P3, P9 and P4b, which the old
+  test passed, fail both cases, as do P2, P4 and P6; and three more, reading a listed column
+  by a name built at run time, which no string constant shows, pass the default case and
+  fail the full one (*Faults*, below).
+- *Finding 3, WholeLife's full-grid peak* (D3; `30c2bb1`). In WholeLife's, Endowment's,
+  FXWholeLife's, Cancer's, LTC's and Annuity's modules every model a test or a helper reads
+  is now released before it is closed, as each module's fixtures release theirs: 84, 81, 77,
+  87, 77 and 70 closes, found in each module's syntax tree so that no child script's text is
+  touched, the every-state test's S models among them. `_release_all` releases the
+  ItemSpaces a model holds by their own keys, not the table's, so that a model whose `Data`
+  refused its table, which `point_keys` cannot read, is released too. Term's, IncomeTerm's
+  and Medical's modules release none, as built. WholeLife's full grid, traced per test as
+  the review traced it: on `a324478`, from 07:44 to 08:11, 592 passed in 26 min 48 s
+  (1,607.6 s; 1,609.0 s wall), its peak 4,685 MiB in the every-state test, the resident size
+  3,062 MiB after it, where the review's traces had 4,660 on both trees, and 2,912 after the
+  float keys' full case, which took `027a9ca`'s to 5,606; and on the final tree, `4d079d2`,
+  from 13:38 to 14:00, 593 passed in 21 min 47 s (1,307.2 s; 1,308.3 s wall), its peak 4,685
+  MiB, again in the every-state test, the resident size 3,075 MiB after it and 2,919 after
+  the float keys' full case. So the peak is again the every-state test's own, whose two S
+  models, sweeping every point and variant, are its own working set, 1 MiB under `2a8deeb`'s
+  4,686, and no longer hangs on where the collector runs. The default runs' peaks fall with
+  it: WholeLife's from 3,031 to 2,803 MiB with the releases and to 2,531 with its cold sweep
+  on the core, Endowment's from 806 to 769, LTC's from 4,364 to 4,215, the others within 16
+  MiB of their last. The releases cost no time in all, by runs alone, twice in turn on
+  `027a9ca` and on `57f7e8b`, whose releases are the final tree's: Cancer's every-state test
+  and its test of a row S leaves, with their fixtures, which took about a third longer in
+  the J6 run here than in the first gate's, took 92.0 and 83.2 s on `027a9ca` and 83.1 and
+  78.0 s on `57f7e8b`, so that the rise was the machine's hour; Endowment's every-state and
+  C4 tests under `JPLIB_SEC_FULL=1` took 46.7 and 39.8 s, and 40.0 and 37.9; and WholeLife's
+  every-state test under `JPLIB_SEC_FULL=1` 112.6 and 86.4 s, and 98.4 and 93.2, the release
+  of its two S models taking about 10 s in the test and the 11 to 15 s its teardown took to
+  free them no longer spent.
+- *Finding 4, the T6 comment* (D4). Item 5 and *Carried* now say the comment is the same
+  text in the three harness copies and that no check holds it, `check_sec_harness.py`
+  comparing statements as `ast.unparse` writes them, so that a change to it is made in all
+  three by hand, while a change to the floor, being code, is held.
+- *Findings 5, 6 and 7* (D5, D6, D7; `a324478`). jplib's `index.md`, *Library contents*:
+  "from the model's C step" and "from its C step" are dropped, every model compiling, the
+  two lines now uklib's. `tools/gen_citation_links.py lifelib/libraries/jplib` added to each
+  of the nine `model-sec.md` its definitions block, `[std]: #jplib-std`, and changed no
+  other file; run again on that tree it changes nothing. MERGE.md §4: seventy-six dollar
+  signs, FXWholeLife's `model-sec.md`'s six beside its other four documents' seventy,
+  `_research/`'s five unpublished.
+- *Finding 8* (D8). *What exists now*, item 7, and *Measured* no longer say the cuts raise
+  Term's peak: alone it peaked at 2,118 and 2,069 MiB before them, 2,181 and 2,192 after,
+  2,065 in the review's run and 2,188 on the final tree's files, the runs' spread.
+  `96de007`'s message keeps its "within 1 %", the two exports 1.1 % apart, as reviewed.
+
+*The gate on the final tree* (D9), one heavy run of the builder's at a time through the
+shared runner, J6's and the gauge's alone, from 06:29 to 14:33 on 2026-12-16. Each step
+names the tree it ran on: `57f7e8b` changes FXWholeLife's test module alone, `ad7ecd5`
+WholeLife's and `4d079d2` Medical's, so that a step on an earlier tree read the final tree's
+files where it read none of the three, and the checks, whose fingerprint tool reads every
+module for its markers, ran again on each:
+- On `a324478`, `57f7e8b`, `ad7ecd5` and `4d079d2`, each exit 0: `check_sec_harness.py`,
+  each copy agreeing with uslib's outside the product specs, 149 statements compared,
+  uslib's 77 and uklib's 76 set aside, and uslib's 77 and jplib's 91; `md_lint.py` over
+  jplib, 0, and its `check` on README.md, MERGE.md and jplib's `index.md`, none;
+  `gen_scaffolding.py lifelib/libraries/jplib --dry-run`, 0 files; and
+  `gen_citation_links.py lifelib/libraries/jplib --dry-run`, 955 definitions in 47
+  documents, which, written on `a324478`, changed no file, no later commit changing a
+  document.
+- `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check` for the nine models, on
+  the same four trees: each "the generated files are current" and "reproduces its
+  fingerprint", in 241.4, 243.0, 318.5 and 285.6 s wall, each peak 2,735 MiB.
+- `doccheck.py`, on `a324478`: 585 pages, 0 warnings or errors, in 258.8 s, its peak 1,742
+  MiB. The build reads no test module, and the three commits after it change test modules
+  alone.
+- Each module's default run alone, by J6 (*Finding 1*): each passed.
+- WholeLife's full grid, traced, on `a324478` and on `4d079d2` (*Finding 3*), and the full
+  grid of each other module whose tests change beyond the page test: the five that release
+  their models with WholeLife's, and Medical's, whose runner test `4d079d2` changes;
+  `JPLIB_SEC_FULL=1 JPLIB_REQUIRE_DOCUTILS=1`, `-m "not cython"`, each in one slot, nothing
+  else of the builder's running:
+
+  | Module | Tree | Tests | Time | Peak | Load | The page test's full case | On `027a9ca` |
+  |---|---|---|---|---|---|---|---|
+  | `whole_life`, traced | `a324478` | 592 passed, 16 deselected | 26 min 48 s (1,607.6 s; 1,609.0 s wall) | 4,685 MiB | 1.01 to 1.12 | 67.7 s | 591 in 1,053.1 s, 5,607 MiB |
+  | the same, traced | `4d079d2` | 593 passed, 16 deselected | 21 min 47 s (1,307.2 s; 1,308.3 s wall) | 4,685 MiB | 1.00 to 1.00 | 60.1 s | 591 in 1,053.1 s, 5,607 MiB |
+  | `endowment` | `a324478` | 602 passed, 18 deselected | 6 min 39 s (399.3 s; 400.3 s wall) | 843 MiB | 1.12 to 1.09 | 15.0 s | 601 in 274.2 s, 917 MiB |
+  | `fx_whole_life` | `57f7e8b` | 618 passed, 15 deselected | 19 min 59 s (1,199.2 s; 1,200.0 s wall) | 1,973 MiB | 1.11 to 1.07 | 47.5 s | 617 in 1,095.0 s, 1,973 MiB |
+  | `medical` | `4d079d2` | 679 passed, 13 deselected | 18 min 13 s (1,092.8 s; 1,101.0 s wall) | 3,475 MiB | 1.00 to 1.02 | 64.4 s | 678 in 716.9 s, 3,469 MiB |
+  | `cancer` | `57f7e8b` | 841 passed, 14 deselected | 22 min 11 s (1,330.9 s; 1,331.9 s wall) | 3,941 MiB | 1.07 to 1.01 | 66.3 s | 840 in 1,154.2 s, 3,960 MiB |
+  | `nursing_care` | `57f7e8b` | 732 passed, 20 deselected | 37 min 42 s (2,261.7 s; 2,262.8 s wall) | 6,062 MiB | 1.01 to 1.00 | 96.8 s | 731 in 1,863.0 s, 6,062 MiB |
+  | `individual_annuity` | `57f7e8b` | 724 passed, 17 deselected | 14 min 13 s (853.4 s; 854.3 s wall) | 1,364 MiB | 1.00 to 1.00 | 29.2 s | 723 in 653.3 s, 1,363 MiB |
+
+  Each count is `027a9ca`'s and the page test's full case, and WholeLife's on `4d079d2` the
+  committed rows' full case too. Each took 10 to 53 per cent longer than on `027a9ca`: the
+  page test's full case, 15 to 97 s a module, the trace's own cost in WholeLife's two, and
+  the machine's hour, slower than that night's (*Finding 1*). WholeLife's peak falls by 922
+  MiB with the releases (*Finding 3*), Endowment's by 74 and Cancer's by 19; FXWholeLife's,
+  LTC's and Annuity's are within 1 MiB of `027a9ca`'s, and Medical's 6 MiB above it.
+- The page test's two cases, `JPLIB_SEC_FULL=1`, in the modules whose tests change by the
+  page test alone, Term's and IncomeTerm's, and Medical's before `4d079d2`, on `57f7e8b`:
+  Term's 2 passed in 28.7 s, IncomeTerm's in 20.7 s and Medical's in 57.2 s, the full case
+  26.6, 18.1 and 54.8 s, each peak under 220 MiB.
+- jplib's suite without the SEC modules, `-m "not cython"`, on `57f7e8b`, for `index.md`:
+  1,553 passed, 18 skipped and 28 deselected, *Record — M18*'s counts, in 24 min 30 s
+  (1,470.1 s; 1,475.3 s wall), its peak 4,661 MiB, the load 1.09 to 1.00. Its compiled
+  conventions read each SEC test module, for its C4 calls and for its compile tests, and the
+  two tests that do, `test_every_c4_comparison_passes_the_model_s_own_also` and
+  `test_the_cython_job_runs_every_shard`, ran again on `4d079d2`: 2 passed in 9.1 s.
+- The shards whose `-m cython` collection holds a changed test or fixture, by a script of
+  the builder's that reads each collected test with every fixture it takes and every module
+  function it calls, recursively, against `027a9ca`'s: WholeLife's 11 of its 13 compile
+  tests, Endowment's 13 of 15, FXWholeLife's 13 of 15, Cancer's 11 of 14, LTC's 16 of 20 and
+  Annuity's 15 of 17 reach a close now released first; Term's 11, IncomeTerm's 13, Medical's
+  13, the compiled conventions' 3 and `toolchain`'s 1 reach none, so their five shards did
+  not run, and `ad7ecd5` and `4d079d2` change no function a compile test reaches. Each of
+  the six, `JPLIB_REQUIRE_CYTHON=1 JPLIB_CYTHON_SHARD=<shard> python -m pytest -m cython
+  lifelib/libraries/jplib/tests -q`, on `57f7e8b`, its collection listed first with
+  `--collect-only`, in one slot:
+
+  | Shard | Collected | Tests | Time | Peak | Load | On `027a9ca` |
+  |---|---|---|---|---|---|---|
+  | `whole_life` | 19 of 7,856 | 19 passed, 1 warning | 13 min 29 s (808.9 s; 809.9 s wall) | 2,367 MiB | 1.00 to 1.31 | 19 in 604.1 s, 2,367 MiB |
+  | `endowment` | 21 | 21 passed, 1 warning | 8 min 15 s (494.8 s; 496.1 s wall) | 890 MiB | 1.31 to 1.23 | 21 in 448.5 s, 889 MiB |
+  | `fx_whole_life` | 18 | 18 passed, 1 warning | 15 min 53 s (953.3 s; 954.6 s wall) | 3,155 MiB | 1.21 to 1.20 | 18 in 799.7 s, 3,155 MiB |
+  | `cancer` | 17 | 17 passed, 1 warning | 15 min 44 s (944.1 s; 953.2 s wall) | 2,748 MiB | 1.18 to 1.12 | 17 in 825.0 s, 2,748 MiB |
+  | `nursing_care` | 23 | 23 passed, 1 warning | 18 min 55 s (1,134.5 s; 1,136.3 s wall) | 3,778 MiB | 1.11 to 1.00 | 23 in 1,025.6 s, 3,740 MiB |
+  | `individual_annuity` | 20 | 20 passed, 1 warning | 12 min 8 s (727.6 s; 729.5 s wall) | 1,260 MiB | 1.00 to 1.41 | 20 in 704.5 s, 1,264 MiB |
+
+  Each count, and each warning's message, the stack test's record, is `027a9ca`'s, and each
+  peak within 38 MiB of it. Each took 3 to 34 per cent longer, and the compiled conventions'
+  comparison of the compiled model with modelx, which no commit of the rework changes, 4 to
+  31 per cent longer in the same shards: the machine's hour.
+- The faults (*below*): 32 faults in 54 runs, each as meant but the two first written for
+  the C4 codes test, which showed nothing and were written again.
+- Each commit signed, its author and committer `Claude <noreply@anthropic.com>`, its two
+  trailers present; `git diff --name-only 027a9ca 4d079d2` the twenty files above.
+- No CSV changed, so no names search was due. The tests changed read their own library's
+  pages, tables, models and runners alone.
+
+*The rework's faults.* Each was injected into a scratch copy of the named tree's jplib,
+`tools/`, the requirements and the workflow, as `git archive` writes them, one at a time, by
+a script of the builder's adapted from the review's, the file restored and checked after
+each; each set of tests first passed on the unchanged copy. The review's page faults, on
+`a324478`, each held to the page test's default case and to its full case under
+`JPLIB_SEC_FULL=1`:
+
+| Fault | The default case | The full case |
+|---|---|---|
+| P1 Term's page: "but four" before its five names | caught, the count word | caught |
+| P2 Term's page: `note` before `policy_id` | caught, the list | caught |
+| P3 `check_prem_level()` reads `model_point()["note"]` | caught, the formulas: `Projection.check_prem_level` names `note` | caught |
+| P9 `wop_waived_frac` at `t_entry` reads `model_point()["note"]` | caught, the formulas | caught |
+| P4 Medical's runner prints `issue_date` on a line of its own | caught, the runner's names | caught |
+| P4b Medical's runner reads `issue_date` and prints nothing | caught, the runner's names | caught |
+| P6 LTC's page without "The model reads every column of `ann_cohorts_sec.csv`" | caught, the list | caught |
+| P3s and P9s: P3's and P9's reads by `model_point()["no" + "te"]` | passed, no constant naming the column, as meant | caught, `KeyError` in the sweep on the reduced tables |
+| P4bs: P4b's read by `table.at[point_id, "issue" + "_date"]` | passed, as meant | caught, the runner's run for point 10 on the tables without `issue_date`, `KeyError: 'issue_date'` |
+
+The cuts' faults, each held to its test's default case but where named: WholeLife's first
+cut's on `a324478`; FXWholeLife's on `57f7e8b`; and WholeLife's two more and Medical's on a
+copy of `57f7e8b` with the module the commit gives it, byte for byte, and on `57f7e8b`:
+
+| Fault | Held to | Result |
+|---|---|---|
+| C1 WholeLife's `pols_apl_exit` 0 at `t_entry` on a point in force | the ten-billion test's default case, on `a324478` and on `027a9ca`; its full case; T2's core row `point6-d168` | missed on both trees, as meant, neither core holding an APL exit at entry; caught at point 15; caught |
+| N1a, N1b, N1c WholeLife's count checks' tolerances unscaled, the roll-forward's, the decrement sum's and the cash flow's | the ten-billion test | caught at point 20, each |
+| N2 WholeLife's roll-forward scale read at `t = 0`, not at issue | the ten-billion test | caught at point 23, issued 13 months on |
+| N3 the same scale the paying cohort alone | the ten-billion test | caught at point 23 |
+| N4a WholeLife's runner adding each frame to the block a row off | the runner test | caught, the block's rows |
+| N4b WholeLife's runner describing a point to be issued as issued | the runner test | caught, the block's line for point 23 |
+| S1 WholeLife's `mort_rate_mth` reading the month after it, a chain as long as the frame, on every point | the clock and depth test's default case; its full case | caught, `DeepReferenceError` past the limit of 80 at points 13 and 17 first; caught at points 1 and 2 first |
+| S2 the same on the points issued at the valuation date alone, the ten twins | the clock and depth test's default case, with `ad7ecd5`'s module and on `57f7e8b`; its full case | missed with `ad7ecd5`'s module, as meant, no twin in the core; caught on `57f7e8b`, every point swept; caught |
+| C1, again | the committed rows test's default case, with `ad7ecd5`'s module and on `57f7e8b`; its full case; the fingerprint | missed with `ad7ecd5`'s module, as meant; caught at point 15 on `57f7e8b`; caught at point 15; caught at point 15, every committed point held by default |
+| R1 WholeLife's mortality 1e-6 relative high on the rows in force past 600 months | the committed rows test's default case | caught at point 17, the loan point |
+| MA Medical's runner printing point 2 when given none | its runner test's default case, with `4d079d2`'s module and on `57f7e8b`; its full case | missed with `4d079d2`'s module, as meant, the anchor cell on the full grid; caught on `57f7e8b`; caught |
+| MN4a, MN4b Medical's runner: N4a's and N4b's faults | its runner test | caught, the block's rows; caught, the block's line for point 17 |
+| G1 FXWholeLife's roll-forward tolerance unscaled | its ten-billion test | caught at point 15 |
+| G2, G3 FXWholeLife's runner: N4b's and N4a's faults | its runner test | caught, each |
+| F3 C4's also, in the harness, stopping short of the month after the frame | FXWholeLife's C4 codes test | caught, at the committed core's point 15 first |
+| F2b C4's also asking nothing of a row whose frame passes 900 months | the same | caught, at the committed core's point 28 |
+| F4b C4's also leaving out the claims' total | the same | caught, at the committed core's point 15 first |
+
+C2 is Term's, whose cored tests the rework leaves as they were, so it is not run again. Two
+faults first written for the C4 codes test, an also asking nothing of a row to be issued and
+one skipping an in-force row's first month, read `duration_mth_init`, which the test's
+stand-in for a point does not carry, so that they failed on that and showed nothing; the two
+written in their place, F2b and F4b, ask only what the stand-in carries, the frame's length
+and the References. In all, 32 faults in 54 runs: 44 runs caught what they were meant to
+catch, 8 passed as meant, each a fault the default run leaves to the full grid, and the 2
+first written for the C4 codes test showed nothing.
+
+**Carried.** What the Close leaves, each with its owner and the plan's reason:
+- *S's defects* (§9 items 7 and 8; *Record — M17*, *Carried*): for the owner. The five
+  defects that move numbers S's goldens or twins pin, Annuity's life form paying the
+  deferral death benefit after the guarantee among them, are kept in both models, T1 and T2
+  holding without exemptions, each recorded in its `model-sec.md`'s departures; a fix goes
+  to the `_S` model first, its notes' goldens, the twins and the fingerprint following,
+  product by product. The defects S should never reach stay refused in the SEC models alone
+  (§9 item 7).
+- *T6's absolute floor and the harness's T6 comment* (item 5): for the owner. The floor
+  stays 1e-12, and C2 catches what it misses. The comment's "nothing T2 could see passes
+  here" is untrue below a magnitude of about 1e-3. It is the same text in the three harness
+  copies, which no check holds, `tools/check_sec_harness.py` comparing statements and not
+  comments, so a change to it is made in all three by hand; a floor relative to each
+  column's magnitude, being code, starts in uslib's harness and reaches uklib's and jplib's
+  through `tools/check_sec_harness.py` (§4, *Decided at the review of M7*; K18).
+- *The `test` job's one process* (item 6): for the coordinator, who has decided no change to
+  the job yet. It peaks at 7,048 MiB here, above 5.5 GiB, past macOS's 7 GB in decimal
+  gigabytes and 120 MiB short of it in binary, where M0 measured 4,059 MiB for three
+  libraries. Traced per test, the peak comes in krlib's conventions, `CI_KR_S`'s projection
+  still resident in `Cancer_KR_S`'s count test. jplib's modules leave no model open and 509
+  MiB past their end; within `test_model_conventions_jp.py` and
+  `test_compiled_conventions_jp.py` each holds 2 to 3 GiB of a closed model, `LTC_JP_SEC`'s,
+  until the collector's next pass, which a collection at teardown frees at once, at a cost
+  in time (*Measured*). Whether to collect there, or in krlib's conventions, where the job's
+  peak stands, is the coordinator's; nothing changed for it.
+- *The Tests workflow dispatched on the final tree* (§7; *Record — M17*, *Carried*, *The
+  suite's peak*; *Record — M18*, *Carried*): the coordinator's, after this part lands. It
+  confirms the `test` job's one process on macOS's runners and shows the compiled stack's
+  bracket on CI's Ubuntu and Windows legs, Annuity's deepest chain needing 240 to 248 KiB
+  here; if a chain is past 1 MiB there, K15's remedy is M10's `_py(y)` blocking, the certain
+  form's count first.
+- *`build_sec_cy.py`'s three copies* (J4; MERGE.md §1): for the owner. They are one file
+  today, byte for byte, and nothing holds them to each other; a tool under `tools/` the
+  `test` job runs, as CLAUDE.md asks where two libraries' files must stay in step, is the
+  owner's to add.
+- *MERGE.md's status line*: for the owner. Its three figures, 235 pages, 25,075 anchor links
+  and the three libraries' 2,453 tests, predate uslib's and uklib's SEC models, and uklib's
+  Close left them; jplib's SEC models move them further, this gate's doccheck building 585
+  pages. A recount needs the anchors checked on a kept build and the three libraries' suites
+  run whole, as the line's own command runs them, every SEC module of the three among them,
+  hours of runs this gate does not make; one figure recounted beside two stale would make
+  the line no truer, so it stays as uklib's Close left it.
+- *J6*: for the coordinator. Cancer's and LTC's default runs stand past five minutes as
+  decided (§4, *Decided at the review of M11*, its fifth item; their records), by 2 min 56 s
+  and 4 min 23 s in their runs on the final tree's files. WholeLife's, FXWholeLife's and
+  Medical's stand at J6's edge under the same rule, every cut that keeps every kind of case
+  taken: each passes five minutes in this machine's slower hours, and the next cut in each
+  drops a kind, the held test over every committed point in WholeLife's, about 8 s, C2 in
+  FXWholeLife's, about 20 s, and in Medical's its committed sweep, which most of its tests
+  read, or T2's reach (*Review and rework*). Term's, IncomeTerm's, Endowment's and Annuity's
+  are within it by 16.1 s or more, Term's the closest, its margin inside the machine's
+  spread too. Here the same tests took from 0.87 to 1.25 times their time at 06:56 from one
+  hour to another; whether J6 reads a run in a slow hour, one on CI's runners or a margin is
+  the coordinator's.
+- *uklib's `index.md`* still says `C` is the step "which each model's next step adds", every
+  uklib model compiling: uklib's text, which this part leaves, a jplib step changing no
+  uklib file.
+
+**At landing.** The coordinator settled the two questions this record leaves to it. J6 is
+read as it is written, a budget on the shared machine, a module past it recording why and
+what a cut would cost: WholeLife's, FXWholeLife's and Medical's default runs stand at its
+edge under §4's M11 rule, as recorded, every cut that keeps every kind of case taken, and
+none is cut further (§4, *Decided at the review of the Close's second part*, its first
+item). The `test` job's one process stays as it is: its peak is krlib's, jplib's share 509
+MiB past its end, and the dispatched run shows whether macOS's legs still pass. `96de007`'s
+message keeps "within 1 %", the two exports being 1.1 % apart, as reviewed.
+
+`4d079d2` fast-forwarded the branch from `43e014d` and was pushed. On the landed tree:
+`check_sec_harness.py` exit 0, 149 statements compared in each pair; `md_lint.py` over
+jplib 0, and its `check` on this plan, README.md and MERGE.md, none; `gen_scaffolding.py
+lifelib/libraries/jplib --dry-run`, 0 files; 7,857 tests collected in jplib; the nine
+models' generated files current and each fingerprint reproduced; no CSV and no file of a
+model's folder changed since `43e014d`, no Python file but the nine SEC test modules, and
+no file outside jplib but README.md and MERGE.md. Each module's default run, `-m "not
+cython"`, two at a time, passed with the counts above: Term's 381, IncomeTerm's 397,
+WholeLife's 309, Endowment's 321, FXWholeLife's 359, Medical's 395, Cancer's 442, LTC's 346
+and Annuity's 365, each peak within 9 MiB of its runs alone, LTC's the highest at 4,215
+MiB. `doccheck.py`: 585 pages, 0 warnings or errors.
+
+**The Tests workflow on the final tree.** It is dispatched on this tree, the plan with this
+record, and its run is recorded here.
 
 ---
 
