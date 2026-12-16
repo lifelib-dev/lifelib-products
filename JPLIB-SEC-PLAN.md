@@ -16,8 +16,8 @@ Cancer's C step, 2026-12-08 (§6.5, *Record — M7*; §6.7, *Record — M12*); M
 step, 2026-12-10 (§6.5, *Record — M8*); M13 and M14, LTC's E and C steps, 2026-12-13 (§6.8,
 *Record — M13* and *Record — M14*); M17 and M18, Annuity's E and C steps, 2026-12-15 (§6.9,
 *Record — M17* and *Record — M18*); and the Close, M19, its first part 2026-12-15 and its
-second 2026-12-16 (§7, *Record — M19*). The Tests workflow is dispatched on the final tree,
-and its run is recorded there.
+second 2026-12-16 (§7, *Record — M19*). The Tests workflow's run on the final tree passed
+all 159 of its jobs (§7, *Record — M19*).
 Written and accepted 2026-11-30 under the owner's instruction to develop jplib's `_SEC`
 models by the uslib and uklib precedent; §9's decisions are taken as recommended, each one
 the decision UKLIB-SEC-PLAN.md §9 confirmed for uklib where the two libraries share it.
@@ -17093,8 +17093,8 @@ Annuity's C step, is done too: its review's five findings were answered in `c8b5
 `4f900ef` and landed with it, before the dispatched run as §4's M12 rule allows, its deepest
 chain needing 248 KiB, and §6.9's C list was corrected where the review showed it wrong
 (§6.9, *Record — M18*). The Close's second part followed: its review's eight findings were
-answered in `8ba03e0` to `4d079d2`, and it landed on 2026-12-16, closing the plan (*Record —
-M19*, below).
+answered in `8ba03e0` to `4d079d2`, and it landed on 2026-12-16, closing the plan; the Tests
+workflow's run on the final tree passed all 159 of its jobs (*Record — M19*, below).
 
 ### Record — M19, done 2026-12-16
 
@@ -18896,8 +18896,25 @@ WholeLife's 309, Endowment's 321, FXWholeLife's 359, Medical's 395, Cancer's 442
 and Annuity's 365, each peak within 9 MiB of its runs alone, LTC's the highest at 4,215
 MiB. `doccheck.py`: 585 pages, 0 warnings or errors.
 
-**The Tests workflow on the final tree.** It is dispatched on this tree, the plan with this
-record, and its run is recorded here.
+**The Tests workflow on the final tree.** The coordinator dispatched it on 2026-12-16, on
+`0ffc9fc`, the tree as it landed with the plan's record of the landing; only this plan has
+changed since, to record the run. It passed all 159 of its jobs. GitHub found no runner for
+fourteen of its macOS jobs, "The job was not acquired by Runner of type hosted even after
+multiple attempts", its notices naming capacity on macOS arm64, and none of them had started;
+they were run again until each ran, the last on the seventh attempt. No job that ran
+failed. The `test` job passed 7,913 tests and skipped 166 on every leg, with the 2 warnings.
+On macOS its pytest took 4,422.3 s on Python 3.11, 3,131.2 s on 3.12, 3,008.3 s on 3.13 and
+3,322.1 s on 3.14, its slowest leg 74.9 min of the job's 90, against the 80.8 min of
+`927fbff`'s slowest; so the one process, its peak 7,048 MiB here, passes on macOS's runners.
+On that leg the ten slowest tests took 60.7 to 201.1 s, krlib's and delib's conventions the
+five slowest, and jplib's one among them, `Medical_JP_S`'s every-point projection, 64.7 s.
+On Ubuntu its pytest took 2,557.4 to 3,588.3 s, and on Windows 3,177.1 to 3,905.3 s. Every
+jplib leg passed, the 27 `sec_jp` and the 20 `cython_jp`. Annuity's `cython_jp` shards, which
+the run on `927fbff` predated, took 14.2 min on Ubuntu and 9.9 on Windows, so its deepest
+chain, 248 KiB here, fits the 1 MiB the tests assert on CI's Ubuntu and Windows runners, as
+the other eight products' chains did on `927fbff` and do again. jplib's longest legs were
+LTC's, its full grid on Ubuntu in 24.0 min and its `cython_jp` shard on Ubuntu in 22.9; its
+`sec_jp` cores took at most 7.5 min on Windows, Cancer's, and 8.6 on macOS, LTC's.
 
 ---
 
@@ -18915,7 +18932,11 @@ K14 (history the splice cannot see). What jplib changes or adds:
   eight and a companion; WholeLife's and LTC's companions reach 99 and 108 rows a point. Each
   column is documented in `model-sec.md` with the instant it is measured at.
 - **K6 — CI time.** jplib adds 27 `sec_jp` legs and 20 `cython_jp` legs to a matrix of 111
-  jobs. The gates here are local (§7); a dispatched run's times are recorded when one is made.
+  jobs. The gates here are local (§7). In the run on the final tree (§7, *Record — M19*)
+  jplib's longest leg, LTC's full grid on Ubuntu, took 24.0 min and its longest `cython_jp`
+  shard, LTC's on Ubuntu, 22.9, while the `test` job's legs took up to 74.9 min.
+  GitHub's macOS capacity held the run back: 14 of its 32 macOS jobs, 2 of them jplib's
+  cores, were run again until a runner took each, the last on the seventh attempt.
 - **K15 — Frames to the terminal age on the stack** (H4). Six products run about 1,200 months
   from issue, 1,310 with the horizon, and their chains, at one cell a month, about as deep.
   uklib blocked WOL's and WP's by policy year at 292 KiB. Each C step measures its cold chain's
