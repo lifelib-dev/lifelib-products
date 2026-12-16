@@ -93,14 +93,15 @@ asserts.  The other cases, and the rules test's scan of their rows, carry the ``
 marker and are skipped, with the reason shown, unless ``JPLIB_SEC_FULL=1`` is set.  So do
 the slower tests' other cases (``GRIDS``), as in uklib's IP_UK_SEC module: over the
 committed points, the default run takes four among which every flow and counted cell is
-nonzero (``CORE_POINTS``), or two where a test asks only how a table is read
-(``KEYED_POINTS``), and the full grid the rest; the cold chains run on one shape by default
-and on the other with the full grid; the every-state test takes one set of inputs on the
-points whose state is more than a count, at the edges of each window, by default, and
-every set on every point and variant with the full grid; the inputs are read out of order
-all at once by default, and each alone as well with the full grid; and so on, each test's
-docstring saying which.  They are never dropped: one leg of the CI matrix sets it, and
-``JPLIB_SEC_FULL=1 python -m pytest -m sec_full
+nonzero (``CORE_POINTS``), two where a test asks only how a table is read
+(``KEYED_POINTS``), or fewer where it asks only that a scaling work or a block sum
+(``MANY_POINTS``, ``BLOCK_POINTS``), and the full grid the rest; the cold chains run on one
+shape by default and on the other with the full grid; the every-state test takes one set of
+inputs on the points whose state is more than a count, at the edges of each window, by
+default, and every set on every point and variant with the full grid; the inputs are read
+out of order all at once by default, and each alone as well with the full grid; and so on,
+each test's docstring saying which.  They are never dropped: one leg of the CI matrix sets
+it, and ``JPLIB_SEC_FULL=1 python -m pytest -m sec_full
 lifelib/libraries/jplib/tests/test_fx_whole_life_jp_sec.py`` runs them alone.
 
 **What the module holds** (JPLIB-SEC-PLAN.md J6).  The splice's two models are read for the
@@ -614,6 +615,17 @@ CORE_POINTS = tuple(_label(_committed(), *row) for row in CORE_ROWS)
 # tables on the LEVEL shape, and the path point issued 13 months on, whose duration_mth is
 # below 0 and which reads its own path.  The full grid compares the rest.
 KEYED_POINTS = CORE_POINTS[0], CORE_POINTS[3]
+
+# The committed points the default run takes where a test asks only that the count checks'
+# scaling work or that the runner's block sum, not how a flow is made.  The ten billion
+# policies' default case takes the APL point at 5, on which every count check's residual
+# passes its unscaled tolerance, beside its four rows of the scalings no committed point
+# shows, the point issued at the horizon among them; the runner's block, the surrendering
+# point at 32, in force, and the path point issued 13 months on, to be issued, their frames
+# of two lengths.  The full grid takes the rest (JPLIB-SEC-PLAN.md §7, *Record — M19*, the
+# Close's second part, the first finding of its review).
+MANY_POINTS = CORE_POINTS[:1]
+BLOCK_POINTS = CORE_POINTS[2], CORE_POINTS[3]
 
 
 def _on_grid(grid, label, core=CORE_POINTS):
@@ -1602,9 +1614,10 @@ class TestTheSplice:
         leaves out.  So the cells of a code are read from the model, each of a month and a
         timing or a kind (:func:`_coded_cells`), and must be ``pols_if_at``, ``av_pp_at``
         and ``claims``; and what each takes is derived in modelx, not read from
-        :data:`CODED`: on a fresh read of the committed model, and on every row of the
-        splice grid this run selects, the twins, the rows restated in force and the future
-        rows among them, each such cell is asked every code in the caches' one inner width,
+        :data:`CODED`: on a fresh read of the committed model, its :data:`CORE_POINTS` by
+        default and every committed point on the full grid, and on every row of the splice
+        grid this run selects, the twins, the rows restated in force and the future rows
+        among them, each such cell is asked every code in the caches' one inner width,
         0 to 8, in the row's first month on the books, and the codes it takes are those it
         does not refuse, ``invalid timing`` or ``invalid kind`` (:func:`_codes_taken`): the
         count's four timings, the fund's five, and the claims' two kinds and their total,
@@ -1624,11 +1637,14 @@ class TestTheSplice:
         """
         width, found, rows = _inner_width(), [], 0
         assert width == 9, width
+        committed = list(_committed().index) if SEC_FULL else list(CORE_POINTS)
         fresh = mx.read_model(model_path(SEC), name=_name("codes"))
         try:
             for name, model in (("committed", fresh), ("spliced", spliced[1])):
                 for key, label in zip(point_keys(model),
                                       model.Data.model_point_table().index):
+                    if name == "committed" and label not in committed:
+                        continue
                     p = projection(model, key)
                     where = f"{name} row {label}"
                     coded = {cell: parameters[1]
@@ -1663,7 +1679,8 @@ class TestTheSplice:
         finally:
             _release_all(fresh)
             fresh.close()
-        assert rows > len(_committed()) and not found, (rows, found[:10])
+        spliced_rows = len(spliced[1].Data.model_point_table())
+        assert rows == len(committed) + spliced_rows and not found, (rows, found[:10])
         assert SPEC.c4_also is _fx_whole_life_c4_also, SPEC.c4_also
         assert spec_c4_also(SEC) is _fx_whole_life_c4_also
 
@@ -2342,7 +2359,7 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     each, and on some point the largest residual of each of the four exceeds its unscaled
     tolerance, so the scaling is what closes it (USLIB-SEC-PLAN.md §5.2, T4, precised at
     M10).  The fund's check holds a per-policy amount, and keeps ``FXWholeLife_JP_S``'s
-    tolerance.  The default run takes :data:`CORE_POINTS`, and the full grid the other
+    tolerance.  The default run takes :data:`MANY_POINTS`, and the full grid the other
     committed points, each set showing every scaling at work.  And the default run takes
     four rows more, each a scaling no committed point shows.  The APL point at 241, its
     paying count set to 0 and its cohort to :data:`MANY`, and at 10, its cohort set to
@@ -2372,7 +2389,7 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     past = set()
     try:
         for key, point_id in zip(point_keys(model), table.index):
-            if not _on_grid(grid, point_id):
+            if not _on_grid(grid, point_id, MANY_POINTS):
                 continue
             p = projection(model, key)
             for check in CHECKS:
@@ -5617,7 +5634,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, tmp_path, grid):
     first twelve rows, which must be the points' frames summed row by row, as this test
     sums them, and those frames summed into projection years, each year's count the one
     in force in its first month.  Nothing else runs the runner on the committed table.
-    The default run takes point 15 and the block of :data:`CORE_POINTS`, run beside a copy
+    The default run takes point 15 and the block of :data:`BLOCK_POINTS`, run beside a copy
     of the table holding them alone, and the full grid the anchor cell, points 22 and 28
     and the committed table's block, its 28 points.
     """
@@ -5663,7 +5680,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, tmp_path, grid):
     if grid == "full":
         _runs_the_anchor_cell(runner, sec_model)
     else:
-        labels = list(CORE_POINTS)
+        labels = list(BLOCK_POINTS)
         folder = _sec_inputs(tmp_path, _committed().loc[labels])
         runner = folder.parent / "run_sec.py"
         shutil.copy(model_path(SEC).parent / "run_sec.py", runner)
