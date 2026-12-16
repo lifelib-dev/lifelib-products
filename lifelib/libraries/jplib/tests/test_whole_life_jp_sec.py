@@ -110,8 +110,9 @@ sides of every ``min`` and ``max`` the full grid reaches, which
 scan of their rows, carry the ``sec_full`` marker and are skipped, with the reason shown,
 unless ``JPLIB_SEC_FULL=1`` is set.  So do the slower tests' other cases (``GRIDS``), as in
 uklib's IP_UK_SEC module: over the committed points, the default run takes four among
-which every flow and counted cell is nonzero (``CORE_POINTS``), or two where a test asks
-only how a table is read (``KEYED_POINTS``), and the full grid the rest; the cold chains
+which every flow and counted cell is nonzero (``CORE_POINTS``), two where a test asks only
+how a table is read (``KEYED_POINTS``), or two where it asks only that a scaling work or a
+block sum (``LIGHT_POINTS``), and the full grid the rest; the cold chains
 run on one premium shape by default and on the other three with the full grid; the
 every-state test takes one set of inputs on the four points whose state is more than a
 count, at the edges of each window, by default, and two sets on every point and variant,
@@ -583,6 +584,16 @@ CORE_POINTS = tuple(_label(_committed(), *row) for row in CORE_ROWS)
 # point issued 13 months on, whose duration_mth is below 0.  The full grid compares the
 # rest.
 KEYED_POINTS = CORE_POINTS[0], CORE_POINTS[3]
+
+# The committed points the default run takes where a test asks only that the count checks'
+# scaling work or that the runner's block sum, not how a flow is made: the dividend point at
+# 59, in force, and the APL point issued 13 months on, to be issued, on each of which every
+# count check's residual at ten billion policies passes its unscaled tolerance, the second's
+# count on the books read at its issue, and whose frames, of two lengths and two standings,
+# the block sums.  The full grid takes the rest, the APL point at 30 and the loan point at
+# its excess among them (JPLIB-SEC-PLAN.md §7, *Record — M19*, the Close's second part, the
+# first finding of its review).
+LIGHT_POINTS = CORE_POINTS[2], CORE_POINTS[3]
 
 
 def _on_grid(grid, label, core=CORE_POINTS):
@@ -2163,11 +2174,12 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     the three exceeds its unscaled tolerance, so the scaling is what closes it
     (USLIB-SEC-PLAN.md §5.2, T4, precised at M10).  The value, reserve and loan checks hold
     per-policy amounts, and keep ``WholeLife_JP_S``'s tolerances.  The default run takes
-    :data:`CORE_POINTS`, and the full grid the other committed points, each set showing
-    every scaling at work.  And the default run takes the splice's variant 13 at 421, built
-    from S and scaled the same, a paying count of 0 beside APL cohorts in force: there the
-    count on the books is the cohorts' alone, and a tolerance scaled by the paying count
-    would refuse what the roll-forward's closes.
+    :data:`LIGHT_POINTS`, the point issued 13 months on among them, whose count on the
+    books is read at its issue, and the full grid the other committed points, each set
+    showing every scaling at work.  And the default run takes the splice's variant 13 at
+    421, built from S and scaled the same, a paying count of 0 beside APL cohorts in force:
+    there the count on the books is the cohorts' alone, and a tolerance scaled by the paying
+    count would refuse what the roll-forward's closes.
     """
     table, cohorts = _committed(), _committed_cohorts()
     many_table, many_cohorts = _scaled(table, cohorts, MANY)
@@ -2179,7 +2191,7 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     past = set()
     try:
         for key, point_id in zip(point_keys(model), table.index):
-            if not _on_grid(grid, point_id):
+            if not _on_grid(grid, point_id, LIGHT_POINTS):
                 continue
             p = projection(model, key)
             for check in ("check_pols_roll_fwd", "check_decrement_sum",
@@ -5207,7 +5219,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, tmp_path, grid):
     row by row, as this test sums them, and those frames summed into projection years,
     each year's count the one in force in its first month.  Nothing else runs the runner on
     the committed table.  The default run takes point 14 and the block of
-    :data:`CORE_POINTS`, run beside a copy of the table holding them alone, and the full
+    :data:`LIGHT_POINTS`, run beside a copy of the table holding them alone, and the full
     grid the anchor cell, points 16, 19 and 23 and the committed table's block, its 23
     points.
     """
@@ -5261,7 +5273,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, tmp_path, grid):
     if grid == "full":
         _runs_the_anchor_cell(runner, sec_model)
     else:
-        labels = list(CORE_POINTS)
+        labels = list(LIGHT_POINTS)
         cohorts = _committed_cohorts()
         folder = _sec_inputs(tmp_path, _committed().loc[labels],
                              cohorts[cohorts["point_id"].isin(labels)])
