@@ -939,3 +939,7 @@ rows or Reference edges one at a time; `JPLIB_SEC_FULL=1` runs every case. The m
 fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is frozen
 at the end of the module, and every later version, the compiled one among them, must
 reproduce it.
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[std]: #jplib-std
+<!-- END generated citation links -->

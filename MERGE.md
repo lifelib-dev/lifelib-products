@@ -152,8 +152,8 @@ publishing it.
 
 **Do not enable `myst_enable_extensions = ["dollarmath"]`.** These documents are full of
 currency: `$100,000`, `£100,000`, `¥10,000,000` — and `jplib`'s foreign-currency whole life
-adds seventy more dollar signs of its own, as `US$100,000`, in a library where every other
-figure is yen. lifelib's MyST extension set is empty today and must stay
+adds seventy-six more dollar signs of its own, as `US$100,000`, in a library where every
+other figure is yen. lifelib's MyST extension set is empty today and must stay
 that way for these libraries to render.
 
 **`_scope_nbsphinx_link_rewriting_to_notebooks()` is now mandatory.** lifelib's `conf.py`
