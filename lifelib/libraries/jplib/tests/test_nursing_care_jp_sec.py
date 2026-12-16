@@ -636,10 +636,15 @@ def _release_all(model):
     freed as the last reference to them goes, though they are frozen (:func:`_freeze`) and
     though pytest still holds the model while the fixture's teardown runs: closing alone
     leaves them for a collection that the freeze defers to the module's end.
+
+    A test does the same as it closes a model it read, so that what the model's points hold
+    is freed then, and not at the collector's next full pass, however many tests later that
+    comes (JPLIB-SEC-PLAN.md §7, *Record — M19*, the Close's second part, the third finding
+    of its review).  The keys are the ItemSpaces' own, not the table's, so that a model
+    whose ``Data`` refused its table is released too.
     """
-    for key in point_keys(model):
-        if key in model.Projection.itemspaces:
-            _release(model, key)
+    for key in list(model.Projection.itemspaces):
+        _release(model, key)
 
 
 def _freeze():
@@ -1044,6 +1049,7 @@ def sec_read():
         mx.set_recursion(limit)
     _freeze()
     yield model, record
+    _release_all(model)
     model.close()
 
 
@@ -1533,6 +1539,7 @@ def _refused_in_force(folder):
     try:
         return _refusals(model)
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -2083,6 +2090,7 @@ class TestTheSplice:
                     if name != "committed":
                         _release(model, key)
         finally:
+            _release_all(fresh)
             fresh.close()
         assert rows > len(_committed()) and not found, (rows, found[:10])
         assert SPEC.c4_also is _ltc_c4_also, SPEC.c4_also
@@ -2148,6 +2156,7 @@ def test_every_state_of_s_past_its_first_defect_is_read_or_refused_by_name(tmp_p
                                    future=(), derived_refs={})
         table, companions = build_sec_table(spec, s)
     finally:
+        _release_all(s)
         s.close()
     cohorts = companions[COHORTS]
     derived = table[table["row_kind"] == "derived"]
@@ -2187,6 +2196,7 @@ def test_every_state_of_s_past_its_first_defect_is_read_or_refused_by_name(tmp_p
             model.Data.ann_cohorts_file = cohorts_file
             assert _refusals(model) == outcome, (tag, table_file)
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -2280,8 +2290,10 @@ def test_the_lives_left_at_the_frame_s_end_are_s_below_the_shipped_factor(tmp_pa
                 assert (p.check_pols_roll_fwd(), p.check_nesting(), p.check_ann_ledger(),
                         p.check_net_cf()) == (True, True, True, True)
         finally:
+            _release_all(sec)
             sec.close()
     finally:
+        _release_all(s)
         s.close()
 
 
@@ -2435,6 +2447,7 @@ def cold_calls(tmp_path_factory):
                     del p
                     _release(model, key, collect=True)
             finally:
+                _release_all(model)
                 model.close()
     return calls
 
@@ -2728,7 +2741,9 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path, g
             _release(base, key)
             _release(scaled, scaled_key)
     finally:
+        _release_all(scaled)
         scaled.close()
+        _release_all(base)
         base.close()
     if grid == "core":
         want = set(counted) - RESIDUALS
@@ -2788,6 +2803,7 @@ def test_the_checks_close_on_ten_million_policies(tmp_path, grid):
             past |= {check for check, over in worst.items() if over > 0.0}
             _release(model, key)
     finally:
+        _release_all(model)
         model.close()
     if grid == "core":
         assert past == {"check_pols_roll_fwd_resid", "check_nesting_resid",
@@ -3191,6 +3207,7 @@ def malformed(tmp_path_factory):
                     model_point_file=files[case])
     model = mx.read_model(root / SEC, name=_name("malformed"))
     yield model, files
+    _release_all(model)
     model.close()
 
 
@@ -3265,6 +3282,7 @@ def test_the_state_sum_tolerance_is_a_finite_reference(tmp_path):
             else:
                 assert len(model.Data.model_point_table()) == len(_committed())
         finally:
+            _release_all(model)
             model.close()
     model = _read_extract(tmp_path / "nonfinite")
     try:
@@ -3275,6 +3293,7 @@ def test_the_state_sum_tolerance_is_a_finite_reference(tmp_path):
         model.Data.state_sum_tol = 1e-10
         assert len(model.Data.ann_cohorts()) == len(_committed_cohorts())
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -3326,6 +3345,7 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
             else:
                 _refused(model.Data.model_point_table, refusals[kind].format(horizon))
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -3367,6 +3387,7 @@ def test_a_point_past_its_cover_is_refused_by_proj_len(tmp_path):
         assert len(model.Data.ann_cohorts()) == len(_committed_cohorts())
         _refused(_point(model, moved).result_cf, message)
     finally:
+        _release_all(model)
         model.close()
     runner = tmp_path / "run_sec.py"
     shutil.copy(model_path(SEC).parent / "run_sec.py", runner)
@@ -3503,6 +3524,7 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(
         assert len(model.Data.model_point_table()) == len(_committed())
         _refused(_point(model, _extract_label(point)).result_cf, _on_extract(message, point))
     finally:
+        _release_all(model)
         model.close()
     if frame is not None:
         assert _point(sec_model, point).proj_len() == frame
@@ -3580,6 +3602,7 @@ def test_cohorts_that_do_not_hold_their_point_s_window_are_refused_by_proj_len(
         _refused(lambda: p.ann_count(0), _on_extract(message, point))
         _refused(p.result_cf, _on_extract(message, point))
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -3601,6 +3624,7 @@ def test_more_cohorts_than_the_window_are_refused_past_data_s_checks():
         model.Data.ann_cohorts_count[()] = count
         _refused(_point(model, 9).proj_len, "point_id 9: " + _held_text(13, 12, 12))
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -3707,6 +3731,7 @@ def test_a_ledger_past_the_one_it_nests_in_by_more_than_its_check_allows_is_refu
         else:
             _refused(p.result_cf, _on_extract(outcome, point))
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -3737,6 +3762,7 @@ def test_a_rider_s_ledger_inside_the_rider_s_wait_is_refused_by_proj_len(tmp_pat
             else:
                 assert p.proj_len() == 677 and p.check_nesting()
         finally:
+            _release_all(model)
             model.close()
 
 
@@ -3979,6 +4005,7 @@ def test_a_value_no_point_refuses_fails_a_check_or_changes_no_number(
             left.append(label)
             _release(model, key)
     finally:
+        _release_all(model)
         model.close()
     assert left == list(unchanged), (case, left)
 
@@ -4056,8 +4083,10 @@ class TestOnTheExtract:
             if others:
                 assert _point(sec, others[0]).proj_len() > 0
         finally:
+            _release_all(sec)
             sec.close()
             if s is not None:
+                _release_all(s)
                 s.close()
 
 
@@ -4080,6 +4109,7 @@ def test_no_frame_outruns_the_contract_s_longest_cover(tmp_path):
         assert list(model.Data.mort_age_last()) == [118, 118]
         assert _point(model, male).proj_len() == 948
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4145,6 +4175,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
                                     _point(model, point).result_cf(),
                                     rtol=0, atol=0) == [], point
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4354,6 +4385,7 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(
         _refused(model.Data.cells[cell], message)
         _refused(lambda: _point(model, 1).result_cf(), message)
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4474,6 +4506,7 @@ def test_each_range_data_holds_is_read_at_its_edge(tmp_path):
                  "sum_reached_past_sec.csv: pols_act_init and care_w_init must sum to 1 "
                  "within 1.1641532182693481e-10; they do not at point_id [10]")
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4497,6 +4530,7 @@ def test_a_read_below_the_mortality_table_is_refused_naming_its_point(tmp_path):
         _refused(p.result_cf, message)
         assert len(_point(model, anchor).result_cf()) == 684
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4540,6 +4574,7 @@ def test_a_key_written_as_a_float_reads_as_ltc_jp_s_reads_it(sec_model, tmp_path
                                         _point(model, point_id).cells[report](),
                                         rtol=0, atol=0) == [], (point_id, report)
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4611,7 +4646,9 @@ def test_every_table_reads_the_same_in_any_row_order(tmp_path, grid):
                         found.append(f"point {label}, {cell}({t}): {a!r}, not {b!r}")
         assert not found, found[:10]
     finally:
+        _release_all(turned)
         turned.close()
+        _release_all(shipped)
         shipped.close()
 
 
@@ -4743,7 +4780,9 @@ def test_the_monthly_entry_rate_is_capped_at_1(tmp_path):
         assert [p.pols_act(t) for t in range(over[0] + 1)] == [
             sp.pols_act(t) for t in range(over[0] + 1)]
     finally:
+        _release_all(sec)
         sec.close()
+        _release_all(s)
         s.close()
 
 
@@ -4812,6 +4851,7 @@ def test_a_nan_that_reaches_a_bound_stays_nan(bound, ref, s_point, calls, put):
                 if not (type(value) is float and math.isnan(value))]
         assert not lost, f"{bound} loses a NaN {ref}: {lost}"
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -4872,6 +4912,7 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
                     _refused(lambda: p.cells[resid](1), refusal)
                     _refused(p.cells[check], refusal)
         finally:
+            _release_all(model)
             model.close()
     for case, refs, s_point, failing in NAN_INPUTS:
         model = mx.read_model(model_path(SEC), name=_name("nan_input"))
@@ -4885,6 +4926,7 @@ def test_no_check_passes_a_residual_that_is_not_a_number():
                 assert nan == (check in failing), (case, check)
                 assert p.cells[check]() is (check not in failing), (case, check)
         finally:
+            _release_all(model)
             model.close()
 
 
@@ -4953,6 +4995,7 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, 
                 assert p.cells[check]() is False, where
                 _release(model, key)
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -5047,7 +5090,9 @@ def test_a_power_past_the_largest_float_raises_python_s_overflow(tmp_path, case,
         assert not apart, apart
         assert np.isinf(sec_report["expenses"].to_numpy(dtype=float)).any()
     finally:
+        _release_all(sec)
         sec.close()
+        _release_all(s)
         s.close()
 
 
@@ -5107,6 +5152,7 @@ def test_an_in_force_extract_needs_none_of_the_generator_columns(sec_model, tmp_
                                         rtol=1e-12, atol=1e-12) == [], (keys[at], report)
             _release(model, keys[at])
     finally:
+        _release_all(model)
         model.close()
     if grid == "full":
         return
@@ -5128,6 +5174,7 @@ def test_an_in_force_extract_needs_none_of_the_generator_columns(sec_model, tmp_
                  f"point_id {last}: duration_mth 685 is at or past the end of cover, "
                  f"policy month 684")
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -5337,6 +5384,7 @@ def test_the_page_names_every_column_no_cell_or_check_reads(tmp_path, grid):
                 assert not failed, (label, failed)
                 _release(model, key)
     finally:
+        _release_all(model)
         model.close()
     if grid == "core":
         return
@@ -5737,6 +5785,7 @@ def _twins(tmp_path, points, edits=None, tag="twins"):
                                         _committed_cohorts().iloc[:0], edits=edits),
                             name=_name(tag))
     except BaseException:
+        _release_all(s)
         s.close()
         raise
     return s, sec
@@ -5820,7 +5869,9 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
                     assert values == [0.0] * 3, (limb, t, values)
             assert alone, f"{limb} pays alone in no month"
     finally:
+        _release_all(sec)
         sec.close()
+        _release_all(s)
         s.close()
 
 
@@ -5903,7 +5954,9 @@ def test_every_decode_is_ltc_jp_s_own_on_every_value(tmp_path):
                     found.append(f"{case}: row {row} at age {a} is "
                                  f"{array[row, a - first]!r}")
     finally:
+        _release_all(sec)
         sec.close()
+        _release_all(s)
         s.close()
     assert not found, found[:20]
 
@@ -6010,6 +6063,7 @@ def test_the_mortality_array_is_held_from_the_table_s_first_age(sec_model, tmp_p
                               f"{116 + MOVED_AGES}, the last age mort_table.csv holds for "
                               f"the sex, is above omega_age_max, 118")
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -6414,6 +6468,7 @@ def test_what_the_c_step_cannot_hold_or_take_is_refused(tmp_path, case, edit, ce
         if edit is not None:
             assert len(projection(model, keys[9]).result_cf()) == 576
     finally:
+        _release_all(model)
         model.close()
 
 
@@ -6470,7 +6525,9 @@ def test_the_incidence_raises_python_s_message_where_it_divides_by_zero(tmp_path
         assert p.inc_rate_w(month - 12).hex() == want
         assert p.inc_rate(month - 12, grade).hex() == want
     finally:
+        _release_all(s)
         s.close()
+        _release_all(sec)
         sec.close()
 
 
@@ -6563,7 +6620,9 @@ def test_a_twin_is_s_where_the_prevalence_is_read_past_the_shipped_settings(
                   if p.prev_rate(t).hex() != s_p.prev_rate(t).hex()]
         assert not found, found[:20]
     finally:
+        _release_all(s)
         s.close()
+        _release_all(sec)
         sec.close()
 
 
@@ -6607,6 +6666,7 @@ def test_the_prevalence_is_s_logistic_at_every_age_a_committed_frame_reads(sec_m
                     _release(model, key)
         assert data.prev_beta() == PREV_STEEP["prev_beta"]
     finally:
+        _release_all(steep)
         steep.close()
     assert not found, found[:20]
     assert (min(ages), max(ages)) == (38, 119), (min(ages), max(ages))
@@ -6653,7 +6713,9 @@ def test_the_prevalence_answers_past_the_frame_as_s_does(tmp_path):
                  if p.cells[cell](*args).hex() != s_p.cells[cell](*args).hex()]
         assert not found, found
     finally:
+        _release_all(s)
         s.close()
+        _release_all(sec)
         sec.close()
 
 
@@ -8809,6 +8871,7 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_contract_extrem
         top = {name: max(values) for name, values in reach.items()}
         assert top == {"t": 1069, "z": 108, "k": 108, "surv_t": 1068}, top
     finally:
+        _release_all(model)
         model.close()
     found = compiled_mismatches(build, folder, also=_ltc_c4_also)
     assert not found, _mismatch_lines(found)
@@ -9081,7 +9144,9 @@ def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_buil
                 apart.append(f"{name}: {got!r}, not {want!r}")
         assert not apart, apart
     finally:
+        _release_all(model)
         model.close()
+        _release_all(as_written)
         as_written.close()
     found = _chunked_mismatches(build, tmp_path / "chunks", floats, cohorts=lines,
                                 edits=FLOAT_KEYS)
@@ -9151,6 +9216,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_past_the_con
                  data.lapse_last_year(), list(data.model_point_table().index[:2]))
         assert facts == (0, [118, 118], 40, [23, 22]), facts
     finally:
+        _release_all(model)
         model.close()
     shutil.rmtree(folder.parent)
     found = _chunked_mismatches(build, tmp_path / "chunks", turned, cohorts=lines,
@@ -9188,12 +9254,14 @@ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_bui
         assert kind == "ok", array
         np.testing.assert_array_equal(array, shipped.mort_table_array())
     finally:
+        _release_all(model)
         model.close()
     moved = mx.read_model(folder, name=_name("moved_mortality"))
     try:
         p = projection(moved, point_keys(moved)[0])
         want = [_did(p.proj_len), _did(p.result_cf)]
     finally:
+        _release_all(moved)
         moved.close()
     assert want[1][0] == "raised", want
     assert want[1][1].startswith("ValueError: point_id "), want
@@ -9262,6 +9330,7 @@ def test_the_compiled_prevalence_answers_past_the_frame_as_modelx_does(sec_build
         assert month > p.proj_len() + 1
         want = [p.cells[cell](*args) for cell, args in calls]
     finally:
+        _release_all(model)
         model.close()
     got = run_compiled(folder.parent, build.package.name,
                        {"refs": {}, "calls": {0: calls}})
@@ -9348,6 +9417,7 @@ def test_the_compiled_loops_and_readers_hold_at_their_edges(sec_build, tmp_path)
                                                      (False, False, True))):
             assert alone_limb in paying[label], (label, paying[label])
     finally:
+        _release_all(model)
         model.close()
     found = compiled_mismatches(build, folder, also=_ltc_c4_also)
     assert not found, _mismatch_lines(found)
@@ -9537,6 +9607,7 @@ def test_the_compiled_projection_calls_python_in_prev_rate_alone(sec_build):
         modules = {name: value for name, value in proj.refs.items()
                    if isinstance(value, types.ModuleType) and not name.startswith("_")}
     finally:
+        _release_all(model)
         model.close()
     admitted = meta(SEC)["python_calls"]
     assert admitted == {"prev_rate": ("math.exp",)}, admitted
@@ -9937,6 +10008,7 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
                     for idx, cell, args in calls]
             want_data = [_did(model.Data.cells[name]) for name in data]
         finally:
+            _release_all(model)
             model.close()
         files = {ref: str((folder.parent / name).resolve())
                  for ref, name in CASE_FILES.items()}
@@ -10122,6 +10194,7 @@ def test_the_compiled_model_reads_and_refuses_every_state_modelx_does(sec_build,
             wants.append([_did(lambda: model.Projection[idx].cells[cell](*args))
                           for idx, cell, args in calls])
         finally:
+            _release_all(model)
             model.close()
         files = {ref: str((folder.parent / name).resolve())
                  for ref, name in CASE_FILES.items()}
@@ -10175,6 +10248,7 @@ def test_no_compiled_check_passes_a_residual_that_is_not_a_number(sec_build, tmp
                  + [(check, ()) for check, _ in CHECKS])
         want = [_did(lambda: p.cells[cell](*args)) for cell, args in calls]
     finally:
+        _release_all(model)
         model.close()
     got = run_compiled(folder.parent, build.package.name,
                        {"refs": {"mort_be_factor": math.nan}, "calls": {key: calls}})
@@ -10202,6 +10276,7 @@ def test_no_compiled_check_passes_a_residual_that_is_not_a_number(sec_build, tmp
                      + [(check, ()) for check, _ in CHECKS])
             want = [_did(lambda: p.cells[cell](*args)) for cell, args in calls]
         finally:
+            _release_all(model)
             model.close()
         got = run_compiled(folder.parent, build.package.name,
                            {"refs": refs, "calls": {key: calls}})
@@ -10345,6 +10420,7 @@ def _fed_compiled(product, package, rows, tmp_path):
                         found.append(f"{where}: {engine} {value!r}, not NaN")
     finally:
         for model in models:
+            _release_all(model)
             model.close()
     return found
 
@@ -10484,6 +10560,7 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
             del proj
             _release(model, key, collect=True)
     finally:
+        _release_all(model)
         model.close()
     assert {cell for _, cell, *_ in heads} == {cell for cell, _ in (*CHAIN_HEADS,
                                                                     *COHORT_READERS)}
@@ -10578,6 +10655,7 @@ def test_a_compiled_model_clears_no_cache_when_a_reference_is_set(sec_build, tmp
         fresh = (p.expenses(12), projection(model, 9).expenses(12),
                  projection(model, 10).expenses(12))
     finally:
+        _release_all(model)
         model.close()
     assert _as_modelx(base, before[0]) and _as_modelx(early, before[1]), (base, early,
                                                                           before)
@@ -10760,6 +10838,7 @@ class TestAgainstS:
                 model.Data.model_point_table[()] = table.copy()
                 assert projection(model, point_keys(model)[0]).policy_id() == want, value
         finally:
+            _release_all(model)
             model.close()
 
     def test_expense_inflation_runs_on_the_valuation_clock(self, sec_model, s_model):
@@ -11114,6 +11193,7 @@ class TestHistory:
             assert q.care_dem(0) != pytest.approx(r.care_dem(0), rel=1e-3)
             assert all(x.cells[check]() is True for x in (p, q) for check, _ in CHECKS)
         finally:
+            _release_all(model)
             model.close()
         model = _read_edited(tmp_path / "moved",
                              _set("care_l_init", [anchor],
@@ -11138,6 +11218,7 @@ class TestHistory:
             assert p.pols_term_frac(103) == 0.0 < c.pols_term_frac(103)
             assert all(p.cells[check]() is True for check, _ in CHECKS)
         finally:
+            _release_all(model)
             model.close()
 
     def test_the_loops_over_the_cohorts_reach_their_edges(self, sec_model):
@@ -11234,4 +11315,5 @@ class TestHistory:
                     assert q.lapse_cum(1) == pytest.approx(1.0 * step, rel=1e-15)
                 assert all(q.cells[check]() is True for check, _ in CHECKS)
             finally:
+                _release_all(model)
                 model.close()
