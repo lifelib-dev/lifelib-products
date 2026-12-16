@@ -109,11 +109,11 @@ sides of every ``min`` and ``max`` the full grid reaches, which
 ``test_the_core_grid_reaches_every_branch`` asserts.  The other cases, and the rules test's
 scan of their rows, carry the ``sec_full`` marker and are skipped, with the reason shown,
 unless ``JPLIB_SEC_FULL=1`` is set.  So do the slower tests' other cases (``GRIDS``), as in
-uklib's IP_UK_SEC module: over the committed points, the default run takes four among
-which every flow and counted cell is nonzero (``CORE_POINTS``), two where a test asks only
-how a table is read (``KEYED_POINTS``), or two where it asks only that a scaling work or a
-block sum (``LIGHT_POINTS``), and the full grid the rest; the cold chains
-run on one premium shape by default and on the other three with the full grid; the
+uklib's IP_UK_SEC module: over the committed points, the cold sweep among them, the default
+run takes four among which every flow and counted cell is nonzero (``CORE_POINTS``), two
+where a test asks only how a table is read (``KEYED_POINTS``), or two where it asks only
+that a scaling work or a block sum (``LIGHT_POINTS``), and the full grid the rest; the cold
+chains run on one premium shape by default and on the other three with the full grid; the
 every-state test takes one set of inputs on the four points whose state is more than a
 count, at the edges of each window, by default, and two sets on every point and variant,
 at every anniversary and the months either side of it, with the full grid; and so on, each
@@ -126,7 +126,8 @@ class of tests that read them (``TestTheSplice``), first, and closed as it ends,
 committed model is swept; S as shipped, swept, is read for its own class (``TestBesideS``)
 and closed as that ends.  Each splice row is released once it has been read
 (``_release``), as ``run_sec.py --block`` releases its points, and so is each committed
-point once the cold sweep has run (``sec_read``), each test recomputing the points it reads.
+point once the cold sweep, of the core by default, has run (``sec_read``), each test
+recomputing the points it reads.
 The splice's S points are swept as the cases first need them (``_swept``), so the default
 run sweeps only the core's.  Each swept model is frozen out of the collector (``_freeze``),
 so that the collections after it do not scan it, and a class's fixture releases its models'
@@ -333,12 +334,12 @@ FULL_ONLY = (pytest.mark.sec_full,
              pytest.mark.skipif(not SEC_FULL, reason="the full splice grid runs with "
                                 "JPLIB_SEC_FULL=1 (JPLIB-SEC-PLAN.md J6)"))
 
-# The tests that run over every committed point run the core's by default and the rest on
-# the full grid (GRIDS), as uklib's IP_UK_SEC does: the suppressed APL point at 30, its
-# cohorts carried and entering, its cliff in the frame; the loan point at its excess; the
-# dividend point at a declaration; and the ordinary APL point issued 13 months on, each by
-# what it is, among which every flow and every counted cell is nonzero (CORE_POINTS, below
-# the helpers).
+# The tests that run over every committed point, and the cold sweep (sec_read), run the
+# core's by default and the rest on the full grid (GRIDS), as uklib's IP_UK_SEC does: the
+# suppressed APL point at 30, its cohorts carried and entering, its cliff in the frame; the
+# loan point at its excess; the dividend point at a declaration; and the ordinary APL point
+# issued 13 months on, each by what it is, among which every flow and every counted cell is
+# nonzero (CORE_POINTS, below the helpers).
 CORE_ROWS = (("derived", 5, 30), ("derived", 7, 624), ("derived", 9, 59),
              ("future", 6, -13))
 GRIDS = [pytest.param("core", id="core"), pytest.param("full", id="full", marks=FULL_ONLY)]
@@ -459,11 +460,12 @@ NEW_CELLS = ("policy_count", "duration_mth_init", "duration_mth", "duration_init
 INFLATION = 0.01        # the shipped inflation_rate, which the inflation test reads
 
 # The recursion limit, as mx.set_recursion takes it, under which the committed points are
-# first swept (R2, F7).  A report evaluates each column in ascending t, so a forward
-# recursion, through t - 1, finds the month before already cached: the committed points'
-# sweep runs a few dozen cells deep, the anniversary loops and the value loops included,
-# and passes under this limit.  A backward recursion over the frame, through t + 1, opens a
-# chain as long as the frame, and the shortest committed frame longer than a month is 325.
+# first swept, the core's by default (R2, F7).  A report evaluates each column in ascending
+# t, so a forward recursion, through t - 1, finds the month before already cached: the
+# committed points' sweep runs a few dozen cells deep, the anniversary loops and the value
+# loops included, and passes under this limit.  A backward recursion over the frame,
+# through t + 1, opens a chain as long as the frame, and the shortest committed frame longer
+# than a month is 325, the loan point's, of the core.
 CALL_DEPTH = 80
 
 # The reads beyond t + 1 the model makes, as (reader, cell read): none.  The rules test
@@ -856,15 +858,18 @@ def sec_read():
     """WholeLife_JP_SEC read in place, as committed, and swept once, cold; what it met.
 
     The model is first asked for ``duration_mth(500)`` on the twin of S point 1, and the
-    keys that call leaves in ``duration_mth`` are kept.  Then every committed point is
+    keys that call leaves in ``duration_mth`` are kept.  Then the committed points are
     swept (:func:`jp_sec_support.sweep`: ``result_cf``, the other reports and the checks),
-    in table order and each column in ascending ``t``, under a recursion limit lowered to
-    :data:`CALL_DEPTH`, and whatever that raises is kept, point by point, rather than
-    raised.  So the record says what a cold model does, which the clock and depth test
-    asserts (D3, R2).  Then every point is released (:func:`_release`), so that the 1.7 GiB
-    its caches hold serve the fixtures and tests after it, and each test recomputes the
-    points it reads; the model is frozen out of the collector (:func:`_freeze`).  Returns
-    ``(model, record)``.
+    :data:`CORE_POINTS` by default and every one with ``JPLIB_SEC_FULL=1``, as
+    FXWholeLife's module sweeps them (JPLIB-SEC-PLAN.md §7, *Record — M19*, the Close's
+    second part, the first finding of its review), in table order and each column in
+    ascending ``t``, under a recursion limit lowered to :data:`CALL_DEPTH`, and whatever
+    that raises is kept, point by point, rather than raised.  So the record says what a
+    cold model does, which the clock and depth test asserts (D3, R2).  Then every point is
+    released (:func:`_release_all`), so that what its caches hold, 1.7 GiB on the full
+    grid, serves the fixtures and tests after it, and each test recomputes the points it
+    reads; the model is frozen out of the collector (:func:`_freeze`).  Returns ``(model,
+    record)``.
     """
     model = mx.read_model(model_path(SEC), name=_name("sec"))
     first = _row(model, "twin", 1, 0)
@@ -876,14 +881,15 @@ def sec_read():
     mx.set_recursion(CALL_DEPTH)
     try:
         for key, point_id in zip(point_keys(model), labels):
+            if not (SEC_FULL or point_id in CORE_POINTS):
+                continue
             try:
                 sweep(projection(model, key))
             except Exception as err:            # kept, so every point is swept
                 record["deep"].append(f"point {point_id}: the sweep raised {_raised(err)}")
     finally:
         mx.set_recursion(limit)
-    for key in point_keys(model):
-        _release(model, key)
+    _release_all(model)
     _freeze()
     yield model, record
     _release_all(model)
@@ -1626,7 +1632,8 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
       evaluates ``duration_mth`` once, where ``BasicTerm_SE``'s recursion would evaluate
       it at all 501 months from 0.
     * R2's recursions run forward: under modelx's recursion limit lowered to
-      :data:`CALL_DEPTH`, every committed point is swept, each column in ascending ``t``.
+      :data:`CALL_DEPTH`, the committed points are swept, each column in ascending ``t``,
+      :data:`CORE_POINTS` by default and every one with the full grid (:func:`sec_read`).
       A forward recursion, through ``t - 1``, finds the month before already cached and
       stays shallow, and so do the annual loops and the value's age loops.  A backward
       recursion over the frame, through ``t + 1``, opens a chain as long as the frame,
@@ -3962,7 +3969,8 @@ class TestBesideS:
         _refused(lambda: old.pols_if_at(0, 9), "invalid timing")
         _refused(lambda: old.claims(0, UNKNOWN_KIND), "invalid kind")
 
-    def test_the_committed_rows_continue_their_s_points(self, sec_model, s_model):
+    @pytest.mark.parametrize("grid", GRIDS)
+    def test_the_committed_rows_continue_their_s_points(self, sec_model, s_model, grid):
         """Each committed row in force, or issued later, is its S point from its month on.
 
         T6 compares a float to 1e-12, which pins a small count only to that much of itself, so
@@ -3970,13 +3978,17 @@ class TestBesideS:
         shipped assumptions (USLIB-SEC-PLAN.md §7.1, *Precised at M3*, item 11): the twelve
         derived rows from their months, and the row issued 13 months on from S's issue month,
         all to 1e-9 relative with no absolute floor but on the residuals, every cell but those
-        expense inflation moves (:func:`_continues_s`), which the inflation test holds.
+        expense inflation moves (:func:`_continues_s`), which the inflation test holds.  The
+        default run compares :data:`CORE_POINTS`, three rows restated in force and the one
+        issued later, and the full grid the other nine, as FXWholeLife's module compares its
+        rows; the fingerprint holds every committed row by default (C2; JPLIB-SEC-PLAN.md §7,
+        *Record — M19*, the Close's second part, the first finding of its review).
         """
         table = sec_model.Data.model_point_table()
         found = []
         for point_id in table.index:
             kind, month = table.at[point_id, "row_kind"], int(table.at[point_id, "source_mth"])
-            if kind == "twin":
+            if kind == "twin" or not _on_grid(grid, point_id):
                 continue
             policy = table.at[point_id, "source_policy_id"]
             s_point = int(s_model.Data.model_point_table().index[
