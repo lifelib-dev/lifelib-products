@@ -177,6 +177,7 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import types
 import unicodedata
 import warnings
@@ -5869,25 +5870,109 @@ def test_an_in_force_extract_needs_none_of_the_generator_columns(sec_model, tmp_
 # The columns no cell or check reads (JPLIB-SEC-PLAN.md §4, *Decided at the review of the
 # Close's first part*, its first item: a column nothing reads is accepted, and the page
 # names it; §7, *Record — M19*).  ``Data`` refuses by name a table without any column a
-# formula or a check reads, as the malformed cases hold, and accepts one without any other.
+# formula or a check reads, as the malformed cases hold, and accepts one without any other;
+# and the page says which of those it names ``run_sec.py``'s report reads.
+
+# The count words that number a page's list, "five" before five names, "the three" before
+# the generator's three.
+COUNT_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+               "eight": 8, "nine": 9}
+
+# The words before the generator's columns in a page's list, which its sentences on
+# run_sec.py's report then call "them", "those three" or "the first three of those".
+GENERATOR_WORDS = "that record where the generator took each shipped row from"
 
 
-def _page_unread():
-    """The columns ``model-sec.md`` names as read by no cell or check, ``{file: [column]}``.
-
-    The page's paragraph that opens "The model reads every column" names them: for each
-    "every column" in it, of the file named after it, or of :data:`TABLE` where it names
-    none, the columns in backticks between the "but" that follows it and the next colon,
-    and none where no "but" follows.
-    """
+def _page_paragraph():
+    """``model-sec.md``'s paragraph that opens "The model reads every column", its lines
+    joined."""
     page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
     (paragraph,) = [p for p in page.split("\n\n")
                     if p.startswith("The model reads every column")]
-    unread = {}
-    for found in re.finditer(r"every column(?: of `([^`]+)`)?(?: but ([^:]*):)?",
-                             " ".join(paragraph.split())):
-        unread[found.group(1) or TABLE] = re.findall(r"`([^`]+)`", found.group(2) or "")
-    return unread
+    return " ".join(paragraph.split())
+
+
+def _page_lists():
+    """Each "every column" of the paragraph, as ``(file, list)``: the file named after it,
+    or :data:`TABLE` where it names none, and the text between the "but" that follows it
+    and the next colon, empty where no "but" follows."""
+    return [(found.group(1) or TABLE, found.group(2) or "")
+            for found in re.finditer(r"every column(?: of `([^`]+)`)?(?: but ([^:]*):)?",
+                                     _page_paragraph())]
+
+
+def _page_unread():
+    """The columns ``model-sec.md`` names as read by no cell or check, ``{file: [column]}``,
+    each list's names in backticks, in the page's order (:func:`_page_lists`)."""
+    return {file: re.findall(r"`([^`]+)`", listed) for file, listed in _page_lists()}
+
+
+def _page_miscounts():
+    """Each count word of a list that does not number the names after it there, as
+    ``(file, word, names)``."""
+    wrong = []
+    for file, listed in _page_lists():
+        for word in re.finditer(r"\b(" + "|".join(COUNT_WORDS) + r")\b", listed):
+            names = re.findall(r"`([^`]+)`", listed[word.end():])
+            if len(names) != COUNT_WORDS[word.group(1)]:
+                wrong.append((file, word.group(1), names))
+    return wrong
+
+
+def _page_report(listed):
+    """What the paragraph says ``run_sec.py``'s report does with each of ``listed``:
+    ``(origin, names, not read, needed)``.
+
+    Each clause of it, a full stop or a semicolon ending one, may say one of three things.
+    That the report reads "them", "those three" or "the first three of those" "where the
+    table has" a column, ``needed``: so many of the generator's columns, the names after
+    :data:`GENERATOR_WORDS` in a list, from the first, ``origin``.  That the report names
+    each point by a column: the listed columns it names, ``names``.  Or that the report
+    "does not read" them, or "nor does the report": the listed columns it names.
+    """
+    generator = []
+    for _, text in _page_lists():
+        if GENERATOR_WORDS in text:
+            generator = re.findall(r"`([^`]+)`", text.split(GENERATOR_WORDS, 1)[1])
+    origin, names, unread, needed = [], [], [], None
+    for clause in re.split(r"(?<=\.) |; ", _page_paragraph()):
+        named = [column for column in re.findall(r"`([^`]+)`", clause) if column in listed]
+        said = re.search(r"report reads (them|those (\w+)|the first (\w+) of those) "
+                         r"where the table has `([^`]+)`", clause)
+        if said is not None:
+            count = said.group(2) or said.group(3)
+            origin += generator[:COUNT_WORDS[count] if count else len(generator)]
+            needed = said.group(4)
+        elif "report names each point by" in clause:
+            names += named
+        elif "does not read" in clause or "nor does the report" in clause:
+            unread += named
+    return origin, names, unread, needed
+
+
+def _named_in(source, columns):
+    """Which of ``columns`` the Python ``source`` names as a string constant, sorted."""
+    tree = ast.parse(textwrap.dedent(source))
+    return sorted({node.value for node in ast.walk(tree)
+                   if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                   and node.value in columns})
+
+
+def _formulas_naming(model, columns):
+    """``{"Space.cells": [column]}``: each formula of ``model`` that names one of
+    ``columns`` as a string constant (:func:`_named_in`), every cells' of every space, the
+    checks among them, and each space's own."""
+    found, spaces = {}, list(model.spaces.values())
+    while spaces:
+        space = spaces.pop()
+        spaces += space.spaces.values()
+        formulas = {name: cells.formula for name, cells in space.cells.items()}
+        formulas["its formula"] = space.formula
+        for name, formula in formulas.items():
+            named = [] if formula is None else _named_in(formula.source, columns)
+            if named:
+                found[f"{space.name}.{name}"] = named
+    return found
 
 
 def _columns(table):
@@ -5914,37 +5999,102 @@ def _refused_without(file, committed, cases):
     return refused
 
 
-def test_the_page_names_every_column_no_cell_or_check_reads(tmp_path):
+def _page_tables():
+    """The model's own tables, ``{file: (the committed table, its malformed cases)}``."""
+    return {TABLE: (_committed(), MALFORMED),
+            PIPELINE: (_committed_pipeline(), PIPELINE_MALFORMED)}
+
+
+def _page_folder(tmp_path, tables, drop):
+    """A copy of the product directory whose own tables are the committed ones of
+    ``tables`` without the columns ``drop`` names, ``{file: [column]}``, ``run_sec.py``
+    beside the model; its SEC folder."""
+    reduced = {file: table.drop(columns=drop.get(file, []))
+               for file, (table, _) in tables.items()}
+    folder = _sec_inputs(tmp_path, reduced[TABLE], reduced[PIPELINE])
+    shutil.copy(model_path(SEC).parent / "run_sec.py", folder.parent / "run_sec.py")
+    return folder
+
+
+@pytest.mark.parametrize("grid", GRIDS)
+def test_the_page_names_every_column_no_cell_or_check_reads(tmp_path, grid):
     """``model-sec.md`` names each column of the model's own tables that no cell or check
-    reads, and no other.
+    reads, and no other, and says truly which of them ``run_sec.py``'s report reads.
 
     The columns ``Data`` accepts a table without are its committed columns less those the
     module's malformed cases hold it refused without, by name, :data:`MALFORMED`'s for the
     model point table and :data:`PIPELINE_MALFORMED`'s for the pipeline, each case's edit
     taking its column out of the committed file.  They are the columns the page names, table
-    by table, in the file's order.  Read on the committed tables without every column the
-    page names, the model answers every ``Data`` cell that takes no argument, and projects
-    its first point in force.  A column dropped from the page's list, or one named there
-    that a case holds refused, fails.
+    by table, in the file's order, and each count word of a list numbers the names after it
+    there.  No formula of the model, the checks' among them, names one of them as a string
+    constant, and ``run_sec.py`` names, of them, those the page says its report reads and no
+    other, the page saying of each once whether the report reads it.  Read on the committed
+    tables without every column the page names, the model answers every ``Data`` cell that
+    takes no argument and projects its first point in force.
+
+    The full grid, on those tables, projects every committed point with its checks, each
+    passing, and runs ``run_sec.py`` as the page says it runs: on the tables without every
+    column the page names but those the report names a point by, for the first point in
+    force and ``--block``, which it prints without saying where a row came from; on the
+    tables without every column the page names, meeting ``KeyError`` where the report names
+    a point by one; and on the committed tables without each column the report reads, alone,
+    meeting ``KeyError`` naming it, but for the column the report reads the generator's
+    others only where the table has, without which the point prints without saying where its
+    row came from.
     """
-    tables = {TABLE: (_committed(), MALFORMED),
-              PIPELINE: (_committed_pipeline(), PIPELINE_MALFORMED)}
+    tables = _page_tables()
     unread = {}
     for file, (table, cases) in tables.items():
         refused = _refused_without(file, table, cases)
         unread[file] = [column for column in _columns(table) if column not in refused]
     assert _page_unread() == unread, (_page_unread(), unread)
-    folder = _sec_inputs(tmp_path, tables[TABLE][0].drop(columns=unread[TABLE]),
-                         tables[PIPELINE][0].drop(columns=unread[PIPELINE]))
-    model = mx.read_model(folder, name=_name("unread"))
+    assert _page_miscounts() == [], _page_miscounts()
+    listed = [column for columns in unread.values() for column in columns]
+    origin, names, not_read, needed = _page_report(listed)
+    assert sorted(origin + names + not_read) == sorted(listed), (origin, names, not_read)
+    runner = (model_path(SEC).parent / "run_sec.py").read_text(encoding="utf-8")
+    assert _named_in(runner, listed) == sorted(origin + names), _named_in(runner, listed)
+    model = mx.read_model(_page_folder(tmp_path / "unread", tables, unread),
+                          name=_name("unread"))
     try:
+        assert _formulas_naming(model, listed) == {}
         for cell in model.Data.cells.values():
             if not cell.parameters:
                 cell()
         table = model.Data.model_point_table()
-        _point(model, table.index[table["duration_mth"] > 0][0]).result_cf()
+        first = table.index[table["duration_mth"] > 0][0]
+        if grid == "core":
+            _point(model, first).result_cf()
+        else:
+            for key, label in zip(point_keys(model), table.index):
+                found = sweep(projection(model, key))
+                failed = [name for name, value in found.items()
+                          if name.startswith("check_") and value is not True]
+                assert not failed, (label, failed)
+                _release(model, key)
     finally:
         model.close()
+    if grid == "core":
+        return
+    runs = [("named", {file: [column for column in columns if column not in names]
+                       for file, columns in unread.items()}, (str(first), "--block"), None)]
+    if names:
+        runs.append(("unread", unread, (str(first), "--block"), names))
+    for column in origin + names:
+        drop = {file: [column] for file, columns in unread.items() if column in columns}
+        runs.append((column, drop, (str(first),), None if column == needed else [column]))
+    for tag, drop, modes, missing in runs:
+        script = _page_folder(tmp_path / tag, tables, drop).parent / "run_sec.py"
+        for mode in modes:
+            done = _run_sec(script, mode, check=False)
+            said = done.stderr.decode(errors="replace").strip().splitlines()[-1:]
+            if missing is None:
+                assert done.returncode == 0, (tag, mode, said)
+                head = done.stdout.decode(errors="replace").splitlines()[0]
+                assert "(S's " not in head, (tag, mode, head)
+            else:
+                assert done.returncode != 0, (tag, mode)
+                assert said[0] in [f"KeyError: '{c}'" for c in missing], (tag, mode, said)
 
 
 # ---------------------------------------------------------------------------
