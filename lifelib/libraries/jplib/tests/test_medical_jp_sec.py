@@ -4603,6 +4603,14 @@ def test_the_page_names_every_column_no_cell_or_check_reads(tmp_path, grid):
                 assert said[0] in [f"KeyError: '{c}'" for c in missing], (tag, mode, said)
 
 
+# The committed points whose frames the default run's block sums, beside a copy of the
+# table holding them alone: point 10, restated in force at S's month 60, and point 17, to be
+# issued 13 months on, two frames of two lengths and two standings.  The full grid sums the
+# committed table's 22 (JPLIB-SEC-PLAN.md §7, *Record — M19*, the Close's second part, the
+# first finding of its review).
+BLOCK_POINTS = (10, 17)
+
+
 def _standing(p):
     """What ``run_sec.py`` says of point ``p`` at the valuation date, stated here."""
     d = p.duration_mth_init()
@@ -4615,7 +4623,7 @@ def _standing(p):
 
 
 @pytest.mark.parametrize("grid", GRIDS)
-def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
+def test_run_sec_prints_a_point_and_the_block(sec_model, tmp_path, grid):
     """The runner prints one point, saying where it came from, and the block (D8).
 
     Each mode in an interpreter of its own, as a user runs it, with exit code 0 and ASCII
@@ -4630,7 +4638,9 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
     must be the committed points' frames summed row by row, as this test sums them, and
     those frames summed into projection years, each year's count the one in force in its
     first month.  Nothing else runs the runner on the committed table.  The default run
-    runs the anchor cell, point 10 and the block, and ``JPLIB_SEC_FULL=1`` points 6 and 17.
+    takes point 10 and the block of :data:`BLOCK_POINTS`, run beside a copy of the table
+    holding them alone, and the full grid the anchor cell, points 6 and 17 and the
+    committed table's block, its 22 points.
     """
     runner = model_path(SEC).parent / "run_sec.py"
     p = _row(sec_model, "derived", 1, 60)
@@ -4659,8 +4669,34 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
     for point_id, lines in points.items():
         if (point_id == "10") == (grid == "core"):
             assert _run_sec(runner, point_id).splitlines()[:len(lines)] == lines, point_id
+    labels = list(sec_model.Data.model_point_table().index)
     if grid == "full":
-        return
+        _runs_the_anchor_cell(runner, sec_model)
+    else:
+        labels = list(BLOCK_POINTS)
+        folder = _sec_inputs(tmp_path, _committed().loc[labels])
+        runner = folder.parent / "run_sec.py"
+        shutil.copy(model_path(SEC).parent / "run_sec.py", runner)
+    out = _run_sec(runner, "--block")
+    table = sec_model.Data.model_point_table()
+    keys = dict(zip(table.index, point_keys(sec_model)))
+    points = [projection(sec_model, keys[label]) for label in labels]
+    assert out.splitlines()[:len(points) + 1] == [
+        "model points, t = 0 the valuation date for each:",
+        *("  {:>2}  {:<15} {}; proj_len {}".format(
+            point_id, table.at[point_id, "policy_id"], _standing(p), p.proj_len())
+          for point_id, p in zip(labels, points))]
+    block = pd.concat([p.result_cf() for p in points]).groupby(level="t").sum()
+    assert block.head(12).round(2).to_string() in out
+    years = pd.Index(block.index // 12 + 1, name="proj_year")
+    annual = block.drop(columns="pols_if").groupby(years).sum()
+    annual.insert(0, "pols_if", [block.at[12 * (y - 1), "pols_if"] for y in annual.index])
+    assert annual.head(12).round(2).to_string() in out
+
+
+def _runs_the_anchor_cell(runner, sec_model):
+    """``run_sec.py`` with no argument prints the anchor cell, its first lines and its
+    first twelve rows of cash flows, counts and ledgers."""
     out = _run_sec(runner)
     assert out.splitlines()[:3] == [
         "model point 1: MED-JP-0001 (S's MED-JP-0001) - M40 shushin (whole of life), 5,000 "
@@ -4672,20 +4708,6 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
     assert anchor.result_cf().head(12).round(2).to_string() in out
     assert anchor.result_pols().head(12).round(6).to_string() in out
     assert anchor.result_days().head(12).round(4).to_string() in out
-    out = _run_sec(runner, "--block")
-    table = sec_model.Data.model_point_table()
-    points = [projection(sec_model, key) for key in point_keys(sec_model)]
-    assert out.splitlines()[:len(points) + 1] == [
-        "model points, t = 0 the valuation date for each:",
-        *("  {:>2}  {:<15} {}; proj_len {}".format(
-            point_id, table.at[point_id, "policy_id"], _standing(p), p.proj_len())
-          for point_id, p in zip(table.index, points))]
-    block = pd.concat([p.result_cf() for p in points]).groupby(level="t").sum()
-    assert block.head(12).round(2).to_string() in out
-    years = pd.Index(block.index // 12 + 1, name="proj_year")
-    annual = block.drop(columns="pols_if").groupby(years).sum()
-    annual.insert(0, "pols_if", [block.at[12 * (y - 1), "pols_if"] for y in annual.index])
-    assert annual.head(12).round(2).to_string() in out
 
 
 # run_sec.py run as though it sat at /m/products/medical, in a products/ folder whose
