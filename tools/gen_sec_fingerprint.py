@@ -1,12 +1,12 @@
 """Freeze an SEC model's Phase 1 fingerprint into its test module, or check it (C2).
 
 USLIB-SEC-PLAN.md's Phase 2 changes how an SEC model is represented and no number it
-computes (D2), and each uklib product's C step does the same (UKLIB-SEC-PLAN.md U2).  So
-before a product's C step changes anything, what its Phase 1 model computes is frozen, in
-brief and in a form a reviewer can read: for every point of the committed SEC table, each
-column of ``result_cf()`` and ``result_pols()``, its sum, its largest absolute value and its
-values at five fixed months (§5.4).  C2 then holds every later version of the model to it,
-to 1e-12 relative.
+computes (D2), and each uklib and jplib product's C step does the same (UKLIB-SEC-PLAN.md
+U2, JPLIB-SEC-PLAN.md J2).  So before a product's C step changes anything, what its Phase 1
+model computes is frozen, in brief and in a form a reviewer can read: for every point of the
+committed SEC table, each column of ``result_cf()`` and ``result_pols()``, its sum, its
+largest absolute value and its values at five fixed months (§5.4).  C2 then holds every
+later version of the model to it, to 1e-12 relative.
 
 The freeze is a literal, ``FINGERPRINT = {...}``, in the product's own test module, between
 two marker lines that name the model::
@@ -16,21 +16,22 @@ two marker lines that name the model::
     # END generated fingerprint: Term_US_SEC
 
 The tool finds the one module of its library's tests, ``lifelib/libraries/uslib/tests`` for
-a ``_US_`` model and ``lifelib/libraries/uklib/tests`` for a ``_UK_`` one, that holds the
-model's markers, and refuses unless exactly one does.  It fills an empty block only.  A
-freeze is made once, from the Phase 1 model as committed, and committed alone, so a filled
-block is refused unless ``--force`` is given: a refreeze, after an assumption table has
-changed the numbers, is a reviewed change of its own, which changes the input and the
-freeze together and says why.
+a ``_US_`` model, ``lifelib/libraries/uklib/tests`` for a ``_UK_`` one and
+``lifelib/libraries/jplib/tests`` for a ``_JP_`` one, that holds the model's markers, and
+refuses unless exactly one does.  It fills an empty block only.  A freeze is made once,
+from the Phase 1 model as committed, and committed alone, so a filled block is refused
+unless ``--force`` is given: a refreeze, after an assumption table has changed the numbers,
+is a reviewed change of its own, which changes the input and the freeze together and says
+why.
 
 This is a thin command line over ``fingerprint``, ``fingerprint_text`` and
 ``fingerprint_mismatches``, which live in the harness of the model's library, uslib's
-``sec_support`` or uklib's ``uk_sec_support``, as the T6 generator does
-(``tools/gen_sec_points.py``), because C2 must run in a ``lifelib.create()`` copy, which
-carries ``tests/`` and not this repository's ``tools/``.  Like that generator, the tool
-reads the library from the country tag in the model's name, ``_US_`` or ``_UK_``, and
-imports the library's harness and registry from its ``tests/`` (``tools/sec_libraries.py``,
-UKLIB-SEC-PLAN.md U4).
+``sec_support``, uklib's ``uk_sec_support`` or jplib's ``jp_sec_support``, as the T6
+generator does (``tools/gen_sec_points.py``), because C2 must run in a ``lifelib.create()``
+copy, which carries ``tests/`` and not this repository's ``tools/``.  Like that generator,
+the tool reads the library from the country tag in the model's name, ``_US_``, ``_UK_`` or
+``_JP_``, and imports the library's harness and registry from its ``tests/``
+(``tools/sec_libraries.py``, UKLIB-SEC-PLAN.md U4, JPLIB-SEC-PLAN.md J4).
 
 Usage::
 
@@ -39,7 +40,7 @@ Usage::
     python tools/gen_sec_fingerprint.py Term_US_SEC --force    # refreeze a filled block
 
 ``--check`` writes nothing, prints each departure, and exits 1 if there is any.  A name
-that carries neither tag, a model its library's registry does not know, markers missing or
+that carries no tag, a model its library's registry does not know, markers missing or
 found in more than one module, a filled block without ``--force``, or a malformed command
 line exit 2.
 """
@@ -82,7 +83,8 @@ def main(argv):
                     "(USLIB-SEC-PLAN.md C2).")
     parser.add_argument("model", help="the SEC model, as its library's registry names it: "
                                       "us_registry.MODELS for a _US_ model, "
-                                      "uk_registry.MODELS for a _UK_ one")
+                                      "uk_registry.MODELS for a _UK_ one, "
+                                      "jp_registry.MODELS for a _JP_ one")
     parser.add_argument("--check", action="store_true",
                         help="compare the model with its frozen fingerprint; write nothing")
     parser.add_argument("--force", action="store_true",
