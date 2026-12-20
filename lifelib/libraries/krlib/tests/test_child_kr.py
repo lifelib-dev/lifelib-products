@@ -120,7 +120,11 @@ def edited_model(tmp_path, name, edits):
     for (point_id, column), value in edits.items():
         table.loc[point_id, column] = value
     table.to_csv(tmp_path / "model_point_table.csv")
-    return mx.read_model(dest, name=name)
+    model = mx.read_model(dest, name=name)
+    if model.Data.input_dir().resolve() != tmp_path.resolve():
+        model.close()
+        pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+    return model
 
 
 # ---------------------------------------------------------------------------
@@ -2162,15 +2166,18 @@ def test_the_claim_expense_is_its_own_column_and_is_charged_on_events(
 
 
 def test_inputs_live_beside_the_model():
-    """The seven input CSVs sit in the model folder's parent directory, and nothing else.
+    """The seven input CSVs sit in the model folder's parent directory, none inside it.
 
     Inputs are **external files** following ``annuallife.TradLife_A``, so the model folder
     holds formulas only and a diff of the model shows logic changes alone.  The
     consequence worth knowing is that the model is not portable on its own: copying
     ``Child_KR_S`` without its parent's CSVs produces a model that reads and then fails on
-    first evaluation.
+    first evaluation.  An SEC model shares the directory and reads its own inputs beside
+    these (KRLIB-SEC-PLAN.md KR1), so this asks that the S model's are present, as
+    uslib's, uklib's and jplib's product modules do; that every CSV here is read by some
+    model in the directory is the conventions suite's check.
     """
-    assert INPUT_CSVS == {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
+    assert INPUT_CSVS <= {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
     assert not [p for p in MODEL_DIR.rglob("*.csv")]
     assert (CSV_DIR / "run.py").is_file()
     assert (CSV_DIR / "model.md").is_file()
@@ -2307,6 +2314,7 @@ def test_an_input_can_be_swapped_without_touching_a_formula(tmp_path):
 
     model = mx.read_model(dest, name="Child_KR_S_swap")
     try:
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
         before = model.Projection[1].inc_rate(240, "fracture")
         before_benefit = model.Projection[1].benefit_pp(240, "EVENT")
         model.Data.incidence_file = "half_incidence.csv"

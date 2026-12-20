@@ -2396,10 +2396,16 @@ def test_the_lapse_vector_is_a_third_of_the_liability():
 
 
 def test_inputs_live_beside_the_model():
-    """The four input CSVs sit in the model folder's parent directory."""
+    """The four input CSVs sit in the model folder's parent directory.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (KRLIB-SEC-PLAN.md KR1), so this asks that the S model's are present, as uslib's,
+    uklib's and jplib's product modules do; that every CSV here is read by some model in
+    the directory is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "ci_incidence_table.csv",
                 "lapse_table.csv"}
-    assert expected == {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
+    assert expected <= {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
 
 
 def test_the_csvs_are_utf8_without_a_bom():
@@ -2593,24 +2599,32 @@ def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     Doubling the incidence table doubles the **annual** first-event rate, which is the
     quantity the file holds; the monthly decrement it converts to is more than doubled,
     because doubling a probability more than doubles the force behind it.
-    """
-    src = CSV_DIR / "ci_incidence_table.csv"
-    doubled = pd.read_csv(src, index_col=["sex", "age", "cause"])
-    doubled["ci_rate"] = (doubled["ci_rate"] * 2).clip(upper=1.0)
 
-    model = mx.read_model(MODEL_DIR, name="CI_KR_S_swap")
+    The model and its input tables are copied into ``tmp_path``, and the doubled table is
+    written there, beside the copy.  Written into the product folder, even for the length
+    of one test, it is a CSV beside ``CI_KR_SEC`` too, which reads the folder's tables
+    (KRLIB-SEC-PLAN.md KR1): a run of that model's tests on the same checkout meanwhile
+    would see it, and a run killed inside this test would leave it behind, failing the
+    conventions' check that every CSV there is read.
+    """
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in CSV_DIR.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    doubled = pd.read_csv(tmp_path / "ci_incidence_table.csv",
+                          index_col=["sex", "age", "cause"])
+    doubled["ci_rate"] = (doubled["ci_rate"] * 2).clip(upper=1.0)
+    alt_name = "ci_incidence_doubled.csv"
+    doubled.to_csv(tmp_path / alt_name)
+
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="CI_KR_S_swap")
     try:
-        alt_name = "ci_incidence_doubled.csv"
-        doubled.to_csv(model.Data.input_dir() / alt_name)
-        try:
-            base = model.Projection[1].ci_rate(0)
-            model.Data.ci_incidence_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            assert model.Projection[1].ci_rate(0) == pytest.approx(
-                2 * base, rel=1e-12)
-        finally:
-            (model.Data.input_dir() / alt_name).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = model.Projection[1].ci_rate(0)
+        model.Data.ci_incidence_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        assert model.Projection[1].ci_rate(0) == pytest.approx(2 * base, rel=1e-12)
     finally:
         model.close()
 

@@ -2394,11 +2394,16 @@ def test_inputs_live_beside_the_model_and_carry_their_provenance(cancer):
     reader is told which: ``incidence_table.csv`` is published data reproduced verbatim,
     ``mort_table.csv`` is a [std] construction, and ``care_table.csv`` says on every row
     that nothing anchors it.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (KRLIB-SEC-PLAN.md KR1), so this asks that the S model's are present, as uslib's,
+    uklib's and jplib's product modules do; that every CSV here is read by some model in
+    the directory is the conventions suite's check.
     """
     expected = {"model_point_table.csv", "mort_table.csv", "incidence_table.csv",
                 "tier_share_table.csv", "tier_table.csv", "survival_table.csv",
                 "care_table.csv", "lapse_table.csv"}
-    assert expected == {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
+    assert expected <= {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
     for csv in CSV_DIR.glob("*.csv"):
         assert csv.open("rb").read(3) != b"\xef\xbb\xbf", f"{csv.name} carries a BOM"
         csv.read_text(encoding="utf-8")
@@ -2417,28 +2422,39 @@ def test_inputs_live_beside_the_model_and_carry_their_provenance(cancer):
     assert (sourced["provenance"].str.contains("[REG-R61]", regex=False)).all()
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     """Point a filename Reference at a different file and the projection follows.
 
     This is the property the external-file layout buys, and it is what a user with a company
     incidence basis does: it drops in as a same-schema CSV, no formula change.
-    """
-    doubled = pd.read_csv(CSV_DIR / "incidence_table.csv", index_col=["sex", "age"])
-    doubled["inc_rate"] = doubled["inc_rate"] * 2.0
 
-    model = _reread("swap")
+    The model and its input tables are copied into ``tmp_path``, and the doubled table is
+    written there, beside the copy.  Written into the product folder, even for the length
+    of one test, it is a CSV beside ``Cancer_KR_SEC`` too, which reads the folder's tables
+    (KRLIB-SEC-PLAN.md KR1): a run of that model's tests on the same checkout meanwhile
+    would see it, and a run killed inside this test would leave it behind, failing the
+    conventions' check that every CSV there is read.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in CSV_DIR.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    doubled = pd.read_csv(tmp_path / "incidence_table.csv", index_col=["sex", "age"])
+    doubled["inc_rate"] = doubled["inc_rate"] * 2.0
+    alt = "incidence_table_doubled.csv"
+    doubled.to_csv(tmp_path / alt)
+
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="Cancer_KR_S_swap")
     try:
-        alt = "incidence_table_doubled.csv"
-        doubled.to_csv(model.Data.input_dir() / alt)
-        try:
-            base = float(model.Projection[1].claims(3, "DIAG_MINOR"))
-            model.Data.incidence_table_file = alt
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            assert model.Projection[1].claims(3, "DIAG_MINOR") == pytest.approx(
-                2.0 * base, rel=1e-12)
-        finally:
-            (model.Data.input_dir() / alt).unlink(missing_ok=True)
+        assert model.Data.input_dir().resolve() == tmp_path.resolve()
+        base = float(model.Projection[1].claims(3, "DIAG_MINOR"))
+        model.Data.incidence_table_file = alt
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        assert model.Projection[1].claims(3, "DIAG_MINOR") == pytest.approx(
+            2.0 * base, rel=1e-12)
     finally:
         model.close()
 

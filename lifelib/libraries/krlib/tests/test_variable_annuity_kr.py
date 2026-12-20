@@ -1761,15 +1761,18 @@ def test_the_decrement_assumptions_are_the_ones_the_notes_publish(kr_va_anchor):
 
 
 def test_the_inputs_live_beside_the_model_and_are_all_referenced(variable_annuity):
-    """Every CSV in the product directory is read by a ``*_file`` Reference of ``Data``.
+    """Every CSV a ``*_file`` Reference of ``Data`` names sits in the product directory.
 
     The model folder holds ``__init__.py`` and ``_system.json`` only; the inputs are
     external, in the folder's parent, so a table can be replaced without touching a
-    formula.  An orphan CSV beside them would mean a table nobody reads.
+    formula.  An SEC model shares the directory and reads its own inputs beside these
+    (KRLIB-SEC-PLAN.md KR1), so this asks that the S model's are present, as uslib's,
+    uklib's and jplib's product modules do; an orphan CSV beside them, a table no model in
+    the directory reads, is the conventions suite's check.
     """
     referenced = {variable_annuity.Data.refs[n] for n in variable_annuity.Data.refs
                   if n.endswith("_file")}
-    assert {p.name for p in CSV_DIR.glob("*.csv")} == referenced
+    assert referenced <= {p.name for p in CSV_DIR.glob("*.csv")}
     assert variable_annuity.Data.input_dir() == pathlib.Path(MODEL_DIR).parent
     inside = {p.name for p in MODEL_DIR.rglob("*")
               if p.is_file() and "__pycache__" not in p.parts}

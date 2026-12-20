@@ -126,7 +126,7 @@ def variant_model(tmp_path, name, point_id=1, **overrides):
     for column, value in overrides.items():
         table.loc[point_id, column] = value
     table.to_csv(root / "model_point_table.csv")
-    return mx.read_model(root / MODEL_DIR.name, name=name)
+    return _read_copy(root, name)
 
 
 def variant_table(tmp_path, name, filename, mutate):
@@ -140,7 +140,17 @@ def variant_table(tmp_path, name, filename, mutate):
     root = _fresh_copy(tmp_path, name)
     table = pd.read_csv(root / filename)
     mutate(table).to_csv(root / filename, index=False)
-    return mx.read_model(root / MODEL_DIR.name, name=name)
+    return _read_copy(root, name)
+
+
+def _read_copy(root, name):
+    """The model read from the copy at ``root``, held to read its own inputs, and closed
+    if it does not."""
+    model = mx.read_model(root / MODEL_DIR.name, name=name)
+    if model.Data.input_dir().resolve() != root.resolve():
+        model.close()
+        pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+    return model
 
 
 def lifetime(p):

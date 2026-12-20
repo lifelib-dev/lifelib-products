@@ -130,7 +130,11 @@ def product_copy(tmp_path, name):
     dest = tmp_path / "whole_life"
     shutil.copytree(MODEL_DIR.parent, dest,
                     ignore=shutil.ignore_patterns("__pycache__"))
-    return mx.read_model(dest / MODEL_DIR.name, name=name)
+    model = mx.read_model(dest / MODEL_DIR.name, name=name)
+    if model.Data.input_dir().resolve() != dest.resolve():
+        model.close()
+        pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+    return model
 
 
 # ---------------------------------------------------------------------------
@@ -2139,10 +2143,14 @@ def test_inputs_live_beside_the_model():
 
     The model folder holds formulas only, so a copy of it made without its parent's CSVs
     reads and then fails on first evaluation — which is the trade this layout makes, and
-    the reason the file set is asserted rather than assumed.
+    the reason the file set is asserted rather than assumed.  An SEC model shares the
+    directory and reads its own inputs beside these (KRLIB-SEC-PLAN.md KR1), so this asks
+    that the S model's are present, as uslib's, uklib's and jplib's product modules do;
+    that every CSV here is read by some model in the directory is the conventions suite's
+    check.
     """
     expected = {"model_point_table.csv", "mort_table.csv", "lapse_table.csv"}
-    assert expected == {p.name for p in MODEL_DIR.parent.iterdir()
+    assert expected <= {p.name for p in MODEL_DIR.parent.iterdir()
                         if p.suffix == ".csv"}
     assert not [p for p in MODEL_DIR.rglob("*.csv")]
 

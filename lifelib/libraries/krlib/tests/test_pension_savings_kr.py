@@ -354,19 +354,38 @@ SURR_CAP_WORKINGS = {
 }
 
 
-def _reread(suffix):
-    """A private copy of the model, for tests that move a Reference or rewrite an input."""
-    return mx.read_model(MODEL_DIR, name="Pension_KR_S_" + suffix)
+def _product_copy(tmp_path, suffix):
+    """The model read from a copy of the product in ``tmp_path``, the model folder and
+    every CSV beside it, for a test that writes a table.
+
+    Written into the product folder, even for the length of one test, a table is a CSV
+    beside ``Pension_KR_SEC`` too, which reads the folder's tables (KRLIB-SEC-PLAN.md
+    KR1): a run of that model's tests on the same checkout meanwhile would see it, and a
+    run killed inside the test would leave it behind, failing the conventions' check that
+    every CSV there is read.  The copy is held to read its own inputs, and closed if it
+    does not.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in CSV_DIR.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="Pension_KR_S_" + suffix)
+    if model.Data.input_dir().resolve() != tmp_path.resolve():
+        model.close()
+        pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+    return model
 
 
 @contextlib.contextmanager
-def alt_model_points(suffix, overrides):
+def alt_model_points(tmp_path, suffix, overrides):
     """A private model projecting model points the shipped table does not carry.
 
     ``overrides`` maps a new ``point_id`` to a dict of columns to change on the anchor
     row.  The point is supplied through the ``model_point_file`` Reference, which is the
-    same swappable-input property the library advertises, and the temporary CSV is removed
-    again so that the directory keeps the exact file set the conventions suite asserts.
+    same swappable-input property the library advertises, in a table written beside a copy
+    of the product in ``tmp_path`` (:func:`_product_copy`), never beside the shipped model.
     """
     src = pd.read_csv(CSV_DIR / "model_point_table.csv", index_col="point_id")
     rows, index = [], []
@@ -380,17 +399,15 @@ def alt_model_points(suffix, overrides):
     frame = pd.DataFrame(rows)
     frame.index = pd.Index(index, name="point_id")
 
-    model = _reread(suffix)
+    model = _product_copy(tmp_path, suffix)
     alt_name = "model_point_table_%s.csv" % suffix
-    alt_path = model.Data.input_dir() / alt_name
     try:
-        frame.to_csv(alt_path)
+        frame.to_csv(model.Data.input_dir() / alt_name)
         model.Data.model_point_file = alt_name
         model.Data.clear_all()
         model.Projection.clear_all()
         yield model
     finally:
-        alt_path.unlink(missing_ok=True)
         model.close()
 
 
@@ -1014,7 +1031,7 @@ def test_worked_example_the_assumption_values_the_notes_list(kr_pension_anchor):
 # The annuity factor and the published illustration
 
 
-def test_the_factor_reconstructs_eight_published_implied_factors():
+def test_the_factor_reconstructs_eight_published_implied_factors(tmp_path):
     """Eight published figures, one formula, two interest bases and both annuity forms.
 
     Dividing the published fund at annuitisation by each published annuity gives the
@@ -1033,7 +1050,7 @@ def test_the_factor_reconstructs_eight_published_implied_factors():
             "guar_term_y": term,
             "rate_scenario": scenario,
         }
-    with alt_model_points("factors", overrides) as model:
+    with alt_model_points(tmp_path, "factors", overrides) as model:
         for i, key in enumerate(keys):
             form, term, scenario = key
             p = model.Projection[200 + i]
@@ -1048,7 +1065,7 @@ def test_the_factor_reconstructs_eight_published_implied_factors():
                 PUBLISHED_IMPLIED_FACTORS[key], abs=0.006), key
 
 
-def test_the_certain_factor_carries_no_mortality_and_the_life_factor_does():
+def test_the_certain_factor_carries_no_mortality_and_the_life_factor_does(tmp_path):
     """The two forms are priced differently and the difference is a factor of two and a half.
 
     확정기간연금형 is 「공시이율을 적용하여 … 나누어 계산」 — the declared rate alone — and
@@ -1063,7 +1080,7 @@ def test_the_certain_factor_carries_no_mortality_and_the_life_factor_does():
         212: {"payout_form": "life_guar", "sex": "M"},
         213: {"payout_form": "life_guar", "sex": "F"},
     }
-    with alt_model_points("forms", overrides) as model:
+    with alt_model_points(tmp_path, "forms", overrides) as model:
         male_certain = model.Projection[210].annuity_due_factor()
         female_certain = model.Projection[211].annuity_due_factor()
         male_life = model.Projection[212].annuity_due_factor()
@@ -1809,7 +1826,7 @@ def test_pitfall_the_acquisition_charge_stops_after_seven_years(kr_pension_ancho
 # Pitfall 12: the floor guarantees the rate, not the return
 
 
-def test_pitfall_the_guaranteed_floor_does_not_waive_the_charges():
+def test_pitfall_the_guaranteed_floor_does_not_waive_the_charges(tmp_path):
     """Pitfall 12 — treating the 최저보증이율 as a guarantee on the **return**.
 
     It guarantees the **credited rate**; the charges are still deducted beneath it.  So
@@ -1819,7 +1836,8 @@ def test_pitfall_the_guaranteed_floor_does_not_waive_the_charges():
     premiums at the same guaranteed rates by the whole loading, compounded.  The floor is a
     floor on ``credit_rate``, which is ``max`` of the two rates and nothing more.
     """
-    with alt_model_points("floorscen", {220: {"rate_scenario": "floor"}}) as model:
+    with alt_model_points(tmp_path, "floorscen",
+                          {220: {"rate_scenario": "floor"}}) as model:
         p = model.Projection[220]
         assert p.decl_rate(0) == 0.0
         assert p.credit_rate(0) == pytest.approx(p.min_guar_rate(0), abs=RATE)
@@ -2166,7 +2184,7 @@ def test_the_sourced_scalar_parameters_are_not_standardizations(pension_savings)
         assert "[S" in provenance or "[REG-R" in provenance, item
 
 
-def test_the_tax_basis_the_notes_state(pension_savings):
+def test_the_tax_basis_the_notes_state(pension_savings, tmp_path):
     """The 세액공제, 기타소득세 and 연금소득세 parameters, and the two statutory tests.
 
     The model takes the 16.5% band because a contract does not know its owner's income;
@@ -2195,7 +2213,7 @@ def test_the_tax_basis_the_notes_state(pension_savings):
     # point supplied through the model_point_file Reference; leaving it unreached would
     # be a band nobody has run.
     with alt_model_points(
-            "taxband",
+            tmp_path, "taxband",
             {230: {"payout_form": "certain", "payout_term_y": 20}}) as model:
         q = model.Projection[230]
         assert q.pension_tax_rate(300) == pytest.approx(0.055, abs=RATE)   # 만 65
@@ -2332,11 +2350,17 @@ def test_the_construction_reproduces_the_longevity_the_illustration_implies(
 
 
 def test_inputs_live_beside_the_model():
-    """The nine input CSVs sit in the model folder's parent directory, not inside it."""
+    """The nine input CSVs sit in the model folder's parent directory, not inside it.
+
+    An SEC model shares the directory and reads its own inputs beside these
+    (KRLIB-SEC-PLAN.md KR1), so this asks that the S model's are present, as uslib's,
+    uklib's and jplib's product modules do; that every CSV here is read by some model in
+    the directory is the conventions suite's check.
+    """
     expected = {"model_point_table.csv", "mort_table.csv", "mort_anchor_table.csv",
                 "lapse_table.csv", "decl_rate_table.csv", "guar_rate_table.csv",
                 "pricing_table.csv", "expense_table.csv", "tax_table.csv"}
-    assert expected == {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
+    assert expected <= {p.name for p in CSV_DIR.iterdir() if p.suffix == ".csv"}
     assert (MODEL_DIR / "_system.json").is_file()
     assert not list(MODEL_DIR.glob("*.csv"))
 
@@ -2348,22 +2372,23 @@ def test_the_input_csvs_are_utf8_without_a_bom():
         csv.read_text(encoding="utf-8")
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     """Point a filename Reference at a different file and the projection follows.
 
     This is the property the external-file layout buys, and it is what a user with a filed
     or company basis does: a same-schema CSV drops in with no formula change.  Doubling the
     declared rate has to move the fund at annuitisation and nothing about the structure.
+    The lifted table is written beside a copy of the product (:func:`_product_copy`), never
+    beside the shipped model.
     """
     src = pd.read_csv(CSV_DIR / "decl_rate_table.csv", index_col=["scenario", "from_year"])
     lifted = src.copy()
     lifted["decl_rate"] = lifted["decl_rate"] + 0.01
 
-    model = _reread("swap")
+    model = _product_copy(tmp_path, "swap")
     alt_name = "decl_rate_table_lifted.csv"
-    alt_path = model.Data.input_dir() / alt_name
     try:
-        lifted.to_csv(alt_path)
+        lifted.to_csv(model.Data.input_dir() / alt_name)
         base = model.Projection[1].annuity_fund_pp()
         model.Data.decl_rate_file = alt_name
         model.Data.clear_all()
@@ -2375,7 +2400,6 @@ def test_an_input_can_be_swapped_without_touching_formulas():
         assert p.check_av_roll_fwd() is True
         assert p.check_min_fund() is True
     finally:
-        alt_path.unlink(missing_ok=True)
         model.close()
 
 

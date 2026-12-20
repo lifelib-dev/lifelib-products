@@ -281,6 +281,29 @@ def _reread(suffix):
     return mx.read_model(MODEL_DIR, name="Term_KR_S_" + suffix)
 
 
+def _product_copy(tmp_path, suffix):
+    """The model read from a copy of the product in ``tmp_path``, the model folder and
+    every CSV beside it, for a test that writes a table.
+
+    Written into the product folder, even for the length of one test, a table is a CSV
+    beside ``Term_KR_SEC`` too, which reads the folder's tables (KRLIB-SEC-PLAN.md KR1): a
+    run of that model's tests on the same checkout meanwhile would see it, and a run killed
+    inside the test would leave it behind, failing the conventions' check that every CSV
+    there is read.  The copy is held to read its own inputs, and closed if it does not.
+    """
+    import shutil
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for csv in CSV_DIR.glob("*.csv"):
+        shutil.copy(csv, tmp_path / csv.name)
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="Term_KR_S_" + suffix)
+    if model.Data.input_dir().resolve() != tmp_path.resolve():
+        model.close()
+        pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+    return model
+
+
 def _totals(projection):
     """(premiums, all benefit outgo, net_cf) summed over a projection's result_cf()."""
     df = projection.result_cf()
@@ -1177,7 +1200,7 @@ def test_pitfall_renewal_decline_is_not_lapse_and_the_order_is_not_cosmetic(term
 # Pitfall: truncation shortens the cycle, not the horizon
 
 
-def test_pitfall_truncation_shortens_the_cycle_not_the_horizon():
+def test_pitfall_truncation_shortens_the_cycle_not_the_horizon(tmp_path):
     """A 갱신형 issued at 45 on ten-year cycles has a **five**-year final cycle to 80.
 
     「갱신일부터 최종 갱신계약의 보험기간 종료일까지가 10년미만일 경우에는 … 갱신계약의
@@ -1185,7 +1208,8 @@ def test_pitfall_truncation_shortens_the_cycle_not_the_horizon():
     refuses, and the truncated cycle is priced over its own shorter length.  Shortening the
     *horizon* instead invents or destroys cover.  No shipped point reaches a truncated
     cycle, so the point is supplied through the filename Reference — which is the same
-    swappable-input property the library advertises.
+    swappable-input property the library advertises — in a table written beside a copy of
+    the product (:func:`_product_copy`).
     """
     src = pd.read_csv(CSV_DIR / "model_point_table.csv", index_col="point_id")
     row = src.loc[3].copy()
@@ -1194,11 +1218,10 @@ def test_pitfall_truncation_shortens_the_cycle_not_the_horizon():
     alt = pd.DataFrame([row])
     alt.index = pd.Index([99], name="point_id")
 
-    model = _reread("trunc")
+    model = _product_copy(tmp_path, "trunc")
     alt_name = "model_point_table_trunc.csv"
-    alt_path = model.Data.input_dir() / alt_name
     try:
-        alt.to_csv(alt_path)
+        alt.to_csv(model.Data.input_dir() / alt_name)
         model.Data.model_point_file = alt_name
         model.Data.clear_all()
         model.Projection.clear_all()
@@ -1223,7 +1246,6 @@ def test_pitfall_truncation_shortens_the_cycle_not_the_horizon():
         assert p.check_pols_roll_fwd() is True
         assert p.check_decline_timing() is True and p.check_prem_level() is True
     finally:
-        alt_path.unlink(missing_ok=True)
         model.close()
 
 
@@ -2111,13 +2133,14 @@ def test_the_docstrings_carry_this_product_s_own_reference_material(term_life):
         assert cells in data, cells
 
 
-def test_an_input_can_be_swapped_without_touching_formulas():
+def test_an_input_can_be_swapped_without_touching_formulas(tmp_path):
     """Point a filename Reference at a different file and the projection follows.
 
     This is the property the external-file layout buys, and it is what a user with a company
     mortality basis does: a same-schema CSV drops in with no formula change.  It is also the
     mechanism the truncation test above uses to supply a model point the shipped table does
-    not carry.
+    not carry.  The doubled table is written beside a copy of the product
+    (:func:`_product_copy`), never beside the shipped model.
 
     Doubling the table doubles the **annual** rate, and the monthly claim it produces is
     therefore *not* twice the original: ``1 - (1 - 2q)^(1/12)`` is slightly **larger** than
@@ -2130,26 +2153,22 @@ def test_an_input_can_be_swapped_without_touching_formulas():
     """
     doubled = pd.read_csv(CSV_DIR / "mort_table.csv", index_col=["sex", "age"])
     doubled["mort_rate"] = doubled["mort_rate"] * 2
-    model = _reread("swap")
+    model = _product_copy(tmp_path, "swap")
     alt_name = "mort_table_doubled.csv"
     try:
-        alt_path = model.Data.input_dir() / alt_name
-        doubled.to_csv(alt_path)
-        try:
-            p = model.Projection[1]
-            base_annual, base_claim = p.mort_rate(0), p.claims(0, "DEATH")
-            model.Data.mort_table_file = alt_name
-            model.Data.clear_all()
-            model.Projection.clear_all()
-            q = model.Projection[1]
-            assert q.mort_rate(0) == pytest.approx(2 * base_annual, rel=1e-12)
-            assert q.mort_rate_mth(0) == pytest.approx(
-                1.0 - (1.0 - 2 * base_annual) ** (1.0 / 12.0), rel=1e-12)
-            claim = q.claims(0, "DEATH")
-            assert claim == pytest.approx(2 * base_claim, rel=1e-3)
-            assert claim > 2 * base_claim
-        finally:
-            alt_path.unlink(missing_ok=True)
+        doubled.to_csv(model.Data.input_dir() / alt_name)
+        p = model.Projection[1]
+        base_annual, base_claim = p.mort_rate(0), p.claims(0, "DEATH")
+        model.Data.mort_table_file = alt_name
+        model.Data.clear_all()
+        model.Projection.clear_all()
+        q = model.Projection[1]
+        assert q.mort_rate(0) == pytest.approx(2 * base_annual, rel=1e-12)
+        assert q.mort_rate_mth(0) == pytest.approx(
+            1.0 - (1.0 - 2 * base_annual) ** (1.0 / 12.0), rel=1e-12)
+        claim = q.claims(0, "DEATH")
+        assert claim == pytest.approx(2 * base_claim, rel=1e-3)
+        assert claim > 2 * base_claim
     finally:
         model.close()
 
