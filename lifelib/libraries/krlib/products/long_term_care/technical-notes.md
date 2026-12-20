@@ -615,8 +615,10 @@ the answer. Where the gate is `g6` — 1~인지지원등급 — there is no ligh
 
 `prog_rate_cap = 1.0` **[std]** is a guard rather than an assumption: it caps `rho` at a
 certainty, and no source bounds it because no source gives a progression rate at all. It
-binds on two shipped model points: point 4, on the `g5` gate, in every month before its
-maturity row, and point 9, on `g4`, from month 492, at 만나이 86.
+binds on two shipped model points: point 4, on the `g5` gate, in every row from month 0 to
+its maturity row, month 480, at 만나이 55 to 95, and point 9, on `g4`, from month 492 to its
+maturity row, month 540, at 만나이 86 to 90. No count moves at a maturity row, where the
+progression's entries are 0, but `result_pols()` publishes the capped rate there.
 
 **Step 5 — below 65 there is no prevalence data at all.** The 인정률 series is published
 for the 65-and-over population only, and the statute admits an under-65 applicant only

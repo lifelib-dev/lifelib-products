@@ -690,7 +690,8 @@ is ₩15,000 against the anchor's ₩15,080 [S4] — which is what makes carryin
 For `t = 0..N−1`, **in this order**, and the order is load-bearing:
 
 1. **Start of the month, time `t`.** `l(t)` is the opening exposure and the weight on
-   **every** cash flow of that `result_cf()` row. `l(0) = pols_if_init() = 1`.
+   **every** cash flow of that `result_cf()` row. `l(0) = pols_if_init()`, 1.0 on every
+   shipped point.
 2. **Premium and start-of-month expense.** Premium income `P_m(k(t)) × pols_payer(t)` —
    one month's office premium, which is what the contract collects — where
    `pols_payer(t) = l(t) · 1{t < 12 n_p} − pols_waived(t)`; maintenance

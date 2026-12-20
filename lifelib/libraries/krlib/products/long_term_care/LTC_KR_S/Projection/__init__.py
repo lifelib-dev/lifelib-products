@@ -1117,10 +1117,10 @@ def pols_if(t):
     """l(t): the number of policies in force at the **start** of policy month t.
 
     ``pols_act(t) + pols_care(t)``: alive, not lapsed, not voided and not matured, whether or
-    not the premium is being waived.  ``pols_if(0) = pols_if_init() = 1``.  This is the
-    weight on every cash flow of the same :func:`result_cf` row.  On the frame's last row,
-    ``t = proj_len() - 1``, it is the count that reaches the 90세 계약해당일, and it is paid
-    **nothing**: there is no 만기환급금 on a 순수보장성 contract.
+    not the premium is being waived.  ``pols_if(0) = pols_if_init()``, 1.0 on every shipped
+    point.  This is the weight on every cash flow of the same :func:`result_cf` row.  On the
+    frame's last row, ``t = proj_len() - 1``, it is the count that reaches the 90세
+    계약해당일, and it is paid **nothing**: there is no 만기환급금 on a 순수보장성 contract.
     """
     if t < 0 or t >= proj_len():
         return 0.0

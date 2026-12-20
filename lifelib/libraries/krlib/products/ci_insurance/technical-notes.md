@@ -237,7 +237,7 @@ model carries two states and four counts**, and the split is the delta.
 
 | Variable | Description | Updated |
 |---|---|---|
-| `pols_if_pre(t)` | `l0(t)` — in force and **pre-CI** at the start of month `t`; `= 1` at `t = 0` | monthly recursion |
+| `pols_if_pre(t)` | `l0(t)` — in force and **pre-CI** at the start of month `t`; `l0(0) = pols_if_init()` | monthly recursion |
 | `pols_if_ci_at(t, s)` | `l1(t, s)` — in force and **post-CI**, among those paid at month-end `s` | closed form |
 | `ci_surv(t)`, `ci_cohort_entrants(s)` | the shared post-CI survivorship, and a cohort's entry count — what makes that closed form possible | monthly recursion |
 | `pols_if_ci(t)` | `l1(t)` — the post-CI cohort in total | monthly recursion |

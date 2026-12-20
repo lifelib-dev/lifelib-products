@@ -491,7 +491,7 @@ rates, `*_pp` for per-policy amounts, `claims(t, kind)` with an uppercase `kind`
 | `a_q(t)` | `acc_mort_share(t)` | accidental share of `q(t)`, a ratio of annual table rates |
 | `w(t)`, `w^m(t)` | `lapse_rate(t)`, `lapse_rate_mth(t)` | **annual** ordinary lapse rate, and the monthly decrement |
 | `d(t)`, `d_0` | `renewal_decline_rate(t)`, `renewal_decline_base` | renewal decline — **not** converted, an election on a date |
-| `l(t)`, `D(t)` | `pols_if(t)`, `pols_death(t)` | in force at time `t`, `l(0) = 1`; expected deaths |
+| `l(t)`, `D(t)` | `pols_if(t)`, `pols_death(t)` | in force at time `t`, `l(0) = pols_if_init()`; expected deaths |
 | `lap(t)`, `rho` | `pols_lapse_pool(t)`, `reinstate_rate` | reinstatable stock, 부활 rate |
 | `u(t)` | `wop_waived_frac(t)` | fraction premium-waived |
 | `A`, `a(t)`, `i_s` | `accel_amount()`, `accel_share(t)`, `accel_disc_rate` | 선지급 amount, take-up, 평균공시이율 |

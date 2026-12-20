@@ -993,10 +993,11 @@ def pols_if(t):
     """l(t): the number of policies in force at the **start** of policy month t.
 
     ``pols_pay(t) + pols_waived(t)``: not voided, not dead, not lapsed and not matured,
-    whether or not the premium is being waived.  ``pols_if(0) = pols_if_init() = 1``.  This
-    is the weight on every cash flow of the same :func:`result_cf` row.  Before birth it is
-    the probability that the contract is still valid; from birth it is the probability that
-    the insured is alive and the contract in force.
+    whether or not the premium is being waived.  ``pols_if(0) = pols_if_init()``, 1.0 on
+    every shipped point.  This is the weight on every cash flow of the same
+    :func:`result_cf` row.  Per policy issued, before birth it is the probability that the
+    contract is still valid; from birth it is the probability that the insured is alive and
+    the contract in force.
     """
     if t < 0 or t >= proj_len():
         return 0.0
