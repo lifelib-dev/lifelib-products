@@ -20,32 +20,34 @@ either order gives the bound, so the products' own test modules cannot see how a
 written.
 
 So each case reads its model fresh and, before the model computes anything, feeds the
-product a NaN and then a value that takes it past its bound, and every rate it reads,
-annual and monthly, must be the float NaN, then the bound as a float: 1.0, or the case's
+product a NaN and then a value that takes it past its bound, and every rate it reads, annual
+and monthly, must be the float NaN, then the bound as a float: 1.0, or the case's
 ``capped``, a ``Projection`` Reference (Term's ``renewal_decline_max``, LTC's
-``prog_rate_cap``), a read of the same point (LTC's in-force), a number (LTC's force of
+``prog_rate_cap``, each set by its case off its shipped value, so that a literal written in
+its place fails), a read of the same point (LTC's in-force), a number (LTC's force of
 mortality at 0.999999) or a function of the model and the point (WholeLife's loan room,
 LTC's dementia incidence at its bound).  A case feeds a Reference on ``Projection``, or a
 column of a copy of an input table, written to ``tmp_path`` and read through the ``Data``
 filename Reference.  krlib's factors are References, Term's, Cancer's and LTC's, or model
 point columns, WholeLife's ``mort_be_factor`` and ``loan_util`` and CI's ``mort_adj``,
 ``mort_ci_factor`` and ``ci_adj``; a cap on a table's own rate, CI's incidence and its
-tabled lapse, Term's accidental share, LTC's healthy force and WholeLife's first-year
-lapse, is fed through the table, and so is Pension's mortality, whose factor is a row of
-its pricing table.  A case's first read is the cell its cap is written in, and
-:func:`test_each_cap_s_writes_is_bound_second_and_has_its_case` holds the cases to the
-caps one to one, reading each model's formulas.
+tabled lapse, Term's accidental share, LTC's healthy force and WholeLife's first-year lapse,
+is fed through the table, and so is Pension's mortality, whose factor is a row of its
+pricing table.  A case's first read is the cell its cap is written in, and
+:func:`test_each_cap_s_writes_is_bound_second_and_has_its_case` holds the cases to the caps
+one to one, reading each model's formulas; it refuses a bound written as the int 1, bound
+first or second, and a cap :data:`NAMED_BOUNDS` names that no longer reads its Reference.
 
 Two caps lose a NaN all the same, to a floor after them in the same cell: WholeLife's
-``loan_draw``, ``max(0.0, min(loan_util(), 1.0) * room)``, and LTC's
-``dem_inc_rate_at``, whose capped rate reaches the floor ``max(0.0, ...)`` of the
-incidence.  Bound first, the cap read a NaN as the bound, the whole room drawn and the
-dementia incidence of a state that dies at once; bound second, the NaN reaches the floor,
-which reads it as nothing drawn and no incidence.  KRLIB-SEC-PLAN.md §6.2 and §6.6 write
-those floors value first in the SEC models, where the NaN then reaches a check, and the
-SEC models' ``Data`` refuses the input besides.  So each of the two cases names its
-floor's value, ``floored``, which a NaN read must be, where the bound first would give the
-bound.
+``loan_draw``, ``max(0.0, min(loan_util(), 1.0) * room)``, and LTC's ``dem_inc_rate_at``,
+whose capped rate reaches the floor ``max(0.0, ...)`` of the incidence.  Bound first, the
+cap read a NaN as the bound, the whole room drawn and the dementia incidence of a state that
+dies at once; bound second, the NaN reaches the floor, which reads it as nothing drawn and
+no incidence.  KRLIB-SEC-PLAN.md §6.2 and §6.6 write those floors in the SEC models so that
+a NaN reaches a check, §6.2 value first and §6.6 in ``LTC_JP_SEC``'s form, and the SEC
+models' ``Data`` refuses the input besides.  So each of the two cases names its floor's
+value, ``floored``, which a NaN read must be, to its sign, where the bound first would give
+the bound.
 
 So that a factor left outside a cap fails the test, :data:`BACKGROUND` moves off 1 the
 factor that the shipped inputs hold at 1 where the reads take it: Term's renewal
@@ -67,18 +69,22 @@ bound is lost.  Term's decline then gives the uncapped decline for a NaN
 that only inputs the SEC model refuses can give.  The SEC models refuse a non-finite
 ``renewal_decline_max`` and ``prog_rate_cap`` (KRLIB-SEC-PLAN.md §6.1, §6.6).
 
-Floors keep S's order, as uslib's, uklib's and jplib's fixes kept theirs: where a value
-can be -0.0 against 0.0, or equal its bound as an int, the order is visible.  So does
-CI's waiting-period clamp ``min(1.0, max(0.0, ...))``, whose bounds are literals and whose
-NaN is lost at the floor, bound first, whichever order the cap takes; the mins on integer
-ages, terms, years and months, which no NaN reaches; the residuals' ``min(0.0, ...)``,
-which the SEC models write value first (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E
-step*); and the mins written value first already, on money (Term's acceleration, Cancer's
-and Child's surrender-charge caps, Pension's loan, VA's deductions).  LTC's dementia
-mortality reads its capped rate as ``1.0 - (1.0 - min(q, 1.0)) ** (1 / 12)``, so a bound
-written as the int ``1`` would show there as the float 1.0 all the same, as WholeLife's
-loan room multiplies the int to a float: their bounds are the float 1.0, and each case
-holds the order and the cap.
+Floors keep S's order, as uslib's, uklib's and jplib's fixes kept theirs: where a value can
+be -0.0 against 0.0, or equal its bound as an int, the order is visible.  So does CI's
+waiting-period clamp ``min(1.0, max(0.0, ...))``, whose bounds are literals and whose NaN is
+lost at the floor, bound first, whichever order the cap takes; Medical's renewal corridor
+``max(-renewal_corridor, min(renewal_corridor, ...))`` in ``basis_incr_ge`` and
+``basis_incr_np``, a cap inside a floor whose bounds are a Reference, which in S's order
+reads a NaN ``trend_mult`` as the corridor and turned would read it at the floor as the
+corridor's negative, and which KRLIB-SEC-PLAN.md §6.4 keeps, the SEC model refusing the
+input; the mins on integer ages, terms, years and months, which no NaN reaches; the
+residuals' ``min(0.0, ...)``, which the SEC models write value first (JPLIB-SEC-PLAN.md §4,
+*Settled by Medical's E step*); and the mins written value first already, on money (Term's
+acceleration, Cancer's and Child's surrender-charge caps, Pension's loan, VA's deductions).
+LTC's dementia mortality reads its capped rate as ``1.0 - (1.0 - min(q, 1.0)) ** (1 / 12)``,
+so a bound written as the int ``1`` would show there as the float 1.0 all the same, as
+WholeLife's loan room multiplies the int to a float: the static test refuses an int bound
+wherever it stands, and each case holds the order and the cap.
 """
 import ast
 import collections
@@ -158,8 +164,10 @@ CASES = [
     Case("Term_KR_S", "mort_be_factor", 1e6, _TERM_MORT),
     Case("Term_KR_S", ("mort_table_file", "acc_mort_rate"), 1e6,
          ((1, "acc_mort_share", (0,)),)),
+    # The bound set to 0.35, off its shipped 0.4 and below the background's 0.467 at 119.
     Case("Term_KR_S", "renewal_decline_base", 1e6,
-         ((3, "renewal_decline_rate", (119,)),), "renewal_decline_max"),
+         ((3, "renewal_decline_rate", (119,)),), "renewal_decline_max",
+         {"renewal_decline_max": 0.35}),
     # --- WholeLife_KR_S
     Case("WholeLife_KR_S", ("model_point_file", "mort_be_factor"), 1e6, _MORT_11),
     # The first-year rate through the table: the monthly rate, 1 - (1 - w)^(1/12), is
@@ -207,8 +215,9 @@ CASES = [
     Case("LTC_KR_S", "care_mort_mult", 1e6,
          ((1, "mort_force_care_at", (70.0,)),), _FORCE_AT_BOUND),
     # (1 - direct_entry_share) times the inflow: past the cap at a share of -1e6.
+    # The cap set to 0.9, off its shipped 1.0.
     Case("LTC_KR_S", "direct_entry_share", -1e6,
-         ((1, "prog_rate_at", (70.0,)),), "prog_rate_cap"),
+         ((1, "prog_rate_at", (70.0,)),), "prog_rate_cap", {"prog_rate_cap": 0.9}),
     Case("LTC_KR_S", "dem_mort_mult", 1e6, ((8, "dem_inc_rate_at", (70,)),),
          _dem_inc_at_bound(70), floored=0.0),
     # Point 8's ledger at month 300 under a level 50% lapse, which drains the in-force and
@@ -363,15 +372,16 @@ CASE_IDS = [_case_id(case) for case in CASES]
 
 
 def _is_bound(node):
-    """Whether ``node`` is a float literal in (0, 1], a rate's bound."""
-    return (isinstance(node, ast.Constant) and type(node.value) is float
-            and 0.0 < node.value <= 1.0)
+    """Whether ``node`` is a literal in (0, 1], a rate's bound: a float, or the int 1, which
+    the static test refuses wherever it stands."""
+    return (isinstance(node, ast.Constant) and type(node.value) in (int, float)
+            and 0 < node.value <= 1)
 
 
 def _caps(name):
     """``name``'s caps, as ``{cell: [(bound, bound second), ...]}``: each ``min`` of two
-    arguments one of which is a float literal in (0, 1] and the other no ``max`` (a clamp,
-    whose floor reads a NaN first), and each ``min`` :data:`NAMED_BOUNDS` names."""
+    arguments one of which is a literal in (0, 1] and the other no ``max`` (a clamp, whose
+    floor reads a NaN first), and each ``min`` :data:`NAMED_BOUNDS` names, by its name."""
     path = model_path(name) / "Projection" / "__init__.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
     named = NAMED_BOUNDS.get(name, {})
@@ -411,14 +421,19 @@ def test_every_s_model_has_a_case_or_is_named_without_a_cap():
 
 @pytest.mark.parametrize("name", sorted(name for name in MODELS if not is_sec(name)))
 def test_each_cap_s_writes_is_bound_second_and_has_its_case(name):
-    """Every cap in ``name``'s formulas, a ``min`` of a value and a rate's float bound or
-    a bound :data:`NAMED_BOUNDS` names, writes its bound second, and the cases' first
-    reads are the caps' cells, one case to a cap: so that a case dropped, a cap added
-    without one or a cap put back bound first fails here, whatever the reads give.  A
-    model in :data:`NO_CAP` writes none."""
+    """Every cap in ``name``'s formulas, a ``min`` of a value and a rate's literal bound or
+    a bound :data:`NAMED_BOUNDS` names, writes its bound second and as a float, each cap
+    :data:`NAMED_BOUNDS` names reads its Reference, and the cases' first reads are the
+    caps' cells, one case to a cap: so that a case dropped, a cap added without one, a cap
+    put back bound first, bounded by the int 1, or cut off its named bound fails here,
+    whatever the reads give.  A model in :data:`NO_CAP` writes none."""
     caps = _caps(name)
     assert [(cell, bound) for cell, sites in sorted(caps.items())
             for bound, second in sites if not second] == []
+    assert [(cell, bound) for cell, sites in sorted(caps.items())
+            for bound, _ in sites if type(bound) is int] == []
+    assert [(cell, bound) for cell, bound in sorted(NAMED_BOUNDS.get(name, {}).items())
+            if bound not in [b for b, _ in caps.get(cell, [])]] == []
     found = collections.Counter({cell: len(sites) for cell, sites in caps.items()})
     cased = collections.Counter(case.reads[0][1] for case in CASES if case.model == name)
     assert cased == found, (f"cells capped and not cased: {sorted(found - cased)}; "
