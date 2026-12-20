@@ -1180,6 +1180,11 @@ ON_LINUX = "${{matrix.os=='ubuntu-latest'&&'1'||''}}"
 # job runs, one to a leg.
 KR_SEC_MODULES = "*test_*_kr_sec.py"
 
+# Where each leg of krlib's two jobs runs, with its whitespace taken out: on the system its
+# matrix names it for, and on the one Python cython_jp's and sec_jp's legs run.
+ON_ITS_SYSTEM = "${{matrix.os}}"
+PYTHON = ["3.13"]
+
 
 def _job_key(job, key):
     """The value of ``job``'s own ``key:``, its line indented four spaces, as written, or
@@ -1214,6 +1219,22 @@ def _bare(value):
     return "".join((value or "").split())
 
 
+def _pythons(job):
+    """The Pythons ``job``'s legs set up, as written: the ``python-version`` its
+    ``actions/setup-python`` step is given, or the matrix's list where the step reads it
+    from the matrix; ``None`` where no step sets one up."""
+    for step in _steps(job):
+        if step.get("uses", "").startswith("actions/setup-python"):
+            found = re.search(r"python-version:\s*(\$\{\{.*?\}\}|\S+)",
+                              step.get("with", ""))
+            if found is None:
+                return None
+            if _bare(found.group(1)) == "${{matrix.python-version}}":
+                return _matrix_list(job, "python-version")
+            return [found.group(1).strip("'\"")]
+    return None
+
+
 def _ignored(command):
     """The globs the ``pytest`` of a step's ``run`` leaves out, ``--ignore-glob``'s."""
     words = shlex.split(re.sub(r"\$\{\{.*?\}\}", lambda m: "".join(m.group(0).split()),
@@ -1244,6 +1265,12 @@ def test_the_workflow_wires_krlib_s_jobs_to_krlib():
       ``cython_uk`` and ``cython_jp`` do, MSVC's build being half of what the compile tests
       hold, and its legs set ``KRLIB_SEC_FULL`` to ``'1'`` on Linux alone, where the
       compiled grids run at full size;
+    * each leg of ``cython_kr``, and from M1 of ``sec_kr``, runs on the system its matrix
+      names it for, ``runs-on: ${{ matrix.os }}``, and on Python 3.13, as ``cython_jp``'s
+      and ``sec_jp``'s do: on ``ubuntu-latest`` alone the leg named for Windows would build
+      with gcc and MSVC would build nothing, every leg green (M0's review, W2), and on 3.11,
+      where ``sum()`` adds left to right, a compile test that holds a total to ``sum``'s
+      last bit skips at its guard, which ``KRLIB_REQUIRE_CYTHON=1`` fails (W9);
     * the ``test`` job's pytest, on every leg, leaves out ``*test_*_kr_sec.py``, krlib's SEC
       modules, which ``sec_kr`` runs one to a leg: without the ignore, M1's first module
       would run in every leg of the job, as uslib's ran until they took its legs to their
@@ -1272,6 +1299,13 @@ def test_the_workflow_wires_krlib_s_jobs_to_krlib():
         assert _bare(condition) == ON_KRLIB, (
             f"the {name} job runs on {condition!r}, not where changes selects krlib, "
             f"{ON_KRLIB}")
+        runs_on = _job_key(job, "runs-on")
+        assert _bare(runs_on) == ON_ITS_SYSTEM, (
+            f"the {name} job's legs run on {runs_on!r}, not on the system each is named "
+            f"for, {ON_ITS_SYSTEM}")
+        pythons = _pythons(job)
+        assert pythons == PYTHON, (
+            f"the {name} job's legs run on Python {pythons}, not {PYTHON}")
     job = _job(text, JOB)
     systems = _matrix_list(job, "os")
     assert sorted(systems or []) == CYTHON_SYSTEMS, (
