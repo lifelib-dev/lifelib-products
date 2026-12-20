@@ -1814,8 +1814,9 @@ oldest attained age), and a point counting 0 in cover with a pool.
   ships as 36.0, refused unless a whole number of months; and `accel_prognosis_months`, 12,
   which S takes at 6.5 without a word (point 7's net ₩1,072,099.19), refused unless whole.
 - *Never reached:* `accel_cap_binds()` and `premium_mode()`, which no formula reads;
-  `accel_amount`'s full payment below ₩10m, under the contract's ₩30m floor; `lapse_rate`'s `n_p
-  <= 1`; `pay_factor`'s `m_p <= 0`; and the table's terminal rate of 1 (male 113, female 112),
+  `accel_amount`'s full payment below ₩10m, under the contract's ₩30m floor; `pay_factor`'s
+  `m_p <= 0`; (`lapse_rate`'s `n_p <= 1` is reached, by a one-year 세만기 term the contract
+  accepts, expiry 60 from issue age 59: M1's review, finding 12); and the table's terminal rate of 1 (male 113, female 112),
   past every frame. M22's form covers `(1 + π)^(t // 12)` and `jump^β`.
 - *The stack.* The prototype's count runs one cell a month, and so does the waived share, beside
   it and not inside it. Cold `net_cf` runs 860 deep at the longest cover issued now or 120
