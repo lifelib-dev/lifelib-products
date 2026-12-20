@@ -30,16 +30,18 @@ the ``Projection`` parameter: ``"point_id"``, the default, or ``"idx"``, the pos
 model point in the ``Data`` vectors, which a compiled model takes as
 ``basiclife/BasicTerm_SC`` does.  ``"closing_pols_if"`` would mark a model whose
 ``pols_if`` is a closing count, as ``SPIA_US_SEC``'s and ``PA_UK_SEC``'s are, not the count
-that weights row ``t``; which krlib product needs one, if any, is for the plan's §6 to
-find, and no entry carries it yet.  At stage ``"EC"``, ``"reporting"`` names the model's
-label accessors, the S cells that return a model point's text, which no other cell calls
-and which stay Python when the model compiles; ``"reporting_columns"`` says what a label
-returns where that is not its point's column of the label's own name; ``"python_calls"``
-maps a ``Projection`` cell to the Python builtins its formula may still call, or to a
-module's functions by their dotted names, ``"math.exp"`` in jplib's ``LTC_JP_SEC``'s
-``prev_rate``; and ``"engine"`` names S's cells kept for a reader and for the twin identity
-that no compiled cell calls.  ``us_registry``'s docstring gives each in full.  Read them
-through :func:`meta`, which hands out a copy.
+that weights row ``t``; the plan's §6 finds no krlib product that needs one.  It finds
+``Immediate_KR_S``'s ``pols_if`` the obligation open at the start of the month, which a key
+of krlib's own, ``"obligation_pols_if"``, marks from M15 (KRLIB-SEC-PLAN.md §6.10 and §9,
+item 15).  At stage ``"EC"``, ``"reporting"`` names the model's label accessors, the S cells
+that return a model point's text, which no other cell calls and which stay Python when the
+model compiles; ``"reporting_columns"`` says what a label returns where that is not its
+point's column of the label's own name; ``"python_calls"`` maps a ``Projection`` cell to the
+Python builtins its formula may still call, or to a module's functions by their dotted
+names, ``"math.exp"`` in jplib's ``LTC_JP_SEC``'s ``prev_rate``; and ``"engine"`` names S's
+cells kept for a reader and for the twin identity that no compiled cell calls.
+``us_registry``'s docstring gives each in full.  Read them through :func:`meta`, which hands
+out a copy.
 
 **Why :func:`point_keys` exists.**  An ``idx``-parameterized ``Projection`` is indexed by
 position, not by table label.  The tables number their points from 1, so a test that indexes

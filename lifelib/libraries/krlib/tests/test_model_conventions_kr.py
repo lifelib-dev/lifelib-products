@@ -1214,11 +1214,13 @@ SEC_COLUMNS = ("policy_count", "duration_mth", "row_kind", "source_policy_id", "
 ROW_KINDS = {"twin", "derived", "future"}
 
 # The SEC models whose ``pols_if`` is a closing count (USLIB-SEC-PLAN.md D5), as
-# SPIA_US_SEC's is in uslib and PA_UK_SEC's in uklib: none in krlib yet.  The registry flag,
+# SPIA_US_SEC's is in uslib and PA_UK_SEC's in uklib: none in krlib.  The registry flag,
 # ``closing_pols_if``, is what makes test_pols_if_is_the_count_before_decrements skip, so
 # the registry test at the end confines the flag to the models named here: set on any
-# other, it would switch that convention off without a word.  A product whose analysis
-# finds its count a closing one (KRLIB-SEC-PLAN.md §6) is entered here with its E step.
+# other, it would switch that convention off without a word.  The plan's §6 finds no krlib
+# product whose count closes the month.  It finds Immediate_KR_S's ``pols_if`` the
+# obligation open at the start of the month, which a key of krlib's own,
+# ``obligation_pols_if``, marks from M15 (KRLIB-SEC-PLAN.md §6.10 and §9, item 15).
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
