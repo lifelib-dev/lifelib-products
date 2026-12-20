@@ -50,6 +50,9 @@ regeneration round trip, generates a table from Term's ten points.
   tests did at their M0.  :func:`labels_refusing_non_text` reads a toy model written to a
   temporary folder; the block-sum check reads a toy runner's ``add``, krlib having no
   runner yet.  The benchmark test finds ``tools/`` from ``Term_KR_S``'s folder.
+* Added: :func:`test_the_sec_tools_read_a_kr_name_as_krlib_s`, which holds
+  ``tools/sec_libraries.py``'s ``_KR_`` tag to krlib's harness and registry.  jplib's
+  suite has no such test of ``_JP_``; without it here, the tag removed passed every test.
 * Dropped: nothing of jplib's, every test applying to Term_KR_S.  jplib's port had dropped
   uklib's test of ``_ask_every_life``, which is among uklib's product specs, and uklib's
   port the tests of uslib's ``_vul_``, ``_spia_`` and ``_dia_twin_args`` maps and the
@@ -2111,6 +2114,33 @@ def test_the_benchmark_repeats_a_companion_keyed_by_point(tmp_path):
     path.write_text("point_id,premium_mth,premium_amt\n5,0,10\n", encoding="utf-8")
     with pytest.raises(ValueError, match=r"point_id \['5'\] is no point of the table"):
         bench.companion_text(path, header, rows, 1)
+
+
+def test_the_sec_tools_read_a_kr_name_as_krlib_s(monkeypatch):
+    """``tools/sec_libraries.py``, through which ``tools/gen_sec_points.py`` and
+    ``tools/gen_sec_fingerprint.py`` find a model's library, maps the tag ``_KR_`` to
+    krlib, its harness ``kr_sec_support`` and its registry ``kr_registry``
+    (KRLIB-SEC-PLAN.md KR4): ``library("Term_KR_SEC")`` gives this library's ``tests/`` and
+    the two modules this suite imports.  Without the tag both tools would refuse every krlib
+    SEC model by its name, and no other test here reads them.  ``library`` puts ``tests/``
+    on ``sys.path``, which is restored after.  It skips where the tool is absent, as from a
+    ``lifelib.create()`` copy."""
+    import importlib.util
+    import sys
+
+    import kr_registry
+    import kr_sec_support
+    tool = model_path(TERM).parents[5] / "tools" / "sec_libraries.py"
+    if not tool.is_file():
+        pytest.skip("tools/sec_libraries.py is the source repository's, and it is absent")
+    spec = importlib.util.spec_from_file_location("sec_libraries_harness_kr", tool)
+    tags = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tags)
+    assert tags.TAGS["_KR_"] == ("krlib", "kr_sec_support", "kr_registry"), tags.TAGS
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    found = tags.library("Term_KR_SEC")
+    assert (found.name, found.tests) == ("krlib", kr_registry.LIB / "tests"), found
+    assert found.harness is kr_sec_support and found.registry is kr_registry, found
 
 
 def test_an_engine_cell_takes_a_float_or_returns_a_container():
