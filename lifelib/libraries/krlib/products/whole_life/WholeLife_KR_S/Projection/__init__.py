@@ -766,7 +766,7 @@ def mort_rate(t):
     """
     if age(t) >= omega_age():
         return 1.0
-    return min(1.0, mort_rate_base(t) * mort_be_factor())
+    return min(mort_rate_base(t) * mort_be_factor(), 1.0)
 
 
 def mort_rate_mth(t):
@@ -1336,7 +1336,7 @@ def lapse_rate(t):
     w = lapse_rate_base(t)
     if bonus_rate() > 0.0 and prem_term() > 0 and policy_year(t) == prem_period():
         w = w + lapse_spike()
-    return min(1.0, w)
+    return min(w, 1.0)
 
 
 def lapse_rate_mth(t):
@@ -1358,7 +1358,7 @@ def lapse_rate_mth(t):
     if (bonus_rate() > 0.0 and prem_term() > 0
             and t == prem_period_mths() - 1):
         w = w + lapse_spike()
-    return min(1.0, w)
+    return min(w, 1.0)
 
 
 def loan_int_rate():
@@ -1403,7 +1403,7 @@ def loan_draw(t):
             or t != 12 * (loan_year() - 1)):
         return 0.0
     room = loan_limit * cv_pp(t) - loan_pp(t)                        # noqa: F821
-    return max(0.0, min(1.0, loan_util()) * room)
+    return max(0.0, min(loan_util(), 1.0) * room)
 
 
 def loan_pp(d):

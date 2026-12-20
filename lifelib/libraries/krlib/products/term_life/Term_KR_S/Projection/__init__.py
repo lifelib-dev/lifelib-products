@@ -840,7 +840,7 @@ def mort_rate(t):
     so the cheapest carrier prices at 0.74x the anchor before any margin is removed.  A
     round 0.85 sits between that and unity and the technical notes carry the sensitivity.
     """
-    return min(1.0, mort_be_factor * mort_rate_base(t))              # noqa: F821
+    return min(mort_be_factor * mort_rate_base(t), 1.0)              # noqa: F821
 
 
 def mort_rate_mth(t):
@@ -872,7 +872,7 @@ def acc_mort_share(t):
     rather than price separately.  Reported on every model point; it enters the cash
     flows only where :func:`acc_death` is on.
     """
-    return min(1.0, acc_mort_rate_at_age(age(t)) / mort_rate_at_age(age(t)))
+    return min(acc_mort_rate_at_age(age(t)) / mort_rate_at_age(age(t)), 1.0)
 
 
 def lapse_rate(t):
@@ -975,8 +975,8 @@ def renewal_decline_rate(t):
     if (t + 1) % (12 * policy_term()) != 0 or t >= proj_len() - 1:
         return 0.0
     jump = prem_pp(t + 1) / prem_pp(t)
-    return min(renewal_decline_max,                                  # noqa: F821
-               renewal_decline_base * jump ** renewal_decline_beta)  # noqa: F821
+    return min(renewal_decline_base * jump ** renewal_decline_beta,  # noqa: F821
+               renewal_decline_max)                                  # noqa: F821
 
 
 def pay_factor(k):

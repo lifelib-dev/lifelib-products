@@ -654,7 +654,7 @@ def mort_rate(t):
     """
     tbl = data.mort_table()                                          # noqa: F821
     a = min(age(t), int(tbl.loc[sex()].index.max()))
-    return min(1.0, mort_be_factor * float(tbl.loc[(sex(), a), "mort_rate"]))  # noqa: F821
+    return min(mort_be_factor * float(tbl.loc[(sex(), a), "mort_rate"]), 1.0)  # noqa: F821
 
 
 def mort_rate_mth(t):

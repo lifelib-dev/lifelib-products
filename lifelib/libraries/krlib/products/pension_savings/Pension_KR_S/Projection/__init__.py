@@ -882,7 +882,7 @@ def mort_rate(t):
     This is the rate the table holds; what the roll-forward applies is
     :func:`mort_rate_mth`.
     """
-    return min(1.0, mort_be_factor() * mort_rate_base(t))
+    return min(mort_be_factor() * mort_rate_base(t), 1.0)
 
 
 def mort_rate_mth(t):
