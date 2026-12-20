@@ -146,7 +146,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
 # the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15,
-# Medical_KR_SEC the third, at M9, and WholeLife_KR_SEC the fourth, at M3.
+# Medical_KR_SEC the third, at M9, WholeLife_KR_SEC the fourth, at M3, and VA_KR_SEC the
+# fifth, at M17.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -166,6 +167,8 @@ MODELS = {
     # 저축·연금 — savings and annuity
     "Pension_KR_S": ("products/pension_savings/Pension_KR_S", MONTHLY | BOHEOM),
     "VA_KR_S": ("products/variable_annuity/VA_KR_S", MONTHLY | BOHEOM),
+    "VA_KR_SEC": ("products/variable_annuity/VA_KR_SEC",
+                  MONTHLY | BOHEOM | {"twin": "VA_KR_S", "stage": "E"}),
     "Immediate_KR_S": ("products/immediate_annuity/Immediate_KR_S", MONTHLY | BOHEOM),
     "Immediate_KR_SEC": ("products/immediate_annuity/Immediate_KR_SEC",
                          MONTHLY | BOHEOM | {"twin": "Immediate_KR_S", "stage": "E",
@@ -228,6 +231,10 @@ INPUT_FILES = {
     "VA_KR_S": {
         "charge_table.csv", "crediting_table.csv", "fund_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "return_scenario.csv",
+        "risk_prem_table.csv"},
+    "VA_KR_SEC": {
+        "charge_table.csv", "crediting_table.csv", "fund_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv", "return_scenario.csv",
         "risk_prem_table.csv"},
     "WholeLife_KR_S": {"lapse_table.csv", "model_point_table.csv", "mort_table.csv"},
     "WholeLife_KR_SEC": {

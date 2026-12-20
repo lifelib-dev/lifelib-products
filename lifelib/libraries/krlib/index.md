@@ -137,7 +137,12 @@ the rated claim of a year just closed, as history. `WholeLife_KR_SEC` is the fou
 runs in force, carrying the policies whose premium is waived, the 보험계약대출 (*boheom
 gyeyak daechul*, policy loan) balance and the 계약자적립액 as history, the basis each
 contract was priced on, and the lapses of its last twelve months, which the 부활 may bring
-back. The other products take their in-force models after them.
+back. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 보험기간
+(*yeongeum gaesi jeon boheom gigan*, deferral), carrying the value of each 특별계정 fund,
+the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid) that strike both guarantees
+and the 중도인출 (*jungdo inchul*, withdrawals) to date, and in payment the 연금 연액
+(*yeongeum yeonaek*, annual annuity) struck at the 연금개시 and the count that annuitised,
+as history. The other products take their in-force models after them.
 
 **보장성 — protection**
 
@@ -161,7 +166,7 @@ back. The other products take their in-force models after them.
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
 | [pension savings (연금저축보험)](products/pension_savings/index.md) | `Pension_KR_S` | monthly | 연금저축보험 (*yeongeum jeochuk boheom*), the tax-qualified accumulation contract: the whole-life account with a declared 공시이율 over a stepping 최저보증이율 floor, the 100.1%-of-premiums minimum fund at the 연금개시일, and the annuitisation step. There is **no survivorship release** — the 계약자적립액 is a contractual balance, not a net-level-premium reserve, so the deferral-phase mortality strain is exactly zero and `claims_death` and `claims_lapse` pay the same number under two decrements. The payout factor is a **monthly** annuity-due, which is what reconstructs all eight published illustration figures on both interest bases from one formula; and which vintage of the annuitant table it is struck on is a switch, because a one-way ratchet clause makes the base something the evidence does not settle |
-| [variable annuity (변액연금보험)](products/variable_annuity/index.md) | `VA_KR_S` | monthly | 변액연금보험 (*byeonaek yeongeum boheom*), a 특별계정 contract [REG-R6] [REG-R15], and the only model here that has to state a **two-account identity**: `net_cf = net_cf_gen + net_cf_sep`, every internal transfer appearing twice with opposite signs and cancelling. Ten charge lines come off **five bases at three times into two accounts**, and the GMAB charge is 0.30% of *past and future* premium for at most seven years — ₩9,000 a month against ₩57.08 of the asset-based component, a factor of 158, stopping three years before the premiums do. Both guarantees are **written options** and one deterministic path values them at intrinsic only, so `run.py` prints charge collected against cost incurred and labels the gap a single-path residual rather than a profit |
+| [variable annuity (변액연금보험)](products/variable_annuity/index.md) | `VA_KR_S`, `VA_KR_SEC` | monthly | 변액연금보험 (*byeonaek yeongeum boheom*), a 특별계정 contract [REG-R6] [REG-R15], and the only model here that has to state a **two-account identity**: `net_cf = net_cf_gen + net_cf_sep`, every internal transfer appearing twice with opposite signs and cancelling. Ten charge lines come off **five bases at three times into two accounts**, and the GMAB charge is 0.30% of *past and future* premium for at most seven years — ₩9,000 a month against ₩57.08 of the asset-based component, a factor of 158, stopping three years before the premiums do. Both guarantees are **written options** and one deterministic path values them at intrinsic only, so `run.py` prints charge collected against cost incurred and labels the gap a single-path residual rather than a profit |
 | [immediate annuity (즉시연금)](products/immediate_annuity/index.md) | `Immediate_KR_S`, `Immediate_KR_SEC` | monthly | 즉시연금 (*jeuksi yeongeum*), the payout phase standing alone: no premium term, no acquisition strain — the charge taken at inception exactly meets the outgo at inception, and `check_premium_split()` asserts it — and `pols_if` redefined as the probability that a **payment obligation remains**, which inside the 보증지급기간 is `max(l(t), 1{t < g})`, a max and not a sum; the additive reading gives an annuity 30.3% too low. Three shapes and only 종신연금형 reads the table at all. The 상속연금형's interest retention is a **switch, because the law could not decide either**: 금융분쟁조정위원회 held in 2017 that it could not be asserted against the policyholder and the 대법원 restored it in 2025, and two shipped model points are the same contract on the two bases |
 
 (krlib-one-shape)=

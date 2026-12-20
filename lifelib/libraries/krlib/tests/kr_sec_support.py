@@ -1536,6 +1536,104 @@ def _whole_life_c4_also(proj):
         proj.cum_prem_pp(d)
 
 
+def _va_fund(j):
+    """Fund ``j`` of ``VA_KR_S`` entering month ``d``: S's ``fund_pp(d - 1, j)``, its value
+    at the close of month ``d - 1``, before month ``d``'s premium, 0.0 from S's ``t_ann()``,
+    the account having moved to the 일반계정; NaN, a blank cell, at ``d = 0``, where the
+    funds open at nil at issue, which the SEC model computes, and on a point whose fund set
+    holds no fund ``j``, which no projection reads."""
+    def extract(s, d):
+        if d <= 0 or j not in s.fund_ids():
+            return float("nan")
+        return s.fund_pp(d - 1, j)
+    return extract
+
+
+def _va_funds(s_model):
+    """VA's fund values, ``fund_pp_init_<j>``, a column for each fund the fund table of
+    ``s_model`` holds, two as shipped (``SecSpec.model_state``): read from the S model the
+    generator reads, so that a fund table given a fund gives the table its column, as
+    uslib's VA takes its subaccounts."""
+    ids = s_model.Data.fund_table().index.get_level_values("fund_id")
+    return {f"fund_pp_init_{j}": _va_fund(j) for j in sorted({int(i) for i in ids})}
+
+
+def _va_entering(name):
+    """What ``VA_KR_S`` carries into month ``d`` in cells ``name``: its close of month
+    ``d - 1``; NaN, a blank cell, at ``d = 0``, where it opens at nil at issue."""
+    def extract(s, d):
+        if d <= 0:
+            return float("nan")
+        return getattr(s, name)(d - 1)
+    return extract
+
+
+def _va_struck(s, d):
+    """``VA_KR_S``'s 연금 연액, ``annuity_ann_pp()``, struck at its ``t_ann()``, on a row
+    valued after it, ``d > t_ann()``: history, which S recomputes from today's tables.  NaN,
+    a blank cell, on every other row, whose annuity is struck in the SEC model's projection,
+    in month 0 on a row valued at the 연금개시 (DIA's frozen-weight shape, KRLIB-SEC-PLAN.md
+    §6.9)."""
+    if d <= s.t_ann():
+        return float("nan")
+    return s.annuity_ann_pp()
+
+
+def _va_annuitised(s, d):
+    """``VA_KR_S``'s count that annuitised, ``pols_annuitised()``, its ``pols_if(t_ann())``,
+    on a row valued after it: a count beside ``policy_count``, never a ratio to it
+    (KRLIB-SEC-PLAN.md §9 item 13).  NaN, a blank cell, on every other row, whose count at
+    the 연금개시 the SEC model's projection carries."""
+    if d <= s.t_ann():
+        return float("nan")
+    return s.pols_annuitised()
+
+
+# VA_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.9): what VA_KR_S carries into month d,
+# per contract, before any month-d event, each read as S's own formulas read it.  The
+# fund values are model_state's (_va_funds above); these four are the strike of both
+# guarantees, S's prem_paid_pp(d - 1), the 이미 납입한 보험료 re-based by every 중도인출; the
+# 중도인출 to date, S's wd_cum_pp(d - 1), which the ten-year cap reads; and on a row valued
+# after the 연금개시 the payout pair, the 연금 연액 struck then and the count that annuitised.
+# At a twin's source_mth, 0, these are what S assumes at issue, nil, and the SEC model
+# computes them, so the twins carry none (no twin_state), and a future row copies its
+# twin's blanks.
+_VA_STATE = {
+    "prem_paid_pp_init": _va_entering("prem_paid_pp"),
+    "wd_cum_pp_init": _va_entering("wd_cum_pp"),
+    "annuity_ann_pp_init": _va_struck,
+    "pols_annuitised_init": _va_annuitised,
+}
+
+# VA_KR_SEC's cells of a code: the count's four timings, the funds' and the account's
+# four instants, and the claims' four kinds.  No formula reads the count at AFT_DECR
+# outside the reports, nor a fund at an instant outside the 연금개시 전 보험기간; the
+# reports reach every kind, and net_cf the total, which S and this model at stage "E" spell
+# claims(t), its kind None, and which the C step makes a code of its own.
+_VA_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+             "av_pp_at": ("BEF_PREM", "BEF_DEDUCT", "AFT_DEDUCT", "AFT_DERISK"),
+             "claims": ("DEATH", "LAPSE", "ANNUITY", "MATURITY")}
+
+
+def _va_c4_also(proj):
+    """What C4 compares of a ``VA_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_VA_CODED` at every code it takes, and each fund of the point's set at each of
+    the account's instants, in every month ``t = 0 .. proj_len()``, the count at
+    ``AFT_DECR`` and a fund at ``BEF_PREM`` among them; and the payout's crediting rate at
+    every year of the annuity factor, ``credit_rate(k)``, which no formula reads past ``k =
+    0``."""
+    instants = _VA_CODED["av_pp_at"]
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _VA_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+        for j in proj.fund_ids():
+            for name in instants:
+                proj.cells["fund_pp_at"](t, j, _code_of(proj, name))
+    for k in range(int(proj.omega_age) - proj.annuity_age()):
+        proj.cells["credit_rate"](k)
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -1798,6 +1896,78 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols"}),
         companions={"reinstate_pipeline_sec.csv": _whole_life_pipeline},
         c4_also=_whole_life_c4_also,
+    ),
+    # VA's state is a fund value for each fund the S model's fund table holds, a column
+    # fund_pp_init_<j> built from the S model the generator reads (model_state, _va_funds),
+    # as uslib's VA takes its subaccounts; and four columns per contract (_VA_STATE above),
+    # the strike of both guarantees, the 중도인출 to date and, on a row valued after the
+    # 연금개시, the payout pair, the 연금 연액 struck then and the count that annuitised, a
+    # count beside policy_count (KRLIB-SEC-PLAN.md §6.9; §9 items 10 and 13).  No companion:
+    # the funds are a row's few columns, and return_scenario.csv has no month to re-base,
+    # so every row keeps S's scenario_id (§6.9, *Decided* 1).  The gross premiums paid,
+    # which the ten-year cap reads beside the withdrawals, are summed from issue in S's
+    # order and take no column (*Decided* 3).  pols_if_init becomes policy_count (the
+    # default), S's pols_if(d) on a derived row, BEF_DECR, and every S point is new
+    # business, so duration_of is the default too.  The derived rows, each with what it is there for: the
+    # anchor cell at its first anniversary, 12; at 84, the GMAB premium charge's first month
+    # off and the surrender charge run off; at 120, 납입완료 in month 0, the deduction
+    # stepping up; at 205, the month after the de-risking at T - 36, the funds 80/20
+    # against a 50/50 allocation; at 240, the 연금개시 in month 0, the transfer and the
+    # annuity struck from the opening funds and strike; at 300, inside the 보증기간, the
+    # annuity and the annuitised count carried; at 361, past it, the survivors alone owed;
+    # and in its last month, 959, a one-row frame, the survivors carried out at t = 0; the
+    # low path's point at its 연금개시, 240, the GMAB in the money struck in month 0; the
+    # 5년납 point at 60, paid up, its surrender charge at the statutory cap; the =12년
+    # rung's point in payout, 145; the 추가납입 point at 121, paid up; the 중도인출 point a
+    # month after its first withdrawal, 133, the strike re-based, and at its second, 144, a
+    # withdrawal in month 0; and the min_guar point in payout inside its 보증기간, 200, at
+    # its floor.  The future rows are the anchor issued 13 months after the valuation date,
+    # more than a year on and off a valuation anniversary, so that the months before issue
+    # read policy years -1 and 0, where a missing guard would show, and the 중도인출 point
+    # 25 months on.  T2's splice grid is built from this spec in a temporary table, not
+    # committed, with its variants: no row of the committed table reads the withdrawals to
+    # date or the gross premiums at the shipped References, point 9's first withdrawal
+    # falling after the ten-year window closes, so the cap is held by T2's variants, which
+    # read it and bind it, and at C by C4 on them (JPLIB-SEC-PLAN.md §4, *Decided at the
+    # review of M13*); a derived_refs row would freeze no path, the fingerprint projecting
+    # it at the shipped References, at which the window is closed.
+    #
+    # T1 holds on VA at any count: S charges its acquisition expense on its count at t = 0,
+    # which on a point issued then is the count issued, as SEC charges it on pols_new_biz.
+    # It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_variable_annuity_kr_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
+    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
+    # and gives the spec its twin_arg_map then.  C4's also, _va_c4_also, asks the count at
+    # every timing, the account and each fund at every instant, the claims at every kind,
+    # and the payout's crediting rate at every year of the factor.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.9, *C*):
+    #   t 0..1,381: the frame from issue_age_min, 15, to omega_age_max, 120, 1,260 months,
+    #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
+    #     and the roll-forward's t + 1 there;
+    #   m 0..1,259, the policy months the premiums paid to date read from issue;
+    #   k 0..74, the years of the payout from annuity_age_min, 45, to omega_age_max;
+    #   ages 15..120; the fund ids to a bound the C step sets, fund_id_max, by the fund
+    #   table.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a 연금개시나이
+    # outside annuity_age_min to annuity_age_max or at omega_age, a 기본보험료 above
+    # basic_prem_pp_max, a 추가납입 ratio above addl_prem_cap_ratio and a fund set below the
+    # ladder at issue, each naming the point, and Data a 납입기간 off the menu and a deferral
+    # after 납입완료 below the contract's minimum.
+    "VA_KR_SEC": SecSpec(
+        twin="VA_KR_S",
+        derived=((1, 12), (1, 84), (1, 120), (1, 205), (1, 240), (1, 300), (1, 361),
+                 (1, 959), (4, 240), (6, 60), (7, 145), (8, 121), (9, 133), (9, 144),
+                 (10, 200)),
+        future=((1, 13), (9, 25)),
+        state=_VA_STATE,
+        exempt=frozenset({"result_pols"}),
+        model_state=_va_funds,
+        c4_also=_va_c4_also,
     ),
 }
 
