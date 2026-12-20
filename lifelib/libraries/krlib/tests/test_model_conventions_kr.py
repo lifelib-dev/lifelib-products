@@ -1008,7 +1008,9 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # gives it (USLIB-SEC-PLAN.md §4, *Record — M0*, *Carried into Phase 1*).  No krlib model
 # has an entry yet, S or SEC.  Term_KR_SEC has none: Term_KR_S has no entry to carry over,
 # and test_term_life_kr_sec.py holds its count and its 부활 pool against the roll-forwards
-# on every point, the opening count and pool among them.
+# on every point, the opening count and pool among them.  Nor has Immediate_KR_SEC:
+# Immediate_KR_S has no entry to carry over, and test_immediate_annuity_kr_sec.py holds its
+# count, its pols_if's definition and its fund against the roll-forwards on every point.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1019,12 +1021,12 @@ EXTRA_POINT_ASSERTIONS = {}
 # next point down when the C step changes the parameter.  The model is named, so an SEC
 # model inherits no exemption of its twin's.
 #
-# krlib registers none: every check holds on every point of every model, Term_KR_SEC's
-# twins, its points restated in force and its new business issued after the valuation date
-# among them.  An exemption is registered rather than skipped, and the sweep asserts the
-# check is actually ``False`` there. An exemption nobody can see is how a check quietly
-# stops being run; one that has silently started passing should be deleted, and this is
-# what says so.
+# krlib registers none: every check holds on every point of every model, the twins of
+# Term_KR_SEC and Immediate_KR_SEC, their points restated in force and their new business
+# issued after the valuation date among them.  An exemption is registered rather than
+# skipped, and the sweep asserts the check is actually ``False`` there. An exemption nobody
+# can see is how a check quietly stops being run; one that has silently started passing
+# should be deleted, and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1229,12 +1231,9 @@ ROW_KINDS = {"twin", "derived", "future"}
 # ``closing_pols_if``, is what makes test_pols_if_is_the_count_before_decrements skip, so
 # the registry test at the end confines the flag to the models named here: set on any
 # other, it would switch that convention off without a word.  The plan's §6 finds no krlib
-# product whose count closes the month.  It finds Immediate_KR_S's ``pols_if`` the
-# obligation open at the start of the month, which a key of krlib's own,
-# ``obligation_pols_if``, marks from M15 (KRLIB-SEC-PLAN.md §6.10 and §9, item 15).
-# Term_KR_SEC's is not a closing count: its ``pols_if`` is the count before the month's
-# decrements, BEF_DECR, the count carried in with the month's new business, that weights
-# row t, as Term_KR_S's is.
+# product whose count closes the month.  Term_KR_SEC's is not a closing count: its
+# ``pols_if`` is the count before the month's decrements, BEF_DECR, the count carried in
+# with the month's new business, that weights row t, as Term_KR_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1242,6 +1241,17 @@ ROW_KINDS = {"twin", "derived", "future"}
 # test_pols_if_is_the_count_before_decrements holds that model to the convention as it
 # holds every other, so there is nothing to confine.
 CLOSING_POLS_IF = frozenset()
+
+# The one SEC model whose ``pols_if`` is the obligation open at the start of the month
+# (KRLIB-SEC-PLAN.md §6.10 and §9, item 15): Immediate_KR_SEC, whose ``pols_if`` is
+# Immediate_KR_S's IF(t) on SPIA_US_SEC's count, ``pols_if_at(t, "BEF_DECR") *
+# obligation_if(t)``, the contracts on the books times the probability that a payment
+# obligation remains, which is neither BEF_DECR nor a closing count.  Its registry flag, a
+# key of krlib's own, ``obligation_pols_if``, makes
+# test_pols_if_is_the_count_before_decrements skip it as ``closing_pols_if`` skips a closing
+# count, and the registry test at the end confines this flag to it in the same way.  Its
+# module asserts the definition at every month of every committed point.
+OBLIGATION_POLS_IF = frozenset({"Immediate_KR_SEC"})
 
 
 def _base_sweep(model):
@@ -1306,9 +1316,19 @@ def test_pols_if_is_the_count_before_decrements(name, model):
     skip this test on any model it was set on, so
     ``test_the_sec_entry_agrees_with_its_twin_and_its_stage`` fails any model that carries
     it but those :data:`CLOSING_POLS_IF` names, none in krlib yet.
+
+    ``Immediate_KR_SEC`` is registered ``obligation_pols_if`` and is skipped too. Its
+    ``pols_if`` is the contracts on the books times the probability that a payment
+    obligation remains at the start of the month, as ``Immediate_KR_S``'s is, and its own
+    module asserts that definition; the registry test confines the flag to it in the same
+    way (:data:`OBLIGATION_POLS_IF`; KRLIB-SEC-PLAN.md §9, item 15).
     """
     if meta(name).get("closing_pols_if"):
         pytest.skip(f"{name}: pols_if is a closing count (USLIB-SEC-PLAN.md D5)")
+    if meta(name).get("obligation_pols_if"):
+        pytest.skip(f"{name}: pols_if is the contracts on the books times the probability "
+                    f"that a payment obligation remains, pols_if_at(t, BEF_DECR) * "
+                    f"obligation_if(t) (KRLIB-SEC-PLAN.md §9, item 15)")
     bef_decr = _timing(model, "BEF_DECR")
     bad = []
     for key, point_id in _points(model):
@@ -1472,7 +1492,9 @@ def twin_model(name, tmp_path_factory):
 # claims' five kinds and the premium scale's table rates, are S's own sum() over the same
 # terms in the same order, the pool's added to an opening pool of 0.0, which a twin, issued
 # at the valuation date, does not carry; and its count's recursion, one cell a month, forms
-# S's products in S's order.
+# S's products in S's order.  So are Immediate_KR_SEC's: its sums, the life annuity's
+# factor and the inception identity's present value, are S's own sum() over the same terms
+# in the same order, and its count, one contract, multiplies S's probabilities in S's order.
 TWIN_FLOORS = {}
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
@@ -1492,7 +1514,8 @@ TWIN_FLOORS = {}
 # first month its fund opens at or below a threshold, where its S model ends it at the
 # first that opens on exactly 0 or less (UKLIB-SEC-PLAN.md §6.6).  No krlib model's frame
 # ends apart from its twin's yet, so there is none: Term_KR_SEC's ends at end_mth(),
-# Term_KR_S's frame from issue, the maturity at the end of cover, on every twin.
+# Term_KR_S's frame from issue, the maturity at the end of cover, on every twin, and
+# Immediate_KR_SEC's at its end_mth(), Immediate_KR_S's frame from inception.
 TWIN_FRAME_ENDS = {}
 
 
@@ -1639,7 +1662,9 @@ def test_the_sec_entry_agrees_with_its_twin_and_its_stage(name):
     or ``"EC"``, and the parameter follows it: ``point_id`` through the E step, and ``idx``
     once the C step has made the model compilable (R4). And ``closing_pols_if``, which
     switches the ``pols_if`` convention off, is the models' that :data:`CLOSING_POLS_IF`
-    names alone, none in krlib yet (D5, KRLIB-SEC-PLAN.md KR5).
+    names alone, none in krlib yet (D5, KRLIB-SEC-PLAN.md KR5), as ``obligation_pols_if``,
+    which switches it off too, is ``Immediate_KR_SEC``'s (:data:`OBLIGATION_POLS_IF`;
+    KRLIB-SEC-PLAN.md §9, item 15).
     """
     entry = meta(name)
     if entry.get("closing_pols_if"):
@@ -1647,6 +1672,11 @@ def test_the_sec_entry_agrees_with_its_twin_and_its_stage(name):
             f"{name} is registered closing_pols_if, which skips "
             f"test_pols_if_is_the_count_before_decrements; D5 grants that to "
             f"{', '.join(sorted(CLOSING_POLS_IF)) or 'no krlib model'} alone")
+    if entry.get("obligation_pols_if"):
+        assert name in OBLIGATION_POLS_IF, (
+            f"{name} is registered obligation_pols_if, which skips "
+            f"test_pols_if_is_the_count_before_decrements; KRLIB-SEC-PLAN.md §9 item 15 "
+            f"grants that to {', '.join(sorted(OBLIGATION_POLS_IF))} alone")
     twin = entry["twin"]
     assert twin in MODELS and not is_sec(twin), (
         f"{name}: its twin {twin!r} is not a registered S model")

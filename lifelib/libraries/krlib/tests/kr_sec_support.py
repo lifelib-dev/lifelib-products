@@ -1276,6 +1276,77 @@ def _term_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _immediate_survival(s, d):
+    """``Immediate_KR_S``'s survival of its annuitant to time ``d``, per contract: its
+    ``lives_if(d)`` over its count, ``pols_if_init()``.
+
+    S opens its survival at its count, so that ``lives_if`` is the count times the
+    probability; the SEC column is the probability, which a point counting one contract,
+    as every S point does, holds bit for bit, and a point counting two holds exactly,
+    the count being a power of two (KRLIB-SEC-PLAN.md §6.10, *Decided* 7).
+    """
+    return s.lives_if(d) / s.pols_if_init()
+
+
+def _immediate_persistency(s, d):
+    """``Immediate_KR_S``'s persistency to time ``d``, per contract: its ``surr_if(d)`` over
+    its count, as :func:`_immediate_survival` takes the survival."""
+    return s.surr_if(d) / s.pols_if_init()
+
+
+def _immediate_fund(s, d):
+    """``Immediate_KR_S``'s 계약자적립액 entering month ``d``, before its crediting, where
+    the contract is in payment, ``d > 0``; NaN, a blank cell, at inception, where the fund
+    opens at the issue value, which the SEC model computes (``av_pp_issue``)."""
+    if d <= 0:
+        return float("nan")
+    return s.av_pp(d)
+
+
+def _immediate_struck(s, d):
+    """``Immediate_KR_S``'s 연금월액 on the 종신연금형 where the contract is in payment,
+    ``d > 0``: the annuity it struck at commencement, level since, which S recomputes from
+    today's tables.  NaN, a blank cell, at inception, whose strike is its own month's event,
+    and on the other two shapes, which re-strike from the fund every month (DIA's
+    frozen-weight shape, KRLIB-SEC-PLAN.md §6.10)."""
+    if d <= 0 or s.shape() != "life":
+        return float("nan")
+    return s.annuity_pp(d)
+
+
+# Immediate_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.10): what Immediate_KR_S
+# carries into month d, per contract, before the month's crediting, annuity and decrements,
+# each read as S's own formulas read it.  The annuitant's survival and the contract's
+# persistency, S's lives_if(d) and surr_if(d) over its count; the 계약자적립액, S's
+# av_pp(d); and on the 종신연금형 the 연금월액 struck at commencement, S's annuity_pp(d).
+# At a twin's source_mth, 0, these are the state at inception: survival and persistency 1,
+# and the two amounts blank, each its inception's event in the SEC model.  The count is
+# S's pols_if_init, the contracts the point stands for, and not S's pols_if, which is the
+# probability that an obligation remains, on the count (D5).
+_IMMEDIATE_STATE = {
+    "lives_if_init": _immediate_survival,
+    "surr_if_init": _immediate_persistency,
+    "av_pp_init": _immediate_fund,
+    "annuity_pp_init": _immediate_struck,
+}
+
+# Immediate_KR_SEC's cells of a code: the count's two timings and the claims' three kinds.
+# No formula reads the count at either timing in the month after the frame, nor the claims
+# of a kind there.
+_IMMEDIATE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR"),
+                    "claims": ("DEATH", "LAPSE", "MATURITY")}
+
+
+def _immediate_c4_also(proj):
+    """What C4 compares of an ``Immediate_KR_SEC`` point beyond its full sweep: every cell
+    of :data:`_IMMEDIATE_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _IMMEDIATE_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -1337,6 +1408,68 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols"}),
         companions={"lapse_pool_sec.csv": _term_pool},
         c4_also=_term_c4_also,
+    ),
+    # Immediate's state is four columns per contract (_IMMEDIATE_STATE above), and no
+    # companion: no pipeline, cohort or ladder (KRLIB-SEC-PLAN.md §6.10).  The count is
+    # SPIA_US_SEC's chassis: the contracts the point stands for, never decremented, so a
+    # derived row's policy_count is S's pols_if_init, the count S weights every flow by,
+    # and not S's pols_if, the probability that an obligation remains, on that count, which
+    # build_sec_table's default would read.  pols_if_init becomes policy_count (the
+    # default), and every S point is new business, so duration_of is the default too.  The
+    # derived rows, each with what it is there for: the anchor cell in payment inside its
+    # guarantee, off an anniversary, 14; in the guarantee's last month, 119, the cohort that
+    # died inside it exiting at t = 0; at its end, 120; with its fund below 0, 330; and in
+    # its last month, 611, a one-row frame in the year its rate is 1; the 20-year guarantee
+    # at its end, 240; the female point at 80 entering its rate-1 year, 360; the
+    # 상속연금형 point as designed a month past its anniversary, 13, at the first month of
+    # its final policy year, 108, no surrender, and in its last month, 119, the 만기보험금 at
+    # t = 0; the same contract as ordered, 60, its fund standing; the floor-only basis at
+    # the floor's steps, 60 and 121; the 확정기간연금형 point mid-term, 60, and in its last
+    # month, 119, the last instalment at t = 0; and the 30-year certain point without
+    # surrender, 120.  The future rows are the longest life cover bought at the horizon,
+    # 120 months on, a 912-month frame, and the 상속연금형 and 확정기간연금형 points 13
+    # months on: more than a year on and off a valuation anniversary, so that the months
+    # before inception read policy years -1 and 0, where a missing guard would show.  T2's
+    # splice grid is built from this spec in a temporary table, not committed.
+    #
+    # T1 holds on Immediate at any count: S charges the premium, the commission and the
+    # acquisition on its count at t = 0, which on a point bought then is the count bought,
+    # as SEC charges them on pols_new_biz; and SEC's survival and persistency are S's on its
+    # one contract, which every S point counts, where S opens both at its count, so that the
+    # count enters S squared wherever the two meet (KRLIB-SEC-PLAN.md §6.10, *Decided* 7;
+    # the S module's count test holds those cells by name).  It skips one S cell besides
+    # the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_immediate_annuity_kr_sec.py compares
+    #     the report itself with S's, on every column both hold.
+    # S's pricing_factor(t) and disc_factor(t), whose t was a policy month from inception,
+    # are SEC's pricing_factor(k) and disc_factor(k), keyed by the policy month: the
+    # comparison moves only a parameter named t, so S's keys reach them unmoved.  At stage
+    # "E" S's kinds are SEC's strings, so no twin_arg_map is needed; S has no claims total,
+    # so the C step's codes need none either.  C4's also, _immediate_c4_also, asks the
+    # count at both timings and the claims at every kind.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.10, *C*):
+    #   t 0..913: the life shape from issue_age_min, 45, to the limiting age, 110, 792
+    #     months, bought future_horizon_mth, 120 months, after the valuation date, and the
+    #     states read at t = proj_len(), 912, and the month after;
+    #   k 0..792, the policy months the pricing at inception reads, the survival and the
+    #     discount to the frame's end from inception;
+    #   y 1..66, the policy years; x 0..110, the attained ages, the table padded from 0.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a premium
+    # outside prem_pp_min to prem_pp_max, a term past the limiting age and omega_age above
+    # omega_age_max, each naming the point, and Data a term off the contract's menus.
+    "Immediate_KR_SEC": SecSpec(
+        twin="Immediate_KR_S",
+        derived=((1, 14), (1, 119), (1, 120), (1, 330), (1, 611), (3, 240), (5, 360),
+                 (6, 13), (6, 108), (6, 119), (7, 60), (8, 60), (8, 121), (9, 60),
+                 (9, 119), (10, 120)),
+        future=((4, 120), (6, 13), (9, 13)),
+        state={"policy_count": lambda s, d: s.pols_if_init(), **_IMMEDIATE_STATE},
+        twin_state=_IMMEDIATE_STATE,
+        exempt=frozenset({"result_pols"}),
+        c4_also=_immediate_c4_also,
     ),
 }
 

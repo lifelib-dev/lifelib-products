@@ -30,10 +30,13 @@ the ``Projection`` parameter: ``"point_id"``, the default, or ``"idx"``, the pos
 model point in the ``Data`` vectors, which a compiled model takes as
 ``basiclife/BasicTerm_SC`` does.  ``"closing_pols_if"`` would mark a model whose
 ``pols_if`` is a closing count, as ``SPIA_US_SEC``'s and ``PA_UK_SEC``'s are, not the count
-that weights row ``t``; the plan's §6 finds no krlib product that needs one.  It finds
-``Immediate_KR_S``'s ``pols_if`` the obligation open at the start of the month, which a key
-of krlib's own, ``"obligation_pols_if"``, marks from M15 (KRLIB-SEC-PLAN.md §6.10 and §9,
-item 15).  At stage ``"EC"``, ``"reporting"`` names the model's label accessors, the S cells
+that weights row ``t``; the plan's §6 finds no krlib product that needs one.  A key of
+krlib's own, ``"obligation_pols_if"``, marks ``Immediate_KR_SEC`` alone, whose ``pols_if``
+is ``Immediate_KR_S``'s, the contracts on the books times the probability that a payment
+obligation remains at the start of the month, which is neither the count that weights row
+``t`` nor a closing count (KRLIB-SEC-PLAN.md §6.10 and §9, item 15); the conventions
+confine it to that model, as uslib's confine ``"closing_pols_if"`` to ``SPIA_US_SEC``.  At
+stage ``"EC"``, ``"reporting"`` names the model's label accessors, the S cells
 that return a model point's text, which no other cell calls and which stay Python when the
 model compiles; ``"reporting_columns"`` says what a label returns where that is not its
 point's column of the label's own name; ``"python_calls"`` maps a ``Projection`` cell to the
@@ -140,8 +143,9 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # with "param": "idx" and the "reporting" label accessors added at stage "EC", and there
 # "reporting_columns" where a label returns another column, "python_calls" where a cell
 # keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
-# compiled cell does not call.  Each is entered directly after its twin, with its
-# INPUT_FILES set below.  Term_KR_SEC is the first, entered at M1 at stage "E".
+# compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
+# Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
+# the first, entered at M1 at stage "E", and Immediate_KR_SEC the second, at M15.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -158,6 +162,9 @@ MODELS = {
     "Pension_KR_S": ("products/pension_savings/Pension_KR_S", MONTHLY | BOHEOM),
     "VA_KR_S": ("products/variable_annuity/VA_KR_S", MONTHLY | BOHEOM),
     "Immediate_KR_S": ("products/immediate_annuity/Immediate_KR_S", MONTHLY | BOHEOM),
+    "Immediate_KR_SEC": ("products/immediate_annuity/Immediate_KR_SEC",
+                         MONTHLY | BOHEOM | {"twin": "Immediate_KR_S", "stage": "E",
+                                             "obligation_pols_if": True}),
 }
 
 
@@ -187,6 +194,9 @@ INPUT_FILES = {
         "model_point_table.csv", "mort_table.csv", "neonatal_table.csv"},
     "Immediate_KR_S": {
         "charge_table.csv", "crediting_table.csv", "model_point_table.csv",
+        "mort_table.csv"},
+    "Immediate_KR_SEC": {
+        "charge_table.csv", "crediting_table.csv", "model_point_table_sec.csv",
         "mort_table.csv"},
     "LTC_KR_S": {
         "av_table.csv", "dementia_table.csv", "grade_share_table.csv",
