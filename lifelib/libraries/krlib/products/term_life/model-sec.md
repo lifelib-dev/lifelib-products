@@ -104,11 +104,15 @@ block = pd.concat(frames).groupby(level="t").sum()
 ```
 
 On a point issued at `t = 0` the two clocks coincide, and the model computes what
-`Term_KR_S` computes: every cell the two models share agrees, but two whose meaning
-changed, `pols_if_init()`, now the count already in force at the valuation date, 0 for new
-business, and `model_point()`, a row of another table; and `result_pols()`, which gains
-`pols_new_biz`. `Term_KR_S` charges acquisition and the initial commission on the count in
-force at `t = 0`, which on such a point is the count issued, so the two agree at any count.
+`Term_KR_S` computes: every cell the two models share agrees at every argument `Term_KR_S`
+evaluates in its sweep, but two whose meaning changed, `pols_if_init()`, now the count
+already in force at the valuation date, 0 for new business, and `model_point()`, a row of
+another table; and `result_pols()`, which gains `pols_new_biz`. Beyond those arguments one
+cell departs where no formula reads it: on a 갱신형 point, `cum_prem_pp(t)` from the first
+갱신 on, which `Term_KR_S` sums over the premiums each cycle was priced at and this model,
+reading it on a 만기환급형 alone, takes as the month's premium times the months.
+`Term_KR_S` charges acquisition and the initial commission on the count in force at
+`t = 0`, which on such a point is the count issued, so the two agree at any count.
 
 ## The in-force interface
 
@@ -394,12 +398,13 @@ and a cell of `Term_KR_S`'s that this model lacked would fail it.
 Two of `Term_KR_S`'s own defects are kept rather than fixed, so that the twin identity and
 the splice hold without exemptions (KRLIB-SEC-PLAN.md §6.1, *Decided* 6, and §9 item 8):
 the acceleration deducts twelve months of premium wherever the month is payable, in the
-last eleven months before 납입완료 or expiry too, where fewer fall due, and ignores a 갱신
-inside the prognosis; and the 부활 arrears and the suicide and contestability clocks are
-not monetized. A blank flag, which `Term_KR_S` reads as True, and the states the contract
-does not write, which it projects, are refused here, `Term_KR_S` left as it is. A zero
-divisor an input brings, a `prem_int_rate` of 0 on a shortened-pay point or a premium that
-rounds to 0 at a 갱신, raises Python's `ZeroDivisionError` as `Term_KR_S` does.
+last eleven months before 납입완료 or expiry too, where fewer fall due, and it ignores a
+갱신 inside the prognosis. The 부활 arrears and the suicide and contestability clocks are not
+monetized, a scope `Term_KR_S` states and this model keeps (KRLIB-SEC-PLAN.md §6.1, *E —
+the opening state*). A blank flag, which `Term_KR_S` reads as True, and the states the
+contract does not write, which it projects, are refused here, `Term_KR_S` left as it is. A
+zero divisor an input brings, a `prem_int_rate` of 0 on a shortened-pay point or a premium
+that rounds to 0 at a 갱신, raises Python's `ZeroDivisionError` as `Term_KR_S` does.
 
 ## Tests
 

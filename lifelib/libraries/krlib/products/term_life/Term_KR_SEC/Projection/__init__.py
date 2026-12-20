@@ -72,8 +72,9 @@ before issue: there every count, and so every cash flow, is zero.
 ``"BEF_DECLINE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is the one running in force adds.
 Every survivor of the frame's last month leaves through :func:`pols_maturity`, so the count
 carried into ``t = proj_len()``, the month after the frame, is 0.0, as
-:mod:`~.Term_KR_S`'s ``pols_if(proj_len())`` is; every flow and every other count is zero
-there too (:func:`is_active`).
+:mod:`~.Term_KR_S`'s ``pols_if(proj_len())`` is; every flow but the pool's expiries, and
+every count but the pool, is zero there too (:func:`is_active`): the pool still holds the
+lapses inside the 부활 window, which expire from it as :mod:`~.Term_KR_S`'s do.
 
 .. rubric:: The opening state
 
@@ -902,9 +903,12 @@ def is_active(t):
     """Whether month t is inside cover: issued, and not yet expired.
 
     ``0 <= duration_mth(t) < end_mth()``.  False before issue and from the month cover has
-    ended, ``t = proj_len()``.  Outside cover every flow is zero, and no count cell
-    evaluates a rate there: no table is read at a policy year, an attained age or a cycle
-    the policy does not have.
+    ended, ``t = proj_len()``.  Outside cover every flow is zero but the pool's expiries,
+    and every count but the pool: at ``t = proj_len()`` :func:`pols_lapse_pool` still holds
+    the lapses inside the 부활 window, and :func:`pols_lapse_expire` lets them go from it
+    then and after, as :mod:`~.Term_KR_S`'s do.  No count cell evaluates a rate outside
+    cover: no table is read at a policy year, an attained age or a cycle the policy does
+    not have.
     """
     return 0 <= duration_mth(t) < end_mth()
 
@@ -1294,7 +1298,7 @@ def prem_payable(t):
 
 
 def cum_prem_pp(t):
-    """Scheduled premiums paid per policy to the end of month t, from issue.
+    """Scheduled premiums paid per policy to the end of month t, on a 만기환급형 point.
 
     The 만기환급형's maturity benefit is 100% of 「이미 납입한 주계약 보험료」 computed **as
     if any waived premiums had been paid** [S1] [S12], so this is the scheduled premium and
@@ -1304,7 +1308,9 @@ def cum_prem_pp(t):
     force, today's on new business, and :mod:`~.Term_KR_S`'s ``sum`` over the months from
     issue exactly, each premium a whole number of won (KRLIB-SEC-PLAN.md §6.1, *Decided*
     2).  No column carries the premiums paid.  Read on a 만기환급형 point alone; 0 outside
-    cover.
+    cover.  On a 갱신형 point, which no 만기환급형 is, it is no record of the premiums paid,
+    each cycle having been priced afresh: from the first 갱신 on it departs from
+    :mod:`~.Term_KR_S`'s sum, and no formula reads it there.
     """
     if not is_active(t):
         return 0.0

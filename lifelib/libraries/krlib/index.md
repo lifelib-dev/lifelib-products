@@ -119,17 +119,18 @@ that date, one already in force at it, in any month of any 보험기간 (*boheom
 term), or one written after it, as in `basiclife/BasicTerm_SE`. `C` is for compiling, as
 `basiclife/BasicTerm_SC` does, a step a model takes after it runs in force. On the `_S`
 model's points, each projected from its issue, an `_SEC` model reproduces its `_S` model cell
-by cell; and a point restated in force at any month continues the `_S` projection from that
-month, opened with the state the `_S` model carries into it, its expenses apart, which
-inflate from the valuation date. Each `model-sec.md` says what running in force changes.
-`Term_KR_SEC` is the first: it runs in force, carrying the premium of the 보험기간 under way,
-fixed at that term's start at the scale then in force, the share of its policies whose
-premium is waived, and the 부활 (*buhwal*, reinstatement) pool by vintage, as history. It
-compiles at its C step. `Immediate_KR_SEC` is the second: it runs in payment, carrying the
-annuitant's survival, the contract's persistency, the 계약자적립액 (*gyeyakja
-jeongnimaek*, account value) and, on the 종신연금형 (*jongsin yeongeum-hyeong*, life
-annuity), the 연금월액 (*yeongeum wolaek*, monthly annuity) struck at commencement, as
-history. The other products take their in-force models after them.
+by cell, at every argument the `_S` model evaluates in projecting them; and a point restated
+in force at any month continues the `_S` projection from that month, opened with the state
+the `_S` model carries into it, its expenses apart, which inflate from the valuation date.
+Each `model-sec.md` says what running in force changes. `Term_KR_SEC` is the first: it
+runs in force, carrying the premium of the 보험기간 under way, fixed at that term's start
+at the scale then in force, the share of its policies whose premium is waived, and the 부활
+(*buhwal*, reinstatement) pool by vintage, as history. It compiles at its C step.
+`Immediate_KR_SEC` is the second: it runs in payment, carrying the annuitant's survival,
+the contract's persistency, the 계약자적립액 (*gyeyakja jeongnimaek*, account value) and, on
+the 종신연금형 (*jongsin yeongeum-hyeong*, life annuity), the 연금월액 (*yeongeum wolaek*,
+monthly annuity) struck at commencement, as history. The other products take their
+in-force models after them.
 
 **보장성 — protection**
 
