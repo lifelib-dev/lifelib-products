@@ -94,8 +94,9 @@ closes on the decisions its analysis asked for, taken as recommended (*Decided*)
 **I1 — No krlib S model runs in force.** All ten project new business from issue on the
 policy clock: no `duration_inforce`, no `proj_start()`, and no `*_init` column but the count
 issued, which three tables carry (`CI_KR_S`, `Immediate_KR_S`, `VA_KR_S`) and seven do not,
-their `pols_if_init()` returning the literal 1.0, `Cancer_KR_S`'s `1.0 − void_prob()`. So E
-adds running in force to every product, every S point's twin is new business at `t = 0`, and
+their `pols_if_init()` returning the literal 1.0, `Cancer_KR_S`'s `1.0 − void_prob()` (since
+M0 item 0 every table carries the column, 1.0 on every point, which the cell reads: *Record —
+M0 item 0*). So E adds running in force to every product, every S point's twin is new business at `t = 0`, and
 T2's restated rows are the only check of an opening state, as in jplib (H1).
 
 **I2 — Every product carries state or history that S recomputes from issue.** Each prototype
@@ -147,7 +148,8 @@ KB cold unless blocked by policy year, as uklib's WOL and WP were (K15).
 
 **I5 — Caps bound first and flags read with `bool()`,** as jplib's H5 found. Twenty-eight
 caps are written bound first: ten in CI, nine in LTC, four in WholeLife, three in Term, one
-each in Cancer and Pension; Medical, VA, Immediate and Child write none. A NaN mortality factor
+each in Cancer and Pension; Medical, VA, Immediate and Child write none. M0 item 0 puts every
+one bound second, bit for bit. A NaN mortality factor
 then reads as certain death with every check passing. `bool()` reads a blank flag as True in
 Term (four flags), LTC (two) and Pension (three), and one text value in a flag column makes
 `bool("0")` True on every point; Medical's and Child's `bool(int(...))` raise on a blank
@@ -162,11 +164,13 @@ the shipped model. `Medical_KR_S`'s table has no `policy_id`,
 which the harness's generator requires. `term_life`, `whole_life`, `cancer`,
 `immediate_annuity` and `variable_annuity` are uslib's or jplib's slugs too (KR4).
 
-**I7 — Three products' inputs name a source's options.** `Term_KR_S`'s `prem_rate_table.csv`
+**I7 — Four products' inputs name a source's options.** `Term_KR_S`'s `prem_rate_table.csv`
 names [S6]'s plan options `1형(기본형)`, `2형(보장추가형)` and `online 갱신형_기본형` in five
 `provenance` cells; `LTC_KR_S`'s `incidence_table.csv` names [S1]'s `1jong (ilban-gaip)` in
-six; and `CI_KR_S`'s `ci_incidence_table.csv` shortens [S4]'s menu to "3대-to-17대" in 172. M0
-rewords each by design (§9 item 5), as jplib's M0 renamed Endowment's keys. Otherwise no
+six; `CI_KR_S`'s `ci_incidence_table.csv` shortens [S4]'s menu to "3대-to-17대" in 172; and
+`Child_KR_S`'s `lapse_table.csv` names [S1]'s plan options, 미지급형II and 1형(표준형) and
+2형(계약전환형), which the analyses' searches missed and M0 item 0's review found. M0 rewords
+each by design (§9 item 5), as jplib's M0 renamed Endowment's keys. Otherwise no
 input names a company or a product: the analysts searched every column of every CSV for 60
 to 200 terms a product, and a script that draws a product's terms from its `sources.md` finds
 none in any of the ten.
