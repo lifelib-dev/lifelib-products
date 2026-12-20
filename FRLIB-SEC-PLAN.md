@@ -2,7 +2,8 @@
 
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
-workflow's run 72 (§3, *Record — M0*); M1, TD in force, is under way (§7). Like
+workflow's run 72 (§3, *Record — M0*). M1, TD in force, is built, reviewed and checked on
+this machine, 2026-12-20 (§6.1, *Record — M1*), its CI legs still to run. Like
 USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and the
 record: each milestone records what it actually did, including where the implementation
 departed from the plan.
@@ -932,6 +933,130 @@ at `t = 0` repriced at today's card; PTIA with no state and `q_d + q_p` refused 
 suicide void and the waiting period on the policy clock, guarded before issue; the refund
 history; and the selective lapse count-free from its year-opening ratio, the shock's
 `t − 12` gone.
+
+#### Record — M1, built and reviewed 2026-12-20
+
+Built in two commits, as V1 and §7 ask: `TD_FR_S` copied with only `_name` changed
+(`4dfba24`), and the enhancement (`12228aa`), the review's rework folded into it; the Phase
+1 fingerprint frozen alone (`e1295e6`). One agent built it, injecting 68 faults, all caught.
+A second reviewed it: it reran the builder's checks, wrote the product out again from
+`technical-notes.md`, which 1,320 random points under two regimes of References and tables
+agree with to 5e-12, swept the twins by value, type and bits, and injected 37 faults of its
+own, of which eighteen survived. It found no wrong number, and four defects of substance:
+- *A true extract refused.* `Data` held the total collected to the point's own cotisations
+  within two cents, the rounding of three columns, so an extract whose instalments were
+  billed to the cent failed it: S's point 4, paid monthly, at months 7 to 23, and the whole
+  table with it. The rule now allows half a cent more for each instalment counted, and a
+  test holds every state S reaches as an administration system holds it, its shares to six
+  decimals, its amounts to the cent and its instalments billed to it (K5).
+- *A re-rating documented twice.* The pages called `premium_rate_table.csv` the card of the
+  valuation date and `tariff_factor_init` the drift since issue, and the model multiplies
+  the two: a reader who loaded the card in force and recorded the drift would re-rate each
+  policy twice, 10.41 % more premium over the frame of the anchor cell at 66. The factor is
+  now the re-ratings the file does not hold, `1.02^5` beside the card of issue and 1 beside
+  the card in force, and a test holds the two as one projection. No formula moved.
+- *A CI job whose test passed it broken.* `sec_fr`'s test passed with no leg on the full
+  grid, on Linux alone, with a `-k`, and under `continue-on-error` or `PYTEST_ADDOPTS`. It
+  now holds each module's three legs, an `exclude:` of one module's among what it reads,
+  and whatever could leave a test out or hide a failure. M0's test of `cython_fr` had left
+  an `exclude:` and `continue-on-error` open, and is held alike. uslib's and uklib's tests
+  of their own jobs still ask no more than this one did; the jobs are right as committed.
+- *A splice that could lose what it is there for.* The test of the core's reach asked only
+  for a policy year past 30 and for the second card's name, so it passed with the stepping
+  benefit schedule or the second card's rates gone; without the schedule, one read a year
+  late passed the full grid. Each of the splice's two tables, four References and four
+  variants now has a branch that is lost with it.
+
+Its minors were gaps of the same kind: no test that a check can fail, none of a cotisation
+the point does not carry or of a level on the `revisable` form, none of a table's lines out
+of order or of three and six instalments a year, none that an exemption is needed or that
+the splice compares with no floor; a missing warning, that an extract written after its
+anniversary's renewal renews twice; and two columns said to be measured at the valuation
+instant that look back from it. Each is closed. T1 now fails an exemption no twin needs,
+for every product to come.
+
+The rework was shown by 55 faults, each caught: the 17 survivors it set out to catch, and
+38 more of their kinds, among them each ingredient of the splice, dropped in turn. The
+eighteenth survivor, a runner that no longer collects what it releases, waits for M2's
+compiled release test.
+
+**What exists now.**
+- *`TD_FR_SEC` at stage `"E"`.* `Projection` holds 106 cells, `TD_FR_S`'s 85 and 21 new: 32
+  of S's unchanged, 15 with a new docstring only, 38 rewritten.
+  - The clocks and the count: `policy_count`, `duration_mth_init`, `expiry_mth`, `t_entry`,
+    `is_active`, `duration_init` and `pols_new_biz`; the count is one cell a month, its
+    base at `t_entry()`, running on to the expiring cohort.
+  - The opening state's seven accessors, `lapse_cum_prev_anniv` and `cohort_frac`, so that
+    the selective-lapse loading needs no count.
+  - The policy-year cells, `prem_rate_py`, `prem_tariff_pp_py`, `prem_pp_py`,
+    `mort_rate_base_py` and `ptia_rate_base_py`, which replace every policy month S passes
+    as `t`, the `prem_pp(t − 12)` look-back among them.
+  - Three References hold the contract's bounds, `issue_age_min` 18, `issue_age_max` 65 and
+    `cover_end_age_max` 75.
+
+  `Data` holds 14 cells, seven of them the tables' extents, and `future_horizon_mth` 120.
+- *The opening state* (D6), as the list above has it: seven columns, each documented in
+  `model-sec.md` with the instant it is measured at, and `level_premium` above 0 on a
+  `constante` point in force. No companion. An anniversary at the valuation date is month
+  0's own step, at today's card and References.
+- *The refusals.* `Data` checks the model point table by sixteen rules and the five
+  assumption tables, naming every point or line at fault; `proj_len()` the contract's
+  bounds, a cover ended by the valuation date and the domain of each of the 19 numeric
+  References; `decr_rate` an insured decrement past 1, or NaN, naming the point, the month,
+  both rates and `ptia_ratio`; `shock_lapse_factor` a multiplier that is not finite; and the
+  two age-table readers an age beyond their table.
+- *`model_point_table_sec.csv`*, 21 rows generated from TD's `SecSpec`: S's twelve points as
+  twins; point 1 in force at 54 and 203 months, points 2, 4, 9 and 8 at 60, 30, 6 and 90;
+  two more read from S under a 2 % drift, point 1 at 66 and point 10 at 72, so that a
+  committed row carries a factor other than 1; and point 9 issued at `t = 13`. Searched,
+  ignoring case, accents and punctuation, for the 59 names `sources.md` cites: none.
+- *`tests/test_temporaire_deces_fr_sec.py`*, in uklib's settled forms: T2 on 37 of 330
+  splice cases by default and T3 on 8 of 31; T4 to T6; the rules test; the cold-depth bound;
+  caps and NaN; the runner; a K14 test for each history column; a restatement a month on;
+  and `_written_out`, the product written out month by month from the notes, which the model
+  agrees with to 1e-9 as each of the 15 assumption References and five tables changes at
+  the valuation date. Every model it reads is released as it is closed.
+- *The rest*: `run_sec.py`, `model-sec.md`, the registry entry, the generated pages, frlib's
+  `index.md`, and the `sec_fr` job over `[temporaire_deces]`. The conventions ask `c4_also`
+  of stage `"EC"` models alone.
+
+**Departures and precisions.**
+- The contract's bounds and the `benefit_shape` refusal (H10) are at E, where this note had
+  them at C, since T5 asks for them.
+- `decr_rate` refuses where `TD_FR_S` caps, as this note has it; S has capped since M0. A
+  sum of exactly 1 is accepted, and claims every policy.
+- `tariff_factor_init` is the card's drift this note names, less what the file already
+  holds: all of it as shipped, the file being the card of issue.
+- `acc_share` is 0.12 in the splice: 0.1 is the shipped `shock_lapse_g0`, so a formula that
+  took the one for the other would pass. The splice's benefit schedule steps yearly, the
+  shipped one being flat, which hides a clock error.
+- 24 of S's monthly cells raise at `proj_len()`, where this note says 20.
+- From uklib Term's form: a refusal is looked for on the error's own line, modelx's error
+  text holding the formula's source; the domain cases share one model.
+
+**Measured for K6 and K2.** On this machine, with another run beside it: the module's core
+271 s (495 passed), its full-grid cases 328 s (318 passed), against V6's five minutes by
+default. Its core peaks at 2,433 MiB. At the review it took 3,109 MiB, some 830 of them the
+rows of the test of the interface's edges, each now released once read. Three models held
+for the whole module, the committed one, S and the splice's S, each swept, are about 2 GiB
+of what is left, and a larger product should not hold its own whole. frlib's suite: 1,639
+passed, 332 skipped and 1 deselected, in two parts of 271 s and 200 s. Cold, at the longest
+covers, 684 and 804 months, `net_cf` runs 10 to 13 cells beyond one a month and every other
+chain 6 to 10.
+
+**The gate,** on the merged tree, `e1295e6`: T1 to T6 and the conventions, with the full
+grid; frlib's suite and the toolchain's compile test; `doccheck.py`, 553 pages and no
+warning; and both `--check` tools, all green on this machine. The `sec_fr` job's three legs
+are M1's gate too, and have yet to run in CI.
+
+**Carried into M2 and after.**
+- *M2, this note's C list:* the arrays, decodes, codes, loops and keys; `param: "idx"`; the
+  compile and its spec; amounts past the largest float, refused then as uklib Term did; and
+  the runner's release of what it collects, held by the compiled release test.
+- *Every product:* one refusal of `Data` fails every T2 case at once, which costs diagnosis
+  and no coverage; the splice's tables, References and variants each need a branch that is
+  lost with them; and a rule on an amount allows for the rounding of every amount summed
+  into it, not of the columns alone.
 
 ### 6.2 Assurance emprunteur — `ADE_FR_SEC` (E: M, C: M)
 
