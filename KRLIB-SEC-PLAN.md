@@ -6762,7 +6762,10 @@ M1 runs alone. The streams' first E steps, M3, M9 and M15, start once M1 has lan
 beside M2, since an E step needs the E template alone; each stream's first C step, M4,
 M10 and M16, waits for M2, whose C template it follows. M3–M8, M9–M14 and M15–M20 run as
 the three streams. (jplib ran M1 and M2 alone; this departs from it to keep three streams
-busy while the C template is built, and holds every C step to it all the same.)
+busy while the C template is built, and holds every C step to it all the same.) While a
+stream's C step waits for M2, the stream's next product's E step may start, so that E steps
+run ahead of C steps: VA's, M17, started once Immediate's E step had landed. Each product's
+C step still follows its own E step and M2.
 
 **How each step is built.** One agent builds a step; a second reviews it against this plan,
 the three earlier plans' rules and the tests, and injects faults to check that the tests
