@@ -145,11 +145,13 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
 # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
-# the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15, and
-# Medical_KR_SEC the third, at M9.
+# the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15,
+# Medical_KR_SEC the third, at M9, and WholeLife_KR_SEC the fourth, at M3.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
+    "WholeLife_KR_SEC": ("products/whole_life/WholeLife_KR_SEC",
+                         MONTHLY | BOHEOM | {"twin": "WholeLife_KR_S", "stage": "E"}),
     "Term_KR_S": ("products/term_life/Term_KR_S", MONTHLY | BOHEOM),
     "Term_KR_SEC": ("products/term_life/Term_KR_SEC",
                     MONTHLY | BOHEOM | {"twin": "Term_KR_S", "stage": "E"}),
@@ -228,6 +230,9 @@ INPUT_FILES = {
         "model_point_table.csv", "mort_table.csv", "return_scenario.csv",
         "risk_prem_table.csv"},
     "WholeLife_KR_S": {"lapse_table.csv", "model_point_table.csv", "mort_table.csv"},
+    "WholeLife_KR_SEC": {
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table.csv",
+        "reinstate_pipeline_sec.csv"},
 }
 
 

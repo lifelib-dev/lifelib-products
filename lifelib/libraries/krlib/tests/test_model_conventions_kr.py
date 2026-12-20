@@ -1024,6 +1024,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # test_indemnity_medical_kr_sec.py holds its count against the roll-forward on every point,
 # the opening count among them, and its renewal ledger, read at the valuation date, against
 # Medical_KR_S's on every point restated in force.
+# Nor has WholeLife_KR_SEC: WholeLife_KR_S has no entry to carry over, and
+# test_whole_life_kr_sec.py holds its two strands, its 부활 pipeline, its account and its
+# loan against the roll-forwards on every point, the opening count, strand and balances
+# among them.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1035,11 +1039,11 @@ EXTRA_POINT_ASSERTIONS = {}
 # model inherits no exemption of its twin's.
 #
 # krlib registers none: every check holds on every point of every model, the twins of
-# Term_KR_SEC, Immediate_KR_SEC and Medical_KR_SEC, their points restated in force and
-# their new business issued after the valuation date among them.  An exemption is
-# registered rather than skipped, and the sweep asserts the check is actually ``False``
-# there. An exemption nobody can see is how a check quietly stops being run; one that has
-# silently started passing should be deleted, and this is what says so.
+# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC and WholeLife_KR_SEC, their points
+# restated in force and their new business issued after the valuation date among them.
+# An exemption is registered rather than skipped, and the sweep asserts the check is
+# actually ``False`` there. An exemption nobody can see is how a check quietly stops being
+# run; one that has silently started passing should be deleted, and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1248,7 +1252,10 @@ ROW_KINDS = {"twin", "derived", "future"}
 # ``pols_if`` is the count before the month's decrements, BEF_DECR, the count carried in
 # with the month's new business, that weights row t, as Term_KR_S's is.  Nor is
 # Medical_KR_SEC's, for the same reason: its ``pols_if`` is BEF_DECR, as Medical_KR_S's
-# is, the count that weights row t's premiums and claims.
+# is, the count that weights row t's premiums and claims.  Nor is WholeLife_KR_SEC's: its
+# ``pols_if`` is BEF_DECR too, the two strands carried in, the paying one with the 부활
+# returning at the start of the month, and the month's new business, as WholeLife_KR_S's
+# opens the month.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1501,7 +1508,8 @@ def twin_model(name, tmp_path_factory):
 # needs a floor enters the cell here with its floor and the reason its two models round
 # apart, as uslib's DIA and RILA and uklib's Term and IP did, and as jplib's products did
 # where sum() adds left to right, on Python 3.11, with the test that holds each floor's
-# scope.  No krlib model takes one yet.
+# scope.  No krlib model takes one on Python 3.11, and one takes one where sum()
+# compensates, from 3.12: WholeLife_KR_SEC, below.
 # Term_KR_SEC's twins are Term_KR_S's floats in every cell on any Python, each to the bit,
 # its five residuals among them: at stage "E" its sums, over the 부활 pool's vintages, the
 # claims' five kinds and the premium scale's table rates, are S's own sum() over the same
@@ -1517,6 +1525,22 @@ def twin_model(name, tmp_path_factory):
 # count's recursion, one cell a month, forms S's products in S's order, the month's new
 # business added to the count before the four decrements multiply it.
 TWIN_FLOORS = {}
+# WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
+# the bit, but one: its two strands' recursions, one cell a month, and its value loops form
+# S's products in S's order, and its claims' total is S's own sum() over the same three
+# kinds.  The one is check_decrement_sum_resid.  WholeLife_KR_S re-adds every exit and every
+# 부활 from issue at every month with sum(), which modelx holds in memory as the square of
+# the frame's months, 318 MiB a point; the SEC model carries the two totals as running
+# totals, pols_exit_cum and pols_reinstate_cum, one cell a month, each month's terms added
+# to the total before it, left to right (KRLIB-SEC-PLAN.md §6.2, *Decided* 6's
+# alternative).  That is sum()'s float where it adds left to right, on Python 3.11, where
+# the residual is held to the bit; where it compensates, from 3.12, the residual, a
+# rounding about zero, parts from S's in its last bits, by at most 2.0e-15 over the 8,700
+# months of the ten twins, and is held to 1e-12.  test_whole_life_kr_sec.py holds the
+# running totals to their left-to-right sums by float.hex, on any Python.
+SUM_COMPENSATES = sum([0.1] * 10) == 1.0
+if SUM_COMPENSATES:
+    TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-12}
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -1538,7 +1562,8 @@ TWIN_FLOORS = {}
 # Term_KR_S's frame from issue, the maturity at the end of cover, on every twin, and
 # Immediate_KR_SEC's at its end_mth(), Immediate_KR_S's frame from inception, and
 # Medical_KR_SEC's at its end_mth(), Medical_KR_S's frame from issue, the end of the last
-# 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first.
+# 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first, and
+# WholeLife_KR_SEC's at end_mth(), WholeLife_KR_S's, the end of the table's terminal year.
 TWIN_FRAME_ENDS = {}
 
 

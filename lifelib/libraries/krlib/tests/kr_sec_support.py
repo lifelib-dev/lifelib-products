@@ -1434,6 +1434,108 @@ def _medical_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _whole_life_paying(s, d):
+    """``WholeLife_KR_S``'s paying strand entering month ``d``, before month ``d``'s 부활.
+
+    S's ``pols_pay_exp(d - 1) (1 - q^m(d - 1)) (1 - w^m(d - 1))``, the first term of its
+    ``pols_if_pay(d)`` before it adds ``pols_reinstate(d)``, written in S's order, so that
+    the SEC row's paying strand at ``t = 0``, this plus the 부활 its pipeline returns then,
+    is S's ``pols_if_pay(d)`` (KRLIB-SEC-PLAN.md §6.2, after JPLIB-SEC-PLAN.md §6.2's
+    IncomeTerm, *Record — M15*).  The waived strand is a column of its own, and the lapses
+    still to return the pipeline's.
+    """
+    return (s.pols_pay_exp(d - 1) * (1.0 - s.mort_rate_mth(d - 1))
+            * (1.0 - s.lapse_rate_mth(d - 1)))
+
+
+# WholeLife_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.2): what WholeLife_KR_S carries
+# into month d, before any month-d event, month d's 부활 among them, each read as S's own
+# formulas read it.  The waived strand, a second count, S's pols_waived(d); the 보험계약대출
+# balance at the month-end opening month d, before month d's draw, S's loan_pp(d); and the
+# 계약자적립액 at that month-end on the issue sum assured, before any 감액, S's
+# pol_val_base_pp(d).  At a twin's source_mth, 0, these are what S assumes at issue: nothing
+# waived, no loan, no account.  The paying strand is policy_count, a derived row's alone
+# (_whole_life_paying); a twin's is S's count column.  WholeLife_KR_S reads no share of the
+# issued cohort, so none is carried.  The 부활 pipeline goes in a companion, built by
+# _whole_life_pipeline.
+_WHOLE_LIFE_STATE = {
+    "pols_waived_init": lambda s, d: s.pols_waived(d),
+    "loan_pp_init": lambda s, d: s.loan_pp(d),
+    "pol_val_init": lambda s, d: s.pol_val_base_pp(d),
+}
+
+# The basis WholeLife_KR_S fixes at issue and holds as one Reference each for the whole
+# block (KRLIB-SEC-PLAN.md §6.2, *Decided* 2; §9 item 11): the 예정이율, the 최저보증이율 and
+# the loan's 가산금리, each a column of the point named for the Reference it replaces,
+# S's value on every generated row.  Fixed at issue, so a derived row copies its twin's.
+_WHOLE_LIFE_BASIS = {
+    "prem_int_rate": lambda s, d: s.prem_int_rate,
+    "min_guar_rate": lambda s, d: s.min_guar_rate,
+    "loan_spread": lambda s, d: s.loan_spread,
+}
+
+_WHOLE_LIFE_PIPELINE = ("point_id", "lag", "pols_lapse_init")
+
+
+def _whole_life_pipeline(s_model, table):
+    """``reinstate_pipeline_sec.csv``: each in-force reinstatement row's 부활 pipeline.
+
+    For each row of the table in force on a point with the 부활 module, ``reinstate_rate``
+    above 0, in the table's order: one row for each of its last ``min(12, duration_mth)``
+    policy months, 12 being S's literal lag.  ``lag`` ``k`` is S's month ``d - k``, ``d``
+    the row's ``source_mth``, and ``pols_lapse_init`` S's ``pols_lapse(d - k)``, both
+    strands' lapses, counted as S counts its policies, as ``policy_count`` is, measured at
+    the valuation instant, before month ``d``'s 부활: at the instant they are the lapses
+    themselves, nothing having decremented them, and the rate applies when they return, at
+    the SEC row's month ``12 - k``, a future event (KRLIB-SEC-PLAN.md §6.2, *Decided* 5).
+    The lives are not taken per policy in force, so a row that counts no policy in force
+    entering ``d`` carries the lapses it may yet take back.  The rows without the module,
+    the future rows and the new-business twins hold none.  ``point_id`` is the only key to
+    a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        if not float(row["reinstate_rate"]) > 0.0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        for k in range(1, min(12, int(row["duration_mth"])) + 1):
+            rows.append({"point_id": row["point_id"], "lag": k,
+                         "pols_lapse_init": s.pols_lapse(d - k)})
+    return pd.DataFrame(rows, columns=list(_WHOLE_LIFE_PIPELINE))
+
+
+# WholeLife_KR_SEC's cells of a code: the count's four timings and the claims' three kinds.
+# No formula reads the count at AFT_DECR but the 감액's month, nor BEF_NB but the
+# roll-forward, nor any timing outside cover; the reports reach every kind, and net_cf the
+# total, which S and this model at stage "E" spell claims(t), its kind None, and which the
+# C step makes a code of its own.  And the premiums paid, a loop over the policy months
+# from issue at every month-end of the frame, d_base() to end_mth(), which the reports read
+# at the month-ends closing each month alone.
+_WHOLE_LIFE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                     "claims": ("DEATH", "LAPSE", "REDUCTION")}
+
+
+def _whole_life_c4_also(proj):
+    """What C4 compares of a ``WholeLife_KR_SEC`` point beyond its full sweep: every cell
+    of :data:`_WHOLE_LIFE_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``, the count at ``AFT_DECR`` among them, and the premiums paid at every
+    month-end of the frame, ``d = d_base() .. end_mth()``."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _WHOLE_LIFE_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+    for d in range(proj.d_base(), proj.end_mth() + 1):
+        proj.cum_prem_pp(d)
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -1628,6 +1730,74 @@ SEC_SPECS: dict[str, SecSpec] = {
                       (1, 48): {"med_trend_np": 0.15, "med_trend_ge": 0.03,
                                 "age_load": 0.06}},
         c4_also=_medical_c4_also,
+    ),
+    # WholeLife's state is the paying strand, policy_count (_whole_life_paying), measured
+    # before the month's 부활; three columns (_WHOLE_LIFE_STATE above), the waived strand, a
+    # second count beside policy_count, the loan and the account, each history where a
+    # 가산금리 or a declared rate has moved since; the basis fixed at issue, three columns
+    # (_WHOLE_LIFE_BASIS), each a Reference of S's the point now holds; and the 부활
+    # pipeline, a long companion, reinstate_pipeline_sec.csv, keyed (point_id, lag), lag the
+    # months before the valuation date of a month's lapses, at most S's literal 12, measured
+    # before month d's 부활, the lives counted as the policies are, built by
+    # _whole_life_pipeline, on the reinstatement points in force alone (KRLIB-SEC-PLAN.md
+    # §6.2, *Decided* 1, 2 and 5).  pols_if_init becomes policy_count (the default), and
+    # every S point is new business, so duration_of is the default too.  The derived rows,
+    # each with what it is there for: the anchor cell at 15, the value first payable inside
+    # policy year 2; at 84, the surrender charge's last month-end; at 239, the last premium,
+    # the cliff at the close of t = 0; at 240, 납입완료, the full value and the 0.8%
+    # ultimate lapse; at 911, a one-row frame, the terminal year's rate of 1; the 무해지
+    # loan point at 108, a draw of 0 at t = 0; the 30년납 point at 360, its cliff; the
+    # 전기납 point at 300, premiums for life and no cliff; the 저해지 loan point at 108, the
+    # draw at t = 0, month 0 un-netted, at 300, the balance carried, and at 871, the loan
+    # past the sum assured, every benefit 0 from t = 0; the waiver point at 120, the waived
+    # strand carried, and at 240, the waiver's end at 납입완료; the bonus point at 83, the
+    # 30-point spike at t = 0 and the bonus at its close, and at 85, the bonus carried as a
+    # closed form; the 금리연동형 point at 240, its account carried; and the 부활 point at
+    # 12, the first 부활, lag 12 returning at t = 0, at 30, twelve lags carried, at 179, the
+    # 감액 at t = 0, three kinds of claim non-zero, at 180, the reduced contract, and at 191,
+    # the reduction month's lapses returning at t = 0.  The future row is the 부활 point
+    # issued 13 months after the valuation date: 부활, the 감액 and the flat lapse basis,
+    # more than a year on and off a valuation anniversary, so that the months before issue
+    # read policy years -1 and 0, where a missing guard would show.  T2's splice grid is
+    # built from this spec in a temporary table, not committed.
+    #
+    # T1 holds on WholeLife at any count: S charges acquisition and the initial commission
+    # on the count at t = 0, which on a point issued then is the count issued, as SEC
+    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_whole_life_kr_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # S's three References of the basis, prem_int_rate, min_guar_rate and loan_spread, are
+    # cells of SEC's, which T1 does not see, S holding no cell of those names; every cell
+    # that reads them T1 compares.  At stage "E" S's timings and kinds are SEC's strings,
+    # so no twin_arg_map is needed; the C step makes them int codes, the total claims(t,
+    # None) a code of its own, ALL, annuity_due(y, n) two cells of the age, one a band,
+    # and annuity_due_mth and annuity_due_acc_mth keyed by u alone, and gives the spec its
+    # twin_arg_map then.  C4's also, _whole_life_c4_also, asks the count at every timing,
+    # the claims at every kind and the premiums paid at every month-end.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.2, *C*):
+    #   t 0..1,333: a 1,212-month cover from issue_age_min, 15, to omega_age_max, 115,
+    #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
+    #     and the roll-forward's t + 1 there;
+    #   d and u 0..1,212, the policy month-end and month; y 0..116, the attained age,
+    #     epv_death(omega + 1); and lag 0..12, the pipeline.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a sum assured
+    # outside sum_assured_min to sum_assured_max and a table whose terminal age passes
+    # omega_age_max, each naming the point, and Data a payment term or a unit of cover off
+    # the contract's menus.
+    "WholeLife_KR_SEC": SecSpec(
+        twin="WholeLife_KR_S",
+        derived=((1, 15), (1, 84), (1, 239), (1, 240), (1, 911), (3, 108), (4, 360),
+                 (5, 300), (6, 108), (6, 300), (6, 871), (7, 120), (7, 240), (8, 83),
+                 (8, 85), (9, 240), (10, 12), (10, 30), (10, 179), (10, 180), (10, 191)),
+        future=((10, 13),),
+        state={"policy_count": _whole_life_paying, **_WHOLE_LIFE_STATE},
+        twin_state={**_WHOLE_LIFE_BASIS, **_WHOLE_LIFE_STATE},
+        exempt=frozenset({"result_pols"}),
+        companions={"reinstate_pipeline_sec.csv": _whole_life_pipeline},
+        c4_also=_whole_life_c4_also,
     ),
 }
 
