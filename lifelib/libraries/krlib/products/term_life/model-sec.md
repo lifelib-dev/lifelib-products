@@ -420,8 +420,9 @@ business enters once, and nothing happens before issue.
   switched on and expense inflation at 0. The variants put every module on the 갱신형
   anchor, on the 만기환급형, on the `current_term` point and on the 세만기 20년납 payer, the
   waiver, the pool and the acceleration on the shortened payer, issue the 갱신형 anchor at
-  45, take a 세만기 term to 90 and a 30-year term from 65 to attained age 94, and read the
-  female 갱신형 ladder.
+  45, take a 세만기 term to 90 and a 30-year term from 65 to attained age 94, read the
+  female 갱신형 ladder, and price a 만기환급형 cell off the published grid, female 45 over
+  30 years paid over 20, whose premiums paid stop at 납입완료.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there.
 - **How the model computes**: no cell is called at a negative month, none reads a month
@@ -434,34 +435,38 @@ business enters once, and nothing happens before issue.
   count of 0 on a point with every module on, where each of the four residuals the scale
   serves passes its unscaled tolerance; and a reinstatement point counting no policy in
   force taking its lapses back, and continuing its S projection in every cell.
-- **Validation**: each malformed table, pool or assumption table refused by name, each term,
-  expiry, payment period and unit of cover off the contract's menus, a 갱신형 만기환급형, a
-  premium of 0 and every int column's `2**53` bound among them, each table relabelled off
-  its positions so that each refusal names the rows at fault by their labels, and `Data`'s
-  rules held in their order; each range read at its edge and refused one float past it;
-  each bound of the contract refusing the value just past it, written as an int and as a
-  float, the message whole, and a twin once the bound moves past it; each module rate, the
-  decline's shares, the acceleration's amounts, discount rate and prognosis, the 적용이율
-  and the lapse factor held to their domains; a 부활 window refused one float below 0 or
-  past a whole number of months, at NaN and at an infinity; each Reference refused alike on
-  every point where a value would be read as another, a check vacuous or a refusal
-  unformable, and each value no point refuses failing a check or changing no number on
-  every committed point; and every state `Term_KR_S` reaches accepted in force.
+- **Validation**: each malformed table, pool or assumption table refused by name, an issue
+  age, a term or a ceiling that is not a whole number, each term, expiry, payment period
+  and unit of cover off the contract's menus, a 갱신형 만기환급형, a premium of 0 and every
+  int column's `2**53` bound among them, each table relabelled off its positions so that
+  each refusal names the rows at fault by their labels, and `Data`'s rules held in their
+  order; each range read at its edge and refused one float past it, and each threshold at
+  equality, the waived share at 납입완료 among them; each bound of the contract refusing
+  the value just past it, written as an int and as a float, the message whole, and a twin
+  once the bound moves past it; each module rate, the decline's shares, the acceleration's
+  amounts, discount rate and prognosis, the 적용이율 and the lapse factor held to their
+  domains; a 부활 window refused one float below 0 or past a whole number of months, at NaN
+  and at an infinity; each Reference refused alike on every point where a value would be
+  read as another, a check vacuous or a refusal unformable, and each value no point refuses
+  failing a check or changing no number on every committed point; and every state
+  `Term_KR_S` reaches accepted in force.
 - **Regeneration**: the committed table and pool are what the generator makes of
   `Term_KR_S` today, and a point S counts 2 policies issued on gives counted columns twice
   S's at 1 and the per-policy ones the same.
-- **History**: the premium of the term under way read and not recomputed, a repriced scale
-  or a changed 적용이율 reaching back over no month of it, and the elastic decline at its
-  end dividing by it; a 갱신 at the valuation date priced at today's scale; the pool and the
-  waived share read at the valuation instant, a reinstatement or incidence rate changed at
-  the valuation date reaching back over no month already run; and the premiums paid derived
-  from the premium column.
+- **History**: the premium of the term under way read and not recomputed, by the premiums,
+  the renewal commission and the acceleration, a repriced scale or a changed 적용이율
+  reaching back over no month of it, and the elastic decline at its end dividing by it; a
+  갱신 at the valuation date priced at today's scale; the pool and the waived share read at
+  the valuation instant, a reinstatement or incidence rate changed at the valuation date
+  reaching back over no month already run; and the premiums paid derived from the premium
+  column.
 - The caps on mortality, on the accidental share and on the decline, binding through the
   product in both models, each held at its bound and one float either side of it, and a NaN
   that reaches a bound staying NaN; each check failing a residual or a state that is not a
-  number; the values outside cover; `current_term` in a later cycle; the block; an in-force
-  extract without the generator's columns; the runner; the docstrings; and what the default
-  run's core of the splice grid reaches.
+  number; a premium at a half of 10 won rounded half up; the values outside cover;
+  `current_term` in a later cycle, and capped at the ceiling in a truncated final one; the
+  block; an in-force extract without the generator's columns; the runner; the docstrings;
+  and what the default run's core of the splice grid reaches.
 
 The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is

@@ -29,11 +29,12 @@ the rest of the plan's tests (its §5) and the product's own facts:
   a share waived, each 갱신 (renewal) and the months either side of it, 납입완료 (the end
   of premium payment) on the shortened-pay points, the 만기환급형's maturity, the
   acceleration's last year and the last covered month.  Every switch that ships off is on,
-  and nine variants of S's points, in a copy of S's table, add every module on the 갱신형
+  and ten variants of S's points, in a copy of S's table, add every module on the 갱신형
   anchor, on the 만기환급형, on the ``current_term`` point and on the shortened 세만기
   payer, the waiver, the pool and the acceleration at half on the shortened 년만기 payer,
   the 갱신형 anchor issued at 45 with its five-year final cycle, a 세만기 to 90, a
-  30-year term from 65 to attained age 94, and the female 갱신형 ladder.
+  30-year term from 65 to attained age 94, the female 갱신형 ladder, and a 만기환급형 off
+  the published grid paying over 20 years of its 30.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
@@ -49,8 +50,9 @@ the rest of the plan's tests (its §5) and the product's own facts:
   the checks, whose tolerances scale with the lives on the books, close on a million
   policies and on a pool carried at a count of 0.
 * T5, validation: each malformed row of the table or of the pool is refused as it is read,
-  naming its point or its line, a term, an expiry, a payment period or a unit of cover off
-  the contract's menus, a 갱신형 만기환급형 and a premium of 0 among them; each assumption
+  naming its point or its line, an age, a term or a ceiling that is not a whole number, a
+  term, an expiry, a payment period or a unit of cover off the contract's menus, a 갱신형
+  만기환급형 and a premium of 0 among them, and each threshold at equality; each assumption
   table, malformed or holding a value that is not a number in its range, is refused before a
   value of it is read, naming its lines, and a read beyond the mortality table is refused
   naming the point; the future horizon is a Reference that bounds future business; a point
@@ -63,19 +65,21 @@ the rest of the plan's tests (its §5) and the product's own facts:
   are what the generator makes of ``Term_KR_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the committed rows
   continuing their S points; the premium of the term under way read rather than
-  recomputed, a scale repriced or a pricing rate changed at the valuation date reaching back
-  over no month of it, and the elastic decline at its end dividing by it
-  (UKLIB-SEC-PLAN.md K14); a 갱신 in the valuation month made at today's scale, its waiver
+  recomputed, the renewal commission and the acceleration reading it, a scale repriced or
+  a pricing rate changed at the valuation date reaching back over no month of it, and the
+  elastic decline at its end dividing by it (UKLIB-SEC-PLAN.md K14); a premium at a half
+  of 10 won rounded up; a 갱신 in the valuation month made at today's scale, its waiver
   reset and its commission at ``t = 0`` (D6, precised at uslib's M7); the pool measured at
   the valuation instant, a reinstatement rate changed at the valuation date reaching back
   over no month already run; a point counting no policy taking its lapses back; the waived
   share read; the premiums paid to date derived from the premium column (§6.1, *Decided*
-  2); ``current_term`` ending at the cycle in force at the valuation date (*Decided* 1);
-  expense inflation on the valuation clock; acquisition and the initial commission on new
-  business, renewal commission and the premium's end on the policy clock; the caps on
-  mortality, on the accidental share and on the decline, and a NaN that reaches a bound;
-  the values outside cover; the block; an in-force extract; the runner; the docstrings; the
-  shared input tables; and what the default grid reaches.
+  2); ``current_term`` ending at the cycle in force at the valuation date, or at the
+  ceiling in a truncated final cycle (*Decided* 1); expense inflation on the valuation
+  clock; acquisition and the initial commission on new business, renewal commission and
+  the premium's end on the policy clock; the caps on mortality, on the accidental share
+  and on the decline, and a NaN that reaches a bound; the values outside cover; the block;
+  an in-force extract; the runner; the docstrings; the shared input tables; and what the
+  default grid reaches.
 * C2, the fingerprint: every committed point computes what the model computed when its E
   step ended, frozen at the end of this module, in a commit of its own, before its C step
   changes anything (USLIB-SEC-PLAN.md §5.4).
@@ -85,7 +89,7 @@ SEC month ``t`` is S month ``t + source_mth`` throughout, the direction in which
 ``-k`` for one issued ``k`` months on.
 
 **The core grid and the full one** (KRLIB-SEC-PLAN.md KR6).  T2 and T3 over every S point
-at every month, about 290 cases, run by default on a core, chosen so that between them they
+at every month, about 300 cases, run by default on a core, chosen so that between them they
 reach every branch, every opening-state column, every kind of valuation month and both
 sides of every ``min`` and ``max`` the full grid reaches, which
 ``test_the_core_grid_reaches_every_branch`` asserts.  The other cases, and the rules test's
@@ -185,7 +189,7 @@ END_MTHS = (12, 1)
 FUTURE_MTHS = (1, 12)
 LATE_FUTURES = ((3, 13), (8, 13), (11, 120), (12, 7))
 
-# Nine more S points, in the splice's copy of S's table and never in the committed one, each
+# Ten more S points, in the splice's copy of S's table and never in the committed one, each
 # one of S's points changed in its columns alone, to reach what S's own points cannot
 # (§6.1, *Splice months*, its variants and the ones it still had to add):
 #
@@ -203,7 +207,11 @@ LATE_FUTURES = ((3, 13), (8, 13), (11, 120), (12, 7))
 # 18, S point 8, the 30-year term, issued at 65: to attained age 94, the oldest the
 #   contract reaches (§6.1, *Decided* 7);
 # 19, S point 3 female: the female 갱신형 ladder [S7], whose first jump under the splice's
-#   elasticity takes the decline below its cap, where every male jump is past it.
+#   elasticity takes the decline below its cap, where every male jump is past it;
+# 20, S point 6, the 만기환급형, issued at 45 on a 30-year term paid over 20: a cell off the
+#   published grid, priced off the form's anchor row, and its premiums paid capped at
+#   납입완료, 240 months of premium returned at maturity, not 360 (JPLIB-SEC-PLAN.md §4,
+#   *Decided at the review of M17*: each branch of a cap is met by a test input).
 #
 # Each variant is (the S point it changes, the columns it changes); the policy_id keeps the
 # generated ids apart.
@@ -218,6 +226,7 @@ VARIANTS = {
     17: (7, {"policy_id": "KR-TL-9017", "expiry_age": 90}),
     18: (8, {"policy_id": "KR-TL-9018", "issue_age": 65}),
     19: (3, {"policy_id": "KR-TL-9019", "sex": "F"}),
+    20: (6, {"policy_id": "KR-TL-9020", "issue_age": 45, "term_y": 30, "pay_term_y": 20}),
 }
 VARIANT_MTHS = {11: (1, 12, 36, 119, 120, 121, 130, 359, 360, 468, 479),
                 12: (1, 12, 36, 120, 228, 239),
@@ -227,7 +236,8 @@ VARIANT_MTHS = {11: (1, 12, 36, 119, 120, 121, 130, 359, 360, 468, 479),
                 16: (1, 37, 64, 228, 239, 240, 241, 419),
                 17: (1, 12, 130, 288, 299),
                 18: (1, 12, 120, 300, 359),
-                19: (1, 119, 120, 239, 240, 359, 360, 479)}
+                19: (1, 119, 120, 239, 240, 359, 360, 479),
+                20: (1, 12, 239, 240, 241, 348, 359)}
 
 
 def _s_table():
@@ -301,6 +311,7 @@ CORE_SPLICES = {
     ("derived", 17, 299): "the 세만기 term to 90 in its last month",
     ("derived", 18, 359): "the 30-year term from 65 in its last month, at attained age 94",
     ("derived", 19, 119): "the female 갱신형 ladder: a decline below its cap",
+    ("derived", 20, 239): "a 만기환급형 off the grid, paid up a month on: its premiums capped",
 }
 CORE_FUTURES = {
     (1, 1): "issued a month off the valuation anniversaries",
@@ -309,10 +320,21 @@ CORE_FUTURES = {
     (7, 1): "a 세만기 point with the acceleration paying the whole cover",
     (11, 120): "every module on the 갱신형 anchor, issued at the horizon",
     (12, 7): "the 만기환급형 with every module",
+    (15, 1): "current_term with every module, its frame from issue",
 }
 
 # The core is a subset of the grid, each case one the full grid runs too.
 assert set(CORE_SPLICES) <= set(SPLICES) and set(CORE_FUTURES) <= set(FUTURES)
+
+# The current_term test's rows, as (S point of the splice's table, the ceiling of the S run
+# each is restated from, its month), each read under current_term with the ceiling of 80
+# (§6.1, *Decided* 1): S's 갱신형 anchor run to a ceiling of 60, which ends with its second
+# cycle, at 125, 130 and 239, where the frame ends with that cycle, k0 n, short of the
+# ceiling; and the anchor issued at 45 (VARIANTS[13]), run to its ceiling of 80, at 361, in
+# its five-year final cycle, where the frame is capped at the ceiling, N_y.  No S row is in
+# force under current_term past its first cycle, so the splice cannot hold either side, and
+# test_the_core_grid_reaches_every_branch asks this test's rows for both.
+CURRENT_TERM_ROWS = ((3, 60, 125), (3, 60, 130), (3, 60, 239), (13, 80, 361))
 
 SEC_FULL = os.environ.get("KRLIB_SEC_FULL") == "1"
 FULL_ONLY = (pytest.mark.sec_full,
@@ -972,11 +994,11 @@ def _decline_at(x, t):
 # expiring from the opening pool and one from the frame, reinstatements, a 갱신 in the
 # frame and a truncated final cycle, the waiver's entrants and its share held at 0 past
 # 납입완료, an accidental death, the acceleration paying the whole cover, half of it and
-# its cap, and its premium deducted, a 만기환급형 maturity, and the frame's end at a
-# 갱신형 ceiling, at current_term and at a 비갱신형 expiry.  The decline passes its cap
-# at every male 갱신 under the splice's elasticity of 1, 0.2 x 21,000 / 9,000 = 0.467 on
-# the 갱신형 anchor at 119, and stays below it at the female ladder's first, 0.2 x
-# 10,000 / 6,000 = 0.333 (VARIANTS[19]).
+# its cap, and its premium deducted, a 만기환급형 maturity and its premiums paid either side
+# of their cap at 납입완료, and the frame's end at a 갱신형 ceiling, at current_term and at
+# a 비갱신형 expiry.  The decline passes its cap at every male 갱신 under the splice's
+# elasticity of 1, 0.2 x 21,000 / 9,000 = 0.467 on the 갱신형 anchor at 119, and stays below
+# it at the female ladder's first, 0.2 x 10,000 / 6,000 = 0.333 (VARIANTS[19]).
 AT_VALUATION = {
     "a premium carried": lambda x: _held_premium(x) and x.premium_held(0),
     "a share waived at t = 0": lambda x: x.wop_waived_frac_init() > 0.0,
@@ -1032,6 +1054,12 @@ IN_FRAME = {
         x.accel_available(t) and x.prem_payable(t) > 0.0),
     "a 만기환급형 maturity": lambda x, t: (
         x.claims(t, _code(x, "MATURITY")) > 0.0),
+    "the premiums paid below their cap": lambda x, t: (
+        x.maturity_form() == "rop" and x.is_active(t)
+        and x.duration_mth(t) + 1 < 12 * x.pay_term()),
+    "the premiums paid capped at 납입완료": lambda x, t: (
+        x.maturity_form() == "rop" and x.is_active(t)
+        and x.duration_mth(t) + 1 > 12 * x.pay_term()),
     "the frame's end at a 갱신형 ceiling": lambda x, t: (
         x.contract_boundary() == "ceiling" and x.renewal_type() == "gaengsin"
         and t == x.proj_len() - 1),
@@ -1532,14 +1560,18 @@ class TestTheSplice:
         The default run thins the splice to a core (the module docstring), and this test is
         what keeps the thinning from costing a branch.  First, statically, over S's table
         with the variants, each property below holds of some core case: both renewal
-        structures and both term shapes, both sexes, both maturity forms, both contract
-        boundaries, shortened pay, each module, every module together, the truncated final
-        cycle and the oldest attained age; and each kind of valuation month: the first
-        months, a full pool and its first expiry, an anniversary, a cycle's last month, its
-        first and its second, the month before 납입완료 and the month after it, the
-        acceleration's last year and the last covered month.  And of some core future case:
-        issued off the valuation anniversaries and on them, more than a year on, each
-        renewal structure, the waiver, the acceleration and the horizon itself.
+        structures and both term shapes, both sexes, both maturity forms, a 만기환급형 cell
+        off the published grid, both contract boundaries, shortened pay, each module, every
+        module together, the truncated final cycle and the oldest attained age; and each
+        kind of valuation month: the first months, a full pool and its first expiry, an
+        anniversary, a cycle's last month, its first and its second, the month before
+        납입완료 and the month after it, the acceleration's last year and the last covered
+        month.  And of some core future case: issued off the valuation anniversaries and on
+        them, more than a year on, each renewal structure, each contract boundary, the
+        waiver, the acceleration and the horizon itself.  And of some row of the
+        ``current_term`` test, which the default run runs whole, each side of its frame's
+        ``min``: ending with the cycle under way short of the ceiling, and capped at the
+        ceiling in a truncated final cycle (:data:`CURRENT_TERM_ROWS`).
 
         Then, on the splice's model, of some core row, each of :data:`AT_VALUATION` and
         :data:`IN_FRAME`, what no column of the table shows: every opening-state column in
@@ -1550,7 +1582,8 @@ class TestTheSplice:
         the opening pool and out of the frame's, a reinstatement, a 갱신 in the frame, a
         truncated cycle, the waiver's entrants and its zero past 납입완료, an accidental
         death, the acceleration whole, at half and at its cap with its premium deducted, a
-        만기환급형 maturity, and the frame's end at each of its three kinds.
+        만기환급형 maturity, its premiums paid below their cap and capped at 납입완료, and
+        the frame's end at each of its three kinds.
 
         Each core row's branches were recorded by the T2 or T3 case that compared it
         (:func:`_settle`), and a row no case has recorded is evaluated here.  With
@@ -1558,6 +1591,8 @@ class TestTheSplice:
         nothing the core does not.
         """
         s_table = _s_table_with_variants()
+        published = set(pd.read_csv(model_path(TWIN).parent / PREM)[
+            ["form", "sex", "issue_age", "term_y"]].itertuples(index=False, name=None))
 
         def at(p, column):
             return s_table.at[p, column]
@@ -1577,6 +1612,10 @@ class TestTheSplice:
             **{f"sex {x}": (lambda k, p, d, x=x: at(p, "sex") == x) for x in ("M", "F")},
             **{f"the {f} form": (lambda k, p, d, f=f: at(p, "maturity_form") == f)
                for f in ("pure", "rop")},
+            "a 만기환급형 cell off the published grid": lambda k, p, d: (
+                at(p, "maturity_form") == "rop"
+                and ("rop", at(p, "sex"), int(at(p, "issue_age")), COVER[p] // 12)
+                not in published),
             **{f"the {b} boundary": (lambda k, p, d, b=b: at(p, "contract_boundary") == b)
                for b in ("ceiling", "current_term")},
             "shortened pay": lambda k, p, d: int(at(p, "pay_term_y")) > 0,
@@ -1614,13 +1653,30 @@ class TestTheSplice:
             "issued at the horizon": lambda p, k: k == 120,
             **{f"the {s} structure": (lambda p, k, s=s: at(p, "renewal_type") == s)
                for s in ("gaengsin", "bi_gaengsin")},
+            **{f"the {b} boundary": (lambda p, k, b=b: at(p, "contract_boundary") == b)
+               for b in ("ceiling", "current_term")},
             "the waiver": lambda p, k: at(p, "waiver") == 1,
             "the acceleration": lambda p, k: at(p, "accel") == 1,
+        }
+
+        def current_term_frame(p, d):
+            """k0 n and N_y, in years, of S point ``p`` read under current_term at ``d``
+            with the ceiling of 80."""
+            n = int(at(p, "term_y"))
+            return (1 + d // 12 // n) * n, 80 - int(at(p, "issue_age"))
+
+        current_term = {
+            "a current_term frame short of the ceiling": lambda p, c, d: (
+                current_term_frame(p, d)[0] < current_term_frame(p, d)[1]),
+            "a current_term frame capped at the ceiling": lambda p, c, d: (
+                current_term_frame(p, d)[0] > current_term_frame(p, d)[1]),
         }
         missing = [what for what, holds in splices.items()
                    if not any(holds(*case) for case in CORE_SPLICES)]
         missing += [what for what, holds in futures.items()
                     if not any(holds(*case) for case in CORE_FUTURES)]
+        missing += [what for what, holds in current_term.items()
+                    if not any(holds(*row) for row in CURRENT_TERM_ROWS)]
         assert not missing, f"no core case reaches: {missing}"
 
         reached = set()
@@ -2438,6 +2494,13 @@ MALFORMED = [
      _waived_held([14])),
     ("a waived share past the end of premium payment",
      _then(_set("waiver", [17], 1), _set("wop_waived_frac_init", [17], 0.01)),
+     _waived_held([17])),
+    # The threshold at equality (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*): the
+    # shortened payer restated at 120, 12 pay_term_y, its first month past 납입완료, where
+    # Term_KR_S's share is 0; a month earlier a share is read (the edges test).
+    ("a waived share at the end of premium payment",
+     _then(_set("duration_mth", [17], 120), _set("waiver", [17], 1),
+           _set("wop_waived_frac_init", [17], 0.001)),
      _waived_held([17])),
     ("no premium where the term under way began before",
      _set("premium_mth_pp_init", [11], float("nan")), _premium_where([11])),
@@ -3304,6 +3367,9 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     waived share of 1, the whole of the 갱신형 anchor's count in its second cycle, and a lag
     of the pool holding no lives are read too: each range's edge, as one float past it is
     refused (:data:`MALFORMED`, :data:`MALFORMED_POOL`; §4, *Settled by Medical's E step*).
+    So is a share waived on the shortened payer in its last paying month, policy month
+    ``12 pay_term_y - 1``, 119, as one at 120 is refused, the share falling to 0 at
+    납입완료 a month on.
     A row valued in a 세만기 point's first month carries its premium, its one term having
     begun at issue.  The columns a term is read from are read on its own shape alone: a
     년만기 point's ``expiry_age`` may hold anything, here a blank, and a 비갱신형 point's
@@ -3319,14 +3385,18 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     sai = _label(committed, "derived", 7, 170)
     waived = _label(committed, "derived", 3, 130)
     empty = _label(committed, "derived", 4, 64)
+    paying = _label(committed, "derived", 5, 130)
 
     def edit(table):
         table = _set("wop_waived_frac_init", [waived], 1.0)(table)
+        table = _set("waiver", [paying], 1)(table)
+        table = _set("wop_waived_frac_init", [paying], 0.001)(table)
         table = _set("policy_count", [last], 0.0)(table)
         table = table.assign(duration_mth=table["duration_mth"].astype(float))
         table = _set("duration_mth", [future], -120.0)(table)
         table = _set("duration_mth", [mid], 1.0)(table)
         table = _set("duration_mth", [sai], 1.0)(table)
+        table = _set("duration_mth", [paying], 119.0)(table)
         table = _set("expiry_age", [1], float("nan"))(table)
         table = _set("renew_ceiling", [2], 85)(table)
         table = _set("issue_age", [2], 19)(table)
@@ -3364,11 +3434,15 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         first = _point(model, sai)
         assert (first.proj_len(), first.premium_held(0), first.premium_held(178)) == (
             179, True, True)
+        last_paying = _point(model, paying)
+        assert [last_paying.prem_payable(t) for t in (0, 1)] == [1.0, 0.0]
+        assert [last_paying.wop_waived_frac(t) for t in (0, 1)] == [0.001, 0.0]
+        assert last_paying.check_pols_payer() and last_paying.check_pols_roll_fwd()
         for point, months in ((1, 240), (2, 240), (3, 480), (6, 240), (7, 180), (8, 360),
                               (9, 540)):
             assert len(_point(model, point).result_cf()) == months, point
             assert _point(model, point).check_pols_roll_fwd(), point
-        del p, late, one, whole, none, first
+        del p, late, one, whole, none, first, last_paying
     finally:
         _release_all(model)
         model.close()
@@ -5121,8 +5195,11 @@ class TestBesideS:
         * every month of the cycle under way, ``t = 0 .. 109``, policy months 130 to 239,
           pays 23,000 won, 9.52% more than S's 21,000, the annualized 276,000, and
           ``premiums(t)`` is 23,000 won on the payers;
+        * the renewal commission, 3% of the premiums, is ``0.03 x 23,000`` won on each
+          payer in those months, where today's scale would pay 3% of 21,000, 8.7% short;
         * the next cycle, from ``t = 110``, policy month 240, attained 보험나이 60, is
-          priced at today's scale: the published male 60 ten-year cell, 56,000 won [S7];
+          priced at today's scale: the published male 60 ten-year cell, 56,000 won [S7],
+          and its renewal commission is 3% of 56,000 won on each payer;
         * with the elasticity at 0.5, the decline at the cycle's end, ``t = 109``, divides
           the renewed premium by the one carried: ``0.2 x (56,000 / 23,000)^0.5 =
           0.3120758``, where the shipped column's ``0.2 x (56,000 / 21,000)^0.5 =
@@ -5138,14 +5215,22 @@ class TestBesideS:
         try:
             q, p = _point(model, row), _point(sec_model, row)
             assert p.premium_mth_pp_init() == 21000.0 == p.premium_mth_pp_k(2)
+            assert q.comm_renewal_rate == 0.03
             for t in (0, 50, 109):
                 assert q.premium_held(t) and q.premium_mth_pp(t) == HELD_PREMIUM, t
                 assert q.prem_pp(t) == 276000.0, t
                 assert q.premiums(t) == pytest.approx(HELD_PREMIUM * q.pols_payer(t),
                                                       rel=1e-15), t
+                assert q.commissions(t) == pytest.approx(
+                    0.03 * HELD_PREMIUM * q.pols_payer(t), rel=1e-15), t
                 assert q.pols_if(t) == p.pols_if(t), t
             assert HELD_PREMIUM / p.premium_mth_pp(0) == pytest.approx(1.095238, rel=1e-6)
+            assert 21000.0 / HELD_PREMIUM - 1.0 == pytest.approx(-0.087, abs=5e-4)
             assert not q.premium_held(110) and q.premium_mth_pp(110) == 56000.0
+            for t in (110, 229):
+                assert q.premium_mth_pp(t) == 56000.0, t
+                assert q.commissions(t) == pytest.approx(
+                    0.03 * 56000.0 * q.pols_payer(t), rel=1e-15), t
             assert q.comm_init_pp() == p.comm_init_pp() == 0.6 * (12.0 * 9000.0)
             for each in (model, shipped):
                 _release_all(each)
@@ -5227,6 +5312,39 @@ class TestBesideS:
         finally:
             _release_all(model)
             model.close()
+
+    def test_a_premium_at_a_half_of_10_won_is_rounded_up(self, tmp_path):
+        """A premium whose figure falls at a half of 10 won is rounded half up, as
+        ``Term_KR_S`` rounds it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).
+
+        The anchor cell female, S point 2, at 50,000,000 won: ``8,010 x 50,000,000 /
+        100,000,000 = 4,005.0`` won exactly, the published 8,010 won a month [S12] at half
+        its cover, which half up gives 4,010 won and half to even, as Python's ``round``
+        rounds, 4,000.  Issued at the valuation date, its twin pays 4,010 won a month from
+        ``t = 0``, and its commission at issue is 60% of ``12 x 4,010``; ``Term_KR_S``
+        prices the same point at 4,010 too.  The C step rewrites the rounding, where half to
+        even is the slip to catch.
+        """
+        twin = _label(_committed(), "twin", 2, 0)
+        model = _read_edited(tmp_path / "sec", _set("sum_assured", [twin], 50000000))
+        cut = _s_table().loc[[2]].assign(sum_assured=50000000)
+        s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=cut),
+                          name=_name("half_s"))
+        try:
+            p, sp = _point(model, twin), _point(s, 2)
+            raw = (p.prem_rate_mth_k(1) * p.class_prem_ratio() * p.pay_factor(1)
+                   * p.sum_assured() / 100000000.0)
+            assert (p.prem_rate_mth_k(1), raw, raw / 10.0) == (8010.0, 4005.0, 400.5)
+            assert round(raw / 10.0) * 10 == 4000
+            assert p.premium_mth_pp_k(1) == p.premium_mth_pp(0) == 4010.0
+            assert {p.premium_mth_pp(t) for t in range(p.proj_len())} == {4010.0}
+            assert p.comm_init_pp() == 0.6 * (12.0 * 4010.0)
+            assert sp.premium_mth_pp(0) == 4010.0
+            del p, sp
+        finally:
+            for each in (s, model):
+                _release_all(each)
+                each.close()
 
     def test_a_pricing_rate_changed_at_the_valuation_date_reprices_no_premium_in_force(
             self, s_model, tmp_path):
@@ -5422,32 +5540,44 @@ class TestBesideS:
         and 전기납 resolves to it (KRLIB-SEC-PLAN.md §6.1, *Decided* 1).
 
         ``Term_KR_S``'s ``current_term`` truncates at the end of its first cycle, the cycle
-        in force at issue, and no S row is in force in a later one.  A point in force in
-        cycle 2 is in another cycle: its frame is ``12 min(N_y, k0 n)``, ``k0`` the cycle
-        under way, here policy month 240, and its 전기납 payment period, which the lapse
-        curve reads, is that frame's 20 years, ``proj_years()``, S's own formula.  That is
-        S's 갱신형 anchor with its ceiling lowered to 60, a ceiling run ending with cycle 2,
-        so the rows restated at 125, 130 and 239 from that run, opened with its state there
-        and read here with the anchor's ceiling of 80 under ``current_term``, continue it
-        in every cell but those the two runs spell apart, the ceiling, the horizon and the
-        boundary, at the shipped assumptions with inflation at 0 in both: the row at 125
-        reads its first lapse rate at 0.61%, where the anchor at its ceiling of 80 reads
-        1.72% in the same month, the 40 years of its 전기납 stretching the curve.  The last
-        month, policy month 239, declines no one, the cover ending there rather than
+        in force at issue, and no S row is in force in a later one.  A point in force in a
+        later cycle is in another: its frame is ``12 min(N_y, k0 n)``, ``k0`` the cycle
+        under way, and its 전기납 payment period, which the lapse curve reads, is that
+        frame's ``proj_years()``, S's own formula.  So each row of
+        :data:`CURRENT_TERM_ROWS` is restated from an S run to a ceiling where the cycle
+        under way ends, opened with that run's state, and read here with the ceiling of 80
+        under ``current_term``, and continues the run in every cell but those the two spell
+        apart, the boundary and, where the run's ceiling is not 80, the ceiling and the
+        horizon, at the shipped assumptions with inflation at 0 in both:
+
+        * S's 갱신형 anchor with its ceiling lowered to 60, a ceiling run ending with cycle 2,
+          restated at 125, 130 and 239: the frame ends at policy month 240, ``k0 n``, 20
+          years, short of the ceiling's 40.  The row at 125 reads its first lapse rate at
+          0.61%, where the anchor at its ceiling of 80 reads 1.72% in the same month, the
+          40 years of its 전기납 stretching the curve;
+        * the anchor issued at 45, run to its ceiling of 80, restated at 361 in cycle 4,
+          its five-year final cycle: the frame is capped at the ceiling, ``12 min(35, 40) =
+          420``, 59 months to attained age 79, where ``12 k0 n`` would run 119 months to
+          attained age 84, past the ceiling (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+          M17*: each branch of a cap is met by a test input).
+
+        The last month of each frame declines no one, the cover ending there rather than
         renewing.
         """
-        cut = _s_table().loc[[3]].assign(renew_ceiling=60)
+        cut = pd.concat([_s_table().loc[[3]].assign(renew_ceiling=60),
+                         _s_table_with_variants().loc[[13]]])
         s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=cut),
-                          name=_name("ceiling_60"))
+                          name=_name("current_s"))
         sec = None
         try:
             s.Projection.inflation_rate = 0.0
-            sp = _point(s, 3)
-            _sweep_s(sp)
-            assert (sp.proj_len(), sp.pay_term()) == (240, 20)
-            months = (125, 130, 239)
-            spec = dataclasses.replace(SPEC, derived=tuple((3, d) for d in months),
-                                       future=())
+            sp = {point: _point(s, point) for point in (3, 13)}
+            for each in sp.values():
+                _sweep_s(each)
+            assert (sp[3].proj_len(), sp[3].pay_term()) == (240, 20)
+            assert (sp[13].proj_len(), sp[13].pay_term()) == (420, 35)
+            spec = dataclasses.replace(SPEC, future=(), derived=tuple(
+                (point, d) for point, _, d in CURRENT_TERM_ROWS))
             rows, companions = build_sec_table(spec, s)
             derived = rows["row_kind"] == "derived"
             rows.loc[derived, "renew_ceiling"] = 80
@@ -5455,21 +5585,27 @@ class TestBesideS:
             sec = mx.read_model(_sec_inputs(tmp_path / "sec", rows, companions[POOL]),
                                 name=_name("current"))
             sec.Projection.inflation_rate = 0.0
-            exempt = SPLICE_EXEMPT | {"renew_ceiling", "horizon_ceiling",
-                                      "contract_boundary"}
-            for d in months:
-                p = _row(sec, "derived", 3, d)
+            # end_mth(), proj_years() and horizon_ceiling() of each S point's rows
+            frames = {3: (240, 20, 40), 13: (420, 35, 35)}
+            for point, ceiling, d in CURRENT_TERM_ROWS:
+                end, years, horizon = frames[point]
+                p = _row(sec, "derived", point, d)
                 assert (p.end_mth(), p.proj_len(), p.proj_years(), p.pay_term()) == (
-                    240, 240 - d, 20, 20), d
-                assert (p.horizon_ceiling(), p.renew_ceiling()) == (40, 80), d
-                assert _compare(sp, p, d, exempt) == [], d
+                    end, end - d, years, years), (point, d)
+                assert (p.horizon_ceiling(), p.renew_ceiling()) == (horizon, 80), (point, d)
+                exempt = SPLICE_EXEMPT | {"contract_boundary"}
+                if ceiling != 80:
+                    exempt |= {"renew_ceiling", "horizon_ceiling"}
+                assert _compare(sp[point], p, d, exempt) == [], (point, d)
                 last = p.proj_len() - 1
                 assert p.renewal_decline_rate(last) == 0.0 and p.pols_decline(last) == 0.0
                 assert p.pols_maturity(last) > 0.0
+                if point == 13:
+                    assert p.age(last) == 79
                 del p
-            assert sp.lapse_rate(125) == pytest.approx(0.0061, abs=5e-5)
+            assert sp[3].lapse_rate(125) == pytest.approx(0.0061, abs=5e-5)
             first = _row(sec, "derived", 3, 125)
-            assert first.lapse_rate(0) == sp.lapse_rate(125)
+            assert first.lapse_rate(0) == sp[3].lapse_rate(125)
             del first
             shipped = mx.read_model(model_path(TWIN), name=_name("ceiling_80"))
             try:
