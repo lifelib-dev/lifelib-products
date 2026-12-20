@@ -547,6 +547,10 @@ GENERATED = {
         "point_id,policy_id,policy_count,row_kind\n1,KR-XX-0001,1.0,twin\n", True),
     # A companion of one point's state, keyed by point_id: exempt, with no provenance.
     "lapse_pool_sec.csv": ("point_id,lag,lapse_pool_init\n1,0,0.25\n", True),
+    # One keyed by point_id that carries a provenance column all the same, as uslib's
+    # premium_schedule_sec.csv does, its cell beginning with no tag: exempt from both tests.
+    "premium_schedule_sec.csv": (
+        "point_id,t,premium,provenance\n1,0,70000.0,the twin's premium at issue\n", True),
     # A companion copying an assumption path, keyed by its scenario: held, as its table is.
     "rate_path_sec.csv": ("scenario_id,t,rate,provenance\n1,0,0.03,[S4] the path\n",
                           False),
@@ -575,11 +579,14 @@ def test_the_generated_inputs_alone_are_exempt_from_provenance(tmp_path):
     ``model_point_table_sec.csv``, by its name whatever its first column, and a generated
     companion whose first column is ``point_id`` pass the two provenance tests with no
     provenance column at all, as ``model_point_table.csv`` does, beside an S table and a
-    generated path that carry theirs.  A generated file keyed otherwise, a path keyed by
-    its scenario or a companion whose ``point_id`` is not its first column as written,
-    second or behind a byte-order mark, and an S table keyed by ``point_id``, must still
-    carry a provenance column, every cell of it populated and beginning with a tag: each
-    fails the test it breaks, naming the file, with its provenance missing, empty, or
+    generated path that carry theirs; and such a companion that carries a provenance column,
+    its cells beginning with no tag, passes both, the tag test leaving out what the column
+    test leaves out, as its docstring says (M0's review found the tag test leaving out the
+    two names alone passing every test, its V3).  A generated file keyed otherwise, a path
+    keyed by its scenario or a companion whose ``point_id`` is not its first column as
+    written, second or behind a byte-order mark, and an S table keyed by ``point_id``, must
+    still carry a provenance column, every cell of it populated and beginning with a tag:
+    each fails the test it breaks, naming the file, with its provenance missing, empty, or
     naming no authority.
     """
     for filename, (text, exempt) in GENERATED.items():
