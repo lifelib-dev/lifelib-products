@@ -145,7 +145,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
 # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
-# the first, entered at M1 at stage "E", and Immediate_KR_SEC the second, at M15.
+# the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15, and
+# Medical_KR_SEC the third, at M9.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -155,6 +156,8 @@ MODELS = {
     "CI_KR_S": ("products/ci_insurance/CI_KR_S", MONTHLY | BOHEOM),
     # 제3보험 — third insurance (보험업법 제4조제1항제3호)
     "Medical_KR_S": ("products/indemnity_medical/Medical_KR_S", MONTHLY | MAN),
+    "Medical_KR_SEC": ("products/indemnity_medical/Medical_KR_SEC",
+                       MONTHLY | MAN | {"twin": "Medical_KR_S", "stage": "E"}),
     "Cancer_KR_S": ("products/cancer/Cancer_KR_S", MONTHLY | MAN),
     "LTC_KR_S": ("products/long_term_care/LTC_KR_S", MONTHLY | MAN),
     "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
@@ -204,6 +207,10 @@ INPUT_FILES = {
         "mort_table.csv", "prevalence_table.csv"},
     "Medical_KR_S": {
         "claim_shape_table.csv", "lapse_table.csv", "model_point_table.csv",
+        "mort_table.csv", "oop_ceiling_table.csv", "severity_table.csv",
+        "utilisation_table.csv"},
+    "Medical_KR_SEC": {
+        "claim_shape_table.csv", "lapse_table.csv", "model_point_table_sec.csv",
         "mort_table.csv", "oop_ceiling_table.csv", "severity_table.csv",
         "utilisation_table.csv"},
     "Pension_KR_S": {

@@ -1347,6 +1347,93 @@ def _immediate_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _medical_year_held(d):
+    """The policy year in force entering ``Medical_KR_S``'s month ``d``, the year of month
+    ``d - 1``, whose renewal ledger a row restated at ``d`` carries; 0 at ``d = 0``, where
+    no year is in force."""
+    return (d - 1) // 12 + 1 if d > 0 else 0
+
+
+def _medical_ledger(cell, *args):
+    """An extractor of ``Medical_KR_S``'s ``cell`` at the policy year in force entering
+    month ``d`` (:func:`_medical_year_held`), with ``args`` after the year; NaN, a blank
+    cell, at ``d = 0``, a point not yet in force carrying no opening state."""
+    def extract(s, d):
+        if d <= 0:
+            return float("nan")
+        return s.cells[cell](_medical_year_held(d), *args)
+    return extract
+
+
+def _medical_rated_claim(s, d):
+    """``Medical_KR_S``'s rated 비급여 claim of the policy year that closed at month ``d``,
+    ``claims_np_rated_pp(d / 12)``, where ``d`` is a whole number of years above 0, the
+    renewal at ``d`` drawing its band mix from it; NaN, a blank cell, elsewhere, where no
+    formula reads it."""
+    if d <= 0 or d % 12 != 0:
+        return float("nan")
+    return s.claims_np_rated_pp(d // 12)
+
+
+def _medical_gross_held(s, d):
+    """``Medical_KR_S``'s office premium a month of the policy year under way at month
+    ``d``, ``prem_gross_mth(d // 12 + 1)``, where that year began before month ``d``, ``d``
+    above 0 and not a whole number of years; NaN, a blank cell, elsewhere, where the year at
+    ``d``, if any, is renewed at ``d`` and priced at its own valuation date's References."""
+    if d <= 0 or d % 12 == 0:
+        return float("nan")
+    return s.prem_gross_mth(d // 12 + 1)
+
+
+# Medical_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.4): what Medical_KR_S carries
+# into month d, before any month-d event and after month d - 1's renewal decline, each read
+# as S's own formulas read it.  All of the contract's memory is in its premium, every
+# limit resetting at the anniversary, so the state is the renewal ledger of the policy year
+# in force entering month d, the year of month d - 1 (_medical_year_held): its two
+# 기준보험료, prem_ge_base and prem_np_base; its five 요율 상대도 band shares; and its 무사고
+# share, noclaim_share, each S's value of that year (_medical_ledger).  Then, where read:
+# on a row restated on an anniversary, d a whole number of years, whose renewal at t = 0
+# draws its band mix from the year just ended, that year's rated 비급여 claim,
+# claims_np_rated_pp (_medical_rated_claim); and on a row restated mid-year, the office
+# premium of the year under way, prem_gross_mth, fixed at its renewal (_medical_gross_held,
+# §6.4, *Decided* 2).  At a twin's source_mth, 0, every column is blank: a policy not yet
+# in force has no year in force, and its year-keyed recursions open at issue, on the issue
+# premium.  No companion: every state is a scalar, and the band mix is five columns
+# (*Decided* 7).
+_MEDICAL_STATE = {
+    "prem_ge_base_init": _medical_ledger("prem_ge_base"),
+    "prem_np_base_init": _medical_ledger("prem_np_base"),
+    "band_share_1_init": _medical_ledger("band_share", 1),
+    "band_share_2_init": _medical_ledger("band_share", 2),
+    "band_share_3_init": _medical_ledger("band_share", 3),
+    "band_share_4_init": _medical_ledger("band_share", 4),
+    "band_share_5_init": _medical_ledger("band_share", 5),
+    "noclaim_share_init": _medical_ledger("noclaim_share"),
+    "claims_np_rated_init": _medical_rated_claim,
+    "prem_gross_mth_init": _medical_gross_held,
+}
+
+
+# Medical_KR_SEC's cells of a code: the count's six timings and the claims' five kinds.  No
+# formula reads the count at AFT_DECR in the frame's last month or outside cover, nor at
+# BEF_LAPSE, BEF_SUSPEND or BEF_RENEWAL outside cover; the reports reach every kind, and
+# net_cf the total, which S and this model at stage "E" spell claims(t), its kind None,
+# and which the C step makes a code of its own.
+_MEDICAL_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_SUSPEND",
+                                 "BEF_RENEWAL", "AFT_DECR"),
+                  "claims": ("GE_IN", "GE_OUT", "NP_IN", "NP_OUT", "NP_THREE")}
+
+
+def _medical_c4_also(proj):
+    """What C4 compares of a ``Medical_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_MEDICAL_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``, the count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _MEDICAL_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -1470,6 +1557,77 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_IMMEDIATE_STATE,
         exempt=frozenset({"result_pols"}),
         c4_also=_immediate_c4_also,
+    ),
+    # Medical's state is ten columns (_MEDICAL_STATE above) and no companion
+    # (KRLIB-SEC-PLAN.md §6.4): the renewal ledger of the policy year in force entering the
+    # valuation month, read from S at that year, its office premium where the year is under
+    # way and the rated claim of a year that closed at the valuation date.  pols_if_init
+    # becomes policy_count (the default), and every S point is new business, so duration_of
+    # is the default too.  The derived rows, each with what it is there for: the anchor cell
+    # mid-year 1, 6, the mix all 2단계 and the bases the issue split; at its first renewal,
+    # 12, made at t = 0, re-rating the year-1 bases and drawing the mix from year 1's rated
+    # claim, a column; mid-year 3, 30, the first 무사고 year, its share a column; at 36, the
+    # relativity live at t = 0, the 무사고 share of year 4 from band 1 of year 3, a column;
+    # at 47, the decline at t = 0 and the renewal into year 5 at t = 1; at 60, the first
+    # 재가입 and the utilisation band's step at t = 0; mid-year 6, 65, bands 4 and 5 held
+    # and the discount cap binding in the year under way; and in its last month, 119, a
+    # one-month frame and the maturity at t = 0.  Then the top-decile cell at 30, the public
+    # truncation binding; the cell outside 국민건강보험 at 61, its rider's re-rate clipped
+    # by the corridor at every renewal; the suspension point at 13, 중지 with the loop off;
+    # the 급여-only point at 24, on an anniversary, its rider base 0 and its mix all
+    # 1단계; the point without the 3대비급여 at 48, on an anniversary; the lower limit rung
+    # at 72, on an anniversary; the point issued at 0 at 60, at its band step; and the point
+    # issued at 65 at 100, late.  The future rows are the anchor cell issued 13 months after
+    # the valuation date, more than a year on and off a valuation anniversary, so that the
+    # months before issue read policy years -1 and 0, where a missing guard would show; and
+    # the cell outside 국민건강보험 issued at the horizon, the longest frame, 240 months.
+    #
+    # Two more are read from S under References of its own (derived_refs), a 15% 비급여
+    # trend, a 3% 급여 trend and a 6% age loading, which no row restated at the shipped
+    # References holds: the anchor cell mid-year 6, 66, its bases, band mix, 무사고 share and
+    # office premium carried from that history, and at its fifth renewal, 48, on an
+    # anniversary, its bases and rated claim carried.  C2 projects them at the shipped
+    # References, so the fingerprint freezes the premium path each carries, mid-year and on
+    # an anniversary: the K14 rows (§4, after JPLIB-SEC-PLAN.md §4, *Settled by Medical's E
+    # step*).  T2's splice grid is built from this spec in a temporary table, not
+    # committed.
+    #
+    # T1 holds on Medical at any count: S charges nothing on the count at t = 0, its
+    # commission a level rate on every premium.  It skips one S cell besides the default
+    # three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_indemnity_medical_kr_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # result_prem, which a point in force reports from the policy year under way at the
+    # valuation date, is S's on a twin, whose years run from 1.  At stage "E" S's timings and
+    # kinds are SEC's strings, so no twin_arg_map is needed; the C step makes them int
+    # codes, the total claims(t, None) and claims_ann_pp(y, None) codes of their own, and
+    # gives the spec its twin_arg_map then.  C4's also, _medical_c4_also, asks the count at
+    # every timing and the claims at every kind.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.4, *C*):
+    #   t 0..1321: a cover of 100 years from issue_age_min, 0, to max_cover_age_max, 100,
+    #     every frame ending by that age, issued future_horizon_mth, 120 months, after the
+    #     valuation date, its month after, and the roll-forward's t + 1 there;
+    #   y 1..100, the policy years of the longest cover.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max and a
+    # max_cover_age above max_cover_age_max, each naming the point, and Data an annual limit
+    # or a per-visit cap past the 표준약관's ceilings.
+    "Medical_KR_SEC": SecSpec(
+        twin="Medical_KR_S",
+        derived=((1, 6), (1, 12), (1, 30), (1, 36), (1, 47), (1, 60), (1, 65), (1, 119),
+                 (8, 30), (10, 61), (9, 13), (5, 24), (6, 48), (7, 72), (3, 60),
+                 (4, 100)),
+        future=((1, 13), (10, 120)),
+        state=_MEDICAL_STATE,
+        twin_state=_MEDICAL_STATE,
+        exempt=frozenset({"result_pols"}),
+        derived_refs={(1, 66): {"med_trend_np": 0.15, "med_trend_ge": 0.03,
+                                "age_load": 0.06},
+                      (1, 48): {"med_trend_np": 0.15, "med_trend_ge": 0.03,
+                                "age_load": 0.06}},
+        c4_also=_medical_c4_also,
     ),
 }
 

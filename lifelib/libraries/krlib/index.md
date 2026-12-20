@@ -121,16 +121,20 @@ term), or one written after it, as in `basiclife/BasicTerm_SE`. `C` is for compi
 model's points, each projected from its issue, an `_SEC` model reproduces its `_S` model cell
 by cell, at every argument the `_S` model evaluates in projecting them; and a point restated
 in force at any month continues the `_S` projection from that month, opened with the state
-the `_S` model carries into it, its expenses apart, which inflate from the valuation date.
-Each `model-sec.md` says what running in force changes. `Term_KR_SEC` is the first: it
-runs in force, carrying the premium of the 보험기간 under way, fixed at that term's start
-at the scale then in force, the share of its policies whose premium is waived, and the 부활
-(*buhwal*, reinstatement) pool by vintage, as history. It compiles at its C step.
+the `_S` model carries into it, but for an input read on the valuation date's clock, term
+life's expense inflation or indemnity medical's cost trend, which runs from the valuation
+date. Each `model-sec.md` says what running in force changes. `Term_KR_SEC` is the first:
+it runs in force, carrying the premium of the 보험기간 under way, fixed at that term's
+start at the scale then in force, the share of its policies whose premium is waived, and
+the 부활 (*buhwal*, reinstatement) pool by vintage, as history. It compiles at its C step.
 `Immediate_KR_SEC` is the second: it runs in payment, carrying the annuitant's survival,
 the contract's persistency, the 계약자적립액 (*gyeyakja jeongnimaek*, account value) and, on
 the 종신연금형 (*jongsin yeongeum-hyeong*, life annuity), the 연금월액 (*yeongeum wolaek*,
-monthly annuity) struck at commencement, as history. The other products take their
-in-force models after them.
+monthly annuity) struck at commencement, as history. `Medical_KR_SEC` is the third: it
+carries the renewal ledger of the policy year in force, its two base premiums, its band mix
+and its 무사고 (*musago*, no-claim) share, and, where read, the year's office premium and
+the rated claim of a year just closed, as history. The other products take their in-force
+models after them.
 
 **보장성 — protection**
 
@@ -144,7 +148,7 @@ in-force models after them.
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [indemnity medical (실손의료보험)](products/indemnity_medical/index.md) | `Medical_KR_S` | monthly | 4세대 실손의료보험 (*silson uiryo boheom*), the library's only **indemnity** contract: an annual limit that *caps* a claim rather than a 보험가입금액 that determines one, on a benefit definition that is the supervisor's 표준약관 and not a carrier's [REG-R25]. Five reductions must be applied in order — the public 본인부담상한제 truncation first, as an exclusion from covered loss; then the per-event co-payment and deductible, applied to the cost **distribution** and never to its mean; then the ₩2,000,000 annual inpatient cap, the 3대비급여 sub-limits and the ₩50,000,000 aggregate. The renewal premium of the 비급여 rider is a function of that policyholder's own prior-year claim, so claims feed premium inside a single policy on an annual clock, and the discount is **solved** from the wording's revenue-neutrality constraint rather than set |
+| [indemnity medical (실손의료보험)](products/indemnity_medical/index.md) | `Medical_KR_S`, `Medical_KR_SEC` | monthly | 4세대 실손의료보험 (*silson uiryo boheom*), the library's only **indemnity** contract: an annual limit that *caps* a claim rather than a 보험가입금액 that determines one, on a benefit definition that is the supervisor's 표준약관 and not a carrier's [REG-R25]. Five reductions must be applied in order — the public 본인부담상한제 truncation first, as an exclusion from covered loss; then the per-event co-payment and deductible, applied to the cost **distribution** and never to its mean; then the ₩2,000,000 annual inpatient cap, the 3대비급여 sub-limits and the ₩50,000,000 aggregate. The renewal premium of the 비급여 rider is a function of that policyholder's own prior-year claim, so claims feed premium inside a single policy on an annual clock, and the discount is **solved** from the wording's revenue-neutrality constraint rather than set |
 | [cancer (암보험)](products/cancer/index.md) | `Cancer_KR_S` | monthly | 암보험 (*am boheom*), the fixed-benefit (정액) 제3보험 chassis, and the one morbidity model in `krlib` whose incidence basis is **sourced**: 보험개발원's published 「기타피부암 및 갑상선암 이외의 암 발생률」 grid, stated on the insured definition excluding C44 and C73 [REG-R61]. The tier algebra differs line by line — 일반암 and 특정소액암 **partition** that rate, 고액암 is a **subset** paid in addition, and 유사암 is **additive**, with a share that reaches 1.60 at female 만나이 20 — so a model constraining four shares to sum to one prices the reduced tier out of existence exactly where it dominates. Two waiting periods, one of which is zero; six select-duration cohorts behind the care limbs, on a thirteen-month delay that only one identity catches |
 | [long-term care (간병보험)](products/long_term_care/index.md) | `LTC_KR_S` | monthly | 간병보험 (*ganbyeong boheom*): a three-state model — healthy, in care, dead — whose trigger is the **public** scheme's own 장기요양등급 under the 노인장기요양보험법 [REG-R54], so the benefit definition belongs to a statute rather than to a carrier. The one large public dataset counts people **holding** a certification, not entering one, so the modelling work is the prevalence-to-incidence conversion, done in the open with its excess-mortality term shown; and the care state is entered in two steps, direct entry and progression, because only 13.3% of current 1등급 certifications arose from a first application. The 간병연금 is survival-tested annually with the amount **and** the 감액 decision both frozen at first certification |
 | [children's insurance (어린이보험)](products/child/index.md) | `Child_KR_S` | monthly | 어린이보험 (*eorini boheom*), commonly written **in utero**, so the projection opens on a life that does not yet exist: months 0–4 carry premium on three streams, a **void** decrement that refunds every won paid, and no cover on the child at all. Its 납입면제 runs on the **계약자** as well as the child — a decrement on a life who is not the insured, 33 years older, read from a second row of the same table — and 상법 제732조's bar on insuring the death of a life under 만 15 means the death column pays the 계약자적립액 rather than a benefit [REG-R50] [REG-R17]. 1,201 months on the anchor cell, eighty of the hundred years paid-up |

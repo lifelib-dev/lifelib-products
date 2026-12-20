@@ -659,14 +659,15 @@ jobs:
     if: github.event_name != 'pull_request' || needs.changes.outputs.krlib == 'true'
     runs-on: ${{ matrix.os }}
     # Measured locally under load, Term_KR_SEC's module took about two and a half minutes
-    # over its core, and Immediate_KR_SEC's a minute and a half over its core and four
-    # minutes over its full grid. The hour is the `sec_us` job's, room for the larger
-    # products to come, and fails a hung leg long before the six-hour default.
+    # over its core, Immediate_KR_SEC's a minute and a half over its core and four minutes
+    # over its full grid, and Medical_KR_SEC's two minutes over its core and four over its
+    # full grid. The hour is the `sec_us` job's, room for the larger products to come, and
+    # fails a hung leg long before the six-hour default.
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        module: [term_life, immediate_annuity]
+        module: [term_life, immediate_annuity, indemnity_medical]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

@@ -1011,6 +1011,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # on every point, the opening count and pool among them.  Nor has Immediate_KR_SEC:
 # Immediate_KR_S has no entry to carry over, and test_immediate_annuity_kr_sec.py holds its
 # count, its pols_if's definition and its fund against the roll-forwards on every point.
+# Nor has Medical_KR_SEC, for the same reasons: Medical_KR_S has no entry, and
+# test_indemnity_medical_kr_sec.py holds its count against the roll-forward on every point,
+# the opening count among them, and its renewal ledger, read at the valuation date, against
+# Medical_KR_S's on every point restated in force.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1022,11 +1026,11 @@ EXTRA_POINT_ASSERTIONS = {}
 # model inherits no exemption of its twin's.
 #
 # krlib registers none: every check holds on every point of every model, the twins of
-# Term_KR_SEC and Immediate_KR_SEC, their points restated in force and their new business
-# issued after the valuation date among them.  An exemption is registered rather than
-# skipped, and the sweep asserts the check is actually ``False`` there. An exemption nobody
-# can see is how a check quietly stops being run; one that has silently started passing
-# should be deleted, and this is what says so.
+# Term_KR_SEC, Immediate_KR_SEC and Medical_KR_SEC, their points restated in force and
+# their new business issued after the valuation date among them.  An exemption is
+# registered rather than skipped, and the sweep asserts the check is actually ``False``
+# there. An exemption nobody can see is how a check quietly stops being run; one that has
+# silently started passing should be deleted, and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1233,7 +1237,9 @@ ROW_KINDS = {"twin", "derived", "future"}
 # other, it would switch that convention off without a word.  The plan's §6 finds no krlib
 # product whose count closes the month.  Term_KR_SEC's is not a closing count: its
 # ``pols_if`` is the count before the month's decrements, BEF_DECR, the count carried in
-# with the month's new business, that weights row t, as Term_KR_S's is.
+# with the month's new business, that weights row t, as Term_KR_S's is.  Nor is
+# Medical_KR_SEC's, for the same reason: its ``pols_if`` is BEF_DECR, as Medical_KR_S's
+# is, the count that weights row t's premiums and claims.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1495,6 +1501,12 @@ def twin_model(name, tmp_path_factory):
 # S's products in S's order.  So are Immediate_KR_SEC's: its sums, the life annuity's
 # factor and the inception identity's present value, are S's own sum() over the same terms
 # in the same order, and its count, one contract, multiplies S's probabilities in S's order.
+# And Medical_KR_SEC's, its ten residuals among them: its sums, over the claims' five kinds,
+# a stream's severity points, the shape buckets and the five bands, are S's own sum() and
+# S's pandas sum over the same terms in the same order; the renewal ledger a twin reads
+# from issue is S's recursion, the opening columns read only on a point in force; and its
+# count's recursion, one cell a month, forms S's products in S's order, the month's new
+# business added to the count before the four decrements multiply it.
 TWIN_FLOORS = {}
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
@@ -1515,7 +1527,9 @@ TWIN_FLOORS = {}
 # first that opens on exactly 0 or less (UKLIB-SEC-PLAN.md §6.6).  No krlib model's frame
 # ends apart from its twin's yet, so there is none: Term_KR_SEC's ends at end_mth(),
 # Term_KR_S's frame from issue, the maturity at the end of cover, on every twin, and
-# Immediate_KR_SEC's at its end_mth(), Immediate_KR_S's frame from inception.
+# Immediate_KR_SEC's at its end_mth(), Immediate_KR_S's frame from inception, and
+# Medical_KR_SEC's at its end_mth(), Medical_KR_S's frame from issue, the end of the last
+# 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first.
 TWIN_FRAME_ENDS = {}
 
 
