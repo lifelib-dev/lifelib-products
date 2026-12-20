@@ -1,12 +1,13 @@
 # Plan — `*_KR_SEC`: krlib models that run in force, then compile
 
-**Status:** Draft, 2026-12-20. Written under the owner's instruction to develop krlib's
+**Status:** Accepted 2026-12-20, written under the owner's instruction to develop krlib's
 `_SEC` models by the uslib, uklib and jplib precedent; §9's decisions are taken as
 recommended, each one the decision JPLIB-SEC-PLAN.md §9 confirmed for jplib where the two
-libraries share it. §1's findings and §6's per-product notes are written from an analysis of
-each S model, which this draft does not yet hold. Like the three plans before it, this
-document is both the specification and the record: each milestone records what it actually
-did, including where the implementation departed from the plan.
+libraries share it, and each §6 note's *Decided* list as its analysis recommended. §1's
+findings and §6's per-product notes come from ten analyses of the S models, made before any
+SEC code. Like the three plans before it, this document is both the specification and the
+record: each milestone records what it actually did, including where the implementation
+departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0, pandas 3.0.5,
 numpy 2.5.3 and modelx-cython 0.1.0 with gcc 13.3 on Python 3.13, or is quoted from one of
@@ -82,7 +83,118 @@ precision a krlib product finds binds the krlib products after it, as jplib's re
 
 ## 1. Findings that shape this plan
 
-*Written from the ten analyses (§6), which this draft does not yet hold.*
+Each product note in §6 comes from a read of its S model, notes and tests; a run of every
+shipped point with every check; cold depths by modelx's stack trace on a model just read; and
+a scratch prototype of the E model, S read and rewritten in memory on the valuation clock,
+whose restated rows were compared with S from the restated month. Ten analysts ran beside
+each other on the shared 4-CPU machine, at loads of 5 to 9. The prototypes were not kept;
+the measurements are quoted where they are used, and each note ends with its own. Each note
+closes on the decisions its analysis asked for, taken as recommended (*Decided*).
+
+**I1 — No krlib S model runs in force.** All ten project new business from issue on the
+policy clock: no `duration_inforce`, no `proj_start()`, and no `*_init` column but the count
+issued, which three tables carry (`CI_KR_S`, `Immediate_KR_S`, `VA_KR_S`) and seven do not,
+their `pols_if_init()` returning the literal 1.0, `Cancer_KR_S`'s `1.0 − void_prob()`. So E
+adds running in force to every product, every S point's twin is new business at `t = 0`, and
+T2's restated rows are the only check of an opening state, as in jplib (H1).
+
+**I2 — Every product carries state or history that S recomputes from issue.** Each prototype
+reproduced S from the restated month once it carried the columns its note lists, and each
+state dropped still passed every S check but one (Pension's survival inside the guarantee):
+
+| Product | Opening state beyond `policy_count` and `duration_mth` | Companion | Prototype |
+|---|---|---|---|
+| Term | the premium of the term under way (K14), the waived share | the 부활 pool by vintage, ≤ 36 lags | 143 rows a pass, three passes, to 4.3e-16 |
+| WholeLife | the waived strand, the loan, the account, the basis (예정이율, 최저보증이율, 가산금리) | the 부활 pipeline, ≤ 12 lags | 322 rows, bit for bit |
+| CI | the pre-CI count, the waived share, the loan; the 예정이율 | post-CI cohorts by claim month, ≤ 1,032 | 580 rows to 1.6e-13, but three rows of S's cohort defect |
+| Medical | the two premium bases, the band mix, the 무사고 share, the prior claim, the year's premium, all K14 | — | 878 rows, bit for bit read round-trip |
+| Cancer | the healthy share, two ultimates, the 유사암 availability, the account, the premium factor | diagnosed cohorts by lag, ≤ 60 | 138 rows to 4.9e-13 |
+| LTC | the healthy, light, care and dementia shares; the basis (예정이율, 해약공제) | annuity cohorts by months in care, ≤ 119, three columns | 533 rows to 1.3e-12 |
+| Child | the payer's waived strand, a second count; four once-only benefit ledgers (K14); the surrender-charge cap fixed at issue | — | 794 rows, bit for bit |
+| Pension | the fund, premiums paid, the loan, dividends, survival; in payout the amount, the 평가액, the survival at the switch, the struck table; the ladder and the vintage | the 공시이율 paths, re-based per row | 331 rows to 9.1e-13 |
+| VA | the fund value per fund, the strike, the withdrawals to date; in payout the annuity and the annuitised count | — | 285 rows, bit for bit |
+| Immediate | the survival, the persistency, the fund, the life strike (K14) | — | 462 rows, bit for bit |
+
+The shapes jplib met recur: a vector whose length a Reference decides (Term's pool), one whose
+length the point decides (CI's cohorts, LTC's annuities), one whose length S's own formulas fix
+(Cancer's 60 lags), a second count strand (WholeLife's waived policies), a stock beside the
+count (VA's annuitised count); and so does history a splice cannot see (Term's premium of the
+term under way, Medical's premium path, the struck annuities of Pension, VA and Immediate).
+Two are new. Medical, the repository's only indemnity contract, keeps **all of its memory in
+the premium**: every limit resets at the anniversary and is applied to the year's
+expectation, so there is no benefit ledger to carry, the inverse of jplib's Medical. And
+Term's history reaches a `Projection` Reference: the 적용이율 that prices the shortened-pay
+premium reprices the term under way, which jplib's Term had no case of.
+
+**I3 — A basis fixed at issue is held model-wide** in four products: WholeLife's 예정이율,
+최저보증이율 and 가산금리; CI's 예정이율 and loan rate; LTC's 예정이율 and 해약공제 basis;
+Pension's 최저보증이율 ladder and annuitant-table vintage. A real block holds contracts of
+several vintages, and one projected on the shipped basis is off by up to 75.6 % in its account
+(WholeLife at 5.0 % against 2.50 %) or 38 % in its annuity (Pension on another ladder). Each
+becomes the point's (§9 item 11). VA's fee stack and ladder stay model-wide by decision: no
+cash flow reads its ladder past the first year.
+
+**I4 — Chains several cells a month, on frames to the terminal age.** S's count chains run
+two to five cells a month (Term four, Medical five, WholeLife, Cancer and LTC two) and VA's
+fund seven. Frames run to 1,452 months (Pension from issue age 0), 1,212 (WholeLife from 15), 1,201
+(Child, from the 계약일 in utero), 1,152 (CI) and 1,141 (Cancer with the horizon). Cold `net_cf` depths in S reach 5,473 (VA),
+3,412 (Term) and 3,000 (Pension). One cell a month brings each prototype to its frame plus
+about 8 to 12, an estimated 190 to 342 KiB of C stack at the precedent's 240 bytes a level:
+inside jplib's 320 KiB landing rule but for Pension's survival chain and Child's frame, which
+sit at it, and
+CI's three pricing recursions, which S runs backward from the frame's end and which need 554
+KB cold unless blocked by policy year, as uklib's WOL and WP were (K15).
+
+**I5 — Caps bound first and flags read with `bool()`,** as jplib's H5 found. Twenty-eight
+caps are written bound first: ten in CI, nine in LTC, four in WholeLife, three in Term, one
+each in Cancer and Pension; Medical, VA, Immediate and Child write none. A NaN mortality factor
+then reads as certain death with every check passing. `bool()` reads a blank flag as True in
+Term (four flags), LTC (two) and Pension (three), and one text value in a flag column makes
+`bool("0")` True on every point; Medical's and Child's `bool(int(...))` raise on a blank
+instead, and read 0.5 as off.
+
+**I6 — The tests assume S alone, and five of krlib's slugs are another library's.** The
+conventions assert the `_S` suffix and the `point_id` parameter, that every CSV beside a model
+is read by it, and krlib's two provenance rulings on every CSV but `model_point_table.csv`,
+which every generated table and companion breaks (KR5). Eight of the ten product modules, all
+but LTC's and Immediate's, pin the exact CSV set beside their model or write a table beside
+the shipped model. `Medical_KR_S`'s table has no `policy_id`,
+which the harness's generator requires. `term_life`, `whole_life`, `cancer`,
+`immediate_annuity` and `variable_annuity` are uslib's or jplib's slugs too (KR4).
+
+**I7 — Three products' inputs name a source's options.** `Term_KR_S`'s `prem_rate_table.csv`
+names [S6]'s plan options `1형(기본형)`, `2형(보장추가형)` and `online 갱신형_기본형` in five
+`provenance` cells; `LTC_KR_S`'s `incidence_table.csv` names [S1]'s `1jong (ilban-gaip)` in
+six; and `CI_KR_S`'s `ci_incidence_table.csv` shortens [S4]'s menu to "3대-to-17대" in 172. M0
+rewords each by design (§9 item 5), as jplib's M0 renamed Endowment's keys. Otherwise no
+input names a company or a product: the analysts searched every column of every CSV for 60
+to 200 terms a product, and a script that draws a product's terms from its `sources.md` finds
+none in any of the ten.
+
+**I8 — The suites.** krlib's S suite ran 1,701 passed and 10 skipped in 436 s here
+(2026-12-20), at a peak of 7.75 GiB, against jplib's 1.5 GiB. The conventions module alone
+peaks at 6.78 GiB (290 passed, 10 skipped, in 349 s), every product module below 2.3 GiB, so
+the suite's peak is the conventions' sweep of every model, which each SEC model's twin
+widens (K21).
+
+**I9 — S's own defects, met on the way.** Each is listed in its note. As jplib's H9 were,
+they are refused in the SEC model's `Data` or `proj_len()` where they are states S should
+never reach, and S is left as it is (§9 item 7):
+- `Data` validates almost nothing in any of the ten, and no model enforces its product's
+  bounds on ages, terms and menus.
+- Rates past 1 give complex counts with every check passing (Term, Medical, WholeLife,
+  Pension, VA, Immediate), and blank bounds read as no bound (Medical's limits, CI's floor).
+- Checks that cannot fail on what they claim (Term's waiver reset and decline timing, four of
+  Pension's, two of LTC's, two of Child's, Immediate's surrender value), and tolerances not
+  scaled by the count, which fail from 10⁶ to 10⁸ policies.
+- `Immediate_KR_S` opens both its survival and its persistency at the count, so the count
+  enters squared where they meet; no golden moves, every point counting 1.
+
+Defects that move numbers S's goldens or twins pin are kept in both models and recorded (§9
+item 8): Term's acceleration deducting twelve months of premium near 납입완료, WholeLife's draw
+month un-netted, LTC's rider ledger on the dementia mortality alone, Child's void refund of
+the undiscounted premium, Pension's dividends compounding past the switch (blank on payout
+rows), and Medical's limit factors rounding to 1 − 2⁻⁵³.
 
 ---
 
@@ -309,23 +421,4591 @@ meets it.
 
 ## 6. Per-product notes
 
-*Written from the ten analyses, which this draft does not yet hold.*
+Each note follows JPLIB-SEC-PLAN.md §6's form: what S does today, what E needs (the opening
+state, the rebase of every policy month read as `t`, the inputs' clocks, counts and caps, the
+splice months), and what C needs. **S**, **M** and **L** are small, medium and large, as
+there. Each was written from an analysis of its S model before any SEC code existed, and ends
+with that analysis's measurements; each E step's record says where the build departed from it.
+Each closes on the decisions its analysis asked for, taken as recommended (*Decided*); a
+note's "decision N" is its *Decided* N.
+
+M0 item 0 then changes S, moving no number (§3 item 0; its record says what it changed). Where
+a note gives S's cap as `min(1.0, …)`, S writes `min(…, 1.0)` from M0, and SEC copies it; and
+S's count issued is the column `pols_if_init`, 1.0 on every point, in all ten.
+
+| Model | S clock today | In force in S | E | C | The crux |
+|---|---|---|---|---|---|
+| Term | policy, from issue; 갱신형 cycles to 80 | — | M | M | the premium of the term under way as history, a Reference among its inputs; the 부활 pool |
+| WholeLife | policy | — | M | M | the 부활 pipeline; the loan and the 금리연동형 account as history; the basis per point; the EPV recursions made loops |
+| CI | policy, accelerated cohorts by claim month | — | L | M | the post-CI cohorts, a companion the point sizes; the pre-CI count; pricing recursions blocked by year |
+| Medical | policy, annual renewal | — | M | M | the premium path as history, no benefit ledger; the medical trend onto the valuation clock |
+| Cancer | policy | — | M | M | the diagnosed cohorts behind six select buckets, 60 lags fixed by S's formulas |
+| LTC | policy | — | M | M | the annuities by months in care, two counts and a frozen amount each; the basis per point |
+| Child | policy, in utero first | — | M | M | the payer's waived strand as a second count; the once-only ledgers as history; a 1,201-month frame |
+| Pension | policy, deferral then payout | — | L | M | two phases' opening states; the 공시이율 path onto the valuation clock; the ladder and vintage per point |
+| VA | policy, two accounts | — | M | M | the fund value per fund; the struck annuity and the annuitised count in payout |
+| Immediate | policy, payout from inception | — | M | M | an opening obligation `pols_if` on SPIA's count; the life strike as history |
+
+### 6.1 Term life (정기보험) — `Term_KR_SEC` (E: M, C: M)
+
+*Today:* policy clock, `age(t) = x + t // 12`, frame `0 .. proj_len() − 1` from issue: `12 N_y`,
+`N_y = horizon_ceiling()`, which is `renew_ceiling − issue_age` on a 갱신형 (*gaengsinhyeong*,
+renewable) point, renewing every `term_y` = 10 years at attained 보험나이 (insurance age) to the
+ceiling of 80, and the term itself on a 비갱신형 (non-renewable) one (`term_y` on a 년만기 point,
+`expiry_age − issue_age` on a 세만기, to-age, one); `min(N_y, n)` under `contract_boundary =
+current_term`. All ten points are new business (240, 240, 480, 120, 240, 240, 180, 360, 420 and
+240 months). S has no in-force mechanism: no duration column, no `proj_start()`, and
+`pols_if_init()` returns the literal 1.0, read from no column (jplib's M0 item 0 put a
+`pols_if_init` column on every S table; krlib has none yet). A scratch E prototype (S's source
+rewritten, 14 cells added and 32 of its 87 replaced) restated S's ten points and six variants at
+123 months in all, as shipped and then with every switch that ships at 0 or off on. Carrying the
+three states below, and the premiums paid to date as a column that proved derivable, it
+reproduced S from the restated month on 143 rows a pass, three passes: the 16 twins and 4 future
+rows bit for bit, and the 123 derived rows bit for bit on 84 and to 4.3e-16 on the rest, the
+pool's three cells alone, over 1,413,381 values a pass. Each state dropped still passes all
+seven of S's checks. Without the waived share, premiums run up to 0.33% high in a month; without
+the pool, the reinstatement point's in-force runs up to 1.58% low and its premiums up to 1.51%
+low, and every point publishes an empty pool at `t = 0`. S recomputes the premium of the term
+under way from today's inputs, which no splice can see (K14): the premium table, the class
+table, the mortality table through `qbar` and a `Projection` Reference, `prem_int_rate`, each
+reprice it. Term_KR_S has no selective lapsation, so no share of the issued cohort is read and
+none is carried.
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state
+entering month `d`: the start of month 0, after month `d − 1`'s reinstatements.
+- `premium_mth_pp_init`, history (b): the monthly premium of the 보험기간 (policy term) under way —
+  one cycle on a 갱신형 point, the whole term on a 비갱신형 one — in whole won. It is fixed at the
+  term's start, at issue for the first cycle and for every 비갱신형 point, on the scale then in
+  force, and S recomputes it from today's `prem_rate_table.csv`, `rate_class_table.csv`, the
+  shortened-pay factor at today's `prem_int_rate`, and, for every unpublished cell (points 7 to
+  10), today's `mort_table.csv` through `qbar`. It takes DIA's frozen-weight shape: present
+  exactly where the term under way began before the valuation month, `d > 0` and `d mod 12n ≠ 0`
+  (every `d` in the term on a 비갱신형 point), blank on new business and in a cycle's first month,
+  whose 갱신 is the projection's first event at today's scale (uklib's decided instant).
+  `premium_mth_pp`, `prem_pp`, `premiums`, the renewal commission, the acceleration's premium
+  deduction and `check_prem_level_resid` read it to the term's end; the decline's jump divides
+  by it, so a premium of 0 is refused. Its K14 tests, each worked on the prototype
+  (*Measurements*): point 3 at `d = 130` carries ₩21,000 where S, under a cycle-2 cell repriced
+  to ₩23,000, gives ₩23,000, that term's 110 months of premiums 7.28% higher in S and the next
+  elastic decline (β = 0.5) 0.3121 in S against 0.3266; point 5 at `d = 12` carries ₩6,620 where
+  S at a 적용이율 (pricing interest rate) of 3.5% gives ₩6,350 (−4.08%), a Reference repricing
+  history, which jplib's Term has no case of.
+- `wop_waived_frac_init` (a): S's `u(d)`; 0 where the waiver is off, on new business, in a 갱신형
+  cycle's first month (S resets it there [S6]) and from 납입완료 (the end of premium payment) on.
+  The 장해 (disability) test sits in the trigger, so there is no deferral pipeline.
+- **The 부활 (reinstatement) pool** (c). Lapses stay reinstatable for `W = reinstate_window` = 36
+  months [S2 제28조], and `pols_lapse_pool` and `pols_lapse_expire` look back that far. The
+  companion is `lapse_pool_sec.csv`, keyed `(point_id, lag)`, lags 1 to `min(W, d)` in IUL's
+  ladder shape, each `L(d − k)(1 − ρ_m)^(k − 1)`, the lives counted as `policy_count` counts the
+  policies, measured at the instant; vintage `k` expires at `t = W − k`. Every point in force
+  carries it, the module on or off: S tracks the pool either way, `result_pols()` publishes it
+  and `check_lapse_pool` closes it. Its length is a `Projection` Reference's (36), which `Data`
+  cannot read, so `proj_len()` checks each point's count of lags and its last. **One column, not
+  jplib's two:** no cohort share reads the pool here, so the per-policy-issued column of §4
+  *Settled by Term's E step* has no reader. The lives are not taken per policy in force: S
+  reaches a point in cover that counts no policy and holds a pool (a lapse table whose
+  first-year rate is 1: point 8's `pols_if(1)` is 0.0 and its pool 0.99999), and the prototype
+  restated it at 1, counting 0, and reproduced S exactly.
+- (d), derivable: the cycle index, start age and length; later cycles' premiums at today's
+  scale; the payment months (월납 alone), `prem_payable` on the policy clock, the decline and
+  waiver-reset months; the issue premium `comm_init_pp()` reads, charged on new business alone
+  with no clawback. **The premiums paid to date**, which the 만기환급형 (return-of-premium) form's
+  maturity benefit returns, are derivable on a 비갱신형 point as `premium_mth_pp_init × min(d, 12
+  n_p)`, equal to S's `cum_prem_pp(d − 1)` bit for bit in all 240 months of point 6 and of its
+  variant with every module on; on a 갱신형 point they span cycles priced at scales no column
+  holds. The contract writes the 만기환급형 on the 비갱신형 20-year form alone [S12]; S projects a 갱신형
+  만기환급형 from an extended 10-year cell, a ₩71.8m maturity on point 3, every check True. Refused,
+  no column is needed (*Decided* 2). The suicide and contestability clocks and the 부활 arrears are not
+  monetized.
+
+*E — rebase* (R1a), 31 sites in 24 cells:
+- *Frame,* through `end_mth()`, S's frame from issue: `proj_len()` and `proj_years()`, the
+  bounds in `pols_if` and `pols_if_at`, `pols_maturity`'s `t != proj_len() − 1`,
+  `renewal_decline_rate`'s `t >= proj_len() − 1`, `accel_available`'s `t < proj_len()` and
+  `check_decline_timing`'s. Under `current_term` the frame is the cycle in force at the
+  valuation date, `12 min(N_y, k0 n)`. S has a twin for it only in the first cycle, and S's 전기납
+  (whole-term pay) resolves `pay_term()` to `proj_years()`, so the lapse curve's 납입기간 follows
+  the frame: a row in force in cycle 2 (125, 130, 239) reproduced S's point 3 with its ceiling
+  lowered to 60, a ceiling run ending with cycle 2, to 1.7e-16, and its first lapse rate is
+  0.61%, where point 3 at the ceiling reads 1.72% (*Decided* 1).
+- *Clock:* `age`, `policy_year` and `term_index` (`t // 12`); the decline's and its check's `(t
+  + 1) % 12n`; `prem_payable`'s and `wop_waived_frac`'s `12 n_p`; `comm_new_term`'s first month
+  of cycle `k`; renewal commission's `t >= 12`; acquisition, initial commission and its count
+  `pols_if_at(0, …)` at `t == 0`; `comm_init_pp()`'s `prem_pp(0)`, which becomes a cycle-keyed
+  `premium_mth_pp_k(1)`; and the inflation exponent, whose text stays.
+- *Bases:* `pols_if` at `t == 0`, `wop_waived_frac` at `t <= 0`, `check_prem_level_resid`'s `t
+  <= 0` and `check_waiver_reset`'s `t == 0`; `cum_prem_pp`'s `range(int(t) + 1)` from issue; the
+  pool's `range(max(0, t − W), t)` and the expiry's `t − W < 0` reach the companion.
+- *Counts:* `check_pols_roll_fwd_resid` reads `pols_if(t + 1)`, which holds month `t + 1`'s new
+  business, and so reads `pols_if_at(t + 1, BEF_NB)`.
+
+The nine `range(proj_len())` loops stand. `is_active(t)` guards what S gets wrong before issue:
+`mort_rate_at_age` raises `KeyError` below age 19, `lapse_rate` at policy year 0 or less
+extrapolates the log-linear curve above 4.6% without a word, `term_index` reads term 0 and
+`renewal_decline_rate` fires at `duration_mth = −1`, where `(t + 1) % 12n` is 0. Unlike jplib's
+Term, S's `pols_if(T)` is 0.0, every survivor having left through `pols_maturity` at the end of
+the last month, and E's `BEF_NB` at `proj_len()` is 0.0 too, the same floats subtracted. Over
+308,632 cached calls on nine rows, the longest covers among them, no cell of `t` was called at a
+negative month or past `proj_len() + 1`.
+
+*E — inputs, counts and caps.* Only expense inflation moves (D7), `(1 + π)^(t // 12)`, which
+keeps its text and steps on the valuation date's anniversaries; the splice holds it at 0 (left
+on, a row restated at 1 parts from S at months 12, 24, …). There is no discount, interest, FX or
+index path; `prem_int_rate` and `accel_disc_rate` are flat References. Mortality (attained 보험나이,
+no improvement), lapse (policy year, stretched over the 납입기간, the premium-paying period), the
+premium scale (form, sex, cycle start age and length, class, shortened-pay factor), the waiver
+and the decline stay on the policy clock.
+
+The counts are S's `BEF_DECR` (= `pols_if`), `BEF_LAPSE`, `BEF_DECLINE` and `AFT_DECR`, plus
+`BEF_NB`, which takes month `t − 1`'s reinstatements and, after the last month, its maturities.
+Acquisition and initial commission go on `pols_new_biz(t)`. S charges both on the count at `t =
+0`, so T1 holds at any count once M0's count column exists. Renewal commission runs from
+`duration_mth >= 12`, and `comm_new_term` falls in a renewed cycle's first month. Nothing is
+clawed back. T4 at 2.5× moved none of 362,184 per-policy values on the prototype's 143 rows, and
+every counted value scaled to 3.2e-13.
+
+Three caps are bound first, and SEC writes each bound second (M0 item 0): mortality, `min(1.0,
+mort_be_factor × base)`; the accidental share, `min(1.0, acc / q)`; and the decline,
+`min(renewal_decline_max, d0 × jump^β)`. None binds as shipped. The largest annual `q` on any
+point read is 0.0220 (point 3 at 79), and the table's at the contract's oldest attained age, 94,
+is 0.1334, so the mortality cap test needs a factor of 7.5 or a variant table; the largest
+accidental share read is 0.169, and the table's below 95 is 0.351 (male 19), so that cap test
+needs a variant table too; the decline's binds at β = 1 (0.2 × 21,000/9,000 = 0.467 on point 3
+at 119) and not at 0.5 (0.379 at most, point 3's third renewal). Bound first, a NaN reads as the
+bound with every check passing: a NaN `mort_be_factor`, or a NaN table rate, reads as certain
+death (the anchor's net −₩100,515,496.00, against +₩108,809.94); a NaN accidental rate makes
+every death accidental; a NaN `renewal_decline_base` reads as 0.4, and 0.6 is cut to it
+silently. A NaN `renewal_decline_max` gives a NaN decline and fails five checks today; bound
+second it gives the uncapped decline, so SEC refuses a non-finite one, as jplib's does.
+Uncapped, and each refused outside [0, 1]: the lapse rate, `lapse_be_factor` times the table (at
+30 the first year's 1.38 gives complex counts, every check True, `check_net_cf_resid`'s
+`float()` discarding the imaginary part with a `ComplexWarning`); the waiver's incidence and
+recovery and the reinstatement rate (complex past 1, every check True); `accel_take_up` (past 1
+negative death claims, −₩6,093.82 at `t = 0` on point 7; below 0 death claims above the sum
+assured); and `renewal_decline_base` and `_max`. There is no lapse bound to keep.
+
+The four module flags are read with `bool()`: a blank reads as on, every check True (on the
+anchor, net ₩86,902.62 with a blank `waiver`, ₩214,668.75 with `accel`, −₩168,197.63 with
+`acc_death`, ₩104,402.08 with `reinstatement`), and one text value makes the column text, in
+which `bool("0")` is True on every point.
+
+*Splice months:* 1 (the first vintage), 11 to 13 (the anniversary; renewal commission from 12),
+35 to 37 (the first expiry, a full companion), 48, 64 (a share waived on points 3 and 4), 118 to
+121 (point 3's first 갱신: the decline at 119 reading the column over today's next price, today's
+scale, the waiver's reset and `comm_new_term` at 120; point 5's 납입완료 at 120, its premium
+stopping and its lapse stepping to 0.8%), 125 (point 8's pool reinstating), 130 (the column
+carried into cycle 2), 238 to 241 (point 9's 납입완료; the anchor's last month, a maturity at `t =
+0`; point 3's second 갱신), 300, 359 to 361, 400, `T − 1` on every point. Variants, changing S's
+columns only: point 3 with every module (three claim kinds a month); point 6, the 만기환급형, with
+every module (four at maturity); point 3 issued at 45, its final cycle five years; point 5 with
+the waiver and the pool (the share zero from 납입완료); point 4 with every module; point 9 with the
+waiver, the pool and the 재해사망 (accidental death) uplift. Reference passes: β 0.5 and 1.0, below
+and at the decline cap; `comm_new_term_rate` 0.6; `wop_rec_rate` 0.1. Still to add: each cap
+binding (mortality, the accidental share), the acceleration's full-payment branch
+(`accel_full_limit` raised past a sum assured), a 세만기 90 point and a 30년만기 one from 65 (the
+oldest attained age), and a point counting 0 in cover with a pool.
+
+*C:*
+- *Arrays.* `mort_table` becomes `[sex, age]` for both columns, padded from 0, with a sex code
+  per point and its last age an int cell. `rate_class_table` becomes each point's two ratios in
+  `Data`, and `lapse_table` three float cells (S reads three `.loc` per call). The premium
+  scale's published cells are row vectors scanned, as Term_JP_SEC's are, each `(form, sex)`'s
+  anchor its rate, issue age and term, and the anchor's mean a cell of its own reading the
+  table, its key being an input's. The pool becomes `[idx, lag]`.
+- *Decodes:* `sex`; `renewal_type`, `maturity_form` and `contract_boundary` to flags;
+  `rate_class` to its ratios; `premium_mode` refused unless `monthly`; `term_y` and `expiry_age`
+  to `policy_term`; `pay_term_y`, `renew_ceiling` and `issue_age` to ints (S truncates 40.7 to
+  40: refused); the four module flags to int64; and `premium_mth_pp_init` to a value and a flag
+  (R8).
+- *Codes:* `BEF_NB` 0 to `AFT_DECR` 4; `DEATH` 0, `ACC_DEATH` 1, `ACCEL` 2, `MATURITY` 3,
+  `LAPSE` 4 and `ALL` 5, so one inner width, 6, the timing 5 a code `pols_if_at` refuses.
+- *Sums.* Up to four kinds are non-zero in a month (death, the accidental second sum assured,
+  the acceleration and, at maturity, the 만기환급형's return). A left-to-right total parts from S's
+  `sum` in 329 of 4,680 months on the shipped points and the six variants, and in 410 of 1,584
+  at the longest covers with every module on; on the shipped points alone at most two are
+  non-zero and it parts in none of 2,760. So `ALL` is a Neumaier loop held to S by `float.hex`,
+  and so are the pool (a plain loop parts in 2,908 of 4,696 months) and `qbar` with the anchor's
+  mean (1,314 and 1,604 of each sex's 3,896 keys, `x` 19 to 79 by `m` 1 to 71); Neumaier's
+  equals `sum` on all of them. `cum_prem_pp` sums whole won, which a plain loop adds exactly,
+  equal to `sum` in all 1,332 months read. `check_net_cf_resid` reads `result_cf()` (R17);
+  written on cells, it is S's.
+- *Python left in projection cells:* the pandas reads in `mort_rate_at_age`,
+  `acc_mort_rate_at_age`, `class_mort_ratio`, `class_prem_ratio`, `lapse_rate` and
+  `prem_rate_mth`; the generators in `claims(t, None)`, `mort_table_mean`, `cum_prem_pp` and the
+  pool; six text accessors, nine cells comparing them and five keying a table by them; four
+  `bool()` flags; seven constant `ValueError` messages, `pols_if_at`'s on the count's chain; and
+  the premium's `int(raw / 10 + 0.5)`, an `int` of a double that stays (*No Python call kept*).
+  There is no `round`, `math`, keyword call or float parameter. `pols_lapse_pool(0)` returns the
+  int 0 (`sum` of nothing) on every point.
+- *Caches,* from the contract. `t` takes 12 × (90 − 19) + 120 + 2 = 974: the 세만기 90 from 19, 852
+  months, issued 120 months on, its month after and the roll-forward's `t + 1` there. `(t,
+  timing)` and `(t, kind)` take 974 × 6. `k` takes 8, seven cycles from 19 to 80, the last of
+  one year; `lag` 852, fewer than the months in force, `reinstate_window` having no contractual
+  bound; `x` 95, the 30년만기 from 65 reaching 94; and `(x, m)` 80 × 72, as a term starts at 19 to
+  79 and runs 1 to 71 years.
+- *Bounds.* S enforces none of the product's: issue age 19 to 65; 년만기 10, 20 or 30 years; 세만기
+  60, 65, 70, 80 or 90, above the issue age; the 갱신형's 10-year cycle and ceiling of 80; 전기납,
+  10년납 or 20년납, shorter than the term, and 전기납 on a 갱신형; ₩30m to ₩500m of cover in ₩10m units;
+  월납. `proj_len()` refuses each through a lower-case Reference, `Data` the menus as code sets,
+  with `2**53` on the int columns. Two int References are computation parameters:
+  `reinstate_window`, 36, which S needs whole (`range` of 30.0 raises `TypeError`) and which
+  ships as 36.0, refused unless a whole number of months; and `accel_prognosis_months`, 12,
+  which S takes at 6.5 without a word (point 7's net ₩1,072,099.19), refused unless whole.
+- *Never reached:* `accel_cap_binds()` and `premium_mode()`, which no formula reads;
+  `accel_amount`'s full payment below ₩10m, under the contract's ₩30m floor; `lapse_rate`'s `n_p
+  <= 1`; `pay_factor`'s `m_p <= 0`; and the table's terminal rate of 1 (male 113, female 112),
+  past every frame. M22's form covers `(1 + π)^(t // 12)` and `jump^β`.
+- *The stack.* The prototype's count runs one cell a month, and so does the waived share, beside
+  it and not inside it. Cold `net_cf` runs 860 deep at the longest cover issued now or 120
+  months on, 852 months on the books, and 859 in force at 1; the count's `BEF_NB` 857 and the
+  waived share 854. At about 240 bytes a level that is about 200 KiB compiled: a margin of about
+  5 under the 1 MiB asserted here, and of 1.6 at uklib's widest CI factor, 3.2. No blocking by
+  year is needed.
+
+*S's own defects met:*
+- The caps bound first and the `bool()` flags, above, each with every check passing.
+- No bound is enforced. Issue age 85 on a 20-year point projects to 104, and 101 to 120, every
+  check True; 18 raises `KeyError`. A 세만기 expiry at or below the issue age projects an empty
+  frame (`proj_len()` −60) whose checks pass vacuously, and `term_y` 0 with no expiry −480 or,
+  on a 갱신형, a frame of 480 months netting −₩13.5m. A ceiling of 85 projects 540 months, and 125
+  raises `KeyError` at 121. Off-menu terms (37 years, 15-year cycles, a 75 expiry), a 30년납 on a
+  20-year term, a 20년납 on a 갱신형 (cover free from month 240: net −₩6.86m), a sum assured of 0,
+  and a 갱신형 만기환급형 all project, every check True; a blank sum assured raises `ValueError`.
+- A premium mode other than `monthly` is read by no formula: `annual` projects as 월납.
+- Zero divisors reached by inputs S accepts: `pay_factor` at a `prem_int_rate` of 0 or −1 on a
+  shortened-pay point; `accel_payout_pp` at an `accel_disc_rate` of −1; `lapse_rate`'s `end /
+  start` at a first-year rate of 0; `acc_mort_share` at a table rate of 0; and the decline's
+  jump at a premium of 0, a sum assured of ₩1,000, whatever β. Each raises `ZeroDivisionError`.
+- Checks that cannot fail: `check_waiver_reset` with the waiver off and `check_decline_timing`
+  on a 비갱신형 point, each on eight of the ten points; and every check at an infinite tolerance.
+- The acceleration deducts twelve months of premium wherever the month is payable, in the last
+  eleven months before 납입완료 or expiry too, where fewer fall due: claims_accel on point 7 ₩169.06
+  and on point 9 ₩21.05 lower than with the months due. A renewal inside the prognosis is
+  ignored; no point reaches it. These move numbers S's goldens pin, and are kept in both models
+  and recorded; every other defect above is a state S should never reach, refused in SEC alone.
+
+*Names:* the four `provenance` cells of `prem_rate_table.csv`'s female 갱신형 rows (lines 12 to 15)
+name [S6]'s two plan options, `1형(기본형)` and `2형(보장추가형)`, and line 8 names the male cell `online
+갱신형_기본형`, the product's channel and option. They are option names in CLAUDE.md's sense, as
+jplib's Endowment's `S型` and `J型` were, and M0 rewords them by design. A case-insensitive,
+NFKC-normalised search of every column of the five CSVs (1,438 cells) for 144 terms — every
+publisher, brand, product, plan option, document code, URL host label and file stem `sources.md`
+cites, in Hangul and Latin — finds nothing else; the `model_point_table.csv` `note` column names
+none. `provenance` names the supervisor's 계리가정 가이드라인, the 경험생명표 and the 완전생명표, public bodies'
+tables.
+
+*S tests:* the module pins no CSV set, but two of its tests write beside the shipped model,
+`model_point_table_trunc.csv` (`test_pitfall_truncation_shortens_the_cycle_not_the_horizon`) and
+`mort_table_doubled.csv` (`test_an_input_can_be_swapped_without_touching_formulas`). The
+conventions' `test_every_csv_beside_the_model_is_actually_read` fails Term_KR_S once SEC CSVs
+sit beside it, and so do krlib's two provenance tests, which every CSV but
+`model_point_table.csv` must pass: neither `model_point_table_sec.csv` nor `lapse_pool_sec.csv`
+has a `provenance` column. A generated file would need either an exemption beside
+`model_point_table.csv`'s, as model points and their state, or a `provenance` column whose every
+cell begins with `[std]`, `[unverified]`, `[S#]`, `[R#]` or `[REG-R#]`, none of which says
+"restated from S" (*Decided* 3). An SEC entry fails the `_S`-suffix test,
+`test_pols_if_is_the_start_of_period_count` (SEC's `pols_if_init()` is 0 on new business) and,
+at EC, the `point_id` test.
+
+*Decided,* each as the analysis recommended (§9's form; the numbers are the ones this note
+cites):
+1. `current_term` in a later cycle: the frame is `12 min(N_y, k0 n)`, and 전기납 resolves to
+   it, S's own formula. It equals S with the ceiling lowered, and no S row is its twin, so it
+   has a test of its own.
+2. The 갱신형 만기환급형, which the contract does not write, is refused in `Data`; the
+   premiums paid to date are derived from the premium column on a 비갱신형 point, and no
+   column carries them.
+3. The generated inputs take KR5's exemption from krlib's two provenance tests by their key,
+   `point_id`: `model_point_table_sec.csv` and `lapse_pool_sec.csv`.
+4. The premium column holds a whole number of won above 0, as jplib's does.
+5. `reinstate_window` ships as 36.0 and `accel_prognosis_months` as 12.0, each refused unless
+   whole, by §4's *Settled by Term's C step* rule, taken at E.
+6. The acceleration's twelve months of premium deducted past 납입완료 and near expiry is kept
+   in both models and recorded (§9 item 8).
+7. The oldest attained age is the composite's: a 30년만기 from 65 reaches 94, so `x` is 95.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, with Python 3.13.18, modelx
+0.33.0, pandas 3.0.5, numpy 2.5.3 and modelx-cython 0.1.0 with gcc 13.3. The 1-minute load was
+0.4 for S's timing and 2 to 9.5 later, beside other analyses; each figure is from
+`scratchpad/bin/timed.py`, elapsed and the children's peak RSS.
+
+- *S's run.* The read takes 0.20 s, and the ten points through both reports and seven checks
+  1.93 s: 2,760 rows, every check True, 136,427 cache entries (5,931 on point 4 to 23,613 on
+  point 3, about 49 a month), peak 277 MiB. The S module (119 tests) and Term's conventions (29
+  and 1 skipped) give 148 passed and 1 skipped in 9.7 s, peak 328 MiB.
+- *Cold depth,* by modelx's stack trace on a fresh read. S's count chain runs **four cells a
+  month**: `pols_if`, then `pols_if_at` at `AFT_DECR`, `BEF_DECLINE` and `BEF_LAPSE`.
+  - S's cold `net_cf` runs `4N + 4` or `4N + 5`: 965 on the 240-month points, 1,925 on point 3,
+    and 3,412 at the longest cover the contract admits (세만기 90 from 19, 852 months), 2,932 on
+    the 갱신형 from 19 (732); `pols_if(N)` the same or one more; the pool's at `N` 141 less.
+  - S's waived share alone runs one a month back to its cycle's start: 121 on point 3, 852 on a
+    세만기 90 point with the waiver on. An ascending `result_cf()` runs 10 and every check 11.
+  - The prototype's cold `net_cf` runs 860 at the longest cover issued now and 120 months on,
+    859 in force at 1, 740 on the 갱신형 from 19: months on the books plus 8, whatever is on. The
+    count's `BEF_NB` runs plus 5, the waived share plus 2. 308,632 cached calls on the nine rows
+    were all at `t` from 0 to `proj_len() + 1`. 67.7 s, peak 837 MiB.
+- *Restatement,* inflation at 0 in both: 143 rows a pass (16 twins, 123 derived, 4 future),
+  1,413,381 values, every report column, every count timing, every claim kind and the total, the
+  state cells and the five residuals; 3,500 pool lines. The variants are 101 (point 3, every
+  module), 102 (point 6, every module), 103 (point 3 at 45), 104 (point 5, the waiver and the
+  pool), 105 (point 4, every module) and 106 (point 9, the waiver, the pool and the 재해사망
+  uplift); the futures (3, 13), (8, 13), (101, 120) and (102, 7).
+  - As shipped: 104 rows bit for bit; worst 3.6e-16 (`pols_reinstate`), residuals within
+    2.8e-17; every check True on every row. 64.9 s, peak 463 MiB.
+  - β 0.5, `comm_new_term_rate` 0.6, `wop_rec_rate` 0.1: 104 bit for bit, worst 4.3e-16
+    (`pols_lapse_expire`). 80.6 s, 465 MiB. β 1.0, the decline at its cap: worst 3.7e-16. 91.5
+    s, 465 MiB.
+  - The non-zero differences are the pool's three cells only, `(1 − ρ)^(k−1)` carried and then
+    `(1 − ρ)^t` applied where S raises once.
+  - `current_term` in force in cycle 2, at 125, 130 and 239, against S's point 3 with its
+    ceiling at 60: 1.7e-16, every check True.
+  - A point counting no policy in cover with a pool, S's point 8 under a first-year lapse rate
+    of 1, restated at 1 (count 0, pool 0.999989) and 2: exact and 1.5e-14.
+- *Each state dropped,* over the remaining frame, the switches on, every check still True (18.8
+  s, 270 MiB):
+
+  | State dropped | Point | Valued at | Effect |
+  |---|---|---|---|
+  | waived share | 3, 4, 104, 106 | 64, 130, 400; 64; 37; 37 | premiums +0.006 to +0.261% over the frame, +0.33% in a month; net +₩433 to +₩18,214 |
+  | pool | 8 | 12 / 37 / 125 / 300 | premiums −1.05 / −1.51 / −0.54 / −0.07%; deaths −1.08 / −1.54 / −0.56 / −0.07%; in force −1.11 / −1.58 / −0.57 / −0.08% at worst |
+  | pool, module off | 1, 3 | 120, 130 | counts unmoved; the pool 100% low at `t = 0`, 33.0 and 22.6% low summed |
+  | premiums paid, derived | 6 | 12 / 120 / 238 | maturity −5.0 / −50.0 / −99.2%; net +₩0.40m / +₩4.01m / +₩7.95m |
+  | premium of the term under way | 3, 5, 7, 9, 102 | 130, 130, 60, 400, 120 | nothing, at today's References (K14) |
+
+- *K14,* an input moved at the valuation date, S read under it and E opened from S as it ran
+  (8.0 s, 150 MiB):
+
+  | Input moved | Point at `d` | Column | S | That term's premiums in S |
+  |---|---|---|---|---|
+  | cycle-2 cell (M, 50, 10), ₩21,000 to ₩23,000 | 3 at 130 | ₩21,000 | ₩23,000 | +7.28%; next decline (β 0.5) 0.3121, not 0.3266 |
+  | `prem_int_rate`, 2.5% to 3.5% | 5 at 12 | ₩6,620 | ₩6,350 | −4.08% |
+  | mortality ×1.2 from age 65 (an extended cell) | 7 at 60 | ₩40,040 | ₩48,050 | +19.27% |
+  | (만기환급형, F, 50, 20), ₩147,500 to ₩160,000 | 6 at 120 | ₩44,250 | ₩48,000 | +8.48%; maturity ₩8,695,372.15, not ₩8,016,046.20 |
+  | 건강체 male premium ratio, 0.7626 to 0.80 | 10 at 120 | ₩49,480 | ₩51,910 | +4.91% |
+
+  A uniform ×1.1 on the mortality table moves no extended premium (40,040 both): the extension
+  is a ratio of two means.
+- *T4,* on the prototype's 143 rows, the switches on: at 2.5× no per-policy value moved
+  (362,184), and counted values scaled to 3.2e-13; at 10⁶ policies S's absolute tolerances fail
+  `check_pols_roll_fwd` on 134 rows, `check_lapse_pool` on 112, `check_pols_payer` on 70 and
+  `check_net_cf` on 38. 197.9 s, peak 195 MiB.
+- *Sums* (13.8 s, 283 MiB), *defects* (28.9 s, 164 MiB) and *names* as given above.
+- *S compiled* for M0's toolchain test, on a scratch copy with jplib's `build_sec_cy.py`: the
+  spec `t` 854, `k` 9, `x` 96 and `(x, m)` 96 × 73, a sample of `result_cf()` on all ten points.
+  Built in 82 s; 41 `Projection` cells of C ints alone return C scalars, every one at its spec
+  size and each size taken; compiled `result_cf()` equals modelx's on all ten points bit for
+  bit. 88.4 s, peak 372 MiB, load 8.5.
+
+### 6.2 Whole life (종신보험) — `WholeLife_KR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from issue, monthly: `t = 0` is the first policy month, the frame
+`0 .. proj_len() − 1`, `proj_len() = 12 (ω − x + 1)` with ω = 115, the shipped table's
+terminal age for both sexes. The terminal year is a projected year: `mort_rate_mth(t)` spreads
+its certain death as `1 / (12 − t mod 12)`, so `pols_if(T) = 0` and a frame ends with no rows
+of zeros (but under a `mort_be_factor` above 1.1145, *S's own defects*). The values sit on a
+second index, the month-end `d = 0 … proj_len()`: `pol_val_pp(d)`, `surr_chg_pp(d)`,
+`cv_std_pp(d)`, `cv_pp(d)`, `cum_prem_pp(d)`, `loan_pp(d)` and their companions; the flows of
+month `t` read `d = t`, the loan every benefit is net of, and `d = t + 1`, the value a
+surrender or a 감액 is paid. All ten points are new business, projected from issue: 912 months
+on five (points 1, 2, 3, 6 and 8), 852 on two (7, 9), 1,032 (4), 792 (10) and 612 (5). S has
+no in-force mechanism: no `duration_inforce`, no `proj_start()`, and `pols_if_init()` returns
+the literal 1.0 (line 671). So E adds running in force from nothing.
+
+In its place, a scratch E prototype (S read and rewritten in memory: 42 of S's 117 cells
+re-set, two of them to S's own text, and 13 added) restated S's ten points, six variants and
+nine copies of S's points with every module on, at 272 in-force months, beside 25 twins and 25
+future rows. Carrying the five states below, it reproduced S **bit for bit**: all 12,220,161
+values compared (every `result_cf()` and `result_pols()` column, every value cell at the
+month-end, the loan and the draw, the count at every timing, the three kinds of claim and
+their total) equal to S's, every residual within 3.2e-15 of S's, and all nine checks True on
+all 322 rows. T1 in full, every key S caches after its sweep, found no difference on four
+twins, point 1 in both forms (283,187 keys). Each state dropped still passes every check S
+has, but where noted:
+- without the waived strand, point 7 restated at 240 runs 7.70 % low in force, death claims
+  and surrenders, in every month, and variant 101 at 600 runs 16.0 % low;
+- without the 보험계약대출, point 6 restated a month after its draw pays deaths 9.0 % or more
+  high and surrenders 32 % or more high, and from 871, where the loan has passed the sum
+  assured, pays every claim S pays nothing;
+- without the account, surrenders are paid nothing but point 8's bonus; S's prospective check
+  catches it on a 금리확정형 point and, defined as 0 on a 금리연동형 one, passes it there;
+- without the 부활 pipeline, point 10 restated at 180 runs 0.07 % to 0.84 % low in force and in
+  claims.
+
+And S compounds the loan, and on a 금리연동형 point the account, from issue at today's
+References, which no splice can see (K14): a loan carried from a 2.5 % 가산금리 is 16.5 % above
+the balance today's 1.5 % rebuilds, and an account carried from a declared 3.5 % 8.5 % above
+the one today's 2.75 % rebuilds. And S holds the 예정이율, which fixes every value, as one
+Reference for the whole block (H3): a contract issued at 5.0 % projected at the shipped 2.50 %
+carries its 계약자적립액 at 납입완료 75.6 % high and pays 42.9 % more in surrenders.
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state
+entering month `d`, at the start of month 0, before any month-0 event, the 부활 at the start of
+month `d` among them, as IncomeTerm's pipeline settled it (JPLIB-SEC-PLAN.md §6.2,
+*Record — M15*: "`policy_count` is measured before month d's reinstatements").
+- `policy_count` (a): the **paying** cohort entering month `d` before its 부활, S's
+  `pols_pay_exp(d − 1) (1 − q^m(d − 1)) (1 − w^m(d − 1))`, the first term of S's
+  `pols_if_pay(d)` before it adds `pols_reinstate(d)`, so that `pols_if_pay(t_entry())` adds
+  month 0's 부활 to it bit for bit. 1 on a twin, its `pols_if_init()`.
+- `pols_waived_init` (a): S's `pols_waived(d)`, the 보험료 납입면제 strand, a second count
+  beside `policy_count`, as Endowment_JP_SEC's waived strand is. It pays no premium, is paid
+  every benefit and carries the paying strand's decrements. 0 where `waiver_rate` is 0. S
+  reads no share of the issued cohort anywhere (no selective lapse, no ratio to
+  `pols_if_init()`), so no `cohort_frac_init` is needed.
+- `loan_pp_init` (a), history (b): S's `loan_pp(d)`, the 보험계약대출 balance at the
+  month-end opening month `d`, before month `d`'s draw: the balance every benefit of month 0
+  is net of. One instant suffices. S nets each month's benefits off that month's opening
+  balance, so there is no year-opening balance and no `_prev_anniv_init`, unlike jplib's
+  WholeLife (§6.3). The draw at `12 (loan_year − 1)` is history once past. At `d =
+  12 (loan_year − 1)` it is month 0's event, made at today's limit off today's `cv_pp(d)`, and
+  before it the column is 0. S compounds the balance from the draw at today's
+  `loan_int_rate()`, `acc_int_rate() + loan_spread`. That is a vintage rate. One carrier's
+  가산금리 runs +1.50 % (2026), +1.90 % (2020–2024), +2.00 % (2018–2020), +2.50 % (2013–2018),
+  and fixed 8.50 % and 10.00 % in the 2000s [S12]. On a 금리연동형 contract the base is each
+  month's declared 공시이율. Its K14 test: S point 6 restated at 300 from S at a 2.5 %
+  가산금리 carries ₩18,042,135.71 where today's 1.5 % rebuilds ₩15,480,771.09; from it the
+  loan passes the sum assured at `d = 824`, not 871, and the frame's death claims run 11.4 %
+  and its surrenders 10.4 % below what the rebuilt balance gives.
+- `pol_val_init` (a), history (b) on 금리연동형: S's `pol_val_base_pp(d)`, the 계약자적립액 at
+  month-end `d` on the issue 보험가입금액, before any 감액, which `sa_factor(d)` applies in both
+  models. An extract holding the reduced account divides by `1 − reduce_frac` after the 감액
+  anniversary. On a 금리확정형 point the account is a recursion on the basis fixed at issue,
+  and derivable (d) once that basis is the point's own (below): rebuilt from issue at S's
+  References on points 1 and 10 it is S's to the bit. On a 금리연동형 point it accrues at each
+  month's declared 공시이율 floored at the 최저보증이율 [S5], a path S flattens into one column,
+  and the account carried is its history: rebuilt from issue it is S's only because S's rate
+  is flat. Its K14 test: S point 9 restated at 240 from S at a declared 3.5 % carries
+  ₩58,700,991.17 where today's 2.75 % rebuilds ₩54,077,741.85, and the frame's surrenders run
+  19.8 % above what the rebuilt account gives. The plan carries it on every point in force
+  (*Decided* 1). S's own prospective identity then holds a
+  금리확정형 point's column to its basis at the valuation date, to `check_pol_val_prosp`'s
+  tolerance, and refuses an account of another table edition rather than projecting it.
+- **The basis fixed at issue** (H3), per point, as jplib's WholeLife holds `i_cv`,
+  `acq_dedn_rate` and `i_std`:
+  - `prem_int_rate`, the 예정이율. It fixes `P`, `P^m` and `P₂₀`, so the 표준해약공제액, the
+    surrender charge and the account, and it is the loan rate's base on 금리확정형;
+  - `min_guar_rate`, the 최저보증이율 of a 금리연동형 contract;
+  - `loan_spread`, the 가산금리.
+
+  S holds all three as References. The 예정이율 this product's sources disclose runs from 2.25 %
+  to 2.75 % over 2021–2025 [S1] [S2] [S7] [S8], and one carrier's live loan rates run
+  연 3.5 % to 10.5 % across its in-force book [S11], so contracts of 예정이율 5 % and more are
+  in force. Point 1 issued at 3.5 % has `P^m` 26.5 % and the account at 납입완료 21.0 % below
+  the shipped basis's, and at 5.0 % 51.8 % and 43.0 % below. So, projected at the shipped
+  2.50 %, a 5.0 % contract carries its account at 납입완료 75.6 % high and pays 42.9 % more
+  in surrenders over its frame (a 3.5 % one, 26.6 % and 16.5 %). On point 9 at a declared
+  0.5 %, a 최저보증이율 of 1.5 % in place of 0.75 % raises the account at 240 by 8.2 % and the
+  frame's surrenders by 20.2 %. The 별표 14 parameters (`surr_chg_*`) are the regulation in
+  force at issue and stay References unless the owner decides otherwise. The mortality table
+  stays the one file both models read, as jplib's does.
+- **The 부활 pipeline** (c), the crux of the count. `pols_reinstate(t)` returns
+  `reinstate_rate()` of month `t − 12`'s lapses to the paying cohort, so a point in force holds
+  up to twelve months of lapses still to come back.
+  - The companion is `reinstate_pipeline_sec.csv`, keyed `(point_id, lag)`, `lag = 1 ..
+    min(12, d)`. Its column `pols_lapse_init` is S's `pols_lapse(d − lag)`: both strands'
+    lapses, all of which return to the paying strand.
+  - It is counted as the policies are, read by the count with no factor and scaled by T4.
+    Each lag returns at `t = 12 − lag`, at the point's `reinstate_rate`, lag 12 being month
+    0's 부활.
+  - It is carried on reinstatement points alone. No share reads it, so it is carried once, in
+    counts, never per policy in force: a point can count 0 in cover and still hold lapses to
+    take back (§4, *Settled by Term's E step*).
+  - Its width is S's literal 12-month lag, which S writes in three places (`pols_reinstate`'s
+    `t < 12` and `t − 12`, `pols_surr`'s `t + 12`), not a Reference. So C sizes it 12.
+- (d), derivable:
+  - the attained age, the policy year and the premium months;
+  - `sa_factor(d)`, from `reduce_year` and `reduce_frac`, a 감액 made before `d` among them;
+  - `cum_prem_pp(d)` and `bonus_pp(d)`, from the premium column and the 감액, waived months
+    counting as paid (S's deemed-paid rule). They are a deterministic schedule from issue, R2's
+    loop at any key, since `bonus_pp` reads `cum_prem_pp(12m)` from a point valued after the
+    bonus date;
+  - `surr_chg_pp(d)` and `cv_mult(d)`, closed forms of `d`;
+  - `P`, `P^m` and `P₂₀`, from the per-point basis and the table;
+  - acquisition and the initial commission, charged at issue with no clawback;
+  - the 14-day 납입최고, the suicide and contestability clocks and the 부활 arrears, which S
+    does not monetize.
+
+*E — rebase* (R1a): 56 sites in 36 cells read a policy month as `t`, or S's frame from issue
+as `proj_len()`:
+- *Clock and frame* (5 sites in 5 cells):
+  - `policy_year`'s and `age`'s `t // 12`;
+  - `proj_len()`, S's frame from issue, which becomes `end_mth()`, SEC's `proj_len()` being
+    `end_mth() − duration_mth_init()`;
+  - `mort_rate_mth`'s terminal-year `t % 12`, the UDD spread on the policy month;
+  - `inflation_factor`'s `t // 12`, whose text stays and whose clock moves (D7).
+- *S's frame read as `proj_len()` where it means the end of cover from issue* (5 in 5): the
+  bounds of `epv_death_mth`, `annuity_due_mth`, `epv_death_acc_mth`, `annuity_due_acc_mth` and
+  `pol_val_base_pp`. The count cells' `t >= proj_len()` keep their text: on the valuation clock
+  it is the end of the frame.
+- *Bases* (10 in 8):
+  - `pols_if_pay`'s `t < 0` and `t == 0`, `pols_waived`'s `t < 1`, and `pols_if`'s and
+    `waiver_rate`'s `t < 0`;
+  - `premiums`' `t < 0` and `t >= prem_period_mths()`;
+  - `pol_val_base_pp`'s and `loan_pp`'s `d <= 0`, which become a base at `d_base() =
+    max(duration_mth_init(), 0)` reading the column;
+  - `pols_if_init()`'s literal.
+- *Contractual months on `t`* (5 in 5):
+  - the bonus spike's `t == prem_period_mths() − 1` in `lapse_rate_mth`;
+  - the 감액's `t != 12 reduce_year() − 1` in `claims`;
+  - acquisition's and the initial commission's `t == 0` in `expenses` and `commissions`,
+    which go on `pols_new_biz(t)`. S charges both per policy issued, so T1 holds at any count;
+  - `check_acq_cost_cap_resid`'s `t != 0`.
+
+  `loan_draw(t)` keeps its key, which S already uses as a policy month (`loan_pp` calls it at
+  `d − 1`), renamed `u`.
+- *Month-ends read off `t`* (9 in 5):
+  - `sa_factor(t + 1)` in `sum_assured_at`, `premium_at_pp` and `premium_mth_at_pp`;
+  - `loan_pp(t)` and `cv_pp(t + 1)` in the three kinds of `claims`, five reads;
+  - `cum_prem_pp(d)`'s `premium_mth_at_pp(d − 1)`, a policy month passed to a cell of `t`,
+    which reads `premium_mth_pp() sa_factor(d)` instead, the same float.
+- *Look-backs and look-aheads* (7 in 4):
+  - `pols_reinstate`'s `t < 12` and `t − 12`, which reads the pipeline before `t_entry()`;
+  - `pols_surr`'s `pols_reinstate(t + 12)`, a count twelve months ahead (R2). It is rewritten
+    as what it reads, `pols_lapse(t) − reinstate_rate() pols_lapse(t)` where
+    `duration_mth(t) + 12 < end_mth()`, S's float;
+  - the roll-forward's `pols_if(t + 1)`, which holds month `t + 1`'s new business;
+  - `check_decrement_sum_resid`'s `range(t + 1)`, `range(1, t + 2)` and `pols_if(0)`, from
+    `t_entry()`.
+- *The month-end checks' ranges* (7 in 5): `check_pol_val_roll_fwd`, `check_pol_val_prosp`,
+  `check_surr_chg_cap`, `check_cv_cliff` and `check_loan_roll_fwd` run over `d` from
+  `d_base()` to `end_mth()`. `check_cv_cliff` holds two ranges and reads `cv_pp(12m)`, which
+  on a point valued after 납입완료 lies before the base.
+- *The report* (8 in 1): `result_val()` reads seven values at `t + 1` and the loan at `t`.
+
+The prototype guards with `is_active(t)` what S gets wrong before issue on a future row:
+`mort_rate` (an attained age below 15 raises `KeyError`), `lapse_rate_base` (policy year 0
+clamps to year 1's 10 %), `waiver_rate` (its `t < 0` no longer guards), `claims` (the loan and
+the value read at a negative month-end) and renewal commission. Its future rows were then
+exactly zero before issue, and S's frame shifted after it.
+
+*E — inputs, counts and caps.* On the valuation clock (D7):
+- expense inflation, S's `(1 + π)^(t // 12)`, 0 in the splice;
+- on a 금리연동형 point, the declared rate, a column read as the rate in force at the
+  valuation date and held flat after it, as S holds it from issue, and through it the loan
+  rate.
+
+There is no other path. On the policy clock: mortality by attained 보험나이; the lapse curve
+by policy year, converging at 납입완료; the waiver to 납입완료; and every contractual date
+(`12m`, `12 n_sc`, the bonus month, the draw, the 감액, the 12-month 부활 lag).
+
+Counts run in two strands, paying (`pols_if_pay`) and waived (`pols_waived`), the pipeline
+feeding the first. S's timings are `BEF_DECR`, `BEF_LAPSE` and `AFT_DECR` (S's "`l(t+1)`
+before any 부활"). SEC adds `BEF_NB`, the count carried from `t − 1` before month `t`'s new
+business and 부활, which at `t_entry()` on a point in force is `policy_count +
+pols_waived_init`. `pols_if(t) = pols_if_at(t, BEF_DECR)` keeps S's definition. S's chains
+run **two cells a month** each (`pols_if_pay → pols_pay_exp`, `pols_waived →
+pols_waived_exp`). The prototype reads `pols_waived(t − 1)` first in both, so the waived chain
+alone descends and each paying month is formed on its way up: one cell a month, bit for bit.
+
+Caps written bound first, which M0 puts bound second in S:
+- `mort_rate`'s `min(1.0, q × mort_be_factor)` (line 769);
+- `lapse_rate`'s and `lapse_rate_mth`'s `min(1.0, w)` (lines 1339, 1361);
+- `loan_draw`'s `min(1.0, loan_util())` (line 1406).
+
+Floors written bound first keep S's order in S. SEC writes each value first wherever a NaN
+must reach a check (§4, *Settled by Medical's E step*):
+- `surr_chg_pp`'s `max(0.0, 1 − d / n_sc)` (line 1035) and `cv_std_pp`'s (1198);
+- `loan_draw`'s (1406), the three in `claims` (1607, 1609, 1613) and `expenses`' acquisition
+  (1655);
+- the residual floors in `check_surr_chg_cap_resid` (1815) and `check_acq_cost_cap_resid`
+  (1903, 1904).
+
+Already value first: `acc_int_rate`'s `max(decl_rate, min_guar_rate)`, `surr_chg_period`'s
+`min(m, 7)`, `comm_init_pp`'s `min` and the tolerances' `max(sum_assured(), 1.0)`.
+
+What the caps lose, each with every check True:
+- a blank `mort_be_factor` reads as certain death in the first policy year;
+- a blank `first_year_rate` reads as certain lapse in month 0;
+- a blank `loan_util` draws the contractual maximum, and 2.0 is cut to 1.
+
+Uncapped, each past 1:
+- `waiver_rate` makes every count complex, every check True;
+- `reinstate_rate` reinstates more than lapsed and pays negative surrenders, every check True;
+- a lapse parameter raises an unnamed `TypeError`;
+- a negative `mort_be_factor`, below its range rather than past it, grows the in force, every
+  check True.
+
+So SEC refuses each rate outside 0 to 1, and a mortality factor below 0. The figures are
+under *S's own defects*.
+
+No flag is read with `bool(...)`. Every module switch is a number compared with 0
+(`loan_util() <= 0.0`, `bonus_rate() > 0.0`, `reinstate_rate() <= 0.0`, `reduce_year() <= 0`,
+`prem_term() == 0`). A blank reads NaN, which compares False both ways, so it turns a module
+on in one cell and off in the next: a blank `bonus_rate` credits a NaN bonus without its spike
+(*S's own defects*). `Data` refuses a blank, text or infinite value in every switch and rate
+column, as a flag is refused in jplib.
+
+*Splice months:* 1, the first month in force. 11–13, the first anniversary: point 10's first
+부활 at 12, its pipeline full from 12. 15, where the anchor's value first becomes payable.
+83–85: the 해약공제기간 ends at 84 for `m ≥ 7`, and point 8's spike falls at 83 and its cliff
+and bonus at 84. 107–110: the draw at 108 on points 3 and 6. 118–121: point 10's cliff at 120.
+178–181 and 191–192: point 10's 감액 paid at 179, the reduced contract from 180, and the
+reduction month's lapses returning at 191. 238–241: every 20년납 point's cliff and the
+waiver's end on point 7. 359–361: point 4's cliff. 300, 500, 600 and 700, mid-frame. 870–872:
+point 6's loan passes the sum assured at 871. `T − 13` to `T − 11`: from `T − 12` a lapse is
+paid whole, no 부활 of it falling inside the frame. `T − 1`, the last month, the UDD spread's
+rate of 1. Future rows at 1, 12, 13 and 120 months on. The prototype ran 98 shipped splices at
+these months, all bit for bit.
+
+Variants, changing S's columns only:
+- 101, male 15 전기납 with the waiver, a loan at year 10 and 부활: the longest cover, 1,212
+  months;
+- 102, female 15 30년납 with every module, its 감액 during 납입기간;
+- 103, 무해지 with the waiver, 부활, a 감액 during 납입기간 paying nothing and a loan after the
+  cliff;
+- 104, 금리연동형 with a loan drawn in the suppressed period, and the waiver;
+- 105, 7년납 with the bonus, the waiver, 부활, a loan after the bonus date and the `flat` basis;
+- 106, the anchor at `mort_be_factor` 1.2, where the cap binds at 114;
+- 201–210, each S point with every zero-shipped module on: waiver 0.004, 부활 0.2, a loan at
+  year 10, a bonus of 0.138 on a term-pay point and a 감액 of 0.3 at year 15, where S's point
+  has none.
+
+S ships no Reference at 0 or off: its six modules are model point columns, so the second pass
+is these copies. 201 to 210 draw their loan before their 감액, the combination SEC refuses
+(*S's own defects*), so the plan's copies take the 감액 before the loan.
+
+*C:*
+- *Arrays.* `mort_table` becomes `[sex, age]`, padded to 115 from age 0, or from the table's
+  first age, 15, under the Close's rule (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+  ω is an int `Data` vector per sex, which S finds per call with pandas. `lapse_table` becomes
+  `[basis, parameter]`, 2 × 3, with each point's basis code. The pipeline becomes `[idx,
+  lag]`, 12 wide, padded with NaN, with one reader checked at both ends.
+- *Decodes:* `sex` to a code; `int_basis` to a 0/1 linked flag; `lapse_basis` to the row of
+  the lapse table (S's check against the table's index); `prem_term`, `loan_year` and
+  `reduce_year` to int64, `prem_term` 0 meaning 전기납; every rate, amount and basis column to
+  float64.
+- *Codes:* timings `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2 and `AFT_DECR` 3; kinds `DEATH` 0,
+  `LAPSE` 1, `REDUCTION` 2 and `ALL` 3, the total S spells `claims(t)`, its `kind` defaulting
+  to `None` (R12).
+- *Sums.*
+  - **Three kinds can be non-zero in one month**, the 감액 month on a point outside 무해지's
+    납입기간: 10 of the 22,380 months of the shipped points and variants (point 10, 102, and
+    eight of the nine copies with every module on). A left-to-right total equals S's `sum` in
+    all 10, and in every other month. R12 still asks a compensated total where three can be
+    non-zero, held to S by `float.hex` on a row of the test's own making (§4, *Decided at the
+    review of M5*).
+  - `check_decrement_sum_resid`'s two prefix sums, the exits and the 부활 from issue, part from
+    S's `sum` left to right in 19,788 and 11,510 of those months. A Neumaier loop in S's order
+    equals it in every one. So the residual's sums are compensated loops held to S by
+    `float.hex`, unless the residual is rewritten on cumulative chains (decision 6).
+  - On Python 3.11 S's `sum` adds left to right, and T1 floors what parts.
+- *Banded cells* (R15):
+  - `annuity_due(y, n)` holds two bands, `n = m` from `P` (reached only through
+    `prem_gross_calc_pp`) and `n = 20` from `P₂₀`. They coincide only at `m = 20`, so they
+    become two cells of the age, not one;
+  - `annuity_due_mth(u, n)`, asked at `(0, 12m)`, and `annuity_due_acc_mth(u, n)`, asked by
+    `prosp_val_pp(d)` along `u + n = 12m`, are re-keyed to `u`.
+- *Python left in projection cells:*
+  - pandas reads per call: `model_point()` in 18 accessors; `mort_rate_at_age`'s `.loc`;
+    `omega_age`'s `.loc`, boolean mask and `.index[...][0]`; `lapse_rate_base`'s `.loc` of the
+    basis; and `lapse_basis`'s `tuple(data.lapse_table().index)`;
+  - generators: `claims(t, None)`'s `sum` and `check_decrement_sum_resid`'s two. The nine
+    checks' `all(...)` are reporting cells (R17);
+  - text: `sex()`, `int_basis()`, `lapse_basis()`, `acc_int_rate`'s `int_basis() ==
+    "linked"`, and the string keys of `pols_if_at` and `claims`;
+  - the `**` of a fractional exponent in nine cells (`waiver_rate_mth`, `mort_rate_mth`,
+    `mort_rate_mth_at`, `acc_int_rate_mth`, `prem_int_rate_mth`, `lapse_rate_base`,
+    `lapse_rate_mth`, `loan_int_rate_mth`, `inflation_factor`). Under `cpow=True` a negative
+    base gives C's NaN where Python gives a complex, so rates above 1, which make the base
+    negative, are refused in `Data` (*E — inputs, counts and caps*). M22's form covers
+    `(1 + π)^(t // 12)`;
+  - nine `raise`s with constant messages, none formatted.
+
+  There is no `round`, `math`, keyword call or float parameter.
+- *Recursions:* the six EPV recursions, `epv_death`, `annuity_due` and the four monthly ones,
+  become loops in one cell (R2), S's products in S's order. The prototype's loops are S's bit
+  for bit on 13 rows (617,580 values) and in T1 on two twins. `cum_prem_pp` becomes a loop
+  too.
+- *Caches,* sized from the contract: issue age from `issue_age_min` 15, ω at most
+  `omega_age_max` 115, and `future_horizon_mth` 120.
+  - `t`: 0..1,333, the frame of a 1,212-month cover issued 120 months on, 1,332 months, its
+    month after, and the roll-forward's `t + 1` there;
+  - `(t, timing)` and `(t, kind)`: 1,334 × 4, one inner width;
+  - `d`, the month-end, and `u`, the policy month: 0..1,212 each;
+  - `y`, the attained age: 0..116, `epv_death(ω + 1)`;
+  - `lag`: 0..12.
+
+  By the cells' keys, an estimate: about 90,000 values a point, near 1 MB with their flags,
+  against jplib WholeLife's 5.7 MB, which held cohort caches. `loan_draw`,
+  `check_pol_val_roll_fwd_resid` and `check_loan_roll_fwd_resid` take a policy month-end under
+  the name `t` in S. Since mx2cy sizes a cache by its parameter's name, they take `u` and `d`
+  in SEC.
+- *Bounds S does not enforce* (`product-spec.md`): issue age 15 to 65; the payment-term menu
+  (5, 7, 10, 15, 20, 30년납, 60, 65 and 70세납, 전기납); a 보험가입금액 from ₩10,000,000 to
+  ₩1,000,000,000 in ₩1,000,000 units. `proj_len()` refuses each through a lower-case Reference
+  or `Data` through the menu. `omega_age_max` bounds the table's terminal age at E
+  (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*), and every int
+  column has a `2**53` bound.
+- *Never reached by a sweep*, so the sample calls them: `disc_factor()`, which no cell reads;
+  `prem_gross_calc_pp()`, and through it `prem_net_level_pp()`, `annuity_due`'s `m` band and
+  `prem_susp_ratio()`; `premium_at_pp(t)`; `pols_if_at(t, AFT_DECR)` on a point without a 감액;
+  and SEC's `pols_if_at(t, BEF_NB)`.
+- *The stack.* S's cold `net_cf` runs `2T + 7`: 1,831 on the anchor and 2,429 to 2,431 at the
+  longest cover, 1,212 months from issue at 15. With S's EPV recursions kept, the prototype's
+  runs 2,325 there. The loan chain reaches the draw, whose value reads the account's chain,
+  whose first month reads `epv_death_mth(0)` cold, 1,213 deep. With them as loops it runs
+  1,220 to 1,221, `T + 8` or 9, issued now or 120 months on, and no head runs deeper. At about 240
+  bytes a level that is about 290 KiB, inside 1 MiB by 3.5 times and under jplib's 320 KiB line
+  for landing before a dispatched run, so nothing is blocked by policy year. With the
+  recursions kept it would be about 550 KiB, 1.85 times, under the 2× below which a chain is
+  blocked by policy year. The loops are what keeps it inside.
+
+*S's own defects met:*
+- **Bound-first caps lose a NaN, with every check passing.**
+  - A blank `mort_be_factor` reads as certain death: `mort_rate(0)` is 1, the whole point dies
+    in its first policy year, and `Σ net_cf` is −₩97.33m against −₩30.06m.
+  - A blank `first_year_rate` in `lapse_table.csv` reads as certain lapse in month 0.
+  - A blank `loan_util` on a loan point draws the contractual maximum, ₩8,265,310.25, where 0.5
+    draws ₩4,132,655.13; 2.0 is cut to 1.
+- **Bound-first floors lose a NaN, and only two checks see it.** A blank `decl_rate` on the
+  금리연동형 point makes the account and the loan NaN, and `max(0.0, NaN)` pays every death
+  after month 0 and every surrender nothing: `Σ net_cf` is +₩33.65m against −₩29.31m. The
+  account's and the loan's roll-forwards fail. The prospective check, defined as 0 on
+  금리연동형, passes.
+- **A blank module column turns its module on and off at once.**
+  - A blank `bonus_rate` credits a NaN bonus (`bonus_rate() <= 0` is False) without its spike
+    (`bonus_rate() > 0` is False): `lapse_rate_mth(83)` stays 0.0000834. That is the
+    separation S says cannot happen by accident. Surrenders after 납입완료 pay 0 through the
+    floor, and `check_cv_cliff` alone catches it.
+  - A blank `reinstate_rate` or `waiver_rate` makes the counts NaN, which three checks catch.
+- **Rates past 1 are uncapped.**
+  - A `waiver_rate` of 1.5 makes the counts complex: `Σ net_cf` is −₩66.89m + ₩0.93m j, with
+    every check True.
+  - A `reinstate_rate` of 1.5 reinstates more than lapsed: `pols_surr` reaches −0.0022 and a
+    month's surrenders −₩1.17m, with every check True.
+  - A `first_year_rate` of 1.5 raises an unnamed `TypeError`, a complex compared with a float.
+  - A `mort_be_factor` of −0.5 grows the in force to 24.46 policies, with every check True.
+- **`Data` validates almost nothing, and no bound is enforced.**
+  - Issue ages 66, 80 and 96 project, with every check True. 14 raises an unnamed `KeyError` at
+    the table's first age, and so do 97 and 115, `P₂₀`'s annuity reading twenty ages past
+    issue and so past ω from 97 on. 116 projects an empty frame, two of its checks raising
+    `KeyError` and the rest passing vacuously.
+  - A premium term past cover, 60 at 65, charges premiums for life and never reaches its
+    cliff. A negative term reads as 전기납, premiums in all 912 months.
+  - A negative `loan_year` reads as no loan, and a `reduce_year` past cover never reduces.
+  - A blank `issue_age` or `loan_year` raises `int(NaN)`'s unnamed `ValueError`, and a text
+    `cv_floor_ratio` raises `float()`'s.
+  - A sum assured of 0 projects premiums against no benefit, with every check True.
+- **The draw month is un-netted.** Each month's benefits are net of `loan_pp(t)`, the balance
+  before that month's draw. So point 6 in month 108 pays each death ₩100,000,000, not
+  ₩91,734,689.75, and each surrender ₩10,436,725.18, where net of the ₩8,265,310.25 draw it
+  would pay ₩2,171,414.93. It is one month, which S's goldens and T1 pin: kept in both models
+  and recorded.
+- **A 감액 with a loan outstanding nets the loan twice.** The reduction pays `f (CV − L)`,
+  netting `f L`, ₩3,127,238.51 on copy 201 at 179. The balance stays whole, ₩10,458,254.25 at
+  180, and every later benefit is net of all of it. No shipped point reaches it, so SEC
+  refuses the combination, as jplib's refused a loan drawn before a 払済保険 conversion
+  (decision 3).
+- **A 금리연동형 account at the floor goes negative.** Point 9 at a declared 0 % (floored at
+  0.75 %) holds `V < 0` from `d = 583`, attained age 93, reaching −₩1.58e14 by `d = 851`,
+  with every check True. That is S's state by design, so SEC's `Data` accepts an account of
+  either sign on a 금리연동형 point, as uslib's IUL accepts its overdrawn account (D6), and
+  the every-state test meets it.
+- **A `mort_be_factor` above 1.1145** (male; 1.1211 female) caps the rate at age 114. Every
+  life dies in that year, and the frame ends in 12 empty rows (copy 106 at 1.2). It is kept,
+  since cover is the table's.
+- **Reinstated waived lapses return to the paying strand** and pay premiums again, since
+  `pols_reinstate` feeds `pols_if_pay` alone. It is kept and recorded.
+- **Checks that cannot fail.** `check_pol_val_prosp` is defined as 0 on every 금리연동형
+  point, so a zeroed account, a blank declared rate and a negative account all pass it there.
+  `check_loan_roll_fwd` holds 0 = 0 on a point without a loan.
+- **The count checks' tolerance is absolute**, `roll_fwd_tol` 1e-10. Both fail at 10⁸
+  policies, their residuals 4.2e-9 to 2.3e-8. `check_net_cf`'s `val_tol × SA` passes at 10¹⁰
+  on every row tried, but at 0.64 of its tolerance on point 10's future row. So each scales by
+  the count on the books: policies, the waived strand and the pipeline (§4).
+- **Memory.** `check_decrement_sum_resid(t)` sums from issue at every `t`, `O(T²)`: 3.7 s and
+  +318 MiB on point 1 alone. S's ten points swept in one process peak at 3.66 GiB.
+
+S's goldens pin point 6's draw and its loan's path (`POINT_6_LOAN_DRAW`, the crossing at 871),
+and T1 holds SEC to the month-108 claims they imply: the un-netted month is kept in both models
+and recorded. The double netting, the negative account, the 12 empty rows and the waived
+strand's return are reached only off the shipped points. SEC refuses the double netting alone
+and accepts the other three, which S reaches by design. Every input defect above is refused in
+SEC's `Data` or `proj_len()` alone, S left as it is.
+
+*Names:* none. A case-insensitive, NFKC-normalised search of every cell of the three CSVs,
+1,047 cells, used 105 terms: every carrier `sources.md` cites by legal name, short name, brand
+and abbreviation, in Hangul and Latin; every product and option name; every document and filing
+code and file stem; and every URL host label. It finds no name. The only matches are 88 of
+`abl` inside the word "table" in `mort_table.csv`'s provenance, which a word-boundary match
+excludes. `provenance` cites `[S1]`, `[S2]`, `[S8]`, `[R3]`, `[REG-R27]`, `[REG-R33]`,
+`[REG-R34]` and `[REG-R38]`, and names only public bodies (the FSS, 국가데이터처). A generated
+table copies S's text columns (`policy_id`, `sex`, `int_basis`, `lapse_basis`), which hold no
+name, and the prototype's 120-row table searched clean.
+
+*S tests:* on a scratch copy of krlib with a `model_point_table_sec.csv` and a companion
+beside the model, 3 of the 173 tests (the S module's 143 and WholeLife's 30 conventions) fail:
+- `test_inputs_live_beside_the_model`, which pins the exact CSV set;
+- the conventions' `test_every_csv_beside_the_model_is_actually_read[WholeLife_KR_S]`;
+- `test_every_assumption_csv_carries_provenance[WholeLife_KR_S]`.
+
+`test_provenance_cells_carry_a_citation_tag` skips a file without the column. A generated
+`*_sec.csv` passes both provenance tests only with a `provenance` column populated on every
+row, each cell beginning with a tag such as `[std]`. The model point table carries none
+(`PROVENANCE_EXEMPT`), so the generator's files should be exempted by name, as configuration
+of points rather than assumptions.
+
+Unlike jplib's, `test_an_input_can_be_swapped_without_touching_formulas` already writes into a
+`tmp_path` copy, as does the `flat`-basis test through `product_copy`, which copies the SEC
+model and files too, harmlessly. `test_round_trip_reproduces_the_goldens` copies every CSV
+beside the model.
+
+For the SEC model itself, the conventions need D10's port: the `_S` suffix, the `point_id`
+parameter at EC, `run.py`, `model.md`, `INPUT_FILES`, "every CSV is read", and
+`test_pols_if_is_the_start_of_period_count`. That test opens `result_cf()` at
+`pols_if_init()`, which SEC makes 0 on new business, and in force without the waived strand
+and month 0's 부활. `whole_life` is uslib's and jplib's slug too, so the repository tools'
+bare names go ambiguous (J4).
+
+*Decided,* each as the analysis recommended:
+1. `pol_val_init` is carried on every point in force; on a 금리확정형 point `proj_len()`
+   holds it to the prospective form on the point's basis, at S's tolerance.
+2. The basis fixed at issue is the point's (§9 item 11): `prem_int_rate`, `min_guar_rate`
+   and `loan_spread` are columns. The 별표 14 parameters stay References, and the mortality
+   table one file.
+3. A 감액 with a loan outstanding, where S nets the loan twice, is refused.
+4. The draw month's benefits un-netted of the draw are kept in both models (§9 item 8).
+5. The 부활 pipeline takes IncomeTerm's form: measured before month `d`'s 부활, in counts,
+   S's literal 12 its width.
+6. `check_decrement_sum_resid` keeps S's sums, rebased, compensated at C and bit for bit from
+   Python 3.12.
+7. The EPV recursions become loops in one cell: required, for one cell a month.
+8. The domain: a negative 금리연동형 account, which S reaches by design, is accepted; rates
+   outside 0 to 1 and a mortality factor below 0 are refused; the issue age is bounded by
+   `issue_age_min` 15 and `issue_age_max` 65; the term is the menu's, a 세납 form as `m` with
+   `x + m` in {60, 65, 70}; `omega_age_max` is 115; the declared rate keeps S's column name,
+   `decl_rate`.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, with Python 3.13.18, modelx
+0.33.0 and pandas 3.0.5. The load was 1.2 to 1.7 for S's run and 4 to 9 later, beside other
+analyses, so each time is an upper bound.
+
+- *S's run.* The read takes 0.22 s. The ten points through three reports and nine checks take
+  36.9 s, 2.1 to 5.9 s a point: 8,700 rows, every check True, each point new business from
+  issue.
+  - Cache entries: 54,512 on the anchor, 37,511 to 61,852 a point.
+  - The process peaks at 3.66 GiB holding all ten. Alone, point 1's `check_decrement_sum`
+    takes 3.7 s and 318 MiB of it.
+  - The S module (143 tests) and WholeLife's conventions (30) give 172 passed and 1 skipped in
+    79.7 s, peak 3.65 GiB.
+- *Cold depths in S* (stack trace, on a model just read):
+
+  | Call | Depth |
+  |---|---|
+  | `net_cf(T − 1)`, points 1, 2, 3, 6, 8 (912 months) | 1,831 (`2T + 7`) |
+  | `net_cf(T − 1)`, points 4, 5, 7, 9, 10 | 2,071, 1,229, 1,711, 1,711, 1,591 |
+  | `net_cf(1211)`, 101 and 102, the longest cover | 2,429 and 2,431 |
+  | `pols_if_pay`, `pols_waived`, `pols_if` (101, `T − 1`) | 2,428, 2,428, 2,429: two cells a month |
+  | `pols_reinstate(T − 1)`, `pols_surr(T − 13)` (101) | 2,408 each |
+  | `loan_pp(T)` (101) | 2,323: the loan's chain, then the account's and `epv_death_mth`'s at the draw |
+  | `pol_val_base_pp(T − 1)`, `cum_prem_pp(T)` | 1,215, 1,214: one cell a month |
+  | `epv_death_mth(0)`, `annuity_due_mth(0, 12m)`, `epv_death_acc_mth(1)` | 1,213, 1,213, 1,212 |
+  | `epv_death(15)`, `annuity_due(15, m)` | 102 each |
+  | `check_decrement_sum_resid(T − 1)` | 9, ascending |
+
+- *Cold depths in the prototype*, one cell a month:
+
+  | Call | Depth |
+  |---|---|
+  | `net_cf(T − 1)`, EPVs as loops, 101 and 102 issued now or 120 months on | 1,220, 1,221 |
+  | `net_cf(T − 1)`, EPVs as loops, the anchor; point 1 at 240; point 10 at 12 | 922 (`T + 10`), 682, 789 |
+  | heads at the longest cover: `pols_if_pay`, `pols_waived`, `pols_if`, `pols_reinstate` | 1,218, 1,217, 1,219, 1,210 |
+  | `pol_val_base_pp`, `loan_pp`, `claims(T − 1, LAPSE)`, the roll-forward residual | 1,214, 1,218, 1,221, 1,220 |
+  | `cum_prem_pp`, `prem_net_level_mth_pp`, `prosp_val_pp`, `check_decrement_sum_resid` | 4, 4, 5, 10 |
+  | `net_cf(T − 1)` with S's recursions kept, 101; the anchor with its loan (point 6) | 2,325; 1,725 |
+
+- *Restatement*, inflation 0 in both models, the proto table read by pandas'
+  `float_precision="round_trip"`. pandas' default parser read 2 of its floats one or two ulps
+  off, moving a value by 3.7e-14, which the harness's writer avoids. Each row compared 56
+  cells (49 values, 7 residuals) in every month of its frame, S's at `t + d` or at the same
+  month-end, and the decrement sum's residual at its first two and last two months alone,
+  S's being `O(T²)` in memory.
+
+  | Set | Rows (twins, in force, future) | Values | Worst relative | Worst residual | Time, peak |
+  |---|---|---|---|---|---|
+  | S's ten points | 120 (10, 98, 12) | 4,116,193 | 0 | 1.3e-15 | 856 s, 663 MiB |
+  | variants 101–106 | 79 (6, 69, 4) | 3,141,407 | 0 | 3.2e-15 | 784 s, 860 MiB |
+  | every module on, 201–210 | 123 (9, 105, 9) | 4,962,561 | 0 | 2.1e-15 | 1,005 s, 670 MiB |
+  | EPVs and `cum_prem_pp` as loops | 13 (7, 5, 1) | 617,580 | 0 | 1.2e-15 | 191 s, 1,460 MiB |
+
+  T1 in full, every key S caches after its sweep, held points 1, 6 and 10 equal at 54,506,
+  54,507 and 47,168 keys of 102 to 103 cells (55.8 s, 871 MiB). With the loops it held points
+  1 and 102 at 54,506 and 72,500 keys (78.2 s, 1,947 MiB). The loops cost modelx memory: a
+  sweep of the prototype adds 512 MiB to a 912-month point and 881 MiB to a 1,212-month one,
+  against 394 and 673 MiB with S's recursions.
+- *Each state dropped*, against S from the month (171.6 s, 561 MiB):
+
+  | State dropped | Row | Effect over the frame | Checks |
+  |---|---|---|---|
+  | waived strand | 7 at 60 / 120 / 240 / 500 | in force, deaths, surrenders −1.98 / −3.93 / −7.70 / −7.70 %; net +0.35 % to +7.70 % | pass |
+  | waived strand | 101 at 600; 207 at 180 | in force −15.95 % to −15.98 %, premiums −0.003 % to −0.94 %, net +16 % to +50 %; in force −5.67 % | pass |
+  | loan | 6 at 109 / 300 / 600 | deaths +9.0 % / +18.3 % / +70.3 % and up, surrenders +32 % / +37 % / +95 % and up | pass |
+  | loan | 6 at 871; 104 (금리연동형) at 300 | every claim paid where S pays 0; deaths +19.4 % and up | pass |
+  | account to 0 | 1 at 240; 10 at 180; 8 at 300 | surrenders −100 %; −100 %; −89.8 % to −93.9 % | `check_pol_val_prosp` fails |
+  | account to 0 | 9 (금리연동형) at 240 | surrenders −100 %, net +5.3 % to +99.7 % | pass |
+  | account rebuilt from issue | 1 at 240, 9 at 240, 10 at 180, 104 at 300 | nothing moves | pass |
+  | pipeline | 10 at 12 / 24 / 180 / 300 | in force and claims −0.07 % to −0.85 %; at 12, the 감액 proceeds −0.84 % | pass |
+  | pipeline | 105 at 300; 101 at 600 | in force −0.07 % to −0.85 %; −0.02 % to −0.21 % | pass |
+
+- *K14 and H3* (15.4 s, 245 MiB): as in the note. Point 6 at 300: ₩18,042,135.71 carried
+  against ₩15,480,771.09 rebuilt, +16.5 %; deaths −3.0 % to −100 % a month, −11.4 % in all.
+  Point 9 at 240: ₩58,700,991.17 against ₩54,077,741.85, +8.55 %; `cv_pp(241)` +8.55 %;
+  surrenders +8.6 % to +102 % a month, +19.8 % in all.
+
+  The basis on point 1, against the shipped 2.5 %:
+
+  | 예정이율 | `P^m` | `P₂₀` | cap | `V(240)` | `CV(120)` | `CV(480)` | loan rate | Σ surrenders | Σ net |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 3.5 % | −26.5 % | −27.2 % | −18.4 % | −21.0 % | −24.4 % | −10.3 % | 5.0 % | −14.2 % | −6.5 % |
+  | 5.0 % | −51.8 % | −52.9 % | −35.9 % | −43.0 % | −48.8 % | −23.1 % | 6.5 % | −30.0 % | −13.5 % |
+
+- *T4* (83.9 s, 571 MiB): every count column × 2.5 scales every flow to 6.1e-15 and moves no
+  per-policy value, on eight rows (in force, twins, a future row), every check True. × 10⁸
+  fails both count checks on all eight; × 10¹⁰ leaves `check_net_cf` passing, worst at 0.64
+  of its tolerance.
+- *Sums* (17.3 s): as under *C*, over 22,380 months of 25 points.
+- *Defects* (129.5 s, 567 MiB): as listed, each on a scratch table, S's formulas untouched.
+
+### 6.3 Critical illness (CI보험) — `CI_KR_SEC` (E: L, C: M)
+
+*Today:* the policy clock from issue, monthly: `t = 0` is the first policy month, the frame
+`0 .. proj_len() − 1`, `proj_len() = 12 (ω − x + 1)` with ω = 110, the shipped table's first
+age at which `q = 1`, for both sexes. The terminal year is projected: `mort_rate_mth(t)` spreads
+its certain death as `1 / (12 − t mod 12)`, so `pols_if(T) = 0`. A second index, the month-end
+`0 .. proj_len()`, carries the contract's values (`pol_val_pp`, `cum_prem_pp`,
+`base_benefit_pp`, `surr_chg_pp`, `cv_std_pp`, `cv_pp`, `cv_pp_ci`, the loan room and draw) and
+the post-CI cohort label `s`, the month-end at which an acceleration was paid (`t + 1` for a
+claim in month `t`), negative (`−(t + 1)`) for a first-year 감액 claim. All nine points are new
+business, projected from issue: 852 months on three (1, 2, 3), 912 (4), 1,152 (5, issue age 15,
+the longest cover the contract admits), 612 (6), 792 (7), 732 (8) and 972 (9). Every point opens
+at `t = 0` with `pols_if(0) = pols_if_init() = 1.0`, read from the table's `pols_if_init` column
+(line 401), so M0's count item is already met. S has no in-force mechanism: no
+`duration_inforce`, no `proj_start()`, no `*_init` column but the count.
+
+In its place, a scratch E prototype (a copy of S with 47 cells added on the valuation clock,
+every chain re-based at `t_entry()`, S's closed forms read at the policy month
+`duration_mth(t)` and the month-end `duration_mth(t) + 1`) restated S's nine points at 272
+in-force months and four future ones beside the nine twins, and 17 variant points at 274
+in-force months, four future ones and 17 twins. Carrying the pre-CI count, the waived share, the
+loan and the cohort companion below, it reproduced S from the restated month on every count,
+cash flow, value and residual: the twins and future rows bit for bit, the in-force rows to
+1.6e-13 relative (9.8e-15 but on `net_cf`), the residual cells within 1.6e-10 absolute. Two
+cells part from S by design (*the bounds*, below), and one variant meets an S defect (*S's own
+defects*). Each state dropped still closes every check S has, restated in the prototype.
+Without the post-CI cohorts, the anchor restated at 240 opens with 15.8 % fewer policies in
+force and pays 21.4 % less in post-CI death claims over its frame. Without the
+waived share, point 9 at 239 collects 1.00 % more premium. Without the loan, point 7 restated
+after its draw pays its deaths 27 % to 87 % high over the frame. And S recomputes from today's
+References two things the contract fixed in the past, the nominal residual each cohort was
+paid at its claim and the loan's accrual (K14), and holds the 예정이율 that fixes the account
+as one Reference for the block (K17).
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state
+entering month `d`: at the month-end `d`, before month `d`'s events.
+- `policy_count` (a): the **pre-CI** count, S's `pols_if_pre(d)`, not the total. The harness's
+  default, `s_proj.pols_if(d)`, is pre-CI plus post-CI here, so the spec's `state` sets it. A
+  post-CI policy is a stock of its own beside it (KRLIB §9 item 13): an extract groups
+  policies by state, and a point of claimants alone has a pre-CI count of 0 and cohorts that
+  hold lives.
+- `waived_frac_init` (a): the 장해 50%+ waived share of the pre-CI count, S's
+  `pols_waived(d) / pols_if_pre(d)`, 0 at `d = 0` and where the count is 0. Only
+  `pols_if_pay(t)` reads the waived count, and only while `duration_mth(t) < 12m`; S rolls it
+  on past 납입완료, and E carries it there too so that its cell stays S's. A share, so T4 leaves
+  it alone.
+- `loan_pp_init` (a), history at `i_loan` (b): the 보험계약대출 balance per policy at the
+  valuation instant, interest accrued to it, before any draw there: S's `loan_pp(d − 1)`, 0 for
+  `d <= 1`. S writes `L(t) = (L(t − 1) + Δ(t))(1 + j_L)`, the balance a month's benefits are
+  netted by, so `L(d − 1)` is the balance at the month-end `d`. A draw falling at the
+  valuation date (`d = 12 × pol_loan_year`) is month 0's event, at today's room and rate, as
+  jplib's anniversary rule has it; a draw before it is in the column. One balance per policy,
+  pre-CI and post-CI alike: S draws `pol_loan_util × loan_avail_pp(12y)`, the **pre-CI**
+  (suppressed) room, on every policy then in force and nets it off both strands' benefits.
+  S compounds it from the draw at today's `i_loan` (예정이율 + 1.5 %), which a 금리연동형 loan
+  or a revised rate would not have: carried at a 6 % history, point 7's balance entering
+  month 240 is 1.165 times S's at 4 %, and 1.562 times entering 425 (*K14*, below).
+- **The post-CI cohorts** (c), the crux: a companion `ci_cohort_sec.csv`, keyed
+  `(point_id, s)`, `s` S's label, the month-end of the claim's payment, one row per cohort
+  holding lives at the instant, in S's order (the reduced labels, then the full ones). Each
+  row holds `pols_if_ci_init`, S's `pols_if_ci_at(d, s)`, a count (a stock beside
+  `policy_count`, which T4 scales), and `resid_nominal_pp_init`, S's `resid_nominal_pp(s)`:
+  `r B(s)`, or `(1 − a f) B(|s|)` on a reduced label, 「지급사유 발생 당시의 기본보험금」 fixed
+  at the claim, history S recomputes from today's References (b). The residual death benefit
+  `max(r B(s), c V(k + 1))` reads its limbs on two clocks: the nominal at the claim's
+  month-end `s`, carried, and the floor at the death's month-end, a closed form. **S keys a
+  cohort by the month-end of its payment, not by a policy year** (the docstring's "indexed by the month it
+  accelerated in"; krlib's `index.md` and the S module's docstring still say policy year, from
+  the annual-step model): twelve cohorts of a year carry twelve nominals wherever `B` is the
+  premiums paid or `c V`, as on variant 104, so a policy-year key would merge different
+  amounts. The point's duration decides the length: labels `1 .. min(d, n_CI)` and
+  `−1 .. −min(d, 12)` with lives, at most `12 (100 − x) + 12` = 1,032 rows at issue age 15
+  (CI cover ends at the 100세 계약해당일, so no label past `n_CI` holds lives). The shipped
+  rows reach 730 on the anchor at 720 and 1,030 on point 5 at 1,020; the generator writes no
+  row for a cohort S holds at 0, so a row restated after the post-CI cohort has died out
+  (month 744 on the anchor, below) has none. Every shipped cohort's nominal is `r SA` or
+  `(1 − a f) SA` (two distinct values a row) but point 9's, whose labels 806 to 840 carry
+  `r × 1.10 V(s)`, 37 distinct at 840; variant 104 (premiums paid binding `B` from month-end 61)
+  carries a nominal per label from 61 to 120, its 납입완료.
+- **Not state, and why** (d). The account is S's one closed form, `V(k) = A0(k) − P^m ä(k)` on
+  the pricing basis, read at the month-end by both strands (`κ W` pre-CI, the full `W`, the
+  105 % floor `c V` and `B` post-CI): **no account per strand**, and no column — the prototype
+  carried none and matched. The 저해지 suppression's two exits need none either: 납입완료 is
+  `κ(k)`'s step at `12m`, and a CI claim moves the policy to the strand paid the full `W`.
+  Nor are `cum_prem_pp` (`G^m min(k, 12m)`, waived premiums counted
+  as paid), `B`, `SC`, `W`, `CV`, `CV'`, `κ`, `P^m` (solved at issue from the basis), the
+  first-year reduced share, the 90-day wait, a draw after the valuation date, or `ci_surv`,
+  which E bases at `t_entry()`: S's survival from issue is a normalisation that the closed
+  form `entrants × ci_surv(t) / ci_surv(|s|)` divides out, and T2 compares the ratio
+  (9.8e-15). No share of the issued cohort is read (no selective lapse), so no
+  `cohort_frac_init`; no premium history (the premium is level and a column).
+- **The bounds** `resid_nom_min_pp` and `resid_nom_max_pp` are not state. They choose among
+  three exact forms of the payable post-CI residual (the nominal total, the floor times the
+  count, the cohort loop) and of `"DEATH_CI"` under a loan, so they move no number past
+  rounding. S takes them over every label formed (a full label with no entrants included, a
+  reduced label only where its share is above 0); E over the cohorts the companion carries and
+  those formed since, by S's rule. They part on 39 of the 272 shipped rows and 25 of the 274
+  variant rows, and on no other cell: every row restated in the terminal year, its companion
+  empty (S's bounds `r SA` and `(1 − a f) SA` against E's 0), and point 4's first year under
+  `first_year_scope = all` (labels 1 to 12 hold no lives; E's least nominal 30,000,000 against
+  S's 9,999,999.999999998).
+- **K14 and K17.** Under S's References the companion's nominal equals `resid_nominal_pp(s)` to
+  the bit, and the loan's history equals S's, so T2 cannot see either column: each takes a test
+  with a column that departs. Carried at 90 % (as a 중도인출 before the claim would leave it, an
+  argument of the 기본보험금 S holds at 0 [S1 별표1 주7]), the anchor at 13 pays 10.0 % less in
+  post-CI death claims in month 0, falling as today's cohorts join and the floor takes over;
+  point 4 at 98, 2.2 %. Carried from a 6 % loan history, point 7 at 240 pays 4.8 % less on its
+  deaths over the frame, 32.5 % less in a month, and at 425 21.7 % less. And the basis (K17):
+  `prem_int_rate`, 2.50 %, fixes `P^m` and so `V`, `B`, both floors, every surrender value and
+  the floor's crossing, and is a model-wide Reference. [S3]'s 2011 vintage is at 4.0 % and the
+  2021–2025 documents span 2.25–2.75 % (`disc_factor()`'s docstring): at 2.25 % the anchor's
+  `V(240)` is 3.86 % higher and the crossing moves from month-end 79 to 75, at 4.0 % `V(240)`
+  is 19.3 % lower, the crossing at 101 and `net_cf` 8.25 % less negative. `i_loan` is the
+  예정이율 plus 1.5 % and moves with it. `mort_ci_factor` is both the pricing basis of `A1` and
+  the projection's post-CI lever, so a best-estimate change to post-CI mortality moves the
+  contractual account.
+
+*E — rebase* (R1a): 107 sites in 50 cells read a policy month, or a month-end from issue, as
+`t`, and three of the cells recurse backward to the frame's end.
+- *Frame* (9 sites): `proj_len()`'s `12 proj_years()`; `t >= proj_len()` in `epv_resid`,
+  `epv_ben`, `pols_if_pre`, `pols_waived`, `pols_ci_in` and `pols_if`; `t > proj_len()` in
+  `pols_if_ci_at` and `pols_if_ci`. E's frame is S's from issue less `duration_mth_init()`.
+- *Clock* (23): `policy_year`'s and `age`'s `t // 12`; the terminal-year `t % 12` in
+  `mort_rate_base_mth`, `mort_rate_mth`, `mort_rate_ci_base_mth` and `mort_rate_ci_mth` (the
+  last two also where a capped post-CI rate of 1 binds, below); `ci_wait_factor_mth`'s
+  `(t + 1) × 365/12`; `ci_reduced_share`'s `t >= 12`; the premium term in `waiver_rate`,
+  `pols_if_pay`, `cv_mult`, `annuity_due` and `check_pol_val_roll_fwd_resid`;
+  `cum_prem_pp`'s `min(t, 12m)`; `surr_chg_pp`'s `t >= n` and `n − t`; the CI cover's end in
+  `ci_wait_share`, `ci_rate_base` and `ci_rate_mth_base`; `pol_loan_draw`'s `12 pol_loan_year`;
+  `commissions`' `12 <= t < 12m`; `check_resid_floor_resid`'s anniversary `t % 12 == 0`; and
+  `lapse_rate_ult`'s `lapse_rate_base(prem_period_mths())`, a schedule read at a policy month
+  passed as `t`.
+- *Bases* (30): `t < 0` in 14 cells, `t <= 0` in eight (`pol_val_pp`, `loan_pp`, `ci_surv`,
+  `pols_if_ci_at`, `pols_if_ci` and the three nominal running cells), `t == 0` in
+  `pols_if_pre` and `pols_waived`, and `t == 1`, `t > 1` and `t <= 12` in `resid_nom_min_pp`
+  and `resid_nom_max_pp`.
+- *Labels* (16): `ci_cohort_ids`' two ranges from issue; `pols_ci_in`'s `s == t + 1` and
+  `s != −(t + 1)`; `ci_cohort_entrants`' `|s| − 1`; `pols_if_ci_at`'s `|s| > t` and
+  `ci_surv(|s|)`; the nominal bounds' `resid_nominal_pp(t)`, `(−t)` and `ci_reduced_share(t −
+  1)`; `resid_nom_total_pp`'s `(t, −t)`; `claims("CI")`'s and `check_accel_complement_resid`'s
+  `(t + 1, −(t + 1))`.
+- *Month-end reads* (18): `claims`' `B(t + 1)`, `V(t + 1)`, `resid_db_pp(t + 1, s)`,
+  `CV(t + 1)` and `CV'(t + 1)`; `resid_db_total_pp`'s two; `check_resid_floor_resid`'s two;
+  `check_loan_roll_fwd_resid`'s `Δ(t + 1)`; and `result_val()`'s eight.
+- *Issue* (8): `prem_net_level_mth_pp()`'s `epv_ben(0)` and `annuity_due(0)`; acquisition and
+  the initial commission at `t == 0` on `pols_if(0)` (four); `check_decrement_sum_resid`'s
+  `pols_if(0)` and `range(t + 1)`.
+- *Counts* (3): `pols_if_at(t, "AFT_DECR")`'s `pols_if(t + 1)`, and the two roll-forwards'
+  `pols_if(t + 1)` and `pols_if_pre(t + 1)`, which would hold month `t + 1`'s new business.
+- *Backward recursions*: `epv_resid`, `epv_ben` and `annuity_due` read `t + 1` to the frame's
+  end (R2).
+
+34 of the sites, in 23 cells, sit in functions of the policy month alone: `policy_year`,
+`age`, the monthly rates and their pricing bases, the wait, the reduced share, the waiver,
+`lapse_rate_ult`, the three pricing recursions and `P^m`, `pol_val_pp`, `cum_prem_pp`,
+`surr_chg_pp`, `cv_mult`, the draw and the pricing check. `P^m` is solved at issue, policy month
+0, which an in-force point reaches only before `t_entry()`, so those cells keep S's key, the
+policy month or month-end, as jplib's WholeLife keeps `prosp_val_pp(d)` and `cv_at_m(u)`, and
+their callers read `duration_mth(t)` and `duration_mth(t) + 1`. The prototype did exactly
+that, and rewrote the other 73 sites, in 27 cells, on `t`. Before issue a future row reads
+nothing: every E chain is 0 before `t_entry()`, and S's own `t < 0` guards are met only at
+negative policy months, which no E cell passes. The label cells take negative arguments (R1);
+E keys a cohort by its positive month-end and a reduced flag, and T1 maps S's `−u` to
+`(u, reduced)` (*C*). `check_decrement_sum_resid`'s cumulative restarts at `t_entry()`, IP's
+form, the identity restated on the count on the books.
+
+*E — inputs, counts and caps.* On the valuation clock (D7): expense inflation, S's
+`(1 + π)^(t // 12)` from issue, becomes `(1 + π)^(t // 12)` on `t`, 0 in the splice; `i_loan`,
+from the valuation date. No discount, rate, FX or index path. On the policy clock: mortality and
+the five-cause incidence by attained 보험나이, the lapse table by policy year, the log-linear
+원칙모형 by policy year against `prem_end()`, the waiver, the 90-day wait and the first-year
+감액 by policy month, the surrender charge, the step at 납입완료, the CI cover's end, the draw's
+anniversary, and the whole pricing basis from issue.
+
+The counts are S's `BEF_DECR` (`pols_if`, pre plus post), `BEF_LAPSE` and `AFT_DECR`, plus
+`BEF_NB`; the pre-CI chain is one cell a month, the post-CI aggregate another. New business
+enters pre-CI. Acquisition (`expense_acq × pols_if(0)`) and the initial commission
+(`comm_init_rate × G × pols_if(0)`) go on `pols_new_biz(t)`, so T1 holds at any count; renewal
+commission runs from `duration_mth >= 12` to `12m`, on premiums collected. Nothing is clawed
+back. The cohort sums (the nominal total, the payable total, the count) carry every cohort's
+count, so a tolerance scaled by the count counts `policy_count` and the companion's counts.
+
+Caps bound first, `min(1.0, x)`, ten: `mort_rate` (824), `mort_rate_ci_base` (856),
+`mort_rate_ci` (880), `ci_rate_base` (1005), `ci_rate` (1044), `ci_rate_mth` (1055),
+`ci_reduced_share` (1094), `lapse_rate` twice (1152 table, 1160 log-linear) and `lapse_rate_ci`
+(1189). **Two bind on shipped points**: the post-CI mortality `3 q`, pricing (856) and
+projection (880), reaches 1 at attained 101 on the male points (108 months each, from month 732
+on the anchor) and at 107 on the female ones (36 months), point 9 (factor 2.0) only at ω. A
+capped rate of 1 takes the UDD branch, `1 / (12 − t mod 12)`, so the post-CI cohort dies out
+across that policy year: none is in force on the anchor from month 744, while pre-CI lives run
+to ω. `ci_rate` (1044) is read by no cell: the projection applies `ci_be_factor` to the
+**monthly** base (`ci_rate_mth`), so on point 9 (0.75) the twelve months compound to an annual
+rate up to 0.60 % off the published `ci_rate`, where mortality's factors apply to the annual
+rate (years 4 to 60). Kept in S's order (M0 item 0): the clamp
+`min(1.0, max(0.0, …))` in `ci_wait_factor_mth` (961), the lapse table's key clamp (1114), the
+floors `max(0.0, …)` in `cv_std_pp` (1488) and `claims` (2063, 2076, 2079, 2081), and the
+residuals' `min(0.0, …)` in `check_resid_floor_resid` (2307–2313) and
+`check_cv_carve_out_resid` (2337), which SEC writes value first (jplib §4: *Settled by
+Medical's E step* for a residual's `min`, *Decided at the review of M5* for a floor).
+Uncapped: `waiver_rate` (past 1 its monthly rate is complex, and point 1 at 1.5 projects a
+complex `net_cf` with every check passing), `lapse_post_paidup` and
+`lapse_ll_target` (past 1, a complex lapse raises an unnamed `TypeError` at a comparison), and
+negative factors (`mort_adj` −0.5 pays −10.2m of deaths and −29.6bn of post-CI deaths, every
+check passing). No flag is read with `bool()`: `sex`, `first_year_scope` and `lapse_basis` are
+validated by membership and raise by name on a blank; `accel_rate` and `cv_floor_ratio` by
+range. The numeric levers are not validated (*S's own defects*).
+
+*Splice months:* 1, 2, 3, 4 (the 90-day 보장개시일: no 중대한 암 or 장기요양 cover in months 0
+and 1, 0.0411 of month 2, and the first reduced cohort, −3); 6; 11, 12, 13 (the first
+anniversary: the last reduced cohort, renewal commission from 12, lapse year 2); 83, 84, 85 (the
+해약공제 run-off ends at `12 min(m, 7)`); the cohort loop's first and last months and the month
+on each side (the full cohorts' floor crossing, 77/78 on the anchor, the reduced ones', 210/211);
+`12m − 1 .. 12m + 1` (납입완료: premium, waiver and suppression end, the lapse ultimate);
+`n_CI − 1 .. n_CI + 1` (CI cover ends); the first month-end at which `c V > SA` and the month
+before (730 on the anchor); the post-CI cap's first month and its neighbours (732 on the
+anchor); `T − 13 .. T − 11` (the terminal year); `T − 1`; and on point 7 the draw (143, 144,
+145) and the loan window's ends (425, 683), where `"DEATH_CI"` loops cohort by cohort under the
+loan. 27 to 35 months a point, 272 rows. No Reference of `CI_KR_S` ships at 0; the one module
+that ships off is the loan (`pol_loan_util` 0 on eight points). Variants, changing S's columns
+only: a loan on every shipped point (0.5 at year 5, nine rows); a loan at year 3 on the
+anchor; `first_year_scope = all` on a female point with a loan after 납입완료 (full room);
+전기납 (`prem_term = 0`) at issue age 15, so the suppression's only exit is a CI claim and
+premiums and the waiver run for life; a point whose premiums paid exceed the sum assured from
+month-end 61, so every label carries its own nominal, with a loan at year 2; the 110 % floor
+and a 1 % waiver on a 50 % point; `mort_ci_factor` 5.0 with `all` on point 9; and `mort_adj`
+and `ci_adj` 3.0 (the caps' far branches, and S's cohort defect). Inflation is 0 in both
+models.
+
+*C:*
+- *Arrays.* `mort_table` becomes `[sex, age]` over 15 to 110, `omega_age` an int per sex (S
+  finds it with pandas per call). The incidence becomes `[sex, age, cause]` over 15 to 99,
+  causes coded 0 to 4 in S's summing order; the age-100 rows are never read (the largest age
+  any sweep reads is 99, since cover ends at the 100세 계약해당일). `Data` may form the
+  five-cause total and the waiting share element by element, left to right as S's loops do.
+  `lapse_table` becomes `[policy_year]`, its last year an int cell (S reads
+  `int(tbl.index.max())` per call). The companion becomes `[idx, j]` arrays (label, reduced
+  flag, count, nominal) as wide as the most rows a point holds, 1,032 under the contract's
+  bounds, with a row count per point.
+- *Decodes:* `sex` (also read as `sex() == "F"` by `breast_share`), `first_year_scope` and
+  `lapse_basis` to codes; `prem_term` 0 to 전기납; the label's sign to the reduced flag.
+- *Codes:* `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2, `AFT_DECR` 3; `CI` 0, `DEATH` 1, `DEATH_CI`
+  2, `LAPSE` 3, `LAPSE_CI` 4 and `ALL` 5, for S's `claims(t, kind=None)` total; the causes;
+  full and reduced cohorts.
+- *Sums.* All five kinds are non-zero together in most months (706 of the anchor's 852), but
+  S's total is written left to right, `claims(t, "CI") + claims(t, "DEATH") + …`, so a
+  left-to-right total is S's bit for bit, with no compensation. `claims(t, "CI")`'s `sum()` of
+  two labels equals the left-to-right pair in every month on 13 points. Three of S's sums are
+  long and compensated (3.12+): the payable residual in the cohort loop
+  (`resid_db_total_pp`), where a left-to-right sum differs from S's in 48 to 278 of each
+  point's loop months (109 of 133 on the anchor); `"DEATH_CI"`'s loop under a loan (215 of 259
+  on point 7, 394 of 457 on variant 102); and `check_decrement_sum_resid`'s cumulative (526 to
+  1,031 of the months). Each becomes a Neumaier loop held to S by `float.hex`.
+- *Python left in projection cells:* the pandas reads in `omega_age`, `mort_rate_at_age`,
+  `ci_rate_at_age` and `lapse_rate_base`; `math.log` and `math.exp` in the log-linear
+  `lapse_rate` (a formula of its key on References `Data` cannot read: kept and admitted by
+  `"python_calls"`, jplib M14's form); four generators in three cells (`claims`' two,
+  `resid_db_total_pp`'s, `check_decrement_sum_resid`'s), a list built and returned by
+  `ci_cohort_ids` (R10), and the nine checks' `all(...)` (reporting, R17); the keyword default
+  `claims(t, kind=None)`; three accessors returning text that formulas read (`sex` in
+  `breast_share`, `first_year_scope` in `ci_reduced_share`, `lapse_basis` in `lapse_rate` and
+  `lapse_rate_ult`); and text keys in `pols_if_at`, `claims` and `ci_rate_at_age`. No `round`
+  and no float parameter.
+- *Caches,* from the contract's bounds (issue age 15 to 60, ω 110, CI cover to 100): `t`
+  0..1,273 (1,152 + 120 + 2); the policy month and month-end 0..1,152; labels 1..1,020 and the
+  reduced 1..12; policy years 1..96; ages 15..110. S's `(t, s)` cells
+  (`pols_if_ci_at`, `resid_db_pp`, `pols_ci_in`) would make one inner width of 1,033 for every
+  two-key cache, about 10.5 MB a cell a point: E keeps no `(t, s)` cell, computing a cohort's
+  count and payable residual inside the loops, and `pols_ci_in` becomes `(t, reduced)`.
+- *Bounds* S does not enforce: issue age 15 to 60 (S projects 111 as an empty frame whose checks
+  pass, and raises unnamed `KeyError`s at 10 and at 100); the sum assured's ₩10m to ₩200m; the
+  납입기간 menu (5 to 30년납 in fives, 55 to 80세납; 5 and 10 on the 기본환급형 only); a
+  negative `prem_term`, read as 전기납; the floor multiple (1.05 or 1.10); `pol_loan_util` in
+  0 to 1; `ci_cover_end_age` past the incidence table (105 raises `KeyError ('M', 101,
+  'cancer')`); `omega_age` past a bound the caches rest on (`omega_age_max`, 110).
+- *The stack.* S's three pricing recursions run backward from the frame's end, a month a cell:
+  a cold chain head whose first month reads a value runs its chain and `T` more beneath it,
+  2,308 levels at issue age 15 in S and in the prototype (`resid_nom_total_pp`), about 554 KB at
+  240 bytes a level, under 2× inside 1 MiB and past it at uklib's CI factor 3.2. Blocked by
+  policy year (each cell loops to the next anniversary and recurses there), the three
+  reproduce S's at every key 0..T by `float.hex` on points 1, 5 and 9, a cold `pol_val_pp(1)`
+  runs 100 deep at `T` = 1,152, and the prototype's deepest cold head falls to 1,253, about
+  294 KB, inside jplib's 320 KiB. `net_cf` runs 1,162 at the longest cover either way.
+- *Never reached:* `ci_rate`, `ci_wait_factor`, `disc_factor`, `prem_net_level_pp`,
+  `loan_avail_ci_pp` and every timing of `pols_if_at` are read by no cell (reports and checks
+  on points 1, 4, 5 and 7); `ci_rate_mth_base`'s `q >= 1` branch, `lapse_rate`'s `m <= 1`,
+  every cap but the post-CI mortality's, and the 전기납 branch of `prem_period()`.
+
+*S's own defects met:*
+- **A blank or NaN in five inputs is lost, every check passing.** `resid_floor_mult` blank: `max()`
+  keeps `r SA` and `SA` over NaN, so the 105 % floor vanishes and the anchor's post-CI death
+  claims fall from 36.09m to 8.09m (`net_cf` −23.6m against −51.6m). `mort_adj` blank: the
+  bound-first cap reads certain death (95.2m of death claims). `ci_adj` blank: every life
+  accelerates in month 0 (exactly 80m). `ci_wait_days` NaN: the clamp reads 0, so no 중대한 암
+  or 장기요양 cover ever (claims_ci 20.2m against 34.2m). `breast_share_f` NaN: every female
+  first-year claim reduced. `mort_ci_factor` blank (certain post-CI death) and `lapse_ci_factor`
+  NaN (certain post-CI surrender, 29.3m against 1.7m) fail `check_resid_floor` alone; a blank
+  `pol_loan_util` or a NaN `i_loan` zeroes every loan-netted benefit after the draw
+  (`max(0.0, B − NaN)`), point 7's deaths 1.55m or 0.01m against 17.58m, and fails
+  `check_loan_roll_fwd` alone; a NaN `prem_int_rate` drops every surrender value to 0 and the
+  floor, `check_pol_val_roll_fwd` alone failing.
+- **`annuity_due` reads past the frame** where the premium term outlasts it: its guard is
+  `t >= prem_period_mths()`, not the frame, so issue age 100 on 20년납 reads attained age 111
+  and raises an unnamed `KeyError ('M', 111)`. The menu keeps it from every point S ships.
+- **Rates past their range project with every check passing**: `waiver_rate` 1.5 (complex);
+  `mort_adj` and `ci_adj` −0.5 (negative claims); `first_year_factor` 2.0 (a reduced claim
+  pays 160 % of `B` and leaves a nominal of −60 %, `check_accel_complement` tautological);
+  `pol_loan_util` 3.0 (a draw of 240 % of the room, benefits floored at 0).
+- **S's cohort closed form loses lives** where CI cover outlasts a capped post-CI year. A capped
+  rate of 1 ends its year on a monthly rate of exactly 1, so `ci_surv` reaches 0 and every
+  cohort formed after it reads `entrants × ci_surv(t) / ci_surv(|s|)` as 0 (`base <= 0`),
+  while `pols_if_ci`'s recursion carries those entrants. Variant 108 (`mort_adj` 3.0) caps
+  from age 92 (month 624), `ci_surv` is 0 from month 636, and in 96 months from there the
+  cohorts sum below the aggregate, by up to 1.2e-6 policies per policy issued, all in the floor
+  branch,
+  so no cash flow of S's moves; the generator, built on S's closed form, writes no cohort
+  there, and E's count part from S's at 720, 729 and 730. No shipped point reaches it (the cap
+  first binds at 101, after cover ends at 100). SEC refuses the inputs that reach it (below).
+- `Data` validates nothing; no check scales by the count: at 1e5 policies
+  `check_decrement_sum` fails, from 1e6 the three count checks, at 1e10 `check_net_cf`.
+- Docstrings: `resid_db_total_pp` says the cohort loop covers "a window of a year or two" on
+  every shipped point, where it runs 67 to 271 months (133 on the anchor), the reduced cohorts'
+  60 % nominal crossing eleven years after the full ones' 20 %; `index.md` and the S module's
+  docstring key the post-CI cohort by policy year and put the two payments a policy year
+  apart, where the model keys it by month-end and lags a month.
+- `check_cv_carve_out`, `check_accel_complement` and `check_loan_roll_fwd` hold by
+  construction on every accepted input (`κ <= 1`, `r = 1 − a`, the same formula), so they catch
+  a formula edit and no input.
+
+Kept in both models, since changing them moves numbers S's goldens and twins pin (§9 item 8):
+the draw off the pre-CI room, applied to post-CI policies too (`loan_avail_ci_pp`, the doubled
+room, is published and never drawn on: point 7's draw); and `ci_be_factor` on the monthly rate
+(point 9). Recorded, moving nothing: the age-100 incidence rows are never read. Refused in SEC
+alone (§9 item 7): every blank, text or infinite lever, by name; `waiver_rate` outside
+`[0, 1)`; `mort_adj` and `ci_adj` below 0; `resid_floor_mult` not finite or below 0;
+`pol_loan_util` outside `[0, 1]`; `first_year_factor` with `a f > 1`; `ci_wait_days`,
+`lapse_*`, `breast_share_*`, `i_loan` and `prem_int_rate` not finite or out of range; a premium
+term ending past ω; and a point whose post-CI annual mortality, `mort_adj × mort_ci_factor × q`,
+reaches 1 at an attained age inside CI cover.
+
+*Names:* one borderline hit. A case-insensitive, NFKC-normalised search of all 5,260 cells and
+the headers of the four CSVs for 126 terms (every carrier and publisher [S1] to [S8] and [R1] to
+[R16] name in Hangul and Latin, their brands and abbreviations, the twelve product and
+product-line names, the option and menu names, form marks 1904 and 1705, file and document
+codes, and every URL host label), whole-word for Latin terms, finds only the 172 `other` rows of
+`ci_incidence_table.csv`, whose `provenance` reads "[S4]'s published 3대-to-17대 office premium
+step": `3대보장형` and `17대보장형` are [S4]'s cover menus (sources.md), here shortened to their
+disease counts. `provenance` otherwise cites [S3], [S4], [R1], [REG-R27], [REG-R33],
+[REG-R34], [REG-R38], [REG-R42] and [REG-R55], public bodies or keys.
+
+*S tests:* `test_inputs_live_beside_the_model` pins the exact CSV set and fails once
+`model_point_table_sec.csv` and `ci_cohort_sec.csv` sit beside the model.
+`test_an_input_can_be_swapped_without_touching_formulas` writes `ci_incidence_doubled.csv` into
+`model.Data.input_dir()`, the shipped product folder, though it takes `tmp_path`. The
+conventions' `test_every_csv_beside_the_model_is_actually_read` fails `CI_KR_S` with the SEC
+CSVs beside it, and both provenance tests fail the two SEC files unless KR5's exemption covers
+them: the companion's first column is `point_id`. An SEC entry fails the `_S` suffix test and,
+at EC, the `point_id` test, until KR5's port. The round-trip tests copy every CSV, SEC files
+included, and pass.
+
+*Decided,* each as the analysis recommended:
+1. The companion is keyed by S's claim month-end with a reduced flag, populated cohorts
+   alone.
+2. The two bound cells are E's over the cohorts carried and formed since, a recorded
+   departure in two cells T2 skips where the label sets differ.
+3. The pricing recursions are blocked by policy year at E, so that the depth test bounds the
+   E model as it will compile.
+4. `prem_int_rate` is the point's (§9 item 11), and `i_loan` with it; the 표준해약공제액's
+   parameters and `ci_cover_end_age` stay model-wide, named.
+5. `mort_ci_factor` stays the one column S has, pricing basis and lever both, named.
+6. S's cohort defect is refused in SEC by a bound on the References and the tables,
+   `mort_adj × mort_ci_factor × q(a) < 1` at every attained age inside CI cover, and S is
+   left as it is.
+7. The labels are positive from the E step, with a flag (R1), mapped for T1 by
+   `twin_arg_map`.
+
+M0 item 0 rewords the `other` rows' "3대-to-17대" by design, as [S4]'s published step from
+its three-disease to its widest menu, and corrects the stale cohort key in krlib's
+`index.md`, the S module's docstring and `resid_db_total_pp`'s.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, Python 3.13, modelx 0.33.0,
+pandas 3.0.5, at a load of 2 to 9 beside other analyses.
+
+- *S's run.* The read takes 0.25 s; the nine points through `result_cf`, `result_pols`,
+  `result_val` and the nine checks 65.2 s: 7,728 rows, all 81 checks True. A point takes 2.1 s
+  (point 6) to 15.0 s (point 5) and holds 72,890 (6) to 404,691 (7) cache entries, most of them
+  the cohort cells `resid_db_pp` (49,692 on point 1, 178,438 on point 7) and `pols_if_ci_at`
+  (20,748 and 165,346): the anniversary sweep of `check_resid_floor` and, on point 7, the loan
+  loop. Holding all nine peaks at 6,198 MiB. The S module ran 160 passed in 73.6 s (2,265
+  MiB), and the conventions on `CI_KR_S` 29 passed and 1 skipped (`net_cf_is_income_positive`,
+  no `liability_cf`) in 112.7 s, peaking at 6,304 MiB, its one sweep holding every point.
+- *Cold depth,* by modelx's stack trace on a model just read. Every S chain is **one cell a
+  month**: `pols_if_pre`, `pols_waived`, `pols_if_ci`, `ci_surv`, `loan_pp` and the three
+  nominal running cells each recurse on `t − 1` alone.
+
+  | Call, cold | S | E prototype | E, pricing blocked by year |
+  |---|---|---|---|
+  | `net_cf(T − 1)`, the nine points | `T` + 10 (622 to 1,162) | | |
+  | `net_cf(T − 1)`, issue age 15, at 0 / issued 120 on / in force at 360 | 1,162 | 1,162 / 1,162 / 1,162 | 1,162 / 1,162 / 802 |
+  | `resid_nom_total_pp`, `resid_nom_min_pp`, last month, the same three | 2,308 | 2,308 / 2,308 / 1,588 | 1,253 / 1,253 / 863 |
+  | `pols_if_pre` / `pols_if_ci` / `loan_pp`, last month, at 0 | 1,157 / 1,158 / 1,153 | 1,157 / 1,158 / 1,153 | — / 1,158 / — |
+  | `epv_ben(0)`, `epv_resid(0)`, `pol_val_pp(1)` | 1,155 | | `pol_val_pp(1)` 100 |
+  | `annuity_due(0)`, 30년납 / 전기납 | 363 / 1,155 | | |
+
+  S's cold `net_cf` stays at `T` + 10 because its first value read, `pol_val_pp(T)`, asks
+  `P^m` first and so runs the pricing recursion from the top; a head whose first month reads a
+  value asks it at the chain's bottom. In the prototype a cold `net_cf` on a row in force at
+  360 still runs 1,162, the recursion from issue that `P^m` needs.
+- *Restatement,* inflation at 0. Shipped: 285 rows, 3,916,728 values: the nine twins and the
+  four future rows (points 1 and 4 at 13, 5 at 120, 7 at 1) bit for bit; the 272 in-force rows
+  to 9.8e-15 on every count, value and cash flow but `net_cf` (1.55e-13), the residuals within
+  1.6e-10 absolute; 1,025 s, peak 582 MiB. Variants: 295 rows, the 17 twins and the four
+  future rows (103 at 13, 104 at 120, 201 at 1, 207 at 13) bit for bit, and 271 of the 274
+  in-force rows to 9.8e-15 on every count, value and cash flow (7.3e-15 on `net_cf`), 4,333,122
+  values over 292 rows, the residuals within 1.2e-10; 1,145 s, peak 983 MiB. The other three
+  are variant 108's at 720, 729 and 730, S's cohort defect: S's count 2.5e-11 against the
+  companion's 0 at 720. The bound cells part on 39 and 25 rows (*the bounds*).
+- *Each state dropped,* over the remaining frame (totals; the largest month in brackets):
+
+  | State dropped | Point | Valued at | Effect |
+  |---|---|---|---|
+  | waived share | 1 | 13 / 85 / 239 | premiums +0.033 / +0.21 / +0.60 %; `net_cf` up to +0.08 / +0.53 / +1.49 % a month |
+  | waived share | 9 | 239 | premiums +1.00 % |
+  | post-CI cohorts | 1 | 13 / 78 / 240 / 720 | in force down by up to 0.39 / 2.7 / 15.8 / 15.0 %; post-CI deaths −0.52 / −3.7 / −21.4 / −100 %; `net_cf` +0.42 / +2.4 / +10.3 / +14.9 % |
+  | post-CI cohorts | 9 | 806 / 840 | in force −54 / −57 %; `net_cf` +50 / +56 % |
+  | cohorts collapsed to one at the mean nominal | 4 | 98 | post-CI deaths −10.0 % in month 16 |
+  | cohorts collapsed | 1 | 13 / 78 | post-CI deaths −0.038 % in a month |
+  | loan | 7 | 145 / 240 / 425 / 659 | deaths +27 / +29 / +39 / +87 %; `net_cf` −24 / −21 / −31 / −84 % |
+  | loan | 7 | 144 | none: the draw is month 0's |
+  | nominals at 90 % (K14) | 1 / 4 | 13 / 98 | post-CI deaths −10.0 / −2.2 % in month 0 |
+  | loan from a 6 % history (K14) | 7 | 240 / 425 | deaths −4.8 / −21.7 %; `net_cf` +3.4 / +17.5 % |
+
+  Collapsing moves nothing where every cohort's nominal is on one side of the floor: point 9's
+  37 nominals at 806 and 840 sit below it.
+- *Basis* (K17), S rerun at the 예정이율: 2.25 % / 2.75 % / 4.0 % against 2.50 % move `P^m` by
+  +5.30 / −4.94 / −25.1 %, `V(240)` by +3.86 / −3.65 / −19.3 %, post-CI deaths by +1.52 / −1.48 /
+  −8.27 % and `net_cf` by −1.55 / +1.50 / +8.25 %; the floor's crossing to 75 / 82 / 101.
+- *The pricing blocked by policy year,* in a copy of S: `epv_resid`, `epv_ben`, `annuity_due`
+  and `pol_val_pp` equal S's by `float.hex` at every key `0 .. T` on points 1, 5 and 9
+  (4 × 1,153 keys on point 5).
+- *Branches,* S on the shipped points: the nominal branch for 36 to 188 months, the cohort loop
+  for 67 to 271, the floor for 389 to 645; the loan loop on point 7 for 259 (425 to 683). The
+  post-CI cap from month 732 (male) or 804 (female, point 2).
+
+### 6.4 Indemnity medical (실손의료보험) — `Medical_KR_SEC` (E: M, C: M)
+
+*Today:* `t` is the policy month from issue, 0-based; `policy_year(t) = t // 12 + 1` and
+`age(t) = x + t // 12` on 만나이; the frame runs `0 .. proj_len() − 1`, `proj_len() = 12 ×
+min(reentry_cycles × reentry_period, max_cover_age − x)`: two five-year 재가입 cycles, 120 months,
+on every shipped point (the age ceiling of 100 binds only from issue age 91). All ten points
+are new business, projected from issue (first row `t = 0`, 120 rows each). S has no in-force
+mechanism: no duration column, no `proj_start()`, `pols_if_init()` returns the literal 1.0
+(line 632), and the table has neither a `pols_if_init` nor a `policy_id` column: it has
+`label`. The contract is annual, and S computes every benefit and premium quantity once per
+policy year `y` and spreads it evenly over the year's twelve months. Every limit resets at the
+계약해당일 and is applied to the year's expected claim, so S carries **no benefit ledger**: all
+of its memory is in the premium (technical notes, *State variables*) — the inverse of jplib's
+Medical, whose 通算 ledgers carry benefit use across life under a level premium.
+
+The only restatement S offers is a new point at the attained age on an anniversary, the
+premium of the year as `P₀`. Restated at month 60, the anchor's remaining net cash flow per
+policy in force is 289,714 against S's 104,187 from month 60. Its frame restarts at 120 months
+where S has 60 left; its lapse table restarts at year 1, so the count 12 months on is 7.6% low;
+the experience rating restarts, two years with no 무사고 share and the relativity deferred to
+year 4 again; and the cost trend restarts at 1. At months 24 and 96 the same restatement gives
+233,709 against 131,599 and 230,361 against 83,705.
+
+A scratch E prototype (S read from a copy and rewritten in memory: 17 cells added, 27 of S's
+120 rewritten) restated S's ten points at 28 months each, eleven column variants at eleven
+months, and S's points under four sets of References at up to twelve months. Carrying the nine
+columns below, it reproduced S from the restated month on 821 derived rows and 57 twins,
+3,644,958 values, to 2.0e-13, every difference pandas' default parser on the opening columns:
+read round-trip, all 878 rows match bit for bit. The 80 future rows match bit for bit, with
+zeros before issue. Each column dropped still passes all ten of
+S's checks. Dropped to its new-business value, the premium bases put the year under way's
+premiums 8.7 to 57% low; the band mix takes the next year's 무사고 share from 0.5315 to 0;
+the 무사고 share puts the year's premium 5.6% high; the prior claim, read on an anniversary
+alone, moves the renewed premium 2.2 to 13.9%. And S rebuilds every one of the nine from the
+issue premium and today's tables and References, so no splice can see any of them (K14).
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state
+entering month `d`: the start of month 0, after month `d − 1`'s renewal decline, so the year in
+force entering month `d` is `policy_year(d − 1)`. Two cases follow from uklib's decided instant.
+In case M, `d mod 12 ≠ 0`, the year under way began before the valuation month and the columns
+hold it. In case A, `d mod 12 = 0` with `d > 0`, the renewal into `y₀ = d/12 + 1` is the
+projection's first event, made at today's References, and the columns hold the year just ended.
+- `prem_ge_base_init` and `prem_np_base_init`, a state S carries (a) and history (b): S's
+  `prem_ge_base(y)` and `prem_np_base(y)` at `y = policy_year(d − 1)`, the two priced units'
+  기준보험료 a month, KRW, 0 for the rider without it. The premium is a recursion in `y`,
+  `base(y) = base(y − 1)(1 + a)(1 + b(y))`, the corridor applying to the age-adjusted prior
+  premium, based at issue on `premium × (1 − np_share)` and `premium × np_share`. S rebuilds
+  it from the issue premium at today's `age_load`, `med_trend_*`, `trend_mult` and
+  `renewal_corridor`. Read on every in-force row: in case M as the year under way's bases and
+  the next renewal's prior premium, in case A as the prior premium the renewal at `t = 0`
+  re-rates, and by `check_renewal_corridor_resid` there.
+- `band_share_1_init` to `band_share_5_init`, history (b): S's `band_share(y, b)` at the same
+  `y`, the 요율 상대도 band mix in force, summing to 1. S derives it from the prior year's rated
+  claim against today's `claim_shape_table.csv`, thresholds and `reld_exempt_share`. Case M
+  reads all five, for the year under way's relativity, `result_prem()` and that year's
+  checks; both cases read band 1, through the next 무사고 share,
+  `noclaim_share(y) = band_share(y − 1, 1) × band_share(y, 1)`. The mix is 0/1/0/0/0 in the
+  first policy year, where S has no prior year.
+- `noclaim_share_init`, history (b): S's `noclaim_share(y)`, the share on the 10% 무사고
+  discount, read in case M by the year under way's office premium; 0 before year 3 and without
+  `noclaim_on`.
+- `claims_np_rated_init`, history (b): S's `claims_np_rated_pp(y)`, the rated 비급여 claim per
+  policy of the year in force entering month 0. Case A reads it, and case A alone: it is the
+  year just ended, and the band mix of the renewal at `t = 0` is drawn from it, where S reads
+  `claims_np_rated_pp(y₀ − 1)`, a year closed before the valuation date. In case M the year
+  under way's claim is S's expectation from the tables (d).
+- Not in the prototype, and recommended: `prem_gross_mth_init`, the office premium a month of
+  the year under way, read in case M for its months. The prototype recomputes it from the
+  carried bases, mix and 무사고 share at today's References, which reproduces S at S's
+  References but reprices a year already fixed at its renewal when one moves at the valuation
+  date: `noclaim_disc` 0.05 puts it 2.8% high on three rows; `reld_disc_cap` 0.10 or `reld_r5`
+  3.0, 0.17% low on the anchor at 66 and 0.75% on point 10 at 66; a threshold, 0.
+- No companion (c). The five bands are the contract's, so the mix is five columns. There is no
+  cohort vector and no ledger. The brief's expected "limits used within the current year" are
+  not S's state: S spreads each year's limited claim evenly, so a mid-year row where the limits
+  bind reproduces S without them. The heavy variant 103, restated at 6, 47, 61 and 100, binds
+  the top-up, the visit count, both act counters, the 10-act gate and the three sub-limits, and
+  matches S bit for bit. An extract's year-to-date usage could enter only through a formula S
+  lacks: on S's own states, `min(remaining expectation, L − used)` with `used` the months gone
+  times the limited annual claim over 12 gives S's claim exactly.
+- No share of the issued cohort: S has no selective lapse. The band and 무사고 shares are per
+  policy in force, and T4 leaves them alone.
+- Derivable (d): the policy year, the attained age and its utilisation band; the cost trend on
+  S's clock (but see D7 below); `reld_active(y)`; the claim of the year under way; every limit;
+  the 재가입, a no-op at 60 that only fixes the horizon from issue; `premium` and `np_share`,
+  which S reads in year 1 alone; and commission, a level rate on every premium, with no
+  acquisition charge at `t = 0` and nothing to claw back.
+
+Over 2,499 states S reaches (the ten points and the eleven variants, every month 1 to 119), the
+band shares sum to exactly 1.0, the 무사고 share never exceeds band 1, it is 0 before year 3,
+the year-1 mix is 0/1/0/0/0, the rider's base is 0 exactly without the rider, and band 1 is
+0.729012 from year 2 on every point with the rider (0.0 in year 1).
+
+The K14 test reads the columns from S run at a 15% 비급여 trend, a 3% 급여 trend and a 6% age
+loading, and projects them at the shipped References, where a model rebuilding them would give
+S. On the anchor at 66 the bases are 21.3% and 49.9% above, bands 4 and 5 hold 0.008 and 0.010
+against 0.015 and 0.003, and the year's premium is 25,537.61 against 18,059.36. The remaining
+premiums are 41.8% higher, and the remaining net cash flow 362,871 against 74,541. At 30 the
+year's premium is 14.1% high, and on the anniversary at 48 the premium renewed at `t = 0`
+22.96% high (20,198.41 against 16,426.46). Every check passes on each.
+
+*E — rebase* (R1a): 25 sites in 20 cells.
+- *The clock:* `t // 12` in `policy_year(t)` and `age(t)`; and `renewal_decline(t)`'s
+  `(t + 1) % 12`, which in S fires at `t = −1` (0.01 on point 1).
+- *The frame:* `proj_len()`, `12 × int(years)` from issue, which becomes `end_mth() −
+  duration_mth_init()`; `pols_if`'s `t < 0 or t >= proj_len()`; `pols_if_at(t, "AFT_DECR")`'s
+  `t >= proj_len() − 1`; and `pols_maturity`'s `t != proj_len() − 1`.
+- *The count's base:* `pols_if`'s `t == 0`, and its chain through `AFT_DECR`, `BEF_RENEWAL`,
+  `BEF_SUSPEND` and `BEF_LAPSE`, five cells a month, which becomes `BEF_NB`, one cell a month.
+- *The counts:* `check_pols_roll_fwd_resid` reads `pols_if(t + 1)`, which would hold month
+  `t + 1`'s new business; it reads `pols_if_at(t + 1, BEF_NB)` instead.
+- *The year-keyed bases and look-backs* (8 sites in 5 cells): `y <= 1` in `prem_ge_base` and
+  `prem_np_base`, based at the year on the books from the column instead, and re-rated there in
+  case A. In `band_share`, `y <= 1` and `claims_np_rated_pp(y − 1)`; `noclaim_share`'s
+  `band_share(y − 1, 1)`; and in `check_renewal_corridor_resid`, `y <= 1` and its two
+  `prem_*_base(y − 1)`, which in case M is a renewal made before the books, residual 0.
+- *The ranges from policy year 1* (7 cells): the six per-year checks and `result_prem()`, from
+  `policy_year(t_entry())`.
+- If D7 moves the cost trend (below): `y − 1` in `trend_ge` and `trend_np`, 2 more.
+
+The four `range(proj_len())` loops stand, and so do `util_band(y)`'s `x + y − 1`,
+`reld_active(y)`'s `y >= reld_start_year` and `noclaim_share`'s `y < 3`, all contractual, on
+the policy clock. There is no acquisition charge, no initial commission and no expense
+inflation, so nothing is charged on `t == 0`.
+
+Before issue, `is_active(t)` guards four cells: `mort_rate`, `lapse_rate`, `premiums` and
+`claims`. At policy months −1 and −13, six of S's cells raise on point 1 (`lapse_rate`'s
+`KeyError` at policy year 0 and its readers), and four return non-zero at −1 (`age`,
+`mort_rate` at 39, `mort_rate_mth`, `renewal_decline`), five at −13 (`policy_year` too). On
+point 3, issued at age 0, fourteen raise, among them `mort_rate` at age −1. `premiums(t)` and
+`claims(t)` read the year-0 premium and utilisation band, silently at issue age 40 and by
+`KeyError` at 0.
+
+*E — inputs, counts and caps.*
+- *D7.* There is no expense inflation (expenses and commission are rates on premium, claim
+  handling a rate on claims) and no interest, FX or index path. The one economic input is the
+  medical cost trend, `trend_ge(y) = (1 + med_trend_ge × trend_mult)^(y − 1)` and `trend_np(y)`.
+  S reads it on the policy clock from each contract's first year, its tables being "the anchor
+  cell's first-year level", so a block of mixed vintages sits at different cost levels on one
+  date. On the valuation clock, with the step kept at the policy anniversary and the exponent
+  counting anniversaries from the valuation date, `y − policy_year(t_entry())`, a restated row
+  departs from S by design. The anchor's remaining claims fall 4.7% at `d = 13` and 21.4% at
+  66; point 8's 5.0 to 34.8%; and point 10's (trend × 4.5) 20.4 to 82.9%. Premiums move by
+  0.02 to 5.5% through the band migration alone, and every check passes. With both trends at 0
+  in both models, the valuation clock reproduces S on 120 rows, 522,726 values, to 4.4e-14.
+  Future rows match S at the shipped trend on either clock (80 rows, bit for bit), each one's
+  first year being at the tables' level. The trend also sets each renewal's re-rate,
+  `b = clip(g k, ±corridor)`: a rate, on the policy clock, that neutralising `g` in T2 sets to 0
+  (*Decided* 1).
+- `reld_start_year`, 4, is a calendar date that S writes as a policy year: the relativity
+  commenced 2024-07-01, year 4 of a 2021 issue. It stays a Reference on the policy clock, and
+  the page says to set it to 1 for a valuation after 2024-07-01 (year 1's mix is all 2단계, so
+  1 and 2 agree).
+- The 본인부담상한제 table is the 2026 scale, held flat in every year, on either clock.
+- On the policy clock: mortality (attained 만나이, flat from 110), lapse (policy year, flat from
+  10), utilisation (sex, five-year band, flat from 85), severity and the claim shape (static,
+  the shape rescaled each year), the corridor and age loading (at each renewal), the horizon
+  from issue, and the 무사고 two-year lookback.
+- *Counts.* S's `BEF_DECR` (= `pols_if`), `BEF_LAPSE`, `BEF_SUSPEND`, `BEF_RENEWAL` and
+  `AFT_DECR` (mortality, lapse, 중지, then the renewal decline at the end of the twelfth month),
+  plus `BEF_NB`. Nothing but the count reads `pols_new_biz`. At 10⁶ policies the roll-forward
+  residual reaches 1.49e-10 against `roll_fwd_tol` 1e-10, failing on all 15 rows tried (1.6e-8
+  at 10⁸, 2.6e-6 at 10¹⁰), so SEC scales it by `max(policy_count(), 1)`. `check_net_cf`'s
+  residual is exactly 0 at every count, since it recomputes `net_cf`'s own expression.
+- *Caps.* S writes no `min(1.0, q)` anywhere, and mortality, lapse and 중지 are uncapped: `q` =
+  1.2 at M 41, a lapse rate of 1.2 in year 2, or `suspend_rate` 1.5 make the counts complex,
+  with all ten checks True. `renewal_decline_rate` 1.5 takes the count below 0, and −0.5 above
+  1, with every check True. SEC refuses each rate outside [0, 1]. The terminal `q` of 1 (age
+  110) lies past `max_cover_age`.
+- *Bound first in projection cells,* floors and clamps that keep S's order (§4's M0 note), SEC
+  refusing their non-finite inputs:
+  - `claims_ge_in_pp`'s `max(0.0, retained − cap_inpatient_retain)` (line 1066); NaN loses the
+    top-up, 9.4% on the heavy variant;
+  - `paid_out_per_visit`'s `max(floor, retain × cost)` and `max(0.0, cost − ded)` (1084–1085);
+    a NaN `ded_clinic` pays nothing at the clinic tier, net 18.5% better, and `ded_np_out`,
+    16.7%;
+  - `paid_per_act`'s two (1223), and `acts_physio_eff`'s `max(0.0, a − physio_gate_acts)` (1245);
+  - the corridor clamp `max(−c, min(c, g k))` in `basis_incr_ge` and `basis_incr_np`
+    (1607–1608, 1620–1621): a blank `trend_mult` reads as `b = 0.25` while the claims go NaN.
+- *Value first already,* a NaN bound read as no bound, with every check passing:
+  - the per-visit cap (1085): a blank `visit_cap`, net 74.3% worse;
+  - the two aggregates' split (1119–1120, 1196–1197): a blank `annual_limit`, no limit;
+  - the room cap (1144): a blank `los_days`, no cap;
+  - the visit count (1155), the act counters (1180, 1243, 1257) and the gate's `min` (1244);
+  - the three sub-limits (1275, 1287, 1299): NaN, net 6.9 to 18.7% worse on the heavy
+    variant;
+  - `reld_one`'s floor (1543): a NaN `reld_disc_cap` loses the cap.
+- *Residuals:* 18 `max(0.0, …)` terms in 7 residual cells, bound first (1838, 1855, 1879, 1903,
+  1907, 1932–1947, 1969, 1989). A NaN term reads 0, and four checks compare `resid <= tol` with
+  no `abs`. SEC writes them value first.
+- *Flags.* Five `bool(int(model_point()[…]))` (`np_rider`, `three_np`, `nhi_covered`, `reld_on`,
+  `noclaim_on`). A blank raises an unnamed `ValueError`, not jplib's True, and text "0" reads
+  False. But 0.5 reads False (`reld_on` 0.5 moves net 3.9%), 2 and −1 read True, and "yes"
+  raises. `three_np` and `reld_on` already require the rider. `int()` truncates an issue age of
+  40.9 to 40, and an `oop_decile` of 0 or 11 raises an unnamed `KeyError`.
+
+*Splice months:*
+- 1 and 6, year 1: the mix all 2단계, the bases the issue split.
+- 11 to 13, the first renewal: the decline at `t = 0`, the renewal at `t = 0` (case A, the
+  prior claim read), and the mix as a column.
+- 23 to 25: the renewal into year 3, the first 무사고 year, read at 24 from band 1 of year 2.
+- 35 to 37: the relativity's commencement in year 4, live at `t = 0` at 36.
+- 47 to 49: the discount cap first binds on the anchor in year 5 (`reld_one` 0.95 against
+  0.9465).
+- 59 to 61: the first 재가입, a no-op, and the utilisation band's step at age +5 on every
+  shipped point.
+- 66 and 71/72: mid-year and the year-7 renewal, bands 4 and 5 occupied.
+- 84, 95/96, 107/108, 113 and 118.
+- 119: a frame of one month, maturity at `t = 0`.
+
+Measured on all ten points: 280 rows, bit for bit read round-trip.
+
+Variants, changing S's columns only: 101 `annual_limit` 30,000 (both aggregates); 102
+`visit_cap` 20,000; 103 point 10 at `util_mult` 1,000 (outside NHI: the top-up, the 100-visit
+cap, both 50-act counters, the gate, the three sub-limits, `reld_solved` below 0); 104 the same
+at 2,000 with a ₩10,000,000 limit; 105 `trend_mult` −4 (the corridor's lower clip); 106 the
+anchor with `suspend_rate` 0.03 (중지 with the loop on); 107 and 108 the relativity without the
+무사고 discount and the reverse; 109 and 110 the truncation deep (point 8 at 40, point 3 at
+300); 111 a female issued at 65 with the rider. 121 rows, to 4.0e-14, and bit for bit read
+round-trip.
+
+Reference variants, in both models: `reld_start_year` 2, a decline of 0.05 and an age loading
+of 0.10; the discount cap at 0, the corridor at 0.05 and the 비급여 trend at 0.15 (the clip from
+year 2 on every point); `max_cover_age` 45 (the frame ending at the age ceiling, the six points
+under 45); and the 급여 trend at 0.30 and the 비급여 at −0.30, both clips, with
+`reld_exempt_share` 0.5. 420 rows, to 2.0e-13, and bit for bit read round-trip. The shipped points alone reach neither the
+aggregates, the top-up, the counters, the gate nor the sub-limits, nor the corridor's lower or
+급여 clip, nor the age ceiling. On the shipped tables nothing reaches `shape_rel`'s `m <= 0` (it
+needs a claim-shape table of zero amounts) or `reld_solved`'s `w1 <= 0` (bucket 0's amount is
+0, so band 1 is never empty), and no cell calls `band_relativity(1)`, whose raise stands
+unreached. `oop_trunc`'s `c <= 0` needs `util_mult` 0.
+
+*C:*
+- *Arrays.*
+  - The mortality table as `[sex, age]`, padded from age 0, its terminal age per sex an int
+    vector (S reads `index.max()` on every call).
+  - The lapse rates as `[policy_year]`, padded at 0, the last year an int cell.
+  - The seven utilisation columns as `[sex, band]` with `band = age_start / 5` (18 bands), the
+    top band an int cell.
+  - Severity as `[stream, point]` costs and probabilities, eight streams of three to five points,
+    NaN-padded, with a point count per stream.
+  - The claim shape as `[bucket]`, ten amounts and shares; the 본인부담상한액 as `[decile]`,
+    padded at 0.
+  - The model point columns as vectors by `idx`, the nine (or ten) opening columns among them.
+- *Decodes:* `sex` to a code; the five flags to int64 0/1, a blank or another value refused
+  where S raises or reads it otherwise; `issue_age` and `oop_decile` to int64, refused when not
+  whole. `label` stays a label that no formula reads.
+- *Codes:* timings `BEF_NB` 0 to `AFT_DECR` 5; kinds `GE_IN` 0, `GE_OUT` 1, `NP_IN` 2, `NP_OUT` 3,
+  `NP_THREE` 4 and `ALL` 5, the total; bands 1 to 5. One inner width, 6, serves `(t, timing)`,
+  `(t, kind)`, `(y, kind)` and `(y, b)`. The severity streams take codes 0 to 7 inside `Data`'s
+  arrays.
+- *Sums.*
+  - The claims total: five kinds non-zero in 960 of the 1,200 committed months (four in 120,
+    on point 6; two in 120, on point 5). A left-to-right total differs from S's `sum` in 329,
+    and 674 of 2,520 with the variants, so it is a Neumaier loop, which matches `sum` in every
+    month. `claims_ann_pp(y)`'s total differs left to right in 29 of 100 point-years.
+  - `reld_surcharge(y)`: up to four non-zero terms (four in 13 point-years, three in 46);
+    left to right differs in 10.
+  - `sev_mean`: three to five terms, equal left to right on all eight shipped streams, but S's
+    `sum` compensates.
+  - The band shares, equal left to right on all 310 point-years.
+  - `shape_mean()` is pandas' `(share × amount).sum()`, numpy's pairwise order over ten terms.
+    It equals left to right on the shipped table, and differs on 658 of 2,000 random ten-term
+    tables, so it is computed in `Data` in pandas' order and held by `float.hex` where the
+    orders part.
+  - On Python 3.11, S's `sum` adds left to right: the 329 months are where its twins part.
+  - `ge_limit_factor` and `np_limit_factor` divide `min(s × raw, L) + min((1 − s) × raw, L)` by
+    `raw`, and round to 1 − 2⁻⁵³ (or 2⁻⁵²) in 24 of the 100 shipped point-years where nothing
+    binds (14 on the 급여 factor, 10 on the 비급여). That is S's arithmetic, which C keeps in
+    order.
+- *Python left in projection cells:*
+  - pandas on every call: `model_point()` and its 16 accessors, `mort_rate` (two reads),
+    `lapse_rate` (two), `util_band`, `util_value`, `sev_points`, `oop_ceiling`, `shape_buckets`,
+    `shape_share`, `shape_rel` and `shape_mean`;
+  - generators in `sev_mean`, `claims_ann_pp(y, None)`, `claims(t, None)` and `reld_surcharge`,
+    and in two compiled residuals, `check_claim_shape_resid` (three sums) and
+    `check_band_shares_resid` (two);
+  - lists returned by `sev_points` and `shape_buckets`, and the text returned by `sex()`;
+  - text parameters: `util_value(y, column)`, `sev_points`, `sev_mean`, `paid_out_per_visit` and
+    `paid_per_act` (the stream), `claims` and `claims_ann_pp` (the kind, its `kind=None`
+    default a keyword), and `pols_if_at` (the timing);
+  - float parameters (R14): `paid_out_per_visit(stream, floor, retain, trend)`,
+    `paid_per_act(stream, trend)` and `band_of(amount)`. They become y-keyed cells (the clinic,
+    hospital and 비급여 per-visit payments and the three per-act payments, which
+    `check_annual_limits_resid` reads at the same arguments) and a loop inside `band_share`;
+    `util_value` is inlined into its seven readers;
+  - `float("inf")` in `oop_ceiling()`, text in a formula: the branch moves into `oop_trunc` on
+    `nhi_covered()`.
+
+  There is no `math` and no `round`. `proj_len()` takes `int()` of the horizon in years,
+  which truncates 2.5 cycles to 144 months. Four int References are classed by M2's rule:
+  `reentry_cycles`, `reentry_period` and `max_cover_age` set the frame, and `reld_start_year`
+  is compared with `y`; each is refused unless whole. Powers: `**(1/12)` three times, and the
+  trend's integer exponent, which M22's form guards.
+- *Caches and bounds.*
+  - The contract issues at 0 to 65 (`product-spec.md` [std] (3)) and covers to 보험나이 100.
+    S's stated horizon is two cycles from issue.
+  - At that horizon, `t` is 120 + 120 + 2 = 242 (the roll-forward's `t + 1` at C4's month
+    after), `y` 1 to 10 (size 11), and every 2-D cache 6 wide.
+  - If `reentry_cycles` and `reentry_period` stay parameters bounded only by the cover,
+    `max_cover_age` held to the contract's 100: 1,200 months from issue at 0, `t` 1,322, `y`
+    101. S lengthens the frame without a word (`reentry_cycles` 20: 720 months on the anchor,
+    every check True) and truncates 2.5 cycles to 144 months, so SEC refuses either Reference
+    unless whole and at least 1, and the product past the bound.
+  - S enforces nothing:
+    - issue age (95 projects 60 months; 100 and 101 an empty frame with every check True);
+    - the menu ceilings, `annual_limit` and `visit_cap` (0 or −1 accepted: net 795% better at
+      −1);
+    - `oop_decile` 1 to 10, `np_share` (1.5 accepted, +325%; 0 with the rider, the rider's
+      premium 0, −217%; 0.6 without it, 60% of the premium vanishing, −154%);
+    - `premium` at or below 0, `clinic_share` outside [0, 1], `max_cover_age` below an issue
+      age (empty frames), and the thresholds' order.
+  - `proj_len()` refuses each through lower-case References (`issue_age_min` 0,
+    `issue_age_max` 65, `max_cover_age_max` 100), and `Data` holds the menu ceilings and the
+    shares to their domains.
+- *The stack.*
+  - S's count runs five cells a month: cold `net_cf(119)` runs 600 deep on every point, and
+    6,000 at a 1,200-month cover.
+  - The prototype runs one cell a month: 126 at the stated horizon, now or 120 months on, and
+    1,206 at 1,200 months, `T − t_entry + 7`. At about 240 bytes a level that is 30 KiB, or
+    283 KiB, under 1 MiB by 3.6×, so nothing is blocked by policy year.
+  - The premium chain runs one cell a year, ten deep.
+- *Never reached* on the shipped points: the branches the variants above add. `max_cover_age`
+  binds only on the variant.
+
+*S's own defects met:* each on S alone, on point 1 or on the heavy variant (point 10 at
+`util_mult` 1,000), against its shipped net cash flow.
+- `Data` validates nothing, and no bound of the product is enforced (*Caches and bounds*).
+- A blank or NaN bound reads as no bound, every check passing:
+  - `visit_cap` (−74.3%), `annual_limit`, `room_cap_day`, `los_days`, the three sub-limits,
+    `act_limit_three`, `visit_limit_np`, `physio_gate_acts` and `max_cover_age`;
+  - a NaN `cap_inpatient_retain` drops the top-up, and a NaN deductible pays nothing
+    (`ded_clinic` −18.5%, `ded_np_out` −16.7%);
+  - a NaN `band_thr_3` puts every claimant in band 5 (+147.9%), and a NaN `reld_start_year`
+    keeps the relativity off.
+- Rates past 1 give complex counts (`q`, lapse, 중지) or negative ones (the renewal decline),
+  with every check True.
+- Severity probabilities summing to 0.95 (+16.3%), a negative severity cost (+32.6%) and a
+  negative 본인부담상한액 (−33.7% on point 8) pass every check. A lapse table with a gap, or a
+  decile off the table, raises an unnamed `KeyError`.
+- Four checks cannot see a NaN residual (bound-first `max(0.0, …)` and `<= tol` with no `abs`).
+  Several of `check_annual_limits_resid`'s terms compare a `min` with its own bound and cannot
+  fail on finite inputs; nor can `check_net_cf`, which recomputes `net_cf`'s expression. Each
+  "proves wiring", as its docstring says.
+- `check_pols_roll_fwd`'s absolute 1e-10 fails at 10⁶ policies, a count S never sets.
+- `reld_solved` falls below 0 on heavy users (−0.045 on variant 103), the pool exceeding 1; the
+  5% cap absorbs it.
+- The limit factors round 1 − 2⁻⁵³ where nothing binds.
+
+Two are S's arithmetic on inputs it accepts, kept in both models and recorded: the limit
+factors' rounding, which T1 holds to S's bits on the twins, and `reld_solved` below 0, which
+the cap absorbs. `check_net_cf` and the wiring terms stay as S writes them, and SEC scales
+the roll-forward's tolerance. Every other is a state S should never reach, refused in SEC alone.
+
+*Names:* none. Seven CSVs, 1,740 cells and headers, NFKC-normalised and casefolded, against 60
+terms. These are the carriers, brands, products, document codes, file stems and URL host labels
+`sources.md` cites, in Hangul and Latin: 삼성화재(해상보험주식회사) and Samsung Fire & Marine,
+다이렉트 and 애니카/anycar, DB손해보험(주식회사) and 동부, 메리츠화재, 프로미라이프, the product
+titles 실손의료비보험(2605.1), (1307.1) and 2101, `realloss`, `samsungfire`, `anycardirect`,
+`idbins` and `bizxpress`, and romanisations. A probe file with ＳＡＭＳＵＮＧ in full-width and
+`realloss_sum` was caught. The `provenance` cells cite [R#], [S#], [REG-R#] and [std] alone,
+and name no company or product.
+
+*S tests:* the module pins no CSV set, and its 144 tests pass with `model_point_table_sec.csv`
+beside the model. But its `_swapped` helper writes six temporary CSVs beside the shipped model
+in five tests (lines 1261, 1269, 1379, 1577, 1993, 2097), which a concurrent or interrupted run
+leaves for the conventions to find: they move to a temporary copy. Two of krlib's conventions
+fail once the SEC table is there, and a third concerns it:
+- `test_every_csv_beside_the_model_is_actually_read`;
+- `test_every_assumption_csv_carries_provenance`, which exempts `model_point_table.csv` alone.
+  The SEC table has no `provenance` column, since the S table has none for the generator to
+  extend;
+- `test_provenance_cells_carry_a_citation_tag`, which would apply to any `provenance` column
+  given to it.
+
+Two failed measured, the third skips a file without the column. A generated `*_sec.csv` needs
+either the exemption by name (the SEC table is a model point table, configuration) or a
+`provenance` column whose every cell begins with a tag, such as `[std]`. At registration, the
+`_S`-suffix test and, at EC, the `point_id`-parameter test assume S alone, as jplib's did before
+J5's port, and `INPUT_FILES` needs an SEC entry.
+
+*Decided,* each as the analysis recommended:
+1. The medical cost trend moves to the valuation clock (D7, §9 item 4): its step stays at
+   the policy anniversary and counts anniversaries from the valuation date, the tables read
+   as the valuation date's cost level. T2 sets both trends to 0 in both models, as the
+   precedent sets inflation, and a two-clocks test holds the clock at the shipped trend.
+2. `prem_gross_mth_init`, the year under way's office premium, is a column (K14).
+3. No year-to-date limit column: S has no such state.
+4. The frame takes jplib's form: `reentry_cycles` and `reentry_period` stay parameters,
+   refused unless whole and at least 1, every frame ending by `max_cover_age`, held to 100.
+5. `reld_start_year` stays on the policy clock, the page saying to set it to 1 for a
+   valuation after 2024-07-01.
+6. The SEC table takes KR5's exemption by its key, `point_id`.
+7. The band mix is five share columns, with the 무사고 share and the prior claim beside them.
+
+M0 item 0 gives the S table a `policy_id` column, which the harness's generator requires.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, Python 3.13.18, modelx 0.33.0,
+pandas 3.0.5, numpy 2.5.3, beside other analysts' runs: the 1-minute load was 1.0 to 1.2 for
+S's timing and 3 to 9.3 later.
+
+- *S's run.*
+  - The read takes 0.236 s.
+  - The ten points through `result_cf`, `result_pols`, `result_prem` and the ten checks take
+    0.789 s: 1,200 rows, no NaN, every check True. Each point has 120 rows from `t = 0`, ten
+    `result_prem()` rows and 4,388 to 4,589 cache entries (45,620 in all). Script 1.6 s wall,
+    peak 147 MiB.
+  - The S module: 144 passed in 2.26 s (peak 164 MiB). krlib's conventions for Medical: 29
+    passed and 1 skipped in 1.39 s.
+- *Cold depths,* by modelx's stack trace, each call on a model just read.
+  - S's cold `net_cf(119)` runs 600 deep on all ten points, `5T + 5`: the count's chain runs
+    five cells a month (`pols_if`, then `pols_if_at` at `AFT_DECR`, `BEF_RENEWAL`,
+    `BEF_SUSPEND` and `BEF_LAPSE`).
+  - S's other heads: `pols_if(119)` 598; `check_pols_roll_fwd_resid(119)` 599; `prem_ge_base(10)`
+    and `prem_np_base(10)` 11, one cell a year; `prem_gross_mth(10)` 12; `noclaim_share(10)` 9;
+    `claims_ann_pp(10)` 7; an ascending `result_cf()` 12; `check_renewal_corridor()` 5.
+  - At a 1,200-month cover (`reentry_cycles` 20, issue age 0), S's cold `net_cf` runs 6,000.
+  - The prototype's `BEF_NB` forms the count from its own value a month back plus that month's
+    new business: one cell a month. A cold `net_cf(T)` runs `T − t_entry + 7`: 126 on the twins
+    and on future rows issued 1 or 120 months on, 125 in force at 1, 67 at 59, and 1,206 at the
+    1,200-month cover issued now or 120 months on. The roll-forward residual runs one more, and
+    `pols_if` one less. As first written, with `BEF_NB` reading `BEF_DECR`, it ran two cells a
+    month, 244.
+- *Restatement,* read with pandas' default parser, as `Data` reads; the bit-for-bit figures
+  read the opening columns round-trip:
+
+  | Set | Rows | Values | Largest relative difference | Time, peak |
+  |---|---|---|---|---|
+  | shipped, 28 months each | 280 + 10 twins | 1,111,520 | 6.5e-14 (`net_cf` near 0, parser); 0 read round-trip | 29 s, 1.29 GiB |
+  | column variants 101 to 111, 11 months each | 121 + 11 | 591,311 | 4.0e-14; 0 read round-trip | 22 s, 0.76 GiB |
+  | `reld_start_year` 2, decline 0.05, age load 0.10 | 120 + 10 | 572,457 | 1.9e-14; 0 | 18 s |
+  | discount cap 0, corridor 0.05, 비급여 trend 0.15 | 120 + 10 | 572,457 | 2.0e-13; 0 | 28 s |
+  | `max_cover_age` 45, six points | 60 + 6 | 224,798 | 4.0e-14; 0 | 11 s |
+  | 급여 trend 0.30, 비급여 −0.30, exempt share 0.5 | 120 + 10 | 572,415 | 2.1e-14; 0 | 21 s |
+  | future rows, `k` in 1, 11, 12, 13, 24, 60, 119, 120 | 80 | 557,424 | 0 | 34 s, 0.83 GiB |
+  | trends 0, valuation clock | 110 + 10 | 522,726 | 4.4e-14 | 38 s |
+
+  Every check is True on every row. With `max_cover_age` 45, S gives points 4, 7, 8 and 9
+  frames of −240, −60, 0 and −120 months, empty, every check True; the prototype refuses
+  them.
+- *Each column dropped,* to its new-business value. Remaining frame against the full state,
+  and the year under way's premium:
+
+  | Dropped | Rows | Effect |
+  |---|---|---|
+  | premium bases, to the issue split | 12 | the year's premium 8.7% (anchor at 13) to 53.0% (at 100) low, 57.2% on point 10 at 60; net 96 to 801% lower; point 8's loss 2.8 to 4.1% larger |
+  | band mix, to all 2단계 | 12 | case M: next year's 무사고 share 0.5315 → 0, premiums +0.41 to +3.2%; at 66 and 100 the year's premium 0.17 and 0.68% low; case A: the year's premium +5.6% |
+  | 무사고 share, to 0 | 12 | case M from year 3: the year's premium +5.6%; case A: not read |
+  | prior claim, to 0 | 12 | case A: the renewed premium 2.2 to 13.9% low (point 8 at 48), next year's 무사고 share 0.5315 → 0.729; case M: not read |
+
+  Every check passes on every row, as it does with the K14 history above and the D7 clock.
+- *K14:* as in the opening state. The history was read from S at a 15% 비급여 trend, a 3% 급여
+  trend and a 6% age loading, on seven rows (the anchor at 30, 48, 66 and 100; points 8, 10 and
+  2 at 66, 66 and 61). The bases ran 8.0 to 91.1% above, and the year's premium 14.1 to 77.0%.
+- *D7:* the shipped trend on the valuation clock (exponent `y − policy_year(t_entry())`),
+  against S, on the remaining frame:
+  - the anchor's claims −4.66% (`d` 13), −17.51% (48), −21.44% (66) and −31.89% (100), its
+    premiums −0.02 to −0.43%;
+  - point 8's claims −5.02 to −34.80%, its premiums −0.70 to −5.48%;
+  - point 10's claims −20.43 to −82.88%.
+- *T4:* `policy_count` times 2.5 changes no check. At 10⁶, 10⁸ and 10¹⁰ the roll-forward
+  residual reaches 1.49e-10, 1.64e-8 and 2.61e-6 against 1e-10, failing on all 15 rows; the
+  net residual stays 0.
+- *Sums,* as under *C*.
+- *S's defects:* 86 faulted runs (blank and out-of-range cells, NaN References, faulted
+  tables), on point 1 and on variant 103, about two minutes in all.
+- *Names:* 0 hits; the probe's three hits found.
+- *Conventions with the SEC table beside the model:* the S module 144 passed; the conventions
+  two failed, 27 passed and 1 skipped.
+
+### 6.5 Cancer (암보험) — `Cancer_KR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from issue, `t = 0` the 보험계약일 (*boheom gyeyagil*, contract
+date), `age(t) = x + t // 12` on 만나이 (*man nai*, age last birthday), and
+`proj_len() = 12 × (expiry_age − x) + 1`, whose last row, `t = proj_len() − 1`, is the 100세
+계약해당일 (the contract anniversary at 100): cover has ended, `pols_maturity` takes the lives
+left and no cash flow moves. Frames run 421 to 1,021 rows on the ten shipped points (721 on the
+anchor), and point 5, issued at 15, already has the longest cover the contract admits, 1,021
+rows. All ten are new business, projected from issue. S has no in-force mechanism: no duration
+column, no `proj_start()`, `pols_if_init()` returns `1.0 − void_prob()` from no column, every
+recursion is based at `t <= 0`, and the two diagnosed states' select-duration buckets graduate
+by look-backs that read the diagnosis history up to 61 months before the month asked. The one
+restatement S admits, a new point at the attained age with the payment term remaining, drops
+the diagnosed lives (0.10 % of point 1 at month 12, 0.67 % at 60, 1.68 % at 120, 4.93 % at 228),
+re-runs the 면책기간 (*myeonchaekgigan*, the 90-day waiting period), the 감액기간
+(*gamaekgigan*, reduced-benefit period) and the lapse curve from its first year, and charges the
+₩624,000 of acquisition and initial commission again: per policy in force, claims over the
+remaining frame run 5.2 to 18.2 % low, premiums 2.7 to 7.4 % low to month 120, and `pols_if`
+0.9 to 4.3 % low twelve months on (*Measurements*). A paid-up policy cannot be written at all
+(`pay_term_y = 0` is 전기납, payment for the whole term), nor anyone past 65.
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state
+entering month `d`, before any month-`d` event. `W` below is `tier_wait_months("general")`, 3 on
+nine points and 0 on the 갱신형 point 3.
+- `pols_healthy_init` (a): the share of the count in force never diagnosed with an invasive
+  cancer, S's `pols_healthy(d) / pols_if(d)`; 1 on new business and while `d ≤ W`.
+- **The diagnosed cohorts, the crux** (c). Each diagnosed state — 특정소액암 (*teukjeong
+  soaegam*, the minor-site tier, still paying and able to lapse) and 일반암 / 고액암 (*ilbanam*
+  / *gohaegam*, the general and high-cost tiers, premium waived) — is six select-duration
+  buckets, and S moves lives between them by a **delay keyed to the diagnosis month**:
+  `waived_grad(t, 1)` carries the entrants of month `t − 13` forward on bucket 1's survival, and
+  `waived_grad(t, k) = waived_grad(t − 12, k − 1) × Π s_w(u, k)` hands each later bucket the
+  previous one's graduates twelve months on (`minor_grad` likewise, on `surv_minor`). A cohort
+  diagnosed in month `s` is exposed to bucket 1 in its entry month, sits in bucket `k`'s stock
+  from `s + 12(k − 1) + 1` to `s + 12k`, and graduates at `s + 12k + 1`, the ultimate taking it
+  at `s + 61`. So at the valuation instant each of buckets 1 to 5 holds twelve vintages that
+  leave on twelve different months, which no bucket total can say. The companion is
+  `diag_cohorts_sec.csv`, keyed `(point_id, lag)`, lag 1 to 60 the months since a cohort's
+  diagnosis, two columns, `pols_waived_init` and `pols_minor_init`: each the cohort carried to
+  the instant on its own buckets' survival (S's `diag_*(d − lag)` or `*_grad(e, k − 1)`, times
+  `Π s(u, k)` from the month `e` it entered its bucket), over S's `pols_if(d)`. The cohort at
+  lag `ℓ` is in bucket `k = ⌈ℓ / 12⌉` and graduates at `t = 12k + 1 − ℓ`. Its length, 60, is
+  five select years of twelve months, and S's formulas decide it (`range(1, 7)`, `k <= 5`,
+  `t − 13`, `t − 12`, and the survival and care tables' `dur_year` 1 to 6, the sixth the
+  ultimate); no Reference or column moves it. A point holds lags 1 to `min(60, d − W)`, since
+  nothing is diagnosed inside the 면책기간: the vector fills over the first `W + 60` months, 63
+  as shipped, 60 on point 3. A graduation at the valuation instant is in the opening state (S's
+  `pols_*_dur(d, ·)` already holds `*_grad(d, ·)`), so SEC's graduation flows are 0 at `t = 0`
+  on a point in force and T2 compares them from `t = 1`, as jplib's `unlock` (§6.7, *Record —
+  M11*).
+- `pols_waived_ult_init`, `pols_minor_ult_init` (a): each state's ultimate bucket, lags 61 and
+  beyond together, S's `pols_*_dur(d, 6) / pols_if(d)`; 0 before `d = W + 61`. The healthy
+  share, both companion columns and both ultimates sum to 1 (`Data` holds them to a
+  `state_sum_tol`, as jplib's three shares).
+- `similar_avail_init` (a): Z, the per-policy probability that the once-only 유사암 (*yusaam*,
+  the "cancer-like" reduced tier: thyroid, other skin, colorectal intramucosal, in situ and
+  borderline) benefit is unused, S's `similar_avail(d)`. `similar_used`, which only
+  `check_similar_ledger` reads, is based at `1 − similar_avail_init()` and T2 compares its
+  increments (S's own two part by 5.3e-16 at month 240 of point 1).
+- `av_pp_init` (a): the 계약자적립액 (*gyeyakja jeongnipaek*, the policyholder's account) per
+  policy in force, S's `av_pp(d)`: paid on death, and less the 해약공제액 (surrender charge) the
+  base of the surrender value; floored at 0, which binds on the anchor from month 447.
+- `premium_factor_init` (b): on the 10년 갱신형 (*gaengsinhyeong*, ten-year renewable) flag, the
+  repricing the renewals before the valuation instant have given, S's `premium_factor(d − 1)`;
+  a renewal at `d` is month 0's event at the valuation date's `renew_reprice_rate`. S
+  recomputes `(1 + ρ)^(t // 120)` from a flat Reference, and returns 1 whenever ρ is 0, so a
+  cell that copies S's short-circuit drops the history at today's shipped ρ of 0: the K14 test
+  reads S at ρ 0.05 and projects at 0 (*Measurements*: premiums 9.3 % low without the column).
+
+Every column is history S recomputes from today's tables and References — the incidence grid,
+the tier shares, the survival, care and lapse tables, `prem_int_rate`, ρ — so each takes a K14
+test reading S under References of its own and asserting the column by value: at month 240 of
+point 1, S under an incidence loading of 1.3 gives a healthy share of 0.929465 where today's
+gives 0.945379, Z 0.971242 against 0.977805 and an account of ₩7,067,199 against ₩8,157,074;
+under `prem_int_rate` 0.04 an account of ₩9,774,690. Projected at today's References from the
+history, `net_cf` over the frame moves 3.9 % and 4.8 % (*Measurements*).
+
+(d), derivable, no column: `similar_used`; `treat_cum_pp(t)` and `treat_avail(k)`, pure
+functions of the months since a diagnosis; the void adjustment, made at issue and so in an
+in-force count (`void_prob()` becomes new business's, read at the issue age); acquisition
+(₩300,000) and the initial commission (0.6 × 12P), with no clawback; the 면책기간, the
+감액기간, the 납입기간 (payment period) end, the 해약공제기간 (surrender-charge period, 84 months)
+and the 미지급형 (*mijigeuphyeong*, no surrender value while paying) cliff, all on the policy
+clock; inflation on the valuation clock. S has no selective lapse, so nothing reads a share of
+the issued cohort: no `lapse_cum`, no `cohort_frac`. With these columns alone a scratch
+prototype reproduced S from every restated month, and each state dropped still passes all ten
+of S's checks (*Measurements*).
+
+*E — rebase* (R1a): 44 sites in 36 cells, besides `range(proj_len())` in nine checks,
+`range(proj_len() − 1)` in `check_cancer_roll_fwd` and the two reports, which stand:
+- *Frame* (11), S's frame from issue: `proj_len()`; `pay_months()`'s `proj_len() − 1` on
+  전기납, which must become the cover from issue, `end_mth() − 1`, or an in-force 전기납 point
+  stops paying early, and `surr_chg_months()` and `lapse_rate`'s `n` read it too; the
+  `proj_len() − 1` tests in `in_force`, `cover`, `cover_similar`, `pols_death`, `pols_lapse`
+  and `pols_maturity`; the `t >= proj_len()` bounds in `pols_healthy`, `pols_waived_dur` and
+  `pols_minor_dur`.
+- *Clock* (12): `age` and `policy_year` on `t // 12`; `cover`'s and `cover_similar`'s
+  `W_j <= t`; `reduction_factor`'s `t < reduction_months()`; `premium_factor`'s
+  `t // renewal_months`; `prem_payable`'s and `cv_pp`'s `t < pay_months()`;
+  `surr_chg_pp`'s `1 − t / n`; the renewal commission's `t >= comm_renewal_start`;
+  `check_waiting_period_resid`'s `t >= W` and `check_cv_floor_resid`'s `t < pay_months()`.
+- *Bases* (6) at `t <= 0`: `pols_healthy`, `pols_waived_dur`, `pols_minor_dur`,
+  `similar_avail`, `similar_used`, `av_pp`.
+- *Look-backs floored at issue* (5): `waived_grad`'s and `minor_grad`'s `s < 0`, at `t − 13`
+  for bucket 1 and `t − 12` after it, and `check_canc_dur_ledger_resid`'s
+  `range(t − 1, max(t − 13, −1), −1)`; each reads the companion below `t_entry()`.
+- *Issue-month reads* (4): `void_prob()`'s `inc_rate(0)`; `pols_if_init()`; acquisition at
+  `t == 0` in `expenses` and the initial commission in `commissions`, onto `pols_new_biz(t)`.
+- *Next month's new business* (2): `pols_if_at(t, "AFT_DECR")` and
+  `check_pols_roll_fwd_resid` read `pols_if(t + 1)`, onto `pols_if_at(t + 1, BEF_NB)`.
+- *Tolerances scaled by S's one issued policy* (3): `check_pols_roll_fwd`,
+  `check_cancer_roll_fwd` and `check_canc_dur_ledger` read `pols_if_init()`, onto
+  `policy_count()`.
+- *Valuation clock* (1): `inflation_factor`'s `t // 12`, kept on `t` (D7).
+
+`treat_cum_pp(t)` is no site: its `t` is the months since a diagnosis at month 0, a function of
+the care table alone, which `check_treat_ledger` reads over `range(proj_len())`; the rules test
+admits it by name. Before issue `mort_rate` raises (`KeyError` below the table's age 15, on a
+point issued at 15), while `lapse_rate` extrapolates without a word (policy year 0 gives 5.63 %
+on the anchor's curve) and `inc_rate` and `tier_share` clamp: all are guarded by
+`is_active(t)`.
+
+*E — inputs, counts and caps.* Expense inflation moves onto `t`; nothing else is on the
+valuation clock. There is no interest, FX or index path (`prem_int_rate` is a flat Reference),
+mortality and incidence read the attained age with no improvement or trend, the survival and
+care tables the months since diagnosis, lapse the policy year and the payment term, and the
+waiting, reduction, payment, surrender-charge and renewal events the policy clock. `pols_if` =
+healthy + both diagnosed states is the row weight (D5); new business enters healthy at
+`pols_new_biz(t) × (1 − void_prob())` on an empty book, so `BEF_NB` is exact; S's `BEF_DECR`,
+`BEF_LAPSE` (each state and bucket on its own basis) and `AFT_DECR` stay. Acquisition and the
+initial commission go on `pols_new_biz(t)`, unscaled by the void adjustment as in S, so T1
+holds with `void_adjust` on; renewal commission from `duration_mth ≥ 12`.
+
+Caps and floors written bound first: one cap, `mort_rate`'s `min(1.0, mort_be_factor × q)`
+(line 657), which binds on no shipped point (the largest annual rate read in cover is 0.305,
+male at 99; 0.332 at 100 is read by the report alone) and binds from `mort_be_factor` 3.28 on
+male points at 99; M0 puts it bound second. The floors, which M0 leaves in S's order by
+precedent: `av_pp`'s `max(0.0, ·)` (1718), binding on the anchor from 447 and losing a NaN
+account; `surr_chg_pp`'s `max(0.0, 1 − t / n)` (1783), binding from month 84; and the residual
+floors of `check_treat_ledger_resid` (1925), `check_tier_shares_resid` (1946, 1947),
+`check_cv_floor_resid` (1987, two) and `check_hosp_cap_resid` (2034), each of which loses a NaN
+and which SEC writes value first. Each of the nine, flipped, is S bit for bit on every shipped
+point (*Measurements*). Three mins put a Reference second and so lose a NaN bound:
+`surr_chg_months()`'s `min(·, surr_chg_period_y)`, `surr_chg_cap_pp()`'s
+`min(formula, surr_chg_cap_months × P)` and `claims(t, "HOSP")`'s `min(days, hosp_day_cap())`;
+SEC refuses each bound when not finite. Uncapped, and past their range without a word: the
+incidence, `inc / 12` split as `inc × (1 − m) / 12` and its three siblings (an incidence loading
+of 500 takes the monthly invasive rate past 1 from age 76 and the healthy count below 0 a month
+later, every check True); the 유사암 ledger's draw, which takes Z below 0 once `inc × z > 12`;
+the diagnosed lapse `w × lapse_canc_factor` on the no-waiver design, past 1 once the factor
+passes 255.3 (300 takes `pols_waived` to −3.8e-5, every check True); a negative mortality or
+loading. An excess hazard below 0 grows the diagnosed lives (−0.5 in bucket 1 gives a survival
+of 1.042 a month), and only rounding fails `check_canc_dur_ledger`, from month 483 of point 1.
+The lapse table past 1 goes complex (`TypeError` in `risk_prem_pp`'s comparison). SEC caps
+none of them: it refuses what would carry one past its range, by a bound stated on the
+References and the tables in each cell's own order (§4, *Decided at the review of M11*). One
+flag is read truthily: `void_adjust` (`if not void_adjust`), which reads NaN and the text
+`"False"` as on.
+The model point's four module flags are read with `int()`: a blank raises an unnamed
+`ValueError`, 0.5 reads 0, and 2 or −1 are taken as they are (`diag_module` 2 doubles every
+diagnosis claim). No share of the issued cohort is read anywhere.
+
+*Splice months:* 1 to 4 (inside the 면책기간; cover attaches at 3; the first stock at 4); 11
+to 13 (the 감액기간's end, the anniversary, renewal commission); 15 to 17 (the thirteen-month
+delay: the first graduation, of the month-3 cohort, at 16); 23 to 25 (the 24-month 감액기간 of
+points 4 and 10); 27 to 29 and 52 (buckets 3 and 5 first entered); 62 to 65 (the companion
+full at `W + 60` = 63, the ultimate opened at 64; 60 to 62 on point 3); 83 to 85 (the
+surrender charge run off); 119 to 121 (point 6's 10년납 end; point 3's first renewal); 239 to
+241 (the 20년납 end: premiums stop, lapse steps from 0.1 % to 0.8 %, the 미지급형 value jumps
+from nil to half the 표준형); 359 to 361 (point 10's 30년납 end); 446 to 448 (the anchor's
+account exhausted at 447); and the last two rows of each frame, the expiry row among them. Every
+point reaches the months not named for one. Variants: the mortality cap, which no shipped
+input reaches, under `mort_be_factor` 3.5 on male points (707 to 709 on point 1: the cap binds
+at 708, every life dies, and later rows hold nobody, which S's checks accept); the 갱신형
+repricing at ρ 0.05 on point 3 (119 to 121, 239 to 241, 245); the diagnosed lapse loading on
+point 9; and `void_adjust` and the incidence loading on the twins. No column variant is needed:
+the shipped points reach every branch the menu admits but `lapse_rate`'s `max(·, 2)`, which only
+a one-year payment term, off the menu, reaches.
+
+*C:*
+- *Arrays:* mortality `[sex, age]` over the contract's ages, 15 to 100, a table lacking one
+  refused (S reads `tbl.loc[sex()].index.max()` per call and clamps the age at it without a
+  word); the incidence grid by its rows' positions, ten years apart from 0, and its log-linear
+  interpolation formed in `Data` per `[sex, age]` with `math`, S's `exp(...)` before
+  `inc_be_factor`, which `Projection` then multiplies in S's order; the three tier shares per
+  `[sex, age]`, linear between the anchors 20, 40, 60 and 80 and clamped outside them, in
+  `Data`; `exp(−μ / 12)` per `[sex, tier, k]` and `treat_avail(k)` per `k`, each with `math`
+  in `Data`; the care table's five columns and the survival table by `k`, 1 to 6, padded at 0;
+  the tier table by a tier code; the lapse table's three segments as scalars; the companion
+  `[idx, lag]`, 61 wide, a column a state.
+- *Decodes:* `sex` to its row; `chassis`, `waiver_trigger` and `cv_form` to flags; the four
+  module flags to int64, refusing a blank or a value but 0 and 1; `pay_term_y` to the payment
+  months on the cover from issue. `policy_id` stays a label.
+- *Codes:* timings `BEF_NB` 0 to `AFT_DECR` 3; kinds `DIAG_GEN` 0 to `MATURITY` 9, and `ALL`
+  10 for S's `claims(t)`; and two families S spells in lower case, the tier of
+  `excess_hazard(tier, k)`, `benefit_ratio(tier)` and `tier_wait_months(tier)` and the column
+  of `tier_share(col, t)`. `codes` maps only all-capital names, so the spec's `twin_arg_map`
+  maps `"general"` to `GENERAL` and `"minor_share"` to `MINOR_SHARE`, as it maps `None` to
+  `ALL`.
+- *Sums:* four totals S forms with Python's `sum`, each a compensated loop at C, held to S by
+  `float.hex`: the claims' ten kinds, up to nine non-zero in a month (2,988 of the 7,030
+  committed months), where a left-to-right total parts from S's in 2,506; `risk_prem_pp`'s seven
+  kinds, in 2,442; `pols_waived`'s six buckets, more than two non-zero in 6,753, in 1,249; and
+  `pols_minor`'s, in 1,195. A Neumaier loop matches S's `sum` in every month of all four.
+  `check_net_cf_resid` adds the report's numpy row, left to right on every Python (no month
+  parts), and is rewritten on the cells.
+- *Python in projection cells:* per-call pandas reads in `mort_rate`, `excess_hazard`,
+  `lapse_rate`, `inc_rate`, `tier_share`, `tier_wait_months`, `treat_avail`, `treat_cum_pp`,
+  `benefit_ratio`, `claims`, `claim_expenses` and `check_hosp_cap_resid`; `math.exp` and
+  `math.log` in `inc_rate`, `mort_rate_waived_mth`, `mort_rate_minor_mth` and `treat_avail`;
+  generators in `claims(t, None)`, `pols_waived`, `pols_minor`, `risk_prem_pp`, `inc_rate`,
+  `tier_share` and `check_hosp_cap_resid`; `claims(t, kind=None)`; text parameters in `claims`,
+  `pols_if_at`, `tier_share`, `excess_hazard`, `tier_wait_months` and `benefit_ratio`;
+  `check_net_cf_resid` reading the report `result_cf()` (R17); five string accessors. No
+  `round`, float parameter or uncached cell. Never reached by S's sweep: `pols_if_at`,
+  `policy_id` and `prem_int_rate_used`.
+- *Caches and bounds:* `t` 0..1,142 (1,021 + 120 + 2); the `(t, k)`, `(t, timing)` and
+  `(t, kind)` caches one inner width, the kinds' 11, `k` running 1 to 6; `tier_share`'s
+  `(col, t)` 3 × 1,143; `k` 7, `lag` 61, the tier 4. S enforces the issue age, 15 to 65, and its
+  four text codes, and nothing else: SEC refuses an issue age that is not whole (S reads 40.5 as
+  40), an `expiry_age` other than 100 (S projects 110 on tables clamped at 100, an expiry at the
+  issue age as a one-row frame charging the ₩624,000 of outset strain, and one before it as an
+  empty frame, each with its checks True), a payment term off the menu (0, 10, 20, 30; S takes
+  −5, 1 and 90), a 면책기간 off {0, 3}, a 감액기간 off {0, 12, 24}, a `similar_ratio` outside 0
+  to 1, a module flag but 0 or 1, and a sum assured or premium of 0 or less. `renewal_months`,
+  `comm_renewal_start`, `surr_chg_period_y` and `hosp_day_cap_days`, ints in S, ship as floats
+  refused when not whole (S takes 60.5 and 12.5); `void_adjust` ships as 0.0; `Data` refuses a
+  `future_horizon_mth` that is not whole.
+- *The stack.* S's diagnosed chains run **two cells a month** (`pols_*_dur(t, k)` →
+  `pols_*_exp(t − 1, k)` → `pols_*_dur(t − 1, k)`), so its cold `net_cf` runs `2T + 10`, 2,050
+  at the longest cover; the prototype written one cell a month runs `T + 10`, and `T + 12` on
+  the no-waiver design, so the longest frame SEC admits, 1,141 months (issued at 15, 120 months
+  on), should run about 1,152 levels. At the precedent's 240 bytes a level that is about 270
+  KiB, 3.8 times inside the 1 MiB asserted, and inside the 320 KiB at which jplib let a C step
+  land before a dispatched run: nothing is blocked by policy year. The graduations' look-back
+  runs five cells deep (`*_grad(t, 5)` to `*_grad(t − 48, 1)`), each with a loop of 12 or 13
+  months, and adds no depth by month.
+
+*S's own defects met:* `Data` validates nothing. Of 78 malformed or off-menu inputs on one
+point each, 41 projected with all ten checks True (27 moving the point's numbers, 14 moving
+none: a NaN lost, or a cell no formula reads), 26 failed a check, and 11 raised, two of them by
+S's own name (the issue age and the chassis). Bound-first caps and floors lose a NaN without a
+word: a NaN or infinite `mort_be_factor`, or a blank mortality rate, is certain death (Σ
+`net_cf` −₩581,687 against −₩7,466,785; a blank q(50) −₩499,819); a NaN `prem_int_rate` floors
+the account at 0 throughout (−₩5,992,611), as does an allocation loading past 1; a NaN
+`hosp_day_cap_days`, `surr_chg_period_y` or `surr_chg_cap_months` is lost and moves nothing. A
+blank or text `void_adjust` reads as on. Silent too: an incidence loading of 500 and a
+diagnosed lapse factor of 300 (counts below 0), a negative mortality factor or rate, a negative
+premium or 유사암 ratio, `diag_module` 2 (−₩14,525,515), a mortality table cut at 90 (ages 91
+to 100 read q(90)), and every out-of-menu term the bounds list names. Loud but unnamed: a lapse
+rate past 1 or a `prem_int_rate` below −1 (complex, `TypeError`), a zero or negative incidence
+grid rate (`math domain error`), a first-year lapse rate of 0, `renewal_months` 0 on a repriced
+갱신형 point and `sa_ref` 0 (`ZeroDivisionError`), and a blank module flag (`cannot convert
+float NaN to integer`). The checks hold S's wiring, not its inputs: the partition limb of
+`check_tier_shares` is an identity of S's own formulas (`i_g + i_m ≡ inc / 12` for any `m`),
+`check_pols_roll_fwd`, `check_cancer_roll_fwd` and `check_similar_ledger` close by construction
+for any rate, and every opening state dropped passes all ten. `check_net_cf` scales its
+tolerance by the sum assured, not the count: its residual over its tolerance is 0.0076 at a
+million policies, 0.098 at ten million, 0.98 at 1.3 × 10⁸, and 1.56 at 2 × 10⁸, where it fails
+on point 6. Parts of `tier_table.csv` are read by no cell: the `waives_premium` column (the
+waiver is wired to 일반암 and 고액암 through `pols_payer`), the high and minor rows'
+`wait_months` and the similar row's `benefit_ratio` (the model point's `similar_ratio` is read
+instead). No defect moves a number S's goldens pin: each is a state S should never reach,
+refused in SEC alone (§9 item 7).
+
+*Names:* none. Every column of the eight CSVs, case-insensitive after NFKC, for 116 strings:
+the seven carriers [S1]–[S11] cite and the other firms the citations name (three news outlets,
+a portal, three mirrors and an insurer of the cross-product register), by legal name,
+brand, English name and short form; their products and options (태평삼대, e암보험, e시그니처암보험,
+e암치료비보험, 첫날부터라이나암보험, 퍼펙트케어암보험, 소문난NEW암보험, the robot-surgery brand and three drug
+brands the docstrings name); file codes, editions and URL host labels. `provenance` names only
+public bodies.
+
+*S tests:* `test_inputs_live_beside_the_model_and_carry_their_provenance` (line 2388) pins the
+exact set of eight CSVs and fails once the SEC table and the companion sit beside the model;
+its loop over every CSV of the folder also asks each to be UTF-8 without a BOM, which the
+generator's files must be. `test_an_input_can_be_swapped_without_touching_formulas` (2420)
+writes `incidence_table_doubled.csv` beside the shipped model. In the conventions,
+`test_every_csv_beside_the_model_is_actually_read` and
+`test_every_assumption_csv_carries_provenance` fail `Cancer_KR_S` with the two SEC files beside
+it (KR5's port and exemption, the companion's first column `point_id`), and, registered,
+`Cancer_KR_SEC` fails the `_S` suffix test, the `point_id` parameter test at EC and the
+read-once test without an `INPUT_FILES` entry. `test_round_trip_is_stable` copies every CSV of
+the folder, which does no harm.
+
+*Decided,* each as the analysis recommended:
+1. One companion, two share columns, 60 lags, sparse to `min(60, d − W)`; the ultimates are
+   two scalar columns.
+2. A graduation at the valuation instant is in the opening state: SEC's graduation flows
+   read 0 at `t = 0` on a point in force, and T2 compares them from `t = 1`, as jplib's
+   `unlock`.
+3. `treat_cum_pp` stays as S has it, keyed by months since a diagnosis, admitted by name in
+   the rules test.
+4. What S's own checks reject is refused by name in SEC: `hosp_day_cap_days` below the care
+   table's longest stay, a non-zero `cv_floor_ratio`, a `cv_post_pay_ratio` past 1, a
+   non-zero ultimate treatment hazard, tier shares breaking the subset or additive rule.
+5. The account's floor is written value first in SEC, bit for bit, and a non-finite
+   `prem_int_rate` or an allocation loading past 1 is refused.
+6. `check_net_cf`'s tolerance scales by `max(policy_count(), 1)` as well.
+7. The menus are literal sets in `Data`, and the ages lower-case References
+   (`issue_age_min` 15, `issue_age_max` 65, `expiry_age_max` 100).
+8. The mortality table is held to the contract's ages, 15 to 100 for each sex.
+
+#### Measurements
+
+On the shared 4-CPU Linux machine, Python 3.13.18, modelx 0.33.0, pandas 3.0.5, numpy 2.5.3,
+on scratch copies of `products/cancer/` (nothing under `lifelib/` was written), one heavy
+process at a time. Other analyses ran beside these: the 1-minute load was 1.0 for S's sweep
+and 4.5 to 9.3 for everything after it, so times are long; each peak is `wait4`'s.
+- *S's run.* A read takes 0.22 s. The ten points through `result_cf()` (19 columns),
+  `result_pols()` (19) and the ten checks take 31.38 s (42.8 s wall, peak 1,793 MiB, the ten
+  points' caches held together): 7,030 rows, every check True, 998,606 cache entries, 59,817
+  to 145,017 a point. Frames 721, 721, 721, 841, 1,021, 421, 541, 661, 601 and 781 rows on
+  points 1 to 10, each from `t = 0`, `pols_if_init()` 1.0: all new business. The S module, run
+  on a scratch copy of krlib, 245 passed in 58.0 s (69.4 s wall, peak 1,815 MiB, load 6); the
+  conventions for `Cancer_KR_S`, 29 passed and 1 skipped in 56.2 s.
+- *Cold depths*, modelx's stack trace on a model just read, `T = proj_len() − 1`:
+
+  | Call | Depth |
+  |---|---|
+  | `net_cf(T)`, composite designs | `2T + 10`: 1,450 on points 1 to 3, 2,050 at the longest cover (points 5, 101, 102: 1,021 months) |
+  | `net_cf(T)`, no-waiver design | `2T + 11`: 1,211 on point 9, 2,051 at the longest cover (scratch 103, 104) |
+  | `pols_healthy(T)` | `T + 6` |
+  | `pols_*_dur(T, k)`, `pols_waived`, `pols_minor` | `2T + 4` to `2T + 7` |
+  | `pols_if(T)`, `similar_used(T)`, `claims(T)`, the residuals | `2T + 4` to `2T + 9` |
+  | `av_pp(T)`, `cv_pp(T)`, `claims(T, "DEATH")` | `T + 8` to `T + 10` |
+  | `similar_avail(T)`, `treat_cum_pp(T)` | `T + 5`, `T + 1` |
+  | `waived_grad(T, 5)`, `minor_grad(T, 5)` | 1,329 and 671 at `T` 720 (the healthy and diagnosed chains read at `T − 61`) |
+  | prototype one cell a month, `net_cf(T)` | `T + 10` (composite), `T + 12` (no-waiver); the buckets `T + 5`, `T + 6`; `pols_if` and `similar_used` `T + 9`; `av_pp` and the cohort ledger's residual `T + 8` |
+
+  The heads ran on points 1 and 103, the prototype on points 3, 5, 101 and 103. 78 s for the
+  fourteen `net_cf` calls and 246 s for the 50 heads, peak 335 MiB; the prototype's 28 calls
+  123 s, peak 317 MiB.
+- *The prototype.* A scratch copy of S keeps the policy clock, keys `Projection` by
+  `(point_id, d)` and bases its four recursions (the healthy count, Z, its use and the account)
+  and twelve bucket chains at `d` on the opening state above, the shares times `pols_if(d)`,
+  the repricing on its history, its graduation flows and the cohort ledger's residual reading
+  the companion for cohorts diagnosed before `d`, and any read of a month before `d` raising
+  or found by a scan of every cache. Every value every cell cached, at every key,
+  was compared with S at the same key, and both reports row by row, from `d` to the frame's
+  end; residuals absolutely, `similar_used` by its increments, everything else relatively with
+  no floor:
+
+  | References | Rows (twins) | Values | Largest difference | Time, peak |
+  |---|---|---|---|---|
+  | shipped | 92 (11) | 8,863,789 | 4.9e-13 (`net_cf`, point 7 at 64); residuals 5.8e-11 won | 788.6 s, 605 MiB |
+  | void adjustment, ρ 0.05, diagnosed lapse 1.5, incidence 1.2, mortality 1.25 | 33 (8) | 3,146,811 | 2.4e-14 (`claims`, point 2 at 64); residuals 4.4e-11 won | 324.2 s, 605 MiB |
+  | mortality 3.5 and the void adjustment (the cap binding at 99) | 13 (3) | 541,439 | 2.0e-15 | 90.8 s, 605 MiB |
+
+  The rows: point 1 at 0 to 4, 11 to 13, 15 to 17, 27 to 29, 52, 62 to 65, 83 to 85, 239 to
+  241, 446 to 448, 719 and 720; points 2 to 10 and scratch 103 at 3 to 12 months each, among
+  the splice months above; under the second set point 3 at 0, 1, 119 to 121, 239 to 241, 245
+  and 719, and points 1, 2, 5, 6, 9, 10 and 103 at 2 to 7 months each; under the third points
+  1, 5 and 103 to their last row.
+  Every twin matched bit for bit, every row closed all ten checks, no read fell before `d`, and
+  each opening bucket, the companion's lags summed, matched S's `pols_*_dur(d, k)` to 3.6e-15.
+  Sent through a CSV read back by pandas' default parser, five rows matched to 2.2e-12 (`av_pp`
+  of point 9 at 240), the parser's, which the harness's writer avoids.
+- *Each state dropped*, every check still True:
+
+  | State dropped | Point, month | Effect over the remaining frame |
+  |---|---|---|
+  | the companion, its lives in the ultimate buckets | 1 at 64 | care claims to −84, −89 and −100 % a month; the account paid on death to +297 %; `net_cf` +0.02 %, to 6.8 % a month |
+  | the companion, its lives as just diagnosed | 1 at 64 | care claims to +155, +207 and +266 % a month; `net_cf` −0.19 %, to 18 % a month |
+  | the companion a month late (lag ℓ read as ℓ + 1) | 1 at 16; 1 at 64 | care claims to 4.5 to 7.0 % a month; `net_cf` to 0.28 % and 0.48 % a month |
+  | the companion a month early | 1 at 16; 1 at 64 | `pols_minor` to 8.7 % and 2.5 % a month; care to 4.0 % |
+  | the diagnosed lives (healthy share 1) | 1 at 64; 1 at 240 | premiums +0.59 % (at 64); 특정소액암 diagnoses +0.73 % and +5.8 %; `net_cf` to 8.0 % and 24 % a month |
+  | the minor state folded into the waived | 1 at 64; 1 at 240; 9 at 64 | premiums −0.15 % (point 1 at 64); `pols_waived` +1.4 %, +11.6 % and +11.9 % |
+  | Z (opened at 1) | 1 at 64; 1 at 240 | 유사암 claims +0.44 % and +2.27 % |
+  | the account (opened at 0) | 1 at 64; 1 at 240; 9 at 64 | the account paid on death −63 %, −100 % and −69 %; `net_cf` +10.3 %, +9.7 % and +53.6 % |
+  | the repricing (ρ 0.05, opened at 1) | 3 at 245 | premiums −9.30 %; `net_cf` +1.9 % |
+
+  A companion a month late is refused by `Data`'s lag rule only while the vector fills (`d <
+  W + 60`): at 16 it would hold lag 14 past `d − W` = 13. 26 rows, the undropped baseline
+  among them, 196 s, peak 487 MiB.
+- *History* (K14), the prototype at today's References opened from S read at its own:
+
+  | S read under | Point, month | The column, from the history / from today's References | Σ `net_cf`, from the history / from today's, in won |
+  |---|---|---|---|
+  | incidence loading 1.3 | 1 at 64 | healthy 0.990558 / 0.992730; waived lags 0.007297 / 0.005617; Z 0.994371 / 0.995667; account ₩2,143,207 / ₩2,252,731 | −8,849,173 / −8,908,813 |
+  | incidence loading 1.3 | 1 at 240 | healthy 0.929465 / 0.945379; waived ultimate 0.025578 / 0.019659; Z 0.971242 / 0.977805; account ₩7,067,199 / ₩8,157,074 | −11,427,786 / −11,869,802 |
+  | `prem_int_rate` 0.04 | 1 at 240; 9 at 240 | account ₩9,774,690 / ₩8,157,074; ₩35,874,699 / ₩30,190,955 | −12,465,532 / −11,869,802; −34,460,523 / −28,805,545 |
+  | ρ 0.05, the factor alone | 3 at 245 | 1.1025 / 1 | −11,323,518 / −11,127,793, today's premiums 9.297 % lower |
+  | diagnosed lapse 3 | 9 at 120 | healthy 0.958571 / 0.956053; waived lags 0.012903 / 0.013472 | −21,109,485 / −21,112,756 |
+
+  A prototype `premium_factor` copying S's `ρ == 0` short-circuit ignored the column: its first
+  run of the ρ case gave premiums +0.000 %. 95 s, peak 397 MiB.
+- *The restatement S admits*, point 1 as a new point at its attained age with the payment
+  term remaining, per policy in force at `d`, in won:
+
+  | d | diagnosed | S from issue | restated | restated, no outset strain | `pols_if` +12 | claims | premiums |
+  |---|---|---|---|---|---|---|---|
+  | 12 | 0.10 % | −7,683,086 | −7,684,406 | −7,060,406 | −0.86 % | −5.23 % | −2.68 % |
+  | 60 | 0.67 % | −10,436,181 | −8,819,625 | −8,195,625 | −2.93 % | −15.56 % | −7.42 % |
+  | 120 | 1.68 % | −13,080,867 | −10,653,096 | −10,029,096 | −3.93 % | −18.17 % | −6.66 % |
+  | 228 | 4.93 % | −16,238,003 | −14,392,586 | −13,768,586 | −4.31 % | −13.22 % | +1.46 % |
+
+  At 300 (age 65) the policy is paid up, which no S point can write. 36 s, peak 824 MiB.
+- *Malformed inputs*, a model read for each case, one point each: 83 cases, three shipped
+  baselines, two legitimate settings (the cap binding, the void adjustment on) and 78
+  malformed or off-menu, of which 41 projected with every check True, 26 with some check
+  failing and 11 raised (*S's own defects met*), 550.7 s, peak 317 MiB; and on their own, the
+  eleven raises again for their messages, the incidence loading of 500 read month by month and
+  the diagnosed lapse factor of 300.
+- *The totals* over the 7,030 committed months: non-zero claim kinds 0 in 11 months, 1 in 11,
+  2 in 16, 4 in 237, 5 in 964, 7 in 656, 8 in 2,147, 9 in 2,988. Left to right, the claims'
+  total parts from S's `sum` in 2,506 months, `risk_prem_pp`'s in 2,442, `pols_waived` in 1,249
+  and `pols_minor` in 1,195; a Neumaier loop in none. 49.5 s, peak 356 MiB.
+- *The count scaled*, S's `pols_if_init()` patched to c × (1 − `void_prob()`), every point,
+  each check's largest residual over its tolerance: at 2.5, 10⁶, 10⁷, 10⁸, 1.3 × 10⁸ and
+  2 × 10⁸ the three count checks stay below 3.6e-6 and `check_similar_ledger` at 5.3e-5, while
+  `check_net_cf` reaches 2.3e-8, 0.0076, 0.098, 0.78, 0.98 and 1.56, False at the last (point
+  6, month 12). 244.8 s and 74.8 s, peak 364 MiB.
+- *M0's items, bit for bit:* every value either model caches on every shipped point, by
+  `float.hex` (a zero's sign among them), 998,576 values a sweep (998,432 under the cap's
+  set), 0 differing in each case: the count as a column read times `1 − void_prob()`, at the
+  shipped References and with the void adjustment on (280.5 s); the mortality cap bound second,
+  shipped and with the cap binding (249.0 s); the account floor value first, the same two sets
+  (314.0 s); the five residual floors of the treatment, tier and surrender-value checks value
+  first, shipped (120.4 s); the surrender charge's floor and the stay check's value first,
+  shipped (96.6 s); peaks 894 to 1,200 MiB.
+- *Names:* 116 strings, 8 files, 1,258 cells, 0 hits.
+
+### 6.6 Long-term care (간병보험) — `LTC_KR_SEC` (E: M, C: M)
+
+*Today:* the policy clock, `t = 0` the 계약일, `age(t) = x + t // 12` on 만나이,
+`proj_len() = 12 (term_age − issue_age) + 1`, a row count whose last row,
+`t = proj_len() − 1`, is the 만기 instant itself: it holds the surviving count, which
+`pols_maturity` takes off, and no cash flow (every flow guards on `t >= proj_len() − 1`, every
+count on `t >= proj_len()`). Frames run from 241 rows (point 7, M70 to 90) to 841 (point 5,
+M30 to 100세만기, the longest cover the product admits: issue age 30 to 70, 90 / 95 / 100세만기
+shipped). All nine points are new business, and **S has no in-force mechanism**: no duration
+column, no `_init` column, and `pols_if_init()` returns the literal `1.0` (§9 item 14 makes
+it a column). The model is three states — healthy, in care, dead — carried as three
+compartments, `pols_healthy`, `pols_light` (certified below `benefit_grade`, still paying
+and lapsing) and `pols_care` (absorbing: no lapse, no premium, care mortality), with the
+rider's first-event counter `pols_dem` nested inside them. The 간병연금 is **not** a ledger on
+`pols_care`: `ann_count(t)` and `ann_pay(t)` sum the cohorts certified in month `t` and the
+`n_A − 1` months before it, each weighted 1 inside the guarantee and, after it, by its care-state
+survival **to the anniversary of its 진단확정일 on or before `t`** (the annual test: a block
+of twelve monthly instalments is released to the lives that passed it, alive or not since),
+each valued at its own amount `ann_amount_at(s)`, the grade blend at the entry age times the
+감액 factor at `s`, both frozen at certification. So a policy in force carries, beside its
+compartments, two counts and an amount per cohort in payment, which S rebuilds from issue at
+today's References. A scratch E prototype (S's formulas on the valuation clock, one cell a
+month, every chain based at `t_entry()` on the state below) reproduced S from the restated
+month on 212 rows of S's nine points to 2.3e-14 relative (8.1e-15 of each column's largest),
+on 133 more with every module that ships off switched on to 1.3e-12, and on 188 of ten
+variants to 6.4e-13 but one row at the rider's bound (below), every check True on every row,
+the twins and the rows issued 13 months on bit for bit (*Measurements*). Opened on the count
+and the clock alone, point 1 at month 120 pays 81.2% too little lump sum and 98.1% too
+little annuity in its first year, and 1.9% and 5.1% too little over its frame from there;
+without its cohorts alone it loses 88.7% of the first year's annuity, and without its light
+share alone 81.2% of the first year's lump sum, the progression being the main route in.
+
+*E — the opening state* (D6), beyond `policy_count` (S's `pols_if(d)`) and `duration_mth`.
+Each is S's state entering month `d`, at the start of month 0, before that month's
+certifications, deaths, lapses, voids and maturity, and each is a share of `policy_count`:
+
+- (a) **`pols_healthy_init`, `pols_light_init` and `pols_care_init`**, S's three
+  compartments over `pols_if(d)`, summing to 1 within `state_sum_tol` (S's own three sum to
+  1 within 2.2e-16 at every `d` measured). Each is a column: the care share rebuilt as
+  `1 − healthy − light` cancels, 8.1e-10 of itself on point 2 at `d = 4` (care 1.19e-7),
+  at T2's 1e-9. `pols_light_init` is 0 on a `g6` point, where S's light prevalence, its
+  slope and so its entry rate are exactly 0.0; `pols_care_init` is 0 at `d ≤ W`
+  (`wait_mths`), no certification paying before the 보장개시일.
+- (a) **`pols_dem_init`**, the rider's ledger `pols_dem(d)` over `pols_if(d)`: 0 without the
+  rider and at `d ≤ dementia_wait_mths` (15: the first diagnoses are month 15's, in the
+  ledger from 16). §9 item 12 has nothing to keep with the rider off: S tracks no ledger
+  then (`pols_dem` returns 0 before its recursion), and the rider is a column, a contract
+  term no Reference turns on at the valuation date.
+- (c) **The annuity cohorts in payment, the crux**: a sparse companion,
+  `ann_cohorts_sec.csv`, keyed `(point_id, z)`, `z` the months since the cohort's
+  진단확정일 at the valuation instant, one row for each `z` from 1 to
+  `min(n_A − 1, d − W)`, 0 or not: a cohort certified before the 보장개시일 is a void, and
+  one past `n_A − 1` took its last instalment before month 0. Its length is the point's
+  (`annuity_max_mths` and `wait_mths`): 119 rows at the shipped 120-month cap, 59 on point
+  7's 60, from `d = W + n_A − 1` (122 as shipped). Three columns, each of the cohort
+  certified in month `s = d − z`, over `pols_if(d)`:
+  - `ann_live_init`, S's `pols_entry_care(s) × care_surv(s, d)`: the cohort alive in care at
+    the valuation instant. Every test from month 0 on is made on it, at today's care
+    mortality: the instalments of the block opening at the cohort's anniversary `a`
+    (`a ≥ z`, a multiple of 12 at or past the guarantee) are `ann_live_init(z) ×
+    care_surv(0, a − z)`, and `ann_tests(t)` reads it at each anniversary the same way.
+  - `ann_paid_init`, S's `pols_entry_care(s) × weight(z)`: the count the block under way is
+    paid on, the entrants inside the guarantee (`weight = 1`) and, after it, those who
+    passed the last test, `care_surv(s, s + 12 ⌊z / 12⌋)`. It is read from month 0 to the
+    next anniversary (or the guarantee's end) and is history no splice of the live count
+    can give: deaths since the last test do not stop the block. Blank where it is read
+    nowhere, at `z` a multiple of 12 at or past the guarantee, whose test is month 0's event
+    made at today's References (uklib's instant rule; DIA's frozen-weight shape). S's value
+    there equals `ann_live_init` bit for bit (4,614 of 4,614 cases measured).
+  - `ann_amount_init`, history (b), K14: the cohort's monthly amount, `ann_amount_at(s)`, the
+    grade blend of `annuity_high` and `annuity_low` at `max(age(s), 65)` times
+    `red_factor(s)`, both frozen at certification [S1]. S recomputes it from today's
+    `grade_share_table.csv`, `red_fraction` and `disease_share`, and `age(s)` and
+    `red_factor(s)` sit on the policy clock, so a model could rebuild it silently: its K14
+    test carries the amounts of S read under `disease_share` 0.5, or of the shipped grade
+    table where today's has the 1등급 shares 25% higher, and the month-0 annuity departs
+    from S's rebuild by +1.33% on point 1 at 60 and +5.45% on point 3 at 30, or by −5.50%
+    and −5.35%. One column holds both freezes, the product S's `ann_pay` reads, since no
+    formula reads the blend or the 감액 factor alone (decision 9).
+
+  Live ≤ paid in every cohort S reaches; the live shares sum to `pols_care_init` within
+  9.4e-16 of it while every cohort since cover attached is in the window, and below it by
+  0.18% to 35% after (care is absorbing and the window is not). `Data` holds `z` whole and
+  exactly the window, each share from 0 to 1, paid at least live, the blank where the rule
+  puts it, the amount finite from 0 to `max(annuity_high, annuity_low)`, no cohort on a point
+  without the annuity or not yet in force, and the live sum at most `pols_care_init` within
+  `state_sum_tol`, equal to it where `d − W ≤ n_A − 1`.
+  Two columns suffice only where **the guarantee is a whole number of years**: at
+  `annuity_guar_mths = 18` (variant point 19) a cohort 13 to 17 months past its
+  진단확정일 is paid from month 18 on its survival to month 12, which neither column holds,
+  and the prototype's annuity parts from S by up to 1.0e-3 relative from `d = 16` on. The
+  product's guarantee is 12 [S1] and the market's other is 36 [S5], so SEC refuses one that
+  is not a multiple of 12 (or past `n_A`) rather than carry a third column; at 0 it is S's 12
+  bit for bit (variant point 16, matched to 7.8e-15).
+- (b) **The basis fixed at issue** (K17, §9 item 11), which S holds model-wide:
+  `prem_int_rate`, the 예정이율 at which the 계약자적립액 accumulates (a 2023-vintage 2.0%
+  [S1] that "moves with the market"), and through it `net_prem_ratio()`; and `surr_chg_ratio`
+  and `surr_chg_years`, the 표준형's 해약공제액. The 계약자적립액 is paid on every
+  non-covered death, ₩326,784 of point 1's undiscounted outgo against ₩973,533 of premium,
+  and is the 해약환급금's base. Point 1 accumulating at 2.5% (3.5%) where the Reference says
+  2.0% holds a 계약자적립액 3.9% (11.5%) lower at month 60 and 2.7% (8.0%) lower at 120,
+  the same at 납입완료 (the run-off's anchor), and pays 0.10% (0.29%) less on non-covered
+  death over its frame. Each becomes a column equal to S's Reference on every generated row,
+  with a K14 test projecting a point whose basis departs. `av_table.csv`, the run-off
+  progression, stays the one file both models read, as WholeLife's mortality table did.
+- (d) **Derivable**: the waiting and void window, the void's refund (`cum_prem_pp` from the
+  level premium and the duration), the 감액 window for certifications from month 0 on, the
+  계약자적립액 and 해약환급금 (the policy clock and the basis), the lapse year, the attained
+  age and the 65 gate, each cohort's anniversaries and the guarantee's end (from `z`). The
+  incidence needs no column: S's prevalence-to-incidence identity at the attained age, from
+  the logistic's analytic slope and the piecewise-linear share's exact one, with no
+  look-back. No share of the **issued** cohort is read (no selective lapse), so no
+  `cohort_frac_init`; acquisition and the initial commission are charged on
+  `pols_new_biz(t)`, with no clawback.
+
+S rebuilds every column above from issue at today's References, so each takes a K14 test
+(§4, *Decided at the review of M5*), the amount above all.
+
+*E — rebase* (R1a): 52 sites in 37 cells, besides `range(proj_len())` in the six checks and
+two reports:
+- *Frame* (2 sites): `proj_len()`'s `12 (term_age − issue_age) + 1` becomes `end_mth() −
+  duration_mth_init()`, S's frame from issue less the months behind; `av_pp`'s run-off
+  denominator `proj_len() − 1 − n` reads `end_mth()`. The guards on `t >= proj_len() − 1`
+  (flows) and `t >= proj_len()` (counts), and `pols_maturity`'s `t == proj_len() − 1`, stand
+  on the rebased frame.
+- *Clock* (17 sites): `t // 12` in `age` and `policy_year`; `dem_inc_rate_mth`'s
+  `t < dementia_wait_mths`; `pols_entry_care`'s `t < wait_mths()` and `pols_void`'s
+  `t >= wait_mths()`; `red_factor`'s `t >= red_mths()`; `cum_prem_pp`'s `min(t, n_P)`;
+  `prem_accum_factor(t)`, which `av_pp` calls with the policy month and which becomes keyed
+  by it; `av_pp`'s `t <= n`; `surr_chg_pp`'s `t >= n_chg` and `t / n_chg`; `cv_pp`'s two
+  `t < n`; `premiums`' `t >= prem_period_mths()`; renewal commission's `t >= 12`;
+  `check_av_continuity_resid`'s `t != n`; `check_cv_form_resid`'s `t < prem_period_mths()`.
+- *Bases* (4): `pols_healthy` (`t <= 0`, `pols_if_init()`), `pols_light`, `pols_care` and
+  `pols_dem` (`t <= 0`), each to `t_entry()` on the opening state.
+- *Before issue* (18 sites): the `t < 0` half of the guards in `pols_if`, the three entry
+  cells, `pols_entry_care`, `pols_void`, `pols_death_act`, `pols_death_care`,
+  `pols_lapse`, `pols_entry_dem`, `premiums`, `expenses`, `claim_expenses`, `commissions`,
+  `ann_count`, `ann_pay` and `check_ann_ledger_resid`, and `ann_tests`' `t <= 0`: each
+  becomes `t < t_entry()` (`is_active`).
+- *Look-backs across `t_entry()`* (6): `ann_count`'s and `ann_pay`'s `min(t, n_A − 1)` and
+  their cohort `s = t − u`, `ann_tests`' `s < 0: continue` and `check_ann_ledger_resid`'s
+  `max(0, t − n_A + 1)`, each reading the companion below `t_entry()`.
+- *Counts* (2): `pols_if_at(t, "AFT_DECR")` and `check_pols_roll_fwd_resid` read `pols_if(t + 1)`,
+  which would hold month `t + 1`'s new business: both read `BEF_NB` there.
+- *Issue charges* (2): acquisition (`expenses`) and the initial commission (`commissions`) at
+  `t == 0`, on `pols_new_biz(t)`.
+- *Inflation* (1): `(1 + i)^(t // 12)`, S's expression, now on the valuation clock (D7).
+
+Besides these, `result_pols` publishes five rates and two per-policy values on every row
+(`mort_rate`, `lapse_rate`, `inc_rate_direct`, `inc_rate_light`, `prog_rate`, `av_pp`,
+`cv_pp`), and `surr_chg_pp` extrapolates its run-off before issue (₩84,066.67 a month on
+point 1 issued 13 months on, in the prototype's first cut): each is guarded by
+`in_frame(t)` on a future row. Before issue `mort_rate_at_age` raises below age 30 (the
+table's first), and above it every rate reads a younger age silently.
+
+*E — inputs, counts and caps.* Only expense inflation moves to the valuation clock, as
+`(1 + i)^(t // 12)`, which the splice zeroes. There is no interest, discount, FX, index or
+improvement path: the 예정이율 is a basis fixed at issue (above). The policy clock carries
+mortality, the three morbidity bases and the 65 gate by attained age, lapse by policy year
+and paying period, the two waiting windows and the 감액 window by policy month, the account's
+accumulation and run-off, the surrender charge's run-off and the cliff at 납입완료.
+
+Counts keep S's `BEF_DECR` (`= pols_if`), `BEF_LAPSE` (after certification and mortality)
+and `AFT_DECR`, and add `BEF_NB`, exact since new business enters `pols_healthy` on an
+empty book; `pols_if = healthy + light + care` is D5's row weight. The prototype carries
+each compartment as a count-free share (`pols_<x>_frac`, the count `policy_count()` times
+it), as `LTC_JP_SEC` does, one cell a month, `pols_<x>_mid` inline; at a count of 1 these
+are S's floats to the bit (every twin compared exactly). S charges `expense_acq_mths × P`
+and `comm_init_pp()` once a point at `t == 0`, per policy only because its count is 1: both
+go on `pols_new_biz(t)`, not inflated.
+
+Caps written bound first in S, each binding on no shipped point at the shipped References
+but where noted:
+- `mort_rate_light` (line 502), `mort_rate_care` (528) and `mort_rate_dem_mth` (543),
+  `min(1.0, m q)`: the care cap binds in frame only at `care_mort_mult ≥ 5.85` (M99), the
+  notes' range being 1 to 4;
+- the four force caps `min(0.999999, …)` in `mort_force_at` (728), `mort_force_light_at`
+  (733), `mort_force_care_at` (739) and `dem_inc_rate_at` (998);
+- `prog_rate_at`'s `min(prog_rate_cap, raw)` (789), whose bound is a Reference. **It binds
+  on two shipped points**, where `technical-notes.md`, `model.md`'s standardization table
+  and a comment of the S test module say it binds on none: point 4 (F55, `g5`) in all 480
+  months of cover, its raw rate peaking at 6.30 a year, and point 9 (M45, `g4`) from month
+  492 to 539, at 1.32. On those gates the light prevalence below the threshold is small and
+  the identity's progression outruns it;
+- `pols_dem`'s `min(pols_if(t), carried)` (1293), the rider's ledger. It binds on no
+  shipped point (the ledger peaks at 0.557 of `pols_if` on point 5, at its maturity row, and
+  0.261 on point 8), and on a heavy lapse table (a level 50%, the rider on): point 1 from
+  month 157 to 600, point 5 from 607 to 840, point 8 from 150 to 480 (S's fourth defect,
+  below).
+
+M0 puts all nine bound second, `min(q, 1.0)`, every cached value of the nine points bit for
+bit (*Measurements*). A NaN in the capped value then stays NaN; a NaN `prog_rate_cap` is
+then lost (with the bound first it fails three checks), so SEC refuses a non-finite one, as
+Term's `decline_max`; the ledger's bound `pols_if(t)` is NaN only on inputs SEC refuses.
+Three floors keep S's order, `max(0.0, …)` in `inflow_care_at` (767), `inc_rate_light_at`
+(821) and `dem_inc_rate_at` (1002), which bind on no age 65 to 100 of either sex and any
+gate (the smallest pre-floor values 7.1e-5, 3.8e-4 and 3.4e-3 a year; on `g6` the light
+inflow is exactly 0.0 either side of the floor); SEC keeps S's operands where each is a
+number and the NaN where not (`LTC_JP_SEC`'s form). Uncapped, and refused outside
+0 to 1 in `Data`: the mortality table's `q` and the lapse rates (past 1 the monthly rate is
+complex and S raises a `TypeError` comparing it), and the monthly entry rates, `i_D / 12`,
+`i_L / 12` and the dementia rate, which peak at 0.033 together (M `g6` at 100) and 0.195 a
+year; the progression is capped. The value-first age clamps (`min(x, 120)`,
+`max(float(x), float(sub65_age))`) and `cv_pp`'s `max(a − chg, 0.0)` stand. The table's
+terminal rate of 1, at 120, lies past every frame (the 만기 is at most 100), so no frame
+ends on it, unlike `LTC_JP_S`'s.
+
+Flags: `annuity_on` and `dementia_rider` are read with `bool(...)`. A blank turns either on,
+every check passing: a blank `annuity_on` on point 4 takes its total `net_cf` from −394,220
+to −3,984,272, a blank `dementia_rider` on point 1 from −448,855 to −1,813,556. One `0` in
+the rider's column makes the column text, and `bool("False")` turns the rider on for every
+point. `Data` refuses both (§9 item 5).
+
+*Splice months:* 1; `W − 1` to `W + 1` (the 보장개시일, the first void and the first paying
+certification: 2 to 4, and 5 to 7 on point 9); 11 to 13 (the first anniversary: age, lapse
+year, renewal commission; the 감액 ends at 12); `W + 11` to `W + 13` (14 to 16: the first
+cohort's first test, the guarantee ending); 14 to 17 on the rider's points (its wait ends at
+15, the ledger first non-zero at 16); 23 to 25 on point 9 (its two-year 감액); `W + n_A − 2`
+to `W + n_A` (121 to 123: the first cohort's last instalment, the window full; 61 to 63 on
+point 7, 124 to 126 on point 9); `n_P − 1` to `n_P + 1` (the premium's end, the account's
+branch, the cliff, the ultimate lapse); 83 to 85 on point 7 (its 해약공제 run off); the month
+of age 65 and either side (the sub-65 carry-down ends); 130 (mid-year, every residue of `z`
+in payment); `T − 13` and `T − 12` (the last anniversary); `T − 2` (the last month of
+cover); and `T − 1`, the 만기 instant, a frame of one row whose count matures (a decision,
+below). No Reference of S's ships at 0 or off: the modules that ship off are columns, the
+rider on seven points and the annuity on point 4, so T2's second pass is a change of S's
+table. Variants, each a change of S's columns or a table: every module on (the rider on all
+nine points, the annuity on point 4); guarantees of 0, 24 and 36 months; no waiting and no
+감액; a 24-month cap (the window full at 26); F30 to 100 with a light state and every
+module; 85세만기 15년납; the rider's point on the level lapse vector; a heavy level lapse of
+50% with the rider on (its `min` binding, which no derived row can set); `care_mort_mult` 6
+on point 5 (the care cap binding at M99, a Reference). A row restated where the rider's
+`min` binds at the valuation date opens with S's ledger share at exactly 1.0 and the three
+compartments' shares summing to an ulp either side of it, so its month-0 diagnoses are an
+ulp of the count off S's 0: on the heavy variant, point 1 at 599, −3.8e-18 of a dementia
+claim, 1.25e-8 of that month's claims total of 3.1e-10, the one value of the splice past
+T2's 1e-9, and point 8 at 150 and 300, entries of −5.2e-24 and +1.1e-23 (both signs occur).
+That is `LTC_JP_SEC`'s `AT_THE_BOUND`, which T2 holds at a few ulps of the count there and C4
+bit for bit (decision 5). Two points SEC refuses, a guarantee of 18 months and a cap of 30,
+go to T5 (above).
+
+*C:*
+- *Arrays.* `mort_table` to `[sex, age]` padded from 0 to 120, the table's last age, to
+  which `min(x, 120)` clamps an older one. `prevalence_table` to `[sex, 3]` (ceiling, slope, midpoint),
+  `dementia_table` to five scalars, `lapse_table` to four, `incidence_table` to a `[sex]`
+  gradient and the three anchors per sex. `grade_share_table` to `[grade, 6]` over the six
+  band ages (60, 67, 72, 77, 82, 88.5), the interpolation done at the age a cell reads, as S
+  does. `av_table` to the four anchors. The companion to `[idx, z]`, `z` 1 to 119, three
+  arrays, padded at 0 and past each point's count. The model point table to vectors.
+- *Decodes.* `sex` (M 0, F 1), `benefit_grade` (`g1`..`g6` to 1..6, `g1` being the
+  annuity blend's literal), `cv_form` (three codes), `lapse_form` (two), the two flags to
+  int64 with a blank or text refused, `prem_mode` refused unless monthly (S never reads it),
+  `policy_id` a label (`object`).
+- *Codes.* Timings `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2, `AFT_DECR` 3. Kinds `LUMP` 0,
+  `ANNUITY` 1, `DEMENTIA` 2, `DEATH` 3, `LAPSE` 4, `VOID` 5, `MATURITY` 6, in `result_cf`'s
+  order, and `ALL` 7, S's `claims(t)` with `kind=None` (a keyword default), through T1's
+  `twin_arg_map`.
+- *Sums.* S's total is an explicit left-to-right `+` of seven kinds, not a `sum`. Up to five
+  are non-zero together, three or more in 4,175 of the nine frames' 4,449 months, and
+  Python's compensated `sum` and `math.fsum` part from S's total in 1,128 of them. SEC keeps
+  S's order with no Neumaier loop, as `LTC_JP_SEC` kept its three (R12 follows S's form). The four
+  cohort loops (`ann_count`, `ann_pay`, `ann_tests`, `check_ann_ledger_resid`) are explicit
+  accumulations in S's order, the companion's cohorts last (the oldest, as S's `u` runs).
+  `net_cf` is explicit. S calls no `sum()`.
+- *Python in projection cells.* pandas per call in nine cells (`mort_rate_at_age`,
+  `lapse_param`, `prev_param`, `dem_param`, `share_ge_at`, `share_slope_at`, `sub65_gradient`,
+  `disclosed_inc_at`, `av_ratio_at`); `sorted`/`zip`/`next` generators in five, and a nested
+  `def` in `disclosed_inc_at`; `math.exp` in `prev_rate_at`, `dem_prev_at`, `sub65_factor_at`
+  and `disclosed_inc_at`, `math.log` in the three `mort_force_*_at`, `dem_inc_rate_at`,
+  `sub65_gradient` and `disclosed_inc_at`; a keyword default (`claims`); six text
+  accessors and two `bool`s; nine `raise ValueError`s with fixed messages. No `round`, no
+  `sum`. **24 cells take a float parameter** (R14): the 23 cells of the age-keyed basis,
+  `mort_rate_at_age` and the 22 `_at(x)` cells, `share_ge_at(grade, x)` and
+  `sub65_factor_at` among them, and `av_ratio_at(fraction)`. Every age they read is whole
+  (`age(t)`, or `xe = max(float(x), float(sub65_age))`), so each re-keys to an int age bit
+  for bit (an int's float is exact), its cache 0 to 100; `av_ratio_at`'s argument is a true fraction
+  and re-keys to the policy month, `av_ratio_m(m)`, with `net_prem_ratio` and
+  `check_av_continuity_resid` reading the first anchor from `Data`. The prevalence and
+  dementia logistics stay formulas of the age in their cells, `math.exp` admitted there by
+  `"python_calls"` (*Decided at the review of M14*), as do the forces' `math.log`.
+  `share_ge_at(grade, x)`, `share_slope_at(grade, x)`, `prev_param(name)`,
+  `lapse_param(name)` and `dem_param(name)` take a text parameter and stay S's as `"engine"`
+  cells, the projection reading per-grade int-keyed cells (`share_ge_g1(x)`,
+  `share_ge_gb(x)`, `share_slope_gb(x)`) and `Data`'s scalars.
+- *`care_surv(s, t)`*, 59% of a sweep's cache (58,908 of point 1's 99,516 entries), re-keys
+  to `(t, k = t − s)`, `k` 0 to 108 (R15, as `LTC_JP_SEC`'s): every read is at
+  `12 ⌊u/12⌋ ≤ 108` months past entry, and the companion's cohorts read
+  `care_surv(t_entry(), t_entry() + a − z)` at `a − z ≤ 107`. S's product order kept.
+- *Caches from the contract.* `t` 0 to 962: the longest frame from issue, 841 rows (issue
+  age 30 to 100세만기), issued `future_horizon_mth` (120) on, 961 rows, the roll-forward's
+  and the void refund's `t + 1`, and S's `pols_if(n + 1)`: 841 + 120 + 2. `(t, timing)` and
+  `(t, kind)` one inner width, 8; `(t, k)` 109 in an outer size of its own; `z` 1 to 119;
+  ages 0 to 120 for the table, 0 to 100 for the re-keyed basis; `s` of `ann_amount_at(s)`
+  on `t`'s size.
+- *Bounds S does not enforce,* refused in `proj_len()` through lower-case References: an
+  issue age outside 30 to 70 (`issue_age_min`, `issue_age_max`; S raises a bare `KeyError`
+  below 30, projects above 70, and at `issue_age = term_age` projects one row whose checks
+  pass vacuously); a `term_age` above 100 (`term_age_max`; S projects 110 silently) or not
+  above the issue age; a paying period of 0 (S divides by zero in `net_prem_ratio`) or past
+  the cover (S charges premium to the 만기 and its continuity check never fires); an
+  `annuity_max_mths` not a multiple of 12 or outside 12 to 120 (`instalments_max`; at 0 S's
+  loop is empty, a second switch beside `annuity_on`, and at 30 `ann_tests` charges no test
+  for the instalments past 24); an `annuity_guar_mths` not a multiple of 12 or past `n_A`
+  (above); `wait_mths` and `red_mths` below 0 (S accepts −3 silently); `uw_loading` below 1
+  (a negative one fails `check_cv_form`); `sub65_age` not whole (S's `KeyError` at
+  `('M', 65.5)`); `dementia_wait_mths` not whole or below 0; `prem_int_rate` 0 or below (S
+  divides by `j`); and every Reference not finite (the bound-first caps above; a `roll_fwd_tol`
+  of +inf passes every check).
+- *Never reached* by a report or check: `pols_if_at` (every timing), `disclosed_inc_at`,
+  `disclosed_inc_ratio_at`, `policy_id` and `prem_mode`; `sample_sec.py` calls them.
+- *The stack.* The prototype's chains run one cell a month: a cold `net_cf` in the last
+  month of cover runs 854 deep at the longest cover (F30 to 100세만기, every module on), 839
+  months of chain and 15 beyond, each compartment's share 849 or 850, `ann_pay` 852, and the
+  same issued 120 months on, each chain stopping at `t_entry()`; S's runs 1,692 there, two
+  cells a month. At the precedent's 240 bytes or so a level that would be about 200 KiB
+  compiled, as `LTC_JP_SEC`'s 957 levels needed 200 to 208 KiB (*Record — M14*): five times
+  inside 1 MiB and inside the 320 KiB of jplib's rule (*Decided at the review of M12*), so
+  no chain need be blocked by policy year and the C step may land before a dispatched
+  `cython_kr` run, once it has measured its own.
+
+*S's own defects met:*
+1. **A cap the documents say never binds binds on two shipped points.** `prog_rate_cap` = 1.0
+   is "a guard rather than an assumption ... it does not bind on any shipped model point"
+   (`technical-notes.md`, step 4 of the conversion; `model.md`'s table; the S test's
+   comment "a guard that binds on no shipped point"). It binds on point 4 in every month of
+   cover and on point 9 from month 492: there the model's progression is the cap, not the
+   identity's, and care entry falls short of the stationary inflow the conversion derives.
+   No number moves between S and SEC; the documents are wrong, and T2 meets both sides of
+   the cap on shipped points.
+2. **Bound-first caps lose a NaN with every check passing.** A NaN `care_mort_mult` reads as
+   certain death in care (the force capped at 0.999999): point 1's total `net_cf` −6,011,308
+   against −448,855, every check True; a NaN `light_mort_mult` −43,474; a NaN
+   `dem_mort_mult` on point 5 −159,639,173 against −3,275,271. A `prog_rate_cap` of +inf
+   removes the cap silently (point 4: −2,029,386 against −394,220); a NaN one fails three
+   checks in S and, after M0, would pass. `roll_fwd_tol` at +inf makes every check vacuous.
+3. **`Data` validates nothing,** and blank flags read True (above). `prem_mode` is read by no
+   formula, so its own refusal never runs: a quarterly point projects as monthly, every
+   number unchanged. An issue age below the table raises a bare `KeyError`; a zero paying
+   period, a zero first-year lapse rate, a zero disclosed incidence rate (in
+   `sub65_gradient`), a zero share at the gate (in `ann_amount_at`'s blend, through
+   `ann_pay(0)`) and a 예정이율 of 0 (in `prem_accum_factor`'s `/ j`) each raise a bare
+   `ZeroDivisionError`; a lapse or mortality rate past 1 a `TypeError` on a complex
+   count; `benefit_grade` `g7` a `ValueError` naming no point; a prevalence ceiling of 1.2 or
+   a dementia ceiling of 1.1 project with every check True.
+4. **The rider's ledger is carried on the dementia mortality alone.** `pols_dem` takes no
+   lapse and no care mortality off the paid lives, only `dem_mort_mult × q`, and is held at
+   or below `pols_if` by its `min`. At the shipped lapse rates the `min` never binds; on a
+   level 50% lapse it binds from month 157 on point 1, after which the ledger says every
+   policy in force has been paid and no further diagnosis is paid. Kept in both models
+   (§9 item 8), recorded in `model-sec.md`; the twins and the heavy variant hold it.
+5. **Two checks cannot fail on a state.** `check_av_continuity` compares `net_prem_ratio() ×
+   P × F(n)` with `av_ratio_at(0) × P × n`, an identity for any input, since
+   `net_prem_ratio()` is that quotient (it guards the derivation, as its docstring says), and
+   it fires only at `t = n_P`, never where the paying period runs past the 만기 (point 7 at
+   30년납: every check True).
+   `check_ann_ledger`'s "independent rebuild" reads the same `pols_entry_care` and
+   `care_surv` with the same weights, summed in the other order: it catches an edit to
+   `ann_count`'s loop, not a wrong cohort or survival.
+6. **`annuity_max_mths` and `annuity_guar_mths` are open.** A cap that is not whole years
+   pays its last part-year on a test `ann_tests` never counts: at 30 months (variant point
+   20) the test at 24 releases instalments in 576 cohort-months whose 0.0174 expected tests
+   `ann_tests` leaves out of its 0.0217, and the claim expense with them. A cap of 0 or below
+   empties the loops, a second switch beside `annuity_on`. A guarantee of 0 is S's 12 bit
+   for bit, and one of 18 pays months 18 to 23 on the test at 12 inside the guarantee. SEC
+   refuses all but whole years within the cap (above).
+7. **`BEF_LAPSE` on the 만기 row** applies a month's mortality that `pols_death` (0 there)
+   does not take: on point 1, 0.20829 against `pols_if(600)` 0.21016. Nothing reads it.
+
+Defect 4 moves numbers the twins pin and is kept in both models; defects 1 and 5 move
+none; the rest are states S should never reach, refused in SEC alone (§9 items 7 and 8).
+
+*Names:* one. A case-insensitive search of every column of the eight CSVs, NFKC-folded,
+whole-word for Latin terms, for 97 terms (the five carriers [S1]–[S5] in Korean,
+English and romanized, their sales channels and the bank mirror, every product and plan
+name, document and product code and URL host label `sources.md` cites, and the media
+publishers of [R15]–[R18]) finds twelve hits in one place: `incidence_table.csv`'s six
+`provenance` cells read "[S1] yejeong-wiheomnyul of the **1jong (ilban-gaip)** form", which
+names [S1]'s main-contract option, 주계약 1종(일반가입). M0 rewords it by design ("of the
+fully underwritten form"), no number moving. (Two false hits fell to the whole-word rule:
+`ABL` inside "table" in 182 rows of `mort_table.csv`, and `2309` inside a rate.)
+
+*S tests:* `test_long_term_care_kr.py` pins no CSV set and writes nothing beside the model;
+`variant_model` and `variant_table` copy the folder and every CSV (SEC's would travel,
+unread) into `tmp_path`. The conventions break once SEC files sit beside S:
+`test_every_csv_beside_the_model_is_actually_read` (`model_point_table_sec.csv` and
+`ann_cohorts_sec.csv` are no S Reference), and the two provenance tests, whose exemption is
+`model_point_table.csv` alone; under KR5 the SEC table and the companion, whose first
+column is `point_id`, are exempt, and the companion needs nothing else. Registered, the SEC
+model would also fail the `_S`-suffix test, the `point_id` parameter at EC, and
+krlib's own `test_pols_if_is_the_start_of_period_count`, which holds `result_cf()`'s first
+`pols_if` to `pols_if_init()`, 0 on an SEC point issued at `t = 0` (D5): KR5's port reads
+`BEF_DECR` there.
+
+*Decided,* each as the analysis recommended:
+1. A point valued at `d = end_mth − 1` is a one-row frame, its survivors maturing with no
+   flow; `d ≥ end_mth` is refused.
+2. `annuity_guar_mths` not a multiple of 12 or past `n_A`, and `annuity_max_mths` not a
+   multiple of 12 or outside 12 to 120, are refused, rather than a third companion column.
+3. `ann_paid_init` is blank at a test month, `Data` holding it present exactly where it is
+   read.
+4. The basis fixed at issue is the point's (§9 item 11): `prem_int_rate`, `surr_chg_ratio`
+   and `surr_chg_years` are columns, each with a K14 test; `av_table.csv` stays one file.
+5. The rider's bound at the valuation date takes jplib's `AT_THE_BOUND`.
+6. S's rider ledger on the dementia mortality alone is kept in both models and recorded (§9
+   item 8).
+7. The bounds are ranges, not menus.
+8. (The sizes, E: M and C: M, and a default core cut to J6's five minutes.)
+9. The frozen amount and the frozen 감액 are one column, `ann_amount_init`.
+
+M0 item 0 rewords `incidence_table.csv`'s "1jong (ilban-gaip)" by design, and corrects the
+technical notes', `model.md`'s and the S test's statement that `prog_rate_cap` binds on no
+shipped point: it binds on points 4 and 9.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, Python 3.13.18, modelx
+0.33.0, pandas 3.0.5, numpy 2.5.3; each run alone of this analysis's processes, beside up
+to five other analyses (the 1-minute load given with each). Peaks are `getrusage`'s of the
+child, by the scratchpad's `timed.py`.
+
+- *S's run.* The read takes 0.234 s; the nine points through both reports and all six checks
+  16.0 s at a load of 1.3 to 2.0 (the whole script 26.4 s, its peak 1,603 MiB): 4,449 rows,
+  every check True, 671,849 cache entries (99,516; 99,516; 57,176; 32,014; 142,579; 46,565;
+  26,633; 78,919; 88,931). `care_surv` holds 58,908 of point 1's (59%). Frames 601, 601, 361,
+  481, 841, 301, 241, 481 and 541 rows; every point new business (`pols_if(0) =
+  pols_if_init() = pols_healthy(0) = 1`, the other states 0). `test_long_term_care_kr.py`:
+  106 passed in 57.9 s, peak 1,696 MiB, load 4.4, run with no bytecode or pytest cache
+  written.
+- *Cold depths of S*, `net_cf` and each chain head on a model just read, by modelx's stack
+  trace. The last row is the 만기 instant, whose flows return before any chain: `net_cf(T − 1)`
+  is 6 deep on every point. The last month of cover, `net_cf(T − 2)`, runs `2T + 10`: 1,212
+  (points 1, 2), 732 (3), 972 (4, 8), 612 (6), 492 (7), 1,092 (9), and 1,692 on F30 to
+  100세만기 with every module on (variant 14); one less, 1,691, on point 5, whose `g6` gate
+  has no light state. `pols_if(T − 1)` runs `2T + 9` and, on the annuity points,
+  `ann_pay(T − 2)` `2T + 8` (`ann_tests(T − 2)` 1,186 and `check_ann_ledger_resid(T − 2)` 972
+  on point 1), each one less on point 5, and `pols_dem(T − 1)` `T + 11` on the rider's
+  points (852, 492), its own chain one cell a month.
+  Each compartment's chain is two cells a month, `pols_<x>(t)` through `pols_<x>_mid(t − 1)`.
+  The script took 3.8 s on point 1 and 19.9 s on the other eight, its peak 155 MiB.
+- *Cold depths of the prototype*, the same way: 854 for `net_cf(839)` at the longest cover,
+  F30 to 100세만기 with every module on, and 854 issued 120 months on (961 rows); `pols_if`
+  851, the four shares 849 to 850, `ann_pay` 852, `ann_tests` 840, `check_ann_ledger_resid`
+  733; 853 on M30 `g6`. 42.0 s, peak 157 MiB, load 5.4 to 6.1.
+- *The prototype's cost*, both reports and six checks on a model just read: point 1's twin
+  5.31 s against S's 3.55 s, 108,537 cache entries against 99,516; point 5's 9.52 s against
+  7.47 s, 155,200 against 142,579. 34.5 s, peak 795 MiB, load 5.4 to 5.8.
+- *T1 at the shipped References* (inflation 2% in both): every cell S caches on its nine
+  points after its sweep, against the prototype's twin at the same arguments, 671,822 values:
+  all equal in their bits but `model_point()`'s nine Series, which gain the SEC columns
+  (`pols_if_init` and the reports set aside). 44.7 s, peak 809 MiB.
+- *The splice* (inflation 0 in both; 52 cells a month compared: `result_cf`'s 17 columns,
+  `result_pols`' 13 others, 16 state cells, 6 residuals; relative difference over entries
+  above 1e-12 of the column's largest, and the difference over that largest):
+
+  | Pass | Rows (derived) | Derived row-months | Worst relative | Of column max | Residuals (abs) | Time, peak, load |
+  |---|---|---|---|---|---|---|
+  | S's nine points, the months above | 230 (212) | 73,483 | 2.3e-14 | 8.1e-15 | 2.2e-11 | 1,257 s, 2,316 MiB, 7 to 9 |
+  | every module that ships off on | 151 (133) | 49,887 | 1.3e-12 | 9.0e-15 | 2.2e-11 | 691 s |
+  | variants 11 to 18 | 143 (127) | 58,810 | 7.8e-15 | 7.8e-15 | 1.5e-11 | 854 s |
+  | heavy lapse, the rider's `min` | 44 (40) | 15,861 | 6.4e-13, but 1.25e-8 on the row at the bound | ulps where S is 0 | 1.8e-12 | 213 s |
+  | `care_mort_mult` 6, point 5 | 23 (21) | 9,801 | 5.9e-14 | 6.9e-15 | 7.3e-12 | 159 s |
+  | a 30-month cap (point 20) | 16 (15) | — | 7.7e-15 | — | — | with the next |
+  | a guarantee of 18 (point 19) | 28 (27) | — | 1.0e-3 from `d = 16` | 1.3e-4 | 1.8e-12 | 246 s, 2,322 MiB |
+
+  Every check True on every row; every twin and every row issued 13 months on bit for bit.
+  The second pass's three runs together 1,068 s, peak 2,333 MiB, load 5.3 to 6.0. The first
+  cut of the prototype read its SEC table with pandas' default parser, which reads the
+  shortest `repr` `0.00011213249168269822` as `0.0001121324916826`, 8.8e-13 off, so the
+  prototype read `float_precision="round_trip"`; the harness's writer avoids it by writing
+  the 17-digit text pandas reads exactly (jplib's `_float_texts`, *Record — M13*).
+- *Each state dropped*, totals from `d` against S (first year in brackets):
+
+  | Dropped | Point 1 at 120 | Point 3 at 60 | Point 9 at 300 | Point 8 at 120 (rider) |
+  |---|---|---|---|---|
+  | all, count and clock only | lump −1.9% (−81.2%), annuity −5.1% (−98.1%), net −4.0% | lump −3.9% (−63.9%), annuity −9.0% (−94.4%) | annuity −8.8% (−95.9%), death +3.1% | annuity −2.9% (−97.4%), dementia +0.7% |
+  | the light share, to healthy | lump −1.9% (−81.2%), annuity −3.9% (−9.5%) | annuity −6.9% | lump −1.2% (−51.7%) | annuity −1.6% |
+  | the care share, to healthy | every flow +0.03%, premiums +0.03% | +0.05% | lump +2.7% | premiums +0.24% |
+  | the cohorts | annuity −1.1% (−88.7%) | −2.1% (−83.6%) | −9.1% (−90.1%) | −1.6% (−89.6%) |
+  | the paid share read as live | annuity (−0.08%) | (−0.30%) | (−0.52%) | (−0.14%) |
+  | the rider's ledger | — | — | — | dementia +0.6% |
+
+  Point 1 at 240 and 360: count and clock only, annuity −12.8% and −24.3%, cohorts −4.8%
+  and −8.6%; point 5 at 420, the rider's ledger dropped, dementia +1.7%; point 8 at 240,
+  +3.4%. 137.3 s and 140.6 s, peaks 1,357 and 1,201 MiB.
+- *K14*, the history columns carried from S under References of their own and projected
+  under today's, against S rebuilding them:
+
+  | Carried | Row | Month 0 annuity | First year |
+  |---|---|---|---|
+  | amounts, `disease_share` 0.5 | point 1 at 60 | +1.33% | +1.12% |
+  | amounts, `disease_share` 0.5 | point 3 at 30 | +5.45% | +4.04% |
+  | amounts, `red_fraction` 0.3 | point 3 at 30 | −4.60% | −3.41% |
+  | amounts, the grade table before its 1등급 shares rose 25% | point 1 at 60 | −5.50% | −4.63% |
+  | the same | point 6 at 50 (`g1`, the amount always `annuity_high`) | 0 | 0 |
+  | paid shares, S at `care_mort_mult` 2.0 (its entries and survival both) | point 1 at 130 | −1.92% | −0.89% |
+  | the same | point 7 at 50 | −8.53% | −3.78% |
+
+  Every check True on each. 42.6 s, peak 567 MiB.
+- *The opening shares*, at every month to 40 and every seventh after on eight points (point 4
+  has no annuity): the three compartment shares sum to 1 within 2.2e-16; the care share
+  rebuilt as `1 − healthy − light` is off by up to 8.1e-10 of itself (point 2 at 4); the
+  cohorts' live shares sum to the care share within 9.4e-16 while every cohort is in the
+  window, and fall 0.18% to 35% below it after; live ≤ paid in every cohort; paid equals live
+  in all 4,614 cohorts at a test month. 14.3 s, peak 230 MiB.
+- *The rates over the ages a frame reads*, 30 to 100, each sex and gate: the raw progression
+  passes `prog_rate_cap` on `g4` and `g5` (2.05 and 17.9 a year, M at 100; 1.26 and 8.81, F),
+  binding on shipped points 4 (every month) and 9 (492 to 539); the pre-floor inflows stay
+  above 7.1e-5 (care), 3.8e-4 (light, off `g6`) and 3.4e-3 (dementia) a year; the monthly
+  entry rates sum to at most 0.033. The rider's carried ledger peaks at 0.557 of `pols_if`
+  (point 5) and 0.261 (point 8), binding nowhere, and on a level 50% lapse from month 157,
+  607 and 150 on points 1, 5 and 8.
+- *M0's caps*, the nine written bound second in a copy of S: every cached value of the nine
+  points after both reports, the six checks and every timing, 685,268, equal by
+  `float.hex`. Each sweep 29.7 s and 27.0 s, peak 1,831 MiB, load 5.3 to 5.8. The same sweep
+  counted the claim kinds non-zero a month (0: 9 months, the 만기 rows; 1: 9; 2: 256; 3:
+  1,101; 4: 2,354; 5: 720) and 1,128 months where `sum` and `math.fsum` part from S's total.
+- *T4*, the count scaled by 2.5 on point 8 at 130 and on point 5's twin, every module on:
+  every count and flow scales by 2.5 within 2.0e-15, every check True.
+- *S's defects*, each on a scratch copy of the model or its tables, the total `net_cf` of the
+  point against the shipped (−448,855 on point 1, −394,220 on 4, −3,275,271 on 5): the NaN
+  References and the open columns as listed above (98.5 s, 119.2 s and 68.5 s, peaks 895,
+  1,003 and 1,045 MiB).
+- *Names*: 97 terms over the eight CSVs, 12 hits, all one phrase in `incidence_table.csv`
+  (above). Under a second of CPU. The terms: 우정사업본부, 우체국, 우체국보험, 체신관서,
+  Korea Post, epost, epostlife, ucheguk, uchegug, woochegook, uchekuk, ujeong, ujeongsaeop,
+  우체국간병비보험, 간병비보험, ganbyeongbi, P400059, P400060, yoyak_P4000; ABL, ABL생명,
+  ABL생명보험, 에이비엘, abllife, 우리가족, THE케어, 케어간병보험, 우리가족THE케어간병보험,
+  urigajok, uri gajok, the care, thecare, 2025-PA276, PA276, 준법감시인; 삼성, 삼성화재,
+  삼성화재해상보험, samsung, samseong, samsungfire, 새시대, 간병파트너, 새시대 간병파트너,
+  saesidae, ganbyeong partner, partner, ZPB214010, 1808.2, 장기상품개발; 한화, 한화손해보험,
+  한화손보, hanwha, hanhwa, 골드클래스, gold class, goldclass, 골드 클래스, N02C14145,
+  kebhana, 하나은행, hana bank, hanabank; 교보, 교보생명, kyobo, gyobo, 교보더안심, 더안심,
+  안심치매, deoansim, the ansim, news.kyobo; 헤럴드경제, herald, 보험신보, 생생비즈,
+  헬스코리아뉴스, healthkorea, 백세시대, 메디칼월드뉴스, medical world; 2309, 2504; 1종,
+  2종, 일반가입, 간편가입, 1jong, 2jong, ilban-gaip, ganpyeon-gaip, 주계약 1종, jugyeyak,
+  재가급여종신지원특약, 종신지원특약.
+
+### 6.7 Children's insurance (어린이보험) — `Child_KR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from issue: `t = 0` is the 계약일, the frame is `t = 0 …
+proj_len() − 1` and `proj_len() = 12 × (term_age − issue_age) + 1`, its last row the terminal
+계약해당일, on which the survivors mature at nil. Two ages run on that clock: `age(t) = issue_age
++ t // 12`, 보험나이 (insurance age, the registered basis), and `age_man(t)`, the insured's
+만나이 (age last birthday) counted from `birth_month()`, −1 before birth. The ten shipped points
+run 1,201 months (points 1, 4, 5 and 10), 1,141 (2 and 3), 1,321 (6, 110세만기 from 태아, the
+longest cover the contract admits), 1,021 (7), 841 (8) and 361 (9). All ten are new business.
+S has no in-force mechanism: no duration column, no `proj_start()`, its count
+`pols_if_init()` the literal 1.0 rather than a column, and every recursion based at `t <= 0`.
+
+What S carries from month to month is two count compartments and four ledgers:
+- `pols_pay`, the paying policies, and `pols_waived`, the policies whose premium a waiver has
+  stopped; `pols_if` is their sum. The waiver fires on the child's trigger (the 7대질병, 50%
+  이상 후유장해, 중대한특정상해수술) or on the **계약자's** (policyholder's) death or 50% 장해,
+  the second life read from the same mortality table at `payer_age + t // 12`, 33 at issue on
+  the anchor. The 계약자's limb runs from the 계약일, before the insured exists.
+- The four 최초 1회한 (once-only) diagnosis ledgers, `frac_open(t, cause)`, per policy and
+  independent of the exits.
+
+Everything else is a closed form of the policy month: the void before birth, both premium
+streams, the 태아 module's two terms, the 계약자적립액 (`av_pp`, the account), both surrender
+values and the surrender charge. The 표준해약공제액 (statutory surrender-charge cap) is fixed by a
+loop over policy months 0 to 11.
+
+A scratch E prototype restated S's ten points and eight variants 722 times, at months
+straddling the product's events, beside 18 twins and 54 future rows. It is S's `Projection`
+rewritten on the valuation clock: 42 cells replaced and 10 added. Opened with the six columns
+below beside `policy_count`, it reproduced S **bit for bit** on all 794 rows, in 54,538,720
+values: every report column, 46 state cells and the ten per-month residuals, at the shipped
+References with inflation at 0. It did so again on 299 rows (26,558,250 values) with the
+표준해약공제액's formula limb binding. Each state dropped still passes every S check:
+- folding the waived strand into the paying one puts point 1's remaining premiums and lapses
+  0.02 % high valued in utero (`d = 3`), 1.47 % at 120 and 4.52 % at 239;
+- restarting the waived strand at 0 puts its deaths and diagnoses 6.3 to 6.8 % low from 239;
+- restarting the ledgers at 1 puts point 1's diagnosis claims 0.10 % high at 120, 3.23 % at
+  600 and 28.8 % at 900.
+
+S recomputes the ledgers, the waived strand and the cap from today's tables, which no splice
+can see (K14).
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each column is S's
+state entering month `d`, at the start of month `d` and before any month-`d` event:
+- **The crux: the waived strand, a second count, the 계약자 as a second life.**
+  `policy_count` is the paying strand, S's `pols_pay(d)`, and `pols_waived_init` the waived
+  strand, S's `pols_waived(d)`: Endowment_JP_SEC's pair (JPLIB-SEC-PLAN.md §6.4), class (a).
+  - The pair is the second life's whole state. A policy still paying has a 계약자 alive and
+    under 50% 장해, or the module off. A waived one's premiums are deemed paid. No 계약자
+    decrement runs on the waived strand or past `prem_end()`. So there is no 계약자-survival
+    column. Nor does the strand record which life triggered it: S applies the same mortality,
+    the same ledgers and no lapse to both.
+  - The strand is live in utero: 0.000210 at point 1's month 3, all from the 계약자's limb. It
+    is 4.36 % of the block at 납입완료 (paid-up completion) and 7.98 % on the terminal row.
+  - New business enters the paying strand, and T4 scales both. A wholly waived point
+    (`policy_count` 0) is a state SEC accepts, as Endowment's does. `Data` refuses
+    `pols_waived_init > 0` where both waivers are off or the point is not in force.
+  - It is history too (b): S rebuilds the strand from today's 계약자 mortality ×
+    (1 + `payer_disab_ratio`) and the child's incidences. Read from S at a
+    `payer_disab_ratio` of 1.0, point 1's strand at 200 is 0.03690 against today's 0.02415,
+    and its remaining premiums run 1.625 % below S on today's tables.
+- **Four once-only ledgers**, `frac_open_cancer_init`, `frac_open_minor_cancer_init`,
+  `frac_open_cerebral_init` and `frac_open_cardiac_init`, S's `frac_open(d, cause)`: per
+  policy in force, in [0, 1], non-increasing, and 1 on new business and before birth.
+  - They are a state S carries (a), each one cell a month, and history (b), as Medical_JP_SEC's
+    ledgers are (JPLIB §6.6). S rebuilds them from today's `incidence_table.csv` and
+    `broad_def_factor`, where an extract carries which lines have paid.
+  - Point 1's cancer ledger runs from 0.99875 at 120 to 0.96076 at 600 and 0.40233 at the
+    terminal row.
+  - K14: carried from S with cancer incidence doubled before month 360, 0.98788 against
+    today's 0.99392, the prototype's remaining diagnosis claims run 0.457 % below S on
+    today's tables.
+  - Four columns rather than a companion: the set of causes is the model's, not the point's.
+- **The 표준해약공제액 fixed at issue**, `surr_chg_cap_pp_init`, history (b), D6's "a quantity
+  fixed at issue".
+  - S's `surr_chg_cap_pp()` is `min(formula, 13 × premium_mth)`. The formula's second term is
+    the notional 보험가입금액 of [별표 15] 제9호, the first policy year's risk premium over q(40,
+    M). That premium is `risk_prem_ann_pp()`, a loop over policy months 0–11 that reads the
+    ledgers, the incidences and the 태아 module.
+  - At the shipped References the 13-month limb binds on all ten points. But `min` evaluates
+    both, so a point in force at `d >= 1` would read its first year back before `t_entry()`
+    (R1) and rebuild it from today's tables (K14).
+  - The cap reaches the account while `cv_std + X < max(cv_std, 0.75 × cum_prem)`. At the
+    shipped cap that is months 16–83 on every shipped point. At `surr_chg_cap_months` 100,
+    where the formula limb binds, it is 74–83 on point 1 and 22–83 on point 8. It is read by
+    `surr_chg_pp`, `acq_cost_pp` and the two cap checks.
+  - K14: carried from S at `hosp_cap_factor` 0.5 under the formula limb, ₩1,033,953.93
+    against today's ₩1,156,135.75, point 8's death claim in force at 24 runs ₩57.54 against
+    ₩61.86 in its first month (−7.0 %).
+  - New business keeps S's rule, which reads ahead over its own first year in one cell (R2's
+    far read).
+- **The pre-birth phase is the clock's.** A point valued in utero, `0 < d < birth_month`,
+  needs nothing beyond the two counts and its static `birth_month`:
+  - `born`, `age_man`, the void, both premium streams, `foetal_cover_end = b + 12` and the
+    P코드 (perinatal) window are `duration_mth(t)` against `b`;
+  - the void's refund, `cum_prem_pp + prem_foetal_paid_pp`, is a closed form;
+  - the ledgers are 1;
+  - the 태아 module's birth limb is month `b − d`'s event.
+
+  The prototype reproduced point 1 at 1 to 4, variant 101 (`b = 6`) at 4 to 7 and every
+  foetal point at `b − 2` to `b + 1` bit for bit.
+- **Derivable (d), no column.**
+  - The account and every value: `cum_prem_pp`, `refund_ratio`, `cv_std_pp`, `cv_pp`,
+    `surr_chg_pp` and `av_pp`. These are closed forms of the policy month on today's
+    `av_table.csv`, and S has no account recursion to restate through. The 공시이율
+    (declared crediting rate) References `decl_rate`, `min_guar_rate` and `avg_decl_rate` are
+    read by no cell. So a real 계약자적립액, credited at past 공시이율, has nowhere to go in
+    S's mechanics; that is a decision, below.
+  - Also derivable: `prem_foetal_paid_pp`; the 태아 module's costs; the 누수 (leak) gate,
+    `u % 36`; the waiting and reduction windows from the 계약일; the 2026 discount window
+    (S's, from issue; a decision, below); and acquisition and initial commission, charged at
+    issue alone with no clawback.
+- **No companion, no cohort share.** There is no pool, pipeline or cohort: lapse is
+  absorbing, as `lapse_rate`'s docstring has it, with no 부활 (reinstatement). No selective
+  lapse reads a share of the issued cohort, so there is no `cohort_frac_init`.
+
+*E — rebase* (R1a): 55 sites in 44 cells, six of them, in six cells, the four `t < 0` guards
+and the two pricing diagnostics; no `t − 12` look-back.
+- *Frame* (2): `proj_len()` becomes `end_mth() − duration_mth_init()`, where `end_mth()` is S's
+  frame from issue; and `runoff`'s divisor `proj_len() − 1` becomes `end_mth() − 1`.
+- *Clock* (8): `age`, `age_man` (two), `born`, `policy_year`, `duration_years`, `runoff`,
+  and `mort_rate_payer`'s `t // 12`.
+- *Contract months* (23):
+  - `lapse_rate`'s four (`t >= m`, `t < 120`, `t < 180`, `t / m`) and `void_rate_mth`'s
+    `t >= b`;
+  - `waiver_rate_child`'s two (`t > m − 1`, the P코드 window `t < b + 12`) and
+    `waiver_rate_payer`'s `t > m − 1`;
+  - `cover_open`'s `t < W` and `reduction_factor`'s `t < G`;
+  - `benefit_pp`'s three (`t == b`, `b < t < b + 12`, `t % 36 < 3`);
+  - `cum_prem_pp`'s `min(t, m)`, `cv_grade_ratio`'s two, `cv_pp`'s `t < m` and
+    `surr_chg_pp`'s `t / n`;
+  - `premium_mth_pp`'s two, `prem_discount_factor`'s `t < D` and `prem_foetal_paid_pp`'s
+    `min(t, b + 12)`;
+  - renewal commission's `12 <= t <= m − 1`.
+- *Issue charges* (2): acquisition and initial commission at `t == 0` go on
+  `pols_new_biz(t)`.
+- *Bases* (3): `pols_pay`, `pols_waived` and `frac_open` at `t <= 0` move to `t_entry()`,
+  read from the opening state.
+- *Guards* (4): `t < 0` in `pols_waiver_entry`, `pols_void`, `pols_death` and `pols_lapse`
+  becomes `t < t_entry()`.
+- *Look-backs and ranges* (7):
+  - `risk_prem_ann_pp`'s `range(0, min(12, n))`, history in force;
+  - `check_once_only_resid`'s `t > 0`, whose `t − 1` read becomes `t > t_entry()`;
+  - `check_cover_at_birth`'s `range(0, b + 1)`;
+  - `check_neonatal_term_resid`'s `b <= t < b + 12`, `check_cv_floor_resid`'s `t < m` and
+    `check_refund_grid_resid`'s nodes `t in (12, …, 720)`;
+  - `epv_prem_unit_pp`'s `range(0, m)`.
+- *Counts* (3):
+  - `pols_if_at(t, "AFT_DECR")` and `check_pols_roll_fwd_resid` read `pols_if(t + 1)`, which
+    holds month `t + 1`'s new business; each becomes `BEF_NB` at `t + 1`. The prototype's T3
+    rows were built with it.
+  - `check_exit_total_resid`'s base `pols_if_init()` becomes both strands' opening counts
+    plus the new business.
+- *D7* (1): `inflation_factor`'s `(1 + i)^(t/12)` stays on `t`.
+- *Diagnostics* (2): `pv_factor`'s `t` from the 계약일, and `epv_outgo_pp`'s range from 0.
+
+The thirteen other `range(0, proj_len())` loops stand, ten in the checks and three in the
+reports. Before issue S raises nowhere: the lapse table is not keyed by policy year, and both
+age reads clamp. Every read is silently wrong:
+- `lapse_rate` is extrapolated (0.0618 at −13);
+- `surr_chg_pp` stands above its cap (₩420,333 at −13 against ₩364,000);
+- `reduction_factor` is 0.5 (`t < 0`);
+- the void and the 계약자's waiver run;
+- `cum_prem_pp` and `prem_foetal_paid_pp` go negative.
+
+On a prototype row issued 13 months on, the reports and checks read 50 cells before issue, 51
+on the graded point. `check_surr_chg_cap` failed on all 67 future rows of the two passes, and
+on nothing else. `is_active(t)` guards each. On a row in force at 120, no cell was asked a
+month before 0 or past `proj_len()`.
+
+*E — inputs, counts and caps.*
+- *Clocks* (D7). Only expense inflation moves, keeping its continuous exponent `t/12`, and the
+  splice holds it at 0. There is no rate, FX or index path. `prem_int_rate` discounts only the
+  pricing diagnostics.
+  - On the policy clock: both lives' mortality (the insured's 만나이 from birth, the 계약자's
+    `payer_age + u // 12`); incidence (14 만나이 pivots); lapse (the policy month against the
+    premium term); the void (pre-birth months); the waivers; the module; the liability's
+    36-month renewal cycle; the waiting and reduction windows; the surrender charge (84 months
+    from issue); the values (duration in years, the fraction of the term run off); the premium
+    schedules; renewal commission.
+  - And the 2026 저출산 discount, whose S window is the first `prem_discount_mths` policy
+    months. [R6] admits pre-existing contracts from a qualifying event, so a contract that
+    qualifies after issue has a window starting then, which S cannot express (a decision,
+    below).
+- *Counts.*
+  - S's `pols_if_at` has `BEF_DECR` (= `pols_if`), `BEF_LAPSE` (`(l − v)(1 − q_m)`, both
+    strands after the void, the waiver and mortality) and `AFT_DECR`, all on the total. SEC
+    adds `BEF_NB` and gives each strand its timings, as Endowment_JP_SEC's `pols_if_pay_at`
+    and `pols_wv_at` do.
+  - S charges acquisition (`acq_cost_pp − comm_init_pp`) and initial commission on
+    `pols_if(0)`, the count issued, so with both on `pols_new_biz(t)` T1 holds at any count.
+    Renewal commission runs from `duration_mth >= 12` to `m − 1`, with no clawback.
+  - T4 measured on the prototype: both strands × 2.5 multiply every `result_cf` column to
+    4.4e-15, and leave `result_val` unchanged bit for bit.
+  - The roll-forward's absolute 1e-10 and the exit total's 1e-10 × `proj_len()` fail from
+    1e8 policies (2.5e-8 and 2.1e-7), so SEC scales both by
+    `max(policy_count() + pols_waived_init(), 1)`. `check_net_cf`, scaled by the sum assured,
+    passes at 1e10 (0.5 against 10); it takes the count too.
+- *Chains.* S's are already one cell a month: cold `pols_pay` and `pols_waived` run `T + 8`,
+  `frac_open` `T + 5` and `net_cf` `T + 7` to `T + 10`. The prototype keeps that from
+  `t_entry()`.
+- *Caps.* S caps no rate: there is no `min(…, 1.0)` anywhere. Uncapped are the insured's
+  `q × mort_be_factor`, the 계약자's `q × (1 + payer_disab_ratio)` (and `mort_be_factor` is
+  not applied to the 계약자), each incidence (× `broad_def_factor` on two), the child's
+  waiver sum, the void and lapse.
+  - Past 1, `1 − (1 − r)^(1/12)` is complex, and S raises an unnamed `TypeError` at the next
+    comparison. Measured: `mort_be_factor` 40, `payer_age` 110, a fracture incidence of 1.5,
+    an ultimate lapse of 1.5, a void rate of 1.5, and a premium term of 120 years, whose
+    계약자 reaches the clamped terminal q of 1.
+  - `math.log` of a zero or negative rate raises an unnamed `ValueError`: a zero incidence
+    pivot, a zero loglinear first-year lapse, negative hospital days.
+  - The hospital causes are days, not probabilities: 2.40 a year at 만나이 0, and 20 (male)
+    at the top pivot.
+  - So M0 has no rate cap to put bound second on this model. SEC refuses what would carry a
+    rate past 1, by bounds on the References and tables over the ages a frame reads: the
+    insured reaches 만나이 109 at most, where male q is 0.519, and the 계약자
+    `payer_age + 29`.
+  - Bound first, and losing a NaN, are the floors `max(0.0, ·)`: `cv_pp` (three),
+    `surr_chg_pp` and `expenses`' acquisition. A NaN `cv_floor_ratio` on the suppressed form
+    pays nothing after 납입완료, every check True (measured, below). So are the residual floors
+    of `check_cv_floor`, `check_av_bounds` (three), `check_surr_chg_cap`,
+    `check_acq_cost_cap` and `check_once_only`'s outer `max(worst, …)`.
+  - Already value first, but losing a NaN bound: `cv_grade_ratio`'s `min(…,
+    cv_floor_ratio())`, and `surr_chg_cap_pp`'s `min(formula, surr_chg_cap_months ×
+    premium)`. A NaN `surr_chg_cap_months` reads as no cap, and the formula limb (₩1,575,064)
+    binds with every check True. SEC refuses both non-finite (*Settled by Term's E step*).
+  - Flags are `bool(int(…))`: a blank raises an unnamed `ValueError`, and a fraction
+    truncates. `foetal` 0.5 projects point 1 as an ordinary contract, every check True.
+
+*Splice months* (S's months; `b` the birth month, `f = b + 12`, `m` the premium term, `n` the
+terminal row):
+- 1, 2, 11–13;
+- 35–39: the 누수 gate on at 36–38 and off at 39;
+- 83–85: the surrender charge ends at 84;
+- 119–121 and 179–181: the `disclosed` lapse steps;
+- `m − 1` to `m + 1`: premiums, both waivers and renewal commission end; lapse moves to its
+  ultimate rate; the 무해지 (suppressed) cliff;
+- `m + 23` to `m + 25` and `m + 216`: the graded ladder's first and last steps;
+- 360 and 600;
+- 0.85 `n`, 0.9 `n` and 0.95 `n`, each with the month after: the taper's nodes;
+- `n − 1` and `n`: the terminal row, a one-row frame maturing at nil;
+- on the 태아 points `b − 2` to `b + 1` (in utero, the birth), `f − 2` to `f + 1` (the
+  block's last month, the module premium ending at `f − 1`, the P코드 carve-out lifting at
+  `f`) and `b + 59`, `b + 60` (만나이 5, an incidence pivot);
+- on points 7 and 8, 2–4, 11 and 12 (the 면책 and 감액 windows).
+
+The prototype ran all of them on every point, 722 rows.
+
+*Variants*, each a change of S's columns:
+- 101: 110세만기, 30년납, `b = 6`, the longest cover;
+- 102: the same issued at 0, not in utero;
+- 103: issued at 15 with 면책 3 and 감액 12, the 계약자 waiver on;
+- 104: issued at 5, 미지급형 (suppressed), the 2026 discount and the 계약자 waiver;
+- 105: 태아, 미지급형Ⅲ (graded), 10년납;
+- 106: a 30세만기 태아 point with both waivers;
+- 107: broad definitions, the `disclosed` basis, a female 계약자 aged 40;
+- 108: birth at month 1, the `flat` basis.
+
+One Reference variant, `surr_chg_cap_months` 100, makes the formula limb bind and the cap
+history. It ran on 13 points at 21 months from 1 to 240, with every module above on.
+
+*C:*
+- *Arrays:*
+  - `mort_table` becomes `[sex, age]`, 2 × 121, with a sex code for each life; S clamps the
+    age to 0..120.
+  - The incidence becomes `[cause, sex, age]`, 11 × 2 × 101. `Data` precomputes it at every
+    integer 만나이 0 to 100, with S's own expression in `math`, so that it stays bit-identical.
+    This replaces `inc_pivots`' list of tuples and the per-call scan in `inc_rate_at`.
+  - The 태아 module's nine limbs become arrays in file order. S's loop is already left to
+    right.
+  - Each `av_table` curve becomes key and value vectors in sorted order, scanned as S scans.
+  - Each lapse basis becomes a row of three. The loglinear curve becomes a per-point
+    `[idx, u]` vector for `u < m` (at most 360 wide), built in `Data` with S's `math`
+    expression, since `prem_period_years` is a column `Data` can read.
+  - Each `basis_table` parameter becomes a scalar.
+- *Decodes:*
+  - `sex` and `payer_sex` to codes; `cv_form` to a code family (`STD`, `SUSP`, `GRADED`);
+    `lapse_basis` to a code family;
+  - `foetal`, `waiver_child`, `waiver_payer` and `broad_def` to int64 0/1, refusing a blank
+    or a value off {0, 1};
+  - the eleven `sa_*` columns, which `sum_assured(cover)` reads by string concatenation, to
+    a `[idx, cover]` array.
+  - `policy_id` stays a label.
+- *Codes:*
+  - timings `BEF_NB` 0 to `AFT_DECR` 3, with the strands' own;
+  - kinds `DISABILITY` 0 to `VOID` 10 and `ALL` 11;
+  - the eleven incidence causes, the four diagnosis covers and the two module timings.
+- *Sums:*
+  - Up to nine of the eleven claim kinds are non-zero in a month. Over the 10,630 committed
+    months there are 9 in 48 months, 8 in 9,714 and 7 in 840.
+  - A left-to-right total parts from S's `sum` in 3,797 months: 21 with nine kinds, 3,538
+    with eight, 238 with seven. So `claims`' total is R12's Neumaier loop, held to S by
+    `float.hex`.
+  - So is `benefit_cost_pp`, whose seven kinds part in 3,969 months.
+  - So are the scalar sums: `risk_prem_ann_pp` parts on 5 of 10 points, `epv_outgo_pp` on 9,
+    `epv_prem_unit_pp` on 8, and the exit total's sum on 8. `check_cover_at_birth_resid`'s
+    sum is identically 0.
+  - `benefit_pp`'s DIAGNOSIS and SURGERY loops and `claim_count_pp` are S's own
+    left-to-right accumulations, kept as written.
+- *Python left in projection cells:* 33 cells outside the reports and checks.
+  - Per-call pandas in `model_point`, `mort_series` (a Series), `mort_rate_at_age`,
+    `basis_param`, `lapse_param`, `lapse_basis` (a `set` of the index), `inc_pivots` (a list
+    comprehension), `neonatal_cost_pp` (row iteration with `str()`), `refund_build` and
+    `refund_taper`.
+  - `import math` inside `lapse_rate` and `inc_rate_at`.
+  - Generators and `sum` in `benefit_cost_pp`, `claims(t, kind=None)`, `risk_prem_ann_pp`,
+    `epv_outgo_pp`, `epv_prem_unit_pp`, `check_exit_total_resid` and
+    `check_cover_at_birth_resid`.
+  - Float parameters: `refund_build(d)` in years and `refund_taper(r)` as a fraction. They
+    are re-keyed by the policy month, their expressions kept (R14).
+  - Fifteen cells take a text parameter, `cause`, `cover`, `kind`, `timing`, `name` or `s`,
+    which become codes. `basis_param` and `lapse_param` become engine cells or scalars.
+  - String concatenation in `sum_assured` and `benefit_pp` (`"surgery_rate_" + cause`), and
+    tuple literals in twelve cells, three of them the text accessors' validation.
+  - Text returns from `sex`, `cv_form`, `payer_sex` and `lapse_basis`.
+  - There is no `round` and no keyword call.
+- *Caches,* sized from the contract:
+  - `t` takes 1,321 + 120 + 2 = 1,443: 태아 or 0 to 110세 is 1,321 months, a row issued 120
+    months on, and the roll-forward's `t + 1`.
+  - `(t, ·)` takes one inner width of 12, the kinds and their total.
+  - The policy month `u` takes 0..1,320; the mortality age 0..120; the incidence age 0..100;
+    the lapse vector 360.
+- *Bounds S does not enforce*, each measured to project:
+  - an issue age of 31, past both envelopes (태아~15, and the pre-2023 0~30), every check
+    True;
+  - a birth month of 7 (past [S8 제61조]'s six), −3, or 2,000 (never born), every check True;
+  - a 면책기간 on a point issued below 보험나이 15, every check True;
+  - a 면책기간 of 60 on a 태아 point, every check True. S disapplies `reduction_mths` on a
+    foetal point but reads `waiting_mths` raw.
+  - A premium term of 0 projects with only `check_equiv_premium` False. A term equal to the
+    issue age raises `ZeroDivisionError` unnamed (`runoff` divides by 0), and a premium term
+    past the cover a `TypeError`.
+
+  `proj_len()` refuses each through a lower-case Reference: issue age 0–15 (30 for the
+  historic generation), `term_age` within the 만기 ladder to 110, `prem_period_years` in {10,
+  15, 20, 25, 30} and no longer than the term, `b` in 1–6 on a 태아 point and 0 otherwise,
+  면책 only at 보험나이 15 or more and never on a 태아 point, `payer_age` in the band the
+  contract states, and `2**53` on the int columns.
+- *Never reached* by any formula: `policy_year`, `pols_if_at`, `policy_id`,
+  `acq_cost_months` (run.py alone), and the References `decl_rate`, `min_guar_rate` and
+  `avg_decl_rate`.
+- *The stack.*
+  - Every chain is one cell a month back to `t_entry()`, with no read past `t + 1`. The only
+    look-back is the ledger check's `t − 1`, and the one far read is new business's first
+    year in `risk_prem_ann_pp`.
+  - The prototype's cold `net_cf` runs 1,330 levels at the longest cover, 1,321 months
+    issued now or 120 months on: months on the books + 10. `pols_pay` and `pols_waived` run
+    + 8, `frac_open` + 4, and `check_pols_roll_fwd_resid` + 10.
+  - At jplib's 205 to 240 bytes a level that is 266 to 312 KiB compiled, 3.3 to 3.9 times
+    inside the 1 MiB the tests assert: no policy-year blocking by the 2× rule.
+  - At uklib's widest CI factor, 3.2, it is 850 to 998 KiB. So *Decided at the review of M12*
+    applies: the C step measures first, and lands before the owner's dispatched `cython_kr`
+    run only at 320 KiB or less, as Medical's 312 KiB did.
+
+*S's own defects met:*
+- `Data` validates nothing.
+  - Silent, with every check True: a NaN `cv_floor_ratio` on the suppressed form. Point 4's
+    surrender value after 납입완료 becomes nil, its lapse claims ₩2,504.95 (the 미경과보험료,
+    unearned premium, alone), and Σ `net_cf` −10,614,648.21 against −11,586,834.04.
+  - Also silent: a negative sum assured; a discount rate of 1.5 (negative premiums); a NaN
+    `surr_chg_cap_months`; `foetal` 0.5; and the out-of-bounds points above.
+  - Unnamed raises: a blank flag, text in a flag, `invalid sex` and `invalid cv_form` (no
+    point named), every rate past 1, `math` domain errors, and `liability_cycle_mths` 0.
+- Checks that cannot fail on finite inputs:
+  - `check_waiver_split`: `pols_if` is the sum it checks, and the residual is exactly 0 at
+    every count to 1e10.
+  - `check_refund_grid` compares `refund_ratio` with the same interpolation, not with the
+    published figures. The 10-year node moved from 0.737 to 0.9 projects
+    `refund_ratio(120) = 0.9` with every check True; the S tests hold the published values.
+  - `check_equiv_premium` is an identity of its own division, failing only where no premium
+    unit remains.
+  - Five checks' residual floors lose a NaN (above).
+  - The roll-forward and exit-total tolerances are absolute and fail from 1e8 policies.
+- Two of S's choices move numbers. Both follow from the void refunding the *scheduled*
+  premium.
+  - On point 10, under the 5 % discount, ₩267.28 is refunded against ₩253.91 collected
+    (+5.26 %).
+  - On every 태아 point with the 계약자 waiver, the waived strand's voids are refunded
+    premiums never paid (point 1's strand is 0.00035 at birth).
+  - Both are kept in both models and recorded (§9 item 8): point 10's `claims_void` is an
+    S output a T1 twin pins.
+- Also kept, as [std] choices, not defects: `mort_be_factor` is not applied to the 계약자;
+  the 계약자 ages at the child's anniversaries; and the ledgers ignore that a child waived
+  for cancer has paid its cancer line.
+
+*Names:* none.
+- The search covered every column of the seven CSVs, case-insensitively and NFKC-folded, for
+  163 terms:
+  - 94 drawn by hand from `sources.md`: the twelve carriers in Hangul and Latin, with brands,
+    abbreviations and URL host labels (`hanalife`, `metlife`, `samsungfire`, `nhlife`,
+    `kebhana`, `casenote`); the product names and form codes (내Mom같은, 굿앤굿, 금쪽같은,
+    let:play, 도담도담, 아이맘헤아림, 하나1Q, 드림, 우리아이지킴이, `Hi2607`, `Hi2204`,
+    `2404.17`, `mykids_zero`);
+  - 85 drawn by `names_search.py`'s rule;
+  - 11 document numbers.
+- The only hits are 28 of `국민`, a former bank brand, inside 국민건강보험, a public body:
+  false hits.
+- `provenance` cites sources by key and says "one carrier" where it needs to.
+
+*S tests:* with a `model_point_table_sec.csv` beside the model, on a scratch copy, three tests
+fail:
+- `test_child_kr.py::test_inputs_live_beside_the_model`, which pins the exact set of seven
+  CSVs (line 2173);
+- the conventions' `test_every_csv_beside_the_model_is_actually_read[Child_KR_S]`, which
+  reads S's References alone;
+- `test_every_assumption_csv_carries_provenance[Child_KR_S]`, which exempts
+  `model_point_table.csv` alone.
+
+The citation-tag test skips a file without the column. `edited_model` and
+`test_round_trip_is_stable` copy every `*.csv` into `tmp_path`, which does no harm, and
+`test_an_input_can_be_swapped_without_touching_a_formula` writes its `half_incidence.csv`
+there, not beside the shipped model. With no companion, the SEC table is the only generated
+file. Its first column is `point_id`, so KR5's exemption covers it. An SEC registry entry
+fails the `_S`-suffix test and, at EC, the `point_id` test until KR5's port.
+
+*Decided,* each as the analysis recommended:
+1. The pricing diagnostics (`pv_factor`, the two EPVs, `equiv_premium_mth_pp`,
+   `check_equiv_premium`), an at-issue calculation no projection cell reads, are dropped at E
+   with T1's exemption, as `ULSG_US_SEC` dropped its funding-premium solve; S's tests keep
+   their goldens.
+2. `surr_chg_cap_pp_init`, the cap fixed at issue, is required on every row in force.
+3. The 2026 discount window stays S's, the first `prem_discount_mths` policy months, and
+   `model-sec.md` says that a contract qualifying after issue needs a start month S does not
+   have.
+4. The account takes no column: it is S's closed form on today's published grid, and
+   `model-sec.md` says an extract's 계약자적립액 is not read.
+5. The once-only ledgers are four columns, not a `(point_id, cause)` companion.
+6. A wholly waived point, `policy_count` 0, is accepted, as Endowment's is.
+7. The void refund's overstatement under the discount and on the waived strand is kept in
+   both models and recorded (§9 item 8).
+8. SEC refuses points the contract does not issue: a 면책기간 below 보험나이 15 or on a 태아
+   point, a birth month outside 1 to 6 on a 태아 point, and the issue-age, term and
+   payment-term menus (§9 item 7).
+9. The stack is measured at C before anything else, and blocked by policy year only past 320
+   KiB.
+10. The default core holds about 60 to 80 rows the core-reach test chooses; the full grid's
+    722 rows take about an hour here.
+
+#### Measurements
+
+On the shared 4-CPU Linux machine, Python 3.13.18, modelx 0.33.0, pandas 3.0.5, numpy 2.5.3,
+on scratch copies of `products/child/` under `proto/child/`. Nothing under the repository was
+written. The load ran from 0.7 at S's sweep to 9 beside other analyses. Each figure is from
+`timed.py` (elapsed and peak RSS) or `time.perf_counter`. The scripts are in `proto/child/`:
+`s_run.py`, `make_var.py` (the variants), `depth.py`, `build_proto.py` with `sec_cells.py`
+(the prototype), `splice.py`, `drop.py`, `k14.py`, `counts.py`, `sums.py`, `before_issue.py`,
+`rules_probe.py`, `proto_depth.py`, `xmatters.py`, `defects.py` and `names.py`.
+- **S's run.** A read takes 0.26 s. The ten points through the three reports and the 13
+  checks take 19.8 s: 10,630 rows, every check True, no NaN, every frame starting at `t = 0`.
+  - The sweep caches 1,065,535 values, 36,174 (point 9) to 132,275 (point 6) a point; its
+    peak is 1,593 MiB, load 0.7.
+  - Frames: 1,201, 1,141, 1,141, 1,201, 1,201, 1,321, 1,021, 841, 361 and 1,201 rows on
+    points 1 to 10.
+  - On the scratch copy `test_child_kr.py` passes 139 in 8.0 s (11.6 s wall, 665 MiB). The
+    conventions' `Child_KR_S` cases pass 29 and skip 1 in 20.0 s (24.5 s wall, 1,703 MiB).
+- **Cold depths,** by modelx's stack trace, each on a model just read, `T = proj_len() − 1`:
+
+  | Head | S | The prototype |
+  |---|---|---|
+  | `net_cf(T)`, shipped points | `T + 7` (points 8, 10) to `T + 10`: 1,210 on point 1, 1,330 on point 6 | — |
+  | `net_cf(T)`, longest cover (101, 1,321 months) | 1,330 | 1,330 issued now or 120 months on; 727 in force at 600 |
+  | `pols_pay(T)`, `pols_waived(T)` | `T + 8` | `+ 8` (`+ 7` in force at 600) |
+  | `pols_if(T)` | `T + 9` | — |
+  | `frac_open(T, cancer)` | `T + 5` | `+ 4` at `T − 1` |
+  | `check_pols_roll_fwd_resid(T)` | `T + 10` | `+ 10` |
+  | `premiums(m − 1)` | `m + 8` | — |
+  | `surr_chg_cap_pp()` | 10 to 13 | — |
+  | `result_cf()`, every check, `epv_outgo_pp()`, cold and ascending | 11, 13 to 16, 13 to 18 | — |
+
+- **Restatement.** Both passes at inflation 0, the opening columns read with
+  `float_precision='round_trip'`.
+  - *Shipped References:* S's ten points and variants 101–108, 794 rows (18 twins, 722
+    derived, 54 future rows issued 1, 13 and 120 months on), 54,538,720 values: every
+    `result_cf`, `result_pols` and `result_val` column, 46 state cells (both strands, the
+    waiver entry, `BEF_LAPSE`, `AFT_DECR`, the rates, the four ledgers, the four covers, the
+    seven benefits, the eleven claim kinds and their total) and the ten per-`t` residuals.
+    Every one is bit for bit. The 12 scalar checks are True on every in-force row and twin;
+    on every future row `check_surr_chg_cap` alone fails, before issue. 3,249 s, peak 491 MiB,
+    load 7.6 to 5.8.
+  - *The cap's formula limb binding* (`surr_chg_cap_months` 100): 13 points (1–10, 101, 104,
+    105) at 21 months from 1 to 240, 299 rows and 26,558,250 values, bit for bit, the same
+    check failing on the 13 future rows alone. 1,324 s, 489 MiB.
+  - *pandas' default parser* in place of round-trip, points 1, 4, 6 and 10 at ten months: 48
+    rows, worst 7.0e-13 on `pols_waived` (point 6 at 5, `t = 0`) and 1.6e-15 elsewhere.
+    148 s.
+- **Each state dropped,** over the rest of the frame, against the full row (which is S):
+
+  | Dropped | Point | Valued at | Effect |
+  |---|---|---|---|
+  | waived strand folded into the paying one | 1 | 3 / 60 / 120 / 239 | premiums and lapses +0.021 / +0.609 / +1.468 / +4.522 %; deaths −0.021 / −0.423 / −0.873 / −2.477 %; `pols_if` up to 0.03 / 0.61 / 1.30 / 3.75 % off |
+  | | 5 / 6 / 3 / 10 | 239 / 120 / 120 / 300 | premiums +5.444 / +0.660 / +0.182 / +0.668 % |
+  | waived strand restarted at 0 | 1 | 60 / 239 / 600 | diagnoses −0.96 / −6.28 / −6.48 %; deaths −1.03 / −6.70 / −6.82 %; `net_cf` +1.03 / +5.42 / +5.99 % |
+  | ledgers restarted at 1 | 1 | 120 / 360 / 600 / 900 | diagnoses +0.096 / +0.484 / +3.229 / +28.843 %; surgery +0.105 / +0.514 / +3.438 / +31.600 %; counts unmoved |
+  | | 8 / 9 | 300 / 240 | diagnoses +4.422 / +0.276 % |
+  | cap re-derived at 13 months' premium, the formula limb binding | 1 / 4 / 9 | 12–83 / 36 / 36 | deaths −0.002 % at most / −0.002 % / −0.459 %; nothing at 200 |
+
+  Drop and K14 together took 106 s and 24 s, peak 360 and 537 MiB.
+- **K14,** each column read from S on a scratch table of another vintage and projected on
+  today's:
+  - cancer ledger, incidence doubled, point 1 at 360: 0.98788 against 0.99392; remaining
+    diagnoses −0.457 %, first month ₩418.36 against ₩420.18;
+  - waived strand, `payer_disab_ratio` 1.0, point 1 at 200: 0.73532 / 0.03690 against
+    0.74747 / 0.02415; premiums −1.625 %;
+  - the cap, `hosp_cap_factor` 0.5 under the formula limb: point 8 at 24, ₩1,033,953.93
+    against ₩1,156,135.75, its first month's death claim −7.0 %; point 1 at 36, ₩1,352,336.81
+    against ₩1,575,064.09, its deaths ₩1.51 lower over the frame (the cap reaches point 1's
+    account only in months 74–83); point 9 at 36, deaths −0.025 %.
+- **T4,** on the prototype at shipped inflation, points 1 (at 0, 3 and 120), 6 (300) and 10
+  (5):
+  - × 2.5: every `result_cf` column within 4.4e-15 of 2.5 times, and `result_val` bit for bit.
+  - × 1e8: `check_pols_roll_fwd` False on all five (2.5e-8), and `check_exit_total` False on
+    three (2.1e-7).
+  - × 1e10: both False on all five; `check_net_cf` True (0.5 against its 10); the split's
+    residual exactly 0.
+  - 113 s.
+- **Claims:** over the 10,630 committed months, non-zero kinds number 0 in 10, 1 in 4, 2 in
+  14, 7 in 840, 8 in 9,714 and 9 in 48. 37 s on Python 3.13.18.
+- **Before issue,** S at `t = −1` and `−13` on points 1 and 2: no raise; 25 cells return a
+  value that is not 0 on point 1. On a prototype row issued 13 months on, 50 cells hold keys
+  before `t_entry()`, 51 on the graded point.
+- **S's defects,** 49 malformed inputs and settings on one point each, beside the three
+  shipped points as a baseline (`defects.py`), as *S's own defects met*.
+- **Names:** 163 terms, 7 files, 28 false hits on `국민`.
+
+### 6.8 Pension savings (연금저축보험) — `Pension_KR_SEC` (E: L, C: M)
+
+*Today:* the policy clock from issue. `proj_len()` is `12 proj_years()`: `n + 12k` on the
+확정기간연금형 and `12 (ω − x + 1)` on the 종신연금형 (ω = 120), its last row the last month of
+age ω. All nine points are new business, projected from issue: frames of 972 months (points
+1, 2, 7, 8, 9), 912 (3), 660 (4), 480 (5) and 240 (6), 7,152 rows, with the 연금개시일 `n` at
+300, 300, 240, 420, 360, 60, 300, 300 and 324. S has no in-force mechanism: no
+`duration_inforce`, no `proj_start()`, no `*_init` column, and `pols_if_init()` returns the
+literal 1.0. S is two chassis joined at `n`. The deferral runs monthly: the count three cells
+a month (`pols_if`, `pols_if_at(AFT_DECR)`, `pols_if_at(BEF_LAPSE)`), the 계약자적립액 three
+(`av_pp`, `av_pp_at(AFT_INT)`, `av_pp_at(AFT_PREM)`), and `lives_if`, `cum_prem_pp`,
+`loan_pp` and `div_acc_pp` one each. The payout is a closed form on `pols_if(n)`, read back
+from every payout month, times `max(1{guarantee}, lives_if(t) / lives_if(n))` on the life
+form. The fund is an account with no survivorship release, credited at `max(공시이율,
+최저보증이율)`; the 공시이율 is a step function of policy year read by the point's
+`rate_scenario`. A scratch E prototype (a copy of the model folder, rewritten on the valuation
+clock) restated S 287 times: 103 on the shipped points, 113 with every module on and 71 on 11
+variants. Carrying the states below, it reproduced S from each restated month in every
+report column and state cell to 9.1e-13, over 18.96 million values. Each state dropped
+passes every S check but one, and those that reach the 연금연액 move it by 0.23 to 84 %.
+
+*E — the opening state* (D6), beyond `policy_count` (S's `pols_if(d)`) and `duration_mth`.
+Each is S's state entering month `d`, before any month-`d` event. A switch, a 납입완료, a
+draw or the 계약체결비용's end falling at the valuation date is month 0's first event.
+- **On a point in the deferral** (`d ≤ n`):
+  - `av_pp_init` (a): S's `av_pp(d)`, the fund at `BEF_PREM`; 0 at issue, as S's `AV(0)`.
+    It is blank past the switch, where S's fund is 0 and nothing reads it. The fund rolls
+    monthly, so no `_prev_anniv_init` instant is needed. Dropped on point 1 at 60, 240 or
+    299, F and B fall 25.06 % and deaths and surrenders 35 to 100 %, every check True.
+  - `cum_prem_pp_init` (a, with a K14 edge): S's `cum_prem_pp(d)`, basic and additional
+    premiums paid. It is the base of the 100.1 % floor at `n`, and `result_pols` publishes it
+    in both phases, so it is required on every point in force. It is derivable on S's points
+    (level premiums), but a holiday's months come from the model-wide `holiday_start_year`:
+    moved from 8 to 10, S rebuilds point 9's `cum_prem_pp(110)` ₩7,000,000 higher and its
+    `av_pp(110)` 13.87 % higher. Dropped on point 6, whose floor binds, F and B fall 1.52 %.
+  - `loan_pp_init` (a): S's `loan_pp(d)`, on a loan point valued after the draw
+    (`12 loan_draw_year < d ≤ n`). A valuation in the draw month draws in month 0. Dropped on
+    point 9 at 200 or 323, B rises 72.64 %, every check True.
+  - `div_acc_pp_init` (a): S's `div_acc_pp(d)`, on a 배당 point valued at `1 ≤ d ≤ n`. It is
+    the declared-dividend history added to the fund as an 증액연금 at `n`. Dropped, B falls
+    2.31 % (point 9 at 200) to 5.54 % (at 323).
+- **On every point in force:** `lives_if_init` (a), S's `lives_if(d)`, 1 at issue. In the
+  deferral only the published column reads it. In the payout it opens the survival chain
+  whose ratio runs the life form off.
+- **On a point in payout** (`d > n`), each history (b, K14) in DIA's frozen-weight shape. A
+  valuation at `n` strikes them in month 0 from the deferral state.
+  - `annuity_amount_pp_init`, B. It was struck from F, the 공시이율 at `n`, the vintage's
+    table and θ, and S rebuilds it from today's References. At a declared rate 1 % higher,
+    S's B is 35.30 % (point 1), 40.66 % (4) and 43.39 % (9) higher. At 0.5 % lower it is
+    14.41, 15.79 and 17.02 % lower. θ at 0.6 % takes 0.10 % off it, and the issue table
+    × 0.9 takes 1.95 % (1) and 2.07 % (9).
+  - `annuity_fund_net_pp_init`, the 평가액 F + dividends − loan at `n`. Unlike jplib's
+    Annuity, a formula reads the fund in payout: `annuity_limit_pp(t)` reads it every payout
+    month, for `result_tax` and `check_annuity_limit`.
+  - `surv_to_payout_init` (a): S's `lives_if(n)`, on a life-form point valued inside the
+    guarantee (`n < d < n + 12g`), where `max(1, L(t) / L(n))` reads it after the guarantee.
+    Past the guarantee the ratio reads `lives_if_init`, `policy_count` being the survivors,
+    so `pols_if` stays `BEF_DECR` (jplib's Annuity form). Replaced by `L(d)`, the count after
+    the guarantee is 0.024 % high (point 1 at 301) and 4.38 % high (at 419).
+  - `mort_table_struck`: the table B was struck on, which also runs the payout decrement, on
+    a `ratchet` point valued after `n`. S re-runs the ratchet from today's tables and the
+    공시이율 at `n`, which on the valuation clock lies before `t = 0`. With a revised vintage
+    heavier than the issue one, S strikes `annuitant_revised` on point 9: B 2.91 % higher, and
+    the in-force 4.46 % lower at 600 and 21.85 % lower at 800.
+- **The basis fixed at issue** (H3, K17), as model-point columns equal to S's on every
+  generated row:
+  - `mort_table_issue`, the 연금사망률 filed at 가입. A point struck on the other vintage
+    pays 2.97 % less (S's points 1 and 7).
+  - `guar_ladder`, the 최저보증이율 ladder. It goes by 판매개시일, with two ladders side by
+    side on one shelf [S13] and seven observed. On the floor scenario, [S9]'s 2.0 / 1.5 %
+    ladder moves point 1's F 16.31 % and B 38.01 %. On point 6, whose 100.1 % floor binds on
+    the shipped ladder, it moves F 0.37 % and B 7.73 %.
+  - The charges (1.5 % for 7 years, 3 % / 0.67 %, 2 % on the 추가납입, θ 0.5 %, the 100.1 %
+    ratio) are one product's published schedule. They are left model-wide (*Decided* 2).
+- **The declared-rate path** (D7), (c) a companion: `decl_path_id` names the row's path in
+  `decl_rate_table_sec.csv`, keyed `(decl_path_id, from_mth)`. It holds S's three scenarios
+  on the valuation clock (`from_mth = 12 from_year`) and each restated or future row's copy,
+  re-based by `shift_months` (`base-M125`, `hybrid-F13`), as FXWholeLife's
+  `fx_path_sec.csv`. A copy holds S's rows from `d` on (one or two here), so S's file
+  decides its length; the array is sized to a `read_last_mth` the References decide (M8).
+  The hybrid's 3.5 % 확정이율 for five contract years [S11] travels inside the copy.
+- **No column**, (d) derivable or never read:
+  - the payments to date: death in the guarantee is continuation at 100 % [std];
+  - the attained age: 보험나이 steps on the 계약해당일, so `age(t) = x + duration(t)`;
+  - the factors and F: read only at `n`;
+  - the 연금수령연차 and the tax credit: by age and by year;
+  - a cohort share: nothing reads a count ratio.
+
+*E — rebase* (R1a): 70 sites in 48 cells, by a scan of every formula against the hand list.
+The 13 `range(proj_len())` loops stand.
+- *Frame:* `proj_len()`, now S's frame from issue less `duration_mth_init()`, and
+  `pols_if`'s `t < 0 or t >= proj_len()`.
+- *Clock* (`duration_mth(t)`, `duration(t)`):
+  - `policy_year`, `age` and `min_guar_rate`'s `t // 12`;
+  - `lapse_rate` (3) and `mort_rate_mth`'s `t % 12`, the terminal year's
+    `1 / (12 − t mod 12)`;
+  - `acq_charge_rate` (`t < 84`), `maint_charge_rate`, `on_holiday` (both bounds) and
+    `prem_paying`;
+  - `charge_from_av_pp` (2), `surr_chg_pp`'s `t / 12.0`, `cv_pp` and `db_pp`;
+  - `loan_pp` (`t > n`, `t < 180`, `t == 180`), `div_credit_pp`, `annuity_pp` (2) and
+    `pols_death` (2);
+  - `pols_lapse`, `pols_maturity`, `claim_expenses` and the maintenance level in
+    `expenses`;
+  - `commissions`' `12 <= t < prem_end`, `policy_loans`' `t != 180`, `pension_tax_rate` and
+    `annuity_limit_pp`;
+  - the residuals' phase tests: `av_roll_fwd`, `cv_floor`, `min_fund`, `annuity_total` (2)
+    and `annuity_limit`'s `t % 12 != n % 12`.
+- *Bases:* `av_pp`, `cum_prem_pp`, `div_acc_pp` and `lives_if` at `t <= 0`, and `pols_if` at
+  `t == 0`, move to `t_entry()` and the opening state. Acquisition and the initial commission
+  at `t == 0` move to `pols_new_biz(t)`.
+- *The switch read as `t`* (R1a with R2): `min_fund_pp`'s `cum_prem_pp(n)`,
+  `annuity_fund_pp`'s `av_pp(n)`, `annuity_fund_net_pp`'s `div_acc_pp(n)` and `loan_pp(n)`,
+  both factors' `credit_rate(n)`, `pols_if`'s `pols_if(n)` and `lives_if(n)`,
+  `check_min_fund`'s `cum_prem_pp(n)` and `check_annuity_total`'s `range(n, n + 12y)`. Each
+  becomes valuation month `n − d0` on a point valued at or before the switch and a history
+  column past it. The payout count is read at `max(n, t_entry)` (R2).
+- *A loop over policy months:* `surr_chg_cap_pp`'s `range(12m)` reads `acq_charge_rate(s)`
+  and `maint_charge_rate(s)` with `s` passed as `t`. It becomes `_pm(s)` cells, or a value
+  `Data` builds.
+- *Counts:* the roll-forward's `pols_if(t + 1)` holds next month's new business. Undone in
+  the prototype, a row issued 13 months on fails with a residual of −1.0 at `t = 12`. It
+  reads `pols_if_at(t + 1, BEF_NB)`, as do `pols_if_at(AFT_DECR)` and `pols_death` in
+  payout.
+- *Clock moves* (D7): `decl_rate`'s `t // 12` becomes the row's path at `t`.
+  `inflation_factor`'s `(1 + π)^(t // 12)` keeps S's text and now reads the valuation clock.
+- *A cycle the prototype met:* under `ratchet` the life form's frame reads the annuity
+  factors (`proj_years → omega_age(mort_table_name()) → annuity_due_factor_on →
+  credit_rate(n)`). A rate cell guarded by `is_active(t)` therefore recursed through
+  `proj_len()` (`RecursionError`). A cell the frame reads takes the issue guard,
+  `duration_mth(t) < 0`, or `end_mth()` reads ω without the ratchet (both vintages' ω is
+  120).
+- *Before issue,* where `is_active(t)` guards. At `t = −5`, S's `prem_paying` is True, so
+  `tax_credit_pp` is ₩82,500 and `prem_to_av_pp` ₩477,500. Point 8's `surr_chg_pp` is
+  ₩520,200, `annuity_year_no` is 1 and `lives_if` 1.0, and `mort_rate` reads age 39.
+  `lapse_rate`, `decl_rate` and `min_guar_rate` raise an empty `max()`.
+
+*E — inputs, counts and caps.*
+- *Clocks* (D7):
+  - On the valuation clock: expense inflation and the 공시이율 path (above). At the shipped
+    2 %, S's expense at month 300 is 1.6406 times the row's month 0, 1.02^25, so the splice
+    holds π at 0. `div_int_rate` is flat. There is no FX, index or improvement path.
+  - On the policy clock: the ladder, the charges, the lapse vector by segment and year,
+    mortality by 보험나이, the 해지공제액's run-off, the holiday and the loan's draw, the tax
+    bands and the 연금수령연차.
+- *Counts:* S's `BEF_DECR` (= `pols_if`), `BEF_LAPSE` and `AFT_DECR`, plus `BEF_NB`. That is
+  one cell a month in the deferral and a closed form in payout. Acquisition (₩200,000) and
+  the initial commission are charged on `pols_new_biz(t)`. S charges both per policy on
+  `pols_if(0)`, so T1 holds at any count. No closing `pols_if`.
+- *Caps:* one cap is written bound first: `mort_rate` (Projection line 885),
+  `min(1.0, mort_be_factor() * mort_rate_base(t))`.
+  - It binds in 72 months, the terminal year of the six life points.
+  - M0 writes it `min(…, 1.0)`, bit for bit on 214,560 report values.
+  - A blank `mort_be_factor` reads as certain death in S and stays NaN in M0's order.
+- *Value first already:* `surr_chg_pp`'s `min(raw, cap)`, `loan_pp`'s `min(loan (1 + i),
+  cv)`, `tax_credit_pp`'s `min` and `credit_rate`'s `max(decl, guar)`. The last loses a NaN
+  guarantee: on the floor point with the first band blank, the credited rate is 0.0, every
+  check True.
+- *Floors bound first,* kept in S's order and tested for NaN first in SEC: `cv_pp` (1150),
+  `cv_pp_net` (1160), `db_pp_net` (1180), `annuity_fund_net_pp` (1274), `surr_chg_pp`'s
+  run-off (1131), `surr_chg_cap_pp` (1113), `pols_death` (1473), `pols_if`'s
+  `max(guaranteed, ratio)` (1417), the life factor's `max(1{j < g}, surv)` (1325) and
+  `mort_rate_law`'s age (839).
+- *Uncapped:*
+  - a lapse rate of 1.5 gives complex counts and a `TypeError` naming nothing; at 1.0 the
+    point empties in its first year, every check True;
+  - a negative table rate is caught by `check_mort_law`;
+  - `loan_draw_frac` 1.5 draws ₩153.2m against a 해약환급금 of ₩102.1m in the draw month,
+    which is uncapped, every check True;
+  - a negative `div_rate` or `surr_chg_rate` passes (the latter puts the 해약환급금
+    ₩2,250,000 above the fund at 24);
+  - a credited rate below −1 goes complex.
+- *Flags:* `min_fund_on`, `loan_on` and `par` are read with `bool()`.
+  - A blank `loan_on` on point 1 draws ₩51.1m at 180, and the net_cf total is −₩32.94m
+    against −₩66.45m, every check True. One text value in the column makes `"0"` read True,
+    with the same effect.
+  - A blank `par` moves the 별표 14 coefficient from 3 to 4 % (cap ₩2,091,228.72 against
+    ₩1,421,988.72).
+  - `div_rate()`'s `if v and not par()` reads a blank as a declared dividend, and raises "a
+    dividend declared on a 무배당 contract".
+- *Shares of the issued cohort:* none, so no `cohort_frac_init`.
+
+*Splice months:*
+- Point 1: 1, 11 to 13 (first anniversary), 59 to 61 (ladder 1.25 → 1.00), 83 to 85 (the
+  계약체결비용 ends), 119 to 121 (ladder to 0.50, lapse 1.5 %), 239 to 241 (납입완료), 299 to
+  301 (the switch), 419 to 421 (the guarantee's end), 959, 960, 965 and 971 (the terminal
+  year's spread).
+- Point 2 (female): 100, 300, 301, 420, 500.
+- Point 3 (no gap, g = 20): 1, 239 to 241, 479 to 481, 911.
+- Point 4: 239 to 241, 419 to 421, 600, 659 (its last instalment).
+- Point 5: 119 to 121, 359 to 361, 479.
+- Point 6 (the floor binds): 1, 12, 59 to 61, 120, 239.
+- Point 7: 150, 299 to 301, 500, 971.
+- Point 8 (hybrid, additional premium, front-end charge): 6, 11 to 13, 30, 48, 59 to 61 (the
+  3.5 % and the charge end), 84, 239, 240, 299 to 301.
+- Point 9: 95 to 97 and 119 to 121 (the holiday), 179 to 181 (the draw), 200, 263 to 265,
+  323 to 325, 443 to 445 and 971.
+- With every module on, also 179 to 181 (the draw) on points 1 and 3, and 180 and 181 on 4
+  and 5.
+- Future rows 1, 7, 13 and 25 months on.
+
+*Variants*, each a change of S's columns or tables:
+- every module on every point: loan, 배당 at 0.2 %, a 해지공제액 of 8.67 %, additional premium
+  and commissions of 5 % / 2 %;
+- the ratchet in the money (the revised vintage at κ 1.15);
+- the loan at its cap (drawn whole at year 21; S's cap binds on no shipped or modules-on
+  point);
+- the 해지공제액 at its 별표 14 cap (`surr_chg_rate` 0.5);
+- the certain form with a holiday;
+- no guarantee;
+- the floor scenario on the life form;
+- the female ratchet with the floor on;
+- `commencement` with g = 20;
+- issue age 0 (the longest life cover), and 0 to 80 with a three-year holiday (the longest
+  deferral);
+- the hybrid path on the certain form.
+
+*C:*
+- *Arrays:*
+  - `mort_table` becomes `[table × sex, age − first]`, ages 0 to 119, with ω an int per row
+    from the anchor table, tested first, as S's reader is.
+  - The law's five parameters per `(table, sex)`.
+  - The lapse steps (keys 0, 1, 2, 3, 5, 10) become rows read by a loop, plus the paid-up
+    and in-payment rates.
+  - The paths become `[path, month]`, step-filled to a `read_last_mth` the References
+    decide (M8's rule).
+  - The ladder becomes `[ladder, year]` steps.
+  - The pricing, expense and tax items become scalars, with `acq_charge_years`,
+    `surr_chg_years`, `loan_draw_year`, `holiday_start_year` and the 연금수령 limbs as ints
+    (S compares floats and calls `int()` per call).
+- *Decodes:* `sex`, `payout_form` (to `is_life_form`), `mort_vintage`, `lapse_basis`, the
+  path and the table keys become codes. The three flags become int64 by value.
+- *Codes:*
+  - Timings: `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2, `AFT_DECR` 3, then the fund's
+    `BEF_PREM` 4, `AFT_PREM` 5, `AFT_INT` 6.
+  - Kinds: `ANNUITY` 0, `DEATH` 1, `LAPSE` 2, `ALL` 3.
+  - `mort_table_name()` returns a table code (R10, a T1 exemption).
+- *Sums:*
+  - `claims(t, None)`: at most two kinds are non-zero in each of 7,152 months, with every
+    module off and with every module on. Left to right equals `sum` in every month, so the
+    total is written left to right.
+  - `check_annuity_limit_resid`'s 12 instalments, a per-`t` residual that compiles: left to
+    right parts from `sum` at 249 of 379 payout anniversaries, and a Neumaier loop at none.
+  - `surr_chg_cap_pp`'s 별표 14 주6 deduction: left to right parts on points 3 and 6, and
+    Neumaier on none. Its loading sum parts nowhere. Both are compensated and held by
+    `float.hex`.
+  - On Python 3.11, whose `sum` is plain, the compensated loops part from S's `sum`
+    instead (the floors under `if not SUM_COMPENSATES`).
+- *Python in projection cells:*
+  - pandas reads per call in `model_point`, `pricing_basis`, `expense_basis`, `tax_basis`,
+    `decl_rate`, `min_guar_rate`, `lapse_rate`, `omega_age`, `mort_anchor` and
+    `mort_rate_at_age`;
+  - generators: three `max(k for k …)`, `surr_chg_cap_pp`'s two sums, `claims`' total and
+    the limit's 12 instalments;
+  - `math.exp` and two `round(·, 8)` in `mort_rate_law`, read by `check_mort_law_resid`.
+    `Data` can read every one of its parameters; jplib's Annuity kept its graduated rate in
+    the cell under `"python_calls"`;
+  - text accessors, and cells of a text parameter (`item`, `table`);
+  - no float parameter, and no keyword call outside the readers and reports.
+- *Caches,* from product-spec (issue age 0 to Y − m, Y 55 to 80, `h` ≤ 3, ω 120):
+  - `t`: 12 × 121 + 120 + 2 = 1,574, at issue age 0 on the life form.
+  - `(t, timing)` and `(t, kind)`: one inner width, 7.
+  - `(table, x)`: 2 × 121.
+  - A policy month `s` to 1,452, where `_pm(s)` cells replace the loop.
+- *Bounds S leaves open:*
+  - issue age −1 raises `KeyError` on the table key, and 0 projects 1,452 rows;
+  - `defer_gap_y` −5 annuitises at 180 while premiums run to 240 (₩352,543.80 at `n + 12`),
+    every check True;
+  - `k` 0 divides by zero, naming nothing;
+  - `g` past ω fails the roll-forward;
+  - the composite menus (k 10 / 15 / 20, g 10 / 20) are not enforced;
+  - nor is a premium above 0, a non-negative `surr_chg_rate` or `div_rate`, frequencies of 12,
+    `surr_chg_years ≥ 2` (1 divides by zero) or `loan_draw_frac ≤ 1`;
+  - `int()` truncates.
+- *Never reached* by the reports and checks: `policy_year`, `prem_freq`, `prem_int_rate`.
+- *The stack:*
+  - E's deepest cold chain is the survival at issue age 0: `lives_if(1451)` runs 1,457 deep
+    and `net_cf` 1,460 (1,452 + 8), issued now or 120 months on.
+  - At 240 bytes a level that is 342 KiB, and at Annuity's measured 220 to 226 bytes 314 to
+    322 KiB: under 1 MiB by 3.0 to 3.3×, but at M12's 320 KiB landing bound. So measure at C
+    first, and block the survival chain by policy year if it lies over.
+
+*S's own defects met:*
+- *Blank and text flags:* `bool()` reads a blank flag as True. A blank `loan_on` draws a
+  loan, every check passing, and text in a flag column makes `"0"` True. `div_rate()` reads a
+  blank as a dividend. `int(nan)` raises naming nothing.
+- *Uncapped inputs and unenforced bounds:* `loan_draw_frac` above 1, a negative `div_rate` or
+  `surr_chg_rate`, a negative gap, `k` 0 and `surr_chg_years` 1 all pass S's checks or raise
+  without a name. `Data` validates nothing.
+- *Four tautological checks:* `check_cv_floor`, `check_surr_chg_cap`, `check_min_fund` and
+  `check_annuity_total`'s residual restate their own cells, so they fail only on a NaN.
+  `check_annuity_total` sums `annuity_pp` past the frame.
+- *Check tolerances not scaled by the count:* `check_pols_roll_fwd` fails from 10⁶ policies
+  (1.12e-10 against 1e-10). `check_net_cf`, scaled by the premium, fails at 10⁶ on point 9
+  (0.0039 against 6.0e-4) and 10⁸ on point 1.
+- *Dividends compounding past the switch:* `div_acc_pp` compounds on after `n`, read by
+  nothing: ₩5,428,967.54 at 324 on point 9 becomes ₩17,093,044.10 at 971. S's
+  `annuity_freq` prices the factor while `annuity_pp` always pays B / 12, and `prem_freq` is
+  read by nothing.
+- *Kept, refused or recorded:*
+  - No golden pins a defect, so none moves a number S's goldens fix.
+  - `div_acc_pp` past `n` is kept, recorded, and compared by T2 to the switch.
+  - The rest are refused in SEC alone (§9 item 7).
+
+*Names:* none. The search covered 125 terms, 214 spellings, every cell of the nine CSVs
+(3,074 cells): NFKC-folded, case-insensitive, short tokens as whole words. The terms were the
+publishers, brands and products of S1 to S20 (ABL, 한화, 삼성, NH농협, 우체국, 현대해상,
+교보, AIA, KDB, DB, 하나, 교보라이프플래닛), their document codes (PA474, 1772-029,
+08L03014230, L42014209M, P210061, CM106N, Form 107) and the news and database hosts. The
+scenario key `hybrid` describes the design and echoes [S11]'s product name.
+
+*S tests:* with a `model_point_table_sec.csv` and a `decl_rate_table_sec.csv` beside the
+model, measured on a scratch copy, three fail:
+- `test_inputs_live_beside_the_model`, the exact nine CSVs;
+- the conventions' `test_every_csv_beside_the_model_is_actually_read[Pension_KR_S]`;
+- `test_every_assumption_csv_carries_provenance[Pension_KR_S]`: the SEC table has no
+  `provenance`, as S's has none, so `PROVENANCE_EXEMPT` must name it.
+
+A companion copying S's `provenance` passes both provenance tests: every copied cell begins
+with S's tag, and the generator must prefix nothing. The `_S` suffix, `point_id`
+(`idx` at EC) and the exact `INPUT_FILES` fail for an SEC entry. `alt_model_points` (four
+tests) and the swap test write CSVs beside the shipped model and remove them in `finally`.
+`pension_savings` is unique across libraries.
+
+*Decided,* each as the analysis recommended:
+1. The 공시이율 path moves to the valuation clock, re-based per row in
+   `decl_rate_table_sec.csv`, as FXWholeLife's FX path is (D7, §9 item 4); its rows copy S's
+   `provenance` (KR5).
+2. The guarantee ladder and the issue vintage are the point's (§9 item 11); the charges, θ,
+   the 100.1 % ratio and the loan rate stay model-wide.
+3. The payout history is four columns: B, the 평가액, L(n) and the struck table.
+4. `div_acc_pp` past the switch is blank on payout rows, T2 comparing it to the switch, and
+   S's compounding past it is recorded (jplib's D8 form).
+5. `issue_age_min` is 0, the composite's `0 ~ (Y − m)`.
+6. The survival chain's compiled stack is measured at C before landing, and blocked by policy
+   year if it lies over jplib's 320 KiB rule.
+7. The holiday's start and the loan's draw year stay model-wide.
+8. Premium and annuity frequencies other than 12 are refused.
+9. The scenario key `hybrid` stays: it describes the design.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, Python 3.13.18, modelx
+0.33.0, pandas 3.0.5. The load was 1.2 for S's timing, and 5 to 9 later beside other
+analyses.
+
+- *S's run:*
+  - The read takes 0.23 s. The nine points through three reports and nine checks take
+    6.38 s (peak 589 MiB): 7,152 rows, every check True.
+  - Cache entries per point: 52,334 on the 972-month points (52,681 on point 9) and 12,852
+    on point 6.
+  - `test_pension_savings_kr.py`: 142 passed in 16.05 s. Pension's conventions: 29 passed
+    and 1 skipped in 13.63 s.
+- *S's cold depths:*
+  - `net_cf(T − 1)`: 976 on points 1, 2, 7 and 8 (the survival, 972 + 4); 916 (3); 1,272
+    (4: the fund, 3 × 420 + 12); 1,092 (5); 192 (6); 984 (9).
+  - At issue age 0: 2,352 to 65, 2,892 to 80, and 3,000 to 80 with the holiday, on both
+    forms.
+  - Heads on point 1: `lives_if(971)` 978, `pols_if(300)` 906, `av_pp(300)` 905,
+    `annuity_amount_pp()` 908, `div_acc_pp(300)` 308, `cum_prem_pp(300)` 302, `net_cf(0)`
+    11, and point 9's `loan_pp(324)` 691.
+- *E's cold depths,* one cell a month:
+  - `net_cf(T − 1)`: 980 on the anchor twin; 1,460 at issue age 0, now and issued 120 on;
+    1,011 at the longest deferral; 682 in force at 300 or 301.
+  - `lives_if` 1,457. Beyond its chain, the count runs 6, the fund 4 and B 7; no head runs
+    more than 11.
+  - The ascending sweep needs `n − t_entry + 10` (310 to 1,006): `result_cf`'s annuity
+    column reads the fund cold at the switch, as in S.
+- *Restatement,* π at 0 in both models (largest relative difference in any report column
+  or state cell):
+
+  | Pass | Rows (twins, derived, future) | Values | Largest | Time, peak |
+  |---|---|---|---|---|
+  | shipped | 118 (9, 103, 6) | 6,585,131 | 9.12e-13 | 270 s, 2,176 MiB |
+  | every module on | 128 (9, 113, 6) | 7,167,581 | 9.12e-13 | 327 s, 741 MiB |
+  | 11 variants | 85 (11, 71, 3) | 5,210,570 | 7.65e-13 | 305 s + 23 s, 747 MiB |
+
+  - Twins and futures match bit for bit, with zeros before issue. The largest difference is
+    point 9's last row, `policy_count × L(t) / L(d)` against `pols_if(n) × L(t) / L(n)`.
+  - `div_acc_pp` past the switch is set aside (relative difference 1).
+  - With every module on, 44 rows are bit for bit, over 66,886 derived months.
+  - An unchunked first attempt peaked at 7,457 MiB.
+- *Each state dropped:*
+
+  | State dropped | Point, d | Effect | Checks |
+  |---|---|---|---|
+  | `av_pp_init` | 1 at 60 / 240 / 299 | F, B −25.06 %; deaths −35 % / −100 % | all True |
+  | `cum_prem_pp_init` | 6 at 12, 59; 1 at 120 | F, B −1.52 %; column only | all True |
+  | `lives_if_init` | 1 at 120 / 301 / 500 | column +0.92 %; count +3.57 %; column +14.99 % | at 301 the roll-forward |
+  | `surv_to_payout_init` | 1 at 301 / 419 | count after the guarantee +0.024 % / +4.38 % | all True |
+  | `loan_pp_init` | 9 at 200, 323; 1 at 240 (on) | B +72.64 %, +84.26 % | all True |
+  | `div_acc_pp_init` | 9 at 200 / 323; 1 at 240 (on) | B −2.31 %, −5.54 %, −3.81 % | all True |
+- *K14 and H3* (above): S rebuilds B by up to 43.39 % at a declared rate 1 % higher. Under a
+  heavier revised vintage, S re-strikes the table, moving the in-force 21.85 % at 800. A
+  holiday or draw dated by today's pricing table moves `cum_prem_pp` by ₩7,000,000, and moves
+  `loan_pp(200)` from ₩47,225,183 to 0 (B −6.47 %).
+- *Faults undone in the prototype,* each passing S's checks:
+  - `t % 12` in the terminal year, valued at 965: the count 31 % high at month 3;
+  - the hybrid path read as from issue, valued at 30: the fund at the switch 1.22 % high;
+  - the roll-forward's `pols_if(t + 1)`: −1.0 on a future row.
+
+### 6.9 Variable annuity (변액연금보험) — `VA_KR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from issue: `t = 0` the 계약일 and the first 기본보험료,
+`age(t) = x + t // 12` on 보험나이, `proj_len() = 12 (omega_age − x)` to the table's terminal
+age: 960 months on points 1 to 5, 780 (6), 864 (7), 1,020 (8), 900 (9) and 600 (10), and
+1,260 at the youngest 보험나이 the contract admits, 15. The frame is two contracts joined at
+`T = t_ann() = 12 (annuity_age − x)`: 240 on points 1 to 5, 120 (6, 10), 144 (7), 300 (8)
+and 204 (9). Before `T` a fund per 특별계정 subaccount (two as shipped, 채권형 and 주식형)
+takes the 특별계정 투입보험료 at the fixed allocation, gives up the 월공제액 and any 중도인출
+pro rata on its `BEF_DEDUCT` weight, is topped up to an 80% 채권형 share by the de-risking at
+`T − 36`, `T − 24` and `T − 12`, and grows at its own gross return less its own 운용보수
+(0.40% / 0.60%). At `T` the account moves to the 일반계정 and buys a level annuity at the
+공시이율 then, a 10-year 보증기간 owed to every contract that annuitised. All ten points are
+new business: `pols_if(0) = pols_if_init()`, a column, 1.0 on every point; the funds open at
+nil (`fund_pp_at(0, j, "BEF_PREM") = 0`); the premium falls at `t = 0`. S has no in-force
+mechanism: no duration column, no opening fund, no annuity struck before the frame.
+
+A scratch E prototype (S's folder copied, 56 of its `Projection` cells rewritten onto
+`duration_mth(t)`, 16 new) reproduced S **bit for bit** from every restated month: 285 rows
+(20 twins, 254 derived, 11 future) over S's ten points and six variants, the second pass
+with every line that ships at 0 switched on and both modules on, 16.2 million cell values and
+8.3 million report values, every one equal to S's by `==` and every check True. Each state
+dropped still passes all eight of S's checks. Without the per-fund split, the account on a
+path whose funds earn 3% and 7% runs 1.19% off within the deferral and the annuity with it;
+without the strike, point 9's GMAB moves from nil to ₩9.71m per annuitant; without the
+withdrawals to date a binding ten-year cap is lost and the account moves 22.7%; without the
+annuitised count the guaranteed instalments fall 0.6% (point 1) to 5.2% (point 10). And S
+recomputes the 연금 연액 from today's crediting table and 연금사망률, which no splice can see
+(K14).
+
+What the index leads one to expect does not arise in two places. **No return path:**
+`return_scenario.csv` holds one constant annual gross return per `(scenario_id, fund_id)`,
+read by `gross_return(j)` with no month, so a re-based copy per row is S's table itself; no
+companion is needed, every row keeps S's `scenario_id`, and KR5's clause on a companion
+copying an assumption path has nothing to apply to. **No inflation:** S's two unit
+expenses are "held level with no inflation [std]", so D7 moves nothing (§9 item 4 is vacuous
+here).
+
+*E — the opening state* (D6), beyond `policy_count` (S's `pols_if(d)`, the count at the start
+of month `d`) and `duration_mth`. Each is what S carries into month `d`: the close of month
+`d − 1`, before any month-`d` event.
+- `fund_pp_init_<j>` (a), the crux: S's `fund_pp(d − 1, j)`, the fund's value entering month
+  `d` (`BEF_PREM`), a column for every fund id S's fund table holds, through
+  `SecSpec.model_state` as `VA_US_SEC`'s `sa_pp_init_<i>`; blank on a fund outside the
+  point's set and on new business, S's 0.0 on a row valued after `T`. The funds' sum is the
+  opening account, but the split is state: the two funds pay different fees and, where the
+  paths differ, earn different returns, and the de-risking leaves an 80/20 mix where the
+  allocation is 50/50. Split by the allocation, as a single-account column would be, the
+  account moves up to 0.0036% (point 1 at 120) and the month's 운용보수 13.7% (at 239) on S's
+  shipped paths, which earn the same gross return in both funds; on a path whose bond fund
+  earns 3% and equity fund 7% the account moves up to 1.19% over the deferral from 120 and
+  0.91% in ten months from 230, the fees 14.2%, the annuity with the account. A
+  de-risking in month 0 (216 = `T − 24`) resets the mix and hides the drop (1e-14).
+- `prem_paid_pp_init` (a): the 이미 납입한 보험료 entering month `d`, S's
+  `prem_paid_pp(d − 1)`, the strike of both guarantees. It equals the gross premiums paid, bit
+  for bit, until a 중도인출; each withdrawal scales it by `(AV − W) / AV`, a path-dependent
+  factor. Read as the gross premiums on point 9 at 133, death claims rise 3.83% and the GMAB
+  base 11.1%; at 180, the GMAB claim goes from nil to ₩9,714,078.29 per annuitant, the
+  annuity 33.3%, `net_cf` −24.9%. On a point that never withdraws it is derivable, and
+  dropping it moves nothing.
+- `wd_cum_pp_init` (a): 중도인출 to date, S's `wd_cum_pp(d − 1)`, read by the ten-year
+  cumulative cap `prem_paid_gross_pp(t) − wd_cum_pp(t − 1)` while the policy month is below
+  `12 × wd_cum_cap_years`. No shipped point reads it, nor `prem_paid_gross_pp`: point 9's
+  first withdrawal falls at 132, after the window closes at 120. On variant V102 (a 15%
+  path, 80% withdrawn a year from the first anniversary), where the cap binds at 84,
+  dropping it moves the account up to 22.7% (`net_cf` +2.05% from 84); on V101, where the
+  cap is read but the 10% ratio binds, nothing moves.
+- The gross premiums paid to date, S's `prem_paid_gross_pp(d − 1)`, (d): S's running sum
+  of a deterministic schedule (기본보험료 to `min(pay_months, T)`, 추가납입 at its ratio
+  under the 200% cap). Rebuilt from the schedule it moves nothing on point 1 at 120, point
+  8 at 200 or V102 at 84, so it takes SPIA's `cum_annuity_pp(k)` form, one loop keyed by
+  policy month summing in S's order, rather than a column (*Decided* 3).
+- The payout pair, on every row valued after `T`, blank before:
+  - `annuity_ann_pp_init` (b, K14): the gross 연금 연액 struck at `T` from the account and
+    the GMAB top-up at the 공시이율, 최저보증이율 and 연금사망률 then. S recomputes it from
+    today's `crediting_table.csv` and `mort_table.csv`. Struck at 3.00% where the table now
+    says 2.50%, it is 6.43% higher on point 1, 7.05% on point 2 and 5.65% on point 6; at
+    2.00%, 5.55% to 6.88% lower; on an annuitant table 10% lighter, 2.04% to 3.59% lower;
+    point 10, on the `min_guar` basis, moves only with mortality. Its K14 test carries an
+    amount struck at 3.00% and asserts the instalments pay it.
+  - `pols_annuitised_init` (a): S's `pols_if(T)`, the count owed each instalment inside the
+    보증기간 whether the annuitant lives or not — a count beside `policy_count`, not a ratio
+    to it (§9 item 13), scaled by T4 with it and at least it. A guarantee whose annuitant has
+    died is `policy_count` 0 with this count 1, a state S never reaches and `Data` must
+    accept. Read as `policy_count`, the annuity claims fall 0.013% from 241, 0.604% from
+    300, 0.316% from 348 (point 1) and 5.21% from 200 (point 10, annuitised at 80).
+  `guar_period_years` is a `Projection` Reference, so `Data` cannot tell which payout rows
+  read the count: it is required on every row valued after `T` (*Decided at the review of
+  M17*).
+- A row valued at `T` takes the deferral set, and 연금개시 is month 0's first event at
+  today's References (uklib's instant): the transfer, the GMAB top-up and the annuity are
+  struck in month 0 from the opening funds and strike. Rows at `T` on all ten points'
+  shapes matched bit for bit.
+- (d), derivable: the 보험료총액 base and the 추가납입's room (closed forms in the policy
+  month), the surrender charge (completed years), every charge window, the de-risking and
+  withdrawal anniversaries, the annuity anniversaries and the 보증기간; the de-risking's
+  past moves live in the fund values. No share of the issued cohort is read: lapse is
+  static by policy year, with no selective or dynamic form.
+- No (c): no companion. The funds are a vector the fund table sizes, but a row's width is
+  its set's few funds, so they are columns (`model_state`), not a keyed file; the return
+  table has no month to re-base.
+- Struck at `T` and read by no cell after it: `av_ann_pp()`, `gmab_base_pp()`,
+  `gmab_claim_pp()` and `annuity_fund_pp()`. On a row valued after `T` they are NaN, as
+  `Annuity_JP_SEC`'s `annuity_fund_pp()` is, and T2 skips them there by name. S's
+  bound-first `max(0.0, K − AV)` would turn a NaN account into a GMAB of 0.0, so SEC writes
+  it value first.
+
+*E — rebase* (R1a): 65 sites in 52 cells, besides `range(0, proj_len())` in the four reports
+and eight checks, which stand.
+- *Frame:* `proj_len()` (from issue) and `pols_maturity`'s `t == proj_len() − 1`.
+- *Clock:* `age`, `policy_year` and `yrs_completed` on `t // 12` and `(t + 1) // 12`,
+  feeding both mortality bases, the risk premium, lapse, commission and the surrender
+  charge.
+- *The deferral's end tested on `t`* (25 sites): `t >= t_ann()` in `prem_to_av_pp`,
+  `risk_prem_pp`, `gmdb_charge_pp`, `gmab_charge_asset_pp`, `mth_deduct_pp`, `wd_pp`,
+  `fund_pp_at`, `derisk_amount_pp`, `fund_pp`, `av_pp`, `bond_weight`, `inv_income_pp`,
+  `mgmt_fee_pp`, `fund_expense_pp`, `db_pp`, `gmdb_claim_pp`, `surr_chg_pp`, `cv_pp`,
+  `lapse_rate`, `is_annuity_month` and the four deferral residuals; `t < t_ann()` in
+  `mort_rate`. And `t_ann()` read as a month of the frame: `av_ann_pp()`'s
+  `av_pp(t_ann() − 1)`, `gmab_base_pp()`'s `prem_paid_pp(t_ann() − 1)`,
+  `pols_annuitised()`'s `pols_if(t_ann())`, `t != t_ann()` in `av_transfer` and
+  `gmab_claims`, `t == t_ann()` in `check_av_roll_fwd_resid`, `(t − t_ann()) % 12` and
+  `pols_annuity_oblig`'s `t − t_ann() < 12 × guar_period_years`.
+- *Premium windows:* `premium_mth_pp`, `addl_prem_pp` (the window and `paid = r P t`),
+  `acq_charge_pp`, `maint_charge_in_pp`, `other_charge_pp`, `maint_charge_after_pp`,
+  `gmab_prem_base_pp`'s `min(t, …)`, `gmab_charge_prem_pp` and `check_prem_alloc_resid`'s
+  `t >= 12 × acq_charge_years`.
+- *Anniversaries:* `wd_pp`'s `t % 12`, `t == 0`, `t < 12 × wd_start_year()` and
+  `t < 12 × wd_cum_cap_years`; `derisk_amount_pp`'s `t % 12`, `t == 0` and
+  `0 < t_ann() − t <= 36`.
+- *Bases:* `pols_if`'s `t == 0`; `fund_pp_at`'s `BEF_PREM` at `t == 0`; `t > 0` in
+  `prem_paid_pp`, `prem_paid_gross_pp`, `wd_cum_pp` and `check_av_roll_fwd_resid`'s
+  opening; `wd_pp`'s `wd_cum_pp(t − 1)` and `av_transfer`'s `av_pp(t − 1)`, which reach the
+  opening state on a row valued at the window's start or at `T`.
+- *Counts and acquisition:* `check_pols_roll_fwd_resid`'s `pols_if(t + 1)`, which would
+  count the next month's new business (onto `pols_if_at(t + 1, BEF_NB)`); `expenses`' ₩300,000
+  at `t == 0`, onto `pols_new_biz(t)`.
+
+Before issue, guarded by `is_active(t)`: S's `premium_mth_pp(−5)` charges ₩300,000,
+`addl_prem_pp` another ₩300,000, `acq_charge_pp` ₩15,510 and `prem_to_av_pp` ₩573,990 (point
+V101); the GMAB premium base reads ₩34.5m and its charge ₩8,625; the surrender charge 8/7 of
+its level (₩948,571); `age` a year young; `lapse_rate` raises (policy year 0, an empty band)
+and, at issue age 15, `mort_rate_at_age(14)` raises a `KeyError` and `risk_prem_rate(14)` an
+`IndexError`; `pols_if` and `fund_pp` recurse without a base (`t == 0` only), which S itself
+meets as a `RecursionError` at `annuity_age = x`. `commissions` reads `comm_rate` at a policy
+year of 0 or below, which returns 0 but breaks R1; it takes the guard too.
+
+*E — inputs, counts and caps.* Nothing moves to the valuation clock (above). The policy clock
+keeps both mortality bases by attained 보험나이 (the 보험사망률 before `T`, the 연금사망률 from
+it), lapse by policy year, the risk-premium scale by attained age, the surrender charge by
+completed years, commission by policy year, and every charge, premium, de-risking, withdrawal
+and annuity window. `crediting_table.csv`'s `dur_from` counts completed years since 연금개시
+and only its `k = 0` row is read: the annuity is struck once and held level.
+
+The counts are S's `BEF_DECR` (`pols_if`), `BEF_LAPSE` and `AFT_DECR`, plus `BEF_NB`; S's
+chain is already one cell a month, `pols_if(t − 1)` first. `pols_annuity_oblig` is
+`pols_annuitised()` inside the 보증기간 and `pols_if(t)` after. Acquisition (₩300,000) goes on
+`pols_new_biz(t)`, maintenance on `pols_if(t)`: S's `(3,000 + 300,000) × pols_if(0)` equals
+`3,000 × pols_if + 300,000 × pols_new_biz` bit for bit at counts of 1 and 2.5. Commission is
+1.34% to 0.11% of the 보험료총액 a twelfth a month by policy year, with no lump at issue and
+no clawback, so nothing else moves onto `pols_new_biz`.
+
+No rate is capped: mortality and lapse are read from their tables uncapped, and the
+mortality table's `q(120) = 1` lies past every frame (the last row is age 119, the annuity
+factor reads to 118). Past 1 the counts go complex without a word: a lapse rate of 1.5 makes
+`lapse_rate_mth(0)` `0.0883 − 0.2443j`, `pols_if(12)` `−0.499 + 1.4e-16j`, `result_cf()`
+`complex128` throughout, and all eight checks True. So M0 has no `min(1.0, q)` to turn. The
+caps S writes are value first already: `mth_deduct_pp`'s `min(raw, max(0.0, AV))`,
+`addl_prem_pp`'s `min(r P, room)`, `surr_chg_pp`'s `min(level, cap)`, `surr_charges`'
+`min(C, max(0.0, AV))`. Bound first, and so losing a NaN, are the floors, which keep S's order
+under jplib M0's rule: `max(0.0, …)` outside `addl_prem_pp`, four times in `wd_pp` (the
+surrender value, the residual, the cumulative room, the result), in `cv_pp`, `gmdb_claim_pp`,
+`gmab_claim_pp`, `derisk_amount_pp` and inside the two caps above; `db_pp`'s
+`max(AV, K)` loses a NaN strike and `credit_rate`'s `max(decl, floor)` a NaN floor. Two
+residuals clamp bound first, `check_bond_floor_resid`'s `min(0.0, w − b)` and
+`check_surr_chg_cap_resid`'s `max(0.0, C − Cmax)`, so neither check can fail on a NaN; SEC
+writes both value first (§4, *Settled by Medical's E step*). No flag is read with `bool()`:
+`gmab` is read by `int()`, so a blank raises an unnamed `ValueError`, 0.5 reads as 미보증형
+and 2 as 보증형, every check passing.
+
+*Splice months:* every event of S's points. Points 1 to 5: 1, 11 to 13 (the first
+anniversary: lapse and commission years, the surrender charge's first step, taken at 11), 59
+and 60 (commission ends), 83 to 85 (the GMAB premium charge stops at 84, the surrender charge
+has run off at 83), 119 to 121 (납입완료: the deduction steps up, the acquisition charge and
+the withdrawal window end), 203 to 205 (`T − 36`, the only de-risking that moves money on
+the 50/50 sets; at `T − 24` and `T − 12` the floor `max(0.0, …)` binds), 216, 228, 239 to 241
+(연금개시), 252, 348 (the last guaranteed instalment), 359 to 361 (the 보증기간 ends), 600 and
+959. Point 6: 11, 12, 59 to 61 (5년납, the surrender charge at its cap over `n = 5`), 83 to 85,
+96 and 108 (the window's anniversaries, `T − 36` to `T − 12`, no money moving on an 80/20
+set), 119 to 121, 239 to 241, 779. Point 7: 59 to 61, 83, 84, 107 to 109 (its one
+de-risking at 108), 120, 132, 143 to 145, 263 to 265, 863. Point 8: 11, 12, 84, 119 to 121,
+264 (de-risking), 276, 288, 299 to 301, 419 to 421, 1,019. Point 9: 119 to 121, 131 to 133
+(the first 중도인출), 143 to 145, 156, 168 (de-risking), 180, 192, 203 to 205, 323 to 325, 899.
+Point 10: 59 to 61, 84, 96, 108, 119 to 121, 239 to 241, 599. Future rows issued 1, 13 and 120
+months on.
+
+Variants, each a change of S's columns or tables (the second pass): the two lines that ship
+at 0, `other_charge` at 1% and `fund_expense` at 0.3%, on every variant row; V101, the anchor
+with both modules on, withdrawals from the third anniversary (the ten-year cap read); V102, a
+15% path, ₩1m 5년납, 80% withdrawn from the first anniversary, binding the 50% cap from 12,
+the cumulative cap at 84 and the ₩5m residual from 120; V103, a −60% path on a 5년납
+contract, the account exhausted at 114 and the 월공제액 capped at it for 306 months, the
+withdrawal's `base <= 0` branch; V104, 추가납입 at 3.0, the 200% cap reached at 80; V105, a set
+of three funds, two of them 채권형, on the `low` path; V108, the longest cover, 보험나이 15
+to 80, 20년납, both modules. Two branches no accepted state reaches: `derisk`'s `risky <= 0`
+with money to move, and `prem_paid_pp`'s `av_bef <= 0` under a withdrawal. Two need inputs
+SEC refuses: a 채권형 fund at nil (`bond > 0`'s other side; on a 0/100 set S's own
+`check_bond_floor` fails from month 0) and a partial 추가납입 month (a ratio above 2 that the
+months' payments do not divide, 2.7 say, which decision 6 refuses).
+
+*C:*
+- *Arrays.* `mort_table` to `mort_rate[sex, age − 15]` and `ann_mort_rate[sex, age − 15]`,
+  ages 15 to 120, sized from the table's first age (the Close's form), S raising below it;
+  `lapse_table`, a band on `dur_from` 1 to 8 searched per call, to a step vector by policy
+  year with its last row held; `risk_prem_table`, a band on `age_from` 15 to 70, step-filled
+  over attained ages 15 to 79; `fund_table` to `alloc[set, id]`, `mgmt_fee[set, id]` and
+  `is_bond[set, id]` with each set's ids and count and a per-point set number;
+  `return_scenario` to `gross_return[scenario, id]`, with no month (`VA_US_SEC`'s is
+  `[scenario, id, month]`); `crediting_table` to `[basis, k]` step-filled; `charge_table`'s
+  eighteen lines to scalars, and `comm_rate(y)`'s `"comm_yr%d" % y` to a vector, years 1 to
+  5.
+- *Decodes:* `sex` to its row; `fund_set`, `scenario_id` and `crediting_basis` to numbers;
+  `asset_class == "bond"` to a flag (a `"Bond"` leaves the set with no 채권형 fund: see the
+  defects); `gmab` to an int flag refused unless 0 or 1.
+- *Codes:* the count's `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2, `AFT_DECR` 3 and the
+  account's `BEF_PREM` 4, `BEF_DEDUCT` 5, `AFT_DEDUCT` 6, `AFT_DERISK` 7, one numbering and
+  one inner width of 8, `VA_US_SEC`'s form; `DEATH` 0, `LAPSE` 1, `ANNUITY` 2, `MATURITY` 3
+  and `ALL` 4 for S's `None`. At most two kinds are non-zero in any month (deaths and lapses
+  before `T`, the annuity after; `MATURITY` pays 0 by construction), and S writes the total
+  as a chain of `+`, so a left-to-right total is S's.
+- *Sums.* S's fund aggregations are Python `sum` over generators, compensated since 3.12:
+  `av_pp_at`, `av_pp`, `inv_income_pp`, `mgmt_fee_pp` and the bond totals in `fund_pp_at`,
+  `derisk_amount_pp` and `bond_weight`. On two funds a sum is the plain total: none of 8,784
+  differs on points 1, 9, V101, V102 and V103. On V105's three funds 219 of 1,224 differ from
+  a left-to-right total (`av_pp_at` 104, `inv_income_pp` 40, `mgmt_fee_pp` 38, `av_pp` 37).
+  The shipped sets hold two, but the fund table admits more, so each is a Neumaier loop held
+  to S by `float.hex` on V105. `annuity_factor()` is an explicit loop already.
+- *Python left in projection cells:* pandas reads per call in `fund_ids`, `fund_alloc`,
+  `fund_mgmt_fee`, `fund_is_bond`, `gross_return`, `charge_rate`, `risk_prem_rate`,
+  `decl_rate`, `min_guar_rate`, `mort_rate_at_age`, `ann_mort_rate_at_age` and
+  `lapse_rate`; generator expressions in seven cells and a list comprehension in
+  `fund_pp_at`; a list `caps` with `append` and `min(caps)` in `wd_pp`; `fund_ids()` a tuple;
+  string parameters (`charge_rate(line)`, the timings and kinds); `claims(t, kind=None)`, a
+  keyword default; formatted raises in `fund_pp_at` and `pols_if_at`, both on chains, and in
+  `claim_pp` and `pols_decr`; `int()` in five accessors. No `math`, `round` or float
+  parameter.
+- *Caches,* sized from the contract: `t` 12 × (120 − 15) + 120 + 2 = 1,382; timings 8;
+  kinds 5; fund ids to a `Projection` bound, `fund_id_max` (VA_US: `subaccount_id_max` 9; the
+  research found menus of 5 to 51 funds), for `fund_pp(t, j)` and the 3-D
+  `fund_pp_at(t, j, timing)`; attained ages 15 to 120; payout years `k` 0 to 74 (연금개시
+  at 45); policy years 1 to 105; sets, scenarios and bases by count.
+- *Bounds S does not enforce* (each refused in `proj_len()` through a lower-case Reference,
+  or in `Data`): 가입나이 만15–70 (S raises an unnamed `IndexError` at 14 and projects an
+  empty frame, every check vacuously True, at 120); 연금개시나이 45–80 (at `x` S raises a
+  `RecursionError`); 납입기간 5, 7, 10, 12, 15 or 20 (at 0 S charges nothing and pays nothing,
+  `net_cf` −₩598,836.73 of expenses, every check True; at 25 on a 20-year deferral it levies
+  the GMAB charge and commission on ₩90m of 보험료총액 when ₩72m is paid, `net_cf`
+  −₩5.29m against −₩3.15m, every check True); the minimum 거치기간, seven years, five on
+  5년납; 기본보험료 above 0 and at most ₩1,000,000 per 구좌; `addl_prem_ratio` at most
+  `addl_prem_cap_ratio` (*Decided* 6); `wd_ratio` in [0, 1]; a fund set holding a 채권형
+  fund and meeting the ladder at issue, its allocations summing to 1.
+- *Never reached* by the reports and checks on any shipped point: `charge_income`,
+  `prem_charges`, `annuity_charges`, `gmdb_charges`, `gmab_charges`, `gmab_claims`,
+  `prem_alloc_ratio`, `policy_id`, `prem_paid_gross_pp`, `wd_cum_pp`; `pols_if_at` at
+  `BEF_DECR` and `BEF_LAPSE`, `av_pp_at` at `BEF_PREM`, `claims_from_av` but at `DEATH`; and
+  `credit_rate(k)` past `k = 0`, which S's tests alone call: the spec's `c4_also`.
+- *The stack.* S's fund chain runs **seven cells a month** (`fund_pp`, `fund_pp_at` at
+  `AFT_DERISK`, `av_pp_at` at `AFT_DEDUCT`, `fund_pp_at` at `AFT_DEDUCT`, `av_pp_at` at
+  `BEF_DEDUCT`, `fund_pp_at` at `BEF_DEDUCT` and `BEF_PREM`): a cold `net_cf(T)` runs
+  `7T + 13` deep, 5,473 at the longest deferral. Read previous month first, the prototype's
+  is one cell a month, 791 there, and the count, 1,267 at the longest frame, is the deepest
+  chain. At about 240 bytes a level that is about 297 KiB: inside 1 MiB by 3.4×, so no
+  blocking by policy year, and inside jplib's 320 KiB landing bound by 7%, close enough that
+  the C step measures it before relying on it.
+
+*S's own defects met:*
+- *Unvalidated `Data`, and NaNs lost without a word* (each probe one edited cell, point 1
+  but where named): a blank 표준해약공제액 rate leaves the surrender charge uncapped, point 6's
+  ₩1,383,333 against ₩1,369,950, `check_surr_chg_cap` True through its bound-first residual,
+  every check True; a blank `min_guar_rate` on point 10's `min_guar` basis strikes the
+  annuity at 0% for 1.00% (`credit_rate`'s `max(0.0, NaN)`), Σ`net_cf` +₩176,431 against
+  −₩940,986, every check True; a blank `wd_ratio` on point 9 takes no withdrawal
+  (`max(0.0, min(caps))`), ₩4.02m of withdrawals gone, every check True; a blank surrender
+  charge pays every surrender nil, `check_net_cf` alone failing. Blank mortality, lapse,
+  risk-premium, fund-fee, return, allocation, acquisition or annuity-charge cells make NaNs
+  one to four checks catch.
+- *Bounds and types* (above): a blank `gmab` raises an unnamed `ValueError`; `int()`
+  truncates `gmab` 0.5 to 미보증형 and an issue age of 40.6 to 40; `pols_if_init` −1 flips
+  every sign with every check True; at 1e8 contracts `check_pols_roll_fwd` fails, its
+  tolerance 1e-10 absolute on the count (SEC scales it by `max(policy_count(), 1)`, the
+  annuitised count among the terms).
+- *The fund table.* A set with no fund whose `asset_class` is exactly `"bond"` (a `"Bond"`,
+  or an all-equity set) has the de-risking cancel 80% of the account three times into
+  nothing: `check_av_roll_fwd` fails, the anchor's account at `T` ₩285,694 where the same
+  set with a 채권형 fund at 0% keeps ₩42.85m. Allocations summing to 1.2 invest 120% of the
+  premium, `check_av_roll_fwd` failing.
+- *`check_bond_floor` fails on ordinary paths.* With no rebalancing a set sitting on its
+  floor drifts below it whenever equity out-earns bonds by more than the 0.20% fee gap: the
+  anchor's equity fund at 3.21% against 3.00% fails it (at 3.50%, from month 0), every other
+  check True. S's three return paths give both funds one rate, which is why it holds as
+  shipped.
+- *The 추가납입 base past the cap* (S documents it): `gmab_prem_base_pp` adds `r P min(t, …)`
+  uncapped, so above a ratio of 2 it outruns the premiums paid (V104: ₩110.7m at 83 against
+  ₩108m paid), and the premium charge is overstated in months 80 to 83. No shipped point
+  reaches it.
+- *A residual that cannot fail:* the two bound-first residual clamps (above).
+
+None of these moves a number S's goldens pin: every shipped point reads its inputs as written
+and none reaches the 추가납입 cap. So none is kept in both models: each input is refused in SEC
+alone (§9 item 7), but the paths that fail `check_bond_floor`, which SEC keeps as S's
+(decision 8).
+
+*Names:* none. Every cell of the eight CSVs, 1,504 cells, NFKC-normalised and case-folded, was
+searched for 200 strings: the six carriers [S1]–[S11] cite and the twelve other insurers the
+research note names, by legal name, brand, abbreviation (word-bounded where short: `kb`,
+`kdb`, `aia`, `abl`, `dgb`, `db`, `ing`, `nh`, `ibk`) and romanization (`kyobo`, `gyobo`,
+`mirae`, `hanwha`, `samsung`, …), the two banks hosting [S7] and [S8], [R10]'s news
+publisher, the two legal mirrors, URL host labels (`kblife`, `kdblife`, `nkumho`, `abllife`, `kebhana`, `shinhan`,
+`miraeassetlife`, `insjournal`); the eleven products, their riders, funds and options
+(`VIP`, `행복드림`, `여유+`, `투자에강한`, `하모니`, `First`, `미리 보는 내 연금`, `투자의 힘`,
+`미래를 보는`, `변액펀드MAP`, `가치주식형`, `글로벌MVP30`, `EMP`, the four 특약s) and every
+document code (`SM-2212005-1`, `2022-05589`, `2025-06233`, `2025-06232`, `1-2312-10`,
+`I40666`, `L05184361`, `Form107`, `2404`, `202004`, …), each also with its spaces,
+underscores, dots and hyphens dropped. The 15 hits are none of them: `abl` inside "table"
+and "variable" (7), `first` as the English "first-year" (7, word-bounded), `2312` inside a
+mortality rate (1). `provenance` describes the sources as "the anchor carrier" and by key.
+
+*S tests:* `test_the_inputs_live_beside_the_model_and_are_all_referenced` pins the exact CSV
+set; no test writes a table beside the model. With a generated `model_point_table_sec.csv`
+beside `VA_KR_S`, three tests fail: that one, and the conventions'
+`test_every_csv_beside_the_model_is_actually_read[VA_KR_S]` and
+`test_every_assumption_csv_carries_provenance[VA_KR_S]` (the citation-tag test passes,
+skipping a file without the column). KR5's exemption covers the SEC table; VA has no
+companion to exempt. `INPUT_FILES` for `VA_KR_SEC` is S's eight with the SEC table for
+`model_point_table.csv`. `variable_annuity` is uslib's slug too (KR4).
+
+*Decided,* each as the analysis recommended:
+1. No return companion: the return table has no month, and a re-based copy would be S's own.
+   KR5's clause for an assumption companion has nothing to hold here.
+2. D7 moves nothing on VA: there is no inflation and no path (§9 item 4).
+3. The gross premiums paid are SPIA's loop in S's order, held bit for bit to S's running sum,
+   and not a column.
+4. A payout row carries `annuity_ann_pp_init` and `pols_annuitised_init`, both required on
+   every row valued after `T`; the four scalars struck at `T` are NaN there and T2 skips them
+   by name.
+5. The money residuals take a floor scaled to the balance for the default parser's ulp on an
+   opening float, rather than a round-trip reader in SEC's `Data`.
+6. An `addl_prem_ratio` above `addl_prem_cap_ratio` is refused in `proj_len()`.
+7. The fee stack, risk-premium scale, fund fees and the 최저보증이율 ladder stay model-wide
+   (K17); the struck annuity is a column.
+8. `check_bond_floor` stays as S has it, its limitation recorded.
+9. No depletion threshold; `Data` holds each fund value to 0 or more within a cent.
+10. The count chain's stack is measured at C before relying on the estimate.
+
+#### Measurements
+
+On the shared 4-CPU machine, on copies in the scratch directory, with Python 3.13, modelx
+0.33.0 and pandas 3.0.5, beside other analyses: the load was 1.1 for S's run and 5 to 9
+after.
+
+- *S's run.* The read takes 0.22 s, and the ten points through the four reports and eight
+  checks 8.02 s: 8,964 `result_cf` rows, all 80 checks True, 46,967 (point 10) to 81,116
+  (point 8) cache entries a point, 705,225 in all; 15.3 s and 992 MiB for the process. The S
+  module ran 113 passed in 6.73 s (602 MiB), VA's conventions 29 passed and 1 skipped in
+  11.4 s.
+- *Cold depths,* by modelx's stack trace, each head on a model just read:
+
+  | Point (`N`, `T`) | `net_cf(N−1)` | `net_cf(T)` | `av_pp(T−1)` | `pols_if(N−1)` | `prem_paid_pp(T−1)` |
+  |---|---|---|---|---|---|
+  | 1 to 5 (960, 240) | 966 | 1,693 | 1,685 | 964 | 247 |
+  | 6 (780, 120) | 786 | 853 | 845 | 784 | 127 |
+  | 7 (864, 144) | 870 | 1,021 | 1,013 | 868 | 151 |
+  | 8 (1,020, 300) | 1,026 | 2,113 | 2,105 | 1,024 | 307 |
+  | 9 (900, 204) | 906 | 1,441 | 1,433 | 904 | 1,004 |
+  | 10 (600, 120) | 606 | 853 | 845 | 604 | 127 |
+  | 보험나이 15 to 80, 20년납 (1,260, 780) | 1,266 | 5,473 | 5,465 | 1,264 | 787; 1,580 with both modules |
+  | 보험나이 15 to 45 (1,260, 360) | 1,266 | 2,533 | 2,525 | 1,264 | 367 |
+
+  `net_cf(N − 1)` is the count alone (no last month is an annuity month), `N + 6`; `net_cf(T)`
+  reads the account through the annuity, `7T + 13`. `ann_surv(k)`, one cell a year, runs 43
+  to 78; a cold `result_cf()`, ascending, 17. The prototype, the fund chain read previous
+  month first and the count `BEF_NB`: at the longest cover `net_cf(N − 1)` 1,267,
+  `pols_if(N − 1)` 1,265, `net_cf(T)` 799, `av_pp(T − 1)` 791, `prem_paid_pp(T − 1)` 794,
+  `wd_cum_pp(T − 1)` 794 (1,562 through a helper cell that made it two a month, now inlined),
+  the gross premiums 784; issued 120 months on, the same; the twins `N + 7` and `T + 11`;
+  ascending sweeps 17, 36 where the withdrawal window is first read.
+- *Restatement.* Pass 1, S's ten points as shipped: 166 rows (10 twins, 149 derived, 7
+  future), 8,956,012 cell values and 4,657,640 report values, in 438.7 s at 343 MiB. Pass 2,
+  S points 1, 8, 9 and 10 and V101 to V105 and V108 with the two zero lines on: 119 rows
+  (10 twins, 105 derived, 4 future), 7,237,838 and 3,679,680 values, in 409.0 s at 419 MiB.
+  The prototype read its table with `float_precision="round_trip"`; every value equalled
+  S's and every check was True on every row. The withdrawal rows were run again, 37 rows,
+  after the helper was inlined: identical. Holding every swept row to the end instead took
+  pass 1 to 8.2 GB in 259 s, when the kernel killed it; S's ten points swept hold about
+  80 MB each (992 MiB in all).
+- *pandas' default parser,* pass 1's table read as the SEC model would read it: 53 of the 999
+  opening floats come back an ulp off however the harness's writer chooses the text
+  (`policy_count` 32 of 166, the funds 10 of 298, the annuity 3 of 44, the annuitised count
+  8 of 44). Then 79,484 values are not S's, the worst 1.7e-13 relative (`gmdb_claim_pp`,
+  `K − AV`), and the residual cells part by up to 2.99e-8 KRW (`check_charge_split_resid` on
+  point 8 at 120, an account of ₩100m): 422 residual values past T2's absolute floor of
+  1e-9.
+- *Each state dropped,* over the rest of the frame, every check still True:
+
+  | State dropped | Row | Effect |
+  |---|---|---|
+  | fund split, by the allocation | point 1 at 120 / 239 | account −0.0036% / −0.005%; 운용보수 +0.079% / +13.7% |
+  | the same, bond 3% equity 7% | point 1 at 120 / 230 | account up to −1.19% / +0.91%; annuity −1.19% / +0.91% |
+  | the same | V105 at 133 | account −0.011%; GMAB claim +0.040% |
+  | strike, as the gross premiums | point 9 at 133 / 180 | death claims +3.83% / +35.9%; GMAB claim 0 → ₩9.71m; annuity +33.3% |
+  | the same | V101 at 100; V105 at 150 | GMAB claim 0 → ₩1.91m; +111% |
+  | withdrawals to date, 0 | V102 at 60 / 84 | account up to 22.7%; `net_cf` +0.74% / +2.05% |
+  | the same | V101 at 48 | nothing (the ratio binds) |
+  | gross premiums, from the schedule | points 1 at 120, 8 at 200, V102 at 84 | nothing |
+  | gross premiums, 0 | V102 at 84 | account up to 55.8% |
+  | annuitised count, as `policy_count` | point 1 at 241 / 300 / 348; point 10 at 200 | annuity −0.013% / −0.604% / −0.316%; −5.21% |
+
+- *K14,* S re-read at other References: the 공시이율 at 3.00% (2.00%) gives the anchor's
+  annuity +6.43% (−6.29%), point 2 +7.05% (−6.88%), point 6 +5.65% (−5.55%), point 10 0
+  (its basis declares nil); the 연금사망률 × 0.90 gives −2.28%, −2.04%, −2.58% and −3.59%.
+- *Sums:* 8,784 two-fund sums equal to a left-to-right total; V105, 219 of 1,224 not.
+- *S's defects:* 32 probes, one edited cell each, 59.8 s in all; three depletion paths of 21
+  (7 crash rates on three fund sets) closed on a positive residue (2.7e-14 to 2.0e-13) for
+  one month, none below 0.
+
+### 6.10 Immediate annuity (즉시연금) — `Immediate_KR_SEC` (E: M, C: M)
+
+*Today:* the policy clock from inception, `t = 0` the first policy month, `age(t) = x + t // 12`
+(보험나이 steps on the 계약해당일). `proj_len() = 12 × proj_years()`: `12 max(g, ω − x + 1)` on
+the 종신연금형 (life shape), `12 n` on the 상속연금형 만기형 (inheritance) and the 확정기간연금형
+(certain), ω the `Projection` Reference `omega_age`, 110. Frames of 612, 612, 612, 792, 372, 120,
+120, 240, 120 and 360 months; 792 at the longest cover the contract issues (life, issue age 45).
+All ten points are new business: no `duration_inforce`, no `proj_start()`, and no `*_init` column
+but the count, `pols_if_init`, 1.0 on every point and read by a `pols_if_init()` cell. The payout
+starts at inception, so there is no deferral and no premium term: the premium, the commission and
+the acquisition expense fall at `t == 0` and nothing else is a premium event. S's chains already
+run one cell a month (`lives_if`, `surr_if`, `av_pp`, `disc_factor`). Its count is not
+decremented: every flow is the count times probabilities, `lives_if` and `surr_if` each opening at
+`pols_if_init()`, so the count enters squared wherever the two meet (*S's own defects*). `pols_if`
+is the notes' `IF(t)`, the obligation open at the **start** of month `t`:
+`max(l(t), 1{t < 12g})` on the life shape, `σ(t)` on the certain shape, `l(t) σ(t)` on the
+inheritance shape. It equals `pols_if_init()` at `t = 0` on every point: it is an opening measure,
+not `SPIA_US_S`'s or `PA_UK_S`'s closing `max(C, l(t + 1))`. A scratch E prototype (S's folder
+copied, `Projection` rewritten on the valuation clock) carrying the four states below reproduced S
+bit for bit from every restated month: 462 rows (twins, restated and future) of S's ten points and
+ten variants, 101,470 rows of output and 3.72 million values, 0 apart (*Measurements*). Each state
+dropped still passes all eleven of S's checks.
+
+*E — the opening state* (D6), beyond `policy_count` and `duration_mth`. Each is S's state at the
+start of month `d`, before the month's crediting, annuity and decrements. `policy_count` is S's
+`pols_if_init`, the contracts the point stands for, as `SPIA_US_SEC`'s is, never decremented; the
+two probabilities are per contract.
+- `lives_if_init` (a): the annuitant's survival, S's `lives_if(d)` on its one policy; 1 at issue;
+  on a record 1, or 0 inside the 보증지급기간 (guarantee period) on the life shape and at any time on
+  the certain shape, where the instalments outlive the annuitant. Dropped (read as 1), the life
+  anchor's Σ `net_cf` over the remaining frame moves +1.56 % valued at 60 and +65.0 % at 330, every
+  flow after the guarantee by `1/l(d) − 1`; the inheritance shape's flows +0.35 % at 12 and +1.99 %
+  at 60; the certain shape's death claims alone, by the same factors.
+- `surr_if_init` (a): the persistency, S's `surr_if(d)`; 1 at issue and on every record (a
+  surrendered contract has left the books), below 1 only on a splice; 1.0 on the life shape, where
+  S never decrements it. Dropped, every inheritance and certain flow moves by `1/σ(d) − 1`: +2.04 %
+  at 12, +10.63 % at 60, +22.59 % at 121 at the shipped 2 %.
+- `av_pp_init` (a, with a K14 test): the 계약자적립액 (account value), S's `av_pp(d)`. On the
+  inheritance and certain shapes the annuity is re-struck every month from it, so it is the whole
+  of the history those shapes carry. Replaced by the issue value V(0), the certain point's annuity
+  moves +9.80 % valued at 12 and +88.4 % at 60, the inheritance anchor's −2.88 % and −25.98 %, and
+  point 8's −52.2 % at 121. On the life shape it moves no cash flow (the fund has no contractual
+  role there), only the published `av_pp` (+15.6 % at 60) and `check_av_roll_fwd`; it is negative
+  in force by design from about month 330 (`V(330) = −₩44,645.38` on the anchor), so `Data` takes
+  any finite value there and holds it to 0 or more, within a cent, on the other two shapes. S
+  rebuilds it from inception at today's crediting basis, so a model rebuilding it so passes T2: its
+  K14 test reads S under another declared rate (*K14* below).
+- `annuity_pp_init` (b, K14), the life shape alone: the 연금월액 (monthly annuity) struck at
+  commencement, `V(0) / ä(x, g, j(0))`, on the mortality table and the declared rate then in force
+  (「연금개시시의 계약자적립액」; in-force contracts keep it through a table revision, [R14]). S
+  recomputes it from today's `mort_table.csv` and `crediting_table.csv`, so dropping the column
+  moves nothing T2 sees. Read from S run under a 3.00 % declared rate, the anchor's is ₩429,607.73
+  against today's ₩403,369.60, +6.505 % on every remaining instalment; struck on a table 15 %
+  lighter, −2.694 % (point 5, female 80: +3.466 % and −3.536 %). DIA's frozen-weight shape: present
+  exactly where the point is in force on the life shape; blank on new business, whose strike is the
+  issue month's event at today's References, and on the other two shapes.
+- (c) none: no pipeline, cohort or ladder.
+- (d) derivable: the guarantee's months left, `12g − duration_mth(t)`, and the remaining term,
+  `12n − duration_mth(t)` (SPIA's certain months, no column); the 만기보험금 (maturity benefit),
+  the gross premium, from `prem_pp`; the retention `R(t) = (M − V(t)) / s(12n − t, j(t))` and the
+  inheritance and certain annuities, re-struck monthly from `V(t)`; the floor band and the attained
+  age from the policy clock; the issue value V(0) = `P(1 − c − b)` and the pricing survival from
+  issue, which on a point in force only the inception identities read (*Splice months*, the
+  inception checks). No column for the payments to date (nothing reads them) or the 선지급
+  (commutation), which S records and does not exercise.
+
+S's `av_pp_init()` is the issue value V(0), which D6's name now means the fund at the valuation
+date. As `PA_UK_SEC` renamed S's `annual_income_init` to `annual_income_first`, SEC gives the issue
+rule a name of its own (`av_pp_issue()`, say) and makes `av_pp_init()` the accessor, which on new
+business returns the issue value: T1 compares the two on every twin. `pols_if_init()` takes D5's
+meaning (T1's default exemption).
+
+*E — rebase* (R1a): 43 sites in 30 cells.
+- *The clock and the frame:* `age`'s and `policy_year`'s `t // 12`; `min_guar_rate`'s band test
+  on `t // 12`; `mort_rate_mth`'s spread `1 / (12 − t % 12)` at q = 1; `lapse_rate`'s final policy
+  year `t >= proj_len() − 12`; `proj_len()`, `12 × proj_years()` from inception, which becomes
+  `end_mth() − duration_mth_init()`; `claims(MATURITY)`'s `t == proj_len() − 1`.
+- *The guarantee and the term* on the policy month: `pols_if`'s `t < 12g`, `payment_factor`'s,
+  `pricing_factor`'s and `check_payment_factor_resid`'s `t + 1 <= 12g`, `pols_exit`'s
+  `t < g − 1`, `t == g − 1` and its read `lives_if(g)` (the cohort that died inside the guarantee
+  exits at `12g − 1`), `check_guarantee_certain`'s `range(0, 12g)`, the remaining months
+  `12n − t` in `retention_pp` and the certain `annuity_pp`, and `12n − (t − 1)` twice in
+  `check_av_roll_fwd_resid`.
+- *Bases at `t == 0`:* `lives_if`, `surr_if`, `av_pp`, `disc_factor` (`t <= 0`), and
+  `check_lives_roll_fwd_resid`'s product from 0 (base and range), rebuilt from the opening state as
+  SPIA's is; `check_av_roll_fwd_resid`'s base and its life branch, `V(0)(1 + j0)^t − A s(t, j0)`
+  with `j0 = crediting_rate_mth(0)`, rebuilt from `t_entry` on the opening fund;
+  `check_av_terminal`'s as-ordered target `av_pp_init()`, the opening fund in force.
+- *Inception:* the life strike `av_pp_init() / annuity_factor()` in `annuity_pp`, which becomes
+  the column in force; `annuity_factor`'s `crediting_rate_mth(0)` and its sum over the frame from
+  issue through `pricing_factor(t)`, whose `lives_if(t + 1) / pols_if_init()` is survival from
+  issue per contract issued; `retention_shortfall_pp`'s `disc_factor(12n)`;
+  `check_annuity_basis_resid`'s sum from issue, its `disc_factor(12n)` and V(0);
+  `check_rate_level`'s `crediting_rate(0)`. These are statements about the contract at
+  inception: they keep the policy clock, keyed by policy month `k` (`pricing_factor(k)`, a pricing
+  survival `lives_if_pm(k)`, `disc_factor(k)`, `crediting_rate_mth` at `k = 0`), DIA's pricing at
+  issue, and the projection's `lives_if` no longer serves them.
+- *The count at `t == 0`:* `premiums`, `commissions` and `expenses`' acquisition move onto
+  `pols_new_biz(t)` (S charges all three on `pols_if_init()`, the count issued, so T1 holds at any
+  count). `check_pols_roll_fwd_resid` and `claims(MATURITY)` read `pols_if(t + 1)`, which on the
+  valuation clock must be the month's count times the closing probability: the count on the books
+  is 0 at `t = proj_len()`, and a future row's `pols_if(t_entry)` holds its new business.
+
+The ten frame loops of seven checks and the two reports, `range(proj_len())` and
+`range(proj_len() + 1)`, stand.
+`is_active(t)` guards what S gets wrong before issue, measured on future rows at `t = 0`:
+`min_guar_rate` raises (no band for policy year −1 or −2), and with it `crediting_rate`, `_mth`,
+the certain and inheritance `annuity_pp` and `retention_pp`; `mort_rate` reads a younger age
+silently (0.00326 at 58 for 0.00353 at 60) and raises below the table's 40; `lapse_rate` returns the
+column, 0.02, before issue; `policy_year` is −1.
+
+*E — inputs, counts and caps.* No input moves onto the valuation clock (D7). S has no expense
+inflation (its one recurring expense is 0.80 % of the 연금연액, carried at the payment's weight), no
+mortality improvement and no market path. The 공시이율 (declared rate) is one level scalar per
+crediting basis, the same on either clock; were it a path, as its monthly reset is in fact, it
+would go on `t`, its history before the valuation date already in `av_pp_init` and the life strike.
+The 최저보증이율 (floor) schedule is contractual, by completed policy year, and stays on the policy
+clock, as do the mortality (attained age), the lapse rate's final-year suppression and the
+guarantee. So T2 neutralises nothing, and no Reference ships at 0 or off: S's `Projection` holds
+`omega_age` and the two tolerances alone, and its switches are model point columns, which the
+splice's variants switch on.
+
+The count is `SPIA_US_SEC`'s chassis: `pols_if_at(t, BEF_NB)` a closed form, `pols_if_init()` at
+`t_entry` and `policy_count` after it, `BEF_DECR` adding `pols_new_biz`; S has no `pols_if_at`, so
+these are the only timings. Mortality decrements `lives_if` and surrender `surr_if`, per contract,
+and each flow is the count times S's probabilities in S's order, bit for bit at a count of 1.
+`pols_if` stays S's opening obligation measure on that count, so it is not `BEF_DECR`: on the
+twins they part in 2,876 of 3,960 months (all but point 10, w = 0, and the guarantee months). The
+SEC conventions' `pols_if == BEF_DECR` test needs a registry key for it. `closing_pols_if` does
+not fit (krlib's measure opens the month); a key of krlib's own is decided
+(*Decided* 1). No share of the issued cohort is read but `pricing_factor`'s ratio to the count,
+which the count-free pricing survival replaces. T4 at 2.5 on the prototype scales every counted
+value by 2.5 to 3.6e-16 and moves no per-contract value, every check True.
+
+Caps: none. S writes no `min` at all, and no rate is scaled by a factor that a cap would bound. Its
+`max`es put the value first: `cv_pp`'s floor at 0, the guarantee's `max(l, 1{…})` in `pols_if`,
+`payment_factor`, `pricing_factor` and `check_payment_factor_resid`, and `crediting_rate`'s
+`max(decl_rate(), min_guar_rate(t))`, which keeps a NaN declared rate and loses a NaN floor; no
+order keeps both, so SEC refuses a non-finite rate in `Data`. Uncapped: mortality (q ≥ 1 is read as
+certain death spread over the year, 1.2 included; q < 0 grows survival); the lapse rate (1.0
+surrenders every contract in month 0; past 1, `(1 − w)^(1/12)` is complex; below 0 it reads as 0);
+the crediting rate (below −100 %, `(1 + i)^(1/12)` is complex); the charges. No flag is read with
+`bool(...)`: the switches are text, `shape`, `sex` and `retention_basis` validated against literal
+sets where read, `crediting_basis` a key whose absence raises in `decl_rate`.
+
+*Splice months*, as the prototype ran them (*Measurements*); on every shape 1 and the first
+anniversary, 11 to 13, and the frame's last month, `N − 1`, a one-row frame.
+- Life: `12g − 1`, `12g`, `12g + 1` (119 to 121, 239 to 241 on point 3): the cohort that died
+  inside the guarantee exits at `12g − 1`, and the payment weight turns to `l(t + 1)` at `12g`;
+  324 and 330, the anchor's fund crossing 0 (a negative fund in force); the q = 1 year, `12(ω − x)`
+  and five months into it (600, 605; 360 and 365 on point 5; 780 on point 4); 60 (the floor's
+  first step, inert on `decl_2017`).
+- Inheritance: 59 to 61 and 119 to 121 (point 8's floor steps, the retention re-struck from
+  month 0); `N − 13` to `N − 11` (the surrender suppressed from the final policy year,
+  `N − 12`); `N − 1`, the 만기보험금 paid in month 0 at `IF(N)`.
+- Certain: 59 to 61 (variant 11's floor step re-striking the annuity), `N − 12` and `N − 1` (the
+  last instalment in month 0).
+- Future rows 1, 12, 13 and 120 months on, the last the longest cover issued at the horizon.
+
+Variants, changing S's columns only (S's table plus ten rows): 11, certain 30 years on `min_guar`
+with surrender; 12, as ordered on `min_guar`; 13, female life with a 20-year guarantee; 14, female
+life at 45 (the longest female cover); 15, inheritance 30 years at 45; 16, certain 5 years (the
+shortest menu term, suppression from 48); 17, life at 75 with `g = ω − x + 1 = 36`, the guarantee
+ending in the frame's last month; 18, life with the 100세 option at 60, `g = 41`; 19, inheritance
+30 years at female 80, as ordered, ₩1.5bn, to age 109; 20, certain 30 years at 80, no surrender.
+Two branches no row reaches: `annuity_factor_certain`'s and `accum_factor`'s `i == 0.0`, which needs
+a 0 % floor under a 0 % declared rate, a crediting table of the variant's own; and the overflow of
+`(1 + i)^m` (M22). T2 and T3 compare with no absolute floor but on the residuals: survival falls to
+2.8e-8 on the anchor's last row, where a 1e-9 floor would hide any error.
+
+*C:*
+- *Arrays:* `mort_table` to `[sex, age]` padded from 0, its last age per sex an int `Data` cell,
+  q = 1 at 110 kept as S's spread; the charge table to one vector per rate by a shape code
+  (`charge_basis()` returns a Series); the crediting table to `decl_rate` per basis (S's uniformity
+  check, `set(round(float(v), 12) …)`, moves into `Data`) and the floor as `[basis, policy year]`,
+  sized by the last policy year a frame reads, 66, not by the file's `dur_to` sentinel 999 (jplib's
+  rule of the review of M8); S scans every row with `iterrows()` for each `t`.
+- *Decodes:* `shape`, read in 22 cells, to flags or a code; `sex` to the mortality row;
+  `retention_basis` (4 cells) to a flag; `crediting_basis` (2) to a basis number; the blank
+  `annuity_pp_init` to a value and a flag (R8). S's four text accessors stay labels for T1 and the
+  reports: `shape`, `sex` and `retention_basis` validate their text, `crediting_basis` is a raw key.
+- *Codes:* `BEF_NB` 0, `BEF_DECR` 1; kinds `DEATH` 0, `LAPSE` 1, `MATURITY` 2; one inner width, 3.
+  S has no `kind=None` total: `net_cf` calls the three kinds and subtracts left to right, and at
+  most two kinds are non-zero in any month (8,148 months of the twenty points: none in 5,448, one in
+  822, two in 1,878). SEC keeps S's expression: Python's `sum` of the same seven terms parts from it
+  in 782 of those months.
+- *Sums:* `annuity_factor`'s `sum(...)`, which strikes every life annuity, is compensated from
+  Python 3.12; a plain loop parts from it on all nine life points (the anchor's annuity then parts
+  from S's in its last bit), and a Neumaier loop equals it on all nine. So C writes it as R12's
+  Neumaier loop, held to S by `float.hex`, as `check_annuity_basis_resid`'s sum (a plain loop
+  parts on 15 of 20 points); T1 on 3.11, where `sum` is plain, takes the guards §0 names.
+- *Python in projection cells:* the pandas reads in `model_point`, `charge_basis`, `decl_rate`,
+  `min_guar_rate` (`iterrows`) and `mort_rate`; the generators in `annuity_factor` and
+  `check_annuity_basis_resid`; `round`, `set` and `len` in `decl_rate`; four text accessors; string
+  kinds in `claims`; `%`-formatted raises in `shape`, `sex`, `retention_basis`, `decl_rate`,
+  `claims` and `min_guar_rate`, the last on the fund's chain, so its refusal moves to a cell of its
+  own; and two float-parameter cells, `annuity_factor_certain(m, i)` and `accum_factor(m, i)`, which
+  S's tests call with floats (`accum_factor(120, j)`, `annuity_factor_certain(10, 0.025)`), so they
+  stay as `"engine"` cells (R14) and are inlined into `annuity_pp`, `retention_pp` and
+  `check_av_roll_fwd_resid`. `check_net_cf_resid` reads the report `result_cf()` (R17) and is
+  rewritten on cells. Powers M22's form must guard where an accepted input overflows:
+  `(1 + i)^m` in `accum_factor`, `(1 + j0)^t` in the residual. No `math`, no keyword call to a cell,
+  no uncached cell. Never reached by a report or check: `annuity_pp_annual`, `claims_death`,
+  `claims_lapse`, `claims_maturity`, `policy_year` (S's tests call each).
+- *Caches,* sized from the contract: `t` 914, 792 months at issue age 45 plus 120 plus 2 (the
+  states are read at `t = proj_len()`, 912); policy months `k` 793 (`pricing_factor(k)` 0..791,
+  the pricing survival and the discount path 0..792); policy years `y` 1..66; ages `x` 0..110;
+  inner width 3.
+- *Bounds S does not enforce* (measured under *S's own defects*): the issue age, 45 to 80 by
+  `product-spec.md` (S projects 40 to 44 and 81 to 110, and raises a bare `KeyError` below 40); a
+  guarantee or term reaching past the table's last age (S raises `KeyError ('M', 111)`); the
+  premium, ₩10,000,000 to ₩5,000,000,000; the lapse rate in [0, 1), and 0 on the life shape; q in
+  [0, 1]; finite crediting rates, bands without gap or overlap; `omega_age` the table's last age;
+  whole ages and terms (S's `int()` truncates). Each is a lower-case Reference refused in
+  `proj_len()` or a `Data` rule, naming the point.
+- *The stack.* The prototype's deepest chain is the life shape's `lives_if`, a cold `net_cf` at the
+  last month running the months on the books plus 8: 800 at the longest cover, issued now or 120
+  months on, 799 in force at 1. S's cold `net_cf` on the life shape runs 9, because `annuity_factor`
+  builds the survival chain ascending; the prototype separates the pricing survival from the
+  projection's, so the chain is the frame. Estimated, not compiled: at the precedent's 240 bytes a
+  level, about 190 KiB, 5.4 times inside 1 MiB; at SPIA's 440 to 540 bytes under gcc in CI, 344 to
+  422 KiB, 2.4 times. Below jplib's 320 KiB rule, so nothing need be blocked by policy year; the C
+  step measures it first.
+
+*S's own defects met* (each on one point, a scratch copy):
+- *The count enters twice.* `lives_if` and `surr_if` each open at `pols_if_init()`, and
+  `pols_death`, the inheritance shape's `pols_if`, `pols_lapse` and `payment_factor`, and the
+  maturity weight multiply them. At a count of 2.5 the inheritance shape's annuity, claims and
+  `pols_if` scale by 6.25 against the premium's 2.5, the certain shape's death claims by 6.25, the
+  life shape's `pols_death` by 6.25, and `check_pols_roll_fwd` fails on all five life points. A
+  count of 0 raises `ZeroDivisionError` in `pricing_factor`, naming nothing. The docstring promises
+  a point "standing for a cohort can be scaled without touching a formula". No golden moves (every
+  point counts 1); SEC is linear by design.
+- *A check that cannot fail on what it claims.* `check_surr_value` says a life point carrying a
+  surrender rate "is where it fails"; `lapse_rate` returns 0.0 on that shape before reading the
+  column, so a life point with 0.02, or text, projects unchanged with every check True.
+- *A rate past its range, every check True:* a lapse rate of 1.5 makes the frame complex (Σ
+  `net_cf` 1,212,927.70 − 725,192.26j on point 6); −0.05 reads as 0 (−₩22,711,356 against
+  −₩20,456,393); q of 1.2 at 100 reads as 1, q of −0.01 at 70 grows survival.
+- *A NaN floor is lost:* a blank first-band floor on `min_guar` credits 0 % for five years on
+  point 8 (Σ `net_cf` −₩9,556,565 against −₩15,207,634), every check True. A NaN declared rate
+  raises "declared rate is not uniform within a basis".
+- *Contract bounds:* issue age 85 projects 312 rows and 40 projects 852, every check True; 39
+  raises `KeyError ('M', 39)`; a blank age raises `int()`'s `ValueError`; ages and terms truncate
+  (60.7 runs as 60, a 10.5-year guarantee as 10). A 52-year guarantee at 60, or a 52-year certain
+  term, raises `KeyError ('M', 111)`: `proj_years`' docstring says a guarantee past the limiting
+  age sets the horizon, and none can project. `omega_age` 109 ends the anchor's frame with 3.4e-7
+  of a life in force, every check True; 111 raises `KeyError`, 110.0 a `TypeError` in `range`.
+- *The crediting table:* a gap in a basis's bands raises only at the month reached ("no
+  최저보증이율 band for basis min_guar at t = 60"), naming no point; overlapping bands take the
+  first row silently. `retention_basis` is validated only where read: garbage on a life point
+  projects.
+- Loud, and kept: a blank or zero premium fails six checks (each tolerance is `val_tol × prem_pp`);
+  a blank lapse rate on the inheritance shape three; a NaN q six; a load the charge table splits
+  wrongly `check_premium_split`.
+
+None moves a number S's goldens pin. The count is fixed in SEC by design; every other state is one
+S should never reach, refused in SEC's `Data` or `proj_len()` alone (jplib §9 item 7's form).
+
+*Names:* none. Every column of the four CSVs, case-insensitively and NFKC-normalised, for 159
+strings: the ten providers, the three banks that distribute or publish their documents, and the
+news, content and bank sites `sources.md` cites, by Korean and Latin name, brand and URL host;
+their products (행복knowhow, 바로받는 연금보험, Angel, 에이스, 알리안츠프리미어, e연금, MAX 연금보험
+하이파이브, 우체국연금보험, The하나, IBK e-연금보험, 넘버원); the six carriers' option names
+(집중보장형, 브릿지연금형 …); and every file, print and compliance code. Short Latin tokens were
+matched as words: "NH", "SC" and "ABL" occur only inside ordinary words ("inheritance",
+"table"). A bare "max" finds 3 `crediting_table.csv` cells, each the 약관's operator
+`Max[gongsi iyul, choejeo bojeung iyul]`, not [S8]'s product.
+`provenance` cites by key and says "the anchor carrier"; it names KIDI, a public body.
+
+*S tests:* `test_immediate_annuity_kr.py` pins no CSV set and writes nothing beside the model (it
+reads `mort_table.csv` and `crediting_table.csv` by name and asserts that `lapse_table.csv` is
+absent): its 100 pass with an SEC table beside the model. In `test_model_conventions_kr.py`, with
+`model_point_table_sec.csv` beside S, two fail: `test_every_csv_beside_the_model_is_actually_read`
+(S's `Data` references four files) and `test_every_assumption_csv_carries_provenance` (the SEC
+table has no `provenance` column, and `PROVENANCE_EXEMPT` names `model_point_table.csv` alone);
+`test_provenance_cells_carry_a_citation_tag` skips a file without the column. Registered in
+`MODELS`, `Immediate_KR_SEC` would fail the `_S` suffix test, at EC the `point_id` test and the
+tests that index `Projection` by label, and the read-once test without an `INPUT_FILES` entry.
+`test_round_trip_is_stable` copies every CSV, harmlessly;
+`test_pols_if_is_the_start_of_period_count` skips this model by its docstring's "payment
+obligation remains". `immediate_annuity` is uslib's
+slug too.
+
+*Decided,* each as the analysis recommended:
+1. `pols_if` is S's opening obligation measure on SPIA's count, and a registry key of
+   krlib's own, `obligation_pols_if`, says so, confined to `Immediate_KR_SEC` by the
+   registry test, as `closing_pols_if` is confined to `SPIA_US_SEC` in uslib.
+2. The inception identities stay statements about inception, on the policy clock at today's
+   References, `check_annuity_basis_resid` 0.0 on a point in force, as `DIA_US_SEC`'s
+   commutation residual is after its exchange.
+3. S's issue value is renamed `av_pp_issue()` in SEC, D6's `av_pp_init()` the accessor that
+   returns it on new business, so that T1 compares it with S's.
+4. The persistency is a column, SPIA's form.
+5. The issue ages are 45 to 80, lower-case References refused in `proj_len()`.
+6. The terms read after issue by shape are recorded, not columns.
+7. S's squared count is left in S and recorded; SEC is linear (§9 item 7). M0 item 0's count
+   test holds the cells it squares by name.
+8. `Data` refuses a lapse rate on a life point.
+
+#### Measurements
+
+On the shared 4-CPU Linux machine, Python 3.13.18, modelx 0.33.0, pandas 3.0.5, numpy 2.5.3, on
+copies under the scratch directory (nothing under the repository was written). Loads were 0.4 for
+S's timing and 5 to 9 later, beside other analyses.
+
+- *S's run.* The read takes 0.043 s; the ten points through `result_cf()`, `result_pols()` and the
+  eleven checks 4.53 s, 3,960 rows, every check True, peak 527 MiB. Cache entries a point after
+  that sweep: 22,076 (points 1 to 3), 28,556 (4), 13,436 (5), 4,489 (6), 4,369 (7), 8,929 (8),
+  4,488 (9), 13,368 (10). S's `check_lives_roll_fwd` is quadratic in calls but caches nothing new
+  per call: 1.16 s on point 4, +794 entries. The S module ran 100 passed in 3.0 s (277 MiB); the
+  Immediate conventions 29 passed and 1 skipped in 4.9 s (543 MiB).
+- *Cold depths,* modelx's stack trace, a model just read for each call. S's `net_cf(N − 1)`: 9 on
+  the five life points; `N + 8` on the others (128 on points 6, 7, 9; 248 on 8; 368 on 10). Heads
+  called cold alone on the anchor: `lives_if(612)` 615, `surr_if` 614, `av_pp` 619, `disc_factor`
+  616, `pols_if`, `payment_factor`, `pols_exit` and `check_pols_roll_fwd_resid` 616,
+  `annuity_factor()` 6; on point 4 (792 months) `lives_if` 795 and `av_pp` 799; at issue age 40,
+  outside the contract, 852 months, 855 and 859. Each chain is one cell a month. The prototype's
+  cold `net_cf(N − 1)` runs the months on the books plus 8 or 9 on every shape: 800 at 792 months
+  issued now and 120 months on, 799 in force at 1, 606 and 320 on the anchor in force at 14 and
+  300, 129 on point 6 issued now or 13 months on.
+- *Restatement.* S as shipped, on S's ten points and the ten variants; the prototype read its
+  table with `float_precision="round_trip"` (with the default parser, `%.17g` texts of the opening
+  state come back an ulp off, which the harness's writer handles):
+  - core: 166 rows (20 twins, 140 restated, 6 future), 38,337 rows, 1,384,453 values compared
+    (every `result_cf` and `result_pols` column, 11 more cells by month, the five states at
+    `t = 0 .. proj_len()`, five residuals): largest relative difference 0, no value non-zero where S
+    is 0; the residuals within 4.0e-14 of the premium (the life fund's closed form, rebuilt from the
+    opening state against S's from inception, both rounding about 0); every check True; 228 s at a
+    load of 8, peak 1,150 MiB (150 s at 5.5 to 6.8 on the first run);
+  - wide: 296 more restated rows spread over every frame (2, 7, then every thirteenth of the
+    frame, `N − 2` and `N − 1`, less the core's months), 63,133 rows, 2,337,401 values, 0 apart;
+    299 s at a load of 8, peak 1,358 MiB.
+- *Each state dropped,* Σ over the remaining frame against S:
+
+  | State dropped | Point | Valued at | Effect |
+  |---|---|---|---|
+  | `lives_if_init` (1) | 1, life | 60 / 119 / 200 / 330 | Σ `net_cf` +1.56 / +4.80 / +12.36 / +65.0 % |
+  | | 5, life F 80 | 120 | +36.6 % |
+  | | 6, inheritance | 12 / 60 | every flow +0.354 / +1.987 % |
+  | | 9, certain | 12 / 60 | death claims +0.354 / +1.987 %; Σ `net_cf` +0.001 / +0.009 % |
+  | `surr_if_init` (1) | 6 / 9 | 12 / 60 | every flow +2.04 / +10.63 % |
+  | | 8 | 61 / 121 | +10.82 / +22.59 % |
+  | `av_pp_init` (V(0)) | 6 | 12 / 60 | annuity −2.88 / −25.98 %; Σ `net_cf` −0.43 / −2.28 % |
+  | | 8 | 61 / 121 | annuity −11.5 to −17.2 / −52.2 %; Σ `net_cf` −1.13 / −2.32 % |
+  | | 9 | 12 / 60 | annuity +9.80 / +88.4 %; Σ `net_cf` +9.76 / +88.0 % |
+  | | 10 | 120 | Σ `net_cf` +33.7 % |
+  | | life | any | no flow; the published fund (+15.6 % at 60) |
+  | `annuity_pp_init` (struck at today's References) | 1, 3, 5 | 60 to 330 | nothing (K14) |
+
+  Every row with a state dropped passed all eleven checks.
+- *K14,* S read under another basis, a row restated from it, the prototype run at today's
+  References against S at today's: a 3.00 % declared rate gives the anchor's annuity +6.505 % (at
+  60 and 200), point 5's +3.466 %, the certain fund and annuity at 60 +1.141 %, the inheritance
+  fund −0.031 % and annuity −0.335 %, point 8 (`min_guar`) 0 as a control; a table 15 % lighter
+  gives −2.694 % (anchor) and −3.536 % (point 5). Every check True. Held instead to the inception
+  identity at today's References, the 3.00 % row's `check_annuity_basis` residual would be
+  +₩6,277,071 (+6.50 % of V(0)), the lighter table's −₩2,599,695, by the identity's own
+  arithmetic (`A ä − V(0)`, ä = 239.234685591176).
+- *Counts.* S at `pols_if_init` 2.5: the factors above; the prototype at `policy_count` × 2.5 on 11
+  rows: counted values ×2.5 to 3.6e-16, per-contract values unmoved, every check True.
+- *Defects:* 37 malformed cases on one point each and a baseline, each on a fresh scratch copy
+  (the first 34 in 38.5 s).
 
 ---
 
 ## 7. Order and milestones
 
 **The template first.** Term goes through both of its steps before any other product starts
-(M1, M2), as jplib's did.
+(M1, M2), as jplib's did. It has the renewal and the premium of the term under way, history a
+Reference reprices, the count chain, a companion of a length a Reference decides (the 부활
+pool), the waiver, and five timing codes, so it puts D8's companion machinery and the K14
+tests through krlib's harness before the larger products need them. What it finds that binds
+later products goes into its record, under *Carried into M3 and after*.
 
-**Then three streams,** one product at a time in each, each product E then C (KR2); the
-streams and their order are set from §6's sizes.
+**Then three streams,** one product at a time in each, each product E then C (KR2):
+
+- **Savings and protection:** WholeLife → CI → Child (M3–M8). WholeLife is the account
+  chassis, with the 부활 pipeline, the loan and the basis per point; CI adds the post-CI
+  cohorts and the blocked pricing recursions to an account of the same kind; Child, the
+  payer's waiver and the in-utero months on a 1,201-month frame, goes last.
+- **Third sector:** Medical → Cancer → LTC (M9–M14). Medical is the chassis with history
+  alone, its premium path; Cancer adds the diagnosed cohorts, a companion S's formulas size;
+  LTC the annuity cohorts, one the point sizes.
+- **Annuity:** Immediate → VA → Pension (M15–M20). Immediate is the payout chassis, SPIA's
+  count with an opening `pols_if`; VA adds the funds per fund and a payout phase; Pension,
+  the largest at E, with two phases and a re-based declared-rate path, goes last.
 
 **Landing** is jplib's (§7 there). A product adds what it needs to the shared files
 (`kr_sec_support.py`, `kr_registry.py`, `conftest.py`, the two conventions suites, krlib's
 `index.md`, the workflow) where it belongs, and reformats nothing already there. Each step is
 built in a worktree of its own, rebased onto the branch as it stands, and its gate run on the
 rebased tree before it lands.
+
+| # | Milestone | Content | Gate |
+|---|---|---|---|
+| M0 | Phase 0 | §3: tools, registry, harness and its check, conventions, configuration, CI; the S-side items | every S model of the six libraries green unchanged; uslib's, uklib's and jplib's SEC conventions, harness tests and `--check` tools unchanged; doccheck zero; the toolchain shard green here |
+| M1 | Term E | §4, §5; `Term_KR_SEC` at stage `"E"`, the pool's companion; the fingerprint frozen after | T1–T6 and the conventions green; krlib's suite; doccheck zero; `gen_sec_points.py --check` |
+| M2 | Term C | stage `"EC"`, `sample_sec.py`, `spec_sec.py`, the compile tests, Term's `cython_kr` shard | C1–C5 green here; C6 in `model-sec.md`; `gen_sec_fingerprint.py --check` |
+| M3, M4 | WholeLife E, C | as M1, M2; the 부활 pipeline; the basis per point; the EPV loops | as M1, M2 |
+| M5, M6 | CI E, C | as M1, M2; the post-CI cohorts' companion; the pricing blocked by year | as M1, M2 |
+| M7, M8 | Child E, C | as M1, M2; its note's states | as M1, M2 |
+| M9, M10 | Medical E, C | as M1, M2; the premium path as history; the trend's clock | as M1, M2 |
+| M11, M12 | Cancer E, C | as M1, M2; the diagnosed cohorts' companion | as M1, M2 |
+| M13, M14 | LTC E, C | as M1, M2; the annuity cohorts' companion; the basis per point | as M1, M2 |
+| M15, M16 | Immediate E, C | as M1, M2; the opening `pols_if` and its registry key | as M1, M2 |
+| M17, M18 | VA E, C | as M1, M2; the funds per fund; the payout pair | as M1, M2 |
+| M19, M20 | Pension E, C | as M1, M2; the two phases; the declared-rate paths re-based | as M1, M2 |
+| M21 | Close | krlib's `index.md` speed table, README and MERGE lines; the carried items settled | every gate of §7 on the final tree |
+
+M1 and M2 run alone. M3–M8, M9–M14 and M15–M20 run as the three streams.
 
 **How each step is built.** One agent builds a step; a second reviews it against this plan,
 the three earlier plans' rules and the tests, and injects faults to check that the tests
@@ -359,6 +5039,18 @@ four). What krlib adds:
   library whose conventions require a cited `provenance` cell in every CSV beside a model.
   The exemption is stated by what a file is, the model points or one point's state, so that
   a generated assumption path is held to the rulings as the table it copies is.
+- **K21 — The conventions' memory** (I8). krlib's conventions module peaks at 6.78 GiB before
+  any SEC model, against every product module's 2.3 GiB or less, and each SEC model's twin
+  adds an S model and an SEC model to its sweep. Each step measures the module's peak with
+  its model registered; where a run here would crowd the machine, the suite is run module by
+  module and the record says so. CI's `test` job runs every library in one process and has
+  passed with it; a peak that grows past a runner's memory is the first thing to read there.
+- **K22 — Stacks at the landing rule** (I4). Pension's survival chain is estimated at 314 to
+  342 KiB compiled, Child's at 266 to 312 and VA's count at 297, against jplib's 320 KiB rule
+  for landing before a
+  dispatched run (*Decided at the review of M12*); CI's pricing recursions need blocking by
+  policy year to come under it. Each C step measures before it lands, and blocks by policy
+  year where the measure lies over.
 
 ## 9. Decisions to confirm
 
@@ -371,10 +5063,13 @@ jplib's §9 items of the same number for a fourth library.
    `tools/check_sec_harness.py` in CI; krlib's tests read no other library's harness.
    *Recommended.*
 3. **Future new business (D4).** On all ten, with a horizon of 120 months. *Recommended.*
-4. **The clocks of inputs (D7).** Expense inflation moves to the valuation clock on all ten;
-   any rate, return or scenario path moves from S's policy clock to the valuation clock, each
-   restated and future row reading its own re-based copy as FIA's do, the twins unchanged;
-   every schedule, table and basis fixed at issue stays on the policy clock. *Recommended.*
+4. **The clocks of inputs (D7).** Expense inflation moves to the valuation clock wherever S
+   inflates an expense; any rate, return or scenario path moves from S's policy clock to the
+   valuation clock, each restated and future row reading its own re-based copy as FIA's do,
+   the twins unchanged: Pension's 공시이율 paths (§6.8). Medical's medical cost trend moves too,
+   its step kept at the policy anniversary and counted from the valuation date (§6.4). Every
+   schedule, table and basis fixed at issue stays on the policy clock, and VA and Immediate,
+   with neither inflation nor a path, move nothing (§6.9, §6.10). *Recommended.*
 5. **S-side items in M0**, each in a commit of its own: the caps bound second, bit for bit,
    with `test_mortality_caps_kr.py`; the product modules' CSV-set tests in subset form; any
    name in an input renamed; and S's count as a column (item 14). A blank flag is refused in
@@ -389,14 +5084,28 @@ jplib's §9 items of the same number for a fourth library.
 9. **The generated inputs' provenance** (KR5, K20). The SEC table and each companion of one
    point's state are exempt from krlib's two provenance tests as `model_point_table.csv` is;
    a companion copying an assumption table carries its provenance. *Recommended.*
-10. **History as opening state** (K14), wherever a note finds it. *Recommended.*
-11. **The basis fixed at issue is the point's** (K17), wherever a note finds one held model-
-    wide. *Recommended.*
+10. **History as opening state** (K14), wherever a note finds it: Term's premium of the term
+    under way, which a `Projection` Reference reprices too; WholeLife's loan and 금리연동형
+    account; CI's loan and cohort nominals; Medical's premium path; Cancer's shares and premium
+    factor; LTC's frozen annuity amounts; Pension's payout amount, 평가액 and struck table;
+    VA's and Immediate's struck annuities. *Recommended.*
+11. **The basis fixed at issue is the point's** (K17, I3): WholeLife's 예정이율,
+    최저보증이율 and 가산금리; CI's 예정이율 and loan rate; LTC's 예정이율 and 해약공제 basis;
+    Pension's 최저보증이율 ladder and annuitant-table vintage. Each is a model-point column,
+    named for the S Reference or table value it replaces, equal to S's on every generated
+    row, with a K14 test that projects a point whose basis departs from it. VA's fee stack and
+    ladder stay model-wide (§6.9). *Recommended.*
 12. **A module that ships off keeps its state**, where S tracks and publishes it whatever a
-    switch says. *Recommended.*
-13. **A stock in payment is a count beside `policy_count`**, not a ratio to it.
+    switch says: Term's 부활 pool, on every point in force. *Recommended.*
+13. **A stock in payment is a count beside `policy_count`**, not a ratio to it: CI's
+    post-CI cohorts, VA's annuitised count, LTC's annuity cohorts, WholeLife's waived strand.
     *Recommended.*
 14. **S's count is a model-point column** (M0). Seven krlib S tables gain `pols_if_init`, 1.0
     on every point, read by the `pols_if_init()` cell each already has, every number bit for
     bit; `Cancer_KR_S`'s cell takes the voided share off it as it does now. The four copies
     of the harness stay as they are. *Recommended.*
+15. **An opening `pols_if` has a registry key of its own** (§6.10). `Immediate_KR_S`'s
+    `pols_if` is the obligation open at the start of the month, on SPIA's count, neither
+    `BEF_DECR` nor uslib's closing measure. `kr_registry.py` gains `obligation_pols_if`,
+    which the conventions confine to `Immediate_KR_SEC`, as uslib's confine `closing_pols_if`
+    to `SPIA_US_SEC`. *Recommended.*
