@@ -2209,6 +2209,16 @@ _FAILS_AT_A_COUNT = {"life": {"check_pols_roll_fwd"}, "certain": set(),
                      "inheritance": set()}
 
 
+#: The points the count test reads and the count each carries, 2.0 and 0.5 by turns: points
+#: 1 and 2, the 종신연금형 anchor and its female twin, point 6, the 상속연금형, and point 9,
+#: the 확정기간연금형, on which every column the count reaches is nonzero.
+_COUNTED = {1: 2.0, 2: 0.5, 6: 0.5, 9: 2.0}
+
+#: The columns of ``result_cf()`` and count columns of ``result_pols()`` zero on every
+#: shipped point, which no point can show scaled: none.
+_ZERO_ON_EVERY_POINT = ()
+
+
 def _counted_copy(tmp_path, counts):
     """The model read from a copy of the product in ``tmp_path`` whose points count as
     ``counts``, ``{point_id: count}``, says, every other point the shipped 1.0."""
@@ -2284,6 +2294,26 @@ def _assert_scaled(shipped, counted, count):
     assert all(getattr(shipped, name)() is True for name in failing)
 
 
+def _assert_every_count_column_read(shipped, points):
+    """Every column of ``result_cf()`` and every count column of ``result_pols()`` is
+    nonzero on a point of ``points`` of ``shipped``, the model as it ships, but those
+    :data:`_ZERO_ON_EVERY_POINT` names, which are zero on each: so that no column the count
+    reaches goes unread, and a point dropped from :data:`_COUNTED` cannot leave one so."""
+    import numpy as np
+
+    read = {}
+    for point in points:
+        for report in ("result_cf", "result_pols"):
+            frame = getattr(shipped.Projection[point], report)()
+            for column in frame.columns:
+                if report == "result_pols" and column not in _COUNT_COLUMNS:
+                    continue
+                values = np.abs(frame[column].to_numpy(dtype=float))
+                read[column] = read.get(column, False) or bool(np.nansum(values) > 0)
+    unread = sorted(column for column, nonzero in read.items() if not nonzero)
+    assert unread == sorted(_ZERO_ON_EVERY_POINT), unread
+
+
 def test_the_count_in_force_at_issue_is_the_model_point_column(immediate_annuity, tmp_path):
     """``pols_if_init()`` reads the model point table's ``pols_if_init`` column, the
     obligations the projection starts from, and every count and cash flow follows it, as
@@ -2293,9 +2323,10 @@ def test_the_count_in_force_at_issue_is_the_model_point_column(immediate_annuity
     would give the same numbers there.  A copy counting 2.0 on point 1 and 0.5 on point 2,
     the 종신연금형 anchor and its female twin, tells them apart, and so do 0.5 on point 6,
     the 상속연금형, and 2.0 on point 9, the 확정기간연금형, the two other shapes, on which
-    the squared count reaches other cells (:func:`_assert_scaled`).  The SEC model's
-    harness renames the column ``policy_count`` (KRLIB-SEC-PLAN.md §9 item 14), and the
-    SEC model is linear in it.
+    the squared count reaches other cells (:func:`_assert_scaled`); and every column the
+    count reaches is nonzero on one of the four (:func:`_assert_every_count_column_read`).
+    The SEC model's harness renames the column ``policy_count`` (KRLIB-SEC-PLAN.md §9 item
+    14), and the SEC model is linear in it.
     """
     table = immediate_annuity.Data.model_point_table()
     assert str(table["pols_if_init"].dtype) == "float64"
@@ -2303,17 +2334,17 @@ def test_the_count_in_force_at_issue_is_the_model_point_column(immediate_annuity
     shipped_counts = [immediate_annuity.Projection[p].pols_if_init() for p in table.index]
     assert all(type(x) is float and x == 1.0 for x in shipped_counts)
 
-    counts = {1: 2.0, 2: 0.5, 6: 0.5, 9: 2.0}
-    shapes = {point: immediate_annuity.Projection[point].shape() for point in counts}
+    shapes = {point: immediate_annuity.Projection[point].shape() for point in _COUNTED}
     assert shapes == {1: "life", 2: "life", 6: "inheritance", 9: "certain"}
-    model = _counted_copy(tmp_path, counts)
+    model = _counted_copy(tmp_path, _COUNTED)
     try:
-        for point, count in counts.items():
+        for point, count in _COUNTED.items():
             p = model.Projection[point]
             # The 상속연금형's in-force is the product of the two, so it opens squared.
             opening = count * count if shapes[point] == "inheritance" else count
             assert p.pols_if_init() == count and p.pols_if(0) == opening
             assert p.lives_if(0) == count and p.surr_if(0) == count
             _assert_scaled(immediate_annuity.Projection[point], p, count)
+        _assert_every_count_column_read(immediate_annuity, _COUNTED)
     finally:
         model.close()

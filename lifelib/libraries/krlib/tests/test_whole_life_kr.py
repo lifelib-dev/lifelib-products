@@ -2255,6 +2255,17 @@ _COUNT_COLUMNS = ("pols_if", "pols_if_pay", "pols_waived", "pols_death", "pols_l
                   "pols_surr", "pols_reinstate")
 
 
+#: The points the count test reads and the count each carries, 2.0 and 0.5 by turns: points
+#: 1 and 2, and a point for each column the count reaches that is zero on both:
+#: ``pols_waived`` on point 7, the waiver's; ``claims_reduction`` and ``pols_reinstate`` on
+#: point 10, the 감액 and 부활 point.
+_COUNTED = {1: 2.0, 2: 0.5, 7: 2.0, 10: 0.5}
+
+#: The columns of ``result_cf()`` and count columns of ``result_pols()`` zero on every
+#: shipped point, which no point can show scaled: none.
+_ZERO_ON_EVERY_POINT = ()
+
+
 def _counted_copy(tmp_path, counts):
     """The model read from a copy of the product in ``tmp_path`` whose points count as
     ``counts``, ``{point_id: count}``, says, every other point the shipped 1.0."""
@@ -2314,14 +2325,36 @@ def _assert_scaled(shipped, counted, count):
     assert checks and not failing, failing
 
 
+def _assert_every_count_column_read(shipped, points):
+    """Every column of ``result_cf()`` and every count column of ``result_pols()`` is
+    nonzero on a point of ``points`` of ``shipped``, the model as it ships, but those
+    :data:`_ZERO_ON_EVERY_POINT` names, which are zero on each: so that no column the count
+    reaches goes unread, and a point dropped from :data:`_COUNTED` cannot leave one so."""
+    import numpy as np
+
+    read = {}
+    for point in points:
+        for report in ("result_cf", "result_pols"):
+            frame = getattr(shipped.Projection[point], report)()
+            for column in frame.columns:
+                if report == "result_pols" and column not in _COUNT_COLUMNS:
+                    continue
+                values = np.abs(frame[column].to_numpy(dtype=float))
+                read[column] = read.get(column, False) or bool(np.nansum(values) > 0)
+    unread = sorted(column for column, nonzero in read.items() if not nonzero)
+    assert unread == sorted(_ZERO_ON_EVERY_POINT), unread
+
+
 def test_the_count_in_force_at_issue_is_the_model_point_column(whole_life, tmp_path):
     """``pols_if_init()`` reads the model point table's ``pols_if_init`` column, the
     policies the projection starts from, and every count and cash flow follows it.
 
     The column is the float 1.0 on every shipped point, so a count written as a literal
-    would give the same numbers there.  A copy counting 2.0 on point 1 and 0.5 on point 2
-    tells them apart, point by point (:func:`_assert_scaled`).  The SEC model's harness
-    renames the column ``policy_count`` (KRLIB-SEC-PLAN.md §9 item 14).
+    would give the same numbers there.  A copy counting 2.0 and 0.5 by turns on the points
+    of :data:`_COUNTED` tells them apart, point by point (:func:`_assert_scaled`), and every
+    column the count reaches is nonzero on one of them
+    (:func:`_assert_every_count_column_read`).  The SEC model's harness renames the column
+    ``policy_count`` (KRLIB-SEC-PLAN.md §9 item 14).
     """
     table = whole_life.Data.model_point_table()
     assert str(table["pols_if_init"].dtype) == "float64"
@@ -2329,12 +2362,12 @@ def test_the_count_in_force_at_issue_is_the_model_point_column(whole_life, tmp_p
     shipped_counts = [whole_life.Projection[p].pols_if_init() for p in table.index]
     assert all(type(x) is float and x == 1.0 for x in shipped_counts)
 
-    counts = {1: 2.0, 2: 0.5}
-    model = _counted_copy(tmp_path, counts)
+    model = _counted_copy(tmp_path, _COUNTED)
     try:
-        for point, count in counts.items():
+        for point, count in _COUNTED.items():
             p = model.Projection[point]
             assert p.pols_if_init() == count and p.pols_if(0) == count
             _assert_scaled(whole_life.Projection[point], p, count)
+        _assert_every_count_column_read(whole_life, _COUNTED)
     finally:
         model.close()
