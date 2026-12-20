@@ -2043,14 +2043,22 @@ def test_the_model_point_table_exercises_the_product(indemnity_medical):
         assert len(df) == 120 and not df.isna().any().any()
 
 
-def test_the_policy_id_is_a_label_no_formula_reads(indemnity_medical):
+def test_the_policy_id_is_a_label_no_formula_reads(indemnity_medical, tmp_path):
     """Each point carries a ``policy_id``, the table's second column, ``KR-MED-0001`` on.
 
     The SEC harness's generator requires one of every S table and composes the id of each
     row it derives from it (KRLIB-SEC-PLAN.md §6.4); in the S model it is a label, and no
-    formula of the model's reads it.
+    formula of the model's reads it.  A copy whose table drops the column computes every
+    point's ``result_cf()``, ``result_pols()`` and ``result_prem()`` bit for bit as the
+    model ships, and its checks hold, so no formula a result reaches reads it, by any
+    spelling; and neither space's formulas name it, as a string or as an attribute, so no
+    cell a result does not reach reads it either.
     """
     import ast
+    import csv
+    import shutil
+
+    import numpy as np
 
     with open(CSV_DIR / "model_point_table.csv", encoding="utf-8") as f:
         assert f.readline().split(",")[:2] == ["point_id", "policy_id"]
@@ -2059,7 +2067,40 @@ def test_the_policy_id_is_a_label_no_formula_reads(indemnity_medical):
     for space in ("Projection", "Data"):
         tree = ast.parse((MODEL_DIR / space / "__init__.py").read_text(encoding="utf-8"))
         assert not [node.lineno for node in ast.walk(tree)
-                    if isinstance(node, ast.Constant) and node.value == "policy_id"], space
+                    if isinstance(node, ast.Constant) and node.value == "policy_id"
+                    or isinstance(node, ast.Attribute) and node.attr == "policy_id"], space
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for path in CSV_DIR.glob("*.csv"):
+        shutil.copy(path, tmp_path / path.name)
+    with open(tmp_path / "model_point_table.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    with open(tmp_path / "model_point_table.csv", "w", newline="",
+              encoding="utf-8") as f:
+        csv.writer(f, lineterminator="\n").writerows(row[:1] + row[2:] for row in rows)
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="Medical_KR_S_unlabelled")
+    try:
+        if model.Data.input_dir().resolve() != tmp_path.resolve():
+            pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+        assert "policy_id" not in model.Data.model_point_table().columns
+        checks = [name for name, cells in model.Projection.cells.items()
+                  if name.startswith("check_") and not name.endswith("_resid")
+                  and not cells.parameters]
+        for point in table.index:
+            shipped, copy = indemnity_medical.Projection[point], model.Projection[point]
+            for report in ("result_cf", "result_pols", "result_prem"):
+                ds, dc = getattr(shipped, report)(), getattr(copy, report)()
+                assert list(dc.columns) == list(ds.columns), (point, report)
+                assert list(dc.index) == list(ds.index), (point, report)
+                for column in ds.columns:
+                    bits = [frame[column].to_numpy(dtype=float).view(np.uint64)
+                            for frame in (ds, dc)]
+                    assert (bits[0] == bits[1]).all(), (point, report, column)
+            assert checks and [name for name in checks
+                               if getattr(copy, name)() is not True] == [], point
+    finally:
+        model.close()
 
 
 def test_the_elections_do_what_the_notes_say_they_do(indemnity_medical):
