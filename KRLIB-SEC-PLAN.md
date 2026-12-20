@@ -1554,6 +1554,13 @@ bound its own.
   - *Each reader of a history column is held by a K14 test,* the acceleration's deduction of
     the premium carried among them: a fault reading today's premium there passed every
     other test of Term's module.
+- **Decided at the review of M1** (2026-12-20; §6.1, *Review and rework*), for every later
+  step:
+  - *A column S reads with `int()` is refused unless a whole number,* by name, before the
+    `2**53` bound, in `duration_mth`'s form (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+    M17*): Term's issue age, term, payment period, ceiling and 세만기 expiry, which `int()`
+    cut from 40.5 to 40 with every check True. A blank, a text or an infinity is refused
+    there too, as not whole.
 - **Settled by Immediate's E step** (2026-12-20; *Record — M15*), for every later step:
   - *A money residual a closed form rebuilds from the opening state is held to a floor scaled
     to the point's money,* 1e-9 of its single premium or fund, where S rebuilds it from
