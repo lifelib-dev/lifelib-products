@@ -1384,8 +1384,9 @@ def annuity_pp(t):
 # --- In-force and decrements -----------------------------------------------
 
 def pols_if_init():
-    """The in-force count at issue: one policy, so every amount is per policy issued."""
-    return 1.0
+    """The in-force count at issue, the model point's ``pols_if_init`` column: 1.0 on every
+    shipped point, so every amount is per policy issued."""
+    return float(model_point()["pols_if_init"])
 
 
 def pols_if(t):

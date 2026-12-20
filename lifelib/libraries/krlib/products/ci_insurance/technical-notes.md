@@ -190,7 +190,7 @@ construction that this model's `ltc` incidence limb is a placeholder for.
 | `mort_adj` | best-estimate multiplier on the table death rate | 1.0 |
 | `ci_adj` | best-estimate multiplier on the CI incidence rate | 1.0 |
 | `mort_ci_factor` | post-CI mortality multiple | **3.0** |
-| `pols_if_init` | policies in force at the start of the first year, `t = 0` | 1 |
+| `pols_if_init` | policies in force at the start of the first year, `t = 0`, read by `pols_if_init()` | 1.0 |
 
 **Five of these are the product**, and each is a column rather than a constant for a
 reason. `accel_rate` is the choice the whole document turns on and both observed values —

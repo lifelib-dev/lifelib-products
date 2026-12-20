@@ -253,6 +253,7 @@ family buys the indemnity layer as `Medical_KR_S` and the fixed-benefit layer as
 | `prem_discount_rate` / `_mths` | the 2026 저출산 discount [R6] | 0 / 0 |
 | `lapse_basis` | enum {loglinear, disclosed, flat} | loglinear |
 | `mort_be_factor` | multiplier from table to best estimate | 1.0 |
+| `pols_if_init` | float — policies in force at issue, read by `pols_if_init()`; 1.0 on every shipped point | 1.0 |
 
 Derived scalars on the anchor cell, all read off the shipped model:
 

@@ -423,12 +423,13 @@ def premium_mth_pp():
 
 
 def pols_if_init():
-    """l(0): the in-force count the projection opens on, one policy.
+    """l(0): the in-force count the projection opens on, the model point's
+    ``pols_if_init`` column.
 
-    Every model point is a single new-business policy at duration zero, so the opening
-    exposure is 1 and :func:`result_cf` opens at ``t = 0``.
+    1.0 on every shipped point: every model point is a single new-business policy at
+    duration zero, so the opening exposure is 1 and :func:`result_cf` opens at ``t = 0``.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 # --- the timeline ---

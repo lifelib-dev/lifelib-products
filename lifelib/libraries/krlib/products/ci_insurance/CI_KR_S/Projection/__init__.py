@@ -394,7 +394,7 @@ def sum_assured():
 def pols_if_init():
     """The number of policies in force at the start of the first projected year.
 
-    1 on every shipped model point: these are single-policy cells, as everywhere in this
+    1.0 on every shipped model point: these are single-policy cells, as everywhere in this
     library.  It is read from the model point rather than hard-coded so that a user can
     project a block by scaling one row.
     """

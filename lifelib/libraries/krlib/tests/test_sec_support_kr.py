@@ -27,15 +27,6 @@ regeneration round trip, generates a table from Term's ten points.
   months, counts and float pairs take Term_KR_S's 240 months, its ten points and their
   sums assured, its zero ``claims_lapse`` column, which a 해약환급금 미지급형 contract
   has by design, and its first-year lapse rate.
-* The count.  The generator renames S's count column to ``policy_count``, by default
-  ``pols_if_init`` (D5), and refuses an S table that has none.  Every uslib, uklib and
-  jplib S table carries one, and so will every krlib S table from KRLIB-SEC-PLAN.md §3
-  item 0, which another builder makes; Term_KR_S's does not yet, counting one policy in
-  its ``pols_if_init()`` cell.  So the tests that generate read Term_KR_S from a copy
-  whose table carries ``pols_if_init``, 1.0 on every point, before ``note``, its last
-  column, which Term_KR_S reads no part of, so that the copy projects as the model ships;
-  and ``test_the_generator_refuses_an_s_table_without_a_count`` holds the refusal on the
-  table as it ships.  Item 0 drops the copy.
 * A written row's cells.  Term_KR_S's ``note`` cells hold commas, which the writer quotes,
   so the regeneration tests read a written row by ``csv``, or split it only before
   ``note``, where jplib's split the whole line.
@@ -150,42 +141,6 @@ def s_model():
 def other():
     """A second, cold read of Term_KR_S, free to be changed by the test that holds it."""
     model = _read("other")
-    yield model
-    model.close()
-
-
-# Term_KR_S's table carries no count until KRLIB-SEC-PLAN.md §3 item 0 adds one,
-# ``pols_if_init``, 1.0 on every point, which the generator renames ``policy_count`` and
-# without which it refuses the table (D5).  So the tests that generate read Term_KR_S from a
-# copy whose table carries the column, before ``note``, its last; Term_KR_S's
-# ``pols_if_init()`` reads no column, so the copy projects as the model ships.  Item 0
-# drops the copy, and these tests then read the model as it ships.
-
-
-def _with_count(df):
-    """Term_KR_S's table with its count, ``pols_if_init``, 1.0 on every point, before
-    ``note``, its last column."""
-    columns = list(df.columns)
-    return df.assign(pols_if_init=1.0)[columns[:-1] + ["pols_if_init", columns[-1]]]
-
-
-def _counted_inputs(tmp_path, edit=None):
-    """A copy of Term_KR_S's product in ``tmp_path`` whose table carries the count, and is
-    edited by ``edit`` after it where one is given: the copy's model folder."""
-    table = _with_count if edit is None else (lambda df: edit(_with_count(df)))
-    return temp_inputs(tmp_path, model_path(TERM), edits={"model_point_table.csv": table})
-
-
-@pytest.fixture(scope="module")
-def counted_dir(tmp_path_factory):
-    """The model folder of a copy of Term_KR_S's product whose table carries the count."""
-    return _counted_inputs(tmp_path_factory.mktemp("counted"))
-
-
-@pytest.fixture(scope="module")
-def counted(counted_dir):
-    """Term_KR_S read from the counted copy, the S model the tables here are built from."""
-    model = _read("counted", counted_dir)
     yield model
     model.close()
 
@@ -776,8 +731,8 @@ def _foreign_text(table, s_table, rename):
     return foreign
 
 
-# Term_KR_S's columns, with the counted copy's ``pols_if_init`` renamed ``policy_count``,
-# then ``duration_mth`` and the generator's three.
+# Term_KR_S's columns, with its ``pols_if_init`` renamed ``policy_count``, then
+# ``duration_mth`` and the generator's three.
 SEC_COLUMNS = ["point_id", "policy_id", "sex", "issue_age", "renewal_type", "term_y",
                "expiry_age", "pay_term_y", "renew_ceiling", "sum_assured", "rate_class",
                "maturity_form", "premium_mode", "acc_death", "waiver", "accel",
@@ -786,13 +741,13 @@ SEC_COLUMNS = ["point_id", "policy_id", "sex", "issue_age", "renewal_type", "ter
 S_POLICY_IDS = [f"KR-TL-{p:04d}" for p in range(1, 11)]
 
 
-def test_build_sec_table_writes_twins_a_derived_and_a_future_row(counted):
+def test_build_sec_table_writes_twins_a_derived_and_a_future_row(s_model):
     """The table of D8 from Term's ten points: every column and every generated cell.
 
     Every point is new business, so every twin's ``duration_mth`` and ``source_mth`` are 0.
     """
-    table, companions = build_sec_table(SPEC, counted)
-    s_table = counted.Data.model_point_table()
+    table, companions = build_sec_table(SPEC, s_model)
+    s_table = s_model.Data.model_point_table()
     assert companions == {}
     assert list(table.columns) == SEC_COLUMNS
     assert table["row_kind"].tolist() == ["twin"] * 10 + ["derived", "future"]
@@ -804,8 +759,8 @@ def test_build_sec_table_writes_twins_a_derived_and_a_future_row(counted):
     assert table["source_mth"].tolist() == [0] * 10 + [12, -3]
     assert table["source_policy_id"].tolist() == S_POLICY_IDS + ["KR-TL-0001"] * 2
     assert table["policy_count"].tolist() == [1.0] * 10 + [
-        counted.Projection[1].pols_if(12), 1.0]
-    assert counted.Projection[1].pols_if(12) < 1.0
+        s_model.Projection[1].pols_if(12), 1.0]
+    assert s_model.Projection[1].pols_if(12) < 1.0
     # Every other column S has is S's value for the source row: all but the ids and
     # pols_if_init, which became policy_count above.
     by_policy = s_table.reset_index().set_index("policy_id")
@@ -819,7 +774,7 @@ def test_build_sec_table_writes_twins_a_derived_and_a_future_row(counted):
     assert _foreign_text(table, s_table, {"pols_if_init": "policy_count"}) == []
 
 
-def test_future_state_sets_a_future_rows_columns_from_s_and_k(counted):
+def test_future_state_sets_a_future_rows_columns_from_s_and_k(s_model):
     """A future row takes ``future_state``'s values; the twins and the derived row do not.
 
     Two columns: ``sum_assured``, which S's table has, so the twins and the derived row
@@ -831,7 +786,7 @@ def test_future_state_sets_a_future_rows_columns_from_s_and_k(counted):
     spec = dataclasses.replace(SPEC, future_state={
         "sum_assured": lambda s, k: s.sum_assured() + k,
         "fresh": lambda s, k: f"{s.renewal_type()}-{k}"})
-    table, _ = build_sec_table(spec, counted)
+    table, _ = build_sec_table(spec, s_model)
     assert table["sum_assured"].tolist() == [
         100_000_000.0, 100_000_000.0, 100_000_000.0, 100_000_000.0, 50_000_000.0,
         30_000_000.0, 30_000_000.0, 500_000_000.0, 200_000_000.0, 100_000_000.0,
@@ -850,7 +805,7 @@ def _by_sum_assured(model):
 
 
 def test_model_state_takes_its_columns_from_the_s_model_the_table_is_built_from(
-        counted, tmp_path):
+        s_model, tmp_path):
     """``model_state`` gives state columns named by the S model the table is built from.
 
     Term's ten points assure 30, 50, 100, 200 and 500 million won, so
@@ -862,18 +817,19 @@ def test_model_state_takes_its_columns_from_the_s_model_the_table_is_built_from(
     """
     spec = dataclasses.replace(SPEC, model_state=_by_sum_assured,
                                state={"fresh": lambda s, d: float(d)})
-    table, _ = build_sec_table(spec, counted)
+    table, _ = build_sec_table(spec, s_model)
     sums = ["pols_30000000", "pols_50000000", "pols_100000000", "pols_200000000",
             "pols_500000000"]
     assert list(table.columns) == [*SEC_COLUMNS[:-3], *sums, "fresh", *SEC_COLUMNS[-3:]]
     assert table["pols_100000000"].tolist() == [
         1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-        counted.Projection[1].pols_if(12), 1.0]
+        s_model.Projection[1].pols_if(12), 1.0]
     assert table["pols_30000000"].tolist() == [0.0] * 5 + [1.0, 1.0] + [0.0] * 5
     assert table["pols_500000000"].tolist() == [0.0] * 7 + [1.0] + [0.0] * 4
     assert table["fresh"].iloc[10] == 12.0
-    folder = _counted_inputs(tmp_path, lambda df: df.assign(
-        sum_assured=df["sum_assured"].mask(df["point_id"] == 2, 20_000_000)))
+    folder = temp_inputs(tmp_path, model_path(TERM), edits={
+        "model_point_table.csv": lambda df: df.assign(
+            sum_assured=df["sum_assured"].mask(df["point_id"] == 2, 20_000_000))})
     model = _read("sums", folder)
     try:
         table, _ = build_sec_table(spec, model)
@@ -894,7 +850,8 @@ def test_generated_text_is_s_text_or_composed_from_s_keys(tmp_path):
     """
     provenance = ["worked example anchor cell [S2]"] + [
         f"[std] variant {p} of the anchor" for p in range(2, 11)]
-    folder = _counted_inputs(tmp_path, lambda df: df.assign(provenance=provenance))
+    folder = temp_inputs(tmp_path, model_path(TERM), edits={
+        "model_point_table.csv": lambda df: df.assign(provenance=provenance)})
     model = _read("prov", folder)
     try:
         table, _ = build_sec_table(SPEC, model)
@@ -961,24 +918,29 @@ def test_a_spec_that_could_clobber_s_or_the_generator_is_refused(change, error):
      "a derived_refs row names point 11"),
 ])
 def test_build_sec_table_rejects_a_spec_that_does_not_fit_the_s_table(
-        counted, change, error):
+        s_model, change, error):
     with pytest.raises(ValueError, match=error):
-        build_sec_table(dataclasses.replace(SPEC, **change), counted)
+        build_sec_table(dataclasses.replace(SPEC, **change), s_model)
 
 
-def test_the_generator_refuses_an_s_table_without_a_count(s_model, counted):
-    """On Term_KR_S's table as it ships, which carries no count until KRLIB-SEC-PLAN.md §3
-    item 0 adds ``pols_if_init``, the generator, which renames ``pols_if_init`` to
-    ``policy_count`` by default, refuses it, naming the column; and on the counted copy, a
-    ``column_map`` that renames the count otherwise leaves no column to become
-    ``policy_count``, and is refused too (D5)."""
-    assert "pols_if_init" not in s_model.Data.model_point_table().columns
-    with pytest.raises(ValueError, match=r"column_map names \['pols_if_init'\], "
-                                         r"which Term_KR_S's table lacks"):
-        build_sec_table(SPEC, s_model)
+def test_the_generator_refuses_an_s_table_without_a_count(s_model, tmp_path):
+    """On a copy of Term_KR_S's table with its count dropped, the generator, which renames
+    ``pols_if_init`` to ``policy_count`` by default, refuses it, naming the column; and on
+    the table as it ships, a ``column_map`` that renames the count otherwise leaves no
+    column to become ``policy_count``, and is refused too (D5)."""
+    folder = temp_inputs(tmp_path, model_path(TERM), edits={
+        "model_point_table.csv": lambda df: df.drop(columns=["pols_if_init"])})
+    model = _read("uncounted", folder)
+    try:
+        assert "pols_if_init" not in model.Data.model_point_table().columns
+        with pytest.raises(ValueError, match=r"column_map names \['pols_if_init'\], "
+                                             r"which Term_KR_S's table lacks"):
+            build_sec_table(SPEC, model)
+    finally:
+        model.close()
     renamed = dataclasses.replace(SPEC, column_map={"pols_if_init": "count"})
     with pytest.raises(ValueError, match="no S column becomes policy_count"):
-        build_sec_table(renamed, counted)
+        build_sec_table(renamed, s_model)
 
 
 # Two rows read from S under References of their own: point 1 at month 24 under a
@@ -992,7 +954,7 @@ UNDER_SPEC = dataclasses.replace(SPEC, state={"mort_seen": lambda s, d: s.mort_r
                                  derived_refs=UNDER)
 
 
-def test_a_derived_refs_row_is_s_run_under_its_references(counted_dir, tmp_path):
+def test_a_derived_refs_row_is_s_run_under_its_references(tmp_path):
     """A ``derived_refs`` row is read from S under its References, which are restored.
 
     On a model of its own, since setting a Reference drops every ItemSpace of S's
@@ -1008,8 +970,8 @@ def test_a_derived_refs_row_is_s_run_under_its_references(counted_dir, tmp_path)
     past S's frame, after its References were set.  With a ``provenance`` column in S, each
     row's names every Reference and its value too, after ``source_refs``.
     """
-    model = _read("under", counted_dir)
-    shipped = _read("under_shipped", counted_dir)
+    model = _read("under")
+    shipped = _read("under_shipped")
     try:
         table, companions = build_sec_table(UNDER_SPEC, model)
         assert companions == {}
@@ -1021,7 +983,7 @@ def test_a_derived_refs_row_is_s_run_under_its_references(counted_dir, tmp_path)
         assert table["duration_mth"].tolist()[12:] == table["source_mth"].tolist()[12:] == [
             24, 12]
         for i, ((p, d), refs) in zip((12, 13), UNDER.items()):
-            under = _read(f"under_{p}", counted_dir)
+            under = _read(f"under_{p}")
             try:
                 for name, value in refs.items():
                     setattr(under.Projection, name, value)
@@ -1056,7 +1018,8 @@ def test_a_derived_refs_row_is_s_run_under_its_references(counted_dir, tmp_path)
     finally:
         model.close()
         shipped.close()
-    folder = _counted_inputs(tmp_path, lambda df: df.assign(provenance="[std] a variant"))
+    folder = temp_inputs(tmp_path, model_path(TERM), edits={
+        "model_point_table.csv": lambda df: df.assign(provenance="[std] a variant")})
     model = _read("under_prov", folder)
     try:
         table, _ = build_sec_table(UNDER_SPEC, model)
@@ -1088,7 +1051,7 @@ def _mortality_seen(calls):
     return build
 
 
-def test_a_companion_row_of_a_derived_refs_row_is_s_run_under_its_references(counted_dir):
+def test_a_companion_row_of_a_derived_refs_row_is_s_run_under_its_references():
     """A companion's rows for a ``derived_refs`` row are read from S under its References.
 
     A builder reads S where it is told to, so given the whole table it would read a row of
@@ -1104,8 +1067,8 @@ def test_a_companion_row_of_a_derived_refs_row_is_s_run_under_its_references(cou
     The table is the one the spec makes without the companion, exactly, and with no
     ``derived_refs`` the builder is called once, on the whole table.
     """
-    model = _read("companion_under", counted_dir)
-    shipped = _read("companion_shipped", counted_dir)
+    model = _read("companion_under")
+    shipped = _read("companion_shipped")
     calls = []
     spec = dataclasses.replace(UNDER_SPEC,
                                companions={"seen_sec.csv": _mortality_seen(calls)})
@@ -1118,7 +1081,7 @@ def test_a_companion_row_of_a_derived_refs_row_is_s_run_under_its_references(cou
         got = seen.loc[seen["point_id"] == 11, "mort_seen"].item()
         assert got == shipped.Projection[1].mort_rate(12)
         for point_id, ((p, d), refs) in zip((13, 14), UNDER.items()):
-            under = _read(f"companion_under_{p}", counted_dir)
+            under = _read(f"companion_under_{p}")
             try:
                 for name, value in refs.items():
                     setattr(under.Projection, name, value)
@@ -1182,7 +1145,7 @@ def _stray_in_shipped(s_model, table):
      r"given 12 rows, it wrote rows of point_id \[13\], which it was not given"),
 ])
 def test_a_companion_builder_that_is_not_row_local_is_refused_beside_derived_refs(
-        counted_dir, build, fault):
+        build, fault):
     """A builder that writes rows beyond those it is given is refused beside ``derived_refs``.
 
     Each ``derived_refs`` row's companion rows are built from that row alone and joined to
@@ -1196,7 +1159,7 @@ def test_a_companion_builder_that_is_not_row_local_is_refused_beside_derived_ref
     only the check of the shipped rows' call sees.  Without ``derived_refs`` each is called
     once, on the whole table, and its rows are kept as it wrote them.
     """
-    model = _read("not_row_local", counted_dir)
+    model = _read("not_row_local")
     try:
         spec = dataclasses.replace(UNDER_SPEC, companions={"rates_sec.csv": build})
         with pytest.raises(ValueError, match=f"rates_sec.csv: its builder {build.__name__} "
@@ -1215,8 +1178,8 @@ def _policy_ids(s_model, table):
     return table[["point_id", "policy_id", "source_mth"]]
 
 
-def test_regeneration_is_stable_and_reports_an_edited_s_row(counted, tmp_path, monkeypatch):
-    """T6's round trip, in a copy of the product directory, its table counted.
+def test_regeneration_is_stable_and_reports_an_edited_s_row(s_model, tmp_path, monkeypatch):
+    """T6's round trip, in a copy of the product directory.
 
     Written, the files check clean and a rewrite touches nothing.  Then a reworded S
     ``policy_id`` reaches every cell that copies or composes it, in the table and in its
@@ -1225,7 +1188,7 @@ def test_regeneration_is_stable_and_reports_an_edited_s_row(counted, tmp_path, m
     module docstring).  The written row is read by ``csv``: its ``note``, S's own, holds
     commas, which the writer quotes.
     """
-    _counted_inputs(tmp_path)
+    temp_inputs(tmp_path, model_path(TERM))
     spec = dataclasses.replace(SPEC, companions={"policy_ids_sec.csv": _policy_ids})
     monkeypatch.setitem(SEC_SPECS, "Term_KR_SEC_selftest", spec)
     table_path = tmp_path / "model_point_table_sec.csv"
@@ -1239,12 +1202,12 @@ def test_regeneration_is_stable_and_reports_an_edited_s_row(counted, tmp_path, m
         table_path: False, companion_path: False}
     assert table_path.read_bytes() == written and table_path.stat().st_mtime_ns == stamp
     derived = list(csv.reader(io.StringIO(written.decode())))[11]
-    assert float(derived[18]) == counted.Projection[1].pols_if(12)
+    assert float(derived[18]) == s_model.Projection[1].pols_if(12)
     derived[18] = "<count>"
     assert derived == [
         "11", "KR-TL-0001-M12", "M", "40", "bi_gaengsin", "20", "0", "0", "80", "100000000",
         "standard", "pure", "monthly", "0", "0", "0", "0", "ceiling", "<count>",
-        counted.Data.model_point_table().at[1, "note"], "12", "derived", "KR-TL-0001", "12"]
+        s_model.Data.model_point_table().at[1, "note"], "12", "derived", "KR-TL-0001", "12"]
 
     s_csv = tmp_path / "model_point_table.csv"
     s_csv.write_bytes(s_csv.read_bytes().replace(b"KR-TL-0001", b"KR-TL-9001"))
@@ -1286,7 +1249,7 @@ def test_regeneration_reads_a_float_by_its_value_not_its_spelling(tmp_path, monk
     which changes the dtype pandas reads; so are cells beyond the header, and text that is
     not the writer's own once its cells agree.
     """
-    model = _read("respell", _counted_inputs(tmp_path))
+    model = _read("respell", temp_inputs(tmp_path, model_path(TERM)))
     monkeypatch.setitem(SEC_SPECS, "Term_KR_SEC_selftest", SPEC)
     path = tmp_path / "model_point_table_sec.csv"
     try:

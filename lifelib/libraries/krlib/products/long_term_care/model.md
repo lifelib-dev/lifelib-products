@@ -448,7 +448,7 @@ without its parent's CSVs produces a model that reads and then fails on first ev
 
 | File | Reference | Reader | Contents |
 |---|---|---|---|
-| `model_point_table.csv` | `model_point_file` | `Data.model_point_table()` | nine model points, indexed by `point_id` |
+| `model_point_table.csv` | `model_point_file` | `Data.model_point_table()` | nine model points, indexed by `point_id`, each projecting the count in its `pols_if_init` column, 1.0 on all nine |
 | `mort_table.csv` | `mort_table_file` | `Data.mort_table()` | healthy-life annual `q` by sex and 만나이 30–120 |
 | `prevalence_table.csv` | `prevalence_file` | `Data.prevalence_table()` | five sourced 인정률 anchors per sex and the fitted logistic |
 | `grade_share_table.csv` | `grade_share_file` | `Data.grade_share_table()` | cumulative grade shares by grade and age band |

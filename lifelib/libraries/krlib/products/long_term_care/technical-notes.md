@@ -245,6 +245,7 @@ reached about 100% in the life sector at August 2024 against 18.7% two years ear
 | `lapse_form` | enum {mujihae, pyojun} | mujihae |
 | `uw_loading` | float — the 간편심사 premium multiplier | 1.0 (일반심사) |
 | `premium` (`P`) | KRW per month, office premium, **model-point input** | 5,600 **[std]** |
+| `pols_if_init` | float — policies in force at issue, read by `pols_if_init()`; 1.0 on every shipped point | 1.0 |
 
 Derived scalars on the anchor cell, all read off the model: `proj_len() = 601`,
 `prem_period_mths() = 240`, `premium_mth_pp() = 5,600.0`, `pols_if_init() = 1.0`,

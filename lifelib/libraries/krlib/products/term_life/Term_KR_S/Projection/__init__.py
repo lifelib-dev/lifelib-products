@@ -135,7 +135,9 @@ w^m(t)                     lapse_rate_mth(t)               Monthly lapse decreme
 d(t)                       renewal_decline_rate(t)         Renewal-decline rate
 d_0                        renewal_decline_base            Flat decline rate, 20%
 beta, d_max                renewal_decline_beta, _max      Decline elasticity module
-l(t)                       pols_if(t)                      In force at time t, l(0) = 1
+l(0)                       pols_if_init()                  Policies in force at issue,
+                                                           the model point's column
+l(t)                       pols_if(t)                      In force at time t
 (within-year)              pols_if_at(t, timing)           BEF_DECR / BEF_LAPSE / ...
 D(t)                       pols_death(t)                   Expected death claims
 (none)                     pols_lapse(t)                   Ordinary lapses
@@ -1098,12 +1100,13 @@ def cum_prem_pp(t):
 
 
 def pols_if_init():
-    """l(0) = 1: the model point is one policy, projected on an expected basis.
+    """l(0): the policies in force at issue, the model point's ``pols_if_init`` column.
 
-    Survivorship multiplies the per-policy cash flows; no aggregation logic is specified
-    in the technical notes and none is implemented.
+    1.0 on every shipped point: the model point is one policy, projected on an expected
+    basis.  Survivorship multiplies the per-policy cash flows; no aggregation logic is
+    specified in the technical notes and none is implemented.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 def pols_if(t):

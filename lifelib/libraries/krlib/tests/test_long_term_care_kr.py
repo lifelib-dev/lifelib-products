@@ -2497,3 +2497,109 @@ def test_the_annuity_cap_of_point_7_is_sixty_months(long_term_care):
     assert p7.check_ann_ledger() is True
     p1 = long_term_care.Projection[1]
     assert p1.annuity_max_mths() == 120
+
+
+# ---------------------------------------------------------------------------
+# The count in force at issue
+
+#: ``result_pols()``'s count columns, each the point's count times the shipped point's.
+#: Every other column of it is a rate or a per-policy value, and the shipped point's.
+_COUNT_COLUMNS = ("pols_if", "pols_healthy", "pols_light", "pols_care", "pols_dem",
+                  "pols_entry_light", "pols_entry_care", "pols_death", "pols_lapse",
+                  "ann_count")
+
+#: ``result_cf()``'s cells S charges once a point and not per policy issued: the
+#: acquisition expense and the initial commission at ``t = 0``, ``expense_acq_mths``
+#: and ``comm_init_mths`` months of premium, and so the net cash flow there
+#: (KRLIB-SEC-PLAN.md §6.6, which charges them on ``pols_new_biz(t)`` in SEC).  They do
+#: not scale, and :func:`_assert_scaled` holds that they do not.
+_ONCE_A_POINT = {"expenses": 0, "commissions": 0, "net_cf": 0}
+
+
+def _counted_copy(tmp_path, counts):
+    """The model read from a copy of the product in ``tmp_path`` whose points count as
+    ``counts``, ``{point_id: count}``, says, every other point the shipped 1.0."""
+    import csv
+    import shutil
+
+    import modelx as mx
+
+    shutil.copytree(MODEL_DIR, tmp_path / MODEL_DIR.name,
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    for path in MODEL_DIR.parent.glob("*.csv"):
+        shutil.copy(path, tmp_path / path.name)
+    with open(tmp_path / "model_point_table.csv", newline="", encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    column = rows[0].index("pols_if_init")
+    for row in rows[1:]:
+        if int(row[0]) in counts:
+            row[column] = repr(counts[int(row[0])])
+    with open(tmp_path / "model_point_table.csv", "w", newline="",
+              encoding="utf-8") as f:
+        csv.writer(f, lineterminator="\n").writerows(rows)
+    model = mx.read_model(tmp_path / MODEL_DIR.name, name="LTC_KR_S_count")
+    if model.Data.input_dir().resolve() != tmp_path.resolve():
+        model.close()
+        pytest.fail(f"the copy reads its inputs from {model.Data.input_dir()}")
+    return model
+
+
+def _assert_scaled(shipped, counted, count):
+    """``counted``, a point of a copy counting ``count``, against ``shipped``, that point as
+    it ships: every column of ``result_cf()`` and the count columns of ``result_pols()``,
+    exactly ``count`` times the shipped point's; the other columns, the shipped point's
+    exactly; and every ``check_*`` holding.  A count of 2.0 or 0.5, a power of two, scales a
+    value that scales without a rounding.  The cells of :data:`_ONCE_A_POINT` do not scale.
+    """
+    import numpy as np
+
+    for report in ("result_cf", "result_pols"):
+        ds, dc = getattr(shipped, report)(), getattr(counted, report)()
+        assert list(dc.columns) == list(ds.columns), report
+        assert list(dc.index) == list(ds.index), report
+        if report == "result_pols":
+            assert set(_COUNT_COLUMNS) <= set(ds.columns)
+        for column in ds.columns:
+            if report == "result_pols" and column not in _COUNT_COLUMNS:
+                factor = 1.0
+            else:
+                factor = count
+            got = dc[column].to_numpy(dtype=float)
+            want = factor * ds[column].to_numpy(dtype=float)
+            exact = (got == want) | (np.isnan(got) & np.isnan(want))
+            if report == "result_cf" and column in _ONCE_A_POINT:
+                i = ds.index.get_loc(_ONCE_A_POINT[column])
+                assert not exact[i], (column, "scales now: drop it from _ONCE_A_POINT")
+                exact[i] = True
+            assert exact.all(), (report, column, list(ds.index[~exact][:5]))
+    checks = [name for name, cells in counted.cells.items()
+              if name.startswith("check_") and not name.endswith("_resid")
+              and not cells.parameters]
+    failing = [name for name in checks if getattr(counted, name)() is not True]
+    assert checks and not failing, failing
+
+
+def test_the_count_in_force_at_issue_is_the_model_point_column(long_term_care, tmp_path):
+    """``pols_if_init()`` reads the model point table's ``pols_if_init`` column, the
+    policies the projection starts from, and every count and cash flow follows it.
+
+    The column is the float 1.0 on every shipped point, so a count written as a literal
+    would give the same numbers there.  A copy counting 2.0 on point 1 and 0.5 on point 2
+    tells them apart, point by point (:func:`_assert_scaled`).  The SEC model's harness
+    renames the column ``policy_count`` (KRLIB-SEC-PLAN.md §9 item 14).
+    """
+    table = long_term_care.Data.model_point_table()
+    assert str(table["pols_if_init"].dtype) == "float64"
+    assert table["pols_if_init"].tolist() == [1.0] * len(table)
+    shipped_counts = [long_term_care.Projection[p].pols_if_init() for p in table.index]
+    assert all(type(x) is float and x == 1.0 for x in shipped_counts)
+
+    counts = {1: 2.0, 2: 0.5}
+    model = _counted_copy(tmp_path, counts)
+    try:
+        for point, count in counts.items():
+            p = model.Projection[point]
+            assert p.pols_if_init() == count and p.pols_if(0) == count
+            _assert_scaled(long_term_care.Projection[point], p, count)
+    finally:
+        model.close()

@@ -330,7 +330,7 @@ then fails on first evaluation.
 
 | File | Reference | Reader | Contents |
 |---|---|---|---|
-| `model_point_table.csv` | `model_point_file` | `Data.model_point_table()` | ten model points, indexed by `point_id` |
+| `model_point_table.csv` | `model_point_file` | `Data.model_point_table()` | ten model points, indexed by `point_id`, each projecting the count in its `pols_if_init` column, 1.0 on all ten |
 | `mort_table.csv` | `mort_table_file` | `Data.mort_table()` | 예정 경험사망률 and 예정 재해사망률 by sex and 보험나이 19–120 |
 | `rate_class_table.csv` | `rate_class_file` | `Data.rate_class_table()` | four classes x two sexes, mortality and premium relativities |
 | `prem_rate_table.csv` | `prem_rate_file` | `Data.prem_rate_table()` | twenty published premium cells per ₩100,000,000 |

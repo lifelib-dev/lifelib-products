@@ -548,13 +548,15 @@ def mort_be_factor():
 
 
 def pols_if_init():
-    """The number of policies in force at ``t = 0``: one.
+    """The number of policies in force at ``t = 0``, the model point's ``pols_if_init``
+    column.
 
-    Every model point is a single policy, so the whole projection reads as an amount per
-    policy issued.  On a **태아** contract "in force" at ``t = 0`` means the contract is on
-    risk for the 태아보장기간 limbs and for the premium — not that the insured exists.
+    1.0 on every shipped point: every model point is a single policy, so the whole
+    projection reads as an amount per policy issued.  On a **태아** contract "in force" at
+    ``t = 0`` means the contract is on risk for the 태아보장기간 limbs and for the premium —
+    not that the insured exists.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 # --- the timeline ---

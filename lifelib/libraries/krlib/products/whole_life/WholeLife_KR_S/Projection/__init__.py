@@ -663,12 +663,14 @@ def reinstate_rate():
 
 
 def pols_if_init():
-    """The number of policies in force at ``t = 0``, the start of the first policy month: one.
+    """The policies in force at ``t = 0``, the start of the first policy month: the model
+    point's ``pols_if_init`` column.
 
-    Every model point is a single policy, so the whole ``result_cf()`` frame is a
-    per-policy-issued statement and can be scaled by a real portfolio count directly.
+    1.0 on every shipped point: every model point is a single policy, so the whole
+    ``result_cf()`` frame is a per-policy-issued statement, and a point counting more
+    projects that many.
     """
-    return 1.0
+    return float(model_point()["pols_if_init"])
 
 
 def omega_age():
