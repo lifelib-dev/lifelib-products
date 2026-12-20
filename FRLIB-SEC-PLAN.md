@@ -2,11 +2,10 @@
 
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
-workflow's run 72 (§3, *Record — M0*). M1, TD in force, is built, reviewed and checked on
-this machine, 2026-12-20 (§6.1, *Record — M1*), its CI legs still to run. Like
-USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both the specification and the
-record: each milestone records what it actually did, including where the implementation
-departed from the plan.
+workflow's run 72 (§3, *Record — M0*), and so is M1, TD in force, 2026-12-21, by run 76
+(§6.1, *Record — M1*). Like USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both
+the specification and the record: each milestone records what it actually did, including
+where the implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -765,7 +764,8 @@ Checked on this machine, on the merged tree: the tests of all four libraries tha
 workflow, a shared tool or a harness, 992 passed and 9 skipped; frlib's suite but M1's
 module, whose files the merge does not touch, 1,148 passed and 14 skipped; the 8,434 tests
 CI's `test` job collects, in one process; `doccheck.py`, 589 pages and no warning; frlib's
-and jplib's toolchain compiles; and both `--check` tools on one model of each library.
+and jplib's toolchain compiles; and both `--check` tools on one model of each library. In
+CI, run 76 on the merge passed all 164 jobs (§6.1, *Record — M1*).
 
 ---
 
@@ -965,7 +965,7 @@ suicide void and the waiting period on the policy clock, guarded before issue; t
 history; and the selective lapse count-free from its year-opening ratio, the shock's
 `t − 12` gone.
 
-#### Record — M1, built and reviewed 2026-12-20
+#### Record — M1, done 2026-12-21
 
 Built in two commits, as V1 and §7 ask: `TD_FR_S` copied with only `_name` changed
 (`4dfba24`), and the enhancement (`12228aa`), the review's rework folded into it; the Phase
@@ -1075,10 +1075,26 @@ passed, 332 skipped and 1 deselected, in two parts of 271 s and 200 s. Cold, at 
 covers, 684 and 804 months, `net_cf` runs 10 to 13 cells beyond one a month and every other
 chain 6 to 10.
 
-**The gate,** on the merged tree, `e1295e6`: T1 to T6 and the conventions, with the full
-grid; frlib's suite and the toolchain's compile test; `doccheck.py`, 553 pages and no
-warning; and both `--check` tools, all green on this machine. The `sec_fr` job's three legs
-are M1's gate too, and have yet to run in CI.
+**The gate,** at `e1295e6`, this branch before `main` was merged: T1 to T6 and the
+conventions, with the full grid; frlib's suite and the toolchain's compile test;
+`doccheck.py`, 553 pages and no warning; and both `--check` tools, all green on this
+machine.
+
+In CI, Tests run 76 on `9672cef`, this branch with `main` merged, dispatched 2026-12-21: all
+164 jobs passed at the first attempt, 1 h 59 min from dispatch to the last. The jobs' own
+time sums to 33 h, and the longest wait for a runner was 1 h 36 min (K6).
+- `sec_fr`'s three legs, on the module's 813 tests: the full grid on Ubuntu, all passed in
+  8 min 8 s; the core on Windows, 494 passed and 319 skipped in 6 min 44 s; and the core on
+  macOS, the same in 4 min 21 s. The core skips one more test there than here, the docstring
+  parse test, which needs docutils, installed on the full-grid leg alone. The Windows runner
+  takes half as long again as this machine, where the core keeps within V6's five minutes.
+- `cython_fr`'s `toolchain` legs: 1 passed, 1,975 deselected, in 15.3 s on Ubuntu and 45.0 s
+  on Windows.
+- The `test` job's Ubuntu leg on Python 3.14 went from 7,913 passed and 166 skipped in
+  58 min 22 s, in run 75 on `85a929a`, the `main` that was merged, to 8,258 passed and 176
+  skipped in 57 min 5 s. Its twelve legs took 44 to 66 min, of the 90 the job allows.
+- The `test` job's two checks agree: uslib's harness and its three copies, and the four
+  copies of the build tool.
 
 **Carried into M2 and after.**
 - *M2, this note's C list:* the arrays, decodes, codes, loops and keys; `param: "idx"`; the
