@@ -2242,8 +2242,8 @@ def _count(points):
             f"{points}")
 
 
-def _finite(column, points):
-    return f"{{file}}: {column} must be a finite number; it is not at point_id {points}"
+def _whole(column, points):
+    return f"{{file}}: {column} must be a whole number; it is not at point_id {points}"
 
 
 def _below(column, points):
@@ -2337,26 +2337,39 @@ MALFORMED = [
     ("an unknown contract boundary", _set("contract_boundary", [5], "renewal"),
      "{file}: contract_boundary must be ceiling or current_term; it is not at point_id "
      "[5]"),
-    ("a blank issue age", _set("issue_age", [1], float("nan")), _finite("issue_age", [1])),
+    ("a blank issue age", _set("issue_age", [1], float("nan")), _whole("issue_age", [1])),
     ("an infinite issue age", _set("issue_age", [2], float("inf")),
-     _finite("issue_age", [2])),
-    ("a text issue age", _set("issue_age", [3], "x40"), _finite("issue_age", [3])),
+     _whole("issue_age", [2])),
+    ("a text issue age", _set("issue_age", [3], "x40"), _whole("issue_age", [3])),
+    # Term_KR_S reads each of these columns with int(), which cuts a fraction off without a
+    # word: the 갱신형 anchor in force at 130 issued at 40.5 would project from 40, and its
+    # twin to a ceiling of 79.5 would end at 79, every check True (JPLIB-SEC-PLAN.md §4,
+    # *Decided at the review of M17*).
+    ("an issue age of 40.5", _set("issue_age", [15], 40.5), _whole("issue_age", [15])),
+    ("a renewal ceiling of 79.5", _set("renew_ceiling", [3], 79.5),
+     _whole("renew_ceiling", [3])),
+    ("a term of 20.5 years", _set("term_y", [1], 20.5), _whole("term_y", [1])),
+    ("a payment period of 10.5 years", _set("pay_term_y", [17], 10.5),
+     _whole("pay_term_y", [17])),
     # numpy casts a number past int64 to the least int64, without a word: the table refuses
     # an age or a term of 2**53 or more, which an int64 vector cannot hold whole.
     ("an issue age past int64", _set("issue_age", [1], 1e19), _below("issue_age", [1])),
     ("an issue age of 2**53", _set("issue_age", [1], 2.0 ** 53), _below("issue_age", [1])),
-    ("a blank term", _set("term_y", [1], float("nan")), _finite("term_y", [1])),
+    ("a blank term", _set("term_y", [1], float("nan")), _whole("term_y", [1])),
     ("a term of 2**53 years", _set("term_y", [7], 2.0 ** 53), _below("term_y", [7])),
     ("a blank payment period", _set("pay_term_y", [5], float("nan")),
-     _finite("pay_term_y", [5])),
+     _whole("pay_term_y", [5])),
     ("a payment period of 2**53 years", _set("pay_term_y", [9], 2.0 ** 53),
      _below("pay_term_y", [9])),
     ("a blank renewal ceiling", _set("renew_ceiling", [4], float("nan")),
-     _finite("renew_ceiling", [4])),
+     _whole("renew_ceiling", [4])),
     ("a renewal ceiling of 2**53", _set("renew_ceiling", [4], 2.0 ** 53),
      _below("renew_ceiling", [4])),
     ("a blank expiry on a to-age point", _set("expiry_age", [7], float("nan")),
-     "{file}: expiry_age must be a finite number where term_y is 0, a to-age term; it is "
+     "{file}: expiry_age must be a whole number where term_y is 0, a to-age term; it is "
+     "not at point_id [7]"),
+    ("a to-age expiry of 80.5", _set("expiry_age", [7], 80.5),
+     "{file}: expiry_age must be a whole number where term_y is 0, a to-age term; it is "
      "not at point_id [7]"),
     ("an expiry of 2**53 on a to-age point", _set("expiry_age", [9], 2.0 ** 53),
      "{file}: expiry_age must be below 2**53 in size where term_y is 0, a to-age term; it "
@@ -2371,10 +2384,8 @@ MALFORMED = [
     # 45 to 80.  The menu comes before the issue age, which an expiry at it fails after.
     ("a term of 15 years", _set("term_y", [1], 15), _term_menu([1])),
     ("a term of 37 years", _set("term_y", [8], 37), _term_menu([8])),
-    ("a term of 20.5 years", _set("term_y", [1], 20.5), _term_menu([1])),
     ("a to-age expiry of 75", _set("expiry_age", [7], 75), _expiry_menu([7])),
     ("a to-age expiry of 59", _set("expiry_age", [9], 59), _expiry_menu([9])),
-    ("a to-age expiry of 80.5", _set("expiry_age", [7], 80.5), _expiry_menu([7])),
     ("a to-age expiry of 100", _set("expiry_age", [9], 100), _expiry_menu([9])),
     ("a gaengsin cycle of 20 years", _set("term_y", [3], 20),
      "{file}: term_y must be 10 on a gaengsin point, the contract's cycle; it is not at "
@@ -2470,7 +2481,10 @@ MALFORMED = [
      "{file}: sex must be M or F; it is not at point_id [8]"),
     ("a blank issue age and a term of 15 years (rules 8, 9)",
      _then(_set("issue_age", [2], float("nan")), _set("term_y", [2], 15)),
-     _finite("issue_age", [2])),
+     _whole("issue_age", [2])),
+    ("an issue age of 40.5 and a term of 15 years (rules 8, 9)",
+     _then(_set("issue_age", [2], 40.5), _set("term_y", [2], 15)),
+     _whole("issue_age", [2])),
     ("a gaengsin cycle of 15 years (rules 9, 10)", _set("term_y", [4], 15),
      _term_menu([4])),
     ("a gaengsin cycle of 20 years paid over 10 (rules 10, 11)",

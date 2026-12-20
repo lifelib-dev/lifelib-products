@@ -180,26 +180,27 @@ or 1, since `Term_KR_S` reads each with `bool`, and `bool` of a blank is True; a
 renewal structure, a rate class, a maturity form, a premium mode or a contract boundary it
 does not know, `premium_mode` other than `monthly` among them, which `Term_KR_S` projects as
 월납 (*wollap*, monthly payment) whatever the column says; an issue age, a term, a payment
-period or a ceiling that is not a finite number below `2**53` in size, and an `expiry_age`
-on a 세만기 (*semangi*, to-age) point, `term_y` 0; a sum assured that is not a number above
-0; a term, an expiry, a payment period or a unit of cover the contract does not write
-(`product-spec.md`): a 년만기 (*nyeonmangi*, fixed-year) term of 10, 20 or 30 years, a
-세만기 expiry of 60, 65, 70, 80 or 90, the 갱신형's 10-year cycle, 전기납 (*jeongi-nap*,
-whole-term pay) or 10 or 20 years, 전기납 on a 갱신형 point, and cover in units of
-₩10,000,000, each held to its menu as a code is to its set; a 갱신형 만기환급형, which the
-contract does not write (§6.1, *Decided* 2); a 세만기 expiry or a 갱신형 ceiling at or
-below the issue age, and a shortened payment period not shorter than the term; a waived
-share outside 0 to 1, or other than 0 where `Term_KR_S` holds it 0; and a premium of the
-term under way that is missing where it is read, not a whole number of won above 0, or
-present where it is not. The decline at the end of the cycle under way divides by that
-premium, so a premium of 0 is no state a policy can hold (§6.1, *Decided* 4).
-`Data.lapse_pool()` refuses a pool row naming a point the table lacks, a lag twice, a lag
-that predates issue, and lives that are not a number, zero or more. Each assumption table
-is checked before a value of it is read, in the cell the projection asks first: a key that
-is not whole, gapped or repeated, a code no point holds, and a rate that is blank, text,
-infinite or outside its range, a mortality rate of 0 and a first-year lapse rate of 0
-among them, which the accidental share and the lapse curve divide by, each named with its
-lines; and a read past the mortality table's ages is refused naming the point.
+period or a ceiling that is not a whole number below `2**53` in size, and an `expiry_age`
+on a 세만기 (*semangi*, to-age) point, `term_y` 0, each of which `Term_KR_S` reads with
+`int`, cutting a fraction off without a word (JPLIB-SEC-PLAN.md §4, *Decided at the review
+of M17*); a sum assured that is not a number above 0; a term, an expiry, a payment period
+or a unit of cover the contract does not write (`product-spec.md`): a 년만기 (*nyeonmangi*,
+fixed-year) term of 10, 20 or 30 years, a 세만기 expiry of 60, 65, 70, 80 or 90, the
+갱신형's 10-year cycle, 전기납 (*jeongi-nap*, whole-term pay) or 10 or 20 years, 전기납 on a
+갱신형 point, and cover in units of ₩10,000,000, each held to its menu as a code is to its
+set; a 갱신형 만기환급형, which the contract does not write (§6.1, *Decided* 2); a 세만기
+expiry or a 갱신형 ceiling at or below the issue age, and a shortened payment period not
+shorter than the term; a waived share outside 0 to 1, or other than 0 where `Term_KR_S`
+holds it 0; and a premium of the term under way that is missing where it is read, not a
+whole number of won above 0, or present where it is not. The decline at the end of the
+cycle under way divides by that premium, so a premium of 0 is no state a policy can hold
+(§6.1, *Decided* 4). `Data.lapse_pool()` refuses a pool row naming a point the table lacks,
+a lag twice, a lag that predates issue, and lives that are not a number, zero or more. Each
+assumption table is checked before a value of it is read, in the cell the projection asks
+first: a key that is not whole, gapped or repeated, a code no point holds, and a rate that
+is blank, text, infinite or outside its range, a mortality rate of 0 and a first-year lapse
+rate of 0 among them, which the accidental share and the lapse curve divide by, each named
+with its lines; and a read past the mortality table's ages is refused naming the point.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:

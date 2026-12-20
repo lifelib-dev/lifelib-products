@@ -57,13 +57,13 @@ issue plus that horizon. Set to 0, the Reference refuses future new business alt
 It refuses, too, what :mod:`~.Term_KR_S` projects without a word or meets only when a
 projection reaches it: a module flag that is not 0 or 1, since ``bool`` of a blank is
 True; a code that names no sex, renewal structure, rate class, maturity form, premium mode
-or contract boundary; an age, a term or a ceiling that is not a finite number below
-``2**53`` in size, or a sum assured that is not a number above 0; a term, an expiry, a
-payment period or a sum assured the contract does not write; a 세만기 expiry, a 갱신형
-ceiling or a shortened payment period that leaves no frame or no premium-free cover to
-speak of; and an opening state that is not the one :mod:`~.Term_KR_S` reaches. The checks
-run in turn, and the first that fails raises, naming the missing column or every point
-that fails it.
+or contract boundary; an age, a term or a ceiling that is not a whole number below
+``2**53`` in size, whose fraction :mod:`~.Term_KR_S`'s ``int`` cuts off without a word, or a
+sum assured that is not a number above 0; a term, an expiry, a payment period or a sum
+assured the contract does not write; a 세만기 expiry, a 갱신형 ceiling or a shortened
+payment period that leaves no frame or no premium-free cover to speak of; and an opening
+state that is not the one :mod:`~.Term_KR_S` reaches. The checks run in turn, and the first
+that fails raises, naming the missing column or every point that fails it.
 
 **The 부활 pool is checked as it is read.** :func:`lapse_pool` refuses a companion row for
 a point the table lacks, at a lag that predates issue, twice for one point and lag, or with
@@ -182,11 +182,13 @@ def model_point_table():
        ``premium_mode`` monthly, the one mode the contract writes and the one
        :mod:`~.Term_KR_S` projects whatever the column says, and ``contract_boundary``
        ceiling or current_term;
-    8. ``issue_age``, ``term_y``, ``pay_term_y`` and ``renew_ceiling`` are finite numbers
-       below ``2**53`` in size, and so is ``expiry_age`` on a 세만기 point, ``term_y`` 0,
-       the column its term is read from, each of which :mod:`~.Term_KR_S` reads with
-       ``int``; and ``sum_assured`` is a number above 0, the cover every policy in force
-       holds;
+    8. ``issue_age``, ``term_y``, ``pay_term_y`` and ``renew_ceiling`` are whole numbers
+       below ``2**53`` in size, which an int64 holds whole, and so is ``expiry_age`` on a
+       세만기 point, ``term_y`` 0, the column its term is read from: :mod:`~.Term_KR_S`
+       reads each with ``int``, which cuts a fraction off without a word, an issue age of
+       40.5 projecting from 40 and a ceiling of 79.5 ending at 79 (KRLIB-SEC-PLAN.md §4,
+       after JPLIB-SEC-PLAN.md §4, *Decided at the review of M17*); and ``sum_assured`` is
+       a number above 0, the cover every policy in force holds;
     9. the term is one the contract writes (``product-spec.md``): ``term_y`` is 10, 20 or
        30 years on a 년만기 point, or 0 on a 세만기 one, whose ``expiry_age`` is then 60,
        65, 70, 80 or 90, as each code of rule 7 is one of its set;
@@ -284,9 +286,9 @@ def model_point_table():
     ints = {}
     for column in ("issue_age", "term_y", "pay_term_y", "renew_ceiling"):
         v = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
-        bad = table.index[~((v > -float("inf")) & (v < float("inf")))].tolist()
+        bad = table.index[~(v % 1 == 0)].tolist()
         if bad:
-            raise ValueError(f"{name}: {column} must be a finite number; it is not at "
+            raise ValueError(f"{name}: {column} must be a whole number; it is not at "
                              f"point_id {bad}")
         bad = table.index[~(v.abs() < 2.0 ** 53)].tolist()
         if bad:
@@ -295,9 +297,9 @@ def model_point_table():
         ints[column] = v.astype("int64")
     sai = ints["term_y"] <= 0
     v = pd.to_numeric(table["expiry_age"], errors="coerce")          # noqa: F821
-    bad = table.index[sai & ~((v > -float("inf")) & (v < float("inf")))].tolist()
+    bad = table.index[sai & ~(v % 1 == 0)].tolist()
     if bad:
-        raise ValueError(f"{name}: expiry_age must be a finite number where term_y is 0, a "
+        raise ValueError(f"{name}: expiry_age must be a whole number where term_y is 0, a "
                          f"to-age term; it is not at point_id {bad}")
     bad = table.index[sai & ~(v.abs() < 2.0 ** 53)].tolist()
     if bad:
