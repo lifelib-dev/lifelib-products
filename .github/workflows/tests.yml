@@ -24,6 +24,11 @@
 # to uslib's registry, and because a leg takes one library's variables. The two plans call
 # uslib's jobs `cython` and `sec`, their names when the plans' records were written.
 #
+# `cython_jp` is the `cython_uk` job over jplib's compile tests, for the same reasons
+# (JPLIB-SEC-PLAN.md J7): its `toolchain` shard compiles Term_JP_S from jplib's M0, and
+# each jplib SEC model at stage "EC" adds its shard. `sec_jp`, the `sec_uk` job over
+# jplib's `_JP_SEC` modules, came with the first of them, Term_JP_SEC's, at M1.
+#
 # `cython_fr` is the same job over frlib's compile tests, its shards frlib's own, the
 # toolchain's alone until an frlib SEC model reaches stage "EC" (FRLIB-SEC-PLAN.md V7), and
 # `sec_fr` is the `sec_uk` job over frlib's `_FR_SEC` modules, TD_FR_SEC's the first.
@@ -38,10 +43,11 @@
 # deselects the tests of the libraries not selected, so that on a pull request as on main
 # every library's conftest.py, registry and test modules are imported together, and the
 # tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected,
-# `cython_uk` and `sec_uk` where uklib is, and `cython_fr` and `sec_fr` where frlib is; a
-# pull request that reaches no library runs no job but `changes`. A push to main and a
-# manual run select nothing: they run all of it, every library in every job, whatever
-# `changes` gives, so that what a pull request leaves out runs as it lands.
+# `cython_uk` and `sec_uk` where uklib is, `cython_jp` and `sec_jp` where jplib is, and
+# `cython_fr` and `sec_fr` where frlib is; a pull request that reaches no library runs no
+# job but `changes`. A push to main and a manual run select nothing: they run all of it,
+# every library in every job, whatever `changes` gives, so that what a pull request leaves
+# out runs as it lands.
 
 name: Tests
 
@@ -72,6 +78,7 @@ jobs:
       deselect: ${{ steps.select.outputs.deselect }}
       uslib: ${{ steps.select.outputs.uslib }}
       uklib: ${{ steps.select.outputs.uklib }}
+      jplib: ${{ steps.select.outputs.jplib }}
       frlib: ${{ steps.select.outputs.frlib }}
 
     steps:
@@ -143,20 +150,20 @@ jobs:
       # `pytest` from the root, as lifelib's CI runs it, every library in one process. The
       # suites are slow -- every model reproduces its technical notes' worked example,
       # cell by cell -- so report the slowest tests to keep an eye on which models
-      # dominate the run. uslib's `_US_SEC`, uklib's `_UK_SEC` and frlib's `_FR_SEC`
-      # modules are left to the `sec_us`, `sec_uk` and `sec_fr` jobs; the SEC models'
-      # conventions, their registries and each library's harness still run here. On a
-      # pull request every library is collected all the same, and then the tests of each
-      # library `changes` did not select are deselected, `--deselect
-      # lifelib/libraries/<lib>/`; on any other event none is, and this is the bare
-      # `pytest` above.
+      # dominate the run. uslib's `_US_SEC`, uklib's `_UK_SEC`, jplib's `_JP_SEC` and
+      # frlib's `_FR_SEC` modules are left to the `sec_us`, `sec_uk`, `sec_jp` and `sec_fr`
+      # jobs below; the SEC models' conventions, their registries and each library's
+      # harness still run here. On a pull request every library is collected all the
+      # same, and then the tests of each library `changes` did not select are deselected,
+      # `--deselect lifelib/libraries/<lib>/`; on any other event none is, and this is the
+      # bare `pytest` above.
       run: >-
         pytest -q --durations=10
         --ignore-glob='*test_*_us_sec.py' --ignore-glob='*test_*_uk_sec.py'
-        --ignore-glob='*test_*_fr_sec.py'
+        --ignore-glob='*test_*_jp_sec.py' --ignore-glob='*test_*_fr_sec.py'
         ${{ github.event_name == 'pull_request' && needs.changes.outputs.deselect || '' }}
 
-    - name: Run uklib's tests of a sum's bits where sum() adds left to right
+    - name: Run uklib's and jplib's tests of a sum's bits where sum() adds left to right
       # Python 3.11's sum() adds floats left to right, where from 3.12 it compensates, so
       # each uklib SEC test that holds a total to `sum`'s last bit holds what rests on no
       # sum first, and then skips the bits there, naming 3.11 (UKLIB-SEC-PLAN.md, M15).
@@ -165,14 +172,21 @@ jobs:
       # step runs those tests, by node id, and each module's test of its guard, on one leg
       # of 3.11: the guarded ones skip at the guard, naming 3.11; IP's cohort sums on the
       # full grid skip too, as everywhere UKLIB_SEC_FULL is unset; the rest pass. They need
-      # neither modelx-cython nor docutils, which this job does not install, and take about
-      # two minutes. test_compiled_conventions_uk.py holds the step to -q, -rs and the node
-      # ids of the tests that reach the guard, so that one guarded later fails until it is
-      # added here, and pins what each asserts before its guard. On a pull request it runs
-      # whether `changes` selects uklib or not, since that test holds its condition to the
-      # leg alone. test_compiled_conventions_fr.py holds the step's frlib node ids alike,
-      # and has nothing to hold until an frlib module guards a sum's bits
-      # (FRLIB-SEC-PLAN.md V7, H7); the first such module adds its ids here.
+      # neither modelx-cython nor docutils, which this job does not install.
+      # test_compiled_conventions_uk.py holds the step to -q, -rs and its node
+      # ids under uklib's tests to the uklib tests that reach the guard, so that one guarded
+      # later fails until it is added here, and pins what each asserts before its guard;
+      # test_compiled_conventions_jp.py holds those under jplib's tests to jplib's, which
+      # joined the step with Term_JP_SEC's C step, the first jplib SEC module to guard a
+      # sum's bits (JPLIB-SEC-PLAN.md J7, M2), IncomeTerm_JP_SEC's following with its own
+      # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4),
+      # Endowment_JP_SEC's with its (M6), Cancer_JP_SEC's with its (M12) and
+      # FXWholeLife_JP_SEC's with its (M8), and every node id to one of the two suites.
+      # On a pull request it runs whether `changes` selects uklib or jplib or not, since
+      # each library's test holds its condition to the leg alone.
+      # test_compiled_conventions_fr.py holds the step's frlib node ids alike, and has none
+      # to hold until an frlib module guards a sum's bits (FRLIB-SEC-PLAN.md V7, H7); the
+      # first such module adds its ids here.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
@@ -185,20 +199,42 @@ jobs:
         lifelib/libraries/uklib/tests/test_income_protection_uk_sec.py::test_the_cohort_sums_are_s_sums_bit_for_bit
         lifelib/libraries/uklib/tests/test_with_profits_uk_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/uklib/tests/test_with_profits_uk_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_term_life_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_term_life_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_term_life_jp_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/jplib/tests/test_income_guarantee_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_income_guarantee_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_income_guarantee_jp_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/jplib/tests/test_whole_life_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_whole_life_jp_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows
+        lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_a_schedule_read_out_of_order_is_summed_in_s_order
+        lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_endowment_jp_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/jplib/tests/test_fx_whole_life_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_fx_whole_life_jp_sec.py::test_the_exit_total_is_s_sum_bit_for_bit
+        lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_medical_jp_sec.py::test_the_stay_tables_and_sums_are_s_bit_for_bit
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_claims_total_is_s_sum_in_s_order_where_the_order_shows
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
+        lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_cash_flow_residual_adds_its_claims_as_s_report_does
 
-    - name: Hold uklib's and frlib's SEC harnesses to uslib's
-      # uk_sec_support.py and fr_sec_support.py are uslib's sec_support.py under each
-      # library's own name, the libraries' product specs apart; the check fails on any
-      # shared function, class or constant whose code differs in either copy, and reports
-      # each copy's findings under its library's name (UKLIB-SEC-PLAN.md U3, K10;
-      # FRLIB-SEC-PLAN.md V3). With no argument it reads the three files alone. It runs on
-      # every leg the job runs, whatever `changes` selects, so a pull request that changes
-      # any of the three is held to the others.
+    - name: Hold uklib's, jplib's and frlib's SEC harnesses to uslib's
+      # uk_sec_support.py, jp_sec_support.py and fr_sec_support.py are uslib's
+      # sec_support.py under each library's own name, the libraries' product specs apart;
+      # the check holds each copy to uslib's, reported on its own, and fails on any shared
+      # function, class or constant whose code differs (UKLIB-SEC-PLAN.md U3, K10;
+      # JPLIB-SEC-PLAN.md J3; FRLIB-SEC-PLAN.md V3). It reads the four files alone. It runs
+      # on every leg the job runs, whatever `changes` selects, so a pull request that
+      # changes any copy is held to uslib's, and through it to the other copies.
       run: python tools/check_sec_harness.py
 
     - name: Hold the libraries' build tools to one file
-      # uslib, uklib and frlib each carry build_sec_cy.py at their root, one file in all
-      # three, so that each goes wherever its library goes; the check fails where any two
+      # uslib, uklib, jplib and frlib each carry build_sec_cy.py at their root, one file in
+      # all four, so that each goes wherever its library goes; the check fails where any two
       # differ, byte for byte, and shows how (FRLIB-SEC-PLAN.md V4, §9 item 9). It holds
       # libraries in step that no library's tests may hold, since none reads another's
       # files (CLAUDE.md), and so runs, as the harness check does, on every leg the job
@@ -338,6 +374,61 @@ jobs:
       # uklib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
       # that selects nothing fails, as in the `cython_us` job.
       run: pytest -q -m cython --durations=10 lifelib/libraries/uklib/tests
+
+  cython_jp:
+    # jplib's compile tests, as the `cython_uk` job runs uklib's (JPLIB-SEC-PLAN.md J7):
+    # one shard to a leg, `toolchain`, test_cython_toolchain_jp.py, which compiles
+    # Term_JP_S, and any compile test tied to no one model, and for each jplib SEC model at
+    # stage "EC" its product directory, its module's compile tests with its cases of
+    # test_compiled_conventions_jp.py, in one session. A product's C step adds its shard
+    # here, and test_compiled_conventions_jp.py, in the `test` job, fails until the list
+    # is exactly jplib's registry's: term life's, Term_JP_SEC's, first (M2), then income
+    # guarantee's, IncomeTerm_JP_SEC's (M16), whole life's, WholeLife_JP_SEC's (M4),
+    # endowment's, Endowment_JP_SEC's (M6), FX whole life's, FXWholeLife_JP_SEC's (M8),
+    # medical's, Medical_JP_SEC's (M10), cancer's, Cancer_JP_SEC's (M12), nursing care's,
+    # LTC_JP_SEC's (M14), and individual annuity's, Annuity_JP_SEC's (M18).
+    name: Compile jplib ${{ matrix.shard }} on ${{ matrix.os }}
+    # On a pull request, where `changes` selects jplib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.jplib == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [toolchain, term_life, income_guarantee, whole_life, endowment,
+                fx_whole_life, medical, cancer, nursing_care, individual_annuity]
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.13']
+    env:
+      # As in the `cython_us` job: here a skip is a failure, the compiled grids run at full
+      # size on Linux, and the leg runs one shard, which conftest.py selects.
+      JPLIB_REQUIRE_CYTHON: '1'
+      JPLIB_SEC_FULL: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+      JPLIB_CYTHON_SHARD: ${{ matrix.shard }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements.txt
+          requirements-cython.txt
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt -r requirements-cython.txt
+
+    - name: Run the compile tests with pytest
+      # jplib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
+      # that selects nothing fails, as in the `cython_us` job.
+      run: pytest -q -m cython --durations=10 lifelib/libraries/jplib/tests
 
   cython_fr:
     # frlib's compile tests, as the `cython_uk` job runs uklib's (FRLIB-SEC-PLAN.md V7): one
@@ -507,6 +598,62 @@ jobs:
       run: >-
         pytest -q --durations=10
         lifelib/libraries/uklib/tests/test_${{ matrix.module }}_uk_sec.py
+
+  sec_jp:
+    # jplib's `_JP_SEC` test modules, one to a leg, as the `sec_uk` job runs uklib's
+    # (JPLIB-SEC-PLAN.md J7). Each module runs a core of its splice grid by default, and
+    # the rest of the grid, marked `sec_full`, skips unless JPLIB_SEC_FULL is 1. The core
+    # runs on Windows and macOS, the full grid, which holds the core, on Linux; one Python,
+    # as in the `sec_us` job. A product's E step adds its module to the list.
+    name: SEC jplib ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
+    # On a pull request, where `changes` selects jplib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.jplib == 'true'
+    runs-on: ${{ matrix.os }}
+    # Measured locally under load, Term_JP_SEC's module took about four minutes over its
+    # core. The hour is the `sec_us` job's, room for the larger products to come, and fails
+    # a hung leg long before the six-hour default.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [term_life, income_guarantee, whole_life, endowment, fx_whole_life, medical, cancer,
+                 nursing_care, individual_annuity]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        grid: [core, full]
+        exclude:
+          - {os: ubuntu-latest, grid: core}
+          - {os: windows-latest, grid: full}
+          - {os: macos-latest, grid: full}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Install docutils for the docstring parse tests
+      # As in the `sec_us` job: the full-grid legs install docutils and set
+      # JPLIB_REQUIRE_DOCUTILS below, under which a skipped `docutils` test fails.
+      if: matrix.grid == 'full'
+      run: pip install docutils
+
+    - name: Run the module with pytest
+      env:
+        JPLIB_SEC_FULL: ${{ matrix.grid == 'full' && '1' || '' }}
+        JPLIB_REQUIRE_DOCUTILS: ${{ matrix.grid == 'full' && '1' || '' }}
+      run: >-
+        pytest -q --durations=10
+        lifelib/libraries/jplib/tests/test_${{ matrix.module }}_jp_sec.py
 
   sec_fr:
     # frlib's `_FR_SEC` test modules, one to a leg, as the `sec_uk` job runs uklib's

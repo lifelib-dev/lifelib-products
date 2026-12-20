@@ -1,26 +1,27 @@
-"""Write, or check, the generated input files of one uslib, uklib or frlib SEC model.
+"""Write, or check, the generated input files of one uslib, uklib, jplib or frlib SEC model.
 
-Each SEC model, uslib's ``<Name>_US_SEC``, uklib's ``<Name>_UK_SEC`` or frlib's
-``<Name>_FR_SEC``, reads its own model point table, ``model_point_table_sec.csv``, and some
-read ``*_sec.csv`` companions beside it: in uslib, DIA's premium schedule, FIA's and
-RILA's scenarios re-based to each row, and VA's two re-based scenarios (USLIB-SEC-PLAN.md
-D8).  None of those rows is typed by hand.  Every one is generated from the S model and its
-inputs as they stand: a twin from its S row, a derived in-force row from S's own state at a
-chosen month, a future row from an S new-business row.  The T6 test regenerates them and
-compares, so the committed files cannot drift from S.  When S changes, a reworded
-``provenance`` cell or a renamed lookup key, T6 fails until the files are regenerated, in
-the same commit.
+Each SEC model, uslib's ``<Name>_US_SEC``, uklib's ``<Name>_UK_SEC``, jplib's
+``<Name>_JP_SEC`` or frlib's ``<Name>_FR_SEC``, reads its own model point table,
+``model_point_table_sec.csv``, and some read ``*_sec.csv`` companions beside it: in uslib,
+DIA's premium schedule, FIA's and RILA's scenarios re-based to each row, and VA's two
+re-based scenarios (USLIB-SEC-PLAN.md D8).  None of those rows is typed by hand.  Every one
+is generated from the S model and its inputs as they stand: a twin from its S row, a derived
+in-force row from S's own state at a chosen month, a future row from an S new-business row.
+The T6 test regenerates them and compares, so the committed files cannot drift from S.  When
+S changes, a reworded ``provenance`` cell or a renamed lookup key, T6 fails until the files
+are regenerated, in the same commit.
 
 This is a thin command line over ``write_generated`` and ``check_generated`` in the
-harness of the model's library: ``lifelib/libraries/uslib/tests/sec_support.py`` for a
-``_US_`` model, ``lifelib/libraries/uklib/tests/uk_sec_support.py`` for a ``_UK_`` one
-(UKLIB-SEC-PLAN.md U3), ``lifelib/libraries/frlib/tests/fr_sec_support.py`` for an
-``_FR_`` one (FRLIB-SEC-PLAN.md V3).  The logic lives there, beside the per-product specs
-in the harness's ``SEC_SPECS``, because ``lifelib.create()`` copies a library's ``tests/``
-but not this repository's ``tools/``, and T6 must be able to regenerate inside such a copy.
-So the tool reads the library from the country tag in the model's name, ``_US_``,
-``_UK_`` or ``_FR_``, puts that library's ``tests/`` folder on ``sys.path`` and imports the
-harness from there (``tools/sec_libraries.py``, UKLIB-SEC-PLAN.md U4, FRLIB-SEC-PLAN.md
+harness of the model's library, its ``tests/`` folder's ``sec_support.py`` in uslib for a
+``_US_`` model, ``uk_sec_support.py`` in uklib for a ``_UK_`` one (UKLIB-SEC-PLAN.md U3),
+``jp_sec_support.py`` in jplib for a ``_JP_`` one (JPLIB-SEC-PLAN.md J3) and
+``fr_sec_support.py`` in frlib for an ``_FR_`` one (FRLIB-SEC-PLAN.md V3).  The logic lives
+there, beside the per-product specs in the harness's ``SEC_SPECS``, because
+``lifelib.create()`` copies a library's ``tests/`` but not this repository's ``tools/``, and
+T6 must be able to regenerate inside such a copy.  So the tool reads the library from the
+country tag in the model's name, ``_US_``, ``_UK_``, ``_JP_`` or ``_FR_``, puts that
+library's ``tests/`` folder on ``sys.path`` and imports the harness from there
+(``tools/sec_libraries.py``, UKLIB-SEC-PLAN.md U4, JPLIB-SEC-PLAN.md J4, FRLIB-SEC-PLAN.md
 V4).
 
 Writing is deterministic.  A rerun with no S change touches no file, and a file is

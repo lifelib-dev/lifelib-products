@@ -8,7 +8,8 @@ library: the workflow, ``tools/``, the requirements, ``.gitattributes``, and a p
 the repository, until it is placed here.
 
 On a pull request the ``test`` job collects every library and deselects the tests of those
-not reached, and uslib's, uklib's and frlib's own jobs run where their library is reached.
+not reached, and uslib's, uklib's, jplib's and frlib's own jobs run where their library is
+reached.
 A push to ``main`` and a manual run ask nothing of this: they run everything.
 
 Usage::
@@ -21,7 +22,7 @@ merge commit and the tip of the branch it merges into, and from a working copy
 each path with what it reaches, then the outputs, which it also writes to the file
 ``$GITHUB_OUTPUT`` names: ``libraries``, the libraries reached, space-separated, empty for
 none; ``deselect``, pytest's ``--deselect lifelib/libraries/<lib>/`` for each library not
-reached; and ``uslib``, ``uklib`` and ``frlib``, each ``true`` or ``false``
+reached; and ``uslib``, ``uklib``, ``jplib`` and ``frlib``, each ``true`` or ``false``
 (:func:`outputs`).  It exits 2 where git cannot give the change or the checkout holds no
 library.  The examples below are its tests, ``python -m doctest
 tools/select_libraries.py``, which the ``changes`` job runs first.
@@ -42,9 +43,9 @@ NAME = re.compile(r"[a-z][a-z0-9_]*")
 # What reaches() gives for a path that reaches every library, and for one that reaches none.
 EVERY, NONE = "*", ""
 
-# The libraries with jobs of their own beside the test job, each an output of its name:
-# frlib's two, FRLIB-SEC-PLAN.md V7, as uklib's two, UKLIB-SEC-PLAN.md U7.
-GATED = ("uslib", "uklib", "frlib")
+# The libraries with jobs of their own beside the test job, each an output of its name
+# (UKLIB-SEC-PLAN.md U7, JPLIB-SEC-PLAN.md J7, FRLIB-SEC-PLAN.md V7).
+GATED = ("uslib", "uklib", "jplib", "frlib")
 
 
 def reaches(path):
@@ -97,15 +98,22 @@ def outputs(selected, present):
     those ``present``: the libraries, pytest's ``--deselect`` for each of the others, and
     for each library of :data:`GATED` whether it is selected, under its own name.
 
-    >>> for name, value in outputs(["frlib"], ["frlib", "jplib", "uslib"]).items():
-    ...     print(f"{name}={value}")
+    >>> present = ["frlib", "jplib", "uslib"]
+    >>> for key, value in outputs(["frlib"], present).items():
+    ...     print(f"{key}={value}")
     libraries=frlib
     deselect=--deselect lifelib/libraries/jplib/ --deselect lifelib/libraries/uslib/
     uslib=false
     uklib=false
+    jplib=false
     frlib=true
-    >>> outputs([], ["uklib"])["frlib"], outputs(["uklib"], ["uklib"])["deselect"]
-    ('false', '')
+    >>> outputs(["jplib"], present)["jplib"], outputs(["uklib"], ["uklib"])["deselect"]
+    ('true', '')
+    >>> every = outputs(select(["tools/check_sec_harness.py"], present), present)
+    >>> [every[name] for name in GATED]
+    ['true', 'false', 'true', 'true']
+    >>> outputs([], present)["libraries"], outputs([], present)["frlib"]
+    ('', 'false')
     """
     found = {
         "libraries": " ".join(selected),
@@ -136,8 +144,8 @@ def main(argv):
         return 2
     for path in paths:
         print(f"{reaches(path) or '-':6} {path}")
-    lines = [f"{key}={value}" for key, value in outputs(select(paths, present),
-                                                        present).items()]
+    selected = select(paths, present)
+    lines = [f"{key}={value}" for key, value in outputs(selected, present).items()]
     print("\n".join(lines))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:

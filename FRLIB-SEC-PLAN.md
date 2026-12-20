@@ -736,6 +736,37 @@ shown by the fault it now catches.
 - pandas 3.1.1 reads `HARD_FLOATS` exactly, so the floats test's control half is inert on
   this machine.
 
+### Record — `main` merged, with jplib's SEC models, 2026-12-21
+
+While M1 was built, `main` gained jplib's nine SEC models (`85a929a`, JPLIB-SEC-PLAN.md),
+whose M0 had taught the shared tools a third library as this plan's M0 taught them frlib.
+The owner had `main` merged before M1's CI run, so that one run serves both. Eleven files
+conflicted, most of them in lists and prose, which now name four libraries. What was more:
+- `tools/check_sec_harness.py` keeps jplib's form, on which jplib's tests rest. A copy is
+  known by its file's name (`COPIES`), so `--copy` is gone. `DIVERGENCES` is one dict, whose
+  entry holds for every copy or, as `{library: reason}`, for those it names, so
+  `FR_DIVERGENCES` is gone. Each copy is reported on its own, and one missing where the tool
+  looks for it is refused. Into it go frlib's copy and the rule of `23a00b6`, that a product
+  spec rebinds nothing the module holds before its code runs (`PRESET`), which jplib's specs
+  keep as they stand. `test_check_sec_harness_fr.py` is rewritten to it, 123 tests, its runs
+  with no argument over the three copies. So *The tools* and *The review's fixes*, above,
+  describe the check as it was.
+- uklib's test of the check on the repository's own harnesses, which `main` still had, stays
+  removed (`84d9f1b`, CLAUDE.md).
+- `build_sec_cy.py` is one file in four libraries. `tools/check_build_sec_cy.py` holds them,
+  the tool jplib's J4 had left to be added.
+- The workflow holds jplib's jobs as `main` has them and frlib's as M1 left them. The `test`
+  job leaves out both libraries' SEC modules, and `changes` gates all four libraries: 164
+  jobs. K6's 158 at this plan's close become 206, with jplib's 48.
+- A bare `term_life` or `whole_life` now names an SEC model in two libraries, and the build
+  and benchmark tools refuse it; their examples name the library (JPLIB-SEC-PLAN.md J4).
+
+Checked on this machine, on the merged tree: the tests of all four libraries that read the
+workflow, a shared tool or a harness, 992 passed and 9 skipped; frlib's suite but M1's
+module, whose files the merge does not touch, 1,148 passed and 14 skipped; the 8,434 tests
+CI's `test` job collects, in one process; `doccheck.py`, 589 pages and no warning; frlib's
+and jplib's toolchain compiles; and both `--check` tools on one model of each library.
+
 ---
 
 ## 4. Per product: the recipe

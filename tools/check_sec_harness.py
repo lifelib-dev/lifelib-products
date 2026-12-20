@@ -1,11 +1,11 @@
-"""Hold uklib's and frlib's SEC harnesses to uslib's, and each harness's product specs to
-their rules.
+"""Hold each library's copy of uslib's SEC harness to it, and product specs to their rules.
 
-uklib's SEC tests lean on ``lifelib/libraries/uklib/tests/uk_sec_support.py``, and frlib's
-on ``lifelib/libraries/frlib/tests/fr_sec_support.py``.  Each is uslib's
-``lifelib/libraries/uslib/tests/sec_support.py`` under a name of its library's own: a copy,
-and not one module the libraries import, for the reason UKLIB-SEC-PLAN.md U3 gives, which
-FRLIB-SEC-PLAN.md V3 carries to frlib:
+uklib's SEC tests lean on ``lifelib/libraries/uklib/tests/uk_sec_support.py``, jplib's on
+``lifelib/libraries/jplib/tests/jp_sec_support.py`` and frlib's on
+``lifelib/libraries/frlib/tests/fr_sec_support.py``, each uslib's
+``lifelib/libraries/uslib/tests/sec_support.py`` under a name of its library's own.  Each is
+a copy, and not one module the libraries import, for the reason UKLIB-SEC-PLAN.md U3 gives,
+and JPLIB-SEC-PLAN.md J3 and FRLIB-SEC-PLAN.md V3 give again for theirs:
 
     *Why a copy:* the name must be the library's own. ``conftest.py`` taught this already
     (MERGE.md §9): with both suites in one process, two modules named ``sec_support``
@@ -22,18 +22,17 @@ A copy drifts, and nothing else would notice.  U3 again:
 
 So, as U3 has it, this check "parses the two files, undoes the three substitutions, and
 fails on any function, class or constant the two share whose source differs, listing it",
-and it fails too on one that only one file holds.  V3 has it hold each copy to uslib's file
-so, frlib's read with frlib's own three spellings, and check both copies when it is given
-no file, reporting each copy's findings under its library's name.  It runs as a step of
-CI's ``test`` job.  What it cannot settle on its own is the risk FRLIB-SEC-PLAN.md names
-K10, as UKLIB-SEC-PLAN.md named it for two:
+and it fails too on one that only one file holds.  It does so for each copy, uklib's,
+jplib's and frlib's, against uslib's: uslib's is the original, and a copy is held to it
+alone, so that the copies are held to each other through it.  U3 runs it as a step of CI's
+``test`` job, and J3 and V3 keep the step.  What it cannot settle on its own is the risk
+the plan names K10:
 
-    **K10 — Three harnesses drift.** V3's check holds both copies to uslib's. What it
-    cannot stop is a fix one library needs and the others do not; such a divergence is
-    listed in the tool, per copy, with its reason, and reviewed like code.
+    **K10 — Two harnesses drift.** U3's check fails CI on any shared function that
+    differs. What it cannot stop is a fix one library needs and the other does not; such a
+    divergence is listed in the tool with its reason, and reviewed like code.
 
-Each copy's list is a dict of its own: :data:`DIVERGENCES` is uklib's, under the name U3's
-check gave it, and :data:`FR_DIVERGENCES` is frlib's.
+That list is :data:`DIVERGENCES`, below.
 
 **What is compared.**  Each file holds its own library's product specs, the ``SecSpec`` of
 each SEC model and the opening-state extractors it names, between two marker comments: a
@@ -42,32 +41,32 @@ region is not compared, each library's being its own, but held to the rules belo
 is refused unless it holds each marker once, in that order, each a comment at the start of
 a line and between two top-level statements, not inside one.  Every other top-level
 statement is compared: functions, classes, assignments, imports, and module-level
-strings.  A copy's text is read with its library's three spellings (:data:`SPELLINGS`)
-turned back into uslib's, ``us_registry``, ``USLIB_`` and ``_us_sec``: uklib's are
-``uk_registry``, ``UKLIB_`` and ``_uk_sec``, and frlib's ``fr_registry``, ``FRLIB_`` and
-``_fr_sec``.  Both files are parsed with ``ast`` and each statement compared as
-``ast.unparse`` writes it, so layout and comments do not count; and neither does prose,
-which is each library's own: docstrings, the module's, a function's or a class's, are
-taken out, and so is a constant's documentation, a string standing alone after an
-assignment, at module level or in a class body.  Any other module-level string is
-compared, as the string after the statement it follows.
+strings.  A copy's text is read with its three spellings turned back into uslib's,
+``us_registry``, ``USLIB_`` and ``_us_sec``: uklib's ``uk_registry``, ``UKLIB_`` and
+``_uk_sec``, jplib's ``jp_registry``, ``JPLIB_`` and ``_jp_sec``, and frlib's
+``fr_registry``, ``FRLIB_`` and ``_fr_sec`` (:data:`COPIES`).  Both files are parsed with
+``ast`` and each statement compared as ``ast.unparse`` writes it, so layout and comments do
+not count; and neither does prose, which is each library's own: docstrings, the module's, a
+function's or a class's, are taken out, and so is a constant's documentation, a string
+standing alone after an assignment, at module level or in a class body.  Any other
+module-level string is compared, as the string after the statement it follows.
 
 A statement is known by the name it binds: a function or a class by its name, an
 assignment by its target, ``import x`` and ``from x import`` by the module.  The check
 reports each name that only one file has, and each name whose code differs, with a short
 unified diff of the two normalized sources.  And because a copy's spellings are read as
-uslib's, a statement of a copy still spelt as uslib's would compare equal: ``from
-us_registry import ...``, the import of uslib's registry U3 exists to prevent.  So the
-code of each copy, its prose aside, may hold none of uslib's three spellings, nor any of
-the other copy's: frlib's copy was made from uklib's, and a ``from uk_registry import ...``
-left in it would hand frlib's tests uklib's registry.  Each such spelling is reported too.
-The statements' order is not compared.
+uslib's, a statement of the copy still spelt as uslib's would compare equal: ``from
+us_registry import ...``, the import of uslib's registry U3 exists to prevent.  So the code
+of a copy, its prose aside, may hold none of uslib's three spellings, and each that does is
+reported too.  So is a spelling of another copy's left in a copy's code, ``uk_registry`` in
+jplib's or frlib's, which is read as written and so differs from uslib's statement as well
+(:func:`foreign_spellings`).  The statements' order is not compared.
 
 **What the product specs may hold.**  The region is code all the same.  It runs as the
 module is imported, after the shared code above it, and every product step writes into
 it, so what it binds replaces what the harness bound, and no comparison would see it.
 Three lines there would pass a check that compared everything else: ``from us_registry
-import MODELS, model_path``, which hands uklib's tests uslib's registry;
+import MODELS, model_path``, which hands a copy's tests uslib's registry;
 ``TWIN_EXEMPT_DEFAULT = TWIN_EXEMPT_DEFAULT | {'result_cf'}``, which takes a report out of
 T1; and ``def twin_mismatches(s_proj, sec_proj, **kw): return []``, under which T1 checks
 nothing.  So the region of each file is held to what a product spec is, a ``SecSpec`` and
@@ -88,47 +87,58 @@ the functions it names, and each departure is a finding, with its line:
   all(values): return True`` would change each check that calls ``all``; or
   ``__builtins__``, ``__file__`` or ``__cached__``, which the import gives the module, and
   the first of which every lookup of a builtin goes through.
-* No function or class there may declare ``global`` a name bound outside the region.
-* A copy's region, its prose aside, holds no other library's spellings, as the rest of its
-  code may not.
+* No function or class there may declare ``global`` a name bound outside the region, or one
+  the module holds before its code runs.
+* A copy's region, its prose aside, holds none of uslib's three spellings, nor another
+  copy's, as the rest of its code may not.
 
 So the product specs define names of their own and rebind none of the harness's, nor any
 the module holds before its code runs.  The builtins are those of the interpreter the check
 runs on, and so may grow with a newer Python's, which CI's legs run it on too.  uslib's
 region, functions and assignments to plain names alone, keeps to the rules as it stands,
-and so do uklib's and frlib's.  What they cannot see is a call that changes a shared object
+and so does each copy's.  What they cannot see is a call that changes a shared object
 in place, ``MODELS.update(...)`` in an assignment's value: that is reviewed as code is.  A
-finding among the product specs is never a divergence, and no copy's dict reaches it.
+finding among the product specs is never a divergence, and :data:`DIVERGENCES` does not
+reach it.
 
-**A deliberate divergence** is entered in its copy's dict as ``{name: reason}``, uklib's in
-:data:`DIVERGENCES` and frlib's in :data:`FR_DIVERGENCES`, and is then reported as allowed,
-with its reason.  An entry whose name no longer differs in that copy is itself an error, so
-that each dict stays the record of what differs in its copy and why.  Neither dict reaches
-the other copy.
+**A deliberate divergence** is entered in :data:`DIVERGENCES`, ``{name: reason}`` for a
+name each copy needs otherwise than uslib's, or ``{name: {library: reason}}`` for the
+copies it names alone, and is then reported as allowed in each comparison it reaches, with
+its reason.  An entry whose name no longer differs in a comparison it reaches is itself an
+error there, so that the dict stays the record of what differs and why; and so is an
+entry that names a library no copy is, or names no library at all, ``{name: {}}``, which
+would reach no comparison and so never be found stale.
+
+**Each copy is reported on its own.**  With no argument the check reads uslib's harness and
+each copy of :data:`COPIES`, and compares each with uslib's in turn, reporting it whatever
+the others give, so that a finding in one copy hides none in another.  A copy the tree does
+not hold where :data:`COPIES` puts it is refused, exit 2, and the others are compared all
+the same.  Every copy exists, jplib's and frlib's from their M0 on, and a copy deleted fails
+its library's suite at collection, since the suite imports it; but a path in :data:`COPIES`
+gone wrong, or a copy renamed, fails no suite, and a check that passed it would compare
+nothing of that copy while every suite stayed green.  No library's test runs the check on
+the repository's files, since a library's tests read none of another library's (CLAUDE.md):
+CI's step is what holds the copies, on every pull request whatever it changes.
 
 Usage::
 
     python tools/check_sec_harness.py
-    python tools/check_sec_harness.py --copy frlib
-    python tools/check_sec_harness.py <uslib sec_support.py> <uklib uk_sec_support.py>
-    python tools/check_sec_harness.py --copy frlib <uslib sec_support.py> \\
-        <frlib fr_sec_support.py>
+    python tools/check_sec_harness.py <uslib's sec_support.py> <uk_sec_support.py>
+    python tools/check_sec_harness.py <uslib's sec_support.py> <jp_sec_support.py>
+    python tools/check_sec_harness.py <uslib's sec_support.py> <fr_sec_support.py>
 
-With no file it reads the repository's files and checks both copies, uklib's and then
-frlib's, each report under its library's name: CI's step runs it so.  ``--copy`` without a
-file checks the repository's copy of the library it names, and reads uslib's file and that
-copy alone, for work on one copy.  No library's test runs the check on the repository's
-files, since a library's tests read none of another library's (CLAUDE.md): CI's step is
-what holds the copies, on every pull request whatever it changes.  Given two files it reads
-those, as a test of the check reads edited copies: uslib's harness and a copy, uklib's as
-U3's check read the pair, or frlib's under ``--copy frlib``.  It exits 0 when each copy it
-checks agrees with uslib's and the product specs keep to their rules, 1 on any finding, and
-2 when a file cannot be compared: a malformed command line, or a file that is missing, does
+Given two paths it reads those, as a test of the check reads edited copies, and as work on
+one copy needs: uslib's harness first, and then a copy, whose library its file name gives,
+``uk_sec_support.py`` uklib's, ``jp_sec_support.py`` jplib's and ``fr_sec_support.py``
+frlib's.  It exits 0 when every copy compared agrees with uslib's and every file's product
+specs keep to the rules, 1 on any finding, and 2 when a comparison cannot be made: a
+malformed command line, a copy whose name gives no library, or a file that is missing, does
 not parse, or lacks its markers.  It needs the standard library alone.
 """
 import argparse
 import ast
 import builtins
+import collections.abc
 import copy
 import dataclasses
 import difflib
@@ -138,29 +148,43 @@ import sys
 import tokenize
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
-USLIB = REPO / "lifelib" / "libraries" / "uslib" / "tests" / "sec_support.py"
-UKLIB = REPO / "lifelib" / "libraries" / "uklib" / "tests" / "uk_sec_support.py"
-FRLIB = REPO / "lifelib" / "libraries" / "frlib" / "tests" / "fr_sec_support.py"
+LIBRARIES = REPO / "lifelib" / "libraries"
+USLIB = LIBRARIES / "uslib" / "tests" / "sec_support.py"
+UKLIB = LIBRARIES / "uklib" / "tests" / "uk_sec_support.py"
+JPLIB = LIBRARIES / "jplib" / "tests" / "jp_sec_support.py"
+FRLIB = LIBRARIES / "frlib" / "tests" / "fr_sec_support.py"
 
 BEGIN = "# >>> product specs"
 END = "# <<< product specs"
 
-# Each library's spelling of the three names U3 changed in a copy, in one order: the
-# registry module, the environment variables' prefix, and the SEC test modules' suffix in
-# the shard regex.  uslib's are the original's.  A copy is read with its own turned back
-# into uslib's, and its code may hold no other library's.
-SPELLINGS = {
-    "uslib": ("us_registry", "USLIB_", "_us_sec"),
-    "uklib": ("uk_registry", "UKLIB_", "_uk_sec"),
-    "frlib": ("fr_registry", "FRLIB_", "_fr_sec"),
+
+@dataclasses.dataclass(frozen=True)
+class Copy:
+    """A copy of uslib's harness: its library, its file in the repository, and the
+    spellings its library changed, ``(uslib's, the copy's)``: the registry module, the
+    environment variables' prefix, and the SEC test modules' suffix in the shard regex."""
+    library: str
+    path: pathlib.Path
+    substitutions: tuple
+
+
+# The copies of uslib's harness, by library, each with the spellings U3, J3 and V3 changed
+# in it.  A copy is known by its file's name, which is its library's own.
+COPIES = {
+    "uklib": Copy("uklib", UKLIB, (("us_registry", "uk_registry"), ("USLIB_", "UKLIB_"),
+                                   ("_us_sec", "_uk_sec"))),
+    "jplib": Copy("jplib", JPLIB, (("us_registry", "jp_registry"), ("USLIB_", "JPLIB_"),
+                                   ("_us_sec", "_jp_sec"))),
+    "frlib": Copy("frlib", FRLIB, (("us_registry", "fr_registry"), ("USLIB_", "FRLIB_"),
+                                   ("_us_sec", "_fr_sec"))),
 }
 
-# The deliberate differences of each copy from uslib's file, name to reason: a top-level
-# name, as the report gives it, whose code that copy's library needs otherwise than uslib
-# (K10).  Each entry is reviewed like code, and one whose name no longer differs in its
-# copy is an error.  uklib's keep the name U3's check gave them.
-DIVERGENCES = {}            # uklib's copy
-FR_DIVERGENCES = {}         # frlib's copy
+# The deliberate differences: a top-level name, as the report gives it, whose code a copy
+# needs otherwise than uslib's (K10), to its reason, for every copy, or to {library:
+# reason} for the copies it names.  Each entry is reviewed like code, and one whose name no
+# longer differs in a comparison it reaches is an error there, as is one that names no
+# copy's library, or no library.
+DIVERGENCES = {}
 
 DIFF_LINES = 40         # the most lines of diff shown for one name
 
@@ -197,27 +221,6 @@ class Statement:
     source: str
 
 
-@dataclasses.dataclass(frozen=True)
-class Copy:
-    """A copy of uslib's harness: its library, its file, its deliberate divergences, and
-    the name of the dict that holds them, which a report gives."""
-    lib: str
-    path: pathlib.Path
-    divergences: dict
-    entered: str
-
-
-def copies():
-    """Each copy of uslib's harness, ``{library: Copy}``, uklib's and then frlib's.
-
-    It is read from the module's constants when the check runs, so that a test of the
-    check can point them at files and divergences of its own.  A library that gains a
-    copy gains a line here, a line in :data:`SPELLINGS`, a path and a dict.
-    """
-    return {"uklib": Copy("uklib", UKLIB, DIVERGENCES, "DIVERGENCES"),
-            "frlib": Copy("frlib", FRLIB, FR_DIVERGENCES, "FR_DIVERGENCES")}
-
-
 def shown(path):
     """``path`` relative to the repository where it lies inside it, as a report gives it."""
     path = pathlib.Path(path).resolve()
@@ -225,6 +228,20 @@ def shown(path):
         return path.relative_to(REPO).as_posix()
     except ValueError:
         return str(path)
+
+
+def copy_of(path):
+    """The :class:`Copy` whose library the file name of ``path`` gives, or
+    :class:`Refused`: ``uk_sec_support.py`` is uklib's copy, ``jp_sec_support.py`` jplib's,
+    ``fr_sec_support.py`` frlib's."""
+    name = pathlib.Path(path).name
+    found = [found for found in COPIES.values() if found.path.name == name]
+    if not found:
+        names = " or ".join(f"{found.path.name}, {found.library}'s"
+                            for found in COPIES.values())
+        raise Refused(f"{shown(path)}: its name gives no library; a copy of uslib's "
+                      f"harness is named as its library names it, {names}")
+    return found[0]
 
 
 def read(path):
@@ -235,20 +252,11 @@ def read(path):
         raise Refused(f"{shown(path)}: cannot be read: {err}") from None
 
 
-def as_uslib(text, lib="uklib"):
-    """``text``, ``lib``'s copy, with its library's three spellings turned back into
-    uslib's."""
-    for us, theirs in zip(SPELLINGS["uslib"], SPELLINGS[lib]):
-        text = text.replace(theirs, us)
+def as_uslib(text, substitutions):
+    """A copy's ``text`` with its spellings, ``substitutions``, turned back into uslib's."""
+    for us, own in substitutions:
+        text = text.replace(own, us)
     return text
-
-
-def foreign(lib):
-    """``(library, spelling, own)`` for each spelling the code of ``lib``'s copy may not
-    hold: each of the other libraries' spellings, uslib's first, beside ``lib``'s own
-    spelling of the same name."""
-    return [(other, spelling, own) for other, spellings in SPELLINGS.items() if other != lib
-            for spelling, own in zip(spellings, SPELLINGS[lib])]
 
 
 def marker_lines(text, path):
@@ -456,24 +464,47 @@ def _brief(node):
     return line if len(line) <= 70 else line[:67] + "..."
 
 
-def region_findings(regions, outsides):
+def foreign_spellings(held):
+    """``(owner, spelling, own)`` for each spelling the code of the copy ``held`` may not
+    hold: each of uslib's three, and each of the other copies', ``spelling``, with
+    ``owner`` its library, and ``own`` the spelling of ``held``'s in its place.
+
+    Read as uslib's, a copy's statement still spelt as uslib's compares equal to uslib's
+    own, so the comparison cannot see it, and the product specs are not compared at all.
+    The other copies' spellings, ``uk_registry`` in jplib's, ``UKLIB_`` or ``_uk_sec``, are
+    held as surely, since a product spec of one library is written from another's.
+    """
+    found = [("uslib", us, own) for us, own in held.substitutions]
+    for other in COPIES.values():
+        if other.library != held.library:
+            found += [(other.library, theirs, own) for (_, theirs), (_, own)
+                      in zip(other.substitutions, held.substitutions)]
+    return found
+
+
+def region_findings(regions, outsides, held):
     """The product specs held to their rules: a list of findings, each a list of lines.
 
-    ``regions`` and ``outsides`` map each library, ``"uslib"`` and the copy's, ``"uklib"``
-    or ``"frlib"``, to the nodes of its file's top-level statements inside the product
-    specs and outside them, as :func:`statements` gives them, the copy's as spelt.  A
-    statement among the product specs must be a definition, an assignment to plain names
-    alone, or the string that documents one; must bind no name, nor declare one
-    ``global``, that either file binds outside them or that the module holds before its
-    code runs (:data:`PRESET`); and, in the copy's, must hold no other library's
-    spellings in its code (:func:`foreign`).  A name of the copy's is held in both
-    spellings, as written and read as uslib's.
+    ``regions`` and ``outsides`` map each library, ``"uslib"`` and the library of the copy
+    ``held``, a :class:`Copy`, to the nodes of its file's top-level statements inside the
+    product specs and outside them, as :func:`statements` gives them, the copy's as spelt.
+    A statement among the product specs must be a definition, an assignment to plain names
+    alone, or the string that documents one; must bind no name, nor declare one ``global``,
+    that either file binds outside them or that the module holds before its code runs
+    (:data:`PRESET`); and, in the copy's, must hold none of uslib's three spellings in its
+    code, nor another copy's (:func:`foreign_spellings`).  A name of the copy's is held in
+    both spellings, as written and read as uslib's.
     """
+    def keys(lib, name):
+        if lib != held.library:
+            return (name,)
+        return tuple(dict.fromkeys((name, as_uslib(name, held.substitutions))))
+
     outside = {name: [given] for name, given in PRESET.items()}
     for lib, nodes in outsides.items():
         for node in nodes:
             for name, _ in _bindings(node):
-                for key in {name, as_uslib(name, lib)} if lib != "uslib" else {name}:
+                for key in keys(lib, name):
                     where = outside.setdefault(key, [])
                     if f"{lib} line {_first_line(node)}" not in where:
                         where.append(f"{lib} line {_first_line(node)}")
@@ -490,27 +521,27 @@ def region_findings(regions, outsides):
             if _is_string(node):
                 continue                        # prose, or a finding already
             for name, how in dict.fromkeys(_bindings(node)):
-                keys = (name, as_uslib(name, lib)) if lib != "uslib" else (name,)
-                where = next((outside[key] for key in keys if key in outside), None)
+                where = next((outside[key] for key in keys(lib, name) if key in outside),
+                             None)
                 if where:
                     done = "declared global" if how == "declares global" else "bound"
                     findings.append([f"{at}: {name!r} is {done} here, and bound outside "
                                      f"the product specs ({', '.join(where)}); the "
                                      f"product specs bind names of their own"])
-            if lib != "uslib":
+            if lib == held.library:
                 source = normalized(node)
-                for other, spelling, own in foreign(lib):
+                for owner, spelling, own_spelling in foreign_spellings(held):
                     if spelling in source:
-                        findings.append([f"{at}: {lib} spells {other}'s {spelling!r} "
-                                         f"for its own {own!r}: {_brief(node)}"])
+                        findings.append([f"{at}: {lib} spells {owner}'s {spelling!r} for "
+                                         f"its own {own_spelling!r}: {_brief(node)}"])
     return findings
 
 
-def _diff(name, us, theirs, lib):
-    """A short unified diff of two normalized sources, uslib's and ``lib``'s copy's,
+def _diff(name, us, own, library):
+    """A short unified diff of two normalized sources, uslib's and ``library``'s copy's,
     indented under its report line."""
-    lines = list(difflib.unified_diff(us.splitlines(), theirs.splitlines(),
-                                      f"uslib {name}", f"{lib} {name}", n=2, lineterm=""))
+    lines = list(difflib.unified_diff(us.splitlines(), own.splitlines(), f"uslib {name}",
+                                      f"{library} {name}", n=2, lineterm=""))
     if len(lines) > DIFF_LINES:
         lines = lines[:DIFF_LINES] + [f"(and {len(lines) - DIFF_LINES} more lines)"]
     return [f"    {line}" for line in lines]
@@ -524,145 +555,149 @@ def _label(name, statement):
     return name
 
 
-def compare(us_path, copy_path, divergences=None, *, lib="uklib"):
+def _reaching(divergences, library):
+    """``({name: reason}, findings)``: the entries of ``divergences`` that reach
+    ``library``'s copy, and a finding for each entry that names a library no copy is, or
+    names no library, which no comparison would find stale.
+
+    An entry's reason is a string, for every copy, or ``{library: reason}``, for the
+    copies it names alone.
+    """
+    reaching, findings = {}, []
+    for name, reason in divergences.items():
+        if isinstance(reason, collections.abc.Mapping):
+            if not reason:
+                findings.append([f"DIVERGENCES[{name!r}] names no library, so it reaches "
+                                 f"no copy: give its reason, or {{library: reason}} for "
+                                 f"the copies it holds for, {', '.join(COPIES)}"])
+            unknown = sorted(str(lib) for lib in reason if lib not in COPIES)
+            if unknown:
+                findings.append([f"DIVERGENCES[{name!r}] names {unknown}, no copy's "
+                                 f"library: the copies are {', '.join(COPIES)}"])
+            if library not in reason:
+                continue
+            reason = reason[library]
+        reaching[name] = reason
+    return reaching, findings
+
+
+def compare(us_path, copy_path, divergences=None, held=None):
     """The check of one copy: ``(findings, allowed, counts)``.
 
-    ``copy_path`` is ``lib``'s copy, ``"uklib"`` or ``"frlib"``, which is read with its
-    library's spellings turned back into uslib's.  ``findings`` holds one entry per
-    finding, each a list of report lines, a diff's beneath its first, and is empty when
-    the two files agree outside their product specs and each file's product specs keep to
-    their rules (:func:`region_findings`), whose findings come last; ``allowed`` lists each
-    divergence of ``divergences``, by default that copy's dict (:func:`copies`), with its
+    ``held`` is the :class:`Copy` the file ``copy_path`` is, by default the one its file
+    name gives (:func:`copy_of`).  ``findings`` holds one entry per finding, each a list of
+    report lines, a diff's beneath its first, and is empty when the two files agree outside
+    their product specs and each file's product specs keep to their rules
+    (:func:`region_findings`), whose findings come last; ``allowed`` lists each divergence
+    of ``divergences``, by default :data:`DIVERGENCES`, that reaches the copy, with its
     reason; ``counts`` are the statements compared, and those set aside in each file as its
     product specs.  Raises :class:`Refused` for a file it cannot compare.
     """
-    divergences = copies()[lib].divergences if divergences is None else divergences
+    held = copy_of(copy_path) if held is None else held
+    lib = held.library
+    divergences, findings = _reaching(DIVERGENCES if divergences is None else divergences,
+                                      lib)
     us, us_region, us_outside = statements(read(us_path), us_path)
-    text = read(copy_path)
-    spelt, their_region, their_outside = statements(text, copy_path)
-    theirs, _, _ = statements(as_uslib(text, lib), copy_path)
+    own_text = read(copy_path)
+    spelt, own_region, own_outside = statements(own_text, copy_path)
+    own, _, _ = statements(as_uslib(own_text, held.substitutions), copy_path)
 
     differing = {}
     for name, statement in us.items():
-        if name not in theirs:
+        if name not in own:
             differing[name] = [f"only in uslib: {_label(name, statement)} (line "
                                f"{statement.line})"]
-        elif statement.source != theirs[name].source:
+        elif statement.source != own[name].source:
             differing[name] = ([f"differs: {_label(name, statement)} (uslib line "
-                                f"{statement.line}, {lib} line {theirs[name].line})"]
-                               + _diff(name, statement.source, theirs[name].source, lib))
-    for name, statement in theirs.items():
+                                f"{statement.line}, {lib} line {own[name].line})"]
+                               + _diff(name, statement.source, own[name].source, lib))
+    for name, statement in own.items():
         if name not in us:
             differing[name] = [f"only in {lib}: {_label(name, statement)} (line "
                                f"{statement.line})"]
 
-    findings, allowed = [], []
+    allowed = []
     for name, statement in spelt.items():
-        for other, spelling, own in foreign(lib):
+        for owner, spelling, own_spelling in foreign_spellings(held):
             if spelling in statement.source:
-                findings.append([f"{lib} spells {other}'s {spelling!r} for its own "
-                                 f"{own!r}: {_label(name, statement)} (line "
+                findings.append([f"{lib} spells {owner}'s {spelling!r} for its own "
+                                 f"{own_spelling!r}: {_label(name, statement)} (line "
                                  f"{statement.line})"])
     for name, lines in differing.items():
         if name in divergences:
             allowed.append(f"allowed: {name}: {divergences[name]}")
         else:
             findings.append(lines)
-    entered = copies()[lib].entered
     for name, reason in divergences.items():
         if name not in differing:
-            findings.append([f"{entered}[{name!r}] is stale: {name} no longer differs; "
+            findings.append([f"DIVERGENCES[{name!r}] is stale: {name} no longer differs; "
                              f"take its entry out"])
         elif not str(reason).strip():
-            findings.append([f"{entered}[{name!r}] gives no reason"])
-    findings += region_findings({"uslib": us_region, lib: their_region},
-                                {"uslib": us_outside, lib: their_outside})
-    counts = {"compared": len(set(us) & set(theirs)), "uslib aside": len(us_region),
-              f"{lib} aside": len(their_region)}
+            findings.append([f"DIVERGENCES[{name!r}] gives no reason"])
+    findings += region_findings({"uslib": us_region, lib: own_region},
+                                {"uslib": us_outside, lib: own_outside}, held)
+    counts = {"compared": len(set(us) & set(own)), "uslib aside": len(us_region),
+              "copy aside": len(own_region)}
     return findings, allowed, counts
 
 
-@dataclasses.dataclass(frozen=True)
-class Outcome:
-    """One copy checked: the exit code it makes, the lines of its report, and its last
-    line, the verdict, which the command line prints after the tool's name or under the
-    copy's library's; and the number of findings."""
-    code: int
-    lines: list
-    verdict: str
-    found: int = 0
-
-
-def check(theirs, us_path):
-    """The copy ``theirs``, a :class:`Copy`, checked against uslib's harness at
-    ``us_path``: an :class:`Outcome`, its report as U3's check printed uklib's."""
-    lib = theirs.lib
+def report(us_path, copy_path, held=None):
+    """Compare one copy with uslib's harness and print what is found: the exit code the
+    comparison alone would give, 0, 1 or 2 (:func:`main`)."""
     try:
-        findings, allowed, counts = compare(us_path, theirs.path, theirs.divergences,
-                                            lib=lib)
+        held = copy_of(copy_path) if held is None else held
+        findings, allowed, counts = compare(us_path, copy_path, held=held)
     except Refused as err:
-        return Outcome(2, [], f"refused: {err}")
-    pair = f"{shown(us_path)} and {shown(theirs.path)}"
+        print(f"check_sec_harness: refused: {err}")
+        return 2
+    for line in allowed:
+        print(line)
+    lib = held.library
     if findings:
-        lines = allowed + [f"{pair}, {lib}'s spellings read as uslib's:"]
-        lines += [line for finding in findings for line in finding]
+        print(f"{shown(us_path)} and {shown(copy_path)}, {lib}'s spellings read as "
+              f"uslib's:")
+        for lines in findings:
+            print("\n".join(lines))
         count = f"{len(findings)} finding{'' if len(findings) == 1 else 's'}"
-        return Outcome(1, lines,
-                       f"{count}.  Bring the two copies together, or enter a deliberate "
-                       f"divergence in {theirs.entered} with its reason; and keep each "
-                       f"library's product specs to definitions, and assignments to plain "
-                       f"names, of names of their own.", len(findings))
-    return Outcome(0, allowed,
-                   f"{pair} agree outside their product specs: {counts['compared']} "
-                   f"statements compared, and {counts['uslib aside']} and "
-                   f"{counts[f'{lib} aside']} set aside as each library's own, which keep "
-                   f"to the product specs' rules")
+        print(f"check_sec_harness: {count} in {lib}'s copy.  Bring the two copies "
+              f"together, or enter a deliberate divergence in DIVERGENCES with its reason; "
+              f"and keep each library's product specs to definitions, and assignments to "
+              f"plain names, of names of their own.")
+        return 1
+    print(f"check_sec_harness: {shown(us_path)} and {shown(copy_path)} agree outside their "
+          f"product specs: {counts['compared']} statements compared, and "
+          f"{counts['uslib aside']} and {counts['copy aside']} set aside as each "
+          f"library's own, which keep to the product specs' rules")
+    return 0
 
 
 def main(argv):
-    known = copies()
     parser = argparse.ArgumentParser(
         prog="python tools/check_sec_harness.py",
-        description="Hold uklib's and frlib's SEC harnesses to uslib's outside the "
-                    "product specs (UKLIB-SEC-PLAN.md U3, FRLIB-SEC-PLAN.md V3, K10).")
-    parser.add_argument("--copy", dest="lib", choices=list(known),
-                        help="the library whose copy the second file is, uklib by "
-                             "default; with no file, the one repository copy to check, "
-                             "instead of both")
+        description="Hold uklib's, jplib's and frlib's SEC harnesses to uslib's outside "
+                    "the product specs (UKLIB-SEC-PLAN.md U3, K10; JPLIB-SEC-PLAN.md J3; "
+                    "FRLIB-SEC-PLAN.md V3).")
     parser.add_argument("uslib", nargs="?", type=pathlib.Path,
                         help=f"uslib's harness, by default {shown(USLIB)}")
     parser.add_argument("copy", nargs="?", type=pathlib.Path,
-                        help=f"the copy's harness, by default each copy's: "
-                             f"{', '.join(shown(c.path) for c in known.values())}")
+                        help="a copy of it, named as its library names it, by default "
+                             "each copy COPIES names: "
+                             + ", ".join(shown(held.path) for held in COPIES.values()))
     args = parser.parse_args(argv)
     if (args.uslib is None) != (args.copy is None):
-        parser.error("give both files, uslib's and the copy's, or neither")
-
+        parser.error("give both files, uslib's and a copy's, or neither")
     if args.uslib is not None:
-        outcome = check(dataclasses.replace(known[args.lib or "uklib"], path=args.copy),
-                        args.uslib)
-        for line in outcome.lines:
-            print(line)
-        print(f"check_sec_harness: {outcome.verdict}")
-        return outcome.code
-
-    outcomes = {}
-    for lib in [args.lib] if args.lib else known:
-        outcome = outcomes[lib] = check(known[lib], USLIB)
-        print(f"{lib}'s copy:")
-        for line in outcome.lines + [outcome.verdict]:
-            print(f"    {line}")
-    told = []
-    for lib, outcome in outcomes.items():
-        if outcome.code == 0:
-            told.append(f"{lib}'s copy agrees")
-        elif outcome.code == 1:
-            told.append(f"{lib}'s copy has {outcome.found} finding"
-                        f"{'' if outcome.found == 1 else 's'}")
+        return report(args.uslib, args.copy)
+    codes = []
+    for held in COPIES.values():
+        if held.path.is_file():
+            codes.append(report(USLIB, held.path, held))
         else:
-            told.append(f"{lib}'s copy cannot be compared")
-    print(f"check_sec_harness: {'; '.join(told)}")
-    return max(outcome.code for outcome in outcomes.values())
+            print(f"check_sec_harness: refused: {shown(held.path)}, {held.library}'s copy "
+                  f"as COPIES names it, is no file: each copy there is compared, so a copy "
+                  f"moved or renamed is entered there anew")
+            codes.append(2)
+    return 2 if 2 in codes else max(codes)
 
 
 if __name__ == "__main__":

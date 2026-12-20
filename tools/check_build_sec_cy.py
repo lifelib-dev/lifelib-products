@@ -1,21 +1,22 @@
 """Hold the libraries' copies of the SEC build tool to one file, byte for byte.
 
 Each library that holds SEC models carries the build tool at its root,
-``lifelib/libraries/<lib>/build_sec_cy.py``: uslib's, uklib's, and frlib's, which came
-before frlib's first SEC model (FRLIB-SEC-PLAN.md V4).  The tool ships in the library, and
-not in this repository's ``tools/``, because lifelib takes a library and not ``tools/``
-(lifelib-dev/lifelib issue 195, USLIB-SEC-PLAN.md D12).  And the copies are one file:
-nothing in the tool is any one library's, and a fix one copy needs, every library's models
-need.
+``lifelib/libraries/<lib>/build_sec_cy.py``: uslib's and uklib's, and jplib's and frlib's,
+each of which came before its library's first SEC model (JPLIB-SEC-PLAN.md J4,
+FRLIB-SEC-PLAN.md V4).  The tool ships in the library, and not in this repository's
+``tools/``, because lifelib takes a library and not ``tools/`` (lifelib-dev/lifelib issue
+195, USLIB-SEC-PLAN.md D12).  And the copies are one file: nothing in the tool is any one
+library's, and a fix one copy needs, every library's models need.
 
 Nothing else holds them so.  A library's tests read the library's own files and none of
 another library's (CLAUDE.md), because on a pull request CI runs a library's tests only
 where the pull request changes a file of that library or a shared file
 (``tools/select_libraries.py``).  A test in one library that read another's copy would not
 run when that copy changed, and the break would surface only after the merge.  uklib's
-suite once held its copy to uslib's, and that rule took the test out.  So, as CLAUDE.md
-has it for libraries that must stay in step, a tool under ``tools/`` holds the copies, and
-CI's ``test`` job runs it as a step, on every pull request whatever it changes
+suite once held its copy to uslib's, and that rule took the test out, after which nothing
+held the copies, jplib's among them, until this tool (JPLIB-SEC-PLAN.md J4).  So, as
+CLAUDE.md has it for libraries that must stay in step, a tool under ``tools/`` holds the
+copies, and CI's ``test`` job runs it as a step, on every pull request whatever it changes
 (FRLIB-SEC-PLAN.md V4, §9 item 9).  This is that tool.
 
 **What is compared.**  Every ``build_sec_cy.py`` directly in a folder of
