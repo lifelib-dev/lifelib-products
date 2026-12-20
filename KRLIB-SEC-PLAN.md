@@ -5926,7 +5926,11 @@ rebased tree before it lands.
 | M19, M20 | Pension E, C | as M1, M2; the two phases; the declared-rate paths re-based | as M1, M2 |
 | M21 | Close | krlib's `index.md` speed table, README and MERGE lines; the carried items settled | every gate of §7 on the final tree |
 
-M1 and M2 run alone. M3–M8, M9–M14 and M15–M20 run as the three streams.
+M1 runs alone. The streams' first E steps, M3, M9 and M15, start once M1 has landed,
+beside M2, since an E step needs the E template alone; each stream's first C step, M4,
+M10 and M16, waits for M2, whose C template it follows. M3–M8, M9–M14 and M15–M20 run as
+the three streams. (jplib ran M1 and M2 alone; this departs from it to keep three streams
+busy while the C template is built, and holds every C step to it all the same.)
 
 **How each step is built.** One agent builds a step; a second reviews it against this plan,
 the three earlier plans' rules and the tests, and injects faults to check that the tests
