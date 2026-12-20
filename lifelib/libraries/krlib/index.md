@@ -111,12 +111,28 @@ directory on disk. Nor is there much of a market short form to borrow — Korea 
 writes `CI`, and after that the abbreviations run out. So the pairing of model to product is
 written down here and in `tests/kr_registry.py` rather than inferred.
 
+A product may carry a second model, `<short name>_KR_SEC`, derived from its `_S` model, as
+each of [uslib](../uslib/index.md)'s, [uklib](../uklib/index.md)'s and
+[jplib](../jplib/index.md)'s products does. `E` is for running **in force**: `t` counts months
+from a valuation date shared by every model point, and a model point may be a policy issued at
+that date, one already in force at it, in any month of any 보험기간 (*boheom gigan*, policy
+term), or one written after it, as in `basiclife/BasicTerm_SE`. `C` is for compiling, as
+`basiclife/BasicTerm_SC` does, a step a model takes after it runs in force. On the `_S`
+model's points, each projected from its issue, an `_SEC` model reproduces its `_S` model cell
+by cell; and a point restated in force at any month continues the `_S` projection from that
+month, opened with the state the `_S` model carries into it, its expenses apart, which
+inflate from the valuation date. Each `model-sec.md` says what running in force changes.
+`Term_KR_SEC` is the first: it runs in force, carrying the premium of the 보험기간 under way,
+fixed at that term's start at the scale then in force, the share of its policies whose
+premium is waived, and the 부활 (*buhwal*, reinstatement) pool by vintage, as history. It
+compiles at its C step; the other products take their in-force models after it.
+
 **보장성 — protection**
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
 | [whole life (종신보험)](products/whole_life/index.md) | `WholeLife_KR_S` | monthly | 종신보험 (*jongsin boheom*), the savings-and-protection chassis: the 계약자적립액, the 해약환급금 as `max(0, V − SC)`, 보험계약대출 as a modelled state, and the 납입면제 with premiums **deemed paid** — which on a suppressed form is the only route to the cliff the policyholder does not have to fund. The 저해지환급형 suppression multiplies a **표준형 comparison twin priced with the lapse assumption switched off and never sold**, so there is one account in the model and the payable value is independent of the sold form's own premium. The step at 납입완료 is exactly `1/k` = 2.0 and falls thirteen years *after* the surrender charge has run off, so it cannot be explained as a surrender-charge effect |
-| [term life (정기보험)](products/term_life/index.md) | `Term_KR_S` | monthly | 정기보험 (*jeonggi boheom*), the protection chassis and the most sourced product in the library: the anchor's ₩15,080 a month is published twice independently, and the whole 갱신형 (*gaengsinhyeong*, renewable) ladder ₩9,000 → ₩21,000 → ₩56,000 → ₩201,000 is public. The premium is a function of the **renewal index** and not of the policy year, so the horizon is the 보험나이 80 ceiling rather than the term, and renewal decline is its own decrement taken after mortality and after lapse — 90.7% of everyone who leaves in a boundary year. Both contract-boundary readings ship as model points, and they differ in sign |
+| [term life (정기보험)](products/term_life/index.md) | `Term_KR_S`, `Term_KR_SEC` | monthly | 정기보험 (*jeonggi boheom*), the protection chassis and the most sourced product in the library: the anchor's ₩15,080 a month is published twice independently, and the whole 갱신형 (*gaengsinhyeong*, renewable) ladder ₩9,000 → ₩21,000 → ₩56,000 → ₩201,000 is public. The premium is a function of the **renewal index** and not of the policy year, so the horizon is the 보험나이 80 ceiling rather than the term, and renewal decline is its own decrement taken after mortality and after lapse — 90.7% of everyone who leaves in a boundary year. Both contract-boundary readings ship as model points, and they differ in sign |
 | [critical illness (CI보험)](products/ci_insurance/index.md) | `CI_KR_S` | monthly | CI보험 / 중대질병보험 (*jungdae jilbyeong boheom*): 80% accelerated on the first qualifying event, with the contract **surviving** it, because 감독규정 제7-60조제8호 forbids extinguishing a contract while the risk it covers remains. So an acceleration is a **transition and not an exit**, and the post-CI cohort is carried by the month-end its acceleration was paid at. The residual death benefit is `max(20% B, 105% V)` on two different clocks, and the account limb passes the nominal at duration 7 — a model hard-coding 20% of the sum assured understates the post-CI liability by a factor of **4.43** over the anchor's life. The 저해지 suppression here has two exits, 납입완료 and a CI claim, the second a random date correlated with the product's own decrement |
 
 **제3보험 — third insurance (보험업법 제4조제1항제3호)**
@@ -174,6 +190,8 @@ the elapsed periods for an in-force point. This is lifelib's own convention
 (`basiclife/BasicTerm_S`, `savings/CashValue_SE`: `for t in range(proj_len())`). A
 contractual policy year is the 1-based label `duration(t) + 1` and is derived, never indexed
 by; where a model publishes the horizon in years as well, `proj_len()` is `12 * proj_years()`.
+An `_SEC` model counts `t` from its valuation date instead, the same month for every model
+point, and its `model-sec.md` sets out the two clocks.
 
 The registry lives in `tests/kr_registry.py` rather than in `conftest.py` for a reason worth
 knowing: `conftest` is a name pytest fixes, so six in-library suites collected in one run put
@@ -475,18 +493,22 @@ python -m pytest tests -q
   - The liability cash flow model on paper: state variables, recursions, processing order, worked example.
 * - `products/<product>/model.md`
   - How the model implements those notes — what was standardized, what diverges, what the tests cover.
+* - `products/<product>/model-sec.md`
+  - Where the product has an `_SEC` model: how it extends the `_S` one — the in-force interface, the two clocks, the departures — and, once it compiles, the compiled model.
 * - `products/<product>/sources.md`
   - Every source the product's documents cite, with URLs, access dates and retrieval status.
 * - `products/<product>/<Model>/`
   - The modelx model itself. Formulas only — no embedded data.
 * - `products/<product>/*.csv`
-  - The model's inputs, external to the model folder so they can be edited or swapped in place. Every assumption file carries a `provenance` column whose every cell names an authority.
+  - The model's inputs, external to the model folder so they can be edited or swapped in place. Every assumption file carries a `provenance` column whose every cell names an authority. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, such as term life's pool of lapses open to 부활, each generated from the `_S` model and its inputs and checked against them by the tests; being model points and their state, the generated files carry no `provenance` column.
 * - `products/<product>/run.py`
-  - Reads the model and prints its cash flow statement. Pure ASCII output.
+  - Reads the model and prints its cash flow statement. Pure ASCII output. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and `--cython` runs the compiled model once the model compiles.
+* - `build_sec_cy.py`
+  - The build tool for the `_SEC` models, at the library's root, so that it goes wherever the library goes, into lifelib and into a `lifelib.create()` copy: it exports a model, compiles it with modelx-cython from its `sample_sec.py` and `spec_sec.py`, and checks the build. `python build_sec_cy.py <product>`, from the library's folder, builds it in place, and `run_sec.py --cython` builds with it where no build is current.
 * - `references/`
   - The cross-product regulatory and actuarial bibliography, cited as `[REG-R#]`.
 * - `tests/`
-  - One module per model for its worked example and invariants, plus `test_model_conventions_kr.py` for the house style, and `kr_registry.py` carrying the model registry and the input-file map.
+  - One module per model for its worked example and invariants, plus `test_model_conventions_kr.py` for the house style, `kr_registry.py` carrying the model registry and the input-file map, and `kr_sec_support.py`, the comparisons and the generator the `_SEC` tests share.
 * - `_research/`
   - The raw research notes every citation traces back to. Provenance, not documentation — kept in the source repository, neither rendered nor packaged with lifelib.
 ```

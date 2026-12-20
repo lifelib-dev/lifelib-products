@@ -1006,7 +1006,9 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # The key is the model's name, so an SEC model inherits no entry of its twin's; a fact that
 # holds of the SEC model too is entered under its own name, in the form the valuation clock
 # gives it (USLIB-SEC-PLAN.md §4, *Record — M0*, *Carried into Phase 1*).  No krlib model
-# has an entry yet, S or SEC.
+# has an entry yet, S or SEC.  Term_KR_SEC has none: Term_KR_S has no entry to carry over,
+# and test_term_life_kr_sec.py holds its count and its 부활 pool against the roll-forwards
+# on every point, the opening count and pool among them.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1017,10 +1019,12 @@ EXTRA_POINT_ASSERTIONS = {}
 # next point down when the C step changes the parameter.  The model is named, so an SEC
 # model inherits no exemption of its twin's.
 #
-# krlib registers none: every check holds on every point of every model.  An exemption is
-# registered rather than skipped, and the sweep asserts the check is actually ``False``
-# there. An exemption nobody can see is how a check quietly stops being run; one that has
-# silently started passing should be deleted, and this is what says so.
+# krlib registers none: every check holds on every point of every model, Term_KR_SEC's
+# twins, its points restated in force and its new business issued after the valuation date
+# among them.  An exemption is registered rather than skipped, and the sweep asserts the
+# check is actually ``False`` there. An exemption nobody can see is how a check quietly
+# stops being run; one that has silently started passing should be deleted, and this is
+# what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1228,6 +1232,9 @@ ROW_KINDS = {"twin", "derived", "future"}
 # product whose count closes the month.  It finds Immediate_KR_S's ``pols_if`` the
 # obligation open at the start of the month, which a key of krlib's own,
 # ``obligation_pols_if``, marks from M15 (KRLIB-SEC-PLAN.md §6.10 and §9, item 15).
+# Term_KR_SEC's is not a closing count: its ``pols_if`` is the count before the month's
+# decrements, BEF_DECR, the count carried in with the month's new business, that weights
+# row t, as Term_KR_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1460,6 +1467,12 @@ def twin_model(name, tmp_path_factory):
 # apart, as uslib's DIA and RILA and uklib's Term and IP did, and as jplib's products did
 # where sum() adds left to right, on Python 3.11, with the test that holds each floor's
 # scope.  No krlib model takes one yet.
+# Term_KR_SEC's twins are Term_KR_S's floats in every cell on any Python, each to the bit,
+# its five residuals among them: at stage "E" its sums, over the 부활 pool's vintages, the
+# claims' five kinds and the premium scale's table rates, are S's own sum() over the same
+# terms in the same order, the pool's added to an opening pool of 0.0, which a twin, issued
+# at the valuation date, does not carry; and its count's recursion, one cell a month, forms
+# S's products in S's order.
 TWIN_FLOORS = {}
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
@@ -1478,7 +1491,8 @@ TWIN_FLOORS = {}
 # "fund": ..., "threshold": ...}}``, as uklib's ULB_UK_SEC has it, whose frame ends at the
 # first month its fund opens at or below a threshold, where its S model ends it at the
 # first that opens on exactly 0 or less (UKLIB-SEC-PLAN.md §6.6).  No krlib model's frame
-# ends apart from its twin's yet, so there is none.
+# ends apart from its twin's yet, so there is none: Term_KR_SEC's ends at end_mth(),
+# Term_KR_S's frame from issue, the maturity at the end of cover, on every twin.
 TWIN_FRAME_ENDS = {}
 
 

@@ -38,9 +38,11 @@ regeneration round trip, generates a table from Term's ten points.
 * Toy registry entries.  krlib registers no SEC model at its M0, when these tests were
   written, so a test that asks the registry about one asks about a toy entry, put in
   ``kr_registry.MODELS`` under ``monkeypatch``, ``Toy_KR_SEC``, as uklib's and jplib's
-  tests did at their M0.  :func:`labels_refusing_non_text` reads a toy model written to a
-  temporary folder; the block-sum check reads a toy runner's ``add``, krlib having no
-  runner yet.  The benchmark test finds ``tools/`` from ``Term_KR_S``'s folder.
+  tests did at their M0; ``Term_KR_SEC``, registered since M1 at stage ``"E"``, leaves
+  them as they are, each holding the harness on a shape of its own.
+  :func:`labels_refusing_non_text` reads a toy model written to a temporary folder; the
+  block-sum check reads a toy runner's ``add``, written before Term's runner was.  The
+  benchmark test finds ``tools/`` from ``Term_KR_S``'s folder.
 * Added: :func:`test_the_sec_tools_read_a_kr_name_as_krlib_s`, which holds
   ``tools/sec_libraries.py``'s ``_KR_`` tag to krlib's harness and registry.  jplib's
   suite has no such test of ``_JP_``; without it here, the tag removed passed every test.
@@ -1451,8 +1453,9 @@ def test_every_departure_from_a_fingerprint_is_reported():
 # Compiling: require_cython, SecBuilds, and the checks of C3, C4 and C5
 
 
-# A toy SEC model's registry entry, for a test that asks the registry about one: krlib
-# registers none yet.  Its folder need not exist where nothing reads the model from it.
+# A toy SEC model's registry entry, for a test that asks the registry about one of a shape
+# no krlib model has yet, at stage "EC" on an ``idx`` parameter: Term_KR_SEC, registered at
+# M1, is at stage "E".  Its folder need not exist where nothing reads the model from it.
 TOY = "Toy_KR_SEC"
 TOY_ENTRY = {"twin": "Toy_KR_S", "stage": "EC", "param": "idx"}
 

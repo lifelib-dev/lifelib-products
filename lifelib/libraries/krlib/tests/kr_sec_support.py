@@ -1164,7 +1164,181 @@ class SecSpec:
 # (KRLIB-SEC-PLAN.md KR3).
 
 
-SEC_SPECS: dict[str, SecSpec] = {}
+def _term_premium_held(s, d):
+    """``Term_KR_S``'s monthly premium of the 보험기간 under way entering month ``d``,
+    where that term began before month ``d``; NaN, a blank cell, elsewhere.
+
+    S prices every cycle from its tables and its References as they stand, so the premium
+    of the term under way is S's ``premium_mth_pp(d)``, the same in every month of the
+    term: one cycle on a 갱신형 point, the whole term on a 비갱신형 one.  The column is
+    present only where the term began before month ``d`` (DIA's frozen-weight shape,
+    KRLIB-SEC-PLAN.md §6.1): blank on new business, ``d = 0``, and in a cycle's first
+    month, ``d`` a whole number of terms, ``12 n``, whose 갱신 is the restated row's month
+    0's event, priced at its own valuation date's scale.
+    """
+    if d <= 0 or d % (12 * s.policy_term()) == 0:
+        return float("nan")
+    return s.premium_mth_pp(d)
+
+
+# Term_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.1): what Term_KR_S carries into
+# month d, before any month-d event and after month d - 1's reinstatements, each read as
+# S's own formulas read it.  The premium of the term under way, where that term began
+# before month d, history (_term_premium_held); and the share of the policies in force
+# whose premium is waived, S's wop_waived_frac(d), which S holds 0 in a 갱신형 cycle's
+# first month and from 납입완료 on.  At a twin's source_mth, 0, these are what S assumes at
+# issue: no premium carried, nothing waived.  Term_KR_S has no selective lapsation, so no
+# share of the issued cohort is read and none is carried.  The 부활 pool goes in a
+# companion, built by _term_pool.
+_TERM_STATE = {
+    "premium_mth_pp_init": _term_premium_held,
+    "wop_waived_frac_init": lambda s, d: s.wop_waived_frac(d),
+}
+
+_TERM_POOL = ("point_id", "lag", "lapse_pool_init")
+
+
+def _term_pool(s_model, table):
+    """``lapse_pool_sec.csv``: each in-force row's 부활 pool, vintage by vintage.
+
+    For each row of the table in force, in the table's order, with the module on or off:
+    one row for each of its last ``min(W, duration_mth)`` policy months, ``W`` S's
+    ``reinstate_window``, 36 months.  ``lag`` ``k`` is S's month ``d - k``, ``d`` the
+    row's ``source_mth``, and ``lapse_pool_init`` the lives of that month's lapses still in
+    S's pool at the start of month ``d``, the valuation instant: S's ``pols_lapse(d - k)``
+    after the ``k - 1`` months of reinstatement since, ``(1 - rho)^(k - 1)``, at S's own
+    monthly ``reinstate_rate_eff()``, S's own product in S's order, the lives counted as S
+    counts its policies, as ``policy_count`` is.  So the SEC row's pool at ``t``, the
+    vintages still in the window, each carried on at ``(1 - rho)^t``, is S's at ``d + t``,
+    and so are the window expiries it reads.  Measured at the instant, not at incidence: a
+    reinstatement rate changed at the valuation date then reaches back over no month
+    already run.  One column, where jplib's Term writes the same lives per policy issued
+    beside it: no share of the issued cohort reads the pool here.  The lives are not taken
+    per policy in force, so a row that counts no policy in force entering ``d``, every
+    policy having died, lapsed or declined, carries the lapses it may yet take back, as S
+    does (KRLIB-SEC-PLAN.md §6.1).  The future rows hold none, nor do the new-business
+    twins.  ``point_id`` is the only key to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        rho = s.reinstate_rate_eff()
+        for k in range(1, min(int(s.reinstate_window), int(row["duration_mth"])) + 1):
+            lives = s.pols_lapse(d - k) * (1.0 - rho) ** (k - 1)
+            rows.append({"point_id": row["point_id"], "lag": k, "lapse_pool_init": lives})
+    return pd.DataFrame(rows, columns=list(_TERM_POOL))
+
+
+# C4's also, each model's SecSpec c4_also (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md §0;
+# KRLIB-SEC-PLAN.md §0).  full_sweep evaluates every cell without parameters and every
+# cell of t alone, at every month of the frame and the month after it, but it reaches a
+# cell of a code only at the codes some swept cell asks of it: no formula reads the count
+# at AFT_DECR, the end of the month, outside the decrements' chain.  So each model's also
+# asks every cell of a code at every code it takes, in every month of the frame and the
+# month after it, on every row.  A model's spec gives its also with its E step, where the
+# conventions ask every SEC model's spec for one; C4 passes it from the C step on, which
+# compiles the model.  The codes are S's strings at stage "E" and the model's int
+# References of the same names from "EC" (_code_of).
+
+
+def _code_of(proj, label):
+    """The argument that selects timing or kind ``label`` on ``proj``: the model's int
+    Reference of that name where it has one, as at stage ``"EC"``, else the string, as at
+    ``"E"``."""
+    value = proj.refs.get(label) if label in proj.refs else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else label
+
+
+# Term_KR_SEC's cells of a code: the count's five timings and the claims' five kinds.  No
+# formula reads the count at AFT_DECR outside cover, nor at BEF_LAPSE or BEF_DECLINE in
+# the month after the frame and those before issue; the reports reach every kind, and
+# net_cf the total, which S and this model at stage "E" spell claims(t), its kind None,
+# and which the C step makes a code of its own.
+_TERM_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_DECLINE", "AFT_DECR"),
+               "claims": ("DEATH", "ACC_DEATH", "ACCEL", "MATURITY", "LAPSE")}
+
+
+def _term_c4_also(proj):
+    """What C4 compares of a ``Term_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_TERM_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``,
+    the count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _TERM_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
+SEC_SPECS: dict[str, SecSpec] = {
+    # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
+    # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
+    # a vintage of lapses still in the 36-month window there, measured at the valuation
+    # instant, the lives counted as the policies are, built by _term_pool, on every point
+    # in force whether the module is on or off (KRLIB-SEC-PLAN.md §6.1, §9 item 12).  One
+    # column, where jplib's Term carries two: Term_KR_S has no selective lapsation, so no
+    # share of the issued cohort reads the pool, and the lives per policy issued would
+    # have no reader.  pols_if_init becomes policy_count (the default), and every S point
+    # is new business, so duration_of is the default too.  The derived rows, each with what
+    # it is there for: the anchor cell mid-term, 130, its 15,080 won carried and its pool
+    # full, the module off, and in its last month, 239, a one-row frame and a maturity at
+    # t = 0; the 갱신형 anchor in the first cycle's last month, 119, the first decline at
+    # t = 0 dividing by the premium carried, at its first 갱신, 120, a renewal at the
+    # valuation date at today's scale, the column blank and the waiver reset, and in its
+    # second cycle, 130, 21,000 won carried, a share waived and the pool full; the
+    # current_term point mid-cycle, 64, a share waived; the shortened-pay point past
+    # 납입완료, 130, its premium carried and stopped; the 만기환급형 point mid-term, 120, its
+    # premiums paid derived from the column; the oldest 세만기 point in its last year, 170;
+    # the reinstatement point, 125, the pool reinstating; the binding acceleration point
+    # inside the deduction's last months, 235; and the 재해사망 point mid-term, 120, the
+    # accidental split.  The future row is the 갱신형 anchor issued 13 months after the
+    # valuation date: more than a year on and off a valuation anniversary, so that the
+    # months before issue read policy years -1 and 0, where a missing guard would show,
+    # and S's decline would fire at policy month -1.  T2's splice grid is built from this
+    # spec in a temporary table, not committed.
+    #
+    # T1 holds on Term at any count: S charges acquisition and the initial commission on
+    # the count at t = 0, which on a point issued then is the count issued, as SEC charges
+    # them on pols_new_biz.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_term_life_kr_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
+    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
+    # and gives the spec its twin_arg_map then.  C4's also, _term_c4_also, asks the count
+    # at every timing and the claims at every kind.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.1, *C*):
+    #   t 0..973: the 세만기 90 from issue_age_min, 19, 852 months, issued
+    #     future_horizon_mth, 120 months, after the valuation date, its month after, and the
+    #     roll-forward's t + 1 there;
+    #   k 1..7, the renewal index, seven cycles of 10 years from 19 to the ceiling at 80;
+    #   lag 1..851, a vintage of the pool, fewer than the months in force;
+    #   x to 94, a 30년만기 from 65, and (x, m) to 79 by 71, each cycle's start age and
+    #     length.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a 갱신형
+    # ceiling above renew_ceiling_max and a sum assured outside sum_assured_min to
+    # sum_assured_max, each naming the point, and Data a term, an expiry, a payment period
+    # or a unit of cover off the contract's menus.
+    "Term_KR_SEC": SecSpec(
+        twin="Term_KR_S",
+        derived=((1, 130), (1, 239), (3, 119), (3, 120), (3, 130), (4, 64), (5, 130),
+                 (6, 120), (7, 170), (8, 125), (9, 235), (10, 120)),
+        future=((3, 13),),
+        state=_TERM_STATE,
+        twin_state=_TERM_STATE,
+        exempt=frozenset({"result_pols"}),
+        companions={"lapse_pool_sec.csv": _term_pool},
+        c4_also=_term_c4_also,
+    ),
+}
 
 
 # <<< product specs

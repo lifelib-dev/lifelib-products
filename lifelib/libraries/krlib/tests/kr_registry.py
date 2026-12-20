@@ -141,11 +141,13 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # "reporting_columns" where a label returns another column, "python_calls" where a cell
 # keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
 # compiled cell does not call.  Each is entered directly after its twin, with its
-# INPUT_FILES set below.  None is registered yet: M1 enters Term_KR_SEC, the first.
+# INPUT_FILES set below.  Term_KR_SEC is the first, entered at M1 at stage "E".
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
     "Term_KR_S": ("products/term_life/Term_KR_S", MONTHLY | BOHEOM),
+    "Term_KR_SEC": ("products/term_life/Term_KR_SEC",
+                    MONTHLY | BOHEOM | {"twin": "Term_KR_S", "stage": "E"}),
     "CI_KR_S": ("products/ci_insurance/CI_KR_S", MONTHLY | BOHEOM),
     # 제3보험 — third insurance (보험업법 제4조제1항제3호)
     "Medical_KR_S": ("products/indemnity_medical/Medical_KR_S", MONTHLY | MAN),
@@ -201,6 +203,9 @@ INPUT_FILES = {
     "Term_KR_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "prem_rate_table.csv", "rate_class_table.csv"},
+    "Term_KR_SEC": {
+        "lapse_pool_sec.csv", "lapse_table.csv", "model_point_table_sec.csv",
+        "mort_table.csv", "prem_rate_table.csv", "rate_class_table.csv"},
     "VA_KR_S": {
         "charge_table.csv", "crediting_table.csv", "fund_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "return_scenario.csv",
