@@ -8,8 +8,8 @@ library: the workflow, ``tools/``, the requirements, ``.gitattributes``, and a p
 the repository, until it is placed here.
 
 On a pull request the ``test`` job collects every library and deselects the tests of those
-not reached, and uslib's, uklib's and jplib's own jobs run where their library is reached.
-A push to ``main`` and a manual run ask nothing of this: they run everything.
+not reached, and uslib's, uklib's, jplib's and krlib's own jobs run where their library is
+reached.  A push to ``main`` and a manual run ask nothing of this: they run everything.
 
 Usage::
 
@@ -21,10 +21,10 @@ merge commit and the tip of the branch it merges into, and from a working copy
 each path with what it reaches, then the outputs, which it also writes to the file
 ``$GITHUB_OUTPUT`` names: ``libraries``, the libraries reached, space-separated, empty for
 none; ``deselect``, pytest's ``--deselect lifelib/libraries/<lib>/`` for each library not
-reached; and ``uslib``, ``uklib`` and ``jplib``, ``true`` or ``false`` (:func:`outputs`).
-It exits 2 where git cannot give the change or the checkout holds no library.  The examples
-below are its tests, ``python -m doctest tools/select_libraries.py``, which the ``changes``
-job runs first.
+reached; and ``uslib``, ``uklib``, ``jplib`` and ``krlib``, ``true`` or ``false``
+(:func:`outputs`).  It exits 2 where git cannot give the change or the checkout holds no
+library.  The examples below are its tests, ``python -m doctest tools/select_libraries.py``,
+which the ``changes`` job runs first.
 """
 import os
 import pathlib
@@ -43,7 +43,7 @@ NAME = re.compile(r"[a-z][a-z0-9_]*")
 EVERY, NONE = "*", ""
 
 # The libraries with jobs of their own beside the test job, each an output.
-GATED = ("uslib", "uklib", "jplib")
+GATED = ("uslib", "uklib", "jplib", "krlib")
 
 
 def reaches(path):
@@ -98,9 +98,20 @@ def outputs(selected, present):
     uslib=false
     uklib=false
     jplib=true
-    >>> outputs(select(["tools/check_sec_harness.py"], present), present)["jplib"]
-    'true'
-    >>> outputs([], present)["libraries"], outputs([], present)["jplib"]
+    krlib=false
+    >>> present = ["jplib", "krlib", "uslib"]
+    >>> for key, value in outputs(["krlib"], present).items():
+    ...     print(f"{key}={value}")
+    libraries=krlib
+    deselect=--deselect lifelib/libraries/jplib/ --deselect lifelib/libraries/uslib/
+    uslib=false
+    uklib=false
+    jplib=false
+    krlib=true
+    >>> found = outputs(select(["tools/check_sec_harness.py"], present), present)
+    >>> found["jplib"], found["krlib"], found["uklib"]
+    ('true', 'true', 'false')
+    >>> outputs([], present)["libraries"], outputs([], present)["krlib"]
     ('', 'false')
     """
     found = {
