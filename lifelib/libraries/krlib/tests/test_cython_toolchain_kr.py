@@ -75,6 +75,15 @@ models, which default no integer, would read an integer parameter's default, ``l
 life=*``, as part of its name; no cell of ``Term_KR_S`` defaults an integer, ``claims``'
 ``kind=None`` being an object, and the parser here holds either way.
 
+Neither the shipped points nor the compiled caches hold the contract's constants, or the
+sizes computed from them, to the derivation above: the points lie well inside it, 480
+months at most, and each cache is held to the size the same constants give.  So
+:func:`test_the_spec_s_sizes_are_the_contract_s` holds the constants to product-spec.md's
+menu written out, and the sizes to the derivation's numbers written out, and a change to
+either is a reviewed change of both; it needs no compiler, and runs in the ``test`` job.
+M0's review found a 90세만기 dropped from the contract, ``t``'s look-ahead dropped, and a
+40-year term admitted each compiling green without it (its TC1, TC2 and TC3).
+
 **When it skips.**  Without modelx-cython, which no model requires, because it needs a C
 compiler; without a C compiler, on a POSIX system; and without the library's
 ``build_sec_cy.py``, which only a copy that left it behind lacks: it sits at the library's
@@ -104,8 +113,6 @@ import pytest
 
 from kr_sec_support import require_cython
 from kr_registry import model_path, point_keys, projection
-
-pytestmark = pytest.mark.cython
 
 MODEL = "Term_KR_S"
 
@@ -203,6 +210,42 @@ def cache_sizes():
             ("x", "m"): (x, MAX_FRAME_YEARS + 2)}
 
 
+# product-spec.md's menu, written out, and the sizes the module docstring derives from it:
+# the constants above and cache_sizes() must give these, so that a change to the contract,
+# or to a size, is made in both places, and reviewed.
+CONTRACT = {
+    "가입나이, in 보험나이": (19, 65),
+    "년만기 terms, in years": (10, 20, 30),
+    "세만기 expiry ages": (60, 65, 70, 80, 90),
+    "갱신형 cycle, in years, and its ceiling": (10, 80),
+    "납입기간, in years, 0 the whole term": (0, 10, 20),
+}
+DERIVED = {"longest frame, in years": 71, "oldest attained age": 94, "most cycles": 7}
+SIZES = {("t",): (854,), ("k",): (9,), ("x",): (96,), ("x", "m"): (96, 73)}
+
+
+def test_the_spec_s_sizes_are_the_contract_s():
+    """The contract's constants are product-spec.md's menu, :data:`CONTRACT`, and the sizes
+    are the module docstring's derivation, :data:`DERIVED` and :data:`SIZES`.
+
+    The 90세만기 from 19 is the longest frame, 71 years, 852 months, and ``t`` takes one
+    more for the roll-forward's look-ahead and one of headroom, 854; a 30-year term from 65
+    reaches 94, and ``x`` 96; ten-year cycles from 19 to the ceiling at 80 number 7, and
+    ``k`` 9; and ``(x, m)`` takes ``x``'s 96 and the longest frame's 71 years, with one to
+    hold it and one of headroom, 73.  The compile test holds neither: a cache smaller than
+    the contract needs compiles and passes on the shipped points, which it raises
+    ``IndexError`` past only on a point outside them (F4).
+    """
+    assert {"가입나이, in 보험나이": (MIN_ISSUE_AGE, MAX_ISSUE_AGE),
+            "년만기 terms, in years": TERM_YEARS,
+            "세만기 expiry ages": EXPIRY_AGES,
+            "갱신형 cycle, in years, and its ceiling": (CYCLE_YEARS, CEILING),
+            "납입기간, in years, 0 the whole term": PAY_YEARS} == CONTRACT
+    assert {"longest frame, in years": MAX_FRAME_YEARS, "oldest attained age": MAX_AGE,
+            "most cycles": max_cycles()} == DERIVED
+    assert cache_sizes() == SIZES
+
+
 # The C scalars a cell of C integers returns where mx2cy caches it in a C array.  One that
 # takes or returns text or an object, as Term_KR_S's pols_if_at(t, timing) and claims(t,
 # kind=None) take, keeps a dict, which no spec sizes.
@@ -272,6 +315,7 @@ def build_sec_cy():
     return require_cython()
 
 
+@pytest.mark.cython
 def test_compiled_term_reproduces_modelx(build_sec_cy, tmp_path):
     """``Term_KR_S``, compiled, computes modelx's ``result_cf()`` on every model point.
 
@@ -327,7 +371,10 @@ def test_compiled_term_reproduces_modelx(build_sec_cy, tmp_path):
     # NO_CONTRACT, so that no -march before it makes gcc or clang fuse a multiply and an
     # add, and the compiled model rounds where modelx rounds; and carries its
     # NO_INCOMPATIBLE_POINTERS, so that a pointer of the wrong type fails the build under
-    # any gcc, as gcc 14 fails it.  MSVC reads no CFLAGS.
+    # any gcc, as gcc 14 fails it.  Each is read as written, -ffp-contract=off and
+    # -Werror=incompatible-pointer-types, not as the tool's constant: the tool passing a
+    # warning in the second's place compiled green (M0's review, B1).  MSVC reads no
+    # CFLAGS.
     if os.name != "nt":
         log = out / "build" / build_sec_cy.LOG
         lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -335,7 +382,7 @@ def test_compiled_term_reproduces_modelx(build_sec_cy, tmp_path):
         assert compiles, f"no command compiling a C file in {log}"
         for line in compiles:
             assert re.findall(r"-ffp-contract=(\w+)", line)[-1:] == ["off"], line
-            assert build_sec_cy.NO_INCOMPATIBLE_POINTERS in line.split(), line
+            assert "-Werror=incompatible-pointer-types" in line.split(), line
 
     # The spec reached the C: each Projection cell compiled with C integers alone keeps
     # its values in a C array of the spec's size for its parameters, and each size is
