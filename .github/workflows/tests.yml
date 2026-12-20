@@ -46,9 +46,9 @@
 # tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected,
 # `cython_uk` and `sec_uk` where uklib is, `cython_jp` and `sec_jp` where jplib is, and
 # `cython_kr`, and `sec_kr` from krlib's M1, where krlib is; a pull request that reaches
-# no library runs no job but `changes`. A push to main and a
-# manual run select nothing: they run all of it, every library in every job, whatever
-# `changes` gives, so that what a pull request leaves out runs as it lands.
+# no library runs no job but `changes`. A push to main and a manual run select nothing: they
+# run all of it, every library in every job, whatever `changes` gives, so that what a pull
+# request leaves out runs as it lands.
 
 name: Tests
 

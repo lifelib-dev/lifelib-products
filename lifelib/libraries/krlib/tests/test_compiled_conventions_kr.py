@@ -103,9 +103,9 @@ EC_MODELS = sorted(n for n in SEC_MODELS if meta(n).get("stage") == "EC")
 # C3, C4 and the release compile a model, and are marked ``cython`` from the first model at
 # stage "EC" on, as uklib's and jplib's M0 had them.  With none, pytest makes each of them
 # one case, skipped for its empty parameter set; marked ``cython``, that case would fall to
-# the
-# ``toolchain`` shard, where KRLIB_REQUIRE_CYTHON=1 fails the skip (conftest.py), and the
-# toolchain's leg of the cython_kr job would fail on three tests with nothing to compile.
+# the ``toolchain`` shard, where KRLIB_REQUIRE_CYTHON=1 fails the skip (conftest.py), and
+# the toolchain's leg of the cython_kr job would fail on three tests with nothing to
+# compile.
 compiles = pytest.mark.cython if EC_MODELS else (lambda test: test)
 
 # The points the release test runs: the committed table, copied until the block holds this

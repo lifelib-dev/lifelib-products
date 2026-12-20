@@ -45,13 +45,12 @@ statement is compared: functions, classes, assignments, imports, and module-leve
 strings.  A copy's text is read with its three spellings turned back into uslib's,
 ``us_registry``, ``USLIB_`` and ``_us_sec``: uklib's ``uk_registry``, ``UKLIB_`` and
 ``_uk_sec``, jplib's ``jp_registry``, ``JPLIB_`` and ``_jp_sec``, and krlib's
-``kr_registry``, ``KRLIB_`` and ``_kr_sec`` (:data:`COPIES`).
-Both files are parsed with ``ast`` and each statement compared as ``ast.unparse`` writes
-it, so layout and comments do not count; and neither does prose, which is each library's
-own: docstrings, the module's, a function's or a class's, are taken out, and so is a
-constant's documentation, a string standing alone after an assignment, at module level or
-in a class body.  Any other module-level string is compared, as the string after the
-statement it follows.
+``kr_registry``, ``KRLIB_`` and ``_kr_sec`` (:data:`COPIES`).  Both files are parsed with
+``ast`` and each statement compared as ``ast.unparse`` writes it, so layout and comments do
+not count; and neither does prose, which is each library's own: docstrings, the module's, a
+function's or a class's, are taken out, and so is a constant's documentation, a string
+standing alone after an assignment, at module level or in a class body.  Any other
+module-level string is compared, as the string after the statement it follows.
 
 A statement is known by the name it binds: a function or a class by its name, an
 assignment by its target, ``import x`` and ``from x import`` by the module.  The check
@@ -123,11 +122,10 @@ Usage::
 Given two paths it reads those, as a test of the check reads edited copies: uslib's
 harness first, and then a copy, whose library its file name gives, ``uk_sec_support.py``
 uklib's, ``jp_sec_support.py`` jplib's and ``kr_sec_support.py`` krlib's.  It exits 0 when
-every copy compared agrees with
-uslib's and every file's product specs keep to the rules, 1 on any finding, and 2 when a
-comparison cannot be made: a malformed command line, a copy whose name gives no library,
-or a file that is missing, does not parse, or lacks its markers.  It needs the standard
-library alone.
+every copy compared agrees with uslib's and every file's product specs keep to the rules, 1
+on any finding, and 2 when a comparison cannot be made: a malformed command line, a copy
+whose name gives no library, or a file that is missing, does not parse, or lacks its
+markers.  It needs the standard library alone.
 """
 import argparse
 import ast
