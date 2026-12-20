@@ -2095,7 +2095,7 @@ def test_the_std_scalar_assumptions_are_the_notes_own(long_term_care):
         projection.surr_chg_ratio, rel=FULL)
     assert projection.comm_init_mths / projection.surr_chg_ratio == pytest.approx(
         0.60, abs=0.001)
-    assert projection.prog_rate_cap == 1.0           # a guard that binds on no shipped point
+    assert projection.prog_rate_cap == 1.0           # a guard, binding on points 4 and 9
 
 
 def test_the_std_table_parameters_are_the_notes_own(long_term_care):

@@ -613,8 +613,9 @@ the answer. Where the gate is `g6` — 1~인지지원등급 — there is no ligh
 `rho = 0` and the whole inflow is direct, by construction rather than by assumption.
 
 `prog_rate_cap = 1.0` **[std]** is a guard rather than an assumption: it caps `rho` at a
-certainty, no source bounds it because no source gives a progression rate at all, and it does
-not bind on any shipped model point.
+certainty, and no source bounds it because no source gives a progression rate at all. It
+binds on two shipped model points: point 4, on the `g5` gate, in every month before its
+maturity row, and point 9, on `g4`, from month 492, at 만나이 86.
 
 **Step 5 — below 65 there is no prevalence data at all.** The 인정률 series is published
 for the 65-and-over population only, and the statute admits an under-65 applicant only

@@ -1683,10 +1683,10 @@ def resid_db_total_pp(t):
       and the answer is the floor times the count;
     * otherwise the cohorts straddle the floor and the sum is taken cohort by cohort.
 
-    On every shipped model point the third case covers a window of a year or two — the
-    months in which ``1.05 V`` crosses the narrow band the nominals occupy — so the cohort
-    loop runs where it is needed and nowhere else, and the result is the same number a
-    row-by-row sum would give in every month.
+    On every shipped model point the third case covers one unbroken window of 67 to 271
+    months, 133 on the anchor — the months in which ``1.05 V`` crosses the band the
+    nominals occupy — so the cohort loop runs where it is needed and nowhere else, and the
+    result is the same number a row-by-row sum would give in every month.
     """
     n = pols_if_ci(t)
     if n <= 0.0:

@@ -294,8 +294,9 @@ the totals the cash flow actually needs — the count `l1(t)`, the nominal sum
 as a single cohort would, and are computed that way rather than by summing a
 (month × cohort) table in every month. The payable sum has a closed form in the two
 regimes where `c V(t + 1)` is below every cohort's nominal or at or above all of them, and
-falls back to a cohort-by-cohort sum in the window where they straddle it — a year or two
-on every shipped point. `pols_if_ci_at(t, s)` itself is written as
+falls back to a cohort-by-cohort sum in the window where they straddle it — one unbroken
+window on every shipped point, 67 to 271 months long and 133 on the anchor.
+`pols_if_ci_at(t, s)` itself is written as
 `entrants(s) × ci_surv(t) / ci_surv(|s|)`, which is the same number a step-by-step
 recursion gives and is what `tests/test_ci_insurance_kr.py` asserts it against.
 
@@ -897,8 +898,8 @@ average will not do. `resid_db_total_pp(t)` is the sum the line needs and is exa
 cases: the floor below every nominal, in which case the answer is the nominal total; the
 floor at or above all of them, in which case it is the floor times the count; and the window
 in which they straddle it, where the cohorts are summed one at a time. On every shipped
-point that window is a year or two. `resid_db_avg_pp(t)` is published for reading, not for
-computing.
+point that window is unbroken and 67 to 271 months long, 133 on the anchor, months 78 to
+210. `resid_db_avg_pp(t)` is published for reading, not for computing.
 
 **`expenses` is weighted by `l(t)`, the total in force, post-CI included.** A post-CI policy
 is still a policy: it is administered, it can surrender, it can claim. Weighting maintenance

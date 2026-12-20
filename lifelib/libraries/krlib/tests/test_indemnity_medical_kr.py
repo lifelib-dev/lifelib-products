@@ -2043,6 +2043,25 @@ def test_the_model_point_table_exercises_the_product(indemnity_medical):
         assert len(df) == 120 and not df.isna().any().any()
 
 
+def test_the_policy_id_is_a_label_no_formula_reads(indemnity_medical):
+    """Each point carries a ``policy_id``, the table's second column, ``KR-MED-0001`` on.
+
+    The SEC harness's generator requires one of every S table and composes the id of each
+    row it derives from it (KRLIB-SEC-PLAN.md §6.4); in the S model it is a label, and no
+    formula of the model's reads it.
+    """
+    import ast
+
+    with open(CSV_DIR / "model_point_table.csv", encoding="utf-8") as f:
+        assert f.readline().split(",")[:2] == ["point_id", "policy_id"]
+    table = indemnity_medical.Data.model_point_table()
+    assert table["policy_id"].tolist() == [f"KR-MED-{p:04d}" for p in table.index]
+    for space in ("Projection", "Data"):
+        tree = ast.parse((MODEL_DIR / space / "__init__.py").read_text(encoding="utf-8"))
+        assert not [node.lineno for node in ast.walk(tree)
+                    if isinstance(node, ast.Constant) and node.value == "policy_id"], space
+
+
 def test_the_elections_do_what_the_notes_say_they_do(indemnity_medical):
     """The optional modules, in both positions, on the points that carry them.
 

@@ -168,6 +168,7 @@ arithmetic:
 
 | Attribute | Type | Anchor cell (`point_id = 1`) | Cells |
 |---|---|---|---|
+| `policy_id` | str, a label no formula reads | `KR-MED-0001` | — |
 | `sex` | enum {M, F} | M | `sex()` |
 | `issue_age` (`x`) | int, **만나이**, 0–65 **[std]** | 40 | `issue_age()` |
 | `premium` (`P₀`) | KRW a month, office premium, first policy year only | **11,982** | `premium_mth_pp()` |
