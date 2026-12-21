@@ -1,7 +1,7 @@
 # Work in progress on krlib's SEC models (a snapshot)
 
-This branch is `claude/dreamy-newton-23mpnk` at `2272cd0` plus this `wip/` folder: a
-snapshot, taken so that unfinished work survives the loss of the machine it was built on. It
+This branch is `claude/dreamy-newton-23mpnk` at `2272cd0` plus this `wip/` folder, refreshed
+as the work moves: a snapshot, taken so that unfinished work survives the loss of the machine it was built on. It
 is not for merging. The finished, gated work is on `claude/dreamy-newton-23mpnk` itself, and
 `KRLIB-SEC-PLAN.md` there is the spec and the record.
 
@@ -18,12 +18,15 @@ git am wip/patches/<step>/*.patch
 git apply --index wip/patches/<step>/uncommitted.diff
 ```
 
-| Step | State at the snapshot |
+| Step | Its state |
 |---|---|
-| `M3-wholelife-E` | `WholeLife_KR_SEC`'s E step, three commits rebased onto `2272cd0`; the final gate was being re-run |
-| `M17-va-E` | `VA_KR_SEC`'s E step, part-built (a WIP commit) on `78ae18d`; its gate not yet run |
-| `M2-term-C` | `Term_KR_SEC`'s C step, about half: the compiled model builds and matches the E model bit for bit; tests, CI wiring and docs to port |
-| `M11-cancer-E` | `Cancer_KR_SEC`'s E step, just started: the copy and early edits |
+| `M3-wholelife-E` | `WholeLife_KR_SEC`'s E step: `notes/records/M3.md` |
+| `M17-va-E` | `VA_KR_SEC`'s E step: `notes/records/M17.md` |
+| `M2-term-C` | `Term_KR_SEC`'s C step: `notes/records/M2.md` |
+| `M11-cancer-E` | `Cancer_KR_SEC`'s E step: `notes/records/M11.md`, once written |
+
+Each record's top says how far the step had gone when the snapshot was last refreshed; the
+commit that refreshed it says when.
 
 ## `notes/`: the coordinator's working notes
 

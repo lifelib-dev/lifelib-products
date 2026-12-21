@@ -1,4 +1,4 @@
-From d29125aaaa26a90e5cf2c0ae27c28edacc9b7162 Mon Sep 17 00:00:00 2001
+From d0520980903f0e9e610f8501305bd834edc35a3c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 20 Dec 2026 22:38:32 +0000
 Subject: [PATCH 2/3] WholeLife_KR_SEC: the E step, running in force from a
