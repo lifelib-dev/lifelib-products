@@ -957,7 +957,12 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 
     A model whose ``pols_if`` is not a policy count at all — the payout products, where it
     is the probability that a payment obligation remains — is exempt **by docstring**, so
-    that a model cannot acquire the exemption by being added to a list.
+    that a model cannot acquire the exemption by being added to a list.  On an SEC model
+    of such a product, ``Immediate_KR_SEC``, ``pols_if`` is the contracts on the books
+    times that probability, ``pols_if_at(t, "BEF_DECR") * obligation_if(t)``
+    (KRLIB-SEC-PLAN.md §9 item 15), a count weighted by it and not the count that opens the
+    period, so it is exempt too, and the skip says so; its own module holds the opening
+    obligation.
 
     An SEC model is held to the same opening, on its valuation clock, as its twin is on
     the policy clock (KRLIB-SEC-PLAN.md KR5): its frame opens at ``t = 0`` for every point,
@@ -972,6 +977,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
         pytest.skip(f"{name} has no pols_if_init to compare against")
     doc = _flat(proj_cells["pols_if"].doc or "")
     if "payment obligation remains" in doc:
+        if is_sec(name):
+            pytest.skip(f"{name}: pols_if is the contracts on the books times the "
+                        f"probability that a payment obligation remains, not the count "
+                        f"that opens the period")
         pytest.skip(f"{name}: pols_if is the obligation probability, not a policy count")
     for key, point_id in _points(model):
         p = projection(model, key)

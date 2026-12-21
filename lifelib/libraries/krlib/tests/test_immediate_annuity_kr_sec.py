@@ -63,10 +63,12 @@ plan's tests (its §5) and the product's own facts:
   read, naming its lines, and a read beyond the mortality table, a crediting basis the
   table lacks and a policy year past a basis's bands are refused naming the point; the
   future horizon is a Reference that bounds future business; a point past its frame and
-  one the contract does not issue are refused by the frame, each value just past a bound;
-  each Reference not a finite number is refused on every point; the edges of the interface
-  and of each bound are accepted; and so is every state ``Immediate_KR_S`` reaches, on
-  each set of inputs on which those states differ.
+  one the contract does not issue are refused by the frame, each value one float past a
+  bound; each Reference not a finite number is refused on every point; the edges of the
+  interface, of each bound and of each range are accepted, and every member of the term
+  menus; and so is every state ``Immediate_KR_S`` reaches, on each set of inputs on which
+  those states differ, but a contract owing nothing after the valuation date, which
+  ``Data`` refuses and the test sets aside by name.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``Immediate_KR_S`` and its table as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the single premium,
@@ -370,10 +372,12 @@ FUTURE_EXEMPT = TWIN_EXEMPT_DEFAULT | SPEC.exempt | {"proj_len"}
 # The S cells whose exact value is 0 and whose computed value is rounding about it, the
 # residuals, held at a floor of their own and every other cell at none (_compare): the
 # counts' and the probabilities' at the harness's absolute floor of 1e-9, and the cash's
-# and the fund's at 1e-9 of the single premium, the scale of what each closes.  The life
-# fund's closed form is rebuilt from the opening fund here and from inception in S, so the
-# two round apart by ulps of a fund of 10**8 won, 1.4e-6 won on the anchor and 1.3e-5 on
-# point 5's 1.5bn, which the absolute floor would read as a difference.
+# and the fund's at 1e-13 of the single premium, the point's money (KRLIB-SEC-PLAN.md §4,
+# *Decided at the review of M15*).  The life fund's closed form is rebuilt from the opening
+# fund here and from inception in S, so the two round apart by ulps of a fund of 10**8
+# won, up to 2.24e-5 won on S point 5's 1.5bn, 1.5e-14 of its premium, which the absolute
+# floor would read as a difference; the checks hold each residual to val_tol, 1e-12 of the
+# premium, so a floor at or above that would compare nothing the checks' bools do not.
 COUNT_RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_lives_roll_fwd_resid",
                              "check_payment_factor_resid"})
 MONEY_RESIDUALS = frozenset({"check_net_cf_resid", "check_av_roll_fwd_resid",
@@ -620,16 +624,33 @@ def _refused_exactly(call, message):
     assert _raised(excinfo.value) == f"ValueError: {message}", _raised(excinfo.value)
 
 
-def _sweep_s(proj):
-    """Evaluate on an S point what the splice compares: the sweep, and the cells only a
-    check reads.
+# The statement cells no report or check reads (KRLIB-SEC-PLAN.md §6.10, *C*, *Never
+# reached by a report or check*): the 연금연액, the three kinds of claim as statement
+# columns, which result_cf reads through claims(t, kind), and the policy year.  _sweep_s
+# evaluates them over the frame, so that T2 and T3, which compare the cells S's sweep
+# caches, compare them too.
+STATEMENT_CELLS = ("annuity_pp_annual", "claims_death", "claims_lapse", "claims_maturity",
+                   "policy_year")
 
-    :func:`kr_sec_support.sweep` reaches every cell the reports and the checks read; it is
-    this module's one S sweep, so that a test that adds a cell here adds it everywhere.
+
+def _sweep_s(proj):
+    """Evaluate on a point what the splice compares: the sweep, and the statement cells no
+    report or check reads.
+
+    :func:`kr_sec_support.sweep` reaches every cell the reports and the checks read; then
+    each of :data:`STATEMENT_CELLS` is evaluated at every month of the frame in cover, from
+    ``t = 0`` on S and from ``t_entry()`` on this model, so that the comparisons, which
+    read the cells S's sweep caches, see them too, as ``SPIA_US_SEC``'s and
+    ``Term_KR_SEC``'s sweeps do.  It is this module's one sweep of S's points and of the
+    committed rows, so that a test that adds a cell here adds it everywhere.
     ``Immediate_KR_S``'s quadratic survival check is in it: each of its calls is a product
     over the months before it, which caches nothing new.
     """
     sweep(proj)
+    start = proj.t_entry() if "t_entry" in proj.cells else 0
+    for name in STATEMENT_CELLS:
+        for t in range(start, proj.proj_len()):
+            proj.cells[name](t)
 
 
 def _mismatches(s_proj, sec_proj, **kwargs):
@@ -657,7 +678,8 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
     a floor of 1e-9 passes an error of 1% in any value below 1e-7, and the anchor's survival
     falls to 2.8e-8 in its last month.  Then the residuals alone, each a rounding about 0
     whose exact value is 0: :data:`COUNT_RESIDUALS` at the floor of 1e-9, and
-    :data:`MONEY_RESIDUALS` at 1e-9 of the single premium.  Returns the mismatch lines,
+    :data:`MONEY_RESIDUALS` at 1e-13 of the single premium, the point's money
+    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*).  Returns the mismatch lines,
     empty when the row is S's.
     """
     found = []
@@ -671,7 +693,7 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
                          exempt=exempt | (set(s_proj.cells) - COUNT_RESIDUALS))
     return found + _mismatches(s_proj, sec_proj, t_offset=month,
                                exempt=exempt | (set(s_proj.cells) - MONEY_RESIDUALS),
-                               atol=1e-9 * s_proj.prem_pp())
+                               atol=1e-13 * s_proj.prem_pp())
 
 
 def _case_id(kind, s_point, month):
@@ -754,8 +776,9 @@ def sec_read():
 
     The model is first asked for ``duration_mth(500)`` on the twin of S point 1, and the
     keys that call leaves in ``duration_mth`` are kept.  Then every committed point is
-    swept (:func:`kr_sec_support.sweep`: ``result_cf``, the other reports and the checks),
-    in table order and each column in ascending ``t``, under a recursion limit lowered to
+    swept (:func:`_sweep_s`: ``result_cf``, the other reports, the checks and the statement
+    cells), in table order and each column in ascending ``t``, under a recursion limit
+    lowered to
     :data:`CALL_DEPTH`, and whatever that raises is kept, point by point, rather than
     raised.  So the record says what a cold model does, which the clock and depth test
     asserts (D3, R2), and every test on the committed model reads a model already swept:
@@ -773,7 +796,7 @@ def sec_read():
     try:
         for key, point_id in zip(point_keys(model), labels):
             try:
-                sweep(projection(model, key))
+                _sweep_s(projection(model, key))
             except Exception as err:            # kept, so every point is swept
                 record["deep"].append(f"point {point_id}: the sweep raised {_raised(err)}")
     finally:
@@ -1117,14 +1140,45 @@ def _states(s):
     return found
 
 
-def _restated(root, s, states):
+def _restated(root, s, states, edits=None):
     """The twins of ``s``'s points and a row in force at each of ``states``, ``(S point,
-    month)``, built by the generator out of ``s`` into a copy of the product directory:
-    ``(folder, table)``."""
+    month)``, built by the generator out of ``s`` into a copy of the product directory whose
+    assumption tables are changed by ``edits``, as ``s``'s are: ``(folder, table)``."""
     spec = dataclasses.replace(SPEC, derived=tuple(states), future=())
     table, companions = build_sec_table(spec, s)
     assert companions == {}
-    return _sec_inputs(root, table), table
+    return _sec_inputs(root, table, edits), table
+
+
+# The second set of inputs the every-state test reads: two the module itself accepts and
+# projects with every check True, on which Immediate_KR_S reaches contracts that owe nothing
+# after some month (KRLIB-SEC-PLAN.md §6.10, Data's rule 15): S point 9, the certain shape,
+# at a surrender rate of 1, the edges test's, every contract surrendered in its first month;
+# and the mortality table with the male rate at 100 set to 1, TABLE_EDGES's, every male
+# annuitant dead by attained age 101.  OWING_NOTHING names, by S policy, each point whose
+# rows Data refuses there, and why: an extract carries no contract that has ended.
+OWING_EDITS = {MORT: lambda t: t.assign(mort_rate=t["mort_rate"].where(
+    ~((t["sex"] == "M") & (t["age"] == 100)), 1.0))}
+OWING_NOTHING = {
+    "IA-000001": "the anchor, dead from month 492, at 101, past its ten-year guarantee",
+    "IA-000003": "the 20-year guarantee, dead from month 492, past it",
+    "IA-000004": "the life shape from 45, dead from month 672, at 101",
+    "IA-000009": "the certain shape at a surrender rate of 1, surrendered from month 1",
+}
+
+
+def _owes_nothing(row):
+    """Whether a generated row is a contract in payment owing nothing after the valuation
+    date, as rule 15 defines it: on the life shape its annuitant dead past the guarantee,
+    on the inheritance shape dead or surrendered, on the certain shape surrendered."""
+    if row["duration_mth"] <= 0:
+        return False
+    if row["shape"] == "life":
+        return (row["lives_if_init"] == 0.0
+                and row["duration_mth"] >= 12 * row["annuity_term"])
+    if row["shape"] == "inheritance":
+        return row["lives_if_init"] == 0.0 or row["surr_if_init"] == 0.0
+    return row["surr_if_init"] == 0.0
 
 
 def _refused_in_force(folder):
@@ -1403,22 +1457,34 @@ class TestTheSplice:
     # T5 -- every state S reaches
 
     def test_every_state_s_reaches_is_accepted_in_force(self, spliced, tmp_path):
-        """Every state ``Immediate_KR_S`` reaches is a valid opening state (T5).
+        """Every state ``Immediate_KR_S`` reaches is a valid opening state, but a contract
+        owing nothing, which is set aside by name (T5).
 
         ``Data``'s rules and ``proj_len()``'s hold an opening state to what a contract in
         payment can be, so they must accept each state the S model reaches: a rule
         exercised only on the rows the other tests choose could refuse a state S reaches
-        elsewhere (D6).  So each point of S, its ten and the splice's ten variants, is
-        restated in force by the generator at the edges of its windows, or with
-        ``KRLIB_SEC_FULL=1`` at every month of its frame (:func:`_every_state_months`), into
-        one table beside the twins: ``Data`` reads it, and no row's ``proj_len()`` refuses
-        it (USLIB-SEC-PLAN.md §5.2, T5, precised at M10).  The model has no switch and no
-        Reference that ships at a value the splice changes, so one set of inputs reaches
-        every state, on which the variants reach the states S's own points do not: the
-        certain shape on the floor, a survival below 1 at the guarantee's end on a female
-        life, a fund that stands under a stepping floor.  ``Immediate_KR_SEC`` refuses no
-        state ``Immediate_KR_S`` reaches, so none is set aside: the life fund below 0 among
-        them, and the certain shape's fund a rounding below 0 in its last month.
+        elsewhere (D6).  So each point of S is restated in force by the generator at the
+        edges of its windows, or with ``KRLIB_SEC_FULL=1`` at every month of its frame
+        (:func:`_every_state_months`), into one table beside the twins, which ``Data``
+        reads, and no row's ``proj_len()`` refuses (USLIB-SEC-PLAN.md §5.2, T5, precised at
+        M10), on each set of inputs that reaches states the other does not
+        (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M13 and M18*: the sets reach the
+        assumption tables as well as the points):
+
+        * the splice's, S's ten points and the ten variants on the shipped tables, which
+          reach the certain shape on the floor, a survival below 1 at the guarantee's end
+          on a female life, a fund that stands under a stepping floor, the life fund below
+          0 and the certain shape's fund a rounding below 0 in its last month, none
+          refused;
+        * :data:`OWING_EDITS`' and point 9's surrender rate of 1, each an input the module
+          accepts and projects, on which S reaches contracts that owe nothing after the
+          valuation date, every annuitant dead past the guarantee or every contract
+          surrendered.  ``Data``'s rule 15 refuses those rows, rightly, an extract carrying
+          no contract that has ended, with its message naming each, and the points they
+          come from are exactly :data:`OWING_NOTHING`'s; without them the table reads, and
+          no row's ``proj_len()`` refuses it.
+
+        ``Immediate_KR_SEC`` refuses no other state ``Immediate_KR_S`` reaches.
         """
         s = spliced[0]
         reached = _states(s)
@@ -1430,6 +1496,26 @@ class TestTheSplice:
         assert (derived["av_pp_init"] < 0.0).any()
         assert (derived["lives_if_init"] < 1.0).any()
         assert (derived["surr_if_init"] < 1.0).any()
+
+        nine = _s_table().index[_s_table()["policy_id"] == "IA-000009"]
+        owing = mx.read_model(temp_inputs(
+            tmp_path / "owing_s", model_path(TWIN),
+            model_points=_set("lapse_rate", nine, 1.0)(_s_table()), edits=OWING_EDITS),
+            name=_name("owing_s"))
+        try:
+            folder, rows = _restated(tmp_path / "owing", owing, _states(owing), OWING_EDITS)
+        finally:
+            _release_all(owing)
+            owing.close()
+        table = rows.set_index("point_id")
+        gone = [label for label, row in table.iterrows() if _owes_nothing(row)]
+        assert set(table.loc[gone, "source_policy_id"]) == set(OWING_NOTHING), gone[:5]
+        refused = _refused_in_force(folder)
+        assert refused == [f"Data: ValueError: {_owing(gone).format(file=TABLE)}"], (
+            refused[:1])
+        kept = _sec_inputs(tmp_path / "kept", table.drop(index=gone), OWING_EDITS)
+        refused = _refused_in_force(kept)
+        assert not refused, f"{len(refused)} refused, first: {refused[:5]}"
 
     # ---------------------------------------------------------------------------
     # The guards outside cover, on the committed points and the splice's future rows
@@ -1645,11 +1731,13 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # How deep a cold call may run beyond its chain, one cell a month from its month back to
 # t_entry() (D5): the cells above the chain and those below it, the first month's rates and
 # Data's first reads of its tables.  Measured at M15 on a model just read, at the longest
-# frame of each shape, bought now or 120 months on: a cold net_cf in the last month runs 7
-# cells beyond its chain on the life shape, 798 deep, and 11 on the other two, 370 deep,
-# and each chain head alone 4 to 8.  Term's 16, as for uslib's, uklib's and jplib's Term
-# (USLIB-SEC-PLAN.md D5), holds them.  Any chain of two cells a month runs a frame's length
-# beyond.
+# frame of each shape, bought now or 120 months on, proj_len() asked first, as the test
+# asks it: a cold net_cf in the last month runs 7 cells beyond its chain on the life shape,
+# 798 deep, and 11 on the other two, 370 deep; the survival's head alone 5, the
+# persistency's 4 and the fund's 8.  On a model asked nothing, proj_len() not either, the
+# persistency's runs 6 beyond, the frame's own cells met at the chain's foot (M15's
+# review).  Term's 16, as for uslib's, uklib's and jplib's Term (USLIB-SEC-PLAN.md D5),
+# holds them.  Any chain of two cells a month runs a frame's length beyond.
 CHAIN_OVERHEAD = 16
 
 # The contract's longest frames (product-spec.md, held by proj_len() and Data): the life
@@ -2032,7 +2120,7 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
                 per = [c for c in b.columns if c in PER_CONTRACT]
                 assert d[per].equals(b[per]), (key, report)
             for name in counted:
-                floor = (1e-9 * COUNT_FACTOR * one.prem_pp() if name in MONEY_RESIDUALS
+                floor = (1e-13 * COUNT_FACTOR * one.prem_pp() if name in MONEY_RESIDUALS
                          else 1e-9 * COUNT_FACTOR if name in residuals else 0.0)
                 keys = _cached_args(one.cells[name])
                 wants = [COUNT_FACTOR * one.cells[name](*args) for args in keys]
@@ -2304,7 +2392,8 @@ MALFORMED = [
      _menu("inheritance", [8])),
     ("a guarantee of 4 years", _set("annuity_term", [1], 4), _menu("life", [1])),
     ("no guarantee", _set("annuity_term", [2], 0), _menu("life", [2])),
-    ("a negative surrender rate", _set("lapse_rate", [6], -0.01), _lapse([6])),
+    ("a surrender rate one float below 0",
+     _set("lapse_rate", [6], math.nextafter(0.0, -1.0)), _lapse([6])),
     ("a surrender rate one float past 1", _set("lapse_rate", [9], math.nextafter(1.0, 2.0)),
      _lapse([9])),
     ("a blank surrender rate", _set("lapse_rate", [7], float("nan")), _lapse([7])),
@@ -2316,7 +2405,8 @@ MALFORMED = [
      _lapse_on_life([1])),
     ("a surrender rate on a life point in payment", _set("lapse_rate", [11], 0.02),
      _lapse_on_life([11])),
-    ("a negative survival", _set("lives_if_init", [11], -0.1),
+    ("a survival one float below 0",
+     _set("lives_if_init", [11], math.nextafter(0.0, -1.0)),
      _probability("lives_if_init", [11])),
     ("a survival one float past 1", _set("lives_if_init", [18], math.nextafter(1.0, 2.0)),
      _probability("lives_if_init", [18])),
@@ -2324,7 +2414,8 @@ MALFORMED = [
      _probability("lives_if_init", [18])),
     ("a text survival", _set("lives_if_init", [19], "alive"),
      _probability("lives_if_init", [19])),
-    ("a persistency past 1", _set("surr_if_init", [18], 1.5),
+    ("a persistency one float past 1",
+     _set("surr_if_init", [18], math.nextafter(1.0, 2.0)),
      _probability("surr_if_init", [18])),
     ("a persistency one float below 0",
      _set("surr_if_init", [24], math.nextafter(0.0, -1.0)),
@@ -2348,8 +2439,8 @@ MALFORMED = [
     ("a blank fund in payment", _set("av_pp_init", [11], float("nan")), _fund([11])),
     ("an infinite fund in payment", _set("av_pp_init", [14], float("inf")), _fund([14])),
     ("a text fund in payment", _set("av_pp_init", [22], "96m"), _fund([22])),
-    ("a fund a cent and more below 0 on the certain shape",
-     _set("av_pp_init", [25], -0.02), _fund_below([25])),
+    ("a fund one float below a cent below 0 on the certain shape",
+     _set("av_pp_init", [25], math.nextafter(-0.01, -1.0)), _fund_below([25])),
     ("a fund below 0 on the inheritance shape", _set("av_pp_init", [18], -1.0),
      _fund_below([18])),
     ("a fund on new business", _set("av_pp_init", [1], 95000000.0), _fund_blank([1])),
@@ -2608,6 +2699,12 @@ def _premium_bounds(point, premium, low, high):
             f"prem_pp_max, {low} to {high}")
 
 
+# The single premium one float either side of the contract's bounds, which the refusal
+# prints as the float it is, 9999999.999999998 and 5000000000.000001.
+FLOOR_LESS = math.nextafter(10000000.0, 0.0)
+CEILING_MORE = math.nextafter(5000000000.0, math.inf)
+
+
 def _past_omega(point, term, age, omega):
     return (f"point_id {point}: the term, {term} years from issue age {age}, runs past "
             f"omega_age, {omega}, the limiting age")
@@ -2622,10 +2719,10 @@ NOT_ISSUED = [
      _age_bounds(4, 45, 46, 80), 792),
     ("an issue age above a bound lowered to 79", None, {"issue_age_max": 79}, 5,
      _age_bounds(5, 80, 45, 79), 372),
-    ("a premium of 9,999,999", _set("prem_pp", [4], 9999999), {}, 4,
-     _premium_bounds(4, 9999999.0, 10000000.0, 5000000000.0), None),
-    ("a premium of 5,000,000,001", _set("prem_pp", [10], 5000000001), {}, 10,
-     _premium_bounds(10, 5000000001.0, 10000000.0, 5000000000.0), None),
+    ("a premium one float below 10,000,000", _set("prem_pp", [4], FLOOR_LESS), {}, 4,
+     _premium_bounds(4, FLOOR_LESS, 10000000.0, 5000000000.0), None),
+    ("a premium one float past 5,000,000,000", _set("prem_pp", [10], CEILING_MORE), {}, 10,
+     _premium_bounds(10, CEILING_MORE, 10000000.0, 5000000000.0), None),
     ("a premium below a bound raised to 20,000,000", None, {"prem_pp_min": 20000000.0}, 4,
      _premium_bounds(4, 10000000.0, 20000000.0, 5000000000.0), 792),
     ("a premium above a bound lowered to 4,000,000,000", None,
@@ -2769,6 +2866,12 @@ def test_a_reference_not_finite_is_refused_on_every_point(tmp_path, case, ref, v
         model.close()
 
 
+# The menu members no committed point and no variant reads, each read by the edges test in a
+# row of its own appended to the table, as (S point whose twin it copies, term in years):
+# the certain shape for 15 and for 20 years, and the inheritance shape for 15 (rule 9).
+MENU_ROWS = ((9, 15), (9, 20), (6, 15))
+
+
 def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     """A zero count, whole numbers in any type, the horizon and each bound's edge are read.
 
@@ -2778,27 +2881,34 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     ``future_horizon_mth``, is the last one the table admits.  Each range's edge is read,
     as one float past it is refused (:data:`MALFORMED`): an annuitant dead inside the
     guarantee, a survival of 0, whose instalments run to the guarantee's end and stop,
-    every obligation exiting in its last month; an annuitant dead on the certain shape,
-    whose instalments run to the term's end; a fund a cent below 0 on the certain shape,
-    a rounding ``Immediate_KR_S`` reaches in its last month; and a surrender rate of 1.
-    And each bound of the contract at its edge projects: a guarantee of 5 years, the
-    menu's shortest, and of 51 years from 60, to the limiting age; the certain shape for
-    30 years from 80 and the inheritance shape for 30 years from 45; an issue age of 45 and
-    of 80, and a single premium of 10,000,000 and of 5,000,000,000, which the committed
-    twins hold.
+    every obligation exiting in its last month; the same in the guarantee's last month,
+    rule 15's edge, which still owes that month's instalment, where the month after,
+    :data:`MALFORMED`'s, owes nothing; an annuitant dead on the certain shape, whose
+    instalments run to the term's end; a fund a cent below 0 on the certain shape, a
+    rounding ``Immediate_KR_S`` reaches in its last month; and a surrender rate of 1.  And
+    each bound of the contract at its edge projects: a guarantee of 5 years, the menu's
+    shortest, and of 51 years from 60, to the limiting age; the certain shape for 30 years
+    from 80 and the inheritance shape for 30 years from 45; an issue age of 45 and of 80,
+    and a single premium of 10,000,000 and of 5,000,000,000, which the committed twins
+    hold.  And every member of the menus the committed points and the variants leave
+    unread is read: the certain shape for 15 and for 20 years, and the inheritance shape
+    for 15, in rows appended to the table (:data:`MENU_ROWS`).
     """
     committed = _committed()
     last = _label(committed, "derived", 1, 611)
     first = _label(committed, "derived", 1, 14)
+    owed = _label(committed, "derived", 1, 119)
     late = _label(committed, "future", 6, -13)
     certain = _label(committed, "derived", 9, 60)
     rounding = _label(committed, "derived", 9, 119)
+    top = committed.index.max()
+    menus = {top + n: (s_point, term) for n, (s_point, term) in enumerate(MENU_ROWS, 1)}
 
     def edit(table):
         table = _set("policy_count", [last], 0.0)(table)
         table = table.assign(duration_mth=table["duration_mth"].astype(float))
         table = _set("duration_mth", [late], -120.0)(table)
-        table = _set("lives_if_init", [first], 0.0)(table)
+        table = _set("lives_if_init", [first, owed], 0.0)(table)
         table = _set("lives_if_init", [certain], 0.0)(table)
         table = _set("av_pp_init", [rounding], -0.01)(table)
         table = _set("lapse_rate", [9], 1.0)(table)
@@ -2806,7 +2916,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         table = _set("annuity_term", [3], 51)(table)
         table = _then(_set("age_at_entry", [10], 80), _set("annuity_term", [7], 30),
                       _set("age_at_entry", [7], 45))(table)
-        return table
+        rows = [committed.loc[[_label(committed, "twin", s_point, 0)]].assign(
+            annuity_term=term, policy_id=f"IA-0095{label:02d}").set_axis([label])
+            for label, (s_point, term) in menus.items()]
+        return pd.concat([table, *rows]).rename_axis("point_id")
 
     model = _read_edited(tmp_path, edit)
     try:
@@ -2829,12 +2942,18 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         cent = _point(model, rounding)
         assert cent.av_pp(0) == -0.01 and abs(cent.av_pp(1)) < 1e-9
         assert all(cent.cells[check]() for check in CHECK_CELLS)
-        for point, months in ((1, 612), (3, 612), (4, 792), (5, 372), (7, 360), (9, 120),
-                              (10, 360)):
+        last_due = _point(model, owed)
+        assert (last_due.payment_factor(0), last_due.payment_factor(1)) == (1.0, 0.0)
+        assert last_due.annuity_payments(0) > 0.0 == last_due.annuity_payments(1)
+        assert last_due.pols_exit(0) == last_due.policy_count() == 1.0
+        assert all(last_due.cells[check]() for check in CHECK_CELLS)
+        frames = [(1, 612), (3, 612), (4, 792), (5, 372), (7, 360), (9, 120), (10, 360),
+                  *((label, 12 * term) for label, (_, term) in menus.items())]
+        for point, months in frames:
             p = _point(model, point)
             assert len(p.result_cf()) == months, point
             assert all(p.cells[check]() for check in CHECK_CELLS), point
-        del dead, bought, orphan, cent, p
+        del dead, bought, orphan, cent, last_due, p
     finally:
         _release_all(model)
         model.close()
@@ -2907,7 +3026,8 @@ UNREADABLE = [
      "mort_age_first", RATE + "[7]", 1),
     ("an infinite mortality rate", MORT, _written("mort_rate", math.inf, _mort("F", 80)),
      "mort_age_first", RATE + "[113]", 1),
-    ("a negative mortality rate", MORT, _written("mort_rate", -0.001, _mort("F", 41)),
+    ("a mortality rate one float below 0", MORT,
+     _written("mort_rate", math.nextafter(0.0, -1.0), _mort("F", 41)),
      "mort_age_first", RATE + "[74]", 1),
     ("a mortality rate one float past 1", MORT,
      _written("mort_rate", math.nextafter(1.0, 2.0), _mort("M", 110)),
@@ -2939,20 +3059,21 @@ UNREADABLE = [
     ("a text administration charge", CHARGE,
      _written("admin_charge_rate", "1.3%", _key_is("shape", "certain")), "charge_rates",
      _share("admin_charge_rate", 4), 1),
-    ("a risk premium past 1", CHARGE,
-     _written("risk_prem_rate", 1.5, _key_is("shape", "inheritance")), "charge_rates",
-     _share("risk_prem_rate", 3), 1),
-    ("a negative commission", CHARGE,
-     _written("comm_rate", -0.02, _key_is("shape", "life")), "charge_rates",
-     _share("comm_rate", 2), 1),
+    ("a risk premium one float past 1", CHARGE,
+     _written("risk_prem_rate", math.nextafter(1.0, 2.0), _key_is("shape", "inheritance")),
+     "charge_rates", _share("risk_prem_rate", 3), 1),
+    ("a commission one float below 0", CHARGE,
+     _written("comm_rate", math.nextafter(0.0, -1.0), _key_is("shape", "life")),
+     "charge_rates", _share("comm_rate", 2), 1),
     ("an infinite acquisition expense", CHARGE,
      _written("acq_expense_rate", math.inf, _key_is("shape", "inheritance")),
      "charge_rates", _share("acq_expense_rate", 3), 1),
-    ("an annuity charge past 1", CHARGE,
-     _written("annuity_charge_rate", 1.5, _key_is("shape", "certain")), "charge_rates",
-     _share("annuity_charge_rate", 4), 1),
-    ("a negative death benefit", CHARGE,
-     _written("db_rate", -0.1, _key_is("shape", "inheritance")), "charge_rates",
+    ("an annuity charge one float past 1", CHARGE,
+     _written("annuity_charge_rate", math.nextafter(1.0, 2.0), _key_is("shape", "certain")),
+     "charge_rates", _share("annuity_charge_rate", 4), 1),
+    ("a death benefit one float below 0", CHARGE,
+     _written("db_rate", math.nextafter(0.0, -1.0), _key_is("shape", "inheritance")),
+     "charge_rates",
      f"{CHARGE}: db_rate must be a number, zero or more; it is not on line [3]", 1),
     ("an infinite death benefit", CHARGE,
      _written("db_rate", math.inf, _key_is("shape", "certain")), "charge_rates",
@@ -3030,7 +3151,11 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
 # that reads it, the point that projects on it): each refused one float past the edge
 # (:data:`UNREADABLE`).  The female rate at 60 is read by point 2, female 60, and the male
 # rate at 100 by point 1, the anchor, from policy month 480; the risk premium of 0 and the
-# annuity charge of 1 by the certain shape's point 9 and the anchor.
+# annuity charge of 1 by the certain shape's point 9 and the anchor, and the death benefit
+# of 0 by the inheritance shape's point 6.  The crediting table's rates are held above -1, a
+# domain chosen, and read one float above it: the floor-only basis's declared rate by point
+# 8, whose floor the max then credits, and the representative basis's floor by the anchor,
+# whose declared rate it credits.
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _mort("F", 60)),
      "mort_age_first", 2),
@@ -3040,6 +3165,14 @@ TABLE_EDGES = [
      _written("risk_prem_rate", 0.0, _key_is("shape", "certain")), "charge_rates", 9),
     ("an annuity charge of 1", CHARGE,
      _written("annuity_charge_rate", 1.0, _key_is("shape", "life")), "charge_rates", 1),
+    ("a death benefit of 0", CHARGE,
+     _written("db_rate", 0.0, _key_is("shape", "inheritance")), "charge_rates", 6),
+    ("a declared rate one float above -1", CREDIT,
+     _written("decl_rate", math.nextafter(-1.0, 0.0), _key_is("basis_id", "min_guar")),
+     "crediting_rates", 8),
+    ("a floor one float above -1", CREDIT,
+     _written("min_guar_rate", math.nextafter(-1.0, 0.0), _key_is("basis_id", "decl_2017")),
+     "crediting_rates", 1),
 ]
 
 
@@ -3062,6 +3195,32 @@ def test_a_table_rate_at_the_edge_of_its_range_is_read(tmp_path, case, file, edi
         assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all()
         assert all(p.cells[check]() for check in CHECK_CELLS)
         del p
+    finally:
+        _release_all(model)
+        model.close()
+
+
+def test_charges_leaving_a_fund_one_float_above_0_are_read(tmp_path):
+    """The charge table's sum is held at its edge: a fund at inception of 0 is refused, and
+    one a float above 0 read (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+
+    ``Data.charge_rates`` refuses a line whose load and 위험보험료 take the whole premium,
+    ``1 - (acq_charge_rate + admin_charge_rate) - risk_prem_rate``, 0, as
+    :data:`UNREADABLE`'s "charges leaving no fund" holds, 0.6 and 0.4 on the life line.
+    The same line with the administration charge stepped down a float at a time to the
+    first that leaves the sum above 0 is read.  The rule is ``Data``'s alone: no point is
+    projected on it, as the premium's split, which ties the commission and the acquisition
+    expense to the load, would then fail its check, as it should.
+    """
+    acq, admin = 0.6, 0.4
+    while not 1.0 - (acq + admin) - 0.0 > 0.0:
+        admin = math.nextafter(admin, 0.0)
+    assert 1.0 - (acq + math.nextafter(admin, 1.0)) - 0.0 <= 0.0
+    edit = {CHARGE: _then(_written("acq_charge_rate", acq, _key_is("shape", "life")),
+                          _written("admin_charge_rate", admin, _key_is("shape", "life")))}
+    model = _read_edited(tmp_path, lambda t: t, edits=edit)
+    try:
+        assert model.Data.charge_rates().at["life", "admin_charge_rate"] == admin
     finally:
         _release_all(model)
         model.close()
@@ -3287,21 +3446,40 @@ def _nan_basis():
 
 
 def _nan_fund_at_the_close(t):
-    """A fund of NaN at the frame's closing time and 0 elsewhere, in place of
-    ``av_pp``'s."""
-    return float("nan") if t == proj_len() else 0.0                  # noqa: F821
+    """``av_pp``'s own formula, but NaN at the frame's closing time, ``t = proj_len()``:
+    the fund of every other month the shipped one, bit for bit."""
+    if t == proj_len():                                              # noqa: F821
+        return float("nan")
+    if t < t_entry():                                                # noqa: F821
+        return 0.0
+    if t == t_entry():                                               # noqa: F821
+        return av_pp_init()                                          # noqa: F821
+    return (av_pp(t - 1) * (1.0 + crediting_rate_mth(t - 1))         # noqa: F821
+            - annuity_pp(t - 1))                                     # noqa: F821
 
 
 def _nan_rate_at_the_first_month(t):
-    """A crediting rate of NaN at ``t = 0`` and the shipped 2.5% elsewhere, in place of
-    ``crediting_rate``'s."""
-    return float("nan") if t == 0 else 0.025
+    """``crediting_rate``'s own formula, but NaN at ``t = 0``."""
+    if t == 0:
+        return float("nan")
+    if not is_active(t):                                             # noqa: F821
+        return 0.0
+    return crediting_rate_py(policy_year(t))                         # noqa: F821
 
 
-def _nan_weight_in_the_guarantee(t):
-    """A payment weight of NaN at ``t = 0``, inside the guarantee, and 1 elsewhere, in
-    place of ``payment_factor``'s."""
-    return float("nan") if t == 0 else 1.0
+def _nan_weight_at_the_first_month(t):
+    """``payment_factor``'s own formula, but NaN at ``t = 0``, inside the guarantee."""
+    if t == 0:
+        return float("nan")
+    if not is_active(t):                                             # noqa: F821
+        return 0.0
+    if shape() == "life":                                            # noqa: F821
+        guaranteed = (1.0 if duration_mth(t) + 1 <= annuity_term_mths()  # noqa: F821
+                      else 0.0)
+        return max(lives_if(t + 1), guaranteed)                      # noqa: F821
+    if shape() == "certain":                                         # noqa: F821
+        return surr_if(t)                                            # noqa: F821
+    return obligation_if(t) * (1.0 - mort_rate_mth(t))               # noqa: F821
 
 
 def _nan_issue_value():
@@ -3310,48 +3488,68 @@ def _nan_issue_value():
 
 
 def _nan_surrender_value(t):
-    """A surrender value of NaN at ``t = 0`` and 0 elsewhere, in place of ``cv_pp``'s."""
-    return float("nan") if t == 0 else 0.0
+    """``cv_pp``'s own formula, but NaN at ``t = 0``: 0 on the life shape, and the fund
+    floored at 0 on the others, in every other month."""
+    if t == 0:
+        return float("nan")
+    if shape() == "life":                                            # noqa: F821
+        return 0.0
+    return max(av_pp(t) - surr_chg_pp(t), 0.0)                       # noqa: F821
 
 
 # The checks that read no residual over months, each with the cell whose formula is
-# replaced and the formula that makes it NaN where the check reads it, on the twin of S
-# point 1, the anchor, or of S point 9, the certain shape: the inception identity's own
-# residual, the fund at the frame's closing time, the crediting rate in the first month,
-# the payment weight inside the guarantee, the fund at inception and the surrender value,
-# on the life shape and on the certain one.
+# replaced, the formula, which is the cell's own but NaN at one month, the month, and the
+# S point whose twin is read, the anchor, 1, or the certain shape, 9: the inception
+# identity's own residual; the fund at the frame's closing time; the crediting rate in the
+# first month; the payment weight inside the guarantee; the fund at inception; and the
+# surrender value, on the life shape, where it is 0, and on the certain one, where it is
+# the fund.  A replacement whose other months were not the cell's own could fail the check
+# without its NaN, as one that was 0 where the certain shape's surrender value is the fund
+# did: the test holds each to the shipped cell, bit for bit, in every other month.
 NAN_STATES = [
-    ("check_annuity_basis", "check_annuity_basis_resid", _nan_basis, 1),
-    ("check_av_terminal", "av_pp", _nan_fund_at_the_close, 9),
-    ("check_rate_level", "crediting_rate", _nan_rate_at_the_first_month, 1),
-    ("check_guarantee_certain", "payment_factor", _nan_weight_in_the_guarantee, 1),
-    ("check_premium_split", "av_pp_issue", _nan_issue_value, 1),
-    ("check_surr_value", "cv_pp", _nan_surrender_value, 1),
-    ("check_surr_value", "cv_pp", _nan_surrender_value, 9),
+    ("check_annuity_basis", "check_annuity_basis_resid", _nan_basis, None, 1),
+    ("check_av_terminal", "av_pp", _nan_fund_at_the_close, "close", 9),
+    ("check_rate_level", "crediting_rate", _nan_rate_at_the_first_month, "first", 1),
+    ("check_guarantee_certain", "payment_factor", _nan_weight_at_the_first_month, "first",
+     1),
+    ("check_premium_split", "av_pp_issue", _nan_issue_value, None, 1),
+    ("check_surr_value", "cv_pp", _nan_surrender_value, "first", 1),
+    ("check_surr_value", "cv_pp", _nan_surrender_value, "first", 9),
 ]
 
 
-@pytest.mark.parametrize("check, cell, formula, s_point", NAN_STATES,
-                         ids=[f"{c[0]}-{c[1]}-point{c[3]}" for c in NAN_STATES])
+@pytest.mark.parametrize("check, cell, formula, at, s_point", NAN_STATES,
+                         ids=[f"{c[0]}-{c[1]}-point{c[4]}" for c in NAN_STATES])
 def test_a_check_with_no_residual_over_months_fails_a_state_that_is_not_a_number(
-        check, cell, formula, s_point):
+        check, cell, formula, at, s_point):
     """Each check that reads no residual over months fails a value that is NaN where it
-    reads it (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+    reads it, and that alone (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
 
     Each compares with ``abs(...) < tolerance``, or with ``==``, which no NaN passes, so
     that none writes a comparison a NaN would pass, ``not abs(...) > tolerance``, nor reads
     a ``max`` that would lose it.  On the twin of the S point :data:`NAN_STATES` names, the
-    check is True on the shipped model, and the bool False once the cell's formula is
-    replaced by one that is NaN where the check reads it.
+    check is True on the shipped model; the cell's formula is then replaced by its own but
+    NaN at one month, the first or the frame's closing time, and every other month of the
+    cell, ``t = 0`` to ``proj_len()``, is asserted the shipped value, bit for bit, so that
+    the check, now the bool False, fails the NaN and nothing else.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_state"))
     try:
         p = _row(model, "twin", s_point, 0)
         assert p.cells[check]() is True
+        months = range(p.proj_len() + 1) if at else ()
+        shipped = {t: p.cells[cell](t) for t in months}
+        nan_at = p.proj_len() if at == "close" else 0
         del p
         _release_all(model)
         model.Projection.cells[cell].formula = formula
         p = _row(model, "twin", s_point, 0)
+        for t, want in shipped.items():
+            got = p.cells[cell](t)
+            if t == nan_at:
+                assert math.isnan(got), (cell, t, got)
+            else:
+                assert got == want and type(got) is type(want), (cell, t, got, want)
         assert p.cells[check]() is False
         del p
     finally:
@@ -4206,30 +4404,52 @@ class TestBesideS:
 
     def test_the_life_strike_is_read_from_the_model_point(self, tmp_path):
         """The 연금월액 the 종신연금형 struck at commencement is history, read and not
-        recomputed (UKLIB-SEC-PLAN.md K14; KRLIB-SEC-PLAN.md §6.10, *Decided* 3).
+        recomputed, by every cell that pays it (UKLIB-SEC-PLAN.md K14; KRLIB-SEC-PLAN.md
+        §6.10 and §4, *Settled by Term's E step*: each reader of a history column is held
+        by a K14 test).
 
         ``Immediate_KR_S`` strikes the life annuity from today's ``mort_table.csv`` and
         ``crediting_table.csv``, so a model that dropped the column and did the same would
-        pass every test at the shipped tables.  With the declared rate raised to
-        :data:`DECLARED` and the mortality table made :data:`LIGHTER` at the valuation date
-        (:data:`REVISED`), the anchor in payment 14 months pays the strike it carries,
-        403,369.60 won, in every month of its frame, where ``Immediate_KR_S`` read on the
-        revised tables pays another from its month 14; and the anchor bought at the
-        valuation date strikes at the revised tables, as ``Immediate_KR_S`` does.  The
-        revisions reach the fund from the valuation date on, credited at the revised rate,
-        and the survival, decremented by the revised table, and reach back over no month
-        already run: the opening state is the shipped tables'.
+        pass every test at the shipped tables, where the strike carried is the one today's
+        tables give, to the bit.  With the declared rate raised to :data:`DECLARED` and the
+        mortality table made :data:`LIGHTER` at the valuation date (:data:`REVISED`), on
+        which today's tables strike the anchor 3.8% higher, the anchor in payment 14
+        months, inside its guarantee, and in payment 330 months, past it, each pays the
+        strike it carries, 403,369.60 won, in every month of its frame: ``annuity_pp(t)``
+        is the strike, ``annuity_payments(t)`` the contracts on the books times the strike
+        times the payment's weight, and the annuity-period charge in ``expenses(t)``,
+        0.80% of the annuity, that payment's 0.80%, each exactly; where
+        ``Immediate_KR_S`` read on the revised tables pays another from its month.  And the
+        anchor bought at the valuation date strikes at the revised tables, as
+        ``Immediate_KR_S`` does.  The revisions reach the fund from the valuation date on,
+        credited at the revised rate, and the survival, decremented by the revised table,
+        and reach back over no month already run: the opening state is the shipped tables'.
         """
         model = _read_edited(tmp_path / "sec", lambda t: t, edits=REVISED)
         s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits=REVISED),
                           name=_name("revised_s"))
         try:
-            paying, bought = _row(model, "derived", 1, 14), _row(model, "twin", 1, 0)
-            carried = _committed().at[_label(_committed(), "derived", 1, 14),
-                                      "annuity_pp_init"]
-            assert {paying.annuity_pp(t) for t in range(paying.proj_len())} == {carried}
+            committed = _committed()
             restruck = _point(s, 1)
-            assert restruck.annuity_pp(14) != carried
+            for month in (14, 330):
+                p = _row(model, "derived", 1, month)
+                carried = committed.at[_label(committed, "derived", 1, month),
+                                       "annuity_pp_init"]
+                assert restruck.annuity_pp(month) / carried - 1.0 == pytest.approx(
+                    0.03835, abs=5e-6), month
+                assert p.annuity_charge_rate() == 0.008
+                bef_decr = _code(p, "BEF_DECR")
+                ts = range(p.proj_len())
+                assert {p.annuity_pp(t) for t in ts} == {carried}, month
+                for t in ts:
+                    count, weight = p.pols_if_at(t, bef_decr), p.payment_factor(t)
+                    assert p.annuity_payments(t) == count * carried * weight, (month, t)
+                    assert p.expenses(t) == (count * p.annuity_charge_rate() * carried
+                                             * weight), (month, t)
+                assert p.annuity_payments(0) > 0.0, month
+                del p
+            paying, bought = _row(model, "derived", 1, 14), _row(model, "twin", 1, 0)
+            carried = paying.annuity_pp_init()
             assert bought.annuity_pp(0) == pytest.approx(restruck.annuity_pp(0), rel=1e-12)
             assert bought.annuity_pp(0) != carried
             j = (1.0 + DECLARED) ** (1.0 / 12.0) - 1.0
