@@ -126,7 +126,7 @@ life's expense inflation or indemnity medical's cost trend, which runs from the 
 date. Each `model-sec.md` says what running in force changes. `Term_KR_SEC` is the first:
 it runs in force, carrying the premium of the 보험기간 under way, fixed at that term's
 start at the scale then in force, the share of its policies whose premium is waived, and
-the 부활 (*buhwal*, reinstatement) pool by vintage, as history. It compiles at its C step.
+the 부활 (*buhwal*, reinstatement) pool by vintage, as history, and it compiles.
 `Immediate_KR_SEC` is the second: it runs in payment, carrying the annuitant's survival,
 the contract's persistency, the 계약자적립액 (*gyeyakja jeongnimaek*, account value) and, on
 the 종신연금형 (*jongsin yeongeum-hyeong*, life annuity), the 연금월액 (*yeongeum wolaek*,
@@ -520,6 +520,8 @@ python -m pytest tests -q
   - The model's inputs, external to the model folder so they can be edited or swapped in place. Every assumption file carries a `provenance` column whose every cell names an authority. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, such as term life's pool of lapses open to 부활, each generated from the `_S` model and its inputs and checked against them by the tests; being model points and their state, the generated files carry no `provenance` column.
 * - `products/<product>/run.py`
   - Reads the model and prints its cash flow statement. Pure ASCII output. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and `--cython` runs the compiled model once the model compiles.
+* - `products/<product>/sample_sec.py`, `spec_sec.py`
+  - mx2cy's two inputs for compiling an `_SEC` model: the sample run that types each cell, and the size of each cell's cache.
 * - `build_sec_cy.py`
   - The build tool for the `_SEC` models, at the library's root, so that it goes wherever the library goes, into lifelib and into a `lifelib.create()` copy: it exports a model, compiles it with modelx-cython from its `sample_sec.py` and `spec_sec.py`, and checks the build. `python build_sec_cy.py <product>`, from the library's folder, builds it in place, and `run_sec.py --cython` builds with it where no build is current.
 * - `references/`

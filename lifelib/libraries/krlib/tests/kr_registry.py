@@ -145,9 +145,9 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
 # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
-# the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15,
-# Medical_KR_SEC the third, at M9, WholeLife_KR_SEC the fourth, at M3, and VA_KR_SEC the
-# fifth, at M17.
+# the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
+# second, at M15, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC the fourth, at M3,
+# and VA_KR_SEC the fifth, at M17.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -155,7 +155,10 @@ MODELS = {
                          MONTHLY | BOHEOM | {"twin": "WholeLife_KR_S", "stage": "E"}),
     "Term_KR_S": ("products/term_life/Term_KR_S", MONTHLY | BOHEOM),
     "Term_KR_SEC": ("products/term_life/Term_KR_SEC",
-                    MONTHLY | BOHEOM | {"twin": "Term_KR_S", "stage": "E"}),
+                    MONTHLY | BOHEOM | {"twin": "Term_KR_S", "stage": "EC", "param": "idx",
+                                        "reporting": ("sex", "renewal_type", "rate_class",
+                                                      "maturity_form", "premium_mode",
+                                                      "contract_boundary")}),
     "CI_KR_S": ("products/ci_insurance/CI_KR_S", MONTHLY | BOHEOM),
     # 제3보험 — third insurance (보험업법 제4조제1항제3호)
     "Medical_KR_S": ("products/indemnity_medical/Medical_KR_S", MONTHLY | MAN),

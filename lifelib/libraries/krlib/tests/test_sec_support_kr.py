@@ -38,8 +38,8 @@ regeneration round trip, generates a table from Term's ten points.
 * Toy registry entries.  krlib registers no SEC model at its M0, when these tests were
   written, so a test that asks the registry about one asks about a toy entry, put in
   ``kr_registry.MODELS`` under ``monkeypatch``, ``Toy_KR_SEC``, as uklib's and jplib's
-  tests did at their M0; ``Term_KR_SEC``, registered since M1 at stage ``"E"``, leaves
-  them as they are, each holding the harness on a shape of its own.
+  tests did at their M0; ``Term_KR_SEC``, registered since M1 and at stage ``"EC"``
+  since M2, leaves them as they are, each holding the harness on a shape of its own.
   :func:`labels_refusing_non_text` reads a toy model written to a temporary folder; the
   block-sum check reads a toy runner's ``add``, written before Term's runner was.  The
   benchmark test finds ``tools/`` from ``Term_KR_S``'s folder.

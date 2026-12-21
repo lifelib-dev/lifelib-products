@@ -1198,6 +1198,21 @@ _TERM_STATE = {
 _TERM_POOL = ("point_id", "lag", "lapse_pool_init")
 
 
+def _term_claims_total(name, args):
+    """``Term_KR_S``'s ``claims`` keys as ``Term_KR_SEC`` takes them at stage ``"EC"`` (R9,
+    R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  Every other
+    key, and every other cell's arguments, pass as they are, SEC's own codes among them,
+    where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
 def _term_pool(s_model, table):
     """``lapse_pool_sec.csv``: each in-force row's 부활 pool, vintage by vintage.
 
@@ -1257,13 +1272,13 @@ def _code_of(proj, label):
     return value if isinstance(value, int) and not isinstance(value, bool) else label
 
 
-# Term_KR_SEC's cells of a code: the count's five timings and the claims' five kinds.  No
-# formula reads the count at AFT_DECR outside cover, nor at BEF_LAPSE or BEF_DECLINE in
-# the month after the frame and those before issue; the reports reach every kind, and
-# net_cf the total, which S and this model at stage "E" spell claims(t), its kind None,
-# and which the C step makes a code of its own.
+# Term_KR_SEC's cells of a code: the count's five timings and the claims' five kinds and
+# their total.  No formula reads the count at AFT_DECR outside cover, nor at BEF_LAPSE or
+# BEF_DECLINE in the month after the frame and those before issue; the reports reach every
+# kind, and net_cf the total, ALL, which S, and this model at stage "E", spell claims(t),
+# its kind None, and which the C step made a code of its own (M2).
 _TERM_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_DECLINE", "AFT_DECR"),
-               "claims": ("DEATH", "ACC_DEATH", "ACCEL", "MATURITY", "LAPSE")}
+               "claims": ("DEATH", "ACC_DEATH", "ACCEL", "MATURITY", "LAPSE", "ALL")}
 
 
 def _term_c4_also(proj):
@@ -1668,12 +1683,16 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_term_life_kr_sec.py compares the report
     #     itself with S's, on every column both hold.
-    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
-    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
-    # and gives the spec its twin_arg_map then.  C4's also, _term_c4_also, asks the count
-    # at every timing and the claims at every kind.
+    # At stage EC (M2), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DEATH to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL: the spec's twin_arg_map, _term_claims_total,
+    # maps None to "ALL", and codes maps it and the rest.  S's label accessors stay S's,
+    # called by reporting and T1 alone: sex(), renewal_type(), rate_class(),
+    # maturity_form(), premium_mode() and contract_boundary() each return the column of its
+    # own name.  Every other S cell is SEC's, at S's arguments.  C4's also, _term_c4_also,
+    # asks the count at every timing and the claims at every kind and their total.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.1, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..973: the 세만기 90 from issue_age_min, 19, 852 months, issued
     #     future_horizon_mth, 120 months, after the valuation date, its month after, and the
     #     roll-forward's t + 1 there;
@@ -1694,6 +1713,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_TERM_STATE,
         exempt=frozenset({"result_pols"}),
         companions={"lapse_pool_sec.csv": _term_pool},
+        twin_arg_map=_term_claims_total,
         c4_also=_term_c4_also,
     ),
     # Immediate's state is four columns per contract (_IMMEDIATE_STATE above), and no

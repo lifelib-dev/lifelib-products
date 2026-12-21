@@ -7,10 +7,10 @@
 
 The six input CSVs are read here, **once per model**, and referenced from
 :mod:`~.Term_KR_SEC.Projection` as ``data``. :mod:`~.Term_KR_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its
-own cells cache; if the readers lived there, every model point would re-read every file.
-Holding them in an unparameterized Space reads each file once no matter how many policies
-are projected.
+parameterized by ``idx``, the position of a model point in the table, so each
+``Projection[i]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file. Holding them in an unparameterized
+Space reads each file once no matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/term_life/``, rather than data stored inside the model. The model folder
@@ -54,6 +54,10 @@ count, a duration or a state no policy can have, or a policy to be issued more t
 ``future_horizon_mth`` months after the valuation date, 120 as shipped: future new
 business is written over a stated horizon, so that no frame runs longer than cover from
 issue plus that horizon. Set to 0, the Reference refuses future new business altogether.
+A longer horizon projects in modelx, but the compiled model's caches are sized for the
+shipped 120 months (``spec_sec.py``): it needs ``t`` there raised to 12 x 71 + the horizon
++ 2 and a rebuild, or a frame longer than 972 months raises ``IndexError`` compiled,
+naming nothing, at the first month past the caches.
 It refuses, too, what :mod:`~.Term_KR_S` projects without a word or meets only when a
 projection reaches it: a module flag that is not 0 or 1, since ``bool`` of a blank is
 True; a code that names no sex, renewal structure, rate class, maturity form, premium mode
@@ -84,13 +88,115 @@ the column and its lines, whether or not a point reads it: ``Projection.mort_rat
 the annual rate with ``min``, which keeps its first argument unless a later one compares
 smaller, and no comparison with NaN holds, so the cap is written with its bound second and
 a NaN would stay NaN; but an infinity is a number, which the cap reads as 1, certain death.
-The check of each table is in the cell a projection asks before it reads the table:
-:func:`mort_age_first`, beside :func:`mort_age_last`, for the mortality table;
-:func:`rate_class_ratios` for the rate-class table; :func:`prem_anchor_table` for the
-premium table; and :func:`lapse_rate_start`, which :func:`lapse_rate_end` and
-:func:`lapse_rate_post` ask first, for the lapse table. A read beyond the mortality table's
-ages is refused by the ``Projection`` cell that reads it, naming the point, where
-:mod:`~.Term_KR_S`'s lookup raised ``KeyError``.
+The check of each table is in the cell a projection asks before it reads the table, and
+the one its arrays and extents are sized from: :func:`mort_age_first`, beside
+:func:`mort_age_last`, for the mortality table; :func:`rate_class_ratios` for the
+rate-class table; :func:`prem_anchor_table` for the premium table; and
+:func:`lapse_rate_start`, which :func:`lapse_rate_end` and :func:`lapse_rate_post` ask
+first, for the lapse table. A read beyond the mortality table's ages is refused by the
+``Projection`` cell that reads it, naming the point, where :mod:`~.Term_KR_S`'s lookup
+raised ``KeyError``.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.Term_KR_SEC.Projection` cell but ``model_point``, a reporting cell, reads them.
+The others read the arrays below instead, one element at a time, a model point's
+attribute being the element at its position, ``data.issue_age()[idx]``. That is what lets
+the model compile to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy vector
+or table of int64 or float64, which compiles to a typed memoryview, never one of bools,
+objects or text, and each count, extent or width is an int, each of the lapse curve's
+rates a float.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.Term_KR_S` reads each value: the sex into the row of the mortality table
+and of the premium scale it selects, M 0 and F 1; the maturity form into the premium
+scale's form, pure 0 and rop 1; the renewal structure and the contract boundary into a
+flag each; the rate class, with the sex, into the two relativities
+:mod:`~.Term_KR_S` reads from the rate-class table, each a vector; a 세만기 point's term,
+its expiry less its issue age, into ``policy_term`` beside a 년만기 point's ``term_y``; and
+each module flag into an int. The premium mode is held to monthly, the one mode the
+contract writes, and no formula reads it. The premium of the term under way, blank where
+the term under way began at the valuation date or later, becomes a value, 0.0 where
+blank, beside a 0/1 flag, so no NaN reaches a formula. And each table keyed by more than a
+number becomes an integer-indexed array: the mortality table, keyed by sex and age, is
+tabled by sex and held from its first age, so that the index is the attained age less the
+first, its rate and its accidental rate each an array; the pool, keyed by point and lag, is
+tabled by point and lag; the published premium cells, keyed by form, sex, issue age and
+term, are held row by row, each key and rate a vector; and each form's and sex's anchor
+cell, from which the **[std]** extension prices the cells no carrier publishes, is held by
+form and sex. The lapse table's three endpoints are three floats:
+
+==============================  =======  ================  =================================
+Cells                           dtype    Shape             From
+==============================  =======  ================  =================================
+point_id()                      int64    [point]           the table's index
+issue_age()                     int64    [point]           ``issue_age``
+sex_code()                      int64    [point]           ``sex``: 0 for M, 1 for F
+is_gaengsin()                   int64    [point]           ``renewal_type``, 1 where
+                                                           ``gaengsin``
+form_code()                     int64    [point]           ``maturity_form``: 0 for pure,
+                                                           1 for rop
+is_current_term()               int64    [point]           ``contract_boundary``, 1 where
+                                                           ``current_term``
+policy_term()                   int64    [point]           ``term_y`` on a 년만기 point,
+                                                           ``expiry_age`` less the issue
+                                                           age on a 세만기 one
+pay_term_y()                    int64    [point]           ``pay_term_y``
+renew_ceiling()                 int64    [point]           ``renew_ceiling``
+sum_assured()                   float64  [point]           ``sum_assured``
+class_mort_ratio()              float64  [point]           ``rate_class`` and ``sex``:
+                                                           *rate_class_table.csv*'s
+                                                           ``mort_ratio``
+class_prem_ratio()              float64  [point]           ``rate_class`` and ``sex``:
+                                                           *rate_class_table.csv*'s
+                                                           ``prem_ratio``
+acc_death()                     int64    [point]           ``acc_death``, 0/1
+waiver()                        int64    [point]           ``waiver``, 0/1
+accel()                         int64    [point]           ``accel``, 0/1
+reinstatement()                 int64    [point]           ``reinstatement``, 0/1
+policy_count()                  float64  [point]           ``policy_count``
+duration_mth()                  int64    [point]           ``duration_mth``
+premium_mth_pp_init()           float64  [point]           ``premium_mth_pp_init``, 0.0
+                                                           where blank
+has_premium_mth_pp_init()       int64    [point]           1 where given, 0 where blank
+wop_waived_frac_init()          float64  [point]           ``wop_waived_frac_init``
+lapse_pool_count()              int64    [point]           *lapse_pool_sec.csv*
+lapse_pool_last()               int64    [point]           *lapse_pool_sec.csv*
+lapse_pool_max()                int      scalar            *lapse_pool_sec.csv*, checked
+lapse_pool_init()               float64  [point, lag]      *lapse_pool_sec.csv*
+mort_age_first()                int      scalar            *mort_table.csv*, checked
+mort_age_last()                 int      scalar            *mort_table.csv*
+mort_table_array()              float64  [sex, age]        *mort_table.csv*'s ``mort_rate``
+acc_mort_table_array()          float64  [sex, age]        *mort_table.csv*'s
+                                                           ``acc_mort_rate``
+lapse_rate_start()              float    scalar            *lapse_table.csv*, checked
+lapse_rate_end()                float    scalar            *lapse_table.csv*
+lapse_rate_post()               float    scalar            *lapse_table.csv*
+lapse_rate_max()                float    scalar            *lapse_table.csv*
+prem_cell_count()               int      scalar            *prem_rate_table.csv*, checked
+prem_cell_form()                int64    [cell]            ``form``: 0 for pure, 1 for rop
+prem_cell_sex()                 int64    [cell]            ``sex``: 0 for M, 1 for F
+prem_cell_issue_age()           int64    [cell]            ``issue_age``
+prem_cell_term_y()              int64    [cell]            ``term_y``
+prem_cell_rate()                float64  [cell]            ``prem_mth_per_100m``
+prem_anchor_rate()              float64  [form, sex]       the anchor's
+                                                           ``prem_mth_per_100m``
+prem_anchor_issue_age()         int64    [form, sex]       the anchor's ``issue_age``
+prem_anchor_term_y()            int64    [form, sex]       the anchor's ``term_y``
+==============================  =======  ================  =================================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.Term_KR_SEC.Projection`. The compiler types an array cell as a memoryview only once
+it has seen that every use of it, in either Space, is an element read: one ``len()``,
+slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
+So an array derived here reads the table's column, never another cell's array, and a width
+comes from a table or a count cell.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53`` in
+size, when :func:`point_id` is first read, as a refusal reads it; and an issue age, a term,
+a payment period, a ceiling or a 세만기 expiry that is not a whole number below ``2**53`` in
+size, by :func:`model_point_table` itself, which numpy would otherwise cast to the least
+int64 without a word, and whose fraction :mod:`~.Term_KR_S`'s ``int`` cuts off.
 
 .. rubric:: The mortality table is a construction, and there was no alternative
 
@@ -102,7 +208,8 @@ age 60 so that the table reproduces the 제10회 경험생명표's published 65�
 second carrier [S6], used only to split the death decrement for the 재해사망 uplift
 variant. To swap in a company basis, replace ``mort_table.csv`` with a same-schema file, or
 point ``mort_table_file`` at a different name, and clear the cache; the change reaches
-:mod:`~.Term_KR_S` too, which reads the same file.
+:mod:`~.Term_KR_S` too, which reads the same file. A compiled model clears no cache, so
+there the name is set on a package just imported, before anything is read.
 
 .. rubric:: The premium table is mostly sourced
 
@@ -171,8 +278,8 @@ def model_point_table():
        no future new business, and the message says so; a negative horizon is itself
        refused, and so is one that is not a finite number, at which no comparison would
        hold, or the message's ``int()`` raise, and one that is not a whole number of
-       months (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the review of
-       M12*);
+       months, which the compiled model's int would cut where modelx compares the fraction
+       (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*);
     6. each of ``acc_death``, ``waiver``, ``accel`` and ``reinstatement`` is 0 or 1.
        :mod:`~.Term_KR_S` reads each with ``bool``, and ``bool`` of a blank, NaN, is True,
        and of any text, ``"0"`` among it, True too, so one bad cell would switch a module
@@ -217,8 +324,8 @@ def model_point_table():
         the term in years, a cycle on a 갱신형 point; and it is blank on every other point,
         whose term under way, if any, starts at the valuation date or later and is priced
         at today's scale.  It is read exactly where it is present
-        (``Projection.premium_held``), and the renewal decline at the end of its cycle
-        divides by it.
+        (``Projection.premium_held``, through :func:`has_premium_mth_pp_init`), and the
+        renewal decline at the end of its cycle divides by it.
     """
     name = model_point_file                                          # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -474,27 +581,73 @@ def lapse_pool():
 
 
 def lapse_pool_count():
-    """The number of lags *lapse_pool_sec.csv* holds for each point, a Series by
-    ``point_id``, 0 where the file holds none.
+    """The number of lags *lapse_pool_sec.csv* holds for each point: int64 [point].
 
-    Read from :func:`lapse_pool`, which checks the file first.  ``Projection.proj_len``
-    asks it, with :func:`lapse_pool_last`, whether a point in force holds exactly the lags
-    it reads.
+    Element ``i`` is the count of the table's point at position ``i``, 0 where the file
+    holds none, read from :func:`lapse_pool`, which checks the file first.
+    ``Projection.proj_len`` asks it, with :func:`lapse_pool_last`, whether a point in force
+    holds exactly the lags it reads.  At stage ``E`` it was a Series by ``point_id``; it is
+    a vector here, read at the point's position, as every vector is.
     """
     held = lapse_pool().groupby(level="point_id").size()
-    return held.reindex(model_point_table().index, fill_value=0)
+    held = held.reindex(model_point_table().index, fill_value=0)
+    return held.to_numpy(dtype="int64")
 
 
 def lapse_pool_last():
-    """The last lag *lapse_pool_sec.csv* holds for each point, a Series by ``point_id``,
-    0 where the file holds none.
+    """The last lag *lapse_pool_sec.csv* holds for each point: int64 [point].
 
-    Read from :func:`lapse_pool`, which checks the file first and refuses a lag below 1 or
-    held twice.  So a point whose last lag equals its count holds lags 1 to that count,
-    one each, which is what ``Projection.proj_len`` asks.
+    Element ``i`` is the last lag of the table's point at position ``i``, 0 where the file
+    holds none, read from :func:`lapse_pool`, which checks the file first and refuses a lag
+    below 1 or held twice.  So a point whose last lag equals its count holds lags 1 to that
+    count, one each, which is what ``Projection.proj_len`` asks.
     """
     lags = lapse_pool().reset_index().groupby("point_id")["lag"].max()
-    return lags.reindex(model_point_table().index, fill_value=0)
+    lags = lags.reindex(model_point_table().index, fill_value=0)
+    return lags.to_numpy(dtype="int64")
+
+
+def lapse_pool_max():
+    """The most lags any one point holds in *lapse_pool_sec.csv*, 0 if none: an int.
+
+    Read from :func:`lapse_pool`, which checks the file first: the pool's check, which
+    :func:`lapse_pool_init` asks first, and one less than its width, so that a lag is its
+    own column.  It counts rows, not lags: a point ``Projection.proj_len`` projects holds
+    lags 1 to its count, so its every lag is a column, and a row at a lag past the widest
+    count belongs to a point holding a gap, which ``proj_len`` refuses before any of its
+    lags is read.  So the width is bounded by the file's length, not by the largest lag a
+    row may name.  36 on the shipped pool, ``Projection.reinstate_window``, which ``Data``
+    cannot read.
+    """
+    held = lapse_pool().groupby(level="point_id").size()
+    return int(held.max()) if len(held) else 0
+
+
+def lapse_pool_init():
+    """The 부활 pool at the valuation instant, counted as the policies are, by point and
+    lag: float64 [point, lag].
+
+    Row ``i`` is the table's point at position ``i`` and column ``k`` its lag ``k`` of
+    *lapse_pool_sec.csv*, the column ``lapse_pool_init``, so that the lag is the index:
+    :func:`lapse_pool_max` plus one wide, 37 on the shipped pool.  NaN in column 0, which
+    is no lag, and wherever the point holds no row, padding that
+    ``Projection.lapse_pool_init`` never reads: it asks ``Projection.proj_len`` first,
+    which refuses a point whose lags are not 1 to its count, one each, and then refuses a
+    lag below 1 or past the point's last.  A row at a lag past the width belongs to such a
+    point and is left out.  The width is the file's, not ``Projection.reinstate_window``,
+    which ``Data`` cannot read, so a model run at another window reads a pool written for
+    it.  Asks :func:`lapse_pool_max` first, which checks the file.
+    """
+    n = lapse_pool_max()
+    table = model_point_table()
+    pool = lapse_pool().reset_index()
+    rows = table.index.get_indexer(pool["point_id"])
+    lags = pool["lag"].to_numpy(dtype="int64")
+    held = lags <= n
+    out = np.full((len(table), n + 1), np.nan)                       # noqa: F821
+    out[rows[held], lags[held]] = pool["lapse_pool_init"].to_numpy(
+        dtype="float64")[held]
+    return out
 
 
 def mort_table():
@@ -513,10 +666,12 @@ def mort_table():
 def mort_age_first():
     """The first attained age *mort_table.csv* gives a rate for, the table checked first.
 
-    ``Projection.mort_rate_at_age`` and ``Projection.acc_mort_rate_at_age`` ask it, and
-    :func:`mort_age_last`, before they read the table, so a table it cannot read is
-    refused before any value of it is.  The rules, each over the whole table, the first
-    that fails raising ``ValueError`` and naming the lines, the header line 1:
+    ``Projection.mort_rate_at_age``, ``Projection.acc_mort_rate_at_age`` and
+    ``Projection.mort_table_mean_anchor`` ask it, and :func:`mort_age_last`, before they
+    read the table, and :func:`mort_table_array` and :func:`acc_mort_table_array` are
+    sized from the two, so a table it cannot read is refused before any value of it is.
+    The rules, each over the whole table, the first that fails raising ``ValueError`` and
+    naming the lines, the header line 1:
 
     1. each age is a whole number, read by its value, so ``35.0`` is 35, below ``2**53``
        in size, which an int64 age cannot hold whole;
@@ -613,10 +768,10 @@ def rate_class_ratios():
     """The rate-class relativities, indexed by ``(rate_class, sex)``, the table checked
     first.
 
-    ``Projection.class_mort_ratio`` and ``Projection.class_prem_ratio`` read the point's
-    row of it, so a table it cannot read is refused before any value of it is.  The rules,
-    each over the whole table, the first that fails raising ``ValueError`` and naming the
-    lines, the header line 1:
+    :func:`class_mort_ratio` and :func:`class_prem_ratio` read each point's row of it, so
+    a table it cannot read is refused before any value of it is.  The rules, each over the
+    whole table, the first that fails raising ``ValueError`` and naming the lines, the
+    header line 1:
 
     1. each ``rate_class`` is standard, nonsmoker, preferred or super_preferred, and each
        ``sex`` M or F, the codes the model point table holds;
@@ -673,9 +828,11 @@ def prem_anchor_table():
     """The one ``is_anchor`` row per form and sex of :func:`prem_rate_table`, indexed by
     form and sex, the table checked first.
 
-    ``Projection.prem_rate_mth_k`` asks it before it reads the table, so a table it cannot
-    read is refused before any cell of it is.  The rules, each over the whole table, the
-    first that fails raising ``ValueError`` and naming the lines, the header line 1:
+    Every cell of the premium scale asks it, through :func:`prem_cell_count` and the
+    anchor's arrays, before ``Projection.prem_rate_mth_k`` reads the table, so a table it
+    cannot read is refused before any cell of it is.  The rules, each over the whole
+    table, the first that fails raising ``ValueError`` and naming the lines, the header
+    line 1:
 
     1. each ``form`` is pure or rop and each ``sex`` M or F, the codes the model point
        table holds;
@@ -834,6 +991,411 @@ def lapse_rate_max():
     return max(post, end, start * (end / start) ** 0.0, start * (end / start) ** 1.0)
 
 
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes
+    it.  Read by value, so that a label written ``3.0`` is 3, and refused when it is first
+    read, naming every label at fault, where one is not a whole number, text and a blank
+    among them, or is ``2**53`` or more in size: the labels are the table's keys, which
+    the pool's ``point_id`` names.  A projection that names no point reads no label, and
+    runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def issue_age():
+    """The 가입나이 of every model point, in 보험나이: int64 [point].
+
+    Read as :mod:`~.Term_KR_S` reads it, ``int`` of the number; :func:`model_point_table`
+    has refused one that is not a whole number below ``2**53`` in size, so none is cut.
+    """
+    ages = pd.to_numeric(model_point_table()["issue_age"])           # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality table and of the premium scale each model point's sex
+    selects: int64 [point], 0 for M and 1 for F.
+
+    The key :mod:`~.Term_KR_S` reads *mort_table.csv* and *prem_rate_table.csv* by,
+    numbered as :func:`mort_table_array` and the premium scale's vectors number the two
+    sexes.  :func:`model_point_table` has refused any other sex, so every point has one of
+    the two, and each sex is a whole run of the mortality table's ages, which
+    :func:`mort_age_first` checks, and has one anchor in each form, which
+    :func:`prem_anchor_table` checks.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def is_gaengsin():
+    """1 where a model point's ``renewal_type`` is ``gaengsin``, the renewable 갱신형, else
+    0: int64 [point].
+
+    :mod:`~.Term_KR_S`'s comparison, ``renewal_type() == "gaengsin"``, made element by
+    element, exactly; :func:`model_point_table` has refused a structure other than
+    ``gaengsin`` and ``bi_gaengsin``.
+    """
+    types = model_point_table()["renewal_type"].tolist()
+    out = np.zeros(len(types), dtype="int64")                        # noqa: F821
+    for i in range(len(types)):
+        out[i] = 1 if types[i] == "gaengsin" else 0
+    return out
+
+
+def form_code():
+    """The premium scale's form each model point's ``maturity_form`` selects: int64
+    [point], 0 for pure, the 순수보장형, and 1 for rop, the 만기환급형.
+
+    The key :mod:`~.Term_KR_S` reads *prem_rate_table.csv* by, numbered as the premium
+    scale's vectors number the two forms, and its comparison, ``maturity_form() ==
+    "rop"``, which pays the 만기환급형's return of premium; :func:`model_point_table` has
+    refused any other form.
+    """
+    forms = model_point_table()["maturity_form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = ("pure", "rop").index(forms[i])
+    return out
+
+
+def is_current_term():
+    """1 where a model point's ``contract_boundary`` is ``current_term``, else 0: int64
+    [point].
+
+    :mod:`~.Term_KR_S`'s comparison, made element by element, exactly;
+    :func:`model_point_table` has refused a boundary other than ``ceiling`` and
+    ``current_term``.
+    """
+    bounds = model_point_table()["contract_boundary"].tolist()
+    out = np.zeros(len(bounds), dtype="int64")                       # noqa: F821
+    for i in range(len(bounds)):
+        out[i] = 1 if bounds[i] == "current_term" else 0
+    return out
+
+
+def policy_term():
+    """The 보험기간 in years of every model point: int64 [point].
+
+    ``int`` of ``term_y`` on a 년만기 point, ``term_y`` above 0, and ``int`` of
+    ``expiry_age`` less ``int`` of ``issue_age`` on a 세만기 one, ``term_y`` 0, as
+    :mod:`~.Term_KR_S` reads each; :func:`model_point_table` has refused a column a shape
+    reads that is not a whole number below ``2**53`` in size, and leaves a 년만기 point's
+    ``expiry_age`` as it is, which no element here reads.
+    """
+    table = model_point_table()
+    terms = pd.to_numeric(table["term_y"]).tolist()                  # noqa: F821
+    expiry = pd.to_numeric(table["expiry_age"], errors="coerce").tolist()  # noqa: F821
+    ages = pd.to_numeric(table["issue_age"]).tolist()                # noqa: F821
+    out = np.zeros(len(terms), dtype="int64")                        # noqa: F821
+    for i in range(len(terms)):
+        if int(terms[i]) > 0:
+            out[i] = int(terms[i])
+        else:
+            out[i] = int(expiry[i]) - int(ages[i])
+    return out
+
+
+def pay_term_y():
+    """The ``pay_term_y`` of every model point, in years, 0 for 전기납: int64 [point].
+
+    ``Projection.pay_term`` resolves 0 to the frame from issue in years, as
+    :mod:`~.Term_KR_S` does; :func:`model_point_table` has held the column to 0, 10 or 20.
+    """
+    years = pd.to_numeric(model_point_table()["pay_term_y"])         # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def renew_ceiling():
+    """The 보험나이 each model point's renewals stop at: int64 [point].
+
+    Read as :mod:`~.Term_KR_S` reads it, ``int`` of the number; :func:`model_point_table`
+    has refused one that is not a whole number below ``2**53`` in size.
+    """
+    ceilings = pd.to_numeric(model_point_table()["renew_ceiling"])   # noqa: F821
+    return ceilings.to_numpy(dtype="int64")
+
+
+def sum_assured():
+    """The 보험가입금액 of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["sum_assured"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def class_mort_ratio():
+    """Each model point's rate-class mortality relativity: float64 [point].
+
+    The ``mort_ratio`` of *rate_class_table.csv*'s row for the point's ``rate_class`` and
+    ``sex``, as :mod:`~.Term_KR_S` reads it by ``.loc``; :func:`rate_class_ratios` checks
+    the table first, and holds every class and sex to one row, and
+    :func:`model_point_table` every point's class and sex to the codes the table holds.
+    """
+    ratios = rate_class_ratios()
+    table = model_point_table()
+    classes, sexes = table["rate_class"].tolist(), table["sex"].tolist()
+    out = np.zeros(len(classes), dtype="float64")                    # noqa: F821
+    for i in range(len(classes)):
+        out[i] = float(ratios.loc[(classes[i], sexes[i]), "mort_ratio"])
+    return out
+
+
+def class_prem_ratio():
+    """Each model point's rate-class premium relativity: float64 [point].
+
+    The ``prem_ratio`` of *rate_class_table.csv*'s row for the point's ``rate_class`` and
+    ``sex``, read as :func:`class_mort_ratio` reads its column.
+    """
+    ratios = rate_class_ratios()
+    table = model_point_table()
+    classes, sexes = table["rate_class"].tolist(), table["sex"].tolist()
+    out = np.zeros(len(classes), dtype="float64")                    # noqa: F821
+    for i in range(len(classes)):
+        out[i] = float(ratios.loc[(classes[i], sexes[i]), "prem_ratio"])
+    return out
+
+
+def acc_death():
+    """Whether each model point has the 재해사망 uplift module on: int64 [point], 1 or 0.
+
+    The number :func:`model_point_table` has held to 0 or 1, as an int: ``bool`` of it is
+    :mod:`~.Term_KR_S`'s reading of the column.
+    """
+    flags = pd.to_numeric(model_point_table()["acc_death"])          # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def waiver():
+    """Whether each model point has the 보험료 납입면제 module on: int64 [point], 1 or 0,
+    read as :func:`acc_death` is."""
+    flags = pd.to_numeric(model_point_table()["waiver"])             # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def accel():
+    """Whether each model point has the 선지급서비스특약 module on: int64 [point], 1 or 0,
+    read as :func:`acc_death` is."""
+    flags = pd.to_numeric(model_point_table()["accel"])              # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def reinstatement():
+    """Whether each model point has the 부활 module on: int64 [point], 1 or 0, read as
+    :func:`acc_death` is."""
+    flags = pd.to_numeric(model_point_table()["reinstatement"])      # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, zero or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size,
+    so a duration written as ``130.0`` is the int 130.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def premium_mth_pp_init():
+    """The premium of the 보험기간 under way at the valuation date, in whole won: float64
+    [point], 0.0 where the column is blank.
+
+    History, present exactly where the term under way began before the valuation month,
+    which :func:`model_point_table` holds; :func:`has_premium_mth_pp_init` is the flag
+    beside it, which ``Projection.premium_held`` asks first, so that no NaN reaches a
+    formula and the 0.0 of a blank is never read.
+    """
+    premium = pd.to_numeric(model_point_table()["premium_mth_pp_init"])  # noqa: F821
+    return premium.fillna(0.0).to_numpy(dtype="float64")
+
+
+def has_premium_mth_pp_init():
+    """1 where a model point carries the premium of the term under way, 0 where the column
+    is blank: int64 [point].
+
+    The flag of :func:`premium_mth_pp_init`, which :func:`model_point_table` holds present
+    exactly on a point in force whose term under way began before the valuation month.
+    """
+    given = model_point_table()["premium_mth_pp_init"].notna()
+    return given.to_numpy(dtype="int64")
+
+
+def wop_waived_frac_init():
+    """The share of the policies in force whose premium is waived at the valuation date:
+    float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["wop_waived_frac_init"]).to_numpy(dtype="float64")
+
+
+def mort_table_array():
+    """The **표준체 table** mortality rates by sex and attained 보험나이, from
+    *mort_table.csv*: float64 [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 19 as
+    shipped: the table's ages alone, from the first to :func:`mort_age_last`, 102 wide as
+    shipped.  ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0,
+    so that the index is the age; padded so, a table moved whole to far ages, which every
+    frame refuses by name, would be as wide as its last age when this cell is asked alone,
+    16 TiB at ``2**40`` (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the
+    review of M8*).  ``Projection.mort_rate_at_age`` and ``Projection.mort_table_mean_anchor``
+    read it at the age less the first, each refusing an age outside the table before it
+    reads, naming the point.  Asks :func:`mort_age_first` first, which checks the table:
+    each sex runs over every age from the first to the last, one row an age, so no cell is
+    padding, and each rate is a number above 0, at most 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_table().reset_index()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def acc_mort_table_array():
+    """The **예정 재해사망률** by sex and attained 보험나이, from *mort_table.csv*: float64
+    [sex, age].
+
+    :func:`mort_table_array`'s shape and index, of the column ``acc_mort_rate``, which
+    ``Projection.acc_mort_rate_at_age`` reads, refusing an age outside the table first.
+    Asks :func:`mort_age_first` first, which checks each rate a number from 0 to 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_table().reset_index()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["acc_mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def prem_cell_count():
+    """The number of published premium cells, the rows of *prem_rate_table.csv*: an int.
+
+    The premium scale's check: it asks :func:`prem_anchor_table` first, which checks the
+    table, so that ``Projection.prem_rate_mth_k``, which loops over the cells from it,
+    refuses a table it cannot read before it reads a cell.  The cells are held row by row,
+    each key and rate a vector of this length: the published keys are few and far apart, a
+    form, a sex, an issue age and a term, so an array indexed by the four would be sized by
+    the largest key a row names, which no rule bounds.
+    """
+    prem_anchor_table()
+    return int(len(prem_rate_table()))
+
+
+def prem_cell_form():
+    """The form of each published premium cell, numbered as :func:`form_code` numbers a
+    point's, 0 for pure and 1 for rop: int64 [cell]."""
+    prem_anchor_table()
+    forms = prem_rate_table().reset_index()["form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = ("pure", "rop").index(forms[i])
+    return out
+
+
+def prem_cell_sex():
+    """The sex of each published premium cell, numbered as :func:`sex_code` numbers a
+    point's, 0 for M and 1 for F: int64 [cell]."""
+    prem_anchor_table()
+    sexes = prem_rate_table().reset_index()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def prem_cell_issue_age():
+    """The issue age of each published premium cell, read by its value: int64 [cell].
+
+    :func:`prem_anchor_table` has checked that each is a whole number below ``2**53`` in
+    size, so an age written ``30.0`` is 30, as :mod:`~.Term_KR_S`'s lookup matches it.
+    """
+    prem_anchor_table()
+    ages = pd.to_numeric(prem_rate_table().reset_index()["issue_age"])  # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def prem_cell_term_y():
+    """The term in years of each published premium cell, read by its value: int64 [cell],
+    checked as :func:`prem_cell_issue_age` is."""
+    prem_anchor_table()
+    terms = pd.to_numeric(prem_rate_table().reset_index()["term_y"])  # noqa: F821
+    return terms.to_numpy(dtype="int64")
+
+
+def prem_cell_rate():
+    """The monthly 표준체 premium per 100,000,000 won of each published premium cell:
+    float64 [cell]."""
+    prem_anchor_table()
+    rates = pd.to_numeric(                                           # noqa: F821
+        prem_rate_table().reset_index()["prem_mth_per_100m"])
+    return rates.to_numpy(dtype="float64")
+
+
+def prem_anchor_rate():
+    """The anchor cell's ``prem_mth_per_100m``, by form and sex, pure 0 and rop 1 by M 0
+    and F 1: float64 [form, sex]."""
+    anchor = prem_anchor_table()
+    out = np.zeros((2, 2), dtype="float64")                          # noqa: F821
+    for f, form in enumerate(("pure", "rop")):
+        for s, sex in enumerate(("M", "F")):
+            out[f, s] = float(anchor.loc[(form, sex), "prem_mth_per_100m"])
+    return out
+
+
+def prem_anchor_issue_age():
+    """The anchor cell's issue age, by form and sex, as :func:`prem_anchor_rate` holds its
+    rate: int64 [form, sex]."""
+    anchor = prem_anchor_table()
+    out = np.zeros((2, 2), dtype="int64")                            # noqa: F821
+    for f, form in enumerate(("pure", "rop")):
+        for s, sex in enumerate(("M", "F")):
+            out[f, s] = int(anchor.loc[(form, sex), "issue_age"])
+    return out
+
+
+def prem_anchor_term_y():
+    """The anchor cell's term in years, by form and sex, as :func:`prem_anchor_rate` holds
+    its rate: int64 [form, sex]."""
+    anchor = prem_anchor_table()
+    out = np.zeros((2, 2), dtype="int64")                            # noqa: F821
+    for f, form in enumerate(("pure", "rop")):
+        for s, sex in enumerate(("M", "F")):
+            out[f, s] = int(anchor.loc[(form, sex), "term_y"])
+    return out
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -852,3 +1414,5 @@ lapse_table_file = "lapse_table.csv"
 future_horizon_mth = 120
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

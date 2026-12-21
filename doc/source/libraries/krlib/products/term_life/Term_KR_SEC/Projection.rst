@@ -8,15 +8,25 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
 .. autofunction:: renewal_type
 
+.. autofunction:: is_gaengsin
+
 .. autofunction:: rate_class
 
 .. autofunction:: maturity_form
+
+.. autofunction:: form_code
+
+.. autofunction:: is_rop
 
 .. autofunction:: policy_term
 
@@ -29,6 +39,8 @@ Cells Descriptions
 .. autofunction:: premium_mode
 
 .. autofunction:: contract_boundary
+
+.. autofunction:: is_current_term
 
 .. autofunction:: acc_death
 
@@ -77,6 +89,8 @@ Cells Descriptions
 .. autofunction:: acc_mort_rate_at_age
 
 .. autofunction:: mort_table_mean
+
+.. autofunction:: mort_table_mean_anchor
 
 .. autofunction:: mort_rate_base
 

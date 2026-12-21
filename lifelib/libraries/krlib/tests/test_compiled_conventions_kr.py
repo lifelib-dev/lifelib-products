@@ -1350,10 +1350,17 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # guard, by product: what rests on no sum, which on Python 3.11 it holds before it skips,
 # saying "the rest was held".  Pinned, so that the guard moved before one of them, or one
 # moved past the guard, fails on every Python, as a test given the guard later fails
-# until it is pinned here.  None yet: a product whose module guards a sum pins its tests
-# here with the step that brings the guard, as jplib's Term did from its C step, and the
-# 3.11 step then runs them by node id beside uklib's and jplib's.
-HELD_BEFORE_THE_GUARD = {}
+# until it is pinned here.  A product whose module guards a sum pins its tests here with
+# the step that brings the guard, and the 3.11 step then runs them by node id beside
+# uklib's and jplib's.  Term's come with its C step (M2), as jplib's Term's did: the guard's
+# own test, which reads it first; the claims' total, written out as sum() adds from Python
+# 3.12, whose kinds counted and total against its row's own kinds, added as sum() adds
+# them in the test itself, rest on no sum; and the pool's frame sum, qbar and the anchor's
+# qbar, written out alike, each first held to S's to 1e-12.
+HELD_BEFORE_THE_GUARD = {
+    "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 3,
+                  "test_the_sums_are_s_sums_bit_for_bit": 3},
+}
 
 
 def _guarded_tests():
