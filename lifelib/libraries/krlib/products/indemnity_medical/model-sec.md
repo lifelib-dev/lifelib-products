@@ -427,8 +427,9 @@ count, new business enters once, and nothing happens before issue.
   straddle the product's events — the first year, each renewal and the months either side
   of it, the first 무사고 year, the relativity's commencement, the discount cap's first
   binding, the 재가입 and the utilisation band's step, mid-year, and the last covered month
-  — continues its S projection from there, in every cell and in the renewal ledger, with
-  both cost trends at 0 and `max_cover_age` at 72, so that a frame ends at the age ceiling.
+  — continues its S projection from there, in every cell and in the renewal ledger, each
+  residual to a tenth of its check's tolerance, with both cost trends at 0 and
+  `max_cover_age` at 72, so that a frame ends at the age ceiling.
   The variants lower the annual limit and the per-visit cap, take the cell outside
   국민건강보험 to 1,000 and 2,000 times the frequencies, put the anchor on 중지, take the
   relativity without the 무사고 할인 and the reverse, and drive the public truncation
@@ -440,10 +441,13 @@ count, new business enters once, and nothing happens before issue.
   cell, the corridor's two clips among them, and a future row continues `Medical_KR_S`
   itself.
 - **How the model computes**: no cell is called at a negative month, none reads a month
-  before the books open or beyond `t + 1`, nor a policy year before the ledger the point
-  carries, the policy clock is a closed form, each chain,
-  called cold, runs one cell a month, or a year, at the contract's longest cover, and no
-  cell a chain recurses through formats a refusal.
+  before the books open or beyond `t + 1`, nor a policy year past the frame or before the
+  first it prices, `entry_year()`, but the ledger's own bases, band mix and rated claim,
+  which on an anniversary read the year just ended; there the report and every check run
+  from the year renewing at `t = 0`, and the corridor check measures that renewal against
+  the bases the point carries. The policy clock is a closed form, each chain, called cold,
+  runs one cell a month, or a year, at the contract's longest cover, and no cell a chain
+  recurses through formats a refusal.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count scaled by
   2.5, scaling every flow and moving no per-policy value, and the checks closing on a
   million policies.
@@ -452,11 +456,12 @@ count, new business enters once, and nothing happens before issue.
   refusal names the rows at fault by their labels, and `Data`'s rules held in their order;
   each range read at its edge and refused one float past it; each bound of the contract
   refusing the value just past it, written as an int and as a float, the message whole, and
-  a twin once the bound moves past it; each Reference held to its domain; each Reference
-  refused alike on every point where a value would be read as another, a check vacuous or
-  a refusal unformable, and each value no point refuses failing a check on every committed
-  point; and every state `Medical_KR_S` reaches accepted in force, the point without the
-  rider holding the 무사고 할인 among them.
+  a twin once the bound moves past it, and `proj_len()`'s refusals held in their order;
+  each Reference held to its domain; each Reference refused alike on every point where a
+  value would be read as another, a check vacuous or a refusal unformable, and each value
+  no point refuses failing a check on every committed point; and every state
+  `Medical_KR_S` reaches accepted in force, the point without the rider holding the
+  무사고 할인 among them.
 - **Regeneration**: the committed table is what the generator makes of `Medical_KR_S`
   today, and a point S counts 2 policies issued on gives a count twice S's at 1 and the
   state the same.
@@ -465,10 +470,11 @@ count, new business enters once, and nothing happens before issue.
   at the valuation date reaching back over no renewal already made; a renewal at the
   valuation date made at today's References.
 - The uncapped rates refused past 1; each floor and clamp held to its inputs; each
-  value-first `max` keeping a NaN and each check failing a residual that is not a number;
-  the values outside cover; the block; an in-force
-  extract without the generator's columns; the runner; the docstrings; and what the default
-  run's core of the splice grid reaches.
+  value-first `max` keeping a NaN, the corridor's at the renewal at `t = 0` among them, and
+  each check failing a residual that is not a number in its range and passing one in the
+  year before it; the values outside cover; the block; an in-force extract without the
+  generator's columns; the runner; the docstrings; and what the default run's core of the
+  splice grid reaches.
 
 The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is

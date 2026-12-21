@@ -41,8 +41,9 @@ the rest of the plan's tests (its §5) and the product's own facts:
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
   negative month, none on the books reads a month before them, none reads beyond ``t +
-  1``, and no year-keyed cell reads a policy year before the ledger the point carries or
-  after its frame; on the committed points no recursion runs backward over the frame; the
+  1``, and no year-keyed cell reads a policy year after its frame, nor one before the first
+  it prices, ``entry_year()``, but the ledger's own, which on an anniversary read the year
+  just ended; on the committed points no recursion runs backward over the frame; the
   policy clock is a closed form; each chain, called cold, runs one cell a month, or the
   premium's one a year, back to ``t_entry()``, at the contract's longest cover; and no
   cell a chain recurses through formats a refusal.
@@ -381,13 +382,46 @@ TREND_PREM = ("claims_np_rated_pp", "band_2", "band_3", "band_4", "band_5",
               "reld_surcharge", "reld_solved", "reld_one", "reld_avg", "prem_gross_mth")
 
 # The S cells whose exact value is 0 and whose computed value is rounding about it, the
-# residuals: a comparison with S holds them at the harness's absolute floor of 1e-9, and
-# every other cell at none (_compare).
+# residuals, each held by a comparison at an absolute floor of its own, and every other
+# cell at none (_compare, and T4's scaling of the count): one tenth of the tolerance its
+# check holds it to, so that a residual parting from S's by less than the check's bool can
+# see still fails (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, taken for every
+# residual, money or not).  check_pols_roll_fwd holds its residual to roll_fwd_tol, 1e-10,
+# times max(policy_count(), 1), so its floor is 1e-11 times that; check_net_cf to
+# cash_tol, 1e-6, so 1e-7; check_claim_shape to shape_tol, 1e-9, so 1e-10; and the other
+# seven checks to roll_fwd_tol, so 1e-11.  The largest parting the full grid measures,
+# every comparison with S this module makes under KRLIB_SEC_FULL=1 and T4's count against
+# 2.5 times it on every committed point, is the roll-forward's: 3.5e-18 against S, at
+# point 4 restated at 1, and 6.2e-16 at 2.5 times the count, on point 9.  The other nine,
+# the four in money among them (the cash flow statement, the annual limits, the indemnity
+# and the 본인부담상한제), are S's to the bit wherever compared, each an identity on the
+# same values or a sum of value-first max terms, 0 off their bounds.  The tolerances are
+# the shipped References' (test_each_residual_floor_sits_inside_its_checks_tolerance).
 RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_net_cf_resid",
                        "check_claim_shape_resid", "check_band_shares_resid",
                        "check_relativity_neutral_resid", "check_renewal_corridor_resid",
                        "check_annual_limits_resid", "check_indemnity_resid",
                        "check_oop_ceiling_resid", "check_expense_split_resid"})
+RESIDUAL_TOLERANCES = {"check_pols_roll_fwd_resid": "roll_fwd_tol",
+                       "check_net_cf_resid": "cash_tol",
+                       "check_claim_shape_resid": "shape_tol",
+                       **{name: "roll_fwd_tol" for name in (
+                           "check_band_shares_resid", "check_relativity_neutral_resid",
+                           "check_renewal_corridor_resid", "check_annual_limits_resid",
+                           "check_indemnity_resid", "check_oop_ceiling_resid",
+                           "check_expense_split_resid")}}
+RESIDUAL_FLOORS = {"roll_fwd_tol": 1e-11, "cash_tol": 1e-7, "shape_tol": 1e-10}
+assert set(RESIDUAL_TOLERANCES) == RESIDUALS
+
+
+def _residual_floor(name, proj):
+    """The absolute floor at which residual ``name`` of row ``proj`` is compared: one tenth
+    of its check's tolerance at the shipped References (:data:`RESIDUAL_FLOORS`), the
+    roll-forward's times ``max(policy_count(), 1)``, as its check scales its tolerance."""
+    floor = RESIDUAL_FLOORS[RESIDUAL_TOLERANCES[name]]
+    if name == "check_pols_roll_fwd_resid":
+        floor *= max(proj.policy_count(), 1.0)
+    return floor
 
 # The decrement rates, none of which a count may evaluate before issue (R1, D4).  Each
 # guards itself, answering 0 outside cover before any table is read, and the guard test
@@ -660,25 +694,47 @@ def _sweep_s(proj):
         proj.pols_if_at(t, aft)
 
 
+# The renewal ledger's own year-keyed cells, the history a point in force carries: its two
+# bases, its band mix and its rated claim.  On a point valued on an anniversary they hold
+# the year just ended, policy_year_init(), which the renewal at t = 0 reads, re-rating the
+# bases, drawing the next year's mix from the claim and its 무사고 share from band 1.
+# Every other year-keyed cell runs from entry_year(), the first year the frame prices,
+# the years before it being history: the checks, result_prem and everything they read
+# (KRLIB-SEC-PLAN.md §4, *Settled by Medical's E step*, as M9's review sharpened it,
+# finding 2).  On every other point the two years are one, or no year precedes the first.
+LEDGER = frozenset({"band_share", "prem_ge_base", "prem_np_base", "claims_np_rated_pp"})
+
+
+def _first_years(proj):
+    """``(ledger, priced)``: the first policy year row ``proj`` reads of the ledger's own
+    cells, :data:`LEDGER`, ``max(1, policy_year_init())``, and of every other year-keyed
+    cell, ``entry_year()``; on a point valued on an anniversary the year just ended and the
+    year renewing at ``t = 0``, on every other the same year."""
+    return max(1, proj.policy_year_init()), proj.entry_year()
+
+
 def _ledger_map(sec_proj):
     """The ``arg_map`` a comparison of SEC row ``sec_proj`` with S takes: each key of a
-    cell of the policy year at a year before the one in force at the valuation date,
-    ``policy_year_init()``, skipped, and every other key as the spec's ``twin_arg_map``
-    maps it, ``None`` at stage ``"E"``.
+    cell of the policy year at a year before the first the row reads of that cell skipped
+    (:func:`_first_years`: for the ledger's own cells, :data:`LEDGER`, the year in force
+    at the valuation date, on a point valued on an anniversary the year just ended; for
+    every other, the year renewing at ``t = 0`` there), and every other key as the spec's
+    ``twin_arg_map`` maps it, ``None`` at stage ``"E"``.
 
-    The years before the ledger a row carries are history: S rebuilds each from issue,
-    where the row has no state for them, answering the ledger's cells there with the year
-    in force's or not at all, and no formula of the row reads one of them, which the rules
-    test holds (:func:`_rule_breaches`).  So they are no part of the row to compare, and a
-    comparison that evaluated the row there would leave years in its caches the row never
-    computes.  From the year in force on, every cell of the policy year is S's.
+    The years before are history: S rebuilds each from issue, where the row has no state
+    for them, answering the ledger's cells there with the year in force's or not at all,
+    and no formula of the row reads one of them, which the rules test holds
+    (:func:`_rule_breaches`).  So they are no part of the row to compare, and a comparison
+    that evaluated the row there would leave years in its caches the row never computes:
+    on an anniversary the year just ended, which S's checks and report reach and the row's
+    do not.  From those years on, every cell of the policy year is S's.
     """
-    first, base = sec_proj.policy_year_init(), SPEC.twin_arg_map
+    (ledger, priced), base = _first_years(sec_proj), SPEC.twin_arg_map
     yearly = {name for name, cells in sec_proj.cells.items()
               if tuple(cells.parameters[:1]) == ("y",)}
 
     def amap(name, args):
-        if name in yearly and args and args[0] < first:
+        if name in yearly and args and args[0] < (ledger if name in LEDGER else priced):
             return None
         return args if base is None else base(name, args)
     return amap
@@ -708,12 +764,13 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None, prem_columns=None):
     S's same years, from the first SEC reports, its year in force or renewing at the
     valuation date; then every cell of S's but ``exempt`` and :data:`RESIDUALS`, at every
     argument S cached inside its frame from ``month`` on, moved onto SEC's clock, a year
-    before the ledger the row carries skipped (:func:`_mismatches`).  Both to 1e-9
+    before the first the row reads skipped (:func:`_ledger_map`).  Both to 1e-9
     relative with no absolute floor (USLIB-SEC-PLAN.md §5.2, T2, precised at M11): a floor
     of 1e-9 passes an error of 1% in any value below 1e-7.  Then the cells of
-    :data:`RESIDUALS` alone, at the floor of 1e-9: their exact value is 0, and the computed
-    one moves by an ulp of what it closes when an opening state comes back from the CSV one
-    ulp off.  Returns the mismatch lines, empty when the row is S's.
+    :data:`RESIDUALS` alone, each at its floor, one tenth of its check's tolerance
+    (:func:`_residual_floor`): their exact value is 0, and the computed one moves by an
+    ulp of what it closes when an opening state comes back from the CSV one ulp off.
+    Returns the mismatch lines, empty when the row is S's.
     """
     found = []
     for report, keep in (("result_cf", columns), ("result_pols", None)):
@@ -724,8 +781,11 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None, prem_columns=None):
         s_proj.result_prem(), sec_proj.result_prem(), columns=prem_columns, atol=0.0)]
     found += _mismatches(s_proj, sec_proj, t_offset=month, exempt=exempt | RESIDUALS,
                          atol=0.0)
-    return found + _mismatches(s_proj, sec_proj, t_offset=month,
-                               exempt=exempt | (set(s_proj.cells) - RESIDUALS))
+    for name in sorted(RESIDUALS - exempt):
+        found += _mismatches(s_proj, sec_proj, t_offset=month,
+                             exempt=exempt | (set(s_proj.cells) - {name}),
+                             atol=_residual_floor(name, sec_proj))
+    return found
 
 
 def _continues_s(s_proj, sec_proj, month):
@@ -984,10 +1044,13 @@ def _rule_breaches(proj):
     precedent keyed by a month before ``t_entry()`` of a call keyed by a month at or after
     it; every precedent keyed by a month beyond ``t + 1`` of a call keyed by ``t``, but
     :data:`LOOK_AHEAD`'s, which is empty; every cached call of a year-keyed cell at a policy
-    year before the ledger the row carries, ``max(1, policy_year_init())``, or after the
-    frame's last, ``policy_year(proj_len() - 1)``, years the row has no state for; and every
-    call the full sweep found raising.  A precedent is a call's as modelx's dependency graph
-    records it.
+    year before the first the row reads of it, or after the frame's last, ``policy_year(
+    proj_len() - 1)``, years the row has no state for or does not price: for the ledger's
+    own cells (:data:`LEDGER`) a year before ``max(1, policy_year_init())``, which on a
+    point valued on an anniversary is the year just ended, and for every other a year
+    before ``entry_year()``, the first year the frame prices (:func:`_first_years`); and
+    every call the full sweep found raising.  A precedent is a call's as modelx's
+    dependency graph records it.
     """
     sweep(proj)
     raised = [f"{name}{args}: {text}" for (name, args), text in full_sweep(proj).items()]
@@ -996,11 +1059,12 @@ def _rule_breaches(proj):
     except Exception as err:                    # reported, so the scan goes on
         raised.append(f"c4_also: {_raised(err)}")
     entry = proj.t_entry()
-    first, last = max(1, proj.policy_year_init()), proj.policy_year(proj.proj_len() - 1)
+    (ledger, priced), last = _first_years(proj), proj.policy_year(proj.proj_len() - 1)
     negative, early, ahead, years = [], [], [], []
     for name, cells in proj.cells.items():
         t_pos = cells.parameters.index("t") if "t" in cells.parameters else None
         y_pos = cells.parameters.index("y") if "y" in cells.parameters else None
+        first = ledger if name in LEDGER else priced
         for args in _cached_args(cells):
             if any(_month(a) and a < 0 for a in args):
                 negative.append(f"{name}{args}")
@@ -1349,11 +1413,11 @@ class TestTheSplice:
         reports, from the year in force or renewing at the valuation date.  The cell
         comparison then evaluates every cell of S's but :data:`SPLICE_EXEMPT`, at every
         argument S cached inside its own frame from month ``d`` on, moved onto SEC's clock,
-        a year before the ledger the row carries skipped (:func:`_ledger_map`): the counts
+        a year before the first the row reads skipped (:func:`_ledger_map`): the counts
         at every timing, the bases, the band mix, the 무사고 share, the relativity, the
         office premium and every limit among them.  Each compares to 1e-9 relative with no
-        absolute floor, but the residuals, which keep the floor of 1e-9 (:func:`_compare`).
-        An S cell this model lacked would fail it.
+        absolute floor, but the residuals, each at one tenth of its check's tolerance
+        (:func:`_compare`).  An S cell this model lacked would fail it.
 
         The months either side of each anniversary are the ones that see a column read in
         the wrong case: mid-year the year under way's office premium is the row's, and on
@@ -1444,11 +1508,16 @@ class TestTheSplice:
         * R2's look-ahead: no cell evaluated at month ``t`` read a cell keyed by a month
           beyond ``t + 1``, as modelx's dependency graph records each cached call's
           precedents; this model admits none (:data:`LOOK_AHEAD`).
-        * The years: no year-keyed cell was evaluated at a policy year before the ledger the
-          row carries, ``max(1, policy_year_init())``, or after the frame's last.  A
-          recursion that opened below the year in force would read a year whose history
-          the row does not have, and a compiled cache sized from the contract a year it
-          does not hold.
+        * The years: no year-keyed cell was evaluated at a policy year before
+          ``entry_year()``, the first the frame prices, or after the frame's last, but the
+          ledger's own cells (:data:`LEDGER`), the bases, the band mix and the rated claim,
+          which on a point valued on an anniversary read the year just ended,
+          ``policy_year_init()``, and before it no year either (:func:`_first_years`;
+          KRLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).  A recursion that opened
+          below the year in force would read a year whose history the row does not have,
+          a check or the report run from the year in force would price, on an
+          anniversary, the year just ended at today's References, and a compiled cache
+          sized from the contract would meet a year it does not hold.
         * And no call of the full sweep raised.
 
         Each row was scanned by the T2 or T3 case that compared it (:func:`_settle`), and a
@@ -1471,7 +1540,8 @@ class TestTheSplice:
         said = {"raised": "calls the full sweep found raising",
                 "negative": "called before the valuation date",
                 "early": "read before issue from the books",
-                "ahead": "read beyond t + 1", "years": "years read outside the ledger"}
+                "ahead": "read beyond t + 1",
+                "years": "years read before the first the row reads, or past its frame"}
         for what, lines in found.items():
             assert not lines, f"{said[what]}: {lines[:10]}"
 
@@ -2101,7 +2171,8 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path, g
     the sweep of the committed table's point cached, :data:`CANCELLING`'s ``net_cf`` to
     1e-12 of its largest magnitude on the point, where it crosses 0: the count at each
     timing and the claims of each kind, which no report shows, among them, and the
-    residuals, a rounding about 0 on that many policies, to the residuals' floor of 1e-9.
+    residuals, a rounding about 0 on that many policies, each to its floor on the scaled
+    point, one tenth of its check's tolerance there (:func:`_residual_floor`).
     And every cell outside :data:`COUNTED` (the whole renewal ledger, the bases, the band
     mix, the 무사고 share, the relativity and the office premium, every rate, both clocks,
     the flags) agrees bit for bit at every argument that sweep cached.  So a flow that
@@ -2141,7 +2212,7 @@ def test_scaling_the_count_scales_every_flow_and_no_per_policy_value(tmp_path, g
                 assert d[rates].equals(b[rates]), (key, report)
             residuals = {c for c in RESIDUALS if c in COUNTED}
             for name in counted:
-                floor = 1e-9 if name in residuals else 0.0
+                floor = _residual_floor(name, many) if name in residuals else 0.0
                 keys = _cached_args(one.cells[name])
                 wants = [COUNT_FACTOR * one.cells[name](*args) for args in keys]
                 largest = max((abs(w) for w in wants), default=0.0)
@@ -2432,22 +2503,26 @@ MALFORMED = [
     # The 표준약관's ceilings [S1 제5조], which Medical_KR_S accepts past, or at 0 or -1.
     ("an annual limit of 0", _set("annual_limit", [1], 0),
      _ceiling("annual_limit", "50,000,000", [1])),
-    ("an annual limit past the ceiling", _set("annual_limit", [2], 50000001),
+    ("an annual limit one float past the ceiling",
+     _set("annual_limit", [2], math.nextafter(50000000.0, math.inf)),
      _ceiling("annual_limit", "50,000,000", [2])),
     ("a blank annual limit", _set("annual_limit", [3], NAN),
      _ceiling("annual_limit", "50,000,000", [3])),
-    ("a per-visit cap past the ceiling", _set("visit_cap", [4], 200001),
+    ("a per-visit cap one float past the ceiling",
+     _set("visit_cap", [4], math.nextafter(200000.0, math.inf)),
      _ceiling("visit_cap", "200,000", [4])),
     ("a per-visit cap of -1", _set("visit_cap", [5], -1),
      _ceiling("visit_cap", "200,000", [5])),
-    ("a negative clinic share", _set("clinic_share", [1], -0.1),
-     _unit("clinic_share", [1])),
+    ("a clinic share one float below 0",
+     _set("clinic_share", [1], math.nextafter(0.0, -1.0)), _unit("clinic_share", [1])),
     ("a clinic share past 1", _set("clinic_share", [2], math.nextafter(1.0, 2.0)),
      _unit("clinic_share", [2])),
     # Past 1, Medical_KR_S's monthly 중지 rate has no real value, and its counts go complex
     # with every check True (§6.4, *Caps*).
-    ("a suspension rate past 1", _set("suspend_rate", [9], 1.5),
-     _unit("suspend_rate", [9])),
+    ("a suspension rate one float past 1",
+     _set("suspend_rate", [9], math.nextafter(1.0, 2.0)), _unit("suspend_rate", [9])),
+    ("a suspension rate one float below 0",
+     _set("suspend_rate", [4], math.nextafter(0.0, -1.0)), _unit("suspend_rate", [4])),
     ("a blank suspension rate", _set("suspend_rate", [3], NAN), _unit("suspend_rate", [3])),
     ("an infinite trend multiplier", _set("trend_mult", [1], float("inf")),
      "{file}: trend_mult must be a finite number; it is not at point_id [1]"),
@@ -2455,7 +2530,8 @@ MALFORMED = [
     # NaN (§6.4, *Bound first in projection cells*).
     ("a blank trend multiplier", _set("trend_mult", [2], NAN),
      "{file}: trend_mult must be a finite number; it is not at point_id [2]"),
-    ("a negative utilisation multiplier", _set("util_mult", [1], -1.0),
+    ("a utilisation multiplier one float below 0",
+     _set("util_mult", [1], math.nextafter(0.0, -1.0)),
      "{file}: util_mult must be a number, zero or more; it is not at point_id [1]"),
     ("an infinite utilisation multiplier", _set("util_mult", [2], float("inf")),
      "{file}: util_mult must be a number, zero or more; it is not at point_id [2]"),
@@ -2478,8 +2554,12 @@ MALFORMED = [
      _base_np_off([22])),
     ("a blank rider's base without the rider", _set("prem_np_base_init", [22], NAN),
      _base_np_off([22])),
-    ("a negative band share", _set("band_share_3_init", [17], -0.001), _bands([17])),
-    ("a band share past 1", _set("band_share_1_init", [13], 1.5), _bands([13])),
+    *[(f"band {b}'s share one float below 0",
+       _set(f"band_share_{b}_init", [17], math.nextafter(0.0, -1.0)), _bands([17]))
+      for b in range(1, 6)],
+    *[(f"band {b}'s share one float past 1",
+       _set(f"band_share_{b}_init", [13], math.nextafter(1.0, 2.0)), _bands([13]))
+      for b in range(1, 6)],
     ("a blank band share", _set("band_share_4_init", [14], NAN), _bands([14])),
     ("band shares summing past 1", _set("band_share_2_init", [17], 0.253988),
      _band_sum([17])),
@@ -2509,8 +2589,10 @@ MALFORMED = [
     ("a 무사고 share off band 1's square by twice the tolerance",
      _then(_UNRIDDEN_36, _set("noclaim_share_init", [22], 1.0 - 2e-12)),
      _noclaim_square([22])),
-    ("a 무사고 share past band 1", _set("noclaim_share_init", [17], 0.8), _noclaim([17])),
-    ("a negative 무사고 share", _set("noclaim_share_init", [13], -0.1), _noclaim([13])),
+    ("a 무사고 share one float past band 1's",
+     _set("noclaim_share_init", [17], math.nextafter(0.729012, 1.0)), _noclaim([17])),
+    ("a 무사고 share one float below 0",
+     _set("noclaim_share_init", [13], math.nextafter(0.0, -1.0)), _noclaim([13])),
     ("a blank 무사고 share", _set("noclaim_share_init", [15], NAN), _noclaim([15])),
     ("a 무사고 share without the discount", _set("noclaim_share_init", [21], 0.1),
      _noclaim_off([21])),
@@ -2519,7 +2601,8 @@ MALFORMED = [
      _noclaim_off([22])),
     ("no rated claim on an anniversary", _set("claims_np_rated_init", [14], NAN),
      _rated([14])),
-    ("a negative rated claim", _set("claims_np_rated_init", [16], -1.0), _rated([16])),
+    ("a rated claim one float below 0",
+     _set("claims_np_rated_init", [16], math.nextafter(0.0, -1.0)), _rated([16])),
     ("an infinite rated claim", _set("claims_np_rated_init", [24], float("inf")),
      _rated([24])),
     ("a rated claim without the rider", _set("claims_np_rated_init", [22], 100.0),
@@ -2858,6 +2941,24 @@ NOT_ISSUED = [
     ("a negative period, written as an int", None, {"reentry_period": -5}, 1,
      "point_id 1: reentry_period must be a whole number of years, 1 or more, not -5.0",
      120),
+    # proj_len()'s stretches are held in their order (JPLIB-SEC-PLAN.md §4, *Decided at the
+    # review of M11*; M9's review, finding 5): each case below breaks two, one each side of
+    # a boundary, and is named by the first.  A Reference not finite, on every point,
+    # before the issue age; the issue age before the frame's References; those before a
+    # point past its cover, point 26, S point 4 at 100, whose cover max_cover_age 72 ends
+    # at policy month 84; and that before the other References' domains.
+    ("an issue age of 66 under a renewal decline not a number (not finite, issue age)",
+     _set("issue_age", [4], 66), {"renewal_decline_rate": math.nan}, 4,
+     "point_id 4: renewal_decline_rate must be a finite number, not nan", None),
+    ("an issue age of 66 under two and a half cycles (issue age, the frame's)",
+     _set("issue_age", [4], 66), {"reentry_cycles": 2.5}, 4, _age_bounds(4, 66, 0, 65),
+     None),
+    ("two and a half cycles on a point past its cover (the frame's, past cover)", None,
+     {"reentry_cycles": 2.5, "max_cover_age": 72.0}, 26,
+     "point_id 26: reentry_cycles must be a whole number, 1 or more, not 2.5", 20),
+    ("a point past its cover under a renewal decline of 1.5 (past cover, the domains)",
+     None, {"max_cover_age": 72.0, "renewal_decline_rate": 1.5}, 26,
+     "point_id 26: duration_mth 100 is at or past the end of cover, policy month 84", 20),
 ]
 
 
@@ -2880,8 +2981,10 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
     committed twin, which projects at the shipped bound, on a model read afresh.  A bound
     off by one, or a refusal lost, lets a point through.  The table reads either way.  Each
     message is asserted whole, so that a bound printed as set, ``1.0`` where the message
-    ends ``1``, fails, as a substring would not (JPLIB-SEC-PLAN.md §4).  Every Reference is
-    set on a model just read, before its projection computes anything (K7).
+    ends ``1``, fails, as a substring would not (JPLIB-SEC-PLAN.md §4).  The last cases
+    hold the order of ``proj_len()``'s refusals, each breaking two, one each side of a
+    boundary between the stretches its docstring lists, and named by the first.  Every
+    Reference is set on a model just read, before its projection computes anything (K7).
     """
     model = _read_edited(tmp_path, edit or (lambda t: t))
     try:
@@ -3576,7 +3679,8 @@ UNREADABLE = [
      BANDS + "sex F, age_start 30 repeats on lines [26, 38]", 1),
     ("a band missing", UTIL, _dropped(_band("M", 85)), "util_band_last",
      BANDS + "no line holds sex M, age_start [85]", 1),
-    ("a negative admission rate", UTIL, _written("adm_rate", -0.1, _band("M", 40)),
+    ("an admission rate one float below 0", UTIL,
+     _written("adm_rate", math.nextafter(0.0, -1.0), _band("M", 40)),
      "util_band_last", _util("adm_rate", 10), 1),
     ("a blank length of stay", UTIL, _written("los_days", NAN, _band("F", 50)),
      "util_band_last", _util("los_days", 30), 1),
@@ -3601,12 +3705,19 @@ UNREADABLE = [
     # A negative severity cost passes every check in Medical_KR_S, +32.6% on point 1.
     ("a negative severity cost", SEV, _written("cost", -1.0, _sev("np_in", 1)),
      "sev_table", COST + "[12]", 1),
+    ("a severity cost one float below 0", SEV,
+     _written("cost", math.nextafter(0.0, -1.0), _sev("ge_in", 2)), "sev_table",
+     COST + "[3]", 1),
     ("an infinite severity cost", SEV, _written("cost", math.inf, _sev("mri", 3)),
      "sev_table", COST + "[34]", 1),
     ("a blank probability", SEV, _written("prob", NAN, _sev("physio", 2)), "sev_table",
      PROB + "[25]", 1),
-    ("a probability past 1", SEV, _written("prob", 1.5, _sev("inject", 1)), "sev_table",
+    ("a probability one float past 1", SEV,
+     _written("prob", math.nextafter(1.0, 2.0), _sev("inject", 1)), "sev_table",
      PROB + "[28]", 1),
+    ("a probability one float below 0", SEV,
+     _written("prob", math.nextafter(0.0, -1.0), _sev("np_room", 2)), "sev_table",
+     PROB + "[17]", 1),
     ("a stream summing to 0.95", SEV, _written("prob", 0.25, _sev("ge_out", 1)),
      "sev_table",
      f"{SEV}: each stream's prob must sum to 1 within sev_prob_tol, 1e-12; stream ge_out "
@@ -3619,14 +3730,17 @@ UNREADABLE = [
     ("a bucket twice", SHAPE, _repeated(_key_is("bucket", 4)), "shape_table",
      f"{SHAPE}: each bucket must have one row; bucket 4 is on lines [6, 12]", 1),
     # A negative amount would sit in 1단계 as no claim at all.
-    ("a negative claim amount", SHAPE, _written("claim_amount", -1.0, _key_is("bucket", 7)),
+    ("a claim amount one float below 0", SHAPE,
+     _written("claim_amount", math.nextafter(0.0, -1.0), _key_is("bucket", 7)),
      "shape_table", AMOUNT + "[9]", 1),
     ("an infinite claim amount", SHAPE,
      _written("claim_amount", math.inf, _key_is("bucket", 9)), "shape_table",
      AMOUNT + "[11]", 1),
-    ("a share past 1", SHAPE, _written("share", 1.5, _key_is("bucket", 0)), "shape_table",
+    ("a share one float past 1", SHAPE,
+     _written("share", math.nextafter(1.0, 2.0), _key_is("bucket", 0)), "shape_table",
      SHARE + "[2]", 1),
-    ("a negative share", SHAPE, _written("share", -0.01, _key_is("bucket", 5)),
+    ("a share one float below 0", SHAPE,
+     _written("share", math.nextafter(0.0, -1.0), _key_is("bucket", 5)),
      "shape_table", SHARE + "[7]", 1),
     ("a blank share", SHAPE, _written("share", NAN, _key_is("bucket", 8)), "shape_table",
      SHARE + "[10]", 1),
@@ -4000,6 +4114,26 @@ def _nan_rider_base_at_year_5(y):
     return float("nan") if y == 5 else 7189.2 * (1.04 * 1.081) ** (y - 1)
 
 
+def _nan_base_renewing_at_t0(y):
+    """A 급여 base premium of NaN in the year renewing at ``t = 0`` on a point valued on an
+    anniversary, ``entry_year()``, and, in every other, the point's own base re-rated at
+    the shipped age loading and trend, ``prem_ge_base_init() x (1.04 x 1.01)^(y -
+    policy_year_init())``: a formula put in place of ``prem_ge_base``'s, inside the
+    corridor."""
+    if y == entry_year():                                            # noqa: F821
+        return float("nan")
+    return prem_ge_base_init() * (1.04 * 1.01) ** (y - policy_year_init())  # noqa: F821
+
+
+def _nan_rider_base_renewing_at_t0(y):
+    """The rider's base premium of NaN in the year renewing at ``t = 0`` and, in every
+    other, the point's own re-rated, ``prem_np_base_init() x (1.04 x 1.081)^(y -
+    policy_year_init())``: a formula put in place of ``prem_np_base``'s."""
+    if y == entry_year():                                            # noqa: F821
+        return float("nan")
+    return prem_np_base_init() * (1.04 * 1.081) ** (y - policy_year_init())  # noqa: F821
+
+
 def _nan_loss(y):
     """A covered loss of NaN in every policy year: a formula put in place of
     ``loss_incurred_pp``'s, which only the indemnity check reads."""
@@ -4023,22 +4157,27 @@ def _nan_rider_visit(stream, floor, retain, trend):
     return float("nan") if stream == "np_out" else 0.0
 
 
-# Each max written value first, max(x, 0.0), so that a NaN in x reaches its check, as
-# (the max, the formulas put in place of cells', the S point whose twin reads them, the
-# calls that must give the float NaN, and the check that must then fail): every term of
-# the residuals a NaN can reach alone, and the discount cap's floor.  A bound written
-# first, max(0.0, x), would turn each NaN into 0, and a check that compares its residual
-# with no abs, as four do, would pass it (§6.4, *Residuals*).  The annual limits' eleven
-# terms read the two aggregates, the three sub-limits, the visit count, the two act
-# counters and the per-visit cap at the clinic, at the hospital and on the rider, each
-# made NaN in policy year 5 with whatever else reads it zeroed, so that the NaN reaches the
-# residual through the one term; the indemnity's reads the covered loss, the
+# Each max written value first, max(x, 0.0), so that a NaN in x reaches its check, as (the
+# max, the formulas put in place of cells', the calls that must give the float NaN, the
+# check that must then fail, and the row that reads them, as (row_kind, S point, month)):
+# every term of the residuals a NaN can reach alone, and the discount cap's floor.  A
+# bound written first, max(0.0, x), would turn each NaN into 0, and a check that compares
+# its residual with no abs, as four do, would pass it (§6.4, *Residuals*).  The annual
+# limits' eleven terms read the two aggregates, the three sub-limits, the visit count, the
+# two act counters and the per-visit cap at the clinic, at the hospital and on the rider,
+# each made NaN in policy year 5 with whatever else reads it zeroed, so that the NaN
+# reaches the residual through the one term; the indemnity's reads the covered loss, the
 # 본인부담상한제's the 급여 loss incurred, the relativity's shortfall the average
 # relativity in a year the cap binds, the corridor's each unit's base, and the cap's floor
 # the solved relativity.  The year is the anchor's fifth, the first in which its discount
-# cap binds.
+# cap binds, on its twin.  And the corridor's two terms once more on the anchor valued at 60, an
+# anniversary, at the year renewing at t = 0, its sixth: each unit's base NaN there and
+# the point's own, re-rated inside the corridor, in every other year, so that the renewal
+# at t = 0 is measured against the bases the point carries (M9's review, finding 3).
+# Sixteen of the residuals' eighteen max terms, the band shares' and the claim shape's
+# reached through their sums, the cap's floor, and the corridor's two again.
 _LIMITS = [("check_annual_limits_resid", (5,))]
-NAN_MAXES = [
+_ON_THE_TWIN = [
     ("the 급여 aggregate's term", {"claims_ge_pp": _nan_at_year_5}, _LIMITS,
      "check_annual_limits"),
     ("the 비급여 aggregate's term", {"claims_np_main_pp": _nan_at_year_5}, _LIMITS,
@@ -4084,11 +4223,22 @@ NAN_MAXES = [
      [("reld_one", (5,)), ("reld_avg", (5,)), ("prem_gross_mth", (5,))],
      "check_relativity_neutral"),
 ]
+_TWIN_ROW, _RENEWING_ROW = ("twin", 1, 0), ("derived", 1, 60)
+NAN_MAXES = [
+    *[(*case, _TWIN_ROW) for case in _ON_THE_TWIN],
+    ("check_renewal_corridor_resid's 급여 term at the renewal at t = 0",
+     {"prem_ge_base": _nan_base_renewing_at_t0},
+     [("check_renewal_corridor_resid", (6,))], "check_renewal_corridor", _RENEWING_ROW),
+    ("check_renewal_corridor_resid's 비급여 term at the renewal at t = 0",
+     {"prem_np_base": _nan_rider_base_renewing_at_t0},
+     [("check_renewal_corridor_resid", (6,))], "check_renewal_corridor", _RENEWING_ROW),
+]
 
 
-@pytest.mark.parametrize("bound, formulas, calls, check", NAN_MAXES,
+@pytest.mark.parametrize("bound, formulas, calls, check, row", NAN_MAXES,
                          ids=[c[0] for c in NAN_MAXES])
-def test_a_nan_that_reaches_a_value_first_max_stays_nan(bound, formulas, calls, check):
+def test_a_nan_that_reaches_a_value_first_max_stays_nan(bound, formulas, calls, check,
+                                                         row):
     """A NaN that reaches a ``max`` written value first stays NaN, and fails its check.
 
     ``max`` keeps its first argument unless a later one compares larger, in modelx and
@@ -4103,17 +4253,24 @@ def test_a_nan_that_reaches_a_value_first_max_stays_nan(bound, formulas, calls, 
     first in which its discount cap binds.  A term of the band shares' and the claim
     shape's residuals reads the shares their sums read, so a NaN reaches them through the
     sum whichever way the ``max`` is written, and is held by the residuals' own NaN test.
+    The corridor's two terms are held once more on the anchor valued at 60, at the year
+    renewing at ``t = 0``, where the check measures that renewal against the bases the
+    point carries: a residual that skipped it, as it skips a renewal made before the
+    valuation date, would leave the NaN unread and the check True.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_max"))
     try:
-        p = _row(model, "twin", 1, 0)
+        p = _row(model, *row)
         assert p.cells[check]() is True
-        assert p.reld_one(5) > p.reld_solved(5), "the cap binds in year 5"
+        if row == _TWIN_ROW:
+            assert p.reld_one(5) > p.reld_solved(5), "the cap binds in year 5"
+        else:
+            assert (p.policy_year_init(), p.entry_year()) == (5, 6), "renewing at t = 0"
         del p
         _release_all(model)
         for cell, formula in formulas.items():
             model.Projection.cells[cell].formula = formula
-        p = _row(model, "twin", 1, 0)
+        p = _row(model, *row)
         lost = [f"{name}{args} = {value!r}" for name, args in calls
                 for value in [p.cells[name](*args)]
                 if not (type(value) is float and math.isnan(value))]
@@ -4233,16 +4390,25 @@ def _nan_in_the_last_year(y):
     return float("nan") if y == policy_year(proj_len() - 1) else 0.0  # noqa: F821
 
 
+def _nan_before_the_first_year(y):
+    """A residual NaN in the policy year before the first of a check's range, ``entry_year()
+    - 1``, and 0 elsewhere: on a point valued on an anniversary the year just ended,
+    ``policy_year_init()``, which the point carries the ledger of and does not price."""
+    return float("nan") if y == entry_year() - 1 else 0.0           # noqa: F821
+
+
 def _nan_once():
     """A residual of no argument, NaN."""
     return float("nan")
 
 
 # The formulas that make each kind of residual NaN at the first and at the last index of
-# its check's range, or at its one value.
+# its check's range, or at its one value; and, for a check over policy years, NaN in the
+# year before its range alone, which the check must not read (NAN_OUTSIDE).
 NAN_RESIDUALS = {"t": (_nan_at_the_first_month, _nan_in_the_last_month),
                  "y": (_nan_at_the_first_year, _nan_in_the_last_year),
                  "one": (_nan_once,)}
+NAN_OUTSIDE = {"y": _nan_before_the_first_year}
 
 
 @pytest.mark.parametrize("check, resid, kind", CHECKS, ids=[c[0] for c in CHECKS])
@@ -4261,9 +4427,14 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, 
     residual is NaN at that index and at no other of the range, and the check is the bool
     False each time, where with its own formula it is True.  A check that asked whether any
     residual was past its tolerance, ``not abs(r) > tol``, would pass NaN, and a loop that
-    stopped a month or a year short, or started one late, would pass the index it skips:
-    a year range from policy year 1 would read the years before the books, and one from
-    the year in force on a point renewing at ``t = 0`` a year it does not price.
+    stopped a month or a year short, or started one late, would pass the index it skips.
+    And a check over policy years must not read the year before its range: a range from
+    policy year 1 would read the years before the books, and one from the year in force,
+    ``max(1, policy_year_init())``, on a point valued on an anniversary the year just
+    ended, a year it does not price (M9's review, finding 2).  So each such check is given
+    a residual NaN in the year before its range alone, ``entry_year() - 1``
+    (:data:`NAN_OUTSIDE`), and is the bool True on every committed point, the eight
+    valued on an anniversary among them, the NaN there in the year just ended.
     """
     model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
     try:
@@ -4280,9 +4451,46 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, 
                 assert p.cells[check]() is False, where
                 del p, shipped
                 _release(model, key)
+        if kind in NAN_OUTSIDE:
+            model.Projection.cells[resid].formula = NAN_OUTSIDE[kind]
+            ended = 0
+            for key in point_keys(model):
+                p = projection(model, key)
+                before = p.entry_year() - 1
+                where = (key, NAN_OUTSIDE[kind].__name__, before)
+                assert p.cells[check]() is True, where
+                assert not any(math.isnan(p.cells[resid](*a))
+                               for a in _check_args(p, kind)), where
+                assert math.isnan(p.cells[resid](before)), where
+                ended += before == p.policy_year_init() >= 1
+                del p
+                _release(model, key)
+            assert ended == 8, f"{ended} committed points valued on an anniversary, not 8"
     finally:
         _release_all(model)
         model.close()
+
+
+def test_each_residual_floor_sits_inside_its_checks_tolerance(sec_model):
+    """Each residual's floor in a comparison is one tenth of its check's tolerance
+    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, taken for every residual).
+
+    The shipped tolerances are ``roll_fwd_tol`` 1e-10, ``cash_tol`` 1e-6 and ``shape_tol``
+    1e-9, and each floor of :data:`RESIDUAL_FLOORS` a tenth of its own, so that a residual
+    parting from S's by less than its check's bool can see is still compared; a floor at or
+    above the tolerance would compare nothing the bool does not.  On a point of one policy
+    or fewer, every row a comparison with S reads, each residual's floor is its check's
+    (:func:`_residual_floor`); the roll-forward's scales with ``max(policy_count(), 1)``,
+    as its check's tolerance does, which T4's 2.5 times the count reads.
+    """
+    proj = sec_model.Projection
+    assert (proj.roll_fwd_tol, proj.cash_tol, proj.shape_tol) == (1e-10, 1e-06, 1e-09)
+    for ref, floor in RESIDUAL_FLOORS.items():
+        assert floor == pytest.approx(getattr(proj, ref) / 10.0, rel=1e-15), ref
+    p = _row(sec_model, "derived", 1, 60)
+    assert p.policy_count() <= 1.0
+    assert {name: _residual_floor(name, p) for name in RESIDUALS} == {
+        name: RESIDUAL_FLOORS[ref] for name, ref in RESIDUAL_TOLERANCES.items()}
 
 
 # The labels an extract carries in the tests below: the committed points' in reverse, from
@@ -4384,6 +4592,56 @@ def test_the_renewal_and_its_ledger_run_on_the_policy_clock(sec_model):
     assert mid.prem_ge_base(7) == pytest.approx(
         mid.prem_ge_base_init() * (1.0 + mid.age_load) * (1.0 + mid.basis_incr_ge(7)),
         rel=1e-15)
+
+
+def test_a_point_valued_on_an_anniversary_prices_from_the_year_it_renews():
+    """On a point valued on an anniversary the report and the checks run from the year
+    renewing at ``t = 0``, and the year just ended is the ledger's alone (KRLIB-SEC-PLAN.md
+    §4, *Settled by Medical's E step*; M9's review, findings 2 and 3).
+
+    On each committed row valued on an anniversary, eight, the anchor at 60 among them,
+    read afresh: ``policy_year_init()`` is the year just ended and ``entry_year()`` the
+    next; ``result_prem()``'s first row is ``entry_year()``; and once the report and every
+    check have run, each True, no year-keyed cell outside the ledger's own (:data:`LEDGER`)
+    holds a year before ``entry_year()``, no check's residual among them, while the
+    ledger's bases hold the year just ended, which the renewal at ``t = 0`` re-rated.  A
+    check or the report run from the year in force, ``max(1, policy_year_init())``, would
+    price the year just ended at today's References, a year the point does not price.  And
+    the corridor check measures that renewal against the bases the point carries: its
+    residual at ``entry_year()`` read ``prem_ge_base`` and ``prem_np_base`` at the year
+    just ended, as modelx's dependency graph records the call's precedents; a residual
+    that skipped the renewal at ``t = 0``, as it skips a renewal made before the valuation
+    date, would read neither (and :data:`NAN_MAXES` holds its two terms to a NaN there).
+    """
+    model = mx.read_model(model_path(SEC), name=_name("anniversary"))
+    try:
+        table = model.Data.model_point_table()
+        months = table["duration_mth"]
+        rows = [(key, label) for key, label in zip(point_keys(model), table.index)
+                if months[label] > 0 and months[label] % 12 == 0]
+        assert len(rows) == 8 and _label(table, "derived", 1, 60) in dict(rows).values()
+        for key, label in rows:
+            p = projection(model, key)
+            ended, renewing = p.policy_year_init(), p.entry_year()
+            assert (ended, renewing) == (months[label] // 12, months[label] // 12 + 1)
+            assert p.result_prem().index[0] == renewing, label
+            assert all(p.cells[c]() is True for c in CHECK_CELLS), label
+            early = {name: sorted(args[0] for args in _cached_args(cells)
+                                  if args[0] < renewing)
+                     for name, cells in p.cells.items()
+                     if tuple(cells.parameters[:1]) == ("y",)}
+            outside = {name: ys for name, ys in early.items() if ys and name not in LEDGER}
+            assert not outside, (label, outside)
+            assert early["prem_ge_base"] == early["prem_np_base"] == [ended], label
+            read = {(node.obj.name, node.args)
+                    for node in p.cells["check_renewal_corridor_resid"].preds(renewing)}
+            assert {("prem_ge_base", (ended,)), ("prem_np_base", (ended,))} <= read, (
+                label, read)
+            del p
+            _release(model, key)
+    finally:
+        _release_all(model)
+        model.close()
 
 
 def _standing(p):
