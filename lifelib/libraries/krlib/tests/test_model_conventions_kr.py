@@ -1692,6 +1692,13 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
                 found += twin_mismatches(s_proj, sec_proj, exempt=others, arg_map=pair_map,
                                          codes=codes(sec_proj), atol=floor)
             mismatches += [f"point {point_id}: {m}" for m in found]
+            # S's projection of this point is read by nothing after its pair: the copy is
+            # this test's alone.  Released here, so the S twins' sweeps are held one at a
+            # time and not all ten until the module moves on: WholeLife_KR_S's decrement
+            # sum holds the square of its frame, 318 MiB a point (KRLIB-SEC-PLAN.md §6.2,
+            # Record — M3, Decided 6).
+            del s_proj
+            twin_model.Projection.clear_at(s_key)
     finally:
         del read_log[mark:]
     assert pairs, f"{name}: no SEC row is the new-business twin of a {twin} row"
