@@ -118,8 +118,9 @@ block = pd.concat(frames).groupby(level="t").sum()
 ```
 
 On a point issued at `t = 0` the two clocks coincide, and the model computes what
-`Medical_KR_S` computes: every cell the two models share agrees, but two whose meaning
-changed, `pols_if_init()`, now the count already in force at the valuation date, 0 for new
+`Medical_KR_S` computes: every cell the two models share agrees at every argument
+`Medical_KR_S` evaluates in projecting them, but two whose meaning changed,
+`pols_if_init()`, now the count already in force at the valuation date, 0 for new
 business, and `model_point()`, a row of another table; and `result_pols()`, which gains
 `pols_new_biz`. `Medical_KR_S` charges nothing on the count at `t = 0`, so the two agree at
 any count.

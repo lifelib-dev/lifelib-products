@@ -440,8 +440,9 @@ def premium_mth_pp():
     and the other model points' premiums are **[std]**, scaled off the anchor by the 4.0%
     age slope of ``age_load``.  Only the first year is an input: every later year is the
     renewal recursion of :func:`prem_ge_base` and :func:`prem_np_base`, and on a point in
-    force that recursion runs from the bases of the year in force at the valuation date, so
-    this column is read by a point not yet past its first renewal alone.
+    force that recursion runs from the bases of the year in force at the valuation date,
+    and a year under way pays the office premium the point carries, so this column, and
+    :func:`np_share`, are read by a point not yet in force alone.
     """
     return float(model_point()["premium"])
 
