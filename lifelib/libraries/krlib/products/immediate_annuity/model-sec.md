@@ -107,11 +107,14 @@ block = pd.concat(frames).groupby(level="t").sum()
 ```
 
 On a point bought at `t = 0` the two clocks coincide, and the model computes what
-`Immediate_KR_S` computes: every cell the two models share agrees, but three whose meaning
-changed, `pols_if_init()`, now the count already in payment at the valuation date, 0 for
-new business, `av_pp_init()`, the fund at the valuation date, the issue value on new
-business, and `model_point()`, a row of another table; and `result_pols()`, which gains
-`pols_new_biz`. `Immediate_KR_S` charges the premium, the commission and the acquisition on
+`Immediate_KR_S` computes: every cell the two models share agrees at every argument
+`Immediate_KR_S` evaluates, but three whose meaning changed, `pols_if_init()`, now the count
+already in payment at the valuation date, 0 for new business, `av_pp_init()`, the fund at
+the valuation date, the issue value on new business, and `model_point()`, a row of another
+table; `result_pols()`, which gains `pols_new_biz`; and `pols_if` at `t = proj_len()`, the
+obligation `Immediate_KR_S` closes its frame on, which its maturity and roll-forward read,
+where this model's is 0.0, the contracts off the books from the frame's end, and reads that
+obligation in the last month as `pols_if_at(t, BEF_DECR) × obligation_if(t + 1)`. `Immediate_KR_S` charges the premium, the commission and the acquisition on
 its count at `t = 0`, which on such a point is the count bought, so the two agree at any
 count.
 
@@ -156,6 +159,13 @@ and `l(t) σ(t)` on the inheritance shape, `l` the survival, `σ` the persistenc
 guarantee in years (KRLIB-SEC-PLAN.md §9 item 15). The registry marks the model
 `obligation_pols_if`, which the conventions confine to it, as uslib confines
 `closing_pols_if`, and the rule that `pols_if` is the `BEF_DECR` count does not apply.
+
+Two of the contract's terms are read after inception from the charge table as the valuation
+date has it, not as the contract's own issue had it, and are recorded rather than carried as
+columns (KRLIB-SEC-PLAN.md §6.10, *Decided* 6): the 사망보험금's (*samang boheomgeum*, death
+benefit's) share of the single premium, `db_rate()`, and the annuity-period charge,
+`annuity_charge_rate()`, 0.80% of each payment. Every committed point was issued on the
+shipped charges; a block holding contracts issued on other terms needs the two per point.
 
 `Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
 or every point at fault, by 19 rules in turn, the first that fails raising: a table
@@ -363,7 +373,11 @@ at the same arguments, to 1e-9 relative with no absolute floor, the residuals am
 so every golden of `tests/test_immediate_annuity_kr.py` holds here with no number copied.
 It also holds the family's other rules: every frame opens at `t = 0`, new business enters
 once, and nothing happens before inception; and it confines `obligation_pols_if` to this
-model.
+model. Two of its conventions skip the model, each saying why: the count before decrements,
+by the registry's `obligation_pols_if`, and the count that opens the period, by `pols_if`'s
+docstring, its "payment obligation remains", the obligation measure being neither; the
+model's own module holds `pols_if`'s definition, the opening obligation and its
+roll-forward.
 
 `tests/test_immediate_annuity_kr_sec.py` holds the rest:
 
@@ -371,7 +385,8 @@ model.
   straddle the product's events — the first month and the first anniversary, the floor's
   steps, the guarantee's last month, its end and the month after, a fund crossing 0, the
   limiting age's year, the final policy year, the term's last month and the frame's —
-  continues its S projection from there, in every cell. The variants put the certain shape
+  continues its S projection from there, in every cell, the statement cells no report
+  reads among them. The variants put the certain shape
   on the floor-only basis with surrender, the inheritance shape as ordered on it, the
   female life with a 20-year guarantee and from 45, the inheritance shape for 30 years
   from 45, the certain shape for 5 years, a guarantee ending with the frame at 75, the
@@ -393,21 +408,27 @@ model.
   the contract's menus, a surrender rate on the life shape, a contract owing nothing and
   every int column's `2**53` bound among them, each table relabelled off its positions so
   that each refusal names the rows at fault by their labels, and `Data`'s rules held in
-  their order; each range read at its edge and refused one float past it; each bound of the
-  contract refusing the value just past it, written as an int and as a float, the message
-  whole, and a twin once the bound moves past it; each Reference refused alike on every
-  point where a value would be read as another, a check vacuous or a refusal unformable;
-  and every state `Immediate_KR_S` reaches accepted in payment.
+  their order; each range and threshold read at its edge and refused one float past it, rule
+  15's guarantee among them, its last month still owing an instalment and the month after
+  owing nothing; every member of the term menus read; each bound of the contract refusing
+  the value one float past it, written as an int and as a float, the message whole, and a
+  twin once the bound moves past it; each Reference refused alike on every point where a
+  value would be read as another, a check vacuous or a refusal unformable; and every state
+  `Immediate_KR_S` reaches accepted in payment, on the shipped inputs and on two more the
+  module accepts, a surrender rate of 1 and a mortality rate of 1 at male 100, on which S
+  reaches contracts owing nothing after the valuation date: `Data` refuses those, rightly,
+  and the test sets them aside by name.
 - **Regeneration**: the committed table is what the generator makes of `Immediate_KR_S`
   today, and a point S counts 2 contracts on gives a count twice S's at 1 and the state per
   contract the same.
-- **History**: the life strike read and not recomputed, a declared rate or a mortality
-  table revised at the valuation date reaching back over no month already run; the fund,
-  the survival and the persistency read at the valuation instant; and each opening column
-  read by value.
+- **History**: the life strike read and not recomputed by every cell that pays it, the
+  annuity, the payments and the annuity-period charge, inside the guarantee and past it, a
+  declared rate or a mortality table revised at the valuation date reaching back over no
+  month already run; the fund, the survival and the persistency read at the valuation
+  instant; and each opening column read by value.
 - The contract's events on the policy clock; the inception identities; a NaN that reaches
-  a `max` staying NaN; each check failing a residual or a state that is not a number; the
-  values outside the frame; the block; an in-force extract without the generator's
+  a `max` staying NaN; each check failing a residual or a state that is not a number, the
+  state's other months its own; the values outside the frame; the block; an in-force extract without the generator's
   columns; the runner; the docstrings; and what the default run's core of the splice grid
   reaches.
 

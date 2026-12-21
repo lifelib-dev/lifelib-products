@@ -51,9 +51,14 @@ in the fund and the strike the point carries.
 On a point bought at ``t = 0`` the two clocks coincide and this model computes what
 :mod:`~.Immediate_KR_S` computes: every cell the two share agrees at every argument
 :mod:`~.Immediate_KR_S` evaluates in its sweep, but ``pols_if_init``, now the contracts
-already in payment at the valuation date, ``model_point``, a row of another table, and
-:func:`result_pols`, which gains the month's new business beside the count.
-``tests/test_model_conventions_kr.py`` asserts it cell by cell.
+already in payment at the valuation date, ``model_point``, a row of another table,
+:func:`result_pols`, which gains the month's new business beside the count, and
+:func:`pols_if` at ``t = proj_len()``: :mod:`~.Immediate_KR_S`'s is the obligation it closes
+its frame on, which its maturity and its roll-forward read, and this model's is 0.0, the
+contracts off the books from the frame's end, which reads that obligation in the last month
+as ``pols_if_at(t, "BEF_DECR") * obligation_if(t + 1)``.
+``tests/test_model_conventions_kr.py`` asserts it cell by cell over
+:mod:`~.Immediate_KR_S`'s frame.
 
 .. rubric:: Counts
 
@@ -532,7 +537,10 @@ def annuity_charge_rate():
     """The 연금수령기간 중 비용: 0.80% of the 연금연액 each year in payment.
 
     Modelled as an **insurer expense measured on the annuity**, not netted off the
-    policyholder's payment.
+    policyholder's payment.  A term of the contract read after inception from the charge
+    table as the valuation date has it, not as the contract's own issue had it: recorded,
+    not a column (KRLIB-SEC-PLAN.md §6.10, *Decided* 6), so that a block holding contracts
+    issued on another charge would need it per point.
     """
     return float(charge_basis()["annuity_charge_rate"])
 
@@ -541,7 +549,11 @@ def db_rate():
     """The 사망보험금 as a share of the single premium: nil, or 10%.
 
     Nil on the life shape; 10% of the single premium on the other two shapes, payable in
-    addition to the 계약자적립액 on the inheritance shape and alone on the certain shape.
+    addition to the 계약자적립액 on the inheritance shape and alone on the certain shape.  A
+    term of the contract read after inception from the charge table as the valuation date
+    has it, not as the contract's own issue had it: recorded, not a column
+    (KRLIB-SEC-PLAN.md §6.10, *Decided* 6), so that a block holding contracts issued on
+    another benefit would need it per point.
     """
     return float(charge_basis()["db_rate"])
 
