@@ -1502,7 +1502,13 @@ class TestTheSplice:
         * the moved References', its points under :data:`K14_REFS`, from which the K14
           rows are read, with a renewal decline of 5% and the relativity from year 2
           (:data:`MOVED_REFS`), on which the count falls faster and the relativity runs
-          from the first renewal.
+          from the first renewal;
+        * the discount without the rider's, S as shipped with its one point without the
+          rider, point 5, holding the 무사고 할인, restated at its own months: its band mix
+          is all 1단계 from the second year, its rated claim being 0, and its 무사고 share
+          band 1's square from the third, the two states ``Data``'s rules 17 and 18 hold
+          on such a point (M9's review, finding 1); the 무사고 share moves, and with it the
+          office premium of a year under way, and no other state.
 
         ``Medical_KR_SEC`` refuses no state ``Medical_KR_S`` reaches on these inputs, so
         none is set aside.
@@ -1511,12 +1517,19 @@ class TestTheSplice:
         moved = mx.read_model(model_path(TWIN), name=_name("every_moved"))
         for ref, value in MOVED_REFS.items():
             setattr(moved.Projection, ref, value)
+        discounted = _s_table().assign(noclaim_on=lambda t: t["noclaim_on"].where(
+            t.index != 5, 1))
+        unridden = mx.read_model(
+            temp_inputs(tmp_path / "unridden_s", model_path(TWIN), model_points=discounted),
+            name=_name("every_unridden"))
         try:
             sets = {"shipped": (shipped, {}), "spliced": (spliced[0], SPLICED_REFS),
-                    "moved": (moved, MOVED_REFS)}
+                    "moved": (moved, MOVED_REFS), "unridden": (unridden, {})}
             found, states = {}, {}
             for tag, (s, refs) in sets.items():
                 reached = _states(s)
+                if tag == "unridden":
+                    reached = [(point, d) for point, d in reached if point == 5]
                 folder, rows = _restated(tmp_path / tag, s, reached)
                 assert len(rows) == len(s.Data.model_point_table()) + len(reached)
                 states[tag] = rows.set_index(["source_policy_id", "source_mth"])
@@ -1524,7 +1537,7 @@ class TestTheSplice:
                 if refused:
                     found[tag] = f"{len(refused)} refused, first: {refused[:5]}"
         finally:
-            for model in (moved, shipped):
+            for model in (unridden, moved, shipped):
                 _release_all(model)
                 model.close()
         assert not found, found
@@ -1534,6 +1547,13 @@ class TestTheSplice:
         assert _states_apart(states["shipped"], states["spliced"]) == priced
         assert _states_apart(states["shipped"], states["moved"]) == {"policy_count",
                                                                      *priced}
+        assert _states_apart(states["shipped"], states["unridden"]) == {
+            "noclaim_share_init", "prem_gross_mth_init"}
+        five = states["unridden"].loc["KR-MED-0005"]
+        later = five[five.index > 12]
+        assert len(later) and (later["band_share_1_init"] == 1.0).all()
+        assert (later[[f"band_share_{b}_init" for b in range(2, 6)]] == 0.0).all().all()
+        assert (later.loc[later.index > 24, "noclaim_share_init"] == 1.0).all()
 
     # ---------------------------------------------------------------------------
     # The guards outside cover, on the splice's future rows
@@ -2275,6 +2295,12 @@ def _year_one(points):
             f"in the first policy year; they are not at point_id {points}")
 
 
+def _unridden(points):
+    return (f"{{file}}: band_share_2_init to band_share_5_init must be 0 on a point without "
+            f"the rider past its first policy year, whose rated claim is 0, every contract "
+            f"at 1단계; they are not at point_id {points}")
+
+
 def _noclaim(points):
     return (f"{{file}}: noclaim_share_init must be a number from 0 to band_share_1_init "
             f"on a point in force; it is not at point_id {points}")
@@ -2283,6 +2309,19 @@ def _noclaim(points):
 def _noclaim_off(points):
     return (f"{{file}}: noclaim_share_init must be 0 without the noclaim discount and "
             f"before the third policy year; it is not at point_id {points}")
+
+
+def _noclaim_square(points):
+    return (f"{{file}}: noclaim_share_init must be band_share_1_init squared, within "
+            f"band_share_tol, 1e-12, on a point without the rider holding the noclaim "
+            f"discount from the third policy year, two years at 1단계; it is not at point_id "
+            f"{points}")
+
+
+# Point 22, S point 5 without the rider at 24, an anniversary of its second year, moved to
+# 36, the third's, with the 무사고 할인 elected: band 1's share is 1, and the 무사고 share
+# from the third year its square, 1.
+_UNRIDDEN_36 = _then(_set("duration_mth", [22], 36), _set("noclaim_on", [22], 1))
 
 
 def _rated(points):
@@ -2455,6 +2494,21 @@ MALFORMED = [
      _then(_set("band_share_1_init", [12], 0.729012),
            _set("band_share_2_init", [12], 0.270988)),
      _year_one([12])),
+    # Without the rider the rated claim is 0 in every year, so from the second year every
+    # contract is in 1단계 and the 무사고 share, with the discount, band 1's square from the
+    # third (M9's review, finding 1): the mix it found read, and the discount priced off it.
+    ("a 2단계 share on a point without the rider",
+     _then(_set("band_share_1_init", [22], 0.5), _set("band_share_2_init", [22], 0.5)),
+     _unridden([22])),
+    ("a 5단계 share one float above 0 without the rider",
+     _set("band_share_5_init", [22], math.nextafter(0.0, 1.0)), _unridden([22])),
+    ("a 무사고 share off band 1's square without the rider",
+     _then(_UNRIDDEN_36, _set("noclaim_share_init", [22], 0.5)), _noclaim_square([22])),
+    # The tolerance, pinned from the other side by the edges test, which reads a share off
+    # the square by half of it.
+    ("a 무사고 share off band 1's square by twice the tolerance",
+     _then(_UNRIDDEN_36, _set("noclaim_share_init", [22], 1.0 - 2e-12)),
+     _noclaim_square([22])),
     ("a 무사고 share past band 1", _set("noclaim_share_init", [17], 0.8), _noclaim([17])),
     ("a negative 무사고 share", _set("noclaim_share_init", [13], -0.1), _noclaim([13])),
     ("a blank 무사고 share", _set("noclaim_share_init", [15], NAN), _noclaim([15])),
@@ -2533,6 +2587,29 @@ MALFORMED = [
     ("a band share past 1 and a 무사고 share of 2 (rules 17, 18)",
      _then(_set("band_share_1_init", [17], 1.5), _set("noclaim_share_init", [17], 2.0)),
      _bands([17])),
+    # Rule 17's refusal of a mix off 1단계 without the rider, and rule 18's of a 무사고 share
+    # off band 1's square there, each the last of its rule: held after the refusals before
+    # them in the rule, on a second row where the two cannot meet on one, and before the
+    # next rule's first.
+    ("a mix without the rider summing past 1 (rule 17's sum, then its rider's)",
+     _set("band_share_2_init", [22], 0.5), _band_sum([22])),
+    ("a year-1 mix off 2단계 and one without the rider off 1단계 (rule 17's first year, "
+     "then its rider's)",
+     _then(_set("band_share_1_init", [11], 0.5), _set("band_share_2_init", [11], 0.5),
+           _set("band_share_1_init", [22], 0.5), _set("band_share_2_init", [22], 0.5)),
+     _year_one([11])),
+    ("a mix without the rider off 1단계 and a 무사고 share past band 1 (rules 17, 18)",
+     _then(_set("band_share_1_init", [22], 0.5), _set("band_share_2_init", [22], 0.5),
+           _set("noclaim_share_init", [22], 0.9)),
+     _unridden([22])),
+    ("a 무사고 share without the discount and one off band 1's square (rule 18's last two)",
+     _then(_set("noclaim_share_init", [21], 0.1), _UNRIDDEN_36,
+           _set("noclaim_share_init", [22], 0.5)),
+     _noclaim_off([21])),
+    ("a 무사고 share off band 1's square and no rated claim (rules 18, 19)",
+     _then(_UNRIDDEN_36, _set("noclaim_share_init", [22], 0.5),
+           _set("claims_np_rated_init", [22], NAN)),
+     _noclaim_square([22])),
     ("a negative 무사고 share and no rated claim (rules 18, 19)",
      _then(_set("noclaim_share_init", [14], -0.1),
            _set("claims_np_rated_init", [14], NAN)),
@@ -3205,14 +3282,17 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     office premium the first year's.  Each range's edge is read too, as one float past it
     is refused (:data:`MALFORMED`; JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*): a
     band mix all in 1단계, its other four shares 0; a 무사고 share equal to band 1's; a
-    mix off 1 by half its tolerance; a rated claim of 0, a year closed without one; a
-    rider's share of 1e-300, a premium of its own still a normal float, and one float
-    below 1; a clinic share of 0 and of 1; a suspension
-    rate of 1, every policy suspended in its first month; a utilisation multiplier of 0,
-    the truncation's empty branch; and a trend multiplier of -4, the corridor's lower clip.
-    Each such point projects, every check True.  And each bound of the contract at its edge
-    projects: an issue age of 0 and of 65, and the 표준약관's ceilings, an annual limit of
-    50,000,000 won and a per-visit cap of 200,000 won, the shipped points'.
+    mix off 1 by half its tolerance; a rated claim of 0, a year closed without one; on the
+    point without the rider valued in its third year with the 무사고 할인, its band mix all
+    in 1단계, a 무사고 share off band 1's square by half the tolerance, its renewal at
+    ``t = 0`` pricing the next year's at 1, the square; a rider's share of 1e-300, a
+    premium of its own still a normal float, and one float below 1; a clinic share of 0 and
+    of 1; a suspension rate of 1, every policy suspended in its first month; a utilisation
+    multiplier of 0, the truncation's empty branch; and a trend multiplier of -4, the
+    corridor's lower clip.  Each such point projects, every check True.  And each bound of
+    the contract at its edge projects: an issue age of 0 and of 65, and the 표준약관's
+    ceilings, an annual limit of 50,000,000 won and a per-visit cap of 200,000 won, the
+    shipped points'.
     """
     committed = _committed()
     last = _label(committed, "derived", 1, 119)
@@ -3228,6 +3308,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         year_3: _set("noclaim_share_init", [year_3], 0.729012),
         sixty: _set("band_share_2_init", [sixty], 0.252988 + 5e-13),
         renewal: _set("claims_np_rated_init", [renewal], 0.0),
+        22: _then(_UNRIDDEN_36, _set("noclaim_share_init", [22], 1.0 - 5e-13)),
         1: _set("np_share", [1], 1e-300),
         2: _set("np_share", [2], math.nextafter(1.0, 0.0)),
         5: _set("clinic_share", [5], 0.0),
@@ -3262,6 +3343,9 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         assert frame_mismatches(_point(sec_model, 15).result_cf(), p.result_cf(),
                                 rtol=0, atol=0) == []
         assert _point(model, year_6).band_share(6, 1) == 1.0
+        unridden = _point(model, 22)
+        assert (unridden.entry_year(), unridden.noclaim_share(3)) == (4, 1.0 - 5e-13)
+        assert unridden.noclaim_share(4) == 1.0 == unridden.band_share(4, 1)
         assert _point(model, 7).oop_trunc(1) == 1.0 == _point(model, 7).band_share(2, 1)
         assert _point(model, 8).basis_incr_np(2) == -0.25
         for label in (*edges, 3, 4, 10, one.point_id):
@@ -3271,7 +3355,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
             assert not failed, (label, failed)
         for point, months in ((3, 120), (4, 120)):
             assert len(_point(model, point).result_cf()) == months, point
-        del p, late, one, q
+        del p, late, one, q, unridden
     finally:
         _release_all(model)
         model.close()

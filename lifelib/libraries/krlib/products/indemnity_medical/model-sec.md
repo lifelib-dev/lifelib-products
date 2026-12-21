@@ -155,8 +155,8 @@ band mix is drawn from that year's rated claim, a column too.
 | `duration_mth` | whole months | the valuation date | the policy's age in months: positive in force, 0 for a policy issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
 | `prem_ge_base_init` | won a month, above 0 | the renewal that opened the year in force, at the References then in force | the 급여 (*geubyeo*, covered) unit's 기준보험료 (*gijun boheomryo*, base premium) of the year in force: the issue premium re-rated at every renewal since; blank on a point not yet in force |
 | `prem_np_base_init` | won a month, above 0 with the rider, 0 without | as `prem_ge_base_init` | the 비급여 (*bigeubyeo*, non-covered) rider's base premium of the year in force, before the 요율 상대도 (*yoyul sangdaedo*, experience relativity); blank on a point not yet in force |
-| `band_share_1_init` to `band_share_5_init` | shares of the contracts, 0 to 1, summing to 1 | the renewal that opened the year in force | the 요율 상대도 band mix of the year in force, drawn at its renewal from the year before's rated claim against the claim-shape table and the thresholds then in force; 0, 1, 0, 0 and 0 in the first policy year, every contract at 2단계 (*idangye*, band 2); blank on a point not yet in force |
-| `noclaim_share_init` | a share of the contracts, 0 to `band_share_1_init` | the renewal that opened the year in force | the share on the 10% 무사고 할인 (*musago halin*, no-claim discount) in the year in force, the product of its and the year before's band-1 shares; 0 without the discount and before the third policy year; blank on a point not yet in force |
+| `band_share_1_init` to `band_share_5_init` | shares of the contracts, 0 to 1, summing to 1 | the renewal that opened the year in force | the 요율 상대도 band mix of the year in force, drawn at its renewal from the year before's rated claim against the claim-shape table and the thresholds then in force; 0, 1, 0, 0 and 0 in the first policy year, every contract at 2단계 (*idangye*, band 2); past it, on a point without the rider, whose rated claim is 0 in every year, bands 2 to 5 at 0, every contract at 1단계 (*ildangye*, band 1); blank on a point not yet in force |
+| `noclaim_share_init` | a share of the contracts, 0 to `band_share_1_init` | the renewal that opened the year in force | the share on the 10% 무사고 할인 (*musago halin*, no-claim discount) in the year in force, the product of its and the year before's band-1 shares; 0 without the discount and before the third policy year; band 1's share squared on a point without the rider holding the discount, from the third; blank on a point not yet in force |
 | `claims_np_rated_init` | won per policy a year, 0 or more | the close of the year just ended, at the valuation date | the rated 비급여 claim of the policy year that closed at the valuation date, which the renewal at `t = 0` draws its band mix from; 0 without the rider; present only on a point in force valued on an anniversary, and blank elsewhere |
 | `prem_gross_mth_init` | won a month, above 0 | the renewal that opened the year under way, at the References then in force | the office premium a month of the policy year under way: history, since a discount, a relativity or a cap moved at the valuation date reprices no month of a year already renewed (§6.4, *Decided* 2); present only on a point in force valued mid-year, and blank elsewhere, where the year at `t = 0`, if any, is priced at the valuation date's References |
 
@@ -200,9 +200,12 @@ is not above 0, or past the 표준약관's ceilings, ₩50,000,000 and ₩200,00
 mix or a suspension rate outside 0 to 1, a `trend_mult` that is not a finite number and a
 `util_mult` that is not a number, zero or more; an opening state on a point not yet in
 force; bases that are not above 0, but the rider's 0 without the rider; band shares outside
-0 to 1, not summing to 1 within `band_share_tol`, 1e-12, or other than 0, 1, 0, 0 and 0 in
-the first policy year; a 무사고 share outside 0 to band 1's, or other than 0 without the
-discount or before the third policy year; and a rated claim or a year's office premium
+0 to 1, not summing to 1 within `band_share_tol`, 1e-12, other than 0, 1, 0, 0 and 0 in the
+first policy year, or, on a point without the rider, whose rated claim is 0 in every year,
+with a share of bands 2 to 5 other than 0 past it; a 무사고 share outside 0 to band 1's,
+other than 0 without the discount or before the third policy year, or, on a point without
+the rider holding the discount, other than band 1's share squared, within
+`band_share_tol`, from the third; and a rated claim or a year's office premium
 missing where it is read, not a number in its range, or present where it is not. Each
 assumption table is checked before a value of it is read, in the cell the projection asks
 first: a key that is not whole, gapped or repeated, a code no point holds, a rate that is
@@ -452,7 +455,8 @@ count, new business enters once, and nothing happens before issue.
   a twin once the bound moves past it; each Reference held to its domain; each Reference
   refused alike on every point where a value would be read as another, a check vacuous or
   a refusal unformable, and each value no point refuses failing a check on every committed
-  point; and every state `Medical_KR_S` reaches accepted in force.
+  point; and every state `Medical_KR_S` reaches accepted in force, the point without the
+  rider holding the 무사고 할인 among them.
 - **Regeneration**: the committed table is what the generator makes of `Medical_KR_S`
   today, and a point S counts 2 policies issued on gives a count twice S's at 1 and the
   state the same.

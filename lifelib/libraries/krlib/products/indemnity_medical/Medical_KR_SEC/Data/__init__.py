@@ -179,13 +179,18 @@ def model_point_table():
     17. on a point in force, each ``band_share_b_init`` is a number from 0 to 1, and the
         five sum to 1 within ``band_share_tol``, a partition of the contracts; in the first
         policy year, ``duration_mth`` 12 or less, they are 0, 1, 0, 0 and 0, every contract
-        at 2단계, as :mod:`~.Medical_KR_S` holds them.  The tolerance itself is refused
-        unless a finite number, at which no sum could fail the rule or every sum would,
-        before the sums are compared (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4);
+        at 2단계; and past it, on a point without the rider, whose rated 비급여 claim is 0
+        in every year, bands 2 to 5 are 0, every contract at 1단계, band 1 then 1 within
+        the tolerance: each as :mod:`~.Medical_KR_S` holds them.  The tolerance itself is
+        refused unless a finite number, at which no sum could fail the rule or every sum
+        would, before the sums are compared (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md
+        §4);
     18. on a point in force, ``noclaim_share_init`` is a number from 0 to
         ``band_share_1_init``, the product of two years' band-1 shares, and 0 where
         :mod:`~.Medical_KR_S` holds it 0: without the 무사고 할인, ``noclaim_on`` 0, and
-        before the third policy year;
+        before the third policy year; and on a point without the rider holding the
+        discount, from the third policy year, band 1's share squared, within
+        ``band_share_tol``, two years at 1단계, as :mod:`~.Medical_KR_S` holds it;
     19. ``claims_np_rated_init`` is a number, zero or more, on a point in force valued on a
         policy anniversary, ``duration_mth`` above 0 and a whole number of years, whose
         renewal at ``t = 0`` draws its band mix from that claim, 0 on such a point without
@@ -350,6 +355,13 @@ def model_point_table():
         raise ValueError(f"{name}: the band shares must be 0, 1, 0, 0 and 0, every "
                          f"contract at 2단계, in the first policy year; they are not at "
                          f"point_id {bad}")
+    upper = (bands[2] == 0) & (bands[3] == 0) & (bands[4] == 0) & (bands[5] == 0)
+    bad = table.index[in_force & ~rider & (months > 12) & ~upper].tolist()
+    if bad:
+        raise ValueError(f"{name}: band_share_2_init to band_share_5_init must be 0 on a "
+                         f"point without the rider past its first policy year, whose rated "
+                         f"claim is 0, every contract at 1단계; they are not at point_id "
+                         f"{bad}")
     noclaim = pd.to_numeric(table["noclaim_share_init"], errors="coerce")  # noqa: F821
     bad = table.index[in_force & ~((noclaim >= 0) & (noclaim <= bands[1]))].tolist()
     if bad:
@@ -363,6 +375,13 @@ def model_point_table():
         raise ValueError(f"{name}: noclaim_share_init must be 0 without the noclaim "
                          f"discount and before the third policy year; it is not at "
                          f"point_id {bad}")
+    off_square = ~((noclaim - bands[1] * bands[1]).abs() <= band_share_tol)  # noqa: F821
+    bad = table.index[in_force & ~rider & ~held_off & off_square].tolist()
+    if bad:
+        raise ValueError(f"{name}: noclaim_share_init must be band_share_1_init squared, "
+                         f"within band_share_tol, {float(band_share_tol)!r}, on a point "  # noqa: F821
+                         f"without the rider holding the noclaim discount from the third "
+                         f"policy year, two years at 1단계; it is not at point_id {bad}")
     anniversary = in_force & (months % 12 == 0)
     rated = pd.to_numeric(table["claims_np_rated_init"], errors="coerce")  # noqa: F821
     bad = table.index[anniversary & ~((rated >= 0) & (rated < float("inf")))].tolist()
