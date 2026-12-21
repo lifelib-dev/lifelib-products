@@ -357,9 +357,15 @@ INFLATION_CELLS = frozenset({"inflation_factor", "expenses", "net_cf", "result_c
 
 # The S cells whose exact value is 0 and whose computed value is rounding about it, the
 # residuals: a comparison with S holds them at an absolute floor, and every other cell at
-# none (_compare).  The counts' at the harness's 1e-9; those in won at 1e-9 of the cover,
-# a residual in won on a cover of up to 1,000,000,000 won rounding at 1e-7, as the opening
-# account comes back from the CSV within an ulp (RESIDUAL_FLOOR).
+# none (_compare).  The counts' at the harness's 1e-9 (RESIDUAL_FLOOR); those in won at
+# 1e-8 of the cover, the point's money (WON_FLOOR), as KRLIB-SEC-PLAN.md §4, *Decided at
+# the review of M15*, sets a money residual's floor: ten times inside the checks' own
+# tolerance, val_tol, 1e-7 of the cover, and ten times above the largest parting from S's
+# the full grid measures, 9.77e-10 of the cover, check_pol_val_prosp_resid at the terminal
+# month-end of (4, 239).  The residuals part from S's because pandas' default parser, the
+# reader of every SEC model, reads some opening accounts an ulp off, and the account's
+# recursion in the terminal year divides by 1 - q near 0, which amplifies that ulp in each
+# residual it closes, where S's own rounds at up to 0.77 won.
 COUNT_RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_decrement_sum_resid"})
 WON_RESIDUALS = frozenset({"check_pol_val_roll_fwd_resid", "check_pol_val_prosp_resid",
                            "check_surr_chg_cap_resid", "check_cv_cliff_resid",
@@ -367,6 +373,7 @@ WON_RESIDUALS = frozenset({"check_pol_val_roll_fwd_resid", "check_pol_val_prosp_
                            "check_net_cf_resid"})
 RESIDUALS = COUNT_RESIDUALS | WON_RESIDUALS
 RESIDUAL_FLOOR = 1e-9
+WON_FLOOR = 1e-8
 
 # The decrement rates and the reads keyed by an attained age or a policy year, none of
 # which may be evaluated before issue (R1, D4).
@@ -701,9 +708,9 @@ def _mismatches(s_proj, sec_proj, **kwargs):
 
 
 def _won_floor(proj):
-    """The floor at which a residual in won compares: 1e-9 of the cover
-    (:data:`RESIDUAL_FLOOR`)."""
-    return RESIDUAL_FLOOR * max(proj.sum_assured(), 1.0)
+    """The floor at which a residual in won compares: 1e-8 of the cover
+    (:data:`WON_FLOOR`)."""
+    return WON_FLOOR * max(proj.sum_assured(), 1.0)
 
 
 def _compare(s_proj, sec_proj, month, exempt, columns=None):
@@ -718,7 +725,7 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
     any value below 1e-7, and the counts late in a whole-life frame fall below 1e-6.  Then
     the cells of :data:`RESIDUALS` alone, whose exact value is 0 and whose computed one
     moves by an ulp of what it closes when an opening state comes back from the CSV one ulp
-    off: the counts' at 1e-9, those in won at 1e-9 of the cover (:func:`_won_floor`).
+    off: the counts' at 1e-9, those in won at 1e-8 of the cover (:func:`_won_floor`).
     Returns the mismatch lines, empty when the row is S's.
     """
     found = []
