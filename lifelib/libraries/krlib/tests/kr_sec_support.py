@@ -1649,6 +1649,143 @@ def _va_c4_also(proj):
         proj.cells["credit_rate"](k)
 
 
+def _cancer_healthy_share(s, d):
+    """The share of ``Cancer_KR_S``'s policies in force entering month ``d`` never
+    diagnosed with an invasive cancer, ``pols_healthy(d) / pols_if(d)``, 1 at issue.
+    Where no policy is in force, every life having died or lapsed, a count of 0 is split as
+    at issue, 1."""
+    n = s.pols_if(d)
+    return s.pols_healthy(d) / n if n > 0.0 else 1.0
+
+
+def _cancer_ultimate(cell):
+    """An extractor of ``Cancer_KR_S``'s ultimate bucket of the diagnosed state ``cell``,
+    ``pols_waived_dur`` or ``pols_minor_dur``, entering month ``d``, ``cell(d, 6)``, over
+    its ``pols_if(d)``: the lives more than 60 months from their diagnosis, as a share of
+    the count in force; 0 where no policy is in force (:func:`_cancer_healthy_share`)."""
+    def extract(s, d):
+        n = s.pols_if(d)
+        return s.cells[cell](d, 6) / n if n > 0.0 else 0.0
+    return extract
+
+
+def _cancer_premium_held(s, d):
+    """The repricing ``Cancer_KR_S``'s 갱신형 renewals before month ``d`` have given, its
+    ``premium_factor(d - 1)``, 1 at issue: history, which a renewal at the valuation
+    instant, month ``d`` itself, multiplies on the restated row's month 0."""
+    return s.premium_factor(d - 1) if d >= 1 else 1.0
+
+
+# Cancer_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.5): what Cancer_KR_S carries into
+# month d, before any month-d event, each read as S's own formulas read it.  The share of
+# the count in force never diagnosed with an invasive cancer (_cancer_healthy_share); each
+# diagnosed state's ultimate bucket, the lives more than 60 months from their diagnosis, a
+# share of the count too (_cancer_ultimate); the 유사암 tier unused per policy, Z, S's
+# similar_avail(d); the 계약자적립액 per policy, S's av_pp(d); and the 갱신 repricing so far
+# (_cancer_premium_held).  At a twin's source_mth, 0, these are what S assumes at issue:
+# every policy never diagnosed, no ultimate, the 유사암 tier whole, no account, no
+# repricing.  The diagnosed cohorts of the first five select years go in a companion,
+# built by _cancer_cohorts.
+_CANCER_STATE = {
+    "pols_healthy_init": _cancer_healthy_share,
+    "pols_waived_ult_init": _cancer_ultimate("pols_waived_dur"),
+    "pols_minor_ult_init": _cancer_ultimate("pols_minor_dur"),
+    "similar_avail_init": lambda s, d: s.similar_avail(d),
+    "av_pp_init": lambda s, d: s.av_pp(d),
+    "premium_factor_init": _cancer_premium_held,
+}
+
+_CANCER_COHORTS = ("point_id", "lag", "pols_waived_init", "pols_minor_init")
+
+
+def _cancer_cohort(d, lag, entry, grad, surv):
+    """The lives ``Cancer_KR_S`` diagnosed ``lag`` months before month ``d`` in one state,
+    carried to the start of month ``d`` on that state's own buckets.
+
+    The cohort is in bucket ``k = ceil(lag / 12)`` at ``d``.  In bucket 1 it is the month's
+    diagnoses, ``entry(d - lag)``, carried over the ``lag`` months from its entry, its
+    entry month among them, on bucket 1's ``surv``; in a later bucket it is the cohort
+    ``grad`` hands that bucket at month ``e = d - lag + 12(k - 1) + 1``, ``grad(e, k - 1)``,
+    carried from ``e`` on bucket ``k``'s.  The products are S's own, in S's order, as
+    ``waived_grad`` and ``minor_grad`` take them; a cohort entering its bucket at ``d``
+    itself, ``e = d``, is carried over no month.
+    """
+    k = (lag + 11) // 12
+    if k == 1:
+        e = d - lag
+        cohort = entry(e)
+    else:
+        e = d - lag + 12 * (k - 1) + 1
+        cohort = grad(e, k - 1)
+    factor = 1.0
+    for u in range(e, d):
+        factor = factor * surv(u, k)
+    return cohort * factor
+
+
+def _cancer_cohorts(s_model, table):
+    """``diag_cohorts_sec.csv``: each in-force row's diagnosed cohorts, lag by lag.
+
+    For each row of the table in force, in the table's order: one row for each lag ``1 ..
+    min(60, d - W)``, ``W`` S's ``tier_wait_months("general")`` and ``d`` the row's
+    ``source_mth``, the months since a cohort's diagnosis at the start of month ``d``, the
+    valuation instant, and two shares of S's ``pols_if(d)``: ``pols_waived_init``, the
+    cohort's 일반암 / 고액암 lives, from S's ``diag_gen``, ``waived_grad`` and
+    ``surv_waived``, and ``pols_minor_init``, its 특정소액암 lives, from S's ``diag_minor``,
+    ``minor_grad`` and ``surv_minor`` (:func:`_cancer_cohort`).  Nothing is diagnosed inside
+    the 면책기간, so a row ``d - W`` months into cover holds that many lags; at ``d >= W +
+    60`` it holds 60, the five select years, and the cohorts older than that are in the
+    ultimate columns.  A cohort graduating at the instant is in the bucket it enters.
+    Where no policy is in force every lag holds 0, the count's split being the issue's
+    (:func:`_cancer_healthy_share`).  The future rows hold none, nor do the new-business
+    twins.  ``point_id`` is the only key to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        n = s.pols_if(d)
+        for lag in range(1, min(60, d - s.tier_wait_months("general")) + 1):
+            waived = minor = 0.0
+            if n > 0.0:
+                waived = _cancer_cohort(d, lag, s.diag_gen, s.waived_grad,
+                                        s.surv_waived) / n
+                minor = _cancer_cohort(d, lag, s.diag_minor, s.minor_grad,
+                                       s.surv_minor) / n
+            rows.append({"point_id": row["point_id"], "lag": lag,
+                         "pols_waived_init": waived, "pols_minor_init": minor})
+    return pd.DataFrame(rows, columns=list(_CANCER_COHORTS))
+
+
+# Cancer_KR_SEC's cells of a code: the count's four timings, the claims' ten kinds and the
+# seven the account's 위험보험료 reads per policy.  No formula reads the count at AFT_DECR
+# outside the frame or at BEF_LAPSE in the month after it; the reports reach every kind,
+# and net_cf the total, which S and this model at stage "E" spell claims(t), its kind None,
+# and which the C step makes a code of its own.
+_CANCER_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                 "claims": ("DIAG_GEN", "DIAG_HIGH", "DIAG_MINOR", "DIAG_SIMILAR", "HOSP",
+                            "SURGERY", "TREAT", "DEATH", "LAPSE", "MATURITY"),
+                 "claims_frac": ("DIAG_GEN", "DIAG_HIGH", "DIAG_MINOR", "DIAG_SIMILAR",
+                                 "HOSP", "SURGERY", "TREAT")}
+
+
+def _cancer_c4_also(proj):
+    """What C4 compares of a ``Cancer_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_CANCER_CODED` at every code it takes, in every month ``t = 0 ..
+    proj_len()``, the count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _CANCER_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -1988,6 +2125,78 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols"}),
         model_state=_va_funds,
         c4_also=_va_c4_also,
+    ),
+    # Cancer's state is six columns (_CANCER_STATE above) and the diagnosed cohorts, a
+    # long companion, diag_cohorts_sec.csv, keyed (point_id, lag), lag the months since a
+    # cohort's diagnosis, 1 to 60, two shares of the count in force, the 일반암 / 고액암 and
+    # the 특정소액암 lives, each carried to the valuation instant on its own buckets'
+    # survival, built by _cancer_cohorts (KRLIB-SEC-PLAN.md §6.5, *Decided* 1): a vector
+    # whose length S's formulas fix, five select years of twelve months, sparse to
+    # min(60, d - W) while it fills.  pols_if_init becomes policy_count (the default), and
+    # every S point is new business, so duration_of is the default too.  The derived rows,
+    # each with what it is there for: the anchor cell inside its 면책기간, 2, cover attaching
+    # at t = 1; at its first anniversary, 12, the 감액기간 ending at t = 0, nine lags; at 16,
+    # the first graduation, of the month-3 cohort, at the valuation instant, held in bucket
+    # 2; at 63, the companion full and its oldest cohort leaving for the ultimate at t = 1;
+    # at 64, the ultimate opened; at 240, the 20년납 end at t = 0, premiums stopping, the
+    # lapse stepping and the 미지급형 value jumping from nil; at 447, the account exhausted
+    # at t = 0; and in its last row, 720, the 100세 계약해당일 alone.  Then the female anchor
+    # at 64; the 갱신형 point at 120, its first renewal at t = 0, its 전기납 payment on the
+    # cover from issue; the 24-month 감액기간's end at 24; the longest cover's last row,
+    # 1020; the 10년납 end at 120; the diagnosis-only 전기납 point's last row, 540; the
+    # point without the diagnosis module at 64; the 표준형 surrender charge run off at 84 and
+    # the no-waiver 표준형 point's payment end, its diagnosed lives paying and lapsing, at
+    # 240; and the 30년납 end at the 70% 유사암 ratio, 360.  The future row is the no-waiver
+    # 표준형 point issued 13 months after the valuation date, more than a year on and off a
+    # valuation anniversary, so that the months before issue read policy years -1 and 0,
+    # where a missing guard would show.
+    #
+    # At the shipped References the repricing rate is 0, so one more row is read from S
+    # under a References of its own (derived_refs): the 갱신형 point at 245 under
+    # renew_reprice_rate 0.05, its two renewals' factor, 1.1025, carried.  C2 projects it at
+    # the shipped References, so the fingerprint freezes the repricing that history gives
+    # and no Reference rebuilds (§4, after JPLIB-SEC-PLAN.md §4, *Settled by Medical's E
+    # step*).  T2's splice grid is built from this spec in a temporary table, not committed.
+    #
+    # T1 holds on Cancer at any count: S charges acquisition and the initial commission on
+    # the count at t = 0, unscaled by the validity adjustment, which on a point issued then
+    # is the count issued, as SEC charges them on pols_new_biz; and every count of lives is
+    # policy_count() times a share, the shares S's own recursions on S's own products, so
+    # that at the count every S point carries, one policy, every cell is S's float.  It
+    # skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_cancer_kr_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
+    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
+    # and the two lower-case families, the tier of excess_hazard, benefit_ratio and
+    # tier_wait_months and the column of tier_share, codes of their own too, and gives the
+    # spec its twin_arg_map then.  C4's also, _cancer_c4_also, asks the count at every
+    # timing, the claims at every kind and claims_frac at the seven it takes.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.5, *C*):
+    #   t 0..1142: the 100세 계약해당일 from issue_age_min, 15, a frame of 1,021 months,
+    #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
+    #     and the roll-forward's t + 1 there;
+    #   k 1..6, the select buckets, the ultimate the sixth; lag 1..60, the companion;
+    #   attained ages 15 to 100, the mortality table held to them.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, an expiry
+    # above expiry_age_max and a mortality table that does not hold every age between,
+    # each naming the point, and Data a 보험기간, a 납입기간, a 면책기간 or a 감액기간 off the
+    # contract's menus.
+    "Cancer_KR_SEC": SecSpec(
+        twin="Cancer_KR_S",
+        derived=((1, 2), (1, 12), (1, 16), (1, 63), (1, 64), (1, 240), (1, 447), (1, 720),
+                 (2, 64), (3, 120), (4, 24), (5, 1020), (6, 120), (7, 540), (8, 64),
+                 (9, 84), (9, 240), (10, 360)),
+        future=((9, 13),),
+        state=_CANCER_STATE,
+        twin_state=_CANCER_STATE,
+        exempt=frozenset({"result_pols"}),
+        companions={"diag_cohorts_sec.csv": _cancer_cohorts},
+        derived_refs={(3, 245): {"renew_reprice_rate": 0.05}},
+        c4_also=_cancer_c4_also,
     ),
 }
 

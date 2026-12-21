@@ -1030,7 +1030,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # among them.
 # Nor has VA_KR_SEC: VA_KR_S has no entry to carry over, and test_variable_annuity_kr_sec.py
 # holds its count, its funds, its strike and its annuitised count against the
-# roll-forwards on every point.
+# roll-forwards on every point.  Nor has Cancer_KR_SEC: Cancer_KR_S has no entry, and
+# test_cancer_kr_sec.py holds its count against the roll-forward on every committed point,
+# its opening state, each column and cohort, read by value and in its readers, and every
+# committed row against Cancer_KR_S from its month on.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1042,12 +1045,12 @@ EXTRA_POINT_ASSERTIONS = {}
 # model inherits no exemption of its twin's.
 #
 # krlib registers none: every check holds on every point of every model, the twins of
-# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC and VA_KR_SEC, their
-# points restated in force and their new business issued after the valuation date among
-# them.  An exemption is registered rather than skipped, and the sweep asserts the check
-# is actually ``False`` there. An exemption nobody can see is how a check quietly stops
-# being run; one that has silently started passing should be deleted, and this is what
-# says so.
+# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC and
+# Cancer_KR_SEC, their points restated in force and their new business issued after the
+# valuation date among them.  An exemption is registered rather than skipped, and the
+# sweep asserts the check is actually ``False`` there. An exemption nobody can see is how a
+# check quietly stops being run; one that has silently started passing should be deleted,
+# and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1262,7 +1265,9 @@ ROW_KINDS = {"twin", "derived", "future"}
 # opens the month.
 # Nor is VA_KR_SEC's: BEF_DECR too, contracts before the 연금개시 and living annuitants
 # after it, as VA_KR_S's is; the count that annuitised, which the 보증기간's instalments
-# are owed to, is a count of its own beside it, pols_annuitised, and not pols_if.
+# are owed to, is a count of its own beside it, pols_annuitised, and not pols_if.  Nor is
+# Cancer_KR_SEC's: its ``pols_if`` is the healthy and diagnosed lives that weight row t,
+# BEF_DECR, as Cancer_KR_S's is, the month's new business in it.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1536,7 +1541,13 @@ def twin_model(name, tmp_path_factory):
 # And VA_KR_SEC's: its sums, over the funds of a set, the de-risking's 채권형 total,
 # the investment income and the 운용보수, are S's own sum() over the same terms in the same
 # order, the funds opening at 0.0 on a twin; its fund chain makes S's steps on S's
-# operands in S's order, and its count's recursion S's products in S's order.
+# operands in S's order, and its count's recursion S's products in S's order.  And
+# Cancer_KR_SEC's, its ten residuals among them: its sums, over the claims' ten kinds, the
+# six buckets and the care years, are S's own sum() over the same terms in the same order;
+# its shares, one cell a month, form S's products in S's order, each count policy_count()
+# times its share, which at a twin's count of 1.0 is the share itself; and its select
+# buckets, read from the month before directly, hold the values S's exposures held, the
+# products and sums S formed, in S's order.
 TWIN_FLOORS = {}
 # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
 # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
@@ -1590,10 +1601,11 @@ if not SUM_COMPENSATES:
 # Medical_KR_SEC's at its end_mth(), Medical_KR_S's frame from issue, the end of the last
 # 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first,
 # WholeLife_KR_SEC's at end_mth(), WholeLife_KR_S's, the end of the table's terminal year,
-# and VA_KR_SEC's at its end_mth(), VA_KR_S's frame from issue to the table's terminal
+# VA_KR_SEC's at its end_mth(), VA_KR_S's frame from issue to the table's terminal
 # age: no frame turns on the account, which may run to 0 and stay there, the 월공제액
 # capped at it and the guarantees paying on from the 일반계정 (KRLIB-SEC-PLAN.md §6.9,
-# *Decided* 9).
+# *Decided* 9), and Cancer_KR_SEC's at its end_mth(), Cancer_KR_S's frame from issue, the
+# 100세 계약해당일.
 TWIN_FRAME_ENDS = {}
 
 

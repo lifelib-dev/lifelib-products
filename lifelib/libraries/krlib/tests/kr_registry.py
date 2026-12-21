@@ -147,7 +147,7 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
 # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
 # second, at M15, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC the fourth, at M3,
-# and VA_KR_SEC the fifth, at M17.
+# VA_KR_SEC the fifth, at M17, and Cancer_KR_SEC the sixth, at M11.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -165,6 +165,8 @@ MODELS = {
     "Medical_KR_SEC": ("products/indemnity_medical/Medical_KR_SEC",
                        MONTHLY | MAN | {"twin": "Medical_KR_S", "stage": "E"}),
     "Cancer_KR_S": ("products/cancer/Cancer_KR_S", MONTHLY | MAN),
+    "Cancer_KR_SEC": ("products/cancer/Cancer_KR_SEC",
+                      MONTHLY | MAN | {"twin": "Cancer_KR_S", "stage": "E"}),
     "LTC_KR_S": ("products/long_term_care/LTC_KR_S", MONTHLY | MAN),
     "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
     # 저축·연금 — savings and annuity
@@ -200,6 +202,10 @@ INPUT_FILES = {
         "care_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "survival_table.csv",
         "tier_share_table.csv", "tier_table.csv"},
+    "Cancer_KR_SEC": {
+        "care_table.csv", "diag_cohorts_sec.csv", "incidence_table.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table.csv",
+        "survival_table.csv", "tier_share_table.csv", "tier_table.csv"},
     "Child_KR_S": {
         "av_table.csv", "basis_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "neonatal_table.csv"},
