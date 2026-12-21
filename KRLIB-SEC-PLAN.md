@@ -1563,9 +1563,16 @@ bound its own.
     there too, as not whole.
 - **Settled by Immediate's E step** (2026-12-20; *Record — M15*), for every later step:
   - *A money residual a closed form rebuilds from the opening state is held to a floor scaled
-    to the point's money,* 1e-9 of its single premium or fund, where S rebuilds it from
-    inception: the two round apart by up to 1.3e-5 won on a ₩1.5bn point. Pension's and
-    VA's residuals take the same floor.
+    to the point's money,* where S rebuilds it from inception: the two round apart by up to
+    2.24e-5 won on a ₩1.5bn point, 1.5e-14 of its premium. Pension's and VA's residuals take
+    the same floor, 1e-13 of the point's single premium or fund since the review of M15.
+- **Decided at the review of M15** (2026-12-21; §6.10, *Review and rework*), for every later
+  step:
+  - *The money-residual floor is 1e-13 of the point's money, not 1e-9.* The checks hold the
+    residuals to `val_tol × P`, 1e-12 of the premium, and the splice compares the checks'
+    bools too, so two residuals within that could never part by 1e-9 × P: the floor
+    compared nothing. On 626 rows of the review's own the two models' residuals part by at
+    most 1.5e-14 of the premium, and the full grid passes at 1e-13.
 - **Settled by Medical's E step** (2026-12-20; *Record — M9*, *Decided* 4 and 5), for every
   later step:
   - *A state kept as a year-keyed ledger is compared with S from the year in force,* its
