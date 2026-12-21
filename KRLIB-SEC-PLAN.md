@@ -1565,14 +1565,21 @@ bound its own.
   - *A money residual a closed form rebuilds from the opening state is held to a floor scaled
     to the point's money,* where S rebuilds it from inception: the two round apart by up to
     2.24e-5 won on a ₩1.5bn point, 1.5e-14 of its premium. Pension's and VA's residuals take
-    the same floor, 1e-13 of the point's single premium or fund since the review of M15.
+    a floor by the same rule, as the review of M15 and WholeLife's E step settled it (below).
 - **Decided at the review of M15** (2026-12-21; §6.10, *Review and rework*), for every later
   step:
-  - *The money-residual floor is 1e-13 of the point's money, not 1e-9.* The checks hold the
-    residuals to `val_tol × P`, 1e-12 of the premium, and the splice compares the checks'
-    bools too, so two residuals within that could never part by 1e-9 × P: the floor
-    compared nothing. On 626 rows of the review's own the two models' residuals part by at
-    most 1.5e-14 of the premium, and the full grid passes at 1e-13.
+  - *A money residual's floor sits ten times inside the checks' own tolerance, and at least
+    ten times above the largest parting the full grid measures.* Immediate's was 1e-9 of the
+    premium, where its checks hold the residuals to `val_tol × P`, 1e-12, and the splice
+    compares the checks' bools too, so two residuals within that could never part by
+    1e-9 × P: the floor compared nothing. On 626 rows of the review's own the two models'
+    residuals part by at most 1.5e-14 of the premium, so its floor is 1e-13. WholeLife's
+    (§6.2, *Record — M3*, *Decided* 7), S's own recursions run on from the carried account
+    and checked at `val_tol`, 1e-7 of the cover, part by up to 9.77e-10 of the cover where
+    the account's terminal year divides by `1 − q` near 0 and magnifies the default
+    parser's ulp in the opening account: its floor is 1e-8 of the cover. The models read
+    their inputs with the default parser, as every SEC model of the family does; a product
+    states its floor, its checks' tolerance and its largest parting in its module.
 - **Settled by Medical's E step** (2026-12-20; *Record — M9*, *Decided* 4 and 5), for every
   later step:
   - *A state kept as a year-keyed ledger is compared with S from the year in force,* its
