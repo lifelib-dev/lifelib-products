@@ -1,0 +1,3 @@
+d3e1451 Term_KR_SEC: the Phase 1 fingerprint, frozen at the end of the E step
+2826da5 Term_KR_SEC: the E step, running in force from a valuation date
+5d8dfca Term_KR_SEC: Term_KR_S copied, its _name changed and nothing else

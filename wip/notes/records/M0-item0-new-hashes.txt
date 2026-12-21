@@ -1,0 +1,5 @@
+5461dde krlib S models: the count issued is the model point column pols_if_init
+8b2e96b krlib inputs: Medical_KR_S's policy_id, option names reworded, two notes corrected
+b9447b4 krlib tests: the CSV-set tests in subset form, the swap tables beside a copy
+dd7cb6f test_mortality_caps_kr: jplib's caps test on krlib's S models
+847ce9c krlib S models: every cap on a rate bound second, min(q, 1.0)

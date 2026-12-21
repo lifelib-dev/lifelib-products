@@ -1,0 +1,15 @@
+d9dbec8 krlib tests: test_compiled_conventions_kr.py, jplib's whole, inert until M2
+ad07164 jplib conventions: the 3.11 step's test holds jplib's node ids alone
+ad82ffb CI: krlib's compile job, its selection and the test job's fourth ignore
+8175e1e krlib tests: the tools' _KR_ tag held to krlib's harness and registry
+aed7dc7 krlib tests: test_cython_toolchain_kr.py compiles Term_KR_S and holds it to modelx
+407afcc krlib conventions: two families, the SEC section, and the generated inputs' provenance
+a5b5eaa krlib conftest: the cython, sec_full and docutils markers, sec_build and jplib's two hooks
+20ab3ec krlib tests: test_sec_support_kr.py, jplib's harness tests on Term_KR_S
+c475bfb tools: krlib's _KR_ tag beside uslib's, uklib's and jplib's; the generators name krlib
+73e0ae8 tools: check_sec_harness.py holds krlib's copy, the fourth, to uslib's
+afa32f6 krlib tests: kr_sec_support.py, uslib's harness under krlib's name, SEC_SPECS empty
+6ad42de tools: select_libraries.py gates krlib's jobs as it gates the other three libraries'
+c3102e3 tools: the folder names krlib shares; uslib's SPIA and VA pages name their library
+8797bea krlib: build_sec_cy.py at the library's root; the four copies name four libraries
+09beb37 krlib registry: meta, is_sec, point_keys and projection, and the SEC keys
