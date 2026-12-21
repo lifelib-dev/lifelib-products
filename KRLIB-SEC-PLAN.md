@@ -1591,6 +1591,13 @@ bound its own.
     kept by the month is held the same way by its month-keyed cells (WholeLife's E step).
   - *A `Data` Reference that a sum is held to is refused unless finite,* as jplib's
     `los_prob_tol`: Medical's `band_share_tol` and `sev_prob_tol`.
+- **Decided at M2** (2026-12-21; §6.1, *Record — M2*, *Decided* 1 and 2), for every later C
+  step:
+  - *Each table is held from its first age* (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+    M8*), where §6's C lists say "padded from 0": the rule overrides the notes' wording.
+  - *Every `**` of the model is read against the frame's domains,* and takes M22's form
+    where an input the frame accepts overflows it; a note's list of powers is a floor:
+    Term's missed `pay_factor`'s and `accel_payout_pp`'s.
 - **Decided at M0** (2026-12-20; *Record — M0 item 0*, *Decided* 4), for every step:
   - *The files a step authors name no company or product.* CLAUDE.md bars the names from
     every input file, generated ones included. krlib's S documents name carriers in places,
@@ -2499,6 +2506,478 @@ committed, by `scratchpad/m1/faults.py`, each run against the test meant to catc
 - *Carried to the C step*, with the record's list: a case that reaches `lapse_rate`'s
   `n_p <= 1` (finding 12), a one-year 세만기 term (expiry 60 from issue age 59, 전기납) as a
   T2 variant or in C4, so that the branch is held in both models.
+
+#### Record — M2, the C step done 2026-12-21, its C6 to come
+
+To be built in two commits in a worktree of its own, after the Phase 1 fingerprint, which
+M1 froze (`d3e1451`), as KR2 and §7 ask: the C step, `df94277`, on `86ca469`, the branch's
+tip, landed by fast-forward, the hash as built; and its docs with C6, not yet made, since the machine's
+1-minute load stayed above 2 from 18:20 to 21:00 but for one dip, in which a run started at
+1.83 and climbed to 3.70 (*Measured*, *Remains*). The work was rebased onto `2272cd0` when
+it resumed, both sides of `kr_registry.py`'s comment kept. Its C step, made there as
+`acc92d8`, was rebased onto `d3415e7` (`689e124`), the plan's §4 alone, which no test reads;
+onto `e65d9fc` (`25f6932`), Immediate's review rework, without a conflict; onto `0418ed4`
+(`3e9c2df`), WholeLife's E step and T1's release of each S twin, keeping both sides of
+`kr_registry.py`'s comment (the SEC models in order) and of `test_model_conventions_kr.py`'s
+floors (WholeLife's floor where `sum()` compensates, with its `SUM_COMPENSATES`, which
+Term's floors now share, and Term's where it adds left to right), the workflow,
+`kr_sec_support.py` and `index.md` merging alone; and onto `86ca469` (`9332720`), VA's E
+step, keeping both sides of `kr_registry.py`'s comment, the rest merging alone. `df94277` is
+`9332720` with the page's paragraph on the sample corrected (the count at `AFT_DECR`, which
+the maturity reads, and `accel_cap_binds()`, which no formula reads). After each rebase the
+checks the incoming change could reach were run again (*Gate*). One agent built it, paused
+at the user's request and resumed, injecting 29 faults, all caught (*Faults*).
+
+| Step | Commits |
+|---|---|
+| The C step | `df94277` |
+| Its docs, with C6 | not yet made (*Remains*) |
+
+The C step's commit carries `model-sec.md`'s *The compiled model* but its *Speed*, as
+jplib's did: `test_the_runner_and_its_page_build_with_the_library_s_own_tool` holds a page
+at stage EC to `python build_sec_cy.py term_life`, so a C commit without the page fails it
+(the first run of the conventions here, before the page was written, failed there and
+nowhere else). The second commit is to add C6 and `index.md`'s compiled-speed paragraph and
+row (*Remains*). The C step's commit is green.
+
+**What exists now.**
+- *`Term_KR_SEC` at stage EC*, compiled under modelx-cython and checked against modelx.
+  - `Projection` has 107 cells, keyed by `idx`: stage E's 100, and `point_id`, the decoded
+    `sex_code`, `is_gaengsin`, `form_code`, `is_rop` and `is_current_term`, and
+    `mort_table_mean_anchor`, the anchor's mean mortality, a cell of its own
+    (*Departures*). Its References: `idx` where `point_id` was, and the eleven codes.
+  - 98 compile to C: 18 `bint`, 20 `long long`, 60 `double`. The nine that stay Python
+    are `model_point` and the two reports, `object`, and the six label accessors, `sex`,
+    `renewal_type`, `rate_class`, `maturity_form`, `premium_mode` and
+    `contract_boundary`, each `str`. The seven checks compile, `bint`.
+  - Codes: timings `BEF_NB` 0, `BEF_DECR` 1, `BEF_LAPSE` 2, `BEF_DECLINE` 3 and `AFT_DECR`
+    4; kinds `DEATH` 0, `ACC_DEATH` 1, `ACCEL` 2, `MATURITY` 3, `LAPSE` 4 and `ALL` 5, the
+    total, which S spelt `claims(t)`. One inner width, 6, for both 2-D caches of `t`.
+  - `reinstate_window` and `accel_prognosis_months` are float References since E, 36.0
+    and 12.0, `double` compiled; the three age bounds and `Data`'s horizon are ints, the
+    two sums assured floats.
+  - `Data` has 51 cells: nine that stay Python, `input_dir`, the six readers
+    (`model_point_table`, `lapse_pool`, `mort_table`, `rate_class_table`,
+    `prem_rate_table`, `lapse_table`) and the two checks a reader's array is built from
+    (`rate_class_ratios`, `prem_anchor_table`); and 42 int64 or float64 vectors, arrays,
+    extents and counts, which its docstring tables:
+    - each model point attribute a projection cell reads, 21 vectors by point: the sex,
+      form, renewal structure and contract boundary decoded (`sex_code`, `form_code`,
+      `is_gaengsin`, `is_current_term`), the class with the sex into its two relativities,
+      the 세만기 expiry into `policy_term`, the four module flags, and the premium of the
+      term under way, 0.0 where blank, beside `has_premium_mth_pp_init`, 0/1 (R8);
+    - the mortality table's two arrays `[sex, age]`, 2 × 102, held from the table's first
+      age, 19, with its first and last ages; the pool `[idx, lag]`, 23 × 37 as committed,
+      padded with NaN at lag 0 and past each point's last, beside each point's count of
+      lags and its last and the pool's widest; the lapse curve's four floats as at E;
+    - the premium table's 20 published cells row by row, form, sex, issue age, term and
+      rate, with their count, which `prem_rate_mth_k` scans, and each form's and sex's
+      anchor `[form, sex]`, its rate, issue age and term.
+  - A compiled `Projection` ItemSpace is 737,872 bytes.
+- *Beside the model:*
+  - `sample_sec.py`, which runs the two reports and the seven checks on every committed
+    point, then `model_point`, the six labels, `point_id`, `accel_cap_binds`, and in
+    every month and the month after the frame `prem_rate_mth(t)` and the count at
+    `AFT_DECR`, and sets a recursion limit of 7,000, four times the export's measured
+    1,747, rounded up to the thousand;
+  - `spec_sec.py`: `t` 974, `(t, timing)` and `(t, kind)` 974 × 6, `k` 8, `lag` 852, `x`
+    95 and `(x, m)` 80 × 72, §6.1's sizes each, derived in its comment from
+    `issue_age_min`, `issue_age_max`, `renew_ceiling_max`, the 세만기 and 년만기 menus, the
+    10-year cycle and `future_horizon_mth`, every cell of each parameter named, and held
+    there by a test;
+  - `run_sec.py`'s docstring saying the model compiles from its C step;
+  - in `model-sec.md`, *The compiled model*, in six subsections, *Speed* to come, and
+    the page's status, *Run it* (`--cython`, `Projection[14]`), the block's example by
+    position, the departures' count and the tests brought to stage EC.
+- *Tests.* Term's module gains a representation section, 15 tests and 23 cases, before the
+  fingerprint, and a compiled section after it, 10 tests marked `cython` and one that
+  needs none, the label test on an extract; and in `TestTheSplice` C4 on the splice grid,
+  marked `cython`, and the also's codes test, which needs no compiler. With C3, C4 and the
+  release of `test_compiled_conventions_kr.py`, the `term_life` shard runs 14. The module
+  collects 797.
+  - The representation section: the sums' guard and its test; `claims(t, ALL)` against
+    its row's kinds by `float.hex` in every month and the month after of every committed
+    point and every twin, the lapse kind 0.0 throughout and three and four kinds paid
+    together asserted, then against S's `claims(t)` on the twins; the pool, `qbar` (2 ×
+    3,896 keys) and the anchor's mean against S's by `float.hex`, after 1e-12; every
+    decode on every value; the NaN padding and each reader at both ends on an extract
+    labelled otherwise, a young pool of 20 lags (lag 21 inside the width) and the anchor's
+    ages either side of a cut table among them; the mortality arrays from the table's
+    first age on a table moved by `2**40`; the vectors' dtypes; the docstring tables'
+    shapes, sources and the *Codes* table's values; every parameterless cell a Python
+    number; the spec's sizes and the cells each sizes, and the sample's limit, against
+    their comments; the runner's rebuild; what the vectors cannot hold and a code no cell
+    takes; two zero divisors and four overflows against S's own error, and an infinite
+    base, on the full grid.
+  - The compiled section: C4 at the contract's extremes, the reach asserted in modelx
+    first (`t` 973, `k` 7, `lag` 851 at a window of 852, `x` 94, `(x, m)` 79 and 71),
+    where the three caps bind, counting no policy, on float keys and at a premium anchor
+    past the contract's caches, (19, 72), each passing `_term_c4_also`; the compiled
+    mortality array; the refusals message for message (every in-force refusal, the
+    compiled-only `IndexError`s, the codes inside the caches, the `idx` edges, the
+    unheld int References), the label of every refusal naming a point on an extract; the
+    deepest cold call of each chain head on a 1 MiB thread and on the main thread; a
+    Reference set late; the runner compiled, and its refusal of a directory with no
+    build. And C4 on the splice grid in chunks of 20, the full grid's 323 rows under
+    `KRLIB_SEC_FULL=1`.
+  - The module's other changes: the NaN premium's two assertions read 0.0 beside the flag;
+    the premiums-paid test reads `claims(t, MATURITY)`; the chain-refusal test refuses
+    every other string constant, the half M1 carried (uklib's form whole); the docstrings
+    at stage EC; and the one-year 세만기 variant (*Departures*).
+- *Shared files, added to in place:*
+  - `kr_sec_support.py`'s product specs: `_TERM_CODED`'s claims gain `ALL`, the spec gains
+    `twin_arg_map`, `_term_claims_total`, S's `claims(t, None)` to `ALL`, and its comment
+    the stage-EC paragraph;
+  - `kr_registry.py`: Term at `EC`, `param` `idx`, its six labels under `"reporting"`; the
+    comment's history kept from both sides at the rebase;
+  - `test_model_conventions_kr.py`: on Python 3.11 alone T1's floor of 1e-9 on Term's two
+    residuals that round about zero (*Departures*), under `SUM_COMPENSATES`, Term's own
+    until the rebase onto `0418ed4` and WholeLife's E step's since, one definition for
+    both; the comment corrected; and a test that holds Term's floors to where `sum` adds
+    left to right;
+  - `test_compiled_conventions_kr.py`: `HELD_BEFORE_THE_GUARD` pins Term's three guarded
+    tests, 1, 3 and 3;
+  - `test_sec_support_kr.py`'s docstring, stale since this step;
+  - the workflow: `cython_kr`'s matrix `[toolchain, term_life]`, and the `test` job's 3.11
+    step, renamed for the three libraries, runs Term's three guarded tests by node id;
+  - krlib's `index.md`: the `sample_sec.py`, `spec_sec.py` row, and "as history, and it
+    compiles"; and, in the second commit, *Compiled speed*, to come;
+  - the scaffolding's `Data.rst` and `Projection.rst`, regenerated.
+
+**Departures and precisions.**
+- *No number moved.* The E step's model as M1's review left it (`dbe4a99`'s, copied before
+  any change) and this one were swept by C4's expectation, the full sweep and the also, on
+  the committed points and on the full splice grid, 323 rows with the one-year variant, and
+  every value compared bit for bit (`scratchpad/m2/sweep.py`, `compare.py`): 299,128 values
+  on the committed points and 3,695,767 on the grid, 3,994,895 in all. All are identical but
+  `premium_mth_pp_init()` on the 78 rows whose column is blank, 12 and 66, NaN at E and 0.0
+  here beside the flag (R8). The only keys either side lacks are E's `mort_rate_at_age` at
+  ages 40 to 59 (102 and 1,691) and `mort_table_mean(40, 20)` (8 and 144), the anchor's, now
+  read by `mort_table_mean_anchor`, which equals E's `mort_table_mean(40, 20)` bit for bit
+  on each of those points; and the seven new cells. `Data`'s pool count and last are E's
+  Series by label and vectors by position here, equal point by point. The fingerprint is
+  reproduced; T1, T2 and T3 hold as at E.
+- *The mortality arrays are held from the table's first age,* 19, not padded from age 0
+  as §6.1's C list says: JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*, which §4
+  here carries, and which jplib's Close settled after §6.1 was written. A table moved
+  whole to far ages is no wider; the test moves it by `2**40`.
+- *The anchor's mean is a cell of its own,* `mort_table_mean_anchor()`, as jplib's: the
+  premium table's anchor, an input, need not lie inside the `(x, m)` cache; the compiled
+  test holds an anchor of 72 years from 19, one past its width.
+- *The premium cells are vectors scanned,* `prem_rate_mth_k` matching form, sex, start
+  age and term, and otherwise extending from the form's and sex's anchor.
+- *Two more powers take M22's form* than §6.1's C list names (`inflation_factor` and the
+  decline's `jump ** beta`): `pay_factor`'s `v ** m` and `v ** m_p`, which a
+  `prem_int_rate` just above −1 overflows on the shortened 세만기 payer (−0.999999999,
+  `1e9` to the 35th), and `accel_payout_pp`'s `v ** yrs` and `v ** (yrs / 2)`, which an
+  `accel_disc_rate` of −0.5 overflows over a prognosis of 12,288 months (2 to the
+  1,024th). The frame accepts both, a rate above −1 and a whole prognosis; four
+  `OVERFLOWS` cases hold all four cells against S's `OverflowError`.
+- *Zero divisors are checked first,* raising `ZeroDivisionError("float division by
+  zero")`, Python's words, where a compiled division by a C double says "float
+  division": the decline's premium of the cycle under way (a premium table's rate of 0),
+  `pay_factor`'s `1 − v^m_p` (a `prem_int_rate` of 0 on a shortened payer), and
+  `mort_table_mean` at a term of no years, which no projection reaches and the compiled
+  refusal test holds inside the cache, `(30, 0)`. `Data` refuses a table rate of 0 and a
+  first-year lapse rate of 0, and the frame a `prem_int_rate` or an `accel_disc_rate` at
+  −1, the other divisors §6.1 lists (M1's *Decided* 5).
+- *`premium_mode()` validates its column,* `monthly` or a refusal, so that it returns text
+  or raises and compiles to `str` (R17), where at E it returned the column as read.
+- *`check_net_cf_resid` is written on cells,* subtracting the five kinds in S's order,
+  not `ALL`, as §6.1 says (R17).
+- *The claims total is a Neumaier loop over the five kinds,* as §6.1 decided, where
+  jplib's three-kind total was left to right; the lapse kind is 0.0 in every month. Of the
+  committed points' and the twins' months, the representation test counts three kinds
+  paid together in some and four in others.
+- *Four sums are Neumaier loops,* `claims(t, ALL)`, `pols_lapse_pool`'s frame vintages,
+  `mort_table_mean` and `mort_table_mean_anchor`. The pool adds the opening lags plainly
+  and the frame's vintages compensated, `held + total`; on a twin `held` is 0.0.
+  `cum_prem_pp`, which §6.1's *Python left* lists with a generator, has been a product
+  since the E step (§6.1, *Decided* 2), and sums nothing.
+  - On Python 3.11, S's `sum` adds left to right, and T1 parts at atol 0 on two residuals
+    that round about zero: `check_lapse_pool_resid` in 1,476 months of all ten twins, by
+    at most 5.51e-17, and `check_pols_roll_fwd_resid` in 211 of twin 8's, the 부활 point,
+    by at most 4.34e-19. Nothing else parts at 1e-9, a premium's whole won among them; at
+    rtol 0, the pool itself (1,741 values, at most 4.16e-17), the reinstatements on twin 8
+    (211), `mort_table_mean` (3) and `prem_rate_mth` (780 on twins 7, 8 and 10, at most
+    2.91e-11 won) part in their last bits too, each within T1's 1e-9 relative. So
+    `TWIN_FLOORS["Term_KR_SEC"]` floors the two at 1e-9 under `if not SUM_COMPENSATES`,
+    as jplib's Term does, and `test_term_s_floors_hold_exactly_where_sum_adds_left_to_right`
+    holds the scope. At E both models summed with `sum`, so this is the C step's.
+  - Three tests are guarded, and run on 3.11 by node id: the guard's own, 1 assertion
+    before the guard; the all-total, 3; the sums, 3.
+- *The one-year 세만기 term,* the case M1's review added (finding 12), is a T2 variant,
+  21: S point 7 issued at 59 to the expiry of 60, 전기납, spliced at months 1, 6 and 11,
+  month 6 in the core. Its payment period of one year takes `lapse_rate`'s `n_p <= 1`
+  branch, the rate at 납입완료, in both models, and the splice compares them there; C4
+  compares the compiled model on its rows of the grid, core and full.
+- *The extremes take three rows and a window:* S point 7 from 19 to 90, `t` to 973; S
+  point 3 from 19, renewing to 80, `k` 7 and `(x, m)` (79, 1); S point 8 from 65, `x` 94;
+  and `reinstate_window` at 852.0, S's at 852, `lag` 851. The test asserts the reach in
+  modelx before the comparison, every last index of every cache.
+- *The sizes are §6.1's,* each the derivation's: unlike jplib's, whose §6.1 sizes were one
+  past the need, krlib's note derived them from the same References.
+- *Locals read from a vector are not passed through `int()`,* and no tuple is unpacked:
+  the first build's C3 found `pay_term`'s `v` kept as a Python object, and C5
+  `pay_factor`'s `m, m_p = ...`; both read and assigned singly.
+- *`Data` decodes the form into `form_code`,* pure 0 and rop 1, the premium scale's row,
+  and `is_rop()` reads it as a flag.
+- *The sample's limit is 7,000,* four times the export's 1,747, the roll-forward residual
+  called cold in the last month of the 세만기 point from 19 to 90; `net_cf` needs 1,740 and
+  the 갱신형 point's 1,508 and 1,500.
+
+**Measured.** On the shared 4-CPU Linux machine (Intel Xeon, 2.10 GHz), Python 3.13.18,
+gcc 13.3.0, modelx 0.33.0, modelx-cython 0.1.0, the 1-minute load 4 to 6.5 throughout,
+other agents' builds and suites beside it; each figure `scratchpad/bin/timed.py`'s:
+- A build takes 80 s (before the pause, its load not recorded) and 147 s at a load of 4 to
+  5.5, its peak 718 MiB.
+- *Stack.* A cold `net_cf`, and the count's own head, in the last month of the 세만기 point
+  from 19 to 90, now or 120 months on, every module and switch on, ran on 240 KiB and not
+  on 232; on the 갱신형 point from 19, on 208 and not 200; the waived share on the 세만기
+  point on 168 and not 160, and on the 갱신형 point on 64, where it resets each cycle
+  (`scratchpad/m2/stack_bracket.py`, 8 KiB steps). The test's bracket: 256 KiB ran and
+  192 not. Compiled, the call needs a recursion limit of 26; the export needs 1,740 on the
+  세만기 point and 1,500 on the 갱신형 one, the roll-forward residual 1,747 and 1,508, and
+  the sample's reports 128.
+- *No number moved*: each sweep 12 to 16 s on the committed points and 132 to 138 s on the
+  grid, its peak 163 MiB.
+- *Times and peaks*:
+  - the `term_life` shard, 14 tests, by default 7 min 14 s (434.7 s), its peak 1,192 MiB,
+    at a load of 4.5 to 5.7: C3's call, the build inside it, 138.6 s, the refusals 96.0 s,
+    the extremes 50.2 s, the splice grid's C4 33.8 s; under `KRLIB_SEC_FULL=1` 7 min 53 s
+    (473.1 s), its peak 1,209 MiB, C3's call 148.3 s and the splice grid's C4 131.7 s;
+  - the `toolchain` shard, 1 test, 75.4 s by default and 72.5 s on the full grid, its
+    peak 382 and 372 MiB;
+  - the module without the compile tests, by default, 453 passed and 333 skipped, in
+    3 min 34 s (214.9 s), its peak 1,173 MiB, beside other agents' suites at a load of 4
+    to 4.7 and nothing of this agent's: within KR6's five minutes, the representation
+    tests about 40 s of it (the all-total 15.0 s, the sums 12.3 s, the decodes 10.5 s);
+  - on the full grid, under `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, 786 passed, in
+    8 min 57 s (538.5 s), its peak 1,151 MiB;
+  - krlib's suite without the SEC modules, under `-m "not cython"` as the `test` job runs
+    it without modelx-cython, in two runs, since the machine had 10 GB free and other
+    agents' suites beside it: the 16 other modules, 1,752 passed and 4 deselected, in
+    8 min 3 s (483.0 s), its peak 3,578 MiB; `test_model_conventions_kr.py`, 403 passed and
+    14 skipped, in 9 min 1 s (540.8 s), its peak 6,784 MiB;
+  - `doccheck.py`, 597 pages and 0 warnings or errors, in 7 min 56 s (476.2 s), its peak
+    1,777 MiB, at a load of 5.4 to 7.1.
+- *Memory beside other agents.* At 16:39 the kernel killed at least one process while a run
+  of this step's, the conventions' Term cases selected too widely, compiled the model beside
+  other agents' suites; which process it was is not known here. The suite's conventions
+  module, run at 17:37 with 10 GB free but before the orchestrator's rule to wait for no
+  other agent's conventions run, peaked at 6.8 GB while the machine's free memory fell to
+  3.7 GB. The rule was kept from its message on; the one run started under it, at 19:35, was
+  itself the process the kernel killed (*Gate*).
+- *Python 3.11* (`scratchpad/m2/venv311`, 3.11.18, modelx 0.33.0, pandas 3.1.2, numpy
+  2.4.6): on 3.13 the twins are S's at rtol 0 and atol 0 in every cell compared
+  (`scratchpad/m2/t311/t1_bits.py`, 16.9 s); on 3.11 `test_model_conventions_kr.py`'s Term
+  cases, 38 passed and 1 skipped (the
+  notes-orientation companion, as on 3.13), in 22.1 s, T1 with the floors; before them, T1
+  failed on the two residuals above (`scratchpad/m2/t311/t1_parts.py` lists every value
+  that parts at atol 0). The three guarded tests: the guard's passes, the other two skip at
+  the guard naming 3.11, in 48.6 s.
+- *C6*, not yet measured: `scratchpad/m2/bench_driver.sh` waits for a 1-minute load below
+  2 with no other bench running, then runs `python tools/bench_sec_cy.py krlib/term_life
+  --build scratchpad/m2/bench_build --json ...` until three runs have every engine's run
+  start below 2. From 18:20 to the hand-back the load stayed at 3 to 6.5, six other agents'
+  suites running, but for one dip near 19:15. Set aside: a run on `25f6932`'s build
+  started at 1.83 and climbed to 3.70 as its engines' runs started (compiled 0.458 ms a
+  point on `net_cf`, the export 5.58, modelx 122; 12.2 and 267 times; the ItemSpace's
+  struct 737,872 bytes; `net_cf` 4,275,938.131 a copy on every engine, loop and run); a
+  second, started at 1.97, was stopped for the rebase onto `0418ed4`.
+
+**Gate.** Every item of the brief's, on the C step's tree before its last three rebases
+(`689e124`'s, on `d3415e7`). After the rebase onto `e65d9fc`, again: the two `--check`s, the
+harness check, `md_lint.py`, the scaffolding's dry run, both conventions modules under `-m
+"not cython"`, 429 passed and 14 skipped in 6 min 19 s (379.1 s), their peak 6,590 MiB, and
+Term's conventions on Python 3.11, 38 passed and 1 skipped. After the rebase onto `0418ed4`,
+again: the two `--check`s, the harness check (krlib's copy, 149 compared, 77 and 30 set
+aside), `md_lint.py`, the scaffolding's dry run; Term's conventions on 3.11, 38 passed and 1
+skipped; the module by default, 453 passed and 333 skipped in 4 min 0 s (240.4 s), its peak
+1,173 MiB; and the two conventions modules' Term cases and every case tied to no model, 87
+passed and 2 skipped in 29 s, its peak 588 MiB. Their every case, started at 9 GB free and
+no other agent's conventions run, as the orchestrator asked, was killed by the kernel after
+83 s at a peak of 4.5 GB, the machine's free memory falling to 1.6 GB beside four other
+agents' suites; the other models' cases are theirs, and this step changes nothing they read
+but `TWIN_FLOORS`' Term entry and the comments. After the rebase onto `86ca469`, again: the
+two `--check`s, the harness check (149 compared, 77 and 38 set aside), `md_lint.py`, the
+scaffolding's dry run; Term's and the model-free conventions cases, 87 passed and 2 skipped
+in 55 s, 599 MiB; Term's conventions on 3.11, 38 passed and 1 skipped; the module by
+default, 453 passed and 333 skipped in 6 min 46 s (406.3 s) at a load of 5.3 to 6.1, its
+peak 1,172 MiB; and, on `df94277`, the page tests, 4 passed and 1 skipped, and
+`doccheck.py`, 605 pages and 0 warnings or errors, in 5 min 17 s (317.2 s), its peak 1,762
+MiB:
+- `KRLIB_REQUIRE_CYTHON=1 KRLIB_CYTHON_SHARD=term_life python -m pytest -m cython
+  lifelib/libraries/krlib/tests -q`: 14 passed, and with `KRLIB_SEC_FULL=1`, 14 passed; the
+  same with `KRLIB_CYTHON_SHARD=toolchain`: 1 passed, twice.
+- The module by default and on the full grid, `-m "not cython"`, and krlib's suite without
+  the SEC modules, as *Measured*.
+- `gen_sec_points.py --check Term_KR_SEC`: "the generated files are current" (5.1 s);
+  `gen_sec_fingerprint.py --check Term_KR_SEC`: "reproduces its fingerprint" (14.4 s).
+- `check_sec_harness.py`: exit 0; krlib's copy agrees with uslib's outside the product
+  specs, 149 statements compared, 77 and 23 set aside; uklib's and jplib's too.
+- `doccheck.py` 0, 597 pages; `gen_scaffolding.py lifelib/libraries/krlib --dry-run` 0 files
+  after the two pages it regenerated; `md_lint.py` over krlib 0.
+- No CSV changed, so no names search on the inputs was due. The terms the names search
+  draws from term life's `sources.md`, 78, searched case-insensitively and NFKC-normalised
+  in every line this step adds, find none. The test module writes CSVs only into
+  temporary directories, and its new policy id, `KR-TL-9021`, names no one.
+
+**Faults.** Each fault was injected into a scratch copy of krlib, its tools and the
+workflow (`scratchpad/m2/faults.py`), one at a time, never into the worktree, and each run
+was held to the test meant to catch it. 29 were injected, four of them on a build of their
+own; all 29 were caught.
+- *A total's compensation dropped,* each of the four Neumaier loops added plainly: the
+  pool's frame vintages (the sums test, 3,805 sums apart), `qbar`'s rates (2,918 apart),
+  the anchor's mean (14 apart, every anchor read), and the claims' total (the all-total
+  test, against its row's own kinds, on variant 11's months).
+- *A total's order:* `check_net_cf_resid` subtracting `claims(t, ALL)` for the five kinds.
+  T1 at atol 0, 150 values apart, the first `check_net_cf_resid(2)` on twin 7, the
+  acceleration's point (`test_model_conventions_kr.py`).
+- *A reader unchecked on one side:* `mort_rate_at_age` without its lower bound, which
+  numpy reads at index −1, the table's last age. The padding test, its refusal at age 18
+  not raised. *A reader one past its end:* `lapse_pool_init` admitting the point's last
+  lag plus one. The padding test, an `IndexError` at the full width where its refusal was
+  due.
+- *A cache one too small:* `lag` 851 in the spec. The spec's derivation test. And, on a
+  build, `x` 94 with its derivation left alone: C4 at the contract's extremes, 50
+  mismatches, the first `mort_rate_at_age(94)` on the 30-year point from 65, where modelx
+  returned 0.13343244 and the compiled model raised `IndexError`.
+- *The sample's limit off its comment,* 6,000. The sample's test.
+- *A vector of another dtype,* the waiver's flags float64, and *a dtype misstated in
+  `Data`'s docstring,* `lapse_pool_max` an int64. The dtype test, each; the second was
+  first run against the docstring-table test, which leaves the dtype column to the dtype
+  test, and passed there.
+- *A numpy scalar returned,* `point_id()` unconverted. The parameterless test.
+- *A code the also leaves out:* `ALL` dropped from `_TERM_CODED`. The codes test, on every
+  row (79).
+- *A timing no cell takes, accepted,* `pols_if_at` returning 0.0 for it. The refusal test
+  of what the C step cannot take.
+- *The guard inverted,* `SUM_COMPENSATES` negated. The guard's own test. *The 3.11 floors
+  where `sum` compensates,* their condition inverted. The floors' scope test.
+- *A guarded test's node id dropped from the 3.11 step,* and *an assertion moved past the
+  guard.* The conventions' 3.11 test, each.
+- *Term's shard missing from `cython_kr`.* The conventions' shard test.
+- *The also dropped from a C4 call,* the caps' comparison. The conventions' static test.
+- *The runner blind to a newer tool.* The rebuild test.
+- *`point_id`'s `2**53` bound dropped.* The label test, at exactly `2**53`.
+- *The one-year payment branch dropped* from `lapse_rate`. T2's core, on variant 21 at
+  month 6: `ZeroDivisionError` in SEC where S takes the rate at 납입완료.
+- *An int bound set to a fraction,* `issue_age_min` 19.5. The spec's derivation test.
+- *A Python builtin in a cell,* `round` in `premium_mth_pp_k`. C5's static test.
+- *A Python object in a cell's C locals,* `pay_term`'s `v = int(...)`. C3, on a build:
+  "keeps Python objects in its C locals: v".
+- *A zero divisor unchecked,* the decline's. The compiled refusal test, on a build:
+  compiled "float division", modelx "float division by zero"; modelx alone, which raises
+  Python's words either way, could not see it.
+- *A power without M22's form,* `pay_factor`'s `v ** m`. The compiled refusal test, on a
+  build: compiled `pay_factor(1)` returned `inf` where modelx raised `OverflowError`; the
+  modelx overflow test, Python's power raising either way, could not see it.
+
+**Carried into later products.** Every later krlib C step does as Term did, and reads what
+Term found that the plan does not say.
+- *Do as Term did, product by product* (each §6 note's C list, with Term's precisions, and
+  jplib's *Record — M2* and its *Carried* list, which §4 here carries):
+  - `idx` and `point_id()`; every model point attribute a `Data` vector of int64 or
+    float64, read by element; a local read from a vector never passed through `int()`, and
+    no tuple unpacked in a cell (C3 and C5 each found one on Term's first build); each
+    text decoded in `Data`; each column that may be blank a value and a 0/1 flag (R8); codes
+    dense from 0 as int References, one inner width for the 2-D caches of one outer size;
+    a total as a code of its own, through `twin_arg_map`; the labels under
+    `"reporting"`, each validating its column so that it compiles to `str`.
+  - Every `sum` over a generator a Neumaier loop, Term's form, held to S by `float.hex` on
+    the twins and the variants after what rests on no sum, behind
+    `_hold_the_sums_bits()`; every guarded test joins the 3.11 step by node id, its count
+    pinned in `HELD_BEFORE_THE_GUARD` under the product's folder name.
+  - Every divisor an accepted input can bring to 0 checked, raising Python's words; every
+    power an accepted input can overflow in M22's form; each reached by a test against S
+    in modelx and by a case of the compiled refusal test.
+  - `spec_sec.py`'s sizes derived in its comment from the References, the menus and the
+    horizon, every cell of each parameter named, and held by a test that reads the
+    References from the model's source; the extremes test reaching every cache's last
+    index, its reach asserted in modelx before C4.
+  - `sample_sec.py` calling every cell no report reaches, its limit four times the
+    export's measured need, rounded up to the thousand, the need measured cold at the
+    longest cover.
+  - The compiled refusal test over every refusal list of the module, the compiled-only
+    `IndexError` past every cache, a code inside a widened cache that its cell refuses,
+    the `idx` edges and the int References set unheld; the stack test running each chain
+    head cold on a row of its own, each structure at its longest cover, now and 120
+    months on.
+  - Every `compiled_mismatches` call passing the spec's own also; the shard into
+    `cython_kr`; *The compiled model* in jplib's seven subsections; C6 by `python
+    tools/bench_sec_cy.py krlib/<product>` three times on one build; the scaffolding
+    regenerated, since `Data.rst` and `Projection.rst` change with the cells; and, from
+    the second product on, its row in `index.md`'s *Compiled speed*.
+- *Found here, which the plan does not say:*
+  - *§6's C lists still say "padded from 0" for a mortality table* (§6.1 and the notes
+    after it). JPLIB-SEC-PLAN.md §4's *Decided at the review of M8*, which §4 here
+    carries, holds each table from its own first age; Term did so, and each later krlib
+    C step reads its note's "padded from 0" as that rule.
+  - *§6's lists of M22 powers are not complete.* Term's named two; reading every `**` of
+    the model against the domains the frame accepts found two cells more, `pay_factor`
+    and `accel_payout_pp`. Each C step reads every power, not only its list.
+  - *Python 3.11's T1 changes at the C step,* as jplib found: each C step runs
+    `test_model_conventions_kr.py` and its guarded tests in a 3.11 venv before it commits
+    (`/usr/bin/python3.11` and the requirements), lists every value that parts at atol 0,
+    and floors each residual that rounds about zero under `if not SUM_COMPENSATES`, with
+    its scope test, as Term's two are.
+  - *A branch no shipped point reaches is a T2 variant* when the review asks for it, and
+    C4 then compares the compiled model on it with the rest of the grid: Term's one-year
+    세만기 term holds `lapse_rate`'s `n_p <= 1` in both models.
+  - *The stack:* Term's chains need 232 to 240 KiB here, deeper than jplib Term's 192,
+    852 months of a count chain; the test's bracket 256 ran and 192 not. `STACK_KIB`
+    holds 768 to bracket CI's Ubuntu, where uklib found two to four times the need; the
+    `cython_kr` legs' bracket is the owner's to read on the first dispatched run.
+  - *The shard's peak here is 1.2 GB,* default and full, with `C4_CHUNK` 20, the build's
+    718 MiB inside it; the module's default run 3 min 34 s at a load of 4 to 5.
+
+**Decisions asked of the orchestrator,** each with the builder's recommendation.
+1. *§6's C lists say "padded from 0" for the mortality tables* (§6.1 and the later notes),
+   where JPLIB-SEC-PLAN.md §4's *Decided at the review of M8*, which §4 here carries, holds
+   each table from its first age, as Term now does. Recommend recording in §4 that the
+   rule overrides the notes' wording, so that each later C step does not have to find it.
+2. *§6's lists of M22 powers are incomplete for Term* (two cells more, both reached by
+   inputs the frame accepts). Recommend that each later C step's brief say to read every
+   `**` of its model against the frame's domains, the note's list a floor.
+3. *krlib's `index.md` gains a compiled-speed paragraph and table,* jplib's form, with
+   Term's row, in the second commit. Recommend each later C step add its row, and the
+   paragraph's dates and machine words be widened as rows arrive, as jplib's were.
+4. *The C brief says Python 3.11 is not installed here; it is,* `/usr/bin/python3.11`
+   (3.11.18), and this step used it through a venv with the requirements, as the prompt
+   asked. Recommend the C brief for later steps say so, with the venv's recipe
+   (`python3.11 -m venv` and `pip install -r requirements.txt`).
+
+**Remains: the docs commit, with C6.** Nothing in the C step waits on it.
+1. When the machine's 1-minute load can stay below 2, rebuild the bench's build from the
+   tip's model, from `lifelib/libraries/krlib`: `python build_sec_cy.py term_life --out
+   /tmp/claude-0/s/320316467262/scratchpad/m2/bench_build` (a rebase rewrites the model's
+   files, and the tool warns of a build older than them), and run
+   `/tmp/claude-0/s/320316467262/scratchpad/m2/bench_driver.sh`, alone, until it reports
+   three valid runs in `scratchpad/m2/bench/`.
+2. Fill `scratchpad/m2/speed_template.md`: its *Speed* subsection goes in `model-sec.md`
+   after *What it refuses*, before *Tests*, and its *Compiled speed* paragraph and table in
+   krlib's `index.md` after the SEC paragraph, before *보장성 — protection*.
+3. Check `doccheck.py`, `md_lint.py`, the scaffolding's dry run and the page tests
+   (`-k "page or runner_and_its_page or docstrings"` over the module and the compiled
+   conventions), and commit as `Term_KR_SEC docs: the compiled model's speed (C6), and
+   index.md's line`.
+
+*Decided,* on the builder's four questions, each as it recommended, and on the C6 it
+leaves:
+1. JPLIB-SEC-PLAN.md §4's *Decided at the review of M8*, each table held from its first
+   age, overrides §6's "padded from 0" for the mortality tables in every note; §4 says so
+   (*Decided at M2*).
+2. Each later C step reads every `**` of its model against the frame's domains, the note's
+   list of M22 powers a floor and not the whole (§4, *Decided at M2*; the C brief).
+3. krlib's `index.md` takes jplib's compiled-speed paragraph and table, and each later C
+   step adds its row, the paragraph's dates and machine words widened as rows arrive.
+4. The C brief gives Python 3.11's venv recipe (`/usr/bin/python3.11 -m venv` and the
+   requirements) where it said 3.11 is not installed.
+5. C6 waits for a quiet machine: while six agents share it the load stays above the bench's
+   2, so each C step lands without its docs commit, and the benches run together, one at a
+   time, when the machine is otherwise idle, at the latest at the Close (§7). Term's is
+   first, from `scratchpad/m2/`'s driver and template.
 
 ### 6.2 Whole life (종신보험) — `WholeLife_KR_SEC` (E: M, C: M)
 
@@ -8302,7 +8781,10 @@ the three streams. (jplib ran M1 and M2 alone; this departs from it to keep thre
 busy while the C template is built, and holds every C step to it all the same.) While a
 stream's C step waits for M2, the stream's next product's E step may start, so that E steps
 run ahead of C steps: VA's, M17, started once Immediate's E step had landed. Each product's
-C step still follows its own E step and M2.
+C step still follows its own E step and M2. A C step lands without its C6, the bench needing a
+load below 2 that six agents sharing the machine do not leave; the benches run together, one
+at a time, when the machine is otherwise idle, at the latest at the Close, each product's
+*Speed* and `index.md` row committed then (§6.1, *Record — M2*, *Decided* 5).
 
 **How each step is built.** One agent builds a step; a second reviews it against this plan,
 the three earlier plans' rules and the tests, and injects faults to check that the tests
