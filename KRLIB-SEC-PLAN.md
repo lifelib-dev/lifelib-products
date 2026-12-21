@@ -7099,6 +7099,324 @@ after.
   (7 crash rates on three fund sets) closed on a positive residue (2.7e-14 to 2.0e-13) for
   one month, none below 0.
 
+#### Record — M17, done 2026-12-21
+
+Built in three commits, as KR2 and §7 ask, in a worktree of its own, from 2026-12-20 to
+2026-12-21. The work paused at the user's request after a WIP commit and resumed on the
+coordinator's word; the WIP was squashed into the step's second commit, the residual floors
+were set by §4's refined rule (*Decided at the review of M15*), and the three commits were
+rebased onto the branch's tip `0418ed4`, keeping both sides in every shared file, and landed
+by fast-forward, the hashes as built.
+
+| Commit | What |
+|---|---|
+| `2400e09` | `VA_KR_SEC: VA_KR_S copied, its _name changed and nothing else` |
+| `3465fb3` | `VA_KR_SEC: the E step, running in force from a valuation date` |
+| `c74f671` | `VA_KR_SEC: the Phase 1 fingerprint, frozen at the end of the E step` |
+
+**What exists now.**
+
+**The model** (`products/variable_annuity/VA_KR_SEC/`), at stage `"E"`.
+
+*Two clocks.* `t` counts months from the valuation date, and `duration_mth(t) =
+duration_mth_init() + t` is the policy clock. Every contractual quantity reads the policy
+clock:
+- the attained 보험나이, the policy year and `yrs_completed`;
+- the premium and the 추가납입's room, keyed by the policy month (`premium_mth_pp_pm`,
+  `addl_prem_pp_pm`, `prem_pp_pm`);
+- the charge windows and the surrender charge's run-off;
+- the de-risking, the 중도인출's anniversaries and its ten-year cumulative limit;
+- the 연금개시, the instalments, the 보증기간 and the frame's end.
+
+`in_deferral(t)` is the 연금개시 전 보험기간 on the policy clock. No input moves with the
+calendar (§6.9, *Decided* 1 and 2).
+
+*The count* is Term's chassis. `BEF_NB` takes month `t − 1`'s `BEF_DECR` count through its
+deaths, its lapses and, in the frame's last month, its maturity, one cell a month back to
+`t_entry()`. The acquisition expense falls on `pols_new_biz` alone.
+
+*The opening state*, per contract:
+- `fund_pp_init_<j>`, a column for each fund the fund table holds (the spec's
+  `model_state`, *Decided* 9);
+- `prem_paid_pp_init`, the strike;
+- `wd_cum_pp_init`, the withdrawals to date;
+- after the 연금개시, `annuity_ann_pp_init` and `pols_annuitised_init`, required on every
+  row valued after `T`.
+
+The gross premiums paid have no column: they are the schedule summed from issue in S's order
+at `t_entry()` (*Decided* 3). The four quantities struck at the 연금개시 are NaN on a row
+valued after it (*Decided* 4). Each fund reads its own previous month first, so each fund's
+chain runs one cell a month.
+
+*Floors, caps and checks.* Each of the 14 floors and caps that S writes with the bound
+first keeps a NaN of either operand. Every check reads `proj_len()` first. The count's
+roll-forward tolerance scales by `max(policy_count(), 1)`.
+
+*`proj_len()`* refuses, in this order:
+1. each of the 23 References when it is not finite, on every point;
+2. the whole numbers and the counts of years when not whole or below 0, and the shares
+   outside 0 to 1;
+3. the contract's bounds, through six new lower-case References: `issue_age_min/max` (15
+   and 70), `annuity_age_min/max` (45 and 80), `omega_age_max` (120) and
+   `basic_prem_pp_max` (1,000,000);
+4. a 연금개시 at or past `omega_age`;
+5. a 추가납입 above its cap (*Decided* 6);
+6. a fund set below the 채권형 ladder;
+7. a point past its frame;
+8. on a point that withdraws, the 중도인출's two limits outside their domains.
+
+There are 17 new cells.
+
+*`Data`* holds `model_point_table_sec.csv` to 20 rules:
+- `point_id` and `policy_id` are required;
+- each column S reads with `int()` is refused unless whole, before its `2**53` bound (§4,
+  *Decided at the review of M1*): `duration_mth`, `gmab` (0 or 1), `age_at_entry`,
+  `annuity_age`, `pay_term` and `wd_start_year`;
+- the 납입기간's menu, and the deferral's minimum;
+- the state, checked by state;
+- the table's joins to the fund, return and crediting tables;
+- the fund columns, checked by the funds each set holds.
+
+`Data` checks each of S's seven tables, which it reads in place.
+
+**The spec, the table and the rest:**
+- the spec in `kr_sec_support.py`'s product specs: 15 derived rows and 2 future, `_VA_STATE`,
+  `model_state=_va_funds` and `c4_also=_va_c4_also`;
+- `model_point_table_sec.csv`, 27 rows;
+- `run_sec.py`, Term's runner;
+- `model-sec.md`;
+- the registry entry, at stage `"E"`;
+- the conventions' comments;
+- `variable_annuity` in the `sec_kr` matrix, with its time in the job's comment;
+- krlib's `index.md`, where VA is "the fifth";
+- the doc pages;
+- `VA_KR_SEC/__init__.py`'s model docstring, in Immediate's SEC form.
+
+**The tests.** `tests/test_variable_annuity_kr_sec.py` has 724 cases.
+- T2: 304 splices, 24 of them in the core, over S's ten points and eight variants (V101 to
+  V105, V108, "split" and "equity_up"), the two charge lines S ships at 0 switched on.
+- T3: 32 futures, 5 of them in the core.
+- The rules, every state, the guards, the block, and the core's reach. The core's reach
+  asks the futures for the contract's boundaries too.
+- The clock, the cold depths and the text faults.
+- T4: the count's roll-forward, the annuitised count, scaling by 2.5, and a million
+  contracts.
+- T5:
+  - 134 malformed rows, 19 of them on the rules' order;
+  - the horizon and the frame;
+  - 23 points the contract does not issue;
+  - 88 References not finite or out of domain;
+  - the edges;
+  - 61 unreadable tables and 7 table edges;
+  - reads beyond the tables, and float keys.
+- 10 floors and caps that keep a NaN, and the 8 checks failing on a NaN residual.
+- The product's facts, the extract, the page, the runner, the docstrings and C4's also.
+- `TestBesideS`:
+  - T6;
+  - the generator's counts;
+  - `result_pols`;
+  - the committed rows against S;
+  - the gross premiums bit for bit;
+  - K14: the annuity and the annuitised count read at revised tables, each fund read under a
+    revised path, and every opening state read by value by each cell that reads it.
+- C2: the fingerprint, frozen alone in `c74f671`.
+
+**Departures and precisions.**
+
+1. **A new cell, `in_deferral(t)`.** Each deferral-only cell reads it in place of S's
+   `t >= t_ann()`.
+2. **Six new References** for the contract's bounds (above).
+3. **`policy_id` is required by `Data`.** S's `policy_id` cell reads it, so the page names
+   three unread columns, the generator's, not Immediate's four.
+4. **The fund columns.** A fund column is exactly 0 after `T`, and at least −0.01 in force.
+5. **(1,959) is a committed row.** It is the frame's last month, a one-row frame.
+6. **`derived_refs` are not used.** S's two zero lines are table lines, switched on through
+   `SPLICE_EDITS`.
+7. **V104 sets the 추가납입 at the cap, 2.0.** A ratio above the cap is refused (*Decided*
+   6).
+8. **`wd_cum_pp_init` is 0 where the 중도인출 is off** (rule 15).
+9. **`prem_paid_pp_init` is required on every row in force.** `gmab_base_pp` reads it at
+   `T`.
+10. **`fund_id_max` is left to the C step.**
+11. **The default run, to keep within KR6's five minutes.**
+    - T2's core has 24 splices and T3's 5 futures.
+    - These go on `GRIDS`: T4's two tests, the NaN-residual test (the coordinator's
+      decision), the committed rows against S, the guards, the extract and the float keys.
+    - These run on the full grid alone: the contract's edges projected whole, the runner's
+      in-force points and its block, the cold depths on the row issued 120 months on, and
+      the table cases beyond one of each kind of fault.
+    - The every-state test's default months take only the deferral's anniversaries.
+12. **`_verdict_before`.** The full grid found S's `check_bond_floor()` False on variant 18
+    restated at 239 and 240, after the last de-risking, from months before `d`. `_compare`
+    now leaves out `check_bond_floor` where S's is False and its residual passes in every
+    month from `d` on. That residual is still compared month by month.
+13. **The residual floors, by §4's refined rule** (*Decided at the review of M15*).
+    - The money residuals (`check_net_cf_resid`, `check_av_roll_fwd_resid`,
+      `check_charge_split_resid`, `check_gmdb_floor_resid`) are compared at
+      `MONEY_FLOOR = 1e-13` of the 보험료총액, `prem_total_pp()`. Their checks hold them to
+      `val_tol`, 1e-8 of the month's flows, the account or the death benefit. The full
+      grid's largest parting is 4.2e-16 of the 보험료총액, at `check_charge_split_resid`,
+      1.5e-8 won.
+    - The absolute residuals (`check_pols_roll_fwd_resid` and `check_bond_floor_resid`, held
+      by their checks to `roll_fwd_tol`, 1e-10; `check_surr_chg_cap_resid` and
+      `check_prem_alloc_resid`, held to `val_tol`, 1e-8 won) are compared at
+      `ABSOLUTE_FLOOR = 1e-11`. Their largest parting is 2.8e-17; the last three part by
+      none.
+    - The surrender cap's and the premium split's residuals moved from the money group to
+      the absolute one, because their checks are absolute.
+    - Each floor is held in one named constant.
+14. **§4's ledger rules bind nothing here.** VA keeps no ledger by the year or the month. Its
+    policy-month cells `prem_pp_pm(m)` are a schedule, which `prem_paid_gross_pp` sums from
+    issue at `t_entry()` by design (*Decided* 3), not state. Its `Data` has no tolerance
+    Reference: the allocations' sum is held to a literal 1e-9.
+15. **Names.** No authored file names a company or a product. The searches found only the
+    word "first" and `db_pp`.
+
+**Measured.**
+
+On the shared 4-CPU machine, Python 3.13, each run alone of this agent's, other agents
+beside it. `scratchpad/bin/timed_cpu.py` reports wall time, the children's CPU time and the
+peak resident memory.
+
+- **The module by default** (`-m "not cython"`), on the final tree: 310 passed and 414
+  skipped in 294.6 s wall, 240.8 s CPU, peak 3.9 GiB, load 4.5 to 5.0. On `a2e7773`, the
+  same files before the last rebase: 248.6 s wall, 247.0 s CPU, load 2.0 to 3.1.
+- **The full grid** (`KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`), on `a2e7773`: 724 passed
+  in 1,229 s wall, 1,144 s CPU, peak 4.25 GiB, load 2.6 to 4.1. `a2e7773`'s VA files are
+  byte for byte the final tree's, and so are the harness's shared functions; the rebase
+  since added only WholeLife's spec and registry entries. An earlier full grid, at the 1e-9
+  money floor, took 1,774 s and passed 724.
+- **krlib's suite without the SEC modules**, run module by module (the whole suite was
+  killed by the kernel beside other agents' runs, at a peak of 7.1 GiB):
+  - every module passed on `6c3948a`, 2,189 passed and 24 skipped in all;
+  - the conventions module: 439 passed and 15 skipped in 409.8 s, peak 6.8 GiB;
+  - on the final tree: the conventions module 476 passed and 16 skipped in 719.7 s, 537.3 s CPU, peak 6.7 GiB, run with no other agent's conventions run active and 11 GB available at the start, and the compiled conventions, the
+    harness, the support and conftest modules 258 passed and 9 skipped in 144.5 s.
+- **The checks**, on the final tree:
+  - `gen_sec_points.py --check VA_KR_SEC`: current;
+  - `gen_sec_fingerprint.py --check VA_KR_SEC`: reproduces;
+  - `check_sec_harness.py`: exit 0, krlib's copy 149 statements compared, 77 and 37 set
+    aside;
+  - `gen_scaffolding.py --dry-run`: 0 files;
+  - `gen_citation_links.py`: no change;
+  - `doccheck.py`: 605 pages, 0 warnings or errors, in 390.1 s, peak 1.75 GiB.
+- **The twins against S at rtol 0 and atol 0** (`m17/t1.py`): the ten twins at 0 mismatches, and 12 of the 17 committed rows in force or issued later bit for bit; the other five (restated at 120, 300, 133, 144 and 200) depart by an ulp, up to 2.8e-17 on a count and 7.45e-9 won on an account of 4.4e7, where the default parser reads an opening float an ulp off (§6.9, *Decided* 5), which T2's 1e-9 relative and the floors absorb.
+- **The residual partings** over the full splice grid, 336 rows (`m17/gaps.py`, 784 s):
+  - money, relative to the 보험료총액:
+    - `check_charge_split_resid` 4.16e-16 (1.50e-8 won, `point5-d84`, `t = 111`);
+    - `check_av_roll_fwd_resid` 4.14e-16 (1.49e-8 won, `point3-d121`);
+    - `check_net_cf_resid` 3.1e-17;
+    - `check_gmdb_floor_resid` 0;
+  - absolute:
+    - `check_pols_roll_fwd_resid` 2.8e-17;
+    - `check_bond_floor_resid`, `check_surr_chg_cap_resid` and `check_prem_alloc_resid` 0.
+- **The cold depths**, at the longest cover:
+  - `net_cf` at the 연금개시: 15 beyond its chain, 795 deep at a chain of 780;
+  - in the frame's last month: 9 beyond;
+  - each chain head: 5 to 11 beyond;
+  - all within 16.
+- **The names search**, over the product's CSVs with `sources.md`'s terms and §6.9's extras:
+  seven hits, all "first-year" in S's own tables; none in the generated CSV. The authored
+  `.py` and `.md` files were searched by the same terms, with "first" and `db` the only
+  hits.
+
+**Faults.**
+
+39 faults, each injected into a copy of its own of the final tree
+(`m17/faults/faults.py`: the tree is hard-linked but for the file the fault edits, which is
+written afresh), never into the worktree. Each was run against the tests meant to catch it,
+and against the whole default run where those passed. All 39 were caught:
+
+- *The opening state, read and not rebuilt*: each caught by T2 at the row named.
+  - S1, the funds rebuilt by the allocation: `point1-d205`.
+  - S2, the strike opened at nil: `point1-d84`.
+  - S3, the withdrawals to date opened at nil: `point11-d37`.
+  - S4, the cumulative room from nil withdrawn: the by-value test, 2,429,582 won against
+    the room of 500,000.
+  - S5, the gross premiums without the month's own: `point11-d37`.
+  - S6, the annuity re-struck after the 연금개시: `point1-d252`.
+  - S7, the annuitised count as the count in force: `point1-d252`.
+  - S8, the account struck from the frame and not the funds carried: `point1-d240`.
+- *A policy month passed as `t`*: each caught by T2.
+  - C1, the deferral: `point1-d84`.
+  - C2, the GMAB premium charge's window: `point1-d12`.
+  - C3, the de-risking's anniversary: `point1-d1`.
+  - C4, the withdrawal's anniversary: `point11-d37`.
+  - C5, the attained age: `point1-d84`.
+  - C6, the policy year: `point1-d84`.
+- *The count*:
+  - N1, new business at `t == 0`: T3 `point1-k1`.
+  - N2, the acquisition expense on the count at `t == 0`: T2 `point1-d1`.
+  - N3, the count chain based at `t == 0`: T3 `point1-k1`.
+  - N4, the count's tolerance unscaled: the million test, `check_pols_roll_fwd` False on
+    point 12.
+- *How the model computes*:
+  - H1, a fund chain of two cells a month: the cold-depth test.
+  - H2, a refusal formatted in the fund chain: the text-fault test.
+- *NaN*:
+  - F1, the surrender value's floor bound first: the NaN test, "the account's floors and
+    caps".
+  - F2, the crediting rate's floor bound first: the NaN test, "the crediting rate's".
+  - F3, a check written to pass a NaN: the NaN-residual test, `check_surr_chg_cap`.
+- *The bounds*:
+  - B1, the issue age's lower bound off by one: `NOT_ISSUED`, "an issue age of 14".
+  - B2, the ladder's floor unread: `NOT_ISSUED`, "a fund set below the ladder's floor".
+- *`Data`*: each caught by the malformed-row test or the unreadable-table test, at the case
+  named.
+  - D1, an int column accepted at a half: "an issue age at a half".
+  - D2, a fund left in payment accepted: "a fund left in payment".
+  - D3, an annuitised count below the count accepted: its own case.
+  - D4, the deferral's minimum at five years throughout: "a deferral of 6 years on a
+    10년납".
+  - D5, a set without a bond fund accepted: the unreadable table's case.
+  - D6, allocations held loosely to 1: "allocations short of 1".
+- *The generator*: G1, a fund read at the close of month `d`, caught by T6.
+- *The core*: each removal caught by the core-reach test.
+  - R1, without V102 at 12, the 중도인출's three caps.
+  - R2, without the issue envelope's future, the futures' boundaries.
+  - R3, without V108, the floor breached.
+- *The residual floors*: each a residual moved past its floor but inside its check's own
+  tolerance, which the checks pass. Each caught by T2's residual pass at `point1-d1`.
+  - L1, `check_av_roll_fwd_resid` 1e-4 won off in the deferral.
+  - L2, `check_pols_roll_fwd_resid` 5e-11 off.
+- *The runner and the page*:
+  - U1, the runner printing the issue age for the attained age: it passed the runner test,
+    whose default case prints the twin alone, and was caught by the default run's extract
+    test, "boheom nai 40" against 47.
+  - P1, the page without `source_mth`: the page test.
+
+The targeted runs took 1.4 s to 63 s each; U1's default run took 292 s.
+
+**Carried into the C step and after.**
+
+- `fund_id_max`.
+- The codes: the count's four timings, the four instants, the four kinds and `claims(t)`'s
+  total. `_va_c4_also` already asks each of them.
+- `credit_rate(k)` beyond `k = 0`, which only C4's also reaches.
+- `check_bond_floor` stays S's (*Decided* 8). C4 should take `_verdict_before`'s exemption
+  as the splice does.
+- The full grid, at about 20 minutes locally, is the heaviest `sec_kr` leg. If a CI leg nears
+  the hour, the variants' long frames are where to thin.
+
+**Decisions asked of the orchestrator,** each with the builder's recommendation.
+1. *§4's ledger rules* (*Settled by Medical's E step*, as sharpened in `d9f4c69`): recommend
+   holding that they do not bind VA, which keeps no ledger by year or month: `prem_pp_pm(m)`
+   is the premium schedule summed from issue by design (§6.9, *Decided* 3), and `Data` holds
+   no tolerance Reference, the allocations' sum held to a fixed 1e-9.
+2. *The full grid's length*, about 20 minutes here, the heaviest `sec_kr` leg: recommend
+   keeping it, inside the job's hour, the variants' long frames the place to thin if a CI
+   leg nears it.
+3. *The departures listed above*: the `in_deferral` cell, six new bound References, the fund
+   columns exactly 0 after the 연금개시, (1, 959) among the committed rows, V104 at the cap's
+   2.0 rather than 3.0, and `fund_id_max` left to the C step: recommend accepting them.
+
+*Decided,* on the builder's three questions, each as it recommended:
+1. §4's ledger rules do not bind VA, which keeps no ledger by year or month; a product that
+   does is held by them.
+2. The full grid keeps its length; if a CI leg nears the job's hour, the variants' long
+   frames are thinned first.
+3. The departures stand as the record lists them.
+
 ### 6.10 Immediate annuity (즉시연금) — `Immediate_KR_SEC` (E: M, C: M)
 
 *Today:* the policy clock from inception, `t = 0` the first policy month, `age(t) = x + t // 12`
