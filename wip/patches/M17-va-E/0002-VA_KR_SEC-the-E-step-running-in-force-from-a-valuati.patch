@@ -1,4 +1,4 @@
-From 9ea6bc0d541f7eea8e7f6bdfc47947016b012683 Mon Sep 17 00:00:00 2001
+From 5119fa7446e14a83a69a33260ae919e427b35570 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 20 Dec 2026 23:23:29 +0000
 Subject: [PATCH 2/3] VA_KR_SEC: the E step, running in force from a valuation
@@ -44,8 +44,11 @@ tools/gen_sec_points.py; test_variable_annuity_kr_sec.py, T2 on a core of 24 spl
 switched on, T3, the rules, the clock and the chains, T4, T5 (134 malformed rows, 19 of them
 the rules' order), T6, K14's history for every reader of each state column, the guards, the
 block, the extract, the page, the runner, the docstrings, C4's also and C2's empty block,
-the residuals' floors held through two named constants, the money's at 1e-13 of the
-보험료총액 (§4, Decided at the review of M15); run_sec.py, Term's runner; model-sec.md; the
+the residuals' floors held through two named constants by §4's rule (Decided at the
+review of M15), each ten times inside its checks' tolerance and above the full grid's
+largest parting: the money's at 1e-13 of the 보험료총액, beside checks at 1e-8 of the
+balance and a parting of 4.2e-16, and the absolute ones' at 1e-11, beside checks at 1e-10
+and a parting of 2.8e-17; run_sec.py, Term's runner; model-sec.md; the
 registry entry, stage "E"; the conventions' comments, each saying why VA needs no entry;
 variable_annuity in the sec_kr job; krlib's index.md; and the generated doc pages.
 
@@ -60,7 +63,7 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  .../products/variable_annuity/model-sec.md    |    2 +
  lifelib/libraries/krlib/index.md              |   11 +-
  .../VA_KR_SEC/Data/__init__.py                |  891 ++-
- .../VA_KR_SEC/Projection/__init__.py          | 2117 +++++---
+ .../VA_KR_SEC/Projection/__init__.py          | 2117 ++++---
  .../variable_annuity/VA_KR_SEC/__init__.py    |  168 +-
  .../products/variable_annuity/model-sec.md    |  447 ++
  .../model_point_table_sec.csv                 |   28 +
@@ -68,8 +71,8 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  lifelib/libraries/krlib/tests/kr_registry.py  |   10 +-
  .../libraries/krlib/tests/kr_sec_support.py   |  170 +
  .../krlib/tests/test_model_conventions_kr.py  |   32 +-
- .../tests/test_variable_annuity_kr_sec.py     | 4837 +++++++++++++++++
- 17 files changed, 8468 insertions(+), 934 deletions(-)
+ .../tests/test_variable_annuity_kr_sec.py     | 4842 +++++++++++++++++
+ 17 files changed, 8473 insertions(+), 934 deletions(-)
  create mode 100644 doc/source/libraries/krlib/products/variable_annuity/VA_KR_SEC/Data.rst
  create mode 100644 doc/source/libraries/krlib/products/variable_annuity/VA_KR_SEC/Projection.rst
  create mode 100644 doc/source/libraries/krlib/products/variable_annuity/VA_KR_SEC/VA_KR_SEC.rst
@@ -5906,10 +5909,10 @@ index 998e814..2393f30 100644
  
 diff --git a/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py b/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
 new file mode 100644
-index 0000000..8ed51ef
+index 0000000..3ad5998
 --- /dev/null
 +++ b/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
-@@ -0,0 +1,4837 @@
+@@ -0,0 +1,4842 @@
 +"""In-force tests for VA_KR_SEC: the splice, future business, counts, regeneration.
 +
 +``VA_KR_SEC`` is ``VA_KR_S`` taught to run in force at a valuation date (KRLIB-SEC-PLAN.md,
@@ -6311,24 +6314,27 @@ index 0000000..8ed51ef
 +FUTURE_EXEMPT = SPLICE_EXEMPT
 +
 +# The S cells whose exact value is 0 and whose computed value is rounding about it, the
-+# residuals, held at a floor of their own and every other cell at none (_compare): the
-+# count's and the 채권형 weight's at the harness's absolute floor of 1e-9, and the money
-+# residuals at 1e-13 of the 보험료총액, the scale of what each closes (KRLIB-SEC-PLAN.md §4,
-+# *Settled by Immediate's E step* and *Decided at the review of M15*; §6.9, *Decided* 5),
-+# a tenth of the checks' own tolerance, val_tol of 1e-12 of it.  An opening float pandas'
-+# default parser reads an ulp off moves the account by an ulp, and the residuals, which
-+# close on a difference of balances of 10**7 won, by more than the absolute floor: 2.99e-8
-+# won at most on the analysis's grid.
-+COUNT_RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_bond_floor_resid"})
++# residuals, held at a floor of their own and every other cell at none (_compare).  Each
++# floor sits ten times inside its check's own tolerance and at least ten times above the
++# largest parting of the two models' residuals the full grid measures (KRLIB-SEC-PLAN.md §4,
++# *Decided at the review of M15*; §6.9, *Decided* 5), the model reading its inputs with the
++# family's default parser:
++# - the money residuals, whose checks hold them to val_tol, 1e-8, of the month's flows, the
++#   account or the death benefit, each of the order of the point's money, its 보험료총액,
++#   prem_total_pp(): MONEY_FLOOR, 1e-13 of the 보험료총액, where the full grid's 336 rows
++#   part by at most 4.2e-16 of it (check_charge_split_resid, 1.5e-8 won, an opening float
++#   the parser reads an ulp off moving the account by an ulp);
++# - the residuals held to an absolute tolerance, the count's and the 채권형 weight's at
++#   roll_fwd_tol, 1e-10, the count's times max(policy_count(), 1), and the surrender cap's
++#   and the premium split's at val_tol, 1e-8 won: ABSOLUTE_FLOOR, 1e-11, where they part by
++#   at most 2.8e-17 (check_pols_roll_fwd_resid), the other three by none.
++# Each floor is held in one place, so that a change of the rule is one line here.
++ABSOLUTE_RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_bond_floor_resid",
++                                "check_surr_chg_cap_resid", "check_prem_alloc_resid"})
 +MONEY_RESIDUALS = frozenset({"check_net_cf_resid", "check_av_roll_fwd_resid",
-+                             "check_charge_split_resid", "check_gmdb_floor_resid",
-+                             "check_surr_chg_cap_resid", "check_prem_alloc_resid"})
-+RESIDUALS = COUNT_RESIDUALS | MONEY_RESIDUALS
-+
-+# The two floors, each held in one place, so that a change of the rule is one line here:
-+# COUNT_FLOOR absolute, on a count of contracts and on the 채권형 weight; MONEY_FLOOR a share
-+# of the point's money, its 보험료총액, prem_total_pp().
-+COUNT_FLOOR = 1e-9
++                             "check_charge_split_resid", "check_gmdb_floor_resid"})
++RESIDUALS = ABSOLUTE_RESIDUALS | MONEY_RESIDUALS
++ABSOLUTE_FLOOR = 1e-11
 +MONEY_FLOOR = 1e-13
 +
 +# The rates and the reads keyed by an attained age or a policy year, none of which may be
@@ -6599,12 +6605,13 @@ index 0000000..8ed51ef
 +    inside its frame from ``month`` on, moved onto SEC's clock (:func:`_mismatches`); on a
 +    row valued after its 연금개시, the four quantities struck there, :data:`STRUCK`, NaN by
 +    design, are left out, and so is a check whose S verdict turns on months before
-+    ``month`` (:func:`_verdict_before`).  Both to 1e-9 relative with no absolute floor (USLIB-SEC-PLAN.md
-+    §5.2, T2, precised at M11): a floor of 1e-9 passes an error of 1% in any value below
-+    1e-7, and the anchor's count falls to 9.2e-8 in its last month.  Then the residuals
-+    alone, each a rounding about 0 whose exact value is 0: :data:`COUNT_RESIDUALS` at the
-+    floor :data:`COUNT_FLOOR`, and :data:`MONEY_RESIDUALS` at :data:`MONEY_FLOOR` of the
-+    보험료총액.  Returns the mismatch lines, empty when the row is S's.
++    ``month`` (:func:`_verdict_before`).  Both to 1e-9 relative with no absolute floor
++    (USLIB-SEC-PLAN.md §5.2, T2, precised at M11): a floor of 1e-9 passes an error of 1% in
++    any value below 1e-7, and the anchor's count falls to 9.2e-8 in its last month.  Then
++    the residuals alone, each a rounding about 0 whose exact value is 0:
++    :data:`ABSOLUTE_RESIDUALS` at the floor :data:`ABSOLUTE_FLOOR`, and
++    :data:`MONEY_RESIDUALS` at :data:`MONEY_FLOOR` of the 보험료총액.  Returns the mismatch
++    lines, empty when the row is S's.
 +    """
 +    if month > s_proj.t_ann():
 +        exempt = exempt | STRUCK
@@ -6618,8 +6625,8 @@ index 0000000..8ed51ef
 +    found += _mismatches(s_proj, sec_proj, t_offset=month, exempt=exempt | RESIDUALS,
 +                         atol=0.0)
 +    found += _mismatches(s_proj, sec_proj, t_offset=month,
-+                         exempt=exempt | (set(s_proj.cells) - COUNT_RESIDUALS),
-+                         atol=COUNT_FLOOR)
++                         exempt=exempt | (set(s_proj.cells) - ABSOLUTE_RESIDUALS),
++                         atol=ABSOLUTE_FLOOR)
 +    return found + _mismatches(s_proj, sec_proj, t_offset=month,
 +                               exempt=exempt | (set(s_proj.cells) - MONEY_RESIDUALS),
 +                               atol=MONEY_FLOOR * s_proj.prem_total_pp())
@@ -8097,7 +8104,8 @@ index 0000000..8ed51ef
 +            for name in counted:
 +                floor = (MONEY_FLOOR * COUNT_FACTOR * one.prem_total_pp()
 +                         if name in MONEY_RESIDUALS
-+                         else COUNT_FLOOR * COUNT_FACTOR if name in residuals else 0.0)
++                         else ABSOLUTE_FLOOR * COUNT_FACTOR if name in residuals
++                         else 0.0)
 +                keys = _cached_args(one.cells[name])
 +                wants = [COUNT_FACTOR * one.cells[name](*args) for args in keys]
 +                largest = max((abs(w) for w in wants), default=0.0)

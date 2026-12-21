@@ -1,4 +1,4 @@
-From 6c3948a741ddf73016688c56799d531ae3c105c9 Mon Sep 17 00:00:00 2001
+From a2e7773291207fea8a4e8a8c0643ab9f851d61bd Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 21 Dec 2026 18:12:02 +0000
 Subject: [PATCH 3/3] VA_KR_SEC: the Phase 1 fingerprint, frozen at the end of
@@ -26,10 +26,10 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  1 file changed, 1290 insertions(+), 1 deletion(-)
 
 diff --git a/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py b/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
-index 8ed51ef..f36f290 100644
+index 3ad5998..eb143f9 100644
 --- a/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
 +++ b/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
-@@ -4833,5 +4833,1294 @@ def test_the_phase_1_fingerprint_is_reproduced(sec_model):
+@@ -4838,5 +4838,1294 @@ def test_the_phase_1_fingerprint_is_reproduced(sec_model):
  # The block is written by tools/gen_sec_fingerprint.py, and is never edited by hand: a
  # refreeze goes through the tool's --force, in a commit of its own that says why.
  # BEGIN generated fingerprint: VA_KR_SEC -- tools/gen_sec_fingerprint.py

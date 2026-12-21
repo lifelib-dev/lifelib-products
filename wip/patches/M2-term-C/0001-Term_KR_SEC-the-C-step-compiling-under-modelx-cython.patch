@@ -1,4 +1,4 @@
-From 689e124dcd700f72fad9b00a8396974779c1c509 Mon Sep 17 00:00:00 2001
+From 25f69329b41f7a4eaf3aab74359eecf40bfc0918 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 21 Dec 2026 18:16:32 +0000
 Subject: [PATCH] Term_KR_SEC: the C step, compiling under modelx-cython
@@ -3597,10 +3597,10 @@ index ae88f33..d50b1fc 100644
  
  def _guarded_tests():
 diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-index 18752ed..80a3f87 100644
+index 998e814..7ba14b8 100644
 --- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-@@ -1492,13 +1492,15 @@ def twin_model(name, tmp_path_factory):
+@@ -1501,13 +1501,15 @@ def twin_model(name, tmp_path_factory):
  # needs a floor enters the cell here with its floor and the reason its two models round
  # apart, as uslib's DIA and RILA and uklib's Term and IP did, and as jplib's products did
  # where sum() adds left to right, on Python 3.11, with the test that holds each floor's
@@ -3623,7 +3623,7 @@ index 18752ed..80a3f87 100644
  # factor and the inception identity's present value, are S's own sum() over the same terms
  # in the same order, and its count, one contract, multiplies S's probabilities in S's order.
  # And Medical_KR_SEC's, its ten residuals among them: its sums, over the claims' five kinds,
-@@ -1509,6 +1511,20 @@ def twin_model(name, tmp_path_factory):
+@@ -1518,6 +1520,20 @@ def twin_model(name, tmp_path_factory):
  # business added to the count before the four decrements multiply it.
  TWIN_FLOORS = {}
  
@@ -3644,7 +3644,7 @@ index 18752ed..80a3f87 100644
  # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
  # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
  # that hold where a frame ends, the cell of the fund that runs out, and the Reference of
-@@ -1666,6 +1682,30 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
+@@ -1675,6 +1691,30 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
          + "\n  ".join(mismatches[:20]))
  
  

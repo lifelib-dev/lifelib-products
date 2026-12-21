@@ -1,4 +1,4 @@
-From 8e7eea53e27730e4aa5b2db81d323a22e4aaf080 Mon Sep 17 00:00:00 2001
+From cd80eec86bf26c0479f61e7a800abbf51efc648a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 20 Dec 2026 22:09:55 +0000
 Subject: [PATCH 1/3] VA_KR_SEC: VA_KR_S copied, its _name changed and nothing

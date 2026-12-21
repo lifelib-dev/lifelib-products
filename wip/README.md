@@ -20,10 +20,11 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M3-wholelife-E` | `WholeLife_KR_SEC`'s E step: `notes/records/M3.md` |
 | `M17-va-E` | `VA_KR_SEC`'s E step: `notes/records/M17.md` |
 | `M2-term-C` | `Term_KR_SEC`'s C step: `notes/records/M2.md` |
 | `M11-cancer-E` | `Cancer_KR_SEC`'s E step: `notes/records/M11.md`, once written |
+| `M5-ci-E` | `CI_KR_SEC`'s E step: `notes/records/M5.md`, once written |
+| `M9-medical-rework` | `Medical_KR_SEC`'s review rework: `notes/reviews/M9.md`, `notes/records/M9-rework.md` once written |
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.
