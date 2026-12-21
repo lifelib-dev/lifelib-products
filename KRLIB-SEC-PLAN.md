@@ -8024,6 +8024,13 @@ four). What krlib adds:
   its model registered; where a run here would crowd the machine, the suite is run module by
   module and the record says so. CI's `test` job runs every library in one process and has
   passed with it; a peak that grows past a runner's memory is the first thing to read there.
+  With `WholeLife_KR_SEC` registered the module rose to 7.09 GiB, its `WholeLife_KR` cases
+  alone to 6.66 GiB, the S twins' sweeps held all ten; T1 now releases each S twin once its
+  pair is compared (`4f224e9`), and those cases peak at 4.36 GiB and the module at 6.71 GiB,
+  the S models' own sweeps, held across the module, setting it. On this shared machine a
+  reviewer's suite was killed by the kernel three times beside other agents' runs, so each
+  agent now starts the suite or the conventions only with 9 GB free and no other agent's
+  conventions run active.
 - **K22 — Stacks at the landing rule** (I4). Pension's survival chain is estimated at 314 to
   342 KiB compiled, Child's at 266 to 312 and VA's count at 297, against jplib's 320 KiB rule
   for landing before a
