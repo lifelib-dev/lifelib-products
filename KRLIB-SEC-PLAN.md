@@ -1583,8 +1583,12 @@ bound its own.
 - **Settled by Medical's E step** (2026-12-20; *Record — M9*, *Decided* 4 and 5), for every
   later step:
   - *A state kept as a year-keyed ledger is compared with S from the year in force,* its
-    earlier years skipped, and the rules test holds that no year-keyed cell is read before
-    `max(1, policy_year_init())` or past the frame's last year.
+    earlier years skipped, and the rules test holds that no year-keyed cell is read past the
+    frame's last year, nor before `entry_year()`, the first year the frame prices, but the
+    ledger's own cells, which read the year just ended where a point is valued on an
+    anniversary (M9's review, finding 2: Medical's band mix and bases and its rated claim);
+    a test asserts the report's first year and that no check is cached before it. A ledger
+    kept by the month is held the same way by its month-keyed cells (WholeLife's E step).
   - *A `Data` Reference that a sum is held to is refused unless finite,* as jplib's
     `los_prob_tol`: Medical's `band_share_tol` and `sev_prob_tol`.
 - **Decided at M0** (2026-12-20; *Record — M0 item 0*, *Decided* 4), for every step:
@@ -3571,8 +3575,9 @@ projection's first event, made at today's References, and the columns hold the y
   `noclaim_share(y) = band_share(y − 1, 1) × band_share(y, 1)`. The mix is 0/1/0/0/0 in the
   first policy year, where S has no prior year.
 - `noclaim_share_init`, history (b): S's `noclaim_share(y)`, the share on the 10% 무사고
-  discount, read in case M by the year under way's office premium; 0 before year 3 and without
-  `noclaim_on`.
+  discount, read in case M by `result_prem`'s row of the year under way, the year's office
+  premium being `prem_gross_mth_init` (*Decided* 2), and in case A by nothing, carried as part
+  of the mix; 0 before year 3 and without `noclaim_on` (M9's review, finding 8).
 - `claims_np_rated_init`, history (b): S's `claims_np_rated_pp(y)`, the rated 비급여 claim per
   policy of the year in force entering month 0. Case A reads it, and case A alone: it is the
   year just ended, and the band mix of the renewal at `t = 0` is drawn from it, where S reads
