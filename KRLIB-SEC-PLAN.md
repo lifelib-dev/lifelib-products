@@ -5997,6 +5997,317 @@ and 4.5 to 9.3 for everything after it, so times are long; each peak is `wait4`'
   shipped (96.6 s); peaks 894 to 1,200 MiB.
 - *Names:* 116 strings, 8 files, 1,258 cells, 0 hits.
 
+#### Record — M11, done 2026-12-21
+
+Built in three commits in a worktree of its own, as KR2 and §7 ask, and landed by
+cherry-pick after `26b00a5` (Medical's review rework, which touches none of Cancer's files),
+the hashes as landed:
+`Cancer_KR_S` copied with only `_name` changed (`5e96823`), the enhancement (`b52d5ee`), and
+the Phase 1 fingerprint frozen alone (`2122dfa`), on the branch's tip `c3ebc9a`. The worktree
+was fast-forwarded from `main` (`85a929a`) to `2272cd0` first, and the copy committed there
+as `547e668`. As the tip moved, the commits were rebased onto it five times: onto `e65d9fc`
+(§4's *Decided at the review of M15*; clean), `d9f4c69` (plan only; clean), `0418ed4`
+(WholeLife's E step and T1's release), `86ca469` (VA's E step) and `c3ebc9a` (Term's C step).
+The last three met conflicts in the shared files, each resolved keeping both sides: the
+`sec_kr` matrix, now `[term_life, immediate_annuity, indemnity_medical, whole_life,
+variable_annuity, cancer]`; krlib's `index.md`, WholeLife's and VA's sentences and then
+Cancer's, "the sixth"; the registry's header comment, Term at "EC" beside it;
+`kr_sec_support.py`'s helpers and product specs, rebuilt from the two sides' inserts at the
+same two places, the merged file equal to the tip's with Cancer's blocks removed; and four
+comments of `test_model_conventions_kr.py`, each naming every model. The fingerprint was
+frozen on the enhancement as it stood at `c78a5b1` and carried through the rebases by
+`git am`, unchanged; the enhancement's last amendment, on `c3ebc9a`, touched comments, the
+default run's not-finite cases and the `sec_kr` job's comment and timeout, no number. One
+agent built it, injecting 60 faults into a scratch copy (*Faults*).
+
+| Step | Commits |
+|---|---|
+| The copy | `5e96823` |
+| The enhancement | `b52d5ee` |
+| The fingerprint | `2122dfa` |
+
+`5e96823` adds the model's 4 files, 2,606 lines; `b52d5ee` changes 18 files, 9,853 lines
+added and 1,278 removed; `2122dfa` adds the fingerprint's 3,173 lines to
+`test_cancer_kr_sec.py` alone.
+
+**What exists now.**
+
+- *The model*, `products/cancer/Cancer_KR_SEC/`, at stage `"E"`: `Projection` parameterized
+  by `point_id`; S's string timings and kinds; pandas lookups through `Data` cells that check
+  each table first. 31 cells new (the two clocks and the count, `policy_count`,
+  `duration_mth_init`, a closed-form `duration_mth`, `t_entry`, `end_mth`, `is_active`,
+  `pols_new_biz`; the eight accessors of the opening state; the sixteen `*_frac` shares), 71
+  of S's rewritten and 54 kept, `model-sec.md`'s *Departures* table giving each rewritten
+  group and why; `Data` 15 cells new and `model_point_table` rewritten.
+  - *Counts*: every count `policy_count()` times a share per policy counted, jplib's
+    `Cancer_JP_SEC` form, so that no value per policy moves with the count; `pols_if` the
+    `BEF_DECR` count; `BEF_NB` the count less the month's new business as it enters, the
+    validity adjustment's voids left out where `void_adjust` is on; nothing counted or read
+    before `t_entry()`; the maturity at the 100세 계약해당일 taking the lives left, the count
+    carried into `t = proj_len()` 0.0.
+  - *The opening state*: six columns (`pols_healthy_init`, `pols_waived_ult_init`,
+    `pols_minor_ult_init`, `similar_avail_init`, `av_pp_init`, `premium_factor_init`) and
+    the companion `diag_cohorts_sec.csv`, two share columns of 60 lags, sparse to
+    `min(60, d − W)` (§6.5, *Decided* 1). Each bucket is one cell a month based at
+    `t_entry()`, opened at the instant as its twelve lags summed in lag order, the sixth as
+    the ultimate; the cohort at lag `l` graduates at `t = 12 ceil(l / 12) + 1 − l`, read from
+    the companion at its own month; a graduation at the valuation instant is in the opening
+    state, the graduation flows 0 at `t = 0` on a point in force (*Decided* 2).
+  - *The clocks*: every contractual test on the policy clock (면책기간, 감액기간, the lapse
+    curve, the 납입기간 and the 미지급형 cliff, the 해약공제액's run-off, the 갱신 repricing,
+    renewal commission from policy month 12, the 100세 계약해당일); expense inflation on the
+    valuation clock (D7); acquisition and the initial commission on `pols_new_biz(t)`
+    alone; `treat_cum_pp` on its cohort's own clock, as S has it, admitted by name
+    (*Decided* 3).
+  - *Floors and checks*: the account's floor and the surrender value's written value first,
+    and every check's own; the checks' tolerances scaled by `max(policy_count(), 1)`,
+    `check_net_cf`'s by the sum assured too (*Decided* 6); each check reads `proj_len()`
+    first.
+  - *Refusals*: `Data.model_point_table`, fourteen rules in order, the menus literal sets
+    (`expiry_age` 100, `pay_term_y` 0/10/20/30, `wait_months` 0/3, `reduction_months`
+    0/12/24), the issue values on a point not yet in force, a factor on a 비갱신형 point, the
+    유사암 tier used without the diagnosis module, an ultimate before `W + 61`;
+    `Data.diag_cohorts`, seven rules, the states summing to 1 within `state_sum_tol`, 1e-10,
+    refused unless finite; each assumption table checked before a value of it is read
+    (`mort_age_first`, `incidence_grid`, `tier_share_grid`, `incidence_by_age`,
+    `tier_ladder`, `excess_hazards`, `care_rows`, `lapse_rate_first`); `proj_len()`
+    refusing, by name and in a stated order, every Reference not finite or outside its
+    domain (a non-finite `prem_int_rate` and loadings past 1 among them, *Decided* 4 and 5),
+    what S's own checks reject (the stay cap below the longest stay, a 미지급형 value during
+    the 납입기간, a post-payment ratio outside 0 to 1), the contract's bounds through
+    lower-case References (`issue_age_min` 15, `issue_age_max` 65, `expiry_age_max` 100) and
+    the mortality table held to them (*Decided* 8), a point past its frame, cohorts short of
+    their lags, a 갱신형 point repriced before its first 갱신, and each loading past its
+    bound: the incidence loading's on its invasive and its 유사암 paths and the diagnosed
+    lapse loading's.
+- *The inputs*: `model_point_table_sec.csv`, 30 rows, and `diag_cohorts_sec.csv`, 943 rows,
+  written by `python tools/gen_sec_points.py Cancer_KR_SEC` from the `SecSpec` in
+  `kr_sec_support.py`, the analyst's proposal (eighteen derived rows, one future, one
+  `derived_refs` row at (3, 245) under a 5% repricing), never typed; `--check` clean.
+- *Around it*: the registry entry after its twin at stage `"E"`, with `INPUT_FILES`; the
+  conventions' five comments naming the model and why it has no entry; the `sec_kr` job's
+  `cancer` leg, which `test_compiled_conventions_kr.py`'s job test holds, the job's comment
+  and its timeout, 150 minutes (*Decisions*, 3); `run_sec.py` (ASCII, KRW, romanized;
+  `--cython` stops with `build_sec_cy.py`'s message at stage `"E"`); `model-sec.md`;
+  krlib's `index.md`, its row and the SEC paragraph; the doc pages from
+  `gen_scaffolding.py`.
+- *The tests*, `tests/test_cancer_kr_sec.py`, 913 cases, 380 by default: T2 and T3 on a core
+  of 15 rows by default and the full grid's 449 under `sec_full`; the rules test (R1, R2,
+  no read past `t + 1`, `OWN_CLOCK` admitted by name); the every-state test; the guards
+  outside cover; the block; the core's reach; each residual's floor against its check and
+  its partings; the cold chains one cell a month at the 1,021-month cover and 120 months
+  on, and no chain cell formatting text; T5 (malformed rows and cohorts, the horizon and the
+  tolerance, past the frame, the contract's bounds, the mortality table cut short, cohorts
+  short, a 갱신형 point repriced early, every Reference's domain with each loading's edge
+  found float by float, `proj_len()`'s order of refusals, not finite on every point, held
+  values, the interface's edges, unreadable tables and their edges, float keys); the floors'
+  NaN, each replacement the cell's own formula but NaN at one month; the checks' NaN in
+  each check's own range; the committed pass (D3's closed form, R2 under `CALL_DEPTH` 60,
+  the roll-forward, every check, `result_pols` beside S's, the committed rows against S);
+  T4's scaling and ten million; the two clocks, inflation, new business, the policy clock's
+  events, the validity adjustment, the mortality cap binding in both models; K14's history
+  rows, each reader of each column; every menu member; the extract; the page's unread
+  columns; the runner; the docstrings; the shared tables; T6; C2.
+
+**Departures and precisions.**
+
+1. *No fixture holds the committed model swept.* Swept whole it holds 5.2 GiB (2,892,629
+   cached values over 16,598 rows, 151.4 s), past KR6's 4.5. One module fixture,
+   `committed`, sweeps each committed point once, cold, under `CALL_DEPTH`, grouped by S
+   point, records its checks, its two reports, its roll-forward and, on the rows it
+   compares, its comparison with S, and releases it; the tests over the committed points
+   assert on the record. C2 reads the record's frames through a stand-in for the model
+   (`_Recorded`, `kr_registry.point_keys` and `projection` patched for the one test), so
+   that no point is projected twice; `gen_sec_fingerprint.py --check` compares the model
+   itself.
+2. *The default run is past KR6's five minutes* (*Measured*), within its 4.5 GiB. Its costs
+   are the committed pass, the runner's block, T6's regeneration, the history rows, the
+   splice's S points, the guards and the cold chains, each over frames of 301 to 1,141
+   months, six to eight times another product's (*Decisions*, 1).
+3. *`mort_be_factor` NaN is held*, the cap's and the NaN tests' route, as Term_KR_SEC's,
+   where infinity and below 0 are refused on every point.
+4. *The issue values on new business are required* (Data rule 12), jplib's form, not blanks.
+5. *The four expenses, the two commission rates and the inflation are held*, not refused:
+   each value not finite fails `check_net_cf` on every committed point it reaches, and the
+   inflation leaves the one-row frames as they are (`HELD_NONFINITE`).
+6. *`check_net_cf_resid` is 0 outside the frame*, from `t = proj_len()`, where S's
+   `result_cf().loc[t]` raised `KeyError`, which `full_sweep` and a compiled array meet.
+7. *No rate is read before issue* (R1): the diagnosis shares, `check_cancer_roll_fwd_resid`
+   and `check_tier_shares_resid` answer 0 before `t_entry()` without reading one, and
+   `result_pols`' rate columns read the rates from `t_entry()`, 0.0 before; on a twin each
+   is S's.
+8. *`void_prob` is 0 on a point in force*, the validity adjustment made on new business
+   alone: T2 exempts it, T3 compares it, the validity test holds it in force.
+9. *The graduations are compared from `t = 1`* on a row in force, `similar_used` by its
+   increments and its level with `similar_avail`, `treat_cum_pp` and its check at their own
+   months.
+10. *The splice months gain 599 to 601*, the fifth 갱신, where the core's 갱신 rows are; the
+    core dropped (2, 700) and (4, 839), whose S points it would sweep for one row each, and
+    reaches every branch without them.
+11. *Each residual's floor is a tenth of its check's tolerance* (§4, *Decided at the review
+    of M15*, refined), in the splice's `_compare` and T4's scaling, where the harness's
+    1e-9 sat outside the count checks' 1e-10; the module states the three figures, and
+    `test_each_residual_floor_is_inside_its_check_and_above_its_partings` holds them on
+    the grid it runs. On the full grid's 449 rows: the statement's, tolerance 5.0e-3 won,
+    floor 5.0e-4, largest parting 5.8e-11 (point 6 at 1); the surrender value's, 3.0e-3,
+    3.0e-4 and 0; the 면책기간 claims', 1e-10, 1e-11 and 0; the counts' roll-forwards,
+    1e-10, 1e-11 and 3.4e-16 (point 10 at 13), 6.9e-17 and 3.1e-17; the 유사암 ledger's,
+    1e-10, 1e-11 and 6.0e-15 (point 5 at 1,019); the rest 0.
+12. *The held-values test's full grid* takes the core's points and the one-row frames, each
+    value of each Reference; every committed point would cost the full grid an hour.
+13. *The Reference domains' comparisons with S* run by default on one accepted case per
+    kind of reader (`DOMAINS_COMPARED`), every accepted case on the full grid.
+14. *The not-finite test asks each Reference at NaN and at infinity by default*, the
+    tolerance at both, where the first build asked one value: two faults passed the default
+    run that way (*Faults*).
+15. *The K14 rows* are generated by the history fixture from S under their References
+    ((1, 64) and (1, 240) under a 30% incidence loading, the latter with a 4% crediting
+    rate; (9, 240) at 4% with the diagnosed lapse tripled), but the committed (3, 245); each
+    reader of each column is held at the months it reads it, the repricing in every month.
+16. *The chain-refusal test counts every cell a stack of the cold call holds twice*, not
+    the deepest path's alone, so that the 유사암 ledger's chain is held.
+17. *The NaN-residual test reads each check's own range*, `check_cancer_roll_fwd`'s every
+    month but the last and `check_similar_ledger`'s the months a policy is in force, as S's.
+18. *Two states S never brings a point to are refused* (§6.4's review, the band mix): the
+    유사암 tier used on a point without the diagnosis module (Data, rule 13), and a 갱신형
+    point repriced before its first 갱신 (`proj_len()`, which holds `renewal_months`).
+19. *No year-keyed ledger*: Cancer keeps its state by the valuation month; the rules test
+    holds that no cell is read before `t_entry()`, but `OWN_CLOCK`'s, nor past `t + 1`, the
+    month-keyed form of §4's *Settled by Medical's E step* (WholeLife's *Decided* 5).
+20. *`STATEMENT_CELLS`*: S's sweep caches every S cell but `policy_id` and
+    `prem_int_rate_used`; `_sweep_s` evaluates the latter, so T2 and T3 compare it.
+21. *Names*: S's docstrings carry none; the files authored here carry none, and no docstring
+    was reworded for one. The `sec_kr` job's timeout moved from 60 to 150 minutes, for
+    Cancer's full leg (*Decisions*, 3).
+
+**Measured.** On the shared 4-CPU machine, Python 3.13 with modelx, each figure from
+`scratchpad/bin/timed.py` (elapsed, the children's peak RSS, the 1-minute load at start and
+end).
+- The module by default, `-m "not cython"`: on `2122dfa` it was still queued for a
+  `heavy.sh` slot, behind the other agents' slot runs, when this record was written;
+  `scratchpad/m11/final_default.txt` takes its result when it runs. On `0db5f57`, 371
+  passed, 507 skipped and the unfrozen fingerprint failed, in 983.6 s, peak 2,206 MiB,
+  load 4.26 to 1.87, and on its first build in 1,524 s at load 5.2 to 6.3. Every test
+  of the final module passed on the full grid below, which holds the default run's
+  cases; the final tree differs from `da9d77c` by the rebase onto `c3ebc9a`, which
+  touches no file of the product's, and by comments, the `sec_kr` job's timeout and
+  the default run's not-finite cases at infinity and the tolerance at NaN, which the
+  full grid ran.
+- The full grid, `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, in two parts on `da9d77c`,
+  the same tests as the final tree's but the default run's not-finite cases at infinity:
+  `-k TestTheSplice`, 449 passed in 3,903.5 s, peak 4,779 MiB, load 4.62 to 5.06, the fault
+  driver running beside it; and `-k "not TestTheSplice"`, 464 passed in 2,964.0 s, peak
+  1,582 MiB, load 4.27 to 4.21, with 28 `RuntimeWarning`s of a subtraction of infinities in
+  the held values' cases. An hour and fifty-five minutes in all.
+- The conventions' Cancer cases (`-k Cancer_KR`), on `c78a5b1`'s model before T1's release:
+  T1 alone 230.6 s, peak 7,001 MiB; the other 65 passed and 2 skipped in 279.6 s, peak
+  5,418 MiB. The module's Cancer cases run whole were killed by the kernel twice beside
+  other agents' runs, at 6.3 and 7.8 GiB. With T1's release (`4f224e9`), the whole suite below holds the module's Cancer cases: `test_every_sec_frame_starts_at_the_valuation_date[Cancer_KR_SEC]` 126.9 s, `test_pols_if_is_the_start_of_period_count[Cancer_KR_SEC]` 113.0 s and T1 78.5 s its slowest three.
+- krlib's suite without the SEC modules: on `2122dfa`, through `heavy.sh --big`, 2,278 passed, 17 skipped and 4 deselected in 1,564.1 s, peak 7,255 MiB, load 3.20 to 2.47, the conventions holding Cancer_KR_SEC beside the five other SEC models and the job test its module.
+- Twins against S at rtol 0 and atol 0, before the tests: 0 mismatches on all ten (182.8 s,
+  4,042 MiB); the 18 committed derived rows S's from their month in every cell, inflation
+  0 in both (225.1 s, 4,538 MiB).
+- The committed model swept whole: 16,598 rows, 2,892,629 values, 151.4 s, peak 5,229 MiB;
+  S's ten points 7,030 rows, 998,606 values, 58.6 s, peak 1,793 MiB.
+- Generated inputs: `gen_sec_points.py Cancer_KR_SEC` 70.9 s, 1,533 MiB; `--check` "the
+  generated files are current", 58.2 s, 1,533 MiB, on `2122dfa`. Fingerprint: frozen in
+  111.9 s, peak 4,469 MiB; `--check` on `2122dfa` printed "Cancer_KR_SEC reproduces its fingerprint", 177.1 s, peak 4,449 MiB, and was then killed by the kernel as it exited, beside two other agents' slot runs (exit -9 after its verdict).
+- Names search: 74 terms from `sources.md`, the ten CSVs, the two generated among them: no
+  hits; with `--extra` and §6.5 *Names*' carriers, products, the robot-surgery brand, file
+  codes and host labels (53 more), 127 terms: no hits. The authored files, the model, the
+  page, the runner and the module, searched for the same: none but "straight".
+- The rest of the gate, on `2122dfa`: `check_sec_harness.py` exit 0, krlib's copy with 149
+  compared and 77 and 47 set aside; `gen_scaffolding.py lifelib/libraries/krlib
+  --dry-run` 0 files; `doccheck.py` 609 pages, 0 warnings or errors (346.7 s, 1,794 MiB).
+
+**Faults.** 60, each injected into a scratch copy of krlib, one at a time, never committed,
+by `scratchpad/m11/faults/drive.py`, each run first against the tests named for it with
+`-x`, then, where those passed, against the module by default; the first failing test is
+the one recorded. 57 were caught by the default run; one is an equivalent mutant; two passed
+the default run and are now caught by it.
+- *An opening column ignored or misread*: the healthy share, a cohort read a lag off, the
+  waived ultimate, the 유사암 tier, the account, the repricing, the renewals counted from
+  issue, a graduation at the wrong lag and one at the instant not held in the opening state
+  (the splice); the 유사암 use opening at 0 (K14's history test).
+- *A contractual test on the wrong clock*: the policy month as `t`, the attained age, the
+  policy year, the 감액기간, the premium's end and renewal commission on the valuation clock
+  (the splice); expense inflation on the policy clock (the held values' inflation case).
+- *The count*: new business counted in force (the block); the count in force dropped (the
+  roll-forward); the validity adjustment in force, acquisition and the initial commission on
+  the count in force (the splice); the roll-forward's tolerance unscaled (ten million); the
+  healthy chain based at `t == 0` and a diagnosis share unguarded before issue (T3).
+- *The guards*: mortality and a graduation unguarded outside the frame (the guards test).
+- *The floors and the checks*: the account's floor, the mortality cap and the tier shares'
+  floor bound first (the floors' NaN test); a check written to pass NaN and one a month
+  short (the NaN-residual test); a check without its leading `proj_len()`, an equivalent
+  mutant, its `range(proj_len())` reading the frame first; and a check reading a residual
+  before `proj_len()`, which passed the default run, where the tolerance was asked at
+  infinity alone: the full grid's `roll_fwd_tol at NaN` failed it, and the default run now
+  asks it.
+- *A refusal removed or misplaced*: the issue age bound off by one and the expiry bound
+  removed (the contract's points); the mortality table's range (its test); the cohorts'
+  count, and that count moved after the no-waiver block (its test); past the frame (its
+  test); the invasive and the diagnosed lapse loadings' bounds removed (the loadings'
+  edges, found by the module run); the incidence bound refusing at its edge (the same); the
+  loadings' sum let past 1 and refusing at 1, and the stay cap let below the longest stay
+  (the domains); a 갱신형 point repriced early (its test); `sa_ref` refused after the bases
+  (the order of refusals); and the incidence loading's finiteness dropped, its NaN still
+  refused by its bound, which passed the default run, where the loading was asked at NaN
+  alone: the full grid's infinity failed it, and the default run now asks it.
+- *`Data`*: a payment term off the menu, an issue value on new business, an early ultimate,
+  the 유사암 tier used without the module (the malformed rows); the states' sum held
+  loosely and a lag past `d − W` (the malformed cohorts); a mortality rate past 1 and a
+  first-year lapse rate of 0 (the unreadable tables); the horizon not held whole and the
+  state tolerance not held finite (their tests).
+- *The generator*: a cohort carried a month short (the splice).
+
+**Carried into the C step and after.**
+- §6.5 *C* as the note has it: the arrays, the codes, the companion's two columns as arrays
+  of 60 lags a point, the twelve buckets' caches (`t` 1,141 at the longest cover and the
+  horizon), the residuals' loops and `treat_cum_pp`'s own clock.
+- The committed pass's form, and C2's stand-in, for the compiled model's tests.
+- `CALL_DEPTH` 60 and the chain overhead 16 at the 1,021-month cover.
+
+**Decisions asked of the orchestrator,** each with the builder's recommendation.
+1. *The default run past KR6's five minutes*: sixteen minutes on `0db5f57` (983.6 s at
+   load 4.3 to 1.9), 25 at load 5 to 6, peak 2,206 MiB, within 4.5 GiB. The
+   cuts available: the runner's block and T6 to the full grid (about four minutes), the
+   committed pass's S comparisons to the full grid (two), the guards and the cold chains'
+   second design (three). Recommend accepting it, each a test the plan asks for by
+   default, the frames six to eight times another product's.
+2. *K21, the conventions with Cancer_KR_SEC*: its T1 peaked at 7.0 GiB before `4f224e9`'s
+   release, and the rest of its cases at 5.4 GiB; with T1's release the whole krlib suite, the conventions among it, peaks at 7,255 MiB with Cancer registered, the conventions' Cancer cases its three slowest. Recommend
+   reading CI's `test` job's peak on the first run; if it nears the runner's memory,
+   release each point in `test_every_model_point_projects` as T1 now releases its twins.
+3. *The `sec_kr` job's timeout*: Cancer's full grid took an hour and fifty-five minutes
+   here under load, past the job's hour, so the timeout is 150 minutes. Recommend keeping
+   it, or splitting Cancer's full leg by `-k TestTheSplice` if a leg's time matters more.
+4. *`mort_be_factor` NaN held* as the cap's route, as Term_KR_SEC's: recommend keeping it.
+5. *The two states S never brings a point to*, refused beyond §6.5's *Decided* list
+   (*Departures*, 18): recommend keeping both.
+6. *Every residual's floor a tenth of its check's tolerance*, the counts' and shares' too,
+   beyond the money residuals the decision names (*Departures*, 11): recommend it for every
+   later step.
+
+*Decided,* on the builder's six questions, each as it recommended:
+1. The default run keeps its sixteen to twenty-one minutes (428 passed and 485 skipped in
+   1,252 s on the final tree, peak 2,213 MiB, waiting first for a memory slot), a recorded
+   departure from KR6's five, the frames six to eight times another product's; if a CI leg
+   grows, the runner's block and T6, then the committed pass's S comparisons, move to the
+   full grid first.
+2. K21: CI's `test` job's peak is read on its first run with Cancer registered; if it nears
+   the runner's memory, `test_every_model_point_projects` releases each point as T1 does.
+3. The `sec_kr` job's timeout is 150 minutes, Cancer's full grid having taken an hour and
+   fifty-five minutes here under load.
+4. `mort_be_factor` at NaN is held as the cap's route, as Term_KR_SEC's.
+5. The two states S never brings a point to are refused beyond §6.5's *Decided* list.
+6. Every residual's floor is a tenth of its check's tolerance, the counts' and shares' too,
+   as §4 now holds (*Decided at the review of M15*, extended at the review of M9).
+7. (The coordinator's.) A model whose committed points, swept whole, hold more than the
+   module's memory sweeps each point once in a committed pass, records what its tests need
+   and releases it, C2 comparing through a stand-in, as this module does at 5.2 GiB: the
+   form for later long-frame products.
+
 ### 6.6 Long-term care (간병보험) — `LTC_KR_SEC` (E: M, C: M)
 
 *Today:* the policy clock, `t = 0` the 계약일, `age(t) = x + t // 12` on 만나이,
