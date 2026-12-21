@@ -62,8 +62,15 @@ the commit your prompt names: `git merge --ff-only <commit>`, then check `git lo
    where the product's is the first.
 2. **Its docs, with C6**: `python tools/bench_sec_cy.py krlib/<slug>` (three runs on one
    build, each started below a load of 2 as the tool reports, medians and ranges, one bench
-   at a time on the machine), recorded in `model-sec.md`'s *Speed* and the line `index.md`
-   gives the product.
+   at a time on the machine), recorded in `model-sec.md`'s *Speed* and the row `index.md`'s
+   compiled-speed table gives the product. **Not made in your step** (KRLIB-SEC-PLAN.md §7
+   and §6.1's *Record — M2*, *Decided* 5): while six agents share the machine its load stays
+   above 2, so your C step lands without this commit, and the benches run together later on
+   a quiet machine. Leave, as Term's builder did in
+   `/tmp/claude-0/s/320316467262/scratchpad/m2/`, a bench driver (rebuild from the tip's
+   model, wait for the load, run until three valid runs) and a filled-in template of the
+   *Speed* subsection and the `index.md` row, and say in your record's *Remains* how to
+   finish.
 
 "No number moved": sweep the E model and the C model by C4's expectation, the full sweep
 and the also, on the committed points and on the full splice grid, and compare every value
@@ -79,7 +86,30 @@ flag, R8). The fingerprint is reproduced.
   grid; krlib's suite without the SEC modules;
 - `gen_sec_points.py --check` and `gen_sec_fingerprint.py --check`;
   `check_sec_harness.py`; `doccheck.py` zero; the scaffolding's dry run 0 files;
-- Python 3.11 is not installed here: say so, and say which tests guard a sum's bits.
+- Python 3.11 is installed here, `/usr/bin/python3.11` (3.11.18), without modelx: make a venv
+  (`/usr/bin/python3.11 -m venv <scratch>/venv311`, then `<scratch>/venv311/bin/pip install
+  -r requirements.txt` from the repository's root; Term's builder kept one at
+  `/tmp/claude-0/s/320316467262/scratchpad/m2/venv311`, which you may reuse), run there the
+  conventions' cases of your model and each test that guards a sum's bits, and say which
+  they are; a compensated loop that parts from 3.11's plain `sum` takes a `TWIN_FLOORS`
+  entry under `if not SUM_COMPENSATES`, as Term's do.
+
+## Rules the C template settled
+
+Read §4's *Decided at M2* and §6.1's *Record — M2* before writing: each table is held from
+its first age (not "padded from 0" as §6's C lists say); every `**` of your model is read
+against the frame's domains and takes M22's form where an input the frame accepts overflows
+it, your note's list of powers a floor; the 3.11 floors share `SUM_COMPENSATES`; the
+representation and compiled sections port Term's (`test_term_life_kr_sec.py`), krlib's own
+template, before jplib's.
+
+## Memory
+
+Run every heavy command through `/tmp/claude-0/s/320316467262/scratchpad/bin/heavy.sh`,
+which holds machine-wide slots so at most two heavy runs share the machine: krlib's suite or
+the conventions module with `--big` (both slots), a compiled shard, a full grid or a module
+run of more than 2 GB with one. It waits for a slot by itself. Lower `C4_CHUNK` if a shard
+nears 4 GB.
 
 ## Faults, commits, record
 

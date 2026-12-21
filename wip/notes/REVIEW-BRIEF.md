@@ -52,3 +52,13 @@ caught it or "missed"). Reply with a summary: the number of findings by class, t
 faults caught and missed, and whether any number is wrong. Use they/them for any person you
 refer to. The machine has 4 CPUs and 15 GB shared with other agents: one heavy process at
 a time.
+
+## Memory on the shared machine
+
+Several agents share this machine, and runs started with 9 GB free have been killed by the
+kernel as others grew beside them. Run every heavy command through
+`/tmp/claude-0/s/320316467262/scratchpad/bin/heavy.sh`, which holds machine-wide slots so at
+most two heavy runs share the machine: krlib's suite or the conventions module with `--big`
+(both slots: `heavy.sh --big python -m pytest ...`), and a full grid, a compiled shard or a
+module run of more than 2 GB with one slot (`heavy.sh python -m pytest ...`). It waits for a
+slot by itself. Smaller runs need no slot.

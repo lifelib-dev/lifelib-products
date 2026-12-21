@@ -1,7 +1,7 @@
-From 7fc5304e2de222c0a72809b4801755d0c07e3616 Mon Sep 17 00:00:00 2001
+From 375d2be428cbad4824ba0c3ba868779cd72aee3b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 21 Dec 2026 19:00:20 +0000
-Subject: [PATCH 2/2] Cancer_KR_SEC: the E step, running in force from a
+Subject: [PATCH 2/3] Cancer_KR_SEC: the E step, running in force from a
  valuation date
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -39,13 +39,13 @@ Medical_KR_SEC and jplib's Cancer_JP_SEC.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
 ---
- .github/workflows/tests.yml                   |    2 +-
+ .github/workflows/tests.yml                   |   13 +-
  .../cancer/Cancer_KR_SEC/Cancer_KR_SEC.rst    |   11 +
  .../products/cancer/Cancer_KR_SEC/Data.rst    |   55 +
  .../cancer/Cancer_KR_SEC/Projection.rst       |  317 ++
  .../libraries/krlib/products/cancer/index.md  |    6 +-
  .../krlib/products/cancer/model-sec.md        |    2 +
- lifelib/libraries/krlib/index.md              |   14 +-
+ lifelib/libraries/krlib/index.md              |   11 +-
  .../cancer/Cancer_KR_SEC/Data/__init__.py     | 1041 +++-
  .../Cancer_KR_SEC/Projection/__init__.py      | 2651 +++++----
  .../products/cancer/Cancer_KR_SEC/__init__.py |  158 +-
@@ -53,11 +53,11 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  .../krlib/products/cancer/model-sec.md        |  289 +
  .../products/cancer/model_point_table_sec.csv |   31 +
  .../krlib/products/cancer/run_sec.py          |  284 +
- lifelib/libraries/krlib/tests/kr_registry.py  |   10 +-
+ lifelib/libraries/krlib/tests/kr_registry.py  |    8 +-
  .../libraries/krlib/tests/kr_sec_support.py   |  209 +
- .../krlib/tests/test_cancer_kr_sec.py         | 5049 +++++++++++++++++
- .../krlib/tests/test_model_conventions_kr.py  |   24 +-
- 18 files changed, 9825 insertions(+), 1272 deletions(-)
+ .../krlib/tests/test_cancer_kr_sec.py         | 5067 +++++++++++++++++
+ .../krlib/tests/test_model_conventions_kr.py  |   34 +-
+ 18 files changed, 9853 insertions(+), 1278 deletions(-)
  create mode 100644 doc/source/libraries/krlib/products/cancer/Cancer_KR_SEC/Cancer_KR_SEC.rst
  create mode 100644 doc/source/libraries/krlib/products/cancer/Cancer_KR_SEC/Data.rst
  create mode 100644 doc/source/libraries/krlib/products/cancer/Cancer_KR_SEC/Projection.rst
@@ -69,15 +69,30 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  create mode 100644 lifelib/libraries/krlib/tests/test_cancer_kr_sec.py
 
 diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
-index 34748bd..381d028 100644
+index 9811e75..e84e7f0 100644
 --- a/.github/workflows/tests.yml
 +++ b/.github/workflows/tests.yml
-@@ -667,7 +667,7 @@ jobs:
+@@ -665,15 +665,18 @@ jobs:
+     # over its core, Immediate_KR_SEC's a minute and a half over its core and four minutes
+     # over its full grid, Medical_KR_SEC's two minutes over its core and four over its full
+     # grid, WholeLife_KR_SEC's about four and a half minutes over its core and eighteen
+-    # over its full grid, and VA_KR_SEC's about four and a half over its core and twenty
+-    # over its full grid. The hour is the `sec_us` job's, room for the larger products to
+-    # come, and fails a hung leg long before the six-hour default.
+-    timeout-minutes: 60
++    # over its full grid, VA_KR_SEC's about four and a half over its core and twenty
++    # over its full grid, and Cancer_KR_SEC's sixteen minutes over its core and an hour
++    # and fifty-five over its full grid, its frames of up to 1,141 months each six to
++    # eight times another product's. Two and a half hours hold Cancer's full leg, which the
++    # `sec_us` job's hour would cut off, and still fail a hung leg long before the
++    # six-hour default.
++    timeout-minutes: 150
      strategy:
        fail-fast: false
        matrix:
--        module: [term_life, immediate_annuity, indemnity_medical]
-+        module: [term_life, immediate_annuity, indemnity_medical, cancer]
+         module: [term_life, immediate_annuity, indemnity_medical, whole_life,
+-                 variable_annuity]
++                 variable_annuity, cancer]
          os: [ubuntu-latest, windows-latest, macos-latest]
          grid: [core, full]
          exclude:
@@ -514,7 +529,7 @@ index 0000000..9639967
 +```{include} ../../../../../../lifelib/libraries/krlib/products/cancer/model-sec.md
 +```
 diff --git a/lifelib/libraries/krlib/index.md b/lifelib/libraries/krlib/index.md
-index 8cec03c..27a54f6 100644
+index ad0b484..aab52b7 100644
 --- a/lifelib/libraries/krlib/index.md
 +++ b/lifelib/libraries/krlib/index.md
 @@ -122,8 +122,8 @@ model's points, each projected from its issue, an `_SEC` model reproduces its `_
@@ -527,23 +542,20 @@ index 8cec03c..27a54f6 100644
 +valuation date. Each `model-sec.md` says what running in force changes. `Term_KR_SEC` is the first:
  it runs in force, carrying the premium of the 보험기간 under way, fixed at that term's
  start at the scale then in force, the share of its policies whose premium is waived, and
- the 부활 (*buhwal*, reinstatement) pool by vintage, as history. It compiles at its C step.
-@@ -133,8 +133,12 @@ the 종신연금형 (*jongsin yeongeum-hyeong*, life annuity), the 연금월액
- monthly annuity) struck at commencement, as history. `Medical_KR_SEC` is the third: it
- carries the renewal ledger of the policy year in force, its two base premiums, its band mix
- and its 무사고 (*musago*, no-claim) share, and, where read, the year's office premium and
--the rated claim of a year just closed, as history. The other products take their in-force
--models after them.
-+the rated claim of a year just closed, as history. `Cancer_KR_SEC` is the fourth: it
-+carries the share never diagnosed, the diagnosed cohorts of the last five select years by
-+the months since their diagnosis, in a companion `diag_cohorts_sec.csv`, each diagnosed
-+state's ultimate, the 유사암 (*yusaam*, cancer-like) benefit unused, the 계약자적립액 and,
-+on the 갱신형, the repricing its renewals have given, as history. The other products take
-+their in-force models after them.
+ the 부활 (*buhwal*, reinstatement) pool by vintage, as history, and it compiles.
+@@ -142,6 +142,11 @@ back. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 
+ the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid) that strike both guarantees
+ and the 중도인출 (*jungdo inchul*, withdrawals) to date, and in payment the 연금 연액
+ (*yeongeum yeonaek*, annual annuity) struck at the 연금개시 and the count that annuitised,
++as history. `Cancer_KR_SEC` is the sixth: it carries the share never diagnosed, the
++diagnosed cohorts of the last five select years by the months since their diagnosis, in a
++companion `diag_cohorts_sec.csv`, each diagnosed state's ultimate, the 유사암 (*yusaam*,
++cancer-like) benefit unused, the 계약자적립액 and, on the 갱신형, the repricing its renewals
++have given,
+ as history. The other products take their in-force models after them.
  
  **보장성 — protection**
- 
-@@ -149,7 +153,7 @@ models after them.
+@@ -157,7 +162,7 @@ as history. The other products take their in-force models after them.
  | Product | Model | Grid | Representative design |
  |---|---|---|---|
  | [indemnity medical (실손의료보험)](products/indemnity_medical/index.md) | `Medical_KR_S`, `Medical_KR_SEC` | monthly | 4세대 실손의료보험 (*silson uiryo boheom*), the library's only **indemnity** contract: an annual limit that *caps* a claim rather than a 보험가입금액 that determines one, on a benefit definition that is the supervisor's 표준약관 and not a carrier's [REG-R25]. Five reductions must be applied in order — the public 본인부담상한제 truncation first, as an exclusion from covered loss; then the per-event co-payment and deductible, applied to the cost **distribution** and never to its mean; then the ₩2,000,000 annual inpatient cap, the 3대비급여 sub-limits and the ₩50,000,000 aggregate. The renewal premium of the 비급여 rider is a function of that policyholder's own prior-year claim, so claims feed premium inside a single policy on an annual clock, and the discount is **solved** from the wording's revenue-neutrality constraint rather than set |
@@ -7090,21 +7102,19 @@ index 0000000..3f61da3
 +if not cython:
 +    model.close()
 diff --git a/lifelib/libraries/krlib/tests/kr_registry.py b/lifelib/libraries/krlib/tests/kr_registry.py
-index d14b80e..3e69829 100644
+index c89c76a..91be923 100644
 --- a/lifelib/libraries/krlib/tests/kr_registry.py
 +++ b/lifelib/libraries/krlib/tests/kr_registry.py
-@@ -145,8 +145,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
- # keeps a Python builtin or a module's function and "engine" where it keeps S's cells a
- # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
+@@ -147,7 +147,7 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
  # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
--# the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15, and
--# Medical_KR_SEC the third, at M9.
-+# the first, entered at M1 at stage "E", Immediate_KR_SEC the second, at M15,
-+# Medical_KR_SEC the third, at M9, and Cancer_KR_SEC the fourth, at M11.
+ # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
+ # second, at M15, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC the fourth, at M3,
+-# and VA_KR_SEC the fifth, at M17.
++# VA_KR_SEC the fifth, at M17, and Cancer_KR_SEC the sixth, at M11.
  MODELS = {
      # 보장성 — protection
      "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
-@@ -159,6 +159,8 @@ MODELS = {
+@@ -165,6 +165,8 @@ MODELS = {
      "Medical_KR_SEC": ("products/indemnity_medical/Medical_KR_SEC",
                         MONTHLY | MAN | {"twin": "Medical_KR_S", "stage": "E"}),
      "Cancer_KR_S": ("products/cancer/Cancer_KR_S", MONTHLY | MAN),
@@ -7113,7 +7123,7 @@ index d14b80e..3e69829 100644
      "LTC_KR_S": ("products/long_term_care/LTC_KR_S", MONTHLY | MAN),
      "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
      # 저축·연금 — savings and annuity
-@@ -192,6 +194,10 @@ INPUT_FILES = {
+@@ -200,6 +202,10 @@ INPUT_FILES = {
          "care_table.csv", "incidence_table.csv", "lapse_table.csv",
          "model_point_table.csv", "mort_table.csv", "survival_table.csv",
          "tier_share_table.csv", "tier_table.csv"},
@@ -7125,11 +7135,11 @@ index d14b80e..3e69829 100644
          "av_table.csv", "basis_table.csv", "incidence_table.csv", "lapse_table.csv",
          "model_point_table.csv", "mort_table.csv", "neonatal_table.csv"},
 diff --git a/lifelib/libraries/krlib/tests/kr_sec_support.py b/lifelib/libraries/krlib/tests/kr_sec_support.py
-index 46d110b..9f2cd4e 100644
+index 4ab6e5d..40e7721 100644
 --- a/lifelib/libraries/krlib/tests/kr_sec_support.py
 +++ b/lifelib/libraries/krlib/tests/kr_sec_support.py
-@@ -1434,6 +1434,143 @@ def _medical_c4_also(proj):
-                 proj.cells[cell](t, _code_of(proj, name))
+@@ -1649,6 +1649,143 @@ def _va_c4_also(proj):
+         proj.cells["credit_rate"](k)
  
  
 +def _cancer_healthy_share(s, d):
@@ -7272,9 +7282,9 @@ index 46d110b..9f2cd4e 100644
  SEC_SPECS: dict[str, SecSpec] = {
      # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
      # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
-@@ -1629,6 +1766,78 @@ SEC_SPECS: dict[str, SecSpec] = {
-                                 "age_load": 0.06}},
-         c4_also=_medical_c4_also,
+@@ -1989,6 +2126,78 @@ SEC_SPECS: dict[str, SecSpec] = {
+         model_state=_va_funds,
+         c4_also=_va_c4_also,
      ),
 +    # Cancer's state is six columns (_CANCER_STATE above) and the diagnosed cohorts, a
 +    # long companion, diag_cohorts_sec.csv, keyed (point_id, lag), lag the months since a
@@ -7353,10 +7363,10 @@ index 46d110b..9f2cd4e 100644
  
 diff --git a/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py b/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py
 new file mode 100644
-index 0000000..0688604
+index 0000000..61b9c21
 --- /dev/null
 +++ b/lifelib/libraries/krlib/tests/test_cancer_kr_sec.py
-@@ -0,0 +1,5049 @@
+@@ -0,0 +1,5067 @@
 +"""In-force tests for Cancer_KR_SEC: the splice, future business, counts, regeneration.
 +
 +``Cancer_KR_SEC`` is ``Cancer_KR_S`` taught to run in force at a valuation date
@@ -7673,8 +7683,22 @@ index 0000000..0688604
 +# floor of FLOOR_SHARE of that tolerance, ten times inside it, so that the floor compares
 +# what the check would not (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, refined),
 +# and the splice's floor test holds it at least ten times above the largest parting the
-+# grid it runs measures.  The full grid's figures, the tolerance, the floor and the largest
-+# parting, are the record's.
++# grid it runs measures.  On the full grid, 449 rows, the three figures, each at the row
++# where the parting is the largest share of its tolerance:
++#
++#   residual                       tolerance    floor        largest parting
++#   check_net_cf_resid             5.0e-3 won   5.0e-4 won   5.8e-11 won, point 6 at 1
++#   check_cv_floor_resid           3.0e-3 won   3.0e-4 won   0
++#   check_waiting_period_resid     1e-10 won    1e-11 won    0
++#   check_pols_roll_fwd_resid      1e-10        1e-11        3.4e-16, point 10 at 13
++#   check_cancer_roll_fwd_resid    1e-10        1e-11        6.9e-17, point 1 at 121
++#   check_canc_dur_ledger_resid    1e-10        1e-11        3.1e-17, point 6 at 2
++#   check_similar_ledger_resid     1e-10        1e-11        6.0e-15, point 5 at 1019
++#   the treatment ledger's, the tier shares' and the stay cap's: 1e-10, 1e-11 and 0.
++#
++# The statement's tolerance is roll_fwd_tol of point 6's sum assured, 50,000,000 won, the
++# surrender value's of the anchor's, 30,000,000; every count on the grid is one policy or
++# less, so the counts' tolerances are roll_fwd_tol itself.
 +RESIDUAL_SCALES = {
 +    "check_pols_roll_fwd_resid": "count", "check_cancer_roll_fwd_resid": "count",
 +    "check_canc_dur_ledger_resid": "count", "check_net_cf_resid": "money",
@@ -10590,16 +10614,20 @@ index 0000000..0688604
 +      for ref, half in zip(_WHOLE_YEARS, (15.5, 64.5, 99.5))],
 +]
 +
-+# The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
-+# at every one (KR6): each bound at a value at which it would bound nothing, the tolerance
-+# at infinity, the value at which it would be vacuous, mortality's factor at infinity, and
-+# the rest at NaN, which only the points reading them would otherwise refuse.
++# The default run asks each Reference of NONFINITE_DOMAINS at two values, and the full grid
++# at every one (KR6): each bound at a value at which it would bound nothing; the tolerance
++# at infinity, the value at which it would be vacuous, and at NaN, at which a check that
++# read a residual before proj_len() would answer False rather than refuse; mortality's
++# factor at infinity; and
++# the rest at NaN, which only the points reading them would otherwise refuse, and at
++# infinity, which a range's bound alone, ``x >= 0`` or ``x > -1``, admits, so that a
++# refusal that dropped its finiteness, refusing NaN by the bound, fails by default.
 +NONFINITE_CORE = frozenset({
 +    "issue_age_min at NaN", "issue_age_max at infinity",
-+    "expiry_age_max at minus infinity", "roll_fwd_tol at infinity",
++    "expiry_age_max at minus infinity", "roll_fwd_tol at infinity", "roll_fwd_tol at NaN",
 +    "mort_be_factor at infinity",
-+    *[f"{ref} at NaN" for ref in _NONFINITE_MESSAGES
-+      if ref not in (*_WHOLE_YEARS, "roll_fwd_tol")],
++    *[f"{ref} at {name}" for ref in _NONFINITE_MESSAGES
++      if ref not in (*_WHOLE_YEARS, "roll_fwd_tol") for name in ("NaN", "infinity")],
 +    "issue_age_min at 15.5"})
 +
 +# The checks, each reading proj_len() first.
@@ -10633,8 +10661,8 @@ index 0000000..0688604
 +    whose waiver fires on diagnosis the diagnosed lapse loading, the 비갱신형 points the
 +    repricing.  Under the tolerance each of the ten checks of every point is refused with
 +    the same message, each reading ``proj_len()`` first, so that no check answers on a
-+    point whose reports are refused.  By default each Reference at one value
-+    (:data:`NONFINITE_CORE`), and every value with the full grid.
++    point whose reports are refused.  By default each Reference at NaN and at infinity, or
++    a bound at one value (:data:`NONFINITE_CORE`), and every value with the full grid.
 +    """
 +    table, cohorts = _extract()
 +    model = mx.read_model(_sec_inputs(tmp_path, table, cohorts=cohorts),
@@ -12407,65 +12435,77 @@ index 0000000..0688604
 +FINGERPRINT = {}
 +# END generated fingerprint: Cancer_KR_SEC
 diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-index 998e814..1bfdfb9 100644
+index cacc85c..86aedfa 100644
 --- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-@@ -1023,7 +1023,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
- # Nor has Medical_KR_SEC, for the same reasons: Medical_KR_S has no entry, and
- # test_indemnity_medical_kr_sec.py holds its count against the roll-forward on every point,
- # the opening count among them, and its renewal ledger, read at the valuation date, against
--# Medical_KR_S's on every point restated in force.
-+# Medical_KR_S's on every point restated in force.  Nor has Cancer_KR_SEC: Cancer_KR_S has
-+# no entry, and test_cancer_kr_sec.py holds its count against the roll-forward on every
-+# committed point, its opening state, each column and cohort, read by value and in its
-+# readers, and every committed row against Cancer_KR_S from its month on.
+@@ -1030,7 +1030,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
+ # among them.
+ # Nor has VA_KR_SEC: VA_KR_S has no entry to carry over, and test_variable_annuity_kr_sec.py
+ # holds its count, its funds, its strike and its annuitised count against the
+-# roll-forwards on every point.
++# roll-forwards on every point.  Nor has Cancer_KR_SEC: Cancer_KR_S has no entry, and
++# test_cancer_kr_sec.py holds its count against the roll-forward on every committed point,
++# its opening state, each column and cohort, read by value and in its readers, and every
++# committed row against Cancer_KR_S from its month on.
  EXTRA_POINT_ASSERTIONS = {}
  
  
-@@ -1035,8 +1038,8 @@ EXTRA_POINT_ASSERTIONS = {}
+@@ -1042,12 +1045,12 @@ EXTRA_POINT_ASSERTIONS = {}
  # model inherits no exemption of its twin's.
  #
  # krlib registers none: every check holds on every point of every model, the twins of
--# Term_KR_SEC, Immediate_KR_SEC and Medical_KR_SEC, their points restated in force and
--# their new business issued after the valuation date among them.  An exemption is
-+# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC and Cancer_KR_SEC, their points restated in
-+# force and their new business issued after the valuation date among them.  An exemption is
- # registered rather than skipped, and the sweep asserts the check is actually ``False``
- # there. An exemption nobody can see is how a check quietly stops being run; one that has
- # silently started passing should be deleted, and this is what says so.
-@@ -1248,7 +1251,9 @@ ROW_KINDS = {"twin", "derived", "future"}
- # ``pols_if`` is the count before the month's decrements, BEF_DECR, the count carried in
- # with the month's new business, that weights row t, as Term_KR_S's is.  Nor is
- # Medical_KR_SEC's, for the same reason: its ``pols_if`` is BEF_DECR, as Medical_KR_S's
--# is, the count that weights row t's premiums and claims.
-+# is, the count that weights row t's premiums and claims.  Nor is Cancer_KR_SEC's: its
-+# ``pols_if`` is the healthy and diagnosed lives that weight row t, BEF_DECR, as
-+# Cancer_KR_S's is, the month's new business in it.
+-# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC and VA_KR_SEC, their
+-# points restated in force and their new business issued after the valuation date among
+-# them.  An exemption is registered rather than skipped, and the sweep asserts the check
+-# is actually ``False`` there. An exemption nobody can see is how a check quietly stops
+-# being run; one that has silently started passing should be deleted, and this is what
+-# says so.
++# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC and
++# Cancer_KR_SEC, their points restated in force and their new business issued after the
++# valuation date among them.  An exemption is registered rather than skipped, and the
++# sweep asserts the check is actually ``False`` there. An exemption nobody can see is how a
++# check quietly stops being run; one that has silently started passing should be deleted,
++# and this is what says so.
+ CHECK_EXEMPTIONS = {}
+ 
+ 
+@@ -1262,7 +1265,9 @@ ROW_KINDS = {"twin", "derived", "future"}
+ # opens the month.
+ # Nor is VA_KR_SEC's: BEF_DECR too, contracts before the 연금개시 and living annuitants
+ # after it, as VA_KR_S's is; the count that annuitised, which the 보증기간's instalments
+-# are owed to, is a count of its own beside it, pols_annuitised, and not pols_if.
++# are owed to, is a count of its own beside it, pols_annuitised, and not pols_if.  Nor is
++# Cancer_KR_SEC's: its ``pols_if`` is the healthy and diagnosed lives that weight row t,
++# BEF_DECR, as Cancer_KR_S's is, the month's new business in it.
  #
  # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
  # weighted by survival, and no krlib model is registered with it, so kr_registry has no
-@@ -1515,7 +1520,13 @@ def twin_model(name, tmp_path_factory):
- # S's pandas sum over the same terms in the same order; the renewal ledger a twin reads
- # from issue is S's recursion, the opening columns read only on a point in force; and its
- # count's recursion, one cell a month, forms S's products in S's order, the month's new
--# business added to the count before the four decrements multiply it.
-+# business added to the count before the four decrements multiply it.  And Cancer_KR_SEC's,
-+# its ten residuals among them: its sums, over the claims' ten kinds, the six buckets and
-+# the care years, are S's own sum() over the same terms in the same order; its shares,
-+# one cell a month, form S's products in S's order, each count policy_count() times its
-+# share, which at a twin's count of 1.0 is the share itself; and its select buckets, read
-+# from the month before directly, hold the values S's exposures held, the products and sums
-+# S formed, in S's order.
+@@ -1536,7 +1541,13 @@ def twin_model(name, tmp_path_factory):
+ # And VA_KR_SEC's: its sums, over the funds of a set, the de-risking's 채권형 total,
+ # the investment income and the 운용보수, are S's own sum() over the same terms in the same
+ # order, the funds opening at 0.0 on a twin; its fund chain makes S's steps on S's
+-# operands in S's order, and its count's recursion S's products in S's order.
++# operands in S's order, and its count's recursion S's products in S's order.  And
++# Cancer_KR_SEC's, its ten residuals among them: its sums, over the claims' ten kinds, the
++# six buckets and the care years, are S's own sum() over the same terms in the same order;
++# its shares, one cell a month, form S's products in S's order, each count policy_count()
++# times its share, which at a twin's count of 1.0 is the share itself; and its select
++# buckets, read from the month before directly, hold the values S's exposures held, the
++# products and sums S formed, in S's order.
  TWIN_FLOORS = {}
- 
- # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
-@@ -1538,7 +1549,8 @@ TWIN_FLOORS = {}
- # Term_KR_S's frame from issue, the maturity at the end of cover, on every twin, and
- # Immediate_KR_SEC's at its end_mth(), Immediate_KR_S's frame from inception, and
+ # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
+ # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
+@@ -1590,10 +1601,11 @@ if not SUM_COMPENSATES:
  # Medical_KR_SEC's at its end_mth(), Medical_KR_S's frame from issue, the end of the last
--# 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first.
-+# 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first, and
-+# Cancer_KR_SEC's at its end_mth(), Cancer_KR_S's frame from issue, the 100세 계약해당일.
+ # 재가입 (*jaegaip*, re-entry) period or of max_cover_age, whichever comes first,
+ # WholeLife_KR_SEC's at end_mth(), WholeLife_KR_S's, the end of the table's terminal year,
+-# and VA_KR_SEC's at its end_mth(), VA_KR_S's frame from issue to the table's terminal
++# VA_KR_SEC's at its end_mth(), VA_KR_S's frame from issue to the table's terminal
+ # age: no frame turns on the account, which may run to 0 and stay there, the 월공제액
+ # capped at it and the guarantees paying on from the 일반계정 (KRLIB-SEC-PLAN.md §6.9,
+-# *Decided* 9).
++# *Decided* 9), and Cancer_KR_SEC's at its end_mth(), Cancer_KR_S's frame from issue, the
++# 100세 계약해당일.
  TWIN_FRAME_ENDS = {}
  
  
