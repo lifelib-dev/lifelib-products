@@ -6602,7 +6602,9 @@ certifications, deaths, lapses, voids and maturity, and each is a share of `poli
   one past `n_A − 1` took its last instalment before month 0. Its length is the point's
   (`annuity_max_mths` and `wait_mths`): 119 rows at the shipped 120-month cap, 59 on point
   7's 60, from `d = W + n_A − 1` (122 as shipped). Three columns, each of the cohort
-  certified in month `s = d − z`, over `pols_if(d)`:
+  certified in month `s = d − z`, over `pols_if(d)` as this note first had them; M13 holds
+  them as counts beside `policy_count`, as §9 item 13 asks, each column below times
+  `pols_if(d)` (§6.6, *Record — M13*, *Decided*):
   - `ann_live_init`, S's `pols_entry_care(s) × care_surv(s, d)`: the cohort alive in care at
     the valuation instant. Every test from month 0 on is made on it, at today's care
     mortality: the instalments of the block opening at the cohort's anniversary `a`
@@ -7083,6 +7085,356 @@ child, by the scratchpad's `timed.py`.
   헬스코리아뉴스, healthkorea, 백세시대, 메디칼월드뉴스, medical world; 2309, 2504; 1종,
   2종, 일반가입, 간편가입, 1jong, 2jong, ilban-gaip, ganpyeon-gaip, 주계약 1종, jugyeyak,
   재가급여종신지원특약, 종신지원특약.
+
+#### Record — M13, done 2026-12-22
+
+Built in three commits in a worktree of its own, as KR2 and §7 ask, on `d1ee7aa`, and
+landed by cherry-pick after `f095430` (Term's C-step rework and Immediate's C step), the
+registry's header comment merged keeping both sides, the hashes as landed: `LTC_KR_S` copied with only `_name` changed (`7e38582`),
+the enhancement (`69f730d`), and the Phase 1 fingerprint frozen alone (`7b20435`). The
+worktree was fast-forwarded from `main` (`85a929a`) to `f7938af` first, the copy committed
+there as `3f6a3b7` and the enhancement as `27b83d9`; paused at the user's request, the
+enhancement's subject was marked `WIP:` (`0057ac4`) and restored on resuming, and the two
+commits were rebased onto `d1ee7aa` (`000584b` and `d1ee7aa`, plan only since `f7938af`;
+clean), where the fingerprint was frozen. One agent built it, injecting 48 faults into
+scratch copies of krlib (*Faults*).
+
+| Step | Commits |
+|---|---|
+| The copy | `7e38582` |
+| The enhancement | `69f730d` |
+| The fingerprint | `7b20435` |
+
+`7e38582` adds the model's 4 files, 2,371 lines; `69f730d` changes 18 files, 10,311 lines
+added and 1,118 removed; `7b20435` adds the fingerprint's 2,703 lines to
+`test_long_term_care_kr_sec.py` alone.
+
+**What exists now.**
+
+- *The model*, `products/long_term_care/LTC_KR_SEC/`, at stage `"E"`: `Projection`
+  parameterized by `point_id`; S's string timings and kinds; pandas lookups through `Data`
+  cells that check each table first. 31 cells new (the two clocks, the frame and the count,
+  `policy_count`, `duration_mth_init`, a closed-form `duration_mth`, `t_entry`, `end_mth`,
+  `is_active`, `in_cover`, `pols_new_biz`; the four opening shares; the basis, `prem_int_rate`,
+  `surr_chg_ratio`, `surr_chg_years`; the cohorts' three accessors, `ann_window`,
+  `ann_carried` and `ann_held_init`; the ten `*_frac` shares), 65 of S's 126 rewritten and 61
+  kept, `model-sec.md`'s *Departures* table giving each rewritten group and why; `Data` 10
+  cells new (`ann_cohorts`, `ann_cohorts_count` and a checker for each of the seven
+  assumption tables, the mortality table's two ends among them) and `model_point_table`
+  rewritten.
+  - *Counts*: every count `policy_count()` times a share per policy counted, jplib's
+    `LTC_JP_SEC` form, so that no value per policy moves with the count; `pols_if` the three
+    compartments, `BEF_DECR`, `(h + l) + c` in S's association; `BEF_NB` the count less the
+    month's new business; nothing counted or read before `t_entry()`; the void leaving the
+    count inside the 보장개시일; the 만기 row, `duration_mth = end_mth() − 1`, its count
+    maturing with no flow, the count carried into `t = proj_len()` 0.0; `in_cover(t)` every
+    row but it, `is_active(t)` every row.
+  - *The opening state*: four share columns (`pols_healthy_init`, `pols_light_init`,
+    `pols_care_init`, `pols_dem_init`), the basis's three columns, and the companion
+    `ann_cohorts_sec.csv`, `(point_id, z)`, `z` 1 to `min(n_A − 1, d − W)`, its live and paid
+    lives **counts beside `policy_count`** and its amount frozen at certification
+    (*Departures*, 1). A cohort certified before `t_entry()` is carried by `ann_carried(t,
+    z)`: its paid lives to its next test, then its live lives times the care-state survival
+    from the valuation instant, to its last instalment; `ann_count`, `ann_pay` and
+    `ann_tests` add the companion's cohorts where S's loops reach a month before
+    `t_entry()`, in S's order.
+  - *The clocks*: every contractual test on the policy clock (the 보장개시일 and its void,
+    the 감액기간, the lapse curve, the 납입기간 and the 미지급형 cliff, the account and the
+    해약공제's run-off, `prem_accum_factor` keyed by the policy month, the rider's wait,
+    renewal commission from policy month 12, the 만기); expense inflation on the valuation
+    clock (D7); acquisition and the initial commission on `pols_new_biz(t)` alone; each
+    cohort's instalments on its own clock from its certification.
+  - *Floors and checks*: the three morbidity floors and the rider's `min` keeping a NaN, the
+    caps bound second as S has them since M0, the 표준형's floor value first; the nesting's
+    slacks keeping a NaN, the surrender form's `min`s S's own, NaN-first; the tolerances
+    scaled, the count's and the nesting's by `max(policy_count(), 1)`, the ledger's and the
+    statement's by `max(policy_count() + ann_held_init(), 1)`; each check reads `proj_len()`
+    first.
+  - *Refusals*: `Data.model_point_table`, fifteen rules in order (the flags True or False,
+    the codes, the whole numbers, the ranges, `prem_int_rate` held where the account's
+    monthly rate, in its own arithmetic, is above 0, the issue values, the compartments'
+    sum, care inside the 보장개시일, light on a g6 point, the rider's ledger without the
+    rider); `Data.ann_cohorts`, eight rules (the amount within `2**-51` of the larger
+    annuity, the rounding of S's grade blend; the paid lives blank exactly at a test month,
+    *Decided* 3; the live lives' sum to the care lives within `state_sum_tol` times
+    `max(policy_count, 1)`, equal where the window holds every cohort since cover
+    attached); each assumption table checked before a value of it is read
+    (`mort_age_first` and `mort_age_last`, `prevalence_params`, `grade_shares`,
+    `incidence_rates`, `dementia_params`, `lapse_params`, `av_anchors`); `proj_len()`
+    refusing, by name and in a stated order, the contract's bounds (`issue_age_min` 30,
+    `issue_age_max` 70, `term_age_max` 100, `instalments_max` 120 through lower-case
+    References), every Reference not finite or outside its domain, a cap or a guarantee off
+    whole years or outside the contract's (*Decided* 2), the mortality table held to the
+    contract's ages, a point past its frame with the 만기 instant a one-row frame (*Decided*
+    1), cohorts that do not hold their window, and the rider's ledger before its first
+    diagnosis or above the compartments by more than half `roll_fwd_tol`.
+- *The inputs*: `model_point_table_sec.csv`, 28 rows, and `ann_cohorts_sec.csv`, 1,233 rows,
+  written by `python tools/gen_sec_points.py LTC_KR_SEC` from the `SecSpec` in
+  `kr_sec_support.py` (seventeen derived rows, two future, no `derived_refs` row), never
+  typed; `--check` clean.
+- *Around it*: the registry entry after its twin at stage `"E"`, with `INPUT_FILES`; the
+  conventions' five comments naming the model and why it has no entry; the `sec_kr` job's
+  `long_term_care` leg, which `test_compiled_conventions_kr.py`'s job test holds, and the
+  job's comment; `run_sec.py` (ASCII, KRW, romanized; `--cython` stops with
+  `build_sec_cy.py`'s message at stage `"E"`); `model-sec.md`; krlib's `index.md`, its row
+  and the SEC paragraph, "the seventh"; the doc pages from `gen_scaffolding.py`.
+- *The tests*, `tests/test_long_term_care_kr_sec.py`, 727 cases, 379 by default:
+  T2 and T3 on a core of 18 rows and 4 futures by default and the full grid's under
+  `sec_full`, on three pairs of models (the shipped points with every module switched on and
+  eight variants; the heavy lapse table, the rider's `min` binding; `care_mort_mult` 6, the
+  care-state cap binding); the rules test (R1, R2, no read past `t + 1`, `OWN_CLOCK`'s
+  `prem_accum_factor` admitted by name); the every-state test; the guards outside cover;
+  the block; the core's reach; each residual's floor against its check and its partings;
+  the cold chains one cell a month at the 841-month cover and 120 months on, each from the
+  month its deepest chain starts, and no chain cell formatting text; T5 (malformed rows and
+  cohorts in two classes sharing one model each, the horizon and the tolerances, past the
+  frame, the contract's bounds, the mortality table cut short, cohorts that miss their
+  window, the rider's ledger past its bounds with its edge found float by float, every
+  Reference's domain, `proj_len()`'s order of refusals, not finite on every point, held
+  values, the interface's edges, the smallest 예정이율, unreadable tables and their edges,
+  float keys and reversed tables); the floors' NaN, each replacement the cell's own formula
+  but NaN at one month or age; the checks' NaN; the committed pass (D3's closed form, R2
+  under `CALL_DEPTH` 60, the roll-forward with its voids and maturity, every check,
+  `result_pols` beside S's, the committed rows against S); T4's scaling with the cohorts'
+  counts, ten million, and the tolerances scaling with the lives carried in; the two
+  clocks, inflation, new business, the policy clock's events, the claims' total in S's
+  order; K14's history rows, each reader of each column and cohort, and the basis fixed at
+  issue continuing its S point under its own References; every code's members; the
+  extract; the page's unread columns; the runner and its block; the docstrings; the shared
+  tables; T6; C2.
+
+**Departures and precisions.**
+
+1. *The cohorts' lives are counts beside `policy_count`, not shares over `pols_if(d)`*.
+   §6.6 (c) writes the three columns "over `pols_if(d)`"; §9 item 13, taken as
+   recommended, makes "LTC's annuity cohorts" a count beside the count, and this model
+   follows §9: inside the guarantee a cohort's paid lives are every life certified, the
+   dead among them, so a point whose count has run to 0 can still owe instalments, which no
+   share of it can say, and on inputs `Data` accepts (a lapse rate of 1, a wait of 0) a
+   paid share would pass 1. The two checks the cohorts enter scale their tolerances with
+   `ann_held_init()`, the lives they hold at the instant, and
+   `test_the_annuity_checks_scale_with_the_lives_carried_in`, added for it, holds it
+   (*Faults*). T4 multiplies the cohorts' counts with `policy_count`.
+2. *The frozen amount is held within `2**-51` of the larger annuity*, not at it: S's blend
+   on a g1 point, `(s × high + (s − s) × low) / s`, rounds one ulp above `annuity_high` at
+   65, 77 and 85 on the shipped tables, which the every-state test met as a refusal of a
+   state S reaches. The bound is the blend's worst rounding; its edge is
+   `AMOUNT_EDGE`, accepted in the edges test and refused one float past it.
+3. *`prem_int_rate` is held where the account's monthly rate is above 0*, in
+   `prem_accum_factor`'s own arithmetic, `(1 + i)^(1/12) − 1 > 0`, at most 1: below
+   `13 × 2**-53` the rate rounds to 0 and S divides by zero. pandas' default parser reads the
+   text of the float just below that edge as the edge itself, so the test refuses the
+   largest float below it a table holds (`_held_below`), the house writer's text read back
+   (`_read_back`).
+4. *`lapse_year1` is held where `lapse_completion / lapse_year1` is finite*, beside above
+   0: at the smallest float the log-linear curve's ratio passes the largest one.
+5. *`check_cv_form_resid` keeps S's two `min`s*, which keep a NaN as they stand, the
+   NaN-able slack first; the first build added a guard no NaN could make decisive, and its
+   NaN test is now one a reordered `min` fails: a NaN account on the 미지급형 in its
+   납입기간, the value 0.
+6. *`result_pols`' rate and value columns read inside the frame alone*, 0.0 outside it, so
+   that no rate is read before issue (R1); on a twin each is S's.
+7. *The basis columns are read from S as it runs on every generated row* (`state` and
+   `twin_state` both name `_LTC_BASIS`), so that a row read under References of its own
+   carries the basis it was priced on; at the shipped References every row carries S's
+   2.0%, 13 and seven years, as before. The first build named the basis in `twin_state`
+   alone, and the K14 basis row carried the twin's.
+8. *The K14 rows are generated by the history fixture*, not committed: (1, 16) under a
+   care-state mortality of 2 and a 감액 of 0.3 on half the certifications, (1, 130) under the
+   mortality alone, (8, 181) under a dementia mortality of 1.5, and (7, 63) under a 예정이율
+   of 3%, a ratio of 10 and nine years; the last continues S under its own References in
+   every cell but the inflation.
+9. *The chain heads' depths are measured from the month each chain starts*: the ledger
+   check's rebuild reads its oldest cohort in payment first, `annuity_max_mths − 1` months
+   back, and the survival tests a year back; held one cell a month back to `t_entry()` from
+   there.
+10. *The core gains (10, 16)*, the guarantee of 0, which the core's reach test found no core
+    case reaching.
+11. *The default run's cuts*, each keeping every kind (*Measured*, *Decisions*): the
+    runner's block on a copy holding the core's points, the full block with the full grid;
+    the extract, the reversed tables and the float keys compared with the committed pass's
+    frames rather than a second projection; the table cases on one model each; the table
+    edges projected on a twin by default, a row in force with the full grid; the core's
+    rider row the loaded rider's point at 181, 300 rows, for the g6 rider's at 16, 825; the
+    NaN cases on shorter frames; the claims' total on the rider's loaded twin by default.
+12. *Each residual's floor is a tenth of its check's tolerance* (§4, *Decided at the review
+    of M15*, refined), the count's and nesting's at `roll_fwd_tol` times the count, the
+    ledger's at it times the count and the cohorts, the statement's at `val_tol` times them,
+    and the account's and the surrender form's at `val_tol`. On the core's rows: the
+    count's roll-forward, tolerance 1e-12, floor 1e-13, largest parting 5.6e-16 (the
+    no-wait variant at 1); the nesting's, the same, 1.6e-16 (the same row); the ledger's,
+    the same, 1.2e-17 (point 3 at 60); the statement's, 1e-6, 1e-7, 3.6e-12 (point 7 at
+    16); the account's continuity and the surrender form's, 1e-6, 1e-7, 0. The full grid
+    held every floor at least ten times above its partings too. Neither of `d1ee7aa`'s
+    refinements moves a floor: the two conditions do not part here, and no check's
+    tolerance scales with a month's own amounts, each a count's or a constant.
+13. *`AT_THE_BOUND`* (*Decided* 5): on the heavy variant the rider's room at the valuation
+    instant is the shares' sum less the ledger, a few ulps of either sign, where S's is 0;
+    the comparison holds the rider's first diagnoses at four ulps of the count, and the
+    claims, the claim expense and the net cash flow at four ulps of their flows, in month 0
+    alone.
+14. *Expenses, commissions and inflation not finite are held*, not refused: each fails
+    `check_net_cf` on every committed point it reaches, and the one-row frame is unchanged.
+15. *Names*: S's model docstring names the carrier of the 180-day waiting period and its
+    `prem_accum_factor` the issuer of the 2.0% rate; neither name is kept: the SEC
+    docstrings cite "one carrier [S1]". The files authored here carry no name.
+
+**Measured.** On the shared 4-CPU machine, Python 3.13 with modelx, each figure from
+`scratchpad/bin/timed.py` (elapsed, the children's peak RSS, the 1-minute load at start and
+end).
+- The module by default, `-m "not cython"`, each in a `heavy.sh` slot: on the first build,
+  5 failed (the core's reach of a guarantee of 0, a state S reaches refused by the amount's
+  bound, the two cold-chain tests' ledger head, the unfrozen fingerprint), 366 passed and
+  349 skipped in 724.4 s, peak 2,862 MiB, load 6.76 to 3.64; after the cuts (*Departures*,
+  11), 2 failed (the core's reach of the 1등급 point's half while paying, the unfrozen
+  fingerprint), 376 passed and 349 skipped in 551.1 s, peak 2,884 MiB, load 3.27 to 4.02.
+  Its costs: the committed pass 105.7 s, the splice's three pairs 48.5 s, T4's core 32.1 s,
+  the history rows 22.5 s and 13.3 s, T6 18.3 s, the runner's points 16.4 s, ten million
+  14.0 s, the extract 12.3 s, the reversed tables 11.5 s, every state 10.7 s, the edges
+  10.6 s. On the final tree, `7b20435`, 379 passed and 348 skipped in 419.5 s, peak
+  2,880 MiB, load 2.96 to 2.17, every test but the full grid's passing, the fingerprint
+  among them: the committed pass 87.3 s, the splice's three pairs 37.5 s, T4's core 26.6 s,
+  the history rows 15.9 s and 9.5 s, T6 11.9 s, the edges 11.2 s, the runner's points
+  10.3 s, ten million 9.7 s, the rest under 9 s each.
+- The full grid, `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, in two parts on the tree of
+  `27b83d9`, whose files are `69f730d`'s: `-k TestTheSplice` in a slot, 328 passed in
+  1,628.9 s, peak 5,566 MiB, load 0.79 to 4.25; and `-k "not TestTheSplice"`, under 2 GB and so without one, 398 passed and the
+  unfrozen fingerprint failed, in 1,370.6 s, peak 1,178 MiB, load 5.33 to 5.53. Fifty
+  minutes in all; the core's reach held the full grid's (`beyond <= reached`), every
+  residual's floor ten times above the full grid's partings.
+- Before the tests, a smoke over the committed table: the nine twins against S at rtol 0
+  and atol 0, 0 mismatches; every derived and future row S's from its month in every cell
+  but the inflated two; 159.3 s, peak 6,283 MiB, the whole table held swept.
+- A point holds about 190 cached values a month (183.6, 196.5 and 189.3 on points 1, 13 and
+  18), `care_surv` half of them; the committed table's frames run 11,930 rows.
+- Generated inputs: `gen_sec_points.py LTC_KR_SEC` 17.3 s; `--check` "the generated files
+  are current", 19.9 s, 1,115 MiB.
+- Names search: 60 terms from `sources.md` over the ten CSVs, the two generated among them:
+  no hits; with `--extra` and §6.6 *Names*' 97 terms, 157 in all: no hits. The authored
+  files, the model, the page, the runner, the module and the lines added to the shared
+  files, searched for the same 152: hits only on the ordinary phrases "the care" and
+  "today".
+- The rest of the gate: `check_sec_harness.py` exit 0, krlib's copy with 149 compared and
+  77 and 54 set aside; `doccheck.py` 613 pages, 0 warnings or errors;
+  `gen_scaffolding.py lifelib/libraries/krlib --dry-run` 0 files, after it wrote the five
+  pages; on `7b20435` again, `gen_sec_points.py --check` current (21.7 s, 1,114 MiB), the
+  harness check exit 0, `doccheck.py` 613 pages, 0 warnings (287.9 s, 1,797 MiB), the
+  scaffolding's dry run 0 files.
+- The conventions' LTC cases (`-k LTC_KR`, one slot), on `69f730d`: 66 passed and 2
+  skipped in 207.4 s, peak 5,148 MiB, load 3.31 to 4.22, T1 on `LTC_KR_SEC`'s nine twins
+  at rtol 0 and atol 0 in 54.0 s, its slowest.
+- The fingerprint: frozen in 66.9 s, peak 4,080 MiB, on `69f730d`; `--check` on `7b20435`,
+  "LTC_KR_SEC reproduces its fingerprint", 62.9 s, peak 4,070 MiB, load 1.98 to 2.66.
+- krlib's suite without the SEC modules, on `7b20435`, through `heavy.sh --big`: 2,319
+  passed, 18 skipped and 4 deselected in 1,705.9 s, peak 7,254 MiB, load 2.05 to 2.00, the
+  conventions holding `LTC_KR_SEC` beside the six other SEC models (its frame's start 60.8
+  s, its `pols_if` 61.1 s and T1 56.0 s among the ten slowest) and the job test its
+  module.
+
+**Faults.** 48, each injected into a scratch copy of krlib, one at a time, never committed,
+by `scratchpad/m13/scripts/faults.py`, each run against the tests named for it with `-x`;
+the test that failed is recorded. All 48 are caught. Three passed their tests at first: two
+showed a test missing, now added, and the third was an equivalent mutant as first written;
+a fourth, the ledger's tolerance, was seen to want a test before it ran, and the test was
+added first.
+- *An opening column ignored or misread*: the light share read as 0 (K14's history test,
+  each column differing from the committed row's); a companion cohort's paid lives read
+  as its live ones inside the guarantee, its test month a month late, its survival a month
+  long, its instalments left out of the count paid on, and its survival test a month long
+  (the history test, each reader at its months).
+- *History recomputed from References*: a companion cohort's frozen amount rebuilt at the
+  valuation date (the history test, the cohorts certified inside the 감액기간); the
+  해약공제's years read as the shipped Reference's (the basis test, which continues S under
+  the row's own References).
+- *A contractual test on the wrong clock*: the void, the 감액 and the renewal commission on
+  the valuation clock, and the 감액 ending a month late (the policy clock's events and the
+  new business test); the account accumulated by the valuation month (the basis test);
+  expense inflation on the policy clock (its test).
+- *The count*: acquisition at `t == 0`, S's form (the new business test); `BEF_NB` with the
+  month's new business in it, and no maturity at the 만기 (the roll-forward over the
+  committed pass); the roll-forward's tolerance unscaled (ten million); the ledger's
+  tolerance without the cohorts' lives, which no test held, the cohorts' lives being small
+  beside the count on every committed point and at ten million: caught by
+  `test_the_annuity_checks_scale_with_the_lives_carried_in`, added for it before the fault
+  ran.
+- *A chain made two cells a month*: the healthy share read through its count (the cold
+  chains).
+- *A bound first*: the rider's `min` reading a NaN bound as none, the nesting's slacks
+  dropping a NaN, a morbidity floor, the light inflow's, the rider's inflow's, the
+  표준형's floor, the light mortality's cap and the progression's cap (the floors' NaN
+  test).
+- *A refusal removed, misplaced or off by one*: a point at `end_mth` accepted (past the
+  frame); the window ignoring the 보장개시일 (the cohorts' count); the term bound refusing
+  the 100세만기 itself, the issue age bound refusing 30, a guarantee off whole years accepted
+  (the contract's points); the horizon admitting a month more (its test); an age below the
+  mortality table read as 0 (its test); `check_net_cf` answering before `proj_len()` (the
+  not-finite tolerance); `val_tol` refused before `roll_fwd_tol` (the order of refusals);
+  the rider's ledger above the compartments accepted (its test); a light state on a g6
+  point (the malformed rows).
+- *`Data`*: paid lives accepted at a test month and the live lives' sum held only from
+  above (the malformed cohorts); the grade shares' order unchecked (the unreadable tables);
+  a flag read from a column of 1 and 0, which passed: every malformed flag case put one
+  value in a column of `True` and `False`, which pandas reads as text, so the int branch
+  was never reached; now caught by the case "a flag column of 1 and 0", added; and the
+  cohorts' sum held within an unscaled tolerance, which passed ten million, its care lives
+  too few to show 1e-10: now caught by
+  `test_the_cohorts_sum_is_held_within_a_tolerance_scaled_by_the_count`, added.
+- *The claims' total in another order*: first written as `ANNUITY + LUMP`, a swap of the
+  first two terms, which IEEE addition does not see, an equivalent mutant; rewritten as
+  `LUMP + (ANNUITY + DEMENTIA)`, caught by the total's test on the rider's loaded twin.
+- *The guards*: the mortality rate read outside the frame and an instalment's amount read
+  outside cover (the guards test, each in a slot of its own, 77.3 s and 79.1 s).
+- *The generator*: a cohort's live lives carried a month short (T6).
+
+**Carried into the C step and after.**
+- §6.6 *C* as the note has it: the arrays, the decodes and the codes (the timings, the seven
+  kinds and the total, `claims(t, None)`, a code of its own); `care_surv(s, t)` re-keyed
+  `(t, t − s)`; the companion as arrays `[idx, z]`, `z` 1 to `instalments_max − 1`, its paid
+  column's blanks read nowhere; the caches from the contract, `t` 0 to 962, `k` 0 to 108,
+  ages 30 to 100 and the table to 120.
+- `Data`'s two bounds on computed values, taken in the cells' own float64 arithmetic: the
+  예정이율's monthly rate above 0, its edge `13 × 2**-53`, and the frozen amount within
+  `2**-51` of the larger annuity; a compiled reader computes them alike.
+- pandas' default parser produces no double for some texts (the float just below the
+  예정이율's edge reads as the edge): the C step's readers read the doubles pandas reads,
+  or a committed value moves by an ulp.
+- `AT_THE_BOUND`'s month-0 floors on the heavy variant for C4's comparison with S, the
+  rider's room being the opening shares' rounding there.
+- The committed pass's form, C2's stand-in, `CALL_DEPTH` 60 and the chain overhead 16 at
+  the 841-month cover and 120 months on, each chain measured from where its head reads it
+  first.
+- The cohorts as counts, and `ann_held_init()` in the ledger's and the statement's
+  tolerances, for any later product carrying a stock in payment (§9 item 13).
+
+**Decisions asked of the orchestrator,** at the pause, each with the builder's
+recommendation, and *decided* on resuming, each as it recommended:
+1. *The annuity cohorts' lives are counts beside `policy_count`* (§9 item 13), where §6.6
+   (c) wrote shares over `pols_if(d)`: kept as counts; §6.6 (c) amended at landing.
+2. *The default run past §6.6 *Decided* 8's five minutes*: nine minutes under load (551.1 s
+   at load 3.3 to 4.0, 419.5 s at load 3.0 to 2.2 on the final tree), every kind of case kept, a
+   recorded departure; the further cut, the history rows, T6 and the runner's points to the
+   full grid, about 75 s, not taken.
+3. *The frozen amount held within `2**-51` of the larger annuity*, S's grade blend rounding
+   one ulp above it on g1 points: kept.
+4. *The domains chosen beyond §6.6's list* (the 예정이율's monthly rate above 0 and at most
+   1, the lapse curve's ratio finite, `term_age_max` at most 120, `sub65_age` at most
+   `term_age_max`, the flags True or False alone): kept.
+
+*Landed* (`7e38582`, `69f730d`, `7b20435`), the coordinator's checks on the branch's tip:
+`gen_sec_points.py --check` current; `gen_sec_fingerprint.py --check`, "LTC_KR_SEC
+reproduces its fingerprint"; `check_sec_harness.py`, exit 0; and the conventions' cases of
+the three models the merge met, `LTC_KR_SEC`, `Term_KR_SEC` and `Immediate_KR_SEC`, 110
+passed and 4 skipped in 306 s, peak 5,145 MiB.
+
+*Decided,* on the builder's four questions, each as it recommended:
+1. The annuity cohorts are held as counts beside `policy_count`, as §9 item 13 asks; §6.6
+   (c) is amended to say so.
+2. The default run's seven to nine minutes are a recorded departure from §6.6 *Decided* 8,
+   the 75 s cut not taken.
+3. `Data` holds the frozen annuity amount within 2**-51 relative of the larger annuity, the
+   ulp by which S's own grade blend exceeds it on g1 points.
+4. The bounds beyond §6.6's list stand: the 예정이율 and lapse inputs, `term_age_max`,
+   `sub65_age`, and flags taking only True or False.
 
 ### 6.7 Children's insurance (어린이보험) — `Child_KR_SEC` (E: M, C: M)
 
