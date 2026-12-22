@@ -3395,7 +3395,14 @@ is these copies. 201 to 210 draw their loan before their 감액, the combination
   `pols_reinstate` feeds `pols_if_pay` alone. It is kept and recorded.
 - **Checks that cannot fail.** `check_pol_val_prosp` is defined as 0 on every 금리연동형
   point, so a zeroed account, a blank declared rate and a negative account all pass it there.
-  `check_loan_roll_fwd` holds 0 = 0 on a point without a loan.
+  `check_loan_roll_fwd` holds 0 = 0 on a point without a loan. (M3's review, finding 2: S's
+  test is 0 only where the declared rate, or its floor, differs from the 예정이율; at the
+  예정이율 a 금리연동형 point in force fails it by ₩1.45m against a tolerance of ₩120, and SEC
+  holds it 0 on that basis.)
+- **A loan drawn at the 감액's anniversary is lent against the unreduced value** (M3's review,
+  finding 1): `loan_year = reduce_year + 1` takes the loan before the reduced value is read,
+  1.60 times the remaining value at a 감액 of half on S point 10, every surrender then paying
+  0 with every check True. SEC refuses it with the double netting (*Decided* 3).
 - **The count checks' tolerance is absolute**, `roll_fwd_tol` 1e-10. Both fail at 10⁸
   policies, their residuals 4.2e-9 to 2.3e-8. `check_net_cf`'s `val_tol × SA` passes at 10¹⁰
   on every row tried, but at 0.64 of its tolerance on point 10's future row. So each scales by
@@ -3450,7 +3457,9 @@ bare names go ambiguous (J4).
 2. The basis fixed at issue is the point's (§9 item 11): `prem_int_rate`, `min_guar_rate`
    and `loan_spread` are columns. The 별표 14 parameters stay References, and the mortality
    table one file.
-3. A 감액 with a loan outstanding, where S nets the loan twice, is refused.
+3. A 감액 with a loan outstanding, where S nets the loan twice, is refused, and so is a loan
+   drawn at the 감액's anniversary, which S lends against the unreduced value: `Data`
+   refuses `loan_year <= reduce_year + 1` (M3's review, finding 1).
 4. The draw month's benefits un-netted of the draw are kept in both models (§9 item 8).
 5. The 부활 pipeline takes IncomeTerm's form: measured before month `d`'s 부활, in counts,
    S's literal 12 its width.
