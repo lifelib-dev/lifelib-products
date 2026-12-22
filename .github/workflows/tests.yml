@@ -674,8 +674,8 @@ jobs:
     needs: changes
     if: github.event_name != 'pull_request' || needs.changes.outputs.frlib == 'true'
     runs-on: ${{ matrix.os }}
-    # Measured locally, with another run beside it, TD_FR_SEC's module took four minutes
-    # over its core and eight over its full grid. The hour is the `sec_uk` job's, room for
+    # Measured locally, with another run beside it, TD_FR_SEC's module took five minutes
+    # over its core and nine over its full grid. The hour is the `sec_uk` job's, room for
     # the larger products to come, and fails a hung leg long before the six-hour default.
     timeout-minutes: 60
     strategy:

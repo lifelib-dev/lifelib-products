@@ -69,11 +69,12 @@ tests (its §5) and the product's own facts:
   valuation date in turn, which the model must agree with (FRLIB-SEC-PLAN.md H3, K14); the
   anniversary at the valuation date repriced at today's card, and made twice on an extract
   written after it; the card and its factor, which together hold each re-rating once; the
-  checks, each failing where what it guards is broken; expense inflation on the valuation
-  clock; acquisition on new business and the two commission rates on the policy clock; a
-  fractionated payer, the waiting period and the PTIA gate valued inside their years; the
-  caps and a NaN that reaches a bound; the values outside cover; the block; an in-force
-  extract, and a table without the columns a label alone reads; the runner; the cells'
+  checks, each failing where what it guards is broken; expense inflation on the
+  valuation clock; acquisition on new business and the two commission rates on the policy
+  clock; a fractionated payer, the waiting period and the PTIA gate valued inside their
+  years; the caps and a NaN that reaches a bound; the values outside cover; the block; an
+  in-force extract, a table without the columns a label alone reads, and those and the
+  columns no cell or check reads, which ``model-sec.md`` names; the runner; the cells'
   defaulted parameters; the docstrings; the shared input tables; and what the default grid
   reaches.
 * The C step's representation, in modelx: the claims total, a code of its own, is S's total
@@ -86,11 +87,11 @@ tests (its §5) and the product's own facts:
   each ``Data`` vector is the int64 or float64 its docstring states, of the shape and from
   the source it states, and each code the value the *Codes* table states; each parameterless
   cell returns a Python number, and a float Reference set to an int leaves every cell its
-  type; the spec's sizes and the sample's recursion limit are what their comments derive;
-  the runner rebuilds exactly when a source is newer, stops where its build fails or its
-  package is not compiled, and collects each point it releases, in both its passes; what the
-  vectors cannot hold, or a cell cannot take, is refused; and a zero divisor and a power
-  past the largest float raise Python's own error.
+  type; the spec's sizes, which ``model-sec.md`` states, and the sample's recursion limit
+  are what their comments derive; the runner rebuilds exactly when a source is newer, stops
+  where its build fails or its package is not compiled, and collects each point it releases,
+  in both its passes; what the vectors cannot hold, or a cell cannot take, is refused; and a
+  zero divisor and a power past the largest float raise Python's own error.
 * C2, the fingerprint: every committed point computes what the model computed when its E
   step ended, frozen at the end of this module, in a commit of its own, before its C step
   changed anything (USLIB-SEC-PLAN.md §5.4).
@@ -4821,12 +4822,13 @@ def test_a_column_a_label_alone_reads_is_not_asked_for(sec_model, tmp_path):
     """A table without ``policy_id`` or ``issue_date`` projects, and only the label of each
     raises, as ``TD_FR_S``'s does.
 
-    No formula but the label's own reads either, so ``Data`` asks for neither, as
-    ``TD_FR_S`` does not.  On the committed table without both, every ``Data`` vector is the
-    committed table's, and points at issue, in force and not yet issued project its cash
-    flows, bit for bit; and of the nine labels those two raise ``KeyError``, naming the
-    column, as ``TD_FR_S``'s do on its own table without them, and the others are the
-    committed table's.
+    No formula but the label's own reads either
+    (:func:`test_the_page_names_every_column_no_cell_or_check_reads`), so ``Data`` asks for
+    neither, as ``TD_FR_S`` does not.  On the committed table without both, every ``Data``
+    vector is the committed table's, and points at issue, in force and not yet issued
+    project its cash flows, bit for bit; and of the nine labels those two raise
+    ``KeyError``, naming the column, as ``TD_FR_S``'s do on its own table without them, and
+    the others are the committed table's.
     """
     dropped = list(LABEL_COLUMNS)
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
@@ -4852,6 +4854,112 @@ def test_a_column_a_label_alone_reads_is_not_asked_for(sec_model, tmp_path):
     finally:
         _close(sec)
         _close(s)
+
+
+# The numbers a page writes as words before a list.
+COUNT_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+# model-sec.md's two sentences on the columns no cell reads but a label: a count in words
+# and the columns it numbers, up to a colon.
+UNREAD = rf"The model reads every column of `{re.escape(TABLE)}` but (\w+), ([^:]*):"
+LABEL_ALONE = r"(\w+) more are read by a label alone, ([^:]*):"
+
+
+def _page_columns(sentence):
+    """The columns ``model-sec.md`` lists in its one match of ``sentence``, in the page's
+    order: the names in backticks, which the count word before them must number."""
+    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+    ((word, listed),) = re.findall(sentence, " ".join(page.split()))
+    names = re.findall(r"`([^`]+)`", listed)
+    assert len(names) == COUNT_WORDS[word.lower()], (word, names)
+    return names
+
+
+def _named_in(source, columns):
+    """Which of ``columns`` the Python ``source`` names as a string constant, sorted."""
+    return sorted({node.value for node in ast.walk(ast.parse(source))
+                   if isinstance(node, ast.Constant) and node.value in columns})
+
+
+def test_the_page_names_every_column_no_cell_or_check_reads(sec_model):
+    """``model-sec.md`` names each column of the table that no cell or check reads, and each
+    that a label alone reads, and no other.
+
+    The columns the model needs are those :data:`MALFORMED` holds ``Data`` refusing the
+    table without, each by its name, the case's edit taking that column out and no other.
+    The rest of the committed table's are the columns the page names, in the file's order:
+    the generator's (:data:`GENERATED`), and the two a label alone reads
+    (:data:`LABEL_COLUMNS`).  No formula of either space, the checks' among them, names one
+    of the generator's as a string constant, and only the label of its name each of the
+    two, where each column the model needs is one in some formula; and ``run_sec.py`` names
+    the generator's four, its report saying where a row came from, and ``policy_id``, under
+    which it prints each point.  The model projects without all six
+    (:func:`test_an_in_force_extract_needs_none_of_the_generator_columns`,
+    :func:`test_a_column_a_label_alone_reads_is_not_asked_for`).
+    """
+    committed, needed = _committed(), []
+    columns = [committed.index.name, *committed.columns]
+    for case, edit, message in MALFORMED:
+        found = re.fullmatch(r"\{file\} has no (\w+) column", message)
+        if found is not None:
+            table = edit(committed.copy())
+            left = [name for name in (table.index.name, *table.columns) if name is not None]
+            assert set(columns) - set(left) == {found.group(1)}, case
+            needed.append(found.group(1))
+    rest = [column for column in columns if column not in needed]
+    assert len(needed) + len(rest) == len(columns) == len({*needed, *rest})
+    unread = [column for column in rest if column not in LABEL_COLUMNS]
+    labels = [column for column in rest if column in LABEL_COLUMNS]
+    assert _page_columns(UNREAD) == unread == list(GENERATED), unread
+    assert _page_columns(LABEL_ALONE) == labels == list(LABEL_COLUMNS), labels
+    sources = {f"{space.name}.{name}": cells.formula.source
+               for space in (sec_model.Data, sec_model.Projection)
+               for name, cells in space.cells.items()}
+    named = {name: _named_in(source, rest) for name, source in sources.items()}
+    assert {name: found for name, found in named.items() if found} == {
+        f"Projection.{column}": [column] for column in labels}
+    assert {column for source in sources.values()
+            for column in _named_in(source, needed)} == set(needed)
+    runner = (model_path(SEC).parent / "run_sec.py").read_text(encoding="utf-8")
+    assert _named_in(runner, rest) == sorted([*unread, "policy_id"])
+
+
+@pytest.mark.parametrize("dropped,origin", [
+    pytest.param("row_kind", "", id="row_kind", marks=FULL_ONLY),
+    pytest.param("source_refs", " (S's TD-000001 at its month 66)", id="source_refs",
+                 marks=FULL_ONLY),
+    pytest.param("source_policy_id", None, id="source_policy_id", marks=FULL_ONLY),
+    pytest.param("source_mth", None, id="source_mth", marks=FULL_ONLY),
+    pytest.param("policy_id", None, id="policy_id", marks=FULL_ONLY),
+    pytest.param("issue_date", " (S's TD-000001 at its month 66, under tariff_drift 0.02)",
+                 id="issue_date", marks=FULL_ONLY),
+])
+def test_run_sec_does_without_a_column_what_its_page_says(tmp_path, dropped, origin):
+    """On the committed table without one of the columns the model does not ask for,
+    ``run_sec.py`` does what ``model-sec.md`` says it does.
+
+    Without ``row_kind`` it prints a point without saying where its row came from; without
+    ``source_refs``, saying so but for the References ``TD_FR_S`` ran under there; and
+    without ``source_policy_id`` or ``source_mth``, or ``policy_id``, under which it prints
+    each point, it stops at ``KeyError``, naming the column.  Without ``issue_date`` it
+    prints what it prints on the committed table.  The point is the anchor cell at 66, whose
+    row came from ``TD_FR_S`` run under a drift of 2 %, which the report names there
+    (:func:`test_run_sec_prints_a_point_and_the_block`).
+    """
+    committed = _committed()
+    label = _label(committed, "derived", 1, 66)
+    folder = _sec_inputs(tmp_path, committed.drop(columns=dropped))
+    runner = folder.parent / "run_sec.py"
+    shutil.copy(model_path(SEC).parent / "run_sec.py", runner)
+    done = _run_sec(runner, str(label), check=False)
+    said = done.stderr.decode(errors="replace").strip().splitlines()[-1:]
+    if origin is None:
+        assert done.returncode != 0 and said == [f"KeyError: '{dropped}'"], said
+    else:
+        assert done.returncode == 0, said
+        head, *_ = done.stdout.decode("ascii").splitlines()
+        want = f"model point {label}: TD-000001-M66{origin} - M58 N, "
+        assert head.startswith(want), head
 
 
 def _standing(p):
@@ -6183,7 +6291,8 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     model's source: ``y`` the seven cells of a policy year the comment names, ``(t,
     timing)`` and ``(t, kind)`` the count and the claims, and ``t`` every other cell with a
     parameter, so that a cell renamed off its cache is held here as well as by C3 on a
-    build.
+    build.  And ``model-sec.md`` states each size twice, in its table of what the cells
+    compile to and in its table of the sizes.
     """
     comment, sizes = _comment("spec_sec.py")[1], _sizes()
     for formula in ("12 * (cover_end_age_max - issue_age_min) + future_horizon_mth + 1",
@@ -6214,6 +6323,12 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     assert "seven cells of a policy year" in comment
     for names in cells.values():
         assert all(name in comment for name in names), names
+    page = (model_path(SEC).parent / "model-sec.md").read_text(encoding="utf-8")
+    for row in (f"| a C array of {t} by `t`, of ", f"| a C array of {t} by 4 | ",
+                f"| a C array of {years} by policy year | ", f"| `t` | {t} | {t - 1}. ",
+                f"| `t`, `timing`; `t`, `kind` | {t} by 4 | ",
+                f"| `y` | {years} | {years - 1}: "):
+        assert page.count(f"\n{row}") == 1, row
 
 
 def test_the_sample_raises_the_recursion_limit_its_comment_derives():

@@ -111,7 +111,7 @@ the `_S` projection from that month on, its expenses apart, which inflate from t
 date: it opens with the state the `_S` model carries into that month, and that state is
 history, the cotisations already struck among it, which no assumption changed at the
 valuation date reaches back to. Each `model-sec.md` says what running in force changes.
-`TD_FR_SEC` is the first: it runs in force, and does not yet compile.
+`TD_FR_SEC` is the first: it runs in force, and compiles.
 
 **Épargne**
 
@@ -313,7 +313,7 @@ python -m pytest tests -q
 * - `products/<product>/model.md`
   - How the model implements those notes — what was standardized, what diverges, what the tests cover.
 * - `products/<product>/model-sec.md`
-  - Where the product has an `_SEC` model: how it extends the `_S` one — the in-force interface, the two clocks, the departures.
+  - Where the product has an `_SEC` model: how it extends the `_S` one — the in-force interface, the two clocks, the departures — and, once it compiles, the compiled model.
 * - `products/<product>/sources.md`
   - Every source the product's documents cite, with URLs, access dates and retrieval status.
 * - `products/<product>/<Model>/`
@@ -321,7 +321,11 @@ python -m pytest tests -q
 * - `products/<product>/*.csv`
   - The model's inputs, external to the model folder so they can be edited or swapped in place. An `_SEC` model reads the same tables and its own `model_point_table_sec.csv`, with any `*_sec.csv` companion, each generated from the `_S` model and its inputs and checked against them by the tests.
 * - `products/<product>/run.py`
-  - Reads the model and prints its cash flow statement. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block.
+  - Reads the model and prints its cash flow statement. `run_sec.py` does the same for an `_SEC` model, for one model point or the whole block, and, from the model's C step, `--cython` runs the compiled model.
+* - `products/<product>/sample_sec.py`, `spec_sec.py`
+  - mx2cy's two inputs for compiling an `_SEC` model, from its C step: the sample run that types each cell, and the size of each cell's cache.
+* - `build_sec_cy.py`
+  - The build tool for the `_SEC` models, at the library's root, so that it goes wherever the library goes, into lifelib and into a `lifelib.create()` copy: it exports a model, compiles it with modelx-cython from its `sample_sec.py` and `spec_sec.py`, and checks the build. `python build_sec_cy.py <product>`, from the library's folder, builds it in place, and `run_sec.py --cython` builds with it where no build is current.
 * - `references/`
   - The cross-product regulatory and actuarial bibliography, cited as `[REG-R#]`.
 * - `tests/`
