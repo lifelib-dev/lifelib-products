@@ -108,7 +108,9 @@ MONTHLY = {"grid": "monthly", "age_basis": "ALB", "discounted": False}
 # "reporting_columns" where a label returns another column, "python_calls" where a cell
 # keeps a Python builtin and "engine" where it keeps S's cells a compiled cell does not
 # call; "closing_pols_if": True on Rente_FR_SEC alone.  Each is entered directly after its
-# twin, with its INPUT_FILES set below.  TD_FR_SEC is the first (FRLIB-SEC-PLAN.md §7).
+# twin, with its INPUT_FILES set below.  TD_FR_SEC, the first, was entered exactly so at
+# its stage "E" (M1), and is the first at "EC" (M2), its nine labels each returning the
+# column of its name (FRLIB-SEC-PLAN.md §7).
 MODELS = {
     # Épargne (savings)
     "Euro_FR_S": ("products/assurance_vie_euro/Euro_FR_S", MONTHLY),
@@ -120,7 +122,10 @@ MODELS = {
     # Prévoyance (protection)
     "TD_FR_S": ("products/temporaire_deces/TD_FR_S", MONTHLY),
     "TD_FR_SEC": ("products/temporaire_deces/TD_FR_SEC",
-                  {**MONTHLY, "twin": "TD_FR_S", "stage": "E"}),
+                  {**MONTHLY, "twin": "TD_FR_S", "stage": "EC", "param": "idx",
+                   "reporting": ("policy_id", "premium_form", "benefit_shape",
+                                 "benefit_schedule_id", "sex", "smoker",
+                                 "premium_rate_id", "prem_freq", "issue_date")}),
     "ADE_FR_S": ("products/assurance_emprunteur/ADE_FR_S", MONTHLY),
     "Obseques_FR_S": ("products/obseques/Obseques_FR_S", MONTHLY),
     "Dep_FR_S": ("products/dependance/Dep_FR_S", MONTHLY),

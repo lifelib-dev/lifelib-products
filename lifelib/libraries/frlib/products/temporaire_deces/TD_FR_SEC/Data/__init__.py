@@ -7,10 +7,10 @@
 
 The six input CSVs are read here, **once per model**, and referenced from
 :mod:`~.TD_FR_SEC.Projection` as ``data``. :mod:`~.TD_FR_SEC.Projection` is parameterized
-by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its own cells
-cache; if the readers lived there, every model point would re-read every file. Holding
-them in an unparameterized Space reads each file once no matter how many policies are
-projected.
+by ``idx``, a model point's position in the vectors below, so each ``Projection[N]`` is a
+separate ItemSpace with its own cells cache; if the readers lived there, every model point
+would re-read every file. Holding them in an unparameterized Space reads each file once no
+matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/temporaire_deces/``, rather than data stored inside the model. The model
@@ -49,18 +49,23 @@ interface: ``policy_count`` and ``duration_mth``, as in ``basiclife.BasicTerm_SE
 opening state of a point in force, ``lapse_cum_init``, ``lapse_cum_prev_anniv_init``,
 ``cohort_frac_init``, ``tariff_factor_init``, ``prem_pp_init``, ``prem_pp_prev_init`` and
 ``prem_refund_pp_init``; and ``level_premium``, which a ``constante`` point in force must
-give. :func:`model_point_table` refuses a table that lacks one, repeats a ``point_id``, or
-holds a count, a duration or a state no policy can have, or a policy to be issued more than
+give. :func:`model_point_table` refuses a table that lacks one, or any other column a
+formula or a check reads but the two a label alone returns, repeats a ``point_id``, or holds
+a count, a duration or a state no policy can have, or a policy to be issued more than
 ``future_horizon_mth`` months after the valuation date, 120 as shipped: future new business
 is written over a stated horizon, so that no frame runs longer than cover from issue plus
-that horizon. Set to 0, the Reference refuses future new business altogether. It refuses,
-too, what :mod:`~.TD_FR_S` projects without a word or meets only when a projection reaches
-it: a code that names no form, shape, sex or smoker status, a key its table lacks, and an
-age, a window or an amount that is not a number in its range. The checks run in turn, and
-the first that fails raises, naming the missing column or every point that fails it.
-Whether the contract issues a point, and whether it is still in cover at the valuation
-date, are rules of the product, and ``Projection.proj_len`` checks them, against its own
-References.
+that horizon. Set to 0, the Reference refuses future new business altogether. A longer
+horizon projects in modelx, but the compiled model's caches are sized for the shipped 120
+months (``spec_sec.py``): it needs ``t`` there raised to 12 x 57 + the horizon + 1 and a
+rebuild, or a frame longer than 804 months raises ``IndexError`` compiled, naming nothing,
+where it first reads past the caches. It refuses, too, what :mod:`~.TD_FR_S` projects
+without a word or meets only when a projection reaches it: a code that names no form, shape,
+sex or smoker status, a key its table lacks, and an age, a window or an amount that is not a
+number in its range. The checks run in turn, and the first that fails raises, naming the
+missing column or every point that fails it. Whether the contract issues a point, and
+whether it is still in cover at the valuation date, are rules of the product, and
+``Projection.proj_len`` checks them, against its own References, the contract the compiled
+model's caches are sized from as they are from the horizon.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``58.0`` is age 58, and a key that is blank, text or not
@@ -69,14 +74,105 @@ leave a gap the projection would read, naming the keys. A value that is blank, t
 infinite or outside its range is refused, naming the file, the column and its lines,
 whether or not a point reads it: a rate is a probability or a fraction of the capital, and
 ``min`` and ``max`` lose a NaN, or read an infinity as their bound. The check of each table
-is in the cells that gives the table's extent, which is asked before the table is read:
-:func:`mort_age_first` and :func:`mort_age_last` for the mortality table and
-:func:`lapse_last_year` for the lapse table, by the projection; and :func:`card_age_first`
-and :func:`card_age_last` for the rate card, :func:`schedule_last_year` for the benefit
-schedules and :func:`freq_loading_count` for the payment modes, by
-:func:`model_point_table`, which holds each point's keys to them. A read beyond a table's
-extent is refused by the one ``Projection`` cells that reads the table, naming the point,
-where :mod:`~.TD_FR_S`'s lookup raises ``KeyError``.
+is in one cells, an int, which every cells made from the table asks first: a table's first
+age, :func:`mort_age_first`, or its last policy year, :func:`lapse_last_year`, for the
+mortality and the lapse tables, which the projection asks before it reads a rate; and a
+count, :func:`card_count` for the rate card, :func:`schedule_count` for the benefit
+schedules and :func:`freq_loading_count` for the payment modes, which
+:func:`model_point_table` asks before it holds each point's keys to them. A read beyond a
+table's extent is refused by the one ``Projection`` cells that reads the table, naming the
+point, where :mod:`~.TD_FR_S`'s lookup raises ``KeyError``.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.TD_FR_SEC.Projection` cells reads them but two reporting ones, ``model_point`` and
+``prem_freq``, and ``prem_rate_py`` in the words of its refusal, which name the card. Every
+other reads the arrays below instead, one element at a time, a model point's attribute being
+the element at its position, ``data.issue_age()[idx]``. That is what lets the model compile
+to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of int64 or
+float64, which compiles to a typed memoryview, never one of bools, objects or text, and each
+count or extent of a table is an int.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.TD_FR_S` reads each value. The form of the cotisation becomes a flag, 1
+where ``constante``. The rate card and the benefit schedule a point names become a row each,
+the cards and the schedules numbered from 0 in the order their files first name them. The
+payment mode becomes what its row of *freq_loading_table.csv* holds for it, the instalments,
+the loading and the fee, and the months between instalments. ``level_premium`` keeps its
+value, beside a 0/1 flag for :mod:`~.TD_FR_S`'s 0, which asks for the level to be derived.
+``prem_pp_prev_init`` alone stays NaN where its column is blank, on every point no formula
+asks it of. And each table becomes an array indexed by integers: the rate card by card and
+age and the mortality table by age, each held from its first age, so that the index is the
+attained age less the first; the lapse table by policy year; and the benefit schedules by
+schedule and policy year:
+
+==============================  =======  ===================  ==============================
+Cells                           dtype    Shape                From
+==============================  =======  ===================  ==============================
+point_id()                      int64    [point]              the table's index
+is_constante()                  int64    [point]              ``premium_form``, 1 where
+                                                              ``constante``
+issue_age()                     int64    [point]              ``issue_age``
+sum_assured()                   float64  [point]              ``sum_assured``
+cover_end_age()                 int64    [point]              ``cover_end_age``
+ptia_end_age()                  int64    [point]              ``ptia_end_age``
+premium_rate_code()             int64    [point]              ``premium_rate_id``, the
+                                                              card's row
+benefit_schedule_code()         int64    [point]              ``benefit_schedule_id``, the
+                                                              schedule's row
+rating_factor()                 float64  [point]              ``rating_factor``
+prem_instalments()              int64    [point]              ``prem_freq``, its
+                                                              ``instalments``
+prem_cycle()                    int64    [point]              ``prem_freq``, 12 over its
+                                                              ``instalments``
+prem_freq_load()                float64  [point]              ``prem_freq``, its
+                                                              ``prem_freq_load``
+prem_freq_fee()                 float64  [point]              ``prem_freq``, its
+                                                              ``prem_freq_fee``
+level_premium()                 float64  [point]              ``level_premium``
+has_level_premium()             int64    [point]              ``level_premium``, 1 where
+                                                              above 0
+waiting_period_y()              int64    [point]              ``waiting_period_y``
+accident_multiplier()           float64  [point]              ``accident_multiplier``
+policy_count()                  float64  [point]              ``policy_count``
+duration_mth()                  int64    [point]              ``duration_mth``
+lapse_cum_init()                float64  [point]              ``lapse_cum_init``
+lapse_cum_prev_anniv_init()     float64  [point]              ``lapse_cum_prev_anniv_init``
+cohort_frac_init()              float64  [point]              ``cohort_frac_init``
+tariff_factor_init()            float64  [point]              ``tariff_factor_init``
+prem_pp_init()                  float64  [point]              ``prem_pp_init``
+prem_pp_prev_init()             float64  [point]              ``prem_pp_prev_init``, NaN
+                                                              where blank
+prem_refund_pp_init()           float64  [point]              ``prem_refund_pp_init``
+card_count()                    int      scalar               *premium_rate_table.csv*,
+                                                              checked
+card_age_first()                int64    [card]               *premium_rate_table.csv*
+card_age_last()                 int64    [card]               *premium_rate_table.csv*
+premium_rate_table_array()      float64  [card, age]          *premium_rate_table.csv*
+mort_age_first()                int      scalar               *mort_table.csv*, checked
+mort_age_last()                 int      scalar               *mort_table.csv*
+mort_table_array()              float64  [age]                *mort_table.csv*
+lapse_last_year()               int      scalar               *lapse_table.csv*, checked
+lapse_table_array()             float64  [policy year]        *lapse_table.csv*
+freq_loading_count()            int      scalar               *freq_loading_table.csv*,
+                                                              checked
+schedule_count()                int      scalar               *benefit_schedule.csv*,
+                                                              checked
+schedule_last_year()            int64    [schedule]           *benefit_schedule.csv*
+benefit_schedule_array()        float64  [schedule, year]     *benefit_schedule.csv*
+==============================  =======  ===================  ==============================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.TD_FR_SEC.Projection`. The compiler types an array cells as a memoryview only once
+it has seen that every use of it, in either Space, is an element read: one ``len()``, slice,
+loop over it or numpy call on it anywhere, and the cells compiles as a Python object. So an
+array derived here reads the table's column, never another cells' array, and a width comes
+from a table.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53`` in
+size, when :func:`point_id` is first read, as a refusal reads it; and an age, a window or a
+duration that is not, by :func:`model_point_table` itself, which numpy would otherwise cast
+to the least int64 without a word.
 
 Two of the six deserve a word about what they are and are not.
 
@@ -150,7 +246,10 @@ def model_point_table():
     before the valuation date, an anniversary at the valuation date being month 0's own
     event:
 
-    1. the ten in-force columns are present;
+    1. every column a formula or a check reads is present, ``point_id`` first, then the ten
+       in-force columns.  A column a label alone returns, ``policy_id`` or ``issue_date``,
+       is not asked for: without it every point projects, and that label raises
+       ``KeyError``, as :mod:`~.TD_FR_S`'s does;
     2. no ``point_id`` appears twice;
     3. ``policy_count`` is a number, 0 or more;
     4. ``duration_mth`` is a whole number of months below ``2**53`` in size, which numpy
@@ -206,13 +305,17 @@ def model_point_table():
     formula reaches it, and a ``decreasing`` shape projects a constant capital.
     """
     name = model_point_file                                          # noqa: F821
-    table = pd.read_csv(input_dir() / name, index_col="point_id")    # noqa: F821
-    for column in ("policy_count", "duration_mth", "lapse_cum_init",
+    table = pd.read_csv(input_dir() / name)                          # noqa: F821
+    for column in ("point_id", "policy_count", "duration_mth", "lapse_cum_init",
                    "lapse_cum_prev_anniv_init", "cohort_frac_init", "tariff_factor_init",
                    "prem_pp_init", "prem_pp_prev_init", "prem_refund_pp_init",
-                   "level_premium"):
+                   "level_premium", "premium_form", "benefit_shape", "sex", "smoker",
+                   "premium_rate_id", "benefit_schedule_id", "prem_freq", "issue_age",
+                   "cover_end_age", "ptia_end_age", "waiting_period_y", "sum_assured",
+                   "rating_factor", "accident_multiplier"):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
+    table = table.set_index("point_id")
     repeated = table.index[table.index.duplicated()].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
@@ -325,11 +428,14 @@ def model_point_table():
             raise ValueError(f"{name}: {column} must be {codes}; it is not at point_id "
                              f"{bad}")
     freq_loading_count()
+    card_count()
+    schedule_count()
     modes = freq_loading_table()["instalments"]
+    cards = premium_rate_table().index.get_level_values("rate_id")
+    schedules = benefit_schedule().index.get_level_values("schedule_id")
     for column, held, what, file in (
-            ("premium_rate_id", card_age_last().index, "a rate_id",
-             premium_rate_file),                                     # noqa: F821
-            ("benefit_schedule_id", schedule_last_year().index, "a schedule_id",
+            ("premium_rate_id", cards, "a rate_id", premium_rate_file),  # noqa: F821
+            ("benefit_schedule_id", schedules, "a schedule_id",
              benefit_schedule_file),                                 # noqa: F821
             ("prem_freq", modes.index, "a prem_freq", freq_loading_file)):  # noqa: F821
         bad = table.index[~table[column].isin(held)].tolist()
@@ -394,8 +500,8 @@ def premium_rate_table():
     fractionation loading.  A point in force strikes its renewals on it times
     ``tariff_factor_init``, the re-ratings since issue it does not hold, 1 where it is the
     card in force; what the point pays for the policy year it has under way was struck at
-    its last renewal.  :mod:`~.TD_FR_S`'s reader, unchanged; :func:`card_age_first` checks
-    the table.
+    its last renewal.  :mod:`~.TD_FR_S`'s reader, unchanged; :func:`card_count` checks the
+    table.
     """
     return pd.read_csv(                                              # noqa: F821
         input_dir() / premium_rate_file,                             # noqa: F821
@@ -450,7 +556,7 @@ def benefit_schedule():
 
     ``policy_year`` is the **contractual 1-based** label, 1 to 57, not the model's 0-based
     month index: ``Projection.benefit_factor`` reads it through ``Projection.policy_year``,
-    on the policy clock.  :mod:`~.TD_FR_S`'s reader, unchanged; :func:`schedule_last_year`
+    on the policy clock.  :mod:`~.TD_FR_S`'s reader, unchanged; :func:`schedule_count`
     checks the table.
     """
     return pd.read_csv(                                              # noqa: F821
@@ -458,13 +564,13 @@ def benefit_schedule():
         index_col=["schedule_id", "policy_year"])
 
 
-def card_age_first():
-    """The first attained age each card of *premium_rate_table.csv* rates, by ``rate_id``.
+def card_count():
+    """The number of rate cards *premium_rate_table.csv* holds, the table checked first.
 
-    The table is checked first, so that :func:`model_point_table`, which asks it for the
-    cards it holds, refuses a table it cannot read before any point of one is projected.
-    The rules, each over the whole table, the first that fails raising ``ValueError`` and
-    naming the lines, the header line 1:
+    :func:`model_point_table` asks it before it holds each point's ``premium_rate_id`` to
+    the cards, so a table it cannot read is refused before any point of one is projected,
+    and so does every cells made from the table.  The rules, each over the whole table, the
+    first that fails raising ``ValueError`` and naming the lines, the header line 1:
 
     1. each line names its card, a ``rate_id``;
     2. each ``age`` is a whole number, read by its value, so ``58.0`` is 58;
@@ -489,8 +595,9 @@ def card_age_first():
         raise ValueError(f"{name}: age must be a whole number below 2**53; it is not on "
                          f"line {bad}")
     ages = ages.astype("int64")
-    faults, first = [], {}
-    for card in tbl["rate_id"].unique():
+    faults = []
+    cards = tbl["rate_id"].unique()
+    for card in cards:
         mine = ages[tbl["rate_id"] == card]
         for a in sorted(set(mine[(mine < 0) | mine.duplicated()].tolist())):
             faults.append(f"{card}, age {a}, {'below 0, is' if a < 0 else 'repeats'} on "
@@ -501,7 +608,6 @@ def card_age_first():
                 faults.append(f"no line holds {card}, "
                               + (f"ages {low + 1} to {high - 1}" if high > low + 2
                                  else f"age {low + 1}"))
-        first[card] = held[0]
     if faults:
         raise ValueError(f"{name}: the ages of each rate_id must run from its first to its "
                          f"last, one row an age, none below 0; " + "; ".join(faults))
@@ -510,16 +616,57 @@ def card_age_first():
     if bad:
         raise ValueError(f"{name}: prem_rate must be a number above 0 and at most 1; it is "
                          f"not on line {bad}")
-    return pd.Series(first, dtype="int64")                           # noqa: F821
+    return len(cards)
+
+
+def card_age_first():
+    """The first attained age each card of *premium_rate_table.csv* rates: int64 [card].
+
+    Row ``c`` is a card, numbered from 0 in the order the file first names them, as
+    :func:`premium_rate_code` numbers each point's.  ``Projection.prem_rate_py`` refuses an
+    age before it, or past :func:`card_age_last`, before it reads the card.  Asks
+    :func:`card_count` first, which checks the table.
+    """
+    card_count()
+    tbl = premium_rate_table().reset_index()
+    ages = pd.to_numeric(tbl["age"])                                 # noqa: F821
+    return ages.groupby(tbl["rate_id"], sort=False).min().to_numpy(dtype="int64")
 
 
 def card_age_last():
-    """The last attained age each card of *premium_rate_table.csv* rates, by ``rate_id``,
-    read once :func:`card_age_first` has checked the table."""
-    first = card_age_first()
+    """The last attained age each card of *premium_rate_table.csv* rates: int64 [card],
+    the cards numbered and the table checked as :func:`card_age_first` has them."""
+    card_count()
     tbl = premium_rate_table().reset_index()
     ages = pd.to_numeric(tbl["age"])                                 # noqa: F821
-    return ages.groupby(tbl["rate_id"]).max().reindex(first.index).astype("int64")
+    return ages.groupby(tbl["rate_id"], sort=False).max().to_numpy(dtype="int64")
+
+
+def premium_rate_table_array():
+    """The tariff rates by card and attained age, from *premium_rate_table.csv*: float64
+    [card, age].
+
+    Row ``c`` is a card, numbered as :func:`card_age_first` numbers them, and column
+    ``a - first`` the attained age ``a``, ``first`` being the card's first age, 18 as
+    shipped: each card's own ages alone, as wide as the longest card, 57 as shipped, with
+    NaN past the last age of a shorter one.  ``basiclife.BasicTerm_SC``'s
+    ``mort_table_array`` pads its table from age 0, so that the index is the age; padded so,
+    a card moved whole to far ages, which every point on it refuses by name, would make the
+    array as wide as its last age (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
+    ``Projection.prem_rate_py`` alone reads it, once it has refused an age the point's card
+    does not rate, so no formula reads the padding.  Asks :func:`card_count` first, which
+    checks the table: each card runs over its ages without a gap or a repeat, and each rate
+    is a number above 0 and at most 1.
+    """
+    count = card_count()
+    tbl = premium_rate_table().reset_index()
+    card = tbl["rate_id"].factorize()[0]
+    ages = pd.to_numeric(tbl["age"]).astype("int64")                 # noqa: F821
+    col = (ages - ages.groupby(card).transform("min")).to_numpy()
+    rates = pd.to_numeric(tbl["prem_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full((count, col.max() + 1), np.nan)                    # noqa: F821
+    out[card, col] = rates
+    return out
 
 
 def mort_age_first():
@@ -572,6 +719,27 @@ def mort_age_last():
     return int(pd.to_numeric(mort_table().reset_index()["age"]).max())  # noqa: F821
 
 
+def mort_table_array():
+    """The annual death rates by attained age, from *mort_table.csv*: float64 [age].
+
+    Element ``a - first`` is the rate at attained age ``a``, ``first`` being
+    :func:`mort_age_first`, 18 as shipped: the table's ages alone, 57 as shipped, and none
+    of the ages from 0 a table read by its age would pad, which would make one moved whole
+    to far ages as wide as its last (:func:`premium_rate_table_array`).
+    ``Projection.mort_rate_base_py`` alone reads it, once it has refused an age outside the
+    table.  Asks :func:`mort_age_first` first, which checks the table: one row an age, so no
+    element is padding, and each rate a number from 0 to 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_table().reset_index()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(last - first + 1, np.nan)                          # noqa: F821
+    out[ages - first] = rates
+    return out
+
+
 def lapse_last_year():
     """The last policy year *lapse_table.csv* gives a rate for, the table checked first.
 
@@ -614,15 +782,32 @@ def lapse_last_year():
     return held[-1]
 
 
-def schedule_last_year():
-    """The last policy year of each schedule of *benefit_schedule.csv*, by ``schedule_id``.
+def lapse_table_array():
+    """The annual lapse rates by policy year, from *lapse_table.csv*: float64 [policy year].
 
-    ``Projection.benefit_factor`` reads every later policy year at it, as :mod:`~.TD_FR_S`
-    does, and :func:`model_point_table` asks it for the schedules the file holds.  The table
-    is checked first, by the rules :func:`lapse_last_year` gives its own: each line names
-    its schedule; each ``policy_year`` is a whole number; the years of each schedule run
-    from 1, one row a year, without a gap or a repeat, every fault named in one message; and
-    each ``benefit_factor`` is a number, 0 or more, a multiple of the capital.
+    Element ``y`` is the rate of policy year ``y``, from 1 to :func:`lapse_last_year`, which
+    checks the table first: the years run from 1 without a gap.  Element 0, no policy year,
+    holds NaN, which no formula reads: ``Projection.lapse_rate_base`` reads a policy year of
+    cover, 1 or more, and every year past the last at the last, as :mod:`~.TD_FR_S` does.
+    """
+    last = lapse_last_year()
+    tbl = lapse_table().reset_index()
+    years = pd.to_numeric(tbl["policy_year"]).to_numpy(dtype="int64")  # noqa: F821
+    rates = pd.to_numeric(tbl["lapse_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(last + 1, np.nan)                                  # noqa: F821
+    out[years] = rates
+    return out
+
+
+def schedule_count():
+    """The number of schedules *benefit_schedule.csv* holds, the table checked first.
+
+    :func:`model_point_table` asks it before it holds each point's ``benefit_schedule_id``
+    to the schedules, and so does every cells made from the table.  The rules are those
+    :func:`lapse_last_year` gives its own: each line names its schedule; each
+    ``policy_year`` is a whole number; the years of each schedule run from 1, one row a
+    year, without a gap or a repeat, every fault named in one message; and each
+    ``benefit_factor`` is a number, 0 or more, a multiple of the capital.
     """
     name = benefit_schedule_file                                     # noqa: F821
     tbl = benefit_schedule().reset_index()
@@ -637,8 +822,9 @@ def schedule_last_year():
         raise ValueError(f"{name}: policy_year must be a whole number below 2**53; it is "
                          f"not on line {bad}")
     years = years.astype("int64")
-    faults, last = [], {}
-    for schedule in tbl["schedule_id"].unique():
+    faults = []
+    schedules = tbl["schedule_id"].unique()
+    for schedule in schedules:
         mine = years[tbl["schedule_id"] == schedule]
         for y in sorted(set(mine[(mine < 1) | mine.duplicated()].tolist())):
             faults.append(f"{schedule}, policy_year {y}, "
@@ -650,7 +836,6 @@ def schedule_last_year():
                 faults.append(f"no line holds {schedule}, "
                               + (f"policy years {low + 1} to {high - 1}" if high > low + 2
                                  else f"policy_year {low + 1}"))
-        last[schedule] = held[-1]
     if faults:
         raise ValueError(f"{name}: the policy years of each schedule_id must run from 1, "
                          f"one row a year, without a gap or a repeat; " + "; ".join(faults))
@@ -659,7 +844,42 @@ def schedule_last_year():
     if bad:
         raise ValueError(f"{name}: benefit_factor must be a number, 0 or more; it is not "
                          f"on line {bad}")
-    return pd.Series(last, dtype="int64")                            # noqa: F821
+    return len(schedules)
+
+
+def schedule_last_year():
+    """The last policy year of each schedule of *benefit_schedule.csv*: int64 [schedule].
+
+    Row ``s`` is a schedule, numbered from 0 in the order the file first names them, as
+    :func:`benefit_schedule_code` numbers each point's.  ``Projection.benefit_factor`` reads
+    every later policy year at it, as :mod:`~.TD_FR_S` does.  Asks :func:`schedule_count`
+    first, which checks the table.
+    """
+    schedule_count()
+    tbl = benefit_schedule().reset_index()
+    years = pd.to_numeric(tbl["policy_year"])                        # noqa: F821
+    return years.groupby(tbl["schedule_id"], sort=False).max().to_numpy(dtype="int64")
+
+
+def benefit_schedule_array():
+    """The benefit factors by schedule and policy year, from *benefit_schedule.csv*: float64
+    [schedule, policy year].
+
+    Row ``s`` is a schedule, numbered as :func:`schedule_last_year` numbers them, and column
+    ``y`` its policy year ``y``, from 1 to its last, as wide as the longest schedule; column
+    0, no policy year, and the years past the last of a shorter schedule hold NaN, which no
+    formula reads: ``Projection.benefit_factor`` reads a policy year of cover, 1 or more,
+    and every year past the last at the last.  Asks :func:`schedule_count` first, which
+    checks the table.
+    """
+    count = schedule_count()
+    tbl = benefit_schedule().reset_index()
+    schedule = tbl["schedule_id"].factorize()[0]
+    years = pd.to_numeric(tbl["policy_year"]).to_numpy(dtype="int64")  # noqa: F821
+    factors = pd.to_numeric(tbl["benefit_factor"])                   # noqa: F821
+    out = np.full((count, years.max() + 1), np.nan)                  # noqa: F821
+    out[schedule, years] = factors.to_numpy(dtype="float64")
+    return out
 
 
 def freq_loading_count():
@@ -669,9 +889,9 @@ def freq_loading_count():
     the fee and the instalments follows the check.  The rules, the first that fails raising
     ``ValueError`` and naming the lines, the header line 1: each line names its
     ``prem_freq``, and no two name one; ``instalments`` is 1, 2, 3, 4, 6 or 12, a number
-    that divides the year, since ``Projection.prem_cycle`` is ``12 // instalments`` months
-    and ten instalments would fall due every month, twelve a year; ``prem_freq_load`` is a
-    number above 0, a multiplier; and ``prem_freq_fee`` a number of euros, 0 or more.
+    that divides the year, since :func:`prem_cycle` is ``12 // instalments`` months and ten
+    instalments would fall due every month, twelve a year; ``prem_freq_load`` is a number
+    above 0, a multiplier; and ``prem_freq_fee`` a number of euros, 0 or more.
     """
     name = freq_loading_file                                         # noqa: F821
     tbl = freq_loading_table().reset_index()
@@ -697,6 +917,254 @@ def freq_loading_count():
     return len(tbl)
 
 
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes it.
+    Read by value, so that a label written ``3.0`` is 3, and refused when it is first read,
+    naming every label at fault, where one is not a whole number, text and a blank among
+    them, or is ``2**53`` or more in size.  A projection that names no point reads no label,
+    and runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def is_constante():
+    """1 where a model point's ``premium_form`` is ``constante``, 0 where ``revisable``:
+    int64 [point].
+
+    :mod:`~.TD_FR_S`'s comparison, ``premium_form() == "constante"``, made element by
+    element, exactly; :func:`model_point_table` has refused any other form.
+    """
+    forms = model_point_table()["premium_form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = 1 if forms[i] == "constante" else 0
+    return out
+
+
+def issue_age():
+    """The issue age of every model point: int64 [point].
+
+    :func:`model_point_table` has held it, as every age and the window, to a whole number, 0
+    or more and below ``2**53``, so an age written ``58.0`` is the int 58.
+    """
+    ages = pd.to_numeric(model_point_table()["issue_age"])           # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def sum_assured():
+    """The guaranteed capital of every model point, in euros: float64 [point]."""
+    return pd.to_numeric(model_point_table()["sum_assured"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def cover_end_age():
+    """The attained age each model point's death cover ends at: int64 [point]."""
+    ages = pd.to_numeric(model_point_table()["cover_end_age"])       # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def ptia_end_age():
+    """The attained age each model point's PTIA cover ends at: int64 [point]."""
+    ages = pd.to_numeric(model_point_table()["ptia_end_age"])        # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def premium_rate_code():
+    """The row of the rate card each model point's ``premium_rate_id`` names: int64 [point].
+
+    The cards are numbered from 0 in the order *premium_rate_table.csv* first names them, as
+    :func:`card_age_first`, :func:`card_age_last` and :func:`premium_rate_table_array`
+    number theirs.  :func:`model_point_table` has refused a card the file does not hold,
+    naming the point.
+    """
+    cards = premium_rate_table().index.get_level_values("rate_id").unique().tolist()
+    ids = model_point_table()["premium_rate_id"].tolist()
+    out = np.zeros(len(ids), dtype="int64")                          # noqa: F821
+    for i in range(len(ids)):
+        out[i] = cards.index(ids[i])
+    return out
+
+
+def benefit_schedule_code():
+    """The row of the benefit schedule each model point's ``benefit_schedule_id`` names:
+    int64 [point].
+
+    The schedules are numbered from 0 in the order *benefit_schedule.csv* first names them,
+    as :func:`schedule_last_year` and :func:`benefit_schedule_array` number theirs.
+    :func:`model_point_table` has refused a schedule the file does not hold, naming the
+    point.
+    """
+    schedules = benefit_schedule().index.get_level_values("schedule_id").unique().tolist()
+    ids = model_point_table()["benefit_schedule_id"].tolist()
+    out = np.zeros(len(ids), dtype="int64")                          # noqa: F821
+    for i in range(len(ids)):
+        out[i] = schedules.index(ids[i])
+    return out
+
+
+def rating_factor():
+    """The *surprime* multiplier of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["rating_factor"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def prem_instalments():
+    """The instalments a policy year of every model point: int64 [point].
+
+    The ``instalments`` *freq_loading_table.csv* gives the point's ``prem_freq``, 1, 2, 3,
+    4, 6 or 12 (:func:`freq_loading_count`).  :func:`model_point_table` has refused a mode
+    the file does not hold, naming the point.
+    """
+    modes = model_point_table()["prem_freq"]    # first: it has the table of modes checked
+    held = pd.to_numeric(freq_loading_table()["instalments"])        # noqa: F821
+    return modes.map(held).to_numpy(dtype="int64")
+
+
+def prem_cycle():
+    """The months between instalments of every model point: int64 [point].
+
+    ``12 // instalments`` of the point's ``prem_freq``, 12 annual, 6 half-yearly, 3
+    quarterly and 1 monthly: arithmetic of the elected mode, whose instalments
+    :func:`freq_loading_count` has held to a divisor of 12.
+    """
+    modes = model_point_table()["prem_freq"]    # first: it has the table of modes checked
+    held = 12 // pd.to_numeric(freq_loading_table()["instalments"])  # noqa: F821
+    return modes.map(held).to_numpy(dtype="int64")
+
+
+def prem_freq_load():
+    """The fractionation multiplier of every model point, *freq_loading_table.csv*'s for its
+    ``prem_freq``: float64 [point]."""
+    modes = model_point_table()["prem_freq"]    # first: it has the table of modes checked
+    held = pd.to_numeric(freq_loading_table()["prem_freq_load"])     # noqa: F821
+    return modes.map(held).to_numpy(dtype="float64")
+
+
+def prem_freq_fee():
+    """The fixed annual *frais d'échéance* of every model point, in euros,
+    *freq_loading_table.csv*'s for its ``prem_freq``: float64 [point]."""
+    modes = model_point_table()["prem_freq"]    # first: it has the table of modes checked
+    held = pd.to_numeric(freq_loading_table()["prem_freq_fee"])      # noqa: F821
+    return modes.map(held).to_numpy(dtype="float64")
+
+
+def level_premium():
+    """The ``level_premium`` of every model point, in euros a year: float64 [point].
+
+    0 where the level is to be derived, or where the form reads none;
+    :func:`has_level_premium` is the flag beside it.
+    """
+    return pd.to_numeric(model_point_table()["level_premium"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def has_level_premium():
+    """1 where a model point supplies its level cotisation, ``level_premium`` above 0, else
+    0: int64 [point].
+
+    :mod:`~.TD_FR_S`'s test, ``level_premium() > 0``: at 0 a ``constante`` point derives the
+    level (``Projection.prem_level_pp``).
+    """
+    given = pd.to_numeric(model_point_table()["level_premium"]) > 0  # noqa: F821
+    return given.to_numpy(dtype="int64")
+
+
+def waiting_period_y():
+    """The *délai d'attente* of every model point, in policy years: int64 [point]."""
+    years = pd.to_numeric(model_point_table()["waiting_period_y"])   # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def accident_multiplier():
+    """The accidental-capital option of every model point: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["accident_multiplier"]).to_numpy(dtype="float64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, 0 or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size, so
+    a duration written ``54.0`` is the int 54.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def lapse_cum_init():
+    """The share of the issued cohort that had lapsed at the valuation instant: float64
+    [point]."""
+    return pd.to_numeric(model_point_table()["lapse_cum_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def lapse_cum_prev_anniv_init():
+    """The same share at the anniversary that opened the policy year under way: float64
+    [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["lapse_cum_prev_anniv_init"]).to_numpy(dtype="float64")
+
+
+def cohort_frac_init():
+    """The share of the issued cohort in force at the valuation instant: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["cohort_frac_init"]).to_numpy(dtype="float64")
+
+
+def tariff_factor_init():
+    """The re-ratings given before month 0 that the rate card's file does not hold, as one
+    factor: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["tariff_factor_init"]).to_numpy(dtype="float64")
+
+
+def prem_pp_init():
+    """The annual cotisation of the policy year entering month 0, fee included: float64
+    [point]."""
+    return pd.to_numeric(model_point_table()["prem_pp_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def prem_pp_prev_init():
+    """The annual cotisation of the policy year before it, fee included: float64 [point],
+    NaN where the column is blank.
+
+    :func:`model_point_table` holds it present exactly where a formula reads it, on a point
+    valued mid-year from its second policy year on.
+    """
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["prem_pp_prev_init"]).to_numpy(dtype="float64")
+
+
+def prem_refund_pp_init():
+    """The cotisations collected since issue and before month 0, per policy: float64
+    [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["prem_refund_pp_init"]).to_numpy(dtype="float64")
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -715,3 +1183,5 @@ benefit_schedule_file = "benefit_schedule.csv"
 future_horizon_mth = 120
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

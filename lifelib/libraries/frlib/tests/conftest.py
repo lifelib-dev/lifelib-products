@@ -46,15 +46,15 @@ install it.  The CI legs that run the full grids install it and set
 ``FRLIB_REQUIRE_DOCUTILS=1``, under which such a skip fails, as ``FRLIB_REQUIRE_CYTHON=1``
 fails a compile test's (USLIB-SEC-PLAN.md §5.4).
 
-**Three libraries in one process.**  uslib's and uklib's ``conftest.py`` register the same
-three markers and define the same two hooks, and CI's ``test`` job collects every
+**Four libraries in one process.**  uslib's, uklib's and jplib's ``conftest.py`` register
+the same three markers and define the same two hooks, and CI's ``test`` job collects every
 library's suite in one run, as lifelib's own CI will.  Each library's variables govern its
 own tests alone.  pytest hands :func:`pytest_runtest_makereport` to the ``conftest.py``
-files above a test's own file, so this one never sees uslib's or uklib's tests, nor theirs
-these.  But every :func:`pytest_collection_modifyitems` is handed every item collected, so
-this one deselects only the compile tests of this directory, and asks only of those
-whether the shard kept any: a shard of frlib's that selects none is an error even where
-uslib's and uklib's compile tests are collected beside it.
+files above a test's own file, so this one never sees another library's tests, nor
+another's these.  But every :func:`pytest_collection_modifyitems` is handed every item
+collected, so this one deselects only the compile tests of this directory, and asks only of
+those whether the shard kept any: a shard of frlib's that selects none is an error even
+where another library's compile tests are collected beside it.
 """
 import os
 import pathlib
@@ -297,13 +297,11 @@ def pytest_runtest_makereport(item, call):
     missing, but a test can skip before its body runs: one parametrized over the SEC models
     at stage ``"EC"`` skips, "got empty parameter set", when the registry holds none.  In
     the ``cython_fr`` CI job any such skip is a green run that compiled nothing (D13), so
-    it is turned into a failure here, whatever skipped it.  (While the registry holds no
-    model at stage ``"EC"``, ``test_compiled_conventions_fr.py`` leaves its compile tests
-    unmarked, so that their empty parameter set falls in no shard; see there.)  A
-    docstring parse test skips where docutils is absent, and on the CI leg that installs
-    docutils such a skip is a green run that parsed nothing, so it fails there the same
-    way.  pytest calls this hook for the tests below this file alone, so uslib's and
-    uklib's variables never fail a test of frlib's, nor these one of theirs.
+    it is turned into a failure here, whatever skipped it.  A docstring parse test skips
+    where docutils is absent, and on the CI leg that installs docutils such a skip is a
+    green run that parsed nothing, so it fails there the same way.  pytest calls this hook
+    for the tests below this file alone, so uslib's and uklib's variables never fail a test
+    of frlib's, nor these one of theirs.
     """
     report = yield
     if report.skipped and not hasattr(report, "wasxfail"):

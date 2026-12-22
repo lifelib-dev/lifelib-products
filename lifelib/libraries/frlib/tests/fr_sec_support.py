@@ -1243,6 +1243,57 @@ _TD_STATE = {
 }
 
 
+def _td_claims_total(name, args):
+    """``TD_FR_S``'s ``claims`` keys as ``TD_FR_SEC`` takes them at stage ``"EC"`` (R9,
+    R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  Every other
+    key, and every other cell's arguments, pass as they are, SEC's own codes among them,
+    where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# C4's also, each model's SecSpec c4_also (UKLIB-SEC-PLAN.md, M15; FRLIB-SEC-PLAN.md §0).
+# full_sweep evaluates every cell without parameters and every cell of t alone, at every
+# month of the frame and the month after it, but it reaches a cell of a code only at the
+# codes some swept cell asks of it: no formula reads the count at AFT_DECR, the end of the
+# month.  So each model's also asks every cell of a code at every code it takes, in every
+# month of the frame and the month after it, on every row.  A model's spec gives its also
+# with its C step, which compiles the model.  The codes are the model's int References of
+# S's strings' names (_code_of).
+
+
+def _code_of(proj, label):
+    """The argument that selects timing or kind ``label`` on ``proj``: the model's int
+    Reference of that name where it has one, as at stage ``"EC"``, else the string, as at
+    ``"E"``."""
+    value = proj.refs.get(label) if label in proj.refs else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else label
+
+
+# TD_FR_SEC's cells of a code: the count's four timings and the claims' three kinds and
+# their total.  No formula reads the count at AFT_DECR, nor at BEF_LAPSE in the month after
+# the frame or before issue; net_cf reaches every kind, through the total, ALL, which S
+# spells claims(t), its kind None.
+_TD_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+             "claims": ("DEATH", "PTIA", "LAPSE", "ALL")}
+
+
+def _td_c4_also(proj):
+    """What C4 compares of a ``TD_FR_SEC`` point beyond its full sweep: every cell of
+    :data:`_TD_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``, the
+    count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _TD_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # TD's state is seven columns and S's own level_premium (_TD_STATE above), with no
     # companion.  pols_if_init becomes policy_count (the default), and every S point is new
@@ -1271,12 +1322,22 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_temporaire_deces_fr_sec.py compares the
     #     report itself with S's, on every column both hold.
+    # At stage EC (M2), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DEATH to LAPSE, which codes maps, and S's claims(t, None) keys, the kind=None total
+    # its net_cf caches, are SEC's code ALL: the spec's twin_arg_map, _td_claims_total,
+    # maps None to "ALL", and codes maps it and the rest.  S's label accessors stay S's,
+    # called by reporting and T1 alone, each returning the column of its own name:
+    # premium_form(), whose decode, is_constante(), a formula reads instead, and
+    # benefit_shape(), sex(), smoker(), policy_id(), issue_date() and the three keys,
+    # premium_rate_id(), benefit_schedule_id() and prem_freq().  Every other S cell is
+    # SEC's, at S's arguments.  C4's also, _td_c4_also, asks the count at every timing and
+    # the claims at every kind and their total.
     #
-    # Phase 2 sizes its caches from the contract:
-    #   t 0..805: 57 years of cover, issue_age_min 18 to cover_end_age_max 75, issued
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
+    #   t 0..804: 57 years of cover, issue_age_min 18 to cover_end_age_max 75, issued
     #     future_horizon_mth, 120 months, after the valuation date, a frame of 804 months,
-    #     its month after, and the roll-forward's t + 1 there;
-    #   y 0..57, the policy years of cover and the one pols_tariff closes on.
+    #     and its month after, which the last month's roll-forward reads;
+    #   y 0..56, the policy years of cover, which the equivalence sums over.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, cover past
     # cover_end_age_max and a point with no month of cover left, each naming the point.
     "TD_FR_SEC": SecSpec(
@@ -1287,6 +1348,8 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state=_TD_STATE,
         exempt=frozenset({"result_pols"}),
         derived_refs={(1, 66): {"tariff_drift": 0.02}, (10, 72): {"tariff_drift": 0.02}},
+        twin_arg_map=_td_claims_total,
+        c4_also=_td_c4_also,
     ),
 }
 

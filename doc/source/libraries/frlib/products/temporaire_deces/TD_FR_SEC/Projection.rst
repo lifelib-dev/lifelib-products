@@ -8,13 +8,19 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: premium_form
 
+.. autofunction:: is_constante
+
 .. autofunction:: benefit_shape
 
 .. autofunction:: benefit_schedule_id
+
+.. autofunction:: benefit_schedule_code
 
 .. autofunction:: sex
 
@@ -30,11 +36,15 @@ Cells Descriptions
 
 .. autofunction:: premium_rate_id
 
+.. autofunction:: premium_rate_code
+
 .. autofunction:: rating_factor
 
 .. autofunction:: prem_freq
 
 .. autofunction:: level_premium
+
+.. autofunction:: has_level_premium
 
 .. autofunction:: waiting_period_y
 

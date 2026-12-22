@@ -1,14 +1,15 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-20. `TD_FR_SEC` is [`TD_FR_S`](model.md) taught to project from a
+**Status:** Draft, 2026-12-23. `TD_FR_SEC` is [`TD_FR_S`](model.md) taught to project from a
 valuation date. Besides policies issued at that date, it takes policies already in force
 there, in any month of their policy year, and policies to be written in the ten years after
 it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is
 the one [`product-spec.md`](product-spec.md) specifies and
 [`technical-notes.md`](technical-notes.md) models; this page says what running in force
-changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
-and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model's next step
-adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
+the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py`
+beside the model (FRLIB-SEC-PLAN.md V2).
 
 > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
 > `TD_FR_S` on another time axis, and it reads `TD_FR_S`'s assumption tables in place, every
@@ -21,10 +22,17 @@ adds (FRLIB-SEC-PLAN.md V2). Until then it runs in modelx alone.
 ## Run it
 
 ```bash
-python products/temporaire_deces/run_sec.py            # point 1: the anchor cell at issue
-python products/temporaire_deces/run_sec.py 13         # point 13: the same, in force
-python products/temporaire_deces/run_sec.py --block    # every model point, summed by row
+python products/temporaire_deces/run_sec.py             # point 1: the anchor cell at issue
+python products/temporaire_deces/run_sec.py 13          # point 13: the same, in force
+python products/temporaire_deces/run_sec.py --block     # every model point, summed by row
+python products/temporaire_deces/run_sec.py 13 --cython # point 13 on the compiled model
 ```
+
+`--cython` runs the compiled model and prints the same lines. The runner builds it beside
+the model with the library's own `build_sec_cy.py` the first time, in about a minute, and
+again whenever the model, `sample_sec.py`, `spec_sec.py` or the tool is newer than the
+build, and says so on stderr. Nothing the build leaves there is committed, and `.gitignore`
+covers it.
 
 The first prints the twelve rows `run.py` prints for `TD_FR_S`'s point 1, with the policy
 counts behind them. Three lines to the same thing for point 13:
@@ -32,22 +40,22 @@ counts behind them. Three lines to the same thing for point 13:
 ```python
 import modelx as mx
 model = mx.read_model("products/temporaire_deces/TD_FR_SEC")
-model.Projection[13].result_cf()
+model.Projection[12].result_cf()      # point 13, the table's thirteenth row
 ```
 
-`Projection` takes a `point_id`, as `TD_FR_S`'s does; it will take `idx`, a point's position
-in the table, once the model compiles, and the runner takes its key from the model either
-way. `result_cf()` has `TD_FR_S`'s columns — `pols_if`, `premiums`, `claims_death`,
-`claims_ptia`, `claims_lapse`, `expenses`, `commissions`, `net_cf` and `liability_cf` — with
-one row per month from the valuation date, `t = 0 … proj_len() − 1`. `result_cf_annual()`
-sums it into policy years, and on a point valued mid-year its first row is the rest of the
-year under way. `result_pols()` sets out the counts behind it on the monthly rows:
-`pols_if`, `pols_new_biz`, then the month's deaths, PTIA claims and lapses in processing
-order, and `TD_FR_S`'s other columns, each annual rate beside its monthly one, the card's
-rate, the year's cotisation, the month's instalment and the capital.
+`Projection` takes `idx`, the position of a point in the table, as `basiclife/BasicTerm_SC`
+does, where `TD_FR_S`'s takes a `point_id`: `Projection[12]` is point 13, and its
+`point_id()` says so. `result_cf()` has `TD_FR_S`'s columns — `pols_if`, `premiums`,
+`claims_death`, `claims_ptia`, `claims_lapse`, `expenses`, `commissions`, `net_cf` and
+`liability_cf` — with one row per month from the valuation date, `t = 0 … proj_len() − 1`.
+`result_cf_annual()` sums it into policy years, and on a point valued mid-year its first row
+is the rest of the year under way. `result_pols()` sets out the counts behind it on the
+monthly rows: `pols_if`, `pols_new_biz`, then the month's deaths, PTIA claims and lapses in
+processing order, and `TD_FR_S`'s other columns, each annual rate beside its monthly one,
+the card's rate, the year's cotisation, the month's instalment and the capital.
 
 `--block` projects every point and releases its ItemSpace once its frame is read, so the run
-holds the cells of one point at a time. Deleting it, `del model.Projection[13]`, is not
+holds the cells of one point at a time. Deleting it, `del model.Projection[12]`, is not
 enough: an ItemSpace sits in reference cycles, which only Python's cyclic collector frees,
 so the runner collects after each release. It freezes everything alive (`gc.freeze()`) once
 the model and its table are read, and again once it has asked every point for its frame, so
@@ -55,12 +63,10 @@ that each collection scans only what the block has made since. It keeps the bloc
 it goes, compensated as pandas sums a `groupby`, so that the block is, bit for bit, the
 frames concatenated and summed by `t`.
 
-The runner is uklib Term's, so it already takes `--cython`, which runs the compiled model in
-place of modelx, building it first with the library's `build_sec_cy.py`, at the library's
-root, and `--build DIR`, which runs a build made elsewhere. The model compiles from its next
-step on, which brings the build's `sample_sec.py` and `spec_sec.py`; until then a build
-stops, saying why. A product directory taken out of its library has no build tool above it,
-and there `--cython` stops before building, saying so.
+The runner is uklib Term's, and `--build DIR` runs a build made elsewhere (*The compiled
+model*). The tool goes with the library, into lifelib and into a `lifelib.create()` copy, so
+`--cython` builds there as here. A product directory taken out of its library has no build
+tool above it, and there `--cython` stops before building, saying so.
 
 ## Two clocks
 
@@ -110,7 +116,8 @@ by row, which is what `run_sec.py --block` prints:
 
 ```python
 import pandas as pd
-frames = [model.Projection[p].result_cf() for p in model.Data.model_point_table().index]
+points = range(len(model.Data.model_point_table()))
+frames = [model.Projection[i].result_cf() for i in points]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 
@@ -423,11 +430,20 @@ death rate's still binds past the end of PTIA cover, where the sum is the death 
 and a test holds the two models alike there. The lapse rate's keeps `TD_FR_S`'s order,
 `min(1.0, …)`: it is no cap on mortality, and no NaN reaches it.
 
-**What is left to the compiled step.** An amount past the largest float, under a Reference
-at the edge of its domain or a capital no policy has, is an infinity here or Python's
-`OverflowError` from a power, as in `TD_FR_S`; the next step, whose engine would carry the
-infinity in silence, decides what to refuse. The sums `TD_FR_S` writes with `sum` are still
-`sum`s, so the twin identity holds them to the bit on one interpreter.
+## The compiled model
+
+The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
+and modelx reads and runs the same formulas.
+
+### Building it
+
+The library carries the tool at its root, so a model builds wherever the library is: in the
+source repository, in lifelib or in a `lifelib.create()` copy. From the library's folder:
+
+```bash
+python build_sec_cy.py temporaire_deces                  # in place, beside the model
+python build_sec_cy.py temporaire_deces --out /tmp/td    # elsewhere, with the CSVs
+```
 
 ## Tests
 

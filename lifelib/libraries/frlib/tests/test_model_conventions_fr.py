@@ -1152,14 +1152,21 @@ def twin_model(name, tmp_path_factory):
 # count below 1e-9, and uslib's twins held counts in force down to 1e-13.  A product that
 # needs a floor enters the cell here with its floor and the reason its two models round
 # apart, as uslib's DIA and RILA did, and uklib's Term and IP.
-#
-# No frlib SEC model needs one yet.  The precedent a product of FRLIB-SEC-PLAN.md H7 may
-# meet is uklib's IP_UK_SEC: it sums with Neumaier's compensation written out, so that its
-# twins are S's bit for bit where Python's sum() compensates, from 3.12; on Python 3.11,
-# whose sum() adds left to right, its two residuals that are roundings about zero part
-# from S's by 1e-16 or less, and there alone each takes its floor, the test reading sum()
-# itself, ``sum([0.1] * 10) == 1.0``, rather than the version.
 TWIN_FLOORS = {}
+
+# Python 3.11's sum() adds left to right, uncompensated, and there TD_FR_S's three sums
+# round apart from TD_FR_SEC's loops in their last bits (FRLIB-SEC-PLAN.md H7, M2).  One
+# cell that T1 compares is a rounding about zero, the closure of the decrements, whose
+# exits S sums: on every twin it parts there, by at most 8.9e-16, and is held to the floor
+# uklib's IP takes (UKLIB-SEC-PLAN.md §6.3, Record -- M8).  No other moves at 1e-9: the
+# level cotisation of S's point 2, on the tariff's two sums, and what is made of it, part
+# by a bit.  Wherever sum() compensates the twins are held with no floor, and
+# test_temporaire_deces_fr_sec.py holds the sums themselves by float.hex.  The condition
+# reads sum() itself, rather than the version, since 3.12 compensates "on most builds".
+SUM_COMPENSATES = sum([0.1] * 10) == 1.0
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["TD_FR_SEC"] = {"check_decrement_closure_resid": 1e-9}
+# test_td_s_floor_holds_exactly_where_sum_adds_left_to_right holds the floor's scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -1213,6 +1220,29 @@ def _before_month(s_proj, last, arg_map):
                 return None
         return args if arg_map is None else arg_map(name, args)
     return mapped
+
+
+# The floor TD_FR_SEC takes where sum() adds left to right, and nowhere else.
+TD_FLOORS_3_11 = {"check_decrement_closure_resid": 1e-9}
+
+
+def test_td_s_floor_holds_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``TD_FR_SEC``'s closure residual exactly where ``sum()`` adds
+    floats left to right, as on Python 3.11, and nowhere else.
+
+    :data:`SUM_COMPENSATES` must be ``sum()``'s own answer on this interpreter, which
+    ``math.fsum``, rounding once, gives too.  Where it compensates, from Python 3.12, the
+    twins are ``TD_FR_S``'s bit for bit and T1 holds every cell with no floor: a floor there
+    would hide a residual parted by a loop that no longer sums as ``sum`` does, and T1 would
+    pass it on every Python.  Where it does not, the residual takes :data:`TD_FLOORS_3_11`,
+    no other cell and no wider floor.  T1 itself fails only where the condition is inverted
+    and on Python 3.11, which one leg of CI runs; this holds the scope on every Python.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    if SUM_COMPENSATES:
+        assert "TD_FR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("TD_FR_SEC") == TD_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family

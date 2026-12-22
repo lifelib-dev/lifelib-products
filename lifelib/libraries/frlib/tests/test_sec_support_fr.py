@@ -1492,8 +1492,8 @@ def test_every_departure_from_a_fingerprint_is_reported():
 # Compiling: require_cython, SecBuilds, and the checks of C3, C4 and C5
 
 
-# A toy SEC model's registry entry, for a test that asks the registry about one: frlib
-# registers none yet.  Its folder need not exist where nothing reads the model from it.
+# A toy SEC model's registry entry, for a test that asks the registry about one, whichever
+# models frlib registers.  Its folder need not exist where nothing reads the model from it.
 TOY = "Toy_FR_SEC"
 TOY_ENTRY = {"twin": "Toy_FR_S", "stage": "EC", "param": "idx"}
 

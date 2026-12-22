@@ -29,9 +29,10 @@
 # each jplib SEC model at stage "EC" adds its shard. `sec_jp`, the `sec_uk` job over
 # jplib's `_JP_SEC` modules, came with the first of them, Term_JP_SEC's, at M1.
 #
-# `cython_fr` is the same job over frlib's compile tests, its shards frlib's own, the
-# toolchain's alone until an frlib SEC model reaches stage "EC" (FRLIB-SEC-PLAN.md V7), and
-# `sec_fr` is the `sec_uk` job over frlib's `_FR_SEC` modules, TD_FR_SEC's the first.
+# `cython_fr` is the same job over frlib's compile tests, its shards frlib's own, to which
+# each frlib SEC model at stage "EC" adds its shard, TD_FR_SEC the first (FRLIB-SEC-PLAN.md
+# V7), and `sec_fr` is the `sec_uk` job over frlib's `_FR_SEC` modules, TD_FR_SEC's the
+# first.
 #
 # A pull request runs what its change can reach, and nothing else. A job ahead of the rest,
 # `changes`, reads the paths the pull request's merge commit changes and selects the
@@ -163,16 +164,17 @@ jobs:
         --ignore-glob='*test_*_jp_sec.py' --ignore-glob='*test_*_fr_sec.py'
         ${{ github.event_name == 'pull_request' && needs.changes.outputs.deselect || '' }}
 
-    - name: Run uklib's and jplib's tests of a sum's bits where sum() adds left to right
+    - name: Run uklib's, jplib's and frlib's tests of a sum's bits on Python 3.11's sum()
       # Python 3.11's sum() adds floats left to right, where from 3.12 it compensates, so
-      # each uklib SEC test that holds a total to `sum`'s last bit holds what rests on no
-      # sum first, and then skips the bits there, naming 3.11 (UKLIB-SEC-PLAN.md, M15).
-      # Their modules run in the `sec_uk` job alone, on 3.13, where no guard skips, so an
-      # assertion resting on sum moved before its guard would be green in every job. This
-      # step runs those tests, by node id, and each module's test of its guard, on one leg
-      # of 3.11: the guarded ones skip at the guard, naming 3.11; IP's cohort sums on the
-      # full grid skip too, as everywhere UKLIB_SEC_FULL is unset; the rest pass. They need
-      # neither modelx-cython nor docutils, which this job does not install.
+      # each SEC test of theirs that holds a total to `sum`'s last bit holds what rests on
+      # no sum first, and then skips the bits there, naming 3.11 (UKLIB-SEC-PLAN.md, M15).
+      # Their modules run in the `sec_uk`, `sec_jp` and `sec_fr` jobs alone, on 3.13, where
+      # no guard skips, so an assertion resting on sum moved before its guard would be green
+      # in every job. This step runs those tests, by node id, and each module's test of its
+      # guard, on one leg of 3.11: the guarded ones skip at the guard, naming 3.11; IP's
+      # cohort sums on the full grid skip too, as everywhere UKLIB_SEC_FULL is unset; the
+      # rest pass. They need neither modelx-cython nor docutils, which this job does not
+      # install.
       # test_compiled_conventions_uk.py holds the step to -q, -rs and its node
       # ids under uklib's tests to the uklib tests that reach the guard, so that one guarded
       # later fails until it is added here, and pins what each asserts before its guard;
@@ -181,12 +183,12 @@ jobs:
       # sum's bits (JPLIB-SEC-PLAN.md J7, M2), IncomeTerm_JP_SEC's following with its own
       # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4),
       # Endowment_JP_SEC's with its (M6), Cancer_JP_SEC's with its (M12) and
-      # FXWholeLife_JP_SEC's with its (M8), and every node id to one of the two suites.
-      # On a pull request it runs whether `changes` selects uklib or jplib or not, since
+      # FXWholeLife_JP_SEC's with its (M8), and every node id to one of the three suites;
+      # and test_compiled_conventions_fr.py holds those under frlib's tests to frlib's,
+      # which joined the step with TD_FR_SEC's C step, the first frlib SEC module to guard a
+      # sum's bits (FRLIB-SEC-PLAN.md V7, H7, M2).
+      # On a pull request it runs whether `changes` selects any of the three or not, since
       # each library's test holds its condition to the leg alone.
-      # test_compiled_conventions_fr.py holds the step's frlib node ids alike, and has none
-      # to hold until an frlib module guards a sum's bits (FRLIB-SEC-PLAN.md V7, H7); the
-      # first such module adds its ids here.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
@@ -221,6 +223,10 @@ jobs:
         lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_cash_flow_residual_adds_its_claims_as_s_report_does
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_result_pols_is_s_report_with_the_new_business_beside_it
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_expense_inflation_runs_on_the_valuation_clock
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/frlib/tests/test_temporaire_deces_fr_sec.py::test_the_sums_are_s_sums_bit_for_bit
 
     - name: Hold uklib's, jplib's and frlib's SEC harnesses to uslib's
       # uk_sec_support.py, jp_sec_support.py and fr_sec_support.py are uslib's
@@ -436,8 +442,8 @@ jobs:
     # no one model, and for each frlib SEC model at stage "EC" its product directory, its
     # module's compile tests with its cases of test_compiled_conventions_fr.py, in one
     # session. A product's C step adds its shard here, and test_compiled_conventions_fr.py,
-    # in the `test` job, fails until the list is exactly frlib's registry's: the
-    # toolchain's alone until TD_FR_SEC reaches stage "EC" (M2).
+    # in the `test` job, fails until the list is exactly frlib's registry's: term
+    # insurance's, TD_FR_SEC's, first (M2).
     name: Compile frlib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects frlib; on any other event, always.
     needs: changes
@@ -447,7 +453,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain]
+        shard: [toolchain, temporaire_deces]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:

@@ -7,17 +7,22 @@ compiles under modelx-cython into C-typed code, as ``basiclife/BasicTerm_SC`` do
 module holds what compiling adds, uslib's ``test_compiled_conventions.py`` read for this
 library as uklib's ``test_compiled_conventions_uk.py`` is (V5), parametrized over the SEC
 models registered at stage ``"EC"``, so that each product meets it from the commit that
-moves it there, TD_FR_SEC first (M2).  Until then it holds no model, and its tests of a
-model skip on their empty parameter sets:
+moves it there, TD_FR_SEC first (M2):
 
 * C5, no Python machinery in ``Projection``: no pandas, no module, no text, no reporting
   cell, no generator or comprehension, no call but to a cell, a ``Data`` vector or a
   builtin Cython turns into C, no list, dict, set or tuple built, no keyword call that
   would keep a cell a Python method, and every ``Data`` vector a numeric array read by
   element, at no negative literal index.  Read from the formulas, so it runs in every
-  suite, with or without a compiler.
-* The sample: ``sample_sec.py`` calls every cell the registry names under ``"engine"``,
-  which no compiled cell calls, so that each is traced.  Read statically.
+  suite, with or without a compiler.  And, beside C5, no computed cell builds a text but in
+  a ``raise``, an f-string of values alone among them, which C5's list does not hold.
+* One type a cell: every computed cell returns one Python type, ``int``, ``float`` or
+  ``bool``, at every argument C4 compares on the committed points, as one C type holds it.
+  Run in modelx, with or without a compiler.
+* The sample: ``sample_sec.py``, run on the model's export as mx2cy runs it, gives every
+  cell of every space a value, so that a cell it leaves out, which would compile as a Python
+  object, shows without a compiler.  And it calls every cell the registry names under
+  ``"engine"``, which no compiled cell calls, so that each is traced.  Read statically.
 * C3, the typing guard: the generated declarations say every projection cell returns and
   takes a C ``bint``, ``long long`` or ``double`` and caches in a C array of the spec's
   size, every new ``Data`` vector but a reader is a typed memoryview or a C scalar, and
@@ -48,13 +53,12 @@ the registry entry names under ``"reporting"``, and S's cells of float parameter
 names under ``"engine"``, which no compiled cell calls (R14).  A builtin a compiled cell
 still calls, R16's ``round`` of a projected amount, is admitted in that cell alone, by the
 registry entry's ``"python_calls"``, which C3 and C5 read.  C3, C4 and the release are
-marked ``cython``, from the first model at stage ``"EC"`` on (:func:`_compile_test`).  They
-compile each model once a session, into a temporary directory (``conftest.sec_build``),
-never into the tree (D12), and run the compiled package in child processes only.  Without
-modelx-cython or a C compiler they skip, and the ``cython_fr`` CI job, which sets
-``FRLIB_REQUIRE_CYTHON=1``, fails a skip (D13).  Each product module adds what is its own:
-C4 on its splice grid and at its contract's extremes, its compiled refusals, its deepest
-cold call on a 1 MiB stack, and its runner compiled.
+marked ``cython``.  They compile each model once a session, into a temporary directory
+(``conftest.sec_build``), never into the tree (D12), and run the compiled package in child
+processes only.  Without modelx-cython or a C compiler they skip, and the ``cython_fr`` CI
+job, which sets ``FRLIB_REQUIRE_CYTHON=1``, fails a skip (D13).  Each product module adds
+what is its own: C4 on its splice grid and at its contract's extremes, its compiled
+refusals, its deepest cold call on a 1 MiB stack, and its runner compiled.
 
 The ``cython_fr`` CI job runs these with the product module's in the model's own leg, one
 shard to a leg (``fr_sec_support.cython_shards``), and
@@ -73,10 +77,12 @@ import ast
 import builtins
 import fnmatch
 import itertools
+import json
 import os
 import pathlib
 import re
 import shlex
+import subprocess
 import sys
 import textwrap
 import types
@@ -95,6 +101,7 @@ from fr_sec_support import REQUIRED_DIRECTIVES
 from fr_sec_support import (
     block_sum_faults, labels_refusing_non_text, object_cells, object_return_faults,
     pxd_declarations, runner_add, sample_engine_faults)
+from fr_sec_support import c4_expected
 from fr_registry import LIB, MODELS, is_sec, meta, model_path, point_keys, projection
 
 SEC_MODELS = sorted(n for n in MODELS if is_sec(n))
@@ -106,24 +113,6 @@ EC_MODELS = sorted(n for n in SEC_MODELS if meta(n).get("stage") == "EC")
 RELEASE_POINTS = 120
 
 _names = itertools.count(1)
-
-
-def _compile_test(test):
-    """Mark ``test`` ``cython``, a compile test, once a model is at stage ``"EC"``.
-
-    C3, C4 and the release are each one case per model at stage ``"EC"``, and with none
-    registered pytest makes each a single case, skipped for its empty parameter set.  A
-    compile test, that case would be tied to no model, and ``fr_sec_support.cython_shard``
-    gives such a test to the ``toolchain`` shard, where ``FRLIB_REQUIRE_CYTHON=1`` fails a
-    skip whatever skipped it (``conftest.py``): the ``cython_fr`` job's toolchain legs would
-    fail on three tests that have no model to compile.  So the mark waits for the first
-    model at stage ``"EC"``, as uklib's did at its M0.  Until then the three are no compile
-    tests, ``-m cython`` leaves them out of every leg, and every other run skips them, as
-    it skips the SEC tests of the conventions suite.  From then on each case is its model's
-    compile test, in its model's shard, as every case of uslib's and uklib's is, and the
-    first frlib model at stage ``"EC"`` can drop this, as uklib's Term_UK_SEC did.
-    """
-    return pytest.mark.cython(test) if EC_MODELS else test
 
 
 @pytest.fixture(scope="module", params=EC_MODELS)
@@ -206,6 +195,59 @@ def test_no_projection_formula_holds_python_machinery(name, model):
                           python_calls=meta(name).get("python_calls", {}))
     found += label_faults(model, name)
     assert not found, f"{name}: {len(found)} faults, first:\n  " + "\n  ".join(found[:20])
+
+
+def test_no_computed_cell_builds_a_text_but_to_raise(name, model):
+    """No ``Projection`` formula outside R17's allowlist builds a text but in a ``raise``.
+
+    C5 finds each text a computed cell holds, the constant part of an f-string among them,
+    and each call that would make one.  An f-string of values alone, ``f"{t}"``, holds no
+    constant and calls nothing, so C5 passes it, and so does a build, whose declarations
+    say what a cell returns and takes: it moves no number, and makes Python objects inside
+    a compiled cell, which a chain holds at every level of its recursion.  So no f-string
+    may stand outside a ``raise`` statement, read from the formulas.
+    """
+    found = []
+    for cell in sorted(set(model.Projection.cells) - reporting_cells(name,
+                                                                     model.Projection)):
+        tree = ast.parse(textwrap.dedent(model.Projection.cells[cell].formula.source))
+        raised = {id(node) for statement in ast.walk(tree)
+                  if isinstance(statement, ast.Raise) for node in ast.walk(statement)}
+        found += [f"{cell}, line {node.lineno}: {ast.unparse(node)}"
+                  for node in ast.walk(tree)
+                  if isinstance(node, ast.JoinedStr) and id(node) not in raised]
+    assert not found, f"{name}: f-strings outside a raise: " + "; ".join(found)
+
+
+def test_every_computed_cell_returns_one_python_type(name, model):
+    """Every ``Projection`` cell outside R17's allowlist returns one Python type, an
+    ``int``, a ``float`` or a ``bool``, at every argument of C4's sweep of the committed
+    points.
+
+    A compiled cell returns one C type, whichever branch it takes.  So a branch that returns
+    the int 0 beside floats moves no number, and comes back ``0.0`` compiled, which C4 finds
+    only once the model is built; and a cell that hands back an element of a ``Data`` array
+    as it is returns numpy's number in modelx and Python's compiled, which C4 takes for one
+    kind.  Both show here without a compiler: each point is swept as C4 sweeps it, with the
+    codes the model's spec adds (``fr_sec_support.c4_expected``), the type of every value it
+    caches is read, and the point is released.  A cell that returns nothing at an argument,
+    where modelx raises its ``NoneReturnedError``, holds ``None`` there; one that raises for
+    a reason of its own holds no value there.  Every such cell has a value on some point, one
+    keyed by what no swept cell asks for through the spec's ``c4_also``, without which C4
+    compares nothing of it either.
+    """
+    computed = set(model.Projection.cells) - reporting_cells(name, model.Projection)
+    kinds = {cell: set() for cell in computed}
+    for key in point_keys(model):
+        swept = c4_expected(projection(model, key), spec_c4_also(name))
+        for (cell, _), (did, value) in swept.items():
+            if cell in computed and (did == "ok" or "NoneReturnedError" in value):
+                kinds[cell].add(type(value) if did == "ok" else type(None))
+        del model.Projection[key]
+    found = {cell: sorted(f"{kind.__module__}.{kind.__name__}" for kind in kinds[cell])
+             for cell in sorted(computed)
+             if len(kinds[cell]) != 1 or not kinds[cell] <= {int, float, bool}}
+    assert not found, f"{name}: cells of no type, of two or of one not Python's: {found}"
 
 
 @pytest.mark.parametrize("sec_name", SEC_MODELS)
@@ -354,6 +396,67 @@ def test_the_sample_calls_every_engine_cell(name, model):
     assert not found, f"{name}: " + "; ".join(found)
 
 
+# The sample, run on the model's export as mx2cy runs it: a child, since the sample imports
+# the export by the model's own name and raises the recursion limit.  The collector is off,
+# so that every instance the sample makes is alive when it is done, those it released too:
+# each refers to itself.  Printed, for each cell of each space of the export, whether some
+# instance of the space holds a value of it: a cell without a parameter in its flag, one
+# with parameters in its dict.
+SAMPLED = '''\
+import gc, json, pathlib, runpy, shutil, sys
+import modelx
+product, name, out = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
+model = modelx.read_model(product / name)
+model.export(out / f"{name}_nomx")
+model.close()
+for file in product.glob("*.csv"):
+    shutil.copy(file, out)
+sys.path.insert(0, str(out))
+gc.disable()
+ran = runpy.run_path(str(product / "sample_sec.py"), run_name="__main__")
+made = {}
+for thing in gc.get_objects():
+    made.setdefault(type(thing), []).append(thing)
+
+
+def has(space, cell):
+    flag = getattr(space, f"_has_{cell}", None)
+    return bool(getattr(space, f"_v_{cell}", None)) if flag is None else flag
+
+
+held = {}
+for space in sys.modules[f"{name}_nomx"].mx_model._mx_walk(skip_self=True):
+    module = sys.modules[type(space).__module__]
+    for cell in getattr(module, f"_v_cells_names_{space._name}"):
+        held[f"{space._name}.{cell}"] = any(has(one, cell) for one in made[type(space)])
+print(json.dumps(held))
+'''
+
+
+def test_the_sample_gives_every_cell_a_value(name, model, tmp_path):
+    """``sample_sec.py``, run on the model's export, leaves no cell of any space without a
+    value.
+
+    mx2cy types each cell from the values the sample's run passes it and gets back, and a
+    cell the run never calls compiles as a Python object with a dict for its cache, which
+    the typing guard, C3, refuses once the model is built.  So the model is exported beside
+    its CSVs, as the build tool exports it, and its sample run on the export as mx2cy runs
+    it (:data:`SAMPLED`), untraced, and every cell of every space must hold a value in some
+    instance the run made.  That needs neither modelx-cython nor a compiler, so a cell added
+    to the model without a call in the sample is named in every run, a label or a report,
+    which C3 admits as a Python object, among them.
+    """
+    done = subprocess.run([sys.executable, "-P", "-c", SAMPLED,
+                           str(model_path(name).parent), name, str(tmp_path)],
+                          capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stderr[-4000:]
+    held = json.loads(done.stdout.splitlines()[-1])
+    assert set(held) == {f"{space.name}.{cell}" for space in model.spaces.values()
+                         for cell in space.cells}
+    left = sorted(cell for cell, value in held.items() if not value)
+    assert not left, f"{name}: the sample gives no value to {left}"
+
+
 def test_the_runner_sums_the_block_as_groupby_does(name):
     """``run_sec.py --block``'s running sum is pandas' ``groupby`` sum, bit for bit.
 
@@ -467,7 +570,7 @@ def test_the_runner_and_its_page_build_with_the_library_s_own_tool(sec_name):
         f"{sec_name}'s model-sec.md names tools/build_sec_cy.py, which lifelib has not")
 
 
-@_compile_test
+@pytest.mark.cython
 def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
     """C3: the compiled model's declarations, and its generated C, are C.
 
@@ -518,7 +621,7 @@ def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
     assert not found, f"{name}: {len(found)} faults, first:\n  " + "\n  ".join(found[:20])
 
 
-@_compile_test
+@pytest.mark.cython
 def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_path):
     """C4 on the committed points: compiled, every cell is modelx's, at every argument.
 
@@ -844,8 +947,7 @@ def test_every_c4_comparison_passes_the_model_s_own_also():
     name.  And C4 on the committed points here must pass ``spec_c4_also`` of the model
     under test, which :func:`test_c4_on_the_committed_points_passes_the_spec_s_also` holds
     to the spec's.  A model at stage ``"E"`` has no compiled model to compare, and its C
-    step names its ``also``.  Read statically, so it needs no compiler; with no frlib model
-    at stage ``"EC"`` it reads this module alone.
+    step names its ``also``.  Read statically, so it needs no compiler.
     """
     harness = ast.parse(HARNESS.read_text(encoding="utf-8"))
     found = []
@@ -875,7 +977,7 @@ def _block(name, points):
     return block
 
 
-@_compile_test
+@pytest.mark.cython
 def test_a_block_run_releases_each_compiled_point(name, sec_build, tmp_path):
     """``run_sec.py --block``, compiled, holds one point's ItemSpace at a time (F5, K2).
 
@@ -1456,11 +1558,18 @@ GUARD_TEST = "test_the_sums_bits_skip_only_where_sum_adds_left_to_right"
 # guard, by product: what rests on no sum, which on Python 3.11 it holds before it skips,
 # saying "the rest was held".  Pinned, so that the guard moved before one of them, or one
 # moved past the guard, fails on every Python, as a test given the guard later fails
-# until it is pinned here.  No frlib module guards a sum's bits yet; FRLIB-SEC-PLAN.md H7
-# names the products whose totals will, from M1 on, and uklib's entries are the form,
-# ``"term_assurance": {GUARD_TEST: 1, "test_the_ledger_residual_is_s_own_bit_for_bit":
-# 2}``.
-HELD_BEFORE_THE_GUARD = {}
+# until it is pinned here.  TD's are the first, from its C step (M2), whose loops write
+# sum() out as it adds from Python 3.12: its claims' total, of which at most two kinds are
+# non-zero in a month, left to right is sum()'s float on any Python, and its test takes no
+# guard.
+HELD_BEFORE_THE_GUARD = {
+    "temporaire_deces": {
+        GUARD_TEST: 1,
+        "test_result_pols_is_s_report_with_the_new_business_beside_it": 5,
+        "test_expense_inflation_runs_on_the_valuation_clock": 8,
+        "test_the_sums_are_s_sums_bit_for_bit": 2,
+    },
+}
 
 
 def _guarded_tests():
@@ -1532,34 +1641,20 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     so that on 3.11 it holds what rests on no ``sum``, as its skip says, and does not skip
     having held less.
 
-    The step is uklib's, which runs uklib's such tests, and its node ids under another
-    library's folder are that library's to hold: uklib's copy of this test holds them.
-
-    **An empty frlib set is nothing to hold.**  Until an frlib SEC module guards a sum's
-    bits, which H7 has several do from M1 on, no frlib test reaches the guard, and the
-    step names none of frlib's tests: the test skips then, saying so, whatever the step
-    holds for uklib.  An frlib node id the step names while no frlib test reaches the
-    guard fails, as an extra one would.  The first frlib module that adds its tests to the
-    step narrows uklib's test, which holds the step's ids to exactly uklib's, to uklib's
-    own folder.  It skips where the workflow is absent, as from a ``lifelib.create()``
-    copy.
+    The step is shared with uklib and jplib, and its node ids under another library's
+    folder are that library's to hold: its copy of this test holds them, as this holds
+    frlib's.  It skips where the workflow is absent, as from a ``lifelib.create()`` copy.
     """
     if not WORKFLOW.is_file():
         pytest.skip("the test job's workflow is this repository's, and it is absent")
     want = _guarded_tests()
+    assert want, f"no test of a test_*_fr_sec.py reaches {SUMS_GUARD}"
     text = WORKFLOW.read_text(encoding="utf-8")
     job = _job(text, "test")
     assert job is not None, f"{WORKFLOW.name} has no test job"
     runs = [step for step in _steps(job)
             if "".join(re.sub(r"\$\{\{(.*?)\}\}", r"\1", step.get("if", "")).split())
             in ON_3_11 and _pytest_args(step.get("run", "")) is not None]
-    named = [word for step in runs for word in shlex.split(step["run"])
-             if word.startswith(FR_TESTS + "/")]
-    if not want and not named:
-        pytest.skip(f"no test of a test_*_fr_sec.py reaches {SUMS_GUARD}, and the 3.11 "
-                    f"step names no test of frlib's: there is nothing to hold")
-    assert want, (f"the 3.11 step names frlib's {named}, and no test of a "
-                  f"test_*_fr_sec.py reaches {SUMS_GUARD}: remove them")
     assert len(runs) == 1, (
         f"the test job has {len(runs)} steps that run pytest on Python 3.11 on Linux "
         f"alone, not one")
@@ -1617,10 +1712,9 @@ def test_the_sec_fr_job_runs_every_sec_module():
     (:func:`_legs`), and on no other: without the full grid's the cases beyond the core run
     nowhere.  And nothing in the job may let a leg that left a test out, or failed one, be
     green (:func:`_unseen`), as the ``cython_fr`` job is held.  It skips where the workflow
-    or ``tools/`` is
-    absent, as from a ``lifelib.create()`` copy or from lifelib, and where the job would
-    have nothing to run: no frlib SEC model registered, no ``test_*_fr_sec.py``, and no
-    ``sec_fr`` job.  With any of them, a missing job fails.
+    or ``tools/`` is absent, as from a ``lifelib.create()`` copy or from lifelib, and where
+    the job would have nothing to run: no frlib SEC model registered, no
+    ``test_*_fr_sec.py``, and no ``sec_fr`` job.  With any of them, a missing job fails.
     """
     if not (WORKFLOW.is_file() and (LIB.parents[2] / "tools").is_dir()):
         pytest.skip(f"the {SEC_JOB} job's workflow and tools/ are this repository's, and "
