@@ -85,25 +85,29 @@ the rest of the plan's tests (its §5) and the product's own facts:
   to the last bit; the three sums S takes with ``sum``, the pool's, ``qbar`` and the
   anchor's ``qbar``, are S's bits too, written out as ``sum`` compensates from Python 3.12:
   Python 3.11's ``sum`` adds left to right, and there S's sums part from these, so their
-  bits skip, naming 3.11, and the rest is held; each decode is S's reading of its text, on
-  every value a column can hold; each padded array holds NaN where no file does, and its
-  reader refuses a key outside it at both ends, the mortality arrays held from the table's
-  first age; each ``Data`` vector is the int64 or float64 its docstring states, of the
-  shape and from the source it states, and each code the value the *Codes* table states;
-  each parameterless cell returns a Python number; the spec's sizes and the sample's
-  recursion limit are what their comments derive; the runner rebuilds exactly when a
-  source is newer; what the vectors cannot hold, or a cell cannot take, is refused; and a
-  zero divisor and a power past the largest float raise Python's own error.
+  bits skip, naming 3.11, and the rest is held; the total is S's order written out on a row
+  where the reverse parts from it, and S's infinity where the death claim passes the largest
+  float; each decode is S's reading of its text, on every value a column can hold, and each
+  premium anchor its own form's and sex's on a table whose four anchors differ; each padded
+  array holds NaN where no file does, and its reader refuses a key outside it at both ends,
+  the mortality arrays held from the table's first age; each ``Data`` vector is the int64 or
+  float64 its docstring states, of the shape and from the source it states, and each code
+  the value the *Codes* table states; each parameterless cell returns a Python number; the
+  spec's sizes and the sample's recursion limit are what their comments derive; the runner
+  rebuilds exactly when a source is newer; what the vectors cannot hold, or a cell cannot
+  take, is refused; a zero divisor and a power past the largest float raise Python's own
+  error; and a waiver rate past 1 moves no point without the waiver.
 * C2, the fingerprint: every committed point computes what the model computed when its E
   step ended, frozen at the end of this module, in a commit of its own, before its C step
   changed anything (USLIB-SEC-PLAN.md §5.4).
 * Compiled, the tests marked ``cython``, after the fingerprint: C4 on the splice grid, at
   the contract's extremes, where the caps bind, on a point counting no policy, on keys
-  written as floats and at a premium anchor past the contract's caches, each with the
-  model's ``also``, every code no swept cell reads, which a test holds to the codes each
-  cell takes in modelx, row by row; the mortality arrays from the table's first age; the
-  refusals, message for message, each naming its point's label on an extract; the deepest
-  cold call of each chain on a 1 MiB stack; a Reference set late; and the runner.
+  written as floats, at a premium anchor past the contract's caches, at a waiver rate past
+  1, where the death claim passes the largest float and where the total's order shows, each
+  with the model's ``also``, every code no swept cell reads, which a test holds to the codes
+  each cell takes in modelx, row by row; the mortality arrays from the table's first age;
+  the refusals, message for message, each naming its point's label on an extract; the
+  deepest cold call of each chain on a 1 MiB stack; a Reference set late; and the runner.
   ``test_compiled_conventions_kr.py`` holds C3, C4 on the committed points, with the same
   ``also``, and the release.
 
@@ -3195,7 +3199,10 @@ def test_a_lag_the_pool_does_not_hold_is_refused_naming_its_point(sec_model):
 # 1 are in the range, the float next outside each is not.  An amount is refused below 0, a
 # discount rate at or below -1, where its discount has no real value, and the prognosis
 # unless a whole number of months, a domain chosen (§6.1, *Decided* 5).  A value written as
-# an int, which a compiled model will hold as a float, is refused in the same words.  NaN
+# an int, which a compiled model holds as a float, is refused in the same words, and each
+# Reference here has a refused case written as an int, the prognosis and the lapse factor
+# among them (JPLIB-SEC-PLAN.md §4, *Settled by IncomeTerm's C step*; M2's review, finding
+# 6), so that a message printing one as set parts from the compiled model's.  NaN
 # and the infinities are refused on every point, whether it reads the Reference or not
 # (NONFINITE_DOMAINS).  The readers: "waiver", "reinstatement" and "accel" the points with
 # that module; "gaengsin" the 갱신형 points; "shortened" the points paying over fewer years
@@ -3245,7 +3252,7 @@ MODULE_RATES = [
                                    ("6.5", 6.5, "refused"),
                                    ("one float past 12", math.nextafter(12.0, 13.0),
                                     "refused"),
-                                   ("-1", -1.0, "refused"))],
+                                   ("-1", -1.0, "refused"), ("the int -1", -1, "refused"))],
     *[(f"prem_int_rate at {case}", "prem_int_rate", value, "shortened", outcome,
        None if outcome == "accepted"
        else f"prem_int_rate must be a number above -1 on a shortened-pay point, not "
@@ -3257,6 +3264,8 @@ MODULE_RATES = [
           ("0", 0.0, "accepted", None), ("21", 21.0, "accepted", None),
           ("the float below 0", math.nextafter(0.0, -1.0), "refused",
            "lapse_be_factor must be a number, 0 or more, not -5e-324"),
+          ("the int -1", -1, "refused",
+           "lapse_be_factor must be a number, 0 or more, not -1.0"),
           ("22, past 1 at the table's largest rate", 22.0, "refused",
            "lapse_be_factor, 22.0, takes the lapse table's largest rate, 0.046, to 1.012, "
            "past 1, where a year's lapses would pass the lives left"))],
@@ -5926,16 +5935,18 @@ def _compensated(terms):
     return total
 
 
-def _variant_twins(tmp_path):
+def _variant_twins(tmp_path, edits=None):
     """S on its table with the :data:`VARIANTS` appended, read from a copy, and SEC on the
     twins the generator builds of it, each S point's issued at the valuation date under
-    its own ``point_id``: ``(s, sec)``, both for the caller to release and close."""
+    its own ``point_id``, the other inputs changed by ``edits`` in both, as
+    :func:`kr_sec_support.temp_inputs` takes them: ``(s, sec)``, both for the caller to
+    release and close."""
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
-                                  model_points=_s_table_with_variants()),
+                                  model_points=_s_table_with_variants(), edits=edits),
                       name=_name("twins_s"))
     spec = dataclasses.replace(SPEC, derived=(), future=())
     twins, companions = build_sec_table(spec, s)
-    sec = mx.read_model(_sec_inputs(tmp_path / "sec", twins, companions[POOL]),
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", twins, companions[POOL], edits),
                         name=_name("twins"))
     return s, sec
 
@@ -5943,6 +5954,47 @@ def _variant_twins(tmp_path):
 # The kinds Term_KR_S totals, in its order: its claims(t)'s sum runs over these, and
 # claims(t, ALL) over their codes.
 S_KINDS = KINDS[:-1]
+
+# A row on which the claims total's order shows, of the test's own making, since none of
+# the committed points, the twins and the variants is one (M2's review, finding 4;
+# JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool* and *at the
+# review of M5*): variant 12, the 만기환급형 with every module on, restated at 239, its
+# maturity month, by the generator under SPLICED_REFS, on a mortality table whose
+# accidental rate is its rate, so that the accidental share is at its cap and the
+# accidental claim the death claim; then read under SPLICED_REFS and ORDER_REFS, every
+# value inside its domain and every check True.  Its four kinds paid, about 12,718, 12,718,
+# 1.2e-25 and 8,589,003 won, sum in S's order to 8,614,438.72515917 and in the reverse to
+# 8,614,438.725159168.  The review found three such rows in 60,739 draws of the two
+# References.
+ORDER_ROW = (12, 239)
+ORDER_REFS = {"mort_be_factor": 1.4760408385737431, "accel_take_up": 9.833586427267934e-30}
+
+
+def _accidental_at_its_rate(table):
+    """*mort_table.csv* with every age's accidental rate its rate."""
+    return table.assign(acc_mort_rate=table["mort_rate"])
+
+
+def _order_row(tmp_path):
+    """:data:`ORDER_ROW`'s table, the row the generator makes of S's variant at its month
+    on the table of :func:`_accidental_at_its_rate`, its pool and that table's edit:
+    ``(rows, pool, edits)``."""
+    edits = {MORT: _accidental_at_its_rate}
+    s_point, _ = ORDER_ROW
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
+                                  model_points=_s_table_with_variants().loc[[s_point]],
+                                  edits=edits), name=_name("order_s"))
+    try:
+        for ref, value in SPLICED_REFS.items():
+            setattr(s.Projection, ref, value)
+        spec = dataclasses.replace(SPEC, derived=(ORDER_ROW,), future=())
+        rows, companions = build_sec_table(spec, s)
+    finally:
+        _release_all(s)
+        s.close()
+    rows = rows[rows["row_kind"] == "derived"]
+    assert len(rows) == 1, rows
+    return rows, companions[POOL], edits
 
 
 def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
@@ -5960,10 +6012,14 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
     0.0 in every month by the product's design, and the total is compared by ``float.hex``
     with the row's own five kinds added as ``sum`` adds them from 3.12, written out in this
     test (:func:`_compensated`): three non-zero in some month and four in some other, which
-    is asserted, so that the count is no vacuous one.  Then, where ``sum()`` compensates,
-    the total on every twin is compared with S's ``claims(t)`` itself by ``float.hex``, and a
-    plain sum of S's five kinds must part from S's total in some month, so that the
-    comparison can fail.  T1 compares the totals to 1e-9; this compares their bits.
+    is asserted, so that the count is no vacuous one.  And on the row of
+    :data:`ORDER_ROW`, where the order shows: its four kinds paid, asserted non-zero, and
+    the total, S's order written out, by ``float.hex``, the same kinds in the reverse order
+    asserted to part from it, so that a total summed in another order fails here (M2's
+    review, finding 4).  Then, where ``sum()`` compensates, the total on every twin is
+    compared with S's ``claims(t)`` itself by ``float.hex``, and a plain sum of S's five
+    kinds must part from S's total in some month, so that the comparison can fail.  T1
+    compares the totals to 1e-9; this compares their bits.
 
     On Python 3.11 (:data:`SUM_COMPENSATES`) S's ``sum`` adds left to right and parts from
     this model's total where three kinds or more are non-zero: there the count and the
@@ -5992,6 +6048,26 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
                                      f"{_compensated(values)!r}")
                 if model is sec:
                     _release(model, key)
+        rows, pool, edits = _order_row(tmp_path / "order")
+        order = mx.read_model(_sec_inputs(tmp_path / "order" / "sec", rows, pool, edits),
+                              name=_name("order"))
+        try:
+            for ref, value in {**SPLICED_REFS, **ORDER_REFS}.items():
+                setattr(order.Projection, ref, value)
+            p = projection(order, point_keys(order)[0])
+            paid = [p.claims(0, kind) for kind in kinds]
+            in_order, reverse = (float(_compensated(paid)),
+                                 float(_compensated(paid[::-1])))
+            if p.claims(0, total).hex() != in_order.hex():
+                found.append(f"the order's row: {p.claims(0, total)!r}, S's order "
+                             f"{in_order!r}")
+            checks = [p.cells[c]() for c in p.cells
+                      if c.startswith("check_") and not c.endswith("_resid")]
+        finally:
+            _release_all(order)
+            order.close()
+        assert (sum(v != 0.0 for v in paid) == 4 and all(checks)
+                and reverse.hex() != in_order.hex()), (paid, checks, in_order, reverse)
         assert counts[5] == 0 and counts[4] > 0 and counts[3] > 0 and counts[2] > 0, counts
         assert not found, found[:10]
         _hold_the_sums_bits()
@@ -6008,6 +6084,55 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
             _release(sec, key)
         assert not bits, bits[:10]
         assert plain > 0, "a plain sum of S's kinds parts from S's total in no month"
+    finally:
+        for model in (sec, s):
+            _release_all(model)
+            model.close()
+
+
+# The death claim past the largest float: S point 1 and its twin at a count of 1e305, which
+# Data accepts, every other column as committed, so that the deaths times the sum assured
+# pass the largest float in every month (M2's review, finding 3; JPLIB-SEC-PLAN.md §4,
+# *Decided at the review of M8*: a total's compensation is held at an infinite total).
+INFINITE_COUNT = 1e305
+
+
+def _infinite_total_row():
+    """S point 1's twin at :data:`INFINITE_COUNT`, as committed but for its count, and an
+    empty pool: ``(table, pool)``."""
+    return (_committed().loc[[1]].assign(policy_count=INFINITE_COUNT),
+            _committed_pool().iloc[0:0])
+
+
+def test_the_all_total_is_s_total_at_an_infinite_total(tmp_path):
+    """Where the death claim passes the largest float, ``claims(t, ALL)`` is
+    ``Term_KR_S``'s ``claims(t)``, an infinity, in every month.
+
+    The total adds back its carried error unless that is not a finite number, as Python's
+    ``sum`` does: past the largest float the error is NaN, and added back it would turn the
+    infinite total into NaN.  So on the twin of :func:`_infinite_total_row`, and on S's
+    point at the same count, the total is compared with S's ``claims(t)`` in every month by
+    ``float.hex`` and by ``repr``, and the death claim must be infinite in some month, so
+    that the case is the one it names.  On any Python: S's ``sum`` gives the infinity
+    whether it adds left to right or compensates.  The compiled section holds the compiled
+    loop on the same row.
+    """
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
+                                  model_points=_s_table().loc[[1]].assign(
+                                      pols_if_init=INFINITE_COUNT)),
+                      name=_name("infinite_s"))
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", *_infinite_total_row()),
+                        name=_name("infinite"))
+    try:
+        sp, p = _point(s, 1), _point(sec, 1)
+        total, death = _code(p, "ALL"), _code(p, "DEATH")
+        apart, infinite = [], 0
+        for t in range(sp.proj_len()):
+            want, have = sp.claims(t), p.claims(t, total)
+            infinite += math.isinf(p.claims(t, death))
+            if (float(want).hex(), repr(want)) != (float(have).hex(), repr(have)):
+                apart.append(f"t = {t}: {have!r}, S {want!r}")
+        assert infinite > 0 and not apart, (infinite, apart[:10])
     finally:
         for model in (sec, s):
             _release_all(model)
@@ -6185,6 +6310,93 @@ def test_every_decode_is_term_kr_s_own_on_every_value(tmp_path):
             sec.close()
         _release_all(s)
         s.close()
+    assert not found, found[:20]
+
+
+# The premium table's anchor of each form and sex moved to a published cell of its own, so
+# that the four anchors differ in issue age and in term form by form and sex by sex, and
+# no swap of the forms or of the sexes, and no transposition, of an anchor's array leaves
+# it as it was: the male 순수보장형 anchor at (50, 20), the female at (60, 10), the male
+# 만기환급형 at (30, 20) and the female at (50, 20).  The shipped table's four share (40, 20),
+# on which such a decode reads true (M2's review, finding 5).
+MOVED_ANCHORS = {("pure", "M"): (50, 20), ("pure", "F"): (60, 10),
+                 ("rop", "M"): (30, 20), ("rop", "F"): (50, 20)}
+
+
+def _moved_anchors(table):
+    """*prem_rate_table.csv* with each form's and sex's ``is_anchor`` row moved to the cell
+    :data:`MOVED_ANCHORS` names."""
+    cells = zip(table["form"], table["sex"], table["issue_age"], table["term_y"])
+    return table.assign(is_anchor=[int(MOVED_ANCHORS[(f, x)] == (int(a), int(m)))
+                                   for f, x, a, m in cells])
+
+
+def test_each_premium_anchor_is_its_own_form_s_and_sex_s(sec_model, tmp_path):
+    """``Data``'s anchor arrays hold each form's and sex's own anchor, and the twins the
+    extension prices off them are ``Term_KR_S``'s, on a table whose four anchors differ.
+
+    ``Term_KR_S`` looks the anchor up by its form and sex; ``Data`` holds its rate, issue
+    age and term as three ``[form, sex]`` arrays, pure 0 and rop 1, M 0 and F 1.  On the
+    shipped table the four anchors share an issue age and a term, so an array filled with
+    the forms or the sexes swapped, or transposed, is equal to the right one element by
+    element.  So on the table of :func:`_moved_anchors`: every element of the three arrays
+    is the rate, the issue age and the term of the anchor row of its form and sex, read
+    from the table as written, each array differing from its forms swapped, its sexes
+    swapped and its transposition where its anchors differ; and every twin of S's points
+    and of the variants (:func:`_variant_twins`) is priced as S prices it, to 1e-12 in
+    every month of its frame, on any Python (on 3.11, where S's mean adds left to right,
+    the two part in their last bits, which the sums test holds), the twins whose cycles the
+    extension prices off the 순수보장형 anchors of
+    both sexes and the female 만기환급형's among them, asserted, and the premium of some twin
+    of S's points moved from the committed twin's, so that a wrong anchor shows in a
+    premium.  No twin reads the male 만기환급형 anchor, which the arrays' elements hold.
+    """
+    published = pd.read_csv(model_path(TWIN).parent / PREM)
+    moved = _moved_anchors(published)
+    anchors = moved[moved["is_anchor"] == 1].set_index(["form", "sex"])
+    s, sec = _variant_twins(tmp_path / "moved", edits={PREM: _moved_anchors})
+    found, priced = [], set()
+    try:
+        arrays = {"prem_mth_per_100m": sec.Data.prem_anchor_rate(),
+                  "issue_age": sec.Data.prem_anchor_issue_age(),
+                  "term_y": sec.Data.prem_anchor_term_y()}
+        for column, array in arrays.items():
+            for f, form in enumerate(("pure", "rop")):
+                for x, sex in enumerate(("M", "F")):
+                    if array[f, x] != anchors.at[(form, sex), column]:
+                        found.append(f"{column}[{form}, {sex}] is {array[f, x]!r}, the "
+                                     f"anchor's {anchors.at[(form, sex), column]!r}")
+            if column != "prem_mth_per_100m":
+                for name, other in (("forms swapped", array[::-1, :]),
+                                    ("sexes swapped", array[:, ::-1]),
+                                    ("transposed", array.T)):
+                    if (other == array).all():
+                        found.append(f"{column}: its anchors read {name} are the same")
+        cells = set(zip(moved["form"], moved["sex"], moved["issue_age"], moved["term_y"]))
+        table = sec.Data.model_point_table()
+        moved_premiums = 0
+        for key, label in zip(point_keys(sec), table.index):
+            p, sp = projection(sec, key), _point(s, label)
+            form, sex = p.maturity_form(), p.sex()
+            for k in range(1, p.term_index(p.proj_len() - 1) + 1):
+                if (form, sex, p.term_start_age(k), p.term_len(k)) not in cells:
+                    priced.add((form, sex))
+            for t in range(sp.proj_len()):
+                want, got = sp.prem_rate_mth(t), p.prem_rate_mth(t)
+                if got != pytest.approx(want, rel=1e-12, abs=0.0):
+                    found.append(f"twin {label}, t = {t}: prem_rate_mth {got!r}, S "
+                                 f"{want!r}")
+                    break
+            if label in S_POINTS:
+                moved_premiums += (_point(sec_model, label).premium_mth_pp(0)
+                                   != p.premium_mth_pp(0))
+            _release(sec, key)
+        assert {("pure", "M"), ("pure", "F"), ("rop", "F")} <= priced, priced
+        assert moved_premiums > 0, "no twin's premium moved with its anchor"
+    finally:
+        for model in (sec, s):
+            _release_all(model)
+            model.close()
     assert not found, found[:20]
 
 
@@ -6986,6 +7198,58 @@ def test_a_power_past_the_largest_float_raises_python_s_overflow(case, refs, s_p
 
 # ---------------------------------------------------------------------------
 # C2 -- the Phase 1 fingerprint
+
+
+# A waiver rate past 1, which the frame refuses on a waiver point alone, the point that
+# reads it as a rate (JPLIB-SEC-PLAN.md §4, M5's rule): on a point without the waiver no
+# formula reads the two monthly waiver rates, the waived share being 0, so each answers
+# 0.0 before its rate is read, as reinstate_rate_eff() does off a reinstatement point;
+# past 1 its power would be a complex number in modelx and NaN compiled, where C's pow
+# takes a negative base (M2's review, finding 1).
+WAIVER_PAST_1 = {"wop_inc_rate": 1.5, "wop_rec_rate": 1.5}
+
+
+def test_a_waiver_rate_past_1_moves_no_point_without_the_waiver(sec_model, tmp_path):
+    """At a waiver rate past 1, a point without the waiver projects as at the shipped rate,
+    its two monthly waiver rates 0.0, and a waiver point is refused by its frame.
+
+    On the committed points, at :data:`WAIVER_PAST_1`: each point without the waiver gives
+    ``wop_inc_rate_mth()`` and ``wop_rec_rate_mth()`` the float 0.0, every check True and
+    ``result_cf()`` and ``result_pols()`` the shipped model's, equal; and each waiver point
+    is refused by ``proj_len()``, naming the rate.  C4's full sweep evaluates every
+    parameterless cell on every point, so an unguarded rate there is a value the two
+    engines part on, which the compiled section's case at the same rates holds.
+    """
+    model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("waiver_past_1"))
+    found, seen = [], set()
+    try:
+        for ref, value in WAIVER_PAST_1.items():
+            setattr(model.Projection, ref, value)
+        table = model.Data.model_point_table()
+        for key, label in zip(point_keys(model), table.index):
+            p = projection(model, key)
+            if p.waiver():
+                seen.add("waiver")
+                _refused(p.proj_len, f"point_id {label}: wop_inc_rate must be a number "
+                                     f"from 0 to 1, not 1.5")
+            else:
+                seen.add("none")
+                rates = (p.wop_inc_rate_mth(), p.wop_rec_rate_mth())
+                if rates != (0.0, 0.0) or {type(r) for r in rates} != {float}:
+                    found.append(f"point {label}: the monthly waiver rates {rates!r}")
+                shipped = _point(sec_model, label)
+                for report in ("result_cf", "result_pols"):
+                    if not p.cells[report]().equals(shipped.cells[report]()):
+                        found.append(f"point {label}: {report}() moved")
+                checks = {c: p.cells[c]() for c in p.cells
+                          if c.startswith("check_") and not c.endswith("_resid")}
+                if not all(checks.values()):
+                    found.append(f"point {label}: {checks}")
+            _release(model, key)
+    finally:
+        _release_all(model)
+        model.close()
+    assert seen == {"waiver", "none"} and not found, (seen, found)
 
 
 def test_the_phase_1_fingerprint_is_reproduced(sec_model):
@@ -9061,6 +9325,72 @@ def test_the_compiled_model_computes_what_modelx_computes_counting_no_policy(sec
     assert not found, _mismatch_lines(found)
 
 
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_at_a_waiver_rate_past_1(
+        sec_build, tmp_path):
+    """C4 at a waiver rate past 1 on the committed points without the waiver: compiled, the
+    two monthly waiver rates are modelx's 0.0.
+
+    At :data:`WAIVER_PAST_1` the frame refuses every waiver point and accepts every other,
+    whose monthly waiver rates answer 0.0 before the rate is read
+    (:func:`test_a_waiver_rate_past_1_moves_no_point_without_the_waiver`).  Unguarded,
+    each would be a complex number in modelx and NaN compiled, C's ``pow`` taking the
+    negative base, at a setting the frame accepts (M2's review, finding 1).  So the
+    committed points without the waiver go beside the build, and modelx sweeps every row
+    fully at those rates, every parameterless cell among it, and the compiled model must
+    agree everywhere.
+    """
+    build = sec_build(SEC)
+    table = _committed()
+    table = table[table["waiver"] == 0]
+    pool = _committed_pool()
+    pool = pool[pool["point_id"].isin(table.index)]
+    assert 0 < len(table) < len(_committed())
+    folder = compiled_case(build, tmp_path / "waiver", model_points=table,
+                           edits={POOL: pool})
+    found = compiled_mismatches(build, folder, refs=WAIVER_PAST_1, also=_term_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
+        sec_build, tmp_path):
+    """C4 where the death claim passes the largest float: compiled, the claims total is
+    modelx's infinity, its carried error, NaN, not added back.
+
+    The twin of :func:`_infinite_total_row`, S point 1's at a count of 1e305, goes beside
+    the build.  modelx sweeps the row fully, the total in every month among it, and the
+    compiled model must agree everywhere, so that a compiled loop whose finite guard
+    compiled otherwise than modelx runs it parts here (M2's review, finding 3).
+    """
+    build = sec_build(SEC)
+    table, pool = _infinite_total_row()
+    folder = compiled_case(build, tmp_path / "infinite", model_points=table,
+                           edits={POOL: pool})
+    found = compiled_mismatches(build, folder, also=_term_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_where_the_total_s_order_shows(
+        sec_build, tmp_path):
+    """C4 on the row where the claims total's order shows: compiled, the total is
+    modelx's, summed in S's order.
+
+    The row of :data:`ORDER_ROW` (:func:`_order_row`), whose four kinds paid sum to one
+    float in S's order and to another in the reverse, goes beside the build with its
+    mortality table, under :data:`SPLICED_REFS` and :data:`ORDER_REFS`.  modelx sweeps the
+    row fully, and the compiled model must agree everywhere (M2's review, finding 4).
+    """
+    build = sec_build(SEC)
+    rows, pool, edits = _order_row(tmp_path / "order")
+    folder = compiled_case(build, tmp_path / "compiled", model_points=rows,
+                           edits={**edits, POOL: pool})
+    found = compiled_mismatches(build, folder, refs={**SPLICED_REFS, **ORDER_REFS},
+                                also=_term_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
 # The premium table's male 순수보장형 anchor moved to an issue age of 19 and a term of 72
 # years: a cell the contract does not write, no cycle running past the 71 years from 19 to
 # 90, and a key past mort_table_mean's cache, sized from the contract to (x, m) 80 by 72.
@@ -9349,12 +9679,17 @@ IDX_EDGES = [(23, "point_id", ()), (23, "result_cf", ()), (-1, "point_id", ()),
 # alone, as (call, arguments, what modelx does): a month either side of the t cache; a
 # timing and a kind past their codes; a renewal index past the k cache; a lag past the lag
 # cache; an attained age past the x cache, in each of the mortality table's two readers;
-# and a start age and a length past the (x, m) cache.  modelx answers a month outside cover
-# with zero, refuses a code it does not take and a lag the pool does not hold, and computes
-# a premium, a rate the table holds, its ages running to 120, and a mean at any term.  None
-# is a number modelx computes.
+# and a start age and a length past the (x, m) cache.  And each cell inside its cache that
+# reads past another's (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*; M2's review,
+# finding 7): the roll-forward's and the pool's residuals at 973, the t cache's last
+# month, which read the count and the pool at 974, past it.  modelx answers a month
+# outside cover with zero, the two residuals there among them, refuses a code it does not
+# take and a lag the pool does not hold, and computes a premium, a rate the table holds,
+# its ages running to 120, and a mean at any term.  None is a number modelx computes.
 COMPILED_ONLY = [
     ("net_cf", (974,), ("ok", 0.0)), ("net_cf", (-1,), ("ok", 0.0)),
+    ("check_pols_roll_fwd_resid", (973,), ("ok", 0.0)),
+    ("check_lapse_pool_resid", (973,), ("ok", 0.0)),
     ("pols_if_at", (0, 6), ("raised", "ValueError: invalid timing")),
     ("claims", (0, 6), ("raised", "ValueError: invalid kind")),
     ("premium_mth_pp_k", (8,), None),
@@ -9619,8 +9954,10 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): a month
     past the ``t`` cache either side, a timing and a kind past their codes, a renewal index
     past the ``k`` cache, a lag past the ``lag`` cache, an age past the ``x`` cache in each
-    of the mortality table's two readers, and a start age and a length past the ``(x, m)``
-    cache, each raising ``IndexError`` compiled, beside what modelx does.  And
+    of the mortality table's two readers, a start age and a length past the ``(x, m)``
+    cache, and the roll-forward's and the pool's residuals in the ``t`` cache's last month,
+    which read the month after, past it, each raising ``IndexError`` compiled, beside what
+    modelx does.  And
     ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`): one past the last row
     raises ``IndexError`` in both engines, compared by its type, the words being each
     engine's own, and ``-1`` is the last row in both, its every outcome the last row's and

@@ -1571,12 +1571,16 @@ if SUM_COMPENSATES:
 # residuals that are roundings about zero then part, the pool's in the months of all ten
 # twins, by at most 5.5e-17, and the count's roll-forward on the 부활 point, twin 8, by at
 # most 4.3e-19, and no other cell T1 compares, a premium's whole won among them, moves at
-# 1e-9.  There they are held to the floor jplib's Term takes (JPLIB-SEC-PLAN.md, M2);
-# wherever sum() compensates they are held to the bit, and test_term_life_kr_sec.py holds
-# the sums themselves by float.hex.
+# 1e-9.  There they are held to a tenth of their checks' tolerance, roll_fwd_tol times
+# the lives on the books, 1e-12 on every twin, so 1e-13: a floor at or above a check's
+# tolerance compares nothing the check's bool does not (KRLIB-SEC-PLAN.md §4, *Decided at
+# the review of M15*, extended at the review of M9 to every residual a check holds; M2's
+# review, finding 10), and 1e-13 sits 1,800 times above the larger parting.  Wherever sum()
+# compensates they are held to the bit, and test_term_life_kr_sec.py holds the sums
+# themselves by float.hex.
 if not SUM_COMPENSATES:
-    TWIN_FLOORS["Term_KR_SEC"] = {"check_lapse_pool_resid": 1e-9,
-                                  "check_pols_roll_fwd_resid": 1e-9}
+    TWIN_FLOORS["Term_KR_SEC"] = {"check_lapse_pool_resid": 1e-13,
+                                  "check_pols_roll_fwd_resid": 1e-13}
 # test_term_s_floors_hold_exactly_where_sum_adds_left_to_right holds the floors' scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
@@ -1749,8 +1753,9 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
         + "\n  ".join(mismatches[:20]))
 
 
-# The floors Term_KR_SEC takes where sum() adds left to right, and nowhere else.
-TERM_FLOORS_3_11 = {"check_lapse_pool_resid": 1e-9, "check_pols_roll_fwd_resid": 1e-9}
+# The floors Term_KR_SEC takes where sum() adds left to right, and nowhere else: a tenth of
+# the checks' 1e-12.
+TERM_FLOORS_3_11 = {"check_lapse_pool_resid": 1e-13, "check_pols_roll_fwd_resid": 1e-13}
 
 
 def test_term_s_floors_hold_exactly_where_sum_adds_left_to_right():
@@ -1764,9 +1769,19 @@ def test_term_s_floors_hold_exactly_where_sum_adds_left_to_right():
     T1 would pass it on every Python.  Where it does not, the two residuals take
     :data:`TERM_FLOORS_3_11`, no more cells and no wider floor.  T1 itself fails only where
     the condition is inverted and on Python 3.11, which one leg of CI runs; this holds the
-    scope on every Python.
+    scope on every Python.  And on every Python each floor is a tenth of the tolerance its
+    check holds the residual to on a twin, ``roll_fwd_tol``, read from the model's source,
+    one life on the books: a floor at or above it would compare nothing the check's bool
+    does not (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, extended at the review
+    of M9; M2's review, finding 10).
     """
     assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    source = (model_path("Term_KR_SEC") / "Projection" / "__init__.py").read_text(
+        encoding="utf-8")
+    tol = float(re.search(r"^roll_fwd_tol = (\S+)$", source, re.MULTILINE).group(1))
+    assert TERM_FLOORS_3_11 == {"check_lapse_pool_resid": tol / 10,
+                                "check_pols_roll_fwd_resid": tol / 10}, (tol,
+                                                                         TERM_FLOORS_3_11)
     if SUM_COMPENSATES:
         assert "Term_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
