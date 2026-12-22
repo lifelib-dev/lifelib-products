@@ -668,8 +668,8 @@ jobs:
     # Measured locally under load, Term_KR_SEC's module took about two and a half minutes
     # over its core, Immediate_KR_SEC's a minute and a half over its core and four minutes
     # over its full grid, Medical_KR_SEC's two minutes over its core and four over its full
-    # grid, WholeLife_KR_SEC's about four and a half minutes over its core and eighteen
-    # over its full grid, VA_KR_SEC's about four and a half over its core and twenty
+    # grid, WholeLife_KR_SEC's about six minutes over its core and thirty-three over its
+    # full grid, VA_KR_SEC's about four and a half over its core and twenty
     # over its full grid, Cancer_KR_SEC's sixteen minutes over its core and an hour and
     # fifty-five over its full grid, its frames of up to 1,141 months each six to eight
     # times another product's, and LTC_KR_SEC's nine minutes over its core and fifty over
