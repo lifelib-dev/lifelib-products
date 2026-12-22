@@ -672,15 +672,16 @@ jobs:
     # full grid, VA_KR_SEC's about four and a half over its core and twenty
     # over its full grid, Cancer_KR_SEC's sixteen minutes over its core and an hour and
     # fifty-five over its full grid, its frames of up to 1,141 months each six to eight
-    # times another product's, and LTC_KR_SEC's nine minutes over its core and fifty over
-    # its full grid. Two and a half hours hold Cancer's full leg, which the `sec_us` job's
-    # hour would cut off, and still fail a hung leg long before the six-hour default.
+    # times another product's, LTC_KR_SEC's nine minutes over its core and fifty over its
+    # full grid, and Pension_KR_SEC's about five over its core and twenty-five over its
+    # full grid. Two and a half hours hold Cancer's full leg, which the `sec_us` job's hour
+    # would cut off, and still fail a hung leg long before the six-hour default.
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
         module: [term_life, immediate_annuity, indemnity_medical, whole_life,
-                 variable_annuity, cancer, long_term_care]
+                 variable_annuity, cancer, long_term_care, pension_savings]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

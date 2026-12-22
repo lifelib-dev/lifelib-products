@@ -1038,6 +1038,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # every committed point, its voids and its maturity among the outflows, its opening state,
 # each compartment, the rider's ledger and each 간병연금 cohort, read by value and in its
 # readers, and every committed row against LTC_KR_S from its month on.
+# Nor has Pension_KR_SEC: Pension_KR_S has no entry to carry over, and
+# test_pension_savings_kr_sec.py holds its count against the roll-forward and the payout's
+# closed form, and its fund, its survival, its loan and its dividends against S's, on every
+# point, the opening state among them.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1049,12 +1053,12 @@ EXTRA_POINT_ASSERTIONS = {}
 # model inherits no exemption of its twin's.
 #
 # krlib registers none: every check holds on every point of every model, the twins of
-# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC, Cancer_KR_SEC
-# and LTC_KR_SEC, their points restated in force and their new business issued after the
-# valuation date among them.  An exemption is registered rather than skipped, and the
-# sweep asserts the check is actually ``False`` there. An exemption nobody can see is how a
-# check quietly stops being run; one that has silently started passing should be deleted,
-# and this is what says so.
+# Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC, Cancer_KR_SEC,
+# LTC_KR_SEC and Pension_KR_SEC, their points restated in force and their new business
+# issued after the valuation date among them.  An exemption is registered rather than
+# skipped, and the sweep asserts the check is actually ``False`` there. An exemption nobody
+# can see is how a check quietly stops being run; one that has silently started passing
+# should be deleted, and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1275,6 +1279,10 @@ ROW_KINDS = {"twin", "derived", "future"}
 # ``pols_if`` is the three compartments, healthy, light and in care, that weight row t,
 # BEF_DECR, as LTC_KR_S's is, the month's new business in it; the 간병연금's lives paid on,
 # ann_count, are a count of their own beside it, and not pols_if.
+# Nor is Pension_KR_SEC's: BEF_DECR too, the contracts carried in before the month's deaths
+# and surrenders through the deferral and, from the 연금개시일, Pension_KR_S's closed form
+# on the count there, every contract inside the 보증지급기간 and the survivors past it,
+# carried as the month's BEF_NB, the count that weights row t, as Pension_KR_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1291,7 +1299,10 @@ CLOSING_POLS_IF = frozenset()
 # key of krlib's own, ``obligation_pols_if``, makes
 # test_pols_if_is_the_count_before_decrements skip it as ``closing_pols_if`` skips a closing
 # count, and the registry test at the end confines this flag to it in the same way.  Its
-# module asserts the definition at every month of every committed point.
+# module asserts the definition at every month of every committed point.  Pension_KR_SEC is
+# not registered: its count from the 연금개시일 is itself the contracts with an obligation
+# open, carried as BEF_NB, with no probability multiplying it, so its pols_if is BEF_DECR
+# (CLOSING_POLS_IF above).
 OBLIGATION_POLS_IF = frozenset({"Immediate_KR_SEC"})
 
 
@@ -1564,6 +1575,13 @@ def twin_model(name, tmp_path_factory):
 # cell a month, form S's products in S's order, each count policy_count() times its share,
 # which at a twin's count of 1.0 is the share itself; and its rider's ledger, the cohorts'
 # survival and the account are S's formulas on S's operands.
+# And Pension_KR_SEC's, its nine residuals among them: its sums, the 표준해약공제액's loading
+# over the premium term, read from the charge schedules keyed by the policy month, which
+# give S's rates, the 종신연금형's factor, the guaranteed instalments' total and the claims'
+# three kinds, are S's own sum() over the same terms in the same order; its fund, its
+# survival, its loan and its dividends make S's steps on S's operands in S's order, one
+# cell a month, and its count's recursion S's products in S's order, the payout count S's
+# closed form on the count at the 연금개시일.
 TWIN_FLOORS = {}
 # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
 # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
@@ -1654,8 +1672,11 @@ if not SUM_COMPENSATES:
 # age: no frame turns on the account, which may run to 0 and stay there, the 월공제액
 # capped at it and the guarantees paying on from the 일반계정 (KRLIB-SEC-PLAN.md §6.9,
 # *Decided* 9), Cancer_KR_SEC's at its end_mth(), Cancer_KR_S's frame from issue, the
-# 100세 계약해당일, and LTC_KR_SEC's at its end_mth(), LTC_KR_S's frame from issue, the
-# 만기 instant its last row.
+# 100세 계약해당일, LTC_KR_SEC's at its end_mth(), LTC_KR_S's frame from issue, the 만기
+# instant its last row, and Pension_KR_SEC's at its end_mth(), Pension_KR_S's frame from
+# issue, 12 proj_years(), to the table's terminal age on the 종신연금형 and to the last
+# instalment on the 확정기간연금형: no frame turns on the account either, which a 납입유예
+# may run below 0.
 TWIN_FRAME_ENDS = {}
 
 

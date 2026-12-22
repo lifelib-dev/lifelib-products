@@ -3,108 +3,78 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for a Korean tax-qualified pension savings contract.
+"""Pension_KR_S taught to run in force at a valuation date: Korean pension savings.
 
-:mod:`~.Pension_KR_S` is the executable counterpart of
-``products/pension_savings/technical-notes.md`` in the lifelib-products library. It
-projects gross best-estimate liability cash flows for a single-policy model point of
-연금저축보험 (*yeongeum jeochuk boheom*, tax-qualified pension savings insurance) — the
-insurance leg of the statutory 연금저축계좌 wrapper of 소득세법 제20조의3제1항제2호: a
-deferral phase in which a level monthly 기본보험료, net of two published percentage
-charges, accumulates into a 계약자적립액 credited at the 공시이율 over a stepped
-최저보증이율 floor; an annuitisation step at the 연금개시일 with a 100.1%-of-premiums
-minimum fund; and a payout phase of 종신연금형 (life annuity with a guarantee period) or
-확정기간연금형 (annuity-certain) instalments.
+:mod:`~.Pension_KR_SEC` is :mod:`~.Pension_KR_S`, the reference liability cash flow model of
+연금저축보험 (*yeongeum jeochuk boheom*, tax-qualified pension savings insurance), projected
+from a **valuation date** rather than from the 계약일, as lifelib's ``basiclife.BasicTerm_SE``
+extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.8). A model point may be a contract
+issued at the valuation date, one already in force at it, in its deferral or in payment
+after its 연금개시일, or one to be issued in the ten years after it. The product is the
+composite ``products/pension_savings/product-spec.md`` specifies and
+``products/pension_savings/technical-notes.md`` models;
+``products/pension_savings/model-sec.md`` says what running in force changes. ``SEC`` adds
+lifelib's letters to ``S``: ``E`` for in force, as in ``BasicTerm_SE``, and ``C`` for the
+compiled form, as in ``basiclife.BasicTerm_SC``, which this model takes at its C step
+(KRLIB-SEC-PLAN.md KR2); at this stage it runs in modelx alone.
 
-**The product is an account, not a net-level-premium reserve, and the model is built that
-way.** The 계약자적립액 is a contractual balance: charges come off the premium, the
-remainder is credited at the declared rate, and nothing else moves. There is no
-survivorship release, because there is no mortality risk to release — every retrieved
-life-insurer 연금저축보험 pays the fund and nothing more on death before annuitisation,
-and the composite's surrender charge is nil, so **death and surrender pay the same amount
-at every deferral duration**. Mortality enters this contract in exactly one place: the
-annuity factor struck at the 연금개시일 on the annuitant basis (연금사망률), which the
-model also uses as the in-force decrement.
+**Two clocks.** ``t`` counts months from the valuation date, the same month for every model
+point, so the frames of a block line up and sum row by row; ``duration_mth(t)`` counts the
+months since the 계약일, ``duration_mth_init() + t``, and every contractual quantity reads
+it: the attained 보험나이 and the policy year, the charge windows, the 최저보증이율 ladder,
+납입완료, the 납입유예, the loan's draw, the 연금개시일, the instalments and the
+보증지급기간. The 공시이율 and expense inflation read the valuation clock, as a declared
+rate and a price level do. On a point issued at the valuation date the two clocks coincide,
+and the model computes what :mod:`~.Pension_KR_S` computes, cell by cell.
+
+**The count and the opening state.** Through the deferral the count is Term's chassis
+(KRLIB-SEC-PLAN.md §6.1): the contracts in force before the month's new business, carried
+one cell a month through the month's deaths and surrenders; from the 연금개시일 it is
+:mod:`~.Pension_KR_S`'s closed form on the count there. A contract in force carries, per
+contract, the annuitant's survival and the premiums paid, and in the deferral the
+계약자적립액, the 보험계약대출 and the 계약자배당 accumulated. A contract in payment carries
+instead what was struck at its 연금개시일, on the tables and the 공시이율 then: the 연금연액,
+its 평가액, the annuitant's survival to the switch and, on the ratchet, the vintage struck,
+history today's tables cannot rebuild. Each point reads its own 공시이율 path, its own
+최저보증이율 ladder and its own issue vintage.
+
+**This model is a mechanics demonstration, not a pricing or reserving result.** It is
+:mod:`~.Pension_KR_S` on another time axis, and it reads :mod:`~.Pension_KR_S`'s assumption
+tables in place, every assumption unchanged: the contractual mechanics are sourced, the
+mortality basis is a documented **[std]** construction, never the 경험생명표, and the lapse
+curve, the best-estimate mortality factor, the cash expenses and the policy loan rate are
+standardizations. No number it prints is a reserve. Replace the basis with a filed one
+before drawing any conclusion from the output.
 
 **Spaces.** The model contains two:
 
-:mod:`~.Pension_KR_S.Data`
+:mod:`~.Pension_KR_SEC.Data`
     Reads the nine input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+    parameters, so each file is read **once per model**, and it checks each as it reads
+    it.
 
-:mod:`~.Pension_KR_S.Projection`
-    The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
+:mod:`~.Pension_KR_SEC.Projection`
+    The by-contract projection, parameterized by ``point_id``: ``Projection[1]`` is an
     ItemSpace projecting model point 1. It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.Pension_KR_S.Data` Space.
-
-The split matters for more than tidiness. Because ``Projection`` is parameterized, every
-``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
-would re-read every file for every policy. In ``Data`` they are evaluated **once per
-model**, however many policies are projected.
+    Reference, which resolves to the single :mod:`~.Pension_KR_SEC.Data` Space.
 
 Input data is **external**: CSVs in the model folder's parent directory, read at run time
 rather than stored inside the model. The model folder itself holds no data, so the model
-and its inputs must travel together.
+and its inputs must travel together. Six of the tables are :mod:`~.Pension_KR_S`'s, read in
+place; the model point table, ``model_point_table_sec.csv``, the 공시이율 paths,
+``decl_rate_table_sec.csv``, and the 최저보증이율 ladders, ``guar_rate_table_sec.csv``, are
+this model's own, generated from :mod:`~.Pension_KR_S` and its tables by
+``tools/gen_sec_points.py`` and held to them by the tests.
 
-**Projection basis.** Monthly steps, on 보험나이 (*boheom nai*, insurance age). ``t``
-counts completed policy **months** since issue, 0-based: the 기본보험료 falls at
-``t = 0 .. m - 1`` where ``m = 12 x`` the 납입기간 in years, the 계약자적립액 accumulates
-over ``t = 0 .. n`` where ``n =`` :func:`~.Pension_KR_S.Projection.annuitisation_t`, the
-annuity instalment is paid monthly from ``t = n``, and
-:func:`~.Pension_KR_S.Projection.proj_len` is the **number** of projected periods — the
-exclusive end of the frame, ``12 x`` :func:`~.Pension_KR_S.Projection.proj_years` — so
-``result_cf()`` runs ``t = 0 .. proj_len() - 1``. The contractual policy year is the
-derived 1-based label ``policy_year(t) = t // 12 + 1`` and the 보험나이 is
-``age(t) = issue_age() + t // 12``, exact because 보험나이 increments on the 계약해당일.
-Contract terms stay in years: the 납입기간, the 납입유예 and the 연금개시나이 are annual
-quantities the model converts to month counts where the grid needs one, and the annual
-assumptions stay annual — ``credit_rate(t)``, ``mort_rate(t)`` and ``lapse_rate(t)`` are
-the yearly figures the technical notes tabulate, with ``credit_rate_mth``,
-``mort_rate_mth`` and ``lapse_rate_mth`` companions that compound back to them over
-twelve months. Statutory annual figures stay annual too — the 별표 14 표준해약공제액 is
-struck on the 연납보험료 and the 소득세법 세액공제 limit and 연금수령한도 are per-year
-amounts, each apportioned across the twelve months of the year rather than restated.
-
-**The tax layer is carried but is not a cash flow.** 연금저축 relief is a **세액공제** —
-a tax credit of 16.5% or 13.2% of contributions up to ₩6,000,000 a year — and a
-withdrawal that misses the statutory 연금수령 conditions bears **16.5% 기타소득세**.
-Neither is an insurer cash flow, so neither enters :func:`~.Pension_KR_S.Projection.net_cf`; both are published as
-their own cells and in ``result_tax()``, because between them they are what drives the
-lapse assumption and the annuitisation election on this product.
-
-**What is sourced and what is not.** The contractual mechanics are sourced: the charge
-schedule as percentages of the 기본보험료, the nil 해약공제액, the death benefit as the
-fund, the 100.1% minimum fund at annuitisation, the two annuity forms and their bases, the
-0.5% 연금수령기간 관리비용 and the 공시이율 / 최저보증이율 machinery. The mortality basis
-is **not** a published table: the 경험생명표 is produced by 보험개발원 and released only
-as summary statistics, so ``mort_table.csv`` is a **[std]** Makeham construction fitted to
-the six annuitant rates two carriers publish in their 상품요약서 and calibrated to the
-annuity factors implied by a published illustration, with a ``provenance`` column on every
-row. The lapse curve, the best-estimate mortality factor, the cash expenses and the policy
-loan rate are standardizations introduced for the reference implementation. **This model
-is a mechanics demonstration, not a pricing or reserving result.** Replace the assumption
-tables with company data, and the mortality basis with the filed 산출방법서 basis, before
-drawing any conclusion from the output.
-
-**Model points.** Nine. Point 1 is the anchor cell of the worked example in the technical
-notes. The other eight exercise the female basis, a 20-year guarantee with no deferral
-gap, three 확정기간연금형 terms, the low and high ends of the issue-age envelope, the
-minimum 연금개시나이 of 55 on the guaranteed-rate scenario, the 연금개시시점 mortality
-vintage, the 연금저축추가납입특약 with the postal insurer's front-end 해지공제액 on a
-hybrid crediting-rate scenario, and — on one point — a 납입유예 payment holiday with the
-100.1% guarantee withdrawn, a 보험계약대출, a participating contract with a declared
-dividend and the annuitant-mortality ratchet.
-
-**Verification.** ``tests/test_pension_savings_kr.py`` asserts the notes' worked example —
-the annuitisation quantities, the deferral rows, the fund and surrender value at
-납입완료, and the payout rows — to the precision the notes display, and every product fact
-the notes list as a modelling pitfall.
+**The tax layer is carried but is not a cash flow**, as in :mod:`~.Pension_KR_S`: the
+세액공제, the 기타소득세 and the 연금소득세 are cells of their own and ``result_tax()``, and
+none enters ``net_cf``.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/pension_savings/Pension_KR_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/pension_savings/Pension_KR_SEC")
+    >>> model.Projection[11].result_cf()     # the anchor cell in force 84 months
 """
 
 from modelx.serialize.jsonvalues import *

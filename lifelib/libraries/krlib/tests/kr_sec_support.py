@@ -1909,6 +1909,192 @@ def _ltc_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _pension_switch(s):
+    """``Pension_KR_S``'s 연금개시일, its policy month ``n``, ``annuitisation_t()``."""
+    return s.annuitisation_t()
+
+
+def _pension_in_force(name, last=None):
+    """What ``Pension_KR_S`` carries into month ``d`` in cell ``name``, on a row in force,
+    ``d`` above 0, and at or before ``last(s)``, the 연금개시일 where given; NaN, a blank
+    cell, elsewhere, where the SEC model opens it at nil at issue or reads no such state."""
+    def extract(s, d):
+        if d <= 0 or (last is not None and d > last(s)):
+            return float("nan")
+        return getattr(s, name)(d)
+    return extract
+
+
+def _pension_loan(s, d):
+    """``Pension_KR_S``'s 보험계약대출 balance entering month ``d``, ``loan_pp(d)``, on a loan
+    point valued after the draw, ``12 loan_draw_year < d``, and at or before its 연금개시일;
+    NaN, a blank cell, elsewhere: a valuation in the draw month draws in month 0."""
+    draw = 12 * int(s.pricing_basis("loan_draw_year"))
+    if not s.loan_on() or d <= draw or d > _pension_switch(s):
+        return float("nan")
+    return s.loan_pp(d)
+
+
+def _pension_dividends(s, d):
+    """``Pension_KR_S``'s accumulated 계약자배당 entering month ``d``, ``div_acc_pp(d)``, on a
+    배당 point in force at or before its 연금개시일; NaN, a blank cell, elsewhere: a 무배당
+    point accumulates none, and past the 연금개시일 the dividends are inside the 평가액, where
+    S's compounding on is read by nothing (KRLIB-SEC-PLAN.md §6.8, *Decided* 4)."""
+    if not s.par() or d <= 0 or d > _pension_switch(s):
+        return float("nan")
+    return s.div_acc_pp(d)
+
+
+def _pension_struck(name):
+    """What ``Pension_KR_S`` struck at its 연금개시일 in cell ``name``, a cell of no month,
+    on a row valued after it, ``d > n``: history no table of today rebuilds; NaN, a blank
+    cell, elsewhere, where the SEC model strikes it in its projection."""
+    def extract(s, d):
+        if d <= _pension_switch(s):
+            return float("nan")
+        return getattr(s, name)()
+    return extract
+
+
+def _pension_surv_at_switch(s, d):
+    """``Pension_KR_S``'s ``lives_if(n)``, the annuitant's survival to the 연금개시일, on a
+    종신연금형 row valued inside its 보증지급기간, ``n < d < n + 12 g``, where the count
+    after the guarantee divides by it; NaN, a blank cell, elsewhere."""
+    n = _pension_switch(s)
+    if s.payout_form() != "life_guar" or not n < d < n + 12 * s.guar_term_y():
+        return float("nan")
+    return s.lives_if(n)
+
+
+def _pension_table_struck(s, d):
+    """The 연금사망률 vintage ``Pension_KR_S`` struck its 연금연액 on, ``mort_table_name()``,
+    on a ``ratchet`` 종신연금형 row valued after its 연금개시일, where S re-runs the ratchet
+    from today's tables and the 공시이율 of a month before the valuation date; ``None``, a
+    blank cell, elsewhere."""
+    if (s.mort_vintage() != "ratchet" or s.payout_form() != "life_guar"
+            or d <= _pension_switch(s)):
+        return None
+    return s.mort_table_name()
+
+
+# Pension_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.8): what Pension_KR_S carries
+# into month d, per policy, before any month-d event, each read as S's own formulas read it.
+# On every row in force, the annuitant's survival, S's lives_if(d), and the premiums paid,
+# S's cum_prem_pp(d), in both phases; in the deferral, at or before the 연금개시일 n, the
+# 계약자적립액 entering month d, S's av_pp(d), the loan on a loan row valued after its draw,
+# S's loan_pp(d), and the dividends on a 배당 row, S's div_acc_pp(d); and on a row valued
+# after n, what S struck there: the 연금연액 B, annuity_amount_pp(), the 평가액 it was bought
+# with, annuity_fund_net_pp(), the survival to n on a 종신연금형 row inside its guarantee,
+# S's lives_if(n), and the vintage struck on a ratchet row, mort_table_name().  At a twin's
+# source_mth, 0, the survival is S's lives_if(0), 1, and every other state is blank, the SEC
+# model opening it at nil at issue.  The count is the default, S's pols_if(d), the
+# contracts with an obligation open.
+_PENSION_STATE = {
+    "lives_if_init": lambda s, d: s.lives_if(d),
+    "cum_prem_pp_init": _pension_in_force("cum_prem_pp"),
+    "av_pp_init": _pension_in_force("av_pp", _pension_switch),
+    "loan_pp_init": _pension_loan,
+    "div_acc_pp_init": _pension_dividends,
+    "annuity_amount_pp_init": _pension_struck("annuity_amount_pp"),
+    "annuity_fund_net_pp_init": _pension_struck("annuity_fund_net_pp"),
+    "surv_to_payout_init": _pension_surv_at_switch,
+    "mort_table_struck": _pension_table_struck,
+}
+
+# The basis Pension_KR_S fixes at issue and holds for the whole block (KRLIB-SEC-PLAN.md
+# §6.8, *Decided* 2; §9 item 11): the 연금사망률 filed at 가입, the literal
+# "annuitant_issue" Pension_KR_S's mort_table_name() strikes the issue vintage on, and the
+# 최저보증이율 ladder, Pension_KR_S's guar_rate_table.csv, which the ladders' companion
+# keys as _PENSION_LADDER.  Fixed at issue, so a derived and a future row copy the twin's.
+_PENSION_LADDER = "modal"
+_PENSION_BASIS = {
+    "mort_table_issue": lambda s, d: "annuitant_issue",
+    "guar_ladder": lambda s, d: _PENSION_LADDER,
+}
+
+_PENSION_PATH = ("decl_path_id", "from_mth", "decl_rate", "provenance")
+
+
+def _pension_paths(s_model, table):
+    """``decl_rate_table_sec.csv``: S's 공시이율 scenarios on the valuation clock, and each
+    row's copy re-based.
+
+    S keys a scenario's declared rate by the 0-based policy year from issue,
+    ``from_year``; on the valuation clock policy year ``y`` of a contract issued at the
+    valuation date opens at month ``12 y``.  S's scenarios are kept at that base under
+    their own names, ``base``, ``floor`` and ``hybrid``, which the twins read; each row of
+    the table whose ``decl_path_id`` is another gets its scenario re-based to its
+    ``source_mth`` by :func:`shift_months`, a step function: ``d`` for a row restated at
+    ``d``, the rate in force at ``d`` becoming month 0, and ``-k`` for one issued ``k``
+    months on, which holds no rate before its issue month.  Each copy is made once.  S's
+    scenarios are read through S's reader, so the companion follows S's
+    ``decl_rate_file``, and each row keeps S's ``provenance`` verbatim, an assumption
+    table's (KRLIB-SEC-PLAN.md KR5), so that the companion passes both provenance tests as
+    the table it copies does.  It reads only the S cells it needs, and releases nothing.
+    """
+    s_rates = s_model.Data.decl_rate_table().reset_index()
+    base = pd.DataFrame({"decl_path_id": s_rates["scenario"],
+                         "from_mth": 12 * s_rates["from_year"],
+                         "decl_rate": s_rates["decl_rate"],
+                         "provenance": s_rates["provenance"]})
+    scenario_of = dict(zip(s_model.Data.model_point_table()["policy_id"],
+                           s_model.Data.model_point_table()["rate_scenario"]))
+    out, made = [base], set(base["decl_path_id"])
+    for row in table.to_dict("records"):
+        path_id = row["decl_path_id"]
+        if path_id in made:
+            continue
+        scenario = scenario_of[row["source_policy_id"]]
+        out.append(shift_months(base[base["decl_path_id"] == scenario], "from_mth",
+                                int(row["source_mth"])).assign(decl_path_id=path_id))
+        made.add(path_id)
+    return pd.concat(out, ignore_index=True)[list(_PENSION_PATH)]
+
+
+def _pension_ladders(s_model, table):
+    """``guar_rate_table_sec.csv``: S's 최저보증이율 ladder under :data:`_PENSION_LADDER`.
+
+    S reads one ladder, ``guar_rate_table.csv`` keyed by the 0-based policy year from issue,
+    for the whole block; the SEC model reads the ladder a point names, ``guar_ladder``, so
+    S's is written under a key of its own, described by design, ``modal``, the modal current
+    ladder its ``provenance`` names, with each row's ``provenance`` kept verbatim (KR5).
+    Every generated row names it.  Read through S's reader, so the companion follows S's
+    ``guar_rate_file``; ``table`` is not read.
+    """
+    s_ladder = s_model.Data.guar_rate_table().reset_index()
+    return pd.DataFrame({"guar_ladder": _PENSION_LADDER,
+                         "from_year": s_ladder["from_year"],
+                         "min_guar_rate": s_ladder["min_guar_rate"],
+                         "provenance": s_ladder["provenance"]})
+
+
+# Pension_KR_SEC's cells of a code: the count's four timings, the fund's three instants and
+# the claims' three kinds.  No formula reads the count at AFT_DECR outside the decrements'
+# roll-forward, nor the fund at AFT_INT outside the fund's check; the reports reach every
+# kind, and net_cf the total, which S and this model at stage "E" spell claims(t), its kind
+# None, and which the C step makes a code of its own.  And the two schedules keyed by the
+# policy month, the 계약체결비용 and 계약관리비용 rates, at every month of the premium term
+# from issue, which surr_chg_cap_pp() sums.
+_PENSION_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                  "av_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_INT"),
+                  "claims": ("ANNUITY", "DEATH", "LAPSE")}
+
+
+def _pension_c4_also(proj):
+    """What C4 compares of a ``Pension_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_PENSION_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``,
+    the count at ``AFT_DECR`` and the fund at ``AFT_INT`` among them; and the two charge
+    schedules at every policy month of the premium term, ``m = 0 .. 12 premium_term_y() -
+    1``, which the statutory cap sums."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _PENSION_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+    for m in range(12 * proj.premium_term_y()):
+        proj.cells["acq_charge_rate_pm"](m)
+        proj.cells["maint_charge_rate_pm"](m)
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -2402,6 +2588,90 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols"}),
         companions={"ann_cohorts_sec.csv": _ltc_cohorts},
         c4_also=_ltc_c4_also,
+    ),
+    # Pension's state is nine columns per policy (_PENSION_STATE above): on every row in
+    # force the annuitant's survival and the premiums paid; in the deferral the
+    # 계약자적립액, the loan after its draw and the dividends on a 배당 row; and in payment
+    # what S struck at its 연금개시일, the 연금연액 B, the 평가액 it was bought with, on a
+    # 종신연금형 row inside its guarantee the survival to the 연금개시일, and on a ratchet row
+    # the vintage struck (KRLIB-SEC-PLAN.md §6.8, *Decided* 3; §9 item 10).  Two columns
+    # are the basis fixed at issue (_PENSION_BASIS), the 연금사망률 filed at 가입 and the
+    # 최저보증이율 ladder, each S's on every row (*Decided* 2; §9 item 11).  S's
+    # rate_scenario is renamed decl_path_id, the path of 공시이율 the row reads on the
+    # valuation clock in a companion, decl_rate_table_sec.csv, keyed (decl_path_id,
+    # from_mth): S's scenario itself on a twin, re-based to d on a row restated at d,
+    # "{scenario}-M{d}", and to -k on a row issued k months on, "{scenario}-F{k}", the
+    # copy keeping S's provenance (*Decided* 1; KR5).  A second companion,
+    # guar_rate_table_sec.csv, keyed (guar_ladder, from_year), holds S's ladder under its
+    # key, modal, its provenance kept.  pols_if_init becomes policy_count (the default),
+    # S's pols_if(d) on a derived row, the contracts with an obligation open, and every S
+    # point is new business, so duration_of is the default too.  The derived rows, each
+    # with what it is there for: the anchor cell at its first anniversary, 12; at 84, the
+    # 계약체결비용's end in month 0; at 125, past the ladder's last step; at 240, 납입완료 in
+    # month 0; at 299, the last surrender month, paid CV(300); at 300, the 연금개시일 in
+    # month 0, B struck from the opening fund; at 301, in payment inside the guarantee, B
+    # and the survival to the switch carried; at 420, the first month past the guarantee,
+    # the ratio from the valuation date; and at 965, in the terminal year's spread.  The
+    # female life form in payment, 301; the point with no gap at 240, 납입완료 and the
+    # switch at once, and at 481, past its 20-year guarantee; the 20-year certain point in
+    # payment, 421, and at its last instalment, 659, the maturity at t = 0; the savings
+    # vector at 125, and the 10-year certain point in payment at 361, the 연금수령한도
+    # binding in its sixth payment year; the floor scenario's point at 30, credited at the
+    # 1.25% floor, at 60, the 100.1% floor binding in month 0, and at 61, the limit at 12%;
+    # the commencement vintage in payment, 301; the hybrid point at 30, inside its 3.5%
+    # 확정이율 and the 해약공제액's run-off, and at 61, past both; and the every-module point
+    # in its 납입유예, 100, at the loan's draw in month 0, 180, with the loan and the
+    # dividends carried, 200, at its 연금개시일, 324, the loan and dividends netted and no
+    # floor, in payment under the ratchet, 325, and at its guarantee's end, 444.  The
+    # future rows are the hybrid point issued 13 months after the valuation date, its path
+    # re-based, more than a year on and off a valuation anniversary, so that the months
+    # before issue read policy years -1 and 0, where a missing guard would show; and the
+    # every-module point 25 months on.  T2's splice grid is built from this spec in a
+    # temporary table, not committed.
+    #
+    # T1 holds on Pension at any count: S charges acquisition and the initial commission
+    # on the count at t = 0, which on a point issued then is the count issued, as SEC
+    # charges them on pols_new_biz.  It skips two S cells besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_pension_savings_kr_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    #   rate_scenario: SEC's column and cell are decl_path_id, renamed for the path they
+    #     name on the valuation clock; on a twin its value is S's scenario, and every cell
+    #     that reads it, decl_rate first, T1 compares.
+    # At stage "E" S's timings, instants and kinds are SEC's strings, so no twin_arg_map is
+    # needed; the C step makes them int codes, the total claims(t, None) a code of its own,
+    # ALL, and gives the spec its twin_arg_map then.  C4's also, _pension_c4_also, asks the
+    # count at every timing, the fund at every instant, the claims at every kind and the
+    # two charge schedules at every policy month of the premium term.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.8, *C*):
+    #   t 0..1,573: the 종신연금형 from issue_age_min, 0, to the terminal age omega_age_max,
+    #     120, 1,452 months, issued future_horizon_mth, 120 months, after the valuation
+    #     date, its month after, and the roll-forward's t + 1 there;
+        #   (t, timing) and (t, kind) one inner width, 7; m 0..995, the policy months of the
+    #     charge schedules over the longest premium term, the whole deferral from issue age
+    #     0 to 80 paid with a three-year 납입유예; (table, x) 2 by 121.
+    # proj_len() refuses an issue age below issue_age_min, a 연금개시나이 outside
+    # annuity_start_age_min to annuity_start_age_max, a table whose terminal age passes
+    # omega_age_max and a guarantee past the terminal age, each naming the point, and Data
+    # a 납입기간, a certain period or a guarantee off the contract's menus.
+    "Pension_KR_SEC": SecSpec(
+        twin="Pension_KR_S",
+        column_map={"rate_scenario": "decl_path_id"},
+        derived=((1, 12), (1, 84), (1, 125), (1, 240), (1, 299), (1, 300), (1, 301),
+                 (1, 420), (1, 965), (2, 301), (3, 240), (3, 481), (4, 421), (4, 659),
+                 (5, 125), (5, 361), (6, 30), (6, 60), (6, 61), (7, 301), (8, 30),
+                 (8, 61), (9, 100), (9, 180), (9, 200), (9, 324), (9, 325), (9, 444)),
+        future=((8, 13), (9, 25)),
+        state={**_PENSION_STATE,
+               "decl_path_id": lambda s, d: f"{s.rate_scenario()}-M{d}"},
+        twin_state={**_PENSION_BASIS, "lives_if_init": _PENSION_STATE["lives_if_init"]},
+        future_state={"decl_path_id": lambda s, k: f"{s.rate_scenario()}-F{k}"},
+        exempt=frozenset({"result_pols", "rate_scenario"}),
+        companions={"decl_rate_table_sec.csv": _pension_paths,
+                    "guar_rate_table_sec.csv": _pension_ladders},
+        c4_also=_pension_c4_also,
     ),
 }
 

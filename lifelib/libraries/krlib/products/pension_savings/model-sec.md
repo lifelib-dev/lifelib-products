@@ -1,0 +1,495 @@
+# In-Force Implementation Notes
+
+**Status:** Draft, 2026-12-21. `Pension_KR_SEC` is [`Pension_KR_S`](model.md) taught to
+project from a valuation date. Besides contracts issued at that date, it takes contracts
+already in force there, in any month of their deferral or of their payout after the
+연금개시일 (*yeongeum gaesiil*, annuity commencement date), and contracts to be issued in the
+ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`.
+The product is the one [`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models, the 연금저축보험 (*yeongeum jeochuk
+boheom*, tax-qualified pension savings insurance): a 계약자적립액 (*gyeyakja jeongnibaek*,
+account value) credited at the 공시이율 (*gongsi iyul*, declared rate) over a stepped
+최저보증이율 (*choejeo bojeung iyul*, guaranteed floor), struck at the 연금개시일 into a
+종신연금형 (*jongsin yeongeum-hyeong*, life annuity with a guarantee) or a 확정기간연금형
+(*hwakjeong gigan yeongeum-hyeong*, annuity-certain). This page says what running in force
+changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
+and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model takes at its
+C step (KRLIB-SEC-PLAN.md KR2). At this stage, `"E"`, it runs in modelx alone: its timings,
+instants and kinds are `Pension_KR_S`'s strings, `Projection` takes a `point_id`, and its
+tables are read with pandas.
+
+> **This is a mechanics demonstration, not a pricing or reserving result.** The model is
+> `Pension_KR_S` on another time axis, and it reads `Pension_KR_S`'s assumption tables in
+> place, every assumption unchanged: the contractual mechanics are sourced [S1] [S2] [S4]
+> [S7], the mortality basis is a **[std]** construction, not the 경험생명표 (*gyeongheom
+> saengmyeongpyo*, experience table), and the lapse curve, the best-estimate mortality
+> factor, the cash expenses and the policy loan rate are standardizations. No number the
+> model prints is a reserve. Replace them with company data before drawing any conclusion
+> from the numbers.
+
+## Run it
+
+```bash
+python products/pension_savings/run_sec.py            # point 1: the anchor, issued at t = 0
+python products/pension_savings/run_sec.py 11         # point 11: the anchor in force 84 months
+python products/pension_savings/run_sec.py --block    # every model point, summed row by row
+```
+
+The first prints the twelve rows `run.py` prints for `Pension_KR_S`'s point 1, with the
+account and the count behind them. Three lines to the same thing for point 11:
+
+```python
+import modelx as mx
+model = mx.read_model("products/pension_savings/Pension_KR_SEC")
+model.Projection[11].result_cf()     # point 11, the anchor in force 84 months
+```
+
+`Projection` takes a `point_id`, as `Pension_KR_S`'s does: `Projection[11]` is point 11.
+`result_cf()` has `Pension_KR_S`'s columns — `pols_if`, `premiums`, `claims_annuity`,
+`claims_death`, `claims_lapse`, `expenses`, `claim_expenses`, `commissions`,
+`policy_loans` and `net_cf` — with one row per month from the valuation date,
+`t = 0 … proj_len() − 1`. `result_pols()` sets out the counts and the account behind it on
+the same rows, `Pension_KR_S`'s columns with `pols_new_biz`, the contracts issued in the
+month, second; and `result_tax()` is `Pension_KR_S`'s tax layer, which is no cash flow.
+
+`--block` projects every point and releases its ItemSpace once its frame is read, so the
+run holds the cells of one point at a time, collecting after each release, and keeps the
+block's sum as it goes, compensated as pandas sums a `groupby`, so that the block is, bit
+for bit, the frames concatenated and summed by `t`. It asks every point for its frame
+first, so a point the contract does not issue stops the run before anything but its
+header is printed. Everything it prints is ASCII: the product is "yeongeum jeochuk
+boheom", the account value "gyeyakja jeongnibaek", the annuity date "yeongeum gaesiil",
+the annuity "yeongeum yeonaek" and its fund "pyeonggaaek", the guarantee period "bojeung
+jigeup gigan", the payment holiday "napip yuye", the policy loan "boheom gyeyak daechul",
+the dividends "gyeyakja baedang", the age basis "boheom nai", and amounts are in KRW.
+
+The runner is Term's, `--cython` and `--build DIR` included, so that the C step changes
+nothing in it. `--cython` builds the compiled model with the library's own
+`build_sec_cy.py`; until the C step brings `sample_sec.py` and `spec_sec.py`, the tool
+stops there, saying the model has no `sample_sec.py`, and so does the runner.
+
+## Two clocks
+
+The model runs on two clocks, and each formula reads the one its quantity belongs to.
+
+- **`t`, the valuation clock**, counts months from the valuation date. `t = 0` is the
+  valuation month for every model point, however long the contract has been in force, and
+  the frame runs `t = 0 … proj_len() − 1`, where `proj_len()` is the number of months from
+  the valuation date to the end of the frame.
+- **`duration_mth(t)`, the policy clock**, counts the months since the 계약일 (*gyeyagil*,
+  contract date) at time `t`: `duration_mth(t) = duration_mth_init() + t`, with
+  `duration_mth_init()` read from the model point. The contract runs on it:
+  `policy_year(t) = duration_mth(t) // 12 + 1`, the year the lapse curve and the ladder are
+  read in, and `age(t) = issue_age() + duration_mth(t) // 12`, the attained 보험나이
+  (*boheom nai*, insurance age) the mortality table is read at. `end_mth()` is
+  `Pension_KR_S`'s frame from issue on that clock, `12 proj_years()`, to the terminal age
+  on the 종신연금형 and to the last certain instalment on the 확정기간연금형;
+  `annuitisation_t()` is its 연금개시일, `12 (m + h + d)`, and `switch_mth()` the same
+  month on the valuation clock, `annuitisation_t() − duration_mth_init()`, negative on a
+  point valued after it. `BasicTerm_SE` reaches the same numbers by adding one a month, a
+  recursion as long as the frame; the closed form needs no such chain of calls.
+
+Point 11 is the anchor in force 84 months. At `t = 0` it is in policy year 8, at attained
+보험나이 47, and its frame has 888 rows, `t = 0 … 887`; `Pension_KR_S` projects the same
+months as its rows 84 to 971. Its 납입완료 (*napip wallyo*, end of premium payment) falls
+at `t = 156`, policy month 240, its 연금개시일 at `t = 216`, and its 보증지급기간 (*bojeung
+jigeup gigan*, guarantee period) ends at `t = 336`. Point 38 is the hybrid point to be issued
+13 months after the valuation date: `duration_mth(0) = −13`, it is on the books from
+`t_entry() = 13`, rows 0 to 12 are zeros, and its frame has 985 rows.
+
+| Read on the policy clock | Read on the valuation clock |
+|---|---|
+| the mortality table at the attained 보험나이 and the lapse curve at the policy year, its segment by 납입완료 and the 연금개시일; the 최저보증이율 ladder at the policy year; the premium to 납입완료 outside the 납입유예 (*napip yuye*, payment holiday) and the 추가납입 (*chuga napip*, additional premium) with it; the 계약체결비용 (*gyeyak chegyeol biyong*, acquisition charge) for seven years and the 계약관리비용 (*gyeyak gwalli biyong*, maintenance charge), paid-up from 납입완료; the 해약공제액 (*haeyak gongjeaek*, surrender charge)'s run-off; the 납입유예 from its model-wide start year; the 보험계약대출 (*boheom gyeyak daechul*, policy loan)'s draw at its model-wide year; the 계약자배당 (*gyeyakja baedang*, dividend) to the 연금개시일; the 연금개시일, the 100.1% floor and the strike; the instalments, the 보증지급기간, the certain period's end and the frame's end; the 연금수령한도 (*yeongeum suryeong hando*, annual withdrawal limit) and the withholding's age bands | the 공시이율 path a point reads, and expense inflation, each stepping on the valuation date's anniversaries |
+
+The acquisition expense and the initial commission fall in the month of issue on the
+contracts issued, `pols_new_biz(t)`, as in `basiclife/BasicTerm_SE`; the premiums, the
+charges, the maintenance expense and the renewal commission in every month on the
+contracts on the books.
+
+Because row `t` is the same month for every point, the frames of a block line up and sum
+row by row, which is what `run_sec.py --block` prints:
+
+```python
+import pandas as pd
+labels = model.Data.model_point_table().index
+frames = [model.Projection[label].result_cf() for label in labels]
+block = pd.concat(frames).groupby(level="t").sum()
+```
+
+On a point issued at `t = 0` the two clocks coincide, and the model computes what
+`Pension_KR_S` computes: every cell the two models share agrees, at every argument
+`Pension_KR_S` evaluates, but `pols_if_init()`, now the count already in force at the
+valuation date, 0 for new business, `model_point()`, a row of another table, and
+`result_pols()`, which gains `pols_new_biz`; and `rate_scenario`, renamed `decl_path_id`
+for the path it names, holds the scenario's own name on a twin. `Pension_KR_S` charges the
+acquisition expense and the initial commission on its count at `t = 0`, which on such a
+point is the count issued, so the two agree at any count.
+
+## The in-force interface
+
+The model point table is `model_point_table_sec.csv`. It carries `Pension_KR_S`'s columns,
+its count restated as the in-force interface under `basiclife/BasicTerm_SE`'s names,
+`rate_scenario` renamed `decl_path_id`, two columns of the basis fixed at issue and nine of
+opening state. Each state column is measured at the **valuation instant**, the start of
+month 0, before any month-0 event. An event that falls at the valuation date itself is month
+0's, the projection's first, made at the References and the tables of the valuation date,
+as it is on a contract issued then, and is not history (USLIB-SEC-PLAN.md D6, precised at
+its M7): on a point at its 연금개시일, the strike falls at `t = 0`, from the fund, the loan
+and the dividends it carries, at the tables and the 공시이율 of the valuation date; and so
+do a premium, a loan's draw and 납입완료 of a point valued in their month. Each state column
+is what the contract has had, never re-derived from a Reference or a table, which is an
+assumption from the valuation date on, so that an assumption changed there reaches back over
+no month already run (UKLIB-SEC-PLAN.md K14):
+
+| Column | Unit | Measured at | Meaning |
+|---|---|---|---|
+| `policy_count` | contracts, not necessarily whole | for a point in force, the valuation date; for any other, its month of issue | the contracts in force at the valuation date, for a point already in force, each with an obligation open; the contracts issued, for one issued at or after it. Carried, and decremented by the month's deaths, surrenders and maturity |
+| `duration_mth` | whole months | the valuation date | the contract's age in months: positive in force, 0 for a contract issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
+| `decl_path_id` | a path of `decl_rate_table_sec.csv` | from the valuation date | the 공시이율 path the point is credited on, keyed by the month from the valuation date: `Pension_KR_S`'s scenario itself on a twin, and re-based to a restated row's month, `base-M84`, or a future row's, `hybrid-F13`, each copy keeping the scenario's `provenance` (KRLIB-SEC-PLAN.md §6.8, *Decided* 1; KR5) |
+| `guar_ladder` | a ladder of `guar_rate_table_sec.csv` | issue | the 최저보증이율 ladder the contract was sold under, keyed by the policy year; `Pension_KR_S`'s ladder, `modal`, on every generated row (§6.8, *Decided* 2) |
+| `mort_table_issue` | a table of `mort_table.csv` | issue | the 연금사망률 (*yeongeum samangnyul*, annuitant mortality) filed at 가입 (*gaip*, issue), which the `issue` vintage strikes on and the deferral is decremented on; `annuitant_issue` on every generated row (§6.8, *Decided* 2) |
+| `lives_if_init` | a probability from 0 to 1 | the start of month 0 | the annuitant's survival from issue, which the published survival rolls on from and, past the 보증지급기간, the payout count divides by; 1 on a contract not yet in force |
+| `cum_prem_pp_init` | won per contract, 0 or more | the start of month 0 | the premiums paid to date, which the 100.1% floor reads at the 연금개시일, between those of the months a 납입유예 cannot have suspended and those of every month since issue within the premium term, to 1e-12 of itself, history where the model-wide year of the 납입유예 has moved since; blank on a contract not yet in force |
+| `av_pp_init` | won per contract | the start of month 0, before month 0's premium | the 계약자적립액, a finite number, below 0 where a 납입유예's charges have run it down; on a contract in force at or before its 연금개시일, and blank on every other point |
+| `loan_pp_init` | won per contract, 0 or more | the start of month 0 | the 보험계약대출 outstanding, on a loan point valued after the draw and at or before its 연금개시일, at most the 해약환급금 (*haeyak hwangeupgeum*, surrender value) and a cent; blank on every other point, a point valued in the draw month drawing in month 0 |
+| `div_acc_pp_init` | won per contract | the start of month 0 | the 계약자배당 accumulated, on a 배당 (*baedang*, participating) point in force at or before its 연금개시일, 0 where its `div_rate` is 0 and on a point in force one month, whose fund opened at nil; blank on every other point (§6.8, *Decided* 4) |
+| `annuity_amount_pp_init` | won a year per contract, 0 or more | the 연금개시일 | the 연금연액 (*yeongeum yeonaek*, annual annuity) struck at the 연금개시일, on the 연금사망률 and the 공시이율 then, which a contract in payment keeps through a table revision, 0 where the 평가액 it was struck from is 0; on a contract valued after its 연금개시일, and blank on every other point, whose annuity is struck in the projection at the valuation date's tables |
+| `annuity_fund_net_pp_init` | won per contract, 0 or more | the 연금개시일 | the 평가액 (*pyeonggaaek*, the fund the annuity was bought with), the fund at its 100.1% floor plus the dividends less the loan, which the 연금수령한도 reads in every payment year; on a contract valued after its 연금개시일, and blank on every other point |
+| `surv_to_payout_init` | a probability above 0, at most 1, at least `lives_if_init` | the 연금개시일 | the annuitant's survival from issue to the 연금개시일, which the count past the 보증지급기간 divides by; on a 종신연금형 point valued inside its 보증지급기간, and blank on every other point |
+| `mort_table_struck` | `mort_table_issue` or `annuitant_revised` | the 연금개시일 | the vintage the ratchet struck the 연금연액 on, of the two it strikes between, which runs the payout's decrement too; on a `ratchet` 종신연금형 point valued after its 연금개시일, and blank on every other point |
+
+On a point valued after its 연금개시일, the quantities struck there — the fund at its floor,
+the floor itself and the annuity factors — are NaN: the point carries no fund to strike them
+from, and no cell reads them; what they struck are the columns. The 계약자배당 is blank there
+too, inside the 평가액, where `Pension_KR_S` compounds it on, read by nothing.
+
+The model reads every column of `model_point_table_sec.csv` but four, `policy_id` and the
+three that record where the generator took each shipped row from, `row_kind`,
+`source_policy_id` and `source_mth`: no cell or check reads them, and an administration
+extract need not carry them. `run_sec.py`'s report reads those three where the table has
+`row_kind`, to name the row of `Pension_KR_S`'s table each point was taken from, and leaves
+that out where the table has none; a table with `row_kind` but without either of the other
+two meets `KeyError` there. The report names each point by its `policy_id`, which no cell
+reads, so that a table without it meets `KeyError` there.
+
+`pols_if` is `pols_if_at(t, "BEF_DECR")`, the contracts in force at the start of the month
+with the month's new business, which every flow of the month is weighted by; from the
+연금개시일 it is the contracts with an obligation open, every one inside the 보증지급기간 and
+the survivors after it.
+
+`Data.model_point_table()` checks the table as it reads it, and refuses, naming the column
+or every point at fault, by 22 rules in turn, the first that fails raising: a table without
+one of the columns a formula reads; a `point_id` twice; a count that is not a number, zero
+or more; a `duration_mth` that is not a whole number of months below `2**53` in size, or
+that issues a contract more than `future_horizon_mth` months after the valuation date, a
+horizon itself refused unless it is a whole number of months, 0 or more; a flag,
+`min_fund_on`, `loan_on` or `par`, that is not 0 or 1; a sex, a payout form, a vintage or a
+lapse basis it does not know; an issue age, a 납입기간 (*napip gigan*, premium term), a
+deferral after it, a 연금개시나이 (*yeongeum gaesi nai*), a certain period, a guarantee or a
+납입유예 that is not a whole number, 0 or more, below `2**53` in size, which `Pension_KR_S`
+reads with `int`, cutting 40.5 to 40 (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*),
+a blank, a text or an infinity refused there too, as not whole; a 연금개시나이 that is not
+the issue age plus the 납입기간 plus the deferral; a 납입기간, a certain period or a
+guarantee the contract does not write, 5, 10, 15 or 20 years or the whole deferral of 5 or
+more, 10, 15 or 20 years and 10 or 20 years (`product-spec.md`), each held to its menu as a
+code is to its set; a 기본보험료 (*gibon boheomnyo*, basic premium) that is not a number
+above 0, a 추가납입 that is not a number, 0 or more, or above twice the 기본보험료, and the two
+above the annual contribution ceiling; a 해약공제액 or a dividend rate that is not a number, 0
+or more, and a dividend on a 무배당 (*mubaedang*) point; a 납입유예 longer than three years,
+or starting past its 납입기간; each opening-state column outside its range on the points
+that hold it, or present on a point that does not, as the table above says, the states
+`Pension_KR_S` brings no point to among them (premiums paid outside what the schedule can
+have paid, dividends where none is declared or a month after issue, an annuity struck from a
+nil 평가액, a vintage struck the ratchet does not strike between); and a lapse basis, a path, a ladder or an annuitant table the tables do not
+hold. Each assumption table
+is checked before a value of it is read: every table but the expense table as the model
+point table is read, and the expense table at the first expense; a key that is not whole,
+gapped or repeated, a code it does not know, a ladder without its year 0, a frequency other
+than 12 (§6.8, *Decided* 8), a terminal age the rates fall short of or a law outside its
+domain, charges that take more than the 기본보험료, and a value that is blank, text,
+infinite or outside its range, a mortality or lapse rate past 1 and a 공시이율 or a floor of
+−100% or below among them, each named with its lines; and a read below the mortality
+table's first age or before a path's first month is refused naming the point.
+
+`proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
+naming the point:
+
+- on every point alike, first, a Reference set to a value some point would read as another,
+  by which a check would pass whatever its residual, or whose refusal could not be formed
+  (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4): a contract bound, `issue_age_min`,
+  `annuity_start_age_min`, `annuity_start_age_max` or `omega_age_max`, which only refusals
+  and the terminal age read, not a finite number, at NaN bounding nothing and at an
+  infinity bounding nothing or its refusal's `int()` raising `OverflowError` in place of
+  the message, or not a whole number; and `roll_fwd_tol` not finite, at infinity passing
+  every check and at NaN or minus infinity failing each, every check reading `proj_len()`
+  first. `Data` refuses `future_horizon_mth` not finite the same way, and not a whole
+  number of months;
+- a point the contract does not issue: an issue age below `issue_age_min`, 0; a
+  연금개시나이 outside `annuity_start_age_min` to `annuity_start_age_max`, 55 to 80, each of
+  which `Pension_KR_S` refuses inline; an annuitant table the point reads whose terminal age
+  is above `omega_age_max`, 120; and a 종신연금형 whose 보증지급기간 runs past its table's
+  terminal age;
+- a point whose frame ended at or before the valuation date;
+- a loan above the 해약환급금 it is capped at, by more than a cent, on a loan point valued
+  after the draw.
+
+No Reference of the model is left that a point reads and no point refuses: the charges, the
+rates, the 100.1% ratio, θ and the loan's terms are `pricing_table.csv`'s, model-wide
+(§6.8, *Decided* 5), each checked by `Data`, and expense inflation is `expense_table.csv`'s.
+
+## The model points
+
+No row of `model_point_table_sec.csv`, `decl_rate_table_sec.csv` or
+`guar_rate_table_sec.csv` is typed by hand. Every one is generated from `Pension_KR_S` and
+its tables by `tests/kr_sec_support.py`, from the `Pension_KR_SEC` entry in its
+`SEC_SPECS`, and the tests regenerate them and compare, so an edit to a `Pension_KR_S` row,
+to its scenario or ladder table, or to a formula a row's state is read from reaches them or
+fails the suite. In the source repository, `python tools/gen_sec_points.py Pension_KR_SEC`
+writes them.
+
+| Point | Kind | From | At the valuation date |
+|---|---|---|---|
+| 1 to 9 | twin | S points 1 to 9 | issued at `t = 0`: `Pension_KR_S`'s worked example, both sexes, both payout forms, both lapse bases, the three 공시이율 scenarios, the three vintages and every module |
+| 10 | derived | S point 1 at S month 12 | the anchor at its first anniversary |
+| 11 | derived | S point 1 at S month 84 | the 계약체결비용's end in month 0 |
+| 12 | derived | S point 1 at S month 125 | past the ladder's last step |
+| 13 | derived | S point 1 at S month 240 | 납입완료 in month 0 |
+| 14 | derived | S point 1 at S month 299 | the last surrender month |
+| 15 | derived | S point 1 at S month 300 | the 연금개시일 in month 0, the annuity struck from the fund it carries |
+| 16 | derived | S point 1 at S month 301 | in payment inside the 보증지급기간, the annuity, its 평가액 and the survival to the switch carried |
+| 17 | derived | S point 1 at S month 420 | the first month past the 보증지급기간, the survival's ratio from the valuation date |
+| 18 | derived | S point 1 at S month 965 | the terminal year's spread, at attained age 120 |
+| 19 | derived | S point 2 at S month 301 | the female 종신연금형 in payment |
+| 20 | derived | S point 3 at S month 240 | 납입완료 and the 연금개시일 at once, with no deferral after the premiums |
+| 21 | derived | S point 3 at S month 481 | past its 20-year 보증지급기간 |
+| 22 | derived | S point 4 at S month 421 | the 20-year 확정기간연금형 in payment |
+| 23 | derived | S point 4 at S month 659 | its last instalment, the count maturing at `t = 0` |
+| 24 | derived | S point 5 at S month 125 | the savings lapse basis in the deferral |
+| 25 | derived | S point 5 at S month 361 | the 10-year 확정기간연금형 in payment, inside the 연금수령한도's ten years |
+| 26 | derived | S point 6 at S month 30 | the floor scenario, credited at the 1.25% floor |
+| 27 | derived | S point 6 at S month 60 | the 100.1% floor binding in month 0 |
+| 28 | derived | S point 6 at S month 61 | in payment, the 연금수령한도 at 12% of the 평가액 |
+| 29 | derived | S point 7 at S month 301 | the commencement vintage in payment |
+| 30 | derived | S point 8 at S month 30 | inside the hybrid's 3.5% 확정이율 and the 해약공제액's run-off |
+| 31 | derived | S point 8 at S month 61 | past both |
+| 32 | derived | S point 9 at S month 100 | in its 납입유예, the charges taken from the fund |
+| 33 | derived | S point 9 at S month 180 | the loan's draw in month 0 |
+| 34 | derived | S point 9 at S month 200 | the loan and the dividends carried |
+| 35 | derived | S point 9 at S month 324 | its 연금개시일 in month 0, the loan and the dividends netted, the floor withdrawn |
+| 36 | derived | S point 9 at S month 325 | in payment under the ratchet, the vintage struck carried |
+| 37 | derived | S point 9 at S month 444 | the first month past its 보증지급기간 |
+| 38 | future | S point 8, 13 months on | the hybrid point, issued at `t = 13`, its path re-based |
+| 39 | future | S point 9, 25 months on | the every-module point, issued at `t = 25` |
+
+A derived row's `policy_count` is the count `Pension_KR_S` carries into that month, its
+`pols_if(d)` before the month's decrements, and its state what S carries into it per
+contract: the survival `lives_if(d)` and the premiums paid `cum_prem_pp(d)`; in the deferral
+the fund `av_pp(d)`, the loan `loan_pp(d)` after the draw and the dividends `div_acc_pp(d)`
+on a 배당 point; and after the 연금개시일 what S struck there, `annuity_amount_pp()` and
+`annuity_fund_net_pp()`, the survival to the switch `lives_if(n)` inside the 보증지급기간, and
+on the ratchet the vintage `mort_table_name()`; so the row continues the S projection from
+there. Point 11 opens with a count of 0.815415, premiums paid of ₩42,000,000 and a fund of
+₩43,288,545.09; point 16 with an annuity of ₩6,763,374.59 a year bought with a 평가액 of
+₩160,294,805.59, a survival to the switch of 0.965743 and 0.609691 contracts in payment. Its
+`policy_id` is the S row's with the month appended, `KR-PEN-0001-M84`, and a future row's
+carries the months to issue, `KR-PEN-0008-F13`. Row `t` of a generated point is month
+`t + source_mth` of its S point.
+
+## Counts and timings
+
+`policy_count()` is the contracts the point stands for, `Pension_KR_S`'s `pols_if_init`
+renamed. Through the deferral the count is Term's chassis (KRLIB-SEC-PLAN.md §6.1).
+`pols_if_init()` is the count in force at the valuation date: `policy_count` for a point
+already in force, 0 for any other. `pols_new_biz(t)` is `policy_count` in the month of
+issue, the month with `duration_mth(t) = 0`, and 0 in every other. `pols_if_at(t, timing)`
+takes four timings:
+
+- `BEF_NB`, the contracts carried in from month `t − 1`, before month `t`'s new business:
+  `pols_if_init()` at `t_entry()`, the first month on the books, and through the deferral
+  the month before's count at `BEF_DECR` taken through its deaths and then its surrenders,
+  `(l − l q^m)(1 − w^m)`, `Pension_KR_S`'s product in its order, one cell a month; from the
+  연금개시일, `Pension_KR_S`'s closed form on the count at `max(switch_mth(), t_entry())`:
+  flat until the last certain instalment on the 확정기간연금형, and `max(1{guarantee}, L(t) /
+  L_base)` times it on the 종신연금형, `L_base` the survival to the 연금개시일, its column, or
+  on a point valued past the 보증지급기간 the survival it opens with (`Annuity_JP_SEC`'s
+  form); 0 outside the frame;
+- `BEF_DECR`, that count plus `pols_new_biz(t)`, the count that weights every cash flow of
+  month `t`, which is `pols_if(t)`;
+- `BEF_LAPSE` and `AFT_DECR`, `Pension_KR_S`'s, the count after the month's deaths and after
+  all its decrements, the next month's `BEF_NB` from the 연금개시일.
+
+Any other timing raises. The survival `lives_if(t)`, the fund, the premiums paid, the loan
+and the dividends are chains of their own, each one cell a month, based at `t_entry()` on
+the opening state, 0 before it. On a model just read, a cold `net_cf` at the 연금개시일 runs
+10 cells deeper than one a month, 1,007 deep at the longest deferral the contract issues,
+from 0 to a 연금개시나이 of 80 after a three-year 납입유예, issued now or 120 months on; in
+the frame's last month 1,008, the payout count being a closed form on the count at the
+연금개시일 and the survival's ratio read after the survival there; the survival across the
+frame three deeper than its 1,452 months; and each chain head alone 1 to 5.
+
+The count rolls forward as
+
+```
+pols_if_at(t, BEF_DECR) − pols_if_at(t + 1, BEF_NB) = pols_death(t) + pols_lapse(t) + pols_maturity(t)
+```
+
+at every `t` of every frame, and the count carried into `t + 1` is exactly the
+end-of-month count, `pols_if_at(t, AFT_DECR)`. The carried count is not `pols_if(t + 1)`,
+which holds the next month's new business on a point issued then. Inside the 보증지급기간 no
+death is counted, every contract owed its instalments; past it the deaths are the count's
+own run-off, `pols_if(t) − pols_if_at(t + 1, BEF_NB)`. Where the annuitant cannot be alive at
+the 연금개시일, a mortality rate of 1 below the 연금개시나이, which the tables admit, the
+survival's ratio is 0, where `Pension_KR_S` divides by zero.
+
+The frame is `is_active(t)`, `0 ≤ duration_mth(t) < end_mth()`, `Pension_KR_S`'s own frame
+from issue on the policy clock. Outside the frame, before issue and from the frame's end on,
+every flow, every rate and every amount per contract is zero, the published survival and the
+premiums paid among them before issue. No cell reads a rate there, and no table is read at an
+attained age or a policy year the contract does not have. The cells on the books, the
+survival and the premiums paid, answer at the frame's closing time, `t = proj_len()`, which
+the roll-forward reads.
+
+Each floor and cap `Pension_KR_S` writes with its bound first, `max(0.0, v)`, which turns a
+NaN into the bound, and the credited rate's `max(decl, floor)`, which loses a NaN floor, is
+written here to keep a NaN of either operand, `v if v != v else max(0.0, v)`, and otherwise
+`Pension_KR_S`'s own (KRLIB-SEC-PLAN.md §4, *Settled by Immediate's E step*): the credited
+rate's floor, the 해약공제액's run-off and its statutory cap, the surrender value's floor, the
+death and surrender benefits net of the loan, the loan's cap at the 해약환급금, the 100.1%
+floor against the fund, the 평가액's floor, the factor's guarantee, the payout count's `max`
+and its run-off's floor, the 세액공제 (*seaek gongje*, tax credit)'s cap and the floor in
+`check_cv_floor`'s residual. No input the frame accepts gives any of them a NaN; the tests
+replace a formula to send one.
+
+The checks whose residual weighs the count scale their tolerance by it,
+`max(policy_count(), 1)`: the count's roll-forward, and the cash flow ledger, which
+`Pension_KR_S` holds to `roll_fwd_tol` times `max(1, P)` per contract. Each residual is
+rounding on that many contracts' flows. The checks of an amount per contract keep
+`Pension_KR_S`'s tolerances, each read from the later of the 연금개시일 and the valuation
+date: the 100.1% floor against the premiums paid there, and the guaranteed instalments due
+from there against their number times `B / 12`. At one contract or fewer the tolerances are
+`Pension_KR_S`'s.
+
+## Departures from Pension_KR_S
+
+Each formula that tested `t` against a contractual event now tests the policy clock, each
+read of a schedule at a month passed as `t` is a read at the policy month or the policy
+year, and each recursion opens at `t_entry()` from the opening state. Twenty-three cells are
+new with running in force, and five References, the contract's four bounds and `Data`'s
+`future_horizon_mth`; one of `Pension_KR_S`'s cells, `rate_scenario`, is renamed
+`decl_path_id`, for the path it names. The twin identity compares every cell the two
+share on the twins of `Pension_KR_S`'s points, and a cell of `Pension_KR_S`'s that this model
+lacked would fail it.
+
+| Cells | `Pension_KR_S` | `Pension_KR_SEC` | Why |
+|---|---|---|---|
+| `policy_year`, `age` | `t // 12` | the same on `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
+| `proj_len`; `end_mth`, `duration_mth_init`, `duration_mth`, `t_entry`, `is_active`, `switch_mth`, new | `12 proj_years()` from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, past the frame, on a loan above its cap and on a Reference outside its domain | The frame starts at the valuation date |
+| `annuity_start_age`, `addl_prem_pp`, `holiday_years`, `div_rate` | each raises on a value the contract does not write, naming nothing | the column alone; `Data` and `proj_len()` refuse each such value, naming the point | A fault is refused before a value is read |
+| `pols_if_init`; `policy_count`, `pols_new_biz`, new | the column's count, at `t = 0` | the count in force, 0 unless in force; new business in its month of issue | Contracts in force open the count; new business joins it once |
+| `pols_if`, `pols_if_at`; `lives_if_base`, new | `BEF_DECR` the base at `t = 0` and a recursion through `pols_if(t − 1)`; the payout's closed form on `pols_if(n)` and `lives_if(n)` | `BEF_NB` one cell a month from `pols_if_init()` at `t_entry()`; the closed form on the count at `max(switch_mth(), t_entry())` and the survival to the switch, its column or the survival at the valuation date | Term's chassis, and `Annuity_JP_SEC`'s payout |
+| `lives_if`; `lives_if_init`, new | 1 at `t = 0` | from the column at `t_entry()` | The survival is history |
+| `pols_death`, `pols_lapse`, `pols_maturity` | at `t` against `n` | at `duration_mth(t)`; the payout's run-off on `pols_if_at(t + 1, BEF_NB)` | Each event is a policy month |
+| `decl_rate`; `decl_path_id`, new; `rate_scenario`, renamed | the scenario by the policy year from issue | the point's path by the month from the valuation date, 0 before issue | A declared rate is the valuation date's (§6.8, *Decided* 1) |
+| `min_guar_rate`, `credit_rate`; `guar_ladder`, new | the block's one ladder; `max(decl, floor)` | the point's ladder by the policy year, 0 before issue; a NaN of either rate kept | The ladder is the point's (§6.8, *Decided* 2) |
+| `mort_table_name`, `omega_age`, `mort_anchor`, `mort_rate_law`, `mort_rate_at_age`, `mort_rate_base`, `mort_rate`, `mort_rate_mth`; `mort_table_issue`, `mort_table_struck`, new | `annuitant_issue` for the block; the ratchet re-run from today's tables and the 공시이율 at `n` | the point's issue table; on a ratchet point valued after its 연금개시일 the vintage struck, its column; a read below a table's first age and a terminal age above `omega_age_max` refused | The issue vintage is the point's, and the vintage struck is history (K14) |
+| `lapse_rate` | at `t` | at `duration_mth(t)`, 0 outside the frame | The curve's segments are policy months |
+| `acq_charge_rate`, `maint_charge_rate`; `acq_charge_rate_pm`, `maint_charge_rate_pm`, new | at `t` | at the policy month, keyed by it, 0 outside the frame | `surr_chg_cap_pp` sums them over the premium term from issue, whatever the valuation date |
+| `on_holiday`, `prem_paying`, `charge_from_av_pp` | at `t`; `prem_paying` true before issue | at `duration_mth(t)`; false before issue | The 납입유예 and 납입완료 are policy months |
+| `av_pp`, `cum_prem_pp`; `av_pp_init`, `cum_prem_pp_init`, new | from 0 at `t = 0` | from the columns at `t_entry()` | The fund and the premiums paid are history |
+| `loan_pp`, `div_acc_pp`, `div_credit_pp`, `policy_loans`; `loan_pp_init`, `div_acc_pp_init`, new | from 0 at `t = 0`, the draw at `t` | from the columns at `t_entry()`, the draw at the policy month; the dividends blank on a point valued after the 연금개시일 | The loan and the dividends are history (§6.8, *Decided* 4) |
+| `surr_chg_cap_pp`, `surr_chg_pp`, `cv_pp`, `cv_pp_net`, `db_pp`, `db_pp_net` | the bound first, at `t` | the value first, at `duration_mth(t)` | A NaN is not read as the bound |
+| `min_fund_pp`, `annuity_fund_pp`, `annuity_fund_net_pp`, `annuity_due_certain_factor`, `annuity_due_factor_on`, `annuity_amount_pp`; `annuity_amount_pp_init`, `annuity_fund_net_pp_init`, `surv_to_payout_init`, new | struck from today's tables at `n` | struck at `switch_mth()` on the valuation clock, the opening state where it is `t_entry()`; on a point valued after the 연금개시일 the annuity and its 평가액 the columns, and the rest NaN | No month before the valuation date is read (R1a), and what was struck is history (K14) |
+| `annuity_pp`, `annuity_year_no`, `annuity_limit_pp`, `pension_tax_rate` | at `t` against `n` | at `duration_mth(t)`, 0 outside the frame; the limit reads the 평가액's column after the 연금개시일 | The instalments and the 연금수령한도 run on the policy clock |
+| `expenses`, `commissions`, `claim_expenses` | the acquisition expense and the initial commission on `pols_if(t)` at `t = 0` | on `pols_new_biz(t)`, at the policy month | A contract in force bears none, one issued later bears them in its month of issue |
+| `inflation_factor` | `(1 + π)^(t // 12)`, from issue | the same text, `t` the valuation clock | A price level is the calendar's (D7) |
+| `tax_credit_pp` | `min(contribution, cap)` | the cap's NaN kept | A NaN is not read as the bound |
+| `check_pols_roll_fwd_resid` | `pols_if(t + 1)` | `pols_if_at(t + 1, BEF_NB)` | The next month's new business is no part of month `t`'s movement |
+| `check_pols_roll_fwd`, `check_net_cf` | `roll_fwd_tol` per contract | the same times `max(policy_count(), 1)` | The residual is rounding on that many contracts |
+| `check_av_roll_fwd_resid`, `check_cv_floor_resid`, `check_min_fund_resid`, `check_min_fund`, `check_annuity_total_resid`, `check_annuity_total`, `check_annuity_limit_resid`, `check_mort_law_resid` | at `t` against `n`, from `t = 0` | at `duration_mth(t)` and `switch_mth()`, from the later of the 연금개시일 and the valuation date | Each check reads the months the frame holds |
+| every `check_*` | — | reads `proj_len()` first | No check answers on a point the frame refuses |
+| `result_cf`, `result_tax` | `range(proj_len())` from issue | `range(proj_len())` from the valuation date | Row 0 is the valuation month |
+| `result_pols` | — | `pols_new_biz` added; its rates read in cover alone | The contracts behind `result_cf()`, after `basiclife/BasicTerm_SE`'s `result_pols()` |
+| `pricing_basis`, `expense_basis`, `tax_basis`; `Data`'s nine checks, new | the tables as read | the tables as checked | A fault is refused before a value is read |
+
+`Pension_KR_S`'s own defects are left in it: its tables and its model points checked only
+in part, a blank rate lost through a bound-first floor or the credited rate's `max`, `int()`
+cutting a column that is not whole, a frequency other than 12 priced at it and paid
+monthly all the same, a run-off of one year dividing by zero, a survival of 0 at the
+연금개시일 dividing by zero, and unscaled tolerances that fail from a million contracts. Here
+each is refused or does not arise.
+
+## Tests
+
+`tests/test_model_conventions_kr.py` holds the twin identity: on the twin of each of
+`Pension_KR_S`'s nine points, every cell `Pension_KR_S` caches agrees with this model's at
+the same arguments, to 1e-9 relative with no absolute floor, the residuals among them, so
+every golden of `tests/test_pension_savings_kr.py` holds here with no number copied. It also
+holds the family's other rules: every frame opens at `t = 0`, `pols_if` is `BEF_DECR`, which
+is `BEF_NB` plus the month's new business, new business enters once, and nothing happens
+before issue.
+
+`tests/test_pension_savings_kr_sec.py` holds the rest:
+
+- **The splice**: each S point and twelve variants, restated in force at months that straddle
+  the product's events — the first anniversary, the ladder's steps, the 계약체결비용's end,
+  납입완료, the last surrender month, the 연금개시일 and the month after, the
+  보증지급기간's end, the 납입유예, the loan's draw, the certain period's last instalment and
+  the terminal year's spread — continues its S projection from there, in every cell and in
+  each of its three reports. The variants put every module on the anchor and on the point with no gap and the two
+  certain forms; the 해약공제액 at
+  its 별표 14 cap; a 납입유예 on the certain form; the floor scenario on the 종신연금형; the
+  female ratchet in the money; the commencement vintage with a 20-year guarantee; the longest
+  life cover, from issue age 0; the longest deferral, from 0 to 80 with a three-year
+  납입유예; and the hybrid path on the certain form. The commissions `Pension_KR_S` ships at
+  0 are switched on throughout, expense inflation held at 0, and the female revised vintage
+  made heavier than the issue one, so that the ratchet strikes it.
+- **Future new business**: issued `k` months on, a point is S's projection moved `k`
+  months, with zeros before issue and no rate read there, its path re-based to `−k`.
+- **The statement cells**: the cells of `Pension_KR_S` no report or check reads, the policy
+  year and the two premium items no formula uses, and the codes of its coded cells none
+  reaches, the count at `BEF_DECR` and the fund at `BEF_PREM`, swept over each S point's
+  frame, so that the splice compares them too.
+- **How the model computes**: no cell is called at a negative month, none reads a month
+  before the books open or beyond `t + 1` but the 연금수령한도's year of instalments, the
+  policy clock is a closed form, each chain, called cold, runs one cell a month at the
+  longest deferral and cover, and no cell a chain recurses through formats a refusal.
+- **The count algebra**: the count's roll-forward and the payout's closed form on the count
+  at the 연금개시일, `result_pols` against S's, the counts scaled by 2.5 scaling every flow
+  and moving no per-contract value, and the checks closing on a million contracts, where
+  the count's and the ledger's residuals pass their unscaled tolerances.
+- **Validation**: each malformed table or assumption table refused by name, each column
+  `Pension_KR_S` reads with `int()` at a half, a 납입기간, a certain period and a guarantee
+  off their menus, a state no contract holds and every int column's `2**53` bound among
+  them, each table relabelled off its positions so that each refusal names the rows at
+  fault by their labels, and `Data`'s rules held in their order; each range read at its
+  edge and refused one float past it; each bound of the contract refusing the value just
+    past it, written as an int and as a float, the message whole, and a twin once the bound
+  moves past it, and `proj_len()`'s order held by rows that each break two of its stretches;
+  each menu term of the contract projected, the 15년납 and an 8-year 전기납 with a 납입유예
+  at its latest start among them; each Reference refused alike on every point where a value
+  would be read as another, a check vacuous or a refusal unformable; and every state
+  `Pension_KR_S` reaches accepted in force.
+- **Regeneration**: the committed table and its two companions are what the generator makes
+  of `Pension_KR_S` today, and points S counts 2 contracts on give counts twice S's at 1 and
+  the state per contract the same.
+- **The basis per point**: two points of one block on two ladders, each continuing S on its
+  ladder; a point filed on the revised vintage striking as S's commencement point does; and
+  the loan at its cap continuing S's.
+- **History**: the annuity, its 평가액, the survival to the switch and the vintage struck
+  read and not recomputed, a mortality table and a 공시이율 revised at the valuation date
+  reaching back over no month already run; and each opening column read by value by every
+  cell that reads it.
+- The contract's events on the policy clock and the 공시이율 and expense inflation on the
+  valuation clock; a NaN that reaches a floor or a cap staying NaN; each check failing a
+  residual that is not a number; the values outside the frame; the block; an in-force
+  extract without the generator's columns; the runner; the docstrings; C4's cells beyond the
+  sweep; and what the default run's core of the splice grid reaches.
+
+The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
+model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
+frozen at the end of the module, and every later version, the compiled one among them, must
+reproduce it.
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[std]: #krlib-std
+<!-- END generated citation links -->

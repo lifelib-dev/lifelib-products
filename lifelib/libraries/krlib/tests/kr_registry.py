@@ -147,8 +147,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
 # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
 # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC
-# the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the sixth, at M11, and
-# LTC_KR_SEC the seventh, at M13.
+# the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the sixth, at M11,
+# LTC_KR_SEC the seventh, at M13, and Pension_KR_SEC the eighth, at M19.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -174,6 +174,8 @@ MODELS = {
     "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
     # 저축·연금 — savings and annuity
     "Pension_KR_S": ("products/pension_savings/Pension_KR_S", MONTHLY | BOHEOM),
+    "Pension_KR_SEC": ("products/pension_savings/Pension_KR_SEC",
+                       MONTHLY | BOHEOM | {"twin": "Pension_KR_S", "stage": "E"}),
     "VA_KR_S": ("products/variable_annuity/VA_KR_S", MONTHLY | BOHEOM),
     "VA_KR_SEC": ("products/variable_annuity/VA_KR_SEC",
                   MONTHLY | BOHEOM | {"twin": "VA_KR_S", "stage": "E"}),
@@ -242,6 +244,10 @@ INPUT_FILES = {
     "Pension_KR_S": {
         "decl_rate_table.csv", "expense_table.csv", "guar_rate_table.csv",
         "lapse_table.csv", "model_point_table.csv", "mort_anchor_table.csv",
+        "mort_table.csv", "pricing_table.csv", "tax_table.csv"},
+    "Pension_KR_SEC": {
+        "decl_rate_table_sec.csv", "expense_table.csv", "guar_rate_table_sec.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_anchor_table.csv",
         "mort_table.csv", "pricing_table.csv", "tax_table.csv"},
     "Term_KR_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
