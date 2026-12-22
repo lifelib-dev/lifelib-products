@@ -106,10 +106,13 @@ frames = [model.Projection[label].result_cf() for label in labels]
 block = pd.concat(frames).groupby(level="t").sum()
 ```
 
-On a point issued at `t = 0` the two clocks coincide, and the model computes what
-`Cancer_KR_S` computes: every cell the two models share agrees, but `pols_if_init()`, now
+On a point issued at `t = 0` the two clocks coincide, and every cell the two models share
+agrees at every argument `Cancer_KR_S` evaluates inside its frame, but `pols_if_init()`, now
 the count already in force at the valuation date, 0 for new business, `model_point()`, a
-row of another table, and `result_pols()`, which gains `pols_new_biz`.
+row of another table, and `result_pols()`, which gains `pols_new_biz`. Outside the frame,
+at a month before issue or past its last row, this model's rates are 0 where
+`Cancer_KR_S`'s lookups read its tables: on the anchor's twin S's `mort_rate(-1)` is
+0.00102747, this model's 0.0.
 
 ## The in-force interface
 
@@ -266,11 +269,13 @@ Each rewritten formula, and why. A formula not named here is `Cancer_KR_S`'s own
 | `similar_avail`, `similar_used`, `treat_avail`, `treat_cum_pp` | the 유사암 ledger opening at the tier used before the valuation date; the treatment ledger on the cohort's clock |
 | `premium_factor` | the factor read, and stepped at each 갱신 after the valuation date |
 | `expenses`, `commissions` | acquisition and the initial commission on `pols_new_biz(t)` alone |
-| `av_pp`, `surr_chg_pp`, `cv_pp`, `risk_prem_pp` | the account opened at `av_pp_init`; each floor written value first, `max(V, 0.0)`, so that a NaN stays NaN and fails a check |
+| `av_pp`, `surr_chg_pp` | the account opened at `av_pp_init`, its floor written value first, `max(V, 0.0)`, so that a NaN stays NaN and fails a check, where `Cancer_KR_S` wrote `max(0.0, V)`; the surrender charge's run-off on the policy clock |
+| `cv_pp` | the 미지급형 cliff at the 납입기간's end on the policy clock, `duration_mth(t)` |
+| `risk_prem_pp` | the 위험보험료 the account is charged, read from the shares per policy counted, 0 where no policy is |
 | `void_prob` | the validity adjustment on new business alone |
 | `claims`, `claim_expenses`, `diag_*` | the claims on the shares, kind by kind |
 | `proj_len` | the frame from the valuation date, and every refusal named above |
-| the ten checks | their tolerances scaled with the count; each floor value first; the duration ledger reading the companion's cohorts; the statement's residual 0 from `t = proj_len()` on, where `Cancer_KR_S`'s lookup raised `KeyError` |
+| the ten checks | the count's three checks' tolerances scaled with `policy_count()`, where `Cancer_KR_S`'s read `pols_if_init()`, and `check_net_cf`'s with it too, beside the sum assured; each floor value first; the duration ledger reading the companion's cohorts; the statement's residual 0 from `t = proj_len()` on, where `Cancer_KR_S`'s lookup raised `KeyError` |
 | `Data.model_point_table`, and the new `Data` cells | the in-force interface, the menus and the ranges; each assumption table checked before a value of it is read |
 
 What `Cancer_KR_S`'s own checks reject the frame refuses by name instead: a stay cap below

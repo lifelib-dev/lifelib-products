@@ -873,10 +873,12 @@ def proj_len():
       cell can take, float for float, over every attained age a frame of the contract reads,
       ``issue_age_min`` to ``expiry_age_max``, on either sex: ``inc_rate / 12``, the whole
       exit from the never-diagnosed state, ``Data.incidence_by_age``'s rate times
-      ``inc_be_factor`` and a twelfth of that, must be 1 or less, where the never-diagnosed
-      lives would go below 0; and ``inc_rate x similar_share / 12``, as
-      :func:`inc_rate_similar_mth` takes it, must be 1 or less, where the 유사암 ledger
-      would go below 0.
+      ``inc_be_factor`` and a twelfth of that, must be 1 or less, a month's incidence past
+      1 refused, past which the never-diagnosed lives would go below 0 by the month's own
+      exit; and ``inc_rate x similar_share / 12``, as :func:`inc_rate_similar_mth` takes
+      it, must be 1 or less, past which the 유사암 ledger would.  At the edge itself the
+      lives can round below 0 by a few hundred orders of magnitude, -3.7e-270 on the
+      anchor, which no check reads the sign of.
 
     On the 갱신형 flag, too, a repricing factor other than 1 on a point not past its first
     갱신, ``max(duration_mth - 1, 0) // renewal_months`` 0, is refused: no renewal has
@@ -2677,9 +2679,10 @@ def result_pols():
     """Result table of policy counts, decrement rates and ledgers, indexed by month t.
 
     :mod:`~.Cancer_KR_S`'s columns, with ``pols_new_biz``, the month's new business, beside
-    ``pols_if``.  The rates are read in cover alone, 0 outside it, and before issue are
-    not read at all: a rate is evaluated at no month before the policy is on the books
-    (R1).
+    ``pols_if``.  The rates are read in the frame alone, at its last row, the 100세
+    계약해당일, too, outside cover as :mod:`~.Cancer_KR_S`'s report reads them there, and
+    are 0 outside the frame; before issue they are not read at all: a rate is evaluated at
+    no month before the policy is on the books (R1).
     """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821

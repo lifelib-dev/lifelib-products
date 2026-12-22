@@ -28,8 +28,10 @@ contractual quantity reads it: the attained 만나이, the policy year, the 면�
 감액기간, the lapse curve, the 납입기간 and the 미지급형 cliff at its end, the 해약공제액's
 run-off, the ten-year 갱신 repricing, renewal commission and the 100세 계약해당일. Expense
 inflation alone reads the valuation clock, stepping on its anniversaries. On a point
-issued at the valuation date the two clocks coincide, and the model computes what
-:mod:`~.Cancer_KR_S` computes, cell by cell.
+issued at the valuation date the two clocks coincide, and every cell the two models share
+agrees at every argument :mod:`~.Cancer_KR_S` evaluates inside its frame, but the few whose
+meaning running in force changed, which the ``Projection`` docstring names; outside the
+frame this model's rates are 0 where :mod:`~.Cancer_KR_S` reads its tables.
 
 **The opening state.** A point in force carries, beside its count, the history today's
 tables and References cannot rebuild: the share never diagnosed with an invasive cancer;
