@@ -3,103 +3,74 @@
 # It can be imported as a Python module, but functions defined herein
 # are model formulas and may not be executable as standard Python.
 
-"""Reference liability cash flow model for Korean long-term-care insurance.
+"""LTC_KR_S taught to run in force at a valuation date: Korean long-term-care insurance.
 
-:mod:`~.LTC_KR_S` is the executable counterpart of
-``products/long_term_care/technical-notes.md`` in the ``krlib`` library. It projects
-gross best-estimate liability cash flows for a single-policy model point of 간병보험
-(*ganbyeong boheom*), the 제3보험 contract of 보험업법 제4조제1항제3호 whose trigger is
-the **public** scheme's own 장기요양등급 under the 노인장기요양보험법: office premiums,
-a 장기요양진단급여금 (lump sum) on the first award of a grade at or above the contractual
-threshold, a 간병연금 (care annuity) metered by an annual survival test with a twelve-month
-guarantee and a 120-month cap, the 납입면제 (premium waiver) firing on that same award,
-the 계약자적립액 paid on death from a cause the contract does not cover, the 해약환급금 of
-the 해약환급금 미지급형 form, an optional 치매진단급여금 rider, maintenance and claim
-expenses, and commission.
+:mod:`~.LTC_KR_SEC` is :mod:`~.LTC_KR_S`, the reference liability cash flow model of
+간병보험 (*ganbyeong boheom*, long-term-care insurance), projected from a **valuation date**
+rather than from issue, as lifelib's ``basiclife.BasicTerm_SE`` extends
+``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.6). A model point may be a policy issued at
+the valuation date, one already in force at it, in any month of any policy year, or one to
+be issued in the ten years after it. The product is the one
+``products/long_term_care/product-spec.md`` specifies and
+``products/long_term_care/technical-notes.md`` models: the 제3보험 contract whose trigger is
+the **public** scheme's own 장기요양등급, paying a 장기요양진단급여금 on the first award at or
+above the contractual threshold, a 간병연금 (care annuity) metered by an annual survival test
+with a guarantee and a cap, the premium waived on the same award, the 계약자적립액
+(*gyeyakja jeongnipaek*, the policyholder's account) on a death the contract does not cover,
+the 해약환급금 of its form and an optional 치매진단급여금 rider;
+``products/long_term_care/model-sec.md`` says what running in force changes. ``SEC`` adds
+lifelib's letters to ``S``: ``E`` for in force, as in ``BasicTerm_SE``, and ``C`` for the
+compiled form, as in ``basiclife.BasicTerm_SC``, which this model takes at its C step
+(KRLIB-SEC-PLAN.md KR2); at this stage it runs in modelx alone.
 
-**The delta against ``Cancer_KR_S``, the fixed-benefit (정액) 제3보험 chassis, is the
-trigger and with it the shape of the liability.** Cancer cover pays on a pathological
-event with a date. Long-term-care cover pays on an **administrative determination of a
-state**: a 등급판정위원회 sitting inside 국민건강보험공단 awards a grade, the insured then
-*lives* in that state drawing an annuity, having stopped paying premiums, and dying at a
-rate well above that of a healthy life of the same age. ``LTC_KR_S`` is therefore a
-**three-state model** — healthy, in long-term care, dead — with the care state absorbing
-and carrying its own mortality basis, and with a fourth compartment inside it: the light
-grades (3~5등급 and 인지지원등급) that sit *below* the contractual threshold, from which
-most severe-grade lives arrive. ``Cancer_KR_S`` needs no such basis, and it reads an
-**incidence** straight off 보험개발원's published 장기손해보험 참조순보험요율 display, whose
-「기타피부암 및 갑상선암 이외의 암 발생률」 grid is stated on the insured definition. Nothing
-on that display reaches this trigger.
+**Two clocks.** ``t`` counts months from the valuation date, the same month for every
+model point, so the frames of a block line up and sum row by row; ``duration_mth(t)``
+counts the months the policy has been in force, ``duration_mth_init() + t``, and every
+contractual quantity reads it: the attained 만나이 and the 65 gate, the policy year, the
+보장개시일 and its void, the 감액기간, the rider's wait, the lapse curve, the 납입기간 and
+the 미지급형 cliff at its end, the 계약자적립액's accumulation and run-off, the 해약공제액's
+run-off, renewal commission and the 만기. Expense inflation alone reads the valuation clock,
+stepping on its anniversaries. On a point issued at the valuation date the two clocks
+coincide, and the model computes what :mod:`~.LTC_KR_S` computes, cell by cell.
 
-**The basis is a prevalence, and converting it is the modelling work.** The one large
-public dataset — the 국민건강보험공단 노인장기요양보험 통계연보 연령별 인정률 — counts
-people *holding* a certification, not people entering one. The conversion is done in
-:mod:`~.LTC_KR_S.Projection`, in the open, by a compartment identity that carries the
-care state's own mortality in it; it is not an assumed incidence rate.
+**The opening state.** A point in force carries, beside its count, the history today's
+tables and References cannot rebuild: the healthy, light and care shares; the rider's
+ledger; the **annuity cohorts in payment**, by the months since their 진단확정일, in a
+companion, ``ann_cohorts_sec.csv``, two counts a cohort, its lives alive in care and the
+lives its block of monthly instalments under way is paid on, and its amount, the grade blend
+and the 감액 both frozen at certification; and the basis the contract fixed at issue, the
+예정이율 and the 해약공제, the point's own.
+
+**This model is a mechanics demonstration, not a pricing or reserving result.** It is
+:mod:`~.LTC_KR_S` on another time axis, and it reads :mod:`~.LTC_KR_S`'s assumption tables
+in place, every assumption unchanged: the contractual mechanics are sourced, the morbidity
+basis is converted in the open from the public certification prevalence, and almost
+everything quantitative is a standardization. Replace the assumption tables with company
+data before drawing any conclusion from the output.
 
 **Spaces.** The model contains two:
 
-:mod:`~.LTC_KR_S.Data`
-    Reads the eight input CSVs and holds their filename References. It takes no
-    parameters, so each file is read **once per model**.
+:mod:`~.LTC_KR_SEC.Data`
+    Reads the nine input CSVs and holds their filename References. It takes no parameters,
+    so each file is read **once per model**, and it checks each as it reads it.
 
-:mod:`~.LTC_KR_S.Projection`
+:mod:`~.LTC_KR_SEC.Projection`
     The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
     ItemSpace projecting model point 1. It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.LTC_KR_S.Data` Space.
-
-The split matters for more than tidiness. Because ``Projection`` is parameterized, every
-``Projection[N]`` is a separate ItemSpace with its own cells cache; readers placed there
-would re-read every file for every policy. In ``Data`` they are evaluated once, however
-many policies are projected.
+    Reference, which resolves to the single :mod:`~.LTC_KR_SEC.Data` Space.
 
 Input data is **external**: CSVs in the model folder's parent directory, read at run time
 rather than stored inside the model. The model folder itself holds no data, so the model
-and its inputs must travel together.
-
-**Projection basis.** Monthly steps on **만나이** (*man nai*, age last birthday).  ``t``
-is the policy month, 0-based: month ``t`` runs from ``t`` to ``t + 1`` months after the
-계약일, so ``t = 0`` is the first projected month. ``proj_len()`` is the **number** of
-projected months — the frame's exclusive end, ``range(proj_len())`` — so the last row is
-``t = proj_len() - 1``, the 계약해당일 on which the contract matures, carrying the
-surviving in-force count and no cash flow. Office premium and maintenance expense fall at
-the start of the month; the lump sum, the annuity instalment, the 계약자적립액 on death, the
-해약환급금 on lapse and the claim-handling expense at the end. Within the month the order
-is **certification, then mortality, then lapse** — lapse is taken from the survivors of
-the month's mortality, and the care population is exposed to neither lapse nor premium.
-Acquisition expense and initial commission fall at ``t = 0``.
-
-**What is sourced and what is not.** The contractual mechanics are sourced: the
-grade-only trigger with no company-basis limb, the 최초 1회한 lump sum that extinguishes
-its own benefit line without terminating the contract, the survival-tested annuity with
-its twelve-month guarantee and 120-month cap, the amount and the 감액 both frozen at first
-certification, the waiver firing on the same event as the benefit, the bar on surrender
-once the annuity has started, the nil 해약환급금 during the premium-paying period and the
-50% of a notional 기본형 after it, and the statutory 계약자적립액 on non-covered death.
-Almost everything quantitative is a standardization. **보험개발원 publishes neither a
-장기요양 incidence table nor a post-onset mortality table, and the 경험생명표 is not
-published in full**, so the mortality table shipped here is a [std] construction anchored
-on published summary 기대여명 and the morbidity basis is built in public from the
-certification statistics and calibrated against the one disclosed 예정위험률.  **This
-model is a mechanics demonstration, not a pricing or reserving result.** Replace the
-assumption tables with company data before drawing any conclusion from the output.
-
-**Model points.** Nine, covering both sexes, issue ages 30 to 70, all six contractual
-thresholds from 1등급 to 1~인지지원등급, 90 / 95 / 100세만기, 10 / 20 / 30년납, the three
-surrender-value forms, the 간병연금 on and off, the 치매진단급여금 rider on and off, the
-간편심사 premium loading, the 우체국 180-day waiting period with its two-year 감액, and the
-표준형 lapse comparison vector. Model point 1 is the anchor cell of the worked example in
-the technical notes.
-
-**Verification.** ``tests/test_long_term_care_kr.py`` asserts the notes' worked example
-and its policy-year-1 aggregate, the roll-forward and nesting identities, the annuity
-ledger and the surrender-value cliff.
+and its inputs must travel together. Seven of the tables are :mod:`~.LTC_KR_S`'s, read in
+place; the model point table, ``model_point_table_sec.csv``, and the annuity cohorts,
+``ann_cohorts_sec.csv``, are this model's own, generated from :mod:`~.LTC_KR_S` and its
+table by ``tools/gen_sec_points.py`` and held to them by the tests.
 
 Example:
 
     >>> import modelx as mx
-    >>> model = mx.read_model("products/long_term_care/LTC_KR_S")
-    >>> model.Projection[1].result_cf()
+    >>> model = mx.read_model("products/long_term_care/LTC_KR_SEC")
+    >>> model.Projection[13].result_cf()     # the anchor cell in force 130 months
 """
 
 from modelx.serialize.jsonvalues import *

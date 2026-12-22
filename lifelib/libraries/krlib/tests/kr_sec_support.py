@@ -1786,6 +1786,129 @@ def _cancer_c4_also(proj):
                 proj.cells[cell](t, _code_of(proj, name))
 
 
+def _ltc_share(cell):
+    """An extractor of ``LTC_KR_S``'s compartment or ledger ``cell`` entering month ``d``
+    over its ``pols_if(d)``: a share of the count in force.  Where no policy is in force,
+    every life having died, lapsed or matured, a count of 0 is split as at issue, every
+    life healthy and none paid the rider."""
+    issued = 1.0 if cell == "pols_healthy" else 0.0
+
+    def extract(s, d):
+        n = s.pols_if(d)
+        return s.cells[cell](d) / n if n > 0.0 else issued
+    return extract
+
+
+# LTC_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.6): what LTC_KR_S carries into month
+# d, before any month-d certification, death, lapse, void or maturity, each read as S's own
+# formulas read it.  The three compartments and the rider's ledger, each a share of the
+# count in force (_ltc_share); at a twin's source_mth, 0, these are what S assumes at issue:
+# every policy healthy, none paid the rider.  The annuity cohorts in payment go in a
+# companion, built by _ltc_cohorts.
+_LTC_STATE = {
+    "pols_healthy_init": _ltc_share("pols_healthy"),
+    "pols_light_init": _ltc_share("pols_light"),
+    "pols_care_init": _ltc_share("pols_care"),
+    "pols_dem_init": _ltc_share("pols_dem"),
+}
+
+# The basis LTC_KR_S fixes at issue and holds as one Reference each for the whole block
+# (KRLIB-SEC-PLAN.md §6.6, *Decided* 4; §9 item 11): the 예정이율 the 계약자적립액 accumulates
+# at and the 표준형's 해약공제 ratio and period cap, each a column of the point named for the
+# Reference it replaces, S's value where the row is read: the shipped value on every row
+# read from S as it ships, and on a row read under References of its own (derived_refs),
+# the value S priced its whole history on, so that the row carries the basis its account
+# and its charge were struck on.  Fixed at issue, so a twin and its derived rows hold one
+# value.
+_LTC_BASIS = {
+    "prem_int_rate": lambda s, d: s.prem_int_rate,
+    "surr_chg_ratio": lambda s, d: s.surr_chg_ratio,
+    "surr_chg_years": lambda s, d: s.surr_chg_years,
+}
+
+_LTC_COHORTS = ("point_id", "z", "ann_live_init", "ann_paid_init", "ann_amount_init")
+
+
+def _ltc_cohorts(s_model, table):
+    """``ann_cohorts_sec.csv``: each in-force row's annuity cohorts in payment, ``z`` by
+    ``z``.
+
+    For each row of the table in force with the 간병연금 attached, in the table's order: one
+    row for each ``z`` from 1 to ``min(n_A - 1, d - W)``, ``n_A`` S's
+    ``annuity_max_mths()``, ``W`` its ``wait_mths()`` and ``d`` the row's ``source_mth``,
+    the months since a cohort's 진단확정일 at the start of month ``d``, the valuation
+    instant; and three columns of the cohort certified in month ``s = d - z``, each S's own
+    product in S's order:
+
+    ``ann_live_init``
+        ``pols_entry_care(s) x care_surv(s, d)``, its lives alive in care at the instant;
+    ``ann_paid_init``
+        ``pols_entry_care(s) x w``, the lives its block under way is paid on: ``w`` 1.0
+        inside the guarantee, ``z < annuity_guar_mths()``, and after it
+        ``care_surv(s, s + 12 (z // 12))``, the survivors of its last test; blank, NaN,
+        where ``z`` is a whole number of years at or past the guarantee, its test month 0's
+        event, read nowhere (§6.6, *Decided* 3);
+    ``ann_amount_init``
+        ``ann_amount_at(s)``, its monthly amount, the grade blend and the 감액 factor frozen
+        at certification.
+
+    The two counts are counted as S counts its policies, a count beside ``pols_if(d)`` and
+    never a ratio to it (KRLIB-SEC-PLAN.md §9 item 13), so they are S's floats: inside the
+    guarantee a cohort's paid lives include those who have died.  A cohort certified at or
+    before the 보장개시일 voided its cover, and one ``n_A`` months or more past its
+    진단확정일 has had its last instalment, so the window holds neither.  The future rows
+    hold none, nor do the new-business twins, nor a row without the annuity.  ``point_id``
+    is the only key to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        if not s.annuity_on():
+            continue
+        d = int(row["source_mth"])
+        guar = s.annuity_guar_mths()
+        for z in range(1, min(s.annuity_max_mths() - 1, d - s.wait_mths()) + 1):
+            src = d - z
+            entrants = s.pols_entry_care(src)
+            if z < guar:
+                paid = entrants * 1.0
+            elif z % 12 == 0:
+                paid = float("nan")
+            else:
+                paid = entrants * s.care_surv(src, src + 12 * (z // 12))
+            rows.append({"point_id": row["point_id"], "z": z,
+                         "ann_live_init": entrants * s.care_surv(src, d),
+                         "ann_paid_init": paid,
+                         "ann_amount_init": s.ann_amount_at(src)})
+    return pd.DataFrame(rows, columns=list(_LTC_COHORTS))
+
+
+# LTC_KR_SEC's cells of a code: the count's four timings and the claims' seven kinds.  No
+# formula reads the count at AFT_DECR or BEF_LAPSE; the reports reach every kind, and net_cf
+# the total, which S and this model at stage "E" spell claims(t), its kind None, and which
+# the C step makes a code of its own.
+_LTC_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+              "claims": ("LUMP", "ANNUITY", "DEMENTIA", "DEATH", "LAPSE", "VOID",
+                         "MATURITY")}
+
+
+def _ltc_c4_also(proj):
+    """What C4 compares of an ``LTC_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_LTC_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``, the
+    count at ``BEF_LAPSE`` and ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _LTC_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -2207,6 +2330,78 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"diag_cohorts_sec.csv": _cancer_cohorts},
         derived_refs={(3, 245): {"renew_reprice_rate": 0.05}},
         c4_also=_cancer_c4_also,
+    ),
+    # LTC's state is four shares (_LTC_STATE above), the three compartments and the rider's
+    # ledger, the basis fixed at issue (_LTC_BASIS above), and the annuity cohorts in
+    # payment, a long companion, ann_cohorts_sec.csv, keyed (point_id, z), z the months
+    # since a cohort's 진단확정일, 1 to min(n_A - 1, d - W), two counts and an amount a
+    # cohort, the lives alive in care, the lives its block under way is paid on and its
+    # frozen monthly amount, built by _ltc_cohorts (KRLIB-SEC-PLAN.md §6.6): a vector whose
+    # length the point decides, its 간병연금 cap and its 보장개시일.  The counts are counts
+    # beside policy_count, never a ratio to it (§9 item 13): inside the guarantee a cohort's
+    # paid lives include those who have died.  pols_if_init becomes policy_count (the
+    # default), and every S point is new business, so duration_of is the default too.  The
+    # derived rows, each with what it is there for: the anchor cell a month into cover, 4,
+    # one cohort in its guarantee and its 감액; at 16, the first cohort's first test a month
+    # old, its paid lives past its live ones, the cohort certified at 4 tested at the
+    # valuation instant, and the cohorts halved across the 감액's end; at 122, the window
+    # full, the oldest cohort's last instalment at t = 0; at 130, mid-year, every residue of
+    # z; at 240, the 20년납 end at t = 0, the premium stopping, the account's branch, the
+    # 미지급형 cliff and the ultimate lapse; at 300, age 65, the sub-65 carry-down ending; and
+    # at its 만기 instant, 600, a frame of one row (§6.6, *Decided* 1).  Then the point
+    # without the annuity at 120, the progression's cap binding and age 65; the rider's g6
+    # point at 16, its ledger a month old, and at 420, the longest cover at 65; the g1
+    # half_during point at its 10년납 end, 120, every cohort since cover attached in the
+    # window; the 60-month cap's point at 63, its window full, on the level lapse, and at
+    # 84, its 해약공제 run off; the loaded rider's point on g3 a month past 65, 181; and the
+    # 180-day point inside its 보장개시일, 3, voids in months 0 to 2, at 25, its two-year
+    # 감액 just ended, and at 500, the progression's cap binding.  The future rows are the
+    # anchor and the 180-day point issued 13 months after the valuation date, more than a
+    # year on and off a valuation anniversary, so that the months before issue read policy
+    # years -1 and 0, where a missing guard would show, and the second's wait is rebased.
+    #
+    # No row is read from S under References of its own: every path a ledger decides binds
+    # at the shipped References but one, the rider's min, which binds only on a heavy lapse
+    # table, a file no derived row can set.  T2's heavy-lapse variant holds it, and at C, C4
+    # bit for bit on it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M13*).  T2's splice
+    # grid is built from this spec in a temporary table, not committed.
+    #
+    # T1 holds on LTC at any count: S charges acquisition and the initial commission once at
+    # t = 0, which on a point issued then is the count issued, as SEC charges them on
+    # pols_new_biz; and every count of lives is policy_count() times a share, the shares S's
+    # own recursions on S's own products, so that at the count every S point carries, one
+    # policy, every cell is S's float.  It skips one S cell besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_long_term_care_kr_sec.py compares the
+    #     report itself with S's, on every column both hold.
+    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
+    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
+    # care_surv(s, t) re-keyed (t, t - s) and the age-keyed basis's whole-float ages ints,
+    # and gives the spec its twin_arg_map then.  C4's also, _ltc_c4_also, asks the count at
+    # every timing and the claims at every kind.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.6, *C*):
+    #   t 0..962: the 100세만기 from issue_age_min, 30, a frame of 841 rows, issued
+    #     future_horizon_mth, 120 months, after the valuation date, the roll-forward's t + 1
+    #     there and the void refund's;
+    #   z 1..instalments_max - 1, the companion; k 0..108, care_surv's months survived;
+    #   ages 30 to 100, the mortality table held to them, and to 120 for the table.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a term age
+    # above term_age_max, a cap off whole years or past instalments_max and a guarantee off
+    # whole years or past the cap, each naming the point, and Data a term at or below the
+    # issue age and a 납입기간 of 0 or past the cover.
+    "LTC_KR_SEC": SecSpec(
+        twin="LTC_KR_S",
+        derived=((1, 4), (1, 16), (1, 122), (1, 130), (1, 240), (1, 300), (1, 600),
+                 (4, 120), (5, 16), (5, 420), (6, 120), (7, 63), (7, 84), (8, 181),
+                 (9, 3), (9, 25), (9, 500)),
+        future=((1, 13), (9, 13)),
+        state={**_LTC_BASIS, **_LTC_STATE},
+        twin_state={**_LTC_BASIS, **_LTC_STATE},
+        exempt=frozenset({"result_pols"}),
+        companions={"ann_cohorts_sec.csv": _ltc_cohorts},
+        c4_also=_ltc_c4_also,
     ),
 }
 
