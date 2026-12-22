@@ -1510,6 +1510,12 @@ def premium_mth_pp_k(k):
     keyed by the cycle.  Every cycle that starts from the valuation date on is priced at
     it, the first cycle of a point issued then among them, which :func:`comm_init_pp`
     reads.
+
+    No Python call kept but this one: the rounding is :mod:`~.Term_KR_S`'s ``int`` of a
+    float, which compiled is a Python int converted back to a C double, the one call into
+    Python a projection cell makes outside its refusals (``model-sec.md``, *No Python call
+    kept*).  It is exact at every finite value, raises as modelx raises at an infinity, and
+    runs once a cycle, the cell being cached by ``k``.
     """
     raw = (prem_rate_mth_k(k) * class_prem_ratio() * pay_factor(k)
            * sum_assured() / 100000000.0)
