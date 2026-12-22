@@ -1,0 +1,1180 @@
+diff --git a/lifelib/libraries/krlib/products/whole_life/model-sec.md b/lifelib/libraries/krlib/products/whole_life/model-sec.md
+index 768f9fc..3bb93ef 100644
+--- a/lifelib/libraries/krlib/products/whole_life/model-sec.md
++++ b/lifelib/libraries/krlib/products/whole_life/model-sec.md
+@@ -116,9 +116,10 @@ block = pd.concat(frames).groupby(level="t").sum()
+ ```
+ 
+ On a point issued at `t = 0` the two clocks coincide, and the model computes what
+-`WholeLife_KR_S` computes: every cell the two models share agrees, but two whose meaning
+-changed, `pols_if_init()`, now the count already in force at the valuation date, 0 for new
+-business, and `model_point()`, a row of another table; and `result_pols()`, which gains
++`WholeLife_KR_S` computes: every cell the two models share agrees at every argument
++`WholeLife_KR_S` evaluates in projecting them, but two whose meaning changed,
++`pols_if_init()`, now the count already in force at the valuation date, 0 for new business,
++and `model_point()`, a row of another table; and `result_pols()`, which gains
+ `pols_new_biz`. `WholeLife_KR_S` charges acquisition and the initial commission on the count
+ in force at `t = 0`, which on such a point is the count issued, so the two agree at any
+ count.
+@@ -359,10 +360,11 @@ where `pols_exit_cum(t)` is every death and lapse from `t_entry()` to month `t`
+ `pols_reinstate_cum(t + 1)` every 부활 after `t_entry()`'s to month `t + 1`, each a running
+ total, one cell a month, added left to right. `WholeLife_KR_S` re-adds the whole history at
+ every month with `sum`, which modelx holds in memory as the square of the frame's months,
+-318 MiB on the anchor cell alone; so this keeps the totals instead, §6.2's alternative to its
+-*Decided* 6. They are `sum`'s bits on Python 3.11, where `sum` adds left to right, and part
+-from them in their last bits from 3.12, where it compensates, by 2e-15 at most on the
+-committed twins, which the conventions' twin identity floors there.
++318 MiB on the anchor cell alone; so this keeps the totals instead, §6.2's alternative to
++its *Decided* 6. They are `sum`'s bits on Python 3.11, where `sum` adds left to right, and
++part from them in their last bits from 3.12, where it compensates, by 2e-15 at most on the
++committed twins, which the conventions' twin identity floors there at 1e-11, a tenth of the
++check's tolerance.
+ 
+ Cover is `is_active(t)`, `0 ≤ duration_mth(t) < end_mth()`, `WholeLife_KR_S`'s own frame
+ from issue on the policy clock, and outside it, before issue and from the end of cover on,
+@@ -407,7 +409,7 @@ model lacked would fail it.
+ | `omega_age` | the first age of rate 1 in the file's order | the least age of rate 1 | `Data` accepts a sex's rows in any order; the same age on a table listed by age |
+ | `mort_rate_base`, `mort_rate`, `lapse_rate_base`, `lapse_rate`, `waiver_rate`, `pols_death`, `pols_lapse`, `premiums`, `claims`, `commissions` | unguarded, or guarded by `t < 0` | 0 outside cover, before any table or rate is read; each policy month on the policy clock | Before issue S's lookup raises `KeyError` below its table |
+ | `mort_rate_at_age`, `omega_age`, `lapse_rate_base`; `Data`'s checks | the tables read as they stand | each table checked by `Data` before a value of it is read; a mortality read below the table's ages refused by name | A blank rate is NaN, an infinite one certain death under the cap, a key gapped or repeated a `KeyError` only where a projection reaches it |
+-| `cv_std_pp`, `claims`, `expenses`, `loan_draw`, `check_surr_chg_cap_resid`, `check_acq_cost_cap_resid` | floors written `max(0.0, x)` | `max(x, 0.0)` | A NaN reaches the checks, where `max(0.0, x)` reads it as 0; no number moves |
++| `surr_chg_pp`, `cv_std_pp`, `claims`, `expenses`, `loan_draw`, `check_surr_chg_cap_resid`, `check_acq_cost_cap_resid` | floors written `max(0.0, x)`, the surrender charge's run-off `max(0.0, 1 − d / n_sc)` among them | `max(x, 0.0)` | A NaN reaches the checks, where `max(0.0, x)` reads it as 0; no number moves |
+ | `expenses`, `commissions` | acquisition and the initial commission on `pols_if(t)` at `t = 0` | on `pols_new_biz(t)` | A point in force bears neither, one issued later both in its issue month, per policy issued and not inflated, as in `basiclife/BasicTerm_SE` |
+ | `inflation_factor` | from issue | from the valuation date | Valuation-date won for every point (D7) |
+ | `result_cf`, `result_val` | from issue | from the valuation date; `result_val`'s values 0 outside cover | Row 0 is the valuation month |
+@@ -428,33 +430,38 @@ contract does not write, which it projects, are refused here, `WholeLife_KR_S` l
+ ## Tests
+ 
+ `tests/test_model_conventions_kr.py` holds the twin identity: on the twin of each of
+-`WholeLife_KR_S`'s ten points, every cell `WholeLife_KR_S` caches agrees with this model's at
+-the same arguments, to 1e-9 relative with no absolute floor, the residuals among them, but
+-the decrement sum's on Python 3.12 and later, floored at 1e-12 where `sum` compensates; so
+-every golden of `tests/test_whole_life_kr.py` holds here with no number copied. It also holds
+-the family's other rules: every frame opens at `t = 0`, `pols_if` is the `BEF_DECR` count,
+-new business enters once, and nothing happens before issue.
++`WholeLife_KR_S`'s ten points, every cell `WholeLife_KR_S` caches agrees with this model's
++at the same arguments, to 1e-9 relative with no absolute floor, the residuals among them,
++but the decrement sum's on Python 3.12 and later, floored at 1e-11, a tenth of its check's
++tolerance, where `sum` compensates; so every golden of `tests/test_whole_life_kr.py` holds
++here with no number copied. It also holds the family's other rules: every frame opens at
++`t = 0`, `pols_if` is the `BEF_DECR` count, new business enters once, and nothing happens
++before issue.
+ 
+ `tests/test_whole_life_kr_sec.py` holds the rest:
+ 
+ - **The splice**: each S point and eight variants, restated in force at months that straddle
+   the product's events — the pipeline's first months, the first anniversary and the first
+-  부활, the surrender charge's end, the bonus spike and 납입완료 of the 7년납, the loan's draw,
+-  the 10년납, 20년납 and 30년납 cliffs, the 감액 and the 부활 after it, and the terminal year
+-  — continues its S projection from there, in every cell and every report, with expense
+-  inflation at 0. The variants put every module a 전기납 point takes on the 전기납 point, every
+-  module on the 30년납 on the 금리연동형 basis, a 감액 and a loan after the cliff on the 무해지
+-  point, the 금리연동형 floor and a loan inside 납입기간 on the 금리연동형 point, a loan after
+-  the bonus date on the bonus point, the mortality cap below the terminal age on the anchor
+-  cell, the longest cover from issue age 15, and the 감액 point on the female table.
++  부활, the surrender charge's end, the bonus spike and 납입완료 of the 7년납, the loan's draw, the
++  10년납, 20년납 and 30년납 cliffs, the 감액 and the 부활 after it, and the terminal year — continues
++  its S projection from there, in every cell and every report, with expense inflation at 0,
++  each check's residual compared at a tenth of the check's own tolerance, the largest
++  parting the full grid measures ten times inside it or more. The variants put every module
++  a 전기납 point takes on the 전기납 point, every module on the 30년납 on the 금리연동형 basis, a 감액 and
++  a loan after the cliff on the 무해지 point, the 금리연동형 floor and a loan inside 납입기간 on the
++  금리연동형 point, a loan after the bonus date on the bonus point, the mortality cap below the
++  terminal age on the anchor cell, the longest cover from issue age 15, and the 감액 point on
++  the female table.
+ - **Future new business**: issued `k` months on, a point is S's projection moved `k` months,
+   with zeros before issue and no rate read there.
+ - **How the model computes**: no cell is called at a negative month, none reads a month
+-  before the books open or beyond `t + 1`, none a month-end past the frame's last, and the
+-  account and the loan none before the one the point carries; every check closes on every
+-  row of the splice, the policy clock is a closed form, each chain, called cold, runs one
+-  cell a month at the longest cover, and no cell a chain recurses through formats a
+-  refusal.
++  before the books open or beyond `t + 1`, and no cell keyed by the policy month, a ledger,
++  a value or a check's residual, at a month-end before the one the point carries or past the
++  frame's last, but the closed forms of the contract's terms read before it by design, the
++  감액's factor, the premiums paid and the premium's pricing at issue; the values open at the
++  month-end the point carries; every check closes on every row of the splice, the policy
++  clock is a closed form, each chain, called cold, runs one cell a month at the longest
++  cover, and no cell a chain recurses through formats a refusal.
+ - **The count algebra**: the roll-forward, `result_pols` against S's, the count, the waived
+   strand and the pipeline's lives scaled by 2.5, scaling every flow and moving no per-policy
+   value; the checks closing on a trillion policies, and on a pipeline and on a waived
+@@ -463,18 +470,19 @@ new business enters once, and nothing happens before issue.
+   its lapses back, and continuing its S projection in every cell.
+ - **Validation**: each malformed table, pipeline or assumption table refused by name, each
+   premium term and unit of cover off the contract's menus, a loan at or before the 감액's
+-  anniversary,
+-  each column `WholeLife_KR_S` reads with `int()` at a half and every int column's `2**53`
+-  bound among them, each table relabelled off its positions so
+-  that each refusal names the rows at fault by their labels, and `Data`'s rules held in their
+-  order; each range read at its edge and refused one float past it; each bound of the
+-  contract refusing the value just past it, written as an int and as a float, the message
+-  whole, and a twin once the bound moves past it; a premium term, a loan and a 감액 past
+-  cover; an account off its point's basis; each Reference held to its domain; each
+-  Reference refused alike on every point where a value would be read as another, a check
+-  vacuous or a refusal unformable, and each value no point refuses failing a check or
+-  changing no number on every committed point; and every state `WholeLife_KR_S` reaches
+-  accepted in force.
++  anniversary, each column `WholeLife_KR_S` reads with `int()` at a half and every int
++  column's `2**53` bound among them, each table relabelled off its positions so that each
++  refusal names the rows at fault by their labels, and `Data`'s rules held in their order;
++  each member of the menus read, a 15-year term and 세납 terms to 60 and to 70 among them, and
++  a 무해지 loan drawn at 납입완료 carrying its balance; each range read at its edge and refused one
++  float past it; the terminal age read with a table's rows out of order; `proj_len()`'s
++  refusals held in their order; each bound of the contract refusing the value just past it,
++  written as an int and as a float, the message whole, and a twin once the bound moves past
++  it; a premium term, a loan and a 감액 past cover; an account off its point's basis; each
++  Reference held to its domain; each Reference refused alike on every point where a value
++  would be read as another, a check vacuous or a refusal unformable, and each value no point
++  refuses failing a check or changing no number on every committed point; and every state
++  `WholeLife_KR_S` reaches accepted in force.
+ - **Regeneration**: the committed table and pipeline are what the generator makes of
+   `WholeLife_KR_S` today, and a point S counts 2 policies issued on gives counted columns
+   twice S's at 1 and the per-policy ones the same.
+@@ -483,10 +491,13 @@ new business enters once, and nothing happens before issue.
+   changed at the valuation date reaching back over no month already run; the basis fixed at
+   issue read from each point; an event in the valuation month made then; the schedules
+   fixed at issue derived from it; and the decrement sum's totals added left to right.
+-- The values outside cover; the premium, the cliff and renewal commission on the policy
+-  clock; expense inflation on the valuation clock; the block; an in-force extract without
+-  the generator's columns; the runner; the docstrings; and what the default run's core of
+-  the splice grid reaches.
++- The values outside cover, an unknown kind of claim and an unknown timing refused there
++  too; a NaN reaching each cap and floor staying NaN, and each floor no accepted input
++  reaches holding where a test reaches it; each residual's floor a tenth of its check's
++  tolerance; a 금리연동형 point declared at its 예정이율 closing every check; the premium, the cliff
++  and renewal commission on the policy clock; expense inflation on the valuation clock; the
++  block; an in-force extract without the generator's columns; the runner; the docstrings;
++  and what the default run's core of the splice grid reaches.
+ 
+ The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
+ model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
+diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+index 86aedfa..7203837 100644
+--- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+@@ -1560,11 +1560,14 @@ TWIN_FLOORS = {}
+ # alternative).  That is sum()'s float where it adds left to right, on Python 3.11, where
+ # the residual is held to the bit; where it compensates, from 3.12, the residual, a
+ # rounding about zero, parts from S's in its last bits, by at most 2.0e-15 over the 8,700
+-# months of the ten twins, and is held to 1e-12.  test_whole_life_kr_sec.py holds the
+-# running totals to their left-to-right sums by float.hex, on any Python.
++# months of the ten twins, and is held to 1e-11, a tenth of its check's tolerance,
++# roll_fwd_tol a life on the books, 1e-10 on a twin, the parting 5,000 times below it
++# (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of M9 extended it
++# to every residual a check holds).  test_whole_life_kr_sec.py holds the running totals to
++# their left-to-right sums by float.hex, on any Python.
+ SUM_COMPENSATES = sum([0.1] * 10) == 1.0
+ if SUM_COMPENSATES:
+-    TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-12}
++    TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
+ 
+ # Python 3.11's sum() adds left to right, uncompensated, and there Term_KR_S's sums round
+ # apart from Term_KR_SEC's loops in their last bits (KRLIB-SEC-PLAN.md, M2): the two
+diff --git a/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py b/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py
+index 53794da..0d6f5bc 100644
+--- a/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py
+@@ -26,24 +26,28 @@ the rest of the plan's tests (its §5) and the product's own facts:
+ 
+ * T2, the splice: an S point restated in force at month ``d``, opened with the state S
+   carries into ``d``, continues S's projection from ``d`` on, in every cell of S's and in
+-  every report.  The months straddle the product's events (KRLIB-SEC-PLAN.md §6.2): the
+-  first months, whose 부활 come from the pipeline; the first anniversary and the first
+-  부활; the surrender charge's end at 84 and the 7년납 point's bonus spike and 납입완료;
+-  the loan's draw at 108, off the value on the 저해지 point and of nothing on the 무해지
+-  one inside its 납입기간; the 10년납 cliff at 120; the 감액 at 179 and 180 and the 부활
+-  after it; the 20년납 cliff at 240, the waiver's end with it; the 30년납 cliff at 360;
+-  and each point's terminal year, its first month and its last.  Eight variants of S's
+-  points, in a copy of S's table, add every module on a 전기납 point and on the 30년납,
+-  the 감액 and a loan after the cliff on the 무해지 point, the 금리연동형 floor and a loan
+-  inside 납입기간, the bonus with a loan after it, the mortality cap below the terminal
+-  age, the longest cover, issued at 15, and the female 감액 point.
++  every report, each check's residual at a tenth of its check's tolerance
++  (``_residual_floor``). The months straddle the product's events (KRLIB-SEC-PLAN.md §6.2):
++  the first months, whose 부활 come from the pipeline; the first anniversary and the first 부활;
++  the surrender charge's end at 84 and the 7년납 point's bonus spike and 납입완료; the loan's draw
++  at 108, off the value on the 저해지 point and of nothing on the 무해지 one inside its 납입기간; the
++  10년납 cliff at 120; the 감액 at 179 and 180 and the 부활 after it; the 20년납 cliff at 240, the
++  waiver's end with it; the 30년납 cliff at 360; and each point's terminal year, its first
++  month and its last. Eight variants of S's points, in a copy of S's table, add every module
++  on a 전기납 point and on the 30년납, the 감액 and a loan after the cliff on the 무해지 point, the
++  금리연동형 floor and a loan inside 납입기간, the bonus with a loan after it, the mortality cap
++  below the terminal age, the longest cover, issued at 15, and the female 감액 point; and a
++  무해지 point's loan drawn at 납입완료 is restated with its balance.
+ * T3, future new business: a point issued ``k`` months after the valuation date is S's
+   projection ``k`` months on, with zeros before issue and no rate evaluated there.
+ * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
+-  negative month, none on the books reads a month before them, and none reads beyond
+-  ``t + 1``; on the committed points no recursion runs backward over the frame; the policy
+-  clock is a closed form; each chain, called cold, runs one cell a month back to its base,
+-  at the longest cover; and no cell a chain recurses through formats a refusal.
++  negative month, none on the books reads a month before them, none reads beyond ``t + 1``,
++  and none keyed by the policy month, a ledger, a value or a check's residual, reads a
++  month-end before the one the row carries or past the frame's last, but the closed forms of
++  the contract's terms read before it by design; on the committed points the values open at
++  the month-end each carries, no recursion runs backward over the frame, the policy clock is
++  a closed form, each chain, called cold, runs one cell a month back to its base, at the
++  longest cover, and no cell a chain recurses through formats a refusal.
+ * T4, the count algebra: the count rolls forward through new business, decrements and
+   reinstatements, ``result_pols`` is S's report with the new business beside it,
+   multiplying ``policy_count``, the waived strand and the pipeline by 2.5 multiplies every
+@@ -52,15 +56,18 @@ the rest of the plan's tests (its §5) and the product's own facts:
+   a pipeline and on a waived strand carried at a paying count of 0.
+ * T5, validation: each malformed row of the table or of the pipeline is refused as it is
+   read, naming its point or its line, a payment term or a unit of cover off the contract's
+-  menus and a loan drawn at or before the 감액's anniversary among them; each assumption
+-  table, malformed or holding a value that is not a number in its range, is refused before a
+-  value of it is read, naming its lines, and a read beyond the mortality table is refused
+-  naming the point; the future horizon is a Reference that bounds future business; a point
+-  past its cover, one the contract does not issue, one whose pipeline is not exactly its
+-  lags, one whose account is not its basis's and one under a Reference outside its domain
+-  are refused by the frame, each value just past a bound; each Reference that some point
+-  would read as another is refused on every point; the edges of the interface and of each
+-  bound are accepted; and so is every state ``WholeLife_KR_S`` reaches.
++  menus, a loan drawn at or before the 감액's anniversary, each range one float past its edge
++  and each int column at ``2**53`` among them, and each member of the menus is read; each
++  assumption table, malformed or holding a value that is not a number in its range, is
++  refused before a value of it is read, naming its lines, the terminal age is read with a
++  table's rows out of order, and a read beyond the mortality table is refused naming the
++  point; the future horizon is a Reference that bounds future business; a point past its
++  cover, one the contract does not issue, one whose pipeline is not exactly its lags, one
++  whose account is not its basis's, at the tolerance's edge and past it, and one under a
++  Reference outside its domain are refused by the frame, each value just past a bound, and
++  in the order of its refusals; each Reference that some point would read as another is
++  refused on every point; the edges of the interface and of each bound are accepted; and so
++  is every state ``WholeLife_KR_S`` reaches.
+ * T6, regeneration: the committed ``model_point_table_sec.csv`` and
+   ``reinstate_pipeline_sec.csv`` are what the generator makes of ``WholeLife_KR_S`` and its
+   table as they stand.
+@@ -74,9 +81,11 @@ the rest of the plan's tests (its §5) and the product's own facts:
+   totals of the decrement sum (*Decided* 6); expense inflation on the valuation clock;
+   acquisition and the initial commission on new business, renewal commission, the
+   premium's end and the cliff on the policy clock; the caps on mortality and on lapse,
+-  and a NaN that reaches a bound or a floor; the values outside cover; the block; an
+-  in-force extract; the runner; the docstrings; the shared input tables; and what the
+-  default grid reaches.
++  a NaN that reaches a bound or a floor, each floor no accepted input reaches held where a
++  test reaches it, and each residual's floor a tenth of its check's tolerance; a
++  금리연동형 point declared at its 예정이율; the values outside cover, an unknown kind and
++  timing refused there; the block; an in-force extract; the runner; the docstrings; the
++  shared input tables; and what the default grid reaches.
+ * C2, the fingerprint: every committed point computes what the model computed when its E
+   step ended, frozen at the end of this module, in a commit of its own, before its C step
+   changes anything (USLIB-SEC-PLAN.md §5.4).
+@@ -356,24 +365,27 @@ INFLATION_CELLS = frozenset({"inflation_factor", "expenses", "net_cf", "result_c
+                              "check_net_cf_resid"})
+ 
+ # The S cells whose exact value is 0 and whose computed value is rounding about it, the
+-# residuals: a comparison with S holds them at an absolute floor, and every other cell at
+-# none (_compare).  The counts' at the harness's 1e-9 (RESIDUAL_FLOOR); those in won at
+-# 1e-8 of the cover, the point's money (WON_FLOOR), as KRLIB-SEC-PLAN.md §4, *Decided at
+-# the review of M15*, sets a money residual's floor: ten times inside the checks' own
+-# tolerance, val_tol, 1e-7 of the cover, and ten times above the largest parting from S's
+-# the full grid measures, 9.77e-10 of the cover, check_pol_val_prosp_resid at the terminal
+-# month-end of (4, 239).  The residuals part from S's because pandas' default parser, the
+-# reader of every SEC model, reads some opening accounts an ulp off, and the account's
+-# recursion in the terminal year divides by 1 - q near 0, which amplifies that ulp in each
+-# residual it closes, where S's own rounds at up to 0.77 won.
++# residuals: a comparison with S holds each at an absolute floor, and every other cell at
++# none (_compare).  Each floor is a tenth of its check's own tolerance on the row
++# (_residual_floor; KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of
++# M9 extended it to every residual a check holds): a floor at or above the tolerance
++# compares nothing the check's bool does not.  The counts' at a tenth of roll_fwd_tol,
++# 1e-11 a life on the books; those in won at a tenth of val_tol, 1e-8 of the cover, the
++# prospective account's at a tenth of its twelvefold tolerance, 1.2e-7 of the cover, and
++# the cash flow statement's at 1e-8 of the cover a life on the books.  On the full grid
++# the residuals part from S's by at most {PARTINGS}.  The won residuals part because
++# pandas' default parser, the reader of every SEC model, reads some opening accounts an
++# ulp off, and the account's recursion in the terminal year divides by 1 - q near 0, which
++# amplifies that ulp in each residual it closes, where S's own rounds at up to 0.77 won.
+ COUNT_RESIDUALS = frozenset({"check_pols_roll_fwd_resid", "check_decrement_sum_resid"})
+ WON_RESIDUALS = frozenset({"check_pol_val_roll_fwd_resid", "check_pol_val_prosp_resid",
+                            "check_surr_chg_cap_resid", "check_cv_cliff_resid",
+                            "check_loan_roll_fwd_resid", "check_acq_cost_cap_resid",
+                            "check_net_cf_resid"})
+ RESIDUALS = COUNT_RESIDUALS | WON_RESIDUALS
+-RESIDUAL_FLOOR = 1e-9
+-WON_FLOOR = 1e-8
++
++# The share of its check's tolerance at which each residual's floor sits.
++FLOOR_SHARE = 0.1
+ 
+ # The decrement rates and the reads keyed by an attained age or a policy year, none of
+ # which may be evaluated before issue (R1, D4).
+@@ -463,14 +475,44 @@ LOOK_AHEAD = frozenset()
+ 
+ # The state the model keeps as a ledger keyed by the policy month-end, d: the account and
+ # the loan, each opened at d_base() from the balance the point carries.  A month-end before
+-# it is history the row does not hold, which each refuses; the rules test holds that no
+-# call reads one there, and that no cell keyed by the policy month is read past the frame's
+-# last month-end, end_mth() (KRLIB-SEC-PLAN.md §4, *Settled by Medical's E step*, in the
+-# form a month-keyed ledger takes).  The schedules fixed at issue, sa_factor and
+-# cum_prem_pp, and the pricing at issue, epv_death_mth and annuity_due_mth at u = 0, are
+-# closed forms of the contract's terms and not a ledger: they are read before d_base() by
+-# design.
++# it is history the row does not hold, which each refuses.  The rules test holds that no
++# cell keyed by the policy month, d or u, is read before d_base() or past the frame's last
++# month-end, end_mth(), the checks' residuals and the values they read among them, but the
++# closed forms of the contract's terms read before it by design (KRLIB-SEC-PLAN.md §4,
++# *Settled by Medical's E step*, as M9's review sharpened it, in the form a ledger kept by
++# the month takes; M3's review, finding 10): as (cell, the one argument read before
++# d_base(), or None for any), the schedules fixed at issue, sa_factor at the month-ends
++# either side of the 감액 and cum_prem_pp at 납입완료 for the bonus, and the premium's
++# pricing at issue, epv_death_mth and annuity_due_mth at u = 0.
+ LEDGERS = frozenset({"pol_val_base_pp", "loan_pp"})
++BEFORE_THE_BOOKS = {"sa_factor": None, "cum_prem_pp": None, "epv_death_mth": 0,
++                    "annuity_due_mth": 0}
++
++
++def _read_before_the_books(name, month):
++    """Whether cell ``name`` may be read at policy month or month-end ``month`` before the
++    one its row carries (:data:`BEFORE_THE_BOOKS`)."""
++    if name not in BEFORE_THE_BOOKS:
++        return False
++    return BEFORE_THE_BOOKS[name] is None or month == BEFORE_THE_BOOKS[name]
++
++
++def _month_ends_outside(proj):
++    """Every cached call of a cell of ``proj`` keyed by the policy month, ``d`` or ``u``,
++    before the month-end the row carries, ``d_base()``, but :data:`BEFORE_THE_BOOKS`', or
++    past the frame's last month-end, ``end_mth()``."""
++    first, last = proj.d_base(), proj.end_mth()
++    found = []
++    for name, cells in proj.cells.items():
++        d_pos = [i for i, prm in enumerate(cells.parameters) if prm in ("d", "u")]
++        if not d_pos:
++            continue
++        for args in _cached_args(cells):
++            if any(args[i] > last
++                   or (args[i] < first and not _read_before_the_books(name, args[i]))
++                   for i in d_pos):
++                found.append(f"{name}{args}")
++    return found
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -642,9 +684,11 @@ def _sweep_s(proj):
+     the check is left to the conventions' sweep, which runs it on every point.  Every other
+     report and check is evaluated, and then what no report reaches, so that the splice and
+     the future comparison see it too: the count at each timing over the frame, the waived
+-    strand's exposure, which SEC's chain forms inline, and ``disc_factor``, a reporting cell
+-    no formula reads.  The timings are passed through
+-    :func:`_code`, so the same sweep serves an SEC point, on which it evaluates the
++    strand's exposure, which SEC's chain forms inline, and the reporting cells no formula
++    reads, ``disc_factor``, the premium recomputed on the basis, ``prem_gross_calc_pp``,
++    with the net premium and the 저해지 ratio it reads, and the annual premium in force,
++    ``premium_at_pp``, over the frame (M3's review, finding 9).  The timings are passed
++    through :func:`_code`, so the same sweep serves an SEC point, on which it evaluates the
+     decrement sum whole, as SEC's is a running total.
+     """
+     sec = "pols_new_biz" in proj.cells
+@@ -663,7 +707,9 @@ def _sweep_s(proj):
+             proj.pols_if_at(t, code)
+     for t in range(end):
+         proj.pols_waived_exp(t)
++        proj.premium_at_pp(t)
+     proj.disc_factor()
++    proj.prem_gross_calc_pp()
+ 
+ 
+ def _arg_map(sec_proj):
+@@ -707,10 +753,27 @@ def _mismatches(s_proj, sec_proj, **kwargs):
+                            arg_map=_arg_map(sec_proj), **kwargs)
+ 
+ 
+-def _won_floor(proj):
+-    """The floor at which a residual in won compares: 1e-8 of the cover
+-    (:data:`WON_FLOOR`)."""
+-    return WON_FLOOR * max(proj.sum_assured(), 1.0)
++def _check_tolerance(proj, name):
++    """The tolerance residual ``name``'s check holds it to on ``proj``, as the check forms
++    it: ``roll_fwd_tol`` a life on the books for the counts, ``val_tol`` of the cover for
++    the values, twelve times that for the prospective account, and ``val_tol`` of the cover
++    a life on the books for the cash flow statement
++    (``test_each_residual_floor_is_a_tenth_of_its_checks_tolerance`` holds each against
++    its check)."""
++    lives, cover = max(proj.pols_on_books(), 1.0), max(proj.sum_assured(), 1.0)
++    if name in COUNT_RESIDUALS:
++        return proj.roll_fwd_tol * lives
++    if name == "check_pol_val_prosp_resid":
++        return 12.0 * proj.val_tol * cover
++    if name == "check_net_cf_resid":
++        return proj.val_tol * cover * lives
++    return proj.val_tol * cover
++
++
++def _residual_floor(proj, name):
++    """The floor at which residual ``name`` compares on ``proj``: a tenth of its check's
++    tolerance (:data:`FLOOR_SHARE`, :func:`_check_tolerance`)."""
++    return FLOOR_SHARE * _check_tolerance(proj, name)
+ 
+ 
+ def _compare(s_proj, sec_proj, month, exempt, columns=None):
+@@ -725,8 +788,8 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
+     any value below 1e-7, and the counts late in a whole-life frame fall below 1e-6.  Then
+     the cells of :data:`RESIDUALS` alone, whose exact value is 0 and whose computed one
+     moves by an ulp of what it closes when an opening state comes back from the CSV one ulp
+-    off: the counts' at 1e-9, those in won at 1e-8 of the cover (:func:`_won_floor`).
+-    Returns the mismatch lines, empty when the row is S's.
++    off, each at a tenth of its check's tolerance on the SEC row
++    (:func:`_residual_floor`).  Returns the mismatch lines, empty when the row is S's.
+     """
+     found = []
+     for report, keep in (("result_cf", columns), ("result_pols", None),
+@@ -736,11 +799,11 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
+             columns=keep, atol=0.0)]
+     found += _mismatches(s_proj, sec_proj, t_offset=month, exempt=exempt | RESIDUALS,
+                          atol=0.0)
+-    found += _mismatches(s_proj, sec_proj, t_offset=month, atol=RESIDUAL_FLOOR,
+-                         exempt=exempt | (set(s_proj.cells) - COUNT_RESIDUALS))
+-    return found + _mismatches(s_proj, sec_proj, t_offset=month,
+-                               atol=_won_floor(sec_proj),
+-                               exempt=exempt | (set(s_proj.cells) - WON_RESIDUALS))
++    for name in sorted(RESIDUALS - exempt):
++        found += _mismatches(s_proj, sec_proj, t_offset=month,
++                             atol=_residual_floor(sec_proj, name),
++                             exempt=exempt | (set(s_proj.cells) - {name}))
++    return found
+ 
+ 
+ def _continues_s(s_proj, sec_proj, month):
+@@ -999,26 +1062,23 @@ def _rule_breaches(proj):
+     call keyed by a month at or after it; every precedent keyed by a month beyond ``t + 1``
+     of a call keyed by ``t``, but :data:`LOOK_AHEAD`'s, which is empty; every cached call
+     of a cell keyed by the policy month, ``d`` or ``u``, past the frame's last month-end,
+-    ``end_mth()``, and of a :data:`LEDGERS` cell before the month-end the row carries,
+-    ``d_base()``; every call the full sweep found raising; and every check that is not the
+-    bool True, which the light sweep of S leaves the decrement sum's to compare with
+-    nothing (:func:`_sweep_s`).  A precedent is a call's as modelx's dependency graph
+-    records it.
++    ``end_mth()``, or before the month-end the row carries, ``d_base()``, but the closed
++    forms read there by design (:func:`_month_ends_outside`); every call the full sweep
++    found raising; and every check that is not the bool True, which the light sweep of S
++    leaves the decrement sum's to compare with nothing (:func:`_sweep_s`).  A precedent is
++    a call's as modelx's dependency graph records it.
+     """
+     swept = sweep(proj)
+     checks = [name for name, value in swept.items()
+               if name.startswith("check_") and value is not True]
+     raised = [f"{name}{args}: {text}" for (name, args), text in full_sweep(proj).items()]
+-    entry, first, last = proj.t_entry(), proj.d_base(), proj.end_mth()
+-    negative, early, ahead, months = [], [], [], []
++    entry = proj.t_entry()
++    negative, early, ahead, months = [], [], [], _month_ends_outside(proj)
+     for name, cells in proj.cells.items():
+         t_pos = cells.parameters.index("t") if "t" in cells.parameters else None
+-        d_pos = [i for i, prm in enumerate(cells.parameters) if prm in ("d", "u")]
+         for args in _cached_args(cells):
+             if any(_month(a) and a < 0 for a in args):
+                 negative.append(f"{name}{args}")
+-            if any(args[i] > last or (name in LEDGERS and args[i] < first) for i in d_pos):
+-                months.append(f"{name}{args}")
+             if t_pos is None:
+                 continue
+             t = args[t_pos]
+@@ -1272,7 +1332,10 @@ def _outside_cover_faults(p, where):
+     in every month before issue and at ``t = proj_len()``, the first month after cover,
+     which the count's look-ahead reads, against :data:`OUTSIDE_COVER`; the counts carried,
+     ``pols_if``, ``"BEF_NB"`` and ``"BEF_DECR"``, and the two strands, 0 before issue, and
+-    0.0 at ``t = proj_len()``, every life having died.  Then whether any of
++    0.0 at ``t = proj_len()``, every life having died.  An unknown kind of claim and an
++    unknown timing are refused there too, ``claims(t, "MATURITY")`` raising "invalid kind"
++    and ``pols_if_at(t, "BEF_NOTHING")`` "invalid timing", each before its guard, so that a
++    bad argument is refused in every month (M3's review, finding 11).  Then whether any of
+     :data:`IN_COVER_ONLY` was evaluated at a month outside cover on the way, which only a
+     fresh ItemSpace can say.  A cell that raises is reported as a fault too, so the scan
+     goes on.
+@@ -1302,6 +1365,15 @@ def _outside_cover_faults(p, where):
+         calls += [("claims", (t,), 0.0)]
+         for name, args, want in calls:
+             ask(name, args, want)
++        for name, args, text in (("claims", (t, "MATURITY"), "invalid kind"),
++                                 ("pols_if_at", (t, "BEF_NOTHING"), "invalid timing")):
++            try:
++                got = p.cells[name](*args)
++            except Exception as err:            # the refusal asked for
++                if _raised(err) != f"ValueError: {text}":
++                    faults.append(f"{where}: {name}{args} raised {_raised(err)}")
++            else:
++                faults.append(f"{where}: {name}{args} = {got!r}, not refused")
+     read = {name: sorted(t for t in p.cells[name].keys()
+                          if not p.t_entry() <= t < end)
+             for name in IN_COVER_ONLY}
+@@ -1439,12 +1511,15 @@ class TestTheSplice:
+           precedents; this model admits none (:data:`LOOK_AHEAD`), its surrenders reading
+           the 부활 of their own month where ``WholeLife_KR_S``'s read twelve months ahead.
+         * The month-ends: no cell keyed by the policy month was evaluated past the frame's
+-          last month-end, ``end_mth()``, and no ledger, the account or the loan
+-          (:data:`LEDGERS`), at a month-end before the one the row carries, ``d_base()``.
+-          A recursion that opened below it would read history the row does not have, and a
+-          compiled cache sized from the frame a month-end it does not hold
+-          (KRLIB-SEC-PLAN.md §4, *Settled by Medical's E step*, whose year-keyed ledger
+-          this model keeps by the month).
++          last month-end, ``end_mth()``, or before the one the row carries, ``d_base()``,
++          the ledgers, the account and the loan (:data:`LEDGERS`), the values and the
++          checks' residuals among them, but the closed forms of the contract's terms read
++          there by design (:data:`BEFORE_THE_BOOKS`).  A recursion that opened below it
++          would read history the row does not have, a check run from issue would read the
++          month-ends before the books, and a compiled cache sized from the frame a
++          month-end it does not hold (KRLIB-SEC-PLAN.md §4, *Settled by Medical's E step*,
++          as M9's review sharpened it, whose year-keyed ledger this model keeps by the
++          month; M3's review, finding 10).
+         * No call of the full sweep raised, and every check of the row is the bool True:
+           S's decrement sum is compared at five months alone (:func:`_sweep_s`), so this is
+           where a row's check of it is asked whole.
+@@ -2067,13 +2142,9 @@ CANCELLING = frozenset({"net_cf"})
+ 
+ def _scaled_floor(proj, name):
+     """The absolute floor of T4's comparison of counted cell ``name`` on ``proj``: a
+-    residual's, the counts' 1e-9 or the won floor (:func:`_won_floor`), on that many lives,
+-    and 0 for every other cell."""
+-    if name in COUNT_RESIDUALS:
+-        return RESIDUAL_FLOOR * max(proj.pols_on_books(), 1.0)
+-    if name in WON_RESIDUALS:
+-        return _won_floor(proj) * max(proj.pols_on_books(), 1.0)
+-    return 0.0
++    residual's, a tenth of its check's tolerance on that many lives
++    (:func:`_residual_floor`), and 0 for every other cell."""
++    return _residual_floor(proj, name) if name in RESIDUALS else 0.0
+ 
+ 
+ @pytest.mark.parametrize("grid", GRIDS)
+@@ -2555,11 +2626,14 @@ MALFORMED = [
+     ("an issue age of 2**53", _set("issue_age", [1], 2.0 ** 53), _below("issue_age", [1])),
+     ("a premium term of 20.5 years", _set("prem_term", [1], 20.5),
+      _whole("prem_term", [1])),
++    ("a premium term of 2**53 years", _set("prem_term", [1], 2.0 ** 53),
++     _below("prem_term", [1])),
+     ("a blank loan year", _set("loan_year", [6], float("nan")), _whole("loan_year", [6])),
+     # Each column WholeLife_KR_S reads with int() held at a half, refused as not whole
+     # before its 2**53 bound (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*): the
+     # issue age and the premium term above, the loan's year and the 감액's here.
+     ("a loan year of 9.5", _set("loan_year", [6], 9.5), _whole("loan_year", [6])),
++    ("a loan year of 2**53", _set("loan_year", [6], 2.0 ** 53), _below("loan_year", [6])),
+     ("a 감액 year of 14.5", _set("reduce_year", [10], 14.5), _whole("reduce_year", [10])),
+     ("a 감액 year of 2**53", _set("reduce_year", [10], 2.0 ** 53),
+      _below("reduce_year", [10])),
+@@ -2591,8 +2665,16 @@ MALFORMED = [
+      "{file}: reduce_frac must be a number from 0 to below 1; it is not at point_id [10]"),
+     ("a negative 감액", _set("reduce_frac", [10], -0.5),
+      "{file}: reduce_frac must be a number from 0 to below 1; it is not at point_id [10]"),
++    # Each range below held one float past its edge, every value read back exactly by
++    # pandas' default parser, and at its edge in the edges test (JPLIB-SEC-PLAN.md §4,
++    # *Settled by Medical's E step*; M3's review, finding 6).
++    ("a 감액 one float below 0", _set("reduce_frac", [10], math.nextafter(0.0, -1.0)),
++     "{file}: reduce_frac must be a number from 0 to below 1; it is not at point_id [10]"),
+     ("a negative mortality factor", _set("mort_be_factor", [10], -0.9),
+      "{file}: mort_be_factor must be a number, 0 or more; it is not at point_id [10]"),
++    ("a mortality factor one float below 0",
++     _set("mort_be_factor", [10], math.nextafter(0.0, -1.0)),
++     "{file}: mort_be_factor must be a number, 0 or more; it is not at point_id [10]"),
+     ("an infinite mortality factor", _set("mort_be_factor", [1], float("inf")),
+      "{file}: mort_be_factor must be a number, 0 or more; it is not at point_id [1]"),
+     ("a negative 예정이율", _set("prem_int_rate", [1], -0.01),
+@@ -2603,11 +2685,17 @@ MALFORMED = [
+      _zero_or_more("loan_spread", [6])),
+     ("a declared rate written as text", _set("decl_rate", [9], "3%"),
+      _zero_or_more("decl_rate", [9])),
++    *[(f"a {column} one float below 0", _set(column, [9], math.nextafter(0.0, -1.0)),
++       _zero_or_more(column, [9]))
++      for column in ("prem_int_rate", "min_guar_rate", "loan_spread", "decl_rate")],
+     # The contract writes 전기납, a 5, 7, 10, 15, 20 or 30 year 납입기간, or a 세납 term to
+     # 60, 65 or 70 (product-spec.md), menus Data holds as it holds a code.
+     ("a premium term of 12 years", _set("prem_term", [1], 12), _menu([1])),
+     ("a premium term of 8 years", _set("prem_term", [8], 8), _menu([8])),
+     ("a premium term to age 75", _set("prem_term", [1], 35), _menu([1])),
++    # A negative term whose issue age and it make 60, 65 or 70, which WholeLife_KR_S would
++    # read as 전기납: the 세납 terms run from issue (M3's review, finding 5).
++    ("a premium term of -5 years at 65", _set("prem_term", [5], -5), _menu([5])),
+     ("a sum assured off the unit", _set("sum_assured", [1], 100500000), _unit([1])),
+     ("a sum assured of 1,000 won", _set("sum_assured", [5], 1000), _unit([5])),
+     ("a loan in its first year", _set("loan_year", [6], 1),
+@@ -2638,22 +2726,36 @@ MALFORMED = [
+     ("an account on new business", _set("pol_val_init", [1], 1.0),
+      _not_yet("pol_val_init", [1])),
+     ("a negative waived strand", _set("pols_waived_init", [22], -0.1), _waived([22])),
++    ("a waived strand one float below 0",
++     _set("pols_waived_init", [22], math.nextafter(0.0, -1.0)), _waived([22])),
+     ("a blank waived strand", _set("pols_waived_init", [22], float("nan")),
+      _waived([22])),
+     ("an infinite waived strand", _set("pols_waived_init", [23], float("inf")),
+      _waived([23])),
+     ("a waived strand without the waiver", _set("pols_waived_init", [11], 0.01),
+      _no_waiver([11])),
++    ("a waived strand one float above 0 without the waiver",
++     _set("pols_waived_init", [11], math.nextafter(0.0, 1.0)), _no_waiver([11])),
+     ("a negative loan", _set("loan_pp_init", [20], -1.0), _balance([20])),
++    ("a loan one float below 0", _set("loan_pp_init", [20], math.nextafter(0.0, -1.0)),
++     _balance([20])),
+     ("a blank loan", _set("loan_pp_init", [20], float("nan")), _balance([20])),
+     ("an infinite loan", _set("loan_pp_init", [21], float("inf")), _balance([21])),
+     ("a loan without the module", _set("loan_pp_init", [11], 1000.0), _no_balance([11])),
++    ("a loan one float above 0 without the module",
++     _set("loan_pp_init", [11], math.nextafter(0.0, 1.0)), _no_balance([11])),
+     # The draw is month 0's event at the draw month, so the balance entering it is 0.
+     ("a loan carried into the draw month", _set("loan_pp_init", [19], 1000.0),
+      _no_balance([19])),
+     ("a 무해지 loan drawn inside the premium term",
+      _then(_set("duration_mth", [16], 109), _set("loan_pp_init", [16], 1000.0)),
+      _no_balance([16])),
++    # The 전기납 point made 무해지, its loan drawn at year 10: its whole life is its premium
++    # term, so WholeLife_KR_S holds its balance 0 for life (M3's review, finding 6).
++    ("a 무해지 전기납 loan", _then(_set("cv_floor_ratio", [18], 0.0),
++                                _set("loan_util", [18], 1.0), _set("loan_year", [18], 10),
++                                _set("loan_pp_init", [18], 1000.0)),
++     _no_balance([18])),
+     ("a blank account", _set("pol_val_init", [11], float("nan")), _account([11])),
+     ("an infinite account", _set("pol_val_init", [12], float("-inf")), _account([12])),
+     # Data's rules are held in their order (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+@@ -2842,8 +2944,8 @@ MALFORMED_PIPE = [
+     ("text lives", _cell(40, "pols_lapse_init", "many"), LIVES + "[42]"),
+     # Data's rules are held in their order: a lag of 0 on a point the table lacks is named
+     # by the point (rule 3), a lag twice past 12 by the repeat (rule 4), a lag of 0 with
+-    # negative lives by the lag (rule 5), and negative lives on a point without the 부활 by
+-    # the module (rule 6).
++    # negative lives and a lag of 13 on a point without the 부활 by the lag (rule 5), and
++    # negative lives on a point without the 부활 by the module (rule 6).
+     ("a lag of 0 on a point the table lacks (rules 3, 5)",
+      _extra(point_id=99, lag=0, pols_lapse_init=0.0),
+      f"{PIPE}: point_id [99] on line [62] is no point of {TABLE}"),
+@@ -2854,6 +2956,8 @@ MALFORMED_PIPE = [
+      f"[62, 63]"),
+     ("a lag of 0 with negative lives (rules 5, 7)",
+      _then(_cell(0, "lag", 0), _cell(0, "pols_lapse_init", -1.0)), LAG_RANGE + "[2]"),
++    ("a lag of 13 on a point without the 부활 (rules 5, 6)",
++     _extra(point_id=11, lag=13, pols_lapse_init=0.0), LAG_RANGE + "[62]"),
+     ("negative lives without the 부활 (rules 6, 7)",
+      _extra(point_id=11, lag=1, pols_lapse_init=-1.0), NO_MODULE + "[62]"),
+ ]
+@@ -3014,6 +3118,14 @@ NOT_ISSUED = [
+     ("a sum assured above a bound lowered to 900,000,000", None,
+      {"sum_assured_max": 900000000.0}, 10,
+      _cover_bounds(10, 1000000000.0, 10000000.0, 900000000.0), 792),
++    # Each cover bound moved one float past a twin's cover, which refuses it (M3's review,
++    # finding 6): the floor of cover on point 5, the largest cover on point 10.
++    ("a sum assured one float below a bound raised past it", None,
++     {"sum_assured_min": math.nextafter(1e7, math.inf)}, 5,
++     _cover_bounds(5, 10000000.0, math.nextafter(1e7, math.inf), 1000000000.0), 612),
++    ("a sum assured one float above a bound lowered past it", None,
++     {"sum_assured_max": math.nextafter(1e9, 0.0)}, 10,
++     _cover_bounds(10, 1000000000.0, 10000000.0, math.nextafter(1e9, 0.0)), 792),
+     ("a terminal age past a bound lowered to 114", None, {"omega_age_max": 114}, 1,
+      _omega(1, 114), 912),
+     # Each age bound written as a float too, which a message prints as an int either way:
+@@ -3102,7 +3214,10 @@ def test_an_account_off_the_point_s_basis_is_refused_by_proj_len(sec_model, tmp_
+     of the point issued at the valuation date's 예정이율 read at 3.5%, a contract of
+     another vintage carried as this one, where its account is its own.  A 금리연동형
+     account is history, which no prospective value gives, and is read as carried: the
+-    금리연동형 point's written a hundredth higher projects, its checks closing.
++    금리연동형 point's written a hundredth higher projects, its checks closing.  And the
++    tolerance is held at its edge: the largest account the frame accepts, one at
++    ``want + tol``, projects, and the float above it is refused, each as the file gives it
++    back (M3's review, finding 6).
+     """
+     row = _label(_committed(), "derived", 1, 84)
+     p = _point(sec_model, row)
+@@ -3127,6 +3242,29 @@ def test_an_account_off_the_point_s_basis_is_refused_by_proj_len(sec_model, tmp_
+     finally:
+         _release_all(model)
+         model.close()
++    inside = want + tol
++    while not abs(inside - want) <= tol:
++        inside = math.nextafter(inside, -math.inf)
++    while abs(math.nextafter(inside, math.inf) - want) <= tol:
++        inside = math.nextafter(inside, math.inf)
++    outside = math.nextafter(inside, math.inf)
++    for value, accepted in ((inside, True), (outside, False)):
++        model = _read_edited(tmp_path / f"edge_{accepted}",
++                             _set("pol_val_init", [row], value))
++        try:
++            assert model.Data.model_point_table().at[row, "pol_val_init"] == value
++            q = _point(model, row)
++            if accepted:
++                assert q.proj_len() == 912 - 84
++            else:
++                _refused_exactly(q.result_cf,
++                                 f"point_id {row}: pol_val_init, {value}, is not the "
++                                 f"account the point's basis gives at month-end 84, "
++                                 f"{want}, to {tol}, 12 val_tol max(sum_assured, 1)")
++            del q
++        finally:
++            _release_all(model)
++            model.close()
+     vintage = _set("prem_int_rate", [row], 0.035)
+     model = _read_edited(tmp_path / "vintage", vintage)
+     try:
+@@ -3139,7 +3277,8 @@ def test_an_account_off_the_point_s_basis_is_refused_by_proj_len(sec_model, tmp_
+         model.close()
+ 
+ 
+-def test_a_linked_account_declared_at_its_valuation_rate_closes_its_checks(tmp_path):
++def test_a_linked_account_declared_at_its_valuation_rate_closes_its_checks(sec_model,
++                                                                         tmp_path):
+     """A 금리연동형 point declared, or floored, at its 예정이율 closes every check (M3's
+     review, finding 2).
+ 
+@@ -3152,7 +3291,9 @@ def test_a_linked_account_declared_at_its_valuation_rate_closes_its_checks(tmp_p
+     declared below it under a 최저보증이율 at it, an ordinary state: on each the account
+     accrues at the 예정이율 from the valuation date, its retrospective and prospective
+     values stand apart by more than the prospective check's tolerance, the residual is 0 at
+-    every month-end, and every check is True.
++    every month-end, and every check is True.  On a 금리확정형 point the residual is the
++    identity's, the account less its prospective value at each month-end of the check's
++    range, a rounding about zero that is not 0 everywhere, which a vacuous check's is.
+     """
+     row = _label(_committed(), "derived", 9, 240)
+     rate = float(_committed().at[row, "prem_int_rate"])
+@@ -3174,6 +3315,11 @@ def test_a_linked_account_declared_at_its_valuation_rate_closes_its_checks(tmp_p
+         finally:
+             _release_all(model)
+             model.close()
++    fixed = _point(sec_model, _label(_committed(), "derived", 1, 84))
++    months = range(max(1, fixed.d_base()), fixed.end_mth())
++    residuals = [fixed.check_pol_val_prosp_resid(d) for d in months]
++    assert residuals == [fixed.pol_val_base_pp(d) - fixed.prosp_val_pp(d) for d in months]
++    assert any(r != 0.0 for r in residuals)
+ 
+ 
+ def _drop_lag(point, lag):
+@@ -3233,6 +3379,80 @@ def test_a_pipeline_the_frame_does_not_read_whole_is_refused_by_proj_len(
+         model.close()
+ 
+ 
++# proj_len()'s refusals are held in their order (JPLIB-SEC-PLAN.md §4, *Decided at the
++# review of M11*; M3's review, finding 7): each row breaks two stretches of its list either
++# side of a boundary, and is named by the first, as (case, the table's edit, the
++# pipeline's edit, the References set, the point, the message).  The stretches, in order:
++# the References not finite; the contract's bounds; the terminal age; past cover; the
++# References' domains; a premium term, a loan or a 감액 past cover; the loan's limit and the
++# bonus's spike on the points that read them; the pipeline; and the account's basis.  Row
++# 15 is the anchor cell in its last covered month, 21 the loan point at 871, and 29 the
++# 감액 and 부활 point at 179, which takes the loan at year 20 here, past the 감액's
++# anniversary.
++_PAST_COVER = _label(_committed(), "derived", 1, 911)
++_LOAN_PAST_COVER = _label(_committed(), "derived", 6, 871)
++_PIPELINE = _label(_committed(), "derived", 10, 179)
++_LOAN_ON = _then(_set("loan_util", [_PIPELINE], 1.0), _set("loan_year", [_PIPELINE], 20))
++REFUSAL_ORDER = [
++    ("an issue age of 66 under issue_age_max at minus infinity",
++     _set("issue_age", [5], 66), None, {"issue_age_max": -math.inf}, 5,
++     "point_id 5: issue_age_max must be a finite number, not -inf"),
++    ("an issue age of 66 under a terminal age bound of 114",
++     _set("issue_age", [5], 66), None, {"omega_age_max": 114}, 5,
++     _age_bounds(5, 66, 15, 65)),
++    ("a point past cover under a terminal age bound of 114",
++     _set("duration_mth", [_PAST_COVER], 912), None, {"omega_age_max": 114}, _PAST_COVER,
++     _omega(_PAST_COVER, 114)),
++    ("a point past cover under a 해약공제기간 of no years",
++     _set("duration_mth", [_PAST_COVER], 912), None, {"surr_chg_max_years": 0},
++     _PAST_COVER, f"point_id {_PAST_COVER}: duration_mth 912 is at or past the end of "
++                  f"cover, policy month 912"),
++    ("a premium term past cover under a negative loading",
++     _then(_set("issue_age", [1], 90), _set("prem_term", [1], 30)), None,
++     {"issue_age_max": 100, "prem_loading": -1.0}, 1,
++     "point_id 1: prem_loading must be a number, 0 or more, not -1.0"),
++    ("a loan drawn past cover under a loan limit of 1.5",
++     _then(_set("issue_age", [6], 107), _set("prem_term", [6], 5)), None,
++     {"issue_age_max": 110, "loan_limit": 1.5}, 6,
++     "point_id 6: the loan is drawn at policy month 108, past cover, which ends at policy "
++     "month 108"),
++    ("the loan point past cover under a loan limit of 1.5",
++     _set("duration_mth", [_LOAN_PAST_COVER], 912), None, {"loan_limit": 1.5},
++     _LOAN_PAST_COVER, f"point_id {_LOAN_PAST_COVER}: duration_mth 912 is at or past the "
++                       f"end of cover, policy month 912"),
++    ("a loan limit of 1.5 on a 부활 point whose pipeline is short", _LOAN_ON,
++     _drop_lag(_PIPELINE, 3), {"loan_limit": 1.5}, _PIPELINE,
++     f"point_id {_PIPELINE}: loan_limit must be a number from 0 to 1, not 1.5"),
++    ("a fixed point off its basis whose pipeline is short",
++     lambda t: _set("pol_val_init", [_PIPELINE],
++                    1.01 * t.at[_PIPELINE, "pol_val_init"])(t),
++     _drop_lag(_PIPELINE, 3), {}, _PIPELINE, _short(_PIPELINE, 11, 12, 12)),
++]
++
++
++@pytest.mark.parametrize("case, edit, pipe_edit, refs, point, message", REFUSAL_ORDER,
++                         ids=[c[0] for c in REFUSAL_ORDER])
++def test_the_frame_refuses_in_its_order(tmp_path, case, edit, pipe_edit, refs, point,
++                                        message):
++    """``proj_len()`` refuses each point by the first of its stretches the point breaks
++    (:data:`REFUSAL_ORDER`; JPLIB-SEC-PLAN.md §4, *Decided at the review of M11*).
++
++    Its docstring lists the refusals in their order, and each row here breaks two either
++    side of a boundary between them, on a model read afresh with the References set before
++    anything is computed: the message, asserted whole, is the earlier's.  A refusal moved
++    past the next is named by the next, and fails.  ``Data`` reads each table.
++    """
++    model = _read_edited(tmp_path, edit, pipe_edit)
++    try:
++        for ref, value in refs.items():
++            setattr(model.Projection, ref, value)
++        assert len(model.Data.model_point_table()) == len(_committed())
++        _refused_exactly(_point(model, point).result_cf, message)
++    finally:
++        _release_all(model)
++        model.close()
++
++
+ def test_a_lag_the_pipeline_does_not_hold_is_refused_naming_its_point(sec_model):
+     """``pols_lapse_init`` refuses a lag outside its point's pipeline by name.
+ 
+@@ -3556,7 +3776,11 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
+     of the contract at its edge projects: an issue age of 15 and of 65, a sum assured of
+     10,000,000 and of 1,000,000,000.  The 감액 point with its loan drawn at year 17, the
+     first year ``Data`` accepts after its 감액 at year 15, projects with every check True,
+-    the loan lent against the reduced value (M3's review, finding 1).
++    the loan lent against the reduced value (M3's review, finding 1).  So does each member
++    of the 납입기간's menu no committed point holds, a 15-year term and 세납 terms to 60 and
++    to 70 off the year menu, 22 years at 38 and 25 at 45 (finding 5); and each range at
++    the edge one float past which ``MALFORMED`` refuses (finding 6): a 감액 of the float
++    below 1, a mortality factor of 0, and the basis and the declared rate at 0.
+     """
+     committed = _committed()
+     last = _label(committed, "derived", 1, 911)
+@@ -3564,6 +3788,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
+     surrender = _label(committed, "derived", 1, 84)
+     strand = _label(committed, "derived", 7, 120)
+     pipeline = _label(committed, "derived", 10, 30)
++    reduced = _label(committed, "derived", 10, 180)
++    unmortal = _label(committed, "derived", 1, 240)
++    # Each edge point with the frame it projects, every check True.
++    edges = {4: 1032, 3: 936, 7: 852, 9: 852, reduced: 612, unmortal: 672}
+ 
+     def edit(table):
+         table = _set("policy_count", [last], 0.0)(table)
+@@ -3572,6 +3800,13 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
+         table = _set("pols_waived_init", [strand], 0.0)(table)
+         table = _set("prem_term", [1], 25)(table)
+         table = _then(_set("loan_util", [10], 1.0), _set("loan_year", [10], 17))(table)
++        table = _set("prem_term", [4], 15)(table)
++        table = _then(_set("issue_age", [3], 38), _set("prem_term", [3], 22))(table)
++        table = _set("prem_term", [7], 25)(table)
++        table = _set("reduce_frac", [reduced], math.nextafter(1.0, 0.0))(table)
++        table = _set("mort_be_factor", [unmortal], 0.0)(table)
++        for column in ("prem_int_rate", "min_guar_rate", "loan_spread", "decl_rate"):
++            table = _set(column, [9], 0.0)(table)
+         return _set("issue_age", [2], 15)(table)
+ 
+     def pipe(t):
+@@ -3603,10 +3838,16 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
+         assert lent.sa_factor(192) == 1.0 - lent.reduce_frac() == 0.5
+         assert lent.loan_draw(192) == pytest.approx(0.8 * lent.cv_pp(192), rel=1e-12)
+         assert lent.loan_pp(193) > 0.0
+-        for point, months in ((1, 912), (2, 1212)):
++        for point, months in ((1, 912), (2, 1212), *edges.items()):
+             q = _point(model, point)
+             assert len(q.result_cf()) == months, point
+             assert all(q.cells[check]() is True for check in CHECK_CELLS), point
++        # Each edge as the file gives it back.
++        assert (read.at[4, "prem_term"], read.at[3, "issue_age"] + read.at[3, "prem_term"],
++                read.at[7, "issue_age"] + read.at[7, "prem_term"]) == (15, 60, 70)
++        assert read.at[reduced, "reduce_frac"] == math.nextafter(1.0, 0.0)
++        assert read.at[unmortal, "mort_be_factor"] == 0.0
++        assert _point(model, 9).acc_int_rate() == 0.0
+         # The shipped points at the other edges, issued at 65 at the floor of cover and at
+         # the largest cover, unedited: the committed model's, swept already.
+         for point, months in ((5, 612), (10, 792)):
+@@ -3619,6 +3860,55 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
+         model.close()
+ 
+ 
++# The month the 무해지 loan point's cliff test restates it at, ten months past its draw
++# at 납입완료.
++CLIFF_LOAN_MTH = 250
++
++
++def test_a_no_surrender_value_loan_drawn_at_its_cliff_carries_its_balance(tmp_path):
++    """A 무해지 point drawing its loan at 납입완료 carries its balance in force (``Data``'s
++    rule 18; M3's review, finding 6).
++
++    On a 무해지 point the payable value is 0 inside the 납입기간, so a loan drawn there
++    lends nothing and ``Data`` holds the balance 0; drawn at the month-end of 납입완료,
++    ``12 m``, the value is the 표준형's whole, the step the cliff makes, and the loan is
++    lent against it.  S point 3, 무해지 on a 20년납, with its loan moved to year 21, its
++    draw at month 240, is restated by the generator at :data:`CLIFF_LOAN_MTH` under
++    :data:`SPLICED_REFS`: ``Data`` reads its balance, which a rule reading a draw at
++    ``12 m`` as inside the 납입기간 would refuse; the frame projects with every check True;
++    and the row continues S's projection from its month in every cell, as T2 compares a
++    row (:func:`_compare`).
++    """
++    table = _s_table().copy()
++    table.loc[3, "loan_year"] = 21
++    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=table),
++                      name=_name("cliff_s"))
++    sec = None
++    try:
++        for ref, value in SPLICED_REFS.items():
++            setattr(s.Projection, ref, value)
++        spec = dataclasses.replace(SPEC, derived=((3, CLIFF_LOAN_MTH),), future=())
++        rows, companions = build_sec_table(spec, s)
++        sec = mx.read_model(_sec_inputs(tmp_path / "sec", rows, companions[PIPE]),
++                            name=_name("cliff"))
++        for ref, value in SPLICED_REFS.items():
++            setattr(sec.Projection, ref, value)
++        p = _row(sec, "derived", 3, CLIFF_LOAN_MTH)
++        assert (p.cv_floor_ratio(), p.loan_year(), p.prem_period_mths()) == (0.0, 21, 240)
++        assert p.loan_pp_init() > 0.0
++        assert all(p.cells[check]() is True for check in CHECK_CELLS)
++        sp = _point(s, 3)
++        _sweep_s(sp)
++        assert sp.loan_draw(240) == pytest.approx(0.8 * sp.cv_pp(240), rel=1e-12)
++        assert _compare(sp, p, CLIFF_LOAN_MTH, SPLICE_EXEMPT) == []
++        del p, sp
++    finally:
++        for model in (sec, s):
++            if model is not None:
++                _release_all(model)
++                model.close()
++
++
+ # ---------------------------------------------------------------------------
+ # The assumption tables
+ #
+@@ -4055,32 +4345,70 @@ def _nan_value():
+     return float("nan")
+ 
+ 
++def _zero_value():
++    """0.0, a cell of no argument's: a formula a test puts in place of one feeding a term it
++    keeps finite."""
++    return 0.0
++
++
++def _huge_balance(d):
++    """A balance past every value at every policy month-end: a formula a test puts in place
++    of the loan's, so that a floor no accepted input reaches is reached."""
++    return 1e15
++
++
+ # A NaN sent to each cap and floor written with its value or its bound placed so that NaN
+-# stays NaN, as (the bound, the cell whose formula is replaced by one that returns NaN, the
+-# committed point whose row reads it, and the calls that must give the float NaN).  The
++# stays NaN, as (the bound, the cells whose formulas are replaced, each with the formula,
++# the committed point whose row reads it, and the calls that must give the float NaN).  The
+ # mortality cap reads the table rate, the lapse cap the base rate, the 표준형 value's floor
+ # the surrender charge, the death benefit's floor the loan carried, the acquisition
+-# expense's floor the commission, and the loan draw's floor the value it is drawn off; no
+-# accepted input makes any of them NaN, Data refusing a NaN in a table or a column, so each
+-# formula is replaced.  A bound or a floor written the other way would turn each NaN into
+-# the bound: a blank input read as certain death, as every policy lapsing, as no value, no
+-# death benefit, no acquisition expense or no loan.  This form runs compiled unchanged,
+-# since a compiled ItemSpace takes the formulas it is built from.
++# expense's floor the commission, the loan draw's floor the value it is drawn off; the 감액
++# claim's floor the value it is paid on; the surrender charge cap's residual the charge,
++# and the acquisition check's two terms the cost and the commission, each alone, the other
++# held finite; the charge's run-off its period; the loan's elected share, the commission's
++# cap and the 금리연동형 account rate's floor the cells they read (M3's review, finding 8).
++# No accepted input makes any of them NaN, Data refusing a NaN in a table or a column, so
++# each formula is replaced.  A bound or a floor written the other way would turn each NaN
++# into the bound: a blank input read as certain death, as every policy lapsing, as no
++# value, no death benefit, no acquisition expense, no loan, no 감액 paid, no breach, no
++# run-off, the whole value lent, the cap paid or the floor credited.  This form runs
++# compiled unchanged, since a compiled ItemSpace takes the formulas it is built from.
+ NAN_BOUNDS = [
+-    ("the mortality cap, min(q f, 1.0)", ("mort_rate_at_age", _nan_at_age),
++    ("the mortality cap, min(q f, 1.0)", [("mort_rate_at_age", _nan_at_age)],
+      ("twin", 1, 0),
+      [("mort_rate", (0,)), ("mort_rate_mth", (0,)), ("pols_if", (1,))]),
+-    ("the lapse cap, min(w + s, 1.0)", ("lapse_rate_base", _nan_in_month), ("twin", 8, 0),
++    ("the lapse cap, min(w + s, 1.0)", [("lapse_rate_base", _nan_in_month)],
++     ("twin", 8, 0),
+      [("lapse_rate", (SPIKE_MTH,)), ("lapse_rate_mth", (SPIKE_MTH,)),
+       ("pols_if", (SPIKE_MTH + 1,))]),
+-    ("the 표준형 value's floor, max(V - SC, 0.0)", ("surr_chg_pp", _nan_at_month_end),
++    ("the 표준형 value's floor, max(V - SC, 0.0)", [("surr_chg_pp", _nan_at_month_end)],
+      ("twin", 1, 0), [("cv_std_pp", (1,)), ("cv_pp", (1,)), ("claims", (0, "LAPSE"))]),
+-    ("the death benefit's floor, max(SA - L, 0.0)", ("loan_pp_init", _nan_value),
++    ("the death benefit's floor, max(SA - L, 0.0)", [("loan_pp_init", _nan_value)],
+      ("derived", 6, 300), [("loan_pp", (300,)), ("claims", (0, "DEATH"))]),
+     ("the acquisition expense's floor, max(acq - comm, 0.0)",
+-     ("comm_init_pp", _nan_value), ("twin", 1, 0), [("expenses", (0,))]),
+-    ("the loan draw's floor, max(share room, 0.0)", ("cv_pp", _nan_at_month_end),
++     [("comm_init_pp", _nan_value)], ("twin", 1, 0), [("expenses", (0,))]),
++    ("the loan draw's floor, max(share room, 0.0)", [("cv_pp", _nan_at_month_end)],
+      ("twin", 6, 0), [("loan_draw", (108,)), ("loan_pp", (109,))]),
++    ("the 감액 claim's floor, max(CV - L, 0.0)", [("cv_pp", _nan_at_month_end)],
++     ("twin", 10, 0), [("claims", (179, "REDUCTION"))]),
++    ("the surrender charge cap's residual floor, max(SC - cap, 0.0)",
++     [("surr_chg_pp", _nan_at_month_end)], ("twin", 1, 0),
++     [("check_surr_chg_cap_resid", (1,))]),
++    ("the acquisition cap's residual floor, max(acq - tol cap, 0.0)",
++     [("acq_cost_pp", _nan_value), ("comm_init_pp", _zero_value)], ("twin", 1, 0),
++     [("check_acq_cost_cap_resid", (0,))]),
++    ("the commission cap's residual floor, max(comm - cap prem, 0.0)",
++     [("comm_init_pp", _nan_value)], ("twin", 1, 0),
++     [("check_acq_cost_cap_resid", (0,))]),
++    ("the surrender charge's run-off, max(1 - d / n, 0.0)",
++     [("surr_chg_period_mths", _nan_value)], ("twin", 1, 0),
++     [("surr_chg_pp", (1,)), ("cv_std_pp", (1,))]),
++    ("the loan's elected share, min(util, 1.0)", [("loan_util", _nan_value)],
++     ("twin", 6, 0), [("loan_draw", (108,)), ("loan_pp", (109,))]),
++    ("the first-year commission's cap, min(share acq, cap prem)",
++     [("acq_cost_pp", _nan_value)], ("twin", 1, 0), [("comm_init_pp", ())]),
++    ("the 금리연동형 account rate's floor, max(decl, guar)", [("decl_rate", _nan_value)],
++     ("twin", 9, 0), [("acc_int_rate", ()), ("acc_int_rate_mth", ())]),
+ ]
+ 
+ 
+@@ -4094,13 +4422,14 @@ def test_a_nan_that_reaches_a_bound_or_a_floor_stays_nan(bound, replaced, row, c
+     each would turn a NaN into the bound.  Each cap is written with its bound second, as
+     ``WholeLife_KR_S`` writes them since M0, and each floor with its value first, where
+     ``WholeLife_KR_S`` wrote ``max(0.0, x)``, so that a NaN reaches the checks
+-    (:data:`NAN_BOUNDS`): the cell that feeds it has its formula replaced by NaN, on a
+-    model read for the test, and every call must give the float NaN.
++    (:data:`NAN_BOUNDS`): the cells that feed it have their formulas replaced, on a model
++    read for the test, one by NaN and any other by a finite number, so that the bound's
++    own term alone carries the NaN, and every call must give the float NaN.
+     """
+     model = mx.read_model(model_path(SEC), name=_name("nan"))
+     try:
+-        cell, formula = replaced
+-        model.Projection.cells[cell].formula = formula
++        for cell, formula in replaced:
++            model.Projection.cells[cell].formula = formula
+         p = _row(model, *row)
+         lost = [f"{name}{args} = {value!r}" for name, args in calls
+                 for value in [p.cells[name](*(_code(p, a) if isinstance(a, str) else a
+@@ -4113,6 +4442,32 @@ def test_a_nan_that_reaches_a_bound_or_a_floor_stays_nan(bound, replaced, row, c
+         model.close()
+ 
+ 
++def test_a_floor_no_accepted_input_reaches_holds_where_it_is_reached():
++    """The 감액 claim's floor and the loan draw's hold at 0 where a balance passes the value
++    (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*; M3's review, finding 8).
++
++    ``Data`` leaves no loan outstanding at the 감액 (rule 15) and none at the draw month
++    (rule 18), and the value is 0 or more, so no accepted input reaches either floor: on a
++    model read for the test the loan's formula is replaced by a balance past every value
++    (:func:`_huge_balance`), and the 감액 point's reduction at the end of policy month 179
++    and the loan point's draw at month 108, each off a value below the balance, are 0.0,
++    where without the floor each would be the negative of most of the balance.
++    """
++    model = mx.read_model(model_path(SEC), name=_name("floors"))
++    try:
++        model.Projection.cells["loan_pp"].formula = _huge_balance
++        reduced, lent = _row(model, "twin", 10, 0), _row(model, "twin", 6, 0)
++        assert reduced.cv_pp(180) < _huge_balance(179)
++        assert reduced.claims(179, _code(reduced, "REDUCTION")) == 0.0
++        assert reduced.pols_if_at(179, _code(reduced, "AFT_DECR")) > 0.0
++        assert 0.8 * lent.cv_pp(108) < _huge_balance(108)
++        assert lent.loan_draw(108) == 0.0
++        del reduced, lent
++    finally:
++        _release_all(model)
++        model.close()
++
++
+ # The residual's formulas that are NaN at the first and at the last index of each check's
+ # range, and 0 elsewhere, each read in the Space's namespace: the frame, t = 0 to
+ # proj_len() - 1, for the checks of t; and for those of the policy month-end, the
+@@ -4228,10 +4583,110 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid,
+         model.close()
+ 
+ 
++def _at_the_probe_in_month(t):
++    """``probe_tol`` in every month: a formula a test puts in place of a residual's, the
++    Reference the test sets."""
++    return probe_tol                                                 # noqa: F821
++
++
++def _at_the_probe_at_month_end(d):
++    """``probe_tol`` at every policy month-end."""
++    return probe_tol                                                 # noqa: F821
++
++
++# The lives twin 1 is read at by the tolerance test, so that a tolerance a life on the
++# books is held at more than one.
++PROBE_LIVES = 1000.0
++
++
++def test_each_residual_floor_is_a_tenth_of_its_checks_tolerance(tmp_path):
++    """Each residual's floor is a tenth of the tolerance its own check holds it to
++    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of M9 extended it;
++    M3's rework).
++
++    On a model read for the test, twin 1 counting :data:`PROBE_LIVES` policies, each
++    residual's formula is replaced by one returning a Reference the test sets,
++    ``probe_tol``: at the tolerance :func:`_check_tolerance` gives, on twin 1, twin 10 at
++    the largest cover and the core's points, each check is True, and at the float above
++    it False.  So the floors, a tenth of it (:func:`_residual_floor`), follow each check's
++    own tolerance, its References, the cover and the lives on the books, and a check whose
++    tolerance moved would part from its floor here.
++    """
++    edit = _set("policy_count", [1], PROBE_LIVES)
++    model = _read_edited(tmp_path, edit)
++    try:
++        model.Projection.probe_tol = 0.0
++        for check, resid, _ in CHECKS:
++            keyed = model.Projection.cells[resid].parameters[0]
++            model.Projection.cells[resid].formula = (
++                _at_the_probe_in_month if keyed == "t" else _at_the_probe_at_month_end)
++        for label in (1, 10, *CORE_POINTS):
++            for check, resid, _ in CHECKS:
++                p = _point(model, label)
++                if not list(_range_of(p, resid)):
++                    continue
++                tol = _check_tolerance(p, resid)
++                if label == 1:
++                    assert max(p.pols_on_books(), 1.0) == PROBE_LIVES
++                assert _residual_floor(p, resid) == FLOOR_SHARE * tol
++                del p
++                for value, held in ((tol, True), (math.nextafter(tol, math.inf), False)):
++                    model.Projection.probe_tol = value
++                    p = _point(model, label)
++                    assert p.cells[check]() is held, (label, check, value)
++                    del p
++    finally:
++        _release_all(model)
++        model.close()
++
++
+ # ---------------------------------------------------------------------------
+ # The product's own facts on the committed model
+ 
+ 
++@pytest.mark.parametrize("grid", GRIDS)
++def test_the_values_open_at_the_month_end_each_point_carries(grid):
++    """The values open at the month-end the point carries, and no check reads one before
++    it (KRLIB-SEC-PLAN.md §4, *Settled by Medical's E step*, as M9's review sharpened it;
++    M3's review, finding 10).
++
++    On a model read for the test, so that no other test's call is in its caches, each
++    committed point's reports and checks are run: on a point in force ``result_val``'s
++    first row holds the values of the month-end closing month 0, ``d_base() + 1``, and the
++    loan opening it, the balance carried; the account and the loan hold the columns at
++    ``d_base()``; and no cell keyed by the policy month, a check's residual, a value or a
++    ledger, holds a key before ``d_base()`` or past ``end_mth()``, but the closed forms read
++    before the books by design (:func:`_month_ends_outside`).  A check run over the
++    month-ends from issue would read history the point does not carry, which the closed
++    forms let no number show.  The default run takes :data:`CORE_POINTS`, and the full
++    grid every other committed point.
++    """
++    model = mx.read_model(model_path(SEC), name=_name("books"))
++    try:
++        table = model.Data.model_point_table()
++        for key, label in zip(point_keys(model), table.index):
++            if not _on_grid(grid, label):
++                continue
++            p = projection(model, key)
++            values = p.result_val()
++            p.result_cf()
++            assert all(p.cells[check]() is True for check in CHECK_CELLS), label
++            if p.duration_mth_init() > 0:
++                base = p.d_base()
++                assert base == p.duration_mth_init(), label
++                row = values.iloc[0]
++                assert row["pol_val_pp"] == p.pol_val_pp(base + 1), label
++                assert row["cv_pp"] == p.cv_pp(base + 1), label
++                assert row["loan_pp"] == p.loan_pp(base) == p.loan_pp_init(), label
++                assert p.pol_val_base_pp(base) == p.pol_val_init(), label
++            assert _month_ends_outside(p) == [], (label, _month_ends_outside(p)[:10])
++            del p
++            _release(model, key)
++    finally:
++        _release_all(model)
++        model.close()
++
++
+ def test_the_two_clocks_on_the_shipped_points(sec_model):
+     """``t`` counts from the valuation date; ``duration_mth(t)`` from issue (D3, D4).
+ 

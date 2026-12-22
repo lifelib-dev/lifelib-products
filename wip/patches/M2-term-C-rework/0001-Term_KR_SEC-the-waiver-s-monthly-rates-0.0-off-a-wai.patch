@@ -1,0 +1,118 @@
+From 0810d9a4d3155b296ee0f2d71ced1401376db543 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 01:28:17 +0000
+Subject: [PATCH 1/3] Term_KR_SEC: the waiver's monthly rates 0.0 off a waiver
+ point, the sample's limit 8,000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+KRLIB-SEC-PLAN.md §6.1, M2's review (reviews/M2.md), findings 1 and 2.
+
+Finding 1. proj_len() holds wop_inc_rate and wop_rec_rate to 0 to 1 on
+a waiver point alone, the point that reads them as rates, and no formula
+reads wop_inc_rate_mth() or wop_rec_rate_mth() off one. But each is a
+parameterless cell that asked no module, and C4's full sweep evaluates
+every parameterless cell on every point: at a rate of 1.5, which the
+frame accepts on a point without the waiver, each was a complex number
+in modelx and NaN compiled, C's pow taking the negative base. Each now
+answers 0.0 off a waiver point before its rate is read, as
+reinstate_rate_eff() does off a reinstatement point. Term_KR_S computes
+them on waiver points alone, so T1, the splice and the fingerprint move
+nothing; on the committed points the incidence rate moves from 6.67e-5
+to 0.0 on the 16 points without the waiver, and nothing else moves.
+
+Finding 2. The export's recursion need, every cell the last month reads
+that opens the count's chain bisected called cold, is pols_maturity's
+1,754 on the 세만기 point from 19 to 90, not the roll-forward residual's
+1,747: the count at AFT_DECR and the decline need 1,752, the claims'
+total and the residual at proj_len() 1,750, and pols_maturity 1,514 on
+the 갱신형 point. Four times 1,754 is 7,016, so the sample's limit is
+8,000 by the rule (JPLIB-SEC-PLAN.md §4, Decided at the review of M18),
+and its comment names each need.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../Term_KR_SEC/Projection/__init__.py        | 19 +++++++++++----
+ .../krlib/products/term_life/sample_sec.py    | 23 +++++++++++--------
+ 2 files changed, 29 insertions(+), 13 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/products/term_life/Term_KR_SEC/Projection/__init__.py b/lifelib/libraries/krlib/products/term_life/Term_KR_SEC/Projection/__init__.py
+index ac11c1d..0f9afe9 100644
+--- a/lifelib/libraries/krlib/products/term_life/Term_KR_SEC/Projection/__init__.py
++++ b/lifelib/libraries/krlib/products/term_life/Term_KR_SEC/Projection/__init__.py
+@@ -1932,21 +1932,32 @@ def wop_waived_frac(t):
+ 
+ 
+ def wop_inc_rate_mth():
+-    """The monthly 납입면제 incidence, ``1 - (1 - wop_inc_rate)^(1/12)`` **[std]**.
++    """The monthly 납입면제 incidence, ``1 - (1 - wop_inc_rate)^(1/12)`` **[std]** — zero
++    unless the module is on.
+ 
+     :mod:`~.Term_KR_S`'s formula, uncapped: on a waiver point :func:`proj_len` refuses a
+     ``wop_inc_rate`` outside 0 to 1, below which this is negative and past which it has no
+-    real value.
++    real value.  Off a waiver point the rate is read by no formula, the waived share being
++    0, and refused by no frame, so it answers 0.0 before the rate is read, as
++    :func:`reinstate_rate_eff` does off a reinstatement point: past 1 the power would be a
++    complex number in modelx and NaN compiled, where C's ``pow`` takes a negative base.
++    :mod:`~.Term_KR_S` computes it on a waiver point alone, where the two agree.
+     """
++    if not waiver():
++        return 0.0
+     return 1.0 - (1.0 - wop_inc_rate) ** (1.0 / 12.0)                # noqa: F821
+ 
+ 
+ def wop_rec_rate_mth():
+-    """The monthly recovery rate out of the waived state, from ``wop_rec_rate`` **[std]**.
++    """The monthly recovery rate out of the waived state, from ``wop_rec_rate`` **[std]** —
++    zero unless the module is on.
+ 
+     Zero in the base run.  :mod:`~.Term_KR_S`'s formula, uncapped, and refused outside 0
+-    to 1 as :func:`wop_inc_rate_mth`'s rate is.
++    to 1 as :func:`wop_inc_rate_mth`'s rate is; 0.0 off a waiver point, before the rate is
++    read, as :func:`wop_inc_rate_mth` is.
+     """
++    if not waiver():
++        return 0.0
+     return 1.0 - (1.0 - wop_rec_rate) ** (1.0 / 12.0)                # noqa: F821
+ 
+ 
+diff --git a/lifelib/libraries/krlib/products/term_life/sample_sec.py b/lifelib/libraries/krlib/products/term_life/sample_sec.py
+index 167de68..2276b5b 100644
+--- a/lifelib/libraries/krlib/products/term_life/sample_sec.py
++++ b/lifelib/libraries/krlib/products/term_life/sample_sec.py
+@@ -34,15 +34,20 @@ import sys
+ # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
+ # contract allows is in the last month of the longest cover, a 세만기 point issued at 19 and
+ # covered to 90, now or 120 months on, with every module and every switch that ships off
+-# on: the roll-forward's residual there, which reads the count carried into the month
+-# after, needs a limit of 1,747 in the export, called cold, the count's own head 1,742,
+-# net_cf 1,740 and the waived share 1,717, each chain head the last month reads bisected
+-# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*), and the 갱신형 point from 19 to
+-# its ceiling 1,508.  The reports and checks below, which run in ascending t, need 128 from
+-# a script's top level (measured at M2).  So the build itself needs 128, and the rest is
+-# margin for an edit that calls a cell cold.  The limit is four times the first, rounded up
+-# to the thousand, 7,000, which a test holds to this comment.
+-sys.setrecursionlimit(7_000)
++# on: the maturity there, pols_maturity, which reads the count at the month's end, needs a
++# limit of 1,754 in the export, called cold; the count at AFT_DECR and the decline 1,752;
++# the claims' total and the roll-forward's residual at proj_len(), which C4's full sweep
++# calls, 1,750; the residual in the last month 1,747, the waived count and the expenses
++# 1,746, the count carried into the month after 1,744, the count's own head and the cash
++# flow residual 1,742, net_cf and the commissions 1,740, the waived share 1,717 and the
++# pool 1,682, every cell the last month reads that opens the count's chain bisected
++# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*; M2's review, finding 2); and on
++# the 갱신형 point from 19 to its ceiling, pols_maturity 1,514.  The reports and checks
++# below, which run in ascending t, need 128 from a script's top level (measured at M2).  So
++# the build itself needs 128, and the rest is margin for an edit that calls a cell cold.
++# The limit is four times the first, 7,016, rounded up to the thousand, 8,000, which a test
++# holds to this comment.
++sys.setrecursionlimit(8_000)
+ 
+ from Term_KR_SEC_nomx import mx_model  # noqa: E402
+ 
+-- 
+2.43.0
+

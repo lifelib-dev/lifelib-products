@@ -62,3 +62,7 @@ most two heavy runs share the machine: krlib's suite or the conventions module w
 (both slots: `heavy.sh --big python -m pytest ...`), and a full grid, a compiled shard or a
 module run of more than 2 GB with one slot (`heavy.sh python -m pytest ...`). It waits for a
 slot by itself. Smaller runs need no slot.
+
+Wrap one test command in each heavy.sh call, never a pipeline or a sequence of several runs, so a slot frees between steps: the line, first come first served, has stalled for an hour behind slots held through long scripts. A third slot takes ordinary heavy runs beside a big one.
+
+Big runs and ordinary runs now wait in two lines, ordinary ones taking slot 3 first, so a big run waiting for its two slots no longer holds them back. And krlib's whole suite (the 7 GB `--big` run) is run once per step, by the builder: a reviewer runs the module by default and on the full grid, the conventions' cases of the model (`-k <Model>`), the compiled conventions and the checks, not the whole suite; a rework runs the whole suite only if it changes a shared file (the registry, the harness, the conventions, the workflow), and otherwise the same as a reviewer.

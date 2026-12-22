@@ -20,12 +20,14 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M5-ci-E` | `CI_KR_SEC`'s E step: `notes/records/M5.md`, once written |
-| `M11-cancer-E` | `Cancer_KR_SEC`'s E step: `notes/records/M11.md`, once written |
-| `M19-pension-E` | `Pension_KR_SEC`'s E step: `notes/records/M19.md`, once written |
+| `M5-ci-E` | `CI_KR_SEC`'s E step: `notes/records/M5.md` |
+| `M19-pension-E` | `Pension_KR_SEC`'s E step: `notes/records/M19.md` |
+| `M13-ltc-E` | `LTC_KR_SEC`'s E step: `notes/records/M13.md`, once written |
 | `M16-immediate-C` | `Immediate_KR_SEC`'s C step: `notes/records/M16.md`, once written |
+| `M2-term-C-rework` | `Term_KR_SEC`'s C step's review rework: `notes/reviews/M2.md` |
+| `M3-wholelife-rework` | `WholeLife_KR_SEC`'s E step's review rework: `notes/reviews/M3.md` |
 
-The reviews under way write to `notes/reviews/` (M2, M3, M17).
+The reviews under way write to `notes/reviews/` (M11, M17).
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.
