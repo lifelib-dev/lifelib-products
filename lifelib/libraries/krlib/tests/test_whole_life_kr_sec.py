@@ -52,15 +52,15 @@ the rest of the plan's tests (its §5) and the product's own facts:
   a pipeline and on a waived strand carried at a paying count of 0.
 * T5, validation: each malformed row of the table or of the pipeline is refused as it is
   read, naming its point or its line, a payment term or a unit of cover off the contract's
-  menus and a loan drawn at or before the 감액 among them; each assumption table, malformed
-  or holding a value that is not a number in its range, is refused before a value of it is
-  read, naming its lines, and a read beyond the mortality table is refused naming the
-  point; the future horizon is a Reference that bounds future business; a point past its
-  cover, one the contract does not issue, one whose pipeline is not exactly its lags, one
-  whose account is not its basis's and one under a Reference outside its domain are
-  refused by the frame, each value just past a bound; each Reference that some point would
-  read as another is refused on every point; the edges of the interface and of each bound
-  are accepted; and so is every state ``WholeLife_KR_S`` reaches.
+  menus and a loan drawn at or before the 감액's anniversary among them; each assumption
+  table, malformed or holding a value that is not a number in its range, is refused before a
+  value of it is read, naming its lines, and a read beyond the mortality table is refused
+  naming the point; the future horizon is a Reference that bounds future business; a point
+  past its cover, one the contract does not issue, one whose pipeline is not exactly its
+  lags, one whose account is not its basis's and one under a Reference outside its domain
+  are refused by the frame, each value just past a bound; each Reference that some point
+  would read as another is refused on every point; the edges of the interface and of each
+  bound are accepted; and so is every state ``WholeLife_KR_S`` reaches.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` and
   ``reinstate_pipeline_sec.csv`` are what the generator makes of ``WholeLife_KR_S`` and its
   table as they stand.
@@ -2494,9 +2494,9 @@ def _account(points):
 
 
 def _loan_at_reduction(points):
-    return (f"{{file}}: a point may not draw its loan at or before its 감액, loan_year at "
-            f"most reduce_year, which WholeLife_KR_S nets twice; it does at point_id "
-            f"{points}")
+    return (f"{{file}}: a point may not draw its loan at or before its 감액's anniversary, "
+            f"loan_year at most reduce_year + 1, which WholeLife_KR_S nets twice before it "
+            f"and lends against the unreduced value at it; it does at point_id {points}")
 
 
 # The columns a formula or a check reads, which Data refuses a table without, in its order.
@@ -2617,9 +2617,16 @@ MALFORMED = [
     ("a negative 감액 year", _set("reduce_year", [10], -1),
      "{file}: reduce_year must be 0 or more; it is not at point_id [10]"),
     # WholeLife_KR_S pays the 감액 net of a share of the loan and keeps the whole balance
-    # against the reduced contract (KRLIB-SEC-PLAN.md §6.2, *Decided* 3).
+    # against the reduced contract (KRLIB-SEC-PLAN.md §6.2, *Decided* 3), and lends a loan
+    # drawn at the 감액's anniversary, the start of policy year reduce_year + 1, against the
+    # value before the reduction paid on it (M3's review, finding 1): S point 10, a 감액 of
+    # half at year 15, with the loan at year 16 lends 80% of the unreduced value, 160% of
+    # what is left.  The edges test reads the loan at year 17.
     ("a loan drawn at the 감액", _then(_set("loan_util", [10], 1.0),
                                     _set("loan_year", [10], 15)),
+     _loan_at_reduction([10])),
+    ("a loan drawn at the 감액's anniversary", _then(_set("loan_util", [10], 1.0),
+                                                  _set("loan_year", [10], 16)),
      _loan_at_reduction([10])),
     ("a loan drawn before the 감액", _then(_set("loan_util", [27], 1.0),
                                         _set("loan_year", [27], 10)),
@@ -3132,6 +3139,43 @@ def test_an_account_off_the_point_s_basis_is_refused_by_proj_len(sec_model, tmp_
         model.close()
 
 
+def test_a_linked_account_declared_at_its_valuation_rate_closes_its_checks(tmp_path):
+    """A 금리연동형 point declared, or floored, at its 예정이율 closes every check (M3's
+    review, finding 2).
+
+    The linked account is history, accrued at the rates declared before the valuation
+    date, which no prospective value gives, so ``check_pol_val_prosp_resid`` is 0 on every
+    금리연동형 point.  ``WholeLife_KR_S`` tests the rate instead, ``acc_int_rate() !=
+    prem_int_rate``, and on a point declared at its 예정이율 computes the identity, which
+    there holds, S accruing the account from issue at that one rate.  The 금리연동형 point
+    valued at 240, its account carried from 2.75%, is read declared at its 예정이율, and
+    declared below it under a 최저보증이율 at it, an ordinary state: on each the account
+    accrues at the 예정이율 from the valuation date, its retrospective and prospective
+    values stand apart by more than the prospective check's tolerance, the residual is 0 at
+    every month-end, and every check is True.
+    """
+    row = _label(_committed(), "derived", 9, 240)
+    rate = float(_committed().at[row, "prem_int_rate"])
+    cases = (("declared", _set("decl_rate", [row], rate)),
+             ("floored", _then(_set("decl_rate", [row], rate - 0.005),
+                               _set("min_guar_rate", [row], rate))))
+    for case, edit in cases:
+        model = _read_edited(tmp_path / case, edit)
+        try:
+            q = _point(model, row)
+            assert q.int_basis() == "linked", case
+            assert q.acc_int_rate() == q.prem_int_rate() == rate, case
+            tol = 12.0 * q.val_tol * max(q.sum_assured(), 1.0)
+            assert abs(q.pol_val_base_pp(240) - q.prosp_val_pp(240)) > tol, case
+            assert all(q.check_pol_val_prosp_resid(d) == 0.0
+                       for d in range(q.d_base(), q.end_mth())), case
+            assert all(q.cells[check]() is True for check in CHECK_CELLS), case
+            del q
+        finally:
+            _release_all(model)
+            model.close()
+
+
 def _drop_lag(point, lag):
     """An edit of the pipeline that drops ``point``'s row at ``lag``."""
     return _lines(lambda t: t[~((t["point_id"] == point) & (t["lag"] == lag))])
@@ -3233,15 +3277,20 @@ _YEARS = (("1", 1.0, "accepted"), ("the int 20", 20, "accepted"),
           ("0", 0.0, "refused"), ("19.5", 19.5, "refused"),
           ("the float below 1", math.nextafter(1.0, 0.0), "refused"))
 _AMOUNTS = (_AT_0, _TINY_BELOW_0, ("the int -1", -1, "refused"))
+_COEFFICIENT = (_AT_0, ("the int 20", 20, "accepted"), ("20.5", 20.5, "refused"),
+                _TINY_BELOW_0, ("the int -1", -1, "refused"))
 
 REFERENCE_DOMAINS = [
     *_domain("surr_chg_prem_years", "all", _YEARS, "a whole number of years, 1 or more"),
     *_domain("surr_chg_max_years", "all", _YEARS[:1] + _YEARS[2:],
              "a whole number of years, 1 or more"),
-    *[case for ref in ("prem_loading", "surr_chg_prem_rate", "surr_chg_coef",
-                       "surr_chg_sa_rate", "acq_cost_ratio", "acq_cost_tolerance",
-                       "comm_cap_rate")
+    *[case for ref in ("prem_loading", "surr_chg_prem_rate", "surr_chg_sa_rate",
+                       "acq_cost_ratio", "acq_cost_tolerance", "comm_cap_rate")
       for case in _domain(ref, "all", _AMOUNTS, "a number, 0 or more")],
+    # The 해약공제계수, shipped as the int 20, which a compiled model holds as an int, cutting
+    # 20.5 to 20 as it is set: refused unless whole (JPLIB-SEC-PLAN.md §4, *Decided at the
+    # review of M12*; M3's review, finding 4).
+    *_domain("surr_chg_coef", "all", _COEFFICIENT, "a whole number, 0 or more"),
     *_domain("comm_init_share", "all", _SHARES, "a number from 0 to 1"),
     *_domain("loan_limit", "loan", _SHARES, "a number from 0 to 1"),
     *_domain("lapse_bonus_spike", "bonus", _SHARES, "a number from 0 to 1"),
@@ -3505,7 +3554,9 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
     :data:`MALFORMED_PIPE`; §4, *Settled by Medical's E step*).  A 세납 premium term,
     running from issue to age 65, is on the contract's menu, and projects.  And each bound
     of the contract at its edge projects: an issue age of 15 and of 65, a sum assured of
-    10,000,000 and of 1,000,000,000.
+    10,000,000 and of 1,000,000,000.  The 감액 point with its loan drawn at year 17, the
+    first year ``Data`` accepts after its 감액 at year 15, projects with every check True,
+    the loan lent against the reduced value (M3's review, finding 1).
     """
     committed = _committed()
     last = _label(committed, "derived", 1, 911)
@@ -3520,6 +3571,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         table = _set("duration_mth", [future], -120.0)(table)
         table = _set("pols_waived_init", [strand], 0.0)(table)
         table = _set("prem_term", [1], 25)(table)
+        table = _then(_set("loan_util", [10], 1.0), _set("loan_year", [10], 17))(table)
         return _set("issue_age", [2], 15)(table)
 
     def pipe(t):
@@ -3545,6 +3597,12 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         assert waived.pols_waived(0) == 0.0 and waived.pols_waived(1) > 0.0
         to_age = _point(model, 1)
         assert (to_age.prem_term(), to_age.prem_period_mths()) == (25, 300)
+        lent = _point(model, 10)
+        assert len(lent.result_cf()) == 792
+        assert all(lent.cells[check]() is True for check in CHECK_CELLS)
+        assert lent.sa_factor(192) == 1.0 - lent.reduce_frac() == 0.5
+        assert lent.loan_draw(192) == pytest.approx(0.8 * lent.cv_pp(192), rel=1e-12)
+        assert lent.loan_pp(193) > 0.0
         for point, months in ((1, 912), (2, 1212)):
             q = _point(model, point)
             assert len(q.result_cf()) == months, point
@@ -3555,7 +3613,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
             q = _point(sec_model, point)
             assert len(q.result_cf()) == months, point
             assert all(q.cells[check]() is True for check in CHECK_CELLS), point
-        del p, late, none, waived, to_age, q
+        del p, late, none, waived, to_age, lent, q
     finally:
         _release_all(model)
         model.close()
@@ -3717,11 +3775,31 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
 # leaves no lapse after the first year on point 1, and its first-year rate of 0 reads the
 # completion rate there, the curve's other branch; and a flat rate of 1 past 납입완료 lapses
 # every survivor of point 10 at its eleventh anniversary's year.
+def _reversed(sex):
+    """An edit of the mortality table that writes ``sex``'s rows in the reverse of their
+    order, each row where the sex's rows stand."""
+    def edit(table):
+        at = (table["sex"] == sex).to_numpy()
+        order = np.arange(len(table))
+        order[at] = order[at][::-1]
+        return table.iloc[order].reset_index(drop=True)
+    return edit
+
+
+# Each table at the edge of a range, as (case, the file, its edit, the Data cell that checks
+# it, the point that reads it, and the frame it projects).  Data accepts a sex's ages in
+# any order, so the terminal age, a scan of the rows, is read with them out of order too
+# (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*; M3's review,
+# finding 3): WholeLife_KR_S takes the first row of rate 1 in the file's order, which on
+# the male rows reversed is 115, not 114, and its account divides by 1 - q at 0.
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _mort("M", 40)),
      "mort_age_first", 1, 912),
     ("a mortality rate of 1 a year before the terminal age", MORT,
      _written("mort_rate", 1.0, _mort("M", 114)), "mort_age_first", 1, 900),
+    ("a mortality rate of 1 a year before the terminal age, the rows out of order", MORT,
+     _then(_written("mort_rate", 1.0, _mort("M", 114)), _reversed("M")),
+     "mort_age_first", 1, 900),
     ("a completion lapse rate of 0", LAPSE,
      _written("completion_rate", 0.0, _key_is("lapse_basis", "loglinear")),
      "lapse_bases", 1, 912),

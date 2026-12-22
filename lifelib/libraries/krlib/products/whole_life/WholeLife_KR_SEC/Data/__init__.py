@@ -59,8 +59,9 @@ basis; an age, a term, a year or a count that is not a finite whole number below
 in size; a rate that is blank, text, infinite or outside its range, each a switch
 :mod:`~.WholeLife_KR_S` compares with 0, so that a blank, comparing false both ways, would
 turn a module on in one cell and off in the next; a payment term or a sum assured the
-contract does not write; a 감액 at or after a loan's draw, which :mod:`~.WholeLife_KR_S`
-nets twice; and an opening state that is not the one :mod:`~.WholeLife_KR_S` reaches. The
+contract does not write; a loan drawn at or before the 감액's anniversary, which
+:mod:`~.WholeLife_KR_S` nets twice before it and lends against the unreduced value at it;
+and an opening state that is not the one :mod:`~.WholeLife_KR_S` reaches. The
 checks run in turn, and the first that fails raises, naming the missing column or every
 point that fails it.
 
@@ -187,11 +188,15 @@ def model_point_table():
     14. ``loan_year`` is 0, no loan, or 2 or more, the draw being made off the value at the
         anniversary it opens, and ``reduce_year`` is 0 or more, as :mod:`~.WholeLife_KR_S`
         refuses each when the projection reads it;
-    15. no point draws its loan at or before its 감액, ``loan_year <= reduce_year`` where
-        both modules are on (``loan_util``, ``loan_year``, ``reduce_year`` and
-        ``reduce_frac`` above 0): :mod:`~.WholeLife_KR_S` pays the reduction net of a share
-        of the loan and keeps the whole balance against the reduced contract, netting it
-        twice (KRLIB-SEC-PLAN.md §6.2, *Decided* 3);
+    15. no point draws its loan at or before its 감액's anniversary, ``loan_year <=
+        reduce_year + 1`` where both modules are on (``loan_util``, ``loan_year``,
+        ``reduce_year`` and ``reduce_frac`` above 0): before it :mod:`~.WholeLife_KR_S`
+        pays the reduction net of a share of the loan and keeps the whole balance against
+        the reduced contract, netting it twice; and at it, the start of policy year
+        ``reduce_year + 1``, the loan is drawn off the value of month-end ``12
+        reduce_year``, before the reduction the policyholder has just been paid, so that
+        it lends against the unreduced value (KRLIB-SEC-PLAN.md §6.2, *Decided* 3, as M3's
+        review found it);
     16. a policy not yet in force, ``duration_mth`` 0 or less, holds the issue values of its
         opening state, 0 in ``pols_waived_init``, ``loan_pp_init`` and ``pol_val_init``;
     17. ``pols_waived_init`` is a number, zero or more, and 0 where ``waiver_rate`` is 0, no
@@ -325,11 +330,13 @@ def model_point_table():
                          f"{bad}")
     loan = (rates["loan_util"] > 0) & (ints["loan_year"] > 0)
     reduce = (ints["reduce_year"] > 0) & (rates["reduce_frac"] > 0)
-    bad = table.index[loan & reduce & (ints["loan_year"] <= ints["reduce_year"])].tolist()
+    bad = table.index[loan & reduce
+                      & (ints["loan_year"] <= ints["reduce_year"] + 1)].tolist()
     if bad:
-        raise ValueError(f"{name}: a point may not draw its loan at or before its 감액, "
-                         f"loan_year at most reduce_year, which WholeLife_KR_S nets twice; "
-                         f"it does at point_id {bad}")
+        raise ValueError(f"{name}: a point may not draw its loan at or before its 감액's "
+                         f"anniversary, loan_year at most reduce_year + 1, which "
+                         f"WholeLife_KR_S nets twice before it and lends against the "
+                         f"unreduced value at it; it does at point_id {bad}")
     state = {}
     for column in ("pols_waived_init", "loan_pp_init", "pol_val_init"):
         state[column] = pd.to_numeric(table[column], errors="coerce")  # noqa: F821

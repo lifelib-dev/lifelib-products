@@ -198,21 +198,23 @@ number above 0; a share or a probability outside 0 to 1, each module's switch am
 which `WholeLife_KR_S` compares with 0, so that a blank would turn a module on in one cell
 and off in the next, and a 감액 of the whole cover; a mortality factor below 0; a rate of the
 basis or a declared rate that is not a number, 0 or more; a premium term the contract does
-not write (`product-spec.md`): 전기납 (*jeongi-nap*, whole-of-life premium), 5, 7, 10, 15,
-20 or 30 years, or a 세납 term running from issue to 60, 65 or 70; cover in units other
-than ₩1,000,000; a loan in its first policy year, or a 감액 year below 0; a loan drawn at or
-before the point's 감액, which `WholeLife_KR_S` nets twice (§6.2, *Decided* 3); and an
-opening state other than one `WholeLife_KR_S` reaches: on a policy not yet in force, any but
-0; a waived strand that is not a number, zero or more, or other than 0 without the waiver; a
-balance that is not a number, zero or more, or other than 0 where `WholeLife_KR_S` holds it
-0; and an account that is not a finite number. `Data.reinstate_pipeline()` refuses a row
-naming a point the table lacks, a lag twice, a lag outside 1 to 12 or past its point's
-months in force, a pipeline on a point without the 부활, and lives that are not a number,
-zero or more, each naming its lines. Each assumption table is checked before a value of it
-is read, in the cell the projection asks first: a key that is not whole, gapped or repeated,
-a code no point holds, a rate that is blank, text, infinite or outside its range, and a sex
-that never reaches the terminal age's rate of 1, each named with its lines; and a read below
-the mortality table's ages is refused naming the point.
+not write (`product-spec.md`): 전기납 (*jeongi-nap*, whole-of-life premium), 5, 7, 10, 15, 20
+or 30 years, or a 세납 term running from issue to 60, 65 or 70; cover in units other than
+₩1,000,000; a loan in its first policy year, or a 감액 year below 0; a loan drawn at or before
+the anniversary of the point's 감액, `loan_year` at most `reduce_year + 1`, which
+`WholeLife_KR_S` nets twice before it and lends against the unreduced value at it (§6.2,
+*Decided* 3, as M3's review found it); and an opening state other than one `WholeLife_KR_S`
+reaches: on a policy not yet in force, any but 0; a waived strand that is not a number, zero
+or more, or other than 0 without the waiver; a balance that is not a number, zero or more,
+or other than 0 where `WholeLife_KR_S` holds it 0; and an account that is not a finite
+number. `Data.reinstate_pipeline()` refuses a row naming a point the table lacks, a lag
+twice, a lag outside 1 to 12 or past its point's months in force, a pipeline on a point
+without the 부활, and lives that are not a number, zero or more, each naming its lines. Each
+assumption table is checked before a value of it is read, in the cell the projection asks
+first: a key that is not whole, gapped or repeated, a code no point holds, a rate that is
+blank, text, infinite or outside its range, and a sex that never reaches the terminal age's
+rate of 1, each named with its lines; and a read below the mortality table's ages is refused
+naming the point.
 
 `proj_len()` refuses what depends on the projection's References, which `Data` cannot read,
 naming the point:
@@ -241,9 +243,10 @@ naming the point:
 - on every point alike, a Reference off its domain, each a domain chosen: the
   표준해약공제액's `surr_chg_prem_years` or `surr_chg_max_years` not a whole number of years,
   1 or more, an annuity of a fraction of a year or a run-off over none, which divides by 0;
-  and the loading, the 표준해약공제액's rates, the acquisition cost's ratio and tolerance and
-  the commission's cap below 0, or the commission's share of the acquisition cost outside 0
-  to 1;
+  the loading, the 표준해약공제액's rates, the acquisition cost's ratio and tolerance and the
+  commission's cap below 0, or the commission's share of the acquisition cost outside 0 to
+  1; and the 해약공제계수, `surr_chg_coef`, an int, not a whole number, 0 or more, which a
+  compiled model holding it as an int would cut as it is set;
 - a 납입기간 that does not end before cover does, on which `WholeLife_KR_S` charges premiums
   for life and never reaches its cliff; a loan drawn, or a 감액 made, past cover, which it
   projects as none;
@@ -400,6 +403,8 @@ model lacked would fail it.
 | `pols_on_books`, new; `check_pols_roll_fwd`, `check_decrement_sum`, `check_net_cf` | `roll_fwd_tol` and `val_tol max(SA, 1)` per policy | the same times `max(pols_on_books(), 1)` | The residuals are rounding on that many lives |
 | `check_pols_roll_fwd_resid` | `pols_if(t + 1)` | `pols_if_at(t + 1, BEF_NB)` | The next month's new business is no part of month `t`'s movement |
 | `check_pol_val_roll_fwd`, `check_pol_val_prosp`, `check_surr_chg_cap`, `check_cv_cliff`, `check_loan_roll_fwd` | over the month-ends from issue | from `d_base()`; the cliff's check where 납입완료 is not before it | The month-ends before the valuation date are history |
+| `check_pol_val_prosp_resid` | 0 where `acc_int_rate() != prem_int_rate` | 0 on every 금리연동형 point | A 금리연동형 account is history, accrued at the rates declared before the valuation date; S's test computes the identity on a point declared, or floored, at its 예정이율, where it holds in S, accruing from issue at that one rate, and not here |
+| `omega_age` | the first age of rate 1 in the file's order | the least age of rate 1 | `Data` accepts a sex's rows in any order; the same age on a table listed by age |
 | `mort_rate_base`, `mort_rate`, `lapse_rate_base`, `lapse_rate`, `waiver_rate`, `pols_death`, `pols_lapse`, `premiums`, `claims`, `commissions` | unguarded, or guarded by `t < 0` | 0 outside cover, before any table or rate is read; each policy month on the policy clock | Before issue S's lookup raises `KeyError` below its table |
 | `mort_rate_at_age`, `omega_age`, `lapse_rate_base`; `Data`'s checks | the tables read as they stand | each table checked by `Data` before a value of it is read; a mortality read below the table's ages refused by name | A blank rate is NaN, an infinite one certain death under the cap, a key gapped or repeated a `KeyError` only where a projection reaches it |
 | `cv_std_pp`, `claims`, `expenses`, `loan_draw`, `check_surr_chg_cap_resid`, `check_acq_cost_cap_resid` | floors written `max(0.0, x)` | `max(x, 0.0)` | A NaN reaches the checks, where `max(0.0, x)` reads it as 0; no number moves |
@@ -413,7 +418,9 @@ the splice hold without exemptions (KRLIB-SEC-PLAN.md §6.2, *Decided* 4, and §
 benefits of the loan's draw month are settled net of the balance before the draw, not after
 it. Another is refused rather than projected: a 감액 with a loan outstanding, which
 `WholeLife_KR_S` pays net of a share of the loan and then keeps the whole balance against the
-reduced contract, netting it twice (*Decided* 3). A waived policy that lapses returns to the
+reduced contract, netting it twice, and a loan drawn at the 감액's anniversary, which it lends
+against the value before the reduction it has just paid, 160% of what is left at a 감액 of
+half (*Decided* 3, as M3's review found it). A waived policy that lapses returns to the
 paying strand if reinstated, as in `WholeLife_KR_S`, and pays premiums again. A blank switch,
 which `WholeLife_KR_S` reads as on in one cell and off in the next, and the states the
 contract does not write, which it projects, are refused here, `WholeLife_KR_S` left as it is.
@@ -455,7 +462,8 @@ new business enters once, and nothing happens before issue.
   passes its unscaled tolerance; and a reinstatement point counting no paying policy taking
   its lapses back, and continuing its S projection in every cell.
 - **Validation**: each malformed table, pipeline or assumption table refused by name, each
-  premium term and unit of cover off the contract's menus, a loan at or before the 감액,
+  premium term and unit of cover off the contract's menus, a loan at or before the 감액's
+  anniversary,
   each column `WholeLife_KR_S` reads with `int()` at a half and every int column's `2**53`
   bound among them, each table relabelled off its positions so
   that each refusal names the rows at fault by their labels, and `Data`'s rules held in their

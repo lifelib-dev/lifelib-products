@@ -331,10 +331,10 @@ issue: the **보험계약대출** (``loan_util``, ``loan_year``), its balance ca
 mandatory lapse spike (``bonus_rate``), a closed form of the premiums paid; the
 **금리연동형** crediting basis (``int_basis``, ``decl_rate``), its account carried; **감액**
 (``reduce_year``, ``reduce_frac``), a closed form of the month-end; and **부활**
-(``reinstate_rate``), its pipeline carried. A point that would draw its loan before its
-감액, which :mod:`~.WholeLife_KR_S` nets twice, is refused by ``Data`` (KRLIB-SEC-PLAN.md
-§6.2, *Decided* 3). ``mort_be_factor`` is the last lever, 1.00 on every shipped point but
-one.
+(``reinstate_rate``), its pipeline carried. A point that would draw its loan at or before
+its 감액's anniversary, which :mod:`~.WholeLife_KR_S` nets twice before it and lends against
+the unreduced value at it, is refused by ``Data`` (KRLIB-SEC-PLAN.md §6.2, *Decided* 3).
+``mort_be_factor`` is the last lever, 1.00 on every shipped point but one.
 
 .. rubric:: The contract's bounds
 
@@ -665,8 +665,9 @@ def reduce_year():
     the policy month ``12 reduce_year() - 1``, the 계약해당일 ``d = 12 reduce_year()``.
     감액 is a **partial surrender**: 「그 감액된 부분은 해지된 것으로 보며 … 해지환급금을
     계약자에게 지급합니다」 [S5 제20조].  ``Data`` holds it a whole number, 0 or more, and
-    a 감액 at or after a loan's draw, which :mod:`~.WholeLife_KR_S` nets twice, is refused
-    there; :func:`proj_len` refuses one past cover.
+    refuses a loan drawn at or before the 감액's anniversary, which :mod:`~.WholeLife_KR_S`
+    nets twice before it and lends against the unreduced value at it; :func:`proj_len`
+    refuses a 감액 past cover.
     """
     v = int(model_point()["reduce_year"])
     if v < 0:
@@ -727,11 +728,15 @@ def omega_age():
     rounding: a 종신 contract has no expiry, so the horizon is the table's.  Read once
     ``Data.mort_age_first`` has checked the table, which holds each sex to a rate of 1;
     :func:`proj_len` refuses a terminal age past ``omega_age_max``, 115, the last age the
-    compiled model's caches will be sized from.
+    compiled model's caches will be sized from.  The least age whose rate is 1, whatever
+    the order of the file's rows, which ``Data`` accepts in any order:
+    :mod:`~.WholeLife_KR_S` takes the first such row in the file's order, the same age on
+    a table listed by age, and on one listed otherwise a later one, past which the
+    account divides by ``1 - q`` at 0 (KRLIB-SEC-PLAN.md §6.2, M3's review, finding 3).
     """
     data.mort_age_first()                                            # noqa: F821
     tbl = data.mort_table().loc[sex()]                               # noqa: F821
-    return int(tbl.index[tbl["mort_rate"] >= 1.0][0])
+    return int(tbl.index[tbl["mort_rate"] >= 1.0].min())
 
 
 def proj_years():
@@ -799,10 +804,12 @@ def proj_len():
     * on every point alike, a Reference off its domain, each a domain chosen: the
       표준해약공제액's ``surr_chg_prem_years`` or ``surr_chg_max_years`` not a whole number
       of years, 1 or more, an annuity of a fraction of a year or a run-off over one or over
-      none, which divides by 0; and ``prem_loading``, ``surr_chg_prem_rate``,
-      ``surr_chg_coef``, ``surr_chg_sa_rate``, ``acq_cost_ratio``, ``acq_cost_tolerance``
-      or ``comm_cap_rate`` below 0, or ``comm_init_share`` outside 0 to 1, an amount or a
-      share of one below nothing;
+      none, which divides by 0; ``prem_loading``, ``surr_chg_prem_rate``,
+      ``surr_chg_sa_rate``, ``acq_cost_ratio``, ``acq_cost_tolerance`` or
+      ``comm_cap_rate`` below 0, or ``comm_init_share`` outside 0 to 1, an amount or a
+      share of one below nothing; and ``surr_chg_coef``, the 해약공제계수, an int, not a
+      whole number, 0 or more, which a compiled model holding it as an int would cut as it
+      is set (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*);
     * a 납입기간 that does not end before cover does, ``12 m`` at or past :func:`end_mth`,
       on which :mod:`~.WholeLife_KR_S` charges premiums for life and never reaches its
       cliff; a loan drawn, or a 감액 made, past cover, which :mod:`~.WholeLife_KR_S`
@@ -932,9 +939,9 @@ def proj_len():
     if not surr_chg_prem_rate >= 0.0:                                # noqa: F821
         raise ValueError(f"point_id {point_id}: surr_chg_prem_rate must be a number, 0 or "
                          f"more, not {float(surr_chg_prem_rate)}")   # noqa: F821
-    if not surr_chg_coef >= 0.0:                                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: surr_chg_coef must be a number, 0 or "
-                         f"more, not {float(surr_chg_coef)}")        # noqa: F821
+    if not (surr_chg_coef >= 0.0 and surr_chg_coef % 1 == 0):        # noqa: F821
+        raise ValueError(f"point_id {point_id}: surr_chg_coef must be a whole number, 0 "
+                         f"or more, not {float(surr_chg_coef)}")     # noqa: F821
     if not surr_chg_sa_rate >= 0.0:                                  # noqa: F821
         raise ValueError(f"point_id {point_id}: surr_chg_sa_rate must be a number, 0 or "
                          f"more, not {float(surr_chg_sa_rate)}")     # noqa: F821
@@ -2325,12 +2332,17 @@ def check_pol_val_prosp_resid(d):
     """The retrospective-to-prospective residual at policy month-end d; zero everywhere.
 
     ``V(d) - [SA A^m(d) - P^m a-due^m(d, 12m - d)]``, the substantive cross-check on the
-    account.  Defined as zero on a **금리연동형** contract, where the account is genuinely
-    path-dependent and the identity is not a property of the contract, as in
-    :mod:`~.WholeLife_KR_S`; so there a check cannot fail on what it claims, kept and
-    recorded.
+    account.  Defined as zero on every **금리연동형** contract, where the account is
+    genuinely path-dependent and the identity is not a property of the contract; so there
+    a check cannot fail on what it claims, kept and recorded.  :mod:`~.WholeLife_KR_S`
+    tests the rate, ``acc_int_rate() != prem_int_rate``, which on a 금리연동형 point
+    declared, or floored, at its 예정이율 computes the identity: there it holds, S accruing
+    the account from issue at that one rate, but here the account is history, accrued at
+    the rates declared before the valuation date, and the identity is not the contract's
+    (KRLIB-SEC-PLAN.md §6.2, M3's review, finding 2).  The two tests agree on every point
+    but one so declared.
     """
-    if acc_int_rate() != prem_int_rate():
+    if int_basis() == "linked":
         return 0.0
     return pol_val_base_pp(d) - prosp_val_pp(d)
 
