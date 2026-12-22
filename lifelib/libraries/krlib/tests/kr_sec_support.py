@@ -1647,6 +1647,118 @@ def _va_c4_also(proj):
                 proj.cells["fund_pp_at"](t, j, _code_of(proj, name))
     for k in range(int(proj.omega_age) - proj.annuity_age()):
         proj.cells["credit_rate"](k)
+def _ci_waived_share(s, d):
+    """``CI_KR_S``'s 장해 50%+ waived share of the pre-CI count entering month ``d``.
+
+    S's ``pols_waived(d) / pols_if_pre(d)``, 0 where the pre-CI count is 0, so that the SEC
+    row's waived subset at ``t = 0``, this times its ``policy_count``, is S's
+    ``pols_waived(d)`` (KRLIB-SEC-PLAN.md §6.3, *E -- the opening state*).
+    """
+    pre = s.pols_if_pre(d)
+    return s.pols_waived(d) / pre if pre > 0.0 else 0.0
+
+
+# CI_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.3): what CI_KR_S carries into month d,
+# before any month-d event.  The waived share of the pre-CI count, _ci_waived_share; and the
+# 보험계약대출 balance with the interest accrued to it before any draw at month-end d,
+# S's loan_pp(d - 1), the balance from which S forms the one month d's benefits are netted
+# by, 0 for d of 1 or less.  At a twin's source_mth, 0, these are what S assumes at issue:
+# nothing waived, no loan.  The pre-CI count is policy_count, a derived row's alone (S's
+# pols_if_pre(d), not its pols_if(d), which counts the post-CI policies too); a twin's is
+# S's count column.  The post-CI cohorts go in a companion, built by _ci_cohorts.
+_CI_STATE = {
+    "waived_frac_init": _ci_waived_share,
+    "loan_pp_init": lambda s, d: s.loan_pp(d - 1) if d >= 1 else 0.0,
+}
+
+# The basis CI_KR_S fixes at issue and holds as one Reference each for the whole block
+# (KRLIB-SEC-PLAN.md §6.3, *Decided* 4; §9 item 11): the 예정이율 and the 보험계약대출이율 that
+# moves with it, each a column of the point named for the Reference it replaces, S's value
+# on every generated row.  Fixed at issue, so a derived row copies its twin's.
+_CI_BASIS = {
+    "prem_int_rate": lambda s, d: s.prem_int_rate,
+    "i_loan": lambda s, d: s.i_loan,
+}
+
+_CI_COHORTS = ("point_id", "s", "reduced", "pols_if_ci_init", "resid_nominal_pp_init")
+
+
+def _ci_cohorts(s_model, table):
+    """``ci_cohort_sec.csv``: each in-force row's post-CI cohorts holding lives.
+
+    For each row of the table in force, in the table's order: one row for each post-CI
+    cohort ``CI_KR_S`` holds at a count above 0 entering month ``d``, the row's
+    ``source_mth``, in S's order, ``ci_cohort_ids(d)``'s, the first year's 감액 cohorts
+    first and then the full ones, each by its label (KRLIB-SEC-PLAN.md §6.3, *Decided* 1).
+    ``s`` is the policy month-end the cohort's acceleration was paid at, S's label without
+    its sign, and ``reduced`` 1 where S's label was negative, a 감액 cohort, 0 otherwise
+    (*Decided* 7); ``pols_if_ci_init`` is S's ``pols_if_ci_at(d, label)``, counted as S
+    counts its policies, as ``policy_count`` is, a stock beside it; and
+    ``resid_nominal_pp_init`` S's ``resid_nominal_pp(label)``, the nominal residual the
+    claim fixed.  A cohort S holds at 0, a label that took no entrants or one whose lives
+    have all left, is not written.  The future rows and the new-business twins hold none.
+    ``point_id`` is the only key to a point.
+
+    It reads only the S cells it needs, and releases nothing: the caller owns the S model,
+    and one T6 passes in may be one it still compares against.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["row_kind"] not in ("derived", "twin") or int(row["duration_mth"]) <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        d = int(row["source_mth"])
+        for label in s.ci_cohort_ids(d):
+            count = s.pols_if_ci_at(d, label)
+            if not count > 0.0:
+                continue
+            rows.append({"point_id": row["point_id"], "s": abs(label),
+                         "reduced": int(label < 0), "pols_if_ci_init": count,
+                         "resid_nominal_pp_init": s.resid_nominal_pp(label)})
+    return pd.DataFrame(rows, columns=list(_CI_COHORTS))
+
+
+def _ci_labels(name, args):
+    """T1's argument map for ``CI_KR_SEC``: S's signed cohort label to SEC's label and flag.
+
+    ``CI_KR_S`` keys a post-CI cohort by the policy month-end its acceleration was paid at,
+    negative for a first-year 감액 cohort; ``CI_KR_SEC`` by that month-end, positive, and a
+    flag, ``reduced`` (KRLIB-SEC-PLAN.md §6.3, *Decided* 7).  So S's
+    ``accel_benefit_pp(s)`` and ``resid_nominal_pp(s)`` are SEC's ``(abs(s), s < 0)``, and
+    S's ``pols_ci_in(t, s)``, the entrants of month ``t`` into the cohort ``t + 1`` or
+    ``-(t + 1)``, SEC's ``(t, s < 0)``, the month ``t`` moving to SEC's clock after this; a
+    key of S's for any other label, which S answers with 0 and SEC has no argument for, is
+    skipped.  Every other cell's arguments are S's.
+    """
+    if name == "pols_ci_in":
+        t, s = args
+        if abs(s) != t + 1:
+            return None
+        return (t, 1 if s < 0 else 0)
+    if name in ("accel_benefit_pp", "resid_nominal_pp"):
+        (s,) = args
+        return (abs(s), 1 if s < 0 else 0)
+    return args
+
+
+# CI_KR_SEC's cells of a code: the count's four timings and the claims' five kinds.  No
+# formula reads the count at AFT_DECR, nor BEF_NB but the roll-forward, nor any timing
+# outside cover; the reports reach every kind, and net_cf the total, which S and this model
+# at stage "E" spell claims(t), its kind None, and which the C step makes a code of its own.
+_CI_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+             "claims": ("CI", "DEATH", "DEATH_CI", "LAPSE", "LAPSE_CI")}
+
+
+def _ci_c4_also(proj):
+    """What C4 compares of a ``CI_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_CI_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``, the
+    count at ``AFT_DECR`` among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _CI_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
 
 
 def _cancer_healthy_share(s, d):
@@ -2672,6 +2784,88 @@ SEC_SPECS: dict[str, SecSpec] = {
         companions={"decl_rate_table_sec.csv": _pension_paths,
                     "guar_rate_table_sec.csv": _pension_ladders},
         c4_also=_pension_c4_also,
+    ),
+    # CI's state is the pre-CI count, policy_count, S's pols_if_pre(d) and not its pols_if(d),
+    # which counts the post-CI policies too; two columns (_CI_STATE above), the 장해 50%+
+    # waived share of that count and the loan, history where a rate has moved since; the
+    # basis fixed at issue, two columns (_CI_BASIS), each a Reference of S's the point now
+    # holds; and the post-CI cohorts, a long companion, ci_cohort_sec.csv, keyed (point_id,
+    # s, reduced), s the policy month-end a cohort's acceleration was paid at and reduced its
+    # 감액 flag, one row for each cohort holding lives at the valuation instant, its count, a
+    # stock beside policy_count, and the nominal residual its claim fixed, built by
+    # _ci_cohorts, as many rows as the point's duration decides, up to 1,032
+    # (KRLIB-SEC-PLAN.md §6.3, *Decided* 1, 4 and 7).  pols_if_init becomes policy_count (the
+    # default), and every S point is new business, so duration_of is the default too.  The
+    # derived rows, each with what it is there for: the anchor cell past its first
+    # anniversary, 13, a waived share carried, renewal commission at t = 0, 23 cohorts,
+    # the ten 감액 ones among them; the female all-trigger point at 98, the cohort loop's
+    # first month, twelve 감액 cohorts at 60% beside full ones at 20%; the anchor at 211,
+    # where the 감액 cohorts cross the floor and the loop closes; at 240, 납입완료 at the
+    # valuation date, its step at month 0's close, 250 cohorts; the loan point at 145, a
+    # month after its draw, a balance carried, and at 425, where the loan passes the least
+    # nominal and the post-CI deaths are netted cohort by cohort; the best-estimate point at
+    # 840, CI cover ending at the valuation date, its latest cohorts' nominals off the 110%
+    # floor of the account; the youngest point at 1,020, the longest companion, at CI
+    # cover's end; and the anchor in its last month, 851, a one-row frame whose post-CI
+    # policies have all left, so that it carries no cohort.  The future row is the loan
+    # point issued 13 months after the valuation date: more than a year on and off a
+    # valuation anniversary, so that the months before issue read policy years -1 and 0,
+    # where a missing guard would show, its draw 157 months on.  T2's splice grid is built
+    # from this spec in a temporary table, not committed.
+    #
+    # One more is read from S under a Reference of its own (derived_refs): the loan point at
+    # 300 from S at a 6% 보험계약대출이율, its balance carried from that history, which no row
+    # restated at the shipped References holds.  Its i_loan column is its twin's, 4%, so C2
+    # projects the balance from the valuation date at 4% and freezes the history it carries:
+    # the K14 row (§4, after JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+    #
+    # T1 holds on CI at any count: S charges acquisition and the initial commission on the
+    # count at t = 0, which on a point issued then is the count issued, as SEC charges them
+    # on pols_new_biz.  It skips five S cells besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_ci_insurance_kr_sec.py compares the
+    #     report itself with S's, on every column both hold;
+    #   ci_cohort_ids: a list of S's signed labels (R10), which SEC drops: its loops run over
+    #     the cohorts carried and the months since, in S's order;
+    #   pols_if_ci_at, resid_db_pp and ci_cohort_entrants: S's cells keyed by a month and a
+    #     signed label, which SEC drops, a cohort's count and payable residual formed inside
+    #     the loops that read them, so that no cache is keyed by a month and a cohort
+    #     (§6.3, *C*); every cell that reads them, the loops' totals among them, T1
+    #     compares.
+    # S's two References of the basis, prem_int_rate and i_loan, are cells of SEC's, which
+    # T1 does not see, S holding no cell of those names; every cell that reads them T1
+    # compares.  SEC's twin_arg_map, _ci_labels, reads S's signed label as SEC's label and
+    # flag.  At stage "E" S's timings and kinds are SEC's strings; the C step makes them int
+    # codes, the total claims(t, None) a code of its own, ALL, and the causes codes, and
+    # extends the map then.  C4's also, _ci_c4_also, asks the count at every timing and the
+    # claims at every kind.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.3, *C*):
+    #   t 0..1,273: a 1,152-month cover from issue_age_min, 15, to omega_age_max, 110,
+    #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
+    #     and the roll-forward's t + 1 there;
+    #   u and d 0..1,152, the policy month and month-end; s 1..1,032 and the 감액 1..12, a
+    #     cohort's label, CI cover from 15 to the incidence table's last age plus one; y
+    #     15..110, the attained age; and j 1..1,032, a point's carried cohorts.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a sum assured
+    # outside sum_assured_min to sum_assured_max and a table whose terminal age passes
+    # omega_age_max, each naming the point, and Data a payment term, a 선지급 비율 or a floor
+    # multiple off the contract's menus.
+    "CI_KR_SEC": SecSpec(
+        twin="CI_KR_S",
+        derived=((1, 13), (4, 98), (1, 211), (1, 240), (7, 145), (7, 425), (9, 840),
+                 (5, 1020), (1, 851)),
+        future=((7, 13),),
+        state={"policy_count": lambda s, d: s.pols_if_pre(d), **_CI_STATE},
+        twin_state={**_CI_BASIS, "waived_frac_init": lambda s, d: 0.0,
+                    "loan_pp_init": lambda s, d: 0.0},
+        exempt=frozenset({"result_pols", "ci_cohort_ids", "pols_if_ci_at", "resid_db_pp",
+                          "ci_cohort_entrants"}),
+        companions={"ci_cohort_sec.csv": _ci_cohorts},
+        twin_arg_map=_ci_labels,
+        derived_refs={(7, 300): {"i_loan": 0.06}},
+        c4_also=_ci_c4_also,
     ),
 }
 

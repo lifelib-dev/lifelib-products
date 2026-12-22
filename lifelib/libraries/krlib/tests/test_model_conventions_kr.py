@@ -1042,6 +1042,10 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # test_pension_savings_kr_sec.py holds its count against the roll-forward and the payout's
 # closed form, and its fund, its survival, its loan and its dividends against S's, on every
 # point, the opening state among them.
+# Nor has CI_KR_SEC: CI_KR_S has no entry to carry over, and test_ci_insurance_kr_sec.py
+# holds its two states, the pre-CI and the post-CI, the waived count within the first, its
+# cohorts and its loan against the roll-forwards on every point, the opening count, share,
+# cohorts and balance among them.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1054,11 +1058,11 @@ EXTRA_POINT_ASSERTIONS = {}
 #
 # krlib registers none: every check holds on every point of every model, the twins of
 # Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC, Cancer_KR_SEC,
-# LTC_KR_SEC and Pension_KR_SEC, their points restated in force and their new business
-# issued after the valuation date among them.  An exemption is registered rather than
-# skipped, and the sweep asserts the check is actually ``False`` there. An exemption nobody
-# can see is how a check quietly stops being run; one that has silently started passing
-# should be deleted, and this is what says so.
+# LTC_KR_SEC, Pension_KR_SEC and CI_KR_SEC, their points restated in force and their new
+# business issued after the valuation date among them.  An exemption is registered rather
+# than skipped, and the sweep asserts the check is actually ``False`` there. An exemption
+# nobody can see is how a check quietly stops being run; one that has silently started
+# passing should be deleted, and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1283,6 +1287,10 @@ ROW_KINDS = {"twin", "derived", "future"}
 # and surrenders through the deferral and, from the 연금개시일, Pension_KR_S's closed form
 # on the count there, every contract inside the 보증지급기간 and the survivors past it,
 # carried as the month's BEF_NB, the count that weights row t, as Pension_KR_S's is.
+# Nor is CI_KR_SEC's: BEF_DECR too, the pre-CI and the post-CI policies carried in and the
+# month's new business, as CI_KR_S's pols_if opens the month; an acceleration moves a
+# policy from the one state to the other within the count, and no decrement of the month
+# has left it.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1599,9 +1607,24 @@ TWIN_FLOORS = {}
 # (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of M9 extended it
 # to every residual a check holds).  test_whole_life_kr_sec.py holds the running totals to
 # their left-to-right sums by float.hex, on any Python.
+# CI_KR_SEC's twins are CI_KR_S's floats in every cell on any Python, each to the bit, but
+# the same one, for the same reason: its two states' recursions, one cell a month, form S's
+# products in S's order; its loops over the cohorts add S's terms in S's order, the 감액
+# cohorts and then the full ones, each by its label, a label S forms with no entrants
+# adding 0.0, which no sum moves; and its claims' total is S's own sum() over the same five
+# kinds.  The one is check_decrement_sum_resid: CI_KR_S re-adds every exit from issue at
+# every month with sum(), and the SEC model carries the total as a running total,
+# pols_exit_cum, one cell a month, left to right, as WholeLife_KR_SEC does.  On Python 3.11
+# the residual is S's to the bit at every month of the nine twins, 7,728 months; from
+# 3.12, where sum() compensates, it parts from S's in 5,825 of them by at most 1.4e-15, and
+# is held to 1e-11 too, a tenth of its check's tolerance, roll_fwd_tol times the lives on
+# the books, 1e-10 on every twin, which sits 7,000 times above the parting.
+# test_ci_insurance_kr_sec.py holds the running total to its left-to-right sum by
+# float.hex, on any Python.
 SUM_COMPENSATES = sum([0.1] * 10) == 1.0
 if SUM_COMPENSATES:
     TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
+    TWIN_FLOORS["CI_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_KR_S's sums round
 # apart from Term_KR_SEC's loops in their last bits (KRLIB-SEC-PLAN.md, M2): the two
@@ -1673,10 +1696,12 @@ if not SUM_COMPENSATES:
 # capped at it and the guarantees paying on from the 일반계정 (KRLIB-SEC-PLAN.md §6.9,
 # *Decided* 9), Cancer_KR_SEC's at its end_mth(), Cancer_KR_S's frame from issue, the
 # 100세 계약해당일, LTC_KR_SEC's at its end_mth(), LTC_KR_S's frame from issue, the 만기
-# instant its last row, and Pension_KR_SEC's at its end_mth(), Pension_KR_S's frame from
-# issue, 12 proj_years(), to the table's terminal age on the 종신연금형 and to the last
-# instalment on the 확정기간연금형: no frame turns on the account either, which a 납입유예
-# may run below 0.
+# instant its last row, Pension_KR_SEC's at its end_mth(), Pension_KR_S's frame from issue,
+# 12 proj_years(), to the table's terminal age on the 종신연금형 and to the last instalment
+# on the 확정기간연금형: no frame turns on the account either, which a 납입유예 may run below
+# 0, and CI_KR_SEC's at its end_mth(), CI_KR_S's frame from issue to the end of the table's
+# terminal year, whatever its cohorts hold: the post-CI policies die by the same terminal
+# age as the pre-CI ones.
 TWIN_FRAME_ENDS = {}
 
 

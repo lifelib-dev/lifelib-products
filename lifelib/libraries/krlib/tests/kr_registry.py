@@ -148,7 +148,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
 # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC
 # the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the sixth, at M11,
-# LTC_KR_SEC the seventh, at M13, and Pension_KR_SEC the eighth, at M19.
+# LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, and CI_KR_SEC the
+# ninth, at M5.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -161,6 +162,8 @@ MODELS = {
                                                       "maturity_form", "premium_mode",
                                                       "contract_boundary")}),
     "CI_KR_S": ("products/ci_insurance/CI_KR_S", MONTHLY | BOHEOM),
+    "CI_KR_SEC": ("products/ci_insurance/CI_KR_SEC",
+                  MONTHLY | BOHEOM | {"twin": "CI_KR_S", "stage": "E"}),
     # 제3보험 — third insurance (보험업법 제4조제1항제3호)
     "Medical_KR_S": ("products/indemnity_medical/Medical_KR_S", MONTHLY | MAN),
     "Medical_KR_SEC": ("products/indemnity_medical/Medical_KR_SEC",
@@ -208,6 +211,9 @@ INPUT_FILES = {
     "CI_KR_S": {
         "ci_incidence_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv"},
+    "CI_KR_SEC": {
+        "ci_cohort_sec.csv", "ci_incidence_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "Cancer_KR_S": {
         "care_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "survival_table.csv",

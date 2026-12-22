@@ -159,8 +159,11 @@ force through its deferral, carrying the annuitant's survival, the premiums paid
 payment the 연금연액 struck at its 연금개시일 (*yeongeum gaesiil*, annuity commencement date),
 the 평가액 (*pyeonggaaek*) it was bought with, the survival to the switch and the vintage the
 ratchet struck, as history; each point reads its own 공시이율 path, 최저보증이율 (*choejeo
-bojeung iyul*, guaranteed floor) ladder and issue vintage. The other products take their
-in-force models after them.
+bojeung iyul*, guaranteed floor) ladder and issue vintage. `CI_KR_SEC` is the ninth: it runs
+in force before and after the claim, carrying beside its pre-CI policies the share of them
+whose premium is waived, the 보험계약대출 balance and the basis each contract was priced on,
+and, in a companion, each post-CI cohort still holding lives, with the nominal residual its
+acceleration fixed, as history. The other products take their in-force models after them.
 
 **보장성 — protection**
 
@@ -168,7 +171,7 @@ in-force models after them.
 |---|---|---|---|
 | [whole life (종신보험)](products/whole_life/index.md) | `WholeLife_KR_S`, `WholeLife_KR_SEC` | monthly | 종신보험 (*jongsin boheom*), the savings-and-protection chassis: the 계약자적립액, the 해약환급금 as `max(0, V − SC)`, 보험계약대출 as a modelled state, and the 납입면제 with premiums **deemed paid** — which on a suppressed form is the only route to the cliff the policyholder does not have to fund. The 저해지환급형 suppression multiplies a **표준형 comparison twin priced with the lapse assumption switched off and never sold**, so there is one account in the model and the payable value is independent of the sold form's own premium. The step at 납입완료 is exactly `1/k` = 2.0 and falls thirteen years *after* the surrender charge has run off, so it cannot be explained as a surrender-charge effect |
 | [term life (정기보험)](products/term_life/index.md) | `Term_KR_S`, `Term_KR_SEC` | monthly | 정기보험 (*jeonggi boheom*), the protection chassis and the most sourced product in the library: the anchor's ₩15,080 a month is published twice independently, and the whole 갱신형 (*gaengsinhyeong*, renewable) ladder ₩9,000 → ₩21,000 → ₩56,000 → ₩201,000 is public. The premium is a function of the **renewal index** and not of the policy year, so the horizon is the 보험나이 80 ceiling rather than the term, and renewal decline is its own decrement taken after mortality and after lapse — 90.7% of everyone who leaves in a boundary year. Both contract-boundary readings ship as model points, and they differ in sign |
-| [critical illness (CI보험)](products/ci_insurance/index.md) | `CI_KR_S` | monthly | CI보험 / 중대질병보험 (*jungdae jilbyeong boheom*): 80% accelerated on the first qualifying event, with the contract **surviving** it, because 감독규정 제7-60조제8호 forbids extinguishing a contract while the risk it covers remains. So an acceleration is a **transition and not an exit**, and the post-CI cohort is carried by the month-end its acceleration was paid at. The residual death benefit is `max(20% B, 105% V)` on two different clocks, and the account limb passes the nominal at duration 7 — a model hard-coding 20% of the sum assured understates the post-CI liability by a factor of **4.43** over the anchor's life. The 저해지 suppression here has two exits, 납입완료 and a CI claim, the second a random date correlated with the product's own decrement |
+| [critical illness (CI보험)](products/ci_insurance/index.md) | `CI_KR_S`, `CI_KR_SEC` | monthly | CI보험 / 중대질병보험 (*jungdae jilbyeong boheom*): 80% accelerated on the first qualifying event, with the contract **surviving** it, because 감독규정 제7-60조제8호 forbids extinguishing a contract while the risk it covers remains. So an acceleration is a **transition and not an exit**, and the post-CI cohort is carried by the month-end its acceleration was paid at. The residual death benefit is `max(20% B, 105% V)` on two different clocks, and the account limb passes the nominal at duration 7 — a model hard-coding 20% of the sum assured understates the post-CI liability by a factor of **4.43** over the anchor's life. The 저해지 suppression here has two exits, 납입완료 and a CI claim, the second a random date correlated with the product's own decrement |
 
 **제3보험 — third insurance (보험업법 제4조제1항제3호)**
 
