@@ -1161,6 +1161,120 @@ class SecSpec:
 # (FRLIB-SEC-PLAN.md V3).
 
 
+def _euro_close(d):
+    """``d``, the months from ``Euro_FR_S``'s valuation date to a row's own, where both are
+    a 31 December close; ``ValueError`` otherwise.
+
+    The crediting, the levy, the PPB's eight years and the scenario path run on financial
+    years counted from the valuation date, so S opens a row at whole years of its frame
+    alone (FRLIB-SEC-PLAN.md V10).  At a month between two closes its cells still have
+    values, those of a year part-way through, which no row can be opened with.
+    """
+    if d % 12:
+        raise ValueError(f"Euro_FR_SEC is valued at a 31 December close, a whole number of "
+                         f"years from Euro_FR_S's, not {d} months from it")
+    return d
+
+
+def _euro_scenario(s, d):
+    """The path of a row whose ``t = 0`` is S month ``d``: S's own id where that is S's
+    valuation date, ``base-M60`` where S's ``base`` is re-based to its month 60, and
+    ``base-F24`` on a contract issued 24 months on, ``d = -24`` (:func:`_euro_paths`)."""
+    if _euro_close(d) == 0:
+        return s.scenario_id()
+    return f"{s.scenario_id()}-M{d}" if d > 0 else f"{s.scenario_id()}-F{-d}"
+
+
+def _euro_wd_start(s, d):
+    """``wd_start_year`` of a row whose ``t = 0`` is S month ``d``: S counts the financial
+    years from its own valuation date, so ``d // 12`` fewer, and 0 once the withdrawals are
+    under way.  98, S's "never" sentinel, is no year and stays."""
+    n = s.wd_start_year()
+    return n if n == 98 else max(n - _euro_close(d) // 12, 0)
+
+
+def _euro_equal_vintages(s, d):
+    """The equal vintages the PPB attributed at issue is split across, S's own column, on
+    new business; 0 on a row in force, whose vintages the companion states one by one."""
+    return s.ppb_vintages_init() if 12 * s.duration_init() + d == 0 else 0
+
+
+# Euro_FR_SEC's opening state (USLIB-SEC-PLAN.md D6; FRLIB-SEC-PLAN.md §6.5): what Euro_FR_S
+# carries into month d, a 31 December close, after that day's revalorisation and the levy on
+# it, each an amount per policy.  The épargne acquise; the PPB, the total of the vintages
+# _euro_vintages writes; the capital floor; and the two ledgers, levies withheld and PB
+# credited.  And two of S's columns that count from its valuation date and are restated at
+# the row's: the year the withdrawals start and the scenario path.  At a twin's source_mth,
+# 0 on every S point, these are what S itself opens with: the floor at the account, the
+# ledgers at 0, S's own year and path.
+_EURO_STATE = {
+    "av_pp_init": lambda s, d: s.av_pp(_euro_close(d)),
+    "ppb_pp_init": lambda s, d: s.ppb_pp(_euro_close(d) // 12),
+    "ppb_vintages_init": _euro_equal_vintages,
+    "guar_floor_pp_init": lambda s, d: s.guar_floor_pp(_euro_close(d)),
+    "soc_levy_cum_pp_init": lambda s, d: s.soc_levy_cum_pp(_euro_close(d)),
+    "pb_cum_pp_init": lambda s, d: s.pb_cum_pp(_euro_close(d)),
+    "wd_start_year": _euro_wd_start,
+    "scenario_id": _euro_scenario,
+}
+
+
+def _euro_vintages(s_model, table):
+    """``ppb_vintages_sec.csv``: the PPB vintages each row in force opens with, by age.
+
+    For each row of the table in force at the valuation date, in the table's order, one row
+    for each vintage S holds open entering its month ``d``: ``age`` ``a`` is the vintage S
+    carried in ``a`` financial years before the one that opens, and the amount S's
+    ``ppb_vintage_pp(y, y - a)``, ``y = d // 12``, what the releases before the valuation
+    date left of it.  The twin of a point S opens in force has the equal vintages S splits
+    its balance into.  A row not yet in force has none: its PPB is attributed at issue.
+
+    A balance of 1e-9 or less is not open.  S's vintages close on 0 or on the dust of a
+    subtraction, which changes with the order ``sum`` adds in, so that a row for each would
+    come and go with the Python that writes the file.
+    """
+    point_of = {pol: pid
+                for pid, pol in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table.to_dict("records"):
+        if row["duration_mth"] <= 0:
+            continue
+        s = s_model.Projection[point_of[row["source_policy_id"]]]
+        y = _euro_close(int(row["source_mth"])) // 12
+        for a in range(1, 9):
+            held = s.ppb_vintage_pp(y, y - a)
+            if held > 1e-9:
+                rows.append({"point_id": row["point_id"], "age": a,
+                             "ppb_vintage_pp_init": held})
+    return pd.DataFrame(rows, columns=["point_id", "age", "ppb_vintage_pp_init"])
+
+
+def _euro_paths(s_model, table):
+    """``fin_rate_table_sec.csv``: S's scenario paths, and each one a row re-bases.
+
+    S keys a path by the financial year from its valuation date.  Its own ids are kept as
+    they stand, for the twins; each row whose ``scenario_id`` is none of S's gets its source
+    point's path re-based to its ``source_mth`` by :func:`shift_months`: ``d`` for a row
+    restated at ``d``, ``-k`` for one issued ``k`` months on, whose path then opens in its
+    first year on the books.  Years past the last S states, which no frame reaches, are left
+    out.  The paths are read through S's reader, so the companion follows S's
+    ``fin_rate_file``, and each row keeps S's ``provenance``.
+    """
+    s_table = s_model.Data.model_point_table()
+    by_policy = dict(zip(s_table["policy_id"], s_table["scenario_id"]))
+    paths = s_model.Data.fin_rate_table().reset_index()
+    out, made = [paths], set(paths["scenario_id"])
+    for row in table.to_dict("records"):
+        sid = row["scenario_id"]
+        if sid in made:
+            continue
+        path = paths[paths["scenario_id"] == by_policy[row["source_policy_id"]]]
+        moved = shift_months(path, "y", _euro_close(int(row["source_mth"])) // 12)
+        out.append(moved[moved["y"] <= path["y"].max()].assign(scenario_id=sid))
+        made.add(sid)
+    return pd.concat(out, ignore_index=True)
+
+
 def _td_year_opening_ratio(s, d):
     """``TD_FR_S``'s cumulative lapse ratio at the anniversary that opened month ``d``'s
     policy year: S's own ``lapse_cum(12 * duration(d))``, which its selective-lapsation
@@ -1295,6 +1409,59 @@ def _td_c4_also(proj):
 
 
 SEC_SPECS: dict[str, SecSpec] = {
+    # Euro's state is S's own av_pp_init, ppb_pp_init, ppb_vintages_init, wd_start_year and
+    # scenario_id and three new columns (_EURO_STATE above), and two companions: the PPB
+    # vintages by age (_euro_vintages) and the scenario paths, re-based to each valuation
+    # date (_euro_paths).  pols_if_init becomes policy_count (the default), and duration_mth
+    # takes over duration_init, which counts whole years, so that column is dropped.  Ten of
+    # the eleven twins are in force, points 1 to 8 and 11 five years and point 10 twelve, as
+    # S opens them at its own t = 0; point 9 alone is new business and T1's.  Every row S
+    # can give is on its policy anniversary, S's points being in force whole years and S's
+    # frame opening on a 31 December, so a contract valued inside its policy year is a row
+    # of test_assurance_vie_euro_fr_sec.py's own and none of the committed table's.
+    #
+    # The derived rows, each opened with the vintages S holds then:
+    #   the anchor cell at 36, all eight ages open, the three youngest S's own dotations and
+    #     unequal, two years before its withdrawals start; at 60, the year they start; and
+    #     at 96, its PPB exhausted and the taux servi short of the market rate, so that the
+    #     dynamic surrenders begin at t = 0;
+    #   the four-vintage point at 48, whose first forced release falls in its first year;
+    #   the low path at 72, a PPB of one vintage about to run out;
+    #   the high path at 108, all eight vintages S's own dotations, one of them falling due
+    #     every year of the frame while the balance grows;
+    #   the new-business point at 12, a contract one year old;
+    #   the garantie brute drawdown at 84, whose floor falls by its withdrawals to below 0
+    #     inside the frame, while its account stands.
+    # The future rows are the new-business point issued 12 and 24 months after the valuation
+    # date, on a 1 January each, so that one and two years pass before a contract's issue,
+    # on a path that opens with its first year, and no year of the PPB's eight may pass with
+    # them.  T2's splice grid is built from this spec in a temporary table, not committed.
+    #
+    # T1 skips no S cell beyond the default three.
+    #
+    # Phase 2 sizes its caches from the contract:
+    #   t 0..481: the frame of 12 * proj_years_max months from the valuation date, the month
+    #     it closes into, and one more.  An issue after the valuation date adds none, since
+    #     the frame is the valuation date's and not the contract's;
+    #   y 0..40, the financial years of the frame and the one it closes into; k 0..11, the
+    #     months of one; and the vintages by age, 1 to 9.
+    # proj_len() refuses an issue age below issue_age_min, a frame past proj_years_max and a
+    # contract issued at or past its end, and Data an issue past future_horizon_mth or off a
+    # 1 January, each naming the point.
+    "Euro_FR_SEC": SecSpec(
+        twin="Euro_FR_S",
+        column_map={"duration_init": None},
+        duration_of=lambda row: 12 * int(row["duration_init"]),
+        derived=((1, 36), (1, 60), (1, 96), (6, 48), (7, 72), (8, 108), (9, 12),
+                 (10, 84)),
+        future=((9, 12), (9, 24)),
+        state=_EURO_STATE,
+        twin_state=_EURO_STATE,
+        future_state={"wd_start_year": lambda s, k: _euro_wd_start(s, -k),
+                      "scenario_id": lambda s, k: _euro_scenario(s, -k)},
+        companions={"ppb_vintages_sec.csv": _euro_vintages,
+                    "fin_rate_table_sec.csv": _euro_paths},
+    ),
     # TD's state is seven columns and S's own level_premium (_TD_STATE above), with no
     # companion.  pols_if_init becomes policy_count (the default), and every S point is new
     # business, so duration_of is the default too.  The derived rows are the anchor cell at

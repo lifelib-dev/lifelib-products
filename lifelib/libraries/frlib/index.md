@@ -105,19 +105,21 @@ for running **in force**: `t` counts months from a valuation date shared by ever
 point, and a model point may be a policy issued at that date, one already in force at it, in
 any month of its policy year, or one written after it, as in `basiclife/BasicTerm_SE`. `C`
 is for compiling, as `basiclife/BasicTerm_SC` does, which each model's next step adds. On
-the `_S` model's new-business points, issued at the valuation date, an `_SEC` model
-reproduces its `_S` model cell by cell. A policy restated in force at any month continues
-the `_S` projection from that month on, its expenses apart, which inflate from the valuation
-date: it opens with the state the `_S` model carries into that month, and that state is
-history, the cotisations already struck among it, which no assumption changed at the
-valuation date reaches back to. Each `model-sec.md` says what running in force changes.
-`TD_FR_SEC` is the first: it runs in force, and compiles.
+the `_S` model's own points an `_SEC` model reproduces its `_S` model cell by cell. A policy
+restated in force at a later date continues the `_S` projection from that date on, its
+expenses apart, which inflate from the valuation date: it opens with the state the `_S`
+model carries there, and that state is history, the cotisations already struck on a term
+policy or the vintages of the euro fund's PPB, which no assumption changed at the valuation
+date reaches back to. Each `model-sec.md` says what running in force changes. `TD_FR_SEC`
+runs in force, and compiles; `Euro_FR_SEC` runs in force, and does not yet compile. The
+euro fund's valuation date is a 31 December close, after the year's revalorisation, and its
+later business is written on a 1 January.
 
 **Épargne**
 
 | Product | Model | Grid | Representative design |
 |---|---|---|---|
-| [Assurance vie — fonds en euros](products/assurance_vie_euro/index.md) | `Euro_FR_S` | monthly | The guaranteed support: *épargne acquise* rolled forward at a *taux servi* the insurer declares each year, floored by the statutory participation aux bénéfices and by a TMG that modern contracts set at zero, with the **effet cliquet** asserted as an invariant and the **PPB** carried as a per-vintage ledger so its eight-year release clock is a real deadline rather than an average. *Prélèvements sociaux* fall **au fil de l'eau**. The crediting machinery is a financial-year statement and lands whole at 31 December; the account movements, the expenses and the decrements are monthly, so a mid-year exit takes the announced floor rate *pro rata temporis* — nil at the TMG every shipped model point carries |
+| [Assurance vie — fonds en euros](products/assurance_vie_euro/index.md) | `Euro_FR_S`, `Euro_FR_SEC` | monthly | The guaranteed support: *épargne acquise* rolled forward at a *taux servi* the insurer declares each year, floored by the statutory participation aux bénéfices and by a TMG that modern contracts set at zero, with the **effet cliquet** asserted as an invariant and the **PPB** carried as a per-vintage ledger so its eight-year release clock is a real deadline rather than an average. *Prélèvements sociaux* fall **au fil de l'eau**. The crediting machinery is a financial-year statement and lands whole at 31 December; the account movements, the expenses and the decrements are monthly, so a mid-year exit takes the announced floor rate *pro rata temporis* — nil at the TMG every shipped model point carries |
 | [Assurance vie — unités de compte](products/assurance_vie_uc/index.md) | `UC_FR_S` | monthly | Modern *multisupport* contract on the classic **unit / non-unit** decomposition: the insurer guarantees the number of units and not their value, charges are taken by cancelling units, and the **garantie plancher** is a net-amount-at-risk cover whose charge is levied on the NAR and whose NAR is zero whenever the units sit above the floor. The euro leg is an allocation share pointing at `Euro_FR_S`, not a second implementation |
 | [Eurocroissance](products/eurocroissance/index.md) | `EC_FR_S` | monthly | The statutory hybrid: a *provision mathématique* accumulating at the *taux technique* toward a guarantee that bites **only at the échéance**, and a *provision de diversification* carrying the upside in parts, rebalanced annually. A surrender before term pays the current part value with **no guarantee at all** — the fact an implementation is most likely to floor away. The *provision de diversification* is re-struck monthly at a fractional remaining term, as art. A. 134-5 requires; the two levies, the *versements* and the *apport* stay on the anniversary |
 

@@ -114,6 +114,8 @@ MONTHLY = {"grid": "monthly", "age_basis": "ALB", "discounted": False}
 MODELS = {
     # Épargne (savings)
     "Euro_FR_S": ("products/assurance_vie_euro/Euro_FR_S", MONTHLY),
+    "Euro_FR_SEC": ("products/assurance_vie_euro/Euro_FR_SEC",
+                    {**MONTHLY, "twin": "Euro_FR_S", "stage": "E"}),
     "UC_FR_S": ("products/assurance_vie_uc/UC_FR_S", MONTHLY),
     "EC_FR_S": ("products/eurocroissance/EC_FR_S", MONTHLY),
     # Retraite (retirement)
@@ -154,6 +156,9 @@ INPUT_FILES = {
     "Euro_FR_S": {
         "fin_rate_table.csv", "lapse_table.csv", "model_point_table.csv",
         "mort_table.csv"},
+    "Euro_FR_SEC": {
+        "fin_rate_table_sec.csv", "lapse_table.csv", "model_point_table_sec.csv",
+        "mort_table.csv", "ppb_vintages_sec.csv"},
     "Obseques_FR_S": {
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
         "select_table.csv", "single_prem_table.csv", "surr_scale_table.csv"},
