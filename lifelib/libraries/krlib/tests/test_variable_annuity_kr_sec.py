@@ -26,16 +26,18 @@ and the product's own facts:
 
 * T2, the splice: an S point restated in force at month ``d``, opened with the state S
   carries into ``d``, continues S's projection from ``d`` on, in every cell of S's and in
-  each of S's four reports.  The months straddle the product's events (KRLIB-SEC-PLAN.md
-  §6.9): the first anniversary, the GMAB premium charge's and the surrender charge's ends,
-  납입완료, the three de-riskings before the 연금개시, the 연금개시 itself, the annuity's
-  anniversaries and the 보증기간's end, the 중도인출's anniversaries, and the frame's last
+  each of S's four reports, the statement cells no report or check reads among them, and
+  each residual within a tenth of its check's tolerance, month by month where the check's
+  tolerance scales with the month's amounts.  The months straddle the product's events
+  (KRLIB-SEC-PLAN.md §6.9): the first anniversary, the GMAB premium charge's and the
+  surrender charge's ends, 납입완료, the three de-riskings before the 연금개시, the 연금개시 itself, the
+  annuity's anniversaries and the 보증기간's end, the 중도인출's anniversaries, and the frame's last
   month.  Eight variants of S's points, in a copy of S's tables, add both modules on the
-  anchor, a 15% path binding the 50%, cumulative and residual caps of the 중도인출, a −60%
-  path exhausting the account, the 추가납입 at its 200% cap, a set of three funds, the
-  longest cover the contract issues, and two paths on which the funds earn apart, the one
-  the floor holds on and the one it does not.  The two charge lines ``VA_KR_S`` ships at 0,
-  the 기타비용 and the third-party fund costs, are switched on throughout the splice.
+  anchor, a 15% path binding the 50%, cumulative and residual caps of the 중도인출, a −60% path
+  exhausting the account, the 추가납입 at its 200% cap, a set of three funds, the longest cover
+  the contract issues, and two paths on which the funds earn apart, the one the floor holds
+  on and the one it does not.  The two charge lines ``VA_KR_S`` ships at 0, the 기타비용 and the
+  third-party fund costs, are switched on throughout the splice.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there.
 * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
@@ -59,8 +61,10 @@ and the product's own facts:
   paid, or below them with nothing withdrawn, and withdrawals to date before any can
   fall, are refused by the frame, each value just past a bound, in the frame's order;
   each Reference not a finite number, or outside its domain, is refused on every point;
-  the edges of the interface and of each bound are accepted; and so is every state
-  ``VA_KR_S`` reaches.
+  each range of the table, of the assumption tables and of the References is refused one
+  float past its edge; the edges of the interface, of each bound, of each table's range
+  and of each Reference's domain are accepted, and the 납입기간 the contract writes; and
+  so is every state ``VA_KR_S`` reaches.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``VA_KR_S`` and its tables as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the acquisition
@@ -405,13 +409,23 @@ FUTURE_EXEMPT = SPLICE_EXEMPT
 # residuals, held at a floor of their own and every other cell at none (_compare).  Each
 # floor sits ten times inside its check's own tolerance and at least ten times above the
 # largest parting of the two models' residuals the full grid measures (KRLIB-SEC-PLAN.md §4,
-# *Decided at the review of M15*; §6.9, *Decided* 5), the model reading its inputs with the
-# family's default parser:
-# - the money residuals, whose checks hold them to val_tol, 1e-8, of the month's flows, the
-#   account or the death benefit, each of the order of the point's money, its 보험료총액,
-#   prem_total_pp(): MONEY_FLOOR, 1e-13 of the 보험료총액, where the full grid's 336 rows
-#   part by at most 4.2e-16 of it (check_charge_split_resid, 1.5e-8 won, an opening float
-#   the parser reads an ulp off moving the account by an ulp);
+# *Decided at the review of M15*, and its rule where a check's tolerance scales with a
+# month's own amounts; §6.9, *Decided* 5), the model reading its inputs with the family's
+# default parser:
+# - the money residuals, whose checks hold them to val_tol, 1e-8, times max(1, the month's
+#   scale): check_net_cf the month's two ledgers, |net_cf_gen| + |net_cf_sep|,
+#   check_av_roll_fwd and check_charge_split the account, check_gmdb_floor the death
+#   benefit (MONEY_SCALES).  Such a scale runs from the account's tens of millions of won
+#   in the deferral to the 3,000-won expense on the count between instalments, a count and
+#   flows of 1e-7 late in the frame, and 0 on an account exhausted or moved at the
+#   연금개시, so each is floored month by month, at a tenth of its check's tolerance in
+#   that month, S's scale (_money_floor): one figure for the frame, 1e-13 of the
+#   보험료총액, lay above the checks' own tolerance in most months of a row in force,
+#   comparing nothing there (M17's review, finding 5).  Over the full grid's 336 rows,
+#   256,369 months in all, they part by at most 1.3e-6 of that floor (check_net_cf_resid,
+#   1.5e-11 won against 1.1e-5, variant 16 restated at 120, at S month 225); the account's
+#   by 3.9e-7 of theirs, 1.5e-8 won, where an opening float the parser reads an ulp off
+#   moves the account by an ulp; the death benefit's by none;
 # - the residuals held to an absolute tolerance, the count's and the 채권형 weight's at
 #   roll_fwd_tol, 1e-10, the count's times max(policy_count(), 1), and the surrender cap's
 #   and the premium split's at val_tol, 1e-8 won: ABSOLUTE_FLOOR, 1e-11, where they part by
@@ -423,7 +437,19 @@ MONEY_RESIDUALS = frozenset({"check_net_cf_resid", "check_av_roll_fwd_resid",
                              "check_charge_split_resid", "check_gmdb_floor_resid"})
 RESIDUALS = ABSOLUTE_RESIDUALS | MONEY_RESIDUALS
 ABSOLUTE_FLOOR = 1e-11
-MONEY_FLOOR = 1e-13
+MONEY_SCALES = {
+    "check_net_cf_resid": lambda p, t: abs(p.net_cf_gen(t)) + abs(p.net_cf_sep(t)),
+    "check_av_roll_fwd_resid": lambda p, t: abs(p.av_pp(t)),
+    "check_charge_split_resid": lambda p, t: abs(p.av_pp(t)),
+    "check_gmdb_floor_resid": lambda p, t: abs(p.db_pp(t))}
+assert set(MONEY_SCALES) == MONEY_RESIDUALS
+
+
+def _money_floor(proj, name, t, factor=1.0):
+    """A tenth of the tolerance money residual ``name``'s check holds it to in month ``t``
+    of ``proj``: ``0.1 val_tol max(1, scale)``, the scale :data:`MONEY_SCALES`' in that
+    month, times ``factor``, the count's multiple where a test scales it."""
+    return 0.1 * proj.val_tol * max(1.0, factor * MONEY_SCALES[name](proj, t))
 
 # The rates and the reads keyed by an attained age or a policy year, none of which may be
 # evaluated before issue (R1, D4), though each answers 0 there.
@@ -660,11 +686,42 @@ def _refused_exactly(call, message):
     assert _raised(excinfo.value) == f"ValueError: {message}", _raised(excinfo.value)
 
 
+# The statement cells no report or check reads (KRLIB-SEC-PLAN.md §6.9, *C*, *Never
+# reached by the reports and checks*): the charges by kind and their sum, the GMAB's
+# claims, the share of the 기본보험료 reaching the 특별계정, the gross premiums paid and the
+# withdrawals to date, each of t; and, of the cells of a timing, an instant or a kind, the
+# count at each of VA_KR_S's timings, the account at each instant and the account released
+# at each kind, which the reports read at some alone.  _sweep_s evaluates them over the
+# frame, so that T2 and T3, which compare the cells S's sweep caches, compare them too
+# (M17's review, finding 2).
+STATEMENT_CELLS = ("charge_income", "prem_charges", "annuity_charges", "gmdb_charges",
+                   "gmab_charges", "gmab_claims", "prem_alloc_ratio", "prem_paid_gross_pp",
+                   "wd_cum_pp")
+STATEMENT_ARGS = (("pols_if_at", ("BEF_DECR", "BEF_LAPSE", "AFT_DECR")),
+                  ("av_pp_at", INSTANTS), ("claims_from_av", KINDS))
+
+
 def _sweep_s(proj):
-    """Evaluate on an S point what the splice compares: the sweep, its four reports and its
-    eight checks (:func:`kr_sec_support.sweep`), this module's one S sweep, so that a test
-    that adds a cell here adds it everywhere."""
+    """Evaluate on a point what the splice compares: the sweep, and the statement cells no
+    report or check reads.
+
+    :func:`kr_sec_support.sweep` reaches every cell the four reports and the eight checks
+    read; then each of :data:`STATEMENT_CELLS` is evaluated at every month of the frame in
+    cover, from ``t = 0`` on S and from ``t_entry()`` on this model, and each of
+    :data:`STATEMENT_ARGS` there at each of its timings, instants or kinds, through
+    :func:`_code`, so that the comparisons, which read the cells S's sweep caches, see them
+    too, as ``Immediate_KR_SEC``'s, ``SPIA_US_SEC``'s and ``Term_KR_SEC``'s sweeps do.  It
+    is this module's one sweep of S's points, so that a test that adds a cell here adds it
+    everywhere.
+    """
     sweep(proj)
+    start = proj.t_entry() if "t_entry" in proj.cells else 0
+    for t in range(start, proj.proj_len()):
+        for name in STATEMENT_CELLS:
+            proj.cells[name](t)
+        for name, labels in STATEMENT_ARGS:
+            for label in labels:
+                proj.cells[name](t, _code(proj, label))
 
 
 def _mismatches(s_proj, sec_proj, **kwargs):
@@ -698,8 +755,9 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
     any value below 1e-7, and the anchor's count falls to 9.2e-8 in its last month.  Then
     the residuals alone, each a rounding about 0 whose exact value is 0:
     :data:`ABSOLUTE_RESIDUALS` at the floor :data:`ABSOLUTE_FLOOR`, and
-    :data:`MONEY_RESIDUALS` at :data:`MONEY_FLOOR` of the 보험료총액.  Returns the mismatch
-    lines, empty when the row is S's.
+    :data:`MONEY_RESIDUALS` month by month, each at a tenth of its check's tolerance in
+    that month of S's point (:func:`_money_mismatches`).  Returns the mismatch lines, empty
+    when the row is S's.
     """
     if month > s_proj.t_ann():
         exempt = exempt | STRUCK
@@ -715,9 +773,32 @@ def _compare(s_proj, sec_proj, month, exempt, columns=None):
     found += _mismatches(s_proj, sec_proj, t_offset=month,
                          exempt=exempt | (set(s_proj.cells) - ABSOLUTE_RESIDUALS),
                          atol=ABSOLUTE_FLOOR)
-    return found + _mismatches(s_proj, sec_proj, t_offset=month,
-                               exempt=exempt | (set(s_proj.cells) - MONEY_RESIDUALS),
-                               atol=MONEY_FLOOR * s_proj.prem_total_pp())
+    return found + _money_mismatches(s_proj, sec_proj, month, exempt)
+
+
+def _money_mismatches(s_proj, sec_proj, month, exempt):
+    """Where SEC's money residuals depart from S's from S month ``month`` on, each month by
+    month at :func:`_money_floor` of S's point in that month (KRLIB-SEC-PLAN.md §4, *A check
+    whose tolerance scales with a month's own amounts*).
+
+    Each of :data:`MONEY_RESIDUALS` but ``exempt`` at every month S cached inside its frame,
+    moved onto SEC's clock as :func:`_mismatches` moves it, SEC month ``t - month``; two
+    NaNs agree, as there.  Returns the mismatch lines, empty when every residual is S's
+    within its floor.
+    """
+    found = []
+    end = s_proj.proj_len()
+    for name in sorted(MONEY_RESIDUALS - exempt):
+        for (t,) in _cached_args(s_proj.cells[name]):
+            if t >= end or t - month < 0:
+                continue
+            want, got = s_proj.cells[name](t), sec_proj.cells[name](t - month)
+            floor = _money_floor(s_proj, name, t)
+            if not (want == got or (want != want and got != got)
+                    or abs(got - want) <= floor):
+                found.append(f"{name}({t}) [SEC {name}({t - month})]: S {want!r}, SEC "
+                             f"{got!r}, diff {got - want:+.3g}, floor {floor:.3g}")
+    return found
 
 
 def _verdict_before(s_proj, month):
@@ -2147,9 +2228,11 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
     other cell of :data:`COUNTED`, at every argument the sweep of the committed table's
     point cached: the count at each timing, the exits and the claims of each kind, which
     no report shows, among them, and the residuals, a rounding about 0 on that many
-    contracts, to the residuals' floors scaled by the count (:func:`_compare`).  And every
-    cell outside :data:`COUNTED` (each fund, the account, the strike, the annuity, every
-    rate, both clocks, the flags) agrees bit for bit at every argument that sweep cached.
+    contracts, to the residuals' floors scaled by the count (:func:`_compare`), the money
+    residual's month by month at its check's scale on the scaled count
+    (:func:`_money_floor`).  And every cell outside :data:`COUNTED` (each fund, the
+    account, the strike, the annuity, every rate, both clocks, the flags) agrees bit for
+    bit at every argument that sweep cached.
     So a flow that dropped the count, read it as whole contracts or met it twice, fails.
 
     The sweep is the reports' and the checks', and every counted cell of ``t`` over the
@@ -2194,14 +2277,14 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
             for report in ("result_av", "result_charges"):
                 assert many.cells[report]().equals(one.cells[report]()), (key, report)
             for name in counted:
-                floor = (MONEY_FLOOR * COUNT_FACTOR * one.prem_total_pp()
-                         if name in MONEY_RESIDUALS
-                         else ABSOLUTE_FLOOR * COUNT_FACTOR if name in residuals
-                         else 0.0)
                 keys = _cached_args(one.cells[name])
                 wants = [COUNT_FACTOR * one.cells[name](*args) for args in keys]
                 largest = max((abs(w) for w in wants), default=0.0)
                 for args, want in zip(keys, wants):
+                    floor = (_money_floor(one, name, *args, factor=COUNT_FACTOR)
+                             if name in MONEY_RESIDUALS
+                             else ABSOLUTE_FLOOR * COUNT_FACTOR if name in residuals
+                             else 0.0)
                     got = many.cells[name](*args)
                     scale = largest if name in CANCELLING else abs(want)
                     assert abs(got - want) <= floor + 1e-12 * scale, (
@@ -2423,10 +2506,14 @@ def _fund_blank(j, points):
 
 ALL = list(range(1, 28))
 
+# The first float below 0 and past 1, each of which pandas' default parser reads back:
+# each range is refused one float past its edge (JPLIB-SEC-PLAN.md §4, *Settled by
+# Medical's E step*), and read at it in the edges tests.
+_BELOW_ZERO, _PAST_ONE = math.nextafter(0.0, -1.0), math.nextafter(1.0, 2.0)
+
 MALFORMED = [
     ("a negative count", _set("policy_count", [11], -0.1), _count([11])),
-    ("a count one float below 0", _set("policy_count", [12], math.nextafter(0.0, -1.0)),
-     _count([12])),
+    ("a count one float below 0", _set("policy_count", [12], _BELOW_ZERO), _count([12])),
     ("a blank count", _set("policy_count", [12], float("nan")), _count([12])),
     ("two bad counts", _set("policy_count", [11, 13], -1.0), _count([11, 13])),
     ("a text count", _set("policy_count", [14], "abc"), _count([14])),
@@ -2507,17 +2594,16 @@ MALFORMED = [
     ("a text premium", _set("basic_prem_pp", [9], "300k"), _premium([9])),
     ("an infinite premium", _set("basic_prem_pp", [8], float("inf")), _premium([8])),
     ("a blank premium", _set("basic_prem_pp", [3], float("nan")), _premium([3])),
-    ("a negative 추가납입", _set("addl_prem_ratio", [8], -0.1), _addl([8])),
+    ("a 추가납입 one float below 0", _set("addl_prem_ratio", [8], _BELOW_ZERO), _addl([8])),
     ("a blank 추가납입", _set("addl_prem_ratio", [1], float("nan")), _addl([1])),
     ("an infinite 추가납입", _set("addl_prem_ratio", [3], float("inf")), _addl([3])),
-    ("a negative 중도인출", _set("wd_ratio", [9], -0.1), _wd([9])),
-    ("a 중도인출 one float past 1", _set("wd_ratio", [9], math.nextafter(1.0, 2.0)),
-     _wd([9])),
+    ("a 중도인출 one float below 0", _set("wd_ratio", [9], _BELOW_ZERO), _wd([9])),
+    ("a 중도인출 one float past 1", _set("wd_ratio", [9], _PAST_ONE), _wd([9])),
     ("a blank 중도인출", _set("wd_ratio", [1], float("nan")), _wd([1])),
     ("a text 중도인출", _set("wd_ratio", [2], "10%"), _wd([2])),
     ("a blank strike in force", _set("prem_paid_pp_init", [12], float("nan")),
      _books("prem_paid_pp_init", [12])),
-    ("a negative strike", _set("prem_paid_pp_init", [13], -1.0),
+    ("a strike one float below 0", _set("prem_paid_pp_init", [13], _BELOW_ZERO),
      _books("prem_paid_pp_init", [13])),
     ("a text strike", _set("prem_paid_pp_init", [14], "36m"),
      _books("prem_paid_pp_init", [14])),
@@ -2529,18 +2615,19 @@ MALFORMED = [
      _books_blank("prem_paid_pp_init", [26])),
     ("a blank withdrawal to date in force", _set("wd_cum_pp_init", [23], float("nan")),
      _books("wd_cum_pp_init", [23])),
-    ("a negative withdrawal to date", _set("wd_cum_pp_init", [24], -1.0),
+    ("a withdrawal to date one float below 0", _set("wd_cum_pp_init", [24], _BELOW_ZERO),
      _books("wd_cum_pp_init", [24])),
     ("a withdrawal to date on new business", _set("wd_cum_pp_init", [9], 0.0),
      _books_blank("wd_cum_pp_init", [9])),
     ("a withdrawal to date on future business", _set("wd_cum_pp_init", [27], 100.0),
      _books_blank("wd_cum_pp_init", [27])),
-    ("a withdrawal taken with the 중도인출 off", _set("wd_cum_pp_init", [12], 5.0),
-     _none_taken([12])),
+    ("a withdrawal of one float taken with the 중도인출 off",
+     _set("wd_cum_pp_init", [12], math.nextafter(0.0, 1.0)), _none_taken([12])),
     ("no annuitised count in payment", _set("pols_annuitised_init", [16], float("nan")),
      _annuitised([16])),
-    ("an annuitised count below the count", _set("pols_annuitised_init", [17], 0.05),
-     _annuitised([17])),
+    ("an annuitised count one float below the count",
+     _set("pols_annuitised_init", [17], math.nextafter(_committed().at[17, "policy_count"],
+                                                       0.0)), _annuitised([17])),
     ("a text annuitised count", _set("pols_annuitised_init", [18], "all"),
      _annuitised([18])),
     ("an infinite annuitised count", _set("pols_annuitised_init", [21], float("inf")),
@@ -2555,7 +2642,8 @@ MALFORMED = [
      _annuitised_blank([26])),
     ("no annuity in payment", _set("annuity_ann_pp_init", [16], float("nan")),
      _struck([16])),
-    ("a negative annuity", _set("annuity_ann_pp_init", [17], -1.0), _struck([17])),
+    ("an annuity one float below 0", _set("annuity_ann_pp_init", [17], _BELOW_ZERO),
+     _struck([17])),
     ("an infinite annuity", _set("annuity_ann_pp_init", [18], float("inf")),
      _struck([18])),
     ("a text annuity", _set("annuity_ann_pp_init", [25], "4m"), _struck([25])),
@@ -2579,8 +2667,8 @@ MALFORMED = [
     ("no fund_pp_init_2 column", _drop("fund_pp_init_2"),
      f"{{file}} has no fund_pp_init_2 column, which point_id {ALL} needs: its fund set "
      f"holds fund 2"),
-    ("a fund a cent and more below 0", _set("fund_pp_init_1", [12], -0.02),
-     _fund(1, [12])),
+    ("a fund one float below a cent below 0",
+     _set("fund_pp_init_1", [12], math.nextafter(-0.01, -1.0)), _fund(1, [12])),
     ("a blank fund in force", _set("fund_pp_init_2", [13], float("nan")), _fund(2, [13])),
     ("a text fund", _set("fund_pp_init_1", [14], "18m"), _fund(1, [14])),
     ("an infinite fund", _set("fund_pp_init_2", [11], float("inf")), _fund(2, [11])),
@@ -2704,8 +2792,12 @@ def test_a_malformed_in_force_row_is_refused_naming_its_point(malformed, case, e
     Each table is relabelled off its positions (:func:`malformed`), and each message names
     the rows at fault by the labels the file gives them.  Each column ``VA_KR_S`` reads
     with ``int()`` is refused at a half, which ``int()`` would cut (KRLIB-SEC-PLAN.md §4,
-    *Decided at the review of M1*).  The last cases hold the rules' order, each row
-    breaking two rules and named by the first.
+    *Decided at the review of M1*), and each range one float past its edge, a count, a
+    strike, withdrawals to date, an annuity, a 추가납입 and a 중도인출 one float below 0, a
+    fund one float below a cent below it, an annuitised count one float below the count
+    and withdrawals of one float where the 중도인출 is off, as the edges test reads each
+    edge (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).  The last cases hold the
+    rules' order, each row breaking two rules and named by the first.
     """
     model, files = malformed
     model.Data.model_point_file = files[case]
@@ -2856,6 +2948,11 @@ def _past_omega(point, age, omega):
             f"{omega}, where the frame ends before the yeongeum gaesi")
 
 
+def _past_frame(point, d):
+    return (f"point_id {point}: duration_mth {d} is at or past the end of the frame, "
+            f"policy month {d}")
+
+
 def _strike_above(point, strike, paid):
     return (f"point_id {point}: prem_paid_pp_init, {strike}, is above the premiums paid "
             f"before the valuation month, {paid}, which a jungdo inchul only lowers")
@@ -2891,6 +2988,19 @@ def _strike_edges(paid):
     return low, high
 
 
+def _in_payment(point, d):
+    """An edit moving committed row ``point`` to ``duration_mth`` ``d``, after its
+    연금개시, with the state ``Data`` asks of a row there: its funds 0, an annuity of
+    1,000,000 won and an annuitised count equal to its count."""
+    def edit(table):
+        table = _set("duration_mth", [point], d)(table)
+        for j in (1, 2):
+            table = _set(f"fund_pp_init_{j}", [point], 0.0)(table)
+        table = _set("annuity_ann_pp_init", [point], 1000000.0)(table)
+        return _set("pols_annuitised_init", [point], table.at[point, "policy_count"])(table)
+    return edit
+
+
 # The committed rows the opening state's cases read, each found by what it is (_label): the
 # anchor paid up at 120, its 120 premiums of 300,000 won paid and nothing withdrawn; S
 # point 9 at 133, a month after its first 중도인출 at the eleventh anniversary, its strike
@@ -2924,18 +3034,28 @@ NOT_ISSUED = [
      _annuity_bounds(1, 60, 61, 80), 960),
     ("a 연금개시나이 above a bound lowered to 79", None, {"annuity_age_max": 79}, 10,
      _annuity_bounds(10, 80, 45, 79), 600),
-    ("a 기본보험료 of 1,000,001", _set("basic_prem_pp", [10], 1000001), {}, 10,
-     _premium_bound(10, 1000001.0, 1000000.0), None),
+    # Each threshold one float past (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*),
+    # or the first float past it pandas' default parser reads back: 1000000.0000000001
+    # reads as 1,000,000.
+    ("a 기본보험료 two floats above 1,000,000, the first the parser reads back",
+     _set("basic_prem_pp", [10], 1000000.0000000002), {}, 10,
+     _premium_bound(10, 1000000.0000000002, 1000000.0), None),
     ("a 기본보험료 above a bound lowered to 999,999", None, {"basic_prem_pp_max": 999999.0},
      10, _premium_bound(10, 1000000.0, 999999.0), 600),
-    ("a 추가납입 above the cap", _set("addl_prem_ratio", [8], 2.01), {}, 8,
-     _addl_cap(8, 2.01, 2.0), None),
+    ("a 추가납입 one float above the cap", _set("addl_prem_ratio", [8], 2.0000000000000004),
+     {}, 8, _addl_cap(8, 2.0000000000000004, 2.0), None),
     ("a 추가납입 above a cap lowered to 0.5", None, {"addl_prem_cap_ratio": 0.5}, 8,
      _addl_cap(8, 1.0, 0.5), 1020),
     ("a fund set below the ladder's floor", _set("fund_set", [6], "bond50_eq50"), {}, 6,
      _ladder(6, "bond50_eq50", 0.5, 0.8, 10), None),
     ("a fund set below a floor raised to 0.6", None, {"bond_floor_long": 0.6}, 1,
      _ladder(1, "bond50_eq50", 0.5, 0.6, 20), 960),
+    ("a fund set one float below a floor raised a float", None,
+     {"bond_floor_short": math.nextafter(0.8, 1.0)}, 6,
+     _ladder(6, "bond80_eq20", 0.8, 0.8000000000000002, 10), 780),
+    # A rung at 1, the edge of its domain, read: the ladder refuses a set below it.
+    ("a fund set below a floor raised to 1", None, {"bond_floor_long": 1.0}, 1,
+     _ladder(1, "bond50_eq50", 0.5, 1.0, 20), 960),
     # A 연금개시 at or past omega_age, whose frame would end before it: point 10's at 80
     # under an omega_age lowered to 80.
     ("a 연금개시 at an omega_age lowered to 80", None, {"omega_age": 80}, 10,
@@ -2984,11 +3104,22 @@ NOT_ISSUED = [
      _then(_set("wd_ratio", [ENVELOPE], 0.1), _set("wd_start_year", [ENVELOPE], 10),
            _set("wd_cum_pp_init", [ENVELOPE], 1000000.0)), {}, ENVELOPE,
      _taken_early(ENVELOPE, 1000000.0, 200, 120, 120), None),
-    # proj_len()'s order through the opening state (JPLIB-SEC-PLAN.md §4, *Decided at the
-    # review of M17*): each row breaks two of its rules either side of a boundary and is
-    # named by the first.  The 중도인출's limits, then the opening state: S point 9 at 144
-    # under a 50% cap above 1, its strike above the premiums paid.  And within the state,
-    # the strike before the withdrawals to date: S point 9 at 132 with that strike.
+    # proj_len()'s order past the References (JPLIB-SEC-PLAN.md §4, *Decided at the review
+    # of M17*): each row breaks two of its stretches either side of a boundary and is named
+    # by the first.  The contract's bounds, then the frame: S point 10 in payment moved to
+    # its frame's end at a premium above the maximum.  The frame, then the 중도인출's
+    # limits: S point 9 moved to its frame's end, in payment, under a 50% cap above 1.  The
+    # limits, then the opening state: S point 9 at 144 under that cap, its strike above the
+    # premiums paid.  And within the state, the strike before the withdrawals to date: S
+    # point 9 at 132 with that strike.  The References' place is held by the Reference
+    # cases, each refusing every point.
+    ("a premium above the maximum past the frame (the bounds, then the frame)",
+     _then(_set("duration_mth", [ENVELOPE], 600),
+           _set("basic_prem_pp", [ENVELOPE], 1000001)), {}, ENVELOPE,
+     _premium_bound(ENVELOPE, 1000001.0, 1000000.0), None),
+    ("past the frame under a 50% cap above 1 (the frame, then the limits)",
+     _in_payment(DRAWING, 900), {"wd_max_cv_ratio": 1.5}, DRAWING,
+     _past_frame(DRAWING, 900), None),
     ("a 50% cap above 1 and a strike above the premiums paid (the limits, then the state)",
      _set("prem_paid_pp_init", [DRAWING], 48000001.0), {"wd_max_cv_ratio": 1.5}, DRAWING,
      f"point_id {DRAWING}: wd_max_cv_ratio must be a number from 0 to 1, not 1.5", None),
@@ -3018,8 +3149,8 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
     shipped bound, on a model read afresh.  It refuses an opening state ``VA_KR_S`` never
     reaches too: a strike above the premiums paid, or below them with nothing withdrawn,
     and withdrawals to date where none can have fallen, each one float or one month past
-    its edge.  And two rows, each breaking two of its rules, are named by the first, its
-    order through the opening state.  A bound off by one, or a refusal lost, lets a point
+    its edge.  And four rows, each breaking two of its stretches, are named by the first,
+    its order past the References.  A bound off by one, or a refusal lost, lets a point
     through.  The table reads either way.  Each message is asserted whole, so that a bound
     printed as set, ``36.0`` where the message ends ``36``, fails, as a substring would
     not (JPLIB-SEC-PLAN.md §4).  Every Reference is set on a model just read, before its
@@ -3050,12 +3181,13 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
 # not finite, at NaN bounding nothing and at an infinity bounding nothing or its refusal's
 # int() raising OverflowError, or an age bound not a whole number; omega_age, a parameter
 # the frame counts its years with, not finite or not whole; each count of years a window
-# runs, not finite, not whole or below 0; the de-risking's target and each rung of the
-# 채권형 ladder not finite or outside 0 to 1; the 추가납입's cap and the 중도인출's two
-# limits not finite; and a tolerance not finite, at infinity passing every check and at
-# NaN or minus infinity failing each.  Data's horizon not finite is Data's, in the
-# horizon's own test.  No Reference of the model is left that a point reads and no point
-# refuses, so no value of one is held to fail a check instead.
+# runs, not finite, not whole or below 0, -1 the first whole number past it; the
+# de-risking's target and each rung of the 채권형 ladder not finite or outside 0 to 1, one
+# float past either end; the 추가납입's cap and the 중도인출's two limits not finite; and a
+# tolerance not finite, at infinity passing every check and at NaN or minus infinity
+# failing each.  Each domain's edge is read (REFERENCE_EDGES).  Data's horizon not finite
+# is Data's, in the horizon's own test.  No Reference of the model is left that a point
+# reads and no point refuses, so no value of one is held to fail a check instead.
 _BOUNDS = ("issue_age_min", "issue_age_max", "annuity_age_min", "annuity_age_max",
            "omega_age_max")
 _YEARS = ("acq_charge_years", "gmab_charge_years", "surr_chg_years", "guar_period_years",
@@ -3075,16 +3207,18 @@ NONFINITE_DOMAINS = [
       for ref in _YEARS],
     *[(f"{ref} at {value}", ref, value, f"{ref} must be a number from 0 to 1, not "
        f"{float(value)}")
-      for ref, value in zip(_SHARES, (1.5, -0.1, 1.01, -0.5))],
+      for ref, value in zip(_SHARES, (_PAST_ONE, _BELOW_ZERO, _PAST_ONE, _BELOW_ZERO))],
 ]
 
 # The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
-# at every one (KR6): each bound at a value at which it would bound nothing, each count of
+# at every one (KR6): each bound at a value at which it would bound nothing, and the issue
+# age's maximum at one at which it would refuse every point, so that the References' place
+# before the contract's bounds is held by default (M17's review, finding 4); each count of
 # years and each share at a value at which a window or a rung would vanish or never end,
 # each tolerance at infinity, the value at which it would be vacuous; and the whole numbers
 # at a half, a count of years below 0 and a share above 1, once each.
 NONFINITE_CORE = frozenset({
-    "issue_age_min at NaN", "issue_age_max at infinity",
+    "issue_age_min at NaN", "issue_age_max at infinity", "issue_age_max at minus infinity",
     "annuity_age_min at minus infinity",
     "annuity_age_max at NaN", "omega_age_max at infinity", "acq_charge_years at NaN",
     "gmab_charge_years at infinity", "surr_chg_years at minus infinity",
@@ -3094,7 +3228,8 @@ NONFINITE_CORE = frozenset({
     "addl_prem_cap_ratio at infinity", "wd_max_cv_ratio at NaN",
     "wd_min_residual_pp at minus infinity", "roll_fwd_tol at infinity",
     "val_tol at infinity", "issue_age_min at 15.5", "omega_age at 119.5",
-    "guar_period_years at 9.5", "derisk_lead_years at -1", "derisk_bond_target at 1.5"})
+    "guar_period_years at 9.5", "derisk_lead_years at -1",
+    "derisk_bond_target at 1.0000000000000002"})
 assert NONFINITE_CORE <= {c[0] for c in NONFINITE_DOMAINS}
 
 
@@ -3128,6 +3263,55 @@ def test_a_reference_not_finite_is_refused_on_every_point(tmp_path, case, ref, v
             _refused_exactly(p.result_cf, f"point_id {label}: {message}")
             for check in (CHECK_CELLS if ref.endswith("_tol") else ()):
                 _refused_exactly(p.cells[check], f"point_id {label}: {message}")
+            del p
+    finally:
+        _release_all(model)
+        model.close()
+
+
+# Each Reference of the frame's domains at its edge, read as one float or one whole number
+# past it is refused (NONFINITE_DOMAINS), as (case, the References set together, the points
+# projected on them): the de-risking's target at 0, a de-risking that would move nothing,
+# each rung of the 채권형 ladder at 0, which every fund set meets, and each count of years
+# at 0, a window that never opens; and the target at 1, a de-risking that moves the whole
+# account to the 채권형.  A rung at 1, which a set only wholly in the 채권형 would meet,
+# refuses the anchor by the ladder and not by its domain (NOT_ISSUED).  Each on the
+# anchor, which de-risks and reads every window but the 중도인출's, and the first on S
+# point 9 besides, which withdraws.
+REFERENCE_EDGES = [
+    ("each at 0", {"derisk_bond_target": 0.0, "bond_floor_short": 0.0,
+                   "bond_floor_mid": 0.0, "bond_floor_long": 0.0,
+                   **{ref: 0 for ref in _YEARS}}, (1, 9)),
+    ("the de-risking's target at 1", {"derisk_bond_target": 1.0}, (1,)),
+]
+
+
+@pytest.mark.parametrize("case, refs, points", REFERENCE_EDGES,
+                         ids=[c[0] for c in REFERENCE_EDGES])
+def test_a_reference_at_the_edge_of_its_domain_is_read(case, refs, points):
+    """A Reference at the edge of its domain is read on every point, and the points that
+    read it project, every check True (§4, *Settled by Medical's E step*).
+
+    Each domain :data:`NONFINITE_DOMAINS` refuses one float or one whole number past its
+    edge is held at the edge too (:data:`REFERENCE_EDGES`), on the committed model read
+    for the case, its References set before it computes anything (K7): a share of the
+    account at 0 and at 1, and a count of years at 0.  At the target's 1 the anchor's
+    de-risking at ``T - 36`` moves its whole account to the 채권형, whose weight is then 1
+    to the 연금개시; at 0, with no lead year, no de-risking moves money.
+    """
+    model = mx.read_model(model_path(SEC), name=_name("reference_edge"))
+    try:
+        for ref, value in refs.items():
+            setattr(model.Projection, ref, value)
+        for point in points:
+            p = _point(model, point)
+            assert all(p.cells[check]() for check in CHECK_CELLS), (case, point)
+            moved = [t for t in range(p.proj_len()) if p.derisk_amount_pp(t) > 0.0]
+            if refs["derisk_bond_target"] == 1.0:
+                assert moved[0] == p.t_ann() - 36 - p.duration_mth_init(), moved
+                assert all(p.bond_weight(t) == 1.0 for t in range(moved[0], p.t_ann()))
+            else:
+                assert moved == [], (case, point, moved)
             del p
     finally:
         _release_all(model)
@@ -3313,13 +3497,24 @@ def _big_key(file, column, line):
     return f"{file}: {column} must be below 2**53 in size; it is not on line [{line}]"
 
 
+# The edges of the two ranges a table's values are held to as a sum, each the last float
+# a reader accepts, the next refused, each read back by pandas' default parser: the 50/50
+# set's second allocation whose sum with the first, 0.5, is within the 1e-9 Data.fund_sets
+# allows of 1, 1.0000000009999999; and the acquisition charge beside the shipped
+# maintenance charge, 0.035, and other charge, 0, that leaves the three summing, in
+# Projection.loading_rate's order, to 0.9999999999999999, the last below 1 (0.965 sums to
+# 1, refused).
+ALLOC_EDGE, LOAD_EDGE = 0.5000000009999999, 0.9649999999999999
+
 # A table a reader cannot read, or whose value is not a number in its range, as (case, the
 # file, its edit, the Data cell that refuses it, its message, the point a projection meets
 # it on).  Every table is read by every point, each Data cell checking its whole table.  A
 # value no point reads is refused too: the female rate at 41, which no female point
 # reaches, the floor-only basis' rates on the anchor, which reads the other, and the low
 # path's on a point on the base path.  Each key read as a whole number is refused at a half
-# (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*).
+# (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*), and each range one float past its
+# edge, or at it where the edge is outside it, a return or a rate of -100% (§4, *Settled
+# by Medical's E step*), the edge read in TABLE_EDGES.
 UNREADABLE = [
     ("a blank mortality rate", MORT, _written("mort_rate", float("nan"), _mort("M", 50)),
      "mort_age_first", _rate("mort_rate", 37), 1),
@@ -3327,16 +3522,17 @@ UNREADABLE = [
      "mort_age_first", _rate("mort_rate", 32), 1),
     ("an infinite mortality rate", MORT, _written("mort_rate", math.inf, _mort("F", 80)),
      "mort_age_first", _rate("mort_rate", 173), 1),
-    ("a negative mortality rate", MORT, _written("mort_rate", -0.001, _mort("F", 41)),
-     "mort_age_first", _rate("mort_rate", 134), 1),
+    ("a mortality rate one float below 0", MORT,
+     _written("mort_rate", _BELOW_ZERO, _mort("F", 41)), "mort_age_first",
+     _rate("mort_rate", 134), 1),
     ("a mortality rate one float past 1", MORT,
      _written("mort_rate", math.nextafter(1.0, 2.0), _mort("M", 120)),
      "mort_age_first", _rate("mort_rate", 107), 1),
     ("a blank annuity mortality rate", MORT,
      _written("ann_mort_rate", float("nan"), _mort("M", 60)), "mort_age_first",
      _rate("ann_mort_rate", 47), 1),
-    ("an annuity mortality rate past 1", MORT,
-     _written("ann_mort_rate", 1.5, _mort("F", 100)), "mort_age_first",
+    ("an annuity mortality rate one float past 1", MORT,
+     _written("ann_mort_rate", _PAST_ONE, _mort("F", 100)), "mort_age_first",
      _rate("ann_mort_rate", 193), 1),
     ("an age at a half", MORT, _written("age", 60.5, _mort("M", 60)), "mort_age_first",
      f"{MORT}: age must be a whole number; it is not on line [47]", 1),
@@ -3365,13 +3561,15 @@ UNREADABLE = [
      "lapse_rates", LAPSE_KEYS + "on line [5]", 1),
     ("the first policy year missing", LAPSE, _dropped(_key_is("dur_from", 1)),
      "lapse_rates", LAPSE_KEYS + "on line 2, the first", 1),
-    ("a lapse rate past 1", LAPSE, _written("lapse_rate", 1.5, _key_is("dur_from", 2)),
-     "lapse_rates", LAPSE_RATE + "[3]", 1),
+    ("a lapse rate one float past 1", LAPSE,
+     _written("lapse_rate", _PAST_ONE, _key_is("dur_from", 2)), "lapse_rates",
+     LAPSE_RATE + "[3]", 1),
     ("a blank lapse rate", LAPSE,
      _written("lapse_rate", float("nan"), _key_is("dur_from", 5)), "lapse_rates",
      LAPSE_RATE + "[6]", 1),
-    ("a negative lapse rate", LAPSE, _written("lapse_rate", -0.01, _key_is("dur_from", 8)),
-     "lapse_rates", LAPSE_RATE + "[9]", 1),
+    ("a lapse rate one float below 0", LAPSE,
+     _written("lapse_rate", _BELOW_ZERO, _key_is("dur_from", 8)), "lapse_rates",
+     LAPSE_RATE + "[9]", 1),
     ("a fund_id at a half", FUND,
      _written("fund_id", 1.5, _keys(fund_set="bond50_eq50", fund_id=1)), "fund_sets",
      _whole_key(FUND, "fund_id", 2, 1), 1),
@@ -3391,9 +3589,12 @@ UNREADABLE = [
      _written("asset_class", "equity", _keys(fund_set="bond70_eq30", fund_id=1)),
      "fund_sets",
      f"{FUND}: each fund set must hold a bond fund; ['bond70_eq30'] do not", 1),
-    ("an allocation past 1", FUND,
-     _written("alloc", 1.5, _keys(fund_set="bond80_eq20", fund_id=1)), "fund_sets",
+    ("an allocation one float past 1", FUND,
+     _written("alloc", _PAST_ONE, _keys(fund_set="bond80_eq20", fund_id=1)), "fund_sets",
      f"{FUND}: alloc must be a number from 0 to 1; it is not on line [6]", 1),
+    ("an allocation one float below 0", FUND,
+     _written("alloc", _BELOW_ZERO, _keys(fund_set="bond70_eq30", fund_id=2)), "fund_sets",
+     f"{FUND}: alloc must be a number from 0 to 1; it is not on line [5]", 1),
     ("a blank fee", FUND,
      _written("mgmt_fee", float("nan"), _keys(fund_set="bond80_eq20", fund_id=2)),
      "fund_sets", f"{FUND}: mgmt_fee must be a number from 0 to 1; it is not on line [7]",
@@ -3401,22 +3602,27 @@ UNREADABLE = [
     ("allocations short of 1", FUND,
      _written("alloc", 0.4, _keys(fund_set="bond50_eq50", fund_id=2)), "fund_sets",
      f"{FUND}: each fund set's allocations must sum to 1; ['bond50_eq50'] do not", 1),
+    ("allocations one float past the sum's tolerance", FUND,
+     _written("alloc", math.nextafter(ALLOC_EDGE, 1.0),
+              _keys(fund_set="bond50_eq50", fund_id=2)), "fund_sets",
+     f"{FUND}: each fund set's allocations must sum to 1; ['bond50_eq50'] do not", 1),
     ("a charge line missing", CHARGE, _dropped(_key_is("line", "gmdb_charge")),
      "charge_rates", CHARGE_LINES + "gmdb_charge is on 0 lines", 1),
     ("a charge line twice", CHARGE, _repeated(_key_is("line", "surr_charge_cap")),
      "charge_rates", CHARGE_LINES + "surr_charge_cap is on 2 lines, [10, 20]", 1),
-    ("an acquisition charge past 1", CHARGE,
-     _written("value", 1.5, _key_is("line", "acq_charge")), "charge_rates", SHARE + "[2]",
-     1),
+    ("an acquisition charge one float past 1", CHARGE,
+     _written("value", _PAST_ONE, _key_is("line", "acq_charge")), "charge_rates",
+     SHARE + "[2]", 1),
     ("a blank GMAB charge", CHARGE,
      _written("value", float("nan"), _key_is("line", "gmab_charge_asset")), "charge_rates",
      SHARE + "[7]", 1),
-    ("a negative commission", CHARGE, _written("value", -0.01, _key_is("line", "comm_yr3")),
-     "charge_rates", SHARE + "[15]", 1),
+    ("a commission one float below 0", CHARGE,
+     _written("value", _BELOW_ZERO, _key_is("line", "comm_yr3")), "charge_rates",
+     SHARE + "[15]", 1),
     ("a text fund cost", CHARGE, _written("value", "0.3%", _key_is("line", "fund_expense")),
      "charge_rates", SHARE + "[12]", 1),
-    ("a negative surrender charge", CHARGE,
-     _written("value", -0.1, _key_is("line", "surr_charge")), "charge_rates",
+    ("a surrender charge one float below 0", CHARGE,
+     _written("value", _BELOW_ZERO, _key_is("line", "surr_charge")), "charge_rates",
      AMOUNT + "[9]", 1),
     ("an infinite expense", CHARGE,
      _written("value", math.inf, _key_is("line", "expense_maint")), "charge_rates",
@@ -3437,9 +3643,9 @@ UNREADABLE = [
     ("a band out of order", RISK, _written("age_from", 40, _key_is("age_from", 50)),
      "risk_prem_rates", f"{RISK}: age_from must rise down the file, each band above the "
      f"one before; it does not on line [5]", 1),
-    ("a risk rate past 1", RISK, _written("rate", 1.5, _key_is("age_from", 40)),
-     "risk_prem_rates", f"{RISK}: rate must be a number from 0 to 1; it is not on line [4]",
-     1),
+    ("a risk rate one float past 1", RISK,
+     _written("rate", _PAST_ONE, _key_is("age_from", 40)), "risk_prem_rates",
+     f"{RISK}: rate must be a number from 0 to 1; it is not on line [4]", 1),
     ("a blank risk rate", RISK, _written("rate", float("nan"), _key_is("age_from", 60)),
      "risk_prem_rates", f"{RISK}: rate must be a number from 0 to 1; it is not on line [6]",
      1),
@@ -3483,6 +3689,10 @@ UNREADABLE = [
     ("a declared rate of -1", CREDIT,
      _written("decl_rate", -1.0, _keys(basis="min_guar", dur_from=0)), "crediting_rates",
      f"{CREDIT}: decl_rate must be a number above -1; it is not on line [5]", 1),
+    ("a floor of -1", CREDIT,
+     _written("min_guar_rate", -1.0, _keys(basis="decl_2026", dur_from=0)),
+     "crediting_rates",
+     f"{CREDIT}: min_guar_rate must be a number above -1; it is not on line [2]", 1),
     ("a blank floor", CREDIT,
      _written("min_guar_rate", float("nan"), _keys(basis="min_guar", dur_from=10)),
      "crediting_rates",
@@ -3492,19 +3702,22 @@ UNREADABLE = [
 
 # The default run reads each table with a fault of each kind its cell refuses, a key not
 # whole, past 2**53, repeated, missing or out of order, a code or a line unknown, and a
-# value out of its range, at one case each (KR6), and the full grid every case of
-# UNREADABLE.
+# value out of its range, one float past its edge where it has one, a set's allocations
+# summing one float past their tolerance among them, at one case each (KR6), and the full
+# grid every case of UNREADABLE.
 UNREADABLE_CORE = frozenset({
-    "a blank mortality rate", "a blank annuity mortality rate", "an age at a half",
+    "a blank mortality rate", "a mortality rate one float below 0", "an age at a half",
     "an age of 2**53", "an unknown sex", "an age missing", "an age twice",
     "an age below 0", "a policy year at a half", "a policy year of 2**53",
-    "a policy year out of order", "the first policy year missing", "a lapse rate past 1",
-    "a fund_id at a half", "a fund_id of 2**53", "a fund twice in a set",
-    "an unknown asset class", "a set without a bond fund", "an allocation past 1",
-    "allocations short of 1", "a charge line missing", "a charge line twice",
-    "an acquisition charge past 1", "a negative surrender charge",
-    "charges leaving no premium for the fund", "a band start at a half",
-    "a band start of 2**53", "a band out of order", "a risk rate past 1",
+    "a policy year out of order", "the first policy year missing",
+    "a lapse rate one float past 1", "a fund_id at a half", "a fund_id of 2**53",
+    "a fund twice in a set", "an unknown asset class", "a set without a bond fund",
+    "an allocation one float past 1", "allocations short of 1",
+    "allocations one float past the sum's tolerance", "a charge line missing",
+    "a charge line twice", "an acquisition charge one float past 1",
+    "a surrender charge one float below 0", "charges leaving no premium for the fund",
+    "a band start at a half", "a band start of 2**53", "a band out of order",
+    "a risk rate one float past 1",
     "a return's fund_id at a half", "a return twice", "a return of -100%", "a blank basis",
     "a band start of years at a half", "a band start of 2**53 years", "a basis not from 0",
     "a basis's bands out of order", "a declared rate of -1"})
@@ -3545,7 +3758,13 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
 # month 240, and the female rate at 70 by point 10, female 70, from its issue; the lapse
 # rate of 1 in the first policy year by the anchor; a fund's allocation of 1 by the 80/20
 # set's points made 100/0; and the GMAB premium charge of 0 and a fund cost of 1 on the
-# anchor.
+# anchor.  And the ranges open at -1 one float inside it: the high path's 주식형 return,
+# read by point 5, whose 채권형 then holds the floor; the floor-only basis's declared rate
+# at year 0, beside the 1% floor point 10's annuity is credited; and the representative
+# basis's floor at year 0, beside the 2.5% declared rate the anchor is credited.  And the
+# sums' edges (ALLOC_EDGE, LOAD_EDGE), on the anchor: its set's allocations within 1e-9 of
+# 1, and the three charges taken from its premium one float below 1, the 특별계정 receiving
+# 1e-16 of the premium while they run.
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _mort("M", 60)),
      "mort_age_first", 1),
@@ -3563,13 +3782,31 @@ TABLE_EDGES = [
      _written("value", 0.0, _key_is("line", "gmab_charge_prem")), "charge_rates", 1),
     ("a fund cost of 1", CHARGE, _written("value", 1.0, _key_is("line", "fund_expense")),
      "charge_rates", 1),
+    ("a return one float above -100%", RETURN,
+     _written("gross_return", math.nextafter(-1.0, 0.0), _keys(scenario_id="high",
+                                                                fund_id=2)),
+     "return_rates", 5),
+    ("a declared rate one float above -100%", CREDIT,
+     _written("decl_rate", math.nextafter(-1.0, 0.0), _keys(basis="min_guar", dur_from=0)),
+     "crediting_rates", 10),
+    ("a floor one float above -100%", CREDIT,
+     _written("min_guar_rate", math.nextafter(-1.0, 0.0),
+              _keys(basis="decl_2026", dur_from=0)), "crediting_rates", 1),
+    ("allocations at the sum's tolerance", FUND,
+     _written("alloc", ALLOC_EDGE, _keys(fund_set="bond50_eq50", fund_id=2)), "fund_sets",
+     1),
+    ("charges taken from the premium one float below 1", CHARGE,
+     _written("value", LOAD_EDGE, _key_is("line", "acq_charge")), "charge_rates", 1),
 ]
 
 
-# The default run reads three edges, a probability at 0 and at 1 and a set wholly in one
-# fund, and the full grid every case of TABLE_EDGES.
+# The default run reads six edges, a probability at 0 and at 1, a set wholly in one fund,
+# a return and a crediting rate one float above -100% and a set's allocations at the sum's
+# tolerance, and the full grid every case of TABLE_EDGES.
 TABLE_EDGES_CORE = frozenset({"a mortality rate of 0", "a lapse rate of 1",
-                              "an allocation of 1"})
+                              "an allocation of 1", "a return one float above -100%",
+                              "a floor one float above -100%",
+                              "allocations at the sum's tolerance"})
 assert TABLE_EDGES_CORE <= {c[0] for c in TABLE_EDGES}
 
 
@@ -3962,6 +4199,9 @@ HEADER = ("VA_KR_SEC - byeonaek yeongeum boheom (variable annuity), KRW, monthly
 ANCHOR = ("M40 gibon boheomnyo 300,000 KRW per month, 10-nyeonnap, yeongeum gaesi nai 60, "
           "bojeunghyeong (GMAB on), fund set bond50_eq50, return path 'base', crediting "
           "basis decl_2026")
+DRAWER = ("F45 gibon boheomnyo 400,000 KRW per month, 10-nyeonnap, yeongeum gaesi nai 62, "
+          "bojeunghyeong (GMAB on), fund set bond50_eq50, return path 'base', crediting "
+          "basis decl_2026, jungdo inchul 10% a year from policy year 12")
 FRAME = ("proj_len = {} months from the valuation date (t = 0..{}); the frame ends at "
          "policy month {}; the yeongeum gaesi falls at policy month {}")
 
@@ -4280,9 +4520,11 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
     ``run.py`` prints ``VA_KR_S``.  The numbers are the model's.  By default, the anchor,
     the runner's default, with its lines at the valuation date, each asserted whole, so
     that a longer number cannot pass for the one asserted, and its first twelve rows of
-    cash flows and of the account.  On the full grid, point 12, the anchor in force 84
-    months, with each fund, the account, the strike and the withdrawals to date carried;
-    point 16, the anchor in payment 300 months, its annuity and the count that annuitised
+    cash flows and of the account.  On the full grid, point 24, the 중도인출 point in
+    force 144 months, with each fund, the account, the strike re-based by its first
+    withdrawal and the withdrawals to date carried, each apart from what a runner reading
+    the premiums paid or no withdrawals would print (M17's review, finding 6); point 16,
+    the anchor in payment 300 months, its annuity and the count that annuitised
     carried; and point 26, the anchor to be issued 13 months on: each with the lines that
     say where its row came from and where it stands, which only the committed table's
     generator columns can say; and the block: a line for each of the 27 points, in table
@@ -4323,7 +4565,7 @@ def test_run_sec_prints_a_point_and_the_block(sec_model, grid):
 
 
 def _run_sec_points(sec_model, runner):
-    """The runner's lines on points 12, 16 and 26, in force, in payment and to be issued
+    """The runner's lines on points 24, 16 and 26, in force, in payment and to be issued
     (:func:`test_run_sec_prints_a_point_and_the_block`'s full grid)."""
     def carried(p):
         lines = ["carried into t = 0, per contract:"]
@@ -4337,14 +4579,16 @@ def _run_sec_points(sec_model, runner):
                 "imi nabiphan boheomnyo", p.prem_paid_pp_init()),
             "  {:<26} {:>18,.2f} KRW".format("jungdo inchul to date", p.wd_cum_pp_init())]
 
-    early, paid = _row(sec_model, "derived", 1, 84), _row(sec_model, "derived", 1, 300)
+    drawing, paid = _row(sec_model, "derived", 9, 144), _row(sec_model, "derived", 1, 300)
     issued = _row(sec_model, "future", 1, -13)
+    assert drawing.prem_paid_pp_init() < drawing.prem_paid_gross_pp(0) - drawing.prem_pp(0)
+    assert drawing.wd_cum_pp_init() > 0.0
     for point_id, lines in (
-            ("12", [HEADER,
-                    f"model point 12: VA-000001-M84 (S's VA-000001 at its month 84) - "
-                    f"{ANCHOR}",
-                    f"at the valuation date: {_standing(early)}", _frame_line(early),
-                    *carried(early)]),
+            ("24", [HEADER,
+                    f"model point 24: VA-000009-M144 (S's VA-000009 at its month 144) - "
+                    f"{DRAWER}",
+                    f"at the valuation date: {_standing(drawing)}", _frame_line(drawing),
+                    *carried(drawing)]),
             ("16", [HEADER,
                     f"model point 16: VA-000001-M300 (S's VA-000001 at its month 300) - "
                     f"{ANCHOR}",

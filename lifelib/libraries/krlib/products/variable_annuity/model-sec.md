@@ -409,7 +409,12 @@ happens before issue.
   premium charge's and the surrender charge's ends, 납입완료, the three de-riskings, the
   deferral's last month, the 연금개시 and the month after, the instalments and the
   보증기간's end, the 중도인출's anniversaries and the frame's last month — continues its S
-  projection from there, in every cell and in each of its four reports. The variants put
+  projection from there, in every cell and in each of its four reports: the statement cells
+  no report or check reads, the charges by kind, the GMAB's claims, the premium's share in
+  the 특별계정, the count at each timing, the account at each instant and released at each
+  kind, among them; and each residual within a tenth of its check's tolerance, the money
+  residuals', whose checks scale with the month's flows, the account or the death benefit,
+  month by month (KRLIB-SEC-PLAN.md §4). The variants put
   both modules on the anchor; a 15% path binding the 중도인출's 50%, cumulative and
   residual limits; a −60% path exhausting the account; the 추가납입 at its 200% cap; a set
   of three funds; the longest cover the contract issues, from 15 to 80 over 20 years; and
@@ -430,10 +435,17 @@ happens before issue.
   minimum, a state no contract holds and every int column's `2**53` bound among them, each
   table relabelled off its positions so that each refusal names the rows at fault by their
   labels, and `Data`'s rules held in their order; each range read at its edge and refused
-  one float past it; each bound of the contract refusing the value just past it, written as
-  an int and as a float, the message whole, and a twin once the bound moves past it; each
-  Reference refused alike on every point where a value would be read as another, a check
-  vacuous or a refusal unformable; and every state `VA_KR_S` reaches accepted in force.
+  one float past it, or the first float past it pandas' default parser reads back, in the
+  table, in the assumption tables, a set's allocations' sum and the premium's charges'
+  among them, and in the References' domains; each bound of the contract refusing the
+  value just past it, written as an int and as a float, the message whole, and a twin once
+  the bound moves past it; each 납입기간 the contract writes projected; an opening state
+  `VA_KR_S` never reaches refused, a strike above the premiums paid or below them with
+  nothing withdrawn, and withdrawals to date where none can have fallen, each one float or
+  one month past its edge; `proj_len()`'s order held by rows each breaking two of its
+  stretches; each Reference refused alike on every point where a value would be read as
+  another, a check vacuous or a refusal unformable, and read at the edge of its domain;
+  and every state `VA_KR_S` reaches accepted in force.
 - **Regeneration**: the committed table is what the generator makes of `VA_KR_S` today,
   and points S counts 2 contracts on give counts twice S's at 1 and the state per contract
   the same.
@@ -444,9 +456,9 @@ happens before issue.
   and the gross premiums paid summed from issue as S sums them, bit for bit.
 - The contract's events on the policy clock; a NaN that reaches a floor or a cap staying
   NaN; each check failing a residual that is not a number; the values outside the frame;
-  the block; an in-force extract without the generator's columns; the runner; the
-  docstrings; C4's cells beyond the sweep; and what the default run's core of the splice
-  grid reaches.
+  the block; an in-force extract without the generator's columns; the runner, the
+  중도인출 point's carried state among its lines; the docstrings; C4's cells beyond the
+  sweep; and what the default run's core of the splice grid reaches.
 
 The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
