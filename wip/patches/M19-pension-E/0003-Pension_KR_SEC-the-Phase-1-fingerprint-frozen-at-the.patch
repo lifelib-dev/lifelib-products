@@ -1,6 +1,6 @@
-From dc48a25b109bdf54bce63934484387d6b4ded41c Mon Sep 17 00:00:00 2001
+From 3ebed4f7e50e88c2425ea05a89d43f5b8f398568 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
-Date: Tue, 22 Dec 2026 01:22:08 +0000
+Date: Tue, 22 Dec 2026 03:12:18 +0000
 Subject: [PATCH 3/3] Pension_KR_SEC: the Phase 1 fingerprint, frozen at the
  end of the E step
 MIME-Version: 1.0
@@ -26,10 +26,10 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  1 file changed, 2320 insertions(+), 1 deletion(-)
 
 diff --git a/lifelib/libraries/krlib/tests/test_pension_savings_kr_sec.py b/lifelib/libraries/krlib/tests/test_pension_savings_kr_sec.py
-index d48082b..0a57a23 100644
+index 318e6ef..7ca6dd3 100644
 --- a/lifelib/libraries/krlib/tests/test_pension_savings_kr_sec.py
 +++ b/lifelib/libraries/krlib/tests/test_pension_savings_kr_sec.py
-@@ -4811,5 +4811,2324 @@ def test_the_phase_1_fingerprint_is_reproduced(sec_model):
+@@ -4813,5 +4813,2324 @@ def test_the_phase_1_fingerprint_is_reproduced(sec_model):
  # The block is written by tools/gen_sec_fingerprint.py, and is never edited by hand: a
  # refreeze goes through the tool's --force, in a commit of its own that says why.
  # BEGIN generated fingerprint: Pension_KR_SEC -- tools/gen_sec_fingerprint.py

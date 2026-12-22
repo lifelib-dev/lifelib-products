@@ -1,0 +1,18 @@
+From bae8f6837d4aa5b03d8ce5143f041a82860756a0 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 03:58:34 +0000
+Subject: [PATCH 4/4] WIP: M5 paused before the final gate, nothing uncommitted
+
+Paused at the user's request. The step's three commits below stand on 000584b as
+built (16a8400 the copy, e4f77d8 the enhancement with M3's review's checks, c79418d
+the fingerprint alone), the worktree clean; this commit is empty and marks that the
+gate has not yet run on them in full: the module's default run and full grid, the
+fifteen faults that read the swept model or the splice, the conventions' CI cases and
+krlib's suite remain. scratchpad/records/M5.md, *State at pause*, says what is done,
+what is verified and the next step. Drop this commit on resuming.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+-- 
+2.43.0
+
