@@ -4655,6 +4655,15 @@ failed, by kind:
   reproduces its fingerprint"; `check_sec_harness.py`, exit 0; the conventions' cases of the
   three models whose floors the merge met, `WholeLife_KR_SEC`, `Term_KR_SEC` and
   `Immediate_KR_SEC`, 110 passed and 4 skipped in 372 s, peak 2,989 MiB.
+- *The builder's gate on the landed tree.* After the landing the builder rebased its three
+  commits onto `062abb1` itself (`b61147c`, `e39c7b7`, `ffcaa53`), a tree that differs from
+  the landed one by the `sec_kr` comment's line breaks alone, and ran its final gate there:
+  the module by default, 397 passed and 451 skipped in 460.7 s of CPU at a load of 6 to 7;
+  the full grid, 848 passed, every residual's parting from S's the same to the bit;
+  krlib's whole suite once with `--big`, 2,325 passed, 18 skipped and 7 deselected, peak
+  6,976 MiB (a first attempt killed by the kernel beside another agent's runaway); the
+  compiled conventions 47; both `--check`s clean; `check_sec_harness.py` exit 0;
+  `doccheck.py` 613 pages, 0 warnings.
 - *Decided*, on the rework's three questions: the prospective account's floor stays at a
   tenth of its own check's tolerance, 1.2e-7 of the cover, the linked test holding the
   금리확정형 residual to the identity; the default run keeps its 337 s, 37 past KR6, a recorded
