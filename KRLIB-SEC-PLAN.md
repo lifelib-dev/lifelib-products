@@ -1585,6 +1585,16 @@ bound its own.
     check's tolerance compares nothing the check's bool does not, as a residual moved 5e-11
     inside a 1e-10 check showed, passing Medical's whole default run until its floors fell
     to a tenth. The products already landed take it at their next step.
+  - *Where the two conditions part,* a tenth of the check's tolerance lying less than ten
+    times above the largest parting the full grid measures, the floor is ten times that
+    parting, which must still lie below the check's tolerance: Immediate's fund residual,
+    parting by 5.38e-14 of the premium against a tenth of 1e-12, takes 6e-13 (M16's
+    report).
+  - *A check whose tolerance scales with a month's own amounts* (VA's, 1e-8 of the month's
+    flows, account or death benefit) is floored month by month at a tenth of that month's
+    tolerance, not at one figure for the frame: a floor of 1e-13 of the 보험료총액 lay
+    above VA's checks' own tolerance in 71 to 84% of its months, comparing nothing there
+    (M17's review, finding 5).
 - **Settled by Medical's E step** (2026-12-20; *Record — M9*, *Decided* 4 and 5), for every
   later step:
   - *A state kept as a year-keyed ledger is compared with S from the year in force,* its
