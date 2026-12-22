@@ -1521,7 +1521,9 @@ def twin_model(name, tmp_path_factory):
 # apart, as uslib's DIA and RILA and uklib's Term and IP did, and as jplib's products did
 # where sum() adds left to right, on Python 3.11, with the test that holds each floor's
 # scope.  Term_KR_SEC takes two where sum() adds left to right, on Python 3.11, and
-# WholeLife_KR_SEC one where sum() compensates, from 3.12, each below.
+# WholeLife_KR_SEC one where sum() compensates, from 3.12, each below; and
+# Immediate_KR_SEC two where sum() adds left to right, each a residual in money whose
+# floor is a function of the twin, the fraction of its single premium its check scales by.
 # Term_KR_SEC's twins are Term_KR_S's floats in every cell where sum() compensates, each to
 # the bit, its five residuals among them: its sums, over the 부활 pool's vintages, the
 # claims' five kinds and the premium scale's table rates, are S's sum() written out as it
@@ -1529,9 +1531,11 @@ def twin_model(name, tmp_path_factory):
 # order (the C step, M2; at stage "E" they were S's own sum()), the pool's added to an
 # opening pool of 0.0, which a twin, issued at the valuation date, does not carry; and its
 # count's recursion, one cell a month, forms S's products in S's order.  So are
-# Immediate_KR_SEC's on any Python: its sums, the life annuity's
-# factor and the inception identity's present value, are S's own sum() over the same terms
-# in the same order, and its count, one contract, multiplies S's probabilities in S's order.
+# Immediate_KR_SEC's where sum() compensates: its sums, the life annuity's factor and the
+# inception identity's present value, are S's sum() written out as it adds floats from
+# Python 3.12 over the same terms in the same order (the C step, M16; at stage "E" they
+# were S's own sum()), and its count, one contract, multiplies S's probabilities in S's
+# order.
 # And Medical_KR_SEC's, its ten residuals among them: its sums, over the claims' five kinds,
 # a stream's severity points, the shape buckets and the five bands, are S's own sum() and
 # S's pandas sum over the same terms in the same order; the renewal ledger a twin reads
@@ -1582,6 +1586,32 @@ if not SUM_COMPENSATES:
     TWIN_FLOORS["Term_KR_SEC"] = {"check_lapse_pool_resid": 1e-13,
                                   "check_pols_roll_fwd_resid": 1e-13}
 # test_term_s_floors_hold_exactly_where_sum_adds_left_to_right holds the floors' scope.
+
+
+def immediate_money_floor(proj):
+    """The floor of a residual of Immediate_KR_SEC's in money: 1e-13 of the twin's single
+    premium, a tenth of its checks' tolerance, ``val_tol`` times the premium
+    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*)."""
+    return 1e-13 * proj.prem_pp()
+
+
+# Immediate_KR_S's two sums part from Immediate_KR_SEC's compensated loops there too
+# (KRLIB-SEC-PLAN.md, M16): the life annuity's factor, on the five life twins, and with it
+# the monthly annuity struck from it, every flow it pays and the fund it is paid from, by
+# a few ulps, at most 1.2e-12 relative, which T1's 1e-9 compares as equal; and the two
+# residuals that rebuild them, each a rounding about zero, the fund's roll-forward on the
+# five life twins and the inception identity's present value on them and on the two
+# certain twins, by at most 3.0e-15 and 2.8e-15 of the twin's premium, 7.2e-7 and 3.8e-6
+# won.  A floor in won the same on every twin cannot sit inside each twin's check, val_tol
+# times its premium, 1e-5 won at the premium's floor, and above those partings, so each is
+# floored at a tenth of its check's tolerance on the twin, immediate_money_floor, the
+# floor test_immediate_annuity_kr_sec.py compares them at with S everywhere; wherever
+# sum() compensates they are held to the bit, and that module holds the sums themselves by
+# float.hex.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Immediate_KR_SEC"] = {"check_annuity_basis_resid": immediate_money_floor,
+                                       "check_av_roll_fwd_resid": immediate_money_floor}
+# test_immediate_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -1678,7 +1708,8 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
 
     Every cell is compared to 1e-9 relative with no absolute floor, so that an error in a
     count below 1e-9, which late in a long frame is most of what is in force, fails: but
-    for :data:`TWIN_FLOORS`, the cells a product names with its floor and its reason.  And
+    for :data:`TWIN_FLOORS`, the cells a product names with its floor and its reason, a
+    number, or a function of the SEC twin where the floor scales with the twin's money.  And
     a twin whose SEC frame ends before S's, by a design :data:`TWIN_FRAME_ENDS` names point
     by point, is held to the two frames it names and to the cause of the departure, and
     compared over the months before the SEC frame's last, where the two run alike, its
@@ -1736,7 +1767,8 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
             for cell, floor in floors.items():
                 others = set(s_proj.cells) - {cell}
                 found += twin_mismatches(s_proj, sec_proj, exempt=others, arg_map=pair_map,
-                                         codes=codes(sec_proj), atol=floor)
+                                         codes=codes(sec_proj),
+                                         atol=floor(sec_proj) if callable(floor) else floor)
             mismatches += [f"point {point_id}: {m}" for m in found]
             # S's projection of this point is read by nothing after its pair: the copy is
             # this test's alone.  Released here, so the S twins' sweeps are held one at a
@@ -1786,6 +1818,35 @@ def test_term_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "Term_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("Term_KR_SEC") == TERM_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floors Immediate_KR_SEC takes where sum() adds left to right, and nowhere else.
+IMMEDIATE_FLOORS_3_11 = {"check_annuity_basis_resid": immediate_money_floor,
+                         "check_av_roll_fwd_resid": immediate_money_floor}
+
+
+def test_immediate_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Immediate_KR_SEC``'s two residuals in money exactly where
+    ``sum()`` adds floats left to right, as on Python 3.11, and nowhere else, each at a
+    tenth of its check's tolerance on the twin.
+
+    Where ``sum()`` compensates, from Python 3.12, the twins are ``Immediate_KR_S``'s bit
+    for bit and T1 holds every cell with no floor, as Term's are held.  Where it does not,
+    the two residuals take :data:`IMMEDIATE_FLOORS_3_11`, no more cells and no other
+    floor: 1e-13 of the twin's single premium, which on a twin of 1.5bn won is 1.5e-4 won,
+    a tenth of its checks' ``val_tol`` times the premium, 1e-12 (KRLIB-SEC-PLAN.md §4,
+    *Decided at the review of M15*).  T1 itself fails only where the condition is inverted
+    and on Python 3.11, which one leg of CI runs; this holds the scope and the floor on
+    every Python.
+    """
+    class Twin:
+        def prem_pp(self):
+            return 1.5e9
+    assert immediate_money_floor(Twin()) == 1e-13 * 1.5e9
+    if SUM_COMPENSATES:
+        assert "Immediate_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Immediate_KR_SEC") == IMMEDIATE_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family

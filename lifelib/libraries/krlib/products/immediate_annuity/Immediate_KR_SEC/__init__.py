@@ -16,7 +16,9 @@ payout, or one to be bought in the ten years after it. The product is the compos
 ``products/immediate_annuity/model-sec.md`` says what running in force changes. ``SEC``
 adds lifelib's letters to ``S``: ``E`` for in force, as in ``BasicTerm_SE``, and ``C`` for
 the compiled form, as in ``basiclife.BasicTerm_SC``, which this model takes at its C step
-(KRLIB-SEC-PLAN.md KR2); at this stage it runs in modelx alone.
+(KRLIB-SEC-PLAN.md KR2): the same formulas compile under modelx-cython, from
+``sample_sec.py`` and ``spec_sec.py`` beside the model, and modelx reads and runs them as
+before.
 
 **Two clocks.** ``t`` counts months from the valuation date, the same month for every model
 point, so the frames of a block line up and sum row by row; ``duration_mth(t)`` counts the
@@ -50,9 +52,10 @@ any conclusion from the output.
     so each file is read **once per model**, and it checks each as it reads it.
 
 :mod:`~.Immediate_KR_SEC.Projection`
-    The by-contract projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.Immediate_KR_SEC.Data` Space.
+    The by-contract projection, parameterized by ``idx``, a model point's position in the
+    table, as ``basiclife.BasicTerm_SC`` is: ``Projection[0]`` is an ItemSpace projecting
+    model point 1. It reaches the input tables through its ``data`` Reference, which
+    resolves to the single :mod:`~.Immediate_KR_SEC.Data` Space.
 
 Input data is **external**: CSVs in the model folder's parent directory, read at run time
 rather than stored inside the model. The model folder itself holds no data, so the model
@@ -65,7 +68,7 @@ Example:
 
     >>> import modelx as mx
     >>> model = mx.read_model("products/immediate_annuity/Immediate_KR_SEC")
-    >>> model.Projection[11].result_cf()     # the anchor cell in payment 14 months
+    >>> model.Projection[10].result_cf()     # point 11, the anchor in payment 14 months
 """
 
 from modelx.serialize.jsonvalues import *

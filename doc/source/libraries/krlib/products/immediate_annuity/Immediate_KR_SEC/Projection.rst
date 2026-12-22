@@ -8,9 +8,21 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: shape
 
+.. autofunction:: shape_code
+
+.. autofunction:: is_life
+
+.. autofunction:: is_inheritance
+
+.. autofunction:: is_certain
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
@@ -26,13 +38,15 @@ Cells Descriptions
 
 .. autofunction:: retention_basis
 
+.. autofunction:: is_as_ordered
+
 .. autofunction:: crediting_basis
+
+.. autofunction:: basis_code
 
 .. autofunction:: lapse_rate
 
 .. autofunction:: lapse_rate_mth
-
-.. autofunction:: charge_basis
 
 .. autofunction:: acq_charge_rate
 

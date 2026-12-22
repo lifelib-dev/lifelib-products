@@ -130,7 +130,7 @@ the 부활 (*buhwal*, reinstatement) pool by vintage, as history, and it compile
 `Immediate_KR_SEC` is the second: it runs in payment, carrying the annuitant's survival,
 the contract's persistency, the 계약자적립액 (*gyeyakja jeongnimaek*, account value) and, on
 the 종신연금형 (*jongsin yeongeum-hyeong*, life annuity), the 연금월액 (*yeongeum wolaek*,
-monthly annuity) struck at commencement, as history. `Medical_KR_SEC` is the third: it
+monthly annuity) struck at commencement, as history, and it compiles. `Medical_KR_SEC` is the third: it
 carries the renewal ledger of the policy year in force, its two base premiums, its band mix
 and its 무사고 (*musago*, no-claim) share, and, where read, the year's office premium and
 the rated claim of a year just closed, as history. `WholeLife_KR_SEC` is the fourth: it

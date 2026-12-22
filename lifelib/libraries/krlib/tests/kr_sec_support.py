@@ -1881,26 +1881,36 @@ SEC_SPECS: dict[str, SecSpec] = {
     # as SEC charges them on pols_new_biz; and SEC's survival and persistency are S's on its
     # one contract, which every S point counts, where S opens both at its count, so that the
     # count enters S squared wherever the two meet (KRLIB-SEC-PLAN.md §6.10, *Decided* 7;
-    # the S module's count test holds those cells by name).  It skips one S cell besides
+    # the S module's count test holds those cells by name).  It skips two S cells besides
     # the default three:
     #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_immediate_annuity_kr_sec.py compares
     #     the report itself with S's, on every column both hold.
+    #   charge_basis: S's row of the charge table for the point's shape, a Series, which no
+    #     compiled cell can return; from the C step (M16) SEC reads each charge from Data's
+    #     vector of it by shape, at the shape's code, and has no such cell.  Each of the
+    #     seven rates S read from the Series is a cell T1 compares.
     # S's pricing_factor(t) and disc_factor(t), whose t was a policy month from inception,
     # are SEC's pricing_factor(k) and disc_factor(k), keyed by the policy month: the
     # comparison moves only a parameter named t, so S's keys reach them unmoved.  At stage
-    # "E" S's kinds are SEC's strings, so no twin_arg_map is needed; S has no claims total,
-    # so the C step's codes need none either.  C4's also, _immediate_c4_also, asks the
-    # count at both timings and the claims at every kind.
+    # "EC" (M16) S's kinds are SEC's int codes, DEATH to MATURITY, which codes maps; S has
+    # no claims total and no pols_if_at, so no twin_arg_map is needed.  S's label
+    # accessors stay S's, called by reporting and T1 alone: shape(), sex(),
+    # retention_basis() and crediting_basis() each return the column of its own name; and
+    # S's two cells of a float rate, annuity_factor_certain(m, i) and accum_factor(m, i),
+    # are SEC's engine cells, which T1 compares at S's arguments.  Every other S cell is
+    # SEC's, at S's arguments.  C4's also, _immediate_c4_also, asks the count at both
+    # timings and the claims at every kind.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.10, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..913: the life shape from issue_age_min, 45, to the limiting age, 110, 792
     #     months, bought future_horizon_mth, 120 months, after the valuation date, and the
     #     states read at t = proj_len(), 912, and the month after;
     #   k 0..792, the policy months the pricing at inception reads, the survival and the
     #     discount to the frame's end from inception;
-    #   y 1..66, the policy years; x 0..110, the attained ages, the table padded from 0.
+    #   y 1..66, the policy years; x to 110, the attained ages, the table held from its
+    #     first age.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a premium
     # outside prem_pp_min to prem_pp_max, a term past the limiting age and omega_age above
     # omega_age_max, each naming the point, and Data a term off the contract's menus.
@@ -1912,7 +1922,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((4, 120), (6, 13), (9, 13)),
         state={"policy_count": lambda s, d: s.pols_if_init(), **_IMMEDIATE_STATE},
         twin_state=_IMMEDIATE_STATE,
-        exempt=frozenset({"result_pols"}),
+        exempt=frozenset({"result_pols", "charge_basis"}),
         c4_also=_immediate_c4_also,
     ),
     # Medical's state is ten columns (_MEDICAL_STATE above) and no companion

@@ -1357,10 +1357,15 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # 3.12, whose kinds counted and total against its row's own kinds, added as sum() adds
 # them in the test itself, and the row where the total's order shows (M2's review), rest
 # on no sum; and the pool's frame sum, qbar and the anchor's qbar, written out alike, each
-# first held to S's to 1e-12.
+# first held to S's to 1e-12.  Immediate's come with its C step (M16): the guard's own
+# test; and the life annuity's factor and the inception identity's present value, each
+# written out as sum() adds from Python 3.12 over the SEC model's own terms, the identity's
+# residual of a point in payment 0.0 among them, which rest on no sum, each first held to
+# S's to 1e-12.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},
+    "immediate_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
 }
 
 

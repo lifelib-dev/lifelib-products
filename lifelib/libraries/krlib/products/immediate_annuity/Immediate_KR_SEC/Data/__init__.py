@@ -7,10 +7,10 @@
 
 The four input CSVs are read here, **once per model**, and referenced from
 :mod:`~.Immediate_KR_SEC.Projection` as ``data``. :mod:`~.Immediate_KR_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its
-own cells cache; if the readers lived there, every model point would re-read every file.
-Holding them in an unparameterized Space reads each file once no matter how many contracts
-are projected.
+parameterized by ``idx``, the position of a model point in the table, so each
+``Projection[i]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file. Holding them in an unparameterized Space
+reads each file once no matter how many contracts are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/immediate_annuity/``, rather than data stored inside the model. The model folder
@@ -77,6 +77,94 @@ and :func:`crediting_rates` for the crediting table. A read beyond the mortality
 ages, a crediting basis the table lacks and a policy year past a basis's last band are
 refused by the ``Projection`` cell that reads them, naming the point, where
 :mod:`~.Immediate_KR_S`'s lookups raised ``KeyError`` or named no point.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.Immediate_KR_SEC.Projection` cell but ``model_point``, a reporting cell, reads them.
+The others read the arrays below instead, one element at a time, a model point's
+attribute being the element at its position, ``data.age_at_entry()[idx]``. That is what
+lets the model compile to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy
+vector or table of int64 or float64, which compiles to a typed memoryview, never one of
+bools, objects or text, and each count or extent is an int.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.Immediate_KR_S` reads each value: the payout shape into the row of the
+charge table it selects, life 0, inheritance 1 and certain 2, from which the projection's
+flags of each shape are read; the sex into the row of the mortality table, M 0 and F 1;
+the retention basis into a flag; and the crediting basis into its number in the crediting
+table, the bases numbered in the sorted order of their ``basis_id``, -1 where the table
+has none, which the projection refuses where it reads the basis, naming the point. The fund
+carried and the 연금월액 struck at commencement, blank on a point not yet in payment,
+become values, 0.0 where blank, and the strike a 0/1 flag beside it, so no NaN reaches a
+formula. And each table keyed by more than a number becomes an integer-indexed array or
+vector: the mortality table, keyed by sex and age, is tabled by sex and held from its first
+age, so that the index is the attained age less the first; the charge table, keyed by
+shape, is a vector of each rate by the shape's row; the crediting table's declared rate is
+a vector by basis; and its 최저보증이율 bands are held line by line, each band's basis, ends
+and floor a vector, which ``Projection.min_guar_rate_py`` scans as
+:mod:`~.Immediate_KR_S`'s ``iterrows`` does:
+
+=========================  =======  ===============  =====================================
+Cells                      dtype    Shape            From
+=========================  =======  ===============  =====================================
+point_id()                 int64    [point]          the table's index
+shape_code()               int64    [point]          ``shape``: 0 for life, 1 for
+                                                     inheritance, 2 for certain
+sex_code()                 int64    [point]          ``sex``: 0 for M, 1 for F
+is_as_ordered()            int64    [point]          ``retention_basis``, 1 where
+                                                     ``as_ordered``
+basis_code()               int64    [point]          ``crediting_basis``: its number among
+                                                     *crediting_table.csv*'s bases, -1
+                                                     where it has none
+age_at_entry()             int64    [point]          ``age_at_entry``
+prem_pp()                  float64  [point]          ``prem_pp``
+annuity_term()             int64    [point]          ``annuity_term``
+lapse_rate()               float64  [point]          ``lapse_rate``
+policy_count()             float64  [point]          ``policy_count``
+duration_mth()             int64    [point]          ``duration_mth``
+lives_if_init()            float64  [point]          ``lives_if_init``
+surr_if_init()             float64  [point]          ``surr_if_init``
+av_pp_init()               float64  [point]          ``av_pp_init``, 0.0 where blank
+annuity_pp_init()          float64  [point]          ``annuity_pp_init``, 0.0 where blank
+has_annuity_pp_init()      int64    [point]          1 where ``annuity_pp_init`` is given,
+                                                     0 where blank
+mort_age_first()           int      scalar           *mort_table.csv*, checked
+mort_age_last()            int      scalar           *mort_table.csv*
+mort_table_array()         float64  [sex, age]       *mort_table.csv*'s ``mort_rate``
+acq_charge_rate()          float64  [shape]          *charge_table.csv*'s
+                                                     ``acq_charge_rate``
+admin_charge_rate()        float64  [shape]          *charge_table.csv*'s
+                                                     ``admin_charge_rate``
+risk_prem_rate()           float64  [shape]          *charge_table.csv*'s
+                                                     ``risk_prem_rate``
+comm_rate()                float64  [shape]          *charge_table.csv*'s ``comm_rate``
+acq_expense_rate()         float64  [shape]          *charge_table.csv*'s
+                                                     ``acq_expense_rate``
+annuity_charge_rate()      float64  [shape]          *charge_table.csv*'s
+                                                     ``annuity_charge_rate``
+db_rate()                  float64  [shape]          *charge_table.csv*'s ``db_rate``
+decl_rate()                float64  [basis]          *crediting_table.csv*'s ``decl_rate``,
+                                                     a basis's first line's
+band_count()               int      scalar           *crediting_table.csv*, checked
+band_basis()               int64    [band]           ``basis_id``: the basis's number,
+                                                     as a point's is numbered
+band_from()                int64    [band]           ``dur_from``
+band_to()                  int64    [band]           ``dur_to``
+band_floor()               float64  [band]           ``min_guar_rate``
+=========================  =======  ===============  =====================================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.Immediate_KR_SEC.Projection`. The compiler types an array cell as a memoryview
+only once it has seen that every use of it, in either Space, is an element read: one
+``len()``, slice, loop over it or numpy call on it anywhere, and the cell compiles as a
+Python object. So an array derived here reads the table's column, never another cell's
+array, and a width comes from a table or a count cell.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53``
+in size, when :func:`point_id` is first read, as a refusal reads it; and an age, a term or
+a duration that is not a whole number below ``2**53`` in size, by
+:func:`model_point_table` itself, which numpy would otherwise cast to the least int64
+without a word, and whose fraction :mod:`~.Immediate_KR_S`'s ``int`` cuts off.
 
 .. rubric:: The mortality table is a construction, and there was no alternative
 
@@ -444,9 +532,10 @@ def charge_table():
 def charge_rates():
     """The charge table, indexed by ``shape``, the table checked first.
 
-    ``Projection.charge_basis`` reads the point's row of it, so a table it cannot read is
-    refused before any value of it is.  The rules, each over the whole table, the first
-    that fails raising ``ValueError`` and naming the lines, the header line 1:
+    Each charge vector, :func:`acq_charge_rate` and the rest, reads it by the shape's row,
+    so a table it cannot read is refused before any value of it is.  The rules, each over
+    the whole table, the first that fails raising ``ValueError`` and naming the lines, the
+    header line 1:
 
     1. each ``shape`` is life, inheritance or certain, and each of the three is on exactly
        one line, every fault named in one message: a point may hold any shape, and reads
@@ -590,6 +679,424 @@ def crediting_rates():
     return tbl
 
 
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes
+    it.  Read by value, so that a label written ``3.0`` is 3, and refused when it is first
+    read, naming every label at fault, where one is not a whole number, text and a blank
+    among them, or is ``2**53`` or more in size.  A projection that names no point reads
+    no label, and runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def shape_code():
+    """The payout shape each model point's ``shape`` names: int64 [point], 0 for life, 1
+    for inheritance and 2 for certain.
+
+    :mod:`~.Immediate_KR_S`'s comparisons of ``shape()`` with each of the three, made
+    element by element, exactly, and the row of each charge vector, :func:`acq_charge_rate`
+    and the rest, which number the shapes alike; :func:`model_point_table` has refused any
+    other shape.
+    """
+    shapes = model_point_table()["shape"].tolist()
+    out = np.zeros(len(shapes), dtype="int64")                       # noqa: F821
+    for i in range(len(shapes)):
+        out[i] = ("life", "inheritance", "certain").index(shapes[i])
+    return out
+
+
+def sex_code():
+    """The row of the mortality table each model point's sex selects: int64 [point], 0 for
+    M and 1 for F.
+
+    The key :mod:`~.Immediate_KR_S` reads *mort_table.csv* by, numbered as
+    :func:`mort_table_array` numbers the two sexes.  :func:`model_point_table` has refused
+    any other sex, and :func:`mort_age_first` holds each sex to a whole run of the table's
+    ages.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def is_as_ordered():
+    """1 where a model point's ``retention_basis`` is ``as_ordered``, else 0: int64 [point].
+
+    :mod:`~.Immediate_KR_S`'s comparison, ``retention_basis() == "as_ordered"``, made
+    element by element, exactly; :func:`model_point_table` has refused a basis other than
+    ``as_designed`` and ``as_ordered``.
+    """
+    bases = model_point_table()["retention_basis"].tolist()
+    out = np.zeros(len(bases), dtype="int64")                        # noqa: F821
+    for i in range(len(bases)):
+        out[i] = 1 if bases[i] == "as_ordered" else 0
+    return out
+
+
+def basis_code():
+    """The number of each model point's crediting basis in *crediting_table.csv*: int64
+    [point], -1 where the table has no ``basis_id`` of the point's ``crediting_basis``.
+
+    :mod:`~.Immediate_KR_S`'s match, ``str`` of the point's ``crediting_basis`` against each
+    ``basis_id``, made element by element, exactly.  The bases are numbered in the sorted
+    order of their ``basis_id``, as :func:`decl_rate` and :func:`band_basis` number them,
+    the order :func:`crediting_rates` checks them in.  It asks :func:`crediting_rates`
+    first, which checks the table.  A point on a basis the table lacks, -1, is refused by
+    ``Projection.decl_rate`` and ``Projection.min_guar_rate_py``, naming the point, as
+    :mod:`~.Immediate_KR_S` refused it where read, so that one point's basis refuses no
+    other point.
+    """
+    tbl = crediting_rates()
+    bases = sorted(set(tbl["basis_id"]))
+    names = model_point_table()["crediting_basis"].tolist()
+    out = np.zeros(len(names), dtype="int64")                        # noqa: F821
+    for i in range(len(names)):
+        name = str(names[i])
+        out[i] = bases.index(name) if name in bases else -1
+    return out
+
+
+def age_at_entry():
+    """The 가입나이 of every model point, in 보험나이: int64 [point].
+
+    Read as :mod:`~.Immediate_KR_S` reads it, ``int`` of the number;
+    :func:`model_point_table` has refused one that is not a whole number below ``2**53``
+    in size, so none is cut.
+    """
+    ages = pd.to_numeric(model_point_table()["age_at_entry"])        # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def prem_pp():
+    """The 일시납보험료 of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number above 0.
+    """
+    return pd.to_numeric(model_point_table()["prem_pp"]).to_numpy(   # noqa: F821
+        dtype="float64")
+
+
+def annuity_term():
+    """The ``annuity_term`` of every model point, in whole years: int64 [point].
+
+    Read as :mod:`~.Immediate_KR_S` reads it, ``int`` of the number;
+    :func:`model_point_table` has refused one that is not a whole number below ``2**53``
+    in size, or one off the shape's menu.
+    """
+    terms = pd.to_numeric(model_point_table()["annuity_term"])       # noqa: F821
+    return terms.to_numpy(dtype="int64")
+
+
+def lapse_rate():
+    """The annual surrender rate of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number from 0 to 1, and 0 on the life
+    shape.
+    """
+    return pd.to_numeric(model_point_table()["lapse_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, zero or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size,
+    so a duration written as ``14.0`` is the int 14.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def lives_if_init():
+    """The annuitant's survival at the valuation instant, per contract: float64 [point].
+
+    :func:`model_point_table` has checked it: a number from 0 to 1, and 1 on a point not
+    yet in payment.
+    """
+    return pd.to_numeric(model_point_table()["lives_if_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def surr_if_init():
+    """The persistency at the valuation instant, per contract: float64 [point].
+
+    :func:`model_point_table` has checked it: a number from 0 to 1, and 1 on the life
+    shape and on a point not yet in payment.
+    """
+    return pd.to_numeric(model_point_table()["surr_if_init"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def av_pp_init():
+    """The 계약자적립액 at the valuation instant: float64 [point], 0.0 where the column is
+    blank.
+
+    :func:`model_point_table` holds the column present, a finite number, exactly where the
+    point is in payment, ``duration_mth`` above 0, and blank elsewhere, where the fund
+    opens at the issue value; ``Projection.av_pp_init`` reads the vector only where the
+    point is in payment, so that no NaN reaches a formula and the 0.0 of a blank is never
+    read.
+    """
+    fund = pd.to_numeric(model_point_table()["av_pp_init"])          # noqa: F821
+    return fund.fillna(0.0).to_numpy(dtype="float64")
+
+
+def annuity_pp_init():
+    """The 연금월액 the 종신연금형 struck at commencement: float64 [point], 0.0 where the
+    column is blank.
+
+    History, present exactly on a life contract in payment, which
+    :func:`model_point_table` holds; :func:`has_annuity_pp_init` is the flag beside it,
+    which ``Projection.annuity_pp`` asks first, so that no NaN reaches a formula and the
+    0.0 of a blank is never read.
+    """
+    struck = pd.to_numeric(model_point_table()["annuity_pp_init"])   # noqa: F821
+    return struck.fillna(0.0).to_numpy(dtype="float64")
+
+
+def has_annuity_pp_init():
+    """1 where a model point carries the 연금월액 struck at commencement, 0 where the
+    column is blank: int64 [point].
+
+    The flag of :func:`annuity_pp_init`, which :func:`model_point_table` holds present
+    exactly on a life contract in payment.
+    """
+    given = model_point_table()["annuity_pp_init"].notna()
+    return given.to_numpy(dtype="int64")
+
+
+def mort_table_array():
+    """The 개인연금사망률 proxy by sex and attained 보험나이, from *mort_table.csv*:
+    float64 [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 40 as
+    shipped: the table's ages alone, from the first to :func:`mort_age_last`, 71 wide as
+    shipped.  ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0,
+    so that the index is the age; padded so, a table moved whole to far ages, which every
+    frame refuses by name, would be as wide as its last age when this cell is asked alone,
+    16 TiB at ``2**40`` (KRLIB-SEC-PLAN.md §4, *Decided at M2*, after JPLIB-SEC-PLAN.md
+    §4, *Decided at the review of M8*).  ``Projection.mort_rate_at_age`` reads it at the
+    age less the first, refusing an age outside the table before it reads, naming the
+    point.  Asks :func:`mort_age_first` first, which checks the table: each sex runs over
+    every age from the first to the last, one row an age, so no cell is padding, and each
+    rate is a number from 0 to 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_lines()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def acq_charge_rate():
+    """The 계약체결비용 of each payout shape, from *charge_table.csv*: float64 [shape].
+
+    Element ``s`` is the shape :func:`shape_code` numbers ``s``, life 0, inheritance 1 and
+    certain 2, so that ``Projection.acq_charge_rate`` reads its point's at
+    ``Projection.shape_code``, where :mod:`~.Immediate_KR_S` read the shape's row of the
+    table as a Series.  Each is ``float`` of the table's own value, as
+    :mod:`~.Immediate_KR_S` reads it; :func:`charge_rates`, which this asks first, has
+    checked the table: each shape on one line, and each rate a number from 0 to 1.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "acq_charge_rate"])
+    return out
+
+
+def admin_charge_rate():
+    """The 계약관리비용 of each payout shape, from *charge_table.csv*: float64 [shape].
+
+    Read as :func:`acq_charge_rate` reads its column, element ``s`` the shape
+    :func:`shape_code` numbers ``s``; :func:`charge_rates` has checked the table:
+    each shape on one line, and each rate a number from 0 to 1.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "admin_charge_rate"])
+    return out
+
+
+def risk_prem_rate():
+    """The 위험보험료 of each payout shape, from *charge_table.csv*: float64 [shape].
+
+    Read as :func:`acq_charge_rate` reads its column, element ``s`` the shape
+    :func:`shape_code` numbers ``s``; :func:`charge_rates` has checked the table:
+    each shape on one line, and each rate a number from 0 to 1.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "risk_prem_rate"])
+    return out
+
+
+def comm_rate():
+    """The 모집수수료율 of each payout shape, from *charge_table.csv*: float64 [shape].
+
+    Read as :func:`acq_charge_rate` reads its column, element ``s`` the shape
+    :func:`shape_code` numbers ``s``; :func:`charge_rates` has checked the table:
+    each shape on one line, and each rate a number from 0 to 1.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "comm_rate"])
+    return out
+
+
+def acq_expense_rate():
+    """The insurer's acquisition expense, the load less the commission, of each payout
+    shape, from *charge_table.csv*: float64 [shape].
+
+    Read as :func:`acq_charge_rate` reads its column, element ``s`` the shape
+    :func:`shape_code` numbers ``s``; :func:`charge_rates` has checked the table:
+    each shape on one line, and each rate a number from 0 to 1.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "acq_expense_rate"])
+    return out
+
+
+def annuity_charge_rate():
+    """The 연금수령기간 중 비용 of each payout shape, from *charge_table.csv*: float64 [shape].
+
+    Read as :func:`acq_charge_rate` reads its column, element ``s`` the shape
+    :func:`shape_code` numbers ``s``; :func:`charge_rates` has checked the table:
+    each shape on one line, and each rate a number from 0 to 1.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "annuity_charge_rate"])
+    return out
+
+
+def db_rate():
+    """The 사망보험금's share of the single premium of each payout shape, from
+    *charge_table.csv*: float64 [shape].
+
+    Read as :func:`acq_charge_rate` reads its column, element ``s`` the shape
+    :func:`shape_code` numbers ``s``; :func:`charge_rates` has checked the table:
+    each shape on one line, and the share a number, zero or more.
+    """
+    tbl = charge_rates()
+    out = np.zeros(3, dtype="float64")                               # noqa: F821
+    for s, shape in enumerate(("life", "inheritance", "certain")):
+        out[s] = float(tbl.loc[shape, "db_rate"])
+    return out
+
+
+def decl_rate():
+    """The 공시이율 of each crediting basis, from *crediting_table.csv*: float64 [basis].
+
+    Element ``b`` is the basis :func:`basis_code` numbers ``b``, the bases in the sorted
+    order of their ``basis_id``, and its rate is ``float`` of the basis's first line's
+    ``decl_rate``, in the file's order, as :mod:`~.Immediate_KR_S`'s ``decl_rate`` reads
+    it, ``.iloc[0]`` of the basis's lines.  :func:`crediting_rates`, which this asks first,
+    has checked the table, the rate the same on every line of a basis to 12 decimal places
+    and a number above -1.
+    """
+    tbl = crediting_rates()
+    bases = sorted(set(tbl["basis_id"]))
+    out = np.zeros(len(bases), dtype="float64")                      # noqa: F821
+    for b in range(len(bases)):
+        rows = tbl[tbl["basis_id"] == bases[b]]
+        out[b] = float(rows["decl_rate"].iloc[0])
+    return out
+
+
+def band_count():
+    """The number of the crediting table's bands, its lines: an int.
+
+    The scan's check: it asks :func:`crediting_rates` first, which checks the table, so
+    that ``Projection.min_guar_rate_py``, which loops over the bands from it, refuses a
+    table it cannot read before it reads a band.  The bands are held line by line, each
+    one's basis, ``dur_from``, ``dur_to`` and floor a vector of this length, in the file's
+    order, which :mod:`~.Immediate_KR_S`'s ``iterrows`` scan takes them in: a band's keys
+    are policy years, and the last band's ``dur_to`` is a sentinel, 999 as shipped, so an
+    array by basis and policy year would be sized by a key the file gives, which no rule
+    bounds (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the review of
+    M8*).
+    """
+    crediting_rates()
+    return int(len(crediting_table()))
+
+
+def band_basis():
+    """The crediting basis of each band, numbered as :func:`basis_code` numbers a point's:
+    int64 [band]."""
+    tbl = crediting_rates()
+    bases = sorted(set(tbl["basis_id"]))
+    names = tbl["basis_id"].tolist()
+    out = np.zeros(len(names), dtype="int64")                        # noqa: F821
+    for i in range(len(names)):
+        out[i] = bases.index(names[i])
+    return out
+
+
+def band_from():
+    """The first completed policy year of each band, ``dur_from``, read by its value:
+    int64 [band].
+
+    :func:`crediting_rates` has checked that each is a whole number below ``2**53`` in
+    size, so a key written ``5.0`` is 5, as :mod:`~.Immediate_KR_S`'s ``int`` reads it.
+    """
+    years = pd.to_numeric(crediting_rates()["dur_from"])             # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def band_to():
+    """The completed policy year each band ends before, ``dur_to``, read by its value:
+    int64 [band], checked as :func:`band_from` is."""
+    years = pd.to_numeric(crediting_rates()["dur_to"])               # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def band_floor():
+    """The 최저보증이율 of each band, ``min_guar_rate``: float64 [band].
+
+    ``float`` of the line's value, as :mod:`~.Immediate_KR_S` reads it;
+    :func:`crediting_rates` has checked each a number above -1.
+    """
+    rates = pd.to_numeric(crediting_rates()["min_guar_rate"])        # noqa: F821
+    return rates.to_numpy(dtype="float64")
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -604,3 +1111,5 @@ crediting_table_file = "crediting_table.csv"
 future_horizon_mth = 120
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

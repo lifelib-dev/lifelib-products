@@ -146,8 +146,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
 # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
-# second, at M15, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC the fourth, at M3,
-# VA_KR_SEC the fifth, at M17, and Cancer_KR_SEC the sixth, at M11.
+# second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC
+# the fourth, at M3, VA_KR_SEC the fifth, at M17, and Cancer_KR_SEC the sixth, at M11.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -176,7 +176,12 @@ MODELS = {
                   MONTHLY | BOHEOM | {"twin": "VA_KR_S", "stage": "E"}),
     "Immediate_KR_S": ("products/immediate_annuity/Immediate_KR_S", MONTHLY | BOHEOM),
     "Immediate_KR_SEC": ("products/immediate_annuity/Immediate_KR_SEC",
-                         MONTHLY | BOHEOM | {"twin": "Immediate_KR_S", "stage": "E",
+                         MONTHLY | BOHEOM | {"twin": "Immediate_KR_S", "stage": "EC",
+                                             "param": "idx",
+                                             "reporting": ("shape", "sex", "retention_basis",
+                                                           "crediting_basis"),
+                                             "engine": ("annuity_factor_certain",
+                                                        "accum_factor"),
                                              "obligation_pols_if": True}),
 }
 

@@ -184,8 +184,9 @@ jobs:
       # Endowment_JP_SEC's with its (M6), Cancer_JP_SEC's with its (M12) and
       # FXWholeLife_JP_SEC's with its (M8); and test_compiled_conventions_kr.py holds those
       # under krlib's tests to krlib's, which joined the step with Term_KR_SEC's C step, the
-      # first krlib SEC module to guard a sum's bits (KRLIB-SEC-PLAN.md KR7, M2), and every
-      # node id of the step to one of the three suites. On a pull request it runs whether
+      # first krlib SEC module to guard a sum's bits (KRLIB-SEC-PLAN.md KR7, M2),
+      # Immediate_KR_SEC's following with its own (M16), and every node id of the step to
+      # one of the three suites. On a pull request it runs whether
       # `changes` selects uklib, jplib or krlib or not, since each library's test holds its
       # condition to the leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
@@ -225,6 +226,8 @@ jobs:
         lifelib/libraries/krlib/tests/test_term_life_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/krlib/tests/test_term_life_kr_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/krlib/tests/test_term_life_kr_sec.py::test_the_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/krlib/tests/test_immediate_annuity_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+        lifelib/libraries/krlib/tests/test_immediate_annuity_kr_sec.py::test_the_sums_are_s_sums_bit_for_bit
 
     - name: Hold uklib's, jplib's and krlib's SEC harnesses to uslib's
       # uk_sec_support.py, jp_sec_support.py and kr_sec_support.py are uslib's
@@ -432,7 +435,8 @@ jobs:
     # stage "EC" its product directory, its module's compile tests with its cases of
     # test_compiled_conventions_kr.py, in one session. A product's C step adds its shard
     # here, and test_compiled_conventions_kr.py, in the `test` job, fails until the list
-    # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2).
+    # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2), and immediate
+    # annuity's, Immediate_KR_SEC's (M16).
     name: Compile krlib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects krlib; on any other event, always.
     needs: changes
@@ -442,7 +446,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain, term_life]
+        shard: [toolchain, term_life, immediate_annuity]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
