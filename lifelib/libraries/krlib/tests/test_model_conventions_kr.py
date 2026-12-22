@@ -1576,11 +1576,14 @@ TWIN_FLOORS = {}
 # alternative).  That is sum()'s float where it adds left to right, on Python 3.11, where
 # the residual is held to the bit; where it compensates, from 3.12, the residual, a
 # rounding about zero, parts from S's in its last bits, by at most 2.0e-15 over the 8,700
-# months of the ten twins, and is held to 1e-12.  test_whole_life_kr_sec.py holds the
-# running totals to their left-to-right sums by float.hex, on any Python.
+# months of the ten twins, and is held to 1e-11, a tenth of its check's tolerance,
+# roll_fwd_tol a life on the books, 1e-10 on a twin, the parting 5,000 times below it
+# (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of M9 extended it
+# to every residual a check holds).  test_whole_life_kr_sec.py holds the running totals to
+# their left-to-right sums by float.hex, on any Python.
 SUM_COMPENSATES = sum([0.1] * 10) == 1.0
 if SUM_COMPENSATES:
-    TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-12}
+    TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_KR_S's sums round
 # apart from Term_KR_SEC's loops in their last bits (KRLIB-SEC-PLAN.md, M2): the two
