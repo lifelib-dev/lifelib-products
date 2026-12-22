@@ -1,0 +1,1024 @@
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index 7c807c9..ef3cc03 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -185,10 +185,10 @@ jobs:
+       # FXWholeLife_JP_SEC's with its (M8); and test_compiled_conventions_kr.py holds those
+       # under krlib's tests to krlib's, which joined the step with Term_KR_SEC's C step, the
+       # first krlib SEC module to guard a sum's bits (KRLIB-SEC-PLAN.md KR7, M2),
+-      # Immediate_KR_SEC's following with its own (M16), and every node id of the step to
+-      # one of the three suites. On a pull request it runs whether
+-      # `changes` selects uklib, jplib or krlib or not, since each library's test holds its
+-      # condition to the leg alone.
++      # Immediate_KR_SEC's following with its own (M16) and WholeLife_KR_SEC's with its
++      # (M4), and every node id of the step to one of the three suites. On a pull request
++      # it runs whether `changes` selects uklib, jplib or krlib or not, since each
++      # library's test holds its condition to the leg alone.
+       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
+       run: >-
+         pytest -q -rs
+@@ -228,6 +228,8 @@ jobs:
+         lifelib/libraries/krlib/tests/test_term_life_kr_sec.py::test_the_sums_are_s_sums_bit_for_bit
+         lifelib/libraries/krlib/tests/test_immediate_annuity_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
+         lifelib/libraries/krlib/tests/test_immediate_annuity_kr_sec.py::test_the_sums_are_s_sums_bit_for_bit
++        lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
++        lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py::test_the_all_total_is_s_total_bit_for_bit
+ 
+     - name: Hold uklib's, jplib's and krlib's SEC harnesses to uslib's
+       # uk_sec_support.py, jp_sec_support.py and kr_sec_support.py are uslib's
+@@ -435,8 +437,8 @@ jobs:
+     # stage "EC" its product directory, its module's compile tests with its cases of
+     # test_compiled_conventions_kr.py, in one session. A product's C step adds its shard
+     # here, and test_compiled_conventions_kr.py, in the `test` job, fails until the list
+-    # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2), and immediate
+-    # annuity's, Immediate_KR_SEC's (M16).
++    # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2), immediate
++    # annuity's, Immediate_KR_SEC's (M16), and whole life's, WholeLife_KR_SEC's (M4).
+     name: Compile krlib ${{ matrix.shard }} on ${{ matrix.os }}
+     # On a pull request, where `changes` selects krlib; on any other event, always.
+     needs: changes
+@@ -446,7 +448,7 @@ jobs:
+     strategy:
+       fail-fast: false
+       matrix:
+-        shard: [toolchain, term_life, immediate_annuity]
++        shard: [toolchain, term_life, immediate_annuity, whole_life]
+         os: [ubuntu-latest, windows-latest]
+         python-version: ['3.13']
+     env:
+diff --git a/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Data.rst b/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Data.rst
+index 97b8011..f9f9638 100644
+--- a/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Data.rst
++++ b/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Data.rst
+@@ -16,6 +16,8 @@ Cells Descriptions
+ 
+ .. autofunction:: reinstate_pipeline_last
+ 
++.. autofunction:: reinstate_pipeline_init
++
+ .. autofunction:: mort_table
+ 
+ .. autofunction:: mort_age_first
+@@ -25,3 +27,63 @@ Cells Descriptions
+ .. autofunction:: lapse_table
+ 
+ .. autofunction:: lapse_bases
++
++.. autofunction:: lapse_table_array
++
++.. autofunction:: mort_table_array
++
++.. autofunction:: omega_age
++
++.. autofunction:: point_id
++
++.. autofunction:: sex_code
++
++.. autofunction:: is_linked
++
++.. autofunction:: lapse_basis_code
++
++.. autofunction:: issue_age
++
++.. autofunction:: prem_term
++
++.. autofunction:: loan_year
++
++.. autofunction:: reduce_year
++
++.. autofunction:: duration_mth
++
++.. autofunction:: sum_assured
++
++.. autofunction:: premium_annual
++
++.. autofunction:: cv_floor_ratio
++
++.. autofunction:: prem_susp_ratio
++
++.. autofunction:: decl_rate
++
++.. autofunction:: waiver_rate
++
++.. autofunction:: loan_util
++
++.. autofunction:: bonus_rate
++
++.. autofunction:: reduce_frac
++
++.. autofunction:: reinstate_rate
++
++.. autofunction:: mort_be_factor
++
++.. autofunction:: prem_int_rate
++
++.. autofunction:: min_guar_rate
++
++.. autofunction:: loan_spread
++
++.. autofunction:: policy_count
++
++.. autofunction:: pols_waived_init
++
++.. autofunction:: loan_pp_init
++
++.. autofunction:: pol_val_init
+diff --git a/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Projection.rst b/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Projection.rst
+index 2d578da..ec9e69e 100644
+--- a/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Projection.rst
++++ b/doc/source/libraries/krlib/products/whole_life/WholeLife_KR_SEC/Projection.rst
+@@ -8,8 +8,12 @@ Cells Descriptions
+ 
+ .. autofunction:: model_point
+ 
++.. autofunction:: point_id
++
+ .. autofunction:: sex
+ 
++.. autofunction:: sex_code
++
+ .. autofunction:: age_at_entry
+ 
+ .. autofunction:: sum_assured
+@@ -30,6 +34,8 @@ Cells Descriptions
+ 
+ .. autofunction:: int_basis
+ 
++.. autofunction:: is_linked
++
+ .. autofunction:: decl_rate
+ 
+ .. autofunction:: prem_int_rate
+@@ -40,6 +46,8 @@ Cells Descriptions
+ 
+ .. autofunction:: lapse_basis
+ 
++.. autofunction:: lapse_basis_code
++
+ .. autofunction:: mort_be_factor
+ 
+ .. autofunction:: waiver_rate
+@@ -118,6 +126,8 @@ Cells Descriptions
+ 
+ .. autofunction:: annuity_due
+ 
++.. autofunction:: annuity_due_20yr
++
+ .. autofunction:: epv_death_mth
+ 
+ .. autofunction:: annuity_due_mth
+diff --git a/lifelib/libraries/krlib/index.md b/lifelib/libraries/krlib/index.md
+index 0690a6b..8cc4775 100644
+--- a/lifelib/libraries/krlib/index.md
++++ b/lifelib/libraries/krlib/index.md
+@@ -138,7 +138,7 @@ the rated claim of a year just closed, as history. `WholeLife_KR_SEC` is the fou
+ runs in force, carrying the policies whose premium is waived, the 보험계약대출 (*boheom
+ gyeyak daechul*, policy loan) balance and the 계약자적립액 as history, the basis each
+ contract was priced on, and the lapses of its last twelve months, which the 부활 may bring
+-back. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 보험기간
++back, and it compiles. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 보험기간
+ (*yeongeum gaesi jeon boheom gigan*, deferral), carrying the value of each 특별계정 fund,
+ the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid) that strike both guarantees
+ and the 중도인출 (*jungdo inchul*, withdrawals) to date, and in payment the 연금 연액
+diff --git a/lifelib/libraries/krlib/products/whole_life/model-sec.md b/lifelib/libraries/krlib/products/whole_life/model-sec.md
+index 3bb93ef..6ef680f 100644
+--- a/lifelib/libraries/krlib/products/whole_life/model-sec.md
++++ b/lifelib/libraries/krlib/products/whole_life/model-sec.md
+@@ -1,16 +1,15 @@
+ # In-Force Implementation Notes
+ 
+-**Status:** Draft, 2026-12-20. `WholeLife_KR_SEC` is [`WholeLife_KR_S`](model.md) taught to
++**Status:** Draft, 2026-12-22. `WholeLife_KR_SEC` is [`WholeLife_KR_S`](model.md) taught to
+ project from a valuation date. Besides policies issued at that date, it takes policies
+ already in force there, in any month of their life, and policies to be written in the ten
+ years after it, as lifelib's `basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The
+ product is the one [`product-spec.md`](product-spec.md) specifies and
+ [`technical-notes.md`](technical-notes.md) models; this page says what running in force
+-changes. The suffix adds lifelib's letters to `S`: `E` for in force, as in `BasicTerm_SE`,
+-and `C` for the compiled form, as in `basiclife/BasicTerm_SC`, which the model takes at its
+-C step (KRLIB-SEC-PLAN.md KR2). At this stage, `"E"`, it runs in modelx alone: its timings
+-and kinds are `WholeLife_KR_S`'s strings, `Projection` takes a `point_id`, and its tables
+-are read with pandas.
++changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
++force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`:
++the same formulas compile under modelx-cython, from `sample_sec.py` and `spec_sec.py`
++beside the model (KRLIB-SEC-PLAN.md KR2).
+ 
+ > **This is a mechanics demonstration, not a pricing or reserving result.** The model is
+ > `WholeLife_KR_S` on another time axis, and it reads `WholeLife_KR_S`'s assumption tables
+@@ -25,21 +24,30 @@ are read with pandas.
+ python products/whole_life/run_sec.py            # point 1: the anchor cell, issued at t = 0
+ python products/whole_life/run_sec.py 20         # point 20: the loan point in force 300 months
+ python products/whole_life/run_sec.py --block    # every model point, summed row by row
++python products/whole_life/run_sec.py 20 --cython # point 20 on the compiled model
+ ```
+ 
++`--cython` runs the compiled model and prints the same lines. The runner builds it beside
++the model with the library's own `build_sec_cy.py` the first time, in about two minutes, and
++again whenever the model, `sample_sec.py`, `spec_sec.py` or the tool is newer than the
++build, and says so on stderr. Nothing the build leaves there is committed, and
++`.gitignore` covers it.
++
+ The first prints the anchor cell's first twelve rows of cash flows, with the policy counts
+ and the values behind them. Three lines to the same thing for point 20:
+ 
+ ```python
+ import modelx as mx
+ model = mx.read_model("products/whole_life/WholeLife_KR_SEC")
+-model.Projection[20].result_cf()     # point 20, the loan point in its 26th policy year
++model.Projection[19].result_cf()     # point 20, the table's twentieth row
+ ```
+ 
+-`Projection` takes a `point_id`, as `WholeLife_KR_S`'s does: `Projection[20]` is point 20.
+-`result_cf()` has `WholeLife_KR_S`'s columns — `pols_if`, `premiums`, `claims_death`,
+-`claims_lapse`, `claims_reduction`, `claim_expenses`, `expenses`, `commissions` and `net_cf`
+-— with one row per month from the valuation date, `t = 0 … proj_len() − 1`. `result_pols()`
++`Projection` takes `idx`, the position of a point in the table, as `basiclife/BasicTerm_SC`
++does, where `WholeLife_KR_S`'s takes a `point_id`: `Projection[19]` is point 20, the loan
++point in its 26th policy year, and its `point_id()` says so. `result_cf()` has
++`WholeLife_KR_S`'s columns — `pols_if`, `premiums`, `claims_death`, `claims_lapse`,
++`claims_reduction`, `claim_expenses`, `expenses`, `commissions` and `net_cf` — with one
++row per month from the valuation date, `t = 0 … proj_len() − 1`. `result_pols()`
+ sets out the counts behind it on the same rows: `WholeLife_KR_S`'s columns, with
+ `pols_new_biz`, the policies issued in the month, second. `result_val()` sets out the
+ 계약자적립액 (*gyeyakja jeongnibaek*, the policy account), the surrender charge, the two
+@@ -56,10 +64,9 @@ surrender forms "pyojunhyeong", "jeohaeji hwangeuphyeong" and "muhaeji hwangeuph
+ the interest bases "geumni hwakjeonghyeong" and "geumni yeondonghyeong", the age basis
+ "boheom nai", and amounts are in KRW.
+ 
+-The runner is jplib Term's, `--cython` and `--build DIR` included, so that the C step
+-changes nothing in it. `--cython` builds the compiled model with the library's own
+-`build_sec_cy.py`; until the C step brings `sample_sec.py` and `spec_sec.py`, the tool
+-stops there, saying the model has no `sample_sec.py`, and so does the runner.
++The runner is jplib Term's, and `--build DIR` runs a build made elsewhere (*The compiled
++model*). The tool goes with the library, into lifelib and into a `lifelib.create()` copy,
++so `--cython` builds there as here.
+ 
+ ## Two clocks
+ 
+@@ -239,15 +246,15 @@ naming the point:
+   raises `KeyError` at issue age 14, below its table, and projects a sum assured of 0, every
+   check True;
+ - a mortality table whose terminal age for the point's sex is past `omega_age_max`, 115, the
+-  last age the compiled model's caches will be sized from;
++  last age the compiled model's caches are sized from;
+ - a point whose cover ended at or before the valuation date;
+ - on every point alike, a Reference off its domain, each a domain chosen: the
+   표준해약공제액's `surr_chg_prem_years` or `surr_chg_max_years` not a whole number of years,
+   1 or more, an annuity of a fraction of a year or a run-off over none, which divides by 0;
+   the loading, the 표준해약공제액's rates, the acquisition cost's ratio and tolerance and the
+   commission's cap below 0, or the commission's share of the acquisition cost outside 0 to
+-  1; and the 해약공제계수, `surr_chg_coef`, an int, not a whole number, 0 or more, which a
+-  compiled model holding it as an int would cut as it is set;
++  1; and the 해약공제계수, `surr_chg_coef`, not a whole number, 0 or more, a float the
++  compiled model holds as set;
+ - a 납입기간 that does not end before cover does, on which `WholeLife_KR_S` charges premiums
+   for life and never reaches its cliff; a loan drawn, or a 감액 made, past cover, which it
+   projects as none;
+@@ -427,6 +434,364 @@ paying strand if reinstated, as in `WholeLife_KR_S`, and pays premiums again. A
+ which `WholeLife_KR_S` reads as on in one cell and off in the next, and the states the
+ contract does not write, which it projects, are refused here, `WholeLife_KR_S` left as it is.
+ 
++## The compiled model
++
++The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
++and modelx reads and runs the same formulas as before (KRLIB-SEC-PLAN.md KR2, M4). Compiling
++changed how each cell reads its inputs and spells its codes, and no number: what its reports
++computed on each committed point was frozen before the change, and they still compute it, to
++1e-12 of each column's largest value (*Tests*, below); and every value the in-force model
++cached on the committed points and on the full splice grid, 20,317,059 of them, was this
++one's, bit for bit, when the change was made, every raise the same raise, and so was every
++value of the cells the change made of the 20년납 annuity, where its band and the premium
++period's coincide. Cell by cell, at every argument a full modelx sweep evaluates, the
++compiled model computes what modelx computes, bit for bit, on the committed points, on the
++points of the splice grid, which take the branches they do not, at the contract's longest
++covers, on points where the caps on mortality and on lapse bind, on a point counting no
++policy, on keys written as floats, at a 20년납 footing past the contract's age cache, where
++the death claim passes the largest float and where a total added left to right parts from
++`WholeLife_KR_S`'s. The compile tests hold it so on x86-64, and to 1e-12 relative elsewhere,
++where no run has shown it yet.
++
++### Building it
++
++The library carries the tool at its root, so a model builds wherever the library is: in the
++source repository, in lifelib or in a `lifelib.create()` copy. From the library's folder:
++
++```bash
++python build_sec_cy.py whole_life                     # in place, beside the model
++python build_sec_cy.py whole_life --out /tmp/wl       # elsewhere, with the CSVs
++```
++
++The tool exports the model to `WholeLife_KR_SEC_nomx/`, the Python package modelx's `export`
++writes, which runs without modelx. It copies the CSVs beside the export when it builds
++anywhere but here, because the package reads the CSVs of the directory that holds it. It
++then runs mx2cy, modelx-cython's compiler, on the export, with `sample_sec.py` and
++`spec_sec.py` (below). The result is `WholeLife_KR_SEC_nomx_cy/`, whose spaces are C
++extension types, and it is imported as the export is:
++
++```python
++import sys
++sys.path.insert(0, "products/whole_life")          # the directory holding the build
++from WholeLife_KR_SEC_nomx_cy import mx_model as model
++model.Projection[19].result_cf()                   # point 20, compiled
++```
++
++Compiled, no cache is ever cleared. An ItemSpace takes the References when it is made,
++and keeps the values it computes until it is deleted; the base `Projection` and `Data`
++keep theirs for good. So a Reference set on `Projection` after it has computed,
++`inflation_rate` say, leaves every value computed before as it was, in the base
++`Projection` and in every ItemSpace made before, and only an ItemSpace made afterwards
++computes with it. Set every Reference on a model just imported, before anything is
++computed, where modelx would recompute; a test holds the compiled model to this.
++
++A build takes about two minutes with gcc, 128 s here at a 1-minute load of 4, and needs
++modelx-cython, which needs a C compiler, so the models do not require it: `pip install
++modelx-cython`, or `pip install -r requirements-cython.txt` in the source repository, which
++pins the release the compile tests run. `run_sec.py --cython` builds in place when it finds
++no build, or one older than the model, the sample, the spec or the tool, and `--build DIR`
++runs a build made with `--out DIR`. Nothing a build writes is committed. All of it derives
++from committed files, and an extension module is built for one operating system, processor
++and Python (`_mx_classes.cpython-313-x86_64-linux-gnu.so` here); in place, `.gitignore`
++covers all of it. The tool is the library's own, so lifelib and a `lifelib.create()` copy
++build as the source repository does.
++
++### What compiling changed, and why
++
++A compiled cell is fast when its body is C, and types alone do not make it so: a cell
++whose body still looks a value up in a DataFrame or compares text runs Python under its C
++declaration. So each input now reaches a cell as a number, as uslib's `Term_US_SEC` was
++taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` after it:
++
++- **`idx`.** `Projection` is parameterized by the position of a point in the table, from
++  0, as `BasicTerm_SC` is: `Projection[19]` is point 20, and `point_id()` returns the
++  label, which every refusal names. The position is what indexes the vectors below.
++- **`Data`'s vectors.** Each model point attribute a formula uses is a `Data` vector of
++  int64 or float64, one element a point, and a cell reads its point's element:
++  `prem_term()` is `int(data.prem_term()[idx])`. Compiled, the vector is a typed
++  memoryview, and the read is a load from memory. The three columns of opening state and
++  the three of the basis fixed at issue are vectors too, and so is the 부활 pipeline, by
++  point and lag.
++- **Text, decoded once.** A C cell holds no text, so `Data` decodes each text column into
++  the number it selects, for every point at once: the sex into the row of the mortality
++  table it selects, `sex_code`, M 0 and F 1; the interest basis into the flag
++  `is_linked`, 1 for the 금리연동형; and the lapse basis into the row of the lapse table,
++  `lapse_basis_code`, log-linear 0 and flat 1. Each decodes as `WholeLife_KR_S` reads the
++  column, which a test holds on every value a column can hold, and what it cannot hold it
++  refuses (below).
++- **Tables indexed by integers.** The mortality table is `mort_table_array`, by sex and
++  attained age, held from the table's first age, `mort_age_first`, so that the index is the
++  age less the first, 101 wide as shipped, ages 15 to 115: sized by the table's own ages,
++  which `Data` holds to one row an age, it pads nothing below the first, so that a table
++  moved whole to far ages is no wider (KRLIB-SEC-PLAN.md §4, *Decided at M2*). Each sex's
++  terminal age, the least age whose rate is 1, is `omega_age`, an int64 by sex, read
++  whatever the order of the table's rows. The lapse table's three parameters are
++  `lapse_table_array`, by basis and parameter, the first-year rate, the rate at 납입완료 and
++  the ultimate rate. And the pipeline, `reinstate_pipeline_init`, by point and lag, 13 wide,
++  lag 0 to 12, is padded at lag 0 and past each point's last lag, beside each point's count
++  of lags and its last. The padding holds NaN, and nothing reads it. The one cell that
++  reads each table checks its key against the table's extent first: `mort_rate_at_age`
++  and `annuity_due_20yr` the age either side, and `pols_lapse_init` the lag from 1 to the
++  point's last; the lapse table is read at a basis `Data` has decoded.
++- **Each annuity a cell of its key.** `WholeLife_KR_S` keys its annuities-due by two
++  arguments, an age and a term, `annuity_due(y, n)`, and the monthly ones by a month and a
++  term; each is asked along one band, the age and the term summing to the end of a premium
++  period, so a cell of two parameters would cache a square for a line. So each band is a
++  cell of its first argument, its term formed from it: `annuity_due(y)` on the premium
++  payment period's band, `annuity_due_20yr(y)` on the 20년납 footing's of the
++  표준해약공제액's net premium, and `annuity_due_mth(u)` and `annuity_due_acc_mth(u)` on
++  the payment period's months (USLIB-SEC-PLAN.md R15). The 20년납 footing's term is a
++  Reference, which the contract does not bound, so `annuity_due_20yr` reads the mortality
++  table itself, refusing an age the table lacks by name, and not `mort_rate_at_age`'s
++  cache, which `spec_sec.py` sizes to the terminal age; a compile test holds it at a
++  footing of 80 years, its ages past that cache. Each band is `WholeLife_KR_S`'s
++  `annuity_due` to the bit at every age, which a test holds by `float.hex`.
++- **Codes.** A timing or a kind, which `WholeLife_KR_S` spells as text, is an int
++  Reference named as the text: `BEF_NB = 0`, `BEF_DECR = 1`, `BEF_LAPSE = 2` and `AFT_DECR
++  = 3`, in the order of their instants within the month, and `DEATH = 0`, `LAPSE = 1` and
++  `REDUCTION = 2`, in `result_cf()`'s order. A call reads as before, less the quotes:
++  `pols_if_at(t, BEF_DECR)`. A string argument would give the cell a dictionary for a
++  cache, where a code indexes a C array, so codes are numbered from 0 without a gap.
++- **The claims total, a code of its own.** `WholeLife_KR_S` totals the three kinds as
++  `claims(t)`, its `kind` defaulted to `None`, with Python's `sum`. A default compiles as
++  a keyword parameter the typing guard refuses, and `None` is no C integer, so the total
++  is `claims(t, ALL)`, `ALL = 3`, and `net_cf` reads it. In a 감액 month all three kinds are
++  paid, and there a total added left to right can part from `sum`'s, which compensates
++  since Python 3.12 (KRLIB-SEC-PLAN.md §6.2, *C*, *Sums*). So the total is `sum`'s loop
++  written out, Neumaier's improvement of Kahan's summation, the rounding error of each
++  addition carried and added back once at the end unless it is not a finite number, and a
++  test holds it to `WholeLife_KR_S`'s by its bits in every month of every twin, on a point
++  where a plain sum parts from it among them. Its four codes set the width of `claims`'
++  cache, and the four timings `pols_if_at`'s, so no code inside the width is one a cell
++  refuses. The kinds' order is `WholeLife_KR_S`'s; with three terms the compensated loop
++  gives the same float in every order, as no triple of 6,400,000 drawn at M4 parted, so no
++  row can show it. It is the one sum `WholeLife_KR_S` takes with `sum`: the decrement sum's
++  totals are running totals since the in-force step (§6.2, *Decided* 6). On Python 3.11,
++  whose `sum` adds left to right, `WholeLife_KR_S`'s total parts from this one in its last
++  bit in a 감액 month, rarely, and the bit test skips there, naming Python 3.11; no cell
++  moves at the twin identity's 1e-9.
++- **The 표준해약공제액's parameters, floats.** The 해약공제계수 `surr_chg_coef`, the 20년납
++  footing's `surr_chg_prem_years` and the 해약공제기간's cap `surr_chg_max_years` are
++  parameters the projection computes with, where the contract's bounds, `issue_age_min` and
++  the rest, are read by `proj_len()`'s refusals alone. So they ship as 20.0, 20.0 and 7.0,
++  C `double`s compiled, and a value that is not whole, 20.5, is held as set and refused in
++  both engines, the message printing it as the float it is, where an int Reference would
++  hold 20.5 as 20 compiled and project on it without a word. The years are compared with
++  counts and never converted: the annuity's and the run-off's loops count their years up
++  to them.
++- **No Python call kept.** No formula outside the reporting cells calls a Python builtin
++  outside its refusals but `int`, `float`, `bool`, `abs`, `min`, `max` and `range`, which
++  Cython turns into C on C numbers, and every `int` is of a C integer, an element of an
++  int64 vector, an int Reference or a policy clock.
++- **Zero divisors, none.** A compiled division by a C double raises Cython's
++  `ZeroDivisionError: float division`, where Python's says `float division by zero`. No
++  divisor an accepted input brings to 0 is left: each annuity sums from 1, the survival `1
++  − q` is below 1 only where `q` is a table rate below 1, the surrender charge's run-off
++  divides by 12 months or more, from years `proj_len()` holds to whole numbers 1 or more,
++  and the log-linear lapse curve reads its first-year rate where it is above 0 and over a
++  period of more than a year, the completion rate otherwise, as `WholeLife_KR_S` does.
++- **Reporting cells stay Python.** `model_point()`, the label accessors `sex()`,
++  `int_basis()` and `lapse_basis()`, and the three reports return a table row, text and
++  DataFrames, for a reader, for `run_sec.py` and for the comparison with `WholeLife_KR_S`.
++  No other cell calls them, so they cost the projection nothing. Each label validates its
++  column, as `WholeLife_KR_S`'s do, so each returns text or raises, and compiles to `str`.
++  The nine checks compile to C, each a `bint`.
++
++The `Data` docstring lists its 35 vectors, arrays and extents, each with the column or file
++it comes from. The six readers stay Python, returning DataFrames and a path, and no
++`Projection` cell but `model_point()`, which the labels read, reads them. Every other cell
++of `Projection`, 133 of its 140, returns a C `bint`, `long long` or `double`, and caches a
++single value, or a C array the spec sizes from the contract:
++
++| Compiled to | Cells |
++|---|---|
++| a C array of 1,334 by `t`, of `double`, `long long` or `bint` | the 38 cells of `t` alone: every count, rate, factor, premium and cash flow; the policy clock, its year and the attained age; the running totals and the checks' residuals of a month; and the flag `is_active` |
++| a C array of 1,334 by 4 | `pols_if_at(t, timing)` and `claims(t, kind)` |
++| a C array of 1,213 by policy month-end | the 18 cells of `d`: the account, the values, the bonus, the surrender charge, the premiums paid, the 환급률, the loan, the 감액's factor and the residuals of a month-end |
++| a C array of 1,212 by policy month | `mort_rate_mth_at(u)`, the two EPVs and the two annuities of a month, and `loan_draw(u)` |
++| a C array of 116 by attained age | `mort_rate_at_age(y)`, `epv_death(y)`, `annuity_due(y)` and `annuity_due_20yr(y)` |
++| a C array of 13 by lag | `pols_lapse_init(lag)` |
++| one `bint`, `long long` or `double` | the 64 other cells without a parameter: the point's numbers, flags, opening state and basis, the ends of its frame, the rates of a month, the net premiums and the surrender charge's cap, and the nine checks |
++| a Python object, or `str` | the seven reporting cells |
++
++The declarations the build generates, `_mx_classes.pxd` in the compiled package, are the
++record of it, and none of `Projection`'s caches there is a dictionary.
++
++### The sample and the spec
++
++mx2cy types each cell from the values the sample run passes it and gets back, and a cell the
++run never calls compiles as a Python object. So `sample_sec.py` runs the three reports and
++the nine checks on every committed point, and then the cells no report reaches:
++`model_point()` and the three label accessors, which only a reader asks for; `point_id()`,
++which only a refusal names; `disc_factor()`, which no formula reads;
++`prem_gross_calc_pp()`, the premium on the model's own loading rule, and through it the
++연납순보험료, the premium period's annuity and the 저해지 ratio; `premium_at_pp(t)`, the year's
++premium in force; `pols_waived_exp(t)`, the waived strand's exposure, which the chain forms
++in place; and the count at `AFT_DECR`, which only the 감액 reads, in its month, each in
++every month of the frame and the month after it. It runs the committed points alone: the
++export reads the CSVs of the directory the build is made in, which in place is the product
++directory. The committed points leave branches untaken: the caps on mortality and on lapse,
++every module on one 전기납 point and a loan after the cliff, which the splice grid's
++variants take; and a power past the largest float. That still types every cell, because
++every branch of a cell returns the one type its others return, a count a float in every
++branch, `0.0` or `False` outside cover, and on points that take those branches the compiled
++model computes modelx's numbers (above). The sample also raises the recursion limit, which
++modelx raises and its export does not (*What a compiled run needs*, below).
++
++`spec_sec.py` sizes each C-array cache, by the names of the cells' parameters, and a
++compiled cache raises `IndexError` for an argument outside it. So each size covers the
++largest argument a cell is called with on a point the contract allows, in its frame and
++in the month after it, `t = proj_len()`, which the roll-forward reads and the compile
++tests' full sweep evaluates every monthly cell at; plus one because the index starts at
++0, and no more, which a test holds to the spec's own derivation:
++
++| Parameters | Size | The largest argument |
++|---|---|---|
++| `t` | 1,334 | 1,333. The longest cover is 101 years, from `issue_age_min`, 15, to the end of the terminal year at `omega_age_max`, 115; issued 120 months after the valuation date, the furthest ahead `Data.future_horizon_mth` admits as shipped, its frame is 12 × 101 + 120 = 1,332 months, `t = 0 … 1,331`, and the month after, 1,332, whose roll-forward residual reads the count carried into 1,333 |
++| `t`, `timing`; `t`, `kind` | 1,334 by 4 | `t` as above, by the four timings, and by the three kinds and their total: every 2-D cache of one outer size shares one inner width, since Cython's unpickle code converts them with one function, and two widths are refused by gcc 14, as uslib's `WholeLife_US_SEC` found (USLIB-SEC-PLAN.md §7.2) |
++| `d` | 1,213 | 1,212: the month-end that closes the longest cover's last month, where the values, the surrender claim and the checks of a month-end read |
++| `u` | 1,212 | 1,211: the longest cover's last month, where the prospective account's check reads the EPVs and the annuities |
++| `y` | 116 | 115: the attained ages of cover, from an issue age to the terminal age, `omega_age_max` |
++| `lag` | 13 | 12: the 부활's lag, `WholeLife_KR_S`'s twelve months, to which `Data` holds every lag |
++
++`proj_len()` refuses an issue age outside `issue_age_min` to `issue_age_max` and a
++mortality table whose terminal age for the point's sex is past `omega_age_max`, in modelx
++as compiled, and `Data` a point issued more than `future_horizon_mth` months ahead and a
++lag past 12, so no report on a point the model projects runs past these caches. Those three
++References and the horizon are the contract the sizes are derived from; the 20년납 footing
++bounds none, since its annuity reads the mortality table, not a cache. Lower
++`issue_age_min`, raise `omega_age_max` or lengthen the horizon, and a report runs past the
++caches in the compiled model alone: an argument past its size raises `IndexError`, naming
++nothing, where modelx projects. Each needs the sizes derived again, as `spec_sec.py`
++derives them, and a rebuild; a longer horizon, `t` raised to 12 × 101 + the horizon + 2.
++
++### Two compiler directives
++
++The library's `build_sec_cy.py` puts `# cython: infer_types=True, cpow=True` at the top of
++the module mx2cy translates, before it compiles it, and on Linux and macOS compiles with
++`-ffp-contract=off` and `-Werror=incompatible-pointer-types`. Without `infer_types` an
++integer local, such as `years` in `annuity_due_20yr(y)`, stays a Python object, though the
++cell is typed `double`; and with it a local takes one type through its cell, so the claims
++total's running sum is a local of its own, `s`, beside the policy month `u` the kinds read,
++an int, where one name for both failed the build. Without `cpow`, `1 − (1 − q)^(1/12)`, the
++monthly rate of every decrement here, is a complex power, which gcc computes with `cpow`
++rather than `pow`, and its last bits can differ from Python's; and gcc fuses a multiply and
++an add where the target has the instruction, one rounding where Python rounds twice. The
++tool's docstring has the detail, and uslib's
++[`term_life/model-sec.md`](../../../uslib/products/term_life/model-sec.md) the measurements
++that put each there. With all four, every compiled value here agrees with modelx bit for
++bit. The compile tests hold each directive in the module's first line, and a static test
++holds the tool's line to the two and no other: `cdivision=True` would make `//` on C
++integers truncate where Python floors, and `boundscheck=False` or `wraparound=False` would
++change what an `idx` outside the table reads.
++
++### What a compiled run needs
++
++**Memory, and the release.** A compiled `Projection` ItemSpace is a C struct of
++1,087,544 bytes, the type's basic size, which holds every cell's cache, and deleting
++it, `del model.Projection[idx]`, frees nothing by itself: an ItemSpace sits in reference
++cycles, and only Python's cyclic collector frees it. That is why `run_sec.py --block`
++collects after each release, in its frame pass and in its projections (*Run it*, above),
++and a test runs the compiled runner on the committed points and finds no ItemSpace but the
++base alive after each collection.
++
++**Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
++which the interpreter's recursion limit does not count, so the compiled model needs no
++limit raised. What it needs is stack. The deepest call the contract allows, a cold chain
++head in the last month of the longest cover, the 전기납 point from 15 to the terminal age,
++every module on, now or 120 months on, runs its chain back to `t_entry()` or `d_base()`,
++1,211 months, one cell a month and at most sixteen more in modelx, which a test holds:
++the count's, `net_cf`'s over it, the waived strand's, the decrement sum's and its running
++total's, the account's and the loan's. Compiled with gcc, the deepest of them needs
++between 192 and 256 KiB: called cold one after another, they ran on a thread of 256 KiB
++and not of 192. A test runs every chain head at the longest cover in a thread of 1 MiB,
++the stack Windows gives a program's main thread unless the program is linked for more,
++and again on the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the
++`cython_kr` CI job, which runs the test on Windows too, is the check on them. The export
++recurses in Python instead, and the deepest of the cells the last month and the closing
++month-end read that open a chain, each bisected called cold, is the decrement sum's running
++total of exits, `pols_exit_cum`, which needs a recursion limit of 2,472, the count 2,449 and
++the account 2,439; the reports, checks and cells the sample runs in ascending `t` need 236,
++the loan's draw reading the account back to issue; so `sample_sec.py` sets 10,000, four
++times the deepest, rounded up to the thousand.
++
++### What it refuses
++
++The compiled model refuses what modelx refuses, with the same message. modelx raises its
++`FormulaError`, which quotes the error; compiled, the `ValueError` itself propagates. A
++test holds the in-force suite's refusals to modelx's, compiled, message for message: each
++malformed row of the table or the pipeline, each assumption table a reader cannot read,
++each point the frame refuses, in the order of its refusals, each Reference off its domain,
++a key read beyond a table, either side, and what the vectors cannot hold, in a cell typed
++`long long` or `double` as in a Python one, each naming its point's label on an extract
++whose labels are no row's position plus one.
++
++A message prints each Reference as the compiled model holds it: a rate, an amount and the
++표준해약공제액's parameters as a float, and an age bound as an int. So a rate written as
++an int, 2 or −1, or a bound written as a float gives one message in both engines, which a
++test holds for each Reference a refusal prints. Each bound, `issue_age_min`,
++`issue_age_max`, `omega_age_max` and `Data`'s `future_horizon_mth`, is an int, a C `long
++long` compiled. modelx refuses one not finite by name on every point, and one not whole
++too, the horizon in `Data`; the compiled model raises as NaN or an infinity is set, naming
++nothing, before anything computes, and truncates a float as it is set: `issue_age_min`
++15.5 runs compiled as 15, which modelx refuses by name, and the horizon 12.5 as 12 and −0.5
++as 0, which `Data` refuses as not a whole number of months. A test holds what the compiled
++model does as each is set. No formula but the refusals reads a bound, so it changes no
++number of a point both engines accept. So set each bound as a whole number. The bounds on
++the cover, `sum_assured_min` and `sum_assured_max`, are floats, held as set.
++
++- What `Data` cannot decode or hold, when the vector is first read, naming every point at
++  fault: a `point_id` that is not a whole number, or is `2**53` or more in size; and, as
++  since the in-force step, an int column that is not a whole number or is `2**53` or more
++  in size, and a code that names no sex, interest basis or lapse basis. A key written as a
++  float, an age `40.0`, is read by its value, as `WholeLife_KR_S`'s lookups match it.
++- A key beyond a table, by the one cell that reads it, where `WholeLife_KR_S`'s lookup
++  raised `KeyError`: `point_id 11: mort_table.csv has no rate at attained age 14`, from
++  `mort_rate_at_age(14)` on point 11, the table starting at 15, and the same from
++  `annuity_due_20yr` at the first age its footing reads that the table lacks, below the
++  table or past it; and a lag a point's pipeline does not hold, below 1 or past its last,
++  on a point holding twelve lags, fewer or none, from `pols_lapse_init`.
++- A power past the largest float, which Python's float power refuses with
++  `OverflowError` where C's `pow` gives an infinity: expense inflation calls Python's own
++  power where its is infinite from a finite base, so that the compiled model raises the
++  platform's message as modelx does (uslib's *Record — M22* form), rather than carry an
++  infinity on. Only an inflation far outside the product reaches it, above about 630 a
++  year over the longest frame; a test reaches it at 1e20. From a base that is not finite,
++  an inflation of NaN or infinity, the power carries the NaN or the infinity on in both
++  engines, as `WholeLife_KR_S`'s does, and the cash flow statement's check fails. Every
++  other power of the model raises a base from 0 to infinity to a power of 1 or less, a
++  month's root or the lapse curve's year, and passes no float.
++- A timing or a kind no cell takes, by the cell, as `WholeLife_KR_S`'s are: `invalid
++  timing`, `invalid kind`.
++
++An argument outside a cache raises `IndexError` in the compiled model alone: `net_cf(1334)`
++or `net_cf(-1)`, which modelx answers with 0, the month being outside cover;
++`pols_if_at(t, 4)` and `claims(t, 4)`, which modelx refuses as a timing and a kind it does
++not take; `pols_lapse_init(13)`, which modelx refuses as a lag the pipeline does not hold;
++`mort_rate_at_age(116)`, which modelx refuses past the table; `epv_death(116)`,
++`annuity_due(116)`, `annuity_due_20yr(116)`, `pol_val_pp(1213)`, `cv_pp(1213)`,
++`annuity_due_mth(1212)` and `loan_draw(1212)`, which modelx computes, 0.0 past cover; and
++every cell inside a cache that reads past another's, a compiled call of each cell at its
++cache's last argument found: `check_pols_roll_fwd_resid(1333)` and
++`check_decrement_sum_resid(1333)`, which read the count and the running totals at 1,334,
++past the `t` cache, where modelx answers 0.0; at the month-end 1,212, `prosp_val_pp`,
++`check_pol_val_prosp_resid`, `check_pol_val_roll_fwd_resid` and
++`check_loan_roll_fwd_resid`, which read the month 1,212, past the `u` cache, where modelx
++answers 0.0 or refuses the attained age past the table; and `mort_rate_mth_at(1211)` on a
++point issued after 15, which reads the annual rate at an attained age past the `y` cache,
++where modelx refuses it past the table. No projection reads any of them. An `idx`
++past the last row is refused in both, with an `IndexError` at the first read of a vector,
++and `Projection[-1]` reads every vector at its last element in both, so it is the table's
++last point, under that point's own `point_id()`; the compiled refusal test holds both
++against modelx.
++
++An annual mortality above 1 and an annual lapse above 1 are not refused but capped, in
++both: `mort_rate` caps the product at 1 and `lapse_rate` the year's rate with the
++bonus-date spike at 1, as `WholeLife_KR_S` does, and a compile test holds the two engines
++equal on points where the caps bind, new business and in force. A NaN would stay NaN
++through any cap, in both, which the compiled model computes as a comparison that keeps the
++value unless the bound is smaller.
++
+ ## Tests
+ 
+ `tests/test_model_conventions_kr.py` holds the twin identity: on the twin of each of
+@@ -434,7 +799,11 @@ contract does not write, which it projects, are refused here, `WholeLife_KR_S` l
+ at the same arguments, to 1e-9 relative with no absolute floor, the residuals among them,
+ but the decrement sum's on Python 3.12 and later, floored at 1e-11, a tenth of its check's
+ tolerance, where `sum` compensates; so every golden of `tests/test_whole_life_kr.py` holds
+-here with no number copied. It also holds the family's other rules: every frame opens at
++here with no number copied. The kinds and timings are compared as the codes of the same
++names, `WholeLife_KR_S`'s claims total, `claims(t)`, with `claims(t, ALL)`, and its
++annuities' keys as this model's: a monthly annuity of a month and a term as the cell of the
++month, and `annuity_due(y, n)`, whose two bands the comparison cannot tell apart, by a test
++of its own, below. It also holds the family's other rules: every frame opens at
+ `t = 0`, `pols_if` is the `BEF_DECR` count, new business enters once, and nothing happens
+ before issue.
+ 
+@@ -498,11 +867,47 @@ before issue.
+   and renewal commission on the policy clock; expense inflation on the valuation clock; the
+   block; an in-force extract without the generator's columns; the runner; the docstrings;
+   and what the default run's core of the splice grid reaches.
++- **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
++  `WholeLife_KR_S`'s total by its bits in every month of every twin, the 감액 months, where
++  three kinds are paid together, among them, and on a point where a plain sum parts from
++  it, the bit test skipped on Python 3.11, and at an infinite total; every decode is
++  `WholeLife_KR_S`'s reading of every value a column can hold, each int written as a float
++  among them, and the mortality and lapse arrays hold its rates in their places; the
++  padding is NaN and each reader refuses a key outside its array, by name, at both ends,
++  the pipeline's lags, the mortality table's ages in both its readers and a 20년납 footing
++  past the table among them, on an extract labelled otherwise than by position; the
++  mortality array is held from the table's first age on a table moved whole by `2**40`;
++  each annuity band is `WholeLife_KR_S`'s `annuity_due` by its bits at every age; each
++  `Data` vector is the int64 or float64, of the shape and from the source, the docstring
++  states, and each code the value the *Codes* table gives it; every parameterless cell
++  returns a Python number; the spec's sizes and the sample's limit are what their comments
++  derive; the runner rebuilds exactly when a source is newer; a label the vectors cannot
++  hold, a timing and a kind no cell takes are refused; and the one power past the largest
++  float raises what `WholeLife_KR_S` raises, and from an infinite base returns what it
++  returns.
++- **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
++  every cell computes what modelx computes, at every argument a full sweep evaluates and
++  every code, on the committed points, on the splice grid, at the contract's longest
++  covers, its oldest issue age and a pipeline twelve lags long, where the caps bind, on a
++  point counting no policy, on keys written as floats, at a 20년납 footing past the
++  contract's age cache, where the death claim passes the largest float and on the point
++  where a plain sum parts from the total, bit for bit on x86-64; `Data`'s mortality array
++  and terminal ages, on a table moved whole by `2**40`, are modelx's; it refuses what
++  modelx refuses, message for message, every refusal of the in-force suite among them, each
++  naming its point's label on an extract labelled otherwise than by position, and raises
++  `IndexError` past its caches, from each cell inside a cache that reads past another's,
++  and past the table's last row; an int Reference set to NaN raises
++  `ValueError`, and one set to an infinity `OverflowError`, as it is set, naming nothing,
++  and a bound set to a value that is not whole is truncated; the deepest cold call of every
++  chain at the longest cover runs on a stack of 1 MiB and on the main thread; a Reference
++  set late clears no cache; and `run_sec.py --cython` prints what modelx prints. A test with
++  no compiler holds every C4 comparison's `also` to the codes each cell takes in modelx,
++  row by row.
+ 
+ The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
+ model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
+-frozen at the end of the module, and every later version, the compiled one among them, must
+-reproduce it.
++frozen near the end of the module, and every later version, the compiled one among them,
++must reproduce it.
+ 
+ <!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+ [std]: #krlib-std
+diff --git a/lifelib/libraries/krlib/products/whole_life/run_sec.py b/lifelib/libraries/krlib/products/whole_life/run_sec.py
+index 186e0cf..7861d56 100644
+--- a/lifelib/libraries/krlib/products/whole_life/run_sec.py
++++ b/lifelib/libraries/krlib/products/whole_life/run_sec.py
+@@ -9,24 +9,23 @@
+ point, so row ``t`` of one point's frame is the same month as row ``t`` of any other's, and
+ a block is the frames summed row by row.  Points are named by their ``point_id``.  The
+ runner takes ``Projection``'s key from the model: the label where ``Projection`` takes
+-``point_id``, as an SEC model does before it compiles, as this one does at its stage
+-``"E"``, and the position where it takes ``idx``, as a model does from its C step, as
+-basiclife's BasicTerm_SC is indexed, and as every compiled model is.
++``point_id``, as an SEC model does before it compiles, and the position where it takes
++``idx``, as this one does from its C step, as basiclife's BasicTerm_SC is indexed, and as
++every compiled model is.
+ 
+ ``--cython`` runs the compiled model instead of modelx, and prints the same lines.  It is
+ ``WholeLife_KR_SEC_nomx_cy`` beside the model, which the library's ``build_sec_cy.py``, at
+ its root, builds there the first time, and again whenever it is not built for this
+ interpreter or the model, ``sample_sec.py``, ``spec_sec.py`` or the tool is newer than it.
+-The model compiles from its C step on (KRLIB-SEC-PLAN.md KR2), which brings
+-``sample_sec.py`` and ``spec_sec.py``; until then the tool refuses the build, saying the
+-model has no ``sample_sec.py``, and the runner stops there.  The build is never committed,
+-and ``.gitignore`` covers everything it leaves.  The tool goes wherever the library goes,
+-into lifelib and into a ``lifelib.create()`` copy, so the runner builds wherever the
+-library is; a product directory taken out of its library has no tool above it, and there
+-``--cython`` stops, saying so, where it would build.  ``--build DIR`` runs the package a
+-build put in ``DIR`` instead, on the CSVs the build copied there, and never builds.  Either
+-way the runner stops, saying why, if the package imports without its extension modules,
+-which would compute the same numbers uncompiled.
++The model compiles from its C step on (KRLIB-SEC-PLAN.md KR2, M4), which brought
++``sample_sec.py`` and ``spec_sec.py``.  The build is never committed, and ``.gitignore``
++covers everything it leaves.  The tool goes wherever the library goes, into lifelib and
++into a ``lifelib.create()`` copy, so the runner builds wherever the library is; a product
++directory taken out of its library has no tool above it, and there ``--cython`` stops,
++saying so, where it would build.  ``--build DIR`` runs the package a build put in ``DIR``
++instead, on the CSVs the build copied there, and never builds.  Either way the runner
++stops, saying why, if the package imports without its extension modules, which would
++compute the same numbers uncompiled.
+ 
+ A block run releases each point's ItemSpace once it is read, so that it holds one point's
+ cells at a time.  Deleting the ItemSpace is not enough, because it sits in reference
+diff --git a/lifelib/libraries/krlib/products/whole_life/sample_sec.py b/lifelib/libraries/krlib/products/whole_life/sample_sec.py
+index 801e57c..790205a 100644
+--- a/lifelib/libraries/krlib/products/whole_life/sample_sec.py
++++ b/lifelib/libraries/krlib/products/whole_life/sample_sec.py
+@@ -34,7 +34,24 @@ holds, and each compiles to ``str``; none needs a trace on anything but text.
+ """
+ import sys
+ 
+-# The export does not raise the recursion limit as modelx does (F7).  MEASURED below.
++# The export does not raise the recursion limit as modelx does (F7).  The deepest call the
++# contract allows is in the last month of the longest cover, a 전기납 point issued at 15 and
++# covered to the terminal age, 115, 1,212 months, now or 120 months on, every module on:
++# the decrement sum's running total of exits there, pols_exit_cum, called cold, runs its
++# chain one cell a month back to the point's first month and needs a limit of 2,472 in the
++# export; the running total of the 부활 2,470; the count at AFT_DECR and the claims' total
++# 2,457 and 2,459, the roll-forward's residual in the last month and at proj_len(), which
++# C4's full sweep calls, and the cash flow residual 2,455 to 2,457, net_cf 2,453, the
++# count's own head 2,449, the paying and the waived strands 2,447, the decrement sum's
++# residual 2,441; and on the policy clock, the loan at the last month-end but one 2,451 and
++# its roll-forward's residual 2,453, the account and its two residuals 2,439.  Every cell
++# the last month or the closing month-end reads that opens a chain was bisected, cold, in a
++# process of its own, one at a time (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).
++# The reports, checks and cells below, which run in ascending t, need 236 from a script's
++# top level, the loan twins' draw at policy month 108 reading the account back to issue
++# before any column has (measured at M4).  So the build itself needs 236, and the rest is
++# margin for an edit that calls a cell cold.  The limit is four times the first, 9,888,
++# rounded up to the thousand, 10,000, which a test holds to this comment.
+ sys.setrecursionlimit(10_000)
+ 
+ from WholeLife_KR_SEC_nomx import mx_model  # noqa: E402
+diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
+index bb99e0f..4c46c87 100644
+--- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
+@@ -1361,11 +1361,15 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
+ # test; and the life annuity's factor and the inception identity's present value, each
+ # written out as sum() adds from Python 3.12 over the SEC model's own terms, the identity's
+ # residual of a point in payment 0.0 among them, which rest on no sum, each first held to
+-# S's to 1e-12.
++# S's to 1e-12.  WholeLife's come with its C step (M4): the guard's own test; and the
++# claims' total, its only sum, written out as sum() adds from Python 3.12, whose codes, the
++# kinds counted, each 0 or more, the total against its row's own kinds and the point where
++# a plain sum parts from it rest on no sum.
+ HELD_BEFORE_THE_GUARD = {
+     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
+                   "test_the_sums_are_s_sums_bit_for_bit": 3},
+     "immediate_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
++    "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5},
+ }
+ 
+ 
+diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+index 03d7f55..46fd656 100644
+--- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+@@ -1593,12 +1593,15 @@ def twin_model(name, tmp_path_factory):
+ TWIN_FLOORS = {}
+ # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
+ # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
+-# S's products in S's order, and its claims' total is S's own sum() over the same three
+-# kinds.  The one is check_decrement_sum_resid.  WholeLife_KR_S re-adds every exit and every
+-# 부활 from issue at every month with sum(), which modelx holds in memory as the square of
+-# the frame's months, 318 MiB a point; the SEC model carries the two totals as running
+-# totals, pols_exit_cum and pols_reinstate_cum, one cell a month, each month's terms added
+-# to the total before it, left to right (KRLIB-SEC-PLAN.md §6.2, *Decided* 6's
++# S's products in S's order, and its claims' total, sum()'s loop over the same three kinds
++# written out since its C step (M4), is S's sum() to the bit where sum() compensates, and
++# on Python 3.11, where S's sum() adds left to right, parts from it only in a month all
++# three kinds are paid and a plain sum parts, a 감액 month, which on the ten twins none is
++# (measured at M4).  The one is check_decrement_sum_resid.  WholeLife_KR_S re-adds every
++# exit and every 부활 from issue at every month with sum(), which modelx holds in memory as
++# the square of the frame's months, 318 MiB a point; the SEC model carries the two totals as
++# running totals, pols_exit_cum and pols_reinstate_cum, one cell a month, each month's
++# terms added to the total before it, left to right (KRLIB-SEC-PLAN.md §6.2, *Decided* 6's
+ # alternative).  That is sum()'s float where it adds left to right, on Python 3.11, where
+ # the residual is held to the bit; where it compensates, from 3.12, the residual, a
+ # rounding about zero, parts from S's in its last bits, by at most 2.0e-15 over the 8,700
+diff --git a/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py b/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py
+index b8ba5e3..28a772f 100644
+--- a/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py
+@@ -122,11 +122,13 @@ unless ``KRLIB_SEC_FULL=1`` is set.  So do the other cases of T4's tests over th
+ points and of the float keys' test (``GRIDS``), as in jplib's WholeLife module: the default
+ run takes the points among which every counted cell is nonzero and each count check's
+ scaling shows (``CORE_POINTS``), or two where the test asks only how a table is read
+-(``KEYED_POINTS``), and the full grid the rest.  They are never dropped: one leg of the CI
+-matrix sets it, and ``KRLIB_SEC_FULL=1 python -m pytest -m sec_full
+-lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py`` runs them alone.  Each splice row
+-is released once it has been read (``_release``), as ``run_sec.py --block`` releases its
+-points, and S is swept without its O(T^2) decrement sum (``_sweep_s``).
++(``KEYED_POINTS``), and the full grid the rest; and, from the C step, the domains' accepted
++edges (``DOMAINS_CORE``) and the runner's block, the costed cut KR6's five minutes asked
++for (KRLIB-SEC-PLAN.md §6.2, *Record — M3*, *Review and rework*).  They are never
++dropped: one leg of the CI matrix sets it, and ``KRLIB_SEC_FULL=1 python -m pytest -m
++sec_full lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py`` runs them alone.  Each
++splice row is released once it has been read (``_release``), as ``run_sec.py --block``
++releases its points, and S is swept without its O(T^2) decrement sum (``_sweep_s``).
+ 
+ Every test keeps four rules.  Each model is read under a name of its own and closed:
+ ``conftest.whole_life`` reads S under its default name, and reading a model under a name in
+@@ -2232,10 +2234,10 @@ def test_the_count_rolls_forward_through_new_business_decrements_and_reinstateme
+     """The count leaves month t by its deaths and lapses, and gains the next month's 부활.
+ 
+     On every committed point and at every ``t`` of its frame, the count weighting month
+-    ``t``, ``pols_if_at(t, "BEF_DECR")``, less the count carried into ``t + 1``,
+-    ``pols_if_at(t + 1, "BEF_NB")``, is the month's deaths and lapses less the 부활 at the
++    ``t``, ``pols_if_at(t, BEF_DECR)``, less the count carried into ``t + 1``,
++    ``pols_if_at(t + 1, BEF_NB)``, is the month's deaths and lapses less the 부활 at the
+     start of ``t + 1``, to 1e-12, and the count carried in is the end-of-month count,
+-    ``pols_if_at(t, "AFT_DECR")``, plus that 부활, to 1e-12, the two strands carried apart
++    ``pols_if_at(t, AFT_DECR)``, plus that 부활, to 1e-12, the two strands carried apart
+     and summed.  The count carried into ``t = proj_len()`` is 0.0, every life of the last
+     month having died, as S's ``pols_if(proj_len())`` is, and so the step from the last
+     row closes too.
+@@ -9339,14 +9341,15 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_contract_extrem
+     The rows of :func:`_contract_extremes`, the 전기납 point from 15 and the 10년납 point
+     from 65, each to the terminal age, every module on, issued now and 120 months on and
+     in force in their last month, under :data:`SPLICED_REFS`, read every cache as far as
+-    ``spec_sec.py`` sizes it for: ``t`` to 1,333, the roll-forward's month after the month
+-    after the 1,332-month frame; the policy month-end ``d`` to 1,212, the longest cover's
+-    last; the policy month ``u`` to 1,211; the attained age ``y`` to 115, the terminal
+-    age; the pipeline's ``lag`` to 12, on the point in force in its last month; and every
+-    timing and kind.  modelx sweeps every row fully, and the compiled model must agree
+-    everywhere.  A cache one too small for the contract raises ``IndexError`` compiled
+-    where modelx reads on, and fails here, though the spec check passes it, which holds the
+-    caches to the spec and not the spec to the contract.
++    ``spec_sec.py`` sizes it for, each read over every cell of its parameter: ``t`` to
++    1,333, the roll-forward's month after the month after the 1,332-month frame; the
++    policy month-end ``d`` to 1,212, the longest cover's last; the policy month ``u`` to
++    1,211, the prospective account's annuities at its last month-end but one; the attained
++    age ``y`` to 115, the terminal age; the pipeline's ``lag`` to 12, on the point in force
++    in its last month; and every timing and kind.  modelx sweeps every row fully, and the
++    compiled model must agree everywhere.  A cache one too small for the contract raises
++    ``IndexError`` compiled where modelx reads on, and fails here, though the spec check
++    passes it, which holds the caches to the spec and not the spec to the contract.
+     """
+     build = sec_build(SEC)
+     rows, pipe = _contract_extremes(tmp_path / "rows")
+@@ -9361,10 +9364,10 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_contract_extrem
+             p = projection(model, key)
+             full_sweep(p)
+             _whole_life_c4_also(p)
+-            for name, cell in (("t", "pols_if_at"), ("d", "pol_val_pp"),
+-                               ("u", "mort_rate_mth_at"), ("y", "mort_rate_at_age"),
+-                               ("lag", "pols_lapse_init")):
+-                reach[name] |= {args[0] for args in _cached_args(p.cells[cell])}
++            for name, cells in (("t", {"pols_if_at", "claims"}), *PARAM_CELLS.items()):
++                if name in reach:
++                    reach[name] |= {args[0] for cell in cells
++                                    for args in _cached_args(p.cells[cell])}
+             del p
+         assert {name: max(args) for name, args in reach.items()} == {
+             "t": 1333, "d": 1212, "u": 1211, "y": 115, "lag": 12}, {
+@@ -9489,9 +9492,10 @@ def test_the_compiled_model_computes_what_modelx_computes_where_a_plain_total_pa
+ 
+ 
+ # The mortality table run on past the terminal age, its rate 1 at every age from 115 to
+-# 135, and the 20년납 footing of the 표준해약공제액 set to 80 years: annuity_due_20yr at the
+-# issue age then reads the table to an attained age of x + 79, 119 on the anchor cell, past
+-# the y cache, which spec_sec.py sizes from the contract to the terminal age, 115.  The
++# 145, and the 20년납 footing of the 표준해약공제액 set to 80 years: annuity_due_20yr at the
++# issue age then reads the table to an attained age of x + 79, 119 on the anchor cell and
++# 144 on the 전기납 point from 65, past the y cache, which spec_sec.py sizes from the
++# contract to the terminal age, 115.  The
+ # annuity reads the table, not that cache (its docstring).  Every product that reads a key
+ # an input supplies carries a case whose key lies past the contract's cache
+ # (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*).
+@@ -9500,9 +9504,9 @@ FOOTING_PAST_THE_CACHE = 80.0
+ 
+ def _run_on(table):
+     """*mort_table.csv* with each sex's rate at its last age, 115, written again at every
+-    age from 116 to 135."""
++    age from 116 to 145."""
+     extra = [table[(table["sex"] == sex) & (table["age"] == OMEGA)].assign(age=a)
+-             for sex in ("M", "F") for a in range(OMEGA + 1, OMEGA + 21)]
++             for sex in ("M", "F") for a in range(OMEGA + 1, OMEGA + 31)]
+     return pd.concat([table, *extra], ignore_index=True)
+ 
+ 
+@@ -9515,7 +9519,7 @@ def test_the_compiled_model_computes_what_modelx_computes_at_a_footing_past_the_
+     The committed table, on the mortality table of :func:`_run_on`, under a footing of
+     :data:`FOOTING_PAST_THE_CACHE` years: each point's 20년납 net premium reads the
+     annuity at its issue age, and the annuity the table's rates to 79 years past it, ages
+-    up to 144 on the 감액 point from 65 had it been one, 119 on the anchor cell.  Data
++    up to 144 on the 전기납 point from 65, 119 on the anchor cell.  Data
+     accepts the table, its terminal age still 115, and the frame the footing.  modelx
+     sweeps every point, every check closing, and the compiled model must agree
+     everywhere: an annuity read through ``mort_rate_at_age``'s cache would raise
+@@ -9528,7 +9532,7 @@ def test_the_compiled_model_computes_what_modelx_computes_at_a_footing_past_the_
+     try:
+         model.Projection.surr_chg_prem_years = FOOTING_PAST_THE_CACHE
+         assert (model.Data.mort_age_last(), list(model.Data.omega_age())) == (
+-            OMEGA + 20, [OMEGA, OMEGA])
++            OMEGA + 30, [OMEGA, OMEGA])
+         p = projection(model, point_keys(model)[0])
+         assert p.age_at_entry() + int(FOOTING_PAST_THE_CACHE) - 1 > OMEGA
+         assert all(p.cells[check]() is True for check in CHECK_CELLS)
+@@ -9754,22 +9758,29 @@ IDX_EDGES = [(32, "point_id", ()), (32, "result_cf", ()), (-1, "point_id", ()),
+ 
+ # Calls past the caches spec_sec.py sizes, which raise IndexError in the compiled model
+ # alone, as (call, arguments, what modelx does), on the extract's first row, the anchor
+-# cell's twin, covered 912 months: a month either side of the t cache; a timing and a kind
+-# past their codes; a policy month-end past the d cache and a policy month past the u
+-# cache, in a cell of each; an attained age past the y cache, in each of its four cells; a
+-# lag past the lag cache.  And each cell inside its cache that reads past another's
+-# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*): the count's roll-forward and the
+-# decrement sum's residuals at 1,333, the t cache's last month, which read the count and
+-# the running totals at 1,334, past it; and the account's roll-forward at the d cache's
+-# last month-end, 1,212, which reads the month's rate at u = 1,212, past the u cache, where
+-# modelx refuses the attained age, 141, past the table.  modelx answers a month outside
+-# cover with zero, the residuals there among them, refuses a code it does not take, a lag
+-# the pipeline does not hold and an age past the table, and computes 0.0 past cover at
+-# every month-end and month.  None is a number modelx computes but 0.0.
++# cell's twin, issued at 40 and covered 912 months: a month either side of the t cache; a
++# timing and a kind past their codes; a policy month-end past the d cache and a policy
++# month past the u cache, in cells of each; an attained age past the y cache, in each of
++# its four cells; a lag past the lag cache.  And each cell inside its cache that reads past
++# another's (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*), every one a compiled
++# call of each cell at its cache's last argument found, on this row and on the longest
++# cover's two (M4): the count's roll-forward and the decrement sum's residuals at 1,333,
++# the t cache's last month, which read the count and the running totals at 1,334, past
++# it; at the d cache's last month-end, 1,212, the prospective account and its residual,
++# which read the annuity of the month 1,212, the account's roll-forward, which reads the
++# month's rate there, and the loan's, which reads its draw there, each past the u cache;
++# and the monthly rate in the u cache's last month, 1,211, which reads the annual rate at
++# the attained age then, 140 on this row, past the y cache.  modelx answers a month
++# outside cover with zero, the count's residual there among them, and the decrement sum's
++# residual with the rounding about zero its running totals closed the frame on, -2.0e-15
++# on this row (None: a float modelx computes); refuses a code it does not take, a lag the
++# pipeline does not hold and an age past the table, the account's roll-forward and the
++# monthly rate there among them; and computes 0.0 past cover at every month-end and
++# month.
+ COMPILED_ONLY = [
+     ("net_cf", (1334,), ("ok", 0.0)), ("net_cf", (-1,), ("ok", 0.0)),
+     ("check_pols_roll_fwd_resid", (1333,), ("ok", 0.0)),
+-    ("check_decrement_sum_resid", (1333,), ("ok", 0.0)),
++    ("check_decrement_sum_resid", (1333,), None),
+     ("pols_if_at", (0, NO_TIMING), ("raised", "ValueError: invalid timing")),
+     ("claims", (0, NO_KIND), ("raised", "ValueError: invalid kind")),
+     ("pol_val_pp", (1213,), ("ok", 0.0)), ("cv_pp", (1213,), ("ok", 0.0)),
+@@ -9785,6 +9796,12 @@ COMPILED_ONLY = [
+                                                          f"{EXTRACT_LABELS[0]}: "
+                                                          f"mort_table.csv has no rate at "
+                                                          f"attained age 141")),
++    ("prosp_val_pp", (1212,), ("ok", 0.0)),
++    ("check_pol_val_prosp_resid", (1212,), ("ok", 0.0)),
++    ("check_loan_roll_fwd_resid", (1212,), ("ok", 0.0)),
++    ("mort_rate_mth_at", (1211,), ("raised", f"ValueError: point_id {EXTRACT_LABELS[0]}: "
++                                             f"mort_table.csv has no rate at attained age "
++                                             f"140")),
+ ]
+ 
+ 
+@@ -10039,8 +10056,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): a month
+     past the ``t`` cache either side, a timing and a kind past their codes, a month-end
+     past the ``d`` cache and a month past the ``u`` cache, an age past the ``y`` cache in
+-    each of its cells, a lag past the ``lag`` cache, and the residuals inside a cache that
+-    read past another's, each raising ``IndexError`` compiled, beside what modelx does.
++    each of its cells, a lag past the ``lag`` cache, and every cell inside a cache that
++    reads past another's, the residuals, the prospective account and the monthly rate,
++    each raising ``IndexError`` compiled, beside what modelx does.
+     And ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`): one past the last
+     row raises ``IndexError`` in both engines, compared by its type, the words being each
+     engine's own, and ``-1`` is the last row in both, its every outcome the last row's and
+@@ -10115,8 +10133,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+                 continue
+             if case == "compiled only":
+                 _, _, does = next(only)
+-                if modelx_did != does:
++                if does is not None and modelx_did != does:
+                     found.append(f"{where}: modelx {modelx_did}, not {does}")
++                if does is None and (modelx_did[0] != "ok" or type(modelx_did[1]) is not
++                                     float):
++                    found.append(f"{where}: modelx {modelx_did}, not a number")
+                 if (compiled_did[0], str(compiled_did[1]).split(":")[0]) != (
+                         "raised", "IndexError"):
+                     found.append(f"{where}: compiled {compiled_did}, not IndexError")
