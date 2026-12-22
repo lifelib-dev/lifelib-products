@@ -54,10 +54,13 @@ and the product's own facts:
   and a state no contract holds among them; each assumption table, malformed or holding a
   value that is not a number in its range, is refused before a value of it is read, naming
   its lines, and a read beyond a table is refused naming the point; the future horizon is a
-  Reference that bounds future business; a point past its frame and one the contract does
-  not issue are refused by the frame, each value just past a bound; each Reference not a
-  finite number, or outside its domain, is refused on every point; the edges of the
-  interface and of each bound are accepted; and so is every state ``VA_KR_S`` reaches.
+  Reference that bounds future business; a point past its frame, one the contract does
+  not issue and an opening state ``VA_KR_S`` never reaches, a strike above the premiums
+  paid, or below them with nothing withdrawn, and withdrawals to date before any can
+  fall, are refused by the frame, each value just past a bound, in the frame's order;
+  each Reference not a finite number, or outside its domain, is refused on every point;
+  the edges of the interface and of each bound are accepted; and so is every state
+  ``VA_KR_S`` reaches.
 * T6, regeneration: the committed ``model_point_table_sec.csv`` is what the generator makes
   of ``VA_KR_S`` and its tables as they stand.
 * Then the product's own facts: the two clocks on the shipped points; the acquisition
@@ -1489,18 +1492,19 @@ class TestTheSplice:
         """Every state ``VA_KR_S`` reaches is a valid opening state (T5).
 
         ``Data``'s rules and ``proj_len()``'s hold an opening state to what a contract in
-        force can be, so they must accept each state the S model reaches: a rule exercised
-        only on the rows the other tests choose could refuse a state S reaches elsewhere
-        (D6).  So each point of S, its ten and the splice's eight variants, is restated in
-        force by the generator at the edges of its windows, or with ``KRLIB_SEC_FULL=1``
-        at every month of its deferral besides (:func:`_every_state_months`), into one
-        table beside the twins, on the splice's tables: ``Data`` reads it, and no row's
-        ``proj_len()`` refuses it (USLIB-SEC-PLAN.md §5.2, T5, precised at M10).  Among the
-        states, the variants reach those S's own points do not: an account exhausted, a fund
-        a rounding below 0 after it, three funds, funds parted from their allocation by
-        their returns, the withdrawals to date at the cumulative cap, and the 채권형 weight
-        below its floor.  ``VA_KR_SEC`` refuses no state ``VA_KR_S`` reaches, so none is set
-        aside.
+        force can be, the strike to the premiums paid and the withdrawals to date to the
+        anniversaries that bear one among them, so they must accept each state the S model
+        reaches: a rule exercised only on the rows the other tests choose could refuse a
+        state S reaches elsewhere (D6).  So each point of S, its ten and the splice's eight
+        variants, is restated in force by the generator at the edges of its windows, or with
+        ``KRLIB_SEC_FULL=1`` at every month of its deferral besides
+        (:func:`_every_state_months`), into one table beside the twins, on the splice's
+        tables: ``Data`` reads it, and no row's ``proj_len()`` refuses it (USLIB-SEC-PLAN.md
+        §5.2, T5, precised at M10).  Among the states, the variants reach those S's own
+        points do not: an account exhausted, a fund a rounding below 0 after it, three
+        funds, funds parted from their allocation by their returns, the withdrawals to date
+        at the cumulative cap, and the 채권형 weight below its floor.  ``VA_KR_SEC`` refuses no
+        state ``VA_KR_S`` reaches, so none is set aside.
         """
         s = spliced[0]
         reached = _states(s)
@@ -1516,6 +1520,9 @@ class TestTheSplice:
         assert (derived["wd_cum_pp_init"] > 0.0).any()
         assert (derived["pols_annuitised_init"] > derived["policy_count"]).any()
         assert (derived["prem_paid_pp_init"] > 0.0).all()
+        first = 12 * derived["wd_start_year"].clip(lower=1)
+        assert ((derived["wd_cum_pp_init"] > 0.0)
+                & (derived["duration_mth"] == first + 1)).any()
 
     # ---------------------------------------------------------------------------
     # The guards outside cover, on the committed points and the splice's future rows
@@ -2849,6 +2856,55 @@ def _past_omega(point, age, omega):
             f"{omega}, where the frame ends before the yeongeum gaesi")
 
 
+def _strike_above(point, strike, paid):
+    return (f"point_id {point}: prem_paid_pp_init, {strike}, is above the premiums paid "
+            f"before the valuation month, {paid}, which a jungdo inchul only lowers")
+
+
+def _strike_below(point, strike, paid):
+    return (f"point_id {point}: prem_paid_pp_init, {strike}, is below the premiums paid "
+            f"before the valuation month, {paid}, with no jungdo inchul taken")
+
+
+def _taken_early(point, taken, d, first, t_ann):
+    return (f"point_id {point}: wd_cum_pp_init, {taken}, is above 0 at duration_mth {d}, "
+            f"though no jungdo inchul can have fallen before it: the first falls at policy "
+            f"month {first}, and none from the yeongeum gaesi, at {t_ann}")
+
+
+def _strike_edges(paid):
+    """The lowest and the highest strike ``proj_len()`` admits on a point in force that
+    has paid ``paid`` before the valuation month, as ``(low, high)``: each the last float
+    whose gap from the premiums paid, computed as ``proj_len()`` computes it, is within
+    ``1e-12`` of them, the next float past it refused."""
+    tol = 1e-12 * paid
+    high = paid + tol
+    while not high - paid <= tol:
+        high = math.nextafter(high, -math.inf)
+    while math.nextafter(high, math.inf) - paid <= tol:
+        high = math.nextafter(high, math.inf)
+    low = paid - tol
+    while not paid - low <= tol:
+        low = math.nextafter(low, math.inf)
+    while paid - math.nextafter(low, -math.inf) <= tol:
+        low = math.nextafter(low, -math.inf)
+    return low, high
+
+
+# The committed rows the opening state's cases read, each found by what it is (_label): the
+# anchor paid up at 120, its 120 premiums of 300,000 won paid and nothing withdrawn; S
+# point 9 at 133, a month after its first 중도인출 at the eleventh anniversary, its strike
+# re-based from the 48,000,000 won its 120 premiums of 400,000 paid, and at 144; and S point
+# 10 in payment at 200, female 70 to 80, its 연금개시 at 120.
+PAID_UP = _label(_committed(), "derived", 1, 120)
+DRAWN = _label(_committed(), "derived", 9, 133)
+DRAWING = _label(_committed(), "derived", 9, 144)
+ENVELOPE = _label(_committed(), "derived", 10, 200)
+PAID_UP_PREMIUMS, DRAWN_PREMIUMS = 36000000.0, 48000000.0
+STRIKE_LOW, STRIKE_HIGH = _strike_edges(PAID_UP_PREMIUMS)
+TAKEN = float(_committed().at[DRAWN, "wd_cum_pp_init"])
+
+
 NOT_ISSUED = [
     ("an issue age of 14", _set("age_at_entry", [1], 14), {}, 1,
      _age_bounds(1, 14, 15, 70), None),
@@ -2906,6 +2962,41 @@ NOT_ISSUED = [
      {"omega_age": 80.0}, 10, _past_omega(10, 80, 80), 600),
     ("an omega_age above omega_age_max lowered to 119.0", None, {"omega_age_max": 119.0},
      1, "point_id 1: omega_age, 120, is above omega_age_max, 119", 960),
+    # An opening state VA_KR_S never reaches: its strike is the premiums paid until a
+    # 중도인출, each withdrawal scaling it by a factor of 1 or less, and its withdrawals to
+    # date 0 until an anniversary bearing one.  Each refused one float past proj_len()'s
+    # edge, 1e-12 of the premiums paid either side of them, both edges read in the edges
+    # test, and each refusal's month.
+    ("a strike one float above the premiums paid", _set("prem_paid_pp_init", [PAID_UP],
+                                                         math.nextafter(STRIKE_HIGH, 4e7)),
+     {}, PAID_UP, _strike_above(PAID_UP, math.nextafter(STRIKE_HIGH, 4e7),
+                                PAID_UP_PREMIUMS), None),
+    ("a strike one float below the premiums paid, nothing withdrawn",
+     _set("prem_paid_pp_init", [PAID_UP], math.nextafter(STRIKE_LOW, 0.0)), {}, PAID_UP,
+     _strike_below(PAID_UP, math.nextafter(STRIKE_LOW, 0.0), PAID_UP_PREMIUMS), None),
+    ("a strike above the premiums paid on a withdrawing point",
+     _set("prem_paid_pp_init", [DRAWING], 48000001.0), {}, DRAWING,
+     _strike_above(DRAWING, 48000001.0, DRAWN_PREMIUMS), None),
+    ("withdrawals to date in the first 중도인출's own month",
+     _set("duration_mth", [DRAWN], 132), {}, DRAWN,
+     _taken_early(DRAWN, TAKEN, 132, 132, 204), None),
+    ("withdrawals to date where the first 중도인출 falls at the 연금개시",
+     _then(_set("wd_ratio", [ENVELOPE], 0.1), _set("wd_start_year", [ENVELOPE], 10),
+           _set("wd_cum_pp_init", [ENVELOPE], 1000000.0)), {}, ENVELOPE,
+     _taken_early(ENVELOPE, 1000000.0, 200, 120, 120), None),
+    # proj_len()'s order through the opening state (JPLIB-SEC-PLAN.md §4, *Decided at the
+    # review of M17*): each row breaks two of its rules either side of a boundary and is
+    # named by the first.  The 중도인출's limits, then the opening state: S point 9 at 144
+    # under a 50% cap above 1, its strike above the premiums paid.  And within the state,
+    # the strike before the withdrawals to date: S point 9 at 132 with that strike.
+    ("a 50% cap above 1 and a strike above the premiums paid (the limits, then the state)",
+     _set("prem_paid_pp_init", [DRAWING], 48000001.0), {"wd_max_cv_ratio": 1.5}, DRAWING,
+     f"point_id {DRAWING}: wd_max_cv_ratio must be a number from 0 to 1, not 1.5", None),
+    ("a strike above the premiums paid and withdrawals to date early (the strike, then "
+     "the withdrawals)",
+     _then(_set("duration_mth", [DRAWN], 132), _set("prem_paid_pp_init", [DRAWN],
+                                                    48000001.0)), {}, DRAWN,
+     _strike_above(DRAWN, 48000001.0, DRAWN_PREMIUMS), None),
 ]
 
 
@@ -2924,11 +3015,15 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
     omega.  So the frame refuses such a point, naming it, as it refuses a point past its
     frame, and every report with it (:data:`NOT_ISSUED`): each value just past a bound,
     and each bound moved past a committed twin, whose frame ``proj_len()`` gives at the
-    shipped bound, on a model read afresh.  A bound off by one, or a refusal lost, lets a
-    point through.  The table reads either way.  Each message is asserted whole, so that a
-    bound printed as set, ``36.0`` where the message ends ``36``, fails, as a substring
-    would not (JPLIB-SEC-PLAN.md §4).  Every Reference is set on a model just read, before
-    its projection computes anything (K7).
+    shipped bound, on a model read afresh.  It refuses an opening state ``VA_KR_S`` never
+    reaches too: a strike above the premiums paid, or below them with nothing withdrawn,
+    and withdrawals to date where none can have fallen, each one float or one month past
+    its edge.  And two rows, each breaking two of its rules, are named by the first, its
+    order through the opening state.  A bound off by one, or a refusal lost, lets a point
+    through.  The table reads either way.  Each message is asserted whole, so that a bound
+    printed as set, ``36.0`` where the message ends ``36``, fails, as a substring would
+    not (JPLIB-SEC-PLAN.md §4).  Every Reference is set on a model just read, before its
+    projection computes anything (K7).
     """
     model = _read_edited(tmp_path, edit or (lambda t: t))
     try:
@@ -3048,21 +3143,30 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path, g
     a contract issued 120 months after the valuation date, the shipped
     ``future_horizon_mth``, is the last one the table admits.  Each range's edge is read,
     as one float past it is refused (:data:`MALFORMED`): a fund a cent below 0, a rounding
-    an exhausted account closes on, which an extract carries to the cent; a strike of 0;
-    an annuitised count equal to the count, no annuitant having died since the 연금개시;
-    an annuity of 0; a 중도인출 of all the 해약환급금 the caps allow, ``wd_ratio`` 1; and the
-    추가납입 at its cap.  And each bound of the contract at its edge projects: an issue age
-    of 15 and of 70; a 연금개시나이 of 45 and of 80; a 기본보험료 of 1,000,000; the
-    deferral's minimum, 7 years after a 10년납 and 5 after a 5년납; and the 납입기간's
-    longest, 20 years.  The edits hold the edges the committed twins do not; the twins hold
-    the rest, female 70 to 80 at the maximum premium and a 5년납 with a deferral of 5 years
-    after it, as twins 10 and 6, which the conventions project with every check.  The
-    default run reads the interface's edges, each on the point that carries it, and the
-    full grid projects the contract's, each on a twin, from issue to omega.
+    an exhausted account closes on, which an extract carries to the cent; a strike of 0, on
+    the 중도인출 point at its second withdrawal, whose strike each withdrawal has scaled
+    down; an annuitised count equal to the count, no annuitant having died since the
+    연금개시; an annuity of 0; a 중도인출 of all the 해약환급금 the caps allow,
+    ``wd_ratio`` 1; and the 추가납입 at its cap.  Each edge of the opening state
+    ``proj_len()`` holds is read, as one float or one month past it is refused
+    (:data:`NOT_ISSUED`): on the anchor paid up, the strike ``1e-12`` of its premiums paid
+    above them, and on it a deferral later, below them, nothing withdrawn; and withdrawals
+    to date on S point 10 in payment, its 중도인출 switched on from the anniversary before
+    its 연금개시, the last that bears one, as on the committed 중도인출 point a month after
+    its first.  And each bound of the contract at its edge projects: an issue age of 15
+    and of 70; a 연금개시나이 of 45 and of 80; a 기본보험료 of 1,000,000; the deferral's
+    minimum, 7 years after a 10년납 and 5 after a 5년납; and each 납입기간 the contract
+    writes, the committed twins holding 5, 10 and 20 years and the edits 7, 12 and 15, on
+    twins 5, 7 and 6.  The edits hold the edges the committed twins do not; the committed
+    twins hold the rest, female 70 to 80 at the maximum premium and a 5년납 with a deferral
+    of 5 years after it, as twins 10 and 6, which the conventions project with every
+    check.  The default run reads the interface's edges, each on the point that carries
+    it, and the full grid projects the contract's, each on a twin, from issue to omega.
     """
     committed = _committed()
     last = _label(committed, "derived", 1, 959)
     early = _label(committed, "derived", 1, 84)
+    deferring = _label(committed, "derived", 1, 205)
     late = _label(committed, "future", 1, -13)
     paid = _label(committed, "derived", 1, 300)
     later = _label(committed, "derived", 1, 361)
@@ -3072,7 +3176,12 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path, g
         table = table.assign(duration_mth=table["duration_mth"].astype(float))
         table = _set("duration_mth", [late], -120.0)(table)
         table = _set("fund_pp_init_2", [early], -0.01)(table)
-        table = _set("prem_paid_pp_init", [early], 0.0)(table)
+        table = _set("prem_paid_pp_init", [DRAWING], 0.0)(table)
+        table = _set("prem_paid_pp_init", [PAID_UP], STRIKE_HIGH)(table)
+        table = _set("prem_paid_pp_init", [deferring], STRIKE_LOW)(table)
+        table = _then(_set("wd_ratio", [ENVELOPE], 0.1),
+                      _set("wd_start_year", [ENVELOPE], 9),
+                      _set("wd_cum_pp_init", [ENVELOPE], 1000000.0))(table)
         table = _set("pols_annuitised_init", [paid], table.at[paid, "policy_count"])(table)
         table = _set("annuity_ann_pp_init", [later], 0.0)(table)
         table = _set("wd_ratio", [9], 1.0)(table)
@@ -3080,7 +3189,9 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path, g
         table = _then(_set("age_at_entry", [1], 15), _set("annuity_age", [2], 57),
                       _set("age_at_entry", [3], 30), _set("annuity_age", [3], 45),
                       _set("pay_term", [3], 5), _set("pay_term", [4], 20),
-                      _set("annuity_age", [4], 67))(table)
+                      _set("annuity_age", [4], 67), _set("pay_term", [5], 7),
+                      _set("pay_term", [7], 12), _set("annuity_age", [7], 67),
+                      _set("pay_term", [6], 15), _set("annuity_age", [6], 77))(table)
         return table
 
     model = _read_edited(tmp_path, edit)
@@ -3091,27 +3202,37 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path, g
         assert len(df) == 1 and (df == 0.0).all().all()
         cent = _point(model, early)
         assert cent.duration_mth(0) == 84 and type(cent.duration_mth(0)) is int
-        assert cent.fund_pp_init(2) == -0.01 and cent.prem_paid_pp_init() == 0.0
+        assert cent.fund_pp_init(2) == -0.01
         assert all(cent.cells[check]() for check in CHECK_CELLS)
+        nil = _point(model, DRAWING)
+        assert nil.prem_paid_pp_init() == 0.0 < nil.wd_cum_pp_init()
+        assert all(nil.cells[check]() for check in CHECK_CELLS)
+        high, low = _point(model, PAID_UP), _point(model, deferring)
+        assert high.prem_paid_pp_init() == STRIKE_HIGH and high.proj_len() == 840
+        assert low.prem_paid_pp_init() == STRIKE_LOW and low.proj_len() == 755
+        taken = _point(model, ENVELOPE)
+        assert taken.wd_cum_pp_init() == 1000000.0 and taken.proj_len() == 400
         issued = _point(model, late)
         assert (issued.t_entry(), issued.proj_len(), issued.pols_new_biz(120)) == (
             120, 1080, 1.0)
         level = _point(model, paid)
         assert level.pols_annuitised() == level.policy_count()
         assert all(level.cells[check]() for check in CHECK_CELLS)
-        nil = _point(model, later)
-        assert nil.annuity_ann_pp() == 0.0 and nil.is_annuity_month(11)
-        assert nil.claims(11, _code(nil, "ANNUITY")) == 0.0 < nil.pols_annuity_oblig(11)
-        assert all(nil.cells[check]() for check in CHECK_CELLS)
-        del cent, issued, level, nil
-        for point, months in ((1, 1260), (2, 960), (3, 1080), (4, 960), (8, 1020),
-                              (9, 900)):
+        struck = _point(model, later)
+        assert struck.annuity_ann_pp() == 0.0 and struck.is_annuity_month(11)
+        assert struck.claims(11, _code(struck, "ANNUITY")) == 0.0 < (
+            struck.pols_annuity_oblig(11))
+        assert all(struck.cells[check]() for check in CHECK_CELLS)
+        del cent, nil, high, low, taken, issued, level, struck
+        for point, months in ((1, 1260), (2, 960), (3, 1080), (4, 960), (5, 960),
+                              (6, 780), (7, 864), (8, 1020), (9, 900)):
             p = _point(model, point)
             assert p.proj_len() == months, point
             if grid == "full":
                 assert len(p.result_cf()) == months, point
                 assert all(p.cells[check]() for check in CHECK_CELLS), point
             del p
+        assert [int(read.at[p, "pay_term"]) for p in (5, 7, 6)] == [7, 12, 15]
     finally:
         _release_all(model)
         model.close()
@@ -4701,19 +4822,22 @@ class TestBesideS:
 
         The shipped columns are what S reaches, so a reader that recomputed one from S's
         formulas, or read another column, would pass on them.  Written with values no
-        formula gives:
+        formula gives, each in a state ``VA_KR_S`` can reach, which ``proj_len()`` admits:
 
-        * on the anchor in force 84 months, a strike of 30,000,000 won, which the strike of
-          the month, ``prem_paid_pp(0)``, carries plus the month's premium, and the death
-          benefit's floor reads;
-        * on the anchor at its 연금개시, funds of 1,000,000 and 2,000,000 won and a strike
-          of 50,000,000: the account struck, ``av_ann_pp()``, is their sum, which the
-          transfer moves to the 일반계정, ``av_transfer(0)``; the GMAB's base,
-          ``gmab_base_pp()``, is the strike, and the GMAB pays the difference, which the
-          annuity is struck on;
-        * on the anchor in force 84 months, the 중도인출 switched on from its seventh
-          anniversary, at ``t = 0``, inside the ten-year limit, and 25,000,000 won withdrawn
-          to date: the withdrawal of the month is the room the limit leaves, the gross
+        * on the 중도인출 point a month after its first withdrawal, a strike of 46,000,000
+          won, below the 48,000,000 its premiums paid and above its account, which the
+          strike of the month, ``prem_paid_pp(0)``, carries, no premium or withdrawal
+          falling in it, and the death benefit's floor reads;
+        * on the anchor at its 연금개시, its 중도인출 switched on with 5,000,000 won
+          withdrawn to date, funds of 1,000,000 and 2,000,000 won and a strike of
+          30,000,000, below its premiums paid: the account struck, ``av_ann_pp()``, is
+          the funds' sum, which the transfer moves to the 일반계정, ``av_transfer(0)``;
+          the GMAB's base, ``gmab_base_pp()``, is the strike, and the GMAB pays the
+          difference, which the annuity is struck on;
+        * on the anchor in force 84 months, the 중도인출 switched on from its sixth
+          anniversary, its first at 72, and 25,000,000 won withdrawn to date, within the
+          ten-year limit of the 25,200,000 paid: at ``t = 0``, an anniversary inside the
+          limit, the withdrawal of the month is the room the limit leaves, the gross
           premiums paid less that, and the withdrawals to date carry it;
         * on the anchor in payment 300 months, an annuity of 1,000,000 won and an
           annuitised count of 0.5: each instalment inside the 보증기간 pays the annuity net
@@ -4723,27 +4847,31 @@ class TestBesideS:
         early = _label(committed, "derived", 1, 84)
         striking = _label(committed, "derived", 1, 240)
         paying = _label(committed, "derived", 1, 300)
-        edit = _then(_set("prem_paid_pp_init", [early], 30000000.0),
+        edit = _then(_set("prem_paid_pp_init", [DRAWN], 46000000.0),
+                     _set("wd_ratio", [striking], 0.1),
+                     _set("wd_start_year", [striking], 3),
+                     _set("wd_cum_pp_init", [striking], 5000000.0),
                      _set("fund_pp_init_1", [striking], 1000000.0),
                      _set("fund_pp_init_2", [striking], 2000000.0),
-                     _set("prem_paid_pp_init", [striking], 50000000.0),
+                     _set("prem_paid_pp_init", [striking], 30000000.0),
                      _set("annuity_ann_pp_init", [paying], 1000000.0),
                      _set("pols_annuitised_init", [paying], 0.5))
-        drawing = _then(_set("wd_ratio", [early], 0.1), _set("wd_start_year", [early], 7),
+        drawing = _then(_set("wd_ratio", [early], 0.1), _set("wd_start_year", [early], 6),
                         _set("wd_cum_pp_init", [early], 25000000.0))
         model = _read_edited(tmp_path / "state", edit)
         withdrawn = _read_edited(tmp_path / "withdrawn", drawing)
         annuity = _code(model.Projection, "ANNUITY")
         try:
-            p, q, r = (_point(model, label) for label in (early, striking, paying))
-            assert p.prem_paid_pp(0) == 30000000.0 + p.prem_pp(0)
-            assert p.db_pp(0) == max(p.av_pp(0), 30000000.0 + p.prem_pp(0))
+            p, q, r = (_point(model, label) for label in (DRAWN, striking, paying))
+            assert p.prem_pp(0) == 0.0 == p.wd_pp(0)
+            assert p.prem_paid_pp(0) == 46000000.0 > p.av_pp(0)
+            assert p.db_pp(0) == 46000000.0
             assert q.av_ann_pp() == 3000000.0 == q.av_pp_init()
             assert q.av_transfer(0) == 3000000.0 * q.pols_if(0)
-            assert q.gmab_base_pp() == 50000000.0
-            assert q.gmab_claim_pp() == 47000000.0
-            assert q.annuity_ann_pp() == 50000000.0 / q.annuity_factor()
-            assert q.gmab_claims(0) == 47000000.0 * q.pols_annuitised()
+            assert q.gmab_base_pp() == 30000000.0
+            assert q.gmab_claim_pp() == 27000000.0
+            assert q.annuity_ann_pp() == 30000000.0 / q.annuity_factor()
+            assert q.gmab_claims(0) == 27000000.0 * q.pols_annuitised()
             assert r.annuity_ann_pp() == 1000000.0 and r.pols_annuitised() == 0.5
             assert r.claims(0, annuity) == r.annuity_net_pp() * 0.5
             assert r.annuity_net_pp() == 1000000.0 - r.charge_rate("annuity_charge") * 1e6

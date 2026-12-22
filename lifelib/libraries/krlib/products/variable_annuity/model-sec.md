@@ -141,8 +141,8 @@ so that an assumption changed there reaches back over no month already run
 | `policy_count` | contracts, not necessarily whole | for a point in force, the valuation date; for any other, its month of issue | the contracts in force at the valuation date, for a point already in force; the contracts issued, for one issued at or after it. Carried, and decremented by the month's deaths, lapses and maturity |
 | `duration_mth` | whole months | the valuation date | the contract's age in months: positive in force, 0 for a contract issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
 | `fund_pp_init_<j>` | won per contract | the start of month 0, before month 0's premium | the value of fund `j` of the point's set, one column for each fund the fund table holds: history, which the de-risking and the funds' own returns move apart from the allocation (KRLIB-SEC-PLAN.md §6.9, *Decided* 9); 0 or more, within a cent, a depletion closing on a rounding of either sign, in the deferral; 0 after the 연금개시, the account having moved to the 일반계정; blank on a contract not yet in force, and in the column of a fund the set does not hold |
-| `prem_paid_pp_init` | won per contract, 0 or more | the start of month 0 | the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid), the strike of both guarantees, re-based in proportion by every 중도인출 since issue; blank on a contract not yet in force |
-| `wd_cum_pp_init` | won per contract, 0 or more | the start of month 0 | the 중도인출 taken to date, which the ten-year cumulative limit reads; 0 where the 중도인출 is off; blank on a contract not yet in force |
+| `prem_paid_pp_init` | won per contract, 0 or more | the start of month 0 | the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid), the strike of both guarantees, re-based in proportion by every 중도인출 since issue: at most the premiums paid before the valuation month, and equal to them where none has been withdrawn, each within `1e-12` of them; blank on a contract not yet in force |
+| `wd_cum_pp_init` | won per contract, 0 or more | the start of month 0 | the 중도인출 taken to date, which the ten-year cumulative limit reads; 0 where the 중도인출 is off, and until a 계약해당일 before the valuation month and the 연금개시 has borne one, the first at `12 max(wd_start_year, 1)`; blank on a contract not yet in force |
 | `annuity_ann_pp_init` | won a year per contract, 0 or more | the 연금개시 | the 연금 연액 (*yeongeum yeonaek*, annual annuity) struck at the 연금개시, on the 연금사망률 and the 공시이율 then in force, which a contract in payment keeps through a table revision; present on a contract valued after its 연금개시 alone, and blank on every other point, whose annuity, if any, is struck in the projection at the valuation date's tables |
 | `pols_annuitised_init` | contracts, at least `policy_count` | the 연금개시 | the contracts that annuitised, each owed the 보증기간's instalments whether its annuitant lives or not, of whom `policy_count` are alive; present on every contract valued after its 연금개시, since whether a formula reads it turns on the 보증기간, a Reference `Data` cannot see, and blank on every other point |
 
@@ -227,9 +227,20 @@ naming the point:
   구좌 (*gujwa*, unit); a 추가납입 ratio above `addl_prem_cap_ratio`, 200%, which the cap
   then reaches only at equality (§6.9, *Decided* 6); and a fund set that puts less of the
   premium in the 채권형 than the ladder's floor for the point's deferral; each of which
-  `VA_KR_S` projects without a word (`product-spec.md`). On a point that withdraws, a
-  `wd_max_cv_ratio` outside 0 to 1 or a `wd_min_residual_pp` below 0 is refused too;
-- a point whose frame ended at or before the valuation date.
+  `VA_KR_S` projects without a word (`product-spec.md`);
+- a point whose frame ended at or before the valuation date;
+- on a point that withdraws, a `wd_max_cv_ratio` outside 0 to 1 or a `wd_min_residual_pp`
+  below 0;
+- on a point in force, an opening state `VA_KR_S` never reaches, which `Data` holds only to
+  a number, 0 or more (JPLIB-SEC-PLAN.md §4, *Decided at the review of M13*): a strike
+  above the premiums paid before the valuation month, the premium schedule summed from
+  issue as the gross premiums paid are, which each 중도인출 only lowers, or below them
+  where nothing has been withdrawn, each by more than `1e-12` of them, the ulp by which
+  pandas' default parser may read a 17-digit text back admitted; and withdrawals to date
+  above 0 on a point valued at or before its first 중도인출's 계약해당일, or whose first
+  falls at or after its 연금개시, where none falls.
+
+Each stretch is refused before the next, and the tests hold the order.
 
 No Reference of the model is left that a point reads and no point refuses: the model has
 no expense inflation and no switch held in a Reference, its charges, its rates and its
@@ -350,7 +361,7 @@ of `VA_KR_S`'s that this model lacked would fail it.
 | Cells | `VA_KR_S` | `VA_KR_SEC` | Why |
 |---|---|---|---|
 | `policy_year`, `age`, `yrs_completed` | `t // 12`, `(t + 1) // 12` | the same on `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
-| `proj_len`; `end_mth`, `duration_mth_init`, `duration_mth`, `t_entry`, `is_active`, `in_deferral`, new | `12 (omega_age − age_at_entry)` from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, past the frame, and on a Reference outside its domain | The frame starts at the valuation date |
+| `proj_len`; `end_mth`, `duration_mth_init`, `duration_mth`, `t_entry`, `is_active`, `in_deferral`, new | `12 (omega_age − age_at_entry)` from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises on a Reference outside its domain, outside the contract's bounds, past the frame, and on an opening state `VA_KR_S` never reaches | The frame starts at the valuation date |
 | `pols_if_init`; `policy_count`, `pols_new_biz`, new | the column's count, at `t = 0` | the count in force, 0 unless in force; new business in its month of issue | Contracts in force open the count; new business joins it once |
 | `pols_if`, `pols_if_at` | `BEF_DECR` the base at `t = 0` and a recursion through `pols_if(t − 1)` | `BEF_NB` one cell a month from `pols_if_init()` at `t_entry()`; `BEF_DECR` it plus the month's new business | Term's chassis |
 | `pols_maturity` | at `t == proj_len() − 1` | at `duration_mth(t) == end_mth() − 1` | The frame's end is a policy month |

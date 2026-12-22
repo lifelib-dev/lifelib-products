@@ -90,8 +90,11 @@ before any month-0 event:
   80/20 mix where the allocation was 50/50; :func:`av_pp_init` is their sum, the opening
   계약자적립액;
 * :func:`prem_paid_pp_init`, the 이미 납입한 보험료, the strike of both guarantees, which each
-  중도인출 has re-based by ``(AV - W) / AV``, a factor of the path;
-* :func:`wd_cum_pp_init`, the 중도인출 to date, which the ten-year cumulative cap reads;
+  중도인출 has re-based by ``(AV - W) / AV``, a factor of the path, so that it is at most
+  the premiums paid, and is them where none has been withdrawn, which :func:`proj_len`
+  holds;
+* :func:`wd_cum_pp_init`, the 중도인출 to date, which the ten-year cumulative cap reads, 0
+  until a 계약해당일 bears one, which :func:`proj_len` holds too;
 * and on a point valued after its 연금개시, :func:`annuity_ann_pp_init`, the 연금 연액 struck
   then from the account and the GMAB top-up at the 공시이율, 최저보증이율 and 연금사망률 of
   that day, history no table of today rebuilds (UKLIB-SEC-PLAN.md K14), and
@@ -599,7 +602,20 @@ def proj_len():
     * one whose frame ended at or before the valuation date, which an in-force extract
       should not carry;
     * on a 중도인출 point, ``wd_ratio`` above 0, a ``wd_max_cv_ratio`` outside 0 to 1, a
-      share of the surrender value, or a ``wd_min_residual_pp`` below 0, an amount.
+      share of the surrender value, or a ``wd_min_residual_pp`` below 0, an amount;
+    * on a point in force, an opening state :mod:`~.VA_KR_S` never reaches, which ``Data``
+      holds only to a number, 0 or more (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+      M13*: ``Data`` holds what S holds in every state it reaches).  The strike,
+      :func:`prem_paid_pp_init`, is the premiums paid until a 중도인출, the same additions
+      in the same order, and each withdrawal scales it by ``(AV − W) / AV``, a factor of 1
+      or less, so that it is refused above the premiums paid before the valuation month,
+      the schedule :func:`prem_pp_pm` summed from issue as :func:`prem_paid_gross_pp` sums
+      it, and, where no withdrawal has been taken, :func:`wd_cum_pp_init` 0, below them;
+      each by more than ``1e-12`` of them, which admits the ulp by which pandas' default
+      parser may read a 17-digit text back.  And the withdrawals to date, 0 until a
+      계약해당일 bearing one, are refused above 0 on a point valued at or before the first,
+      ``12 max(wd_start_year, 1)`` on the policy clock, or whose first falls at or after
+      the 연금개시, where none falls.
 
     Every report and check reads this cell first, so no point outside them is projected.
     They are the contract the compiled model's caches will be sized from: a frame of at most
@@ -778,6 +794,29 @@ def proj_len():
         if not wd_min_residual_pp >= 0.0:                            # noqa: F821
             raise ValueError(f"point_id {point_id}: wd_min_residual_pp must be a number, "
                              f"0 or more, not {float(wd_min_residual_pp)}")  # noqa: F821
+    d = duration_mth_init()
+    if d > 0:
+        paid = 0.0
+        for m in range(d):
+            paid = paid + prem_pp_pm(m)
+        strike = prem_paid_pp_init()
+        taken = wd_cum_pp_init()
+        if not strike - paid <= 1e-12 * paid:
+            raise ValueError(
+                f"point_id {point_id}: prem_paid_pp_init, {strike}, is above the premiums "
+                f"paid before the valuation month, {paid}, which a jungdo inchul only "
+                f"lowers")
+        if taken == 0.0 and not paid - strike <= 1e-12 * paid:
+            raise ValueError(
+                f"point_id {point_id}: prem_paid_pp_init, {strike}, is below the premiums "
+                f"paid before the valuation month, {paid}, with no jungdo inchul taken")
+        first = 12 * max(wd_start_year(), 1)
+        if taken > 0.0 and not first < min(d, t_ann()):
+            raise ValueError(
+                f"point_id {point_id}: wd_cum_pp_init, {taken}, is above 0 at "
+                f"duration_mth {d}, though no jungdo inchul can have fallen before it: "
+                f"the first falls at policy month {first}, and none from the yeongeum "
+                f"gaesi, at {t_ann()}")
     return n
 
 
@@ -1304,7 +1343,8 @@ def wd_cum_pp_init():
     The ``wd_cum_pp_init`` column on a point in force, :mod:`~.VA_KR_S`'s ``wd_cum_pp(d -
     1)`` on a point restated from it at its month ``d``, which the ten-year cumulative cap
     reads; 0 on a point not yet in force, whose withdrawals open at nil at issue.  ``Data``
-    holds it to 0 or more, and to 0 where the 중도인출 is off.
+    holds it to 0 or more, and to 0 where the 중도인출 is off; :func:`proj_len` to 0 where
+    no 계약해당일 before the valuation month and the 연금개시 can have borne one.
     """
     if duration_mth_init() > 0:
         return float(model_point()["wd_cum_pp_init"])
@@ -1568,6 +1608,8 @@ def prem_paid_pp_init():
     both guarantees, which every 중도인출 already taken has re-based by ``(AV - W) / AV``, a
     factor of the path no schedule rebuilds; on a point that never withdrew it equals the
     gross premiums paid.  0 on a point not yet in force, whose strike opens at nil at issue.
+    ``Data`` holds it to 0 or more, and :func:`proj_len` to the premiums paid before the
+    valuation month or less, and to them where nothing has been withdrawn.
     """
     if duration_mth_init() > 0:
         return float(model_point()["prem_paid_pp_init"])
