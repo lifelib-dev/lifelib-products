@@ -34,15 +34,20 @@ import sys
 # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
 # contract allows is in the last month of the longest cover, a 세만기 point issued at 19 and
 # covered to 90, now or 120 months on, with every module and every switch that ships off
-# on: the roll-forward's residual there, which reads the count carried into the month
-# after, needs a limit of 1,747 in the export, called cold, the count's own head 1,742,
-# net_cf 1,740 and the waived share 1,717, each chain head the last month reads bisected
-# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*), and the 갱신형 point from 19 to
-# its ceiling 1,508.  The reports and checks below, which run in ascending t, need 128 from
-# a script's top level (measured at M2).  So the build itself needs 128, and the rest is
-# margin for an edit that calls a cell cold.  The limit is four times the first, rounded up
-# to the thousand, 7,000, which a test holds to this comment.
-sys.setrecursionlimit(7_000)
+# on: the maturity there, pols_maturity, which reads the count at the month's end, needs a
+# limit of 1,754 in the export, called cold; the count at AFT_DECR and the decline 1,752;
+# the claims' total and the roll-forward's residual at proj_len(), which C4's full sweep
+# calls, 1,750; the residual in the last month 1,747, the waived count and the expenses
+# 1,746, the count carried into the month after 1,744, the count's own head and the cash
+# flow residual 1,742, net_cf and the commissions 1,740, the waived share 1,717 and the
+# pool 1,682, every cell the last month reads that opens the count's chain bisected
+# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*; M2's review, finding 2); and on
+# the 갱신형 point from 19 to its ceiling, pols_maturity 1,514.  The reports and checks
+# below, which run in ascending t, need 128 from a script's top level (measured at M2).  So
+# the build itself needs 128, and the rest is margin for an edit that calls a cell cold.
+# The limit is four times the first, 7,016, rounded up to the thousand, 8,000, which a test
+# holds to this comment.
+sys.setrecursionlimit(8_000)
 
 from Term_KR_SEC_nomx import mx_model  # noqa: E402
 

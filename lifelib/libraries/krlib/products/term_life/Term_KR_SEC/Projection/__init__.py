@@ -1932,21 +1932,32 @@ def wop_waived_frac(t):
 
 
 def wop_inc_rate_mth():
-    """The monthly 납입면제 incidence, ``1 - (1 - wop_inc_rate)^(1/12)`` **[std]**.
+    """The monthly 납입면제 incidence, ``1 - (1 - wop_inc_rate)^(1/12)`` **[std]** — zero
+    unless the module is on.
 
     :mod:`~.Term_KR_S`'s formula, uncapped: on a waiver point :func:`proj_len` refuses a
     ``wop_inc_rate`` outside 0 to 1, below which this is negative and past which it has no
-    real value.
+    real value.  Off a waiver point the rate is read by no formula, the waived share being
+    0, and refused by no frame, so it answers 0.0 before the rate is read, as
+    :func:`reinstate_rate_eff` does off a reinstatement point: past 1 the power would be a
+    complex number in modelx and NaN compiled, where C's ``pow`` takes a negative base.
+    :mod:`~.Term_KR_S` computes it on a waiver point alone, where the two agree.
     """
+    if not waiver():
+        return 0.0
     return 1.0 - (1.0 - wop_inc_rate) ** (1.0 / 12.0)                # noqa: F821
 
 
 def wop_rec_rate_mth():
-    """The monthly recovery rate out of the waived state, from ``wop_rec_rate`` **[std]**.
+    """The monthly recovery rate out of the waived state, from ``wop_rec_rate`` **[std]** —
+    zero unless the module is on.
 
     Zero in the base run.  :mod:`~.Term_KR_S`'s formula, uncapped, and refused outside 0
-    to 1 as :func:`wop_inc_rate_mth`'s rate is.
+    to 1 as :func:`wop_inc_rate_mth`'s rate is; 0.0 off a waiver point, before the rate is
+    read, as :func:`wop_inc_rate_mth` is.
     """
+    if not waiver():
+        return 0.0
     return 1.0 - (1.0 - wop_rec_rate) ** (1.0 / 12.0)                # noqa: F821
 
 
