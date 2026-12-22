@@ -5,21 +5,43 @@
 
 """The by-policy projection of the :mod:`~.Medical_KR_SEC` model; holds all formulas.
 
-The Space is parameterized by ``point_id``, as :mod:`~.Medical_KR_S`'s is:
-``Projection[17]`` is an ItemSpace projecting model point 17, :mod:`~.Medical_KR_S`'s
-anchor cell restated in force 65 months::
+The Space is parameterized by ``idx``, the position of a model point in the table and in
+every :mod:`~.Medical_KR_SEC.Data` vector, as ``basiclife.BasicTerm_SC`` is:
+``Projection[16]`` is an ItemSpace projecting the table's seventeenth row, model point 17,
+:mod:`~.Medical_KR_S`'s anchor cell restated in force 65 months, and :func:`point_id` is
+its label::
 
-    >>> Projection[17].result_cf()          # one row per month from the valuation date
-    >>> Projection[17].result_prem()        # the renewal ledger, by policy year
-    >>> Projection.point_id = 8             # or switch the default
+    >>> Projection[16].result_cf()          # one row per month from the valuation date
+    >>> Projection[16].result_prem()        # the renewal ledger, by policy year
+    >>> Projection[16].point_id()           # 17, the row's point_id
+    >>> Projection.idx = 7                  # or switch the default, before it computes
+
+Compiled, no cache is ever cleared: set ``idx``, like every Reference, on a model just
+imported, before anything is computed, or project through ``Projection[i]``. modelx
+recomputes what a Reference reaches when it is set; a compiled ItemSpace takes the
+References when it is made and keeps every value it has computed until it is deleted, and
+the base ``Projection`` and ``Data`` keep theirs for good.
+
+Any ``idx`` makes an ItemSpace, and none is refused here. ``Projection[-1]`` reads every
+vector at its last element, as numpy and a compiled memoryview both do, so it is the
+table's last point, under that point's own :func:`point_id`; an ``idx`` past the last row
+raises ``IndexError`` at its first read of a vector, which modelx reports inside its
+``FormulaError``.
 
 This is :mod:`~.Medical_KR_S` taught to run in force at a valuation date, as lifelib's
-``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.4). A
-formula of :mod:`~.Medical_KR_S` is rewritten where it depends on where the projection
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.4), and
+then made to compile, as ``basiclife.BasicTerm_SC`` is made from ``basiclife.BasicTerm_S``.
+A formula of :mod:`~.Medical_KR_S` is rewritten where it depends on where the projection
 starts, where it must answer for a month outside cover, where it read a policy month as
 ``t``, or where it rebuilt history from today's References and tables; every other formula
 is :mod:`~.Medical_KR_S`'s own. ``products/indemnity_medical/model-sec.md`` lists the
-rewritten cells with the reason for each.
+rewritten cells with the reason for each. Making it compile changed how each cell reads its
+inputs and spells its codes, and no number: every model point attribute a projection cell
+uses is read as a number from a ``Data`` vector, every table as an array indexed by
+integers, every timing, kind and severity stream is an int code (*Codes*, below), the sex
+is decoded into the row it selects, every cell of a text or a float
+:mod:`~.Medical_KR_S` read is written out where it is read, and every sum Python's ``sum``
+took is written out as the loop ``sum`` runs.
 
 .. rubric:: Two clocks
 
@@ -61,16 +83,16 @@ in force at the valuation date, ``model_point``, a row of another table, and
 
 .. rubric:: Counts
 
-``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, "BEF_DECR")``, the
-count carried in from ``t - 1`` (``"BEF_NB"``) plus the month's new business,
+``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, BEF_DECR)``, the
+count carried in from ``t - 1`` (``BEF_NB``) plus the month's new business,
 :func:`pols_new_biz`, before the month's decrements. A point in force at the valuation
 date opens with :func:`pols_if_init`, its ``policy_count``; one issued at or after the
 valuation date opens with none, and takes its ``policy_count`` as new business in its
 issue month. The recursion's base is :func:`t_entry`, the first month on the books, and
 nothing is counted before issue: there every count, and so every cash flow, is zero.
-:mod:`~.Medical_KR_S`'s five timings are kept, ``"BEF_DECR"``, ``"BEF_LAPSE"``,
-``"BEF_SUSPEND"``, ``"BEF_RENEWAL"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is the one
-running in force adds. Every survivor of the frame's last month leaves through
+:mod:`~.Medical_KR_S`'s five timings are kept, ``BEF_DECR``, ``BEF_LAPSE``,
+``BEF_SUSPEND``, ``BEF_RENEWAL`` and ``AFT_DECR``, and ``BEF_NB`` is the one running in
+force adds. Every survivor of the frame's last month leaves through
 :func:`pols_maturity`, so the count carried into ``t = proj_len()``, the month after the
 frame, is 0.0, as :mod:`~.Medical_KR_S`'s ``pols_if(proj_len())`` is; every flow and every
 other count is zero there too (:func:`is_active`).
@@ -142,6 +164,82 @@ claim_shape_file        data.claim_shape_table()            claim_shape_table.cs
 oop_ceiling_file        data.oop_ceiling_table()            oop_ceiling_table.csv
 ======================  ==================================  ==========================
 
+No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
+the label accessor reads through it. Every other reads :mod:`~.Medical_KR_SEC.Data`'s
+vectors and arrays, one element at a time: a model point's attribute at its position,
+``data.issue_age()[idx]``, decoded already into the number the formula needs, the sex into
+the row it selects and each flag into an int; the mortality table at the sex's row and the
+attained age less the table's first, ``data.mort_table_array()[sex_code(), x -
+data.mort_age_first()]``; the lapse table at the policy year less 1; each of the
+utilisation table's seven columns at the sex's row and the band's; each severity stream's
+costs and probabilities at its code and a point's position, to the stream's count; the
+claim-shape table's buckets by position, to their count, beside its mean, which ``Data``
+computes in pandas' own order; and the 본인부담상한제 table at the decile less 1.
+``Data``'s docstring lists them.
+
+.. rubric:: Codes
+
+What :mod:`~.Medical_KR_S` spells as text, a timing, a kind or a severity stream, is here
+an int Reference named as the text it replaces, so that every cell takes and returns C
+numbers. A call site reads as it did, less the quotes: ``pols_if_at(t, BEF_DECR)``,
+``claims(t, GE_IN)``; a stream, which :mod:`~.Medical_KR_S` names in lower case, takes its
+name in capitals after ``SEV_``, ``sev_mean(SEV_GE_IN)``, since a kind of the same name
+is a code of its own.
+
+=============  =====  ===========================================================
+Reference      Value  Meaning
+=============  =====  ===========================================================
+BEF_NB         0      :func:`pols_if_at`: the count carried in from month t - 1
+BEF_DECR       1      :func:`pols_if_at`: that count plus month t's new business
+BEF_LAPSE      2      :func:`pols_if_at`: after the month's deaths, before its lapses
+BEF_SUSPEND    3      :func:`pols_if_at`: after its lapses, before the 중지 decrement
+BEF_RENEWAL    4      :func:`pols_if_at`: after it, before the renewal decline
+AFT_DECR       5      :func:`pols_if_at`: the end of the month, after its decrements
+GE_IN          0      :func:`claims`, :func:`claims_ann_pp`: 급여 입원
+GE_OUT         1      :func:`claims`, :func:`claims_ann_pp`: 급여 통원
+NP_IN          2      :func:`claims`, :func:`claims_ann_pp`: 비급여 입원
+NP_OUT         3      :func:`claims`, :func:`claims_ann_pp`: 비급여 통원
+NP_THREE       4      :func:`claims`, :func:`claims_ann_pp`: the 3대비급여
+ALL            5      :func:`claims`, :func:`claims_ann_pp`: the five kinds' total
+SEV_GE_IN      0      :func:`sev_mean`: the 급여 본인부담금 per admission
+SEV_GE_OUT     1      :func:`sev_mean`: the 급여 본인부담금 per outpatient visit
+SEV_NP_IN      2      :func:`sev_mean`: the 비급여 cost per admission, less the room
+SEV_NP_ROOM    3      :func:`sev_mean`: the 상급병실료 차액 per admission
+SEV_NP_OUT     4      :func:`sev_mean`: the 비급여 cost per outpatient visit
+SEV_PHYSIO     5      :func:`sev_mean`: the cost of a 도수·체외충격파·증식치료 act
+SEV_INJECT     6      :func:`sev_mean`: the cost of a non-covered injection act
+SEV_MRI        7      :func:`sev_mean`: the cost of a non-covered MRI or MRA act
+=============  =====  ===========================================================
+
+A code a cell takes indexes that cell's cache, a C array of six codes a month for
+:func:`pols_if_at` and :func:`claims` alike and of six a policy year for
+:func:`claims_ann_pp`, and of eight streams for :func:`sev_mean`, so codes are numbered
+densely from 0. Timings are numbered in the order of their instants within the month,
+``BEF_NB`` before ``BEF_DECR``, as in every SEC model, then :mod:`~.Medical_KR_S`'s four
+others in its processing order; kinds in :func:`result_cf`'s order, the order
+:mod:`~.Medical_KR_S` adds them in its totals, and then ``ALL``, which is
+:mod:`~.Medical_KR_S`'s ``kind=None``; and streams in the order ``Data`` checks them, which
+is the row of ``Data``'s severity arrays each selects. A code a cell does not take raises,
+``invalid timing``, ``invalid kind`` or ``invalid stream``. They are References, not
+cells, so the symbol map below does not list them. The bands of the 요율 상대도 stay the
+ints :mod:`~.Medical_KR_S` numbers them by, 1 to 5.
+
+.. rubric:: Reporting cells
+
+:func:`model_point`, the label accessor :func:`sex`, and the reports :func:`result_cf`,
+:func:`result_pols` and :func:`result_prem` return Python values, a table row, text and
+DataFrames, for a reader and for the comparison with :mod:`~.Medical_KR_S`, which has
+every one of them but :func:`result_pols`. No cell but these calls the label accessor or a
+report: every other reads the number ``Data`` decoded from the same column instead,
+:func:`sex_code`. So they stay Python when the model compiles, and every other cell
+returns a C ``bint``, ``long long`` or ``double``. The label validates its column, as
+:mod:`~.Medical_KR_S`'s does, so it returns text or raises. The ten checks,
+:func:`check_pols_roll_fwd`, :func:`check_net_cf`, :func:`check_claim_shape`,
+:func:`check_band_shares`, :func:`check_relativity_neutral`,
+:func:`check_renewal_corridor`, :func:`check_annual_limits`, :func:`check_indemnity`,
+:func:`check_oop_ceiling` and :func:`check_expense_split`, are reporting cells too, which
+no cell calls, and each compiles to a ``bint``, a verdict over cells that compile.
+
 .. rubric:: Age basis
 
 The projection is on **만나이** (*man nai*, age last birthday), incremented at each policy
@@ -159,21 +257,27 @@ absorbed.
 Cells names follow lifelib's ``basiclife.BasicTerm_S`` wherever that model has an
 analogue — ``pols_*`` for policy counts, plural nouns for cash flows, ``*_rate`` for
 annual rates with ``*_rate_mth`` for their monthly companions, ``*_pp`` for per-policy
-amounts, ``claims(t, kind)`` with an uppercase ``kind`` string, ``pols_if_at(t, timing)``
-for the within-month in-force reads. Quantities that live on the **policy year** rather
+amounts, ``claims(t, kind)`` with a ``kind`` code, ``pols_if_at(t, timing)`` for the
+within-month in-force reads. Quantities that live on the **policy year** rather
 than the month take ``y`` and never ``t``, because the two are different clocks and this
 product runs on both. What running in force adds is named as ``basiclife.BasicTerm_SE``
 names it: ``duration_mth`` read from the model point, ``policy_count``, ``pols_new_biz``,
-``pols_if_at``'s ``"BEF_NB"`` timing, ``is_active`` and ``result_pols``'s new column.
+``pols_if_at``'s ``BEF_NB`` timing, ``is_active`` and ``result_pols``'s new column.
 ``duration_mth_init``, the policy months completed at the valuation date, takes
 ``UL_US_S``'s name; ``t_entry`` and ``end_mth`` are uslib's and uklib's; each
-opening-state cell is the cell it opens with ``_init`` added. The technical notes use
+opening-state cell is the cell it opens with ``_init`` added. What compiling adds is named
+as ``basiclife.BasicTerm_SC`` names it: ``idx``, ``point_id`` and the ``Data`` vectors
+under their columns' names; ``sex_code`` is the decoded sex, the row of the tables it
+selects; and each payment :mod:`~.Medical_KR_S` read from a cell of a text and floats,
+``paid_out_per_visit`` and ``paid_per_act``, is a cell of the year named for its tier or
+its class, :func:`paid_clinic_visit` to :func:`paid_mri_act`. The technical notes use
 compact symbols instead. The mapping is:
 
 =========================  ==============================  ============================
 Notes symbol               Cells                           Meaning
 =========================  ==============================  ============================
 (model point row)          model_point()                   The selected model point
+(none)                     point_id()                      The model point's label
 t                          (the index of result_cf)        Month from valuation, 0-based
 (none)                     duration_mth_init()             Policy months at t = 0
 (none)                     duration_mth(t)                 Policy months at month t
@@ -185,6 +289,7 @@ y(t)                       policy_year(t)                  Policy year label, 1-
 (none)                     entry_year()                    Policy year at t_entry()
 (none)                     policy_year_init()              Year in force entering t = 0
 (none)                     sex()                           M or F
+(sex decoded)              sex_code()                      The sex's row of the tables
 (frame)                    end_mth()                       Policy month cover ends at
 proj_len                   proj_len()                      Months to the end of cover
 P0                         premium_mth_pp()                First-year office premium
@@ -228,27 +333,32 @@ D(y)                       los_days(y)                     Mean days per admissi
 f_ge(y), f_np(y)           trend_ge(y), trend_np(y)        Cost trend from entry_year
 r_ge                       retain_rate_ge()                급여 자기부담률, 20% or 60%
 r_np                       retain_rate_np()                비급여 자기부담률, 30% or 60%
-(table)                    sev_points(stream)              Cost-probability pairs
+(table mean)               sev_mean(stream)                Mean cost of a stream's event
 C_ge(y)                    oop_incurred_ge(y)              급여 본인부담금 incurred
 S(decile)                  oop_ceiling()                   본인부담상한액
 tau(y)                     oop_trunc(y)                    본인부담상한제 truncation
 (loss)                     loss_incurred_pp(y)             보장대상 의료비 incurred
 paid_in(y)                 claims_ge_in_pp(y)              급여 입원, before the limit
+(per visit)                paid_clinic_visit(y)            급여 통원 a visit, clinic tier
+(per visit)                paid_hospital_visit(y)          급여 통원 a visit, hospital tier
 paid_out(y)                claims_ge_out_pp(y)             급여 통원, before the limit
 (limit)                    ge_limit_factor(y)              급여 annual-limit factor
 (sum)                      claims_ge_pp(y)                 급여 claim after the limit
 paid_np_in(y)              claims_np_in_pp(y)              비급여 입원 incl 상급병실료
+(per visit)                paid_np_visit(y)                비급여 통원 a visit
 paid_np_out(y)             claims_np_out_pp(y)             비급여 통원 incl the carve-out
 (limit)                    np_limit_factor(y)              비급여 annual-limit factor
 (sum)                      claims_np_main_pp(y)            비급여 main after the limit
+(per act)                  paid_physio_act(y)              A physiotherapy act's payment
+(per act)                  paid_inject_act(y)              An injection act's payment
+(per act)                  paid_mri_act(y)                 An MRI act's payment
 a_ph_eff(y)                acts_physio_eff(y)              Physiotherapy acts after gates
 a_in_eff(y)                acts_inject_eff(y)              Injection acts after the carve
 paid_3(y)                  claims_np_three_pp(y)           3대비급여 after its sub-limits
 (sum)                      claims_np_pp(y)                 All rider claims
 C(y)                       claims_np_rated_pp(y)           Rated 비급여 claim, exemptions out
 (C at t = 0)               claims_np_rated_init()          Rated claim of the year closed
-(table)                    shape_mean(), shape_rel(k)      The claim-shape distribution
-band(a)                    band_of(a)                      요율 상대도 band of an amount
+(table)                    shape_mean()                    The claim-shape table's mean
 w_b(y)                     band_share(y, b)                Share of contracts in band b
 (w_b at t = 0)             band_share_1_init()             Band 1's share, year in force
 (w_b at t = 0)             band_share_2_init()             Band 2's share, year in force
@@ -275,7 +385,7 @@ gross(y)                   prem_gross_mth(y)               Office premium a mont
 (none)                     prem_gross_held(y)              Whether year y reads it
 P l(t)                     premiums(t)                     Premium income
 claims_*(t)                claims(t, kind)                 Benefit outgo by kind
-claims(t)                  claims(t)                       All benefit outgo
+claims(t)                  claims(t, ALL)                  All benefit outgo
 e(t)                       expenses(t)                     Maintenance expense
 ec(t)                      claim_expenses(t)               Claim handling, on its own line
 comm(t)                    commissions(t)                  Commission outgo
@@ -290,7 +400,7 @@ As in :mod:`~.Medical_KR_S`, everything in this product is a rule for reducing a
 cost to a payable amount, and the order matters. **1** — the 본인부담상한제 first, as an
 exclusion from covered loss (:func:`oop_trunc`); **2** — the co-payment and the deductible,
 per event, applied to the cost distribution and never to its mean
-(:func:`paid_out_per_visit`); **3** — the ₩2,000,000 annual inpatient co-payment cap, on
+(:func:`paid_clinic_visit`); **3** — the ₩2,000,000 annual inpatient co-payment cap, on
 what remains (:func:`claims_ge_in_pp`); **4** — the 3대비급여 sub-limits, which displace the
 main limit for their three classes; **5** — the annual aggregate, per 보장종목 and per
 policy year. Every limit and counter runs on the **policy year** and resets at its
@@ -352,8 +462,19 @@ five-year 재가입 cycles or the run to ``max_cover_age`` if that comes first, 
 ``reentry_cycles`` and ``reentry_period``, which the projection computes with, are floats,
 2.0 and 5.0, refused unless each is a whole number, 1 or more, so that every frame ends by
 age ``max_cover_age_max`` (KRLIB-SEC-PLAN.md §6.4, *Decided* 4); so are ``max_cover_age``,
-100.0, and ``reld_start_year``, 4.0, which a compiled model would otherwise truncate. The
-bounds are ints, read only by :func:`proj_len`'s refusals.
+100.0, and ``reld_start_year``, 4.0, which a compiled model would otherwise truncate.
+
+The bounds, ``issue_age_min``, ``issue_age_max`` and ``max_cover_age_max``, are ints, which
+the compiled model holds as C ``long long`` s: a float set on one is truncated as it is
+set, 0.5 to 0, and NaN or an infinity raises as it is set, naming nothing. modelx refuses
+each by name on every point, :func:`proj_len` refusing a bound that is not a finite whole
+number before a message prints it as an int, so set each as a whole number. No formula but
+:func:`proj_len`'s refusals reads a bound, so a bound truncated changes which points are
+refused, never a number of a point both engines accept. The frame's References are
+floats, C ``double`` s compiled, and the frame from issue in years, a whole number by those
+refusals, is the one ``int`` of a double a projection cell keeps (:func:`end_mth`), exact
+at every finite value and raising as modelx raises at an infinity, once a point, the cell
+being cached.
 
 .. rubric:: What is *not* modelled, and is a limitation rather than an omission
 
@@ -383,7 +504,7 @@ strain to charge on new business and nothing to claw back.
 
 from modelx.serialize.jsonvalues import *
 
-_formula = lambda point_id: None
+_formula = lambda idx: None
 
 _bases = []
 
@@ -398,11 +519,22 @@ _spaces = []
 def model_point():
     """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
 
-    The row ``point_id`` of this model's own table, which carries the in-force interface
-    beside :mod:`~.Medical_KR_S`'s columns, checked as :mod:`~.Medical_KR_SEC.Data` reads
-    it.
+    Row ``idx`` of this model's own table, which carries the in-force interface beside
+    :mod:`~.Medical_KR_S`'s columns, checked as :mod:`~.Medical_KR_SEC.Data` reads it, for a
+    reader who wants every column at once: a reporting cell (the Space docstring), which no
+    projection cell reads.  Each attribute a formula reads has an accessor below, which
+    reads its own ``Data`` vector instead.
     """
-    return data.model_point_table().loc[point_id]                    # noqa: F821
+    return data.model_point_table().iloc[idx]                        # noqa: F821
+
+
+def point_id():
+    """The label of the selected model point, its ``point_id``, from ``Data.point_id``.
+
+    ``Projection`` is indexed by position, ``idx``, as ``basiclife.BasicTerm_SC`` is; the
+    label is what a reader finds in the table, so every refusal names it.
+    """
+    return int(data.point_id()[idx])                                 # noqa: F821
 
 
 def sex():
@@ -411,12 +543,25 @@ def sex():
     The 손해보험협회 comparison tool is filtered by 성별 and 보험나이 and by nothing
     else, which is the disclosure's own confirmation that the rate scale is an age x sex
     table [S7].  The scale itself is not public, so the sex effect reaches this model
-    through the **[std]** utilisation factors rather than through a premium table.
+    through the **[std]** utilisation factors rather than through a premium table.  A
+    reporting cell (the Space docstring), :mod:`~.Medical_KR_S`'s, which returns the column
+    as read, refusing any other value: no projection cell reads it here, and each reads
+    ``Data``'s decode of the same column instead, :func:`sex_code`.
     """
     v = model_point()["sex"]
     if v not in ("M", "F"):
         raise ValueError("invalid sex")
     return v
+
+
+def sex_code():
+    """The row of the mortality table and of the utilisation arrays the sex selects, from
+    ``Data.sex_code``: 0 for M, 1 for F.
+
+    ``Data`` decodes the ``sex`` column into the row ``Data.mort_table_array`` and the
+    utilisation arrays number the two sexes by, and refuses a sex other than the two.
+    """
+    return int(data.sex_code()[idx])                                 # noqa: F821
 
 
 def issue_age():
@@ -427,9 +572,10 @@ def issue_age():
     사업방법서 matter and the 사업방법서 is not published [REG-R2].  The composite takes
     0-65, a whole-of-working-life envelope that stays clear of the 노후실손 boundary at 75
     [REG-R17 제7-63조제2항제6호다목], and :func:`proj_len` refuses an issue age outside
-    ``issue_age_min`` to ``issue_age_max``.
+    ``issue_age_min`` to ``issue_age_max``.  From ``Data.issue_age``, ``int`` of the column
+    as :mod:`~.Medical_KR_S` reads it, which ``Data`` holds to a whole number.
     """
-    return int(model_point()["issue_age"])
+    return int(data.issue_age()[idx])                                # noqa: F821
 
 
 def premium_mth_pp():
@@ -442,9 +588,9 @@ def premium_mth_pp():
     renewal recursion of :func:`prem_ge_base` and :func:`prem_np_base`, and on a point in
     force that recursion runs from the bases of the year in force at the valuation date,
     and a year under way pays the office premium the point carries, so this column, and
-    :func:`np_share`, are read by a point not yet in force alone.
+    :func:`np_share`, are read by a point not yet in force alone.  From ``Data.premium``.
     """
-    return float(model_point()["premium"])
+    return float(data.premium()[idx])                                # noqa: F821
 
 
 def np_share():
@@ -454,9 +600,9 @@ def np_share():
     [S1].  The share matters more than its size suggests, because the relativity multiplies
     **only** the rider.  ``Data`` holds it above 0 and below 1 on a point holding the rider,
     and 0 on one without, where :mod:`~.Medical_KR_S` would take it out of the main
-    contract's premium without a word.
+    contract's premium without a word.  From ``Data.np_share``.
     """
-    return float(model_point()["np_share"])
+    return float(data.np_share()[idx])                               # noqa: F821
 
 
 def np_rider():
@@ -464,9 +610,10 @@ def np_rider():
 
     On in the base run.  Switched off it removes the rider's premium, the 100-visit cap,
     the three sub-limits and **the whole experience-rating loop**.  Model point 5 is that
-    election.  ``Data`` holds the column to 0 or 1.
+    election.  ``bool`` of ``Data.np_rider``, the column ``Data`` holds to 0 or 1, as
+    :mod:`~.Medical_KR_S`'s ``bool(int(...))`` reads it.
     """
-    return bool(int(model_point()["np_rider"]))
+    return bool(data.np_rider()[idx])                                # noqa: F821
 
 
 def three_np():
@@ -475,9 +622,9 @@ def three_np():
     A 보장종목 of the 특약, whose money and count limits **displace** the main ₩50,000,000
     비급여 limit for the three classes; not held, those treatments are not covered at all.
     Read with the rider, as :mod:`~.Medical_KR_S` reads it.  Model point 6 is that
-    election.
+    election.  ``bool`` of ``Data.three_np``, read as :func:`np_rider` is.
     """
-    return bool(int(model_point()["three_np"])) and np_rider()
+    return bool(data.three_np()[idx]) and np_rider()                 # noqa: F821
 
 
 def annual_limit():
@@ -487,18 +634,18 @@ def annual_limit():
     이내에서 회사가 정한 금액 중 계약자가 선택한 금액」 [S1 제5조]; a 5세대 carrier menu is
     ₩50,000,000 / ₩30,000,000 / ₩10,000,000 [S3].  ``Data`` holds it above 0 and at most
     the ceiling, where :mod:`~.Medical_KR_S` would read 0 or a negative limit without a
-    word.
+    word.  From ``Data.annual_limit``.
     """
-    return float(model_point()["annual_limit"])
+    return float(data.annual_limit()[idx])                           # noqa: F821
 
 
 def visit_cap():
     """Lv: the 통원 1회당 한도, KRW; ₩200,000 in the composite [S1 제5조제5항].
 
     A ceiling in the wording, like the annual limit, which ``Data`` holds the column to;
-    ₩100,000 to ₩200,000 observed on a 5세대 carrier menu [S3].
+    ₩100,000 to ₩200,000 observed on a 5세대 carrier menu [S3].  From ``Data.visit_cap``.
     """
-    return float(model_point()["visit_cap"])
+    return float(data.visit_cap()[idx])                              # noqa: F821
 
 
 def oop_decile():
@@ -506,18 +653,19 @@ def oop_decile():
 
     A model point attribute because the ceiling is set by the **insured's own income**.
     ``Data`` holds it to a whole number from 1 to 10, where :mod:`~.Medical_KR_S`'s ``int``
-    truncates a fraction and its lookup raises an unnamed ``KeyError`` off the table.
+    truncates a fraction and its lookup raises an unnamed ``KeyError`` off the table.  From
+    ``Data.oop_decile``.
     """
-    return int(model_point()["oop_decile"])
+    return int(data.oop_decile()[idx])                               # noqa: F821
 
 
 def clinic_share():
     """The share of 급여 통원 visits at the ₩10,000 clinic tier **[std]**.
 
     0.63 is the 2025 claim split by provider class [R7], normalised over the named
-    classes [S1 제3조 <표1>].  ``Data`` holds it from 0 to 1.
+    classes [S1 제3조 <표1>].  ``Data`` holds it from 0 to 1.  From ``Data.clinic_share``.
     """
-    return float(model_point()["clinic_share"])
+    return float(data.clinic_share()[idx])                           # noqa: F821
 
 
 def nhi_covered():
@@ -526,9 +674,9 @@ def nhi_covered():
     Where the insured falls outside the scheme, reimbursement falls to **40%** of the
     amount actually borne on both parts, and the 본인부담상한제 does not apply.  A **state,
     not an event**, which is why it is a model point attribute.  Model point 10 is that
-    branch.
+    branch.  ``bool`` of ``Data.nhi_covered``, read as :func:`np_rider` is.
     """
-    return bool(int(model_point()["nhi_covered"]))
+    return bool(data.nhi_covered()[idx])                             # noqa: F821
 
 
 def trend_mult():
@@ -537,8 +685,9 @@ def trend_mult():
     It is the switch that exercises the ±25% renewal corridor, which no shipped trend
     reaches on its own: at 4.5 the 비급여 unit's re-rate would be 36.45% and the corridor
     clips it to 25%.  Model point 10 carries it.  ``Data`` holds it to a finite number.
+    From ``Data.trend_mult``.
     """
-    return float(model_point()["trend_mult"])
+    return float(data.trend_mult()[idx])                             # noqa: F821
 
 
 def util_mult():
@@ -547,27 +696,29 @@ def util_mult():
     Model point 8 carries 10.0, a cell inside the top decile of a concentrated claim
     distribution [R4] [R5] [R6] sitting on the lowest 본인부담상한액 decile, the only
     shipped point on which the public truncation binds.  ``Data`` holds it to a number,
-    zero or more.
+    zero or more.  From ``Data.util_mult``.
     """
-    return float(model_point()["util_mult"])
+    return float(data.util_mult()[idx])                              # noqa: F821
 
 
 def reld_on():
     """Whether the 요율 상대도 (비급여 할인·할증) is in operation [S1 특별약관 제6조].
 
     On in the base run, from ``reld_start_year``, and read with the rider, as
-    :mod:`~.Medical_KR_S` reads it.  Off on model points 5 and 9.
+    :mod:`~.Medical_KR_S` reads it.  Off on model points 5 and 9.  ``bool`` of
+    ``Data.reld_on``, read as :func:`np_rider` is.
     """
-    return bool(int(model_point()["reld_on"])) and np_rider()
+    return bool(data.reld_on()[idx]) and np_rider()                  # noqa: F821
 
 
 def noclaim_on():
     """Whether the 무사고 할인 is in operation [R1] [S3]; on in the base run.
 
     10% off the **whole** office premium after two consecutive years with no 비급여 claim;
-    it stacks with the band-1 discount.
+    it stacks with the band-1 discount.  ``bool`` of ``Data.noclaim_on``, read as
+    :func:`np_rider` is.
     """
-    return bool(int(model_point()["noclaim_on"]))
+    return bool(data.noclaim_on()[idx])                              # noqa: F821
 
 
 def suspend_rate():
@@ -576,9 +727,9 @@ def suspend_rate():
     A policyholder covered by a 단체실손 may suspend the individual policy [R16] [S3]
     [REG-R17]; carried as a decrement and not as a state.  Model point 9 carries 3% a
     year.  ``Data`` holds it from 0 to 1, past which :mod:`~.Medical_KR_S`'s monthly rate
-    has no real value.
+    has no real value.  From ``Data.suspend_rate``.
     """
-    return float(model_point()["suspend_rate"])
+    return float(data.suspend_rate()[idx])                           # noqa: F821
 
 
 # --- The in-force interface -------------------------------------------------
@@ -591,9 +742,9 @@ def policy_count():
     enters the projection once: as :func:`pols_if_init` for the first, as
     :func:`pols_new_biz` in the issue month for the second.  It is the one weight on every
     flow: every opening-state column is a premium, a share or a claim per policy, which no
-    count moves.
+    count moves.  From ``Data.policy_count``.
     """
-    return float(model_point()["policy_count"])
+    return float(data.policy_count()[idx])                           # noqa: F821
 
 
 def duration_mth_init():
@@ -603,9 +754,10 @@ def duration_mth_init():
     month of its sixth policy year, 0 for a point issued at the valuation date, and -13 for
     one to be issued 13 months after it, which ``Data`` admits up to
     ``future_horizon_mth`` months ahead.  It is read as ``basiclife.BasicTerm_SE`` reads
-    it, and is the one fact the policy clock takes from the model point.
+    it, and is the one fact the policy clock takes from the model point.  From
+    ``Data.duration_mth``.
     """
-    return int(model_point()["duration_mth"])
+    return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
@@ -641,6 +793,12 @@ def end_mth():
     is ``duration_mth(t) = end_mth() - 1``, and :func:`is_active` is false from
     ``end_mth()`` on.  :func:`proj_len` refuses ``reentry_cycles``, ``reentry_period`` and
     ``max_cover_age`` unless each is a whole number, so the ``int`` takes nothing off.
+
+    No Python call kept but this one: the ``int`` of the frame in years, a C ``double``
+    compiled, the three References it is made of being floats, is the one call into Python
+    a projection cell makes outside its refusals, ``PyLong_FromDouble`` and back, exact at
+    every finite value and raising as modelx raises at an infinity, once a point, the cell
+    being cached.  It stays inline, since a local holding it would be a Python object.
     """
     years = min(reentry_cycles * reentry_period,                     # noqa: F821
                 max_cover_age - issue_age())                         # noqa: F821
@@ -723,278 +881,278 @@ def proj_len():
     # The References are held alike on every point, before any point's own rule: a value
     # one point would refuse, every point refuses (KRLIB-SEC-PLAN.md §4).
     if not issue_age_min - issue_age_min == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_min must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a finite number, "
                          f"not {float(issue_age_min)}")              # noqa: F821
     if not issue_age_max - issue_age_max == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_max must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a finite number, "
                          f"not {float(issue_age_max)}")              # noqa: F821
     if not max_cover_age_max - max_cover_age_max == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: max_cover_age_max must be a finite "
+        raise ValueError(f"point_id {point_id()}: max_cover_age_max must be a finite "
                          f"number, not {float(max_cover_age_max)}")  # noqa: F821
     if not issue_age_min % 1 == 0:                                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_min must be a whole number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a whole number, "
                          f"not {float(issue_age_min)}")              # noqa: F821
     if not issue_age_max % 1 == 0:                                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_max must be a whole number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a whole number, "
                          f"not {float(issue_age_max)}")              # noqa: F821
     if not max_cover_age_max % 1 == 0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: max_cover_age_max must be a whole "
+        raise ValueError(f"point_id {point_id()}: max_cover_age_max must be a whole "
                          f"number, not {float(max_cover_age_max)}")  # noqa: F821
     if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: roll_fwd_tol must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, "
                          f"not {float(roll_fwd_tol)}")               # noqa: F821
     if not cash_tol - cash_tol == 0.0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: cash_tol must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: cash_tol must be a finite number, not "
                          f"{float(cash_tol)}")                       # noqa: F821
     if not shape_tol - shape_tol == 0.0:                             # noqa: F821
-        raise ValueError(f"point_id {point_id}: shape_tol must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: shape_tol must be a finite number, not "
                          f"{float(shape_tol)}")                      # noqa: F821
     if not reentry_cycles - reentry_cycles == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: reentry_cycles must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: reentry_cycles must be a finite number, "
                          f"not {float(reentry_cycles)}")             # noqa: F821
     if not reentry_period - reentry_period == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: reentry_period must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: reentry_period must be a finite number, "
                          f"not {float(reentry_period)}")             # noqa: F821
     if not max_cover_age - max_cover_age == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: max_cover_age must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: max_cover_age must be a finite number, "
                          f"not {float(max_cover_age)}")              # noqa: F821
     if not renewal_decline_rate - renewal_decline_rate == 0.0:       # noqa: F821
-        raise ValueError(f"point_id {point_id}: renewal_decline_rate must be a finite "
+        raise ValueError(f"point_id {point_id()}: renewal_decline_rate must be a finite "
                          f"number, not {float(renewal_decline_rate)}")  # noqa: F821
     if not retain_rate_ge_base - retain_rate_ge_base == 0.0:         # noqa: F821
-        raise ValueError(f"point_id {point_id}: retain_rate_ge_base must be a finite "
+        raise ValueError(f"point_id {point_id()}: retain_rate_ge_base must be a finite "
                          f"number, not {float(retain_rate_ge_base)}")  # noqa: F821
     if not retain_rate_np_base - retain_rate_np_base == 0.0:         # noqa: F821
-        raise ValueError(f"point_id {point_id}: retain_rate_np_base must be a finite "
+        raise ValueError(f"point_id {point_id()}: retain_rate_np_base must be a finite "
                          f"number, not {float(retain_rate_np_base)}")  # noqa: F821
     if not retain_rate_nonhi - retain_rate_nonhi == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: retain_rate_nonhi must be a finite "
+        raise ValueError(f"point_id {point_id()}: retain_rate_nonhi must be a finite "
                          f"number, not {float(retain_rate_nonhi)}")  # noqa: F821
     if not ded_clinic - ded_clinic == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: ded_clinic must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: ded_clinic must be a finite number, not "
                          f"{float(ded_clinic)}")                     # noqa: F821
     if not ded_hospital - ded_hospital == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: ded_hospital must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: ded_hospital must be a finite number, "
                          f"not {float(ded_hospital)}")               # noqa: F821
     if not ded_np_out - ded_np_out == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: ded_np_out must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: ded_np_out must be a finite number, not "
                          f"{float(ded_np_out)}")                     # noqa: F821
     if not cap_inpatient_retain - cap_inpatient_retain == 0.0:       # noqa: F821
-        raise ValueError(f"point_id {point_id}: cap_inpatient_retain must be a finite "
+        raise ValueError(f"point_id {point_id()}: cap_inpatient_retain must be a finite "
                          f"number, not {float(cap_inpatient_retain)}")  # noqa: F821
     if not room_rate - room_rate == 0.0:                             # noqa: F821
-        raise ValueError(f"point_id {point_id}: room_rate must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: room_rate must be a finite number, not "
                          f"{float(room_rate)}")                      # noqa: F821
     if not room_cap_day - room_cap_day == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: room_cap_day must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: room_cap_day must be a finite number, "
                          f"not {float(room_cap_day)}")               # noqa: F821
     if not visit_limit_np - visit_limit_np == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: visit_limit_np must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: visit_limit_np must be a finite number, "
                          f"not {float(visit_limit_np)}")             # noqa: F821
     if not act_limit_three - act_limit_three == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: act_limit_three must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: act_limit_three must be a finite number, "
                          f"not {float(act_limit_three)}")            # noqa: F821
     if not physio_gate_acts - physio_gate_acts == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {point_id}: physio_gate_acts must be a finite "
+        raise ValueError(f"point_id {point_id()}: physio_gate_acts must be a finite "
                          f"number, not {float(physio_gate_acts)}")   # noqa: F821
     if not physio_cont_prob - physio_cont_prob == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {point_id}: physio_cont_prob must be a finite "
+        raise ValueError(f"point_id {point_id()}: physio_cont_prob must be a finite "
                          f"number, not {float(physio_cont_prob)}")   # noqa: F821
     if not limit_physio - limit_physio == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: limit_physio must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: limit_physio must be a finite number, "
                          f"not {float(limit_physio)}")               # noqa: F821
     if not limit_inject - limit_inject == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: limit_inject must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: limit_inject must be a finite number, "
                          f"not {float(limit_inject)}")               # noqa: F821
     if not limit_mri - limit_mri == 0.0:                             # noqa: F821
-        raise ValueError(f"point_id {point_id}: limit_mri must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: limit_mri must be a finite number, not "
                          f"{float(limit_mri)}")                      # noqa: F821
     if not inject_carve_share - inject_carve_share == 0.0:           # noqa: F821
-        raise ValueError(f"point_id {point_id}: inject_carve_share must be a finite "
+        raise ValueError(f"point_id {point_id()}: inject_carve_share must be a finite "
                          f"number, not {float(inject_carve_share)}")  # noqa: F821
     if not share_injury - share_injury == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: share_injury must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: share_injury must be a finite number, "
                          f"not {float(share_injury)}")               # noqa: F821
     if not med_trend_ge - med_trend_ge == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: med_trend_ge must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: med_trend_ge must be a finite number, "
                          f"not {float(med_trend_ge)}")               # noqa: F821
     if not med_trend_np - med_trend_np == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: med_trend_np must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: med_trend_np must be a finite number, "
                          f"not {float(med_trend_np)}")               # noqa: F821
     if not age_load - age_load == 0.0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: age_load must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: age_load must be a finite number, not "
                          f"{float(age_load)}")                       # noqa: F821
     if not renewal_corridor - renewal_corridor == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {point_id}: renewal_corridor must be a finite "
+        raise ValueError(f"point_id {point_id()}: renewal_corridor must be a finite "
                          f"number, not {float(renewal_corridor)}")   # noqa: F821
     if not band_thr_3 - band_thr_3 == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: band_thr_3 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: band_thr_3 must be a finite number, not "
                          f"{float(band_thr_3)}")                     # noqa: F821
     if not band_thr_4 - band_thr_4 == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: band_thr_4 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: band_thr_4 must be a finite number, not "
                          f"{float(band_thr_4)}")                     # noqa: F821
     if not band_thr_5 - band_thr_5 == 0.0:                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: band_thr_5 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: band_thr_5 must be a finite number, not "
                          f"{float(band_thr_5)}")                     # noqa: F821
     if not reld_r2 - reld_r2 == 0.0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r2 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: reld_r2 must be a finite number, not "
                          f"{float(reld_r2)}")                        # noqa: F821
     if not reld_r3 - reld_r3 == 0.0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r3 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: reld_r3 must be a finite number, not "
                          f"{float(reld_r3)}")                        # noqa: F821
     if not reld_r4 - reld_r4 == 0.0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r4 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: reld_r4 must be a finite number, not "
                          f"{float(reld_r4)}")                        # noqa: F821
     if not reld_r5 - reld_r5 == 0.0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r5 must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: reld_r5 must be a finite number, not "
                          f"{float(reld_r5)}")                        # noqa: F821
     if not reld_disc_cap - reld_disc_cap == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_disc_cap must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: reld_disc_cap must be a finite number, "
                          f"not {float(reld_disc_cap)}")              # noqa: F821
     if not reld_start_year - reld_start_year == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_start_year must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: reld_start_year must be a finite number, "
                          f"not {float(reld_start_year)}")            # noqa: F821
     if not reld_exempt_share - reld_exempt_share == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_exempt_share must be a finite "
+        raise ValueError(f"point_id {point_id()}: reld_exempt_share must be a finite "
                          f"number, not {float(reld_exempt_share)}")  # noqa: F821
     if not noclaim_disc - noclaim_disc == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: noclaim_disc must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: noclaim_disc must be a finite number, "
                          f"not {float(noclaim_disc)}")               # noqa: F821
     x = issue_age()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the issue age, {x}, is outside issue_age_min to "
+            f"point_id {point_id()}: the issue age, {x}, is outside issue_age_min to "
             f"issue_age_max, {int(issue_age_min)} to {int(issue_age_max)}")  # noqa: F821
     if not (reentry_cycles >= 1.0 and reentry_cycles % 1.0 == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: reentry_cycles must be a whole number, 1 "
+        raise ValueError(f"point_id {point_id()}: reentry_cycles must be a whole number, 1 "
                          f"or more, not {float(reentry_cycles)}")    # noqa: F821
     if not (reentry_period >= 1.0 and reentry_period % 1.0 == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: reentry_period must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: reentry_period must be a whole number of "
                          f"years, 1 or more, not {float(reentry_period)}")  # noqa: F821
     if not max_cover_age % 1.0 == 0.0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: max_cover_age must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: max_cover_age must be a whole number of "
                          f"years, not {float(max_cover_age)}")       # noqa: F821
     if max_cover_age > max_cover_age_max:                            # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: max_cover_age, {float(max_cover_age)}, is above "
+            f"point_id {point_id()}: max_cover_age, {float(max_cover_age)}, is above "
             f"max_cover_age_max, {int(max_cover_age_max)}: a frame would outrun the "
             f"contract's longest cover")                             # noqa: F821
     if max_cover_age <= x:                                           # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: max_cover_age, {float(max_cover_age)}, is at or below "
+            f"point_id {point_id()}: max_cover_age, {float(max_cover_age)}, is at or below "
             f"the issue age, {x}, which leaves no cover")            # noqa: F821
     n = end_mth() - duration_mth_init()
     if n <= 0:
         raise ValueError(
-            f"point_id {point_id}: duration_mth {duration_mth_init()} is at or past the "
+            f"point_id {point_id()}: duration_mth {duration_mth_init()} is at or past the "
             f"end of cover, policy month {end_mth()}")
     if not (renewal_decline_rate >= 0.0 and renewal_decline_rate <= 1.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: renewal_decline_rate must be a number from "
+        raise ValueError(f"point_id {point_id()}: renewal_decline_rate must be a number from "
                          f"0 to 1, not {float(renewal_decline_rate)}")  # noqa: F821
     if nhi_covered():
         if not (retain_rate_ge_base >= 0.0 and retain_rate_ge_base <= 1.0):  # noqa: F821
-            raise ValueError(f"point_id {point_id}: retain_rate_ge_base must be a number "
+            raise ValueError(f"point_id {point_id()}: retain_rate_ge_base must be a number "
                              f"from 0 to 1, not {float(retain_rate_ge_base)}")  # noqa: F821
         if not (retain_rate_np_base >= 0.0 and retain_rate_np_base <= 1.0):  # noqa: F821
-            raise ValueError(f"point_id {point_id}: retain_rate_np_base must be a number "
+            raise ValueError(f"point_id {point_id()}: retain_rate_np_base must be a number "
                              f"from 0 to 1, not {float(retain_rate_np_base)}")  # noqa: F821
     else:
         if not (retain_rate_nonhi >= 0.0 and retain_rate_nonhi <= 1.0):  # noqa: F821
-            raise ValueError(f"point_id {point_id}: retain_rate_nonhi must be a number "
+            raise ValueError(f"point_id {point_id()}: retain_rate_nonhi must be a number "
                              f"from 0 to 1, not {float(retain_rate_nonhi)}")  # noqa: F821
     if not ded_clinic >= 0.0:                                        # noqa: F821
-        raise ValueError(f"point_id {point_id}: ded_clinic must be a number, 0 or more, "
+        raise ValueError(f"point_id {point_id()}: ded_clinic must be a number, 0 or more, "
                          f"not {float(ded_clinic)}")                 # noqa: F821
     if not ded_hospital >= 0.0:                                      # noqa: F821
-        raise ValueError(f"point_id {point_id}: ded_hospital must be a number, 0 or more, "
+        raise ValueError(f"point_id {point_id()}: ded_hospital must be a number, 0 or more, "
                          f"not {float(ded_hospital)}")               # noqa: F821
     if not ded_np_out >= 0.0:                                        # noqa: F821
-        raise ValueError(f"point_id {point_id}: ded_np_out must be a number, 0 or more, "
+        raise ValueError(f"point_id {point_id()}: ded_np_out must be a number, 0 or more, "
                          f"not {float(ded_np_out)}")                 # noqa: F821
     if not cap_inpatient_retain >= 0.0:                              # noqa: F821
-        raise ValueError(f"point_id {point_id}: cap_inpatient_retain must be a number, 0 "
+        raise ValueError(f"point_id {point_id()}: cap_inpatient_retain must be a number, 0 "
                          f"or more, not {float(cap_inpatient_retain)}")  # noqa: F821
     if np_rider():
         if not (room_rate >= 0.0 and room_rate <= 1.0):              # noqa: F821
-            raise ValueError(f"point_id {point_id}: room_rate must be a number from 0 to "
+            raise ValueError(f"point_id {point_id()}: room_rate must be a number from 0 to "
                              f"1, not {float(room_rate)}")           # noqa: F821
         if not room_cap_day >= 0.0:                                  # noqa: F821
-            raise ValueError(f"point_id {point_id}: room_cap_day must be a number, 0 or "
+            raise ValueError(f"point_id {point_id()}: room_cap_day must be a number, 0 or "
                              f"more, not {float(room_cap_day)}")     # noqa: F821
     if not visit_limit_np >= 0.0:                                    # noqa: F821
-        raise ValueError(f"point_id {point_id}: visit_limit_np must be a number, 0 or "
+        raise ValueError(f"point_id {point_id()}: visit_limit_np must be a number, 0 or "
                          f"more, not {float(visit_limit_np)}")       # noqa: F821
     if not act_limit_three >= 0.0:                                  # noqa: F821
-        raise ValueError(f"point_id {point_id}: act_limit_three must be a number, 0 or "
+        raise ValueError(f"point_id {point_id()}: act_limit_three must be a number, 0 or "
                          f"more, not {float(act_limit_three)}")      # noqa: F821
     if not physio_gate_acts >= 0.0:                                  # noqa: F821
-        raise ValueError(f"point_id {point_id}: physio_gate_acts must be a number, 0 or "
+        raise ValueError(f"point_id {point_id()}: physio_gate_acts must be a number, 0 or "
                          f"more, not {float(physio_gate_acts)}")     # noqa: F821
     if not limit_physio >= 0.0:                                      # noqa: F821
-        raise ValueError(f"point_id {point_id}: limit_physio must be a number, 0 or more, "
+        raise ValueError(f"point_id {point_id()}: limit_physio must be a number, 0 or more, "
                          f"not {float(limit_physio)}")               # noqa: F821
     if not limit_inject >= 0.0:                                      # noqa: F821
-        raise ValueError(f"point_id {point_id}: limit_inject must be a number, 0 or more, "
+        raise ValueError(f"point_id {point_id()}: limit_inject must be a number, 0 or more, "
                          f"not {float(limit_inject)}")               # noqa: F821
     if not limit_mri >= 0.0:                                         # noqa: F821
-        raise ValueError(f"point_id {point_id}: limit_mri must be a number, 0 or more, "
+        raise ValueError(f"point_id {point_id()}: limit_mri must be a number, 0 or more, "
                          f"not {float(limit_mri)}")                  # noqa: F821
     if not (physio_cont_prob >= 0.0 and physio_cont_prob <= 1.0):    # noqa: F821
-        raise ValueError(f"point_id {point_id}: physio_cont_prob must be a number from 0 "
+        raise ValueError(f"point_id {point_id()}: physio_cont_prob must be a number from 0 "
                          f"to 1, not {float(physio_cont_prob)}")     # noqa: F821
     if not (inject_carve_share >= 0.0 and inject_carve_share <= 1.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: inject_carve_share must be a number from "
+        raise ValueError(f"point_id {point_id()}: inject_carve_share must be a number from "
                          f"0 to 1, not {float(inject_carve_share)}")  # noqa: F821
     if not (share_injury >= 0.0 and share_injury <= 1.0):            # noqa: F821
-        raise ValueError(f"point_id {point_id}: share_injury must be a number from 0 to "
+        raise ValueError(f"point_id {point_id()}: share_injury must be a number from 0 to "
                          f"1, not {float(share_injury)}")            # noqa: F821
     if not (reld_disc_cap >= 0.0 and reld_disc_cap <= 1.0):          # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_disc_cap must be a number from 0 to "
+        raise ValueError(f"point_id {point_id()}: reld_disc_cap must be a number from 0 to "
                          f"1, not {float(reld_disc_cap)}")           # noqa: F821
     if not (reld_exempt_share >= 0.0 and reld_exempt_share <= 1.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_exempt_share must be a number from 0 "
+        raise ValueError(f"point_id {point_id()}: reld_exempt_share must be a number from 0 "
                          f"to 1, not {float(reld_exempt_share)}")    # noqa: F821
     if not (noclaim_disc >= 0.0 and noclaim_disc <= 1.0):            # noqa: F821
-        raise ValueError(f"point_id {point_id}: noclaim_disc must be a number from 0 to "
+        raise ValueError(f"point_id {point_id()}: noclaim_disc must be a number from 0 to "
                          f"1, not {float(noclaim_disc)}")            # noqa: F821
     if not age_load > -1.0:                                          # noqa: F821
-        raise ValueError(f"point_id {point_id}: age_load must be a number above -1, not "
+        raise ValueError(f"point_id {point_id()}: age_load must be a number above -1, not "
                          f"{float(age_load)}")                       # noqa: F821
     if not renewal_corridor >= 0.0:                                  # noqa: F821
-        raise ValueError(f"point_id {point_id}: renewal_corridor must be a number, 0 or "
+        raise ValueError(f"point_id {point_id()}: renewal_corridor must be a number, 0 or "
                          f"more, not {float(renewal_corridor)}")     # noqa: F821
     if not band_thr_3 > 0.0:                                         # noqa: F821
-        raise ValueError(f"point_id {point_id}: band_thr_3 must be a number above 0, not "
+        raise ValueError(f"point_id {point_id()}: band_thr_3 must be a number above 0, not "
                          f"{float(band_thr_3)}")                     # noqa: F821
     if not band_thr_4 >= band_thr_3:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: band_thr_4, {float(band_thr_4)}, must be "
+        raise ValueError(f"point_id {point_id()}: band_thr_4, {float(band_thr_4)}, must be "
                          f"at or above band_thr_3, {float(band_thr_3)}")  # noqa: F821
     if not band_thr_5 >= band_thr_4:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: band_thr_5, {float(band_thr_5)}, must be "
+        raise ValueError(f"point_id {point_id()}: band_thr_5, {float(band_thr_5)}, must be "
                          f"at or above band_thr_4, {float(band_thr_4)}")  # noqa: F821
     if not reld_r2 >= 0.0:                                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r2 must be a number, 0 or more, not "
+        raise ValueError(f"point_id {point_id()}: reld_r2 must be a number, 0 or more, not "
                          f"{float(reld_r2)}")                        # noqa: F821
     if not reld_r3 >= 0.0:                                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r3 must be a number, 0 or more, not "
+        raise ValueError(f"point_id {point_id()}: reld_r3 must be a number, 0 or more, not "
                          f"{float(reld_r3)}")                        # noqa: F821
     if not reld_r4 >= 0.0:                                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r4 must be a number, 0 or more, not "
+        raise ValueError(f"point_id {point_id()}: reld_r4 must be a number, 0 or more, not "
                          f"{float(reld_r4)}")                        # noqa: F821
     if not reld_r5 >= 0.0:                                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_r5 must be a number, 0 or more, not "
+        raise ValueError(f"point_id {point_id()}: reld_r5 must be a number, 0 or more, not "
                          f"{float(reld_r5)}")                        # noqa: F821
     if not (reld_start_year >= 1.0 and reld_start_year % 1.0 == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: reld_start_year must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: reld_start_year must be a whole number of "
                          f"policy years, 1 or more, not {float(reld_start_year)}")  # noqa: F821
     if not 1.0 + med_trend_ge * trend_mult() > 0.0:                  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: med_trend_ge, {float(med_trend_ge)}, times trend_mult, "
+            f"point_id {point_id()}: med_trend_ge, {float(med_trend_ge)}, times trend_mult, "
             f"{trend_mult()}, is -1 or below, at which the cost of care would fall to "
             f"nothing")                                              # noqa: F821
     if not 1.0 + med_trend_np * trend_mult() > 0.0:                  # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: med_trend_np, {float(med_trend_np)}, times trend_mult, "
+            f"point_id {point_id()}: med_trend_np, {float(med_trend_np)}, times trend_mult, "
             f"{trend_mult()}, is -1 or below, at which the cost of care would fall to "
             f"nothing")                                              # noqa: F821
     return n
@@ -1099,9 +1257,11 @@ def prem_ge_base_init():
     the year under way's base and the next renewal's prior premium; on an anniversary, the
     year just ended's, which the renewal at ``t = 0`` re-rates.  ``Data`` holds it above 0
     on a point in force and blank on one not yet in force, which reads its year-1 base from
-    the issue premium instead.
+    the issue premium instead.  From ``Data.prem_ge_base_init``, 0.0 where the column is
+    blank, which no formula reads: on a point not yet in force :func:`policy_year_init` is
+    0, so no year reads a column of the opening state (USLIB-SEC-PLAN.md R8).
     """
-    return float(model_point()["prem_ge_base_init"])
+    return float(data.prem_ge_base_init()[idx])                      # noqa: F821
 
 
 def prem_np_base_init():
@@ -1110,9 +1270,10 @@ def prem_np_base_init():
 
     History, as :func:`prem_ge_base_init` is, on the rider's own trend and corridor.
     ``Data`` holds it above 0 on a point in force holding the rider, 0 on one without, as
-    :mod:`~.Medical_KR_S` holds it, and blank on a point not yet in force.
+    :mod:`~.Medical_KR_S` holds it, and blank on a point not yet in force.  From
+    ``Data.prem_np_base_init``, 0.0 where blank, read as :func:`prem_ge_base_init` is.
     """
-    return float(model_point()["prem_np_base_init"])
+    return float(data.prem_np_base_init()[idx])                      # noqa: F821
 
 
 def band_share_1_init():
@@ -1124,33 +1285,34 @@ def band_share_1_init():
     then in force.  Mid-year it sets the year under way's relativity; in either case the
     next 무사고 share reads it, ``noclaim_share(y) = band_share(y - 1, 1) x band_share(y,
     1)``.  ``Data`` holds the five shares each from 0 to 1, summing to 1, and 0, 1, 0, 0,
-    0 in the first policy year.
+    0 in the first policy year.  From ``Data.band_share_1_init``, 0.0 where blank, read as
+    :func:`prem_ge_base_init` is.
     """
-    return float(model_point()["band_share_1_init"])
+    return float(data.band_share_1_init()[idx])                      # noqa: F821
 
 
 def band_share_2_init():
     """w_2 at the valuation instant: the share in 2단계, a claim below ₩1,000,000, at 100%;
-    as :func:`band_share_1_init` is."""
-    return float(model_point()["band_share_2_init"])
+    as :func:`band_share_1_init` is, from ``Data.band_share_2_init``."""
+    return float(data.band_share_2_init()[idx])                      # noqa: F821
 
 
 def band_share_3_init():
     """w_3 at the valuation instant: the share in 3단계, a claim from ₩1,000,000 to
-    ₩1,500,000, at 200%; as :func:`band_share_1_init` is."""
-    return float(model_point()["band_share_3_init"])
+    ₩1,500,000, at 200%; as :func:`band_share_1_init` is, from ``Data.band_share_3_init``."""
+    return float(data.band_share_3_init()[idx])                      # noqa: F821
 
 
 def band_share_4_init():
     """w_4 at the valuation instant: the share in 4단계, a claim from ₩1,500,000 to
-    ₩3,000,000, at 300%; as :func:`band_share_1_init` is."""
-    return float(model_point()["band_share_4_init"])
+    ₩3,000,000, at 300%; as :func:`band_share_1_init` is, from ``Data.band_share_4_init``."""
+    return float(data.band_share_4_init()[idx])                      # noqa: F821
 
 
 def band_share_5_init():
     """w_5 at the valuation instant: the share in 5단계, a claim of ₩3,000,000 or more, at
-    400%; as :func:`band_share_1_init` is."""
-    return float(model_point()["band_share_5_init"])
+    400%; as :func:`band_share_1_init` is, from ``Data.band_share_5_init``."""
+    return float(data.band_share_5_init()[idx])                      # noqa: F821
 
 
 def noclaim_share_init():
@@ -1161,9 +1323,10 @@ def noclaim_share_init():
     year's and the year before's band-1 shares.  Read mid-year as the year under way's,
     which :func:`result_prem` publishes.  ``Data`` holds it from 0 to
     :func:`band_share_1_init`, and 0 without the 무사고 할인 and before the third policy
-    year, where :mod:`~.Medical_KR_S` holds it 0.
+    year, where :mod:`~.Medical_KR_S` holds it 0.  From ``Data.noclaim_share_init``, 0.0
+    where blank, read as :func:`prem_ge_base_init` is.
     """
-    return float(model_point()["noclaim_share_init"])
+    return float(data.noclaim_share_init()[idx])                     # noqa: F821
 
 
 def claims_np_rated_init():
@@ -1174,10 +1337,12 @@ def claims_np_rated_init():
     which the renewal at ``t = 0`` draws its band mix (:func:`band_share`), as
     :mod:`~.Medical_KR_S` draws it from a year it projected.  Present exactly on a point in
     force valued on an anniversary, where it is read; elsewhere the claim of a year a
-    renewal reads is the year under way's or a later one's, expected from the tables.  A
-    blank reads as NaN here, which no formula reads.
+    renewal reads is the year under way's or a later one's, expected from the tables.  From
+    ``Data.claims_np_rated_init``, 0.0 where the column is blank, beside the flag
+    ``Data.has_claims_np_rated_init``, 0 there, which :func:`claims_np_rated_pp` asks
+    first, so that no formula reads a blank (USLIB-SEC-PLAN.md R8).
     """
-    return float(model_point()["claims_np_rated_init"])
+    return float(data.claims_np_rated_init()[idx])                   # noqa: F821
 
 
 def prem_gross_mth_init():
@@ -1189,22 +1354,27 @@ def prem_gross_mth_init():
     date reprices no month of a year already renewed (KRLIB-SEC-PLAN.md §6.4, *Decided*
     2).  Present exactly on a point in force valued mid-year, where it is read
     (:func:`prem_gross_held`), and blank elsewhere, where the year at ``t = 0``, if any, is
-    priced at today's References.  A blank reads as NaN here, which no formula reads.
+    priced at today's References.  From ``Data.prem_gross_mth_init``, 0.0 where the column
+    is blank, beside the flag ``Data.has_prem_gross_mth_init``, 0 there, which
+    :func:`prem_gross_held` asks first, so that no formula reads a blank
+    (USLIB-SEC-PLAN.md R8).
     """
-    return float(model_point()["prem_gross_mth_init"])
+    return float(data.prem_gross_mth_init()[idx])                    # noqa: F821
 
 
 def prem_gross_held(y):
     """Whether policy year y's office premium is :func:`prem_gross_mth_init`, the column's.
 
     True for the policy year under way at the valuation date on a point valued in the
-    middle of it, ``duration_mth_init()`` above 0 and not a whole number of years, which
-    ``Data`` holds the column present on, ``y == policy_year_init()``.  False on a point
-    valued on an anniversary, whose year at ``t = 0`` is renewed then, at today's
-    References, on a point not yet in force, and in every later year.
+    middle of it: on a point carrying the premium, the flag ``Data.has_prem_gross_mth_init``,
+    which ``Data`` holds exactly where ``duration_mth_init()`` is above 0 and not a whole
+    number of years, and in that year, ``y == policy_year_init()``.  False on a point valued
+    on an anniversary, whose year at ``t = 0`` is renewed then, at today's References, on a
+    point not yet in force, and in every later year.
     """
-    d = duration_mth_init()
-    return bool(d > 0 and d % 12 != 0 and y == policy_year_init())
+    if not data.has_prem_gross_mth_init()[idx]:                      # noqa: F821
+        return False
+    return bool(y == policy_year_init())
 
 
 # --- Decrements -------------------------------------------------------------
@@ -1216,17 +1386,23 @@ def mort_rate(t):
     flat at the terminal age, as in :mod:`~.Medical_KR_S`.  ``Data.mort_age_first`` and
     ``Data.mort_age_last`` check the table first, and an age below its first is refused,
     naming the point and the age, where :mod:`~.Medical_KR_S`'s lookup raised ``KeyError``
-    naming neither.  0 outside cover, where ``age(t)`` is not an age the policy reaches in
-    force.  On this contract **death releases the liability**: the direction of prudence
-    is the reverse of every protection product in this library.
+    naming neither: the array, ``Data.mort_table_array``, is read at the sex's row and the
+    age less the table's first, so an age below the first would read it at a negative
+    index, which numpy and a compiled memoryview both read from the other end.  The
+    array's one reader.  0 outside cover, where ``age(t)`` is not an age the policy reaches
+    in force.  On this contract **death releases the liability**: the direction of
+    prudence is the reverse of every protection product in this library.
     """
     if not is_active(t):
         return 0.0
-    x = min(age(t), data.mort_age_last())                            # noqa: F821
-    if x < data.mort_age_first():                                    # noqa: F821
-        raise ValueError(f"point_id {point_id}: mort_table.csv has no rate at attained "
+    a = age(t)
+    last = data.mort_age_last()                                      # noqa: F821
+    x = min(a, last)
+    first = data.mort_age_first()                                    # noqa: F821
+    if x < first:
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {x}")
-    return float(data.mort_table().loc[(sex(), x), "mort_rate"])     # noqa: F821
+    return float(data.mort_table_array()[sex_code(), x - first])     # noqa: F821
 
 
 def mort_rate_mth(t):
@@ -1243,15 +1419,20 @@ def lapse_rate(t):
 
     Keyed by the policy year, on the policy clock; policy years beyond the last row take
     that row, ``Data.lapse_last_year``, which checks the table first, where
-    :mod:`~.Medical_KR_S` read ``tbl.index.max()`` in every call.  **Non-payment lapse
-    only** [REG-R25 제26조]: with no surrender value there is no 보험료 자동대출납입 to break
-    the fall.  0 outside cover, where :mod:`~.Medical_KR_S`'s lookup raised ``KeyError`` at
-    policy year 0.
+    :mod:`~.Medical_KR_S` read ``tbl.index.max()`` in every call.  The array,
+    ``Data.lapse_table_array``, holds the table from its first policy year, 1, so it is
+    read at the policy year less 1: in cover the policy year is 1 or more, and past the
+    last row it is the last, so no read leaves the array.  The array's one reader.
+    **Non-payment lapse only** [REG-R25 제26조]: with no surrender value there is no
+    보험료 자동대출납입 to break the fall.  0 outside cover, where :mod:`~.Medical_KR_S`'s
+    lookup raised ``KeyError`` at policy year 0.
     """
     if not is_active(t):
         return 0.0
-    y = min(policy_year(t), data.lapse_last_year())                  # noqa: F821
-    return float(data.lapse_table().loc[y, "lapse_rate"])            # noqa: F821
+    p = policy_year(t)
+    last = data.lapse_last_year()                                    # noqa: F821
+    y = min(p, last)
+    return float(data.lapse_table_array()[y - 1])                    # noqa: F821
 
 
 def lapse_rate_mth(t):
@@ -1291,81 +1472,83 @@ def renewal_decline(t):
 def pols_if(t):
     """l(t): the number of policies in force at time t, the count that weights row t.
 
-    ``pols_if_at(t, "BEF_DECR")``: the count carried in from month t - 1, plus month t's
-    new business, before month t's decrements.  On a point issued at ``t = 0`` that is
-    exactly :mod:`~.Medical_KR_S`'s ``pols_if``.  At ``t = proj_len()`` it is 0.0, every
-    survivor having left through :func:`pols_maturity` in the frame's last month, as
+    ``pols_if_at(t, BEF_DECR)``: the count carried in from month t - 1, plus month t's new
+    business, before month t's decrements.  On a point issued at ``t = 0`` that is exactly
+    :mod:`~.Medical_KR_S`'s ``pols_if``.  At ``t = proj_len()`` it is 0.0, every survivor
+    having left through :func:`pols_maturity` in the frame's last month, as
     :mod:`~.Medical_KR_S`'s is; 0 before issue and after that.
     """
-    return pols_if_at(t, "BEF_DECR")
+    return pols_if_at(t, BEF_DECR)                                   # noqa: F821
 
 
 def pols_if_at(t, timing):
     """The number of policies in force at a point inside month t.
 
-    ``"BEF_NB"``
+    ``BEF_NB``
         The count carried in from month t - 1, before month t's new business: the
         survivors of month t - 1's deaths, lapses, suspensions and renewal declines, out of
-        month t - 1's ``"BEF_DECR"`` count, less month t - 1's maturities.  At
+        month t - 1's ``BEF_DECR`` count, less month t - 1's maturities.  At
         :func:`t_entry`, the first month on the books, it is :func:`pols_if_init` (0 for a
         point issued at or after the valuation date), and the recursion reads no earlier
         month.  It runs to ``t = proj_len()``, where it is 0.0, the survivors having
         matured, and is 0 before ``t_entry()`` and after ``proj_len()``.
 
-    ``"BEF_DECR"``
-        ``"BEF_NB"`` plus :func:`pols_new_biz`: l(t), the count that weights month t,
+    ``BEF_DECR``
+        ``BEF_NB`` plus :func:`pols_new_biz`: l(t), the count that weights month t,
         which :func:`pols_if` returns.
 
-    ``"BEF_LAPSE"``
+    ``BEF_LAPSE``
         after deaths, before lapses.
 
-    ``"BEF_SUSPEND"``
+    ``BEF_SUSPEND``
         after lapses, before the 개인실손 중지 decrement.
 
-    ``"BEF_RENEWAL"``
+    ``BEF_RENEWAL``
         after suspension, before the renewal decline, which acts only in the twelfth month
         of each policy year.
 
-    ``"AFT_DECR"``
+    ``AFT_DECR``
         l(t+1) before the horizon's maturities, the end-of-month state, and zero in the
         last covered month, the frame's last, because the projection horizon ends there.
 
-    The last four are 0 outside cover, before any rate is read.  ``"BEF_NB"`` forms month
-    t - 1's ``"BEF_DECR"`` count itself, as ``"BEF_NB"`` plus :func:`pols_new_biz` at t -
-    1, and takes it through the four decrements in one product, in :mod:`~.Medical_KR_S`'s
-    order, rather than calling for them: the same products in the same order, so the same
-    numbers, and the chain of calls from month t back to :func:`t_entry` is one cell a
-    month, where :mod:`~.Medical_KR_S`'s ``pols_if`` chain runs five: a compiled model runs
-    that chain on the C stack.  The processing order — mortality, then lapse, then
-    suspension, then the renewal decline — is **[std]**.  Any other timing raises.
+    These are int References, 0 to 5, named as :mod:`~.Medical_KR_S`'s strings (the Space
+    docstring's *Codes*).  The last four are 0 outside cover, before any rate is read.
+    ``BEF_NB`` forms month t - 1's ``BEF_DECR`` count itself, as ``BEF_NB`` plus
+    :func:`pols_new_biz` at t - 1, and takes it through the four decrements in one product,
+    in :mod:`~.Medical_KR_S`'s order, rather than calling for them: the same products in the
+    same order, so the same numbers, and the chain of calls from month t back to
+    :func:`t_entry` is one cell a month, where :mod:`~.Medical_KR_S`'s ``pols_if`` chain runs
+    five: a compiled model runs that chain on the C stack.  The processing order —
+    mortality, then lapse, then suspension, then the renewal decline — is **[std]**.  Any
+    other timing raises.
     """
-    if timing == "BEF_NB":
+    if timing == BEF_NB:                                             # noqa: F821
         if t < t_entry() or duration_mth(t) > end_mth():
             return 0.0
         if t == t_entry():
             return pols_if_init()
-        return ((pols_if_at(t - 1, "BEF_NB") + pols_new_biz(t - 1))
+        return ((pols_if_at(t - 1, BEF_NB) + pols_new_biz(t - 1))   # noqa: F821
                 * (1.0 - mort_rate_mth(t - 1)) * (1.0 - lapse_rate_mth(t - 1))
                 * (1.0 - suspend_rate_mth(t - 1)) * (1.0 - renewal_decline(t - 1))
                 - pols_maturity(t - 1))
-    if timing == "BEF_DECR":
-        return pols_if_at(t, "BEF_NB") + pols_new_biz(t)
-    if timing == "BEF_LAPSE":
+    if timing == BEF_DECR:                                           # noqa: F821
+        return pols_if_at(t, BEF_NB) + pols_new_biz(t)                 # noqa: F821
+    if timing == BEF_LAPSE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
         return pols_if(t) * (1.0 - mort_rate_mth(t))
-    if timing == "BEF_SUSPEND":
+    if timing == BEF_SUSPEND:                                        # noqa: F821
         if not is_active(t):
             return 0.0
-        return pols_if_at(t, "BEF_LAPSE") * (1.0 - lapse_rate_mth(t))
-    if timing == "BEF_RENEWAL":
+        return pols_if_at(t, BEF_LAPSE) * (1.0 - lapse_rate_mth(t))    # noqa: F821
+    if timing == BEF_RENEWAL:                                        # noqa: F821
         if not is_active(t):
             return 0.0
-        return pols_if_at(t, "BEF_SUSPEND") * (1.0 - suspend_rate_mth(t))
-    if timing == "AFT_DECR":
+        return pols_if_at(t, BEF_SUSPEND) * (1.0 - suspend_rate_mth(t))  # noqa: F821
+    if timing == AFT_DECR:                                           # noqa: F821
         if not is_active(t) or duration_mth(t) >= end_mth() - 1:
             return 0.0
-        return pols_if_at(t, "BEF_RENEWAL") * (1.0 - renewal_decline(t))
+        return pols_if_at(t, BEF_RENEWAL) * (1.0 - renewal_decline(t))  # noqa: F821
     raise ValueError("invalid timing")
 
 
@@ -1390,7 +1573,7 @@ def pols_lapse(t):
     """
     if not is_active(t):
         return 0.0
-    return pols_if_at(t, "BEF_LAPSE") * lapse_rate_mth(t)
+    return pols_if_at(t, BEF_LAPSE) * lapse_rate_mth(t)              # noqa: F821
 
 
 def pols_suspend(t):
@@ -1400,7 +1583,7 @@ def pols_suspend(t):
     """
     if not is_active(t):
         return 0.0
-    return pols_if_at(t, "BEF_SUSPEND") * suspend_rate_mth(t)
+    return pols_if_at(t, BEF_SUSPEND) * suspend_rate_mth(t)          # noqa: F821
 
 
 def pols_renewal_decline(t):
@@ -1413,7 +1596,7 @@ def pols_renewal_decline(t):
     """
     if not is_active(t):
         return 0.0
-    return pols_if_at(t, "BEF_RENEWAL") * renewal_decline(t)
+    return pols_if_at(t, BEF_RENEWAL) * renewal_decline(t)           # noqa: F821
 
 
 def pols_maturity(t):
@@ -1428,7 +1611,7 @@ def pols_maturity(t):
     """
     if not is_active(t) or duration_mth(t) != end_mth() - 1:
         return 0.0
-    return pols_if_at(t, "BEF_RENEWAL") * (1.0 - renewal_decline(t))
+    return pols_if_at(t, BEF_RENEWAL) * (1.0 - renewal_decline(t))   # noqa: F821
 
 
 # --- Utilisation and severity, by policy year -------------------------------
@@ -1440,75 +1623,86 @@ def util_band(y):
     table, ``Data.util_band_last``, which checks the table first, where
     :mod:`~.Medical_KR_S` read the index's largest ``age_start`` in every call.  ``y`` is
     the contractual policy year, so the band steps at the anniversary on which the attained
-    age crosses a multiple of five, wherever the valuation date falls.
+    age crosses a multiple of five, wherever the valuation date falls.  The seven
+    utilisation arrays are read at the band's row, this over 5, the table being held from
+    its first band, 0: past the last band the row is the last, and an attained age below 0,
+    which only an issue age below an ``issue_age_min`` set below 0 gives, is refused,
+    naming the point and the age, where :mod:`~.Medical_KR_S`'s lookup raised ``KeyError``
+    naming neither and an array would read a negative row from the other end.
     """
     x = issue_age() + y - 1
     top = data.util_band_last()                                      # noqa: F821
+    if x < 0:
+        raise ValueError(f"point_id {point_id()}: utilisation_table.csv has no band at "
+                         f"attained age {x}")
     return min(5 * (x // 5), top)
-
-
-def util_value(y, column):
-    """A column of the utilisation table at the model point's sex and the band for y.
-
-    The frequency columns carry the model point's :func:`util_mult`; ``los_days`` does
-    not, because a longer stay is not a more frequent one.  :mod:`~.Medical_KR_S`'s formula.
-    """
-    v = float(data.utilisation_table().loc[                          # noqa: F821
-        (sex(), util_band(y)), column])
-    if column == "los_days":
-        return v
-    return v * util_mult()
 
 
 def adm_rate(y):
     """n_adm(y): admissions a year per policy giving rise to a paid claim **[std]**.
 
     An admission drives **both** halves of the claim, which is why it is one frequency and
-    not two [R9].
+    not two [R9].  ``Data.util_adm_rate`` at the sex's row and the band's,
+    :func:`util_band` over 5, times :func:`util_mult`: :mod:`~.Medical_KR_S`'s
+    ``util_value(y, "adm_rate")``, a cell of a text, written out in each of its seven
+    readers, the array's one reader.
     """
-    return util_value(y, "adm_rate")
+    v = float(data.util_adm_rate()[sex_code(), util_band(y) // 5])  # noqa: F821
+    return v * util_mult()
 
 
 def los_days(y):
     """D(y): the mean length of stay per admission, days **[std]**.
 
     Carried because the 상급병실료 차액 cap is **₩100,000 per day averaged over the whole
-    admission** [S1].
+    admission** [S1].  ``Data.util_los_days`` at the sex's and the band's row, without
+    :func:`util_mult`, because a longer stay is not a more frequent one: as
+    :mod:`~.Medical_KR_S`'s ``util_value(y, "los_days")`` reads it, the array's one reader.
     """
-    return util_value(y, "los_days")
+    return float(data.util_los_days()[sex_code(), util_band(y) // 5])  # noqa: F821
 
 
 def visit_rate_ge(y):
     """n_ge(y): 급여 통원 visits a year per policy giving rise to a paid claim **[std]**.
 
     4세대 merged 외래 and 처방조제 into **one visit with one deductible** [S5] [S1].
+    ``Data.util_visit_rate_ge``, read as :func:`adm_rate` reads its array.
     """
-    return util_value(y, "visit_rate_ge")
+    v = float(data.util_visit_rate_ge()[sex_code(), util_band(y) // 5])  # noqa: F821
+    return v * util_mult()
 
 
 def visit_rate_np(y):
-    """n_np(y): 비급여 통원 visits a year per policy **[std]**, before the count cap."""
-    return util_value(y, "visit_rate_np")
+    """n_np(y): 비급여 통원 visits a year per policy **[std]**, before the count cap;
+    ``Data.util_visit_rate_np``, read as :func:`adm_rate` reads its array."""
+    v = float(data.util_visit_rate_np()[sex_code(), util_band(y) // 5])  # noqa: F821
+    return v * util_mult()
 
 
 def act_rate_physio(y):
     """a_ph(y): acts a year of 도수치료, 체외충격파치료 and 증식치료 **[std]**.
 
     The three **share one 50-act counter** and one ₩3,500,000 money limit [S1 특별약관
-    제3조(3)제4항제1호].
+    제3조(3)제4항제1호].  ``Data.util_act_rate_physio``, read as :func:`adm_rate` reads its
+    array.
     """
-    return util_value(y, "act_rate_physio")
+    v = float(data.util_act_rate_physio()[sex_code(), util_band(y) // 5])  # noqa: F821
+    return v * util_mult()
 
 
 def act_rate_inject(y):
-    """a_in(y): acts a year of non-covered injection **[std]** [S1 제3조(3)제4항제2호]."""
-    return util_value(y, "act_rate_inject")
+    """a_in(y): acts a year of non-covered injection **[std]** [S1 제3조(3)제4항제2호];
+    ``Data.util_act_rate_inject``, read as :func:`adm_rate` reads its array."""
+    v = float(data.util_act_rate_inject()[sex_code(), util_band(y) // 5])  # noqa: F821
+    return v * util_mult()
 
 
 def act_rate_mri(y):
     """a_mr(y): acts a year of non-covered MRI or MRA **[std]**; no count limit [S1
-    제3조(3)제4항제3호]."""
-    return util_value(y, "act_rate_mri")
+    제3조(3)제4항제3호].  ``Data.util_act_rate_mri``, read as :func:`adm_rate` reads its
+    array."""
+    v = float(data.util_act_rate_mri()[sex_code(), util_band(y) // 5])  # noqa: F821
+    return v * util_mult()
 
 
 def trend_ge(y):
@@ -1523,17 +1717,35 @@ def trend_ge(y):
     date, whose :func:`entry_year` is 1, the two are the same, and on a point in force the
     year under way, or renewing at ``t = 0``, is at the tables' level.  The 2024 growth of
     the statutory co-payment, **1.0%**, is the anchor **[std]** [R9] [REG-R41].
+
+    :func:`proj_len` holds the base above 0, and it and ``Data`` hold both its terms
+    finite, so the base is a finite number above 0; a base of ``1e10`` a year, a trend the
+    frame accepts, passes the largest float in the 32nd year.  So the power is written in
+    uslib's M22 form: where it is infinite from a finite base, which Python's float power
+    refuses with ``OverflowError`` and C's ``pow`` gives as an infinity, the cell calls
+    Python's own power, so that the compiled model raises as :mod:`~.Medical_KR_S` does.
     """
-    return (1.0 + med_trend_ge * trend_mult()) ** (y - entry_year())  # noqa: F821
+    base = 1.0 + med_trend_ge * trend_mult()                         # noqa: F821
+    n = y - entry_year()
+    f = base ** n
+    if f - f != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, n)
+    return f
 
 
 def trend_np(y):
     """f_np(y): the cumulative 비급여 cost trend of policy year y, on the valuation clock.
 
     ``(1 + med_trend_np x trend_mult)^(y - entry_year())``, as :func:`trend_ge`, anchored
-    on the survey's **8.1%** growth in non-covered spend in 2024 [R9] [REG-R41].
+    on the survey's **8.1%** growth in non-covered spend in 2024 [R9] [REG-R41], its power
+    in the same M22 form.
     """
-    return (1.0 + med_trend_np * trend_mult()) ** (y - entry_year())  # noqa: F821
+    base = 1.0 + med_trend_np * trend_mult()                         # noqa: F821
+    n = y - entry_year()
+    f = base ** n
+    if f - f != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, n)
+    return f
 
 
 def retain_rate_ge():
@@ -1552,22 +1764,38 @@ def retain_rate_np():
     return retain_rate_np_base if nhi_covered() else retain_rate_nonhi  # noqa: F821
 
 
-def sev_points(stream):
-    """The discrete cost distribution of a severity stream, as (cost, probability) pairs.
-
-    Eight streams, read in the file's order from ``Data.sev_table``, which checks the
-    table first: each cost zero or more, each probability from 0 to 1, each stream's summing
-    to 1.  The distribution and not its mean is what the model needs, because the payment is
-    a kinked function of cost.  :mod:`~.Medical_KR_S`'s list.
-    """
-    sub = data.sev_table().loc[stream]                               # noqa: F821
-    return list(zip(sub["cost"].tolist(), sub["prob"].tolist()))
-
-
 def sev_mean(stream):
-    """The expected cost of one event in a severity stream, KRW, before any trend;
-    :mod:`~.Medical_KR_S`'s ``sum``."""
-    return sum(c * p for c, p in sev_points(stream))
+    """The expected cost of one event in a severity stream, KRW, before any trend.
+
+    The stream is an int code, ``SEV_GE_IN`` 0 to ``SEV_MRI`` 7, the row of ``Data``'s
+    severity arrays it selects (the Space docstring's *Codes*), whose points are read in
+    the file's order to the stream's count, ``Data.sev_count``, where
+    :mod:`~.Medical_KR_S` read a list of pairs, ``sev_points(stream)``.  The distribution
+    and not its mean is what the reimbursements need, because a payment is a kinked
+    function of cost; :func:`paid_clinic_visit` and the cells beside it read it point by
+    point.  :mod:`~.Medical_KR_S` sums ``c x p`` with Python's ``sum``, which a compiled
+    cell cannot call, so the sum here is the loop ``sum`` runs on floats from Python 3.12,
+    written out over the same products in the same order: Neumaier's improvement of
+    Kahan's summation, the rounding error of each addition carried and added back once at
+    the end, unless it is not a finite number.  So it is :mod:`~.Medical_KR_S`'s float to
+    the last bit.  Any other code raises.
+    """
+    if stream < SEV_GE_IN or stream > SEV_MRI:                       # noqa: F821
+        raise ValueError("invalid stream")
+    total = 0.0
+    c = 0.0
+    for i in range(data.sev_count()[stream]):                        # noqa: F821
+        x = (float(data.sev_cost()[stream, i])                       # noqa: F821
+             * float(data.sev_prob()[stream, i]))                    # noqa: F821
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 # --- 급여 reimbursement — the main contract ---------------------------------
@@ -1578,21 +1806,26 @@ def oop_incurred_ge(y):
     The quantity the 본인부담상한제 caps [S1 기본형 제3조] [REG-R53], at the cost level of
     the valuation clock (:func:`trend_ge`).
     """
-    return (adm_rate(y) * sev_mean("ge_in") + visit_rate_ge(y) * sev_mean("ge_out")) \
-        * trend_ge(y)
+    return (adm_rate(y) * sev_mean(SEV_GE_IN)                        # noqa: F821
+            + visit_rate_ge(y) * sev_mean(SEV_GE_OUT)) * trend_ge(y)  # noqa: F821
 
 
 def oop_ceiling():
     """S: the 본인부담상한액 for the model point's income decile, KRW [R10].
 
-    Read from ``Data.oop_ceilings``, which checks the table first: deciles 1 to 10, each
-    ceiling above 0.  Infinite where the insured is outside the scheme, since nothing is
-    refunded to a life the scheme does not cover.
+    Read from ``Data.oop_ceiling_array`` at the point's decile less 1, the table held from
+    its first decile, 1: ``Data.oop_ceilings`` checks the table first, deciles 1 to 10, each
+    ceiling above 0, and ``Data`` holds every point's decile to 1 to 10, so no read leaves
+    the array.  Infinite where the insured is outside the scheme, since nothing is refunded
+    to a life the scheme does not cover: :mod:`~.Medical_KR_S` spells the infinity
+    ``float("inf")``, a Python call on text, which a compiled cell cannot make, and this
+    cell the float literal ``1e999``, which Python reads as that infinity and Cython writes
+    as C's ``HUGE_VAL``, so that it returns :mod:`~.Medical_KR_S`'s value on every point,
+    and :func:`oop_trunc` compares with it as :mod:`~.Medical_KR_S` does.
     """
     if not nhi_covered():
-        return float("inf")
-    return float(data.oop_ceilings().loc[oop_decile(),               # noqa: F821
-                                         "ceiling"])
+        return 1e999
+    return float(data.oop_ceiling_array()[oop_decile() - 1])         # noqa: F821
 
 
 def oop_trunc(y):
@@ -1617,25 +1850,50 @@ def claims_ge_in_pp(y):
     cap)``, keeps :mod:`~.Medical_KR_S`'s order, and :func:`proj_len` refuses its
     non-finite inputs.
     """
-    cost = adm_rate(y) * sev_mean("ge_in") * trend_ge(y) * oop_trunc(y)
+    cost = adm_rate(y) * sev_mean(SEV_GE_IN) * trend_ge(y) * oop_trunc(y)  # noqa: F821
     retained = cost * retain_rate_ge()
     top_up = max(0.0, retained - cap_inpatient_retain)               # noqa: F821
     return cost * (1.0 - retain_rate_ge()) + top_up
 
 
-def paid_out_per_visit(stream, floor, retain, trend):
-    """The expected reimbursement of one outpatient visit of a severity stream.
+def paid_clinic_visit(y):
+    """The expected reimbursement of one 급여 통원 visit at the clinic tier in policy year y.
 
-    ``E[ min( max(0, c - max(floor, retain x c)), visit_cap ) ]`` over the stream's own cost
-    distribution: a flat floor that becomes a percentage, then the per-visit cap.
-    :mod:`~.Medical_KR_S`'s formula, its two floors in its order and its cap value first;
-    :func:`proj_len` and ``Data`` refuse their non-finite inputs.
+    ``E[ min( max(0, c - max(d_clinic, r_ge x c)), visit_cap ) ]`` over the ``ge_out``
+    stream's own cost distribution, read point by point, at the year's trend and
+    truncation, ``trend_ge(y) x oop_trunc(y)``, and the deductible ``ded_clinic``: a flat
+    floor that becomes a percentage, then the per-visit cap.  :mod:`~.Medical_KR_S`'s
+    ``paid_out_per_visit("ge_out", ded_clinic, retain_rate_ge(), trend)``, a cell of a text
+    and three floats, which a compiled model cannot cache in an array (USLIB-SEC-PLAN.md
+    R14), keyed here by the year it is read at, as :func:`claims_ge_out_pp` and
+    :func:`check_annual_limits_resid` read it, each at that year's trend and truncation.
+    Its loop is :mod:`~.Medical_KR_S`'s, plain, its two floors in its order and its cap
+    value first; :func:`proj_len` and ``Data`` refuse their non-finite inputs.
     """
+    tr = trend_ge(y) * oop_trunc(y)
+    r = retain_rate_ge()
     tot = 0.0
-    for c, p in sev_points(stream):
-        cost = c * trend
-        ded = max(floor, retain * cost)
-        tot += p * min(max(0.0, cost - ded), visit_cap())
+    for i in range(data.sev_count()[SEV_GE_OUT]):                    # noqa: F821
+        cost = float(data.sev_cost()[SEV_GE_OUT, i]) * tr            # noqa: F821
+        ded = max(ded_clinic, r * cost)                              # noqa: F821
+        tot += float(data.sev_prob()[SEV_GE_OUT, i]) * min(           # noqa: F821
+            max(0.0, cost - ded), visit_cap())
+    return tot
+
+
+def paid_hospital_visit(y):
+    """The expected reimbursement of one 급여 통원 visit at the hospital tier in policy
+    year y: :func:`paid_clinic_visit` at the hospital tier's deductible, ``ded_hospital``,
+    :mod:`~.Medical_KR_S`'s ``paid_out_per_visit("ge_out", ded_hospital, retain_rate_ge(),
+    trend)``."""
+    tr = trend_ge(y) * oop_trunc(y)
+    r = retain_rate_ge()
+    tot = 0.0
+    for i in range(data.sev_count()[SEV_GE_OUT]):                    # noqa: F821
+        cost = float(data.sev_cost()[SEV_GE_OUT, i]) * tr            # noqa: F821
+        ded = max(ded_hospital, r * cost)                            # noqa: F821
+        tot += float(data.sev_prob()[SEV_GE_OUT, i]) * min(           # noqa: F821
+            max(0.0, cost - ded), visit_cap())
     return tot
 
 
@@ -1643,12 +1901,11 @@ def claims_ge_out_pp(y):
     """paid_out(y): 급여 통원 reimbursement per policy in year y, before the annual limit.
 
     Per visit, the covered cost less ``max(d_tier, 20% x cost)``, capped per visit [S1
-    기본형 제3조 <표1>], blended over the two provider tiers by :func:`clinic_share`.
+    기본형 제3조 <표1>] (:func:`paid_clinic_visit`, :func:`paid_hospital_visit`), blended
+    over the two provider tiers by :func:`clinic_share`.
     """
-    tr = trend_ge(y) * oop_trunc(y)
-    r = retain_rate_ge()
-    clinic = paid_out_per_visit("ge_out", ded_clinic, r, tr)         # noqa: F821
-    hosp = paid_out_per_visit("ge_out", ded_hospital, r, tr)         # noqa: F821
+    clinic = paid_clinic_visit(y)
+    hosp = paid_hospital_visit(y)
     return visit_rate_ge(y) * (clinic_share() * clinic
                                + (1.0 - clinic_share()) * hosp)
 
@@ -1681,14 +1938,17 @@ def claims_np_in_pp(y):
     """paid_np_in(y): 비급여 입원 reimbursement per policy in year y, before the limit.
 
     ``0.70 x 비급여 의료비`` excluding the room charge, and the 상급병실료 차액 at 50%,
-    capped at **₩100,000 per day averaged over the whole admission** [S1 특별약관 제3조].
+    capped at **₩100,000 per day averaged over the whole admission** [S1 특별약관 제3조],
+    over the ``np_room`` stream point by point, :mod:`~.Medical_KR_S`'s plain loop in its
+    order.
     """
     tr = trend_np(y)
-    base = sev_mean("np_in") * tr * (1.0 - retain_rate_np())
+    base = sev_mean(SEV_NP_IN) * tr * (1.0 - retain_rate_np())        # noqa: F821
     room = 0.0
-    for c, p in sev_points("np_room"):
-        room += p * min(room_rate * c * tr,                          # noqa: F821
-                        room_cap_day * los_days(y))                  # noqa: F821
+    for i in range(data.sev_count()[SEV_NP_ROOM]):                   # noqa: F821
+        room += float(data.sev_prob()[SEV_NP_ROOM, i]) * min(          # noqa: F821
+            room_rate * float(data.sev_cost()[SEV_NP_ROOM, i]) * tr,   # noqa: F821
+            room_cap_day * los_days(y))                              # noqa: F821
     return adm_rate(y) * (base + room)
 
 
@@ -1698,21 +1958,39 @@ def visits_np_eff(y):
     return min(visit_rate_np(y), visit_limit_np)                     # noqa: F821
 
 
+def paid_np_visit(y):
+    """The expected reimbursement of one 비급여 통원 visit in policy year y.
+
+    :func:`paid_clinic_visit` on the ``np_out`` stream at the year's 비급여 trend,
+    ``trend_np(y)``, the deductible ``ded_np_out`` and the 비급여 자기부담률:
+    :mod:`~.Medical_KR_S`'s ``paid_out_per_visit("np_out", ded_np_out, retain_rate_np(),
+    trend)``, keyed by the year it is read at, as :func:`claims_np_out_pp` and
+    :func:`check_annual_limits_resid` read it.
+    """
+    tr = trend_np(y)
+    r = retain_rate_np()
+    tot = 0.0
+    for i in range(data.sev_count()[SEV_NP_OUT]):                    # noqa: F821
+        cost = float(data.sev_cost()[SEV_NP_OUT, i]) * tr            # noqa: F821
+        ded = max(ded_np_out, r * cost)                              # noqa: F821
+        tot += float(data.sev_prob()[SEV_NP_OUT, i]) * min(           # noqa: F821
+            max(0.0, cost - ded), visit_cap())
+    return tot
+
+
 def claims_np_out_pp(y):
     """paid_np_out(y): 비급여 통원 reimbursement per policy in year y, before the limit.
 
     Per visit, the covered cost less ``max(₩30,000, 30% x cost)``, then capped [S1
-    특별약관 <표1>]; and the **injection carve-out** of 항암제, 항생제 and 희귀의약품, which
-    leaves the ₩2,500,000 injection sub-limit for the main limit [S1 특별약관
-    제3조(3)제2항].
+    특별약관 <표1>] (:func:`paid_np_visit`); and the **injection carve-out** of 항암제,
+    항생제 and 희귀의약품, which leaves the ₩2,500,000 injection sub-limit for the main limit
+    [S1 특별약관 제3조(3)제2항].
     """
-    tr = trend_np(y)
-    r = retain_rate_np()
-    out = visits_np_eff(y) * paid_out_per_visit("np_out", ded_np_out, r, tr)  # noqa: F821
+    out = visits_np_eff(y) * paid_np_visit(y)
     carve = 0.0
     if three_np():
         acts = min(act_rate_inject(y), act_limit_three)              # noqa: F821
-        carve = acts * inject_carve_share * paid_per_act("inject", tr)  # noqa: F821
+        carve = acts * inject_carve_share * paid_inject_act(y)       # noqa: F821
     return out + carve
 
 
@@ -1739,20 +2017,53 @@ def claims_np_main_pp(y):
     return (claims_np_in_pp(y) + claims_np_out_pp(y)) * np_limit_factor(y)
 
 
-# --- 3대비급여 — sub-limits, shared counters and hard annual gates -----------
+def paid_physio_act(y):
+    """The expected reimbursement of one 도수·체외충격파·증식치료 act in policy year y.
 
-def paid_per_act(stream, trend):
-    """The expected reimbursement of one act of a 3대비급여 class.
-
-    ``E[ max(0, c - max(₩30,000, 30% x c)) ]`` [S1 특별약관 제3조(3) <표1>], its floors in
-    :mod:`~.Medical_KR_S`'s order.
+    ``E[ max(0, c - max(₩30,000, 30% x c)) ]`` [S1 특별약관 제3조(3) <표1>] over the
+    ``physio`` stream point by point, at the year's 비급여 trend, ``trend_np(y)``:
+    :mod:`~.Medical_KR_S`'s ``paid_per_act("physio", trend)``, a cell of a text and a float,
+    which a compiled model cannot cache in an array (USLIB-SEC-PLAN.md R14), keyed here by
+    the year it is read at.  Its loop and its floors are :mod:`~.Medical_KR_S`'s, in its
+    order.
     """
+    tr = trend_np(y)
     tot = 0.0
-    for c, p in sev_points(stream):
-        cost = c * trend
-        tot += p * max(0.0, cost - max(ded_np_out,                   # noqa: F821
-                                       retain_rate_np() * cost))
+    for i in range(data.sev_count()[SEV_PHYSIO]):                    # noqa: F821
+        cost = float(data.sev_cost()[SEV_PHYSIO, i]) * tr            # noqa: F821
+        tot += float(data.sev_prob()[SEV_PHYSIO, i]) * max(           # noqa: F821
+            0.0, cost - max(ded_np_out, retain_rate_np() * cost))    # noqa: F821
     return tot
+
+
+def paid_inject_act(y):
+    """The expected reimbursement of one non-covered injection act in policy year y:
+    :func:`paid_physio_act` on the ``inject`` stream, :mod:`~.Medical_KR_S`'s
+    ``paid_per_act("inject", trend)``, which :func:`claims_inject_pp` and the injection
+    carve-out of :func:`claims_np_out_pp` read at the same year."""
+    tr = trend_np(y)
+    tot = 0.0
+    for i in range(data.sev_count()[SEV_INJECT]):                    # noqa: F821
+        cost = float(data.sev_cost()[SEV_INJECT, i]) * tr            # noqa: F821
+        tot += float(data.sev_prob()[SEV_INJECT, i]) * max(           # noqa: F821
+            0.0, cost - max(ded_np_out, retain_rate_np() * cost))    # noqa: F821
+    return tot
+
+
+def paid_mri_act(y):
+    """The expected reimbursement of one non-covered MRI or MRA act in policy year y:
+    :func:`paid_physio_act` on the ``mri`` stream, :mod:`~.Medical_KR_S`'s
+    ``paid_per_act("mri", trend)``."""
+    tr = trend_np(y)
+    tot = 0.0
+    for i in range(data.sev_count()[SEV_MRI]):                       # noqa: F821
+        cost = float(data.sev_cost()[SEV_MRI, i]) * tr               # noqa: F821
+        tot += float(data.sev_prob()[SEV_MRI, i]) * max(              # noqa: F821
+            0.0, cost - max(ded_np_out, retain_rate_np() * cost))    # noqa: F821
+    return tot
+
+
+# --- 3대비급여 — sub-limits, shared counters and hard annual gates -----------
 
 
 def acts_physio_eff(y):
@@ -1786,7 +2097,7 @@ def claims_physio_pp(y):
     """
     if not three_np():
         return 0.0
-    return min(acts_physio_eff(y) * paid_per_act("physio", trend_np(y)),
+    return min(acts_physio_eff(y) * paid_physio_act(y),
                limit_physio)                                         # noqa: F821
 
 
@@ -1794,7 +2105,7 @@ def claims_inject_pp(y):
     """The 주사료 claim per policy in year y, after its ₩2,500,000 sub-limit."""
     if not three_np():
         return 0.0
-    return min(acts_inject_eff(y) * paid_per_act("inject", trend_np(y)),
+    return min(acts_inject_eff(y) * paid_inject_act(y),
                limit_inject)                                         # noqa: F821
 
 
@@ -1803,7 +2114,7 @@ def claims_mri_pp(y):
     at **no** act count."""
     if not three_np():
         return 0.0
-    return min(act_rate_mri(y) * paid_per_act("mri", trend_np(y)),
+    return min(act_rate_mri(y) * paid_mri_act(y),
                limit_mri)                                            # noqa: F821
 
 
@@ -1818,24 +2129,66 @@ def claims_np_pp(y):
     return claims_np_main_pp(y) + claims_np_three_pp(y)
 
 
-def claims_ann_pp(y, kind=None):
-    """The claim per policy in policy year y, by kind, after every limit.
+def claims_ann_pp(y, kind):
+    """The claim per policy in policy year y, by kind, after every limit, and the kinds'
+    total.
 
-    ``"GE_IN"``, ``"GE_OUT"``, ``"NP_IN"``, ``"NP_OUT"``, ``"NP_THREE"``.  With no
-    ``kind`` the sum over all five, :mod:`~.Medical_KR_S`'s ``sum`` in its order.
+    ``GE_IN``
+        급여 입원, after the 급여 annual-limit factor.
+
+    ``GE_OUT``
+        급여 통원, after the same factor.
+
+    ``NP_IN``
+        비급여 입원 including the 상급병실료 차액, after the 비급여 annual-limit factor; zero
+        without the 특별약관.
+
+    ``NP_OUT``
+        비급여 통원 including the injection carve-out, likewise.
+
+    ``NP_THREE``
+        the three sub-limited 3대비급여 classes, outside the main limit.
+
+    ``ALL``
+        the five kinds' total, :mod:`~.Medical_KR_S`'s ``claims_ann_pp(y)``, whose
+        ``kind=None`` sums the five in its order with Python's ``sum``, which compiles to
+        no C.  Up to five are non-zero in a year, and a total added left to right parts
+        from ``sum``'s in its last bit in 29 of the shipped points' 100 years, ``sum``
+        compensating its additions since Python 3.12 (KRLIB-SEC-PLAN.md §6.4, *Sums*).  So
+        the total is the loop ``sum`` runs on floats, written out over the five kinds in
+        :mod:`~.Medical_KR_S`'s order, ``GE_IN`` to ``NP_THREE``: Neumaier's improvement of
+        Kahan's summation, the rounding error of each addition carried and added back once
+        at the end, unless it is not a finite number; its start, ``0.0 +`` the first kind,
+        is ``sum``'s, the int 0, which turns a negative zero to ``0.0``.  So it is
+        :mod:`~.Medical_KR_S`'s float in every year.
+
+    These are int References, ``GE_IN`` 0 to ``NP_THREE`` 4 in :mod:`~.Medical_KR_S`'s
+    order and ``ALL`` 5, named as :mod:`~.Medical_KR_S`'s strings (the Space docstring's
+    *Codes*), and any other raises.
     """
-    if kind is None:
-        return sum(claims_ann_pp(y, k) for k in
-                   ("GE_IN", "GE_OUT", "NP_IN", "NP_OUT", "NP_THREE"))
-    if kind == "GE_IN":
+    if kind == ALL:                                                  # noqa: F821
+        total = 0.0
+        c = 0.0
+        for k in range(GE_IN, NP_THREE + 1):                         # noqa: F821
+            x = claims_ann_pp(y, k)
+            u = total + x
+            if abs(total) >= abs(x):
+                c = c + ((total - u) + x)
+            else:
+                c = c + ((x - u) + total)
+            total = u
+        if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+            total = total + c
+        return total
+    if kind == GE_IN:                                                # noqa: F821
         return claims_ge_in_pp(y) * ge_limit_factor(y)
-    if kind == "GE_OUT":
+    if kind == GE_OUT:                                               # noqa: F821
         return claims_ge_out_pp(y) * ge_limit_factor(y)
-    if kind == "NP_IN":
+    if kind == NP_IN:                                                # noqa: F821
         return claims_np_in_pp(y) * np_limit_factor(y) if np_rider() else 0.0
-    if kind == "NP_OUT":
+    if kind == NP_OUT:                                               # noqa: F821
         return claims_np_out_pp(y) * np_limit_factor(y) if np_rider() else 0.0
-    if kind == "NP_THREE":
+    if kind == NP_THREE:                                             # noqa: F821
         return claims_np_three_pp(y)
     raise ValueError("invalid kind")
 
@@ -1851,12 +2204,12 @@ def loss_incurred_pp(y):
     if not np_rider():
         return ge
     tr = trend_np(y)
-    np_cost = adm_rate(y) * (sev_mean("np_in") + sev_mean("np_room")) * tr \
-        + visit_rate_np(y) * sev_mean("np_out") * tr
+    np_cost = adm_rate(y) * (sev_mean(SEV_NP_IN) + sev_mean(SEV_NP_ROOM)) * tr \
+        + visit_rate_np(y) * sev_mean(SEV_NP_OUT) * tr                # noqa: F821
     if three_np():
-        np_cost += (act_rate_physio(y) * sev_mean("physio")
-                    + act_rate_inject(y) * sev_mean("inject")
-                    + act_rate_mri(y) * sev_mean("mri")) * tr
+        np_cost += (act_rate_physio(y) * sev_mean(SEV_PHYSIO)        # noqa: F821
+                    + act_rate_inject(y) * sev_mean(SEV_INJECT)      # noqa: F821
+                    + act_rate_mri(y) * sev_mean(SEV_MRI)) * tr      # noqa: F821
     return ge + np_cost
 
 
@@ -1867,68 +2220,31 @@ def claims_np_rated_pp(y):
 
     ``(1 - reld_exempt_share) x claims_np_pp(y)``: the claims of a 산정특례 condition and of
     an insured graded 장기요양 1등급 or 2등급 struck out [S1 특별약관 제6조제3항] [REG-R54].
-    A year that closed at or before the valuation date, ``12 y <= duration_mth_init()``,
-    is history, which the point carries for the year just ended, :func:`claims_np_rated_init`,
-    and which the renewal at ``t = 0`` of a point valued on an anniversary reads; no formula
-    reads an earlier one.  Every other year's is expected from the tables, the year under
-    way's at the valuation date among them.
+    A year that closed at the valuation date is history, which a point valued on an
+    anniversary carries, :func:`claims_np_rated_init`, and which its renewal at ``t = 0``
+    reads: where the point carries it, the flag ``Data.has_claims_np_rated_init``, which
+    ``Data`` holds exactly on such a point, a year that closed at or before the valuation
+    date, ``12 y <= duration_mth_init()``, reads the column, and no formula reads an
+    earlier one.  Every other year's is expected from the tables, the year under way's at
+    the valuation date among them.
     """
-    if duration_mth_init() > 0 and 12 * y <= duration_mth_init():
-        return claims_np_rated_init()
+    if data.has_claims_np_rated_init()[idx]:                         # noqa: F821
+        if 12 * y <= duration_mth_init():
+            return claims_np_rated_init()
     return (1.0 - reld_exempt_share) * claims_np_pp(y)               # noqa: F821
 
 
-def shape_buckets():
-    """The bucket ids of the annual rated 비급여 claim distribution, in the file's order,
-    from ``Data.shape_table``, which checks the table first."""
-    return list(data.shape_table().index)                            # noqa: F821
-
-
-def shape_share(bucket):
-    """The share of contracts in a bucket of the claim-shape distribution.
-
-    Bucket 0 is the no-claim mass, 72.9% of contracts assessed at commencement [R12], and
-    it is what becomes 1단계.
-    """
-    return float(data.shape_table().loc[bucket, "share"])            # noqa: F821
-
-
 def shape_mean():
-    """The mean annual rated 비급여 claim of the shape table as tabulated, KRW;
-    :mod:`~.Medical_KR_S`'s pandas sum."""
-    tbl = data.shape_table()                                         # noqa: F821
-    return float((tbl["share"] * tbl["claim_amount"]).sum())
+    """The mean annual rated 비급여 claim of the shape table as tabulated, KRW, from
+    ``Data.shape_mean``.
 
-
-def shape_rel(bucket):
-    """The bucket's annual rated 비급여 claim as a multiple of the distribution's mean.
-
-    Dimensionless by construction, so the same shape serves every model point and every
-    projection year.
+    :mod:`~.Medical_KR_S`'s pandas sum, ``(share x claim_amount).sum()``, numpy's pairwise
+    order over the buckets and not the order a loop adds them in: on a table of ten
+    buckets the two part in the last bit on about a third of tables, though not on the
+    shipped one (KRLIB-SEC-PLAN.md §6.4, *Sums*).  A compiled cell cannot call pandas, so
+    ``Data`` computes it, in pandas' own order, once a model, and this reads it.
     """
-    m = shape_mean()
-    if m <= 0.0:
-        return 0.0
-    return float(data.shape_table().loc[bucket,                      # noqa: F821
-                                        "claim_amount"]) / m
-
-
-def band_of(amount):
-    """The 요율 상대도 band of an annual rated 비급여 claim [S1 특별약관 제6조제3항].
-
-    1단계 at ₩0 with no claim; 2단계 above zero and below ``band_thr_3``; 3단계 to
-    ``band_thr_4``; 4단계 to ``band_thr_5``; 5단계 at or above it.  :func:`proj_len` holds
-    the thresholds above 0 and in order.
-    """
-    if amount <= 0.0:
-        return 1
-    if amount < band_thr_3:                                          # noqa: F821
-        return 2
-    if amount < band_thr_4:                                          # noqa: F821
-        return 3
-    if amount < band_thr_5:                                          # noqa: F821
-        return 4
-    return 5
+    return float(data.shape_mean())                                  # noqa: F821
 
 
 def band_relativity(b):
@@ -1960,7 +2276,15 @@ def band_share(y, b):
     :func:`band_share_5_init`, drawn at its renewal from claims and thresholds then in force,
     and no formula reads an earlier year's.  Every later year's is drawn as
     :mod:`~.Medical_KR_S` draws it, from the year before's rated claim
-    (:func:`claims_np_rated_pp`).
+    (:func:`claims_np_rated_pp`): bucket by bucket of the claim-shape table, in the file's
+    order, ``Data.shape_amount`` and ``Data.shape_share`` to ``Data.shape_count``, each
+    bucket's claim as a multiple of :func:`shape_mean`, rescaled to the year's mean and
+    banded against ``band_thr_3`` to ``band_thr_5``.  :mod:`~.Medical_KR_S`'s
+    ``shape_rel(bucket)`` and ``band_of(amount)``, a cell keyed by a bucket the file names
+    and one of a float, which a compiled model cannot cache in an array (USLIB-SEC-PLAN.md
+    R7, R14), are written out here in their order: 0 where the mean is 0 or less, 1단계 at
+    no claim, then each threshold, the bucket's share added where its band is ``b``, as
+    :mod:`~.Medical_KR_S` adds it, a plain sum.
     """
     if y <= policy_year_init():
         if b == 1:
@@ -1977,18 +2301,51 @@ def band_share(y, b):
     if y <= 1:
         return 1.0 if b == 2 else 0.0
     m = claims_np_rated_pp(y - 1)
+    mean = shape_mean()
     tot = 0.0
-    for k in shape_buckets():
-        if band_of(shape_rel(k) * m) == b:
-            tot += shape_share(k)
+    for i in range(data.shape_count()):                              # noqa: F821
+        rel = 0.0
+        if not mean <= 0.0:
+            rel = float(data.shape_amount()[i]) / mean               # noqa: F821
+        a = rel * m
+        band = 5
+        if a <= 0.0:
+            band = 1
+        elif a < band_thr_3:                                         # noqa: F821
+            band = 2
+        elif a < band_thr_4:                                         # noqa: F821
+            band = 3
+        elif a < band_thr_5:                                         # noqa: F821
+            band = 4
+        if band == b:
+            tot += float(data.shape_share()[i])                      # noqa: F821
     return tot
 
 
 def reld_surcharge(y):
     """The surcharge pool at renewal y: the sum of ``w_b r_b`` over bands 2 to 5, which the
-    wording requires be distributed to the 1단계 contracts; :mod:`~.Medical_KR_S`'s
-    ``sum``."""
-    return sum(band_share(y, b) * band_relativity(b) for b in (2, 3, 4, 5))
+    wording requires be distributed to the 1단계 contracts.
+
+    :mod:`~.Medical_KR_S`'s ``sum``, which a compiled cell cannot call: up to four terms are
+    non-zero, and a sum left to right parts from ``sum``'s in its last bit in 10 of the
+    shipped points' years (KRLIB-SEC-PLAN.md §6.4, *Sums*), so the sum is the loop ``sum``
+    runs on floats from Python 3.12, over the bands in :mod:`~.Medical_KR_S`'s order, 2 to
+    5, Neumaier's, as :func:`claims_ann_pp` writes it, :mod:`~.Medical_KR_S`'s float to the
+    last bit.
+    """
+    total = 0.0
+    c = 0.0
+    for b in range(2, 6):
+        x = band_share(y, b) * band_relativity(b)
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def reld_solved(y):
@@ -2152,19 +2509,42 @@ def premiums(t):
     return prem_gross_mth(policy_year(t)) * pols_if(t)
 
 
-def claims(t, kind=None):
-    """Benefit outgo at the end of month t, by kind.
+def claims(t, kind):
+    """Benefit outgo at the end of month t, by kind, and the five kinds' total.
 
-    ``"GE_IN"`` 급여 입원, ``"GE_OUT"`` 급여 통원, ``"NP_IN"`` 비급여 입원 including the
-    상급병실료 차액, ``"NP_OUT"`` 비급여 통원 including the injection carve-out, and
-    ``"NP_THREE"`` the three sub-limited 3대비급여 classes.  With no ``kind``, the sum,
-    :mod:`~.Medical_KR_S`'s ``sum`` in its order.  The annual claim of the policy year is
-    spread **evenly across its twelve months** **[std]**, the policy year on the policy
-    clock.  Every kind is 0 outside cover, before any policy year is read.
+    ``GE_IN`` 급여 입원, ``GE_OUT`` 급여 통원, ``NP_IN`` 비급여 입원 including the
+    상급병실료 차액, ``NP_OUT`` 비급여 통원 including the injection carve-out, and
+    ``NP_THREE`` the three sub-limited 3대비급여 classes: the annual claim of the policy year
+    of each kind (:func:`claims_ann_pp`) spread **evenly across its twelve months**
+    **[std]**, the policy year on the policy clock.  Every kind is 0 outside cover, before
+    any policy year is read.
+
+    ``ALL`` is the five kinds' total, :mod:`~.Medical_KR_S`'s ``claims(t)``, whose
+    ``kind=None`` sums the five in its order with Python's ``sum``, which compiles to no C.
+    Five are non-zero in 960 of the shipped points' 1,200 months, and a total added left to
+    right parts from ``sum``'s in its last bit in 329 of them (KRLIB-SEC-PLAN.md §6.4,
+    *Sums*), so the total is the loop ``sum`` runs on floats, written out over the five
+    kinds in :mod:`~.Medical_KR_S`'s order, ``GE_IN`` to ``NP_THREE``, Neumaier's, as
+    :func:`claims_ann_pp` writes it: :mod:`~.Medical_KR_S`'s float in every month.
+
+    These are int References, ``GE_IN`` 0 to ``NP_THREE`` 4 and ``ALL`` 5, named as
+    :mod:`~.Medical_KR_S`'s strings (the Space docstring's *Codes*); a code past them raises
+    in cover, where :func:`claims_ann_pp` refuses it.
     """
-    if kind is None:
-        return sum(claims(t, k) for k in
-                   ("GE_IN", "GE_OUT", "NP_IN", "NP_OUT", "NP_THREE"))
+    if kind == ALL:                                                  # noqa: F821
+        total = 0.0
+        c = 0.0
+        for k in range(GE_IN, NP_THREE + 1):                         # noqa: F821
+            x = claims(t, k)
+            u = total + x
+            if abs(total) >= abs(x):
+                c = c + ((total - u) + x)
+            else:
+                c = c + ((x - u) + total)
+            total = u
+        if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+            total = total + c
+        return total
     if not is_active(t):
         return 0.0
     return pols_if(t) * claims_ann_pp(policy_year(t), kind) / 12.0
@@ -2183,8 +2563,8 @@ def expenses(t):
 
 def claim_expenses(t):
     """Claim handling expense at the end of month t, on its own line:
-    ``expense_claim_rate x claims(t)`` **[std]** [R7]."""
-    return expense_claim_rate * claims(t)                            # noqa: F821
+    ``expense_claim_rate x claims(t, ALL)`` **[std]** [R7]."""
+    return expense_claim_rate * claims(t, ALL)                       # noqa: F821
 
 
 def commissions(t):
@@ -2200,10 +2580,10 @@ def commissions(t):
 def net_cf(t):
     """net_cf(t): the net cash flow of month t, **income positive**.
 
-    Premiums less every benefit limb, less maintenance expense, less claim handling
-    expense, less commission.
+    Premiums less every benefit limb, ``claims(t, ALL)``, less maintenance expense, less
+    claim handling expense, less commission.
     """
-    return (premiums(t) - claims(t) - expenses(t)
+    return (premiums(t) - claims(t, ALL) - expenses(t)              # noqa: F821
             - claim_expenses(t) - commissions(t))
 
 
@@ -2214,11 +2594,11 @@ def check_pols_roll_fwd_resid(t):
 
     ``l(t) - l'(t+1) - deaths - lapses - suspensions - renewal declines - maturities``,
     where ``l'(t+1)`` is the count carried into month t + 1 before its new business,
-    ``pols_if_at(t + 1, "BEF_NB")``, which is no part of month t's movement: a point issued
+    ``pols_if_at(t + 1, BEF_NB)``, which is no part of month t's movement: a point issued
     in month t + 1 would otherwise appear to gain lives in month t from nowhere.  On a point
     issued at the valuation date it is :mod:`~.Medical_KR_S`'s residual.
     """
-    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB")
+    return (pols_if(t) - pols_if_at(t + 1, BEF_NB)                   # noqa: F821
             - pols_death(t) - pols_lapse(t) - pols_suspend(t)
             - pols_renewal_decline(t) - pols_maturity(t))
 
@@ -2242,10 +2622,10 @@ def check_net_cf_resid(t):
 
     :func:`net_cf` against ``premiums - claims - expenses - claim_expenses -
     commissions``, :mod:`~.Medical_KR_S`'s identity, which recomputes ``net_cf``'s own
-    expression and so is exactly 0 at every count: it proves the statement is wired, as
-    its S docstring says.
+    expression, the claims' total ``claims(t, ALL)`` among it, and so is exactly 0 at every
+    count: it proves the statement is wired, as its S docstring says.
     """
-    return net_cf(t) - (premiums(t) - claims(t) - expenses(t)
+    return net_cf(t) - (premiums(t) - claims(t, ALL) - expenses(t)   # noqa: F821
                         - claim_expenses(t) - commissions(t))
 
 
@@ -2266,12 +2646,53 @@ def check_claim_shape_resid():
 
     The shares must sum to 1 and the relative amounts must average to 1 under those shares;
     a negative share, which ``Data`` refuses, is caught separately, its ``max`` written
-    value first so that a NaN share reaches the check.
+    value first so that a NaN share reaches the check.  :mod:`~.Medical_KR_S`'s three
+    ``sum`` calls over the buckets, which a compiled cell cannot make, are written out as
+    the loop ``sum`` runs on floats from Python 3.12, Neumaier's, as :func:`claims_ann_pp`
+    writes it, bucket by bucket in the file's order, each bucket's claim as a multiple of
+    :func:`shape_mean` as :func:`band_share` reads it: :mod:`~.Medical_KR_S`'s floats to
+    the last bit.
     """
-    ks = shape_buckets()
-    s = sum(shape_share(k) for k in ks)
-    m = sum(shape_share(k) * shape_rel(k) for k in ks)
-    neg = sum(max(-shape_share(k), 0.0) for k in ks)
+    mean = shape_mean()
+    s = 0.0
+    s_c = 0.0
+    for i in range(data.shape_count()):                              # noqa: F821
+        x = float(data.shape_share()[i])                             # noqa: F821
+        u = s + x
+        if abs(s) >= abs(x):
+            s_c = s_c + ((s - u) + x)
+        else:
+            s_c = s_c + ((x - u) + s)
+        s = u
+    if s_c != 0.0 and abs(s_c) <= 1.7976931348623157e308:
+        s = s + s_c
+    m = 0.0
+    m_c = 0.0
+    for i in range(data.shape_count()):                              # noqa: F821
+        rel = 0.0
+        if not mean <= 0.0:
+            rel = float(data.shape_amount()[i]) / mean               # noqa: F821
+        x = float(data.shape_share()[i]) * rel                       # noqa: F821
+        u = m + x
+        if abs(m) >= abs(x):
+            m_c = m_c + ((m - u) + x)
+        else:
+            m_c = m_c + ((x - u) + m)
+        m = u
+    if m_c != 0.0 and abs(m_c) <= 1.7976931348623157e308:
+        m = m + m_c
+    neg = 0.0
+    neg_c = 0.0
+    for i in range(data.shape_count()):                              # noqa: F821
+        x = max(-float(data.shape_share()[i]), 0.0)                  # noqa: F821
+        u = neg + x
+        if abs(neg) >= abs(x):
+            neg_c = neg_c + ((neg - u) + x)
+        else:
+            neg_c = neg_c + ((x - u) + neg)
+        neg = u
+    if neg_c != 0.0 and abs(neg_c) <= 1.7976931348623157e308:
+        neg = neg + neg_c
     return abs(s - 1.0) + abs(m - 1.0) + neg
 
 
@@ -2290,9 +2711,35 @@ def check_band_shares_resid(y):
 
     The five band shares partition the in-force contracts, so they sum to 1 and none is
     negative; the ``max`` written value first, so that a NaN share reaches the check.
+    :mod:`~.Medical_KR_S`'s two ``sum`` calls over the bands, which a compiled cell cannot
+    make, are written out as the loop ``sum`` runs on floats from Python 3.12, Neumaier's,
+    as :func:`claims_ann_pp` writes it, over the bands 1 to 5 in order:
+    :mod:`~.Medical_KR_S`'s floats to the last bit.
     """
-    s = sum(band_share(y, b) for b in (1, 2, 3, 4, 5))
-    neg = sum(max(-band_share(y, b), 0.0) for b in (1, 2, 3, 4, 5))
+    s = 0.0
+    s_c = 0.0
+    for b in range(1, 6):
+        x = band_share(y, b)
+        u = s + x
+        if abs(s) >= abs(x):
+            s_c = s_c + ((s - u) + x)
+        else:
+            s_c = s_c + ((x - u) + s)
+        s = u
+    if s_c != 0.0 and abs(s_c) <= 1.7976931348623157e308:
+        s = s + s_c
+    neg = 0.0
+    neg_c = 0.0
+    for b in range(1, 6):
+        x = max(-band_share(y, b), 0.0)
+        u = neg + x
+        if abs(neg) >= abs(x):
+            neg_c = neg_c + ((neg - u) + x)
+        else:
+            neg_c = neg_c + ((x - u) + neg)
+        neg = u
+    if neg_c != 0.0 and abs(neg_c) <= 1.7976931348623157e308:
+        neg = neg + neg_c
     return (s - 1.0) + neg
 
 
@@ -2335,19 +2782,28 @@ def check_renewal_corridor_resid(y):
     0 at a renewal made before the valuation date, a year to :func:`policy_year_init`,
     whose prior premium the point does not carry; the renewal at ``t = 0`` of a point valued
     on an anniversary is measured against the point's own bases.
+
+    Each unit's term is 0.0 where its prior premium is not above 0, the rider's on a point
+    without the rider, and the residual is the two added from 0.0, :mod:`~.Medical_KR_S`'s
+    accumulation in its order and its float to the last bit, ``0.0 + 0.0`` adding nothing a
+    term does not.  It is written with a local a term, not :mod:`~.Medical_KR_S`'s
+    accumulator added to under each condition: Cython types such an accumulator a Python
+    object where an ``abs`` begins the term, which the typing guard refuses (M10's first
+    build).
     """
     if y <= 1 or y <= policy_year_init():
         return 0.0
-    resid = 0.0
+    ge = 0.0
     prev_ge = prem_ge_base(y - 1) * (1.0 + age_load)                 # noqa: F821
     if prev_ge > 0.0:
-        resid += max(abs(prem_ge_base(y) / prev_ge - 1.0)
-                     - renewal_corridor - 1e-12, 0.0)                # noqa: F821
+        ge = max(abs(prem_ge_base(y) / prev_ge - 1.0)
+                 - renewal_corridor - 1e-12, 0.0)                    # noqa: F821
+    rider = 0.0
     prev_np = prem_np_base(y - 1) * (1.0 + age_load)                 # noqa: F821
     if prev_np > 0.0:
-        resid += max(abs(prem_np_base(y) / prev_np - 1.0)
-                     - renewal_corridor - 1e-12, 0.0)                # noqa: F821
-    return resid
+        rider = max(abs(prem_np_base(y) / prev_np - 1.0)
+                    - renewal_corridor - 1e-12, 0.0)                 # noqa: F821
+    return 0.0 + ge + rider
 
 
 def check_renewal_corridor():
@@ -2365,7 +2821,10 @@ def check_annual_limits_resid(y):
     Every money and count limit the contract carries, tested at once; each term's ``max``
     written value first, so that a NaN reaches the check.  On every shipped model point the
     residual is zero because none of these binds on a deterministic expectation, so what
-    this check proves is that the machinery is wired.
+    this check proves is that the machinery is wired.  The three per-visit terms read the
+    per-visit payments the claims read, at the same year's trend and truncation
+    (:func:`paid_clinic_visit`, :func:`paid_hospital_visit`, :func:`paid_np_visit`), as
+    :mod:`~.Medical_KR_S` reads them at the same arguments.
     """
     resid = 0.0
     lim2 = 2.0 * annual_limit()
@@ -2377,16 +2836,9 @@ def check_annual_limits_resid(y):
     resid += max(visits_np_eff(y) - visit_limit_np, 0.0)             # noqa: F821
     resid += max(acts_physio_eff(y) - act_limit_three, 0.0)          # noqa: F821
     resid += max(acts_inject_eff(y) - act_limit_three, 0.0)          # noqa: F821
-    tr_ge = trend_ge(y) * oop_trunc(y)
-    resid += max(paid_out_per_visit(
-        "ge_out", ded_clinic, retain_rate_ge(), tr_ge)               # noqa: F821
-        - visit_cap() - 1e-6, 0.0)
-    resid += max(paid_out_per_visit(
-        "ge_out", ded_hospital, retain_rate_ge(), tr_ge)             # noqa: F821
-        - visit_cap() - 1e-6, 0.0)
-    resid += max(paid_out_per_visit(
-        "np_out", ded_np_out, retain_rate_np(), trend_np(y))         # noqa: F821
-        - visit_cap() - 1e-6, 0.0)
+    resid += max(paid_clinic_visit(y) - visit_cap() - 1e-6, 0.0)
+    resid += max(paid_hospital_visit(y) - visit_cap() - 1e-6, 0.0)
+    resid += max(paid_np_visit(y) - visit_cap() - 1e-6, 0.0)
     return resid
 
 
@@ -2401,11 +2853,11 @@ def check_annual_limits():
 def check_indemnity_resid(y):
     """The indemnity residual in policy year y; zero everywhere.
 
-    **The defining constraint of this product**: the claim can never exceed the 보장대상
-    의료비 that produced it [S1 제37조·제38조] [S3]; the ``max`` written value first, so
-    that a NaN reaches the check.
+    **The defining constraint of this product**: the claim, ``claims_ann_pp(y, ALL)``, can
+    never exceed the 보장대상 의료비 that produced it [S1 제37조·제38조] [S3]; the ``max``
+    written value first, so that a NaN reaches the check.
     """
-    return max(claims_ann_pp(y) - loss_incurred_pp(y) - 1e-6, 0.0)
+    return max(claims_ann_pp(y, ALL) - loss_incurred_pp(y) - 1e-6, 0.0)  # noqa: F821
 
 
 def check_indemnity():
@@ -2471,11 +2923,11 @@ def result_cf():
         {
             "pols_if": [pols_if(t) for t in ts],
             "premiums": [premiums(t) for t in ts],
-            "claims_ge_in": [claims(t, "GE_IN") for t in ts],
-            "claims_ge_out": [claims(t, "GE_OUT") for t in ts],
-            "claims_np_in": [claims(t, "NP_IN") for t in ts],
-            "claims_np_out": [claims(t, "NP_OUT") for t in ts],
-            "claims_np_three": [claims(t, "NP_THREE") for t in ts],
+            "claims_ge_in": [claims(t, GE_IN) for t in ts],            # noqa: F821
+            "claims_ge_out": [claims(t, GE_OUT) for t in ts],          # noqa: F821
+            "claims_np_in": [claims(t, NP_IN) for t in ts],            # noqa: F821
+            "claims_np_out": [claims(t, NP_OUT) for t in ts],          # noqa: F821
+            "claims_np_three": [claims(t, NP_THREE) for t in ts],      # noqa: F821
             "expenses": [expenses(t) for t in ts],
             "claim_expenses": [claim_expenses(t) for t in ts],
             "commissions": [commissions(t) for t in ts],
@@ -2551,7 +3003,47 @@ def result_prem():
 
 data = ("Interface", ("..", "Data"), "auto")
 
-point_id = 1
+idx = 0
+
+BEF_NB = 0
+
+BEF_DECR = 1
+
+BEF_LAPSE = 2
+
+BEF_SUSPEND = 3
+
+BEF_RENEWAL = 4
+
+AFT_DECR = 5
+
+GE_IN = 0
+
+GE_OUT = 1
+
+NP_IN = 2
+
+NP_OUT = 3
+
+NP_THREE = 4
+
+ALL = 5
+
+SEV_GE_IN = 0
+
+SEV_GE_OUT = 1
+
+SEV_NP_IN = 2
+
+SEV_NP_ROOM = 3
+
+SEV_NP_OUT = 4
+
+SEV_PHYSIO = 5
+
+SEV_INJECT = 6
+
+SEV_MRI = 7
 
 issue_age_min = 0
 

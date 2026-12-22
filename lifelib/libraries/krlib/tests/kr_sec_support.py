@@ -1429,14 +1429,34 @@ _MEDICAL_STATE = {
 }
 
 
-# Medical_KR_SEC's cells of a code: the count's six timings and the claims' five kinds.  No
-# formula reads the count at AFT_DECR in the frame's last month or outside cover, nor at
-# BEF_LAPSE, BEF_SUSPEND or BEF_RENEWAL outside cover; the reports reach every kind, and
-# net_cf the total, which S and this model at stage "E" spell claims(t), its kind None,
-# and which the C step makes a code of its own.
+# Medical_KR_SEC's cells of a code: the count's six timings and the claims' five kinds and
+# their total.  No formula reads the count at AFT_DECR in the frame's last month or outside
+# cover, nor at BEF_LAPSE, BEF_SUSPEND or BEF_RENEWAL outside cover; the reports reach
+# every kind, and net_cf the total, ALL, which S, and this model at stage "E", spell
+# claims(t), its kind None, and which the C step made a code of its own (M10).
 _MEDICAL_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "BEF_SUSPEND",
                                  "BEF_RENEWAL", "AFT_DECR"),
-                  "claims": ("GE_IN", "GE_OUT", "NP_IN", "NP_OUT", "NP_THREE")}
+                  "claims": ("GE_IN", "GE_OUT", "NP_IN", "NP_OUT", "NP_THREE", "ALL")}
+
+
+def _medical_args(name, args):
+    """``Medical_KR_S``'s keys as ``Medical_KR_SEC`` takes them at stage ``"EC"`` (R9,
+    R12).
+
+    S's ``claims(t, kind=None)`` and ``claims_ann_pp(y, kind=None)`` are cached under ``(t,
+    None)`` and ``(y, None)`` where S asks for the total, which its ``net_cf``,
+    ``claim_expenses`` and ``check_indemnity_resid`` do: SEC's code ``ALL``, so ``None`` is
+    mapped to ``"ALL"``, which :func:`codes` then turns into the int, as it turns S's kinds
+    and timings.  S's ``sev_mean(stream)`` is keyed by the stream's text, ``"ge_in"`` to
+    ``"mri"``, SEC's by its code, ``SEV_GE_IN`` to ``SEV_MRI``, so each is mapped to the
+    code's name.  Every other key, and every other cell's arguments, pass as they are, SEC's
+    own codes among them, where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name in ("claims", "claims_ann_pp") and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name == "sev_mean" and len(args) == 1 and isinstance(args[0], str):
+        return ("SEV_" + args[0].upper(),)
+    return args
 
 
 def _medical_c4_also(proj):
@@ -2387,18 +2407,40 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_indemnity_medical_kr_sec.py compares the
     #     report itself with S's, on every column both hold.
+    # From the C step (M10) it skips eight more, S's cells that a compiled model cannot hold
+    # and SEC writes out where they are read, each reached by T1 through the cells that read
+    # it, which T1 compares at every argument S evaluates:
+    #   util_value(y, column): the utilisation table at a column named by text, SEC's seven
+    #     readers, adm_rate to act_rate_mri, each reading its own array;
+    #   sev_points(stream): a list of (cost, probability) pairs, which no C type holds, SEC's
+    #     severity arrays read point by point, in sev_mean, the payments and the room charge;
+    #   paid_out_per_visit(stream, floor, retain, trend) and paid_per_act(stream, trend):
+    #     cells of a text and floats, which compile with a dict for a cache (R14), SEC's
+    #     paid_clinic_visit(y), paid_hospital_visit(y), paid_np_visit(y), paid_physio_act(y),
+    #     paid_inject_act(y) and paid_mri_act(y), each keyed by the year at whose trend its
+    #     readers, the claims and check_annual_limits_resid, read it;
+    #   shape_buckets(), shape_share(bucket) and shape_rel(bucket): a list, and two cells
+    #     keyed by a bucket id the file gives, by which no cache can be sized, SEC's
+    #     claim-shape vectors read by position in band_share and check_claim_shape_resid;
+    #   band_of(amount): a cell of a float, written out in band_share's loop.
     # result_prem, which a point in force reports from the policy year under way at the
-    # valuation date, is S's on a twin, whose years run from 1.  At stage "E" S's timings and
-    # kinds are SEC's strings, so no twin_arg_map is needed; the C step makes them int
-    # codes, the total claims(t, None) and claims_ann_pp(y, None) codes of their own, and
-    # gives the spec its twin_arg_map then.  C4's also, _medical_c4_also, asks the count at
-    # every timing and the claims at every kind.
+    # valuation date, is S's on a twin, whose years run from 1.  At stage EC (M10), S's
+    # timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and GE_IN to NP_THREE, which
+    # codes maps, S's claims(t, None) and claims_ann_pp(y, None), the kind=None totals its
+    # net_cf and check_indemnity_resid cache, are SEC's code ALL, and S's severity streams,
+    # sev_mean("ge_in") to sev_mean("mri"), are SEC's codes SEV_GE_IN to SEV_MRI: the
+    # spec's twin_arg_map, _medical_args, maps None to "ALL" and each stream to its code's
+    # name, and codes maps them and the rest.  S's label accessor stays S's, called by
+    # reporting and T1 alone: sex() returns the column of its own name.  Every other S cell
+    # is SEC's, at S's arguments.  C4's also, _medical_c4_also, asks the count at every
+    # timing and the claims at every kind and their total.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.4, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..1321: a cover of 100 years from issue_age_min, 0, to max_cover_age_max, 100,
     #     every frame ending by that age, issued future_horizon_mth, 120 months, after the
     #     valuation date, its month after, and the roll-forward's t + 1 there;
-    #   y 1..100, the policy years of the longest cover.
+    #   y 1..100, the policy years of the longest cover, and its two 2-D caches of a kind
+    #     and a band; b 1..5, a band's relativity; and stream 0..7, a severity stream.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max and a
     # max_cover_age above max_cover_age_max, each naming the point, and Data an annual limit
     # or a per-visit cap past the 표준약관's ceilings.
@@ -2410,11 +2452,14 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((1, 13), (10, 120)),
         state=_MEDICAL_STATE,
         twin_state=_MEDICAL_STATE,
-        exempt=frozenset({"result_pols"}),
+        exempt=frozenset({"result_pols", "util_value", "sev_points", "paid_out_per_visit",
+                           "paid_per_act", "shape_buckets", "shape_share", "shape_rel",
+                           "band_of"}),
         derived_refs={(1, 66): {"med_trend_np": 0.15, "med_trend_ge": 0.03,
                                 "age_load": 0.06},
                       (1, 48): {"med_trend_np": 0.15, "med_trend_ge": 0.03,
                                 "age_load": 0.06}},
+        twin_arg_map=_medical_args,
         c4_also=_medical_c4_also,
     ),
     # WholeLife's state is the paying strand, policy_count (_whole_life_paying), measured

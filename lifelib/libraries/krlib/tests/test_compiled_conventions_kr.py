@@ -1361,11 +1361,18 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # test; and the life annuity's factor and the inception identity's present value, each
 # written out as sum() adds from Python 3.12 over the SEC model's own terms, the identity's
 # residual of a point in payment 0.0 among them, which rest on no sum, each first held to
-# S's to 1e-12.
+# S's to 1e-12.  Medical's come with its C step (M10): the guard's own test; the claims'
+# two totals, a month's and a policy year's, written out as sum() adds from Python 3.12,
+# whose kinds counted and totals against their rows' own kinds, added as sum() adds them in
+# the test itself, and the rows where each total's order shows, rest on no sum; and the
+# severity means, the surcharge pool and the two residuals' sums, each first held to S's to
+# 1e-12, beside the rows where the mean's and the pool's order shows.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},
     "immediate_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
+    "indemnity_medical": {GUARD_TEST: 1, "test_the_claims_totals_are_s_totals_bit_for_bit": 4,
+                          "test_the_sums_are_s_sums_bit_for_bit": 6},
 }
 
 

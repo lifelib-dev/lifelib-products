@@ -7,8 +7,9 @@
 
 The seven input CSVs are read here, **once per model**, and referenced from
 :mod:`~.Medical_KR_SEC.Projection` as ``data``. :mod:`~.Medical_KR_SEC.Projection` is
-parameterized by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its
-own cells cache; if the readers lived there, every model point would re-read every file.
+parameterized by ``idx``, the position of a model point in the table, so each
+``Projection[i]`` is a separate ItemSpace with its own cells cache; if the readers lived
+there, every model point would re-read every file.
 Holding them in an unparameterized Space reads each file once no matter how many policies
 are projected.
 
@@ -81,6 +82,121 @@ table; :func:`shape_table` for the claim-shape table; and :func:`oop_ceilings` f
 본인부담상한제 table. A read below the mortality table's first age is refused by the
 ``Projection`` cell that reads it, naming the point, where :mod:`~.Medical_KR_S`'s lookup
 raised ``KeyError``.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.Medical_KR_SEC.Projection` cell but ``model_point``, a reporting cell, reads them.
+The others read the arrays below instead, one element at a time, a model point's attribute
+being the element at its position, ``data.issue_age()[idx]``. That is what lets the model
+compile to C, as ``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of
+int64 or float64, which compiles to a typed memoryview, never one of bools, objects or
+text, and each count, extent or mean is an int or a float.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.Medical_KR_S` reads each value: the sex into the row of the mortality
+table and of the utilisation arrays it selects, M 0 and F 1; and each flag column into an
+int, ``bool`` of which is :mod:`~.Medical_KR_S`'s ``bool(int(...))``. The ten columns of
+opening state, blank where a point does not hold them, become values, 0.0 where blank, and
+the two whose presence a formula asks, the rated claim of a year closed and the office
+premium of a year under way, a 0/1 flag beside each, so that no NaN reaches a formula
+(USLIB-SEC-PLAN.md R8); the other eight are present exactly on a point in force, which
+``Projection.policy_year_init`` asks. And each table keyed by more than a number becomes an
+integer-indexed array: the mortality table, keyed by sex and age, is tabled by sex and held
+from its first age, so that the index is the attained age less the first; the lapse table
+is a vector held from policy year 1; the utilisation table, keyed by sex and band, is seven
+arrays, one a column, by sex and band, the band's lower edge over 5; the severity table,
+keyed by stream and point, is two arrays by stream, in ``Projection``'s codes, and by each
+point's position in the file's order, padded with NaN past each stream's count, beside the
+counts; the claim-shape table, keyed by bucket, is two vectors by each bucket's position in
+the file's order, beside their count and their mean, which :mod:`~.Medical_KR_S` takes with
+pandas and this computes with pandas, in its order; and the 본인부담상한제 table, keyed by
+decile, is a vector held from decile 1:
+
+==============================  =======  ================  =================================
+Cells                           dtype    Shape             From
+==============================  =======  ================  =================================
+point_id()                      int64    [point]           the table's index
+sex_code()                      int64    [point]           ``sex``: 0 for M, 1 for F
+issue_age()                     int64    [point]           ``issue_age``
+premium()                       float64  [point]           ``premium``
+np_share()                      float64  [point]           ``np_share``
+np_rider()                      int64    [point]           ``np_rider``, 0/1
+three_np()                      int64    [point]           ``three_np``, 0/1
+annual_limit()                  float64  [point]           ``annual_limit``
+visit_cap()                     float64  [point]           ``visit_cap``
+oop_decile()                    int64    [point]           ``oop_decile``
+clinic_share()                  float64  [point]           ``clinic_share``
+nhi_covered()                   int64    [point]           ``nhi_covered``, 0/1
+trend_mult()                    float64  [point]           ``trend_mult``
+util_mult()                     float64  [point]           ``util_mult``
+reld_on()                       int64    [point]           ``reld_on``, 0/1
+noclaim_on()                    int64    [point]           ``noclaim_on``, 0/1
+suspend_rate()                  float64  [point]           ``suspend_rate``
+policy_count()                  float64  [point]           ``policy_count``
+duration_mth()                  int64    [point]           ``duration_mth``
+prem_ge_base_init()             float64  [point]           ``prem_ge_base_init``, 0.0 where
+                                                           blank
+prem_np_base_init()             float64  [point]           ``prem_np_base_init``, 0.0 where
+                                                           blank
+band_share_1_init()             float64  [point]           ``band_share_1_init``, 0.0 where
+                                                           blank
+band_share_2_init()             float64  [point]           ``band_share_2_init``, 0.0 where
+                                                           blank
+band_share_3_init()             float64  [point]           ``band_share_3_init``, 0.0 where
+                                                           blank
+band_share_4_init()             float64  [point]           ``band_share_4_init``, 0.0 where
+                                                           blank
+band_share_5_init()             float64  [point]           ``band_share_5_init``, 0.0 where
+                                                           blank
+noclaim_share_init()            float64  [point]           ``noclaim_share_init``, 0.0 where
+                                                           blank
+claims_np_rated_init()          float64  [point]           ``claims_np_rated_init``, 0.0
+                                                           where blank
+has_claims_np_rated_init()      int64    [point]           1 where ``claims_np_rated_init``
+                                                           is given, 0 where blank
+prem_gross_mth_init()           float64  [point]           ``prem_gross_mth_init``, 0.0
+                                                           where blank
+has_prem_gross_mth_init()       int64    [point]           1 where ``prem_gross_mth_init`` is
+                                                           given, 0 where blank
+mort_age_first()                int      scalar            *mort_table.csv*, checked
+mort_age_last()                 int      scalar            *mort_table.csv*
+mort_table_array()              float64  [sex, age]        *mort_table.csv*'s ``mort_rate``
+lapse_last_year()               int      scalar            *lapse_table.csv*, checked
+lapse_table_array()             float64  [policy year]     *lapse_table.csv*'s
+                                                           ``lapse_rate``
+util_band_last()                int      scalar            *utilisation_table.csv*, checked
+util_adm_rate()                 float64  [sex, band]       ``adm_rate``
+util_los_days()                 float64  [sex, band]       ``los_days``
+util_visit_rate_ge()            float64  [sex, band]       ``visit_rate_ge``
+util_visit_rate_np()            float64  [sex, band]       ``visit_rate_np``
+util_act_rate_physio()          float64  [sex, band]       ``act_rate_physio``
+util_act_rate_inject()          float64  [sex, band]       ``act_rate_inject``
+util_act_rate_mri()             float64  [sex, band]       ``act_rate_mri``
+sev_count()                     int64    [stream]          *severity_table.csv*
+sev_cost()                      float64  [stream, point]   ``cost``, NaN past a count
+sev_prob()                      float64  [stream, point]   ``prob``, NaN past a count
+shape_count()                   int      scalar            *claim_shape_table.csv*
+shape_share()                   float64  [bucket]          ``share``
+shape_amount()                  float64  [bucket]          ``claim_amount``
+shape_mean()                    float    scalar            *claim_shape_table.csv*
+oop_ceiling_array()             float64  [decile]          *oop_ceiling_table.csv*'s
+                                                           ``ceiling``
+==============================  =======  ================  =================================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.Medical_KR_SEC.Projection`. The compiler types an array cell as a memoryview only
+once it has seen that every use of it, in either Space, is an element read: one ``len()``,
+slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
+So an array derived here reads the table's column, never another cell's array, and a width
+comes from a table or a count cell.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53``
+in size, when :func:`point_id` is first read, as a refusal reads it; and a duration, an
+issue age or a decile that is not a whole number below ``2**53`` in size, by
+:func:`model_point_table` itself, which numpy would otherwise cast to the least int64
+without a word, and whose fraction :mod:`~.Medical_KR_S`'s ``int`` cuts off. The one
+padded array, the severity table's, pads what no file holds with NaN, and its readers read
+to each stream's count alone.
 
 .. rubric:: Every one of these files is a [std] construction, and that is a finding
 
@@ -878,6 +994,562 @@ def oop_ceilings():
     return oop_ceiling_table()
 
 
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes
+    it.  Read by value, so that a label written ``3.0`` is 3, and refused when it is first
+    read, naming every label at fault, where one is not a whole number, text and a blank
+    among them, or is ``2**53`` or more in size.  A projection that names no point reads no
+    label, and runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality table and of the utilisation arrays each model point's sex
+    selects: int64 [point], 0 for M and 1 for F.
+
+    The key :mod:`~.Medical_KR_S` reads *mort_table.csv* and *utilisation_table.csv* by,
+    numbered as :func:`mort_table_array` and the utilisation arrays number the two sexes.
+    :func:`model_point_table` has refused any other sex, and :func:`mort_age_first` and
+    :func:`util_band_last` a table that lacks an age or a band of either.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def issue_age():
+    """The 가입나이 of every model point, on a 만나이 basis: int64 [point].
+
+    Read as :mod:`~.Medical_KR_S` reads it, ``int`` of the number; :func:`model_point_table`
+    has refused one that is not a whole number below ``2**53`` in size, so none is cut.
+    """
+    ages = pd.to_numeric(model_point_table()["issue_age"])           # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def premium():
+    """The first-year monthly office premium of every model point, KRW: float64 [point]."""
+    return pd.to_numeric(model_point_table()["premium"]).to_numpy(   # noqa: F821
+        dtype="float64")
+
+
+def np_share():
+    """The 비급여 특약's share of every model point's first-year premium: float64 [point]."""
+    return pd.to_numeric(model_point_table()["np_share"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def np_rider():
+    """Whether each model point holds the 비급여 특약: int64 [point], 1 or 0.
+
+    The number :func:`model_point_table` has held to 0 or 1, as an int: ``bool`` of it is
+    :mod:`~.Medical_KR_S`'s reading of the column, ``bool(int(...))``.
+    """
+    flags = pd.to_numeric(model_point_table()["np_rider"])           # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def three_np():
+    """Whether each model point holds 3대비급여형: int64 [point], 1 or 0, read as
+    :func:`np_rider` is."""
+    flags = pd.to_numeric(model_point_table()["three_np"])           # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def annual_limit():
+    """The 연간 보험가입금액 per 보장종목 of every model point, KRW: float64 [point]."""
+    return pd.to_numeric(model_point_table()["annual_limit"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def visit_cap():
+    """The 통원 1회당 한도 of every model point, KRW: float64 [point]."""
+    return pd.to_numeric(model_point_table()["visit_cap"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def oop_decile():
+    """The NHI-contribution decile of every model point, 1 to 10: int64 [point].
+
+    Read as :mod:`~.Medical_KR_S` reads it, ``int`` of the number; :func:`model_point_table`
+    has refused one that is not a whole number from 1 to 10.
+    """
+    deciles = pd.to_numeric(model_point_table()["oop_decile"])       # noqa: F821
+    return deciles.to_numpy(dtype="int64")
+
+
+def clinic_share():
+    """The share of 급여 통원 visits at the clinic tier of every model point: float64
+    [point]."""
+    return pd.to_numeric(model_point_table()["clinic_share"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def nhi_covered():
+    """Whether each model point's insured is inside 국민건강보험: int64 [point], 1 or 0,
+    read as :func:`np_rider` is."""
+    flags = pd.to_numeric(model_point_table()["nhi_covered"])        # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def trend_mult():
+    """The multiplier on the cost trend of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["trend_mult"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def util_mult():
+    """The multiplier on the claim frequencies of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["util_mult"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def reld_on():
+    """Whether each model point elects the 요율 상대도: int64 [point], 1 or 0, read as
+    :func:`np_rider` is."""
+    flags = pd.to_numeric(model_point_table()["reld_on"])            # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def noclaim_on():
+    """Whether each model point elects the 무사고 할인: int64 [point], 1 or 0, read as
+    :func:`np_rider` is."""
+    flags = pd.to_numeric(model_point_table()["noclaim_on"])         # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def suspend_rate():
+    """The annual 개인실손 중지 decrement of every model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["suspend_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, zero or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size,
+    so a duration written as ``65.0`` is the int 65.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def prem_ge_base_init():
+    """The 급여 기준보험료 a month of the policy year in force entering the valuation month,
+    KRW: float64 [point], 0.0 where the column is blank.
+
+    History, present exactly on a point in force, which :func:`model_point_table` holds,
+    and blank on a point not yet in force, whose recursions open at issue: no formula reads
+    the 0.0 of a blank, ``Projection.policy_year_init`` being 0 on such a point, so that no
+    year reads the opening state (USLIB-SEC-PLAN.md R8).
+    """
+    base = pd.to_numeric(model_point_table()["prem_ge_base_init"])   # noqa: F821
+    return base.fillna(0.0).to_numpy(dtype="float64")
+
+
+def prem_np_base_init():
+    """The 비급여 특약 기준보험료 a month of the policy year in force entering the valuation
+    month, KRW: float64 [point], 0.0 where the column is blank, read as
+    :func:`prem_ge_base_init` is."""
+    base = pd.to_numeric(model_point_table()["prem_np_base_init"])   # noqa: F821
+    return base.fillna(0.0).to_numpy(dtype="float64")
+
+
+def band_share_1_init():
+    """The share of the contracts in 1단계 in the policy year in force entering the
+    valuation month: float64 [point], 0.0 where the column is blank, read as
+    :func:`prem_ge_base_init` is."""
+    share = pd.to_numeric(model_point_table()["band_share_1_init"])  # noqa: F821
+    return share.fillna(0.0).to_numpy(dtype="float64")
+
+
+def band_share_2_init():
+    """The share in 2단계, as :func:`band_share_1_init` is: float64 [point]."""
+    share = pd.to_numeric(model_point_table()["band_share_2_init"])  # noqa: F821
+    return share.fillna(0.0).to_numpy(dtype="float64")
+
+
+def band_share_3_init():
+    """The share in 3단계, as :func:`band_share_1_init` is: float64 [point]."""
+    share = pd.to_numeric(model_point_table()["band_share_3_init"])  # noqa: F821
+    return share.fillna(0.0).to_numpy(dtype="float64")
+
+
+def band_share_4_init():
+    """The share in 4단계, as :func:`band_share_1_init` is: float64 [point]."""
+    share = pd.to_numeric(model_point_table()["band_share_4_init"])  # noqa: F821
+    return share.fillna(0.0).to_numpy(dtype="float64")
+
+
+def band_share_5_init():
+    """The share in 5단계, as :func:`band_share_1_init` is: float64 [point]."""
+    share = pd.to_numeric(model_point_table()["band_share_5_init"])  # noqa: F821
+    return share.fillna(0.0).to_numpy(dtype="float64")
+
+
+def noclaim_share_init():
+    """The share of the contracts on the 무사고 할인 in the policy year in force entering the
+    valuation month: float64 [point], 0.0 where the column is blank, read as
+    :func:`prem_ge_base_init` is."""
+    share = pd.to_numeric(model_point_table()["noclaim_share_init"])  # noqa: F821
+    return share.fillna(0.0).to_numpy(dtype="float64")
+
+
+def claims_np_rated_init():
+    """The rated 비급여 claim per policy of the policy year that closed at the valuation
+    date, KRW: float64 [point], 0.0 where the column is blank.
+
+    History, present exactly on a point in force valued on an anniversary, which
+    :func:`model_point_table` holds; :func:`has_claims_np_rated_init` is the flag beside
+    it, which ``Projection.claims_np_rated_pp`` asks first, so that no NaN reaches a
+    formula and the 0.0 of a blank is never read.
+    """
+    rated = pd.to_numeric(model_point_table()["claims_np_rated_init"])  # noqa: F821
+    return rated.fillna(0.0).to_numpy(dtype="float64")
+
+
+def has_claims_np_rated_init():
+    """1 where a model point carries the rated claim of the year that closed at the
+    valuation date, 0 where the column is blank: int64 [point].
+
+    The flag of :func:`claims_np_rated_init`, which :func:`model_point_table` holds present
+    exactly on a point in force valued on a policy anniversary.
+    """
+    given = model_point_table()["claims_np_rated_init"].notna()
+    return given.to_numpy(dtype="int64")
+
+
+def prem_gross_mth_init():
+    """The office premium a month of the policy year under way at the valuation date, KRW:
+    float64 [point], 0.0 where the column is blank.
+
+    History, present exactly on a point in force valued in the middle of a policy year,
+    which :func:`model_point_table` holds; :func:`has_prem_gross_mth_init` is the flag
+    beside it, which ``Projection.prem_gross_held`` asks first, so that no NaN reaches a
+    formula and the 0.0 of a blank is never read.
+    """
+    gross = pd.to_numeric(model_point_table()["prem_gross_mth_init"])  # noqa: F821
+    return gross.fillna(0.0).to_numpy(dtype="float64")
+
+
+def has_prem_gross_mth_init():
+    """1 where a model point carries the office premium of the year under way, 0 where the
+    column is blank: int64 [point].
+
+    The flag of :func:`prem_gross_mth_init`, which :func:`model_point_table` holds present
+    exactly on a point in force valued in the middle of a policy year.
+    """
+    given = model_point_table()["prem_gross_mth_init"].notna()
+    return given.to_numpy(dtype="int64")
+
+
+def mort_table_array():
+    """The mortality rates by sex and attained 만나이, from *mort_table.csv*: float64
+    [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 0 as
+    shipped: the table's ages alone, from the first to :func:`mort_age_last`, 111 wide as
+    shipped.  ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0,
+    so that the index is the age; padded so, a table moved whole to far ages, which every
+    frame refuses by name, would be as wide as its last age when this cell is asked alone,
+    16 TiB at ``2**40`` (KRLIB-SEC-PLAN.md §4, *Decided at M2*, after JPLIB-SEC-PLAN.md §4,
+    *Decided at the review of M8*).  ``Projection.mort_rate`` reads it at the age less the
+    first, refusing an age below the first before it reads, naming the point, and holding
+    an age past the last at the last.  Asks :func:`mort_age_first` first, which checks the
+    table: each sex runs over every age from the first to the last, one row an age, so no
+    cell is padding, and each rate is a number from 0 to 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_table().reset_index()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def lapse_table_array():
+    """The annual lapse rates by policy year, from *lapse_table.csv*: float64 [policy
+    year].
+
+    Element ``y - 1`` is policy year ``y``'s rate: the table is held from its first policy
+    year, 1, to its last, :func:`lapse_last_year`, 10 as shipped, which
+    ``Projection.lapse_rate`` reads it at, holding a later year at the last.  Asks
+    :func:`lapse_last_year` first, which checks the table: the policy years run from 1 to
+    the last, one row a year, so no element is padding, and each rate is a number from 0 to
+    1.
+    """
+    last = lapse_last_year()
+    tbl = lapse_table().reset_index()
+    years = pd.to_numeric(tbl["policy_year"]).to_numpy(dtype="int64")  # noqa: F821
+    rates = pd.to_numeric(tbl["lapse_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(last, np.nan)                                      # noqa: F821
+    for i in range(len(years)):
+        out[years[i] - 1] = rates[i]
+    return out
+
+
+def util_adm_rate():
+    """The admissions a year per policy by sex and five-year band, from
+    *utilisation_table.csv*'s ``adm_rate``: float64 [sex, band].
+
+    Row ``s`` is a sex, M 0 and F 1, and column ``a // 5`` the band whose lower edge is
+    ``a``, the ``age_start`` of the table's row: held from the first band, 0, to the last,
+    :func:`util_band_last`, 85 as shipped, 18 wide.  ``Projection.adm_rate`` reads it at
+    ``Projection.util_band(y) // 5``, which refuses an attained age below 0 and holds one
+    past the last band at the last.  Asks :func:`util_band_last` first, which checks the
+    table: each sex holds every band from 0 to the last, one row a band, so no cell is
+    padding, and each value is a number, zero or more.  The six other arrays below are the
+    table's six other columns, read the same way.
+    """
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["adm_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def util_los_days():
+    """The mean length of stay by sex and band, *utilisation_table.csv*'s ``los_days``:
+    float64 [sex, band], as :func:`util_adm_rate` is."""
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["los_days"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def util_visit_rate_ge():
+    """The 급여 통원 visits a year by sex and band, ``visit_rate_ge``: float64 [sex,
+    band], as :func:`util_adm_rate` is."""
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["visit_rate_ge"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def util_visit_rate_np():
+    """The 비급여 통원 visits a year by sex and band, ``visit_rate_np``: float64 [sex,
+    band], as :func:`util_adm_rate` is."""
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["visit_rate_np"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def util_act_rate_physio():
+    """The 도수·체외충격파·증식치료 acts a year by sex and band, ``act_rate_physio``:
+    float64 [sex, band], as :func:`util_adm_rate` is."""
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["act_rate_physio"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def util_act_rate_inject():
+    """The non-covered injection acts a year by sex and band, ``act_rate_inject``:
+    float64 [sex, band], as :func:`util_adm_rate` is."""
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["act_rate_inject"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def util_act_rate_mri():
+    """The non-covered MRI acts a year by sex and band, ``act_rate_mri``: float64 [sex,
+    band], as :func:`util_adm_rate` is."""
+    last = util_band_last()
+    tbl = utilisation_table().reset_index()
+    starts = pd.to_numeric(tbl["age_start"]).to_numpy(dtype="int64")  # noqa: F821
+    values = pd.to_numeric(tbl["act_rate_mri"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last // 5 + 1), np.nan)                        # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), starts[i] // 5] = values[i]
+    return out
+
+
+def sev_count():
+    """The number of points of each severity stream: int64 [stream].
+
+    Element ``s`` is the stream whose code is ``s``, ``Projection.SEV_GE_IN`` 0 to
+    ``Projection.SEV_MRI`` 7, in the order :func:`sev_table`'s first rule names the eight:
+    ``ge_in``, ``ge_out``, ``np_in``, ``np_room``, ``np_out``, ``physio``, ``inject`` and
+    ``mri``.  Asks :func:`sev_table` first, which checks the table: each of the eight has a
+    line, so each count is 1 or more, 5 at most as shipped.
+    """
+    tbl = sev_table().reset_index()
+    streams = ("ge_in", "ge_out", "np_in", "np_room", "np_out", "physio", "inject", "mri")
+    out = np.zeros(len(streams), dtype="int64")                      # noqa: F821
+    for s in range(len(streams)):
+        out[s] = int((tbl["stream"] == streams[s]).sum())
+    return out
+
+
+def sev_cost():
+    """The cost of each point of each severity stream, KRW, from *severity_table.csv*'s
+    ``cost``: float64 [stream, point], NaN past each stream's count.
+
+    Row ``s`` is the stream of code ``s``, as :func:`sev_count` numbers them, and column
+    ``i`` its ``i``-th line in the file's order, the order :mod:`~.Medical_KR_S` reads a
+    stream's points in, ``loc[stream]``: as wide as the stream with the most points, 5 as
+    shipped, each row padded with NaN past its stream's count, which no reader reads.
+    ``Projection.sev_mean`` and the per-visit and per-act payments read it point by point
+    to the stream's count.  Asks :func:`sev_table` first, which checks the table.
+    """
+    tbl = sev_table().reset_index()
+    streams = ("ge_in", "ge_out", "np_in", "np_room", "np_out", "physio", "inject", "mri")
+    width = 0
+    for s in range(len(streams)):
+        width = max(width, int((tbl["stream"] == streams[s]).sum()))
+    out = np.full((len(streams), width), np.nan)                     # noqa: F821
+    for s in range(len(streams)):
+        costs = pd.to_numeric(                                       # noqa: F821
+            tbl.loc[tbl["stream"] == streams[s], "cost"]).to_numpy(dtype="float64")
+        for i in range(len(costs)):
+            out[s, i] = costs[i]
+    return out
+
+
+def sev_prob():
+    """The probability of each point of each severity stream, from *severity_table.csv*'s
+    ``prob``: float64 [stream, point], NaN past each stream's count, held as
+    :func:`sev_cost` is."""
+    tbl = sev_table().reset_index()
+    streams = ("ge_in", "ge_out", "np_in", "np_room", "np_out", "physio", "inject", "mri")
+    width = 0
+    for s in range(len(streams)):
+        width = max(width, int((tbl["stream"] == streams[s]).sum()))
+    out = np.full((len(streams), width), np.nan)                     # noqa: F821
+    for s in range(len(streams)):
+        probs = pd.to_numeric(                                       # noqa: F821
+            tbl.loc[tbl["stream"] == streams[s], "prob"]).to_numpy(dtype="float64")
+        for i in range(len(probs)):
+            out[s, i] = probs[i]
+    return out
+
+
+def shape_count():
+    """The number of buckets of the claim-shape table, an int: 10 as shipped.
+
+    Asks :func:`shape_table` first, which checks the table.
+    """
+    return int(len(shape_table()))
+
+
+def shape_share():
+    """The share of the contracts in each bucket of the claim-shape table, in the file's
+    order: float64 [bucket], *claim_shape_table.csv*'s ``share``.
+
+    Element ``i`` is the table's ``i``-th line, the order :mod:`~.Medical_KR_S` reads the
+    buckets in, ``shape_buckets()``, whatever their ids: an id is a key the file gives,
+    which no array is sized by, so the buckets are held by position, and
+    ``Projection.band_share`` and ``Projection.check_claim_shape_resid`` read them to
+    :func:`shape_count`.  Asks :func:`shape_table` first, which checks the table.
+    """
+    tbl = shape_table()
+    return pd.to_numeric(tbl["share"]).to_numpy(dtype="float64")    # noqa: F821
+
+
+def shape_amount():
+    """The representative annual rated 비급여 claim of each bucket of the claim-shape table,
+    KRW, in the file's order: float64 [bucket], *claim_shape_table.csv*'s ``claim_amount``,
+    held as :func:`shape_share` is."""
+    tbl = shape_table()
+    return pd.to_numeric(tbl["claim_amount"]).to_numpy(dtype="float64")  # noqa: F821
+
+
+def shape_mean():
+    """The mean annual rated 비급여 claim of the claim-shape table as tabulated, KRW: a
+    float.
+
+    :mod:`~.Medical_KR_S`'s ``shape_mean()``, ``(share x claim_amount).sum()``, pandas'
+    sum, which adds in numpy's pairwise order and not left to right: the two part in the
+    last bit on 658 of 2,000 random ten-bucket tables, though not on the shipped one
+    (KRLIB-SEC-PLAN.md §6.4, *Sums*).  A compiled cell calls no pandas, so this computes it
+    here, with :mod:`~.Medical_KR_S`'s own expression, once a model, and
+    ``Projection.shape_mean`` reads it.  Asks :func:`shape_table` first, which checks the
+    table.
+    """
+    tbl = shape_table()
+    return float((tbl["share"] * tbl["claim_amount"]).sum())
+
+
+def oop_ceiling_array():
+    """The 본인부담상한액 by NHI-contribution decile, KRW, from *oop_ceiling_table.csv*'s
+    ``ceiling``: float64 [decile].
+
+    Element ``k - 1`` is decile ``k``'s: the table held from its first decile, 1, to its
+    tenth, which :func:`oop_ceilings` checks first, one row each, so no element is padding.
+    ``Projection.oop_ceiling`` reads it at the point's decile less 1, which
+    :func:`model_point_table` holds to 1 to 10.
+    """
+    tbl = oop_ceilings().reset_index()
+    deciles = pd.to_numeric(tbl["decile"]).to_numpy(dtype="int64")  # noqa: F821
+    ceilings = pd.to_numeric(tbl["ceiling"]).to_numpy(dtype="float64")  # noqa: F821
+    out = np.full(10, np.nan)                                        # noqa: F821
+    for i in range(len(deciles)):
+        out[deciles[i] - 1] = ceilings[i]
+    return out
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -902,3 +1574,5 @@ band_share_tol = 1e-12
 sev_prob_tol = 1e-12
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

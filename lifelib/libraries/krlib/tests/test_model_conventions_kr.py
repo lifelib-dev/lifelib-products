@@ -1564,11 +1564,16 @@ def twin_model(name, tmp_path_factory):
 # were S's own sum()), and its count, one contract, multiplies S's probabilities in S's
 # order.
 # And Medical_KR_SEC's, its ten residuals among them: its sums, over the claims' five kinds,
-# a stream's severity points, the shape buckets and the five bands, are S's own sum() and
-# S's pandas sum over the same terms in the same order; the renewal ledger a twin reads
-# from issue is S's recursion, the opening columns read only on a point in force; and its
-# count's recursion, one cell a month, forms S's products in S's order, the month's new
-# business added to the count before the four decrements multiply it.
+# a stream's severity points, the bands 2 to 5, the shape buckets and the five bands, are
+# S's sum() written out as it adds floats from Python 3.12 over the same terms in the same
+# order (the C step, M10; at stage "E" they were S's own sum()), where sum() compensates,
+# and the claim-shape table's mean is S's pandas sum, its own expression; the renewal
+# ledger a twin reads from issue is S's recursion, the opening columns read only on a
+# point in force; and its count's recursion, one cell a month, forms S's products in S's
+# order, the month's new business added to the count before the four decrements multiply
+# it.  Where sum() adds left to right, on Python 3.11, S's sums part from these in their
+# last bits, and no cell of a twin by 1e-9, no residual among them: on the shipped tables
+# each residual's sums agree in either order, so Medical_KR_SEC takes no floor.
 # And VA_KR_SEC's: its sums, over the funds of a set, the de-risking's 채권형 total,
 # the investment income and the 운용보수, are S's own sum() over the same terms in the same
 # order, the funds opening at 0.0 on a twin; its fund chain makes S's steps on S's

@@ -146,10 +146,10 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # compiled cell does not call; and "obligation_pols_if": True on Immediate_KR_SEC alone.
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
 # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
-# second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC
-# the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the sixth, at M11,
-# LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, and CI_KR_SEC the
-# ninth, at M5.
+# second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
+# M10, WholeLife_KR_SEC the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the
+# sixth, at M11, LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, and
+# CI_KR_SEC the ninth, at M5.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -167,7 +167,8 @@ MODELS = {
     # 제3보험 — third insurance (보험업법 제4조제1항제3호)
     "Medical_KR_S": ("products/indemnity_medical/Medical_KR_S", MONTHLY | MAN),
     "Medical_KR_SEC": ("products/indemnity_medical/Medical_KR_SEC",
-                       MONTHLY | MAN | {"twin": "Medical_KR_S", "stage": "E"}),
+                       MONTHLY | MAN | {"twin": "Medical_KR_S", "stage": "EC",
+                                        "param": "idx", "reporting": ("sex",)}),
     "Cancer_KR_S": ("products/cancer/Cancer_KR_S", MONTHLY | MAN),
     "Cancer_KR_SEC": ("products/cancer/Cancer_KR_SEC",
                       MONTHLY | MAN | {"twin": "Cancer_KR_S", "stage": "E"}),

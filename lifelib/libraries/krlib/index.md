@@ -134,7 +134,7 @@ the 종신연금형 (*jongsin yeongeum-hyeong*, life annuity), the 연금월액 
 monthly annuity) struck at commencement, as history, and it compiles. `Medical_KR_SEC` is the third: it
 carries the renewal ledger of the policy year in force, its two base premiums, its band mix
 and its 무사고 (*musago*, no-claim) share, and, where read, the year's office premium and
-the rated claim of a year just closed, as history. `WholeLife_KR_SEC` is the fourth: it
+the rated claim of a year just closed, as history, and it compiles. `WholeLife_KR_SEC` is the fourth: it
 runs in force, carrying the policies whose premium is waived, the 보험계약대출 (*boheom
 gyeyak daechul*, policy loan) balance and the 계약자적립액 as history, the basis each
 contract was priced on, and the lapses of its last twelve months, which the 부활 may bring

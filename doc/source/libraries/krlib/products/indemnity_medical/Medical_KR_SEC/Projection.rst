@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -116,8 +120,6 @@ Cells Descriptions
 
 .. autofunction:: util_band
 
-.. autofunction:: util_value
-
 .. autofunction:: adm_rate
 
 .. autofunction:: los_days
@@ -140,8 +142,6 @@ Cells Descriptions
 
 .. autofunction:: retain_rate_np
 
-.. autofunction:: sev_points
-
 .. autofunction:: sev_mean
 
 .. autofunction:: oop_incurred_ge
@@ -152,7 +152,9 @@ Cells Descriptions
 
 .. autofunction:: claims_ge_in_pp
 
-.. autofunction:: paid_out_per_visit
+.. autofunction:: paid_clinic_visit
+
+.. autofunction:: paid_hospital_visit
 
 .. autofunction:: claims_ge_out_pp
 
@@ -164,13 +166,19 @@ Cells Descriptions
 
 .. autofunction:: visits_np_eff
 
+.. autofunction:: paid_np_visit
+
 .. autofunction:: claims_np_out_pp
 
 .. autofunction:: np_limit_factor
 
 .. autofunction:: claims_np_main_pp
 
-.. autofunction:: paid_per_act
+.. autofunction:: paid_physio_act
+
+.. autofunction:: paid_inject_act
+
+.. autofunction:: paid_mri_act
 
 .. autofunction:: acts_physio_eff
 
@@ -192,15 +200,7 @@ Cells Descriptions
 
 .. autofunction:: claims_np_rated_pp
 
-.. autofunction:: shape_buckets
-
-.. autofunction:: shape_share
-
 .. autofunction:: shape_mean
-
-.. autofunction:: shape_rel
-
-.. autofunction:: band_of
 
 .. autofunction:: band_relativity
 
