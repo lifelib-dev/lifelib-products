@@ -1029,8 +1029,9 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # loan against the roll-forwards on every point, the opening count, strand and balances
 # among them.
 # Nor has VA_KR_SEC: VA_KR_S has no entry to carry over, and test_variable_annuity_kr_sec.py
-# holds its count, its funds, its strike and its annuitised count against the
-# roll-forwards on every point.  Nor has Cancer_KR_SEC: Cancer_KR_S has no entry, and
+# holds its count and its account against the roll-forwards on every point, its annuitised
+# count by its own test, and its strike and its funds against VA_KR_S, the strike within
+# the premiums paid besides.  Nor has Cancer_KR_SEC: Cancer_KR_S has no entry, and
 # test_cancer_kr_sec.py holds its count against the roll-forward on every committed point,
 # its opening state, each column and cohort, read by value and in its readers, and every
 # committed row against Cancer_KR_S from its month on.  Nor has LTC_KR_SEC: LTC_KR_S has
