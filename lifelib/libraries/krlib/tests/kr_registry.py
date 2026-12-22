@@ -149,7 +149,7 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
 # M10, WholeLife_KR_SEC the fourth, at M3, VA_KR_SEC the fifth, at M17, moved to "EC" at
 # M18, Cancer_KR_SEC the sixth, at M11, LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the
-# eighth, at M19, and CI_KR_SEC the ninth, at M5.
+# eighth, at M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at M7.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -176,6 +176,8 @@ MODELS = {
     "LTC_KR_SEC": ("products/long_term_care/LTC_KR_SEC",
                    MONTHLY | MAN | {"twin": "LTC_KR_S", "stage": "E"}),
     "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
+    "Child_KR_SEC": ("products/child/Child_KR_SEC",
+                     MONTHLY | BOHEOM | {"twin": "Child_KR_S", "stage": "E"}),
     # 저축·연금 — savings and annuity
     "Pension_KR_S": ("products/pension_savings/Pension_KR_S", MONTHLY | BOHEOM),
     "Pension_KR_SEC": ("products/pension_savings/Pension_KR_SEC",
@@ -229,6 +231,9 @@ INPUT_FILES = {
     "Child_KR_S": {
         "av_table.csv", "basis_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "neonatal_table.csv"},
+    "Child_KR_SEC": {
+        "av_table.csv", "basis_table.csv", "incidence_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv", "neonatal_table.csv"},
     "Immediate_KR_S": {
         "charge_table.csv", "crediting_table.csv", "model_point_table.csv",
         "mort_table.csv"},

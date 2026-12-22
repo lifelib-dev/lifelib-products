@@ -2251,6 +2251,67 @@ def _pension_c4_also(proj):
         proj.cells["maint_charge_rate_pm"](m)
 
 
+def _child_ledger(cause):
+    """An extractor of ``Child_KR_S``'s once-only ledger of ``cause`` entering month ``d``:
+    S's ``frac_open(d, cause)``, the share of the policies in force whose line is still
+    open, 1 at issue and before the birth (KRLIB-SEC-PLAN.md §6.7, *Decided* 5)."""
+    def extract(s, d):
+        return s.frac_open(d, cause)
+    return extract
+
+
+# Child_KR_SEC's opening state (D6; KRLIB-SEC-PLAN.md §6.7): what Child_KR_S carries into
+# month d, before any month-d event, each read as S's own formulas read it.  The waived
+# strand, a second count beside the paying one, S's pols_waived(d), counted as the policies
+# are (§9 item 13); and the four 최초 1회한 ledgers, each S's frac_open(d, cause), a share
+# per policy in force, four columns rather than a (point_id, cause) companion, the set of
+# causes being the model's (*Decided* 5).  At a twin's source_mth, 0, these are what S
+# assumes at issue: nothing waived, every line open.  The paying strand is policy_count, a
+# derived row's S's pols_pay(d), a twin's S's count column.  Child_KR_S reads no share of
+# the issued cohort, so none is carried; and it has no pool, pipeline or cohort, lapse
+# being absorbing, so no companion.
+_CHILD_STATE = {
+    "pols_waived_init": lambda s, d: s.pols_waived(d),
+    "frac_open_cancer_init": _child_ledger("cancer"),
+    "frac_open_minor_cancer_init": _child_ledger("minor_cancer"),
+    "frac_open_cerebral_init": _child_ledger("cerebral"),
+    "frac_open_cardiac_init": _child_ledger("cardiac"),
+}
+
+# The 표준해약공제액 fixed at issue, S's surr_chg_cap_pp(), on every row in force (§6.7,
+# *Decided* 2): history, the first policy year's benefit cost on the tables of the 계약일,
+# which a point in force cannot read back.  Blank on the twins and the future rows, whose
+# cap the SEC model computes by S's rule, so it has no twin_state entry.
+_CHILD_CAP = {"surr_chg_cap_pp_init": lambda s, d: s.surr_chg_cap_pp()}
+
+# Child_KR_SEC's cells of a code: each strand's count and the total at the four timings,
+# the claims at the eleven kinds, the seven benefits per policy and the four ledgers.  No
+# report reads the count at BEF_LAPSE or AFT_DECR, nor either strand's at any timing but
+# BEF_DECR; the reports reach every kind of claim, and net_cf the total, which S and this
+# model at stage "E" spell claims(t), its kind None, and which the C step makes a code of
+# its own, ALL; and the benefits and ledgers are read only where a claim of theirs is, in
+# cover after the birth.
+_CHILD_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                "pols_pay_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                "pols_waived_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+                "claims": ("DISABILITY", "DIAGNOSIS", "SURGERY", "HOSPITAL", "EVENT",
+                           "LIABILITY", "NEONATAL", "DEATH", "LAPSE", "MATURITY", "VOID"),
+                "benefit_pp": ("DISABILITY", "DIAGNOSIS", "SURGERY", "HOSPITAL", "EVENT",
+                               "LIABILITY", "NEONATAL"),
+                "frac_open": ("cancer", "minor_cancer", "cerebral", "cardiac")}
+
+
+def _child_c4_also(proj):
+    """What C4 compares of a ``Child_KR_SEC`` point beyond its full sweep: every cell of
+    :data:`_CHILD_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``,
+    each strand's count and the total at ``AFT_DECR``, the seven benefits and the four
+    ledgers among them."""
+    for t in range(proj.proj_len() + 1):
+        for cell, names in _CHILD_CODED.items():
+            for name in names:
+                proj.cells[cell](t, _code_of(proj, name))
+
+
 SEC_SPECS: dict[str, SecSpec] = {
     # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
     # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
@@ -2944,6 +3005,89 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_arg_map=_ci_labels,
         derived_refs={(7, 300): {"i_loan": 0.06}},
         c4_also=_ci_c4_also,
+    ),
+    # Child's state is the paying strand, policy_count, S's pols_pay(d); five columns
+    # (_CHILD_STATE above), the waived strand, a second count beside policy_count, and the
+    # four once-only ledgers, each history S rebuilds from today's 계약자 mortality and
+    # incidences; and the 표준해약공제액 fixed at issue (_CHILD_CAP), on every row in force
+    # (KRLIB-SEC-PLAN.md §6.7, *Decided* 2, 5 and 6).  No companion: lapse is absorbing,
+    # with no 부활, and no selective lapse reads a share of the issued cohort.
+    # pols_if_init becomes policy_count (the default), and every S point is new business,
+    # so duration_of is the default too.  The derived rows, each with what it is there for:
+    # the anchor cell in utero, 3, the void and both premium streams at t = 0, the waived
+    # strand 0.00021 of the block from the 계약자's limb alone; at its birth month, 5, the
+    # module's birth limb and its block's first month at t = 0, cover attaching; at 17, the
+    # P코드 carve-out lifting at t = 0, the module's premium ended a month before; at 36, the
+    # 누수 gate shut at t = 0 to 2; at 83, the surrender charge's last month in the account;
+    # at 240, 납입완료 at t = 0, the premium, both waivers and renewal commission ending and
+    # the ultimate lapse; at 900, the ledgers draining; at 1020, the taper's first node; and
+    # at 1200, the terminal 계약해당일, a frame of one row maturing at nil.  Then the
+    # 미지급형 point at its cliff, 240; the graded point at the ladder's first step, 264,
+    # the 계약자's waiver on a point issued at 0; the female 110세만기 태아 point at its
+    # module's last premium month, 14, the block's last month; the point issued at 15 in the
+    # 면책기간's last month, 2, the 감액기간 open; the point issued at 30 on the broad
+    # definitions and the flat lapse basis, 300, its ledgers 4.4% of its diagnoses if
+    # dropped; the 30세만기 point in its last month of cover, 359; and the 30년납 태아 point
+    # at the 2026 discount's last month, 11, at a mortality factor of 1.1, and at its
+    # 납입완료, 360.  The future rows are the anchor issued 13 months after the valuation
+    # date, more than a year on and off a valuation anniversary, so that its pre-birth
+    # months and the months before issue run on the valuation clock and read policy years
+    # -1 and 0, where a missing guard would show; and the female 110세만기 태아 point issued
+    # at the horizon, 120 months on, the longest frame, 1,441 months.
+    #
+    # At the shipped References the 13-month limb of the cap binds on every point, so one
+    # more row is read from S under a Reference of its own (derived_refs): the point issued
+    # at 30 at 24, under surr_chg_cap_months 100, where the formula limb binds and the
+    # account reads the cap from month 22.  C2 projects it at the shipped References, and
+    # the cap carried is read whatever the Reference, so the fingerprint freezes the path
+    # that history gives and no Reference rebuilds (§4, after JPLIB-SEC-PLAN.md §4,
+    # *Settled by Medical's E step*).  T2's splice grid is built from this spec in a
+    # temporary table, not committed.
+    #
+    # T1 holds on Child at any count: S charges acquisition and the initial commission on
+    # its count at t = 0, which on a point issued then is the count issued, as SEC charges
+    # them on pols_new_biz; and every flow reads the two strands, which S's own recursions
+    # run from the count issued.  It skips seven S cells besides the default three:
+    #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
+    #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
+    #     cell T1 compares at every month, and test_child_kr_sec.py compares the report
+    #     itself with S's, on every column both hold.
+    #   pv_factor, epv_outgo_pp, epv_prem_unit_pp, equiv_premium_mth_pp,
+    #   check_equiv_premium_resid and check_equiv_premium: S's pricing diagnostics, an
+    #     equivalence calculation at issue that no projection cell reads, which SEC drops
+    #     (§6.7, *Decided* 1), as ULSG_US_SEC dropped its funding-premium solve: kept on the
+    #     valuation clock they would discount from the valuation date, read a future row's
+    #     premium term short and fail on a row in force past 납입완료.  Child_KR_S's own tests
+    #     keep their goldens.
+    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed; the
+    # C step makes them int codes, the total claims(t, None) a code of its own, ALL, and the
+    # text parameters of the incidence and the covers codes of their own, and gives the
+    # spec its twin_arg_map then.  C4's also, _child_c4_also, asks each strand's count and
+    # the total at every timing, the claims and the benefits at every kind and the four
+    # ledgers.
+    #
+    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.7, *C*):
+    #   t 0..1,442: 태아 or 0 to term_age_max, 110, a frame of 1,321 rows, issued
+    #     future_horizon_mth, 120 months, after the valuation date, and the roll-forward's
+    #     t + 1 there;
+    #   the policy month u 0..1,320; the mortality age 0..120 and the incidence age 0..100.
+    # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a term age
+    # above term_age_max, a birth month past birth_month_max and a 계약자 outside
+    # payer_age_min to payer_age_max, each naming the point, and Data a term, a 납입기간
+    # or a 면책기간 off the contract's menus.
+    "Child_KR_SEC": SecSpec(
+        twin="Child_KR_S",
+        derived=((1, 3), (1, 5), (1, 17), (1, 36), (1, 83), (1, 240), (1, 900),
+                 (1, 1020), (1, 1200), (4, 240), (5, 264), (6, 14), (7, 2), (8, 300),
+                 (9, 359), (10, 11), (10, 360)),
+        future=((1, 13), (6, 120)),
+        state={"policy_count": lambda s, d: s.pols_pay(d), **_CHILD_STATE, **_CHILD_CAP},
+        twin_state=_CHILD_STATE,
+        exempt=frozenset({"result_pols", "pv_factor", "epv_outgo_pp", "epv_prem_unit_pp",
+                          "equiv_premium_mth_pp", "check_equiv_premium_resid",
+                          "check_equiv_premium"}),
+        derived_refs={(8, 24): {"surr_chg_cap_months": 100.0}},
+        c4_also=_child_c4_also,
     ),
 }
 

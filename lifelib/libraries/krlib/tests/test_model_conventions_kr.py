@@ -1046,7 +1046,12 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # Nor has CI_KR_SEC: CI_KR_S has no entry to carry over, and test_ci_insurance_kr_sec.py
 # holds its two states, the pre-CI and the post-CI, the waived count within the first, its
 # cohorts and its loan against the roll-forwards on every point, the opening count, share,
-# cohorts and balance among them.
+# cohorts and balance among them.  Nor has Child_KR_SEC:
+# Child_KR_S has no entry, and test_child_kr_sec.py holds its two strands against the
+# roll-forward on every committed point, the voids and the maturity among the exits, its
+# opening state, the waived strand, each ledger and the cap fixed at issue, read by value
+# and in each of its readers, and every committed row against Child_KR_S from its month
+# on.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1059,11 +1064,15 @@ EXTRA_POINT_ASSERTIONS = {}
 #
 # krlib registers none: every check holds on every point of every model, the twins of
 # Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC, Cancer_KR_SEC,
-# LTC_KR_SEC, Pension_KR_SEC and CI_KR_SEC, their points restated in force and their new
-# business issued after the valuation date among them.  An exemption is registered rather
-# than skipped, and the sweep asserts the check is actually ``False`` there. An exemption
-# nobody can see is how a check quietly stops being run; one that has silently started
-# passing should be deleted, and this is what says so.
+# LTC_KR_SEC, Pension_KR_SEC, CI_KR_SEC and Child_KR_SEC, their points restated in force
+# and their new business issued after the valuation date among them: Child_KR_S's
+# surrender charge, which stood above its cap before the 계약일 on a point issued later,
+# is 0 outside the frame in Child_KR_SEC, so its cap's check holds there too.
+# Child_KR_S's own check_equiv_premium, which no SEC model carries (KRLIB-SEC-PLAN.md
+# §6.7, *Decided* 1), is not exempted: it is not a cell of Child_KR_SEC.  An exemption is
+# registered rather than skipped, and the sweep asserts the check is actually ``False``
+# there. An exemption nobody can see is how a check quietly stops being run; one that has
+# silently started passing should be deleted, and this is what says so.
 CHECK_EXEMPTIONS = {}
 
 
@@ -1291,7 +1300,10 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is CI_KR_SEC's: BEF_DECR too, the pre-CI and the post-CI policies carried in and the
 # month's new business, as CI_KR_S's pols_if opens the month; an acceleration moves a
 # policy from the one state to the other within the count, and no decrement of the month
-# has left it.
+# has left it.  Nor is
+# Child_KR_SEC's: its ``pols_if`` is the paying and the waived strands carried in, with the
+# month's new business on the paying one, BEF_DECR, the count that weights row t, as
+# Child_KR_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1600,7 +1612,11 @@ def twin_model(name, tmp_path_factory):
 # three kinds, are S's own sum() over the same terms in the same order; its fund, its
 # survival, its loan and its dividends make S's steps on S's operands in S's order, one
 # cell a month, and its count's recursion S's products in S's order, the payout count S's
-# closed form on the count at the 연금개시일.
+# closed form on the count at the 연금개시일.  And Child_KR_SEC's, its twelve residuals
+# among them: its sums, over the claims' eleven kinds, the seven benefits of the first
+# year's risk premium and the exits of the whole frame, are S's own sum() over the same
+# terms in the same order, the exits' opening count the twin's 0.0 plus its count issued,
+# S's 1.0; and its two strands, one cell a month, form S's products in S's order.
 TWIN_FLOORS = {}
 # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
 # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
@@ -1712,7 +1728,8 @@ if not SUM_COMPENSATES:
 # on the 확정기간연금형: no frame turns on the account either, which a 납입유예 may run below
 # 0, and CI_KR_SEC's at its end_mth(), CI_KR_S's frame from issue to the end of the table's
 # terminal year, whatever its cohorts hold: the post-CI policies die by the same terminal
-# age as the pre-CI ones.
+# age as the pre-CI ones, and Child_KR_SEC's at its
+# end_mth(), Child_KR_S's frame from issue, the terminal 계약해당일 its last row.
 TWIN_FRAME_ENDS = {}
 
 
