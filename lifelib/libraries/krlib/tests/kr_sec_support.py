@@ -1784,10 +1784,14 @@ def _ci_c4_also(proj):
 def _cancer_healthy_share(s, d):
     """The share of ``Cancer_KR_S``'s policies in force entering month ``d`` never
     diagnosed with an invasive cancer, ``pols_healthy(d) / pols_if(d)``, 1 at issue.
-    Where no policy is in force, every life having died or lapsed, a count of 0 is split as
-    at issue, 1."""
+    Where no policy is in force, every life having died or lapsed, it is 0, as are the
+    cohorts and the ultimates: S holds no life there, in any state, and its values per
+    policy read that, the account charged no risk premium and no 유사암 tier used, which a
+    row with every share 0 reproduces and a split as at issue would not
+    (KRLIB-SEC-PLAN.md §6.5, *Review and rework*, finding 1; ``Data``'s rule 7 admits it on
+    a point counting 0).  jplib's Cancer harness splits such a row as at issue."""
     n = s.pols_if(d)
-    return s.pols_healthy(d) / n if n > 0.0 else 1.0
+    return s.pols_healthy(d) / n if n > 0.0 else 0.0
 
 
 def _cancer_ultimate(cell):
@@ -1868,7 +1872,7 @@ def _cancer_cohorts(s_model, table):
     the 면책기간, so a row ``d - W`` months into cover holds that many lags; at ``d >= W +
     60`` it holds 60, the five select years, and the cohorts older than that are in the
     ultimate columns.  A cohort graduating at the instant is in the bucket it enters.
-    Where no policy is in force every lag holds 0, the count's split being the issue's
+    Where no policy is in force every lag holds 0, as every share of such a row does
     (:func:`_cancer_healthy_share`).  The future rows hold none, nor do the new-business
     twins.  ``point_id`` is the only key to a point.
 

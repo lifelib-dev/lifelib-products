@@ -1509,9 +1509,9 @@ class TestTheSplice:
         reaches: the incidence loading moves the healthy share, the cohorts, the ultimates,
         the 유사암 tier and the account; the 예정이율 the account; the diagnosed lapse
         loading the no-waiver point's states; the repricing the factor; and a mortality
-        factor that takes the cap to 1 at 99 leaves rows that hold no life at all, split as
-        at issue.  So the test runs on each set of inputs on which those states differ
-        (precised at M9):
+        factor that takes the cap to 1 at 99 leaves rows that hold no life at all, written
+        with every share 0 (:func:`kr_sec_support._cancer_healthy_share`).  So the test runs
+        on each set of inputs on which those states differ (precised at M9):
 
         * the splice's, its points under :data:`SPLICED_REFS` (``spliced``), by default;
         * and with ``KRLIB_SEC_FULL=1``: S as shipped; S under :data:`MOVED_REFS`, its
@@ -1556,7 +1556,10 @@ class TestTheSplice:
                              == states["moved"].loc[both, c]).all()]
             assert len(apart) == 4, apart
             empty = states["capped"]
-            assert (empty["policy_count"] == 0.0).any(), "no row holds no life"
+            empty = empty[empty["policy_count"] == 0.0]
+            assert len(empty), "no row holds no life"
+            assert (empty[["pols_healthy_init", "pols_waived_ult_init",
+                           "pols_minor_ult_init"]] == 0.0).all().all()
 
     # ---------------------------------------------------------------------------
     # The guards outside cover, on the committed points and the splice's future rows
@@ -1736,6 +1739,85 @@ class TestTheSplice:
 MOVED_REFS = {"inc_be_factor": 1.3, "prem_int_rate": 0.04, "lapse_canc_factor": 3.0}
 CAPPED_REFS = {"mort_be_factor": 3.5}
 CAPPED_POINTS = (1, 3, 5, 6, 8, 10)
+
+
+# ---------------------------------------------------------------------------
+# T2 under the mortality cap (§6.5, *Splice months*; *Review and rework*, findings 1, 12)
+#
+# S and SEC under SPLICED_REFS and CAPPED_REFS: the anchor restated at 707 and 708, holding
+# lives in the months before and in which the cap takes every one, at attained age 99,
+# and at 709, holding none; and the 30년납 point at 769, the month after its cap, holding
+# none.  A row S holds no life at is written with every share 0, so that this model holds
+# none either, in any state, and charges its account no 위험보험료 and uses no 유사암 tier,
+# as S does.  By default the anchor's 708 and 709; the full grid all four.
+CAPPED_GRID = (("derived", 1, 707), ("derived", 1, 708), ("derived", 1, 709),
+               ("derived", 10, 769))
+CAPPED_CORE = frozenset({("derived", 1, 708), ("derived", 1, 709)})
+
+
+@pytest.fixture(scope="class")
+def capped(tmp_path_factory):
+    """S and SEC on the capped splice's inputs: :func:`spliced`'s, with
+    :data:`CAPPED_REFS` set in both beside :data:`SPLICED_REFS`, and the rows this run
+    selects of :data:`CAPPED_GRID` (:func:`_selected`).  Scoped to
+    :class:`TestTheCappedSplice`, so that its two models are closed as the class ends."""
+    refs = {**SPLICED_REFS, **CAPPED_REFS}
+    root = tmp_path_factory.mktemp("capped")
+    s = mx.read_model(temp_inputs(root / "s", model_path(TWIN)), name=_name("s_capped"))
+    for ref, value in refs.items():
+        setattr(s.Projection, ref, value)
+    spec = _spec([(p, d) for kind, p, d in _selected(CAPPED_GRID, CAPPED_CORE)])
+    table, companions = build_sec_table(spec, s)
+    sec = mx.read_model(_sec_inputs(root / "sec", table, cohorts=companions[COHORTS]),
+                        name=_name("sec_capped"))
+    for ref, value in refs.items():
+        setattr(sec.Projection, ref, value)
+    try:
+        _freeze()
+        yield s, sec
+    finally:
+        for model in (sec, s):
+            _release_all(model)
+            model.close()
+
+
+class TestTheCappedSplice:
+    """T2 on the rows the mortality cap leaves holding few lives or none."""
+
+    @pytest.mark.parametrize(
+        "kind, s_point, month",
+        [_case(case, CAPPED_CORE, _case_id(*case)) for case in CAPPED_GRID])
+    def test_a_point_the_cap_empties_continues_its_s_projection(self, capped, kind,
+                                                               s_point, month):
+        """A row restated where the cap leaves S few lives, or none, is S from ``d`` on, in
+        every cell of S's, as T2 holds every other row (§6.5, *Review and rework*, findings
+        1 and 12).
+
+        Where S's count is 0 the row counts 0, and the generator writes every share 0,
+        the healthy share, the cohorts and the ultimates, which ``Data``'s rule 7 admits on
+        a point counting 0: S's values per policy read its count, its 위험보험료 and its
+        유사암 use 0 where no policy is in force, and this model's read the shares, which
+        a split as at issue would make 1, charging a healthy policy's 위험보험료 to the
+        account at ``t = 0``.  Every cell is compared as T2 compares it
+        (:func:`_compare`), the account and the surrender value among them.
+        """
+        s, sec = capped
+        s_proj = _swept(s, s_point)
+        key = _row_key(sec, kind, s_point, month)
+        table = sec.Data.model_point_table()
+        row = table.loc[_label(table, kind, s_point, month)]
+        if s_proj.pols_if(month) == 0.0:
+            assert row["policy_count"] == 0.0
+            assert (row[["pols_healthy_init", "pols_waived_ult_init",
+                         "pols_minor_ult_init"]] == 0.0).all()
+        else:
+            assert row["policy_count"] > 0.0 and row["pols_healthy_init"] > 0.0
+        sec_proj = projection(sec, key)
+        try:
+            assert _compare(s_proj, sec_proj, month, SPLICE_EXEMPT) == []
+        finally:
+            del sec_proj
+            _release(sec, key)
 
 
 def _cohorts_for(table):
@@ -2344,7 +2426,8 @@ COHORTS_MALFORMED = [
      lambda c: c.assign(pols_waived_init=c["pols_waived_init"].where(
          c.index != 1, c["pols_waived_init"] + 2e-10)),
      "{file}: pols_healthy_init, the point's pols_waived_init and pols_minor_init and the "
-     "two ultimates must sum to 1 within 1e-10; they do not at point_id [12]"),
+     "two ultimates must sum to 1 within 1e-10, or to 0 on a point counting 0; they do not "
+     "at point_id [12]"),
     # Rules held in their order, each case breaking two and named by the first.
     ("a fractional lag and a lag twice (rules 2, 4)",
      _then(_cohort_set("lag", [2], 1.5), _cohort_set("lag", [4], 2)),

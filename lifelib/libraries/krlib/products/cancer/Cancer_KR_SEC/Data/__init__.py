@@ -368,8 +368,12 @@ def diag_cohorts():
        of the policies in force;
     7. on every point, ``pols_healthy_init``, its lags' two shares and the two ultimates
        sum to 1 within ``state_sum_tol``, 1e-10 as shipped, since the three states are
-       every policy in force.  The tolerance must be a finite number, at which no sum could
-       fail the rule, or every sum would.
+       every policy in force; or, on a point counting 0, to 0, every share 0: where
+       :mod:`~.Cancer_KR_S` holds no life at the month a row is restated at, every life
+       having died or lapsed, it holds none in any state, and its values per policy, the
+       risk premium charged to the account and the 유사암 tier used, read that, where a
+       split as at issue would charge a healthy policy's.  The tolerance must be a finite
+       number, at which no sum could fail the rule, or every sum would.
     """
     name = diag_cohorts_file                                         # noqa: F821
     points = model_point_file                                        # noqa: F821
@@ -433,11 +437,14 @@ def diag_cohorts():
                              errors="coerce")
              + pd.to_numeric(model_points["pols_minor_ult_init"],   # noqa: F821
                              errors="coerce"))
-    bad = model_points.index[~((total - 1.0).abs() <= tol)].tolist()
+    count = pd.to_numeric(model_points["policy_count"], errors="coerce")  # noqa: F821
+    bad = model_points.index[~(((total - 1.0).abs() <= tol)
+                               | ((count == 0.0) & (total == 0.0)))].tolist()
     if bad:
         raise ValueError(f"{name}: pols_healthy_init, the point's pols_waived_init and "
                          f"pols_minor_init and the two ultimates must sum to 1 within "
-                         f"{float(tol)!r}; they do not at point_id {bad}")
+                         f"{float(tol)!r}, or to 0 on a point counting 0; they do not at "
+                         f"point_id {bad}")
     out = table.assign(point_id=keys["point_id"], lag=keys["lag"],
                        pols_waived_init=shares["pols_waived_init"],
                        pols_minor_init=shares["pols_minor_init"])

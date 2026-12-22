@@ -132,7 +132,10 @@ before any month-0 event, a share or a value per policy in force:
 A point not yet in force, `duration_mth` 0 or less, holds the issue values: a healthy share
 of 1, nothing diagnosed, the 유사암 benefit unused, no account and a factor of 1. The
 healthy share, the cohorts and the two ultimates are every policy in force and sum to 1,
-within `Data.state_sum_tol`, 1e-10.
+within `Data.state_sum_tol`, 1e-10. On a point counting 0 they may instead each be 0, as
+the generator writes a row restated where every life has died or lapsed: `Cancer_KR_S`
+holds no life there in any state, and its account is charged no 위험보험료 and its 유사암
+tier used by no one, which shares of 0 reproduce and a split as at issue would not.
 
 **The diagnosed cohorts** are the companion `diag_cohorts_sec.csv`, one row a point and a
 lag: `point_id`, `lag`, the months since the cohort's diagnosis, 1 to 60, and its two
