@@ -5116,6 +5116,506 @@ pandas 3.0.5, at a load of 2 to 9 beside other analyses.
   for 67 to 271, the floor for 389 to 645; the loan loop on point 7 for 259 (425 to 683). The
   post-CI cap from month 732 (male) or 804 (female, point 2).
 
+#### Record — M5, done 2026-12-22
+
+Built in three commits, as KR2 and §7 ask, in a worktree of its own, landed by fast-forward
+on `ef26631`, the hashes as built; fast-forwarded to `3cf1ea3` first and to `0418ed4`
+(T1's release of each S twin, and K21) before anything was edited, as the coordinator asked,
+then rebased seven times as the branch moved: onto `86ca469` (M17, VA's E step), onto
+`c3ebc9a` (M2, Term's C step, and §4's *Decided at M2*), onto `000584b` (M11, Cancer's E
+step, M9's review rework, §4's floor rule extended to every residual, and M3's review),
+after a pause the user asked for onto `f5804ac` (§4's floor rule refined, `d1ee7aa`, and
+Term's C-step rework), onto `062abb1` (M16, Immediate's C step, and M13, LTC's E step), onto
+`380ee1e` (M3's review rework) and onto `ef26631` (M19, Pension's E step), keeping both
+sides: in `kr_registry.py`'s comment and `index.md`'s SEC paragraph, VA's, Cancer's, LTC's
+and Pension's entries and then this one, the ninth, entered at M5; in `kr_sec_support.py`'s
+product specs, Cancer's, LTC's and Pension's and then CI's, VA's entry's closing
+parenthesis, which the first conflict's boundary had taken, restored; in the conventions
+module's comments, Cancer's, LTC's and Pension's sentences and then CI's, and `TWIN_FLOORS`
+with WholeLife's floor at its rework's 1e-11 beside CI's; and in the `sec_kr` job, the
+matrix with every module and Cancer's timeout of 150 minutes, which holds CI's full grid
+too, and its timing comment with each product's figures. After the third rebase the step was
+checked against M3's review, as the coordinator asked (*Departures*, 18 to 22). `CI_KR_S`
+copied with only `_name` changed (`875b83c`), the enhancement (`f53c0e5`), and the Phase 1
+fingerprint frozen alone (`eba8019`); the hashes are as they stand on `ef26631`. One agent
+built it on its brief, the prompt and the coordinator's directions (fast-forward to
+`0418ed4`; rebase onto each new tip before the gate, keeping both sides; every heavy run
+through `heavy.sh`'s slots, one command a call; M3's review's findings read for this step; a
+pause, and the three decisions at the resumption), and injected 74 faults into scratch
+copies of krlib (*Faults*).
+
+| Step | Commits |
+|---|---|
+| The copy | `875b83c` |
+| The enhancement | `f53c0e5` |
+| The fingerprint | `eba8019` |
+
+`875b83c` adds the copy's four files, 2,883 lines; `f53c0e5` changes 18 files, 13,472 lines
+added and 1,661 removed; `eba8019` adds the fingerprint's 1,403 lines to
+`test_ci_insurance_kr_sec.py` alone.
+
+**What exists now.**
+- *`CI_KR_SEC` at stage E.*
+  - `Projection` keeps 126 of `CI_KR_S`'s 130 cells: 1 unchanged, 40 with a new docstring
+    only, and 85 rewritten. It drops four, `ci_cohort_ids`, `pols_if_ci_at`,
+    `ci_cohort_entrants` and `resid_db_pp`, S's caches keyed by a month and a signed label,
+    the square of the frame, whose counts and payable residuals it forms inside the loops
+    that read them, in S's order (§6.3, *C*).
+  - It adds 18 cells: the clocks, `policy_count`, `duration_mth_init`, `duration_mth`,
+    `t_entry`, `is_active`, `end_mth`, S's frame from issue, `d_base`, the month-end the
+    values open at, and `pols_new_biz`; the opening state's accessors, `waived_frac_init`
+    and `loan_pp_init`; the basis's, `prem_int_rate` and `i_loan`, which replace two of S's
+    References; the companion's, `ci_cohorts_held`, `ci_cohorts_reduced_held`,
+    `pols_if_ci_init(j)` and `resid_nominal_pp_init(j)`; the lives on the books,
+    `pols_on_books`; and the exits' running total, `pols_exit_cum`.
+  - Five new References, the contract's bounds: `issue_age_min` 15, `issue_age_max` 60,
+    `omega_age_max` 110, `sum_assured_min` 10,000,000 and `sum_assured_max` 200,000,000
+    (product-spec.md). `proj_len()` refuses, in turn: every Reference not finite on every
+    point, the age bounds and the terminal age not whole; a point outside the bounds;
+    past cover; the 해약공제's caps not whole or below 0, its rates and the net premium
+    ratio below 0; `ci_cover_end_age` not a whole age from 0 to the incidence table's last
+    age plus one; `ci_wait_days` not whole or below 0; `lapse_ci_factor` below 0; a
+    premium term or a loan past cover; on a loan point the loan's cap outside 0 to 1; where
+    the first policy year is at or after the valuation date the first-year factor and the
+    breast share of the point's sex outside 0 to 1; on the log-linear points the curve's
+    two rates outside (0, 1] and the paid-up rate outside 0 to 1; the post-CI surrender at
+    1; the post-CI mortality at 1 at an age inside CI cover (*Decided* 6); and a cohort
+    paid past CI cover.
+  - `Data` reads `model_point_table_sec.csv` by 17 rules and `ci_cohort_sec.csv` by 8, in
+    turn, each naming every point or line at fault, and checks each of S's three tables,
+    read in place, in the cell a projection asks first.
+- *The SecSpec* in `kr_sec_support.py`'s product specs: 9 derived rows, 1 future, the K14
+  row under a loan rate of 6% (`derived_refs`), the state (`policy_count` the pre-CI count,
+  the waived share, the loan), the basis on the twins, five cells exempt from T1 (S's
+  `result_pols` and its four cells keyed by a signed label), the companion's builder,
+  `twin_arg_map` for the labels (*Decided* 7) and C4's also.
+- *Generated inputs*: `model_point_table_sec.csv`, 20 rows, and `ci_cohort_sec.csv`, 3,372
+  cohorts on 9 points, the longest 1,030.
+- *`test_ci_insurance_kr_sec.py`*, 930 tests collected: T2 and T3 on a core of 14 splices
+  and 4 futures of 411 and 37, the rest of the module's grids beside them (*Measured*).
+- *`run_sec.py`*, Term's runner read for CI, ASCII; *`model-sec.md`*; the conventions'
+  entries; the `sec_kr` job's matrix; krlib's `index.md`; the doc pages from
+  `gen_scaffolding.py`.
+
+**Departures and precisions.**
+1. *The bound cells run over the cohorts carried and formed since* (*Decided* 2), where S
+   runs them over every label formed, a full label with no entrants included. T2 compares
+   them on a row only where the companion carries every label S formed by the row's month
+   (`_same_labels`): elsewhere, the terminal-year rows whose post-CI lives have all left
+   and the rows of a point whose first-year claims are all 감액, they choose among the
+   same exact forms of the payable residual and move no number.
+2. *`ci_surv` is based at `t_entry()`*, 1 there, where S's is 1 at issue: every count it
+   scales is a ratio of two survivals, the same. T2 compares it as S's ratio to its value
+   at the row's month (`_survival_faults`), to 1e-9 relative, skipped once S's is 0.
+3. *The companion is read into S's order*: `Data.ci_cohorts()` sorts each point's cohorts
+   into `CI_KR_S`'s `ci_cohort_ids` order, the 감액 ones first, then the full, each by its
+   label, and numbers them from 1, whatever order the file holds them in, so that the
+   loops add in S's order (*Decided* 1). A test reads the committed companion with its
+   lines shuffled.
+4. *The post-CI surrender refused at 1 beside the cohort defect* (*Decided* 6 taken to the
+   surrender): `lapse_ci_factor` times the ultimate rate (the lapse table's level tail,
+   2.8%, on the table's points, and `lapse_post_paidup`, 0.8%, on the log-linear ones)
+   reaching 1 would read every cohort formed after it as empty in S's closed form, as the
+   mortality does; `proj_len()` refuses it, and the cohort defect, on every point, each
+   written `not x < 1.0`, which a NaN fails.
+5. *The pricing recursions by policy year* (*Decided* 3): cold, `annuity_due(0)`,
+   `epv_ben(0)` and `epv_resid(0)` run 100 deep on the longest cover, 96 years, a cell a
+   year and 4 more; the depth test holds them to one cell a year plus `CHAIN_OVERHEAD`.
+6. *An early loan draw stands the pricing on the loan's chain*: the draw at
+   `12 pol_loan_year` reads the value there, cold the net premium's pricing from issue,
+   at the loan chain's level at the draw: drawn at year 1 the loan runs 93 cells beyond
+   its chain (1,244 deep at the longest cover), at year 5 43, at year 8 7, and 2 at year
+   30. The depth test holds the loan at year 30 to its chain plus 16, and on a row drawing
+   at year 1 to its chain, the pricing's years and 16 (`EARLY_DRAW`).
+7. *The survival, both nominal bounds and the nominal total are read every month the
+   post-CI count is above 0*, before `resid_db_total_pp` and `claims(t, "DEATH_CI")` choose
+   their case: read only in the case that needs them, each was first asked at a late
+   month, a forward chain back to `t_entry()` run cold inside the sweep, 190 deep for the
+   survival, 189 for the largest nominal and 869 for the nominal total on point 9; read
+   every month, the committed points' sweep passes under a recursion limit of 110, and
+   `CALL_DEPTH` stays 140, the pricing's 100 the deepest. No number moves.
+8. *`comm_renewal_rate` is refused unless finite on every point*, where WholeLife held its
+   own (a value no point refuses): the points past their premium term never read it, so a
+   NaN would fail a check on the paying points and pass on the others; refused on every
+   point instead, as §4's rule for a value some point would read as another. The held
+   values here are the inflation, the three expenses and `comm_init_rate`, which every
+   point reads (`HELD_NONFINITE`; point 18's one-month frame raises the inflation to the
+   power 0).
+9. *The References' domains, refused on the points that read them*: the 해약공제's caps
+   whole and 0 or more; its rates, the net premium ratio and `lapse_ci_factor` 0 or more;
+   `ci_cover_end_age` whole, from 0 to the incidence table's last age plus one, 101;
+   `ci_wait_days` whole and 0 or more; the loan's cap from 0 to 1 on a loan point; the
+   first-year factor and each sex's breast share from 0 to 1 where the first policy year
+   is at or after the valuation date, on the breast points of that sex; the log-linear
+   curve's rates above 0 and at most 1, and its paid-up rate from 0 to 1, on its points.
+   Each domain chosen by this step where S states none.
+10. *`Data`'s menus*: `prem_term` 0 (전기납), 15, 20, 25 or 30, 5 or 10 on the 기본환급형
+    alone, or a 세납 term to 55, 60, 65, 70, 75 or 80; `accel_rate` 0.5 or 0.8 and
+    `resid_floor_mult` 1.05 or 1.1, the values the sources write [S1] [S3]; and the
+    opening state: a waived share from 0 to 1, 0 without the waiver; a loan balance 0 or
+    more, 0 without the loan, at or before the draw's month-end, and on a 무해지 point
+    whose draw fell inside its premium term.
+11. *The tolerances scaled by the lives on the books*, `max(pols_on_books(), 1)`, the
+    pre-CI count and the cohorts': the count's, the two states' and the decrement sum's
+    checks at `roll_fwd_tol`, and the cash flows' and the post-CI floor's at `val_tol
+    max(SA, 1)`, residuals that are amounts on that many lives. The post-CI floor's
+    residual takes each limb's shortfall against an amount it is built from and is 0 in
+    every month of every committed point at a trillion policies; its scale is held for
+    form, and the trillion test asks the other four to pass their unscaled tolerances.
+12. *The decrement sum on a running total*, `pols_exit_cum`, as WholeLife's: S's residual
+    re-adds the history at every month with `sum()`, the square of the frame in memory. On
+    Python 3.11 the twins' residuals are S's to the bit, 7,728 months; on 3.13 they part
+    in 5,825 by at most 1.44e-15, under `TWIN_FLOORS`' 1e-11 where `sum()` compensates, a
+    tenth of its check's tolerance on a twin (the step first held it to 1e-12, as
+    WholeLife's, and took the tenth when Term's rework, `9ab66ef`, set its own so).
+13. *Each residual's floor a tenth of its check's tolerance*, §4's *Decided at the review
+    of M15* as extended at the review of M9 to every residual a check holds: the three
+    counts' at 1e-11 of the lives on the books, a tenth of `roll_fwd_tol` times them; the
+    four per policy in won at 1e-9 of the cover, a tenth of `val_tol` times it; and the
+    post-CI floor's and the cash flows', whose checks scale by the lives too, at 1e-9 of the
+    cover times them (`RESIDUAL_SCALES`, `_residual_floor`), where the step had first held
+    those two at 1e-9 of the cover alone, the same on every row of one life or fewer. Each
+    row the splice compares now records each residual's largest parting from S beside its
+    check's tolerance (`_partings`), and `test_each_residual_floor_is_inside_its_check_and_
+    above_its_partings` holds every floor at a tenth of its tolerance and at least ten times
+    above the largest parting the run's rows measure. §4's refinement (`d1ee7aa`) changes
+    none: no residual's tenth lies within ten times its largest parting, and no check's
+    tolerance scales with a month's own amounts, each a constant of the row, the lives on
+    the books and the cover. Over the full grid's 448 rows the
+    largest are 2.67e-15 of the lives (`check_decrement_sum_resid`, variant 20 at 300) and
+    1.18e-18 of the cover (`check_net_cf_resid`, variant 13 at 120); the account's, the
+    acceleration's, the carve-out's, the loan's and the post-CI floor's do not part at
+    all.
+14. *The splice holds one S point at a time, and T2 and T3 are one test*: `CI_KR_S` holds
+    each cohort's count at every month-end, a swept point 200 to 700 MiB, so the splice
+    builds each point's S and SEC models when a case first asks (`_Splice`), releasing the
+    point before, and its cases, T2's and T3's, run as one parametrized test ordered by S
+    point, so that each point is swept once. The test asserts T3's zeros before issue and
+    its rates' guards on the future rows as WholeLife's T3 does. `s_model`, likewise, sweeps
+    one S point at a time (`_s_swept`), and `TestBesideS` runs before the module-level
+    tests, so that T6's projection of all nine S points, 2.2 GB, comes before the committed
+    model's sweep, 3.1 GB, is held.
+15. *The every-state test restates S's anchor, the 무해지 point and the loan point by
+    default*, and with the full grid every S point and variant at every month of its first
+    three years and every anniversary with the months either side: every month of S's
+    frames would make about nine million cohort rows.
+16. *A point of claimants alone* (§9 item 13): the cohorts are a stock beside the pre-CI
+    count, so a point with `policy_count` 0 and cohorts holding lives is a point; restated
+    from S under a lapse table whose first year is 1, it continues S in every cell, and
+    its count checks close at a trillion cohort lives.
+17. *The domain tests compare the twin with S on the full grid*, and by default assert its
+    checks close: each comparison projects S's point, its cohorts' square of the frame.
+18. *The terminal age is the least age at which the rate is 1* (M3's review, finding 3):
+    `CI_KR_S`'s `omega_age()` takes the first row at q = 1 in the file's order, and `Data`
+    checks each sex's ages as a set, so it accepts the rows in any order; read reversed,
+    the male table with its rate written 1 at 109 gave a terminal age of 110 and a frame a
+    year longer. `omega_age()` now takes the least such age, S's value on every table in
+    order, and a case of `TABLE_EDGES` reads that table with the male rows reversed (frame
+    840). No other read depends on a table's order: `Data`'s checks read sorted sets,
+    maxima and minima, the lapse table is read by its key, and the companion is put in
+    S's order already (3).
+19. *The waiting period's clamp is written value first*, `min(max(x, 0.0), 1.0)`, where
+    `CI_KR_S` writes `min(1.0, max(0.0, x))`, so that a NaN stays NaN and is not read as no
+    wait (JPLIB-SEC-PLAN.md §4, every floor and cap written value first); the two agree at
+    every value but NaN, which `proj_len()` refuses in `ci_wait_days`. The step had first
+    kept S's order, its argument a closed form of the References.
+20. *Every cell keyed by the policy clock but the pricing's is read from `d_base()` on*:
+    the rules test, which held the loan alone before the month-end the row carries, now
+    flags every cell keyed by a policy month or month-end, or by a cohort's label, read
+    before it, but the pricing basis's closed forms (`READ_BEFORE_BASE`: the EPVs, the
+    annuity, the pricing decrements and the waiting period's share, which the net premium
+    fixed at issue reads from month 0), so that no check's residual is cached before the
+    first period the frame prices, and holds `result_val`'s first row at `d_base() + 1`
+    (§4, *Settled by Medical's E step* as M9's review sharpened it; M3's review, finding
+    10). And the lapse table at 납입완료's month, `12 m`, on its points valued after it
+    (`READ_AT_PREMIUM_END`): the ultimate rate the post-CI surrender reads, a fixed month
+    of the contract's. Each splice row is now scanned before the comparison with S asks it
+    for anything (`_scan`), since the comparison evaluates the row at every label S
+    formed, those before the valuation date among them, which the model never reads; the
+    first default run, scanning after it, flagged the anchor at 2 so. Scanned so, all 448
+    rows of the full grid read nothing else before `d_base()`, nor do the committed rows.
+21. *M3's review's findings, read for this model* (the coordinator's list, after the last
+    rebase):
+    - *A loan drawn at an anniversary where a value changes.* `CI_KR_S` has no 감액 of the
+      sum assured: its 감액 is the first year's reduced acceleration, which moves no value
+      lent against. The anniversary at which the value a draw reads changes is 납입완료 on
+      the 저해지 and 무해지 forms, `cv_mult`'s step at month-end `12 m`, and S's draw at
+      `12 pol_loan_year` reads the value the contract pays there, the full one at `12 m`.
+      `Data` accepts a balance from a 무해지 draw at `12 m` and refuses one from a draw
+      before it: now held on both sides (the 무해지 point drawing at 납입완료 with its
+      balance, projecting, and a balance from a draw a year before, and on a 무해지 전기납
+      point, refused). The post-CI lives borrow against the pre-CI value, S's one balance
+      per policy, which their own value, the full account, passes: under-lent, never
+      over-lent, so no rule.
+    - *A check S defines as 0 on one basis.* None: `CI_KR_S`'s checks skip only a cohort
+      with no entrants, a month outside cover, and read the cohorts one by one at the
+      anniversaries; none tests a basis. Each menu member and range edge now projects
+      with every check True (`MENU_AND_EDGES`).
+    - *A value read in a table's file order*: the terminal age (18).
+    - *Every int Reference refused unless whole*: so already, the seven of `Projection`
+      and `Data.future_horizon_mth`, each asked at a value not whole and accepted at an int.
+    - *Menu members no test accepted*: 15 and 25 years, 5 years on the 기본환급형, and a
+      세납 term to 55, 60, 65, 70 and 80 off the year menu, each now read and projecting
+      (`MENU_AND_EDGES`), the 15 and the 25 years each from an issue age the 세납 rule does
+      not admit, after a fault showed the first cases did not hold the year menu (F56);
+      a negative term to age 55 is refused.
+    - *Thresholds one float past*: each of `Data`'s ranges now refused one float past its
+      edge (the floor ratio on both sides, the loan share and the waiver rate below 0, the
+      five factors and rates below 0, the waived share on both sides, the least waived
+      share without the waiver, the balance below 0, the least balance where S holds none,
+      a premium of 0, the companion's nominal below 0) and read at it (a loan share of 1,
+      the waiver rate two floats below 1, the first float below reading back as 1.0 under
+      pandas' default parser, each factor and rate at 0, the least premium, a waiver rate
+      of 0, the least cohort count and nominal, the least cover read by `Data` and refused
+      by `proj_len()`); each cover bound moved one float past a twin's cover; and the
+      frame's two post-CI bounds refusing exactly 1 and accepting the float below.
+    - *The order of refusals*: `proj_len()`'s, nine rows each breaking two in turn
+      (`REFUSAL_ORDER`), and `Data`'s rules, one row for each two in turn, the table's
+      seventeen and the companion's eight.
+    - *Value-first caps and floors sent a NaN*: `NAN_BOUNDS` from four rows to fourteen,
+      every cap and floor of the model written value first and every residual's.
+    - *Cells T1's sweep leaves uncached*: seven of `CI_KR_S`'s on every S point, the
+      incidence before its factor, the waiting period's share, `disc_factor`, the post-CI
+      loan room, the count at the timings no report reads, the annual net premium and the
+      decrement sum's residual, which T1 asks through its check; `_sweep_s` evaluates each,
+      so that the splice compares them, after which no S cell but S's own decrement sum
+      holds no key on every S point.
+    - *No check cached before the first period the frame prices*: (20).
+    - *`2**53` for every int column*: the premium term, the loan year and the companion's
+      flag added, beside the duration, the issue age, the companion's label and point and
+      the tables' ages and years.
+    - *An unknown kind refused outside cover*: the guard test asks an unknown kind of claim
+      and timing of the count in every month outside cover, each refused as inside.
+22. *The splice grid against §6.3's* Splice months. S's nine points at the note's months,
+    the anchor's crossings (77 to 79, 209 to 212, 729 to 733) asked of every point, each
+    point's 납입완료 and CI cover's end with the months either side, its terminal year and
+    last month, and the loan point's draw and window: 298 rows, 28 to 42 a point, where the
+    note counts 272. The note's eight variants are all here but one, each at the months
+    its change acts rather than at every splice month: 113 rows, 4 to 14 a variant, where
+    the note counts 274, the full grid already 76 minutes of S's square of the frame. The
+    one changed is the note's 108, `mort_adj` and `ci_adj` 3.0, S's cohort defect, which
+    `proj_len()` now refuses (*Decided* 6): variant 16 is the anchor at `mort_adj` 1.2, the
+    mortality cap binding at 109, a year before the terminal age, with the cohort bound at
+    0.9954 at 99, inside it. Future rows: each S point issued 1 and 12 months on, each
+    variant 1, and the loan point and two variants 13 and 120: 37, where the note names
+    four. The default run's core: 14 splices and 4 futures, each named for what it reaches,
+    and the reach test asserts every branch of the model those 18 rows reach.
+
+**Measured.** On the shared 4-CPU machine, Python 3.13 with modelx, each figure from
+`scratchpad/bin/timed_cpu.py` (elapsed, the children's CPU, their peak RSS, the 1-minute
+load at start and end), every heavy run through `heavy.sh`'s slots, five other agents'
+runs beside it throughout; a container restart killed one full grid and one queued run.
+- The module by default, `-m "not cython"`: 421 passed and 509 skipped in 930.5 s, 924.7 s
+  of CPU, peak 4,522 MiB, load 2.05 to 3.94, in both slots, on the tree rebased onto
+  `380ee1e`, whose module, model and inputs the last rebase left byte for byte as they
+  were. On the tree before its last fix (`run9`): 417 passed, 509 skipped and 4 failed in
+  883.9 s, 883.0 s of CPU, peak 4,524 MiB, load 3.24 to 2.59, the four the core's future
+  rows, whose check of the rates before issue read the scan's full sweep, which `_scan`
+  now follows (*Departures*, 20). The time goes to S and the committed model: T6's
+  `result_pols` fixture, 55 s; the generator's committed inputs and its counts, 48 and
+  38 s; the every-state test, 36 s; T4 by default, 35 s; the basis test, 31 s; the
+  splice's 18 rows and its 9 groups, about 190 s; the domain cases, about 120 s.
+- The module on the full grid, `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`: 930 passed in
+  4,038.1 s (67 minutes), 3,999.9 s of CPU, peak 5,623 MiB, load 2.12 to 2.08, the
+  every-state test the longest, 527 s, and the splice's 448 rows about 1,900 s, on the tree
+  rebased onto `f5804ac`, whose module, model and inputs differ from the final tree's in
+  one comment alone, the partings' table above `RESIDUAL_SCALES`, written from this run.
+  The largest partings over its 448 rows, as the floors test prints them: the decrement
+  sum's 2.67e-15 of the lives (variant 20 at 300), the count's 2.2e-16 (S point 6 at 2),
+  the two states' 1.1e-16 (S point 3 at 12), the cash flows' 1.18e-11 won on a tolerance
+  of 0.1, 1.18e-18 of the cover (variant 13 at 120), and the other five 0. On the
+  enhancement before M3's review, in a scratch copy whose `_compare` logged the partings:
+  867 passed in 4,574.8 s, peak 5,627 MiB.
+- krlib's conventions, `-k CI_KR` (T1 on the nine twins, the conventions' every rule), in
+  one slot as first asked: killed by the memory cgroup at 105 s, 6,062 MiB, past a slot's
+  4.5 GB, its first 27 cases passed; its cases are krlib's suite's, run whole in both
+  slots. krlib's suite without the SEC modules, once at the end, `heavy.sh --big`, the
+  conventions module whole among it: 2,407 passed, 20 skipped and 7 deselected in
+  2,279.1 s, 2,057.8 s of CPU, peak 7,140 MiB, load 3.98 to 5.16, on the final tree; T1 on
+  CI's nine twins 127 s, its frames' test 56 s, `CI_KR_S`'s every point 75 s.
+- On the final tree, after the last rebase: `check_sec_harness.py` exit 0, krlib's 149
+  statements compared and 77 set aside as its own; `doccheck.py` 621 pages, 0 warnings or
+  errors, 327.3 s, 284.6 s of CPU, 1,797 MiB; `md_lint.py lifelib/libraries/krlib` 0;
+  `gen_scaffolding.py lifelib/libraries/krlib --dry-run` 0 files;
+  `gen_sec_points.py CI_KR_SEC --check` current, 47.3 s, 46.7 s of CPU, 2,210 MiB;
+  `gen_sec_fingerprint.py CI_KR_SEC --check` reproduces, 58.0 s, 53.8 s of CPU, 2,522 MiB.
+- Twins against S at rtol 0 and atol 0 (scratch): 0 mismatches on all nine outside
+  `check_decrement_sum_resid` (167 s, 1,497 MiB); that residual on 3.11 S's to the bit in
+  all 7,728 months, on 3.13 parting in 5,825 by at most 1.44e-15 (96.2 s, 830 MiB).
+- Before any comparison, a scan of every row of the full grid (`scratchpad/m5/probe/`,
+  `scan_rows.py`, `scan_rest.py`): 448 rows, 2,591 s wall in two parts, peak 1,886 MiB,
+  no breach of the rules test's.
+- Cold depth on a model just read, at the longest cover, 1,152 months from issue age 15,
+  every module on, issued now and 120 months on: `net_cf` 8 beyond its chain, the count's
+  head 6, the waived count 4, the post-CI count 6 and its survival 4, the nominal total 7,
+  its bounds 4, the payable total 7, the decrement sum's residual 7 and its total 6, the
+  loan 2 (drawn at year 30), the pricing 100 for 96 years; the loan drawn at year 1, 93
+  beyond, at 5, 43, at 8, 7 (*Departures*, 6). The committed sweep passes under a
+  recursion limit of 110.
+- Names: `names_search.py` on the product directory, 84 terms from `sources.md` over the
+  six CSVs, the two generated ones among them: no hits; with `--extra`, the carriers'
+  short names and romanizations and the cited products' brand and option words, 126
+  terms: no hits. The authored files, the model, the page, the runner, the module and the
+  spec's part of the harness, searched for the same 84: `CI보험` alone, the product class
+  `CI_KR_S`'s docstring opens with, generic, and in the first build `universal`, S's
+  docstring of `resid_floor_mult` kept, a design's generic name.
+
+**Faults.** 74, each injected into a scratch copy of krlib under the scratch directory, one
+at a time, never into the worktree, by `scratchpad/m5/faults.py`, the module's tests named
+for each run there (`-x`, `-m "not cython"`, `-k` the test meant for it), the injected file
+restored before each from a snapshot of the final tree. F1 to F50 were written with the
+step: 36 ran on the enhancement before M3's review and again on the tree as it then stood
+(`faults_final`), with the same outcome, and the other 14, whose tests read the committed
+model swept, 3.1 GB, or the splice, each through a slot of its own, two on that tree (F2,
+F3, caught) and twelve on the final tree (`faults_sec2`, `faults_sec3`, `faults_sec4`), all
+caught. Two of those twelve first passed as written, each a fault that changed nothing: F17,
+inflation from issue, matched the module docstring's text of the factor rather than its
+formula, and F29, the exits' total compensated, summed two terms with `math.fsum`, which
+rounds two terms as `+` does; rewritten to change the formula and to compensate over the
+whole history, each is caught (F17 by the inflation's test; F29 by the decrement sum's
+left-to-right test, its history-wide sum holding the square of each frame, 8.5 GB, in a run
+made before the coordinator's cap on such runs). F51 to F74 were written for what M3's
+review found unheld in WholeLife's step, each run on the final tree (`faults_new`,
+`faults_sec2`, `faults_sec4`). Two runs ended in a memory event another agent's process
+caused (F74's first and F17's second, killed without a summary) and were run again. Of the
+74, 72 failed the test meant for them.
+
+Three tests were found missing, each added and then failed by its fault: the companion
+sorted with its full cohorts first (F10), which the order test, then comparing two models
+sorted alike, could not see, now asserting the 감액 cohorts first and each kind by its
+label; the carve-out's check read from issue rather than from `d_base()` (F26), which the
+NaN-residual test, putting its NaN inside each end of a range, could not see, now joined by
+`test_a_check_reads_no_residual_outside_its_range`; and 15 years dropped from the premium
+term's menu (F56), which the menu test first held on a point issued at 40, whose 15 years
+run to 55 and are admitted by the 세납 rule too: each year term is now asked from an age it
+takes to no 세납 age, and F56 and F71, 25 years dropped, fail it. Two passed every test of
+the module, each a change no state the contract reaches can show:
+- F30, a formed cohort's nominal read at the label before its own in the post-CI deaths
+  under the loan: the nominal, `r B(s)`, varies from label to label only where the
+  benefit is the premiums paid or the account, and there the floor at the death,
+  `c V(d + 1)`, exceeds it, so `max(nominal, floor)` is the floor whichever label is read;
+  on S's points and the variants the 18 core rows and the full grid's pass with it.
+- F32, the 감액's entrants guarded at `duration_mth > 12` rather than `>= 12`: at duration
+  12 `ci_reduced_share` is 0 by its own guard, so the entrants are 0 either way.
+No test was added for either. The test that failed, by kind:
+- *An opening column ignored or misread:* the carried cohorts left out of the least nominal
+  (F11), the count based at `t == 0` (F1), the incidence and the 감액's first year on the
+  valuation clock (F33, F34), the waiver's end on it (F35), the post-CI surrender reading
+  the table on the log-linear points (F42), `BEF_LAPSE` without the post-CI count (F43), a
+  formed cohort's count not divided by its survival at its claim (F31), and the pricing
+  blocked a year off (F12) (the splice); the generator's loan one month on (F38, the event
+  at the valuation date); its waived count for the share (F39, the generator's counts); the
+  count's opening without the cohorts (F3, the count's roll-forward); the waived share
+  dropped (F4, the waived share's test); the carried loan ignored and not accrued in month 0
+  (F5, F6, the loan balance's); a carried cohort's nominal recomputed at its label (F9, the
+  cohorts' nominals); and new business counted twice at entry (F49, the count's
+  roll-forward).
+- *The basis per point:* the 예정이율 and the loan rate read as one value for the block (F8,
+  F7: the basis per point, K14's loan).
+- *The clock and the chains:* the policy clock a recursion (F2, the clock's closed form);
+  the annuity recursing a month at a time (F13, cold depth); the loan's refusal formatted
+  (F27, the chain-refusal test); the renewal commission on the valuation clock, the
+  acquisition on the count at `t = 0` and the suppression lifted a month late (F15, F16,
+  F36, the clocks' tests); inflation from issue (F17, the inflation's test); and the exits'
+  total compensated over the history (F29, the decrement sum's left-to-right test).
+- *Reads the rules forbid:* the premiums reading two months ahead (F28, the rules test); the
+  account's roll-forward checked from issue (F74, the rules test's month-ends, the account
+  read before `d_base()`, ahead of the range test).
+- *The count's checks and their scale:* the count check's tolerance unscaled (F24, a
+  trillion policies); the lives on the books without the cohorts (F25, cohorts at 0).
+- *The residuals' floors:* the count's roll-forward residual moved by 5e-11, inside its
+  check's 1e-10, and the cash flows' by half their check's tolerance (F72, F73, the anchor's
+  row at 240 in the splice, each part from S past its floor of a tenth while its check's
+  bool holds).
+- *Caps, floors and NaN:* the mortality cap's bound first and the value's floor first
+  (F22, F23), the waiting period's clamp, the post-CI lapse's cap, the 감액 share's cap and
+  the causes' total's cap written bound first and the benefit's floors with the cover
+  second (F52, F63, F64, F65, F62) (the NaN reaching a bound or a floor); the cohort bound
+  written `x >= 1` (F20, the NaN reaching the frame's bound); the carve-out checked from
+  issue (F26).
+- *A refusal removed, misplaced or moved:* `ci_cover_end_age`'s bound one short (F21) and
+  the loan cap's domain unchecked (F46) (the domains); the read below the mortality table
+  (F44); a cohort past CI cover (F45); the cohort defect (F50); `Data`'s rule 16, the
+  companion's rule 6, the acceleration menu and the horizon (F18, F19, F47, F48, the
+  malformed tables and the horizon); a Reference's domain refused before the past-cover
+  refusal and the post-CI mortality before the surrender (F53, F70, the refusals' order);
+  `Data`'s rule 16 before rule 15 (F54), a negative term admitted to the 세납 menu (F55), a
+  share one float above 1 accepted (F58) and a 무해지 전기납 balance accepted (F61) (the
+  malformed tables); the cover bounds compared with a slack (F67, the contract's bounds);
+  the post-CI mortality bound with an offset and the surrender bound written `x > 1.0`
+  (F68, F69, the frame's post-CI bounds at their edge).
+- *An input the contract writes refused:* 15 and 25 years and a 세납 term to 80 dropped
+  from the menu, the waiver rate refused two floats below 1, and a 무해지 draw at 납입완료
+  held suppressed (F56, F71, F57, F59, F60, the menu and the ranges' edges).
+- *A table read in its file's order:* the terminal age the first row at q = 1 (F51, the
+  tables' edges).
+- *The guards:* the mortality rate unguarded outside cover (F14); an unknown kind of claim
+  answered 0.0 outside cover (F66, the outside-cover values).
+- *The companion's order:* full cohorts first (F10).
+- *The runner and the page:* the runner's twin origin mislabelled (F40, the runner's test);
+  `result_pols`' new business moved (F37, T6's report); the page's list without
+  `source_refs` (F41).
+
+**Carried into the C step and after.**
+- §6.3's *C* as the note has it, and from this step: the loops over the cohorts carried and
+  formed since are the payable residual's three cases, the post-CI deaths' under the loan
+  and the floor check's at anniversaries, each read every month the post-CI count is above
+  0 for its survival, bounds and total (*Departures*, 7); `pols_if_ci_init(j)` and
+  `resid_nominal_pp_init(j)` refuse a `j` outside the point's cohorts by an f-string, held
+  once at a chain's foot, as `proj_len()`.
+- The loan's early draw stands the pricing's chain on the loan's (*Departures*, 6): the
+  compiled stack bound is the loan's chain plus the pricing's years, not 16.
+- The `"universal"` in `resid_floor_mult`'s docstring is S's text, kept, a design's
+  generic name.
+
+- krlib's conventions on CI's twins pass 6 GB, `CI_KR_S`'s cohorts the square of each
+  frame: a run of their cases alone (`-k CI_KR`) takes both slots, as the suite does.
+
+**Decided** by the orchestrator at the resumption, each as the builder recommended:
+1. *The default run's time a recorded departure from KR6*, as Cancer's twenty minutes are:
+   15.5 minutes (930.5 s, 924.7 s of CPU) against five, within 4.5 GiB at 4,522 MiB. Every
+   comparison with S projects S's point, whose post-CI cohorts hold the square of its frame
+   (S's `resid_db_total_pp` and `check_resid_floor_resid` re-read every cohort at every
+   month), T6 projects all nine at once, and the committed model's sweep holds its loops'
+   dependencies, 3.1 GB. What a cut would save, and the kind of case it would drop: T6 and
+   the generator's count test to the full grid, about 140 s, regeneration then unasserted by
+   default; the every-state test to the full grid, 36 s, S's states then read in force on
+   the full grid alone; the splice's core from 9 groups to fewer, 15 to 40 s a group, a
+   branch of the reach test's lost with each; the domain cases' accepted edges to the full
+   grid, about 120 s, each Reference's inside then asked by default at no value.
+2. *CI's full grid inside the `sec_kr` job's 150 minutes*, Cancer's, which this step keeps
+   (its own 120 dropped in the rebase onto `000584b`): 67 minutes here.
+3. *The month-keyed form of §4's ledger rule, each row scanned before its comparison with
+   S*, the form for the products after (*Departures*, 20): every cell keyed by the policy
+   clock or a cohort's label read from `d_base()` on but the pricing basis's closed forms,
+   named, and a table read at a fixed month of the contract's; the rules test reading what
+   the model computes, where WholeLife's and this module's first form read the row after
+   the comparison had asked it at S's arguments, and a future row's reports taken before
+   the scan's full sweep asks every month.
+
+**Decisions asked of the orchestrator,** each with the builder's recommendation.
+1. *T2 and T3 as one test* (*Departures*, 14): recommend accepting it for any product whose
+   S model holds the square of its frame.
+2. *`comm_renewal_rate` refused unless finite on every point* (*Departures*, 8), where
+   WholeLife held its own: recommend it, §4's rule for a value some points never read.
+3. *The post-CI surrender refused at 1 beside the cohort defect* (*Departures*, 4):
+   recommend it, *Decided* 6's reason taken to the other decrement of the closed form.
+4. *The loan's early draw bounded by its chain and the pricing's* (*Departures*, 6):
+   recommend carrying it to the C step, which compiles the pricing first.
+
+*Decided,* on the builder's four open questions, each as it recommended:
+1. T2 and T3 run as one test where the S model holds the square of its frame, so that each
+   S point is swept once.
+2. `comm_renewal_rate` is refused unless finite on every point, whatever kind of point reads
+   it (§4, *Settled by Term's E step*).
+3. The post-CI surrender rate at 1 is refused beside S's cohort defect.
+4. The loan's early draw, bounded by its own chain and the pricing's, is carried to the C
+   step's stack.
+
+*Landed* (`875b83c`, `f53c0e5`, `eba8019`) by fast-forward; the coordinator's checks on the
+tip: `gen_sec_points.py --check` current, `check_sec_harness.py` exit 0. The conventions' CI
+cases peak at 6,062 MiB alone, so they take both of heavy.sh's slots (K21).
+
 ### 6.4 Indemnity medical (실손의료보험) — `Medical_KR_SEC` (E: M, C: M)
 
 *Today:* `t` is the policy month from issue, 0-based; `policy_year(t) = t // 12 + 1` and
