@@ -213,9 +213,8 @@ in the form delib uses.
   an account, a locked-in guarantee, what lapses have taken. Its name is that of the cell it
   opens with `_init`; S's own column is used where S has one.
 - **Every column is measured at one instant**: the start of month 0, before any event of
-  month
-  0. An anniversary, a premium or a declaration that falls on the valuation date is the
-  projection's first event, made at today's References. A credit S makes at the end of a
+  that month. An anniversary, a premium or a declaration that falls on the valuation date is
+  the projection's first event, made at today's References. A credit S makes at the end of a
   policy year belongs to that year's last month, so a policy valued on its anniversary opens
   after it, as S's own in-force points do.
 - **Per policy, or a share.** A column of an amount is per policy in force. A column of a
