@@ -66,7 +66,8 @@ more hold what a policy in force brings with it, and are 0 on any other:
 Column                   What a policy in force carries into month 0
 =======================  ==========================================================
 pols_paidup_init         The share of the point's policies that is *beitragsfrei*,
-                         from 0 to 1; 0 or 1 for a single policy
+                         from 0 to 1; 0 or 1 for a single policy, and 0 on an
+                         *Einmalbeitrag* before *Rentenbeginn*
 av_pp_init               The *Deckungskapital* of a premium-paying policy
 av_pu_pp_init            The *Deckungskapital* of a paid-up policy, the average of
                          the block
@@ -242,8 +243,9 @@ def model_point_table():
        other than 0 for each kind of policy its point holds, and past it an annuity above 0;
     4. no ``point_id`` appears twice;
     5. a policy not in force brings none of the eight columns of an opening state;
-    6. no policy is paid up before its first anniversary, the first date § 165 VVG lets it
-       be; none has an annuity in payment up to *Rentenbeginn*; and none has continuations
+    6. no *Einmalbeitrag* is given as *beitragsfrei* before *Rentenbeginn*, for its policy
+       still bears what is left of its *Zillmerung*, and a *beitragsfreie* one bears none;
+       no policy has an annuity in payment up to *Rentenbeginn*; and none has continuations
        where no *Rentengarantiezeit* runs.
 
     A column its point is not asked for may be blank, and is returned as 0.  Anything else
@@ -339,8 +341,8 @@ def model_point_table():
               f"{column} must be 0 on a policy not in force, duration_mth 0 or less")
              for column in state]
     rules += [
-        (~held | (mth >= 12) | nothing["pols_paidup_init"],
-         "pols_paidup_init must be 0 before the first anniversary, duration_mth 12"),
+        (~saving | regular | nothing["pols_paidup_init"],
+         "pols_paidup_init must be 0 before Rentenbeginn where prem_form is single"),
         (~held | ~waiting | nothing["ann_pp_init"],
          "ann_pp_init must be 0 up to Rentenbeginn, duration_mth 12 * (ret_age - "
          "entry_age)"),

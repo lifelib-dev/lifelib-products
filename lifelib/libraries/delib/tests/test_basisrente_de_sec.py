@@ -5,7 +5,8 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: the opening state against a projection from issue written here from the
 notes; the policy year that closes less than a month after the valuation date, and the
-instalments still due in one under way; one contract given as two points; the bounds an
+instalments still due in one under way; a policy stopped in its first year; one contract
+given as two points, on a tariff of its own, or as concluded a year earlier; the bounds an
 older book widens, and how far an amount may lie from the model's own; what no cash flow
 reads, handed on as given; the policy year under way; today's declaration, and the unit
 costs, on the valuation clock; *Rentenbeginn* on the valuation date and either side of it;
@@ -28,7 +29,8 @@ from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     Cases, SecTests, cases, close, point, put, raised, reading, s_model, sec_model, spliced)
 from de_sec_support import (
-    _basis_c4_also, compiled_case, compiled_mismatches, frame_mismatches, temp_inputs)
+    _basis_c4_also, compiled_case, compiled_mismatches, frame_mismatches, run_compiled,
+    temp_inputs)
 
 SEC = "Basis_DE_SEC"
 FILE = "model_point_table_sec.csv"
@@ -58,10 +60,10 @@ def _late(factors):
 
 def _extremes():
     """The longest frames the contract allows: from 18 through 121, on an *Aufschubzeit*
-    that runs to the last age and on one that ends at 60, with both options; each issued at
-    the valuation date and 120 months after it."""
+    that runs to the last age, with the survivor's annuity, and on one that ends at 60, with
+    both options; each issued at the valuation date and 120 months after it."""
     table = CASES.committed()
-    late = table.loc[[12]].assign(entry_age=18, ret_age=121)
+    late = table.loc[[12]].assign(entry_age=18, ret_age=121, guarantee_period_y=0)
     soon = table.loc[[3]].assign(entry_age=18, ret_age=60, guarantee_period_y=20)
     rows = pd.concat([late, soon, late.assign(duration_mth=-120),
                       soon.assign(duration_mth=-120)])
@@ -268,9 +270,10 @@ CASES = Cases(
         ("a share past Rentenbeginn that is none", put(18, pols_paidup_init=37.0),
          f"{FILE}: pols_paidup_init must be a number from 0 to 1; it is not at point_id "
          "[18]"),
-        ("paid up inside the first policy year", put(16, duration_mth=11),
-         f"{FILE}: pols_paidup_init must be 0 before the first anniversary, duration_mth "
-         "12; it is not at point_id [16]"),
+        ("a paid Einmalbeitrag given as beitragsfrei",
+         lambda t: put(20, pols_paidup_init=1.0, av_pu_pp_init=t.at[20, "av_pp_init"])(t),
+         f"{FILE}: pols_paidup_init must be 0 before Rentenbeginn where prem_form is "
+         "single; it is not at point_id [20]"),
         *((f"an annuity {when} its Rentenbeginn", put(label, ann_pp_init=5.0),
            f"{FILE}: ann_pp_init must be 0 up to Rentenbeginn, duration_mth 12 * (ret_age "
            f"- entry_age); it is not at point_id [{label}]")
@@ -414,16 +417,19 @@ CASES = Cases(
          "ret_age 122 is above the last age of mort_table.csv, 121"),
         ("in force past the table", 22, {"duration_mth": 864},
          "duration_mth 864 is at or past the end of the mortality table, policy month 864"),
+        ("a Rentengarantiezeit of ten years in months", 18, {"guarantee_period_y": 120},
+         "guarantee_period_y 120 runs past the last age of mort_table.csv, 121"),
         *((f"a Zillmerung under way on {what}", label, {"beitragssumme_pp_init": value},
            "beitragssumme_pp_init must be a number above 0 while the Zillmerung runs")
           for what, label, value in (("no sum", 20, None), ("a sum of 0", 16, 0.0),
                                      ("a sum without end", 16, math.inf))),
         *((f"a Zillmerung under way on {what}", 16, values,
-           "beitragssumme_pp_init must be a tenth or more of prem_base_pp over the years "
-           "to Rentenbeginn")
+           "beitragssumme_pp_init must be from a tenth to ten times prem_base_pp over "
+           "the years to Rentenbeginn")
           for what, values in (
               ("a year's Beitrag for the sum", {"beitragssumme_pp_init": 3000.0}),
-              ("the sum for a year's Beitrag", {"prem_base_pp": 157_508.28}))),
+              ("the sum for a year's Beitrag", {"prem_base_pp": 157_508.28}),
+              ("a monthly instalment for a year's Beitrag", {"prem_base_pp": 250.0}))),
     ),
     # New business; in force before Rentenbeginn, mid-year, on an anniversary, all paid up
     # and on the day of the conversion; an annuity in its guarantee, and one past any; the
@@ -445,6 +451,10 @@ CASES = Cases(
          _blank(*PREMIUM)),
         ("the premium, the interest and the rider on the day of the conversion", 15, {},
          _blank(*PREMIUM, "prem_form", "beh_table_id", "gtd_rate", "surv_annuity_rate")),
+        ("the paid-up account on the day of the conversion, where every policy paid", 15,
+         {"pols_paidup_init": 0.0}, _blank("av_pu_pp_init")),
+        ("which premium it was on the day of the conversion", 15, {},
+         {"prem_form": "single"}),
         ("an Einmalbeitrag paid", 20, {}, _blank(*PREMIUM[:4], *PREMIUM[5:])),
         ("the sum of its Zillmerung after the last instalment", 20, {"duration_mth": 49},
          _blank("beitragssumme_pp_init")),
@@ -722,10 +732,46 @@ def test_a_monthly_payer_brings_the_whole_contribution_of_the_year_under_way(tmp
             twelve * 1.03 * cf.at[7, "pols_paying"], rel=1e-14)
 
 
+def test_a_policy_stopped_in_its_first_year_is_what_a_hand_calculation_gives(tmp_path):
+    """§ 165 VVG lets a policy stop at the end of its *Versicherungsperiode*, and § 12 VVG
+    makes that a month where the *Beitrag* is calculated by the month.  Point 16's contract
+    is eight months old, *beitragsfrei*, and has 1,500 euros.
+
+    The first anniversary is month 4.  From there on each policy year takes the
+    *Stückkosten*, 36 euros inflated from the valuation date; each ends on the declared
+    rate, which is above the contract's 1 per cent, less 0.35 for the reserve charge; and
+    month 376 converts what is there, 959.16 euros and 4 per cent on it, at today's 31.50:
+    3.14 euros a month.
+    """
+    row = put(16, duration_mth=8, pols_paidup_init=1.0, av_pp_init=None,
+              av_pu_pp_init=1500.0)(CASES.committed().loc[[16]])
+    declared = pd.read_csv(CASES.folder / SURPLUS)["decl_rate"]
+    fund = 1500.0
+    for y in range(32):
+        fund -= 36.0 * 1.015 ** (y - 1) if y > 0 else 0.0
+        fund *= 1.0 + declared[y] - 0.0035
+    with reading(CASES.inputs(tmp_path, row), "stopped") as model:
+        p = point(model, 16)
+        cf = p.result_cf()
+        assert p.t_year(p.ret_y()) == 376 and (cf["pols_paying"] == 0.0).all()
+        want = pd.DataFrame(0.0, index=cf.index, columns=cf.columns.drop(
+            ["pols_if", "net_cf", "liability_cf"]))
+        for t, lives in cf["pols_if"].items():
+            euro = lives * 1.015 ** (t // 12)
+            want.at[t, "expenses"] = (60.0 if t < 376 else 36.0) / 12.0 * euro
+            if t >= 376:
+                want.at[t, "claims_annuity"] = lives * (
+                    1.04 * fund / 10_000.0 * 31.5 * 1.01 ** ((t - 376) // 12))
+        assert frame_mismatches(want, cf[want.columns], rtol=1e-12, atol=0.0) == []
+        assert (round(p.fund_at_conv_pp() / 1.04, 2), round(p.ann_mth_pp(376), 2)) == (
+            959.16, 3.14)
+        assert p.check_av_roll_fwd() and p.check_pols_roll_fwd()
+
+
 def test_a_declined_increase_is_stated_by_the_contributions_to_come(tmp_path):
-    """The page's restatement: a policy whose next *Beitrag*, of policy year ``y``, is ``P``
-    with its surcharge and grows by ``r`` a year from there has ``prem_dyn_rate`` ``r`` and
-    ``prem_base_pp`` ``P / prem_freq_load_init / (1 + r) ** y``.
+    """The page's restatement: a policy whose next *Beitrag* is ``P`` with its surcharge,
+    falls due ``y`` whole years after its issue and grows by ``r`` a year from there has
+    ``prem_dyn_rate`` ``r`` and ``prem_base_pp`` ``P / prem_freq_load_init / (1 + r) ** y``.
 
     Point 16 declines its first increase, so that its second year costs what its first did,
     3,150 euros with the surcharge.  Its *Zillmerung* runs on in the four instalments it was
@@ -745,6 +791,35 @@ def test_a_declined_increase_is_stated_by_the_contributions_to_come(tmp_path):
         rebuilt = math.fsum(p.prem_base_pp(y) for y in range(32))
         assert rebuilt == pytest.approx(struck / 1.03, rel=1e-14)
         assert p.check_av_roll_fwd()
+
+
+def test_a_contribution_cut_below_a_tenth_is_stated_on_a_tariff_of_its_own(tmp_path):
+    """An instalment of the *Zillmerung* is a fifth of the rate times the sum, so a tariff
+    of ten times the ``zill_rate`` charges the same on a tenth of the ``beitragssumme``.
+
+    Point 16's *Beitrag* is cut from 3,000 euros to 150, and its sum is refused as twenty
+    times the contributions to come.  On the tariff it still bears 787.54 euros a year.  Cut
+    to 301 euros, inside the bound, it is taken either way and pays the same.
+    """
+    given = CASES.committed().loc[[16]]
+    tariff, struck = given.at[16, "tariff_id"], given.at[16, "beitragssumme_pp_init"]
+    rows = [put(16, prem_base_pp=base, **own)(given) for base in (301.0, 150.0)
+            for own in ({}, {"tariff_id": "cut", "beitragssumme_pp_init": struck / 10.0})]
+    table = pd.concat(rows).set_axis(pd.RangeIndex(1, 5, name="point_id"))
+
+    def tariffs(t):
+        own = t[t["tariff_id"] == tariff]
+        return pd.concat([t, own.assign(tariff_id="cut", zill_rate=10 * own["zill_rate"])])
+    with reading(CASES.inputs(tmp_path, table, edits={CHARGES: tariffs}), "cut") as model:
+        as_is, stated, far, instead = (point(model, label) for label in table.index)
+        assert frame_mismatches(as_is.result_cf(), stated.result_cf(), rtol=1e-13,
+                                atol=1e-12) == []
+        assert raised(far.proj_len) == (
+            "ValueError: point_id 3: beitragssumme_pp_init must be from a tenth to ten "
+            "times prem_base_pp over the years to Rentenbeginn")
+        assert [round(instead.alpha_amort_pp(y), 2) for y in range(1, 6)] == [
+            787.54, 787.54, 787.54, 787.54, 0.0]
+        assert instead.check_av_roll_fwd() and instead.check_conversion()
 
 
 def test_the_points_of_a_contract_pay_together_what_it_pays(tmp_path):
@@ -803,22 +878,55 @@ def test_an_older_book_widens_the_bounds_as_the_page_says(tmp_path):
     assert refusal("80-row", factors, ret_age=80) is None
 
 
+def test_an_immediate_annuity_in_payment_is_given_a_year_longer_in_force(tmp_path):
+    """``ret_age`` is above ``entry_age``, which leaves out an annuity drawn from the month
+    of its issue.  In payment it is given as concluded a year earlier: a year less in
+    ``entry_age`` and ``conclusion_year`` and twelve months more in ``duration_mth`` leave
+    its ages, its calendar years and its instalments where they are.
+
+    Point 18 has drawn its annuity for 70 months, from 67, in 2041.  Given as an immediate
+    one bought on that day, it pays what it pays.
+    """
+    drawn = CASES.committed().loc[[18]]
+    assert drawn.at[18, "duration_mth"] == 12 * (67 - drawn.at[18, "entry_age"]) + 70
+    immediate = drawn.assign(entry_age=67, conclusion_year=2041, duration_mth=70)
+    earlier = immediate.assign(entry_age=66, conclusion_year=2040, duration_mth=82)
+    with reading(CASES.inputs(tmp_path / "as_it_is", immediate), "immediate") as model:
+        assert raised(model.Data.model_point_table) == (
+            f"ValueError: {FILE}: ret_age must be a whole number of years above entry_age; "
+            "it is not at point_id [18]")
+    table = pd.concat([drawn, earlier]).set_axis(pd.RangeIndex(1, 3, name="point_id"))
+    with reading(CASES.inputs(tmp_path / "stated", table), "immediate") as model:
+        want, have = (point(model, label).result_cf() for label in (1, 2))
+        assert want["claims_survivor"].iloc[49] > 0.0
+        assert frame_mismatches(want, have, rtol=1e-13, atol=0.0) == []
+
+
 def test_an_amount_far_from_the_model_s_own_number_is_refused_and_no_nearer_one(tmp_path):
     """A guaranteed *Rentenfaktor* is taken from a third of today's 31.50 € to three times
-    it, and a *Beitragssumme* from a tenth of 32 years of point 16's 3,000 €.  An
-    *Einmalbeitrag* is its own sum, however far ahead *Rentenbeginn* is."""
+    it.  A *Beitragssumme* is taken from a tenth of 32 years of point 16's 3,000 € to ten
+    times them with their *Dynamik*, 157,508.28 €; an *Einmalbeitrag* is its own sum,
+    however far ahead *Rentenbeginn* is.  And a *Rentengarantiezeit* runs to the last month
+    of the mortality table, 55 years from 67, before *Rentenbeginn* as after it."""
     table = CASES.committed()
     rows = [table.loc[[14]].assign(rentenfaktor_gtd=value)
             for value in (10.5, 94.5, 10.49, 94.51)]
     rows += [table.loc[[16]].assign(beitragssumme_pp_init=value)
-             for value in (9600.0, 9599.9)]
+             for value in (9600.0, 1_575_082.0, 9599.9, 1_575_083.0)]
     rows += [table.loc[[20]].assign(entry_age=40)]
-    table = pd.concat(rows).set_axis(pd.RangeIndex(1, 8, name="point_id"))
+    rows += [table.loc[[label]].assign(guarantee_period_y=years)
+             for years in (55, 56) for label in (14, 18)]
+    table = pd.concat(rows)
+    table = table.set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id"))
     with reading(CASES.inputs(tmp_path, table), "far") as model:
         assert raised(model.Data.rentenfaktor_curr).endswith("not at point_id [3, 4]")
-        assert [raised(point(model, label).proj_len) for label in (5, 6, 7)] == [
-            None, "ValueError: point_id 6: beitragssumme_pp_init must be a tenth or more "
-                  "of prem_base_pp over the years to Rentenbeginn", None]
+        refused = {label: raised(point(model, label).proj_len) for label in table.index}
+    far = ("beitragssumme_pp_init must be from a tenth to ten times prem_base_pp over the "
+           "years to Rentenbeginn")
+    late = "guarantee_period_y 56 runs past the last age of mort_table.csv, 121"
+    assert {label: text for label, text in refused.items() if text} == {
+        label: f"ValueError: point_id {label}: {text}"
+        for label, text in ((7, far), (8, far), (12, late), (13, late))}
 
 
 def test_a_number_nothing_asks_for_is_handed_on_as_given(tmp_path):
@@ -828,13 +936,14 @@ def test_a_number_nothing_asks_for_is_handed_on_as_given(tmp_path):
 
     A *Rechnungszins* of 175 on an annuity in payment is credited by no account, and
     ``result_pols`` prints it.  Its share of *beitragsfreie* policies moves ``pols_paying``
-    alone, and is 0 where it is blank.
+    alone, and is 0 where it is blank.  ``prem_total_pp``, which stands in no report, is 0
+    on a point that pays nothing, whatever its share of the BUZ says.
     """
     numbers = [*CASES.columns, "beitragssumme_pp_init"]
     cases = [(label, given, [c for c in unread if c not in PAYMENT])
              for case, label, given, unread in CASES.unread
              if label in (6, 7, 15, 22)]
-    assert len(cases) == 4
+    assert [label for label, *_ in cases] == [6, 7, 15, 15, 15, 22]
     rows = []
     for label, given, columns in cases:
         row = put(label, **given)(CASES.committed().loc[[label]])
@@ -854,8 +963,11 @@ def test_a_number_nothing_asks_for_is_handed_on_as_given(tmp_path):
                     # The one int among them has no NaN to hold.
                     assert (got[2] == 0 if column == "zuzahlung_end_dur"
                             else math.isnan(got[2])), (label, column)
-        assert set(projection(model, 10).result_pols()["cred_rate"]) == {175.0}
-        cf = projection(model, 12).result_cf()
+        paid_up = projection(model, 3 + 2)
+        assert math.isnan(paid_up.buz_prem_share())
+        assert {paid_up.prem_total_pp(y) for y in range(paid_up.y_start(), 30)} == {0.0}
+        assert set(projection(model, 3 * i + 1).result_pols()["cred_rate"]) == {175.0}
+        cf = projection(model, 3 * i + 3).result_cf()
         assert cf["pols_paying"].equals(cf["pols_if"]) and label == 22
         assert cf.drop(columns="pols_paying").equals(want.drop(columns="pols_paying"))
 
@@ -925,10 +1037,12 @@ def test_a_policy_year_is_credited_what_is_declared_for_the_month_it_ends_in(tmp
                 assert p.ann_mth_pp(t) == pytest.approx(want, rel=1e-14), t
 
 
-def test_unit_costs_inflate_from_the_valuation_date_on_every_point(sec_model):
+def test_unit_costs_inflate_from_the_valuation_date_on_every_point(sec_model, tmp_path):
     """A policy in force and one issued now bear the same euros in the same month: the
     account's *Stückkosten* at the valuation year of the month they are struck in, and the
-    insurer's own at that of every month."""
+    insurer's own at that of every month.  The 250 euros of an acquisition are what the
+    table says however late the issue, as in ``basiclife.BasicTerm_SE``: here in month
+    30."""
     p = point(sec_model, 14)
     for y, factor in ((10, 0.0), (11, 1.0), (12, 1.015), (13, 1.015 ** 2)):
         assert p.unit_cost_pp(y) == pytest.approx(36.0 * factor, rel=1e-14), y
@@ -938,6 +1052,11 @@ def test_unit_costs_inflate_from_the_valuation_date_on_every_point(sec_model):
         for t in range(min(p.proj_len(), 30)):
             want = amount / 12.0 * 1.015 ** (t // 12) * p.pols_if(t)
             assert p.expenses(t) == pytest.approx(want, rel=1e-13), (label, t)
+    late = put(1, duration_mth=-30)(CASES.committed().loc[[1]])
+    with reading(CASES.inputs(tmp_path, late), "late") as model:
+        p = point(model, 1)
+        assert [p.expenses(t) for t in (29, 30, 31)] == pytest.approx(
+            [0.0, 250.0 + 5.0 * 1.015 ** 2, 5.0 * 1.015 ** 2 * p.pols_if(31)], rel=1e-14)
 
 
 def test_a_report_by_policy_year_opens_with_what_is_left_of_the_one_under_way(sec_model):
@@ -1039,16 +1158,15 @@ def test_the_page_s_examples_are_the_model_s(sec_model, tmp_path):
 
 
 def test_each_input_does_to_a_policy_in_force_what_the_page_lists(tmp_path):
-    """The page's three lists hold every column of the tables and, with the bounds it names
-    after them, every Reference; and each, changed alone, moves the cash flows of a policy
-    in force where the page says that it reaches it or rewrites its contract, and nowhere
-    else.  What is new business's alone moves the same contract issued today.
+    """The page's three lists hold every column of the tables and, with the References it
+    names after them, every Reference; and each, changed alone, moves the cash flows of a
+    policy in force where the page says that it reaches it or rewrites its contract, and
+    nowhere else.  What is new business's alone moves the same contract issued today.  The
+    bounds move nothing, and ``ann_freq`` is refused by name on every point.
 
     The contract has all there is: both options, a *Zuzahlung*, and three instalments of its
-    *Zillmerung* to come.  Beside it stands point 18, an annuity in its guarantee, whose
-    instalment is its annuity over ``ann_freq``; one still to be struck is struck by
-    ``ann_freq`` too, which moves no instalment of it.  The mortality table ends at 80, to
-    keep the frames short.
+    *Zillmerung* to come.  Beside it stands point 18, an annuity in its guarantee.  The
+    mortality table ends at 80, to keep the frames short.
     """
     page = (CASES.folder / "model-sec.md").read_text(encoding="utf-8")
     section = page.split("**Input by input**")[1].split("\n## ")[0]
@@ -1075,7 +1193,7 @@ def test_each_input_does_to_a_policy_in_force_what_the_page_lists(tmp_path):
         shipped = frames()
         assert (shipped[0].loc[:, ["claims_survivor", "zuzahlungen", "claims_death"]].sum()
                 > 0.0).all()
-        moved = {}
+        moved, refused = {}, {}
         for file, key in keys.items():
             name = getattr(model.Data, file)
             data = pd.read_csv(folder.parent / name)
@@ -1090,9 +1208,16 @@ def test_each_input_does_to_a_policy_in_force_what_the_page_lists(tmp_path):
                 if type(value) in (int, float) and name == name.lower() and name != "idx":
                     more = 1.1 * value if value < 1.0 else value + 1
                     setattr(space, name, more)
-                    moved[name] = [not a.equals(b) for a, b in zip(frames(), shipped)]
+                    said = {raised(point(model, label).result_cf) for label in table.index}
+                    if said == {None}:
+                        moved[name] = [not a.equals(b) for a, b in zip(frames(), shipped)]
+                    else:
+                        refused[name] = said
                     setattr(space, name, value)
         assert all(a.equals(b) for a, b in zip(frames(), shipped))
+    assert refused == {"ann_freq": {
+        "ValueError: ann_freq must be 12, the instalments of a year, not 13.0"}}
+    bounds.remove("ann_freq")
     assert sorted(sum(named, [])) == sorted(moved)
     assert {name for name, (saving, paid, _) in moved.items() if saving or paid} == {
         *reaches, *rewrites}
@@ -1190,13 +1315,22 @@ def test_every_cell_of_a_year_is_s_s_whether_a_report_reads_it_or_not(sec_model,
         (3600.0 * 1.02 ** 3 * 1.03 + 1500.0 * 0.7) / 0.51, rel=1e-14)
 
 
-def test_a_spread_of_part_of_a_year_is_refused():
+def test_a_reference_on_which_s_charges_or_pays_too_much_is_refused():
     """Instalments over four and a half years would be five, a ninth more than the charge
-    they spread; S strikes them, and here the Reference is refused by name."""
-    with reading(model_path(SEC), "spread", {"zill_spread_y": 4.5}) as model:
-        for label in (1, 8):
-            assert raised(point(model, label).proj_len) == (
-                "ValueError: zill_spread_y must be a whole number of years, not 4.5")
+    they spread.  And the year's annuity over an ``ann_freq`` of 1 would be paid every month
+    all the same: S pays point 8 the 7,200 euros of a year in month 0, and little less in
+    month 1.  S takes both, and here each Reference is refused by name on every point."""
+    with reading(model_path("Basis_DE_S"), "yearly", {"ann_freq": 1}) as model:
+        cf = projection(model, 8).result_cf()
+        assert cf.at[0, "claims_annuity"] == 7200.0 and cf.at[1, "claims_annuity"] > 7000.0
+    for name, value, text in (
+            ("zill_spread_y", 4.5, "a whole number of years"),
+            *(("ann_freq", value, "12, the instalments of a year")
+              for value in (1.0, 4.0, math.nextafter(12.0, 13.0)))):
+        with reading(model_path(SEC), "refused", {name: value}) as model:
+            for label in (1, 8):
+                assert raised(point(model, label).proj_len) == (
+                    f"ValueError: {name} must be {text}, not {value}")
 
 
 # ---------------------------------------------------------------------------
@@ -1331,6 +1465,27 @@ def test_the_compiled_model_computes_modelx_s_numbers_at_the_contract_s_extremes
     folder = compiled_case(build, tmp_path / "extremes", model_points=rows, edits=edits)
     lines = compiled_mismatches(build, folder, also=_basis_c4_also)
     assert not lines, "\n".join(lines)
+
+
+@pytest.mark.cython
+def test_a_reference_out_of_its_domain_on_the_compiled_model(sec_build, tmp_path):
+    """An int Reference given a fraction is cut to its whole number as it is set, before
+    any formula sees it: a ``future_horizon_mth`` of 6.5, which modelx refuses, is 6
+    compiled, and point 24, issued in month 7, lies past it.  ``ann_freq`` is a double, and
+    is refused as modelx refuses it."""
+    build = sec_build(SEC)
+    folder = compiled_case(build, tmp_path / "references")
+
+    def said(name, value):
+        got = run_compiled(folder.parent, build.package.name, {
+            "refs": {name: value}, "calls": {0: [("proj_len", ())]}})
+        assert got["exit"] == 0, got["stderr"]
+        return got["values"][0][0]
+    assert said("Data.future_horizon_mth", 6.5) == (
+        "raised", f"ValueError: {FILE}: duration_mth must be a whole number of months, -6 "
+                  "or more; it is not at point_id [24]")
+    assert said("ann_freq", 1.0) == (
+        "raised", "ValueError: ann_freq must be 12, the instalments of a year, not 1.0")
 
 
 @pytest.mark.cython
