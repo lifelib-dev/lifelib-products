@@ -111,9 +111,11 @@ block = pd.concat(frames).groupby(level="t").sum()
 ```
 
 On a point issued at `t = 0` the two clocks coincide, and the model computes what
-`LTC_KR_S` computes: every cell the two models share agrees, bit for bit, but
-`pols_if_init()`, now the count already in force at the valuation date, 0 for new business,
-`model_point()`, a row of another table, and `result_pols()`, which gains `pols_new_biz`.
+`LTC_KR_S` computes: every cell the two models share agrees, bit for bit, at every argument
+`LTC_KR_S` evaluates in its sweep, but `pols_if_init()`, now the count already in force at
+the valuation date, 0 for new business, `model_point()`, a row of another table, and
+`result_pols()`, which gains `pols_new_biz`. Outside the frame, at `t = −1` and at
+`proj_len()`, which no report reads, `LTC_KR_S` reads its tables where this model answers 0.
 
 ## The in-force interface
 
@@ -275,6 +277,8 @@ Each rewritten formula, and why. A formula not named here is `LTC_KR_S`'s own.
 | `pols_if_at`, `pols_if_init`, `pols_void`, `pols_maturity`, `result_pols` | `BEF_NB`, the count in force at the valuation date, the outflows inside the frame, and the new business beside the count, `result_pols`' rates read inside the frame alone |
 | `age`, `policy_year`, `red_factor`, `cum_prem_pp`, `prem_accum_factor` | the policy clock; the accumulation factor keyed by the policy month |
 | `mort_rate`, `lapse_rate`, the incidence and progression rates, `mort_rate_at_age` | 0 outside the frame, and each table read through the `Data` cell that checked it; an age below the table refused by name |
+| `prev_param`, `lapse_param`, `dem_param`, `share_ge_at`, `share_slope_at`, `sub65_gradient`, `disclosed_inc_at`, `av_ratio_at` | `LTC_KR_S`'s own arithmetic, each table read through the `Data` cell that checked it |
+| `pols_death_act`, `pols_death_care`, `pols_lapse`, `ann_amount_at` | inside cover alone: `LTC_KR_S`'s frame guard, `t < 0 or t >= proj_len() - 1`, rebased to `in_cover(t)`, and the guard added to the amount |
 | `inflow_care_at`, `inc_rate_light_at`, `dem_inc_rate_at` | each floor keeping a NaN, so that it fails a check |
 | `expenses`, `commissions` | acquisition and the initial commission on `pols_new_biz(t)` alone |
 | `av_pp`, `surr_chg_pp`, `cv_pp` | on the policy clock, from the point's basis |
@@ -291,11 +295,14 @@ pass the count, and its `min` holds it there (KRLIB-SEC-PLAN.md §6.6, *Decided*
 
 `tests/test_long_term_care_kr_sec.py` holds the plan's tests (KRLIB-SEC-PLAN.md §5) and the
 product's facts: the splice, each S point restated in force at months that straddle the
-product's events and continuing S's projection in every cell, on a heavy lapse table where
-the rider's `min` binds and under a care-state mortality where its cap binds; future new
-business, S's projection `k` months on; the recursions' rules and the chains one cell a
-month; the count algebra on the committed points; the malformed tables and cohorts, the
-contract's bounds and each Reference's domain; the state read, not recomputed; regeneration;
-and the Phase 1 fingerprint. By default it runs a core of the splice grid, which a test holds
-to reach every branch the full grid reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
-`tests/test_model_conventions_kr.py` holds the twins to `LTC_KR_S` cell by cell.
+product's events and continuing S's projection in every cell, the published incidence and
+its ratio among them, on a heavy lapse table where the rider's `min` binds and under
+mortality multiples at which the care-state, the light-grade and the rider's caps bind;
+future new business, S's projection `k` months on; the recursions' rules and the chains one
+cell a month; the count algebra on the committed points; the malformed tables and cohorts,
+the tables whose rates leave their range, the contract's bounds and each Reference's domain,
+each threshold at its edge and one float past it, and the refusals in their order; the state
+read, not recomputed; regeneration; and the Phase 1 fingerprint. By default it runs a core
+of the splice grid, which a test holds to reach every branch the full grid reaches; with
+`KRLIB_SEC_FULL=1` it runs the rest. `tests/test_model_conventions_kr.py` holds the twins to
+`LTC_KR_S` cell by cell.
