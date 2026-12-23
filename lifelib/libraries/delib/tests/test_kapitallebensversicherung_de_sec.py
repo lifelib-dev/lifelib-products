@@ -907,12 +907,13 @@ def test_a_premium_that_runs_is_held_to_the_net_premium_of_its_basis(tmp_path):
     """It lies between that premium, less a cent for a tariff without loadings rounded, and
     twice it; and one no bill is to come of may be anything from 0.
 
-    The net premiums are formed here, from the mortality table alone.  Point 17's last bill
-    is behind it at month 180, the end of its paying term, and point 23's at month 120,
-    where it went *beitragsfrei*; a month before, the premium of either still runs.
+    The net premiums are formed here, from the mortality table alone.  Point 18 pays by the
+    month, and its surcharge is no part of the comparison.  Point 17's last bill is behind
+    it at month 180, the end of its paying term, and point 23's at month 120, where it went
+    *beitragsfrei*; a month before, the premium of either still runs.
     """
     table, nets = CASES.committed(), {}
-    for label in (15, 17, 23):
+    for label in (15, 17, 18, 23):
         row = table.loc[label]
         back = _first_order(row["unisex_share_1st_init"], int(row["issue_age"]),
                             int(row["policy_term"]), row["rechnungszins"])
@@ -923,6 +924,7 @@ def test_a_premium_that_runs_is_held_to_the_net_premium_of_its_basis(tmp_path):
     asked = (
         (15, net - 0.0099, {}, None), (15, net - 0.0101, {}, under),
         (15, 2.0 * net - 0.0001, {}, None), (15, 2.0 * net + 0.0001, {}, over),
+        (18, nets[18] - 0.0101, {}, under), (18, 2.0 * nets[18] - 0.0001, {}, None),
         (17, 1.0, {"duration_mth": 179}, under), (17, 1.0, {"duration_mth": 180}, None),
         (17, 1e6, {"duration_mth": 180}, None),
         (23, 1.0, {"duration_mth": 119, "bfz_si_pp_init": 0.0}, under),

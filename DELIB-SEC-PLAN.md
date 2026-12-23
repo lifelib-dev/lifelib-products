@@ -583,9 +583,10 @@ the model's. Beside the floor and the ranges above, it found:
 
 The module now runs 201 tests by default, 8 compile tests, and 35 more on the full grid.
 Twenty-two more faults were put in, sixteen of them in what is refused and five a check made
-void, and each fails a test. And the second projection, on 224 more random points, of lives
-from 18 on, tells the seventeen premiums that are out of range from the others as the model
-does, and agrees with it on the rest.
+void. One was not seen, a premium compared with its surcharge on it; it now fails a case
+added for it, and each of the others a test. And the second projection, on 224 more random
+points, of lives from 18 on, tells the seventeen premiums that are out of range from the
+others as the model does, and agrees with it on the rest.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 
