@@ -4,19 +4,21 @@
 # the largest argument any cell is called with on a point the contract allows, in its frame
 # and in the month after it, t = proj_len(), which the roll-forward reads and C4's full
 # sweep evaluates every monthly cell at; plus one because the index starts at 0.  No size
-# has headroom past that: each is held to its derivation by a test.  mx2cy keys a size by
-# a cell's parameter names, so every cell taking t alone shares one, and the four cells of
-# the pricing's policy month share k's.  The contract is three References and one of
-# Data's.  Projection.proj_len refuses an issue age outside issue_age_min, 45, to
-# issue_age_max, 80, an omega_age above omega_age_max, 110, and a guarantee or a term that
-# runs past omega_age, annuity_term > omega_age - age_at_entry + 1; Data refuses a term off
-# the shape's menu, the longest on the inheritance and certain shapes 30 years, and a
-# contract bought more than future_horizon_mth, 120 months, after the valuation date.  So
-# the longest frame from inception is the life shape's from issue_age_min to the limiting
-# age, 12 * (omega_age_max - issue_age_min + 1) = 792 months, 66 years, a guarantee no
-# longer than that frame; the inheritance and certain shapes run 30 years at most.  No
-# point a report projects outruns these sizes; a change to one of the three References,
-# to the menus or to the horizon needs them recomputed here and the model rebuilt.
+# has headroom past that but the two 2-D caches of t, which take t's outer size, one row
+# past their own largest argument (below): each is held to its derivation by a test.
+# mx2cy keys a size by a cell's parameter names, so every cell taking t alone shares one,
+# and the four cells of the pricing's policy month share k's.  The contract is three
+# References and one of Data's.  Projection.proj_len refuses an issue age outside
+# issue_age_min, 45, to issue_age_max, 80, an omega_age above omega_age_max, 110, and a
+# guarantee or a term that runs past omega_age,
+# annuity_term > omega_age - age_at_entry + 1; Data refuses a term off the shape's menu,
+# the longest on the inheritance and certain shapes 30 years, and a contract bought more
+# than future_horizon_mth, 120 months, after the valuation date.  So the longest frame from
+# inception is the life shape's from issue_age_min to the limiting age,
+# 12 * (omega_age_max - issue_age_min + 1) = 792 months, 66 years, a guarantee no longer
+# than that frame; the inheritance and certain shapes run 30 years at most.  No point a
+# report projects outruns these sizes; a change to one of the three References, to the
+# menus or to the horizon needs them recomputed here and the model rebuilt.
 #
 # t, months from the valuation date.  The longest frame is the longest from inception, 792
 # months, bought future_horizon_mth, 120 months, after the valuation date: 912 months,
@@ -31,7 +33,11 @@
 # converts the 2-D caches of one outer size with one function, and two widths are refused
 # by gcc 14 and would write past the narrower array (USLIB-SEC-PLAN.md 7.2, Record --
 # M15; UKLIB-SEC-PLAN.md 6.3, Record -- M8).  So the timing 2, inside the width, is a code
-# pols_if_at refuses, in either engine.
+# pols_if_at refuses, in either engine.  Their outer size is t's, 914, one row past their
+# own largest argument: no formula reads pols_if_at or claims past the frame's closing
+# time, t = proj_len(), 912 at most, where the roll-forward and C4's full sweep and its
+# also ask them, so that every cache of t is one size, derived once, and their last row,
+# 913, is read by the compiled refusal test alone, which asks pols_if_at(913, 2) there.
 # k, a policy month from inception, in the pricing at inception, mort_rate_mth_pm,
 # lives_if_pm, pricing_factor and disc_factor: pricing_factor(k) runs over the frame from
 # inception, k = 0 .. 791, reading the survival to its end, lives_if_pm(792), and

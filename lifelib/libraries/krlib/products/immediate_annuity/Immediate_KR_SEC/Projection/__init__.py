@@ -1135,7 +1135,7 @@ def retention_pp(t):
     where it is infinite from a finite base, which Python's float power refuses with
     ``OverflowError`` and C's ``pow`` gives as an infinity, the cell calls Python's own
     power, so that the compiled model raises as :mod:`~.Immediate_KR_S` does; a declared
-    rate the crediting table accepts, above about 1e10 a year, takes ``1 + j`` to the
+    rate the crediting table accepts, above about 1.9e10 a year, takes ``1 + j`` to the
     power of a 30-year term past the largest float.
     """
     if not is_active(t) or not is_inheritance() or is_as_ordered():

@@ -45,7 +45,8 @@ import sys
 # the survival 1,606 and net_cf 1,605.  Every cell the last month or the frame's closing
 # time reads was called cold on a fresh ItemSpace, its depth measured, and each within
 # fifty of the deepest bisected (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*);
-# the 30-year inheritance and certain shapes' heads need 755.  The reports and checks
+# on the 30-year inheritance and certain shapes the deepest, claims_lapse in the last
+# month, now or 120 months on, needs 760, nothing asked before it.  The reports and checks
 # below, which run in ascending t, need 128 from a script's top level (measured at M16).
 # So the build itself needs 128, and the rest is margin for an edit that calls a cell
 # cold.  The limit is four times the first, rounded up to the thousand, 7,000, which a test
