@@ -789,6 +789,24 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
             assert frame_mismatches(was.result_cf(), p.result_cf(), rtol=1e-4) == [], label
 
 
+def test_what_a_true_contract_might_hold_passes_right_or_wrong(tmp_path):
+    """The page names what ``Data`` cannot tell from a true contract, and each runs: a Cap
+    of 0.9 % given as 0.9, an instalment of 210 for the year's 2,400, the *Beitragssumme* of
+    the whole term for what was paid, and for the premiums of whole years the instalments
+    paid so far, seven of twelve in a first year or one in a ninth."""
+    table = CASES.committed()
+    for i, (label, given) in enumerate((
+            (18, {"index_cap_init": 0.9}),
+            (18, {"prem_gross_pp": 210.0}),
+            (18, {"prem_paid_init": 32 * 2_400.0}),
+            (18, {"prem_paid_init": 7 * 210.0}),
+            (15, {"prem_paid_init": 8 * 2_400.0 + 210.0}))):
+        folder = CASES.inputs(tmp_path / str(i), put(label, **given)(table))
+        with reading(folder, "taken") as model:
+            p = point(model, label)
+            assert p.result_cf().notna().all(axis=None) and p.check_av_roll_fwd(), i
+
+
 def test_a_value_no_cash_flow_reads_is_handed_on_as_given(tmp_path):
     """A number no cash flow reads is not replaced, whatever it is: the report shows what
     the extract holds, and a check that reads it reads that.  A blank alone is 0.

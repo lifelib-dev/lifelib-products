@@ -292,12 +292,12 @@ def model_point_table():
        been through, a raise or a withdrawal:
 
        * the account is at most half as much again as the premiums paid and the ledger
-         together, with interest at ``guar_rate`` for the policy years closed: the
-         instalments paid so far do not pass for the premiums of whole years;
+         together, with interest at ``guar_rate`` for the policy years closed: the first
+         few instalments of a policy do not pass for its year's premium;
        * the premium to come is at most ten times a year's average of those paid: the
-         premiums of the whole term do not pass for one year's;
-       * an acquisition charge is 0, or a thousandth of that premium or more: a rate does
-         not pass for the amount.
+         premiums of a longer term do not pass for one year's;
+       * an acquisition charge is 0, or a thousandth of that premium or more: a rate, 0.025,
+         does not pass for the amount.
 
        The first two are asked where the premiums paid are.
 

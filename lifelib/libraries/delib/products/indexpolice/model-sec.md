@@ -205,7 +205,8 @@ for, the account is no more than half as much again as they and the ledger with 
 interest, so the three instalments point 18 has paid, 630 €, are refused for its 2,400 €;
 and the premium to come is no more than ten times a year's average of them, so the whole
 term's premiums, of more than ten years, are refused for one year's. An acquisition charge
-above 0 is no less than a thousandth of that premium, so a rate is refused for the amount.
+above 0 is no less than a thousandth of that premium, so a rate, 0.025, is refused for the
+amount.
 
 A rate is a decimal, and one given in per cent is refused where it lies past what the rate
 can be: a *Rechnungszins* above 0.1, a declared surplus above 0.2, a Cap or a return above
@@ -214,7 +215,9 @@ can be: a *Rechnungszins* above 0.1, a declared surplus above 0.2, a Cap or a re
 What a true contract might hold passes, right or wrong. A Cap of 0.9 % given as 0.9 caps
 nothing. One monthly instalment given for `prem_gross_pp` reads as a contract cut to a
 twelfth. The *Beitragssumme* of the whole term given for `prem_paid_init` reads as one
-topped up by the premiums still to come, and the guarantee holds those twice.
+topped up by the premiums still to come, and the guarantee holds those twice. The
+instalments paid so far pass for the premiums of whole years once they come near them, as
+seven of point 18's twelve do in its first year, and a single one in point 15's ninth.
 
 ### A contract that has changed, or is of another day
 
@@ -540,8 +543,9 @@ model to what every `_DE_SEC` model must do.
   on one policy and on a million.
 - **What a policy keeps**: neither today's *Ratenzahlungszuschlag* nor today's acquisition
   charge moves a policy in force, and a single premium is billed once.
-- **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it, and is handed on as given.
+- **What is refused**, each by its whole message, in modelx and compiled; what passes,
+  right or wrong, as a true contract might hold it; and what is not asked for, because no
+  cash flow of the point reads it, and is handed on as given.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `Index_DE_S` generates, and every committed point computes
