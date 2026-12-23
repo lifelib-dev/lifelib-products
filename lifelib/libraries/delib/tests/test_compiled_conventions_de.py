@@ -72,6 +72,7 @@ library's file (``CLAUDE.md``).
 """
 import ast
 import builtins
+import gc
 import itertools
 import pathlib
 import re
@@ -359,12 +360,16 @@ def test_the_runner_sums_the_block_as_groupby_does(name):
 
     add = runner_add(model_path(name).parent / "run_sec.py")
     model = mx.read_model(model_path(name), name=f"{name}_block_{next(_names)}")
+    frames = []
     try:
-        frames = [projection(model, key).result_cf() for key in point_keys(model)]
-        found = block_sum_faults(add, frames)
-        naive = block_sum_faults(plain, frames)
+        for key in point_keys(model):
+            frames.append(projection(model, key).result_cf())
+            model.Projection.clear_items()          # the frame is all this test compares
     finally:
         model.close()
+        gc.collect()
+    found = block_sum_faults(add, frames)
+    naive = block_sum_faults(plain, frames)
     assert not found, f"{name}: " + "; ".join(found)
     assert naive and naive[0].startswith("the running sum departs"), (
         f"{name}: a plain running sum is groupby's on the committed points, so the "

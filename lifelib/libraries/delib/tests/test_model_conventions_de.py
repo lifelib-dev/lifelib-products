@@ -92,6 +92,7 @@ both frlib models, because frlib's input files already carry the column by conve
 delib promotes that convention to a contract; it does not invent a new burden.
 """
 import csv
+import gc
 import math
 import re
 from collections import Counter
@@ -210,10 +211,15 @@ def model(name, read_log):
     """The model itself, read under a distinct instance name and closed afterwards.
 
     Read inside ``read_log``'s counting window, so that the reads it provokes are counted.
+    Its points are released as it closes, and collected: a closed model's memory otherwise
+    stays until the collector next makes a full pass, and the next model's sweep comes on
+    top of it.
     """
     m = mx.read_model(model_path(name), name=name + "_conv")
     yield m
+    m.Projection.clear_items()
     m.close()
+    gc.collect()
 
 
 # ---------------------------------------------------------------------------
@@ -1473,6 +1479,7 @@ def test_new_business_twins_agree_with_s_cell_by_cell(name, model, twin_model, r
                 found += twin_mismatches(s_proj, sec_proj, exempt=others, arg_map=pair_map,
                                          codes=codes(sec_proj), atol=floor)
             mismatches += [f"point {point_id}: {m}" for m in found]
+            twin_model.Projection.clear_items()     # no later test reads the twin's point
     finally:
         del read_log[mark:]
     assert pairs, f"{name}: no SEC row is the new-business twin of a {twin} row"
