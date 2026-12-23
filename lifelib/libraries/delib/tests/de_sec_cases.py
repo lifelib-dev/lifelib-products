@@ -260,6 +260,12 @@ class Cases:
     """The reports by year, whose rows S totals or labels otherwise than SEC on a row
     restated in force, or numbers from the first year of its own frame."""
 
+    twin_departs: Mapping = dataclasses.field(default_factory=dict)
+    """Where the twin of a point S has in force parts from S by design: ``{S point_id:
+    {cell: the S months it parts in, or ``None`` for a report by year}}``, each with its
+    reason beside it.  T2 leaves the cell there, and its column of ``result_cf``, and a test
+    of the product's own says what the difference is."""
+
     count_columns: tuple = ("policy_count",)
     """The columns that count policies, which T4 scales together: ``policy_count``, and any
     count of its own that a share of it cannot give, such as annuities running on in a
@@ -429,18 +435,21 @@ class Cases:
             return (*args[:at], year, *args[at + 1:])
         return mapped
 
-    def twin_faults(self, s_proj, sec_proj, offset, more=frozenset()):
+    def twin_faults(self, s_proj, sec_proj, offset, more=frozenset(), departs=None):
         """Where ``sec_proj`` departs from ``s_proj`` moved ``offset`` months, cell by cell:
-        to 1e-9 relative, and to :meth:`floor`."""
-        exempt, at = self.exempt | more, {}
+        to 1e-9 relative, and to :meth:`floor`; but for a point's :attr:`twin_departs`."""
+        exempt, at, arg_map = self.exempt | more, {}, self.arg_map(s_proj, sec_proj, offset)
         for cell in set(s_proj.cells) - exempt:
             at.setdefault(self.floor(cell), set()).add(cell)
+        def shared(name, args):
+            if len(args) == 1 and args[0] in (departs.get(name) or ()):
+                return None
+            return args if arg_map is None else arg_map(name, args)
         found = []
         for floor, cells in sorted(at.items()):
             found += twin_mismatches(
                 s_proj, sec_proj, t_offset=offset, exempt=set(s_proj.cells) - cells,
-                arg_map=self.arg_map(s_proj, sec_proj, offset), codes=codes(sec_proj),
-                atol=floor)
+                arg_map=shared if departs else arg_map, codes=codes(sec_proj), atol=floor)
         return found
 
     def splice_params(self):
@@ -829,14 +838,22 @@ class SecTests:
         """
         s_proj = spliced.s_point(s_point)
         sec_proj, d = spliced.row(kind, s_point, month)
-        assert frame_mismatches(s_proj.result_cf(), sec_proj.result_cf(), t_offset=d,
-                                atol=cases.frame_atol) == []
+        departs = cases.twin_departs.get(s_point, {}) if kind == "twin" else {}
+        s_frame, frame = s_proj.result_cf(), sec_proj.result_cf()
+        for name in departs.keys() & set(frame.columns):
+            months = list(departs[name])
+            frame = frame.assign(**{name: frame[name].where(
+                ~(frame.index + d).isin(months), (s_frame[name].reindex(frame.index + d)
+                                                  .set_axis(frame.index)))})
+        assert frame_mismatches(s_frame, frame, t_offset=d, atol=cases.frame_atol) == []
         more = {"proj_len"} if d else set()         # S's own frame may run from issue
+        if departs:
+            more |= {"result_cf", *(name for name in departs if departs[name] is None)}
         if kind == "derived":
             more |= {"policy_id"}
         if kind == "derived" or sec_proj.duration_mth_init() != d:
             more |= cases.annual                    # part of a year, or S's own numbers
-        assert cases.twin_faults(s_proj, sec_proj, d, more) == []
+        assert cases.twin_faults(s_proj, sec_proj, d, more, departs) == []
 
     def test_future_new_business_is_the_s_projection_k_months_on(self, cases, spliced,
                                                                  s_point, k):

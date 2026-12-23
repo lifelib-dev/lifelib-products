@@ -1254,6 +1254,12 @@ TWIN_FLOORS = {
     "RLV_DE_SEC": {"check_prem_split_resid": 1e-9, "check_res_roll_fwd_resid": 1e-9,
                    "res_pp_at": 1e-9},
     # -- KLV_DE_SEC (§6.2)
+    # The five residuals; and at issue the net reserve, with the three that equal it where
+    # the tariff is not gezillmert.
+    "KLV_DE_SEC": {"check_decrement_closure_resid": 1e-9, "check_equivalence_resid": 1e-9,
+                   "check_net_cf_resid": 1e-9, "check_pols_roll_fwd_resid": 1e-9,
+                   "check_res_roll_fwd_resid": 1e-9, "res_min_pp": 1e-9,
+                   "res_net_pp": 1e-9, "res_pp": 1e-9, "res_zill_pp": 1e-9},
     # -- RV_DE_SEC (§6.3)
     # -- FRV_DE_SEC (§6.4)
     # -- Index_DE_SEC (§6.5)

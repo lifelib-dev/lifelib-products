@@ -1255,12 +1255,6 @@ def _rlv_c4_also(proj):
 # ---- KLV_DE_SEC (DELIB-SEC-PLAN.md §6.2) ----
 
 
-def _klv_freq_load(s, d):
-    """The *Ratenzahlungszuschlag* ``KLV_DE_S``'s contract pays in month d, and 0 where its
-    premiums are over: past its paying term, or paid up."""
-    return s.prem_freq_load() if s.prem_charged_pp(d // 12) > 0.0 else 0.0
-
-
 def _klv_last_credit(s, d):
     """The surplus ``KLV_DE_S`` credited at the last anniversary before month d, which the
     bills of the policy year under way are net of: ``C(k - 1)`` under *Beitragsverrechnung*,
@@ -1287,7 +1281,7 @@ def _klv_paid_up_sum(s, d):
 # three at 0, and so does that point's twin.
 _KLV_STATE = {
     "prem_gross_pp_init": lambda s, d: s.prem_gross_pp(),
-    "prem_freq_load_init": _klv_freq_load,
+    "prem_freq_load_init": lambda s, d: s.prem_freq_load(),
     "unisex_share_1st_init": lambda s, d: s.unisex_share,
     "av_sur_pp_init": lambda s, d: s.av_sur_pp(d // 12),
     "bonus_si_init": lambda s, d: s.bonus_si_pp(d // 12),
@@ -1384,14 +1378,15 @@ SEC_SPECS: dict[str, SecSpec] = {
     # anniversary, long past its one payment; a shorter paying term on the day it ends; a
     # monthly payer inside the § 161 window; the other sex in its last month of cover; the
     # Bonussystem midway through a year; Beitragsverrechnung on an anniversary, whose bill
-    # is net of the credit just made; a contract five months paid up; and one whose election
+    # is net of the credit just made, and on the one that opens its last policy year; a
+    # contract paid up that day, and one paid up five months before; and one whose election
     # lies six months ahead and fails.
     "KLV_DE_SEC": SecSpec(
         twin="KLV_DE_S",
         column_map={"duration_init": None},
         duration_of=lambda row: 12 * row["duration_init"],
         derived=((1, 126), (2, 60), (3, 180), (4, 30), (7, 299), (8, 90), (9, 108),
-                 (11, 125), (12, 30)),
+                 (9, 288), (11, 120), (11, 125), (12, 30)),
         future=((1, 3), (5, 7)),
         state=_KLV_STATE,
         twin_state=_in_force_only(_KLV_STATE),

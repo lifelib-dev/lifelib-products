@@ -69,8 +69,9 @@ Column                      What a policy in force carries into the valuation da
 ==========================  =======================================================
 prem_gross_pp_init          The guaranteed annual *Bruttobeitrag*, struck at issue,
                             before the *Ratenzahlungszuschlag*
-prem_freq_load_init         The *Ratenzahlungszuschlag* on it, a multiplier: 1 on an
-                            annual payer and on an ``echt`` form
+prem_freq_load_init         The *Ratenzahlungszuschlag* multiplier it was written
+                            with, 1.05 for 5 per cent; 1 where nothing is paid in
+                            instalments, one premium a year or an ``echt`` form
 unisex_share_1st_init       The male weight of the first-order death rates its
                             tariff was struck on: 0.5 as shipped, and 1 or 0 on a
                             contract of the sex-distinct tariffs written before
@@ -91,12 +92,12 @@ bfz_si_pp_init              The *beitragsfreie Versicherungssumme* of a contract
 
 ``av_sur_pp_init`` and ``bonus_si_init`` are ``KLV_DE_S``'s columns.
 
-**A column is asked for where a cash flow reads it.** The first two are read while the
-premiums run, before the end of the *Beitragszahlungsdauer* and of ``bfz_year``;
-``surplus_credit_pp_init`` under *Beitragsverrechnung* from the second policy year, while
-they run; ``bfz_si_pp_init`` past ``bfz_year``; and the other four on every policy in force.
-Elsewhere on a policy in force a column may be left blank, or hold what the administration
-system holds: no formula reads it. On a policy not in force all eight are 0 or blank.
+**A column is asked for where a cash flow reads it**: the first two while the premiums run,
+to the end of the *Beitragszahlungsdauer* or of ``bfz_year``; ``surplus_credit_pp_init``
+where *Beitragsverrechnung* takes it off a bill still to come in the policy year under way;
+``bfz_si_pp_init`` past ``bfz_year``; and the other four on every policy in force. Elsewhere
+on a policy in force a column may be blank, or hold what the administration system holds: no
+cash flow reads it. On a policy not in force all eight are 0 or blank.
 
 **What an extract must hold.** The reserves of a policy in force run on the contract's own
 basis, and the point carries it: ``rechnungszins``, ``zillmer_on``, ``rating_factor``, the
@@ -236,18 +237,23 @@ def model_point_table():
     3. every number is one its column can hold, whole where it is a count of months or
        years, below ``2**53`` in size, and finite;
     4. no ``point_id`` appears twice;
-    5. each opening column holds a number its rule admits on every policy in force whose
-       cash flows read it, and nothing on a policy not in force;
+    5. an opening column holds such a number on every policy in force whose cash flows read
+       it, and nothing on a policy not in force;
     6. ``prem_term`` and ``bfz_year`` are at most ``policy_term``;
-    7. no surplus stands before the first anniversary, which is the first to credit any;
-    8. an ``echt`` form pays no *Ratenzahlungszuschlag*;
-    9. the tariff of a policy in force weighs the male rates above 0, unless it is a
-       woman's written before 2013, when a tariff could still price on sex;
-    10. only a contract past its ``bfz_year`` has a paid-up sum, and none above the sum it
+    7. a policy in force whose premiums run brings a year's premium, ``prem_term`` times
+       which is worth the smaller of its two guaranteed sums, discounted over the whole term
+       at its ``rechnungszins``, as no *Bruttobeitrag* can fail to be; and a
+       *Ratenzahlungszuschlag* of 1 where nothing is paid in instalments;
+    8. it weighs the male rates above 0 in its tariff, unless it is a woman's written before
+       2013, when a tariff could still price on sex;
+    9. it brings no *Überschussguthaben*, *Bonussumme* or *Schlussüberschussanteil* before
+       its first anniversary, which is the first to credit any;
+    10. it brings a paid-up sum only past its ``bfz_year``, and none above the sum that one
         replaces.
 
-    An opening column no cash flow of its point reads is returned as given where its rule
-    admits it, and as 0 where it is blank or anything else.
+    An amount within 1 per cent of its bound passes 7 and 10, as one rounded to the cent
+    must.  An opening column no cash flow of its point reads is returned as given where its
+    rule admits it, and as 0 where it is blank or anything else.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -272,10 +278,9 @@ def model_point_table():
         ("rating_factor", above_0, inf, False, "a number above 0"),
         ("bfz_year", 0.0, big, True, "a whole number of years, 0 or more"),
     )
-    balances = ("av_sur_pp_init", "bonus_si_init", "term_bonus_pp_init",
-                "surplus_credit_pp_init")
     state = ("prem_gross_pp_init", "prem_freq_load_init", "unisex_share_1st_init",
-             *balances, "bfz_si_pp_init")
+             "av_sur_pp_init", "bonus_si_init", "term_bonus_pp_init",
+             "surplus_credit_pp_init", "bfz_si_pp_init")
     labels = ("policy_id", "sex", "smoker", "prem_freq", "unterjaehrig_form", "cost_id",
               "surplus_use", "scenario_id")
     for column in [rule[0] for rule in numbers] + list(state) + list(labels):
@@ -295,52 +300,66 @@ def model_point_table():
     repeated = table.loc[values["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
-    months, bfz = values["duration_mth"], values["bfz_year"]
+    months, years, bfz = values["duration_mth"], values["prem_term"], values["bfz_year"]
+    count = table["prem_freq"].map(freq_loading_table()["instalments"])
     held = months > 0
     elected = (bfz > 0) & (months >= 12 * bfz)
-    paying = held & ~elected & (months < 12 * values["prem_term"])
-    offset = paying & (months >= 12) & (table["surplus_use"] == "beitragsverrechnung")
+    paying = held & ~elected & (months < 12 * years)
+    next_bill = -(-months // (12 / count)) * (12 / count)
+    offset = (paying & (table["surplus_use"] == "beitragsverrechnung") & (months >= 12)
+              & (next_bill < 12 * (months // 12 + 1)))
     paid_up = elected & (values["policy_count"] > 0)
+    in_force = "on a policy in force"
+    while_paying = f"{in_force} whose premiums run"
     opening = (
-        (state[0], above_0, inf, paying, "a number above 0 while its premiums run"),
-        (state[1], 1.0, 2.0, paying, "a number from 1 to 2 while its premiums run"),
-        (state[2], 0.0, 1.0, held, "a number from 0 to 1"),
-        (state[3], 0.0, inf, held, "a number, 0 or more"),
-        (state[4], 0.0, inf, held, "a number, 0 or more"),
-        (state[5], 0.0, inf, held, "a number, 0 or more"),
-        (state[6], 0.0, inf, offset, "a number, 0 or more, under beitragsverrechnung"),
-        (state[7], above_0, inf, paid_up, "a number above 0 past its bfz_year"),
+        (state[0], above_0, inf, paying, f"a number above 0 {while_paying}"),
+        (state[1], 1.0, 2.0 - 2.0 ** -52, paying,
+         f"a number from 1 to below 2 {while_paying}"),
+        (state[2], 0.0, 1.0, held, f"a number from 0 to 1 {in_force}"),
+        (state[3], 0.0, inf, held, f"a number, 0 or more, {in_force}"),
+        (state[4], 0.0, inf, held, f"a number, 0 or more, {in_force}"),
+        (state[5], 0.0, inf, held, f"a number, 0 or more, {in_force}"),
+        (state[6], 0.0, inf, offset, "a number, 0 or more, where beitragsverrechnung takes "
+                                     "it off a bill to come"),
+        (state[7], above_0, inf, paid_up, f"a number above 0 {in_force} past its bfz_year"),
     )
     for column, least, most, read, rule in opening:
         v = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
         ok = (v >= least) & (v <= most) & (v < inf)
         bad = table.loc[read & ~ok, "point_id"].tolist()
         if bad:
-            raise ValueError(f"{name}: {column} of a policy in force must be {rule}; it is "
-                             f"not at point_id {bad}")
+            raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
+                             f"{bad}")
         bad = table.loc[~held & ~(table[column].isna() | (v == 0)), "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be 0 on a policy not in force, "
                              f"duration_mth 0 or less; it is not at point_id {bad}")
         values[column] = v.where(ok, 0.0).astype("float64")
-    rules = [(values[column] <= values["policy_term"],
-              f"{column} must be policy_term or less")
-             for column in ("prem_term", "bfz_year")]
-    rules += [((months >= 12) | (values[column] == 0),
-               f"{column} must be 0 before the first anniversary, duration_mth 12")
-              for column in balances]
-    rules += [
-        (~paying | (table["unterjaehrig_form"] != "echt") | (values[state[1]] == 1),
-         f"{state[1]} must be 1 where unterjaehrig_form is echt"),
-        (~held | (values[state[2]] > 0)
-         | ((table["sex"] == "F") & (values["issue_year"] < 2013)),
+    level, load, share = (values[column] for column in state[:3])
+    total, term = values["sum_assured"], values["policy_term"]
+    worth = (total * values["death_ratio"].clip(upper=1.0)
+             * values["rating_factor"].clip(upper=1.0)
+             * (1.0 + values["rechnungszins"]) ** -term)
+    no_instalments = (table["unterjaehrig_form"] == "echt") | (count == 1)
+    rules = [
+        (years <= term, "prem_term must be policy_term or less"),
+        (bfz <= term, "bfz_year must be policy_term or less"),
+        (~paying | (level * years >= 0.99 * worth),
+         f"{state[0]} must be a year's premium, and times prem_term at least the smaller "
+         f"guaranteed sum, discounted over policy_term at rechnungszins"),
+        (~paying | ~no_instalments | (load == 1),
+         f"{state[1]} must be 1 where prem_freq is one premium a year or unterjaehrig_form "
+         f"is echt"),
+        (~held | (share > 0) | ((table["sex"] == "F") & (values["issue_year"] < 2013)),
          f"{state[2]} must be above 0 on a policy in force, but a woman's of an issue_year "
-         f"before 2013"),
+         f"before 2013")]
+    for column in state[3:6]:
+        rules.append((~held | (months >= 12) | (values[column] == 0),
+                      f"{column} must be 0 before the first anniversary, duration_mth 12"))
+    rules += [
         (elected | (values[state[7]] == 0),
          f"{state[7]} must be 0 on a policy whose bfz_year is 0 or lies ahead"),
-        (values[state[7]] <= values["sum_assured"] * (1.0 + 1e-9),
-         f"{state[7]} must be sum_assured or less"),
-    ]
+        (values[state[7]] <= 1.01 * total, f"{state[7]} must be sum_assured or less")]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
@@ -557,8 +576,8 @@ def deckrv_table():
         table[column] = v.astype("float64")
     first = year.min()
     if sorted(year.tolist()) != [first + i for i in range(len(table))] or first % 1 != 0:
-        raise ValueError(f"{name}: the issue years must be whole numbers that run without a "
-                         f"gap or a repeat")
+        raise ValueError(f"{name}: the issue years must be whole numbers that run without "
+                         f"a gap or a repeat")
     return table.assign(issue_year=year.astype("int64")).set_index("issue_year")
 
 

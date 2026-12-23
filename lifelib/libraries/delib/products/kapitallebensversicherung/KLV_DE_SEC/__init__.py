@@ -56,12 +56,13 @@ a Reference is set, so every Reference is set on a model just imported.
 months from the valuation date, 0-based, as ``basiclife/BasicTerm_SE`` counts them:
 ``t = 0`` is the valuation month for every model point, however old the policy, and the
 frame runs ``t = 0, 1, ..., proj_len() - 1``, where ``proj_len()`` counts the months from
-the valuation date to the *Ablauf*. ``duration_mth(t)`` counts the months the policy has
-been in force, ``duration_mth_init() + t`` from the model point's ``duration_mth``, and the
-contract runs on it. The product's annual account takes ``k``, the 0-based policy year from
-issue, as in :mod:`~.KLV_DE_S`: the first-order pricing, the reserves, the § 169 value, the
-paid-up purchase and the surplus balances. ``duration(t) = duration_mth(t) // 12`` is the
-policy year of month t, and ``anniv_mth(k)`` the month that closes policy year k.
+the valuation date to the *Ablauf*. ``duration_mth(t)`` counts policy months from issue,
+``duration_mth_init() + t`` from the model point's ``duration_mth``, the policy months begun
+before the valuation date, and the contract runs on it. The product's annual account takes
+``k``, the 0-based policy year from issue, as in :mod:`~.KLV_DE_S`: the first-order pricing,
+the reserves, the § 169 value, the paid-up purchase and the surplus balances.
+``duration(t) = duration_mth(t) // 12`` is the policy year of month t, and ``anniv_mth(k)``
+the month that closes policy year k.
 
 Two inputs are dated by the valuation date instead. Expenses inflate with ``t``, so the
 maintenance expense is in valuation-date euros. And the surplus declaration is a calendar
@@ -70,11 +71,12 @@ from the valuation date, of the month the credit falls in, so two policies of di
 are credited one declaration.
 
 What a policy in force brings with it is read from its model point: the guaranteed
-*Bruttobeitrag* and the blend of the two sexes' first-order rates its tariff was struck on,
-the *Überschussguthaben*, the bonus sum and the *Schlussüberschussanteil* it has been
-credited, the credit its bills are net of, and the *beitragsfreie Versicherungssumme* where
-it is already paid up. Today's tariff prices new business and moves no guarantee already
-given; today's declaration reaches every policy.
+*Bruttobeitrag*, the *Ratenzahlungszuschlag* on it and the blend of the two sexes'
+first-order rates its tariff was struck on; the *Überschussguthaben*, the bonus sum and the
+*Schlussüberschussanteil* it has been credited, and the credit its bills are net of; and the
+*beitragsfreie Versicherungssumme* where it is already paid up. Today's tariff prices new
+business and moves no guarantee already given; today's declaration reaches every policy at
+its next anniversary.
 
 **What is sourced and what is not.** The contractual mechanics are sourced, as
 :mod:`~.KLV_DE_S` cites them, and **every behavioural and experience assumption is a
@@ -87,17 +89,17 @@ expense tables with company data before drawing any conclusion from the output.
 **Model points.** ``model_point_table_sec.csv`` is generated from :mod:`~.KLV_DE_S` and its
 model point table, and the tests regenerate it and compare, so no row is typed by hand.
 Points 1 to 14 are the twins of :mod:`~.KLV_DE_S`'s fourteen points, thirteen issued at the
-valuation date and one fourteen years in force; points 15 to 23 are S points restated in
-force at a later month, each opened with the state S carries into that month; and points 24
-and 25 are S points issued three and seven months after the valuation date.
+valuation date and one fourteen years in force; points 15 to 25 are S points restated in
+force at a later month, each opened with the state S carries into that month; and points 26
+and 27 are S points issued three and seven months after the valuation date.
 
 **Verification.** On the thirteen new-business twins every cell this model shares with
-:mod:`~.KLV_DE_S` agrees with it at every argument the S model evaluates in its sweep, so
-the twenty-five-year worked example ``tests/test_kapitallebensversicherung_de.py`` asserts
-holds here too, with no number restated.
-``tests/test_kapitallebensversicherung_de_sec.py`` splices: an S point restated in force at
-month ``d`` continues the S projection from ``d`` on, cell by cell; and a point issued ``k``
-months late is the S projection ``k`` months on.
+:mod:`~.KLV_DE_S` agrees with it in every month and every policy year of the frame, so the
+twenty-five-year worked example ``tests/test_kapitallebensversicherung_de.py`` asserts holds
+here too, with no number restated. ``tests/test_kapitallebensversicherung_de_sec.py``
+splices: an S point restated in force at month ``d``, with expenses held level and the
+declaration's path moved to the valuation date, continues the S projection from ``d`` on,
+cell by cell; and a point issued ``k`` months late is the S projection ``k`` months on.
 
 Example:
 
