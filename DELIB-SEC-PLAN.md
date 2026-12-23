@@ -654,16 +654,17 @@ first-order chain is read in force.
 
 **Precedents.** `IP_UK_SEC`, whose companion holds claim cohorts; `LTC_JP_SEC`.
 
-**Record — M17 and M18.** `299a623`. Twenty-four points: thirteen twins, two of them in
+**Record — M17 and M18.** `618e737`. Twenty-four points: thirteen twins, two of them in
 force; nine restated in force; two issued later. Bit for bit with modelx compiled, on the
 committed points, the splice grid, the contract's longest frames and where the caps bind. A
 simulation by month and claim duration, written from `technical-notes.md` alone, gives the
-cash flows of seventy-two random contracts to 2e-13, fifty of them in force with up to forty
-claims, each on an amount of its own. The module: 182 tests in its default run and 8 compile
-tests, and 31 more on the full grid. Of 67 faults put into the model one at a time, it sees
-64. The other three move no number and no verdict: claims past the ultimate year counted at
-another month of it, which all have the same rates; and two checks' tolerances that do not
-grow with the count, whose rounding stays below them even on a million contracts.
+cash flows of a hundred and eight random contracts to 3e-13, seventy-two of them in force
+with up to forty claims, each on an amount of its own. The module: 182 tests in its default
+run and 8 compile tests, and 31 more on the full grid. Of 67 faults put into the model one
+at a time, it sees 64. The other three move no number and no verdict: claims past the
+ultimate year counted at another month of it, which all have the same rates; and two checks'
+tolerances that do not grow with the count, whose rounding stays below them even on a
+million contracts.
 
 What the building showed:
 
