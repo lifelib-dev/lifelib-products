@@ -147,9 +147,9 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
 # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
 # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
-# M10, WholeLife_KR_SEC the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the
-# sixth, at M11, LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, and
-# CI_KR_SEC the ninth, at M5.
+# M10, WholeLife_KR_SEC the fourth, at M3, VA_KR_SEC the fifth, at M17, moved to "EC" at
+# M18, Cancer_KR_SEC the sixth, at M11, LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the
+# eighth, at M19, and CI_KR_SEC the ninth, at M5.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -182,7 +182,10 @@ MODELS = {
                        MONTHLY | BOHEOM | {"twin": "Pension_KR_S", "stage": "E"}),
     "VA_KR_S": ("products/variable_annuity/VA_KR_S", MONTHLY | BOHEOM),
     "VA_KR_SEC": ("products/variable_annuity/VA_KR_SEC",
-                  MONTHLY | BOHEOM | {"twin": "VA_KR_S", "stage": "E"}),
+                  MONTHLY | BOHEOM | {"twin": "VA_KR_S", "stage": "EC", "param": "idx",
+                                      "reporting": ("policy_id", "sex", "fund_set",
+                                                    "scenario_id", "crediting_basis"),
+                                      "engine": ("fund_ids", "charge_rate")}),
     "Immediate_KR_S": ("products/immediate_annuity/Immediate_KR_S", MONTHLY | BOHEOM),
     "Immediate_KR_SEC": ("products/immediate_annuity/Immediate_KR_SEC",
                          MONTHLY | BOHEOM | {"twin": "Immediate_KR_S", "stage": "EC",

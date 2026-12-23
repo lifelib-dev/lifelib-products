@@ -1574,10 +1574,15 @@ def twin_model(name, tmp_path_factory):
 # it.  Where sum() adds left to right, on Python 3.11, S's sums part from these in their
 # last bits, and no cell of a twin by 1e-9, no residual among them: on the shipped tables
 # each residual's sums agree in either order, so Medical_KR_SEC takes no floor.
-# And VA_KR_SEC's: its sums, over the funds of a set, the de-risking's 채권형 total,
-# the investment income and the 운용보수, are S's own sum() over the same terms in the same
-# order, the funds opening at 0.0 on a twin; its fund chain makes S's steps on S's
-# operands in S's order, and its count's recursion S's products in S's order.  And
+# And VA_KR_SEC's: its sums, over the funds of a set, the account at each instant and at the
+# month's end, the 채권형 totals, the investment income and the 운용보수, are S's sum() written out
+# as it adds floats from Python 3.12 over the same terms in the same order (the C step, M18;
+# at stage "E" they were S's own sum()), the funds opening at 0.0 on a twin; its claims
+# total is S's chain of +, no sum; its fund chain reads the month before and then makes S's
+# steps on S's operands in S's order, and its count's recursion S's products in S's order.
+# Where sum() adds left to right, on Python 3.11, S's sums part from these on a set of three
+# funds or more, and every set of S's twins holds two funds and one 채권형, over which a
+# compensated sum is the plain one: so VA_KR_SEC takes no floor.  And
 # Cancer_KR_SEC's, its ten residuals among them: its sums, over the claims' ten kinds, the
 # six buckets and the care years, are S's own sum() over the same terms in the same order;
 # its shares, one cell a month, form S's products in S's order, each count policy_count()

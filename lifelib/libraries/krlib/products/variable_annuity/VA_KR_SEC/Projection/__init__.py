@@ -5,21 +5,41 @@
 
 """The by-contract projection of the :mod:`~.VA_KR_SEC` model; holds all formulas.
 
-The Space is parameterized by ``point_id``, as :mod:`~.VA_KR_S`'s is: ``Projection[11]`` is
-an ItemSpace projecting model point 11, :mod:`~.VA_KR_S`'s anchor cell restated in force 12
-months::
+The Space is parameterized by ``idx``, the position of a model point in the table and in
+every :mod:`~.VA_KR_SEC.Data` vector, as ``basiclife.BasicTerm_SC`` is: ``Projection[10]``
+is an ItemSpace projecting the table's eleventh row, model point 11, :mod:`~.VA_KR_S`'s
+anchor cell restated in force 12 months, and :func:`point_id` is its label::
 
-    >>> Projection[11].result_cf()          # one row per month from the valuation date
-    >>> Projection[11].result_av()          # the 계약자적립액 behind it
-    >>> Projection.point_id = 4             # or switch the default
+    >>> Projection[10].result_cf()          # one row per month from the valuation date
+    >>> Projection[10].result_av()          # the 계약자적립액 behind it
+    >>> Projection[10].point_id()           # 11, the row's point_id
+    >>> Projection.idx = 3                  # or switch the default, before it computes
+
+Compiled, no cache is ever cleared: set ``idx``, like every Reference, on a model just
+imported, before anything is computed, or project through ``Projection[i]``. modelx
+recomputes what a Reference reaches when it is set; a compiled ItemSpace takes the
+References when it is made and keeps every value it has computed until it is deleted, and
+the base ``Projection`` and ``Data`` keep theirs for good.
+
+Any ``idx`` makes an ItemSpace, and none is refused here. ``Projection[-1]`` reads every
+vector at its last element, as numpy and a compiled memoryview both do, so it is the
+table's last point, under that point's own :func:`point_id`; an ``idx`` past the last row
+raises ``IndexError`` at its first read of a vector, which modelx reports inside its
+``FormulaError``.
 
 This is :mod:`~.VA_KR_S` taught to run in force at a valuation date, as lifelib's
-``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.9). A
-formula of :mod:`~.VA_KR_S` is rewritten where it depends on where the projection starts,
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.9), and
+then made to compile, as ``basiclife.BasicTerm_SC`` is made from ``basiclife.BasicTerm_S``.
+A formula of :mod:`~.VA_KR_S` is rewritten where it depends on where the projection starts,
 where it must answer for a month outside cover, where it read a policy month as ``t``, or
 where a floor or a cap would lose a NaN; every other formula is :mod:`~.VA_KR_S`'s own.
 ``products/variable_annuity/model-sec.md`` lists the rewritten cells with the reason for
-each.
+each. Making it compile changed how each cell reads its inputs and spells its codes, and no
+number: every model point attribute a projection cell uses is read as a number from a
+``Data`` vector, every table as an array or a vector indexed by integers, every timing,
+instant and kind is an int code (*Codes*, below), every text column is decoded into the
+number a formula branches on, every loop over a fund set runs over the set's positions,
+and every sum Python's ``sum`` took is written out as the loop ``sum`` runs.
 
 .. rubric:: Two clocks
 
@@ -57,8 +77,8 @@ force at the valuation date, ``model_point``, a row of another table, and
 
 .. rubric:: Counts
 
-``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, "BEF_DECR")``, the
-count carried in from ``t - 1`` (``"BEF_NB"``) plus the month's new business,
+``pols_if(t)`` is the count that weights row ``t``: ``pols_if_at(t, BEF_DECR)``, the
+count carried in from ``t - 1`` (``BEF_NB``) plus the month's new business,
 :func:`pols_new_biz`, before the month's decrements: contracts before the 연금개시, living
 annuitants after it, as :mod:`~.VA_KR_S`'s ``pols_if`` is. A point in force at the valuation
 date opens with :func:`pols_if_init`, its ``policy_count``; one issued at or after the
@@ -67,8 +87,8 @@ month. The count carried in gives up the previous month's deaths, 해지 and, in
 last month, the survivors carried out at the horizon, in :mod:`~.VA_KR_S`'s order, one cell
 a month back to :func:`t_entry`, the first month on the books; nothing is counted before
 issue, where every count, and so every cash flow, is zero. :mod:`~.VA_KR_S`'s three timings
-are kept, ``"BEF_DECR"``, ``"BEF_LAPSE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is the one
-running in force adds. Every survivor of the frame's last month leaves through
+are kept, ``BEF_DECR``, ``BEF_LAPSE`` and ``AFT_DECR``, and ``BEF_NB`` is the one running in
+force adds. Every survivor of the frame's last month leaves through
 :func:`pols_maturity`, so the count carried into ``t = proj_len()``, the month after the
 frame, is 0.0, as :mod:`~.VA_KR_S`'s ``pols_if(proj_len())`` is.
 
@@ -114,18 +134,20 @@ Four quantities are struck at the 연금개시 and read by no cell after it:
 :func:`av_ann_pp`, :func:`gmab_base_pp`, :func:`gmab_claim_pp` and :func:`annuity_fund_pp`.
 On a point valued after its 연금개시 there is no account or strike left to strike them from,
 and each is NaN, as ``Annuity_JP_SEC``'s ``annuity_fund_pp()`` is, the annuity in payment
-being the column.
+being the column: a compiled formula holds no text, so the NaN is read from
+``Data.struck_unknown()``, as ``Annuity_JP_SEC`` reads its own from ``Data``.
 
 .. rubric:: Chains, one cell a month
 
 :mod:`~.VA_KR_S`'s fund recursion runs seven cells a month, through the four instants of
 :func:`fund_pp_at` and the two of :func:`av_pp_at`, and its count four. Here every chain
-runs one cell a month back to its base at :func:`t_entry`: the count's ``"BEF_NB"`` forms
+runs one cell a month back to its base at :func:`t_entry`: the count's ``BEF_NB`` forms
 the previous month's count and takes it through its decrements in one product;
-:func:`fund_pp` reads its own previous month first and then makes the month's steps itself,
-the same steps :func:`fund_pp_at` makes instant by instant, in the same order; and the
-strike, the withdrawals to date and the gross premiums each add the month to the month
-before. So a compiled model runs each on its C stack one frame a month.
+:func:`fund_pp` reads its own previous month first and then takes the month's steps from
+:func:`fund_pp_at`, instant by instant, each reading the month before from its cache; and
+the strike, the withdrawals to date and the gross premiums each add the month to the month
+before. So a compiled model runs each on its C stack one frame a month, and the fund's
+frame is a small cell's, its steps running above the chain and not in each of its frames.
 
 .. rubric:: Floors and caps keep a NaN
 
@@ -172,21 +194,97 @@ return_scenario_file    data.return_scenario()              return_scenario.csv
 crediting_file          data.crediting_table()              crediting_table.csv
 ======================  ==================================  ==========================
 
+No cell here but :func:`model_point`, a reporting cell, reads the readers' DataFrames, and
+the label accessors read through it. Every other reads :mod:`~.VA_KR_SEC.Data`'s vectors and
+arrays, one element at a time: a model point's attribute at its position,
+``data.age_at_entry()[idx]``, decoded already into the number the formula needs, the sex
+into its row of the mortality table, the fund set, the return path and the crediting basis
+each into its number; the mortality table at the sex's row and the attained age less the
+table's first, ``data.mort_rate_array()[sex_code(), x - data.mort_age_first()]``; the fund
+set's funds by their position in the set, ``data.set_fund_id()[fund_set_code(), pos]``,
+each fund's allocation, 운용보수 and 채권형 flag beside its id; each charge line a number of
+its own, ``data.acq_charge()``, and the commission a vector by policy year; and the lapse
+scale's, the 위험보험료 scale's, the return table's and the crediting table's lines one by
+one, which the cells that read them scan as :mod:`~.VA_KR_S`'s lookups match their rows.
+``Data``'s docstring lists them.
+
+.. rubric:: Codes
+
+What :mod:`~.VA_KR_S` spells as text, a timing, an instant or a kind, is here an int
+Reference named as the text it replaces, so that every cell takes and returns C numbers. A
+call site reads as it did, less the quotes: ``pols_if_at(t, BEF_DECR)``,
+``fund_pp_at(t, j, AFT_DEDUCT)``, ``claims(t, DEATH)``.
+
+=============  =====  ==============================================================
+Reference      Value  Meaning
+=============  =====  ==============================================================
+BEF_NB         0      :func:`pols_if_at`: the count carried in from month t - 1
+BEF_DECR       1      :func:`pols_if_at`: that count plus month t's new business
+BEF_LAPSE      2      :func:`pols_if_at`: after the month's deaths, before 해지
+AFT_DECR       3      :func:`pols_if_at`: after the month's decrements
+BEF_PREM       4      :func:`fund_pp_at`, :func:`av_pp_at`: the month's opening fund
+BEF_DEDUCT     5      the same, after the 특별계정 투입보험료
+AFT_DEDUCT     6      the same, after the 월공제액 and any 중도인출
+AFT_DERISK     7      the same, after the de-risking
+DEATH          0      :func:`claims`: the 사망보험금
+LAPSE          1      :func:`claims`: the 해약환급금
+ANNUITY        2      :func:`claims`: the 연금 instalment, net of its charge
+MATURITY       3      :func:`claims`: nil by construction
+ALL            4      :func:`claims`: the four kinds' total, S's ``claims(t)``
+=============  =====  ==============================================================
+
+A code a cell takes indexes that cell's cache, a C array of eight codes a month for
+:func:`pols_if_at`, :func:`fund_pp_at`, :func:`av_pp_at` and :func:`claims` alike, so codes
+are numbered densely from 0, the count's four timings and the account's four instants in
+one numbering, the count's first, as ``VA_US_SEC`` numbers its two families: a code of one
+family is refused by the other's cells. Timings and instants are numbered in the order of
+their instants within the month; kinds in :func:`result_cf`'s order, the order
+:mod:`~.VA_KR_S` adds them in ``claims(t)``, and ``ALL`` after them, the total, which
+:mod:`~.VA_KR_S` spells ``claims(t)``, its kind ``None``. A code a cell does not take
+raises, ``invalid timing`` or :mod:`~.VA_KR_S`'s ``unknown kind``, the codes inside the
+caches' width among them. They are References, not cells, so the symbol map below does not
+list them.
+
+.. rubric:: Reporting cells
+
+:func:`model_point`, the label accessors :func:`policy_id`, :func:`sex`, :func:`fund_set`,
+:func:`scenario_id` and :func:`crediting_basis`, and the four reports return Python values,
+a table row, text and DataFrames, for a reader and for the comparison with
+:mod:`~.VA_KR_S`, which has every one of them. No cell but these calls a label accessor or a
+report: every other reads the number ``Data`` decoded from the same column instead, the
+sex's row, the set's, the path's and the basis's numbers. So they stay Python when the
+model compiles, and every other cell returns a C ``bint``, ``long long`` or ``double``.
+Each label returns its column as read, as :mod:`~.VA_KR_S`'s does, and is declared
+``object``. The eight checks are reporting cells too, which no cell calls, and each
+compiles to a ``bint``, a verdict over cells that compile. And two of :mod:`~.VA_KR_S`'s
+cells return or take what no C type holds: :func:`fund_ids`, the fund set's ids, a tuple in
+:mod:`~.VA_KR_S` and a list here, and :func:`charge_rate`, a charge line read by its name.
+Kept for a reader and for the twin identity, they are engine cells (USLIB-SEC-PLAN.md
+R14), which no compiled cell calls: every loop over the funds runs over the set's
+positions, :func:`fund_count` and :func:`fund_id`, and every charge is read from ``Data``'s
+number of its line.
+
 .. rubric:: Naming
 
 Cells names follow :mod:`~.VA_KR_S`, which follows lifelib's ``basiclife.BasicTerm_S``. What
 running in force adds is named as ``basiclife.BasicTerm_SE`` names it: ``duration_mth`` read
-from the model point, ``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``"BEF_NB"``
+from the model point, ``policy_count``, ``pols_new_biz``, ``pols_if_at``'s ``BEF_NB``
 timing, ``is_active`` and ``result_pols``'s new column. ``duration_mth_init`` takes
 ``UL_US_S``'s name; ``t_entry`` and ``end_mth`` are uslib's and uklib's; each opening-state
 cell is the cell it opens with ``_init`` added; and a cell keyed by the policy month rather
-than by ``t`` takes ``_pm``. The technical notes use compact actuarial symbols instead. The
-mapping is:
+than by ``t`` takes ``_pm``. What compiling adds is named as ``basiclife.BasicTerm_SC``
+names it: ``idx``, ``point_id`` and the ``Data`` vectors under their columns' names; a
+decoded text column is the number it selects, ``sex_code`` the sex's row of the mortality
+table, ``fund_set_code``, ``scenario_code`` and ``basis_code`` the numbers of the fund set,
+the return path and the crediting basis in their tables; and a fund set's funds are counted
+and read by position, ``fund_count`` and ``fund_id``, as ``VA_US_SEC``'s subaccounts are.
+The technical notes use compact actuarial symbols instead. The mapping is:
 
 =========================  ==============================  ============================
 Notes symbol               Cells                           Meaning
 =========================  ==============================  ============================
 (row label)                model_point()                   The selected model point row
+(none)                     point_id()                      The model point's label
 t                          (the index of result_cf)        Month from valuation, 0-based
 (none)                     duration_mth_init()             Policy months at t = 0
 (none)                     duration_mth(t)                 Policy months at month t
@@ -197,6 +295,7 @@ t                          (the index of result_cf)        Month from valuation,
 x                          age_at_entry()                  가입나이, 보험나이
 x + floor(d/12)            age(t)                          Attained 보험나이 in month t
 (none)                     sex()                           M or F
+(sex decoded)              sex_code()                      The sex's mortality row
 n_p                        pay_term()                      납입기간, in years
 12 n_p                     pay_months()                    납입기간, in months
 y                          annuity_age()                   연금개시나이, 보험나이
@@ -206,7 +305,14 @@ N                          proj_len()                      Months from the valua
 omega                      omega_age                       Terminal age of the table, 120
 (switch)                   gmab_flag()                     1 보증형, 0 미보증형
 (none)                     fund_set()                      Allocation set, on the ladder
+(set decoded)              fund_set_code()                 The set's number
+(none)                     fund_count()                    The funds the set holds
+(none)                     fund_id(pos)                    The fund at a set position
+(none)                     fund_ids()                      The set's funds, a list
 (none)                     scenario_id()                   Return path identifier
+(path decoded)             scenario_code()                 The return path's number
+(none)                     crediting_basis()               Payout crediting basis
+(basis decoded)            basis_code()                    The basis's number
 P                          basic_prem_pp()                 기본보험료, monthly
 12 P                       prem_ann_pp()                   Annualized 기본보험료
 12 P n_p                   prem_total_pp()                 보험료총액 over 납입기간
@@ -339,12 +445,31 @@ them, through lower-case References: a 가입나이 from ``issue_age_min``, 15, 
 ``issue_age_max``, 70; a 연금개시나이 from ``annuity_age_min``, 45, to ``annuity_age_max``,
 80; a 기본보험료 of at most ``basic_prem_pp_max``, 1,000,000 won per 구좌; a 추가납입 of at
 most ``addl_prem_cap_ratio`` of the 기본보험료, the 200% cap (KRLIB-SEC-PLAN.md §6.9,
-*Decided* 6); a fund set meeting the mandatory 채권형 ladder at issue; and a 연금개시 inside
-the frame, which runs to ``omega_age``, itself at most ``omega_age_max``, 120, the oldest
-terminal age the contract is projected to. ``Data`` holds the menus to their sets, as it
-holds each code: a 납입기간 of 5, 7, 10, 12, 15 or 20 years and the minimum 거치기간 after
-납입완료 (``product-spec.md``). Each bound is an int, but the premium's, an amount and a
-float: set each as a whole number. No formula but :func:`proj_len`'s refusals reads a bound.
+*Decided* 6); a fund set meeting the mandatory 채권형 ladder at issue, its funds' ids at
+most ``fund_id_max``, 7, the last id a compiled model's caches of a fund hold; and a
+연금개시 inside the frame, which runs to ``omega_age``, itself at most ``omega_age_max``,
+120, the oldest terminal age the contract is projected to. ``Data`` holds the menus to
+their sets, as it holds each code: a 납입기간 of 5, 7, 10, 12, 15 or 20 years and the
+minimum 거치기간 after 납입완료 (``product-spec.md``).
+
+Each bound on an age, and ``fund_id_max``, is an int, which the compiled model holds as a C
+``long long``: a float set on one is truncated as it is set, 45.5 to 45, and NaN or an
+infinity raises as it is set, naming nothing. modelx refuses each by name on every point,
+:func:`proj_len` refusing a bound that is not a finite whole number before a message prints
+it as an int, so set each as a whole number; the premium's bound is an amount, a float, as
+the compiled model holds it. No formula but :func:`proj_len`'s refusals reads a bound, so a
+bound truncated changes which points are refused, never a number of a point both engines
+accept. ``omega_age``, which the frame is counted to, and the six counts of years the
+windows are counted in, ``acq_charge_years``, ``gmab_charge_years``, ``surr_chg_years``,
+``guar_period_years``, ``derisk_lead_years`` and ``wd_cum_cap_years``, are parameters the
+projection computes with, not bounds, so each ships as a float, 120.0, 10.0, 7.0, 7.0, 10.0,
+3.0 and 10.0, a C ``double`` compiled, refused in both engines unless it is a whole number,
+so that a value that is not is refused as set, where an int would be truncated when the
+model compiles (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Settled by Term's C
+step*). The frame counts its years with ``int`` of ``omega_age``, the one call into Python a
+compiled formula keeps: a Python int, converted back to a C ``long long``, exact at every
+whole value, in :func:`end_mth` alone, once a point, the cell being cached;
+:func:`annuity_factor` counts the payout's years from it.
 
 .. rubric:: Sign convention and the timing of the monthly step
 
@@ -365,7 +490,7 @@ after it starts, though the contract moves it with the 공시이율 [S5].
 
 from modelx.serialize.jsonvalues import *
 
-_formula = lambda point_id: None
+_formula = lambda idx: None
 
 _bases = []
 
@@ -379,23 +504,54 @@ _spaces = []
 def model_point():
     """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
 
-    The row ``point_id`` of this model's own table, which carries the in-force interface
-    beside :mod:`~.VA_KR_S`'s columns, checked as :mod:`~.VA_KR_SEC.Data` reads it.  Model
-    point 1 is the twin of the technical notes' anchor cell: 남자 보험나이 40, 기본보험료
-    ₩300,000 월납, 10년납, 연금개시나이 60, 보증형, 채권형 50% / 주식형 50%, issued at the
-    valuation date.
+    Row ``idx`` of this model's own table, which carries the in-force interface beside
+    :mod:`~.VA_KR_S`'s columns, checked as :mod:`~.VA_KR_SEC.Data` reads it, for a reader
+    who wants every column at once: a reporting cell (the Space docstring), which no
+    projection cell reads.  Each attribute a formula reads has an accessor below, which
+    reads its own ``Data`` vector instead.  Model point 1 is the twin of the technical
+    notes' anchor cell: 남자 보험나이 40, 기본보험료 ₩300,000 월납, 10년납, 연금개시나이 60,
+    보증형, 채권형 50% / 주식형 50%, issued at the valuation date.
     """
-    return data.model_point_table().loc[point_id]                    # noqa: F821
+    return data.model_point_table().iloc[idx]                        # noqa: F821
+
+
+def point_id():
+    """The label of the selected model point, its ``point_id``, from ``Data.point_id``.
+
+    ``Projection`` is indexed by position, ``idx``, as ``basiclife.BasicTerm_SC`` is; the
+    label is what a reader finds in the table, so every refusal names it.
+    """
+    return int(data.point_id()[idx])                                 # noqa: F821
 
 
 def policy_id():
-    """The contract's identifier, carried through to the printed output."""
+    """The contract's identifier, carried through to the printed output.
+
+    A reporting cell (the Space docstring), :mod:`~.VA_KR_S`'s, which returns the column as
+    read: no projection cell reads it.
+    """
     return model_point()["policy_id"]
 
 
 def sex():
-    """The insured's sex, ``M`` or ``F``: the rating factor of both mortality bases."""
+    """The insured's sex, ``M`` or ``F``: the rating factor of both mortality bases.
+
+    A reporting cell (the Space docstring), :mod:`~.VA_KR_S`'s, which returns the column as
+    read, ``Data`` holding it to the two: no projection cell reads it here, and both
+    mortality bases are read at ``Data``'s decode of the same column instead,
+    :func:`sex_code`.
+    """
     return model_point()["sex"]
+
+
+def sex_code():
+    """The row of the mortality table the sex selects, from ``Data.sex_code``: 0 for M, 1
+    for F.
+
+    ``Data`` decodes the ``sex`` column into the row ``Data.mort_rate_array`` and
+    ``Data.ann_mort_rate_array`` number the sexes by, and refuses a sex other than the two.
+    """
+    return int(data.sex_code()[idx])                                 # noqa: F821
 
 
 def age_at_entry():
@@ -403,9 +559,10 @@ def age_at_entry():
 
     The age at issue, not at the valuation date: ``age(0)`` is the attained age then.  The
     retrieved envelope is 만15세–70세 [S1] [S2], which :func:`proj_len` holds through
-    ``issue_age_min`` and ``issue_age_max``.
+    ``issue_age_min`` and ``issue_age_max``.  From ``Data.age_at_entry``, ``int`` of the
+    column as :mod:`~.VA_KR_S` reads it, which ``Data`` holds to a whole number.
     """
-    return int(model_point()["age_at_entry"])
+    return int(data.age_at_entry()[idx])                             # noqa: F821
 
 
 def basic_prem_pp():
@@ -414,17 +571,19 @@ def basic_prem_pp():
     Every front-end charge on this product is a rate on **this** amount rather than on the
     premium actually paid, which is why 추가납입보험료 attracts no loading [S1].  The
     observed minimum runs ₩50,000 to ₩500,000 by carrier and the maximum is ₩1,000,000 per
-    구좌 [S1] [S2] [S9], which :func:`proj_len` holds through ``basic_prem_pp_max``.
+    구좌 [S1] [S2] [S9], which :func:`proj_len` holds through ``basic_prem_pp_max``.  From
+    ``Data.basic_prem_pp``.
     """
-    return float(model_point()["basic_prem_pp"])
+    return float(data.basic_prem_pp()[idx])                          # noqa: F821
 
 
 def pay_term():
     """납입기간 (*nabip gigan*), the premium-paying term in whole years.
 
     Retrieved terms are 5 / 7 / 10 / 12 / 15 / 20년납 [S1] [S2], the menu ``Data`` holds.
+    From ``Data.pay_term``, ``int`` of the column as :mod:`~.VA_KR_S` reads it.
     """
-    return int(model_point()["pay_term"])
+    return int(data.pay_term()[idx])                                 # noqa: F821
 
 
 def annuity_age():
@@ -432,9 +591,10 @@ def annuity_age():
 
     The retrieved envelope is 45–80 [S1] [S5] [S6] [S9], which :func:`proj_len` holds
     through ``annuity_age_min`` and ``annuity_age_max``.  The 연금개시 전 보험기간 runs from
-    the 계약일 to the day before the 연금개시나이 계약해당일 [S4] [S5] [S7].
+    the 계약일 to the day before the 연금개시나이 계약해당일 [S4] [S5] [S7].  From
+    ``Data.annuity_age``, ``int`` of the column as :mod:`~.VA_KR_S` reads it.
     """
-    return int(model_point()["annuity_age"])
+    return int(data.annuity_age()[idx])                              # noqa: F821
 
 
 def gmab_flag():
@@ -442,9 +602,10 @@ def gmab_flag():
 
     The 최저연금적립금보증 has been elective since April 2016 [R2], so the same chassis has
     to support both forms; the charge and the guarantee are switched together, because a
-    미보증형 pays neither [S4] [S5].  ``Data`` holds the column to 0 or 1.
+    미보증형 pays neither [S4] [S5].  ``Data`` holds the column to 0 or 1, and this reads
+    ``Data.gmab``, ``int`` of the column as :mod:`~.VA_KR_S` reads it.
     """
-    return int(model_point()["gmab"])
+    return int(data.gmab()[idx])                                     # noqa: F821
 
 
 def fund_set():
@@ -454,9 +615,22 @@ def fund_set():
     ``bond80_eq20`` for a 연금개시 전 보험기간 under twelve years, ``bond70_eq30`` at exactly
     twelve and ``bond50_eq50`` above it [S1] [R1].  Fixed at issue: a contract in force
     keeps the set it was written on, its funds' values at the valuation date being state of
-    their own (:func:`fund_pp_init`).
+    their own (:func:`fund_pp_init`).  A reporting cell (the Space docstring),
+    :mod:`~.VA_KR_S`'s, which returns the column as read: no projection cell reads it here,
+    and each reads ``Data``'s decode of the same column instead, :func:`fund_set_code`.
     """
     return model_point()["fund_set"]
+
+
+def fund_set_code():
+    """The number of the point's fund set in *fund_table.csv*, from ``Data.fund_set_code``.
+
+    ``Data`` numbers the sets in the order the fund table first names each, and decodes the
+    ``fund_set`` column into that number as :mod:`~.VA_KR_S`'s ``.loc`` matches it, refusing
+    a set the table does not hold.  Each of ``Data``'s arrays of the sets, their funds' ids,
+    allocations, 운용보수 and 채권형 flags by position in the set, is read at it.
+    """
+    return int(data.fund_set_code()[idx])                            # noqa: F821
 
 
 def scenario_id():
@@ -465,14 +639,45 @@ def scenario_id():
     ``base`` is the 2026 평균공시이율 of 2.50% net of the blended 운용보수 [REG-R48]; ``low``
     and ``high`` are the other two returns a Korean variable illustration must show,
     −1.00% and 3.75% [R2].  An assumption from the valuation date on: each return is a
-    constant with no month, the same on either clock.
+    constant with no month, the same on either clock.  A reporting cell (the Space
+    docstring), :mod:`~.VA_KR_S`'s, which returns the column as read: no projection cell
+    reads it here, and :func:`gross_return` reads ``Data``'s decode of the same column
+    instead, :func:`scenario_code`.
     """
     return model_point()["scenario_id"]
 
 
+def scenario_code():
+    """The number of the point's return path in *return_scenario.csv*, from
+    ``Data.scenario_code``.
+
+    ``Data`` numbers the paths in the order the return table first names each, and decodes
+    the ``scenario_id`` column into that number as :mod:`~.VA_KR_S`'s ``.at`` matches it,
+    refusing a point whose path sets no return for a fund of its set.
+    """
+    return int(data.scenario_code()[idx])                            # noqa: F821
+
+
 def crediting_basis():
-    """The payout-phase crediting basis, a key of ``data.crediting_table()``."""
+    """The payout-phase crediting basis, a key of ``data.crediting_table()``.
+
+    A reporting cell (the Space docstring), :mod:`~.VA_KR_S`'s, which returns the column as
+    read: no projection cell reads it here, and :func:`decl_rate` and :func:`min_guar_rate`
+    read ``Data``'s decode of the same column instead, :func:`basis_code`.
+    """
     return model_point()["crediting_basis"]
+
+
+def basis_code():
+    """The number of the point's crediting basis in *crediting_table.csv*, from
+    ``Data.basis_code``.
+
+    ``Data`` numbers the bases in their sorted order, as ``Data.crediting_rates`` checks
+    them, and decodes the ``crediting_basis`` column as :mod:`~.VA_KR_S`'s
+    ``tbl["basis"] == crediting_basis()`` matches it, refusing a basis the table lacks; the
+    crediting table's lines carry the same numbers, ``Data.credit_band_basis``.
+    """
+    return int(data.basis_code()[idx])                               # noqa: F821
 
 
 def addl_prem_ratio():
@@ -482,14 +687,17 @@ def addl_prem_ratio():
     the retrieved contracts [S1] [S2] [S4] [S5] [S6] [S7] [S10], and attracting **no
     loading** [S1].  :func:`proj_len` refuses a ratio above ``addl_prem_cap_ratio``, the
     cap, at and below which the month's 추가납입 is the ratio's in every paying month
-    (KRLIB-SEC-PLAN.md §6.9, *Decided* 6).
+    (KRLIB-SEC-PLAN.md §6.9, *Decided* 6).  From ``Data.addl_prem_ratio``.
     """
-    return float(model_point()["addl_prem_ratio"])
+    return float(data.addl_prem_ratio()[idx])                        # noqa: F821
 
 
 def wd_ratio():
-    """중도인출 as a fraction of the 해약환급금, once a policy year; 0 switches it off."""
-    return float(model_point()["wd_ratio"])
+    """중도인출 as a fraction of the 해약환급금, once a policy year; 0 switches it off.
+
+    From ``Data.wd_ratio``.
+    """
+    return float(data.wd_ratio()[idx])                               # noqa: F821
 
 
 def wd_start_year():
@@ -498,12 +706,13 @@ def wd_start_year():
     An **elapsed count**, not a 1-based policy-year label: the first withdrawal falls on the
     ``wd_start_year``-th 계약해당일, policy month ``12 * wd_start_year()`` on the policy
     clock.  With 11 on model point 9 that is policy month 132, the start of the twelfth
-    policy year.  0 with the module off.
+    policy year.  0 with the module off.  From ``Data.wd_start_year``, ``int`` of the
+    column as :mod:`~.VA_KR_S` reads it.
 
     The contract permits twelve withdrawals a policy year from one month after the 계약일
     [S1]; the model takes at most one a year, on the 계약해당일 **[std]**.
     """
-    return int(model_point()["wd_start_year"])
+    return int(data.wd_start_year()[idx])                            # noqa: F821
 
 
 def pols_if_init():
@@ -548,8 +757,11 @@ def end_mth():
     The contract is a 종신연금형 and has no maturity, so the frame runs while ``age(t) <
     omega_age``, the terminal age of the shipped mortality table **[std]**.  The last
     projected month is ``duration_mth(t) = end_mth() - 1``, and :func:`is_active` is false
-    from ``end_mth()`` on.  ``omega_age`` is read as an int, so that a whole float projects
-    as the int does.
+    from ``end_mth()`` on.  ``omega_age`` is a float Reference, 120.0, which
+    :func:`proj_len` refuses unless it is a whole number of years, read here as an int,
+    ``int`` of it the one call into Python a compiled formula keeps: a Python int, converted
+    back to a C ``long long``, exact at every whole value, once a point, the cell being
+    cached.
     """
     return (int(omega_age) - age_at_entry()) * 12                    # noqa: F821
 
@@ -569,19 +781,20 @@ def proj_len():
       another, by which a check would pass whatever its residual, or whose refusal could
       not be formed (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the
       reviews of M10, M4 and Term's pool*, *of M5* and *of M7*): a contract bound,
-      ``issue_age_min``, ``issue_age_max``, ``annuity_age_min``, ``annuity_age_max`` or
-      ``omega_age_max``, which only refusals read, not a finite number, at NaN bounding
-      nothing and at an infinity bounding nothing or its refusal's ``int()`` raising
-      ``OverflowError`` in place of the message; ``basic_prem_pp_max`` not a finite number;
-      any of the module's References not a finite number, each read by every point or by a
-      whole kind of point: ``omega_age``, ``acq_charge_years``, ``gmab_charge_years``,
-      ``surr_chg_years``, ``guar_period_years``, ``derisk_lead_years``,
-      ``derisk_bond_target``, ``bond_floor_short``, ``bond_floor_mid``,
-      ``bond_floor_long``, ``addl_prem_cap_ratio``, ``wd_max_cv_ratio``,
-      ``wd_min_residual_pp``, ``wd_cum_cap_years``, and ``roll_fwd_tol`` or ``val_tol``,
-      at which the checks would pass every residual or fail them all;
-    * on every point alike, an int Reference that is not a whole number: the five bounds,
-      ``omega_age``, and the six counts of years, ``acq_charge_years``,
+      ``issue_age_min``, ``issue_age_max``, ``annuity_age_min``, ``annuity_age_max``,
+      ``omega_age_max`` or ``fund_id_max``, which only refusals read, not a finite number,
+      at NaN bounding nothing and at an infinity bounding nothing or its refusal's
+      ``int()`` raising ``OverflowError`` in place of the message; ``basic_prem_pp_max``
+      not a finite number; any of the module's References not a finite number, each read
+      by every point or by a whole kind of point: ``omega_age``, ``acq_charge_years``,
+      ``gmab_charge_years``, ``surr_chg_years``, ``guar_period_years``,
+      ``derisk_lead_years``, ``derisk_bond_target``, ``bond_floor_short``,
+      ``bond_floor_mid``, ``bond_floor_long``, ``addl_prem_cap_ratio``,
+      ``wd_max_cv_ratio``, ``wd_min_residual_pp``, ``wd_cum_cap_years``, and
+      ``roll_fwd_tol`` or ``val_tol``, at which the checks would pass every residual or fail
+      them all;
+    * on every point alike, a Reference of whole years that is not a whole number: the six
+      bounds, ``omega_age``, and the six counts of years, ``acq_charge_years``,
       ``gmab_charge_years``, ``surr_chg_years``, ``guar_period_years``,
       ``derisk_lead_years`` and ``wd_cum_cap_years``, each a window of whole years
       (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*);
@@ -594,11 +807,14 @@ def proj_len():
       ``annuity_age_max``, 80, or at or past ``omega_age``, where the frame would end before
       the 연금개시; a 기본보험료 above ``basic_prem_pp_max``, 1,000,000 won; a 추가납입
       ratio above ``addl_prem_cap_ratio``, the 200% cap, past which :mod:`~.VA_KR_S`'s
-      premium base outruns the premiums paid (KRLIB-SEC-PLAN.md §6.9, *Decided* 6); and a
-      fund set whose 채권형 allocation is below the ladder's floor for the point's
-      연금개시 전 보험기간, :func:`bond_floor`.  ``Data`` refuses a 납입기간 the contract does
-      not write and a deferral after 납입완료 shorter than its minimum, as it refuses a code
-      outside its set;
+      premium base outruns the premiums paid (KRLIB-SEC-PLAN.md §6.9, *Decided* 6); a fund
+      set holding a fund whose id is above ``fund_id_max``, 7, the last id a compiled
+      model's caches of a fund hold, read before any of the set's funds is, as
+      ``VA_US_SEC`` refuses a subaccount past its ``subaccount_id_max``; and a fund set
+      whose 채권형 allocation is below the ladder's floor for the point's 연금개시 전
+      보험기간, :func:`bond_floor`.  ``Data`` refuses a 납입기간 the contract does not write
+      and a deferral after 납입완료 shorter than its minimum, as it refuses a code outside
+      its set;
     * one whose frame ended at or before the valuation date, which an in-force extract
       should not carry;
     * on a 중도인출 point, ``wd_ratio`` above 0, a ``wd_max_cv_ratio`` outside 0 to 1, a
@@ -617,183 +833,216 @@ def proj_len():
       ``12 max(wd_start_year, 1)`` on the policy clock, or whose first falls at or after
       the 연금개시, where none falls.
 
+    Each Reference is checked by a statement of its own, none read through a tuple of
+    values and names, which a compiled formula cannot hold (USLIB-SEC-PLAN.md R10, R12).
     Every report and check reads this cell first, so no point outside them is projected.
-    They are the contract the compiled model's caches will be sized from: a frame of at most
-    105 years from issue, from ``issue_age_min``, 15, to ``omega_age_max``, 120, and
-    ``Data.future_horizon_mth``, 120 months; attained ages to 120; and payout years to 75,
-    from ``annuity_age_min``.  A refusal prints a Reference as the compiled model will hold
-    it, a rate or an amount as a float and an age as an int, so that the message is the
-    same in both.
+    They are the contract the compiled model's caches are sized from (``spec_sec.py``): a
+    frame of at most 105 years from issue, from ``issue_age_min``, 15, to
+    ``omega_age_max``, 120, and ``Data.future_horizon_mth``, 120 months; attained ages to
+    119; payout years to 75, from ``annuity_age_min``; and fund ids to ``fund_id_max``.  A
+    refusal prints a Reference as the compiled model holds it, a rate, an amount or a
+    count of years as a float or the whole number it is, and a bound as an int, so that
+    the message is the same in both.
     """
     # The References are held alike on every point, before any point's own rule: a value
     # one point would refuse, every point refuses (KRLIB-SEC-PLAN.md §4).
     if not issue_age_min - issue_age_min == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_min must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a finite number, "
                          f"not {float(issue_age_min)}")              # noqa: F821
     if not issue_age_max - issue_age_max == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_max must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a finite number, "
                          f"not {float(issue_age_max)}")              # noqa: F821
     if not annuity_age_min - annuity_age_min == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: annuity_age_min must be a finite number, "
-                         f"not {float(annuity_age_min)}")            # noqa: F821
+        raise ValueError(f"point_id {point_id()}: annuity_age_min must be a finite "
+                         f"number, not {float(annuity_age_min)}")    # noqa: F821
     if not annuity_age_max - annuity_age_max == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: annuity_age_max must be a finite number, "
-                         f"not {float(annuity_age_max)}")            # noqa: F821
+        raise ValueError(f"point_id {point_id()}: annuity_age_max must be a finite "
+                         f"number, not {float(annuity_age_max)}")    # noqa: F821
     if not omega_age_max - omega_age_max == 0.0:                     # noqa: F821
-        raise ValueError(f"point_id {point_id}: omega_age_max must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: omega_age_max must be a finite number, "
                          f"not {float(omega_age_max)}")              # noqa: F821
+    if not fund_id_max - fund_id_max == 0.0:                         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: fund_id_max must be a finite number, "
+                         f"not {float(fund_id_max)}")                # noqa: F821
     if not basic_prem_pp_max - basic_prem_pp_max == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: basic_prem_pp_max must be a finite "
+        raise ValueError(f"point_id {point_id()}: basic_prem_pp_max must be a finite "
                          f"number, not {float(basic_prem_pp_max)}")  # noqa: F821
     if not omega_age - omega_age == 0.0:                             # noqa: F821
-        raise ValueError(f"point_id {point_id}: omega_age must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: omega_age must be a finite number, not "
                          f"{float(omega_age)}")                      # noqa: F821
     if not acq_charge_years - acq_charge_years == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {point_id}: acq_charge_years must be a finite "
+        raise ValueError(f"point_id {point_id()}: acq_charge_years must be a finite "
                          f"number, not {float(acq_charge_years)}")   # noqa: F821
     if not gmab_charge_years - gmab_charge_years == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: gmab_charge_years must be a finite "
+        raise ValueError(f"point_id {point_id()}: gmab_charge_years must be a finite "
                          f"number, not {float(gmab_charge_years)}")  # noqa: F821
     if not surr_chg_years - surr_chg_years == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: surr_chg_years must be a finite number, "
-                         f"not {float(surr_chg_years)}")             # noqa: F821
+        raise ValueError(f"point_id {point_id()}: surr_chg_years must be a finite "
+                         f"number, not {float(surr_chg_years)}")     # noqa: F821
     if not guar_period_years - guar_period_years == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: guar_period_years must be a finite "
+        raise ValueError(f"point_id {point_id()}: guar_period_years must be a finite "
                          f"number, not {float(guar_period_years)}")  # noqa: F821
     if not derisk_lead_years - derisk_lead_years == 0.0:             # noqa: F821
-        raise ValueError(f"point_id {point_id}: derisk_lead_years must be a finite "
+        raise ValueError(f"point_id {point_id()}: derisk_lead_years must be a finite "
                          f"number, not {float(derisk_lead_years)}")  # noqa: F821
     if not derisk_bond_target - derisk_bond_target == 0.0:           # noqa: F821
-        raise ValueError(f"point_id {point_id}: derisk_bond_target must be a finite "
+        raise ValueError(f"point_id {point_id()}: derisk_bond_target must be a finite "
                          f"number, not {float(derisk_bond_target)}")  # noqa: F821
     if not bond_floor_short - bond_floor_short == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {point_id}: bond_floor_short must be a finite "
+        raise ValueError(f"point_id {point_id()}: bond_floor_short must be a finite "
                          f"number, not {float(bond_floor_short)}")   # noqa: F821
     if not bond_floor_mid - bond_floor_mid == 0.0:                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: bond_floor_mid must be a finite number, "
-                         f"not {float(bond_floor_mid)}")             # noqa: F821
+        raise ValueError(f"point_id {point_id()}: bond_floor_mid must be a finite "
+                         f"number, not {float(bond_floor_mid)}")     # noqa: F821
     if not bond_floor_long - bond_floor_long == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: bond_floor_long must be a finite number, "
-                         f"not {float(bond_floor_long)}")            # noqa: F821
+        raise ValueError(f"point_id {point_id()}: bond_floor_long must be a finite "
+                         f"number, not {float(bond_floor_long)}")    # noqa: F821
     if not addl_prem_cap_ratio - addl_prem_cap_ratio == 0.0:         # noqa: F821
-        raise ValueError(f"point_id {point_id}: addl_prem_cap_ratio must be a finite "
+        raise ValueError(f"point_id {point_id()}: addl_prem_cap_ratio must be a finite "
                          f"number, not {float(addl_prem_cap_ratio)}")  # noqa: F821
     if not wd_max_cv_ratio - wd_max_cv_ratio == 0.0:                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: wd_max_cv_ratio must be a finite number, "
-                         f"not {float(wd_max_cv_ratio)}")            # noqa: F821
+        raise ValueError(f"point_id {point_id()}: wd_max_cv_ratio must be a finite "
+                         f"number, not {float(wd_max_cv_ratio)}")    # noqa: F821
     if not wd_min_residual_pp - wd_min_residual_pp == 0.0:           # noqa: F821
-        raise ValueError(f"point_id {point_id}: wd_min_residual_pp must be a finite "
+        raise ValueError(f"point_id {point_id()}: wd_min_residual_pp must be a finite "
                          f"number, not {float(wd_min_residual_pp)}")  # noqa: F821
     if not wd_cum_cap_years - wd_cum_cap_years == 0.0:               # noqa: F821
-        raise ValueError(f"point_id {point_id}: wd_cum_cap_years must be a finite "
+        raise ValueError(f"point_id {point_id()}: wd_cum_cap_years must be a finite "
                          f"number, not {float(wd_cum_cap_years)}")   # noqa: F821
     if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: roll_fwd_tol must be a finite number, "
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, "
                          f"not {float(roll_fwd_tol)}")               # noqa: F821
     if not val_tol - val_tol == 0.0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: val_tol must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: val_tol must be a finite number, not "
                          f"{float(val_tol)}")                        # noqa: F821
     if not issue_age_min % 1 == 0:                                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_min must be a whole number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a whole number, "
                          f"not {float(issue_age_min)}")              # noqa: F821
     if not issue_age_max % 1 == 0:                                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_max must be a whole number, "
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a whole number, "
                          f"not {float(issue_age_max)}")              # noqa: F821
     if not annuity_age_min % 1 == 0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: annuity_age_min must be a whole number, "
-                         f"not {float(annuity_age_min)}")            # noqa: F821
+        raise ValueError(f"point_id {point_id()}: annuity_age_min must be a whole "
+                         f"number, not {float(annuity_age_min)}")    # noqa: F821
     if not annuity_age_max % 1 == 0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: annuity_age_max must be a whole number, "
-                         f"not {float(annuity_age_max)}")            # noqa: F821
+        raise ValueError(f"point_id {point_id()}: annuity_age_max must be a whole "
+                         f"number, not {float(annuity_age_max)}")    # noqa: F821
     if not omega_age_max % 1 == 0:                                   # noqa: F821
-        raise ValueError(f"point_id {point_id}: omega_age_max must be a whole number, "
+        raise ValueError(f"point_id {point_id()}: omega_age_max must be a whole number, "
                          f"not {float(omega_age_max)}")              # noqa: F821
+    if not fund_id_max % 1 == 0:                                     # noqa: F821
+        raise ValueError(f"point_id {point_id()}: fund_id_max must be a whole number, "
+                         f"not {float(fund_id_max)}")                # noqa: F821
     if not omega_age % 1 == 0:                                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: omega_age must be a whole number, not "
+        raise ValueError(f"point_id {point_id()}: omega_age must be a whole number, not "
                          f"{float(omega_age)}")                      # noqa: F821
     if not acq_charge_years % 1 == 0:                                # noqa: F821
-        raise ValueError(f"point_id {point_id}: acq_charge_years must be a whole number, "
-                         f"not {float(acq_charge_years)}")           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: acq_charge_years must be a whole "
+                         f"number, not {float(acq_charge_years)}")   # noqa: F821
     if not gmab_charge_years % 1 == 0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: gmab_charge_years must be a whole number, "
-                         f"not {float(gmab_charge_years)}")          # noqa: F821
+        raise ValueError(f"point_id {point_id()}: gmab_charge_years must be a whole "
+                         f"number, not {float(gmab_charge_years)}")  # noqa: F821
     if not surr_chg_years % 1 == 0:                                  # noqa: F821
-        raise ValueError(f"point_id {point_id}: surr_chg_years must be a whole number, "
+        raise ValueError(f"point_id {point_id()}: surr_chg_years must be a whole number, "
                          f"not {float(surr_chg_years)}")             # noqa: F821
     if not guar_period_years % 1 == 0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: guar_period_years must be a whole number, "
-                         f"not {float(guar_period_years)}")          # noqa: F821
+        raise ValueError(f"point_id {point_id()}: guar_period_years must be a whole "
+                         f"number, not {float(guar_period_years)}")  # noqa: F821
     if not derisk_lead_years % 1 == 0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: derisk_lead_years must be a whole number, "
-                         f"not {float(derisk_lead_years)}")          # noqa: F821
+        raise ValueError(f"point_id {point_id()}: derisk_lead_years must be a whole "
+                         f"number, not {float(derisk_lead_years)}")  # noqa: F821
     if not wd_cum_cap_years % 1 == 0:                                # noqa: F821
-        raise ValueError(f"point_id {point_id}: wd_cum_cap_years must be a whole number, "
-                         f"not {float(wd_cum_cap_years)}")           # noqa: F821
-    for value, ref in ((acq_charge_years, "acq_charge_years"),        # noqa: F821
-                       (gmab_charge_years, "gmab_charge_years"),      # noqa: F821
-                       (surr_chg_years, "surr_chg_years"),            # noqa: F821
-                       (guar_period_years, "guar_period_years"),      # noqa: F821
-                       (derisk_lead_years, "derisk_lead_years"),      # noqa: F821
-                       (wd_cum_cap_years, "wd_cum_cap_years")):       # noqa: F821
-        if value < 0:
-            raise ValueError(f"point_id {point_id}: {ref} must be 0 years or more, not "
-                             f"{int(value)}")
+        raise ValueError(f"point_id {point_id()}: wd_cum_cap_years must be a whole "
+                         f"number, not {float(wd_cum_cap_years)}")   # noqa: F821
+    if acq_charge_years < 0:                                         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: acq_charge_years must be 0 years or "
+                         f"more, not {int(acq_charge_years)}")       # noqa: F821
+    if gmab_charge_years < 0:                                        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: gmab_charge_years must be 0 years or "
+                         f"more, not {int(gmab_charge_years)}")      # noqa: F821
+    if surr_chg_years < 0:                                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: surr_chg_years must be 0 years or "
+                         f"more, not {int(surr_chg_years)}")         # noqa: F821
+    if guar_period_years < 0:                                        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: guar_period_years must be 0 years or "
+                         f"more, not {int(guar_period_years)}")      # noqa: F821
+    if derisk_lead_years < 0:                                        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: derisk_lead_years must be 0 years or "
+                         f"more, not {int(derisk_lead_years)}")      # noqa: F821
+    if wd_cum_cap_years < 0:                                         # noqa: F821
+        raise ValueError(f"point_id {point_id()}: wd_cum_cap_years must be 0 years or "
+                         f"more, not {int(wd_cum_cap_years)}")       # noqa: F821
     if omega_age > omega_age_max:                                    # noqa: F821
-        raise ValueError(f"point_id {point_id}: omega_age, {int(omega_age)}, is above "
+        raise ValueError(f"point_id {point_id()}: omega_age, {int(omega_age)}, is above "
                          f"omega_age_max, {int(omega_age_max)}")     # noqa: F821
-    for value, ref in ((derisk_bond_target, "derisk_bond_target"),    # noqa: F821
-                       (bond_floor_short, "bond_floor_short"),        # noqa: F821
-                       (bond_floor_mid, "bond_floor_mid"),            # noqa: F821
-                       (bond_floor_long, "bond_floor_long")):         # noqa: F821
-        if not (value >= 0.0 and value <= 1.0):
-            raise ValueError(f"point_id {point_id}: {ref} must be a number from 0 to 1, "
-                             f"not {float(value)}")
+    if not (derisk_bond_target >= 0.0 and derisk_bond_target <= 1.0):  # noqa: F821
+        raise ValueError(f"point_id {point_id()}: derisk_bond_target must be a number "
+                         f"from 0 to 1, not {float(derisk_bond_target)}")  # noqa: F821
+    if not (bond_floor_short >= 0.0 and bond_floor_short <= 1.0):    # noqa: F821
+        raise ValueError(f"point_id {point_id()}: bond_floor_short must be a number from "
+                         f"0 to 1, not {float(bond_floor_short)}")   # noqa: F821
+    if not (bond_floor_mid >= 0.0 and bond_floor_mid <= 1.0):        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: bond_floor_mid must be a number from 0 "
+                         f"to 1, not {float(bond_floor_mid)}")       # noqa: F821
+    if not (bond_floor_long >= 0.0 and bond_floor_long <= 1.0):      # noqa: F821
+        raise ValueError(f"point_id {point_id()}: bond_floor_long must be a number from 0 "
+                         f"to 1, not {float(bond_floor_long)}")      # noqa: F821
     x = age_at_entry()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the issue age, {x}, is outside issue_age_min to "
+            f"point_id {point_id()}: the issue age, {x}, is outside issue_age_min to "
             f"issue_age_max, {int(issue_age_min)} to {int(issue_age_max)}")  # noqa: F821
     y = annuity_age()
     if y < annuity_age_min or y > annuity_age_max:                   # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the yeongeum gaesi nai, {y}, is outside "
+            f"point_id {point_id()}: the yeongeum gaesi nai, {y}, is outside "
             f"annuity_age_min to annuity_age_max, {int(annuity_age_min)} to "
             f"{int(annuity_age_max)}")                               # noqa: F821
     if y >= omega_age:                                               # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the yeongeum gaesi nai, {y}, is at or past omega_age, "
-            f"{int(omega_age)}, where the frame ends before the "            # noqa: F821
+            f"point_id {point_id()}: the yeongeum gaesi nai, {y}, is at or past "
+            f"omega_age, {int(omega_age)}, where the frame ends before the "  # noqa: F821
             f"yeongeum gaesi")
     if basic_prem_pp() > basic_prem_pp_max:                          # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the gibon boheomnyo, {basic_prem_pp()}, is above "
+            f"point_id {point_id()}: the gibon boheomnyo, {basic_prem_pp()}, is above "
             f"basic_prem_pp_max, {float(basic_prem_pp_max)}")        # noqa: F821
     if addl_prem_ratio() > addl_prem_cap_ratio:                      # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: addl_prem_ratio, {addl_prem_ratio()}, is above "
+            f"point_id {point_id()}: addl_prem_ratio, {addl_prem_ratio()}, is above "
             f"addl_prem_cap_ratio, {float(addl_prem_cap_ratio)}, "           # noqa: F821
             f"the chuga napip cap")
+    s = fund_set_code()
+    for pos in range(fund_count()):
+        if data.set_fund_id()[s, pos] > fund_id_max:                 # noqa: F821
+            raise ValueError(
+                f"point_id {point_id()}: the fund set holds fund "
+                f"{data.set_fund_id()[s, pos]}, past fund_id_max, "  # noqa: F821
+                f"{int(fund_id_max)}, the last fund id a compiled model's caches hold; "
+                f"raise fund_id_max, and rebuild a compiled model, to project it")  # noqa
     held = 0.0
-    for j in fund_ids():
+    for pos in range(fund_count()):
+        j = fund_id(pos)
         if fund_is_bond(j):
             held = held + fund_alloc(j)
     if held < bond_floor():
         raise ValueError(
-            f"point_id {point_id}: fund set {fund_set()} puts {held} of the premium in "
-            f"the chaegwonhyeong, below the ladder's floor of {bond_floor()} for a "
+            f"point_id {point_id()}: its fund set puts {held} of the premium in the "
+            f"chaegwonhyeong, below the ladder's floor of {bond_floor()} for a "
             f"{defer_years()}-year deferral")
     n = end_mth() - duration_mth_init()
     if n <= 0:
         raise ValueError(
-            f"point_id {point_id}: duration_mth {duration_mth_init()} is at or past the "
+            f"point_id {point_id()}: duration_mth {duration_mth_init()} is at or past the "
             f"end of the frame, policy month {end_mth()}")
     if wd_ratio() > 0.0:
         if not (wd_max_cv_ratio >= 0.0 and wd_max_cv_ratio <= 1.0):  # noqa: F821
-            raise ValueError(f"point_id {point_id}: wd_max_cv_ratio must be a number from "
-                             f"0 to 1, not {float(wd_max_cv_ratio)}")  # noqa: F821
+            raise ValueError(f"point_id {point_id()}: wd_max_cv_ratio must be a number "
+                             f"from 0 to 1, not {float(wd_max_cv_ratio)}")  # noqa: F821
         if not wd_min_residual_pp >= 0.0:                            # noqa: F821
-            raise ValueError(f"point_id {point_id}: wd_min_residual_pp must be a number, "
-                             f"0 or more, not {float(wd_min_residual_pp)}")  # noqa: F821
+            raise ValueError(f"point_id {point_id()}: wd_min_residual_pp must be a "
+                             f"number, 0 or more, not "
+                             f"{float(wd_min_residual_pp)}")         # noqa: F821
     d = duration_mth_init()
     if d > 0:
         paid = 0.0
@@ -803,17 +1052,18 @@ def proj_len():
         taken = wd_cum_pp_init()
         if not strike - paid <= 1e-12 * paid:
             raise ValueError(
-                f"point_id {point_id}: prem_paid_pp_init, {strike}, is above the premiums "
-                f"paid before the valuation month, {paid}, which a jungdo inchul only "
-                f"lowers")
+                f"point_id {point_id()}: prem_paid_pp_init, {strike}, is above the "
+                f"premiums paid before the valuation month, {paid}, which a jungdo inchul "
+                f"only lowers")
         if taken == 0.0 and not paid - strike <= 1e-12 * paid:
             raise ValueError(
-                f"point_id {point_id}: prem_paid_pp_init, {strike}, is below the premiums "
-                f"paid before the valuation month, {paid}, with no jungdo inchul taken")
+                f"point_id {point_id()}: prem_paid_pp_init, {strike}, is below the "
+                f"premiums paid before the valuation month, {paid}, with no jungdo inchul "
+                f"taken")
         first = 12 * max(wd_start_year(), 1)
         if taken > 0.0 and not first < min(d, t_ann()):
             raise ValueError(
-                f"point_id {point_id}: wd_cum_pp_init, {taken}, is above 0 at "
+                f"point_id {point_id()}: wd_cum_pp_init, {taken}, is above 0 at "
                 f"duration_mth {d}, though no jungdo inchul can have fallen before it: "
                 f"the first falls at policy month {first}, and none from the yeongeum "
                 f"gaesi, at {t_ann()}")
@@ -828,9 +1078,9 @@ def policy_count():
     point counts the contracts it issues.  Either way the count enters the projection once:
     as :func:`pols_if_init` for the first, as :func:`pols_new_biz` in the issue month for
     the second.  Every other opening-state column is per contract, but for the annuitised
-    count, :func:`pols_annuitised_init`, a count beside it.
+    count, :func:`pols_annuitised_init`, a count beside it.  From ``Data.policy_count``.
     """
-    return float(model_point()["policy_count"])
+    return float(data.policy_count()[idx])                           # noqa: F821
 
 
 def duration_mth_init():
@@ -840,9 +1090,10 @@ def duration_mth_init():
     second policy year, 0 for a point issued at the valuation date, and -13 for one to be
     issued 13 months after it, which ``Data`` admits up to ``future_horizon_mth`` months
     ahead.  It is read as ``basiclife.BasicTerm_SE`` reads it, and is the one fact the
-    policy clock takes from the model point.
+    policy clock takes from the model point.  From ``Data.duration_mth``, which holds it to
+    a whole number.
     """
-    return int(model_point()["duration_mth"])
+    return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
@@ -932,12 +1183,43 @@ def yrs_completed(t):
 
 
 def fund_ids():
-    """The 특별계정 fund identifiers of this contract's allocation set, in order.
+    """The 특별계정 fund identifiers of this contract's allocation set, in order, as a list.
 
-    Read from ``Data.fund_sets``, which checks the fund table first.
+    :mod:`~.VA_KR_S`'s cell, kept for a reader and for the comparison with
+    :mod:`~.VA_KR_S`, whose tuple it equals element by element: a list, which no C type
+    holds, so it is an engine cell (the Space docstring's *Reporting cells*), built by an
+    explicit loop over :func:`fund_id`, and no other cell calls it.  Every loop over the
+    funds runs over the set's positions itself, :func:`fund_count` and :func:`fund_id`, in
+    the order this list holds them, the fund table's.
     """
-    return tuple(int(i) for i in
-                 data.fund_sets().loc[fund_set()].index)             # noqa: F821
+    ids = []
+    for pos in range(fund_count()):
+        ids.append(fund_id(pos))
+    return ids
+
+
+def fund_count():
+    """The number of funds the point's allocation set holds, from ``Data.set_size``.
+
+    The length of :mod:`~.VA_KR_S`'s ``fund_ids()``, at most ``fund_id_max``, since a set
+    holds each id once and :func:`proj_len` refuses an id past it.
+    """
+    return int(data.set_size()[fund_set_code()])                     # noqa: F821
+
+
+def fund_id(pos):
+    """The id of the fund at position ``pos`` of the point's allocation set, in the fund
+    table's order, from ``Data.set_fund_id``.
+
+    ``pos`` runs from 0 to ``fund_count() - 1``, in the order :mod:`~.VA_KR_S`'s
+    ``fund_ids()`` holds the ids and its sums run in, so that a loop over the positions,
+    taking each id from here, sums the funds as :mod:`~.VA_KR_S` does.  A position outside
+    the set raises ``ValueError``, naming the point.
+    """
+    if pos < 0 or pos >= fund_count():
+        raise ValueError(f"point_id {point_id()}: its fund set holds no fund at position "
+                         f"{pos}")
+    return int(data.set_fund_id()[fund_set_code(), pos])             # noqa: F821
 
 
 def fund_alloc(j):
@@ -947,8 +1229,15 @@ def fund_alloc(j):
     is no rebalancing, so the realised mix drifts away from this allocation and the drift
     is itself a modelled quantity — which is why a contract in force carries the value of
     each fund, :func:`fund_pp_init`, and not the account alone split by the allocation.
+    ``Data.set_alloc`` at the point's set and the position of ``j`` in it, found by a scan
+    of the set's ids; an id the set does not hold raises ``ValueError``, naming the point,
+    where :mod:`~.VA_KR_S`'s lookup raised ``KeyError``.
     """
-    return float(data.fund_sets().at[(fund_set(), j), "alloc"])      # noqa: F821
+    s = fund_set_code()
+    for pos in range(fund_count()):
+        if data.set_fund_id()[s, pos] == j:                          # noqa: F821
+            return float(data.set_alloc()[s, pos])                   # noqa: F821
+    raise ValueError(f"point_id {point_id()}: its fund set holds no fund {j}")
 
 
 def fund_mgmt_fee(j):
@@ -957,14 +1246,28 @@ def fund_mgmt_fee(j):
     Deducted **daily**, at rate/365, out of net assets before the 기준가격 is struck
     [S7 제43조제2호] — so it lives inside the unit price and not in the 월공제액.  The model
     takes it monthly at rate/12 **[std]**, the monthly grid having no daily step.
+    ``Data.set_mgmt_fee`` at the point's set and the position of ``j``, refused as
+    :func:`fund_alloc` refuses.
     """
-    return float(data.fund_sets().at[(fund_set(), j), "mgmt_fee"])  # noqa: F821
+    s = fund_set_code()
+    for pos in range(fund_count()):
+        if data.set_fund_id()[s, pos] == j:                          # noqa: F821
+            return float(data.set_mgmt_fee()[s, pos])                # noqa: F821
+    raise ValueError(f"point_id {point_id()}: its fund set holds no fund {j}")
 
 
 def fund_is_bond(j):
-    """True when fund ``j`` is the 채권형, the fund the mandatory floor is measured on."""
-    return data.fund_sets().at[(fund_set(), j),                      # noqa: F821
-                               "asset_class"] == "bond"
+    """True when fund ``j`` is the 채권형, the fund the mandatory floor is measured on.
+
+    ``Data.set_is_bond`` at the point's set and the position of ``j``, 1 where its
+    ``asset_class`` is exactly ``bond``, as :mod:`~.VA_KR_S` compares it, refused as
+    :func:`fund_alloc` refuses.
+    """
+    s = fund_set_code()
+    for pos in range(fund_count()):
+        if data.set_fund_id()[s, pos] == j:                          # noqa: F821
+            return bool(data.set_is_bond()[s, pos])                  # noqa: F821
+    raise ValueError(f"point_id {point_id()}: its fund set holds no fund {j}")
 
 
 def bond_floor():
@@ -988,11 +1291,21 @@ def gross_return(j):
     Gross of the 운용보수, which :func:`fund_mgmt_fee` then takes inside the 기준가격, so the
     management fee is a modelled cash flow rather than an assumption.  **Every return
     assumption on this product is [std]** [R10] [S11].  One rate with no month, so that it
-    reads the same on either clock (KRLIB-SEC-PLAN.md §6.9, *Decided* 1).  Read from
-    ``Data.return_rates``, which checks the table first.
+    reads the same on either clock (KRLIB-SEC-PLAN.md §6.9, *Decided* 1).  The return
+    table's lines are ``Data``'s vectors, line by line, each line's path, fund and return,
+    and the scan finds the line of the point's path, :func:`scenario_code`, and fund ``j``,
+    as :mod:`~.VA_KR_S`'s ``.at`` finds it: ``Data.return_rates`` holds each pair to one
+    line, and ``Data.model_point_table`` refuses a point whose path sets no return for a
+    fund of its set.  A fund the path sets none for raises ``ValueError``, naming the
+    point, where :mod:`~.VA_KR_S` raised ``KeyError``.
     """
-    return float(data.return_rates().at[                             # noqa: F821
-        (scenario_id(), j), "gross_return"])
+    c = scenario_code()
+    for i in range(data.return_line_count()):                        # noqa: F821
+        if (data.return_line_scenario()[i] == c                      # noqa: F821
+                and data.return_line_fund()[i] == j):                # noqa: F821
+            return float(data.return_line_rate()[i])                 # noqa: F821
+    raise ValueError(f"point_id {point_id()}: return_scenario.csv sets no return for fund "
+                     f"{j} on its scenario_id")
 
 
 def fund_growth(j):
@@ -1012,7 +1325,11 @@ def charge_rate(line):
     The lines are the ones a savings-type variable contract must publish — 계약체결비용,
     계약관리비용, 위험보험료, 보증비용, 특별계정운용비용, 해약공제비용 and the 연금수령기간 중
     비용 — plus the commission scale and the insurer's own unit expenses [R2].  Read from
-    ``Data.charge_rates``, which checks the table first.
+    ``Data.charge_rates``, which checks the table first.  :mod:`~.VA_KR_S`'s cell, kept for
+    a reader and for the comparison with :mod:`~.VA_KR_S`: it takes a line by its name,
+    text, which no C type holds, so it is an engine cell (the Space docstring's *Reporting
+    cells*), and no other cell calls it.  Every charge a formula reads is ``Data``'s number
+    of its line instead, ``data.acq_charge()`` and the rest, the same float.
     """
     return float(data.charge_rates().at[line, "value"])              # noqa: F821
 
@@ -1023,8 +1340,8 @@ def loading_rate():
     The complement, 91.33%, is the 특별계정 투입 ratio, and it is also the 부가보험료 that
     별표 14 excludes in computing the 연납순보험료 for the 표준해약공제액 cap [REG-R20].
     """
-    return (charge_rate("acq_charge") + charge_rate("maint_charge_in")
-            + charge_rate("other_charge"))
+    return (data.acq_charge() + data.maint_charge_in()               # noqa: F821
+            + data.other_charge())                                   # noqa: F821
 
 
 def prem_ann_pp():
@@ -1119,7 +1436,7 @@ def acq_charge_pp(t):
     if not is_active(t):
         return 0.0
     if duration_mth(t) < min(pay_months(), 12 * acq_charge_years, t_ann()):  # noqa: F821
-        return charge_rate("acq_charge") * basic_prem_pp()
+        return data.acq_charge() * basic_prem_pp()                   # noqa: F821
     return 0.0
 
 
@@ -1133,7 +1450,7 @@ def maint_charge_in_pp(t):
     if not is_active(t):
         return 0.0
     if duration_mth(t) < min(pay_months(), t_ann()):
-        return charge_rate("maint_charge_in") * basic_prem_pp()
+        return data.maint_charge_in() * basic_prem_pp()              # noqa: F821
     return 0.0
 
 
@@ -1148,7 +1465,7 @@ def other_charge_pp(t):
     if not is_active(t):
         return 0.0
     if duration_mth(t) < min(pay_months(), t_ann()):
-        return charge_rate("other_charge") * basic_prem_pp()
+        return data.other_charge() * basic_prem_pp()                 # noqa: F821
     return 0.0
 
 
@@ -1187,18 +1504,23 @@ def prem_to_av_pp(t):
 def risk_prem_rate(x):
     """위험보험료 rate at attained 보험나이 ``x``, a fraction of the 기본보험료.
 
-    A banded lookup on ``Data.risk_prem_rates``, which checks the table first: the
-    applicable row is the last at or below ``x``.  The published band is 0.004%–0.011% —
-    ₩12 to ₩32 a month on the anchor cell [S2] [S4]; the **scale across the band is
-    [std]**.  An age below the table's first band is refused, naming the point, where
-    :mod:`~.VA_KR_S` raised ``IndexError``.
+    A banded lookup: the applicable row is the last at or below ``x``.  The published band
+    is 0.004%–0.011% — ₩12 to ₩32 a month on the anchor cell [S2] [S4]; the **scale across
+    the band is [std]**.  The bands are ``Data``'s vectors, line by line in the file's
+    order, each band's ``age_from`` and rate, and the scan takes the last line at or below
+    ``x``, as :mod:`~.VA_KR_S`'s ``rows.iloc[-1]`` does; ``Data.risk_band_count``, which
+    the scan reads first, checks the table, its ``age_from`` rising down the file.  An age
+    below the table's first band is refused, naming the point, where :mod:`~.VA_KR_S`
+    raised ``IndexError``.  Cached by the age, so a point scans the bands once an age.
     """
-    tbl = data.risk_prem_rates()                                     # noqa: F821
-    rows = tbl[tbl["age_from"] <= x]
-    if len(rows) == 0:
-        raise ValueError(f"point_id {point_id}: risk_prem_table.csv has no band at "
+    found = -1
+    for i in range(data.risk_band_count()):                          # noqa: F821
+        if data.risk_band_from()[i] <= x:                            # noqa: F821
+            found = i
+    if found < 0:
+        raise ValueError(f"point_id {point_id()}: risk_prem_table.csv has no band at "
                          f"attained age {x}")
-    return float(rows.iloc[-1]["rate"])
+    return float(data.risk_band_rate()[found])                       # noqa: F821
 
 
 def risk_prem_pp(t):
@@ -1223,7 +1545,7 @@ def maint_charge_after_pp(t):
     if not in_deferral(t):
         return 0.0
     if pay_months() <= duration_mth(t):
-        return charge_rate("maint_charge_after") * basic_prem_pp()
+        return data.maint_charge_after() * basic_prem_pp()           # noqa: F821
     return 0.0
 
 
@@ -1236,7 +1558,7 @@ def gmdb_charge_pp(t):
     """
     if not in_deferral(t):
         return 0.0
-    return charge_rate("gmdb_charge") / 12.0 * av_pp_at(t, "BEF_DEDUCT")
+    return data.gmdb_charge() / 12.0 * av_pp_at(t, BEF_DEDUCT)     # noqa: F821
 
 
 def gmab_prem_base_pp(t):
@@ -1260,7 +1582,7 @@ def gmab_charge_asset_pp(t):
     """
     if not in_deferral(t) or gmab_flag() == 0:
         return 0.0
-    return charge_rate("gmab_charge_asset") / 12.0 * av_pp_at(t, "BEF_DEDUCT")
+    return data.gmab_charge_asset() / 12.0 * av_pp_at(t, BEF_DEDUCT)  # noqa: F821
 
 
 def gmab_charge_prem_pp(t):
@@ -1275,7 +1597,7 @@ def gmab_charge_prem_pp(t):
     if duration_mth(t) >= min(pay_months(), 12 * gmab_charge_years,  # noqa: F821
                               t_ann()):
         return 0.0
-    return charge_rate("gmab_charge_prem") / 12.0 * gmab_prem_base_pp(t)
+    return data.gmab_charge_prem() / 12.0 * gmab_prem_base_pp(t)     # noqa: F821
 
 
 def gmab_charge_pp(t):
@@ -1295,7 +1617,7 @@ def mth_deduct_pp(t):
         return 0.0
     raw = (risk_prem_pp(t) + maint_charge_after_pp(t)
            + gmdb_charge_pp(t) + gmab_charge_pp(t))
-    av = av_pp_at(t, "BEF_DEDUCT")
+    av = av_pp_at(t, BEF_DEDUCT)                                     # noqa: F821
     return raw if raw != raw else av if av != av else min(raw, max(0.0, av))
 
 
@@ -1321,7 +1643,7 @@ def wd_pp(t):
     d = duration_mth(t)
     if d < 12 * wd_start_year() or d % 12 != 0 or d == 0:
         return 0.0
-    base = av_pp_at(t, "BEF_DEDUCT") - mth_deduct_pp(t)
+    base = av_pp_at(t, BEF_DEDUCT) - mth_deduct_pp(t)                # noqa: F821
     if base <= 0.0:
         return 0.0
     v = base - surr_chg_pp(t)
@@ -1344,10 +1666,12 @@ def wd_cum_pp_init():
     1)`` on a point restated from it at its month ``d``, which the ten-year cumulative cap
     reads; 0 on a point not yet in force, whose withdrawals open at nil at issue.  ``Data``
     holds it to 0 or more, and to 0 where the 중도인출 is off; :func:`proj_len` to 0 where
-    no 계약해당일 before the valuation month and the 연금개시 can have borne one.
+    no 계약해당일 before the valuation month and the 연금개시 can have borne one.  From
+    ``Data.wd_cum_pp_init``, 0.0 where the column is blank, which this reads only where the
+    point is in force, where ``Data`` holds the column present (USLIB-SEC-PLAN.md R8).
     """
     if duration_mth_init() > 0:
-        return float(model_point()["wd_cum_pp_init"])
+        return float(data.wd_cum_pp_init()[idx])                     # noqa: F821
     return 0.0
 
 
@@ -1390,17 +1714,25 @@ def prem_paid_gross_pp(t):
 def fund_pp_init(j):
     """F_j at the valuation instant: the value of fund ``j`` entering month 0.
 
-    On a point in force, the ``fund_pp_init_<j>`` column, read through
-    ``Data.fund_values_init``: :mod:`~.VA_KR_S`'s ``fund_pp(d - 1, j)`` on a point restated
-    from it at its month ``d``, the fund's value entering the month before its premium, 0 on
-    a point valued after its 연금개시, the account having moved to the 일반계정.  On a point
-    not yet in force, 0: the account opens at nil at issue, before the first premium.  The
-    split is state, not the allocation's: the funds pay different 운용보수, may earn
-    different returns, and the de-risking leaves an 80/20 mix where the allocation was 50/50
-    (KRLIB-SEC-PLAN.md §6.9).
+    On a point in force, the ``fund_pp_init_<j>`` column: :mod:`~.VA_KR_S`'s ``fund_pp(d -
+    1, j)`` on a point restated from it at its month ``d``, the fund's value entering the
+    month before its premium, 0 on a point valued after its 연금개시, the account having
+    moved to the 일반계정.  On a point not yet in force, 0: the account opens at nil at
+    issue, before the first premium.  The split is state, not the allocation's: the funds
+    pay different 운용보수, may earn different returns, and the de-risking leaves an 80/20
+    mix where the allocation was 50/50 (KRLIB-SEC-PLAN.md §6.9).  From
+    ``Data.fund_pp_init``, the point's fund values by their position in its set, at the
+    position of ``j``, found
+    by a scan of the set's ids; 0.0 where the column is blank, which this reads only where
+    the point is in force, where ``Data`` holds each fund of the set present.  An id the
+    set does not hold raises ``ValueError``, naming the point, on a point in force.
     """
     if duration_mth_init() > 0:
-        return float(data.fund_values_init().at[point_id, j])        # noqa: F821
+        s = fund_set_code()
+        for pos in range(fund_count()):
+            if data.set_fund_id()[s, pos] == j:                      # noqa: F821
+                return float(data.fund_pp_init()[idx, pos])          # noqa: F821
+        raise ValueError(f"point_id {point_id()}: its fund set holds no fund {j}")
     return 0.0
 
 
@@ -1413,8 +1745,29 @@ def av_pp_init():
     on one valued after its 연금개시.  The opening balance of the account's roll-forward,
     the transfer of a point valued in its 연금개시 month and the account the annuity is
     struck from there.
+
+    :mod:`~.VA_KR_S` sums the funds with Python's ``sum``, which a compiled cell cannot
+    call, so the sum here is the loop ``sum`` runs on floats from Python 3.12, written out
+    over the same terms in the same order, the set's funds by position: Neumaier's
+    improvement of Kahan's summation, the rounding error of each addition carried and added
+    back once at the end, unless it is not a finite number.  So it is :mod:`~.VA_KR_S`'s
+    float to the last bit; on a set of two funds, as every shipped set is, it is the plain
+    total too, a compensated sum of two terms rounding as their one addition does, and on
+    three it parts from a plain loop (KRLIB-SEC-PLAN.md §6.9, *C*, *Sums*).
     """
-    return sum(fund_pp_init(j) for j in fund_ids())
+    total = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        x = fund_pp_init(fund_id(pos))
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def fund_pp_at(t, j, timing):
@@ -1425,37 +1778,57 @@ def fund_pp_at(t, j, timing):
     ``BEF_DEDUCT`` has taken the 특별계정 투입보험료 in at the fixed allocation;
     ``AFT_DEDUCT`` has cancelled the 월공제액 and any 중도인출 pro rata across the funds;
     ``AFT_DERISK`` has applied the mandatory pre-annuitisation reallocation.
-    :func:`fund_pp` then grows this last one over the month, making the same steps itself
-    from its own previous month, so that its chain runs one cell a month.  0 outside the
-    연금개시 전 보험기간.  Any other timing raises.
+    :func:`fund_pp` then grows this last one over the month, having read its own previous
+    month first, so that its chain runs one cell a month.  0 outside the
+    연금개시 전 보험기간.  These are int References, 4 to 7, named as :mod:`~.VA_KR_S`'s
+    strings name them (the Space docstring's *Codes*); any other timing raises, the
+    count's four, inside the caches' width, among them.
+
+    The 채권형 funds' total at ``AFT_DEDUCT`` is :mod:`~.VA_KR_S`'s ``sum`` written out as
+    the loop ``sum`` runs from Python 3.12, as :func:`av_pp_at`'s is, over the set's 채권형
+    funds in their order; and where it is nil, the 채권형 funds' count, which
+    :mod:`~.VA_KR_S` took as ``len`` of a list, is ``Data.set_bond_count``'s.
     """
     if not in_deferral(t):
         return 0.0
-    if timing == "BEF_PREM":
+    if timing == BEF_PREM:                                           # noqa: F821
         return fund_pp(t - 1, j) if t > t_entry() else fund_pp_init(j)
-    if timing == "BEF_DEDUCT":
-        return fund_pp_at(t, j, "BEF_PREM") + prem_to_av_pp(t) * fund_alloc(j)
-    if timing == "AFT_DEDUCT":
-        total = av_pp_at(t, "BEF_DEDUCT")
+    if timing == BEF_DEDUCT:                                         # noqa: F821
+        return (fund_pp_at(t, j, BEF_PREM)                           # noqa: F821
+                + prem_to_av_pp(t) * fund_alloc(j))
+    if timing == AFT_DEDUCT:                                         # noqa: F821
+        total = av_pp_at(t, BEF_DEDUCT)                              # noqa: F821
         out = mth_deduct_pp(t) + wd_pp(t)
         if total <= 0.0:
-            return fund_pp_at(t, j, "BEF_DEDUCT")
-        share = fund_pp_at(t, j, "BEF_DEDUCT") / total
-        return fund_pp_at(t, j, "BEF_DEDUCT") - out * share
-    if timing == "AFT_DERISK":
-        total = av_pp_at(t, "AFT_DEDUCT")
-        bond = sum(fund_pp_at(t, k, "AFT_DEDUCT")
-                   for k in fund_ids() if fund_is_bond(k))
+            return fund_pp_at(t, j, BEF_DEDUCT)                      # noqa: F821
+        share = fund_pp_at(t, j, BEF_DEDUCT) / total                 # noqa: F821
+        return fund_pp_at(t, j, BEF_DEDUCT) - out * share            # noqa: F821
+    if timing == AFT_DERISK:                                         # noqa: F821
+        total = av_pp_at(t, AFT_DEDUCT)                              # noqa: F821
+        bond = 0.0
+        c = 0.0
+        for pos in range(fund_count()):
+            k = fund_id(pos)
+            if fund_is_bond(k):
+                x = fund_pp_at(t, k, AFT_DEDUCT)                     # noqa: F821
+                u = bond + x
+                if abs(bond) >= abs(x):
+                    c = c + ((bond - u) + x)
+                else:
+                    c = c + ((x - u) + bond)
+                bond = u
+        if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+            bond = bond + c
         if derisk_amount_pp(t) <= 0.0:
-            return fund_pp_at(t, j, "AFT_DEDUCT")
+            return fund_pp_at(t, j, AFT_DEDUCT)                      # noqa: F821
         if fund_is_bond(j):
-            return fund_pp_at(t, j, "AFT_DEDUCT") + derisk_amount_pp(t) * (
-                fund_pp_at(t, j, "AFT_DEDUCT") / bond if bond > 0.0
-                else 1.0 / len([k for k in fund_ids() if fund_is_bond(k)]))
+            return fund_pp_at(t, j, AFT_DEDUCT) + derisk_amount_pp(t) * (  # noqa: F821
+                fund_pp_at(t, j, AFT_DEDUCT) / bond if bond > 0.0    # noqa: F821
+                else 1.0 / float(data.set_bond_count()[fund_set_code()]))  # noqa: F821
         risky = total - bond
         if risky <= 0.0:
-            return fund_pp_at(t, j, "AFT_DEDUCT")
-        return fund_pp_at(t, j, "AFT_DEDUCT") * (
+            return fund_pp_at(t, j, AFT_DEDUCT)                      # noqa: F821
+        return fund_pp_at(t, j, AFT_DEDUCT) * (                      # noqa: F821
             1.0 - derisk_amount_pp(t) / risky)
     raise ValueError("invalid timing")
 
@@ -1468,7 +1841,9 @@ def derisk_amount_pp(t):
     annual 계약해당일 inside the window, policy months ``T - 36``, ``T - 24`` and ``T - 12``
     on the policy clock, after the 월공제액 and before the month's growth **[std]**:
     ``max(0, 80% of the account − the 채권형)``, the floor keeping a NaN.  On, and not
-    optional.  0 in every other month and outside the 연금개시 전 보험기간.
+    optional.  0 in every other month and outside the 연금개시 전 보험기간.  The 채권형
+    total is :mod:`~.VA_KR_S`'s ``sum`` written out as the loop ``sum`` runs from Python
+    3.12, as :func:`fund_pp_at`'s is.
     """
     if not in_deferral(t):
         return 0.0
@@ -1477,9 +1852,21 @@ def derisk_amount_pp(t):
         return 0.0
     if not (0 < t_ann() - d <= 12 * derisk_lead_years):              # noqa: F821
         return 0.0
-    total = av_pp_at(t, "AFT_DEDUCT")
-    bond = sum(fund_pp_at(t, k, "AFT_DEDUCT")
-               for k in fund_ids() if fund_is_bond(k))
+    total = av_pp_at(t, AFT_DEDUCT)                                  # noqa: F821
+    bond = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        k = fund_id(pos)
+        if fund_is_bond(k):
+            x = fund_pp_at(t, k, AFT_DEDUCT)                         # noqa: F821
+            u = bond + x
+            if abs(bond) >= abs(x):
+                c = c + ((bond - u) + x)
+            else:
+                c = c + ((x - u) + bond)
+            bond = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        bond = bond + c
     v = derisk_bond_target * total - bond                            # noqa: F821
     return v if v != v else max(0.0, v)
 
@@ -1488,43 +1875,53 @@ def fund_pp(t, j):
     """The balance of fund ``j`` at the **end** of month ``t``, per contract.
 
     ``AFT_DERISK`` grown by :func:`fund_growth`, which carries the gross asset return and
-    the 운용보수 together, the fee being deducted inside the 기준가격 [S7 제43조제2호].  The
-    chain of the fund, one cell a month: the opening balance, ``fund_pp(t - 1, j)``, or
-    :func:`fund_pp_init` at :func:`t_entry`, read first, then the month's steps in
-    :mod:`~.VA_KR_S`'s order — the premium bought at the allocation, the 월공제액 and any
-    중도인출 cancelled pro rata on the fund's share at ``BEF_DEDUCT``, the de-risking — each
-    the operation :func:`fund_pp_at` makes, on the same operands in the same order, so
-    that ``fund_pp(t, j)`` is ``fund_pp_at(t, j, "AFT_DERISK") * fund_growth(j)`` to the
-    last bit.
-    :mod:`~.VA_KR_S` reads its previous month through the four instants of
-    :func:`fund_pp_at` and the two of :func:`av_pp_at`, seven cells a month.  0 from the
-    연금개시, the 특별계정 having been emptied into the 일반계정 [S6], and before issue.
+    the 운용보수 together, the fee being deducted inside the 기준가격 [S7 제43조제2호]:
+    :mod:`~.VA_KR_S`'s formula, ``fund_pp_at(t, j, AFT_DERISK) * fund_growth(j)``.  The
+    chain of the fund, one cell a month: the month before, ``fund_pp(t - 1, j)``, is read
+    first, back to :func:`t_entry`, where the fund opens on :func:`fund_pp_init`; then the
+    month's steps are :func:`fund_pp_at`'s, the premium bought at the allocation, the
+    월공제액 and any 중도인출 cancelled pro rata on the fund's share at ``BEF_DEDUCT``, the
+    de-risking, each reading the month before from its cache.  :mod:`~.VA_KR_S` reads its
+    previous month through the four instants of :func:`fund_pp_at` and the two of
+    :func:`av_pp_at`, seven cells a month; read first here, the chain runs one cell a
+    month, this one, and the instants run above it alone, so a compiled model holds one
+    frame of this small cell a month on its C stack, where a cell making the month's
+    steps itself holds all their locals in each (KRLIB-SEC-PLAN.md §6.9, *C*, *The stack*;
+    measured at the C step, M18).  0 from the 연금개시, the 특별계정 having been emptied into
+    the 일반계정 [S6], and before issue.
     """
     if not in_deferral(t):
         return 0.0
-    f = fund_pp(t - 1, j) if t > t_entry() else fund_pp_init(j)
-    f = f + prem_to_av_pp(t) * fund_alloc(j)
-    total = av_pp_at(t, "BEF_DEDUCT")
-    out = mth_deduct_pp(t) + wd_pp(t)
-    if not total <= 0.0:
-        f = f - out * (f / total)
-    amount = derisk_amount_pp(t)
-    if not amount <= 0.0:
-        bond = sum(fund_pp_at(t, k, "AFT_DEDUCT")
-                   for k in fund_ids() if fund_is_bond(k))
-        if fund_is_bond(j):
-            f = f + amount * (f / bond if bond > 0.0
-                              else 1.0 / len([k for k in fund_ids() if fund_is_bond(k)]))
-        else:
-            risky = av_pp_at(t, "AFT_DEDUCT") - bond
-            if not risky <= 0.0:
-                f = f * (1.0 - amount / risky)
-    return f * fund_growth(j)
+    if t > t_entry():
+        fund_pp(t - 1, j)
+    return fund_pp_at(t, j, AFT_DERISK) * fund_growth(j)             # noqa: F821
 
 
 def av_pp_at(t, timing):
-    """계약자적립액 inside month ``t``, per contract: the funds summed at ``timing``."""
-    return sum(fund_pp_at(t, j, timing) for j in fund_ids())
+    """계약자적립액 inside month ``t``, per contract: the funds summed at ``timing``.
+
+    :mod:`~.VA_KR_S` sums the funds with Python's ``sum``, which a compiled cell cannot
+    call, so the sum here is the loop ``sum`` runs on floats from Python 3.12, written out
+    over the same terms in the same order, the set's funds by position: Neumaier's
+    improvement of Kahan's summation, the rounding error of each addition carried and added
+    back once at the end, unless it is not a finite number.  So it is :mod:`~.VA_KR_S`'s
+    float to the last bit; on a set of two funds, as every shipped set is, it is the plain
+    total too, a compensated sum of two terms rounding as their one addition does, and on
+    three it parts from a plain loop (KRLIB-SEC-PLAN.md §6.9, *C*, *Sums*).
+    """
+    total = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        x = fund_pp_at(t, fund_id(pos), timing)
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def av_pp(t):
@@ -1538,11 +1935,25 @@ def av_pp(t):
     fund by fund, opening on the funds the point carries at the valuation date.  The exact
     form sits in the **산출방법서**, a filed 기초서류 that is not public [REG-R18
     제7-64조], so this recursion is a **[std]** construction consistent with, and not
-    derived from, the retrieved documents.  0 outside the 연금개시 전 보험기간.
+    derived from, the retrieved documents.  0 outside the 연금개시 전 보험기간.  The funds'
+    total is :mod:`~.VA_KR_S`'s ``sum`` written out as the loop ``sum`` runs from Python
+    3.12, as :func:`av_pp_at`'s is.
     """
     if not in_deferral(t):
         return 0.0
-    return sum(fund_pp(t, j) for j in fund_ids())
+    total = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        x = fund_pp(t, fund_id(pos))
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def bond_weight(t):
@@ -1551,11 +1962,27 @@ def bond_weight(t):
     Compared against :func:`bond_floor` by :func:`check_bond_floor`.  With no rebalancing
     it drifts, and on the shipped scenarios it drifts **upwards**, the 채권형 carrying the
     lower 운용보수 on the same gross asset return.  1.0 outside the 연금개시 전 보험기간 and
-    where the account is nil, as :mod:`~.VA_KR_S` gives it from ``t_ann()``.
+    where the account is nil, as :mod:`~.VA_KR_S` gives it from ``t_ann()``.  The 채권형
+    total is :mod:`~.VA_KR_S`'s ``sum`` written out as the loop ``sum`` runs from Python
+    3.12, as :func:`av_pp`'s is.
     """
     if not in_deferral(t) or av_pp(t) <= 0.0:
         return 1.0
-    return sum(fund_pp(t, j) for j in fund_ids() if fund_is_bond(j)) / av_pp(t)
+    total = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        j = fund_id(pos)
+        if fund_is_bond(j):
+            x = fund_pp(t, j)
+            u = total + x
+            if abs(total) >= abs(x):
+                c = c + ((total - u) + x)
+            else:
+                c = c + ((x - u) + total)
+            total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total / av_pp(t)
 
 
 def inv_income_pp(t):
@@ -1563,13 +1990,27 @@ def inv_income_pp(t):
 
     Before the 운용보수.  Not a liability cash flow and not a column of :func:`result_cf`:
     it is the asset-side quantity the account roll-forward needs.  0 outside the 연금개시 전
-    보험기간.
+    보험기간.  The funds' total is :mod:`~.VA_KR_S`'s ``sum`` written out as the loop
+    ``sum`` runs from Python 3.12, each fund's term in :mod:`~.VA_KR_S`'s order of
+    operations, as :func:`av_pp_at`'s is.
     """
     if not in_deferral(t):
         return 0.0
-    return sum(fund_pp_at(t, j, "AFT_DERISK")
-               * ((1.0 + gross_return(j)) ** (1.0 / 12.0) - 1.0)
-               for j in fund_ids())
+    total = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        j = fund_id(pos)
+        x = (fund_pp_at(t, j, AFT_DERISK)                            # noqa: F821
+             * ((1.0 + gross_return(j)) ** (1.0 / 12.0) - 1.0))
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def mgmt_fee_pp(t):
@@ -1577,14 +2018,28 @@ def mgmt_fee_pp(t):
 
     Taken out of net assets before the 기준가격 is struck [S7 제43조제2호] and transferred to
     the 일반계정 [REG-R15 제5-7조], so it is insurer income even though the policyholder
-    never sees a deduction.  0 outside the 연금개시 전 보험기간.
+    never sees a deduction.  0 outside the 연금개시 전 보험기간.  The funds' total is
+    :mod:`~.VA_KR_S`'s ``sum`` written out as the loop ``sum`` runs from Python 3.12, each
+    fund's term in :mod:`~.VA_KR_S`'s order of operations, as :func:`av_pp_at`'s is.
     """
     if not in_deferral(t):
         return 0.0
-    return sum(fund_pp_at(t, j, "AFT_DERISK")
-               * (1.0 + gross_return(j)) ** (1.0 / 12.0)
-               * fund_mgmt_fee(j) / 12.0
-               for j in fund_ids())
+    total = 0.0
+    c = 0.0
+    for pos in range(fund_count()):
+        j = fund_id(pos)
+        x = (fund_pp_at(t, j, AFT_DERISK)                            # noqa: F821
+             * (1.0 + gross_return(j)) ** (1.0 / 12.0)
+             * fund_mgmt_fee(j) / 12.0)
+        u = total + x
+        if abs(total) >= abs(x):
+            c = c + ((total - u) + x)
+        else:
+            c = c + ((x - u) + total)
+        total = u
+    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
+        total = total + c
+    return total
 
 
 def fund_expense_pp(t):
@@ -1597,7 +2052,7 @@ def fund_expense_pp(t):
     """
     if not in_deferral(t):
         return 0.0
-    return charge_rate("fund_expense") / 12.0 * av_pp_at(t, "AFT_DERISK")
+    return data.fund_expense() / 12.0 * av_pp_at(t, AFT_DERISK)      # noqa: F821
 
 
 def prem_paid_pp_init():
@@ -1609,10 +2064,12 @@ def prem_paid_pp_init():
     factor of the path no schedule rebuilds; on a point that never withdrew it equals the
     gross premiums paid.  0 on a point not yet in force, whose strike opens at nil at issue.
     ``Data`` holds it to 0 or more, and :func:`proj_len` to the premiums paid before the
-    valuation month or less, and to them where nothing has been withdrawn.
+    valuation month or less, and to them where nothing has been withdrawn.  From
+    ``Data.prem_paid_pp_init``, 0.0 where the column is blank, which this reads only where
+    the point is in force, where ``Data`` holds the column present (USLIB-SEC-PLAN.md R8).
     """
     if duration_mth_init() > 0:
-        return float(model_point()["prem_paid_pp_init"])
+        return float(data.prem_paid_pp_init()[idx])                  # noqa: F821
     return 0.0
 
 
@@ -1634,7 +2091,7 @@ def prem_paid_pp(t):
     base = prior + prem_pp(t)
     if wd_pp(t) <= 0.0:
         return base
-    av_bef = av_pp_at(t, "BEF_DEDUCT") - mth_deduct_pp(t)
+    av_bef = av_pp_at(t, BEF_DEDUCT) - mth_deduct_pp(t)              # noqa: F821
     if av_bef <= 0.0:
         return base
     return base * (av_bef - wd_pp(t)) / av_bef
@@ -1675,7 +2132,7 @@ def surr_chg_cap_pp():
     [REG-R20].  **₩1,643,940 on the anchor cell**; the exact residual cap of note 6 is
     **[unverified]** [REG-R21], so the model applies the gross cap.
     """
-    return (charge_rate("surr_charge_cap") * prem_ann_pp()
+    return (data.surr_charge_cap() * prem_ann_pp()                   # noqa: F821
             * (1.0 - loading_rate()) * min(pay_term(), 12))
 
 
@@ -1694,7 +2151,7 @@ def surr_chg_pp(t):
     k = yrs_completed(t)
     if k >= n:
         return 0.0
-    c = charge_rate("surr_charge") * prem_ann_pp()
+    c = data.surr_charge() * prem_ann_pp()                           # noqa: F821
     cap = surr_chg_cap_pp()
     level = c if c != c else cap if cap != cap else min(c, cap)
     return level * (n - k) / n
@@ -1722,11 +2179,12 @@ def av_ann_pp():
     account the point carries into the valuation month, :func:`av_pp_init`, the 연금개시
     being month 0's first event.  NaN on a point valued after its 연금개시, which carries no
     account: it is struck at the 연금개시 and read by no cell after it, the annuity in
-    payment being :func:`annuity_ann_pp_init`.
+    payment being :func:`annuity_ann_pp_init`.  A compiled formula holds no text, so the
+    NaN is ``Data.struck_unknown()``'s, a float.
     """
     t = t_ann() - duration_mth_init()
     if t < 0:
-        return float("nan")
+        return data.struck_unknown()                                 # noqa: F821
     if t == t_entry():
         return av_pp_init()
     return av_pp(t - 1)
@@ -1738,11 +2196,11 @@ def gmab_base_pp():
     Premium refund at **100%** [R2] [S1]: the strike at the end of policy month ``T - 1``,
     which on a point valued in its 연금개시 month is :func:`prem_paid_pp_init`, and on one
     valued before it ``prem_paid_pp`` of the month before.  NaN on a point valued after its
-    연금개시, as :func:`av_ann_pp` is.
+    연금개시, as :func:`av_ann_pp` is, ``Data.struck_unknown()``'s.
     """
     t = t_ann() - duration_mth_init()
     if t < 0:
-        return float("nan")
+        return data.struck_unknown()                                 # noqa: F821
     if t == t_entry():
         return prem_paid_pp_init()
     return prem_paid_pp(t - 1)
@@ -1776,29 +2234,45 @@ def decl_rate(k):
     """공시이율 declared in the ``k``-th completed year of the 연금수령기간.
 
     Re-declared monthly off a published 공시기준이율 [REG-R18] [REG-R24]; the base run holds
-    it at the 2026 평균공시이율 of 2.50% [REG-R48] **[std]**.  Read from
-    ``Data.crediting_rates``, which checks the table first; a basis the table lacks is
-    refused, naming the point, where :mod:`~.VA_KR_S` raised ``IndexError``.
+    it at the 2026 평균공시이율 of 2.50% [REG-R48] **[std]**.  The crediting table's bands
+    are ``Data``'s vectors, line by line in the file's order, each band's basis,
+    ``dur_from``, declared rate and floor, and the scan takes the last line of the point's
+    basis, :func:`basis_code`, at or below ``k``, as :mod:`~.VA_KR_S`'s ``rows.iloc[-1]``
+    does; ``Data.credit_band_count``, which the scan reads first, checks the table, each
+    basis's bands rising from 0, and ``Data`` refuses a point whose basis the table lacks,
+    so the scan finds a band at every year from 0.  A year without one, below 0, is
+    refused, naming the point and the year: a compiled cell holds no text, so the message
+    names the point, whose row names its basis, where :mod:`~.VA_KR_S` raised
+    ``IndexError``.  Cached by the year, so a point scans the bands once a year.
     """
-    tbl = data.crediting_rates()                                     # noqa: F821
-    rows = tbl[(tbl["basis"] == crediting_basis()) & (tbl["dur_from"] <= k)]
-    if len(rows) == 0:
-        raise ValueError(f"point_id {point_id}: crediting_table.csv has no band for basis "
-                         f"{crediting_basis()} at year {k}")
-    return float(rows.iloc[-1]["decl_rate"])
+    b = basis_code()
+    found = -1
+    for i in range(data.credit_band_count()):                        # noqa: F821
+        if (data.credit_band_basis()[i] == b                         # noqa: F821
+                and data.credit_band_from()[i] <= k):                # noqa: F821
+            found = i
+    if found < 0:
+        raise ValueError(f"point_id {point_id()}: crediting_table.csv has no band for its "
+                         f"crediting_basis at year {k}")
+    return float(data.credit_band_decl()[found])                     # noqa: F821
 
 
 def min_guar_rate(k):
     """최저보증이율 in the ``k``-th completed year: 1.00% / 0.75% / 0.50% [S1].
 
-    Read from ``Data.crediting_rates`` as :func:`decl_rate` reads it.
+    Scanned from ``Data``'s bands as :func:`decl_rate` scans them, and refused as it
+    refuses.
     """
-    tbl = data.crediting_rates()                                     # noqa: F821
-    rows = tbl[(tbl["basis"] == crediting_basis()) & (tbl["dur_from"] <= k)]
-    if len(rows) == 0:
-        raise ValueError(f"point_id {point_id}: crediting_table.csv has no band for basis "
-                         f"{crediting_basis()} at year {k}")
-    return float(rows.iloc[-1]["min_guar_rate"])
+    b = basis_code()
+    found = -1
+    for i in range(data.credit_band_count()):                        # noqa: F821
+        if (data.credit_band_basis()[i] == b                         # noqa: F821
+                and data.credit_band_from()[i] <= k):                # noqa: F821
+            found = i
+    if found < 0:
+        raise ValueError(f"point_id {point_id()}: crediting_table.csv has no band for its "
+                         f"crediting_basis at year {k}")
+    return float(data.credit_band_floor()[found])                    # noqa: F821
 
 
 def credit_rate(k):
@@ -1830,12 +2304,16 @@ def ann_mort_rate_at_age(x):
     실제 table is not published [REG-R34].  ``Data.mort_age_first`` and
     ``Data.mort_age_last`` check the table first, and an age outside them is refused, naming
     the point and the age, where :mod:`~.VA_KR_S`'s lookup raised ``KeyError`` naming
-    neither.
+    neither.  The array, ``Data.ann_mort_rate_array``, is read at the sex's row,
+    :func:`sex_code`, and the age less the table's first, so an age below the first would
+    read it at a negative index, which numpy and a compiled memoryview both read from the
+    other end: the age is checked at both ends before the read.  The array's one reader.
     """
-    if x < data.mort_age_first() or x > data.mort_age_last():        # noqa: F821
-        raise ValueError(f"point_id {point_id}: mort_table.csv has no rate at attained "
+    first = data.mort_age_first()                                    # noqa: F821
+    if x < first or x > data.mort_age_last():                        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {x}")
-    return float(data.mort_table().at[(sex(), x), "ann_mort_rate"])  # noqa: F821
+    return float(data.ann_mort_rate_array()[sex_code(), x - first])  # noqa: F821
 
 
 def mort_rate_at_age(x):
@@ -1843,12 +2321,14 @@ def mort_rate_at_age(x):
 
     The :func:`ann_mort_rate_at_age` curve at ``mu / 0.80`` **[std]**, the basis of the
     death decrement and therefore of the GMDB cost.  Checked and refused beyond the table as
-    :func:`ann_mort_rate_at_age` is.
+    :func:`ann_mort_rate_at_age` is, and read from ``Data.mort_rate_array`` as it reads its
+    own, the array's one reader.
     """
-    if x < data.mort_age_first() or x > data.mort_age_last():        # noqa: F821
-        raise ValueError(f"point_id {point_id}: mort_table.csv has no rate at attained "
+    first = data.mort_age_first()                                    # noqa: F821
+    if x < first or x > data.mort_age_last():                        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at attained "
                          f"age {x}")
-    return float(data.mort_table().at[(sex(), x), "mort_rate"])      # noqa: F821
+    return float(data.mort_rate_array()[sex_code(), x - first])      # noqa: F821
 
 
 def mort_rate(t):
@@ -1878,17 +2358,33 @@ def mort_rate_mth(t):
 def lapse_rate(t):
     """The **annual** 해지율 in the policy year containing month ``t``.
 
-    The last band of ``Data.lapse_rates`` at or below :func:`policy_year`, on the policy
+    The last band of the lapse table at or below :func:`policy_year`, on the policy
     clock.  Zero from the 연금개시: the representative payout form is a 종신연금형 and no
     retrieved document allows a surrender of it **[std]**; and outside the frame, before a
     policy year is read.  The scale is calibrated so the seven-year persistency is 28.9%
     [R1].  **Lapse here is static and exogenous**: no dynamic form is published [R1].
+
+    The bands are ``Data``'s vectors, line by line in the file's order, each band's
+    ``dur_from`` and rate, and the scan takes the last line at or below the policy year, as
+    :mod:`~.VA_KR_S`'s ``rows.iloc[-1]`` does; ``Data.lapse_band_count``, which the scan
+    reads first, checks the table, its ``dur_from`` rising down the file from 1 or less, so
+    the scan finds a band in every policy year of the deferral.  A policy year without one,
+    which no frame reaches, is refused, naming the point, where :mod:`~.VA_KR_S` raised
+    ``IndexError``.  The bands are held as lines and not as a vector by policy year, which
+    the file's last ``dur_from`` would size (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md
+    §4, *Decided at the review of M8*).
     """
     if not in_deferral(t):
         return 0.0
-    tbl = data.lapse_rates()                                         # noqa: F821
-    rows = tbl[tbl["dur_from"] <= policy_year(t)]
-    return float(rows.iloc[-1]["lapse_rate"])
+    y = policy_year(t)
+    found = -1
+    for i in range(data.lapse_band_count()):                         # noqa: F821
+        if data.lapse_band_from()[i] <= y:                           # noqa: F821
+            found = i
+    if found < 0:
+        raise ValueError(f"point_id {point_id()}: lapse_table.csv has no band at policy "
+                         f"year {y}")
+    return float(data.lapse_band_rate()[found])                      # noqa: F821
 
 
 def lapse_rate_mth(t):
@@ -1902,14 +2398,14 @@ def lapse_rate_mth(t):
 def pols_if(t):
     """l(t): contracts in force at the **start** of month ``t``, the count weighting row t.
 
-    ``pols_if_at(t, "BEF_DECR")``: the count carried in from month ``t - 1``, plus month
+    ``pols_if_at(t, BEF_DECR)``: the count carried in from month ``t - 1``, plus month
     ``t``'s new business, before month ``t``'s decrements — contracts before the 연금개시,
     living annuitants after it.  On a point issued at ``t = 0`` that is exactly
     :mod:`~.VA_KR_S`'s ``pols_if``.  At ``t = proj_len()`` it is 0.0, every survivor having
     left through :func:`pols_maturity` in the frame's last month; 0 before issue and after
     that.
     """
-    return pols_if_at(t, "BEF_DECR")
+    return pols_if_at(t, BEF_DECR)                                   # noqa: F821
 
 
 def pols_death(t):
@@ -1948,49 +2444,49 @@ def pols_maturity(t):
 def pols_if_at(t, timing):
     """The in-force count at an instant of month ``t``.
 
-    ``"BEF_NB"``
+    ``BEF_NB``
         The count carried in from month t - 1, before month t's new business: month
-        t - 1's ``"BEF_DECR"`` count, less its deaths, its 해지 and, in the frame's last
+        t - 1's ``BEF_DECR`` count, less its deaths, its 해지 and, in the frame's last
         month, the survivors carried out at the horizon, as :mod:`~.VA_KR_S`'s ``pols_if``
         takes them.  At :func:`t_entry`, the first month on the books, it is
         :func:`pols_if_init` (0 for a point issued at or after the valuation date), and the
         recursion reads no earlier month.  It runs to ``t = proj_len()``, where it is 0.0,
         and is 0 before ``t_entry()`` and after ``proj_len()``.
 
-    ``"BEF_DECR"``
-        ``"BEF_NB"`` plus :func:`pols_new_biz`: l(t), the count that weights month t,
+    ``BEF_DECR``
+        ``BEF_NB`` plus :func:`pols_new_biz`: l(t), the count that weights month t,
         which :func:`pols_if` returns.
 
-    ``"BEF_LAPSE"``
+    ``BEF_LAPSE``
         after deaths, before 해지.
 
-    ``"AFT_DECR"``
+    ``AFT_DECR``
         after the month's decrements and the horizon's survivors: the end-of-month state.
 
-    The last two are 0 outside the frame, before any rate is read.  ``"BEF_NB"`` forms
-    month t - 1's ``"BEF_DECR"`` count itself and takes it through the decrements in one
+    The last two are 0 outside the frame, before any rate is read.  ``BEF_NB`` forms
+    month t - 1's ``BEF_DECR`` count itself and takes it through the decrements in one
     product, with :mod:`~.VA_KR_S`'s operands in :mod:`~.VA_KR_S`'s order, rather than
     calling for them: the same numbers, and the chain of calls from month t back to
     :func:`t_entry` is one cell a month, where :mod:`~.VA_KR_S`'s ``pols_if`` chain runs
     four.  Any other timing raises.
     """
-    if timing == "BEF_NB":
+    if timing == BEF_NB:                                             # noqa: F821
         if t < t_entry() or duration_mth(t) > end_mth():
             return 0.0
         if t == t_entry():
             return pols_if_init()
-        c = pols_if_at(t - 1, "BEF_NB") + pols_new_biz(t - 1)
+        c = pols_if_at(t - 1, BEF_NB) + pols_new_biz(t - 1)          # noqa: F821
         dead = c * mort_rate_mth(t - 1)
         lapsed = (c - dead) * lapse_rate_mth(t - 1)
         out = c - dead - lapsed if duration_mth(t - 1) == end_mth() - 1 else 0.0
         return c - dead - lapsed - out
-    if timing == "BEF_DECR":
-        return pols_if_at(t, "BEF_NB") + pols_new_biz(t)
-    if timing == "BEF_LAPSE":
+    if timing == BEF_DECR:                                           # noqa: F821
+        return pols_if_at(t, BEF_NB) + pols_new_biz(t)               # noqa: F821
+    if timing == BEF_LAPSE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
         return pols_if(t) - pols_death(t)
-    if timing == "AFT_DECR":
+    if timing == AFT_DECR:                                           # noqa: F821
         if not is_active(t):
             return 0.0
         return pols_if(t) - pols_death(t) - pols_lapse(t) - pols_maturity(t)
@@ -2005,10 +2501,12 @@ def pols_annuitised_init():
     instalment of the 보증기간 whether its annuitant lives or not, of whom ``policy_count``
     are alive.  A count beside ``policy_count``, at least it, scaled with it, and never a
     ratio to it (KRLIB-SEC-PLAN.md §9 item 13): a guarantee whose annuitant has died is a
-    ``policy_count`` of 0 beside a count of 1.  Blank on every other point, where it reads
-    as NaN, and read by no formula there.
+    ``policy_count`` of 0 beside a count of 1.  Blank on every other point, and read by no
+    formula there.  From ``Data.pols_annuitised_init``, 0.0 where the column is blank,
+    which :func:`pols_annuitised` reads only on a point valued after its 연금개시, where
+    ``Data`` holds the column present (USLIB-SEC-PLAN.md R8).
     """
-    return float(model_point()["pols_annuitised_init"])
+    return float(data.pols_annuitised_init()[idx])                   # noqa: F821
 
 
 def pols_annuitised():
@@ -2067,15 +2565,31 @@ def annuity_factor():
     instalments certain and the rest life-contingent, truncated at ``omega_age`` [S1] [S2]
     [S5] [REG-R58], :mod:`~.VA_KR_S`'s loop.  At the valuation date's tables: a point valued
     after its 연금개시 carries its annuity instead, and reads no factor.
+
+    :mod:`~.VA_KR_S`'s plain loop, each power computed once a year and added, or multiplied
+    by the year's survival and added, as :mod:`~.VA_KR_S` adds it.  The discount factor's
+    power is written in uslib's M22 form: where it is infinite from a finite base, which
+    Python's float power refuses with ``OverflowError`` and C's ``pow`` gives as an
+    infinity, the cell calls Python's own power, so that the compiled model raises as
+    :mod:`~.VA_KR_S` does; a 공시이율 and a 최저보증이율 a little above -1, which the
+    crediting table accepts, take ``v`` past 1e7, and ``v`` to the power of a payout of up
+    to 74 years past the largest float.  The payout's last year,
+    :mod:`~.VA_KR_S`'s ``omega_age - annuity_age() - 1``, is counted from the frame's
+    months, ``(end_mth() - t_ann()) // 12 - 1``, the same int, since both are whole years
+    from issue: :func:`end_mth` reads ``omega_age``, a float Reference, as an int, and a
+    compiled loop counted from ``int`` of it would count in Python objects.
     """
     v = 1.0 / (1.0 + annuity_int_rate())
-    last = int(omega_age) - annuity_age() - 1                        # noqa: F821
+    last = (end_mth() - t_ann()) // 12 - 1
     total = 0.0
     for k in range(0, last + 1):
+        power = v ** k
+        if power - power != 0.0 and v - v == 0.0:
+            raise float.__pow__(v, k)
         if k < guar_period_years:                                    # noqa: F821
-            total = total + v ** k
+            total = total + power
         else:
-            total = total + v ** k * ann_surv(k)
+            total = total + power * ann_surv(k)
     return total
 
 
@@ -2086,10 +2600,12 @@ def annuity_ann_pp_init():
     restated from it after ``T``: struck from the account and the GMAB top-up at the
     공시이율, 최저보증이율 and 연금사망률 of that day, history which today's
     ``crediting_table.csv`` and ``mort_table.csv`` need not rebuild (UKLIB-SEC-PLAN.md K14;
-    KRLIB-SEC-PLAN.md §6.9).  Blank on every other point, where it reads as NaN, and read
-    by no formula there.
+    KRLIB-SEC-PLAN.md §6.9).  Blank on every other point, and read by no formula there.
+    From ``Data.annuity_ann_pp_init``, 0.0 where the column is blank, which
+    :func:`annuity_ann_pp` reads only on a point valued after its 연금개시, where ``Data``
+    holds the column present (USLIB-SEC-PLAN.md R8).
     """
-    return float(model_point()["annuity_ann_pp_init"])
+    return float(data.annuity_ann_pp_init()[idx])                    # noqa: F821
 
 
 def annuity_ann_pp():
@@ -2111,7 +2627,7 @@ def annuity_charge_pp():
     Two forms are published — this proportional one [S4] and 구좌당 매월 min(영업보험료의
     3.5%, ₩4,000) [S2]; the composite takes the proportional form **[std]**.
     """
-    return charge_rate("annuity_charge") * annuity_ann_pp()
+    return data.annuity_charge() * annuity_ann_pp()                  # noqa: F821
 
 
 def annuity_net_pp():
@@ -2129,42 +2645,58 @@ def premiums(t):
 
 
 def claim_pp(t, kind):
-    """Benefit per contract for one ``kind``: ``DEATH``, ``LAPSE``, ``ANNUITY``, ``MATURITY``."""
-    if kind == "DEATH":
+    """Benefit per contract for one ``kind``: ``DEATH``, ``LAPSE``, ``ANNUITY`` or
+    ``MATURITY``.
+
+    These are int References, 0 to 3 (the Space docstring's *Codes*); any other raises
+    :mod:`~.VA_KR_S`'s ``unknown kind``, naming the code, ``ALL`` among them, the total
+    being :func:`claims`'s alone.
+    """
+    if kind == DEATH:                                                # noqa: F821
         return db_pp(t)
-    if kind == "LAPSE":
+    if kind == LAPSE:                                                # noqa: F821
         return cv_pp(t)
-    if kind == "ANNUITY":
+    if kind == ANNUITY:                                              # noqa: F821
         return annuity_net_pp() if is_annuity_month(t) else 0.0
-    if kind == "MATURITY":
+    if kind == MATURITY:                                             # noqa: F821
         return 0.0
     raise ValueError("unknown kind %r" % kind)
 
 
 def pols_decr(t, kind):
-    """The count a benefit of ``kind`` is paid on in month ``t``."""
-    if kind == "DEATH":
+    """The count a benefit of ``kind`` is paid on in month ``t``.
+
+    The kinds as :func:`claim_pp` takes them, any other raising as it raises.
+    """
+    if kind == DEATH:                                                # noqa: F821
         return pols_death(t)
-    if kind == "LAPSE":
+    if kind == LAPSE:                                                # noqa: F821
         return pols_lapse(t)
-    if kind == "ANNUITY":
+    if kind == ANNUITY:                                              # noqa: F821
         return pols_annuity_oblig(t)
-    if kind == "MATURITY":
+    if kind == MATURITY:                                             # noqa: F821
         return pols_maturity(t)
     raise ValueError("unknown kind %r" % kind)
 
 
-def claims(t, kind=None):
-    """Benefit outgo in month ``t``, for one ``kind`` or, with ``kind=None``, all four.
+def claims(t, kind):
+    """Benefit outgo in month ``t``, for one ``kind`` or, with ``ALL``, all four.
 
     ``DEATH`` is the 사망보험금 including its GMDB top-up; ``LAPSE`` the 해약환급금;
     ``ANNUITY`` the instalment net of the payout-phase charge; ``MATURITY`` is structurally
-    nil.  The total is :mod:`~.VA_KR_S`'s chain of ``+`` over the four kinds in its order.
-    Each is zero outside the frame, through its count.
+    nil.  ``ALL`` is their total, which :mod:`~.VA_KR_S` spells ``claims(t)``, its kind
+    ``None``, a default no compiled cell can take (USLIB-SEC-PLAN.md R12): the total is
+    :mod:`~.VA_KR_S`'s chain of ``+`` over the four kinds in its order, left to right, not a
+    ``sum``, so it is :mod:`~.VA_KR_S`'s float, and at most two kinds are non-zero in a
+    month, the death and the 해약환급금 before the 연금개시 and the instalment from it, so
+    that no order of the four could part from it (KRLIB-SEC-PLAN.md §6.9, *C*, *Codes*).
+    These are int References, ``DEATH`` 0 to ``MATURITY`` 3 and ``ALL`` 4, in
+    :func:`result_cf`'s order (the Space docstring's *Codes*); any other raises, as
+    :func:`claim_pp` raises.  Each is zero outside the frame, through its count.
     """
-    if kind is None:
-        return (claims(t, "DEATH") + claims(t, "LAPSE")
-                + claims(t, "ANNUITY") + claims(t, "MATURITY"))
+    if kind == ALL:                                                  # noqa: F821
+        return (claims(t, DEATH) + claims(t, LAPSE)                  # noqa: F821
+                + claims(t, ANNUITY) + claims(t, MATURITY))          # noqa: F821
     return claim_pp(t, kind) * pols_decr(t, kind)
 
 
@@ -2173,9 +2705,11 @@ def claims_from_av(t, kind):
 
     On death the 계약자적립액 alone, the guarantee top-up coming from the 일반계정 보증준비금
     [R2]; on a 해지 the whole account value, of which the policyholder receives the
-    해약환급금 and the insurer retains the 해약공제액.
+    해약환급금 and the insurer retains the 해약공제액.  Every other kind, ``ALL`` and any
+    code past the four among them, releases nothing, as in :mod:`~.VA_KR_S`, whose test of
+    the kind against its two is written here as two comparisons, a tuple being no C value.
     """
-    if kind in ("DEATH", "LAPSE"):
+    if kind == DEATH or kind == LAPSE:                               # noqa: F821
         return av_pp(t) * pols_decr(t, kind)
     return 0.0
 
@@ -2193,25 +2727,27 @@ def fund_expenses(t):
 def expenses(t):
     """The insurer's **own** expenses in month ``t`` — not the charges it collects.
 
-    ₩300,000 per contract issued, ``charge_rate("expense_acq") * pols_new_biz(t)``: in the
+    ₩300,000 per contract issued, ``data.expense_acq() * pols_new_biz(t)``: in the
     issue month, never for a point already in force at the valuation date, as in
     ``basiclife.BasicTerm_SE``; :mod:`~.VA_KR_S` charges it on the count at ``t = 0``, which
     on a point issued then is the count issued.  Then ₩3,000 per contract per month in force
     through the deferral and the payout, both **[std]** and held level with no inflation
     [std] [R2] [S12].
     """
-    return (charge_rate("expense_maint") * pols_if(t)
-            + charge_rate("expense_acq") * pols_new_biz(t))
+    return (data.expense_maint() * pols_if(t)                        # noqa: F821
+            + data.expense_acq() * pols_new_biz(t))                  # noqa: F821
 
 
 def comm_rate(y):
     """모집수수료율 in policy year ``y``, a fraction of 보험료총액; nil after year five.
 
     1.34% / 0.41% / 0.28% / 0.25% / 0.11%, the 2017 census **mean** for a 월납 변액연금 [R1
-    <표 Ⅴ-3>].  The composite is a 전속설계사 contract **[std]**.
+    <표 Ⅴ-3>].  The composite is a 전속설계사 contract **[std]**.  ``Data.comm_rates``, the
+    five years' lines of the charge table by year, element ``y - 1`` the year ``y``, where
+    :mod:`~.VA_KR_S` read the line ``"comm_yr%d" % y`` by its name.
     """
     if 1 <= y <= 5:
-        return charge_rate("comm_yr%d" % y)
+        return float(data.comm_rates()[y - 1])                       # noqa: F821
     return 0.0
 
 
@@ -2329,24 +2865,25 @@ def net_cf(t):
                  − 특별계정 third-party costs − expenses − commissions
 
     :func:`net_cf_gen` and :func:`net_cf_sep` decompose it by account and
-    :func:`check_net_cf` asserts that they add back to it.
+    :func:`check_net_cf` asserts that they add back to it.  The claims are their total,
+    ``claims(t, ALL)``, :mod:`~.VA_KR_S`'s ``claims(t)``.
     """
-    return (premiums(t) - claims(t) - withdrawals(t) - fund_expenses(t)
-            - expenses(t) - commissions(t))
+    return (premiums(t) - claims(t, ALL) - withdrawals(t)            # noqa: F821
+            - fund_expenses(t) - expenses(t) - commissions(t))
 
 
 def net_cf_sep(t):
     """The **특별계정** ledger in month ``t``, income positive."""
     return (prem_to_av(t) - av_charges(t) - surr_charges(t)
-            - claims_from_av(t, "DEATH") - claims(t, "LAPSE")
+            - claims_from_av(t, DEATH) - claims(t, LAPSE)            # noqa: F821
             - withdrawals(t) - av_transfer(t) - fund_expenses(t))
 
 
 def net_cf_gen(t):
     """The **일반계정** ledger in month ``t``, income positive."""
     return (premiums(t) + av_charges(t) + surr_charges(t) + av_transfer(t)
-            - prem_to_av(t) - gmdb_claims(t) - claims(t, "ANNUITY")
-            - claims(t, "MATURITY") - expenses(t) - commissions(t))
+            - prem_to_av(t) - gmdb_claims(t) - claims(t, ANNUITY)    # noqa: F821
+            - claims(t, MATURITY) - expenses(t) - commissions(t))    # noqa: F821
 
 
 def check_net_cf_resid(t):
@@ -2374,12 +2911,12 @@ def check_pols_roll_fwd_resid(t):
     """In-force roll-forward residual in month ``t``; zero to floating point.
 
     ``l(t) − l'(t+1) = deaths + 해지 + horizon survivors``, where ``l'(t+1)`` is the count
-    carried into month t + 1 before its new business, ``pols_if_at(t + 1, "BEF_NB")``,
+    carried into month t + 1 before its new business, ``pols_if_at(t + 1, BEF_NB)``,
     which is no part of month t's movement: a point issued in month t + 1 would otherwise
     appear to gain contracts in month t from nowhere.  On a point issued at the valuation
     date it is :mod:`~.VA_KR_S`'s residual.
     """
-    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB") - pols_death(t)
+    return (pols_if(t) - pols_if_at(t + 1, BEF_NB) - pols_death(t)   # noqa: F821
             - pols_lapse(t) - pols_maturity(t))
 
 
@@ -2435,7 +2972,7 @@ def check_charge_split_resid(t):
     if not in_deferral(t):
         return 0.0
     return (inv_income_pp(t) - mgmt_fee_pp(t)
-            - (av_pp(t) - av_pp_at(t, "AFT_DERISK")))
+            - (av_pp(t) - av_pp_at(t, AFT_DERISK)))                  # noqa: F821
 
 
 def check_charge_split():
@@ -2521,7 +3058,7 @@ def check_prem_alloc_resid(t):
     expected = basic_prem_pp() * (1.0 - loading_rate())
     if duration_mth(t) >= 12 * acq_charge_years:                    # noqa: F821
         expected = basic_prem_pp() * (
-            1.0 - loading_rate() + charge_rate("acq_charge"))
+            1.0 - loading_rate() + data.acq_charge())                # noqa: F821
     return reached - expected
 
 
@@ -2546,10 +3083,10 @@ def result_cf():
         {
             "pols_if": [pols_if(t) for t in ts],
             "premiums": [premiums(t) for t in ts],
-            "claims_death": [claims(t, "DEATH") for t in ts],
-            "claims_lapse": [claims(t, "LAPSE") for t in ts],
-            "claims_annuity": [claims(t, "ANNUITY") for t in ts],
-            "claims_maturity": [claims(t, "MATURITY") for t in ts],
+            "claims_death": [claims(t, DEATH) for t in ts],          # noqa: F821
+            "claims_lapse": [claims(t, LAPSE) for t in ts],          # noqa: F821
+            "claims_annuity": [claims(t, ANNUITY) for t in ts],      # noqa: F821
+            "claims_maturity": [claims(t, MATURITY) for t in ts],    # noqa: F821
             "withdrawals": [withdrawals(t) for t in ts],
             "fund_expenses": [fund_expenses(t) for t in ts],
             "expenses": [expenses(t) for t in ts],
@@ -2576,7 +3113,7 @@ def result_pols():
             "pols_death": [pols_death(t) for t in ts],
             "pols_lapse": [pols_lapse(t) for t in ts],
             "pols_maturity": [pols_maturity(t) for t in ts],
-            "pols_if_aft_decr": [pols_if_at(t, "AFT_DECR") for t in ts],
+            "pols_if_aft_decr": [pols_if_at(t, AFT_DECR) for t in ts],  # noqa: F821
             "pols_annuity_oblig": [pols_annuity_oblig(t) for t in ts],
         },
         index=pd.Index(ts, name="t"),                                # noqa: F821
@@ -2592,7 +3129,7 @@ def result_av():
     ts = list(range(0, proj_len()))
     return pd.DataFrame(                                             # noqa: F821
         {
-            "av_pp_bef_deduct": [av_pp_at(t, "BEF_DEDUCT") for t in ts],
+            "av_pp_bef_deduct": [av_pp_at(t, BEF_DEDUCT) for t in ts],  # noqa: F821
             "prem_to_av_pp": [prem_to_av_pp(t) for t in ts],
             "mth_deduct_pp": [mth_deduct_pp(t) for t in ts],
             "wd_pp": [wd_pp(t) for t in ts],
@@ -2640,19 +3177,45 @@ def result_charges():
 
 data = ("Interface", ("..", "Data"), "auto")
 
-point_id = 1
+idx = 0
 
-omega_age = 120
+BEF_NB = 0
 
-acq_charge_years = 10
+BEF_DECR = 1
 
-gmab_charge_years = 7
+BEF_LAPSE = 2
 
-surr_chg_years = 7
+AFT_DECR = 3
 
-guar_period_years = 10
+BEF_PREM = 4
 
-derisk_lead_years = 3
+BEF_DEDUCT = 5
+
+AFT_DEDUCT = 6
+
+AFT_DERISK = 7
+
+DEATH = 0
+
+LAPSE = 1
+
+ANNUITY = 2
+
+MATURITY = 3
+
+ALL = 4
+
+omega_age = 120.0
+
+acq_charge_years = 10.0
+
+gmab_charge_years = 7.0
+
+surr_chg_years = 7.0
+
+guar_period_years = 10.0
+
+derisk_lead_years = 3.0
 
 derisk_bond_target = 0.80
 
@@ -2668,7 +3231,7 @@ wd_max_cv_ratio = 0.5
 
 wd_min_residual_pp = 5000000.0
 
-wd_cum_cap_years = 10
+wd_cum_cap_years = 10.0
 
 roll_fwd_tol = 1e-10
 
@@ -2683,6 +3246,8 @@ annuity_age_min = 45
 annuity_age_max = 80
 
 omega_age_max = 120
+
+fund_id_max = 7
 
 basic_prem_pp_max = 1000000.0
 

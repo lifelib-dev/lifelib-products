@@ -8,9 +8,13 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
@@ -24,9 +28,15 @@ Cells Descriptions
 
 .. autofunction:: fund_set
 
+.. autofunction:: fund_set_code
+
 .. autofunction:: scenario_id
 
+.. autofunction:: scenario_code
+
 .. autofunction:: crediting_basis
+
+.. autofunction:: basis_code
 
 .. autofunction:: addl_prem_ratio
 
@@ -67,6 +77,10 @@ Cells Descriptions
 .. autofunction:: yrs_completed
 
 .. autofunction:: fund_ids
+
+.. autofunction:: fund_count
+
+.. autofunction:: fund_id
 
 .. autofunction:: fund_alloc
 

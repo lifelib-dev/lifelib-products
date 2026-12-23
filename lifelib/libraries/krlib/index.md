@@ -143,7 +143,7 @@ back. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 �
 the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid) that strike both guarantees
 and the 중도인출 (*jungdo inchul*, withdrawals) to date, and in payment the 연금 연액
 (*yeongeum yeonaek*, annual annuity) struck at the 연금개시 and the count that annuitised,
-as history. `Cancer_KR_SEC` is the sixth: it carries the share never diagnosed, the
+as history, and it compiles. `Cancer_KR_SEC` is the sixth: it carries the share never diagnosed, the
 diagnosed cohorts of the last five select years by the months since their diagnosis, in a
 companion `diag_cohorts_sec.csv`, each diagnosed state's ultimate, the 유사암 (*yusaam*,
 cancer-like) benefit unused, the 계약자적립액 and, on the 갱신형, the repricing its renewals

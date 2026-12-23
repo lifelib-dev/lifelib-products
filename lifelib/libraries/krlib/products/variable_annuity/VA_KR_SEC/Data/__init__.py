@@ -7,9 +7,10 @@
 
 The eight input CSVs are read here, **once per model**, and referenced from
 :mod:`~.VA_KR_SEC.Projection` as ``data``. :mod:`~.VA_KR_SEC.Projection` is parameterized by
-``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its own cells cache; if
-the readers lived there, every model point would re-read every file. Holding them in an
-unparameterized Space reads each file once no matter how many contracts are projected.
+``idx``, the position of a model point in the table, so each ``Projection[i]`` is a separate
+ItemSpace with its own cells cache; if the readers lived there, every model point would
+re-read every file. Holding them in an unparameterized Space reads each file once no matter
+how many contracts are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/variable_annuity/``, rather than data stored inside the model. The model folder
@@ -84,6 +85,133 @@ read beyond the mortality table's ages, below the risk-premium table's first ban
 crediting basis the table lacks is refused by the ``Projection`` cell that reads it, naming
 the point, where :mod:`~.VA_KR_S`'s lookups raised ``KeyError`` or ``IndexError`` and named
 no point.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.VA_KR_SEC.Projection` cell but ``model_point``, a reporting cell, reads them, and
+the engine cell ``charge_rate``, which no compiled cell calls. The others read the arrays
+below instead, one element at a time, a model point's attribute being the element at its
+position, ``data.age_at_entry()[idx]``. That is what lets the model compile to C, as
+``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of int64 or float64,
+which compiles to a typed memoryview, never one of bools, objects or text, and each count,
+extent or charge is an int or a float.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.VA_KR_S` reads each value: the sex into the row of the mortality table, M 0
+and F 1; the fund set into its number, the sets numbered in the order the fund table first
+names each; the return path likewise, in the order the return table first names each; and
+the crediting basis into its number among the bases in their sorted order, as
+:func:`crediting_rates` checks them. The opening state, blank on a point not yet in force
+and the payout pair blank but after the 연금개시, becomes values, 0.0 where blank, each read
+only where :func:`model_point_table` holds it present (USLIB-SEC-PLAN.md R8). And each table
+keyed by more than a number becomes an integer-indexed array or vector, held from its own
+keys, never padded from 0 or sized by a key the file gives (KRLIB-SEC-PLAN.md §4, *Decided
+at M2*, after JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*): the mortality table,
+keyed by sex and age, is tabled by sex and held from its first age, so that the index is
+the attained age less the first; the fund table, keyed by set and fund, is held by set and
+by each fund's position in its set, its ids beside it, so that ``Projection`` finds a fund
+by a scan of its set's ids, and the opening fund values by point and position likewise; the
+charge table's lines are each a number of its own, and the five years of commission a
+vector by year; and the lapse, 위험보험료, return and crediting tables are held line by
+line, each line's keys and values a vector, which ``Projection``'s readers scan as
+:mod:`~.VA_KR_S`'s lookups match their rows, the lines in the file's order:
+
+==========================  =======  ===============  =====================================
+Cells                       dtype    Shape            From
+==========================  =======  ===============  =====================================
+point_id()                  int64    [point]          the table's index
+sex_code()                  int64    [point]          ``sex``: 0 for M, 1 for F
+fund_set_code()             int64    [point]          ``fund_set``: its number among
+                                                      *fund_table.csv*'s sets
+scenario_code()             int64    [point]          ``scenario_id``: its number among
+                                                      *return_scenario.csv*'s paths
+basis_code()                int64    [point]          ``crediting_basis``: its number among
+                                                      *crediting_table.csv*'s bases
+age_at_entry()              int64    [point]          ``age_at_entry``
+basic_prem_pp()             float64  [point]          ``basic_prem_pp``
+pay_term()                  int64    [point]          ``pay_term``
+annuity_age()               int64    [point]          ``annuity_age``
+gmab()                      int64    [point]          ``gmab``
+addl_prem_ratio()           float64  [point]          ``addl_prem_ratio``
+wd_ratio()                  float64  [point]          ``wd_ratio``
+wd_start_year()             int64    [point]          ``wd_start_year``
+policy_count()              float64  [point]          ``policy_count``
+duration_mth()              int64    [point]          ``duration_mth``
+prem_paid_pp_init()         float64  [point]          ``prem_paid_pp_init``, 0.0 where blank
+wd_cum_pp_init()            float64  [point]          ``wd_cum_pp_init``, 0.0 where blank
+annuity_ann_pp_init()       float64  [point]          ``annuity_ann_pp_init``, 0.0 where
+                                                      blank
+pols_annuitised_init()      float64  [point]          ``pols_annuitised_init``, 0.0 where
+                                                      blank
+fund_pp_init()              float64  [point, pos]     ``fund_pp_init_<j>`` of each fund of
+                                                      the point's set, by its position in
+                                                      the set, 0.0 where blank
+set_size()                  int64    [set]            *fund_table.csv*: the funds each set
+                                                      holds
+set_fund_id()               int64    [set, pos]       *fund_table.csv*'s ``fund_id``, each
+                                                      set's in the file's order
+set_alloc()                 float64  [set, pos]       *fund_table.csv*'s ``alloc``
+set_mgmt_fee()              float64  [set, pos]       *fund_table.csv*'s ``mgmt_fee``
+set_is_bond()               int64    [set, pos]       *fund_table.csv*'s ``asset_class``, 1
+                                                      where ``bond``
+set_bond_count()            int64    [set]            *fund_table.csv*: the 채권형 funds each
+                                                      set holds
+return_line_count()         int      scalar           *return_scenario.csv*, checked
+return_line_scenario()      int64    [line]           ``scenario_id``: the path's number
+return_line_fund()          int64    [line]           ``fund_id``
+return_line_rate()          float64  [line]           ``gross_return``
+mort_age_first()            int      scalar           *mort_table.csv*, checked
+mort_age_last()             int      scalar           *mort_table.csv*
+mort_rate_array()           float64  [sex, age]       *mort_table.csv*'s ``mort_rate``
+ann_mort_rate_array()       float64  [sex, age]       *mort_table.csv*'s ``ann_mort_rate``
+lapse_band_count()          int      scalar           *lapse_table.csv*, checked
+lapse_band_from()           int64    [band]           ``dur_from``
+lapse_band_rate()           float64  [band]           ``lapse_rate``
+risk_band_count()           int      scalar           *risk_prem_table.csv*, checked
+risk_band_from()            int64    [band]           ``age_from``
+risk_band_rate()            float64  [band]           ``rate``
+credit_band_count()         int      scalar           *crediting_table.csv*, checked
+credit_band_basis()         int64    [band]           ``basis``: the basis's number, as a
+                                                      point's is numbered
+credit_band_from()          int64    [band]           ``dur_from``
+credit_band_decl()          float64  [band]           ``decl_rate``
+credit_band_floor()         float64  [band]           ``min_guar_rate``
+acq_charge()                float    scalar           *charge_table.csv*'s ``acq_charge``
+maint_charge_in()           float    scalar           *charge_table.csv*'s
+                                                      ``maint_charge_in``
+maint_charge_after()        float    scalar           *charge_table.csv*'s
+                                                      ``maint_charge_after``
+other_charge()              float    scalar           *charge_table.csv*'s ``other_charge``
+gmdb_charge()               float    scalar           *charge_table.csv*'s ``gmdb_charge``
+gmab_charge_asset()         float    scalar           *charge_table.csv*'s
+                                                      ``gmab_charge_asset``
+gmab_charge_prem()          float    scalar           *charge_table.csv*'s
+                                                      ``gmab_charge_prem``
+surr_charge()               float    scalar           *charge_table.csv*'s ``surr_charge``
+surr_charge_cap()           float    scalar           *charge_table.csv*'s
+                                                      ``surr_charge_cap``
+annuity_charge()            float    scalar           *charge_table.csv*'s
+                                                      ``annuity_charge``
+fund_expense()              float    scalar           *charge_table.csv*'s ``fund_expense``
+expense_acq()               float    scalar           *charge_table.csv*'s ``expense_acq``
+expense_maint()             float    scalar           *charge_table.csv*'s ``expense_maint``
+comm_rates()                float64  [year]           *charge_table.csv*'s ``comm_yr1`` to
+                                                      ``comm_yr5``
+struck_unknown()            float    scalar           NaN
+==========================  =======  ===============  =====================================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.VA_KR_SEC.Projection`. The compiler types an array cell as a memoryview only once it
+has seen that every use of it, in either Space, is an element read: one ``len()``, slice,
+loop over it or numpy call on it anywhere, and the cell compiles as a Python object. So an
+array derived here reads the table's column, never another cell's array, and a width comes
+from a table or a count cell.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53`` in
+size, when :func:`point_id` is first read, as a refusal reads it; and an age, a term, a
+year or a duration that is not a whole number below ``2**53`` in size, by
+:func:`model_point_table` itself, which numpy would otherwise cast to the least int64
+without a word, and whose fraction :mod:`~.VA_KR_S`'s ``int`` cuts off.
 
 .. rubric:: The tables
 
@@ -385,27 +513,6 @@ def model_point_table():
                              f"force and on one whose fund set does not hold fund {j}; it "
                              f"is not at point_id {bad}")
     return table
-
-
-def fund_values_init():
-    """The value of each 특별계정 fund entering the valuation month, by point and fund.
-
-    A frame indexed by ``point_id`` with a column for each fund the fund table holds, its
-    ``fund_id``, read from the ``fund_pp_init_<j>`` columns of :func:`model_point_table`,
-    which checks them first: a number on a contract in force whose set holds the fund, and
-    blank elsewhere.  A fund no point's set holds, whose column the table may lack, reads as
-    blank.  ``Projection.fund_pp_init`` reads it, on a point in force alone.
-    """
-    table = model_point_table()
-    ids = sorted(set(int(i) for i in fund_sets().index.get_level_values("fund_id")))
-    values = {}
-    for j in ids:
-        column = f"fund_pp_init_{j}"
-        if column in table.columns:
-            values[j] = pd.to_numeric(table[column], errors="coerce")  # noqa: F821
-        else:
-            values[j] = pd.Series(float("nan"), index=table.index)  # noqa: F821
-    return pd.DataFrame(values, index=table.index)                   # noqa: F821
 
 
 def mort_lines():
@@ -903,6 +1010,713 @@ def crediting_rates():
     return tbl
 
 
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes
+    it.  Read by value, so that a label written ``3.0`` is 3, and refused when it is first
+    read, naming every label at fault, where one is not a whole number, text and a blank
+    among them, or is ``2**53`` or more in size.  A projection that names no point reads
+    no label, and runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality table each model point's sex selects: int64 [point], 0 for
+    M and 1 for F.
+
+    The key :mod:`~.VA_KR_S` reads *mort_table.csv* by, numbered as :func:`mort_rate_array`
+    and :func:`ann_mort_rate_array` number the two sexes.  :func:`model_point_table` has
+    refused any other sex, and :func:`mort_age_first` holds each sex to a whole run of the
+    table's ages.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def fund_set_code():
+    """The number of each model point's fund set: int64 [point].
+
+    The sets are numbered in the order *fund_table.csv* first names each, as
+    :func:`set_size` and the other arrays of the sets number them, and each point's
+    ``fund_set`` is matched against them as :mod:`~.VA_KR_S`'s ``.loc`` matches it, by
+    equality; :func:`model_point_table` has refused a set the table does not hold.
+    """
+    names = list(dict.fromkeys(
+        fund_sets().index.get_level_values("fund_set").tolist()))
+    sets = model_point_table()["fund_set"].tolist()
+    out = np.zeros(len(sets), dtype="int64")                         # noqa: F821
+    for i in range(len(sets)):
+        out[i] = names.index(sets[i])
+    return out
+
+
+def scenario_code():
+    """The number of each model point's return path: int64 [point].
+
+    The paths are numbered in the order *return_scenario.csv* first names each, as
+    :func:`return_line_scenario` numbers its lines', and each point's ``scenario_id`` is
+    matched against them as :mod:`~.VA_KR_S`'s ``.at`` matches it, by equality;
+    :func:`model_point_table` has refused a point whose path sets no return for a fund of
+    its set.
+    """
+    names = list(dict.fromkeys(
+        return_rates().index.get_level_values("scenario_id").tolist()))
+    paths = model_point_table()["scenario_id"].tolist()
+    out = np.zeros(len(paths), dtype="int64")                        # noqa: F821
+    for i in range(len(paths)):
+        out[i] = names.index(paths[i])
+    return out
+
+
+def basis_code():
+    """The number of each model point's crediting basis: int64 [point].
+
+    The bases are numbered in their sorted order, as :func:`crediting_rates` checks them and
+    :func:`credit_band_basis` numbers its lines', and each point's ``crediting_basis`` is
+    matched against them as :mod:`~.VA_KR_S`'s ``tbl["basis"] == crediting_basis()``
+    matches it, by equality; :func:`model_point_table` has refused a basis the table lacks.
+    """
+    bases = sorted(set(crediting_rates()["basis"].tolist()))
+    names = model_point_table()["crediting_basis"].tolist()
+    out = np.zeros(len(names), dtype="int64")                        # noqa: F821
+    for i in range(len(names)):
+        out[i] = bases.index(names[i])
+    return out
+
+
+def age_at_entry():
+    """The 가입나이 of every model point, in 보험나이: int64 [point].
+
+    Read as :mod:`~.VA_KR_S` reads it, ``int`` of the number; :func:`model_point_table` has
+    refused one that is not a whole number below ``2**53`` in size, so none is cut.
+    """
+    ages = pd.to_numeric(model_point_table()["age_at_entry"])        # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def basic_prem_pp():
+    """The 기본보험료 of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number above 0.
+    """
+    return pd.to_numeric(model_point_table()["basic_prem_pp"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def pay_term():
+    """The 납입기간 of every model point, in whole years: int64 [point].
+
+    Read as :mod:`~.VA_KR_S` reads it, ``int`` of the number; :func:`model_point_table` has
+    refused one that is not a whole number below ``2**53`` in size, or off the menu.
+    """
+    terms = pd.to_numeric(model_point_table()["pay_term"])           # noqa: F821
+    return terms.to_numpy(dtype="int64")
+
+
+def annuity_age():
+    """The 연금개시나이 of every model point, in 보험나이: int64 [point].
+
+    Read as :mod:`~.VA_KR_S` reads it, ``int`` of the number; :func:`model_point_table` has
+    refused one that is not a whole number below ``2**53`` in size.
+    """
+    ages = pd.to_numeric(model_point_table()["annuity_age"])         # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def gmab():
+    """The 보증형 switch of every model point, 1 on the 보증형 and 0 on the 미보증형:
+    int64 [point].
+
+    Read as :mod:`~.VA_KR_S` reads it, ``int`` of the number; :func:`model_point_table` has
+    refused any value but 0 and 1.
+    """
+    flags = pd.to_numeric(model_point_table()["gmab"])               # noqa: F821
+    return flags.to_numpy(dtype="int64")
+
+
+def addl_prem_ratio():
+    """The 추가납입 ratio of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, 0 or more.
+    """
+    return pd.to_numeric(model_point_table()["addl_prem_ratio"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def wd_ratio():
+    """The 중도인출 ratio of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number from 0 to 1.
+    """
+    return pd.to_numeric(model_point_table()["wd_ratio"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def wd_start_year():
+    """The completed policy years before the first 중도인출, of every model point: int64
+    [point].
+
+    Read as :mod:`~.VA_KR_S` reads it, ``int`` of the number; :func:`model_point_table` has
+    refused one that is not a whole number below ``2**53`` in size.
+    """
+    years = pd.to_numeric(model_point_table()["wd_start_year"])      # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, zero or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size,
+    so a duration written as ``14.0`` is the int 14.
+    """
+    months = pd.to_numeric(model_point_table()["duration_mth"])      # noqa: F821
+    return months.to_numpy(dtype="int64")
+
+
+def prem_paid_pp_init():
+    """The 이미 납입한 보험료 entering the valuation month, per contract: float64 [point],
+    0.0 where the column is blank.
+
+    :func:`model_point_table` holds the column a number, 0 or more, exactly where the point
+    is in force, ``duration_mth`` above 0, and blank elsewhere, where the strike opens at
+    nil at issue; ``Projection.prem_paid_pp_init`` reads the vector only where the point is
+    in force, so that no NaN reaches a formula and the 0.0 of a blank is never read.
+    """
+    strike = pd.to_numeric(model_point_table()["prem_paid_pp_init"])  # noqa: F821
+    return strike.fillna(0.0).to_numpy(dtype="float64")
+
+
+def wd_cum_pp_init():
+    """The 중도인출 to date entering the valuation month, per contract: float64 [point], 0.0
+    where the column is blank.
+
+    Held as :func:`prem_paid_pp_init` is, and read by ``Projection.wd_cum_pp_init`` only
+    where the point is in force.
+    """
+    taken = pd.to_numeric(model_point_table()["wd_cum_pp_init"])     # noqa: F821
+    return taken.fillna(0.0).to_numpy(dtype="float64")
+
+
+def annuity_ann_pp_init():
+    """The 연금 연액 struck at the 연금개시, on a point valued after it: float64 [point],
+    0.0 where the column is blank.
+
+    History, present exactly on a point valued after its 연금개시, which
+    :func:`model_point_table` holds; ``Projection.annuity_ann_pp`` reads it there alone, so
+    that no NaN reaches a formula and the 0.0 of a blank is never read.
+    """
+    struck = pd.to_numeric(model_point_table()["annuity_ann_pp_init"])  # noqa: F821
+    return struck.fillna(0.0).to_numpy(dtype="float64")
+
+
+def pols_annuitised_init():
+    """The count that annuitised, on a point valued after its 연금개시: float64 [point], 0.0
+    where the column is blank.
+
+    Held as :func:`annuity_ann_pp_init` is, and read by ``Projection.pols_annuitised`` only
+    on a point valued after its 연금개시.
+    """
+    count = pd.to_numeric(model_point_table()["pols_annuitised_init"])  # noqa: F821
+    return count.fillna(0.0).to_numpy(dtype="float64")
+
+
+def fund_pp_init():
+    """The value of each fund of each model point's set entering the valuation month, per
+    contract: float64 [point, pos], 0.0 where the column is blank.
+
+    Row ``i`` is the point at position ``i``, and column ``pos`` the fund at position
+    ``pos`` of its set, in the fund table's order, as :func:`set_fund_id` holds the set's
+    ids: the point's ``fund_pp_init_<j>`` column for that fund's id ``j``.  As wide as the
+    largest set, each row padded with NaN past its set's funds, which no reader reads.
+    :func:`model_point_table` holds each fund the set holds a number, 0 or more within a
+    cent, on a point in force, 0 on one valued after its 연금개시, and blank on a point not
+    yet in force, where the funds open at nil at issue; ``Projection.fund_pp_init`` reads
+    the array only where the point is in force, at the position of the fund it is asked
+    for, so that no NaN reaches a formula and the 0.0 of a blank is never read.
+    """
+    table = model_point_table()
+    pairs = fund_sets().index.tolist()
+    order = list(dict.fromkeys(f for f, _ in pairs))
+    members = [[int(j) for f, j in pairs if f == name] for name in order]
+    width = max(len(ids) for ids in members)
+    values = {}
+    for ids in members:
+        for j in ids:
+            if j not in values:
+                values[j] = pd.to_numeric(table[f"fund_pp_init_{j}"],  # noqa: F821
+                                          errors="coerce").tolist()
+    sets = table["fund_set"].tolist()
+    out = np.full((len(sets), width), np.nan)                        # noqa: F821
+    for i in range(len(sets)):
+        ids = members[order.index(sets[i])]
+        for pos in range(len(ids)):
+            value = values[ids[pos]][i]
+            out[i, pos] = 0.0 if value != value else float(value)
+    return out
+
+
+def set_size():
+    """The number of funds each fund set holds: int64 [set].
+
+    The sets numbered as :func:`fund_set_code` numbers each point's, in the order
+    *fund_table.csv* first names each; :func:`fund_sets`, which this asks first, has
+    checked the table, each ``(fund_set, fund_id)`` on one line.
+    """
+    names = fund_sets().index.get_level_values("fund_set").tolist()
+    order = list(dict.fromkeys(names))
+    out = np.zeros(len(order), dtype="int64")                        # noqa: F821
+    for name in names:
+        out[order.index(name)] += 1
+    return out
+
+
+def set_fund_id():
+    """The ``fund_id`` of each fund of each set, by its position in the set: int64 [set,
+    pos].
+
+    Each set's ids in the file's order, the order :mod:`~.VA_KR_S`'s ``fund_ids()`` reads
+    them in, read by their value, so that an id written ``1.0`` is 1; 0 past each set's
+    last, which is no fund's id, every id being 1 or more.  As wide as the largest set.
+    :func:`fund_sets` has checked each id a whole number below ``2**53`` in size.
+    """
+    pairs = fund_sets().index.tolist()
+    order = list(dict.fromkeys(f for f, _ in pairs))
+    counts = [sum(1 for f, _ in pairs if f == name) for name in order]
+    out = np.zeros((len(order), max(counts)), dtype="int64")         # noqa: F821
+    filled = [0] * len(order)
+    for fund_set, j in pairs:
+        s = order.index(fund_set)
+        out[s, filled[s]] = int(j)
+        filled[s] += 1
+    return out
+
+
+def set_alloc():
+    """The ``alloc`` of each fund of each set, by its position in the set: float64 [set,
+    pos], NaN past each set's last.
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S`'s ``fund_alloc`` reads it;
+    :func:`fund_sets` has checked each a number from 0 to 1, and each set's sum 1.
+    """
+    tbl = fund_sets()
+    pairs = tbl.index.tolist()
+    order = list(dict.fromkeys(f for f, _ in pairs))
+    counts = [sum(1 for f, _ in pairs if f == name) for name in order]
+    out = np.full((len(order), max(counts)), np.nan)                 # noqa: F821
+    filled = [0] * len(order)
+    values = tbl["alloc"].tolist()
+    for i in range(len(pairs)):
+        s = order.index(pairs[i][0])
+        out[s, filled[s]] = float(values[i])
+        filled[s] += 1
+    return out
+
+
+def set_mgmt_fee():
+    """The ``mgmt_fee``, the 운용보수 a year, of each fund of each set, by its position in
+    the set: float64 [set, pos], NaN past each set's last.
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S`'s ``fund_mgmt_fee`` reads it;
+    :func:`fund_sets` has checked each a number from 0 to 1.
+    """
+    tbl = fund_sets()
+    pairs = tbl.index.tolist()
+    order = list(dict.fromkeys(f for f, _ in pairs))
+    counts = [sum(1 for f, _ in pairs if f == name) for name in order]
+    out = np.full((len(order), max(counts)), np.nan)                 # noqa: F821
+    filled = [0] * len(order)
+    values = tbl["mgmt_fee"].tolist()
+    for i in range(len(pairs)):
+        s = order.index(pairs[i][0])
+        out[s, filled[s]] = float(values[i])
+        filled[s] += 1
+    return out
+
+
+def set_is_bond():
+    """1 where a fund of a set is the 채권형, else 0, by its position in the set: int64
+    [set, pos], 0 past each set's last.
+
+    :mod:`~.VA_KR_S`'s comparison, ``asset_class == "bond"``, made line by line, exactly;
+    :func:`fund_sets` has refused an ``asset_class`` but ``bond`` and ``equity``.
+    """
+    tbl = fund_sets()
+    pairs = tbl.index.tolist()
+    order = list(dict.fromkeys(f for f, _ in pairs))
+    counts = [sum(1 for f, _ in pairs if f == name) for name in order]
+    out = np.zeros((len(order), max(counts)), dtype="int64")         # noqa: F821
+    filled = [0] * len(order)
+    classes = tbl["asset_class"].tolist()
+    for i in range(len(pairs)):
+        s = order.index(pairs[i][0])
+        out[s, filled[s]] = 1 if classes[i] == "bond" else 0
+        filled[s] += 1
+    return out
+
+
+def set_bond_count():
+    """The number of 채권형 funds each set holds: int64 [set].
+
+    :mod:`~.VA_KR_S`'s ``len`` of the set's 채권형 funds, which its de-risking divides by
+    where the 채권형 holds nothing; :func:`fund_sets` holds each set to one or more.
+    """
+    tbl = fund_sets()
+    pairs = tbl.index.tolist()
+    order = list(dict.fromkeys(f for f, _ in pairs))
+    out = np.zeros(len(order), dtype="int64")                        # noqa: F821
+    classes = tbl["asset_class"].tolist()
+    for i in range(len(pairs)):
+        if classes[i] == "bond":
+            out[order.index(pairs[i][0])] += 1
+    return out
+
+
+def return_line_count():
+    """The number of the return table's lines: an int.
+
+    The scan's check: it asks :func:`return_rates` first, which checks the table, so that
+    ``Projection.gross_return``, which loops over the lines from it, refuses a table it
+    cannot read before it reads a line.  The lines are held one by one, each one's path,
+    fund and return a vector of this length, in the file's order: a return is keyed by a
+    path's text and a fund's id, and an array by path and id would be sized by an id the
+    file gives (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the review of
+    M8*).
+    """
+    return int(len(return_rates()))
+
+
+def return_line_scenario():
+    """The return path of each line of the return table, numbered as
+    :func:`scenario_code` numbers a point's: int64 [line]."""
+    paths = return_rates().index.get_level_values("scenario_id").tolist()
+    order = list(dict.fromkeys(paths))
+    out = np.zeros(len(paths), dtype="int64")                        # noqa: F821
+    for i in range(len(paths)):
+        out[i] = order.index(paths[i])
+    return out
+
+
+def return_line_fund():
+    """The ``fund_id`` of each line of the return table, read by its value: int64 [line].
+
+    :func:`return_rates` has checked each a whole number below ``2**53`` in size.
+    """
+    ids = return_rates().index.get_level_values("fund_id").tolist()
+    out = np.zeros(len(ids), dtype="int64")                          # noqa: F821
+    for i in range(len(ids)):
+        out[i] = int(ids[i])
+    return out
+
+
+def return_line_rate():
+    """The ``gross_return`` of each line of the return table: float64 [line].
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S`'s ``gross_return`` reads it;
+    :func:`return_rates` has checked each a number above -1.
+    """
+    rates = pd.to_numeric(return_rates()["gross_return"])            # noqa: F821
+    return rates.to_numpy(dtype="float64")
+
+
+def mort_rate_array():
+    """The 보험사망률 by sex and attained 보험나이, from *mort_table.csv*: float64 [sex,
+    age].
+
+    Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 15 as
+    shipped: the table's ages alone, from the first to :func:`mort_age_last`, 106 wide as
+    shipped.  ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table from age 0,
+    so that the index is the age; padded so, a table moved whole to far ages, which every
+    frame refuses by name, would be as wide as its last age when this cell is asked alone,
+    16 TiB at ``2**40`` (KRLIB-SEC-PLAN.md §4, *Decided at M2*, after JPLIB-SEC-PLAN.md
+    §4, *Decided at the review of M8*).  ``Projection.mort_rate_at_age`` reads it at the
+    age less the first, refusing an age outside the table before it reads, naming the
+    point.  Asks :func:`mort_age_first` first, which checks the table: each sex runs over
+    every age from the first to the last, one row an age, so no cell is padding, and each
+    rate is a number from 0 to 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_lines()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def ann_mort_rate_array():
+    """The 연금사망률 by sex and attained 보험나이, from *mort_table.csv*: float64 [sex,
+    age].
+
+    Held as :func:`mort_rate_array` holds the 보험사망률, from the table's first age;
+    ``Projection.ann_mort_rate_at_age`` is its one reader.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_lines()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["ann_mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def lapse_band_count():
+    """The number of the lapse table's bands, its lines: an int.
+
+    The scan's check: it asks :func:`lapse_rates` first, which checks the table, so that
+    ``Projection.lapse_rate``, which loops over the bands from it, refuses a table it cannot
+    read before it reads a band.  The bands are held line by line, each one's ``dur_from``
+    and rate a vector of this length, in the file's order, which :mod:`~.VA_KR_S`'s scan
+    takes them in: a vector by policy year would be sized by the file's last ``dur_from``,
+    which no rule bounds (KRLIB-SEC-PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Decided at the
+    review of M8*).
+    """
+    return int(len(lapse_rates()))
+
+
+def lapse_band_from():
+    """The first policy year of each lapse band, ``dur_from``, read by its value: int64
+    [band].
+
+    :func:`lapse_rates` has checked that each is a whole number below ``2**53`` in size,
+    rising down the file from 1 or less.
+    """
+    years = pd.to_numeric(lapse_rates()["dur_from"])                 # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def lapse_band_rate():
+    """The annual 해지율 of each lapse band, ``lapse_rate``: float64 [band].
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S` reads it; :func:`lapse_rates` has
+    checked each a number from 0 to 1.
+    """
+    rates = pd.to_numeric(lapse_rates()["lapse_rate"])               # noqa: F821
+    return rates.to_numpy(dtype="float64")
+
+
+def risk_band_count():
+    """The number of the risk-premium table's bands, its lines: an int.
+
+    The scan's check, as :func:`lapse_band_count` is the lapse scan's: it asks
+    :func:`risk_prem_rates` first, which checks the table.
+    """
+    return int(len(risk_prem_rates()))
+
+
+def risk_band_from():
+    """The first attained age of each risk-premium band, ``age_from``, read by its value:
+    int64 [band].
+
+    :func:`risk_prem_rates` has checked that each is a whole number below ``2**53`` in
+    size, rising down the file.
+    """
+    ages = pd.to_numeric(risk_prem_rates()["age_from"])              # noqa: F821
+    return ages.to_numpy(dtype="int64")
+
+
+def risk_band_rate():
+    """The 위험보험료 rate of each band, ``rate``: float64 [band].
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S` reads it; :func:`risk_prem_rates`
+    has checked each a number from 0 to 1.
+    """
+    rates = pd.to_numeric(risk_prem_rates()["rate"])                 # noqa: F821
+    return rates.to_numpy(dtype="float64")
+
+
+def credit_band_count():
+    """The number of the crediting table's bands, its lines: an int.
+
+    The scan's check, as :func:`lapse_band_count` is the lapse scan's: it asks
+    :func:`crediting_rates` first, which checks the table, each basis's bands rising from 0.
+    """
+    return int(len(crediting_rates()))
+
+
+def credit_band_basis():
+    """The crediting basis of each band, numbered as :func:`basis_code` numbers a point's:
+    int64 [band]."""
+    names = crediting_rates()["basis"].tolist()
+    bases = sorted(set(names))
+    out = np.zeros(len(names), dtype="int64")                        # noqa: F821
+    for i in range(len(names)):
+        out[i] = bases.index(names[i])
+    return out
+
+
+def credit_band_from():
+    """The first completed year of the payout of each band, ``dur_from``, read by its
+    value: int64 [band].
+
+    :func:`crediting_rates` has checked that each is a whole number below ``2**53`` in
+    size, each basis's rising down the file from 0.
+    """
+    years = pd.to_numeric(crediting_rates()["dur_from"])             # noqa: F821
+    return years.to_numpy(dtype="int64")
+
+
+def credit_band_decl():
+    """The 공시이율 of each band, ``decl_rate``: float64 [band].
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S`'s ``decl_rate`` reads it;
+    :func:`crediting_rates` has checked each a number above -1.
+    """
+    rates = pd.to_numeric(crediting_rates()["decl_rate"])            # noqa: F821
+    return rates.to_numpy(dtype="float64")
+
+
+def credit_band_floor():
+    """The 최저보증이율 of each band, ``min_guar_rate``: float64 [band].
+
+    ``float`` of the line's value, as :mod:`~.VA_KR_S`'s ``min_guar_rate`` reads it;
+    :func:`crediting_rates` has checked each a number above -1.
+    """
+    rates = pd.to_numeric(crediting_rates()["min_guar_rate"])        # noqa: F821
+    return rates.to_numpy(dtype="float64")
+
+
+def acq_charge():
+    """The 계약체결비용, a share of the 기본보험료: the charge table's ``acq_charge`` line.
+
+    ``float`` of its ``value``, as :mod:`~.VA_KR_S`'s ``charge_rate("acq_charge")`` reads
+    it; :func:`charge_rates`, which this asks first, has checked the line on one line of
+    the file, a number from 0 to 1.  Each line a formula reads is a number of its own, so
+    that no compiled cell reads a line by its name.
+    """
+    return float(charge_rates().at["acq_charge", "value"])
+
+
+def maint_charge_in():
+    """The 계약관리비용 inside the 납입기간: the ``maint_charge_in`` line, read as
+    :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["maint_charge_in", "value"])
+
+
+def maint_charge_after():
+    """The 계약관리비용 after 납입완료: the ``maint_charge_after`` line, read as
+    :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["maint_charge_after", "value"])
+
+
+def other_charge():
+    """The 기타비용: the ``other_charge`` line, read as :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["other_charge", "value"])
+
+
+def gmdb_charge():
+    """The 최저사망보험금 보증비용 a year: the ``gmdb_charge`` line, read as
+    :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["gmdb_charge", "value"])
+
+
+def gmab_charge_asset():
+    """The GMAB 보증비용's asset part a year: the ``gmab_charge_asset`` line, read as
+    :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["gmab_charge_asset", "value"])
+
+
+def gmab_charge_prem():
+    """The GMAB 보증비용's premium part a year: the ``gmab_charge_prem`` line, read as
+    :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["gmab_charge_prem", "value"])
+
+
+def surr_charge():
+    """The 해약공제액 as a multiple of the annualized 기본보험료: the ``surr_charge`` line,
+    read as :func:`acq_charge` reads its own, a number, 0 or more."""
+    return float(charge_rates().at["surr_charge", "value"])
+
+
+def surr_charge_cap():
+    """The 표준해약공제액's rate: the ``surr_charge_cap`` line, read as :func:`acq_charge`
+    reads its own."""
+    return float(charge_rates().at["surr_charge_cap", "value"])
+
+
+def annuity_charge():
+    """The 연금수령기간 중 계약관리비용, a share of the 연금 연액: the ``annuity_charge``
+    line, read as :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["annuity_charge", "value"])
+
+
+def fund_expense():
+    """The third-party fund costs a year: the ``fund_expense`` line, read as
+    :func:`acq_charge` reads its own."""
+    return float(charge_rates().at["fund_expense", "value"])
+
+
+def expense_acq():
+    """The insurer's acquisition expense per contract issued, in won: the ``expense_acq``
+    line, read as :func:`acq_charge` reads its own, a number, 0 or more."""
+    return float(charge_rates().at["expense_acq", "value"])
+
+
+def expense_maint():
+    """The insurer's maintenance expense per contract a month, in won: the
+    ``expense_maint`` line, read as :func:`acq_charge` reads its own, a number, 0 or
+    more."""
+    return float(charge_rates().at["expense_maint", "value"])
+
+
+def comm_rates():
+    """The 모집수수료율 of policy years 1 to 5, a share of the 보험료총액: float64 [year].
+
+    Element ``y - 1`` is the ``comm_yr<y>`` line of the charge table, read as
+    :func:`acq_charge` reads its own, which :mod:`~.VA_KR_S`'s ``comm_rate(y)`` read by the
+    line's name, ``"comm_yr%d" % y``; ``Projection.comm_rate`` reads it in years 1 to 5
+    alone.
+    """
+    tbl = charge_rates()
+    out = np.zeros(5, dtype="float64")                               # noqa: F821
+    for y in range(1, 6):
+        out[y - 1] = float(tbl.at[f"comm_yr{y}", "value"])
+    return out
+
+
+def struck_unknown():
+    """NaN, a float: a quantity struck at the 연금개시 on a point valued after it, which no
+    column gives.
+
+    :mod:`~.VA_KR_S` has no such point; ``Projection.av_ann_pp`` and
+    ``Projection.gmab_base_pp`` return ``float("nan")`` on one, which no formula reads, the
+    annuity being read from the point instead.  A compiled formula holds no text, so each
+    reads the value here, as ``Annuity_JP_SEC``'s ``Data.fund_unknown()`` holds its own.
+    """
+    return float("nan")
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -925,3 +1739,5 @@ crediting_file = "crediting_table.csv"
 future_horizon_mth = 120
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")

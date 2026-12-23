@@ -1641,22 +1641,42 @@ _VA_STATE = {
 }
 
 # VA_KR_SEC's cells of a code: the count's four timings, the funds' and the account's
-# four instants, and the claims' four kinds.  No formula reads the count at AFT_DECR
-# outside the reports, nor a fund at an instant outside the 연금개시 전 보험기간; the
-# reports reach every kind, and net_cf the total, which S and this model at stage "E" spell
-# claims(t), its kind None, and which the C step makes a code of its own.
+# four instants, the claims' four kinds and their total, and the claim per contract, the
+# decrement and the account released at each kind.  No formula reads the count at
+# AFT_DECR outside the reports, nor a fund at an instant outside the 연금개시 전
+# 보험기간, nor the account released at ANNUITY or MATURITY, which S's claims_from_av
+# answers with 0.0 as it answers any kind but DEATH and LAPSE; the reports reach every kind,
+# and net_cf the total, ALL, which S, and this model at stage "E", spell claims(t), its kind
+# None, and which the C step made a code of its own (M18).
+_VA_KINDS = ("DEATH", "LAPSE", "ANNUITY", "MATURITY")
 _VA_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
              "av_pp_at": ("BEF_PREM", "BEF_DEDUCT", "AFT_DEDUCT", "AFT_DERISK"),
-             "claims": ("DEATH", "LAPSE", "ANNUITY", "MATURITY")}
+             "claims": (*_VA_KINDS, "ALL"), "claim_pp": _VA_KINDS,
+             "pols_decr": _VA_KINDS, "claims_from_av": _VA_KINDS}
+
+
+def _va_args(name, args):
+    """``VA_KR_S``'s ``claims`` keys as ``VA_KR_SEC`` takes them at stage ``"EC"`` (R9,
+    R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds, timings and instants.
+    Every other key, and every other cell's arguments, pass as they are, SEC's own codes
+    among them, where a comparison of two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
 
 
 def _va_c4_also(proj):
     """What C4 compares of a ``VA_KR_SEC`` point beyond its full sweep: every cell of
     :data:`_VA_CODED` at every code it takes, and each fund of the point's set at each of
     the account's instants, in every month ``t = 0 .. proj_len()``, the count at
-    ``AFT_DECR`` and a fund at ``BEF_PREM`` among them; and the payout's crediting rate at
-    every year of the annuity factor, ``credit_rate(k)``, which no formula reads past ``k =
-    0``."""
+    ``AFT_DECR``, a fund at ``BEF_PREM`` and the claims' total among them; and the payout's
+    crediting rate at every year of the annuity factor, ``credit_rate(k)``, which no formula
+    reads past ``k = 0``."""
     instants = _VA_CODED["av_pp_at"]
     for t in range(proj.proj_len() + 1):
         for cell, names in _VA_CODED.items():
@@ -2576,25 +2596,33 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_variable_annuity_kr_sec.py compares the
     #     report itself with S's, on every column both hold.
-    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
-    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
-    # and gives the spec its twin_arg_map then.  C4's also, _va_c4_also, asks the count at
-    # every timing, the account and each fund at every instant, the claims at every kind,
-    # and the payout's crediting rate at every year of the factor.
+    # At stage EC (M18), S's timings, instants and kinds are SEC's int codes, BEF_NB to
+    # AFT_DERISK and DEATH to MATURITY, which codes maps, and S's claims(t, None) keys, the
+    # kind=None total its net_cf caches, are SEC's code ALL: the spec's twin_arg_map,
+    # _va_args, maps None to "ALL", and codes maps it and the rest.  S's label accessors
+    # stay S's, called by reporting and T1 alone: policy_id(), sex(), fund_set(),
+    # scenario_id() and crediting_basis() each return the column of its own name; and S's
+    # fund_ids(), a tuple, and charge_rate(line), of a line's name, are SEC's engine cells,
+    # fund_ids a list of the same ids, which T1 compares element by element, at S's
+    # arguments.  Every other S cell is SEC's, at S's arguments.  C4's also, _va_c4_also,
+    # asks the count at every timing, the account and each fund at every instant, the
+    # claims at every kind and their total, and the payout's crediting rate at every year of
+    # the factor.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.9, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..1,381: the frame from issue_age_min, 15, to omega_age_max, 120, 1,260 months,
     #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
     #     and the roll-forward's t + 1 there;
     #   m 0..1,259, the policy months the premiums paid to date read from issue;
     #   k 0..74, the years of the payout from annuity_age_min, 45, to omega_age_max;
-    #   ages 15..120; the fund ids to a bound the C step sets, fund_id_max, by the fund
-    #   table.
+    #   x 15..119, the attained ages a frame reads; y 1..105, the policy years;
+    #   j 1..7 and pos 0..6, a fund's id and its position in its set, to fund_id_max, 7.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a 연금개시나이
     # outside annuity_age_min to annuity_age_max or at omega_age, a 기본보험료 above
-    # basic_prem_pp_max, a 추가납입 ratio above addl_prem_cap_ratio and a fund set below the
-    # ladder at issue, each naming the point, and Data a 납입기간 off the menu and a deferral
-    # after 납입완료 below the contract's minimum.
+    # basic_prem_pp_max, a 추가납입 ratio above addl_prem_cap_ratio, a fund set holding a
+    # fund id past fund_id_max and a fund set below the ladder at issue, each naming the
+    # point, and Data a 납입기간 off the menu and a deferral after 납입완료 below the
+    # contract's minimum.
     "VA_KR_SEC": SecSpec(
         twin="VA_KR_S",
         derived=((1, 12), (1, 84), (1, 120), (1, 205), (1, 240), (1, 300), (1, 361),
@@ -2604,6 +2632,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         state=_VA_STATE,
         exempt=frozenset({"result_pols"}),
         model_state=_va_funds,
+        twin_arg_map=_va_args,
         c4_also=_va_c4_also,
     ),
     # Cancer's state is six columns (_CANCER_STATE above) and the diagnosed cohorts, a
