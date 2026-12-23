@@ -152,7 +152,7 @@ no month already run (UKLIB-SEC-PLAN.md K14):
 | `policy_count` | policies, not necessarily whole | for a point in force, the start of month 0, before its 부활; for any other, its issue month | the premium-paying policies in force at the valuation date, for a point already in force; the policies issued, for one issued at or after it |
 | `duration_mth` | whole months | the valuation date | the policy's age in months: positive in force, 0 for a policy issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
 | `pols_waived_init` | policies, 0 or more | the start of month 0 | the policies whose premium is waived under the 보험료 납입면제, the second strand of the count, which pays no premium and is paid every benefit; 0 where `waiver_rate` is 0 |
-| `loan_pp_init` | won per policy, 0 or more | the month-end opening month 0, before any draw made then | the 보험계약대출 balance, history: drawn off the value at its year and compounded since at the loan rate of the years it ran, which a 가산금리 (*gasan geumni*, loan spread) or, on a 금리연동형 point, a declared rate revised since would not rebuild; 0 without the loan, at or before its draw month, and on a 무해지 point whose draw fell inside its 납입기간, there having been no value to lend against |
+| `loan_pp_init` | won per policy, 0 or more | the month-end opening month 0, before any draw made then | the 보험계약대출 balance, history: drawn off the value at its year and compounded since at the loan rate of the years it ran, which a 가산금리 (*gasan geumni*, loan spread) or, on a 금리연동형 point, a declared rate revised since would not rebuild; 0 without the loan, at or before its draw month, and on a 무해지 point whose draw fell inside its 납입기간, there having been no value to lend against; a won at most on a 금리확정형 point whose draw lent nothing, which `proj_len()` holds; and held to no most (*What a balance is held to*, below) |
 | `pol_val_init` | won per policy, of either sign | the month-end opening month 0 | the 계약자적립액 on the issue 보험가입금액 (*boheom gaipgeumaek*, sum assured), before any 감액: history on a 금리연동형 (*geumni yeondonghyeong*, rate-linked) point, accrued at each month's declared rate; on a 금리확정형 (*geumni hwakjeonghyeong*, fixed-rate) point the prospective value on the point's basis, which `proj_len()` holds it to (KRLIB-SEC-PLAN.md §6.2, *Decided* 1) |
 | `prem_int_rate` | a rate a year, 0 or more | issue | the 예정이율 (*yejeong iyul*, pricing rate) the contract was priced at, which fixes its net premium, its 표준해약공제액 (*pyojun haeyak gongjeaek*, statutory surrender charge cap) and its account |
 | `min_guar_rate` | a rate a year, 0 or more | issue | the 최저보증이율 (*choejeo bojeung iyul*, minimum guaranteed rate) a 금리연동형 account accrues at when the declared rate falls below it |
@@ -258,8 +258,12 @@ naming the point:
 - a 납입기간 that does not end before cover does, on which `WholeLife_KR_S` charges premiums
   for life and never reaches its cliff; a loan drawn, or a 감액 made, past cover, which it
   projects as none;
-- on a loan point, a `loan_limit` outside 0 to 1, a share of the value; on a bonus point, a
-  `lapse_bonus_spike` outside 0 to 1, a rate added to the year's;
+- on a loan point, a `loan_limit` outside 0 to 1, a share of the value;
+- on a 금리확정형 loan point valued past its draw, a balance carried in above a won where the
+  draw lent nothing, the payable value at the draw's month-end being 0 at every account
+  within `check_pol_val_prosp`'s tolerance of the prospective value there (*What a balance
+  is held to*, below);
+- on a bonus point, a `lapse_bonus_spike` outside 0 to 1, a rate added to the year's;
 - a reinstatement point in force whose pipeline does not hold exactly one lag for each of
   its last `min(12, duration_mth)` months, or any other point holding one;
 - on a 금리확정형 point in force, an account that is not, to `check_pol_val_prosp`'s
@@ -267,6 +271,26 @@ naming the point:
   `d_base()`: the account accrued at the point's 예정이율 is that value whatever its history,
   so an account of another basis or table edition is refused rather than projected
   (§6.2, *Decided* 1).
+
+**What a balance is held to.** A 보험계약대출 balance carried in is history: drawn off the
+payable value at its draw's month-end, under the loan's cap then, and compounded since at
+the loan rates of the months it ran (K14). `Data` holds it 0 where `WholeLife_KR_S` holds it
+0, and `proj_len()` holds, on a 금리확정형 point, the one rule every cap and every history of
+the rate keep: a draw off a payable value of 0 lent nothing, so a balance above a won
+carried from it is refused, naming the point, the balance and the draw's month-end (M4's
+review, finding 2, after M5's, finding 1, as CI's rework holds it). The account at the draw
+is history no column carries; on a 금리확정형 point it is the prospective value on the
+point's basis, to `check_pol_val_prosp`'s tolerance, `12 val_tol max(SA, 1)`, which
+`proj_len()` holds the account carried to, so the payable value there is read at the top of
+that tolerance, and a draw that may have lent anything is let through. Nothing else of a
+balance is held. The
+most a draw could have lent, the elected share of the value accrued to the valuation date,
+would need the loan rate of every month since the draw, which is not fixed at issue: a
+가산금리 or a declared rate revised since moves it, and no ceiling on the rates a balance
+ran at is sourced, so a balance above what today's rate would have accrued is read, as
+carried. And on a 금리연동형 point not even the lent-nothing part is held: its account at
+the draw is history, accrued at each month's declared rate, which no prospective value
+gives, so its balance is read whatever it is, as `Data`'s rules leave it.
 
 A Reference the frame accepts at a value that is not finite changes a number only on a
 point where a check then fails: the expense inflation, the three expenses and the renewal
@@ -440,7 +464,7 @@ The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTer
 and modelx reads and runs the same formulas as before (KRLIB-SEC-PLAN.md KR2, M4). Compiling
 changed how each cell reads its inputs and spells its codes, and no number: what its reports
 computed on each committed point was frozen before the change, and they still compute it, to
-1e-12 of each column's largest value (*Tests*, below); and every value the in-force model
+1e-10 of each column's largest value (*Tests*, below); and every value the in-force model
 cached on the committed points and on the full splice grid, 20,317,059 of them, was this
 one's, bit for bit, when the change was made, every raise the same raise, and so was every
 value of the cells the change made of the 20년납 annuity, where its band and the premium
@@ -563,13 +587,19 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` after it:
   test holds it to `WholeLife_KR_S`'s by its bits in every month of every twin, on a point
   where a plain sum parts from it among them. Its four codes set the width of `claims`'
   cache, and the four timings `pols_if_at`'s, so no code inside the width is one a cell
-  refuses. The kinds' order is `WholeLife_KR_S`'s; with three terms the compensated loop
-  gives the same float in every order, as no triple of 6,400,000 drawn at M4 parted, so no
-  row can show it. It is the one sum `WholeLife_KR_S` takes with `sum`: the decrement sum's
-  totals are running totals since the in-force step (§6.2, *Decided* 6). On Python 3.11,
-  whose `sum` adds left to right, `WholeLife_KR_S`'s total parts from this one in its last
-  bit in a 감액 month, rarely, and the bit test skips there, naming Python 3.11; no cell
-  moves at the twin identity's 1e-9.
+  refuses. The kinds' order is `WholeLife_KR_S`'s, and it shows: the loop's total is the
+  plain sum with its two additions' rounding errors added back, the same in every order
+  wherever those errors sum to a float, so it parts only where a kind lies near or below
+  half an ulp of the total, beside a rounding tie, which none of 6,400,000 random triples
+  drawn at M4 met, and an accepted row does (M4's review, finding 1): S point 10's twin at
+  a 부활 rate one float pair below 1, a 감액 share near 1e-19 and a flat lapse basis of
+  0.12%, whose 감액 month's total is `0x1.edb4e3df2c749p+18` in `WholeLife_KR_S`'s order,
+  `WholeLife_KR_S`'s own, and `0x1.edb4e3df2c74ap+18` reversed; a test holds it there, in
+  modelx and compiled. It is the one sum `WholeLife_KR_S` takes with `sum`: the decrement
+  sum's totals are running totals since the in-force step (§6.2, *Decided* 6). On Python
+  3.11, whose `sum` adds left to right, `WholeLife_KR_S`'s total parts from this one in its
+  last bit in a 감액 month, rarely, and the bit test skips there, naming Python 3.11; no
+  cell moves at the twin identity's 1e-9.
 - **The 표준해약공제액's parameters, floats.** The 해약공제계수 `surr_chg_coef`, the 20년납
   footing's `surr_chg_prem_years` and the 해약공제기간's cap `surr_chg_max_years` are
   parameters the projection computes with, where the contract's bounds, `issue_age_min` and
@@ -708,12 +738,16 @@ and not of 192. A test runs every chain head at the longest cover in a thread of
 the stack Windows gives a program's main thread unless the program is linked for more,
 and again on the main thread, which is where `run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the
 `cython_kr` CI job, which runs the test on Windows too, is the check on them. The export
-recurses in Python instead, and the deepest of the cells the last month and the closing
-month-end read that open a chain, each bisected called cold, is the decrement sum's running
-total of exits, `pols_exit_cum`, which needs a recursion limit of 2,472, the count 2,449 and
-the account 2,439; the reports, checks and cells the sample runs in ascending `t` need 236,
-the loan's draw reading the account back to issue; so `sample_sec.py` sets 10,000, four
-times the deepest, rounded up to the thousand.
+recurses in Python instead, and the deepest of the cells the last month and the frame's
+closing time read, each bisected called cold, is the decrement sum's running total of exits
+at the closing time, `pols_exit_cum(proj_len())`, which C4's full sweep evaluates and which
+needs a recursion limit of 2,474, 2,472 in the last month (M4's review, finding 5); the
+count 2,455 and the account 2,439. A point in force past its loan's draw reads the payable
+value there in `proj_len()`, at the foot of its count's chains, on a shorter frame: 2,448 on
+the longest cover restated at month 13, its loan drawn at 12. The reports, checks and cells
+the sample runs in ascending `t` need 236, the loan's draw reading the account back to
+issue; so `sample_sec.py` sets 10,000, four times the deepest, 9,896, rounded up to the
+thousand.
 
 ### What it refuses
 
@@ -798,7 +832,8 @@ value unless the bound is smaller.
 `WholeLife_KR_S`'s ten points, every cell `WholeLife_KR_S` caches agrees with this model's
 at the same arguments, to 1e-9 relative with no absolute floor, the residuals among them,
 but the decrement sum's on Python 3.12 and later, floored at 1e-11, a tenth of its check's
-tolerance, where `sum` compensates; so every golden of `tests/test_whole_life_kr.py` holds
+tolerance, where `sum` compensates, a floor a test holds to that scope and that share; so
+every golden of `tests/test_whole_life_kr.py` holds
 here with no number copied. The kinds and timings are compared as the codes of the same
 names, `WholeLife_KR_S`'s claims total, `claims(t)`, with `claims(t, ALL)`, and its
 annuities' keys as this model's: a monthly annuity of a month and a term as the cell of the
@@ -844,10 +879,14 @@ before issue.
   refusal names the rows at fault by their labels, and `Data`'s rules held in their order;
   each member of the menus read, a 15-year term and 세납 terms to 60 and to 70 among them, and
   a 무해지 loan drawn at 납입완료 carrying its balance; each range read at its edge and refused one
-  float past it; the terminal age read with a table's rows out of order; `proj_len()`'s
+  float past it; each sex's terminal age moved on its own and read by a man and a woman, and
+  read with a table's rows out of order; `proj_len()`'s
   refusals held in their order; each bound of the contract refusing the value just past it,
   written as an int and as a float, the message whole, and a twin once the bound moves past
-  it; a premium term, a loan and a 감액 past cover; an account off its point's basis; each
+  it; a premium term, a loan and a 감액 past cover; an account off its point's basis; a
+  balance carried from a draw that lent nothing, above a won, the payable value read at the
+  top of the prospective check's tolerance, and a won from it and a balance off a value
+  above 0 projecting; each
   Reference held to its domain; each Reference refused alike on every point where a value
   would be read as another, a check vacuous or a refusal unformable, and each value no point
   refuses failing a check or changing no number on every committed point; and every state
@@ -863,14 +902,15 @@ before issue.
 - The values outside cover, an unknown kind of claim and an unknown timing refused there
   too; a NaN reaching each cap and floor staying NaN, and each floor no accepted input
   reaches holding where a test reaches it; each residual's floor a tenth of its check's
-  tolerance; a 금리연동형 point declared at its 예정이율 closing every check; the premium, the cliff
+  tolerance, ten times inside it; a 금리연동형 point declared at its 예정이율 closing every check; the premium, the cliff
   and renewal commission on the policy clock; expense inflation on the valuation clock; the
   block; an in-force extract without the generator's columns; the runner; the docstrings;
   and what the default run's core of the splice grid reaches.
 - **The C step's representation**, in modelx, in seconds: `claims(t, ALL)` is
   `WholeLife_KR_S`'s total by its bits in every month of every twin, the 감액 months, where
-  three kinds are paid together, among them, and on a point where a plain sum parts from
-  it, the bit test skipped on Python 3.11, and at an infinite total; every decode is
+  three kinds are paid together, among them, on a point where a plain sum parts from it
+  and on a row where the kinds' order shows, the bit test skipped on Python 3.11, and at an
+  infinite total; every decode is
   `WholeLife_KR_S`'s reading of every value a column can hold, each int written as a float
   among them, and the mortality and lapse arrays hold its rates in their places; the
   padding is NaN and each reader refuses a key outside its array, by name, at both ends,
@@ -890,8 +930,9 @@ before issue.
   every code, on the committed points, on the splice grid, at the contract's longest
   covers, its oldest issue age and a pipeline twelve lags long, where the caps bind, on a
   point counting no policy, on keys written as floats, at a 20년납 footing past the
-  contract's age cache, where the death claim passes the largest float and on the point
-  where a plain sum parts from the total, bit for bit on x86-64; `Data`'s mortality array
+  contract's age cache, where the death claim passes the largest float, on the point where
+  a plain sum parts from the total and on the row where its order shows, bit for bit on
+  x86-64; `Data`'s mortality array
   and terminal ages, on a table moved whole by `2**40`, are modelx's; it refuses what
   modelx refuses, message for message, every refusal of the in-force suite among them, each
   naming its point's label on an extract labelled otherwise than by position, and raises
