@@ -1224,12 +1224,14 @@ def _rlv_risk_margin(s, d):
             / (s.prem_gross_level_pp() * s.tariff_annuity()))
 
 
-# What RLV_DE_S carries into month d, before any month-d event: the guaranteed Bruttobeitrag
-# and the margin in it, struck at issue; the annual Zahlbeitrag of month d - 1, the bill the
-# shock lapse compares the next with; and the share of the cohort lapses have taken.  S opens
-# its own in-force point with nothing lapsed, and so does that point's twin.
+# What RLV_DE_S carries into month d, before any month-d event: the guaranteed
+# Bruttobeitrag, its Ratenzahlungszuschlag and the margin in it, struck at issue; the annual
+# Zahlbeitrag of the policy year of month d - 1, the last begun before the valuation date;
+# and the share of the cohort lapses have taken.  S opens its own in-force point with
+# nothing lapsed, and so does that point's twin.
 _RLV_STATE = {
     "prem_gross_level_pp_init": lambda s, d: s.prem_gross_level_pp(),
+    "prem_freq_load_init": lambda s, d: s.prem_freq_load(),
     "risk_margin_rate_init": _rlv_risk_margin,
     "prem_paid_pp_init": lambda s, d: s.prem_paid_pp(d - 1),
     "lapse_cum_init": lambda s, d: s.lapse_cum(d),
