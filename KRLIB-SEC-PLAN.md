@@ -9649,6 +9649,341 @@ written. The load ran from 0.7 at S's sweep to 9 beside other analyses. Each fig
   shipped points as a baseline (`defects.py`), as *S's own defects met*.
 - **Names:** 163 terms, 7 files, 28 false hits on `국민`.
 
+#### Record — M7, done 2026-12-23
+
+Built in three commits in a worktree of its own, as KR2 and §7 ask, on `4b139b0`, and
+landed by cherry-pick after `9979187` (VA's C step and its record), the registry's header
+comment merged keeping both sides, the hashes as landed: `Child_KR_S` copied with only `_name` changed
+(`6f67589`), the enhancement (`45dda7a`), and the Phase 1 fingerprint frozen alone
+(`b1f5b28`). The worktree was fast-forwarded from `main` (`85a929a`) to `062abb1` first,
+the copy committed there as `6df1e5e` and the enhancement as `7f232ed`; they were rebased
+six times as the branch moved, each time keeping both sides, in a scratch worktree so that
+the runs under way read an unchanged tree: onto `ce387d1` (WholeLife's rework; clean),
+onto `ef26631` (Pension's E step: the `sec_kr` matrix, its comment, `index.md`, the
+registry, the harness's helpers and specs and five conventions comments, each conflict
+resolved with Pension's entry first and Child's after it, Child the ninth SEC model), onto
+`ad568a6` (CI's E step: the same files, CI's entries before Child's, Child the tenth),
+onto `aa14748` (VA's rework; clean), where the fingerprint was frozen, onto `c638b1b`
+(Medical's C step: the registry's comment, Medical moved to "EC" beside Child the tenth),
+where the gate ran, and onto `4b139b0` (Cancer's rework, its generator's helpers and the
+job's comment; clean), where its light checks ran again, as `82328ce` and `a4603df`. Then
+G4, among the last faults run, passed every test (*Faults*): the guards scan, strengthened
+to answer it, was folded into the enhancement, `45dda7a`, and the fingerprint's commit
+replayed onto it unchanged, the same patch id, `b1f5b28`. One agent built it, injecting 54
+faults into scratch copies of the tree (*Faults*).
+
+| Step | Commits |
+|---|---|
+| The copy | `6f67589` |
+| The enhancement | `45dda7a` |
+| The fingerprint | `b1f5b28` |
+
+`6f67589` adds the model's 4 files, 2,651 lines; `45dda7a` changes 17 files, 9,229 lines
+added and 1,375 removed; `b1f5b28` adds the fingerprint's 2,389 lines to
+`test_child_kr_sec.py` alone.
+
+**What exists now.**
+
+- *The model*, `products/child/Child_KR_SEC/`, at stage `"E"`: `Projection` parameterized
+  by `point_id`; S's string timings, kinds and causes; pandas lookups through `Data` cells
+  that check each table first. 19 cells new (the two clocks, the frame and the count,
+  `policy_count`, `duration_mth_init`, a closed-form `duration_mth`, `t_entry`, `end_mth`,
+  `is_active`, `in_cover`, `pols_new_biz`, `pols_on_books`; the opening state's six
+  accessors, `pols_waived_init`, the four `frac_open_*_init` and `surr_chg_cap_pp_init`;
+  each strand's timings, `pols_pay_at` and `pols_waived_at`; and the incidence and the
+  child's waiver keyed by the 만나이, `inc_rate_by_age` and `waiver_rate_child_by_age`,
+  which the monthly cells and `proj_len`'s bounds read alike); 76 of the 128 cells it keeps
+  from S rewritten and 52 kept; six of S's cells dropped, the pricing diagnostics
+  (`pv_factor`, `epv_outgo_pp`, `epv_prem_unit_pp`, `equiv_premium_mth_pp`,
+  `check_equiv_premium_resid`, `check_equiv_premium`), with the Reference `prem_int_rate`,
+  which they alone read (§6.7, *Decided* 1); `model-sec.md`'s *Departures* table gives each
+  rewritten group and why. `Data` 8 cells new, a checker for each of the six assumption
+  tables (`mort_rates`, `incidence_rates`, `basis_params`, `neonatal_limbs`,
+  `lapse_params`, `av_curves`) and the mortality table's two ends, `model_point_table`
+  rewritten with eighteen rules in order; each table is read once, through its checker,
+  S's readers kept beside and read by no projection cell.
+  - *Counts*: two strands, `pols_pay` and `pols_waived`, one cell a month each from
+    `t_entry()`, in S's operations and order; `pols_if` their sum at `BEF_DECR`, `BEF_NB`
+    the strands carried before the month's new business, which enters the paying strand;
+    nothing counted or read before `t_entry()`; the void inside the pre-birth months, the
+    waiver after it, mortality, then the paying strand's lapse, the waived strand taking
+    none; the terminal 계약해당일, `duration_mth = end_mth() − 1`, its count maturing at the
+    residual account, nil at the taper's last node, a point valued there a frame of one row.
+  - *The opening state*: `policy_count` the paying strand, `pols_waived_init` the waived
+    one, a count beside it, so that a wholly waived point counts 0 and projects (*Decided*
+    6); the four 최초 1회한 ledgers as columns (*Decided* 5); the 표준해약공제액 fixed at issue,
+    blank on a point not yet in force, whose cap S's rule computes over its own first year,
+    and required on every point in force (*Decided* 2), where `risk_prem_ann_pp()` and
+    `sa_notional_pp()` are NaN, unread. The account takes no column (*Decided* 4); the 2026
+    discount's window is S's (*Decided* 3); the void's refund stays S's (*Decided* 7).
+  - *The clocks*: every contractual month on `duration_mth(t)`, expense inflation alone on
+    `t`; acquisition and the initial commission on `pols_new_biz` alone.
+  - *Tolerances*: the roll-forward's, the exits' total's and the statement's scaled by
+    `max(pols_on_books(), 1)`, both strands at the valuation instant, the exits' times the
+    frame too; the strands' split, the pre-birth gate and the module's term, exactly 0 at
+    any count, S's; the others, per policy or a share, S's. Every check reads `proj_len()`
+    first, WholeLife's form, so that none answers on a point the frame refuses.
+  - *Floors*: `cv_pp`'s, `surr_chg_pp`'s run-off, the acquisition expense's and five check
+    residuals' `max(0.0, x)` kept where `x` is a number and the NaN where it is not; the
+    cap's `min` and the account's `max` and `min` already take their value first.
+  - *Refusals*: `Data` refuses, by its eighteen rules in order, the columns, a repeated
+    label, the count, the duration and the horizon, the four flags at anything but 0 or 1,
+    the codes, every int column not whole or not below `2**53`, a term off the 만기 ladder
+    (10, 20, 30, 80, 90, 100, 110) or a 납입기간 off its menu (10 to 30 years) or past the
+    cover, a 태아 point not issued at 0 or born at its 계약일, an ordinary point with a birth
+    month, a 면책기간 below 보험나이 15 or on a 태아 point (*Decided* 8), amounts and shares
+    outside their ranges, an opening state no policy not yet in force holds, a point in force
+    without its cap, a waived strand at or before the first month a waiver of the point can
+    fire, a ledger drained at or before the birth, and a lapse basis the lapse table lacks;
+    and each assumption table, naming its lines. `proj_len()` refuses, by name and in a
+    stated order, every Reference not finite or outside its domain, the contract's bounds
+    (issue ages 0 to 30, the 110세만기, a birth by policy month 6, a 계약자 of 20 to 47
+    where the 계약자's waiver is attached, the mortality table held to 0 to 120; §9 item
+    7), a point past its frame, a rate a factor or a sum would carry past 1 at an age the
+    point's cover reads (the insured's mortality times `mort_be_factor`, the 계약자's times
+    `1 + payer_disab_ratio`, the broad definitions' incidences times `broad_def_factor`, the
+    child's waiver rate), and no mortality at the 기준연령 on a point not yet in force.
+- *The input*: `model_point_table_sec.csv`, 30 rows, written by `tools/gen_sec_points.py`
+  from the `Child_KR_SEC` SecSpec (`kr_sec_support.py`, after CI's): the ten twins, 17
+  derived rows, two future rows (the anchor 13 months on, the 110세만기 태아 point at the
+  horizon, 1,441 months), and one row read under `surr_chg_cap_months` 100, the cap's
+  formula limb (₩1,156,135.75 against the 13-month limb's ₩923,000). No companion.
+- *The tests*, `tests/test_child_kr_sec.py`, 1,533 cases: T2 on 722 derived rows of S's ten
+  points and eight variants (the note's 101 to 108, as points 11 to 18), and 182 rows of a
+  second pair under the cap's formula limb, months 0 to 240 on 13 points; T3 on 72 future
+  rows, each of the 18 issued 1, 12, 13 and 120 months on; the default run a core of 38
+  rows the core-reach test holds to every branch the full grid reaches; the rules, the
+  residuals' floors (`RESIDUAL_SCALES`), every state S reaches, the guards and unknown
+  arguments outside cover, the block and the core's reach; the chains cold at the longest
+  cover, 1,321 and 1,441 months, and no chain cell formatting a refusal; T5's 208 malformed
+  tables (`MALFORMED`: every rule, one float past each range, `2**53` for every int column,
+  sixteen pairs of consecutive rules and three within a rule), the lapse basis, the
+  horizon, the frame, `NOT_ISSUED` (15), the mortality table's ages, `DOMAINS` (43),
+  `ORDER` (31 refusals, each alone and its 30 pairs), the four rate bounds one float past
+  their edges and at them, the 기준연령's rate, `NONFINITE_DOMAINS` (18 References), the
+  held and unread References, `UNREADABLE` (53 tables) and `TABLE_EDGES` (8), float keys,
+  tables reversed and the module's limbs summed in the file's order; `FLOORS` (6), every
+  check failing a NaN at both ends of its range, and every check holding its residual to
+  the tolerance it states, either side; the committed pass; T4 (both strands × 2.5, ten
+  billion policies, a wholly waived point and an empty one); the clocks, the inflation, the
+  acquisition, the policy clock's events and the claims' total; K14's history
+  (`TestHistory`); the menus, every term and 납입기간, and the interface's edges; the
+  extract, the page, the runner, the docstrings and the shared tables; T6; and C2.
+- *Around it*: the registry entry and `INPUT_FILES`; the conventions' comments; the
+  `sec_kr` job's `child` leg and its time; `run_sec.py`; `model-sec.md`; krlib's
+  `index.md`; the doc pages, by `gen_scaffolding.py`.
+
+**Departures and precisions.**
+
+1. *The default core holds 38 rows, not 60 to 80* (§6.7, *Decided* 10): 33 splices, three of
+   them on the formula pair, and five futures, the fewest with which
+   `test_the_core_grid_reaches_every_branch` holds every branch, both sides of each `min`
+   and `max`, every opening-state column in use and each kind of valuation month the full
+   grid reaches; the note's figure was an estimate. The core's rows are taken on the
+   30세만기 points (9 and the 태아 variant 16, 361 months) and late in cover where each
+   event allows. Recommend accept.
+2. *T3's futures* are each of the 18 points issued 1, 12, 13 and 120 months on, 72 rows,
+   where the prototype issued them at 1, 13 and 120, 54: 12 puts the anniversaries back on
+   the valuation years, as uslib's §7.1 *Splice grid* asks.
+3. *The formula pair* runs 13 points (1 to 10, 101, 104, 105) at 14 months, 0, 1, 12, 22,
+   24, 36, 60, 74, 83 to 85, 120, 239 and 240, 182 rows, where the prototype ran 21
+   months: 22 and 74 are where the account first takes its gross under the formula limb on
+   point 8 and on the anchor (measured: from 22, 74, 76 and 77 on points 8, 1, 4 and 9, and
+   from 16 on each of the four at the shipped 13 months), 84 the charge's end; month 0
+   compares the pair's twins, the cap computed on new business by the formula limb, which
+   nothing else compares with S.
+4. *The contract's bounds* (§6.7, *Decided* 8; §9 item 7) are References read by refusals
+   alone: `issue_age_min` 0 and `issue_age_max` 30 (the pre-2023 envelope's top, S's
+   oldest point), `term_age_max` 110, `birth_month_max` 6, `payer_age_min` 20 and
+   `payer_age_max` 47, the 계약자's read only where the 계약자's waiver is attached. The
+   만기 ladder and the 납입기간 menu are `Data`'s, codes of the table.
+5. *Data's state rules* go past the note's list: the waived strand 0 at a duration at or
+   before the first month a waiver of the point can fire (month 0 for the 계약자's, the
+   birth or the P코드 carve-out's end for the child's, never where neither is attached),
+   and each ledger 1 at or before the birth; the every-state test shows S reaching each at
+   its edge (point 10 waived 0 at 17 and above 0 at 18; point 16's ledgers 1 at 5 and below
+   1 at 6).
+6. *The rate bounds* (§6.7, *S's own defects met*) are held at every age the point's cover
+   reads, each product in its cell's own arithmetic, one float past each edge refused and
+   the edge accepted, every check True there; `Child_KR_S` caps none.
+7. *Every check reads `proj_len()` first*, where S's `check_cover_at_birth` and
+   `check_acq_cost_cap` read no frame: under a NaN tolerance they answered False rather than
+   refusing. Found by the non-finite test as written.
+8. *The mortality table is read once*, through `Data.mort_rates`, its checker, which returns
+   the checked table; `Projection.mort_series` reads it, where S's reader read the file a
+   second time beside the checker's own read. Found by the conventions'
+   `test_inputs_are_read_once_not_once_per_model_point`; the other five tables were read
+   that way already.
+9. *`decl_rate`, `min_guar_rate` and `avg_decl_rate`* are kept, unread, and held: at NaN or
+   an infinity they change no number on any point (`HELD_NONFINITE`). `prem_int_rate` is
+   dropped with the diagnostics.
+10. *The K14 histories come from tables* as well as a Reference: the 계약자's disability
+    ratio at 1.0 (point 1 at 200), the four diagnosis incidences doubled (point 1 at 360),
+    and the per-stay cap at half under the formula limb (point 8 at 24), each read from a
+    copy of S's tables, the strands and the ledgers being S's history of its tables, not of
+    its References. The cap's history moves its readers and nothing else, bit for bit
+    against the committed row 30
+    (`test_the_cap_fixed_at_issue_moves_its_readers_and_nothing_else`).
+11. *The claims' total* is held to S's by `float.hex` and to the builtin `sum` of its eleven
+    kinds; from Python 3.12 `sum` compensates, so the order leaves almost no trace, and no
+    "another order parts from it" assertion is made, as LTC's left-to-right total allowed.
+    The C step's guarded-sum tests carry the order on 3.11.
+12. *One floor no NaN reaches*: `check_cv_floor_resid`'s last, the floor less the value, is
+    reached only where the value is a number and the floor NaN, which no cell's NaN gives,
+    `cv_pp` reading what its floor reads; its first branch takes a NaN value. Recorded in
+    `FLOORS`' comment.
+13. *The inflation's held case*: at NaN or an infinity the 30세만기 point at 359 is
+    unchanged, its one month of cover `t = 0`, where `(1 + r)^0` is 1 whatever `r`.
+14. *The model's top docstring* is rewritten for the SEC model (S's described S's clock);
+    no S docstring of this product names a carrier, so none is reworded for that.
+15. *`gen_citation_links.py`* appended link blocks to Cancer's and LTC's `model-sec.md`
+    when run on the library; those were reverted, the step's diff kept to Child's page.
+16. *The default run* takes sixteen and a half minutes against KR6's five, the frames up to
+    1,441 months, its slowest the committed pass (163 s), the history's reads of S on tables
+    of their own (111 s) and the splice's pairs (86 s); recorded, as Cancer's sixteen and
+    CI's fifteen were. Recommend accept.
+
+**Measured** (the shared 4-CPU machine, Python 3.13.18, modelx 0.33.0, pandas 3.0.5; each
+figure from `timed.py`, elapsed and peak RSS):
+
+- The smoke before the tests (`scratchpad/m7/smoke.py`): the ten twins against S at rtol 0
+  and atol 0, 0 mismatches, every check True; the 17 derived rows and both futures against
+  S from their months at inflation 0, 0 mismatches. 209 s, 2,094 MiB.
+- `gen_sec_points.py Child_KR_SEC`: 29.4 s, 1,357 MiB; `--check` current, 33.0 s, 1,357 MiB.
+- One long splice row (the anchor at 1, 1,200 months), its parts: S's sweep 1.3 s, the
+  comparison 5.4 s (3.8 of them projecting the row's reports), the rules' scan 1.1 s.
+- The full grid, `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, on `cf6d3a3`'s content: 1,531
+  cases, 6,290.5 s (1 h 45 min), peak 5,540 MiB, load 2.6 to 4.3; 1,513 passed. Of the 18
+  failed, 17 are the run's own artefact, not the model's: the module was edited while it
+  ran (the strengthened tests below), and modelx reads a replacement formula's source with
+  `inspect.getsource`, which read the edited file at the old line numbers, so the five
+  `FLOORS` cases and the twelve NaN-residual cases each set a garbled formula; each passes
+  in the default run, which is grid-blind for them. The 18th is C2, not frozen then. The
+  slowest: every state S reaches 269 s, T4's scaling 209 s, the committed pass with every
+  row compared 163 s.
+- The residuals' floors on the core: `check_net_cf_resid`'s largest parting 1.965e-11 at
+  point 7 at 2 against its floor 1.0 (tolerance 10, `val_tol` times ₩100,000,000 of cover);
+  `check_pols_roll_fwd_resid` 1.1e-16 against 1e-11; every other residual 0. On the full
+  grid the floors test passed, each residual's largest parting at least ten times below
+  its floor; that run printed no figures, being made without `-rP`.
+- The conventions' `Child_KR_SEC` cases (`--big`): 37 passed, 1 skipped, 179.1 s, peak
+  4,921 MiB (on `d1eaa25`, after the read-once fix; before it, one failed).
+- The gate, on `810ff0a`, the final tree on `c638b1b` (Child's files as `a4603df` had
+  them, the guards scan since strengthened): the module by default, 539 passed and
+  994 skipped, C2 among the passed, 985.0 s, peak 4,767 MiB, load 4.2; `gen_sec_points.py
+  --check Child_KR_SEC` current, 37.0 s, 1,357 MiB; `gen_sec_fingerprint.py --check
+  Child_KR_SEC` reproduces, 100.8 s, 4,058 MiB (the freeze itself 94.2 s, 4,068 MiB);
+  `check_sec_harness.py` exit 0 (uslib against uklib, jplib and krlib, 149 statements
+  compared each); `doccheck.py` 625 pages, 0 warnings or errors; `gen_scaffolding.py
+  lifelib/libraries/krlib --dry-run` 0 files; the compiled conventions' job tests 6 passed;
+  the ten twins against S at rtol 0 and atol 0 (`scratchpad/m7/twins.py`: every cell S
+  caches in its sweep and the cells no report reads, the three reports and every check),
+  0 mismatches over 1,118,585 values, 76.5 s, 529 MiB; the names search, 85 terms drawn
+  from `sources.md` over the eight CSVs, no hits, and with 52 more, the §6.7 *Names*'
+  carriers, brands, products, form codes and hosts, 137 terms, 28 hits, every one `국민`
+  inside 국민건강보험, a public body; and krlib's suite without the SEC modules
+  (`--ignore-glob='*test_*_kr_sec.py'`, with `--big`, 11 GB available at its start), the
+  conventions holding `Child_KR_SEC`, 2,453 passed, 21 skipped and 10 deselected, 2,320.3 s,
+  peak 6,960 MiB, load 3.8 to 2.7. On `a4603df`, after the last rebase, which touched no
+  file of Child's and no harness function it calls: `gen_sec_points.py --check` current,
+  43.6 s, 1,356 MiB; `check_sec_harness.py` exit 0; `gen_scaffolding.py --dry-run` 0
+  files; the job tests 6 passed. On `b1f5b28`, whose one change from `a4603df` is the
+  guards scan, the one test that calls it: by default 1 passed, 121.9 s, peak 4,123 MiB;
+  with `KRLIB_SEC_FULL=1`, every future row of the splice, 1 passed, 159.0 s, peak 4,137
+  MiB.
+
+**Faults.** 54 injected (`scratchpad/m7/faults/faults.py`, each in a hard-linked copy of
+the tree, one file rewritten): the opening state ignored or rebuilt (S1 to S8: a strand
+opened at nil or with the other, a ledger reopened or read for another, the cap re-derived
+or capped by today's limb, the waived strand left out of `pols_if_init` or of the count on
+the books); a policy month read as `t` (C1 to C10: the birth, the 면책기간, the 감액기간, the
+premium's end, the discount, renewal commission, the 누수 gate, the taper's run-off, the
+lapse curve, and the inflation on the policy clock); the count's algebra (N1 to N6); the
+guards (G1 to G5); the refusals and bounds (R1 to R10: a bound off by one or removed, the
+계약자's bounds read without the waiver, the 기준연령's range, a rate bound without its factor or
+a year short, two refusals swapped, a check not reading the frame, a tolerance unscaled or
+without the frame); the floors and the cap's `min` written bound first (B1 to B4); a chain
+two cells a month and a refusal formatted in a chain cell (D1, D2); `Data`'s rules a month
+short or removed, a table's range or keys unread, the module's limbs summed sorted (M1 to
+M7); the runner (U1) and the page (P1). 47 were caught by the test meant to catch them,
+and G2 (the lapse rate read outside the frame) by the module's default run, the guards
+scan failing where the test it was aimed at, T3 on point 9 a month on, passed, the rate
+there multiplying a zero count. Six passed every test meant to and were answered: R10 (the
+exits' tolerance without the frame), by
+`test_each_check_holds_its_residual_to_the_tolerance_it_states`, new, which holds every
+check's tolerance either side of its edge; B4 (the ledgers' worst reading a NaN as a
+number), by a sixth `FLOORS` case, a frame of one row, where no month before is compared;
+M7, by `_limbs_apart`, limbs whose sum turns on their order, `10**16 + 1 + 1` against `1 +
+1 + 10**16`; U1 (the runner printing the 만나이 for the 보험나이), by the runner test reading the
+anchor at 240, where the two ages differ (20 and 19), where at 17 they did not; P1, a
+fault that left one of the page's two mentions of `source_refs`, rewritten to drop both,
+then caught; and G4 (each ledger before issue read from its column, which on a point not
+yet in force holds 1, the same number), which passed the module's whole default run too,
+by the guards scan asking `frac_open` before issue first, on each point as made, and then
+holding the four ledgers' accessors unread, as `frac_open`'s docstring promises: run
+again, the fault fails it on the seven points not yet in force, the committed table's two
+and the core's five future rows, 145.1 s. G1 and G3 were caught by the guards scan and G5
+by the k-months test, each the test aimed at it.
+
+**Carried into the C step and after.**
+
+- The caches (§6.7, *C*): `t` 0..1,442, the 110세만기 frame of 1,321 rows issued 120 months
+  on and the roll-forward's `t + 1`; the policy month 0..1,320; the mortality age 0..120
+  and the incidence age 0..100; `mort_table` as `[sex, age]`, each table held from its
+  first age (§4, *Decided at M2*).
+- The codes: the timings, the eleven claim kinds and the total (`ALL`), the seven benefits,
+  and the four causes of `frac_open` and `inc_rate`, with the `twin_arg_map` then; the other
+  half of `_text_faults` with them.
+- The powers (§4, *Decided at M2*): each monthly rate's `(1 - r) ** (1/12)`, held by the
+  rate bounds at or below 1; the inflation's `(1 + r) ** (t / 12)` over 1,441 months, a
+  held Reference, which a finite rate past about 1e2.5 a year would overflow there; the
+  log-linear lapse's and the incidence's `exp`, each over a graduated log, bounded by the
+  tables' ranges.
+- The sums Python 3.11 adds left to right: `claims(t, None)`, `benefit_cost_pp`,
+  `risk_prem_ann_pp` and `check_exit_total_resid`'s, S's `sum()` each.
+- The stack, measured first (*Decided* 9).
+- `Child_KR_S`'s own: its two checks that cannot fail on finite inputs (the split, the
+  환급률 grid), the void's refund under the discount and on the waived strand (*Decided* 7;
+  §9 item 8), `mort_be_factor` not applied to the 계약자: kept and recorded, for the owner.
+
+**Decisions for the orchestrator**, each with a recommendation:
+
+1. The default core's size, 38 rows where *Decided* 10 wrote 60 to 80: accept, the reach
+   test holding every branch.
+2. The default run's time, sixteen and a half minutes against KR6's five: accept,
+   recorded.
+3. The contract's bounds as References read by refusals alone, the issue ages 0 to 30 and
+   the 계약자's 20 to 47 among them: accept; the C step sizes from them.
+4. Data's two state rules beyond the note's (the waived strand before the first waiver
+   month, the ledgers before the birth): accept, S reaching each at its edge.
+5. The full grid, an hour and three-quarters here, inside the `sec_kr` job's 150 minutes
+   with a quarter of an hour to spare: accept the timeout as it stands; were a runner
+   slower, the formula pair's 182 rows are where to thin first.
+
+*Decided,* on the builder's five questions, each as it recommended:
+1. The default core holds 38 rows, where *Decided* 10 said 60 to 80: the core-reach test
+   holds every branch the full grid reaches.
+2. The default run's sixteen and a half minutes are a recorded departure from KR6.
+3. The contract's bounds are References read only by refusals (issue ages 0 to 30, the
+   계약자 20 to 47, the birth month at most 6, the term at most 110), which the C step may
+   size its caches from.
+4. `Data`'s two state rules beyond the note's (the waived strand before the first waiver
+   month, the ledgers before birth) stand: S reaches each at its edge.
+5. The full grid's hour and three quarters stays inside the `sec_kr` job's 150 minutes;
+   on a slower runner the formula pair's 182 rows are thinned first.
+
+*Landed* (`6f67589`, `45dda7a`, `b1f5b28`), the coordinator's checks on the branch's tip:
+`gen_sec_points.py --check` current; `gen_sec_fingerprint.py --check`, "Child_KR_SEC
+reproduces its fingerprint"; `check_sec_harness.py`, exit 0; and the conventions' cases of
+the two models the merge met, `Child_KR_SEC` and `VA_KR_SEC`, 74 passed and 2 skipped in
+213 s, peak 5,795 MiB.
+
+The full grid never passed whole in one run: seventeen of its eighteen failures came from
+the module being edited while it ran, modelx reading the edited file at the old lines, and
+each of those tests passes on the same rows by default; the eighteenth was C2, not yet
+frozen. Child's review runs the full grid on the landed tree, and the step's record holds
+it there.
+
 ### 6.8 Pension savings (연금저축보험) — `Pension_KR_SEC` (E: L, C: M)
 
 *Today:* the policy clock from issue. `proj_len()` is `12 proj_years()`: `n + 12k` on the
