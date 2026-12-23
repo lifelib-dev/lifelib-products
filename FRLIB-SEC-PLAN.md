@@ -3,10 +3,12 @@
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
 workflow's run 72 (§3, *Record — M0*), and so is M1, TD in force, 2026-12-21, by run 76
-(§6.1, *Record — M1*). M2, TD compiled, is built and reviewed, 2026-12-23, its gate met on
-this machine and waiting for CI's gcc (§6.1, *Record — M2*). Like USLIB-SEC-PLAN.md and
-UKLIB-SEC-PLAN.md, this document is both the specification and the record: each milestone
-records what it actually did, including where the implementation departed from the plan.
+(§6.1, *Record — M1*). M2, TD compiled, and M11, Euro in force, are built and reviewed,
+2026-12-23, their gates met on this machine and waiting for CI: M2's for gcc and M11's for
+`sec_fr`'s three systems (§6.1, *Record — M2*; §6.5, *Record — M11*). Like USLIB-SEC-PLAN.md
+and UKLIB-SEC-PLAN.md, this document is both the specification and the record: each
+milestone records what it actually did, including where the implementation departed from the
+plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -804,6 +806,14 @@ product a fix stage are uklib's §4 list, unchanged: the clocks; no policy month
   `net_cf` refuses a flow that is not a finite number, naming the point, the month and the
   flows. And `Data` asks for no column that a label alone reads: the label raises when it is
   asked.
+- **What Euro's E step settled** (M11). A check's tolerance is a share of the largest amount
+  it has added up, S's own the least, and an infinite one passes nothing. An account that a
+  capped withdrawal empties is credited nothing at or below `depletion_threshold`, half a
+  cent; on a row in force T2 ends at the close that empties it, and the product written out
+  in the module holds the months after. Where a total stands beside its parts, the
+  projection opens on the parts and the total is their control. And a test types no computed
+  number of a committed table: pandas before 3.1 misreads the last digit of a quarter to a
+  third of them.
 
 ---
 
@@ -1730,6 +1740,180 @@ cells, for dust of 2.2e-11. Variants: a TMG of 2 %; a withdrawal of 1e6 (the cap
   each one cell a month, bit for bit S's on all eleven points, a cold `net_cf(479)` runs
   490 and `pols_if(480)` 491, about 122 KiB at 255 bytes a level.
 
+#### Record — M11, built and reviewed 2026-12-23
+
+Built in two commits, as V1 and §7 ask: `Euro_FR_S` copied with only `_name` changed
+(`7a7afad`), and the enhancement (`449ac5f`), the review's rework folded into it; the Phase
+1 fingerprint frozen alone (`a48707b`). One agent built it, injecting 102 faults, all
+caught. A second reviewed it: some 8.4 million values of the twins, of contracts restated in
+force, inside a policy year and issued later, and of random contracts agree with
+`Euro_FR_S`'s within rounding, and of 35 faults of its own eight survived. It found four
+defects of substance:
+- *An emptied contract that goes on.* Capped withdrawals leave the year's base a rounding
+  about zero, some 1e-15 either side, and S asks only whether it is above 0. Above it, a
+  later release of the PPB is divided by it and refills the account; below, the release is
+  credited to nobody and its check fails. On point 13 drawing 20,000 a year, one cent on the
+  opening account moved the total withdrawn by 3,102 euros. A base of half a cent or less is
+  now empty, `depletion_threshold`, `ULB_UK_SEC`'s device and value (UKLIB-SEC-PLAN.md §9
+  item 10), and what it cannot be credited is set aside by name, `pb_unalloc_pp(y)`. No
+  committed row reaches it. `Euro_FR_S` keeps its rule (§9 item 7), which a threshold of 0
+  gives and the splice runs.
+- *Contracts that exist, refused.* A rule of the builder's held past participation on the
+  *garantie nette* to the account less the floor. A floor built as the published tables
+  build it, a partial withdrawal, a contract changed from *brute* to *nette* or transferred
+  in each breaks it, and nothing rests on it: the ledger is read by one report. It is gone.
+- *Checks that failed by rounding.* S's tolerances are fixed, in euros or in the account a
+  point opens with, and a contract that reaches some 1e8 euros fails them, one opening on
+  5,000 among them. They are relative now, S's values the least allowed, and an infinite one
+  passes nothing: as first proposed, an account that overflowed in the frame's last month
+  passed all eight checks.
+- *The checks' own code,* held by nothing: the ratchet's asked from the second year, the
+  account's from the second month, the floor's each December alone, or three of their terms
+  gone, passed the default run. Each check is now held to the tolerance it states, a
+  thousandth inside it and a thousandth past, on contracts of a cent and of a thousand
+  billion euros.
+
+Its minors: docstrings that had the account fall by the charge in a nil year on the
+*garantie nette*, where the rate is floored at the TMG and the insurer pays the charge; and
+a floor's check that stopped a month before the last close. Each is closed.
+
+The rework found one thing more. What S makes of an emptied account follows the last digit
+of the balances it opens with. pandas before 3.1 misreads that digit in about a third of
+computed numbers, 16 of the 63 in Euro's tables, and for 6 to 9 % of them the harness's
+writer, which looks for a text that reads back, finds none. So the full grid passed under
+one pandas and failed under another. A row in force is now held to S up to the close that
+finds its account empty, and the residuals to 1e-9 a policy; a contract issued later opens
+on amounts typed into the table, and is held to S past that close too. A test moves every
+computed opening amount one float each way, and pins what is left out. The same reader
+failed one test of TD's, which typed a number of the committed table instead of reading it:
+mended in a commit of its own (`4758188`). The rework was shown by 312 faults in all, each
+caught, all but two of them by the default run.
+
+The reviewer verified it. Of 748,251 values on the 21 points only the PPB's residual at the
+last close had moved, on purpose, by 7.3e-12 at most; and 138 contracts of its own agree
+with S, at a threshold of 0, over 3,569,922 values. Of 1,167 faults more, 51 changed nothing
+that shows, or a refusal's wording alone, and nineteen passed the default run:
+- Ten act on a contract whose account is gone, whose later months the shortened splice no
+  longer held. Six at once, in its expenses, deaths, floor and inflation, the insurer's
+  technical share and the PPB's return, passed together, and the last passed the full grid.
+  The product written out in the module now also runs four terms that empty the account, and
+  fails on each.
+- Six are one side of a comparison in the PPB's check and five small changes to `Data`'s
+  readers, each now tried.
+- Three are the runner's, on a build it cannot have before M12.
+
+It also found the account's check still failing by rounding where a levy of 100 % takes
+interest far above the fund: its tolerance now counts the month's interest. Both its patches
+are folded in, and the sixteen, put back one at a time, were each caught.
+
+**What exists now.**
+- *`Euro_FR_SEC` at stage `"E"`.* `Projection` holds 123 cells, `Euro_FR_S`'s 110 and 13
+  new: 62 of S's text, 48 rewritten.
+  - The clocks and the count: `policy_count`, `duration_mth_init`, `t_entry`, `y_entry`,
+    `is_active`, `is_active_year` and `pols_new_biz`; only `duration(t)` moves to the policy
+    clock, and with it the age and the policy year. The account and the count are one cell a
+    month each.
+  - The opening state's accessors, `guar_floor_pp_init`, `soc_levy_cum_pp_init`,
+    `pb_cum_pp_init` and `ppb_vintage_pp_init`; `pb_unalloc_pp`; and `result_pols`.
+  - The References `issue_age_min` 18, `proj_years_max` 40 and `depletion_threshold` 0.005.
+
+  `Data` holds 13 cells, and `future_horizon_mth` 120.
+- *The opening state* (D6), as the list above has it, measured at a 31 December close, after
+  its crediting and levy: five columns beside the count and the duration, and the vintages
+  by age, 1 to 8, in a companion. The projection opens the PPB on its vintages, and
+  `ppb_pp_init` is their control total.
+- *The refusals.* `Data` checks the model point table by fourteen rules, the vintages by
+  seven, their sum held to `ppb_pp_init` to half a cent an amount and half a cent more, and
+  the three assumption tables, naming every point or line at fault, in the same words
+  whichever of its cells is asked first; `proj_len()` the issue age, the frame, the attained
+  age and the domain of every Reference. A blank `ts_target`, an account at or below 0, an
+  issue off a 1 January and an *avance* are among what `Data` refuses, the last in this one
+  place. Each rule is tried at the next value past what it accepts.
+- *Inputs,* generated from Euro's `SecSpec`: `model_point_table_sec.csv`, 21 rows, S's
+  eleven as twins, eight in force (point 1 at months 36, 60 and 96; 6 at 48; 7 at 72; 8 at
+  108; 9 at 12; 10 at 84) and point 9 issued at 12 and 24 months; `ppb_vintages_sec.csv`,
+  105 rows by point and age; and `fin_rate_table_sec.csv`, 474 rows, S's paths re-based to
+  each row. Searched, ignoring case, accents and punctuation, for the names `sources.md`
+  cites: none.
+- *`tests/test_assurance_vie_euro_fr_sec.py`,* in TD's forms: T2 on 22 of 214 splice cases
+  by default and T3 on 6 of 9, at a threshold of 0; S's eleven points held to their twins
+  bit for bit; contracts valued 1, 6 and 11 months into a policy year; T4 to T6; the rules
+  test; the cold-depth bound; a K14 test for each history column and for the vintages; the
+  product written out month by month, which the model agrees with as each Reference, table
+  and term changes at the valuation date, and as four change that empty the account; the
+  checks themselves; an emptied account; caps and NaN; and the runner. 72 functions, 777
+  cases, 574 by default.
+- *The rest*: `run_sec.py`, `model-sec.md`, with sections on the vintages, on the financial
+  year beside the policy year and on an emptied contract; the registry entry; the generated
+  pages; frlib's `index.md`; and `assurance_vie_euro` in the `sec_fr` job.
+
+**Departures and precisions.**
+- *Every twin is held to S in the module.* T1 compares new business, one point here, the
+  other ten twins being in force in S too.
+- *The PPB opens on its vintages,* and `check_guar_floor_resid` sets aside the opening
+  shortfall `Data` accepts, two cents: a row accepted must not fail a check for a rounding
+  `Data` allowed.
+- *The vintages' sum* is allowed five cents on eight vintages, not K16's one: each amount
+  and the balance may come rounded to the cent.
+- *The floor is bounded by the account before levies,* the sources stating the published
+  tables before levies and not saying on which base the levy falls.
+- *S's `(y, v)` vintage keys stay at E;* only the companion and its accessor go by age.
+- *`is_active` guards the cells that read a table, a base, a fixed amount or a balance;* the
+  rest are 0 by arithmetic, which a scan of every cell holds.
+- *The splice's levies and participation* of 2,566.93 and 18,249.57 (above) are at inflation
+  0; at the shipped inflation they are 2,566.47 and 18,246.92.
+- *A cold `pols_if(480)`* runs 496 cells, not 491.
+- *No committed row opens on a negative floor:* point 19's turns negative in month 417, and
+  the splice opens on one from a longer run of S.
+- *No committed row is valued inside a policy year,* the generator reading S at whole years.
+  The module's rows at months 1, 6 and 11, built by hand, are held to S's bit for bit in
+  every cell, so the fingerprint freezes the committed rows alone.
+- *An extract taken before the 31 December crediting* passes every rule. The page warns of
+  it; no check can see it.
+- *A year without participation on the garantie nette.* S's pages say that the account falls
+  by the charge in it, as the contracts allow (product-spec.md, technical-notes.md's pitfall
+  10); its formula floors the net rate at the TMG, so at a TMG of 0 the account stands still
+  and the insurer pays. The SEC model keeps the formula, as its twins must, and its pages
+  say what it computes. No shipped point has such a year. S's pages are left as they were
+  (§9 item 7), and which of the two is meant is the owner's to say.
+- *A cent can still move an emptied contract* by more than cents, at this threshold as at
+  any: the one that takes the base over it in a year in which a vintage falls due. The page
+  says so.
+
+**Measured for K6 and K2.** On this machine: the module's core 260 s alone, 312 s with
+another run beside it and 351 s with three, against V6's five minutes, peaking at 3,290 MiB,
+some 850 more than TD's; its full grid 1,181 s and 3,467 MiB, or, in four parts that need
+nothing of one another, 473 s for the longest. All but the 351 s and the 473 s were taken
+before the review's last two patches, which add no time to speak of. Cold, on the 480
+months, `net_cf(479)` runs 490 cells deep, `pols_if(480)` 496 and the floor, the levies and
+the participation 482 to 485, where `Euro_FR_S` runs 1,930 and 1,457.
+
+**The gate,** at `a48707b`, M11 rebased on M2, on this machine: T1 to T6 with the full grid,
+777 passed; TD's module, the conventions and the harness's tests, 1,029; TD's shard, 15, and
+the toolchain's compile, 1; the rest of frlib's suite, 776; the other libraries' compiled
+conventions, which read the workflow, 262; both models' tables and fingerprints reproduced;
+the checks of the copies the libraries share; and `doccheck.py`, 593 pages and no warning;
+all green. Under pandas 3.0.0 both modules pass by default, 574 and 620, TD's compiled tests
+among them. The milestone stays open until `sec_fr` has run Euro's three legs.
+
+**Carried into M12 and after.**
+- *M12:* the mid-year rows through the compiled package (`compiled_case`), since C4 runs
+  committed rows alone; the `(y, v)` keys by age; the `sum`s written out, T1's residuals
+  then taking uklib's floor on Python 3.11; the powers past the largest float,
+  `OverflowError` in `inflation_factor` today; the tolerances' form, which an infinity must
+  fail compiled too; a second key written first in every table the tests extend; TD's tests
+  of a stale build and of the block's release; and the runner where the library's root holds
+  no build tool, which neither module here tries.
+- *PER, UC and EC:* one reader to an input file, so that a refusal names its lines; where a
+  total stands beside its parts, the projection opens on the parts, and a tolerance `Data`
+  allows is known to the check it feeds; the emptied account, wherever a withdrawal is
+  capped and the PPB released (PER, EC), its later months held to the product written out;
+  and check tolerances relative to the contract from the first, on every amount the check
+  adds up.
+- *Every product:* a test types no computed number of a committed table, and reads it from
+  the table; and it compares a rewritten copy with a copy rewritten the same way, not with
+  the committed file, so that a reader's last digit parts neither.
+
 ### 6.6 Assurance vie — unités de compte — `UC_FR_SEC` (E: M, C: M)
 
 *Today:* the policy clock from issue, `duration_mth(t) = t`, new business only. The frame
@@ -2310,6 +2494,8 @@ adds:
   to start child processes (0xC0000142), so at most two run at once, which bounds the two
   streams; long paths are off, so scratch paths stay short; and the Tests workflow runs
   only when the owner dispatches it, each time.
+  M11's gate ran four at once, two that start builds and many processes and two of one
+  process each, and none failed so: over an hour of runs in 18 minutes.
 - **K20 — Cost.** The nine surveys took 4.9M subagent tokens, 0.52 to 0.61M each. uslib's
   single-reviewer compile steps cost 3.2 to 3.4M each, and a large one 4 to 5M; at that
   rate the eighteen product steps, M0 and the close come to roughly 50 to 70M.
