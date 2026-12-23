@@ -107,7 +107,8 @@ table order, records what the tests over the committed points read of it, its re
 among them, and its comparison with S, and releases it before the next; the tests assert on
 the record (KRLIB-SEC-PLAN.md §6.5, *Decided* 7).  The splice's models, the cold chains' and
 the history's are scoped to the classes that read them, and each row is released once read
-(``_release``), as ``run_sec.py --block`` releases its points.
+(``_release``), as ``run_sec.py --block`` releases its points; and each of the splice's S
+points once no test of its class has a row of it left to compare (``_done_with``).
 
 Every test keeps four rules.  Each model is read under a name of its own and closed:
 ``conftest`` reads S under its default name, and reading a model under a name in use renames
@@ -961,8 +962,10 @@ def spliced(tmp_path_factory):
     model's cases (:func:`_splice_pair`).  No input table moves with ``d``: Child's one
     valuation-clock input is the ``inflation_rate`` Reference.  Each S point is swept by the
     first case that compares a row of it (:func:`_swept`), and stays swept, frozen out of
-    the collector, so the default run sweeps only the points its core reads; each SEC row is
-    projected by the case that compares it and released once compared (:func:`_settle`).
+    the collector, until T2 has compared its last core row of it, and no later test reads
+    it (:func:`_done_with`), so the default run sweeps only the points its core reads and
+    holds no point it is done with; each SEC row is projected by the case that compares it
+    and released once compared (:func:`_settle`).
 
     Scoped to :class:`TestTheSplice`, which holds every test that reads it, so that its
     models are closed as the class ends, their points released first (:func:`_release_all`).
@@ -1007,14 +1010,40 @@ def _sec_of(spliced, kind):
 # The splice's S points swept so far, as (model name, S point) (_swept).
 _SWEPT = set()
 
+# The S points a test after T2 reads, by the index of their pair in the splice
+# (_pair_of): T3's core futures read points 9 and 16 of the main pair, and the block point
+# 9.  The every-state test, which reads every point of both pairs through the generator,
+# runs before T2.  So T2 releases every other S point once it has compared the point's last
+# core row (_done_with), and the class holds no more S points than it has rows of left to
+# compare: as written first, every point held swept to the class's end, the default run
+# peaked at 4,766 MiB, past KR6's 4.5 GiB (KRLIB-SEC-PLAN.md §6.7, the review of M7,
+# finding 7).  Under KRLIB_SEC_FULL=1 T3 reads every point, and none is released.
+_S_LATER = {0: frozenset({9, 16}), 2: frozenset()}
+_T2_LAST = {(_pair_of(kind), p): (kind, p, d)
+            for kind, p, d in (*SPLICES, *CAP_SPLICES) if (kind, p, d) in CORE_SPLICES}
+
+
+def _done_with(spliced, case):
+    """Release ``case``'s S point if ``case`` is T2's last core row of it and no test after
+    T2 reads the point (:data:`_S_LATER`).  A test that reads it after all, run alone or in
+    another order, sweeps it afresh (:func:`_swept`)."""
+    kind, s_point, _ = case
+    pair = _pair_of(kind)
+    if SEC_FULL or _T2_LAST.get((pair, s_point)) != case or s_point in _S_LATER[pair]:
+        return
+    s = spliced[pair]
+    _release(s, _key(s, s_point))
+    _SWEPT.discard((s.name, s_point))
+
 
 def _swept(model, s_point):
     """The ItemSpace of S point ``s_point`` in ``model``, a splice's S, swept.
 
     The first case to ask for a point sweeps it (:func:`_sweep_s`), and the heap is then
     frozen out of the collector (:func:`_freeze`), so that the point stays swept for every
-    case after it and the collections its rows trigger do not scan it.  A case asks before
-    it projects its SEC row, so no row is frozen with the point.
+    case after it, until T2 releases it (:func:`_done_with`), and the collections its rows
+    trigger do not scan it.  A case asks before it projects its SEC row, so no row is frozen
+    with the point.
     """
     proj = projection(model, _key(model, s_point))
     if (model.name, s_point) not in _SWEPT:
@@ -1442,8 +1471,72 @@ def _unknown_faults(p, where):
 
 class TestTheSplice:
     """T2 and T3 on the splice's grid, and the tests that read its models or its rows'
-    records: the rules, the residuals' floors, every state S reaches, the guards on its
-    future rows, the block and the core's reach."""
+    records: every state S reaches, first, which reads every S point through the generator,
+    so that T2 can release the points it is done with (:func:`_done_with`); then the rules,
+    the residuals' floors, the guards on its future rows, the block and the core's reach."""
+
+    # ---------------------------------------------------------------------------
+    # T5 -- every state S reaches, first, before T2 releases the S points it is done with
+
+    def test_every_state_s_reaches_is_accepted_in_force(self, spliced, tmp_path):
+        """Every state ``Child_KR_S`` reaches is a valid opening state (T5).
+
+        ``Data``'s rules and ``proj_len()``'s hold an opening state to what a policy in force
+        can be, so they must accept each state the S model reaches: a rule exercised only on
+        the rows the other tests choose could refuse a state S reaches elsewhere (D6).  So
+        each point of S is restated in force by the generator at the edges of its windows,
+        or with ``KRLIB_SEC_FULL=1`` at every month of its frame
+        (:func:`_every_state_months`), into one table beside the twins: ``Data`` reads it,
+        and no row's ``proj_len()`` refuses it (USLIB-SEC-PLAN.md §5.2, T5, precised at
+        M10).  Of the inputs, the modules a point carries move the states it reaches, the
+        waived strand by its waivers and the ledgers by its birth, and the cap's limb moves
+        the cap; the inflation, the one Reference the splice sets, moves none.  So the test
+        runs on each set of inputs on which those states differ (precised at M9):
+
+        * the splice's main pair, the variants beside S's points: by default the points
+          whose states meet each of ``Data``'s state rules at its edge, the 30세만기 points 9
+          and 16, the child's waiver alone on an ordinary point and both waivers on a 태아
+          point, point 10, the child's waiver alone on a 태아 point, which fires first at the
+          P코드 carve-out's end, point 8, neither waiver, and point 18, born in its first
+          month; every point with ``KRLIB_SEC_FULL=1``;
+        * the formula pair, the cap carried from the formula's limb: point 9 by default,
+          every point of the pair with ``KRLIB_SEC_FULL=1``.
+
+        And the rules are met at their edges: on point 10 the waived strand is 0 at the
+        carve-out's end and above 0 the month after, and on point 16 each ledger is 1 at the
+        birth and below 1 the month after.  ``Child_KR_SEC`` refuses no state
+        ``Child_KR_S`` reaches on these inputs, so none is set aside.
+        """
+        short = (8, 9, 10, 16, 18)
+        sets = {"spliced": (spliced[0], SPLICED_REFS, None if SEC_FULL else short),
+                "cap": (spliced[2], {**SPLICED_REFS, **CAP_REFS},
+                        None if SEC_FULL else (9,))}
+        found, states = {}, {}
+        for tag, (s, refs, points) in sets.items():
+            reached = _states(s, points)
+            table, companions = build_sec_table(_spec(reached), s)
+            assert companions == {}
+            assert len(table) == len(s.Data.model_point_table()) + len(reached)
+            folder = _sec_inputs(tmp_path / tag, table)
+            states[tag] = table
+            refused = _refused_in_force(folder, refs)
+            if refused:
+                found[tag] = f"{len(refused)} refused, first: {refused[:5]}"
+        assert not found, found
+        main = states["spliced"]
+
+        def state(s_point, month, column):
+            policy = S_ALL.at[s_point, "policy_id"]
+            hit = main[(main["source_policy_id"] == policy) & (main["source_mth"] == month)
+                       & (main["row_kind"] == "derived")]
+            assert len(hit) == 1, (s_point, month)
+            return float(hit[column].iloc[0])
+
+        f = int(S_ALL.at[10, "birth_month"]) + 12
+        assert state(10, f, "pols_waived_init") == 0.0 < state(10, f + 1, "pols_waived_init")
+        b = int(S_ALL.at[16, "birth_month"])
+        for column in LEDGERS:
+            assert state(16, b, column) == 1.0 > state(16, b + 1, column), column
 
     # ---------------------------------------------------------------------------
     # T2 -- the splice
@@ -1492,6 +1585,8 @@ class TestTheSplice:
         finally:
             del sec_proj
             _settle(splice_records, (kind, s_point, month), sec, key, s_proj)
+            del s_proj
+            _done_with(spliced, (kind, s_point, month))
 
     # ---------------------------------------------------------------------------
     # T3 -- future new business
@@ -1624,69 +1719,6 @@ class TestTheSplice:
                 "ahead": "read beyond t + 1"}
         for what, lines in found.items():
             assert not lines, f"{said[what]}: {lines[:10]}"
-
-    # ---------------------------------------------------------------------------
-    # T5 -- every state S reaches
-
-    def test_every_state_s_reaches_is_accepted_in_force(self, spliced, tmp_path):
-        """Every state ``Child_KR_S`` reaches is a valid opening state (T5).
-
-        ``Data``'s rules and ``proj_len()``'s hold an opening state to what a policy in force
-        can be, so they must accept each state the S model reaches: a rule exercised only on
-        the rows the other tests choose could refuse a state S reaches elsewhere (D6).  So
-        each point of S is restated in force by the generator at the edges of its windows,
-        or with ``KRLIB_SEC_FULL=1`` at every month of its frame
-        (:func:`_every_state_months`), into one table beside the twins: ``Data`` reads it,
-        and no row's ``proj_len()`` refuses it (USLIB-SEC-PLAN.md §5.2, T5, precised at
-        M10).  Of the inputs, the modules a point carries move the states it reaches, the
-        waived strand by its waivers and the ledgers by its birth, and the cap's limb moves
-        the cap; the inflation, the one Reference the splice sets, moves none.  So the test
-        runs on each set of inputs on which those states differ (precised at M9):
-
-        * the splice's main pair, the variants beside S's points: by default the points
-          whose states meet each of ``Data``'s state rules at its edge, the 30세만기 points 9
-          and 16, the child's waiver alone on an ordinary point and both waivers on a 태아
-          point, point 10, the child's waiver alone on a 태아 point, which fires first at the
-          P코드 carve-out's end, point 8, neither waiver, and point 18, born in its first
-          month; every point with ``KRLIB_SEC_FULL=1``;
-        * the formula pair, the cap carried from the formula's limb: point 9 by default,
-          every point of the pair with ``KRLIB_SEC_FULL=1``.
-
-        And the rules are met at their edges: on point 10 the waived strand is 0 at the
-        carve-out's end and above 0 the month after, and on point 16 each ledger is 1 at the
-        birth and below 1 the month after.  ``Child_KR_SEC`` refuses no state
-        ``Child_KR_S`` reaches on these inputs, so none is set aside.
-        """
-        short = (8, 9, 10, 16, 18)
-        sets = {"spliced": (spliced[0], SPLICED_REFS, None if SEC_FULL else short),
-                "cap": (spliced[2], {**SPLICED_REFS, **CAP_REFS},
-                        None if SEC_FULL else (9,))}
-        found, states = {}, {}
-        for tag, (s, refs, points) in sets.items():
-            reached = _states(s, points)
-            table, companions = build_sec_table(_spec(reached), s)
-            assert companions == {}
-            assert len(table) == len(s.Data.model_point_table()) + len(reached)
-            folder = _sec_inputs(tmp_path / tag, table)
-            states[tag] = table
-            refused = _refused_in_force(folder, refs)
-            if refused:
-                found[tag] = f"{len(refused)} refused, first: {refused[:5]}"
-        assert not found, found
-        main = states["spliced"]
-
-        def state(s_point, month, column):
-            policy = S_ALL.at[s_point, "policy_id"]
-            hit = main[(main["source_policy_id"] == policy) & (main["source_mth"] == month)
-                       & (main["row_kind"] == "derived")]
-            assert len(hit) == 1, (s_point, month)
-            return float(hit[column].iloc[0])
-
-        f = int(S_ALL.at[10, "birth_month"]) + 12
-        assert state(10, f, "pols_waived_init") == 0.0 < state(10, f + 1, "pols_waived_init")
-        b = int(S_ALL.at[16, "birth_month"])
-        for column in LEDGERS:
-            assert state(16, b, column) == 1.0 > state(16, b + 1, column), column
 
     # ---------------------------------------------------------------------------
     # The guards outside cover, on the committed points and the splice's future rows
@@ -2480,6 +2512,17 @@ MALFORMED = [
     ("the waived strand and a ledger both past their ranges (rule 13's order)",
      _then(_set(LEDGERS[3], [14], 2.0), _set("pols_waived_init", [16], -1.0)),
      _amount("pols_waived_init", [16])),
+    ("a twin partly waived and a twin carrying a cap (rule 14's order)",
+     _then(_set("surr_chg_cap_pp_init", [3], 1.0), _set("pols_waived_init", [1], 1e-9)),
+     _issued("pols_waived_init", 0, [1])),
+    ("a twin partly waived and a twin with a ledger drained (rule 14's order)",
+     _then(_set(LEDGERS[1], [2], math.nextafter(1.0, 0.0)),
+           _set("pols_waived_init", [1], 1e-9)),
+     _issued("pols_waived_init", 0, [1])),
+    ("a twin with a ledger drained and a twin carrying a cap (rule 14's order)",
+     _then(_set("surr_chg_cap_pp_init", [3], 1.0),
+           _set(LEDGERS[1], [2], math.nextafter(1.0, 0.0))),
+     _issued(LEDGERS[1], 1, [2])),
 ]
 
 
@@ -2561,20 +2604,35 @@ class TestMalformed:
                          _relabelled(message.format(file=files[case])))
 
 
-def test_a_lapse_basis_the_lapse_table_lacks_is_refused(tmp_path):
+# The lapse basis's cases: the rule broken alone, and beside the rule before it, a ledger
+# drained in utero on the anchor in utero (rules 17, 18), which names the table, as every
+# row of MALFORMED's breaking two rules does; the lapse table is read by the rule alone, so
+# the malformed tables, which share one lapse table, cannot hold it.
+LAPSE_BASIS_CASES = [
+    ("alone", lambda t: t,
+     f"{TABLE}: lapse_basis must be a basis {LAPSE} holds, ['disclosed', 'loglinear']; it "
+     f"is not at point_id [8, 24, 30]"),
+    ("beside a ledger drained in utero (rules 17, 18)",
+     _set(LEDGERS[0], [11], math.nextafter(1.0, 0.0)),
+     _at_birth(LEDGERS[0], [11]).format(file=TABLE)),
+]
+
+
+@pytest.mark.parametrize("case, edit, message", LAPSE_BASIS_CASES,
+                         ids=[c[0] for c in LAPSE_BASIS_CASES])
+def test_a_lapse_basis_the_lapse_table_lacks_is_refused(tmp_path, case, edit, message):
     """``Data``'s eighteenth rule: each point's ``lapse_basis`` is one *lapse_table.csv*
     holds, read through ``Data.lapse_params``, which checks that table first, where
     ``Child_KR_S`` raised a bare ``invalid lapse_basis`` in its first lapse month.
 
     A lapse table without its ``flat`` row is read: the table names the three points on the
-    flat basis, 8, 24 and 30, by label, and the lapse table's rows it holds.
+    flat basis, 8, 24 and 30, by label, and the lapse table's rows it holds.  Beside a
+    ledger drained in utero, which the seventeenth rule refuses, the table is named by that
+    rule, the last before it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M17*).
     """
-    model = _read_edited(tmp_path, lambda t: t,
-                         {LAPSE: lambda m: m[m["lapse_basis"] != "flat"]})
+    model = _read_edited(tmp_path, edit, {LAPSE: lambda m: m[m["lapse_basis"] != "flat"]})
     try:
-        _refused_exactly(model.Data.model_point_table,
-                         f"{TABLE}: lapse_basis must be a basis {LAPSE} holds, "
-                         f"['disclosed', 'loglinear']; it is not at point_id [8, 24, 30]")
+        _refused_exactly(model.Data.model_point_table, message)
     finally:
         model.close()
 
@@ -2639,9 +2697,12 @@ def _run_sec(script, *args, check=True):
     """Run ``script``, a ``run_sec.py``, with ``args``; its output, checked ASCII.
 
     With ``check=False`` the finished process is returned instead, whatever its exit code,
-    for a test that expects the runner to fail.
+    for a test that expects the runner to fail.  The runner writes UTF-8 on every platform,
+    as the harness's own runs do: a pipe on Windows takes the ANSI code page otherwise, which
+    writes a refusal's Korean as backslash escapes no message test finds.
     """
     done = subprocess.run([sys.executable, str(script), *args], capture_output=True,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                           timeout=900)
     if not check:
         return done
@@ -3220,8 +3281,10 @@ def _held(x, ok):
 def _read_back(x):
     """``x`` as ``Data`` reads it back from a table ``kr_sec_support.temp_inputs`` writes:
     the house writer's text for it (``_float_texts``), read by pandas' default parser,
-    which ``Child_KR_S`` reads its tables with and which cannot produce every double, so
-    that the writer gives the nearest it can where it cannot."""
+    which ``Child_KR_S`` reads its tables with.  pandas 3.0's parser cannot produce every
+    double, and the writer gives the nearest it can where it cannot; 3.1's reads each one
+    exactly, and then this is ``x``.  No test asserts which: each edge is written as the
+    table holds it, whatever the parser."""
     text = _float_texts([x])[0]
     return float(pd.read_csv(io.StringIO(f"x\n{text}\n"))["x"].iloc[0])
 
@@ -3343,6 +3406,78 @@ def test_a_rate_past_1_is_refused_naming_its_age_and_its_value(tmp_path, bound):
     try:
         p = _point(model, label)
         _refused_exactly(p.result_cf, f"point_id {label}: {said(p)}")
+        del p
+    finally:
+        _release_all(model)
+        model.close()
+
+
+# The child's waiver held at each end of its window, on an ordinary point and on a 태아
+# point, each by an incidence table whose waiver rate passes 1 at one 만나이 alone, as
+# (case, the point, the 만나이, refused): the male point issued at 5, 20년납, whose window
+# runs to its last paying 만나이, 24, and not to 25; and the male 태아 anchor, whose window
+# opens at the P코드 carve-out's end, 만나이 1, and not at the birth, 만나이 0, which the
+# carve-out keeps (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step* and *Decided at the
+# review of M11*).  The rate tests above break it at the male pivot 10, inside every window.
+WAIVER_WINDOW = [
+    ("the ordinary point's last paying 만나이", 2, 24, True),
+    ("the 만나이 after the ordinary point's 납입완료", 2, 25, False),
+    ("the 태아 point's 만나이 inside the carve-out", 1, 0, False),
+    ("the 태아 point's first 만나이 after the carve-out", 1, 1, True),
+]
+
+
+def _inc_pivots(sex, age, rates):
+    """An edit of *incidence_table.csv* that writes each of ``rates``, ``{cause: rate}``, at
+    ``sex`` and ``age``, adding the pivot where the cause has none there."""
+    def edit(table):
+        for cause, value in rates.items():
+            mine = (table["cause"] == cause) & (table["sex"] == sex)
+            hit = mine & (table["age"] == age)
+            if hit.any():
+                assert hit.sum() == 1, (cause, sex, age)
+                table = table.assign(rate=table["rate"].where(~hit, value))
+            else:
+                row = table[mine].iloc[[0]].assign(age=age, rate=value)
+                table = pd.concat([table, row], ignore_index=True)
+        return table
+    return edit
+
+
+@pytest.mark.parametrize("case, label, age, refused", WAIVER_WINDOW,
+                         ids=[c[0] for c in WAIVER_WINDOW])
+def test_the_child_s_waiver_rate_past_1_is_refused_in_its_window_alone(tmp_path, case,
+                                                                       label, age,
+                                                                       refused):
+    """The child's waiver rate is held at or below 1 at both ends of its window and no
+    further: from the birth on an ordinary point, or from the P코드 carve-out's end,
+    ``birth_month + 12``, on a 태아 point, to the last 만나이 of the 납입기간 (§6.7; KRLIB-SEC-
+    PLAN.md §4, after JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*).
+
+    Each case writes the male cancer and cerebral incidences at one 만나이, 0.9 and 0.2,
+    adding the pivots where the table has none, so that the waiver rate passes 1 there and
+    at no other age from 0 to 100, which the test asserts first.  At the last paying 만나이
+    of the point issued at 5, 24, and at the 태아 anchor's first 만나이 after the carve-out,
+    1, the point is refused, naming the age and the rate, the message whole; at the 만나이
+    after 납입완료, 25, which no premium month reads, and at the 태아 anchor's 만나이 0,
+    inside the carve-out, which the waiver does not read, the point projects, every number
+    finite and every check True.  So a window closed a year early or opened at the birth
+    fails one case, and one held a year past its end or read inside the carve-out another.
+    """
+    model = _read_edited(tmp_path, lambda t: t,
+                         {INC: _inc_pivots("M", age, {"cancer": 0.9, "cerebral": 0.2})})
+    try:
+        p = _point(model, label)
+        passing = [y for y in range(0, 101) if p.waiver_rate_child_by_age(y) > 1.0]
+        assert passing == [age], (case, passing)
+        if refused:
+            r = p.waiver_rate_child_by_age(age)
+            _refused_exactly(p.result_cf, f"point_id {label}: the child's annual waiver "
+                                          f"rate passes 1 at 만나이 {age}, {r!r}")
+        else:
+            assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all(), case
+            failed = [c for c in CHECK_CELLS if p.cells[c]() is not True]
+            assert not failed, (case, failed)
         del p
     finally:
         _release_all(model)
@@ -3523,8 +3658,11 @@ def _one_row_edit(table):
 def test_a_value_no_point_refuses_fails_a_check_or_changes_no_number(
         tmp_path, case, ref, value, unchanged, request):
     """Each value of a Reference that no point refuses fails a check, or changes no number,
-    on every committed point (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and
-    Term's pool*).
+    on each point the test reads: by default the 30세만기 point at 359, the anchor issued 13
+    months on and a one-row frame, and on the full grid the core's four points and the
+    one-row frame (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+    pool*, asks every committed point; the narrowing is recorded, as Cancer's was, every
+    committed point costing the full grid some three quarters of an hour more).
 
     A Reference is held alike on every point: where any point refuses a value every point
     refuses it (:data:`NONFINITE_DOMAINS`), and a value no point refuses must show where it
@@ -3536,10 +3674,10 @@ def test_a_value_no_point_refuses_fails_a_check_or_changes_no_number(
     it for the inflation the 30세만기 point at 359, whose one month of cover is ``t = 0``,
     where the factor is 1 whatever the rate, and every point for the three rates no cell
     reads.  So a value read silently as a number on a point, a check made vacuous, or a
-    refusal of it on some points alone fails here.  By default each Reference at NaN on the
-    30세만기 point at 359, the one-row frame and the anchor issued 13 months on, and on the
-    full grid every value on :data:`CORE_POINTS` and the one-row frame; each point is
-    released once read.
+    refusal of it on some points alone fails here, on the points read.  By default each
+    Reference at NaN on :data:`KEYED_POINTS` and the one-row frame, and on the full grid
+    every value on :data:`CORE_POINTS` and the one-row frame; each point is released once
+    read.
     """
     full = request.node.callspec.id.endswith(", full")
     table = _one_row_edit(_committed())
@@ -3777,6 +3915,110 @@ UNREADABLE = [
      f"{AV}: value must be a finite number, 0 or more; it is not on line [12]"),
     ("a taper one float past 1", AV, _written("value", math.nextafter(1.0, 2.0), _line(16)),
      "av_curves", f"{AV}: value must be at most 1 on the taper; it is not on line [16]"),
+    # Each row below breaks two of a checker's rules and is named by the first, one in each
+    # stretch of each checker's list, and one inside the basis's fifth rule, so that the
+    # order each docstring states is the order each checker keeps (JPLIB-SEC-PLAN.md §4,
+    # *Decided at the review of M17*).  The mortality table.
+    ("no mortality rate column and an age not whole (rules 1, 2)", MORT,
+     _then(_written("age", 40.5, _sex_age("M", 40)), lambda t: t.drop(columns="mort_rate")),
+     "mort_age_first", f"{MORT} has no mort_rate column"),
+    ("a mortality age not whole and a sex code (rules 2, 3)", MORT,
+     _then(_written("sex", "X", _sex_age("F", 40)),
+           _written("age", 40.5, _sex_age("M", 40))),
+     "mort_age_first", f"{MORT}: age must be a whole number; it is not on line [42]"),
+    ("a mortality sex code and an age missing (rules 3, 4)", MORT,
+     _then(_written("sex", "X", _sex_age("F", 40)), _dropped(_sex_age("F", 50))),
+     "mort_age_first", f"{MORT}: sex must be M or F; it is not on line [163]"),
+    ("a mortality age missing and a rate past 1 (rules 4, 5)", MORT,
+     _then(_written("mort_rate", 1.5, _sex_age("M", 40)), _dropped(_sex_age("F", 50))),
+     "mort_age_first", MORT_AGES + "no line holds sex F, age 50"),
+    # The incidence table.
+    ("no incidence rate column and an unknown cause (rules 1, 2)", INC,
+     _then(_written("cause", "liver", _line(2)), lambda t: t.drop(columns="rate")),
+     "incidence_rates", f"{INC} has no rate column"),
+    ("an unknown cause and an incidence age not whole (rules 2, 3)", INC,
+     _then(_written("age", 10.5, _line(61)), _written("cause", "liver", _line(2))),
+     "incidence_rates",
+     f"{INC}: cause must be one of {CAUSES_SAID}; it is not on line [2]"),
+    ("an incidence age not whole and a pivot twice (rules 3, 4)", INC,
+     _then(_written("age", 1, _line(60)), _written("age", 10.5, _line(61))),
+     "incidence_rates",
+     f"{INC}: age must be a whole number, 0 or more; it is not on line [61]"),
+    ("an incidence pivot twice and a cause without a sex (rules 4, 5)", INC,
+     _then(_written("age", 1, _line(60)),
+           _dropped(lambda t: (t["cause"] == "burn") & (t["sex"] == "F"))),
+     "incidence_rates",
+     f"{INC}: each cause, sex and age must have one row; cause cancer sex M age 1 is on "
+     f"line [59, 60]"),
+    ("a cause without a sex and an incidence rate of 0 (rules 5, 6)", INC,
+     _then(_written("rate", 0.0, _line(61)),
+           _dropped(lambda t: (t["cause"] == "burn") & (t["sex"] == "F"))),
+     "incidence_rates",
+     f"{INC}: each cause must hold both sexes, at least one age each; no line holds "
+     f"['burn F']"),
+    # The basis.
+    ("no basis value column and an unknown parameter (rules 1, 2)", BASIS,
+     _then(_written("param", "liver_rate", _line(2)), lambda t: t.drop(columns="value")),
+     "basis_params", f"{BASIS} has no value column"),
+    ("a parameter twice and a parameter missing (rules 2, 3)", BASIS,
+     _then(_dropped(_line(12)), _written("param", "disab_severity", _line(3))),
+     "basis_params",
+     f"{BASIS}: each param must have one row; disab_severity is on line [2, 3]"),
+    ("a parameter missing and a blank basis value (rules 3, 4)", BASIS,
+     _then(_written("value", NAN, _line(10)), _dropped(_line(12))), "basis_params",
+     f"{BASIS}: no line holds ['void_rate_ann']"),
+    ("a blank basis value and a share past 1 (rules 4, 5)", BASIS,
+     _then(_written("value", math.nextafter(1.0, 2.0), _line(8)),
+           _written("value", NAN, _line(10))),
+     "basis_params", f"{BASIS}: value must be a finite number; it is not on line [10]"),
+    ("a share past 1 and a factor below 0 (rule 5's order)", BASIS,
+     _then(_written("value", -1.0, _line(13)),
+           _written("value", math.nextafter(1.0, 2.0), _line(8))),
+     "basis_params",
+     f"{BASIS}: value must be from 0 to 1 on a share or a probability, {SHARES_SAID}; it "
+     f"is not on line [8]"),
+    # The 태아 module's limbs.
+    ("no units column and a limb twice (rules 1, 2)", NEO,
+     _then(_written("item", "incubator", _line(3)), lambda t: t.drop(columns="units")),
+     "neonatal_limbs", f"{NEO} has no units column"),
+    ("a limb twice and an unknown timing (rules 2, 3)", NEO,
+     _then(_written("timing", "later", _line(5)), _written("item", "incubator", _line(3))),
+     "neonatal_limbs", f"{NEO}: each item must have one row; incubator is on line [2, 3]"),
+    ("an unknown timing and a frequency below 0 (rules 3, 4)", NEO,
+     _then(_written("freq", math.nextafter(0.0, -1.0), _line(7)),
+           _written("timing", "later", _line(5))),
+     "neonatal_limbs", f"{NEO}: timing must be birth or block; it is not on line [5]"),
+    # The lapse bases.
+    ("no ultimate rate column and an unknown lapse basis (rules 1, 2)", LAPSE,
+     _then(_written("lapse_basis", "level", _line(4)),
+           lambda t: t.drop(columns="ultimate_rate")),
+     "lapse_params", f"{LAPSE} has no ultimate_rate column"),
+    ("an unknown lapse basis and a lapse rate past 1 (rules 2, 3)", LAPSE,
+     _then(_written("first_year_rate", math.nextafter(1.0, 2.0), _line(3)),
+           _written("lapse_basis", "level", _line(4))),
+     "lapse_params",
+     f"{LAPSE}: lapse_basis must be loglinear, disclosed or flat; it is not on line [4]"),
+    ("a lapse rate past 1 and a log-linear rate of 0 (rules 3, 4)", LAPSE,
+     _then(_written("completion_rate", 0.0, _line(2)),
+           _written("first_year_rate", math.nextafter(1.0, 2.0), _line(3))),
+     "lapse_params",
+     f"{LAPSE}: first_year_rate must be a number from 0 to 1; it is not on line [3]"),
+    # The 환급률 progression.
+    ("no key column and an unknown curve (rules 1, 2)", AV,
+     _then(_written("curve", "grow", _line(2)), lambda t: t.drop(columns="key")),
+     "av_curves", f"{AV} has no key column"),
+    ("an unknown curve and a blank key (rules 2, 3)", AV,
+     _then(_written("key", NAN, _line(5)), _written("curve", "grow", _line(2))),
+     "av_curves", f"{AV}: curve must be build or taper; it is not on line [2]"),
+    ("a key twice and a curve without keys (rules 3, 4)", AV,
+     _then(_written("key", 1.0, _line(4)), _dropped(lambda t: t["curve"] == "taper")),
+     "av_curves",
+     f"{AV}: each curve and key must have one row; curve build key 1.0 is on line [3, 4]"),
+    ("a curve without keys and a 환급률 below 0 (rules 4, 5)", AV,
+     _then(_written("value", math.nextafter(0.0, -1.0), _line(6)),
+           _dropped(lambda t: t["curve"] == "taper")),
+     "av_curves",
+     f"{AV}: each curve must hold at least one key; no line holds ['taper']"),
 ]
 
 # Each range UNREADABLE refuses one float past its edge, held at the edge, as (case, file,
@@ -4034,6 +4276,12 @@ def _nan_surr_chg_period():
     return float("nan")
 
 
+def _nan_cv_floor_ratio():
+    """``cv_floor_ratio``'s own formula, but NaN: the 미지급형's floor after 납입완료, which
+    the surrender value alone reads."""
+    return float("nan")
+
+
 def _nan_cap():
     """``surr_chg_cap_pp``'s own formula, but NaN: the cap of a point not yet in force."""
     return float("nan")
@@ -4068,17 +4316,28 @@ def _nan_ledger_in_the_last_month(t, cause):
 
 # Each bound written value first that a NaN can reach, as (case, the row, the cell made
 # NaN, its formula, which is the cell's own but NaN at one month or wholly where it has no
-# month, the calls whose value must then be NaN, the check that must fail): the surrender
-# value's floor, max(0.0, x), and the account's max and min, reached by a NaN 표준형 value;
-# the surrender charge's run-off floor, reached by a NaN 해약공제기간; the acquisition
-# expense's floor, net of the initial commission, reached by a NaN cap on a point not yet in
-# force; the cap's own min, formula first, reached by a NaN first-year benefit cost; and the
-# checks' own: the account's bounds' three floors, the cap's, the acquisition cost's and the
-# ledgers' worst, each reached by the NaN its own case gives, the ledgers' worst in a month
+# month, the calls whose value must then be NaN, the calls whose value must stay a number,
+# the check that must fail).  Each NaN reaches the bound it holds by a path of its own, so
+# that the check's False is that bound's order (JPLIB-SEC-PLAN.md §4, *Decided at the
+# review of M5*): the surrender value's floor, max(0.0, x), by a NaN 표준형 value, which
+# reaches the account and its bounds' three floors too; the surrender charge's run-off
+# floor by a NaN 해약공제기간, and through the charge the account's min, min(gross, cap),
+# by its gross alone, the cap a number; the acquisition expense's floor, net of the initial
+# commission, by a NaN cap on a point not yet in force; the cap's own min, formula first,
+# by a NaN first-year benefit cost; and the checks' own: the account's bounds' first floor,
+# the surrender value less the account, by a NaN 미지급형 floor after 납입완료, which the
+# surrender value alone reads, the account a number; the cap's, the acquisition cost's and
+# the ledgers' worst, each by the NaN its own case gives, the ledgers' worst in a month
 # after the first, where the month before is compared too, and in the first, on a frame of
-# one row, where it is not.  No accepted input reaches any
-# of them, a 해약공제기간 and a cap fixed at issue being numbers Data holds and every rate a
-# finite number in its range; each is held here where a NaN reaches it.  On numbers the two
+# one row, where it is not.  Three bounds written value first take no NaN of their own: the
+# account's max, max(cv_std, net_prem_ratio x premiums), no NaN of whose value reaches it
+# without reaching the gross beside it, cv_std an operand of both; and the account's
+# bounds' second and third floors, the account less its gross and less nothing, which no
+# NaN reaches without the first, the account in each.  Their order cannot be seen while the
+# min and the first floor are written value first (the review of M7: its faults N2 and N4
+# are equivalent, as Cancer's review named F08).  No accepted input reaches any of them, a
+# 해약공제기간 and a cap fixed at issue being numbers Data holds and every rate a finite
+# number in its range; each is held here where a NaN reaches it.  On numbers the two
 # orders agree bit for bit, which T1 and T2 assert.  check_cv_floor_resid's last floor, the
 # floor less the value, is reached only where the value is a number and the floor NaN, which
 # no cell's NaN gives, cv_pp reading what its floor reads; its first branch takes a NaN value.
@@ -4086,26 +4345,32 @@ FLOORS = [
     ("the surrender value's floor and the account's bounds", ("derived", 9, 359),
      "cv_std_pp", _nan_cv_std_at_the_first_month,
      (("cv_pp", (0,)), ("av_pp", (0,)), ("check_cv_floor_resid", (0,)),
-      ("check_av_bounds_resid", (0,))), "check_cv_floor"),
-    ("the surrender charge's run-off floor", ("twin", 9, 0), "surr_chg_period",
-     _nan_surr_chg_period, (("surr_chg_pp", (0,)), ("check_surr_chg_cap_resid", (0,))),
+      ("check_av_bounds_resid", (0,))), (), "check_cv_floor"),
+    ("the surrender charge's run-off floor and the account's min", ("twin", 9, 0),
+     "surr_chg_period", _nan_surr_chg_period,
+     (("surr_chg_pp", (0,)), ("check_surr_chg_cap_resid", (0,)), ("av_pp", (0,)),
+      ("check_av_bounds_resid", (0,))), (("cv_std_pp", (0,)), ("cum_prem_pp", (0,))),
      "check_surr_chg_cap"),
     ("the acquisition expense's floor", ("twin", 9, 0), "surr_chg_cap_pp", _nan_cap,
-     (("expenses", (0,)), ("check_acq_cost_cap_resid", ())), "check_acq_cost_cap"),
+     (("expenses", (0,)), ("check_acq_cost_cap_resid", ())), (), "check_acq_cost_cap"),
     ("the cap's min", ("twin", 9, 0), "risk_prem_ann_pp", _nan_risk_premium,
      (("surr_chg_cap_pp", ()), ("surr_chg_pp", (0,)), ("check_surr_chg_cap_resid", (0,))),
-     "check_surr_chg_cap"),
+     (), "check_surr_chg_cap"),
+    ("the account's bounds' first floor", ("derived", 4, 240), "cv_floor_ratio",
+     _nan_cv_floor_ratio, (("cv_pp", (0,)), ("check_av_bounds_resid", (0,))),
+     (("av_pp", (0,)), ("cv_std_pp", (0,))), "check_av_bounds"),
     ("the ledgers' check", ("derived", 9, 359), "frac_open", _nan_ledger_in_the_last_month,
-     (("check_once_only_resid", ("last",)),), "check_once_only"),
+     (("check_once_only_resid", ("last",)),), (), "check_once_only"),
     ("the ledgers' check in its first month", ("derived", 1, 1200), "frac_open",
-     _nan_ledger_in_the_last_month, (("check_once_only_resid", (0,)),), "check_once_only"),
+     _nan_ledger_in_the_last_month, (("check_once_only_resid", (0,)),), (),
+     "check_once_only"),
 ]
 
 
-@pytest.mark.parametrize("case, row, cell, formula, calls, check", FLOORS,
+@pytest.mark.parametrize("case, row, cell, formula, calls, numbers, check", FLOORS,
                          ids=[c[0] for c in FLOORS])
 def test_a_nan_that_reaches_a_bound_written_value_first_stays_nan(case, row, cell, formula,
-                                                                   calls, check):
+                                                                   calls, numbers, check):
     """Each ``max`` and ``min`` that a NaN can reach keeps it, so that a check fails, and
     that alone (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step* and *Decided at the
     review of M5*; KRLIB-SEC-PLAN.md §6.10, *Review and rework*, finding 2).
@@ -4120,7 +4385,9 @@ def test_a_nan_that_reaches_a_bound_written_value_first_stays_nan(case, row, cel
     month, a recursion's in the frame's last month, which no other month reads, or wholly
     where the cell has no month, and every other key the shipped point's sweep cached is
     asserted the shipped value, bit for bit and in type, so that the check's False is the
-    NaN's alone.  Each call named is then NaN, and the check is the bool False.
+    NaN's alone.  Each call named is then NaN, each beside it that the NaN must not reach a
+    number, so that the NaN reaches the bound by its own path, and the check is the bool
+    False.
     """
     model = mx.read_model(model_path(SEC), name=_name("floor"))
     try:
@@ -4143,6 +4410,9 @@ def test_a_nan_that_reaches_a_bound_written_value_first_stays_nan(case, row, cel
         for name, args in calls:
             args = tuple(p.proj_len() - 1 if a == "last" else a for a in args)
             assert math.isnan(p.cells[name](*args)), (name, args)
+        for name, args in numbers:
+            value = p.cells[name](*args)
+            assert value - value == 0.0, (name, args, value)
         assert p.cells[check]() is False
         del p
     finally:
@@ -4247,6 +4517,12 @@ def test_a_check_fails_a_residual_that_is_not_a_number(committed, check, resid):
 # The shares of its tolerance a check's residual is set to, either side of the edge.
 TOLERANCE_SIDES = (0.9, 1.1)
 
+# The scales a count enters, and the checks whose tolerance takes one.
+COUNT_SCALES = ("count", "exits", "money")
+COUNT_SCALED = tuple(check for check in CHECK_CELLS
+                     if RESIDUAL_SCALES[f"{check}_resid"] in COUNT_SCALES)
+assert COUNT_SCALED == ("check_pols_roll_fwd", "check_exit_total", "check_net_cf")
+
 
 def test_each_check_holds_its_residual_to_the_tolerance_it_states(tmp_path):
     """Each check holds its residual to the tolerance it states, scaled as
@@ -4257,34 +4533,46 @@ def test_each_check_holds_its_residual_to_the_tolerance_it_states(tmp_path):
     formula is replaced, on a model read for the test, by one that is a share of the
     tolerance :func:`_tolerance` gives in the first month on the books, ``t_entry()``, and 0
     in every other, or that share where the residual has no month: at 0.9 of it the check is
-    the bool True, and at 1.1 False (:data:`TOLERANCE_SIDES`).  The point is the anchor's
+    the bool True, and at 1.1 False (:data:`TOLERANCE_SIDES`).  The points are the anchor's
     twin with ten thousand policies, so that the count's tolerances scale with them, the
     exits' with its frame of 1,201 months too, and the statement's with its 기본계약's
-    ₩100,000,000 of cover: a tolerance that dropped a factor, the lives, the frame or the
-    cover, or took one more, fails one side or the other.
+    ₩100,000,000 of cover; and, its two strands parting, the anchor at 납입완료 with ten
+    thousand paying policies and ten thousand waived, on which each of the three checks a
+    count's tolerance enters (:data:`COUNT_SCALED`) counts both strands,
+    ``pols_on_books()``: a tolerance that dropped a factor, the lives, the frame or the
+    cover, or took one more, or counted the paying strand alone, fails one side or the
+    other on one point or both.  The anchor at 납입완료 is past its birth, where
+    ``check_cover_at_birth``'s range is empty, and is read for those three alone.
     """
     table = _committed()
-    model = mx.read_model(_sec_inputs(tmp_path, _set("policy_count", [1], 1e4)(table)),
-                          name=_name("tolerance"))
+    parted = _label(table, "derived", 1, 240)
+    model = mx.read_model(_sec_inputs(tmp_path, _then(
+        _set("policy_count", [1, parted], 1e4), _set("pols_waived_init", [parted], 1e4))(
+            table)), name=_name("tolerance"))
     try:
-        p = _point(model, 1)
-        assert (p.pols_on_books(), p.proj_len()) == (1e4, 1201)
-        tolerances = {check: _tolerance(p, f"{check}_resid") for check in CHECK_CELLS}
-        del p
-        for check, tol in tolerances.items():
+        tolerances = {}
+        for label, held, checks in ((1, (1e4, 1e4, 1201), CHECK_CELLS),
+                                    (parted, (1e4, 2e4, 961), COUNT_SCALED)):
+            p = _point(model, label)
+            assert (p.policy_count(), p.pols_on_books(), p.proj_len()) == held, label
+            tolerances[label] = {check: _tolerance(p, f"{check}_resid") for check in checks}
+            del p
+        for check in CHECK_CELLS:
             resid = f"{check}_resid"
             for share in TOLERANCE_SIDES:
-                value = share * tol
-                if check in SCALAR_CHECKS:
-                    source = f"def {resid}():\n    return {value!r}\n"
-                else:
-                    source = (f"def {resid}(t):\n    return {value!r} if t == t_entry() "
-                              f"else 0.0\n")
-                model.Projection.cells[resid].formula = source
-                _release_all(model)
-                p = _point(model, 1)
-                assert p.cells[check]() is (share < 1.0), (check, share, tol)
-                del p
+                for label, tol in ((label, each[check])
+                                   for label, each in tolerances.items() if check in each):
+                    value = share * tol
+                    if check in SCALAR_CHECKS:
+                        source = f"def {resid}():\n    return {value!r}\n"
+                    else:
+                        source = (f"def {resid}(t):\n    return {value!r} if t == "
+                                  f"t_entry() else 0.0\n")
+                    model.Projection.cells[resid].formula = source
+                    _release_all(model)
+                    p = _point(model, label)
+                    assert p.cells[check]() is (share < 1.0), (label, check, share, tol)
+                    del p
     finally:
         _release_all(model)
         model.close()
@@ -4659,26 +4947,36 @@ def test_the_checks_close_on_ten_billion_policies(tmp_path, grid):
     every committed point is projected from a copy where its two strands sum to ten billion
     policies, in their proportion: every check closes on each, and on some point the largest
     roll-forward residual exceeds its unscaled tolerance, so the scaling is what closes it.
-    The default run takes :data:`CORE_POINTS`, and the full grid the other committed
-    points.
+    Beside them, on both grids, the anchor at 납입완료 made wholly waived at ten billion
+    policies, ``policy_count`` 0, where the strands part wholly: its roll-forward residual,
+    about 1e-6, closes on both strands' tolerance and would fail one scaled by the paying
+    strand alone, ``max(policy_count(), 1)``.  The default run takes :data:`CORE_POINTS`,
+    and the full grid the other committed points.
     """
     table = _committed()
     factor = 1e10 / (table["policy_count"] + table["pols_waived_init"])
-    model = mx.read_model(_sec_inputs(tmp_path, table.assign(
+    waived = table.loc[[_label(table, "derived", 1, 240)]].assign(
+        policy_count=0.0, pols_waived_init=1e10, policy_id="CH-WAIVED-1E10")
+    waived.index = pd.Index([table.index.max() + 1], name="point_id")
+    model = mx.read_model(_sec_inputs(tmp_path, pd.concat([table.assign(
         policy_count=factor * table["policy_count"],
-        pols_waived_init=factor * table["pols_waived_init"])), name=_name("ten_billion"))
+        pols_waived_init=factor * table["pols_waived_init"]), waived])),
+        name=_name("ten_billion"))
     past = set()
     try:
-        for label in table.index:
-            if not _on_grid(grid, label):
+        for label in [*table.index, *waived.index]:
+            if label in table.index and not _on_grid(grid, label):
                 continue
             p = _point(model, label)
             assert abs(p.pols_on_books() - 1e10) <= 1e-5, label
             for check in CHECK_CELLS:
                 assert p.cells[check]() is True, (label, check)
             frame = range(p.proj_len())
-            if max(abs(p.check_pols_roll_fwd_resid(t)) for t in frame) > p.roll_fwd_tol:
+            worst = max(abs(p.check_pols_roll_fwd_resid(t)) for t in frame)
+            if worst > p.roll_fwd_tol:
                 past.add(label)
+            if label in waived.index:
+                assert p.policy_count() == 0.0 and worst > p.roll_fwd_tol, worst
             del p
             _release(model, _key(model, label))
     finally:
@@ -5054,6 +5352,14 @@ class TestHistory:
                 surgery += (p.basis_param("surgery_rate_" + cause) * p.inc_rate_mth(0, cause)
                             * p.frac_open(0, cause) * p.cover_open(0, cause))
             assert p.benefit_pp(0, "SURGERY") == p.sum_assured("surgery") * surgery, row
+            assert p.born(0) and p.in_cover(0), row
+            events = p.inc_rate_mth(0, "disability") + p.inc_rate_mth(0, "disease_disab")
+            for cause in CAUSES:
+                events += (p.inc_rate_mth(0, cause) * p.frac_open(0, cause)
+                           * p.cover_open(0, cause))
+            events += (p.inc_rate_mth(0, "fracture") + p.inc_rate_mth(0, "burn")
+                       + p.inc_rate_mth(0, "liability"))
+            assert p.claim_count_pp(0) == events, row
             cap = p.surr_chg_cap_pp_init()
             assert cap == float(table.at[label, "surr_chg_cap_pp_init"])
             assert p.surr_chg_cap_pp() == cap
