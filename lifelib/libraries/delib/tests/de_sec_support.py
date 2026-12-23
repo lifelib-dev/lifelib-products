@@ -1276,6 +1276,70 @@ def _rlv_c4_also(proj):
 # ---- BU_DE_SEC (DELIB-SEC-PLAN.md §6.9) ----
 
 
+def _bu_held(s, d):
+    """Whether ``BU_DE_S``'s point is in force at the start of its month ``d``.
+
+    S's month 0 is the valuation date whatever the policy's age, its
+    ``duration_init_months``."""
+    return s.duration_init_months() + d > 0
+
+
+# What BU_DE_S carries into month d, before any month-d event, per policy in force there:
+# the level Bruttobeitrag before the Risikozuschlag, and the Ratenzahlungszuschlag on it,
+# both struck at issue; and the share of the policies that is active.
+_BU_STATE = {
+    "gross_prem_ann": lambda s, d: s.prem_gross_level_pp() / s.risk_factor(),
+    "freq_load_init": lambda s, d: s.freq_load(),
+    "pols_actv_init": lambda s, d: s.pols_actv(d) / s.pols_if(d),
+}
+
+# On a point S issues, its own gross_prem_ann stands: 0, or the premium that overrides the
+# tariff's.
+_BU_TWIN_STATE = _in_force_only(_BU_STATE, _bu_held) | {
+    "gross_prem_ann": lambda s, d: (_BU_STATE["gross_prem_ann"](s, d) if _bu_held(s, d)
+                                    else s.gross_prem_ann())}
+
+
+def _bu_cohorts(s_model, table, ledger, month, share):
+    """A companion of ``BU_DE_SEC``'s table: the state ``ledger`` of each row in force.
+
+    ``ledger(s, d)`` gives S's two lists at the start of its month ``d``, the lives in each
+    month of the state and those lives times the *BU-Rente* they are paid.  One row for each
+    month that holds any: ``month``, 1-based; ``share``, its lives as a share of the
+    policies in force; and the *BU-Rente* each is paid.
+    """
+    points = {policy_id: point_id for point_id, policy_id
+              in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table[table["duration_mth"] > 0].itertuples(index=False):
+        s, d = s_model.Projection[points[row.source_policy_id]], row.source_mth
+        pols, values = ledger(s, d)
+        rows += [(row.point_id, i, n / s.pols_if(d), v / n)
+                 for i, (n, v) in enumerate(zip(pols, values), start=1) if n > 0.0]
+    return pd.DataFrame(rows, columns=["point_id", month, share, "rente_pay_pp_init"])
+
+
+def _bu_claims(s_model, table):
+    """``inforce_claims_sec.csv``: the claims of each row in force, by claim duration."""
+    return _bu_cohorts(s_model, table, lambda s, d: s.dis_cohorts(d), "z", "pols_dis_init")
+
+
+def _bu_runoff(s_model, table):
+    """``inforce_runoff_sec.csv``: its § 174 run-off, by the months since a claim ended."""
+    return _bu_cohorts(s_model, table, lambda s, d: s.runoff_cohorts(d), "k",
+                       "pols_runoff_init")
+
+
+_BU_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DECR"),
+             "claims": ("BU_RENTE", "REINTEGRATION", "LAPSE", "ALL")}
+
+
+def _bu_c4_also(proj):
+    """What C4 compares of a ``BU_DE_SEC`` point beyond its full sweep: the count and the
+    claims at every code, in every month."""
+    _every_code(proj, _BU_CODED)
+
+
 # ---- Pflege_DE_SEC (DELIB-SEC-PLAN.md §6.10) ----
 
 
@@ -1309,7 +1373,45 @@ SEC_SPECS: dict[str, SecSpec] = {
     # -- Basis_DE_SEC (§6.6)
     # -- Riester_DE_SEC (§6.7)
     # -- Sofort_DE_SEC (§6.8)
-    # -- BU_DE_SEC (§6.9)
+    # Derived rows: an escalating contract midway between two annual bills; a Karenzzeit
+    # with claims on both sides of it, between two quarterly bills; S's point in claim forty
+    # months on, its old claim beside new ones; a cover in its last month; a policy reaching
+    # its Leistungsendalter, its claims held and no longer paid; a policy one month old,
+    # with its first claims alone; one at its first anniversary, all three states open;
+    # claims past their tenth year, on a contract nothing escalates; and the first month a
+    # Karenzzeit of twelve is over for any claim.
+    "BU_DE_SEC": SecSpec(
+        twin="BU_DE_S",
+        column_map={"status": None, "duration_init_months": None,
+                    "claim_duration_init": None},
+        duration_of=lambda row: row["duration_init_months"],
+        derived=((4, 126), (5, 100), (7, 40), (8, 119), (9, 216), (10, 1), (11, 12),
+                 (12, 150), (13, 13)),
+        future=((1, 3), (5, 7)),
+        state=_BU_STATE,
+        twin_state=_BU_TWIN_STATE,
+        companions={"inforce_claims_sec.csv": _bu_claims,
+                    "inforce_runoff_sec.csv": _bu_runoff},
+        exempt=frozenset({
+            # Columns the opening state replaces, and first_len, which is end_mth.
+            "status", "claim_duration_init", "duration_init_months", "first_len",
+            # The lengths of S's lists.
+            "seed_claim_dur", "max_claim_dur", "cohort_len", "cohort_len_first",
+            # S's lists and tuples, for each of which SEC has a cell an element; the
+            # product's module compares the ones with the others.
+            "dis_cohorts", "dis_cohorts_first", "dis_exits", "dis_exits_first",
+            "runoff_cohorts", "runoff_cohorts_first", "recov_rates", "mort_dis_sel_factors",
+            "mort_rate_dis_mth_year", "mort_rate_dis_first_mth_year", "recov_rate_mth_year",
+            "recov_rate_first_mth_year",
+            # S's views by claim duration of what its lists hold, which none of its cash
+            # flows reads: SEC holds the claims by claim year, and their rates too.
+            "mort_dis_sel_factor", "mort_rate_dis", "mort_rate_dis_mth",
+            "mort_rate_dis_first_mth", "recov_rate_mth", "recov_rate_first",
+            "recov_rate_first_mth", "leistungsdyn_factor", "rente_pay_pp", "pols_dis_dur",
+            "pols_dis_dur_first"}),
+        twin_arg_map=_total_is_all,
+        c4_also=_bu_c4_also,
+    ),
     # -- Pflege_DE_SEC (§6.10)
 }
 

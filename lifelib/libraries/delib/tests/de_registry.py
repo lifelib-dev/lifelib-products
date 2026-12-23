@@ -143,6 +143,9 @@ MODELS = {
                       "benefit_schedule_id", "nvg_schedule_id", "surplus_form", "smoker2",
                       "mort_table_id")}),
     "BU_DE_S": ("products/berufsunfaehigkeit/BU_DE_S", MONTHLY),
+    "BU_DE_SEC": ("products/berufsunfaehigkeit/BU_DE_SEC", MONTHLY | {
+        "twin": "BU_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("sex", "berufsgruppe", "premium_form", "prem_mode")}),
     "Pflege_DE_S": ("products/pflegerentenversicherung/Pflege_DE_S", MONTHLY),
 }
 
@@ -163,6 +166,10 @@ INPUT_FILES = {
         "claim_duration_table.csv", "freq_loading_table.csv", "inception_table.csv",
         "lapse_table.csv", "model_point_table.csv", "mortality_table.csv",
         "occupation_table.csv"},
+    "BU_DE_SEC": {
+        "claim_duration_table.csv", "freq_loading_table.csv", "inception_table.csv",
+        "inforce_claims_sec.csv", "inforce_runoff_sec.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mortality_table.csv", "occupation_table.csv"},
     "Basis_DE_S": {
         "behaviour_table.csv", "charge_table.csv", "model_point_table.csv",
         "mort_table.csv", "option_table.csv", "rentenfaktor_table.csv",
