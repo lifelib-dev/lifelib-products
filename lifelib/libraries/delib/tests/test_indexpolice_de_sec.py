@@ -27,7 +27,7 @@ from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     SEC_FULL, Cases, SecTests, Spliced, cases, close, point, put, raised, reading, run_sec,
     s_model, sec_model, spliced)
 from de_sec_support import (
-    _index_c4_also, compiled_case, compiled_mismatches, frame_mismatches)
+    _index_c4_also, compiled_case, compiled_mismatches, frame_mismatches, run_compiled)
 
 SEC = "Index_DE_SEC"
 FILE = "model_point_table_sec.csv"
@@ -269,6 +269,10 @@ CASES = Cases(
            f"{FILE}: av_min_pp_init must be at most half as much again as av_pp_init and "
            f"acq_charge_pp_init together; it is not at point_id [{label}]")
           for label, shadow in ((8, 81_076.0), (13, 15_751.0))),
+        ("a shadow of its own under a charge of nothing",
+         put(14, acq_charge_pp_init=0.0, av_min_pp_init=3_029.0),
+         f"{FILE}: av_min_pp_init must be at most half as much again as av_pp_init and "
+         "acq_charge_pp_init together; it is not at point_id [14]"),
         *((f"a charge above its {n} premiums",
            put(14, prem_term_y=term, acq_charge_pp_init=charge),
            f"{FILE}: acq_charge_pp_init must be at most the first five premiums, those "
@@ -336,9 +340,6 @@ CASES = Cases(
          f"{FILE}: index_base_pp_init must be 0 where duration_mth is a multiple of 12 "
          "(give the balances after the close of its Indexjahr, or those before it with "
          "duration_mth one month fewer); it is not at point_id [15]"),
-        ("a policy that outlives both the returns and the Caps",
-         put(24, duration_mth=-120, entry_age=25, ann_start_age=65),
-         f"point_id 24: {RETURNS} has no return of its index at month t = 480"),
         ("a sex that is neither", put(5, sex="D"),
          f"{FILE}: sex must be M or F; it is not at point_id [5]"),
         ("a premium form that is neither", put(5, prem_form="flexible"),
@@ -2136,3 +2137,26 @@ FINGERPRINT = {
     },
 }
 # END generated fingerprint: Index_DE_SEC
+
+
+@pytest.mark.cython
+def test_a_month_past_two_tables_is_refused_for_the_first_read_compiled_too(sec_build,
+                                                                            tmp_path):
+    """Point 24, issued 120 months on for forty years, has *Indexjahre* past the forty years
+    of both the returns and the Caps.  The month's return is read first, and is what the
+    refusal names, compiled as in modelx: a compiled ``min`` does not evaluate two cells in
+    the order they are written."""
+    build = sec_build(SEC)
+    late = put(24, duration_mth=-120, entry_age=25, ann_start_age=65)
+    folder = compiled_case(build, tmp_path / "past",
+                           model_points=late(CASES.committed()).loc[[24]])
+    calls = [("index_return_capped_mth", (480,)), ("index_return_capped", (30, 1)),
+             ("result_cf", ())]
+    want = (f"ValueError: point_id 24: {RETURNS} has no return of its index at month t = "
+            "480")
+    with reading(folder, "past") as model:
+        for name, args in calls:
+            assert raised(point(model, 24).cells[name], *args) == want, name
+    got = run_compiled(folder.parent, build.package.name, {"refs": {}, "calls": {0: calls}})
+    assert got["exit"] == 0, got["stderr"]
+    assert got["values"][0] == [("raised", want)] * len(calls)
