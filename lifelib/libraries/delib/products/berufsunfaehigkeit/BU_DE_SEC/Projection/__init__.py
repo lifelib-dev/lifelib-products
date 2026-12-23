@@ -535,9 +535,8 @@ def au_uplift():
     the machinery visibly inert.  It is one of the three multipliers composed into
     :func:`inc_rate` and the only one that can be switched off by a model point column.
     """
-    if not au_klausel():
-        return 1.0
-    return float(data.au_uplift()[idx])                              # noqa: F821
+    uplift = float(data.au_uplift()[idx])                            # noqa: F821
+    return uplift if au_klausel() else 1.0
 
 
 def wiedereingliederung_months():

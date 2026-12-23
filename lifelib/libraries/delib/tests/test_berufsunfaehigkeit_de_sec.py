@@ -24,7 +24,7 @@ from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     Cases, SecTests, cases, close, point, put, raised, reading, s_model, sec_model, spliced)
 from de_sec_support import (
-    _bu_c4_also, compiled_mismatches, frame_mismatches, full_sweep, sweep)
+    _bu_c4_also, compiled_case, compiled_mismatches, frame_mismatches, full_sweep, sweep)
 
 SEC = "BU_DE_SEC"
 FILE = "model_point_table_sec.csv"
@@ -330,7 +330,7 @@ CASES = Cases(
 
 @pytest.fixture(scope="module", autouse=True)
 def _seldom_collected():
-    """Fewer passes of the cyclic collector.  A point in modelx is up to 700,000 objects,
+    """Fewer passes of the cyclic collector.  A point in modelx is up to 840,000 objects,
     and at the default thresholds the passes over them take as long as the projections."""
     shipped = gc.get_threshold()
     gc.set_threshold(50_000, *shipped[1:])
@@ -341,7 +341,7 @@ def _seldom_collected():
 
 @pytest.fixture(autouse=True)
 def _release(request):
-    """Drop the points a test projected on a model the module shares, up to 200 MB each, but
+    """Drop the points a test projected on a model the module shares, up to 250 MB each, but
     not the whole table on ``sec_model``, which three tests read; and collect, then freeze,
     so that no later pass goes over what is left."""
     yield
@@ -748,10 +748,15 @@ def test_each_rate_is_capped_at_certainty(tmp_path):
 @pytest.mark.cython
 def test_the_compiled_model_computes_modelx_s_numbers_on_the_splice_grid(
         spliced, sec_build, tmp_path):
-    """C4 on every row of the splice: every value, bit for bit."""
-    build = sec_build(SEC)
-    folder = spliced.compiled(build, tmp_path / "splice")
-    lines = compiled_mismatches(build, folder, refs=dict(CASES.refs), also=_bu_c4_also)
+    """C4 on every row of the splice: every value, bit for bit.  Eight points at a time,
+    which modelx holds in 2 GB."""
+    build, lines = sec_build(SEC), []
+    for first in range(0, len(spliced.table), 8):
+        rows = spliced.table.iloc[first:first + 8]
+        folder = compiled_case(build, tmp_path / str(first), model_points=rows, edits={
+            file: frame[frame["point_id"].isin(rows.index)]
+            for file, frame in spliced.edits.items()})
+        lines += compiled_mismatches(build, folder, also=_bu_c4_also)
     assert not lines, "\n".join(lines)
 
 

@@ -643,8 +643,8 @@ the annuity each cohort is paid. They sum to 1, and replace `status` and
 **Clocks.** All the contract's: S has no expense inflation and no path, and its month 0 is
 the valuation date already.
 
-**Crux.** The cohort lists. As cells of `(t, z)` they would grow with the square of the term,
-on both bases. A claim is held instead by two numbers that do not change from month to
+**Crux.** The cohort lists. As cells of `(t, z)` they would grow with the square of the
+term, on both bases. A claim is held instead by two numbers that do not change from month to
 month, its onset and its claim year. The rates are select on the claim year, so the twelve
 onsets in one claim year share each month's survival, and a month's claims are eleven sums
 of twelve. From the eleventh claim year, the ultimate, on, two claims twelve months apart
@@ -654,7 +654,27 @@ first-order chain is read in force.
 
 **Precedents.** `IP_UK_SEC`, whose companion holds claim cohorts; `LTC_JP_SEC`.
 
-@@RECORD@@
+**Record — M17 and M18.** @@SHA@@. Twenty-four points: thirteen twins, two of them in force;
+nine restated in force; two issued later. Bit for bit with modelx compiled, on the committed
+points, the splice grid, the contract's longest frames and where the caps bind. A simulation
+by month and claim duration, written from `technical-notes.md` alone, gives the cash flows
+of seventy-two random contracts to 2e-13, fifty of them in force with up to forty claims,
+each on an amount of its own. The module: 166 tests in its default run and 8 compile tests,
+and 31 more on the full grid. @@FAULTS@@
+
+What the building showed:
+
+- *A point is large in modelx.* The anchor is 80,000 values and 570,000 reads of one by
+  another, and takes 1.7 s where S's two lists take 0.3. Half of that was Python's cyclic
+  collector, passing over objects that were all still in use. `run_sec.py` and the tests now
+  make fewer passes, and the module takes half the time.
+- *A companion must survive a copy.* The models' reader misreads some decimals of sixteen
+  digits or more by a bit, and the tests' writer cannot always undo it, so an extract cut
+  from the committed files did not hold what they do. The companions are written to thirteen
+  digits, which every parser reads alike.
+- *S pays the run-off of claims it never paid.* A claim that ends inside the *Karenzzeit*
+  enters the three months of § 174 VVG as one in payment does: 1.8 % of the *BU-Renten* of
+  point 13, whose *Karenzzeit* is twelve months. SEC keeps S's number.
 
 ### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
 
