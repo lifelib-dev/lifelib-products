@@ -16,9 +16,10 @@
 # and the longest frame is that cover issued 120 months on: 1,224 months, t = 0 .. 1223, and
 # 1224 in the month after: 1,225, and one of headroom, 1226.  A longer future_horizon_mth
 # needs 12 * (110 - 18) + the horizon + 2.
-# s, a policy month of the first-order pricing run: 0 .. 1103, the month after, and one of
-# headroom, 1106.
-# y, completed policy years: 0 .. 91 in cover, the year after, and one of headroom, 94.
+# s, a policy month.  The first-order pricing run asks for 0 .. 1103, and the instalments of
+# a policy in force count from its issue, which an older tariff may have made at birth: 0 ..
+# 12 * 110 - 1 = 1319, the month after, and one of headroom, 1322.
+# y, completed policy years: 0 .. 109 there, the year after, and one of headroom, 112.
 # x, an attained age in cover, at most 109, the year before the terminal age: 110, and one
 # of headroom, 111.  sex_code, beside x: M = 0 and F = 1.
 # g, a Pflegegrad, 1 .. 5: 6.
@@ -30,6 +31,6 @@
 {"spaces": {"Projection": {"cells_param_size": {
     "t": 1226, ("t", "g"): (1226, 6), ("t", "timing"): (1226, 6), ("t", "kind"): (1226, 6),
     ("t", "g", "z"): (1226, 6, 13),
-    "s": 1106, ("s", "g"): (1106, 6), ("s", "g", "z"): (1106, 6, 13),
-    "y": 94, ("y", "g"): (94, 6), ("x", "g"): (111, 6), ("sex_code", "x"): (2, 111),
+    "s": 1322, ("s", "g"): (1322, 6), ("s", "g", "z"): (1322, 6, 13),
+    "y": 112, ("y", "g"): (112, 6), ("x", "g"): (111, 6), ("sex_code", "x"): (2, 111),
     "g": 6, ("g", "z"): (6, 13)}}}}

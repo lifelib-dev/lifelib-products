@@ -40,9 +40,9 @@ UNITS = tuple(f"esc_pg{g}_init" for g in GRADES)
 
 def _sizes(proj, data):
     """``spec_sec.py``'s sizes, from the contract's bounds as its comment derives them."""
-    years = proj["omega_age_max"] - proj["age_at_entry_min"]
-    t, s, y = 12 * years + data["future_horizon_mth"] + 2, 12 * years + 2, years + 2
-    x, z = proj["omega_age_max"] + 1, proj["karenz_months_max"] + 1
+    omega = proj["omega_age_max"]
+    t = 12 * (omega - proj["age_at_entry_min"]) + data["future_horizon_mth"] + 2
+    s, y, x, z = 12 * omega + 2, omega + 2, omega + 1, proj["karenz_months_max"] + 1
     return {"t": t, ("t", "g"): (t, 6), ("t", "timing"): (t, 6), ("t", "kind"): (t, 6),
             ("t", "g", "z"): (t, 6, z),
             "s": s, ("s", "g"): (s, 6), ("s", "g", "z"): (s, 6, z),
@@ -52,13 +52,15 @@ def _sizes(proj, data):
 
 def _extremes():
     """The longest frames the contract allows, cover from 18 to 110: issued at the valuation
-    date, and issued 120 months after it with a *Karenzzeit* of a year and every option."""
+    date, issued 120 months after it with a *Karenzzeit* of a year and every option, and in
+    force, taken on at birth, whose policy months are the most there can be."""
     table = CASES.committed()
     plain = table.loc[[14]]
+    born = table.loc[[15]].assign(age_at_entry=0, duration_mth=216)
     late = table.loc[[7]].assign(
         age_at_entry=18, wartezeit_months=60, karenz_months=12, leistungsdynamik=0.05,
         beitragsrueckgewaehr=True, staffel_id="bahr", duration_mth=-120)
-    rows = pd.concat([plain, late])
+    rows = pd.concat([plain, late, born])
     return rows.set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id")), None
 
 

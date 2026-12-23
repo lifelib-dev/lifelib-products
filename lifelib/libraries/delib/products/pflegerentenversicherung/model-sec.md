@@ -183,7 +183,7 @@ which only the compiled model needs, rebuilt.
 
 | Bound | Holds | To widen it |
 |---|---|---|
-| `age_at_entry_min`, 18 | the entry age of what is issued, and the age a policy in force has reached | rates for the younger ages, and the sizes by `t`, `s` and `y` |
+| `age_at_entry_min`, 18 | the entry age of what is issued, and the age a policy in force has reached | rates for the younger ages, and the sizes by `t` |
 | `age_at_entry_max`, 75 | the entry age of what is issued | nothing more |
 | `omega_age_max`, 110 | `omega_age` in *basis_table.csv* | rates to the new age, and the sizes by `t`, `s`, `y` and `x` |
 | `karenz_months_max`, 12 | the *Karenzzeit*, twice the longest found | the sizes by `z` |
@@ -403,8 +403,8 @@ state, `age_at_entry_min` 18, `omega_age_max` 110, `karenz_months_max` 12 and
 | `t` | 1226 | the month after the longest frame: 92 years of cover issued 120 months on |
 | `t` with `g`, `timing` or `kind` | 1226 by 6 | *Pflegegrad* 5, and the codes of the other two |
 | `t`, `g`, `z` | 1226 by 6 by 13 | month 12 of the *Karenzzeit* |
-| `s`, and `s` with `g`, and with `g`, `z` | 1106, by 6, by 13 | the last policy month of the longest cover |
-| `y`, and `y` with `g` | 94, by 6 | 91 completed policy years |
+| `s`, and `s` with `g`, and with `g`, `z` | 1322, by 6, by 13 | the last policy month of a cover from birth, which a policy in force may have |
+| `y`, and `y` with `g` | 112, by 6 | its 109 completed policy years |
 | `x` with `g`, and `sex_code` with `x` | 111 by 6, and 2 by 111 | attained age 109 |
 | `g`, and `g` with `z` | 6, by 13 | as beside `t` |
 
