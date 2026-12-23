@@ -110,6 +110,12 @@ product specs between two marker lines. `tools/check_sec_harness.py`, a step of 
 job, holds the four copies to one another outside those lines. No test of delib reads
 another library's file (CLAUDE.md).
 
+Two names differ, and `DIVERGENCES` in the tool says why. A fingerprint freezes the cash
+flows and the counts behind them, `result_cf` and `result_pols`, which every SEC model of the
+other libraries has by month. delib's S models name their second report after what it holds,
+and half set it out by policy year: `FINGERPRINT_REPORTS` names delib's, and `_point_frames`
+takes of them those a model has by month.
+
 ### G4 — One set of tools
 
 `tools/sec_libraries.py` knows the tag `_DE_`, so `gen_sec_points.py`,

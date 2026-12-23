@@ -143,13 +143,16 @@ FILES = {"uslib": TOP + US_SPECS + BOTTOM,
 
 @pytest.fixture(scope="module")
 def check():
-    """The tool as a module, loaded by its path under a name of its own."""
+    """The tool as a module, loaded by its path under a name of its own, with no divergence
+    entered: those the tool lists are between the repository's harnesses, and the synthetic
+    files here are not theirs."""
     if not TOOL.is_file():
         pytest.skip("tools/check_sec_harness.py is the source repository's, and it is "
                     "absent, as from a lifelib.create() copy")
     spec = importlib.util.spec_from_file_location("check_sec_harness_de", TOOL)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    module.DIVERGENCES = {}
     return module
 
 
