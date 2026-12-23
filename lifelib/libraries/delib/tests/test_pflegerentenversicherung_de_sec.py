@@ -680,7 +680,7 @@ def test_a_number_no_cash_flow_reads_is_handed_on_as_it_is_given(tmp_path):
 
 
 @pytest.mark.parametrize("entry, mth", ((80, 100), (8, 120)), ids=("at 80", "at 8"))
-def test_a_life_no_tariff_of_today_would_take_is_in_force_all_the_same(tmp_path, entry, mth):
+def test_a_life_no_tariff_of_today_takes_is_in_force_all_the_same(tmp_path, entry, mth):
     """The entry ages bound what is issued: a policy in force that an older tariff wrote on
     a life of 80, or on one of 8 who is 18 now, runs to the end of its cover, and its checks
     close."""
