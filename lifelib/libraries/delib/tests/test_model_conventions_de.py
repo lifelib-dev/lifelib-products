@@ -1297,6 +1297,12 @@ TWIN_FLOORS = {
                   "check_pols_roll_fwd_resid": 1e-9, "check_dis_roll_fwd_resid": 1e-9,
                   "check_runoff_roll_fwd_resid": 1e-9, "check_prem_split_resid": 1e-9},
     # -- Pflege_DE_SEC (§6.10)
+    # Three residuals.  SEC sums the policies that pay where S subtracts those who do not,
+    # so the premiums, and the split of the premium payers, round otherwise; and in its last
+    # month S sets the count it rolls past its frame against the month's own, 1e-20 and less
+    # rounded two ways, and SEC, whose lives have left as pols_maturity, sets 0 against 0.
+    "Pflege_DE_SEC": {"check_net_cf_resid": 1e-9, "check_waiver_resid": 1e-9,
+                      "check_pols_roll_fwd_resid": 1e-9},
 }
 
 # Python 3.11's sum() adds left to right, uncompensated, and there an S model's sums round

@@ -439,7 +439,8 @@ jobs:
       matrix:
         shard: [toolchain, risikolebensversicherung, kapitallebensversicherung,
                 klassische_rentenversicherung, fondsgebundene_rentenversicherung,
-                indexpolice, basisrente, riester_rente, sofortrente, berufsunfaehigkeit]
+                indexpolice, basisrente, riester_rente, sofortrente, berufsunfaehigkeit,
+                pflegerentenversicherung]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
@@ -666,7 +667,8 @@ jobs:
       matrix:
         module: [risikolebensversicherung, kapitallebensversicherung,
                  klassische_rentenversicherung, fondsgebundene_rentenversicherung,
-                 indexpolice, basisrente, riester_rente, sofortrente, berufsunfaehigkeit]
+                 indexpolice, basisrente, riester_rente, sofortrente, berufsunfaehigkeit,
+                 pflegerentenversicherung]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

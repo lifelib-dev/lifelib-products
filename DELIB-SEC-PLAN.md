@@ -1177,20 +1177,56 @@ with death, deterioration and recovery as competing forces; the annuity by grade
 scale, escalated in payment; the premium waived in a paying grade. Its first-order chain
 prices the contract at issue.
 
-**Opening state.** The guaranteed premium, S's own `premium_mth`, above 0 in force. Shares
-of the policies in force: active, each grade, and *Karenz* by grade and month; and the
-escalated annuity units of each grade, which S carries as a ledger of its own. They replace
-`status`.
+**Opening state.** The guaranteed premium, S's own `premium_mth`, above 0 in force while an
+instalment is still to fall due. The premiums paid, `cum_prem_max_pp_init`, on which the
+surrender value and the refund are struck: S takes every instalment since issue at today's
+premium, and so can state no contract whose premium has changed. Shares of the policies in
+force: active, `pols_act_init`; past the *Karenzzeit* at each grade, `pols_pg1_init` to
+`pols_pg5_init`; and inside it by grade and month, `inforce_karenz_sec.csv`. They sum to 1
+and replace `status`, which could say one state of a whole point. And `esc_pg1_init` to
+`esc_pg5_init`, the escalated annuity units of each grade, which S carries as a ledger of
+its own.
 
 **Clocks.** Expenses inflate by `(1 + i) ** (t / 12)`, on `t`, and in the tariff's chain by
 the policy month. All else is the contract's.
 
-**Crux.** Every parameter lies in a table, so the readers refuse what `basis_ok()` would.
-S's tuple cells, `tar_p_act` and `tar_p_pg`, become a cell for each force. The dead and
-lapsed since the valuation date, which `check_states` closes on, open at 0 there. The last
-age's forces: `mort_rate` 1 is a force capped at `1 - 1e-12`.
+**Crux.** Every parameter lies in a table, so the readers refuse what `basis_ok()`
+would. The tariff's chain takes the policy month `s` and its rates the policy year `y`,
+for no rate moves inside one; S's tuple cells, `tar_p_act` and `tar_p_pg`, become a cell
+a number; and no policy in force reads any of it. The premium payers are summed: S
+subtracts the waived from the in-term policies, and on a group in care that difference
+is the rounding of two counts, which does not scale with them. The dead and lapsed since
+the valuation date, which `check_states` closes on, open at 0 there. The last age's
+forces: `mort_rate` 1 is a force capped at `1 - 1e-12`, which a tenth of the lives
+outlive each month. A group opened in that year can end with a tenth of itself, so the
+exits make up its count only with those who reach the terminal age, `pols_maturity`.
 
-**Precedents.** `LTC_JP_SEC`, `CI_UK_SEC`.
+**Precedents.** `LTC_JP_SEC`, `CI_UK_SEC`, and `BU_DE_SEC` for the shares. The companion
+holds one count a month and no amount, for a life in the *Karenzzeit* draws nothing yet.
+
+**Record — M19 and M20.** `55a2733`. Twenty-five points: fourteen twins, nine restated in
+force, two issued later. Bit for bit with modelx compiled, on the committed points, the
+splice grid, the contract's longest frames, one of them a cover from birth, where the caps
+bind, and 48 invented points on invented tables. A projection written from the notes alone
+reproduces the eleven committed points in force and 24 invented groups, in states and on
+premiums S cannot open on, to 5e-15 of a column's largest value. The module: 188 tests in
+its default run and 8 compile tests, and 36 more on the full grid. The default run is past
+G6's five minutes, as its docstring says. Fifty-six faults were put into the model and its
+reader one at a time, and each fails a test; for one, units a tenth above what the
+*Leistungsdynamik* can have made of them, the test was added.
+
+The reviews of its siblings then changed this model too. The premiums paid have a column; a
+life that an older tariff took before 18 or past 75 is accepted in force; rates and
+multiples have bounds; and a number no cash flow reads is handed on, not set to 0.
+
+**S's own.** S takes every instalment since issue at today's *Beitrag*, so on a contract
+whose *Beitrag* has changed its *Rückkaufswert* and its refund are wrong. Where the loadings
+and the refund take the whole premium it strikes one below 0, −24,793.63 € on point 13 at an
+`admin_prem_pct` of 0.97, and `check_prem_equiv` passes. On a first-order recovery rate of 1
+it stops with the logarithm's own error. And a group opened in its last month leaves a tenth
+of itself past the frame, counted by nothing, while every check passes. SEC has a column for
+the first, refuses the second and third by name, and counts the last. No shipped number of
+S's is wrong.
 
 ---
 

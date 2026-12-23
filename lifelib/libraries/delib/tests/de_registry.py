@@ -174,6 +174,21 @@ MODELS = {
         "twin": "BU_DE_S", "stage": "EC", "param": "idx",
         "reporting": ("sex", "berufsgruppe", "premium_form", "prem_mode")}),
     "Pflege_DE_S": ("products/pflegerentenversicherung/Pflege_DE_S", MONTHLY),
+    "Pflege_DE_SEC": ("products/pflegerentenversicherung/Pflege_DE_SEC", MONTHLY | {
+        "twin": "Pflege_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "staffel_id", "prem_mode"),
+        # A force of transition is the logarithm of a rate, and a month's probabilities the
+        # exponential of a sum of forces, in the ledger and in the tariff alike.
+        "python_calls": {
+            "mort_force": ("math.log",), "inc_force": ("math.log",),
+            "det_force": ("math.log",), "rec_force": ("math.log",),
+            "tar_mort_force": ("math.log",), "tar_inc_force": ("math.log",),
+            "tar_mort_force_care": ("math.log",), "tar_det_force": ("math.log",),
+            "tar_rec_force": ("math.log",),
+            "mort_rate_care": ("math.exp",), "rec_rate_at_age": ("math.exp",),
+            "p_act_stay": ("math.exp",), "p_pg_stay": ("math.exp",),
+            "tar_p_act_stay": ("math.exp",), "tar_p_pg_stay": ("math.exp",),
+            "tar_mort_rate_care": ("math.exp", "math.log")}}),
 }
 
 
@@ -231,6 +246,11 @@ INPUT_FILES = {
         "basis_table.csv", "benefit_scale_table.csv", "care_table.csv",
         "expense_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "surrender_table.csv"},
+    "Pflege_DE_SEC": {
+        "basis_table.csv", "benefit_scale_table.csv", "care_table.csv",
+        "expense_table.csv", "incidence_table.csv", "inforce_karenz_sec.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table.csv",
+        "surrender_table.csv"},
     "RLV_DE_S": {
         "benefit_schedule.csv", "freq_loading_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "nvg_schedule.csv"},
