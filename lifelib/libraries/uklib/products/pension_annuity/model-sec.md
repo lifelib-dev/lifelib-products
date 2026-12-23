@@ -948,6 +948,13 @@ the last row is refused in both, with an `IndexError` at the first read of a vec
 point, under that point's own `point_id()`; the compiled refusal test holds both against
 modelx.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward 0 as it is passed, the argument being a C `long long` there: `net_cf(1.5)` is
+`net_cf(1)`, and `Projection[1.5]` is the table's second point. modelx computes with the
+fraction: on a model just read, `net_cf(1.5)` raises `IndexError` on point 14, and on point
+12 is −2.5, the expense without the income, where `net_cf(1)` is −697.75; and
+`Projection[1.5]` raises `IndexError` at the first read of a vector. So pass whole numbers.
+
 An annual mortality above 1 is not refused but capped, in both: `mort_rate` caps the
 product at 1, as `PA_UK_S` does, and a compile test holds the two equal on S's point 8,
 rated 1.35, where the cap binds from policy month 576 to 599, as a twin and restated in

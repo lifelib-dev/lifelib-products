@@ -1120,6 +1120,12 @@ last age, 0.0; and `is_rop_anniv(105)` and `is_rop_anniv(-1)`, which modelx answ
 read of a vector, and `Projection[-1]` reads every vector at its last element in both, so
 it is the table's last point, under that point's own `point_id()`.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward zero without a word, the argument being a C `long long` there: `net_cf(1.5)` is
+`net_cf(1)`, and `Projection[1.5]` is the table's second point. modelx computes with the
+float: on a model just read, `net_cf(1.5)` raises `IndexError` on point 1, and
+`Projection[1.5]` at the first read of a vector. So pass whole numbers.
+
 A Reference is a C variable of its value's type: `issue_age_min`, `charges_cease_age`,
 `lifetime_guarantee_age`, `wd_first_year`, `ten_pay_years`, `grace_months`, the
 improvement's ages and years, the codes and `idx` a `long long`, as

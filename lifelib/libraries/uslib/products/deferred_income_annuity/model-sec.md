@@ -1395,6 +1395,12 @@ An `idx` past the last row is refused in both, with an `IndexError` at the
 first read of a vector, and `Projection[-1]` reads every vector at its last element in
 both, so it is the table's last point, under that point's own `point_id()`.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward zero without a word, the argument being a C `long long` there: `net_cf(1.5)` is
+`net_cf(1)`, and `Projection[1.5]` is the table's second point. modelx computes with the
+float: on a model just read, `net_cf(1.5)` raises `IndexError` on point 1, and
+`Projection[1.5]` at the first read of a vector. So pass whole numbers.
+
 A Reference is a C variable of its value's type: `issue_age_min`, `omega_age`,
 `mort_table_year`, `pricing_iters`, `accel_months`, `qlac_max_start_age`, the codes and
 `idx` a `long long`, as

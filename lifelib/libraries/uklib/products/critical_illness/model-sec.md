@@ -781,6 +781,12 @@ refused in both, with an `IndexError` at the first read of a vector, and `Projec
 reads every vector at its last element in both, so it is the table's last point, under
 that point's own `point_id()`; the compiled refusal test holds both against modelx.
 
+A fraction given for an int argument is not refused in the compiled model but truncated
+toward 0 as it is passed, the argument being a C `long long` there: `net_cf(1.5)` is
+`net_cf(1)`, and `Projection[1.5]` is the table's second point. modelx computes with the
+fraction: on a model just read, `net_cf(1.5)` raises `IndexError` on point 1, and
+`Projection[1.5]` at the first read of a vector. So pass whole numbers.
+
 An annual claim rate above 1 is not refused but capped, in both: `ci_rate`,
 `claim_rate_life`, `claim_rate` and `claim_rate_paid` cap at 1, as `CI_UK_S` does
 (*Departures from CI_UK_S*, above), and a compile test holds the two equal on points where
