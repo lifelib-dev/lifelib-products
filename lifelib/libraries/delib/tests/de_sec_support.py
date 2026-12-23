@@ -1377,8 +1377,8 @@ SEC_SPECS: dict[str, SecSpec] = {
     # -- KLV_DE_SEC (§6.2)
     # Derived rows, one in each state a policy in force can be in.  In the Aufschubzeit: a
     # monthly payer inside its third policy year, whose acquisition cost is still being
-    # spread; a Dynamik inside a policy year; one policy a policy year before its
-    # Beitragsfreistellung and the same one two years after it; a single premium inside its
+    # spread; a Dynamik inside a policy year; one policy eight months before its
+    # Beitragsfreistellung and the same one 42 months after it; a single premium inside its
     # second policy year; and one in its last month, whose Rentenbeginn is still ahead.  In
     # payment: a growing surplus with a level part, inside its Rentengarantiezeit; a level
     # surplus, inside one too; and a growing one past its own, on an anniversary.

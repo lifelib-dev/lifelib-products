@@ -405,6 +405,7 @@ CASES = Cases(
          _blank("prem_cum_pp_init")),
         ("the premium of a policy paid up", 18, {}, _blank(*PREMIUM, "prem_term_y")),
         ("the premium past the paying term", 14, {"prem_term_y": 8}, _blank(*PREMIUM)),
+        ("the premium inside the last paying year", 20, {}, _blank(*PREMIUM)),
         ("a paying term on a single premium", 19, {},
          _blank("prem_term_y", *(c for c in PREMIUM if c != "premium_single_pp"))),
         ("a Zahlweise in force", 6, {}, _blank("prem_freq")),
