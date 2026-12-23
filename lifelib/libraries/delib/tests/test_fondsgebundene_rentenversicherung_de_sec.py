@@ -764,3 +764,8 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         assert not point(model, 8).fund_return_gross_ann(239 - 36) == 0.05
     lines = compiled_mismatches(build, folder, refs=refs, also=_frv_c4_also)
     assert not lines, "\n".join(lines)
+
+
+# BEGIN generated fingerprint: FRV_DE_SEC -- tools/gen_sec_fingerprint.py
+FINGERPRINT = {}
+# END generated fingerprint: FRV_DE_SEC
