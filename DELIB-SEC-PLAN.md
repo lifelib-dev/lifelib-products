@@ -507,6 +507,19 @@ A `bfz_year` past `policy_term` divides by zero in S, and is refused in SEC.
 
 **Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
 
+**Record — M3 and M4.** Twenty-seven points: fourteen twins, eleven restated in force, two
+issued later. Bit for bit with modelx compiled, on the committed points, the splice grid,
+the contract's longest frames and where the caps bind. The module: 180 tests in its default
+run and 8 compile tests, and 35 more on the full grid. Forty-seven faults were put into the
+model one at a time. Forty-six failed a test; the other, the last credit asked for on
+anniversaries alone, now fails one added for it.
+
+Beyond the tests, thirty random S points in 203 rows, issued at the valuation date, restated
+in force and issued later, are S's cell by cell and compile bit for bit. And a second
+projection, written from the notes and the page and not from the model, gives the cash flows
+of 120 random points to 5e-16 of the sum insured. 88 of them are in force, on premiums,
+surcharges, blends and balances that are not today's, which S cannot open on.
+
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 
 **Chassis.** The account, its surplus account and the *Zillmer* spread roll by policy year

@@ -243,8 +243,9 @@ def model_point_table():
     6. ``prem_term`` and ``bfz_year`` are at most ``policy_term``;
     7. a policy in force whose premiums run brings a year's premium, ``prem_term`` times
        which is worth the smaller of its two guaranteed sums, discounted over the whole term
-       at its ``rechnungszins``, as no *Bruttobeitrag* can fail to be; and a
-       *Ratenzahlungszuschlag* of 1 where nothing is paid in instalments;
+       at its ``rechnungszins``, as no *Bruttobeitrag* can fail to be, and less in
+       proportion on a ``rating_factor`` below 1; and a *Ratenzahlungszuschlag* of 1 where
+       nothing is paid in instalments;
     8. it weighs the male rates above 0 in its tariff, unless it is a woman's written before
        2013, when a tariff could still price on sex;
     9. it brings no *Überschussguthaben*, *Bonussumme* or *Schlussüberschussanteil* before
