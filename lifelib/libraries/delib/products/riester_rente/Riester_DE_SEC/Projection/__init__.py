@@ -640,7 +640,8 @@ def basis_ok():
     projected: :func:`proj_len` reads this first, and every report and check reads
     :func:`proj_len` first.  A NaN would otherwise read as a contract that is never
     commuted, an infinity as certain death at a cap, and a rate past 1 would turn a benefit
-    negative.
+    negative.  An interest rate and a best-estimate factor given in per cent lie past 0.1
+    and past 10.
     """
     if not (valuation_year >= 1900.0 and valuation_year <= 2200.0):  # noqa: F821
         raise ValueError(f"valuation_year must be a number from 1900 to 2200, not "
@@ -703,18 +704,17 @@ def basis_ok():
     if not (rentenfaktor_margin >= 0.0 and rentenfaktor_margin <= 1.0):  # noqa: F821
         raise ValueError(f"rentenfaktor_margin must be a number from 0 to 1, not "
                          f"{float(rentenfaktor_margin)}")            # noqa: F821
-    if not (annuity_rechnungszins >= 0.0 and annuity_rechnungszins <= 1.0):  # noqa: F821
-        raise ValueError(f"annuity_rechnungszins must be a number from 0 to 1, not "
+    if not (annuity_rechnungszins >= 0.0 and annuity_rechnungszins <= 0.1):  # noqa: F821
+        raise ValueError(f"annuity_rechnungszins must be a number from 0 to 0.1, not "
                          f"{float(annuity_rechnungszins)}")          # noqa: F821
     if not (woolhouse >= 0.0 and woolhouse <= 0.5):                  # noqa: F821
         raise ValueError(f"woolhouse must be a number from 0 to 0.5, not "
                          f"{float(woolhouse)}")                      # noqa: F821
-    if not (mort_be_factor >= 0.0 and mort_be_factor - mort_be_factor == 0.0):  # noqa: F821
-        raise ValueError(f"mort_be_factor must be a number, 0 or more, not "
+    if not (mort_be_factor >= 0.0 and mort_be_factor <= 10.0):       # noqa: F821
+        raise ValueError(f"mort_be_factor must be a number from 0 to 10, not "
                          f"{float(mort_be_factor)}")                 # noqa: F821
-    if not (annuity_mort_be_factor >= 0.0                            # noqa: F821
-            and annuity_mort_be_factor - annuity_mort_be_factor == 0.0):  # noqa: F821
-        raise ValueError(f"annuity_mort_be_factor must be a number, 0 or more, not "
+    if not (annuity_mort_be_factor >= 0.0 and annuity_mort_be_factor <= 10.0):  # noqa: F821
+        raise ValueError(f"annuity_mort_be_factor must be a number from 0 to 10, not "
                          f"{float(annuity_mort_be_factor)}")         # noqa: F821
     if not (annuity_base_year >= 1900.0 and annuity_base_year <= 2200.0):  # noqa: F821
         raise ValueError(f"annuity_base_year must be a number from 1900 to 2200, not "
