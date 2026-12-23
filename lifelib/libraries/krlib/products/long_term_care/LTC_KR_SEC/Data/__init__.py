@@ -7,9 +7,10 @@
 
 The nine input CSVs are read here, **once per model**, and referenced from
 :mod:`~.LTC_KR_SEC.Projection` as ``data``. :mod:`~.LTC_KR_SEC.Projection` is parameterized
-by ``point_id``, so each ``Projection[N]`` is a separate ItemSpace with its own cells cache;
-if the readers lived there, every model point would re-read every file. Holding them in an
-unparameterized Space reads each file once no matter how many policies are projected.
+by ``idx``, the position of a model point in the table, so each ``Projection[i]`` is a
+separate ItemSpace with its own cells cache; if the readers lived there, every model point
+would re-read every file. Holding them in an unparameterized Space reads each file once no
+matter how many policies are projected.
 
 Inputs are **external files**: plain CSVs in the model folder's parent directory,
 ``products/long_term_care/``, rather than data stored inside the model. The model folder
@@ -84,6 +85,137 @@ the table: :func:`mort_age_first`, beside :func:`mort_age_last`, for the mortali
 shares; :func:`incidence_rates` for the disclosed incidence; :func:`dementia_params` for the
 dementia table; :func:`lapse_params` for the lapse table; and :func:`av_anchors` for the
 계약자적립액 progression.
+
+**The vectors.** The readers return what the files hold, and no
+:mod:`~.LTC_KR_SEC.Projection` cell but its reporting cells, ``model_point``, the label
+accessors and the engine cells, reads them. The others read the arrays below instead, one
+element at a time, a model point's attribute being the element at its position,
+``data.issue_age()[idx]``. That is what lets the model compile to C, as
+``basiclife.BasicTerm_SC`` does: each array is a numpy vector or table of int64 or float64,
+which compiles to a typed memoryview, never one of bools, objects or text, and each count,
+extent or parameter is an int or a float.
+
+Text the projection needs is decoded here, into the number it selects, for every point at
+once, as :mod:`~.LTC_KR_S` reads each value: the sex into the row of the mortality,
+prevalence, incidence and dementia tables it selects, M 0 and F 1; the benefit grade into
+its row of the grade shares, ``g1`` to ``g6`` 1 to 6, ``g1`` being the row the 간병연금's
+blend reads as well; the surrender-value form into a code, ``mijigeup`` 0, ``half_during``
+1 and ``pyojun`` 2; the lapse form into a flag, 1 where ``pyojun``, the level vector; and
+the two module flags, True or False as :func:`model_point_table` holds them, into an int
+each. The label, the codes as written and the premium mode stay text: only the label
+accessors read them. The annuity cohorts, keyed by point and ``z``, are tabled by point,
+each point's cohorts in the order of their ``z``, beside each point's count of them, a
+cohort's paid lives NaN where the file holds them blank, at a test month, where no formula
+reads them. Each table keyed by more than a number becomes an integer-indexed array: the
+mortality table, keyed by sex and age, is tabled by sex and held from its first age, so
+that the index is the attained age less the first; the prevalence logistic's three
+parameters, each a vector by sex; the grade shares by grade and band, beside the band
+ages, which the projection interpolates between at the age it reads, as
+:mod:`~.LTC_KR_S` does; the disclosed incidence by sex and age, its two rates summed into
+the combined rate :mod:`~.LTC_KR_S` reads, beside its ages and each sex's count of them,
+and the sub-65 gradient each sex's ages give, computed here as :mod:`~.LTC_KR_S` computes
+it; the dementia logistic's three parameters, floats, and its sex factor, a vector by sex;
+the lapse table's four values, floats; and the 계약자적립액 progression's anchors in the
+order of their fractions, beside their count, and its ratio at the fraction 0, 납입완료,
+computed here as :mod:`~.LTC_KR_S`'s ``av_ratio_at(0.0)`` computes it:
+
+==============================  =======  ================  =================================
+Cells                           dtype    Shape             From
+==============================  =======  ================  =================================
+point_id()                      int64    [point]           the table's index
+issue_age()                     int64    [point]           ``issue_age``
+sex_code()                      int64    [point]           ``sex``: 0 for M, 1 for F
+term_age()                      int64    [point]           ``term_age``
+prem_period_years()             int64    [point]           ``prem_period_years``
+grade_code()                    int64    [point]           ``benefit_grade``: 1 for g1 to 6
+                                                           for g6
+lump_amount()                   float64  [point]           ``lump_amount``
+annuity_on()                    int64    [point]           ``annuity_on``, 0/1
+annuity_high()                  float64  [point]           ``annuity_high``
+annuity_low()                   float64  [point]           ``annuity_low``
+annuity_max_mths()              int64    [point]           ``annuity_max_mths``
+annuity_guar_mths()             int64    [point]           ``annuity_guar_mths``
+dementia_rider()                int64    [point]           ``dementia_rider``, 0/1
+dementia_amount()               float64  [point]           ``dementia_amount``
+wait_mths()                     int64    [point]           ``wait_mths``
+red_mths()                      int64    [point]           ``red_mths``
+cv_form_code()                  int64    [point]           ``cv_form``: 0 for mijigeup, 1
+                                                           for half_during, 2 for pyojun
+is_level_lapse()                int64    [point]           ``lapse_form``, 1 where
+                                                           ``pyojun``
+uw_loading()                    float64  [point]           ``uw_loading``
+premium()                       float64  [point]           ``premium``
+prem_int_rate()                 float64  [point]           ``prem_int_rate``
+surr_chg_ratio()                float64  [point]           ``surr_chg_ratio``
+surr_chg_years()                int64    [point]           ``surr_chg_years``
+policy_count()                  float64  [point]           ``policy_count``
+duration_mth()                  int64    [point]           ``duration_mth``
+pols_healthy_init()             float64  [point]           ``pols_healthy_init``
+pols_light_init()               float64  [point]           ``pols_light_init``
+pols_care_init()                float64  [point]           ``pols_care_init``
+pols_dem_init()                 float64  [point]           ``pols_dem_init``
+ann_cohorts_count()             int64    [point]           *ann_cohorts_sec.csv*
+ann_live_init()                 float64  [point, z]        *ann_cohorts_sec.csv*'s
+                                                           ``ann_live_init``
+ann_paid_init()                 float64  [point, z]        *ann_cohorts_sec.csv*'s
+                                                           ``ann_paid_init``, NaN where
+                                                           blank
+ann_amount_init()               float64  [point, z]        *ann_cohorts_sec.csv*'s
+                                                           ``ann_amount_init``
+mort_age_first()                int      scalar            *mort_table.csv*, checked
+mort_age_last()                 int      scalar            *mort_table.csv*
+mort_table_array()              float64  [sex, age]        *mort_table.csv*'s ``mort_rate``
+prev_ceil()                     float64  [sex]             *prevalence_table.csv*'s
+                                                           ``prev_ceil``
+prev_beta()                     float64  [sex]             *prevalence_table.csv*'s
+                                                           ``prev_beta``
+prev_x_mid()                    float64  [sex]             *prevalence_table.csv*'s
+                                                           ``prev_x_mid``
+grade_band_count()              int      scalar            *grade_share_table.csv*, checked
+grade_band_age()                float64  [band]            *grade_share_table.csv*'s ``age``
+grade_share_array()             float64  [grade, band]     *grade_share_table.csv*'s
+                                                           ``share_ge``
+inc_table_count()               int64    [sex]             *incidence_table.csv*, checked
+inc_table_age()                 int64    [sex, row]        *incidence_table.csv*'s ``age``
+inc_table_rate()                float64  [sex, row]        *incidence_table.csv*'s
+                                                           ``rate_g1`` plus ``rate_g2``
+sub65_gradient()                float64  [sex]             *incidence_table.csv*
+dem_ceil()                      float    scalar            *dementia_table.csv*, checked
+dem_beta()                      float    scalar            *dementia_table.csv*
+dem_x_mid()                     float    scalar            *dementia_table.csv*
+dem_factor()                    float64  [sex]             *dementia_table.csv*'s
+                                                           ``dem_factor_m`` and
+                                                           ``dem_factor_f``
+lapse_year1()                   float    scalar            *lapse_table.csv*, checked
+lapse_completion()              float    scalar            *lapse_table.csv*
+lapse_ultimate()                float    scalar            *lapse_table.csv*
+lapse_level_std()               float    scalar            *lapse_table.csv*
+av_count()                      int      scalar            *av_table.csv*, checked
+av_fraction()                   float64  [anchor]          *av_table.csv*'s
+                                                           ``runoff_fraction``
+av_ratio()                      float64  [anchor]          *av_table.csv*'s ``av_ratio``
+av_ratio_start()                float    scalar            *av_table.csv*, at the
+                                                           fraction 0
+==============================  =======  ================  =================================
+
+**An array is read by element, never whole,** in this Space as in
+:mod:`~.LTC_KR_SEC.Projection`. The compiler types an array cell as a memoryview only once
+it has seen that every use of it, in either Space, is an element read: one ``len()``,
+slice, loop over it or numpy call on it anywhere, and the cell compiles as a Python object.
+So an array derived here reads the table's column, or another cell's array element by
+element, and a width comes from a table or a count cell.
+
+**What cannot be held is refused** when the table is first read, naming every point at
+fault, beside the checks above: a ``point_id`` that is not a whole number below ``2**53`` in
+size, when :func:`point_id` is first read, as a refusal reads it.
+:func:`model_point_table` has already refused an age, a term, a period, a window or a
+duration that is not a whole number below ``2**53`` in size, which numpy would otherwise
+cast to the least int64 without a word, and :func:`ann_cohorts` a ``point_id`` or a ``z``
+the same. Each padded array pads what no file holds, NaN where it holds floats and -1
+where it holds ages, and its readers read inside what the file holds alone: the
+mortality rates below the table's first age and past its last, each point's cohorts at
+``z`` 0 and past its count, the grade shares' row 0, which no grade is, and the disclosed
+incidence past a sex's count of ages.
 
 .. rubric:: Every decrement here is a construction, and the reason is Korean
 
@@ -520,16 +652,19 @@ def ann_cohorts():
 
 
 def ann_cohorts_count():
-    """The number of cohorts *ann_cohorts_sec.csv* holds for each point, a Series by
-    ``point_id``, 0 where the file holds none.
+    """The number of cohorts *ann_cohorts_sec.csv* holds for each model point, in table
+    order: int64 [point].
 
-    Read from :func:`ann_cohorts`, which checks the file first, refusing a ``z`` that is not
-    whole, one held twice and one outside 1 to its point's window.  So a point whose count
-    is the number of cohorts it reads holds each of them once, ``z`` 1 to the count, which
-    ``Projection.proj_len`` asks.
+    Element ``i`` is the count of the table's point at position ``i``, 0 where the file
+    holds none, read from :func:`ann_cohorts`, which checks the file first, refusing a
+    ``z`` that is not whole, one held twice and one outside 1 to its point's window.  So a
+    point whose count is the number of cohorts it reads holds each of them once, ``z`` 1 to
+    the count, which ``Projection.proj_len`` asks.  At stage ``E`` it was a Series by
+    ``point_id``; it is a vector here, read at the point's position, as every vector is.
     """
     held = ann_cohorts().groupby(level="point_id").size()
-    return held.reindex(model_point_table().index, fill_value=0)
+    counts = held.reindex(model_point_table().index, fill_value=0)
+    return counts.to_numpy(dtype="int64")
 
 
 def mort_table():
@@ -995,6 +1130,672 @@ def av_anchors():
     return tbl.assign(runoff_fraction=keys, av_ratio=ratios).set_index("runoff_fraction")
 
 
+# ===== The vectors: what Projection reads, one element at a time =====
+
+
+def point_id():
+    """The ``point_id`` of every model point, in table order: int64 [point].
+
+    ``Projection`` is indexed by position, ``idx``, so this is how a projection names its
+    point: ``Projection.point_id()`` is the element at ``idx``, and every refusal quotes
+    it.  Read by value, so that a label written ``3.0`` is 3, and refused when it is first
+    read, naming every label at fault, where one is not a whole number, text and a blank
+    among them, or is ``2**53`` or more in size: the labels are the table's keys, which
+    the cohorts' ``point_id`` names.  A projection that names no point reads no label, and
+    runs.
+    """
+    table = model_point_table()
+    labels = pd.to_numeric(pd.Series(table.index), errors="coerce")  # noqa: F821
+    bad = table.index[~(labels % 1 == 0).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be a whole "  # noqa: F821
+                         f"number; {bad} is not")
+    bad = table.index[~(labels.abs() < 2.0 ** 53).to_numpy()].tolist()
+    if bad:
+        raise ValueError(f"{model_point_file}: point_id must be below 2**53 "  # noqa: F821
+                         f"in size; {bad} is not")
+    return labels.to_numpy(dtype="int64")
+
+
+def issue_age():
+    """The issue 만나이 of every model point: int64 [point].
+
+    Read as :mod:`~.LTC_KR_S` reads it, ``int`` of the number; :func:`model_point_table`
+    has refused one that is not a whole number below ``2**53`` in size, so none is cut.
+    """
+    return pd.to_numeric(model_point_table()["issue_age"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def sex_code():
+    """The row of the mortality, prevalence, incidence and dementia tables each model
+    point's sex selects: int64 [point], 0 for M and 1 for F.
+
+    The key :mod:`~.LTC_KR_S` reads those tables by, numbered as
+    :func:`mort_table_array` and every vector by sex number the two sexes.
+    :func:`model_point_table` has refused any other sex, so every point has one of the two.
+    """
+    sexes = model_point_table()["sex"].tolist()
+    out = np.zeros(len(sexes), dtype="int64")                        # noqa: F821
+    for i in range(len(sexes)):
+        out[i] = ("M", "F").index(sexes[i])
+    return out
+
+
+def term_age():
+    """The 만나이 at which each model point's 보험기간 ends: int64 [point].
+
+    :func:`model_point_table` has refused one that is not a whole number below ``2**53``
+    in size, or not above the issue age.
+    """
+    return pd.to_numeric(model_point_table()["term_age"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def prem_period_years():
+    """The 납입기간 of each model point in years: int64 [point].
+
+    :func:`model_point_table` has refused one that is not a whole number from 1 to the
+    years of cover.
+    """
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["prem_period_years"]).to_numpy(dtype="int64")
+
+
+def grade_code():
+    """The row of :func:`grade_share_array` each model point's ``benefit_grade`` selects:
+    int64 [point], 1 for ``g1`` to 6 for ``g6``.
+
+    The grade :mod:`~.LTC_KR_S`'s ``share_ge_at(benefit_grade(), x)`` reads, by its number
+    on the scale; :func:`model_point_table` has refused any other grade.  ``g1``, row 1, is
+    also the grade the 간병연금's blend reads at every point.
+    """
+    grades = model_point_table()["benefit_grade"].tolist()
+    out = np.zeros(len(grades), dtype="int64")                       # noqa: F821
+    for i in range(len(grades)):
+        out[i] = ("g1", "g2", "g3", "g4", "g5", "g6").index(grades[i]) + 1
+    return out
+
+
+def lump_amount():
+    """The 장기요양진단급여금 of each model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["lump_amount"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def annuity_on():
+    """1 where a model point carries the 간병연금, else 0: int64 [point].
+
+    ``bool`` of the column as :func:`model_point_table` holds it, True or False, the text
+    of either read as itself: a blank, a number or other text has been refused.
+    """
+    return model_point_table()["annuity_on"].to_numpy(dtype="int64")
+
+
+def annuity_high():
+    """The monthly 간병연금 at a 1등급 entry of each model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["annuity_high"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def annuity_low():
+    """The monthly 간병연금 at any other entry grade of each model point: float64
+    [point]."""
+    return pd.to_numeric(model_point_table()["annuity_low"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def annuity_max_mths():
+    """The 간병연금's cap in months of each model point: int64 [point].
+
+    :func:`model_point_table` has refused one that is not a whole number below ``2**53``
+    in size; ``Projection.proj_len`` holds it to the contract's.
+    """
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["annuity_max_mths"]).to_numpy(dtype="int64")
+
+
+def annuity_guar_mths():
+    """The 간병연금's guaranteed months of each model point: int64 [point].
+
+    :func:`model_point_table` has refused one that is not a whole number below ``2**53``
+    in size; ``Projection.proj_len`` holds it to whole years within the cap.
+    """
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["annuity_guar_mths"]).to_numpy(dtype="int64")
+
+
+def dementia_rider():
+    """1 where a model point carries the 치매진단급여금 rider, else 0: int64 [point].
+
+    ``bool`` of the column as :func:`model_point_table` holds it, True or False.
+    """
+    return model_point_table()["dementia_rider"].to_numpy(dtype="int64")
+
+
+def dementia_amount():
+    """The 치매진단급여금 of each model point: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["dementia_amount"]).to_numpy(dtype="float64")
+
+
+def wait_mths():
+    """The 보장개시일 of each model point in policy months: int64 [point]."""
+    return pd.to_numeric(model_point_table()["wait_mths"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def red_mths():
+    """The 감액기간 of each model point in policy months: int64 [point]."""
+    return pd.to_numeric(model_point_table()["red_mths"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def cv_form_code():
+    """The surrender-value form of each model point: int64 [point], 0 for ``mijigeup``, 1
+    for ``half_during`` and 2 for ``pyojun``.
+
+    :mod:`~.LTC_KR_S`'s comparisons of ``cv_form()`` with the three codes, made element by
+    element, exactly; :func:`model_point_table` has refused any other form.
+    """
+    forms = model_point_table()["cv_form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = ("mijigeup", "half_during", "pyojun").index(forms[i])
+    return out
+
+
+def is_level_lapse():
+    """1 where a model point's ``lapse_form`` is ``pyojun``, the level vector, else 0:
+    int64 [point].
+
+    :mod:`~.LTC_KR_S`'s comparison, ``lapse_form() == "pyojun"``, made element by element,
+    exactly; :func:`model_point_table` has refused a form other than ``mujihae`` and
+    ``pyojun``.
+    """
+    forms = model_point_table()["lapse_form"].tolist()
+    out = np.zeros(len(forms), dtype="int64")                        # noqa: F821
+    for i in range(len(forms)):
+        out[i] = 1 if forms[i] == "pyojun" else 0
+    return out
+
+
+def uw_loading():
+    """The 간편심사 premium multiplier of each model point: float64 [point]."""
+    return pd.to_numeric(model_point_table()["uw_loading"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def premium():
+    """The ``premium`` column of each model point, before ``uw_loading``: float64
+    [point]."""
+    return pd.to_numeric(model_point_table()["premium"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def prem_int_rate():
+    """The 예정이율 each model point fixed at issue: float64 [point].
+
+    :func:`model_point_table` has refused one at which the account's monthly rate, in its
+    own arithmetic, is not above 0, or that is above 1.
+    """
+    return pd.to_numeric(model_point_table()["prem_int_rate"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def surr_chg_ratio():
+    """The 표준해약공제액 ratio each model point fixed at issue: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["surr_chg_ratio"]).to_numpy(dtype="float64")
+
+
+def surr_chg_years():
+    """The 해약공제기간 cap in years each model point fixed at issue: int64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["surr_chg_years"]).to_numpy(dtype="int64")
+
+
+def policy_count():
+    """The ``policy_count`` of every model point: float64 [point].
+
+    :func:`model_point_table` has checked it: a number, zero or more.
+    """
+    return pd.to_numeric(model_point_table()["policy_count"]).to_numpy(  # noqa: F821
+        dtype="float64")
+
+
+def duration_mth():
+    """The ``duration_mth`` of every model point, in whole months: int64 [point].
+
+    :func:`model_point_table` has checked that each is whole and below ``2**53`` in size,
+    so a duration written as ``130.0`` is the int 130.
+    """
+    return pd.to_numeric(model_point_table()["duration_mth"]).to_numpy(  # noqa: F821
+        dtype="int64")
+
+
+def pols_healthy_init():
+    """The healthy share of each model point's count in force at the valuation date:
+    float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["pols_healthy_init"]).to_numpy(dtype="float64")
+
+
+def pols_light_init():
+    """The light-grade share of each model point's count in force at the valuation date:
+    float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["pols_light_init"]).to_numpy(dtype="float64")
+
+
+def pols_care_init():
+    """The care share of each model point's count in force at the valuation date: float64
+    [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["pols_care_init"]).to_numpy(dtype="float64")
+
+
+def pols_dem_init():
+    """The rider's ledger of each model point at the valuation date, a share of its count
+    in force: float64 [point]."""
+    return pd.to_numeric(                                            # noqa: F821
+        model_point_table()["pols_dem_init"]).to_numpy(dtype="float64")
+
+
+def ann_live_init():
+    """The annuity cohorts' lives alive in care at the valuation instant, counted as the
+    policies are, from *ann_cohorts_sec.csv*: float64 [point, z].
+
+    Row ``i`` is the model point at position ``i`` of :func:`model_point_table`, and column
+    ``k``, from 1, its ``k``-th cohort in the order of their ``z``, the file read by its
+    keys, ``point_id`` and ``z``, whatever the order of its lines: :func:`ann_cohorts`
+    returns it sorted by them.  Column 0, no cohort, holds NaN, as does each column past a
+    point's :func:`ann_cohorts_count`.  On a point ``Projection.proj_len`` accepts, which
+    holds each ``z`` from 1 to its count once, the ``k``-th cohort is the one at ``z = k``,
+    so the index **is** ``z``, and ``Projection.ann_live_init`` reads it there, after
+    ``proj_len()`` and inside 1 to the point's window, never the padding.  The width is one
+    more than the most cohorts one point holds, 119 as shipped, ``instalments_max - 1``:
+    placing the cohorts by their order, not by the ``z`` the file names, sizes the array by
+    the file's rows, so that a ``z`` far past its point's others cannot widen it.
+    """
+    tbl = ann_cohorts().reset_index()
+    labels = model_point_table().index.tolist()
+    ids = tbl["point_id"].to_numpy(dtype="int64")
+    values = tbl["ann_live_init"].to_numpy(dtype="float64")
+    position = {}
+    width = 1
+    for i in range(len(labels)):
+        position[labels[i]] = i
+        width = max(width, int(ann_cohorts_count()[i]) + 1)
+    out = np.full((len(labels), width), np.nan)                      # noqa: F821
+    placed = np.zeros(len(labels), dtype="int64")                    # noqa: F821
+    for r in range(len(ids)):
+        at = position[int(ids[r])]
+        placed[at] = placed[at] + 1
+        out[at, placed[at]] = values[r]
+    return out
+
+
+def ann_paid_init():
+    """The annuity cohorts' lives their blocks under way are paid on, counted as the
+    policies are, from *ann_cohorts_sec.csv*: float64 [point, z].
+
+    :func:`ann_live_init`'s shape and index, of the column ``ann_paid_init``, NaN where the
+    file holds it blank, at a ``z`` that is a whole number of years at or past the
+    guarantee, whose survival test is the valuation month's event: there no formula reads
+    it, ``Projection.ann_carried`` reading the live lives instead, and
+    :func:`ann_cohorts` holds it blank exactly there.  As at stage ``E``, where the read
+    was pandas' NaN of the blank: a padding, not a value with a flag beside it (R8), since
+    nothing reads it.
+    """
+    tbl = ann_cohorts().reset_index()
+    labels = model_point_table().index.tolist()
+    ids = tbl["point_id"].to_numpy(dtype="int64")
+    values = tbl["ann_paid_init"].to_numpy(dtype="float64")
+    position = {}
+    width = 1
+    for i in range(len(labels)):
+        position[labels[i]] = i
+        width = max(width, int(ann_cohorts_count()[i]) + 1)
+    out = np.full((len(labels), width), np.nan)                      # noqa: F821
+    placed = np.zeros(len(labels), dtype="int64")                    # noqa: F821
+    for r in range(len(ids)):
+        at = position[int(ids[r])]
+        placed[at] = placed[at] + 1
+        out[at, placed[at]] = values[r]
+    return out
+
+
+def ann_amount_init():
+    """The annuity cohorts' monthly 간병연금, frozen at certification, from
+    *ann_cohorts_sec.csv*: float64 [point, z].
+
+    :func:`ann_live_init`'s shape and index, of the column ``ann_amount_init``, which
+    :func:`ann_cohorts` holds from 0 to the point's larger annuity and, past the
+    감액기간, from its smaller, each within ``2**-51`` of it.
+    """
+    tbl = ann_cohorts().reset_index()
+    labels = model_point_table().index.tolist()
+    ids = tbl["point_id"].to_numpy(dtype="int64")
+    values = tbl["ann_amount_init"].to_numpy(dtype="float64")
+    position = {}
+    width = 1
+    for i in range(len(labels)):
+        position[labels[i]] = i
+        width = max(width, int(ann_cohorts_count()[i]) + 1)
+    out = np.full((len(labels), width), np.nan)                      # noqa: F821
+    placed = np.zeros(len(labels), dtype="int64")                    # noqa: F821
+    for r in range(len(ids)):
+        at = position[int(ids[r])]
+        placed[at] = placed[at] + 1
+        out[at, placed[at]] = values[r]
+    return out
+
+
+def mort_table_array():
+    """The healthy-life annual mortality by sex and attained 만나이, from *mort_table.csv*:
+    float64 [sex, age].
+
+    Row ``s`` is a sex, M 0 and F 1, as :func:`sex_code` numbers each point's, and column
+    ``a - first`` the attained age ``a``, ``first`` being :func:`mort_age_first`, 30 as
+    shipped: the table's ages alone, from the first to :func:`mort_age_last`, 120 as
+    shipped, 91 wide.  ``basiclife.BasicTerm_SC``'s ``mort_table_array`` pads its table
+    from age 0, so that the index is the age; padded so, a table moved whole to far ages,
+    which every frame refuses by name, would be as wide as its last age when this cell is
+    asked alone, 16 TiB at ``2**40`` (KRLIB-SEC-PLAN.md §4, *Decided at M2*).
+    ``Projection.mort_rate_at_age`` reads it at :mod:`~.LTC_KR_S`'s clamped age, ``min(x,
+    120)``, less the first, refusing an age outside the table before it reads, naming the
+    point.  Asks :func:`mort_age_first` first, which checks the table: each sex runs over
+    every age from the first to the last, one row an age, so no cell is padding, and each
+    rate is a number from 0 to 1.
+    """
+    first = mort_age_first()
+    last = mort_age_last()
+    tbl = mort_table().reset_index()
+    ages = pd.to_numeric(tbl["age"]).to_numpy(dtype="int64")         # noqa: F821
+    rates = pd.to_numeric(tbl["mort_rate"]).to_numpy(dtype="float64")  # noqa: F821
+    sexes = tbl["sex"].tolist()
+    out = np.full((2, last - first + 1), np.nan)                     # noqa: F821
+    for i in range(len(sexes)):
+        out[("M", "F").index(sexes[i]), ages[i] - first] = rates[i]
+    return out
+
+
+def prev_ceil():
+    """The prevalence logistic's ceiling by sex, *prevalence_table.csv*'s ``prev_ceil``:
+    float64 [sex], M 0 and F 1.
+
+    :mod:`~.LTC_KR_S`'s ``prev_param("prev_ceil")`` at each sex, read through
+    :func:`prevalence_params`, which checks the table first.
+    """
+    tbl = prevalence_params()
+    out = np.zeros(2, dtype="float64")                               # noqa: F821
+    for s in range(2):
+        out[s] = float(tbl.loc[(("M", "F")[s], "prev_ceil"), "value"])
+    return out
+
+
+def prev_beta():
+    """The prevalence logistic's slope by sex, *prevalence_table.csv*'s ``prev_beta``:
+    float64 [sex], M 0 and F 1, read as :func:`prev_ceil` is."""
+    tbl = prevalence_params()
+    out = np.zeros(2, dtype="float64")                               # noqa: F821
+    for s in range(2):
+        out[s] = float(tbl.loc[(("M", "F")[s], "prev_beta"), "value"])
+    return out
+
+
+def prev_x_mid():
+    """The prevalence logistic's midpoint by sex, *prevalence_table.csv*'s
+    ``prev_x_mid``: float64 [sex], M 0 and F 1, read as :func:`prev_ceil` is."""
+    tbl = prevalence_params()
+    out = np.zeros(2, dtype="float64")                               # noqa: F821
+    for s in range(2):
+        out[s] = float(tbl.loc[(("M", "F")[s], "prev_x_mid"), "value"])
+    return out
+
+
+def grade_band_count():
+    """The number of band ages *grade_share_table.csv* holds, the table checked first: an
+    int, 6 as shipped.
+
+    :func:`grade_shares` checks the table, each grade holding the same ages, so this is
+    every grade's count, and :func:`grade_band_age` and :func:`grade_share_array` are as
+    wide.
+    """
+    return len(grade_shares().loc["g1"].index)
+
+
+def grade_band_age():
+    """The grade shares' band ages, in ascending order: float64 [band], 60, 67, 72, 77, 82
+    and 88.5 as shipped.
+
+    :mod:`~.LTC_KR_S`'s ``sorted(float(a) for a in tbl.index)`` of a grade's rows, which
+    :func:`grade_shares` holds the same for every grade; ``Projection.share_ge_gb`` and its
+    kin interpolate between them at the age they read, as :mod:`~.LTC_KR_S`'s
+    ``share_ge_at`` does.
+    """
+    ages = sorted(float(a) for a in grade_shares().loc["g1"].index)
+    out = np.zeros(len(ages), dtype="float64")                       # noqa: F821
+    for k in range(len(ages)):
+        out[k] = ages[k]
+    return out
+
+
+def grade_share_array():
+    """The share of certified lives at each grade or above, by grade and band age, from
+    *grade_share_table.csv*: float64 [grade, band].
+
+    Row ``g``, from 1, is grade ``g<g>``, as :func:`grade_code` numbers each point's, and
+    row 0, no grade, holds NaN; column ``k`` is the band age :func:`grade_band_age` holds
+    at ``k``.  Each element is :mod:`~.LTC_KR_S`'s ``float(tbl.loc[age, "share_ge"])`` of
+    the grade's rows, read through :func:`grade_shares`, which checks the table first.
+    """
+    tbl = grade_shares()
+    ages = sorted(float(a) for a in tbl.loc["g1"].index)
+    out = np.full((7, len(ages)), np.nan)                            # noqa: F821
+    for g in range(1, 7):
+        rows = tbl.loc["g" + str(g)]
+        for k in range(len(ages)):
+            out[g, k] = float(rows.loc[ages[k], "share_ge"])
+    return out
+
+
+def inc_table_count():
+    """The number of ages *incidence_table.csv* holds for each sex: int64 [sex], M 0 and
+    F 1, 3 each as shipped.
+
+    Read through :func:`incidence_rates`, which checks the table first, each sex holding
+    two ages or more.
+    """
+    tbl = incidence_rates()
+    out = np.zeros(2, dtype="int64")                                 # noqa: F821
+    for s in range(2):
+        out[s] = len(tbl.loc[("M", "F")[s]].index)
+    return out
+
+
+def inc_table_age():
+    """The ages of *incidence_table.csv* by sex, in ascending order: int64 [sex, row], -1
+    past a sex's count.
+
+    :mod:`~.LTC_KR_S`'s ``sorted(int(a) for a in tbl.index)`` of the sex's rows, read
+    through :func:`incidence_rates`, which checks the table first; ``-1``, an age no table
+    holds, pads a sex holding fewer ages than the other, past its
+    :func:`inc_table_count`, where ``Projection.disclosed_inc_at`` reads nothing.
+    """
+    tbl = incidence_rates()
+    width = max(len(tbl.loc["M"].index), len(tbl.loc["F"].index))
+    out = np.full((2, width), -1, dtype="int64")                     # noqa: F821
+    for s in range(2):
+        ages = sorted(int(a) for a in tbl.loc[("M", "F")[s]].index)
+        for k in range(len(ages)):
+            out[s, k] = ages[k]
+    return out
+
+
+def inc_table_rate():
+    """The combined 1·2등급 disclosed incidence by sex and age, *incidence_table.csv*'s
+    ``rate_g1`` plus ``rate_g2``: float64 [sex, row], NaN past a sex's count.
+
+    :mod:`~.LTC_KR_S`'s ``rate(a)``, ``float(tbl.loc[a, "rate_g1"]) + float(tbl.loc[a,
+    "rate_g2"])``, at each age :func:`inc_table_age` holds, in its order, read through
+    :func:`incidence_rates`, which checks the table first.
+    """
+    tbl = incidence_rates()
+    width = max(len(tbl.loc["M"].index), len(tbl.loc["F"].index))
+    out = np.full((2, width), np.nan)                                # noqa: F821
+    for s in range(2):
+        rows = tbl.loc[("M", "F")[s]]
+        ages = sorted(int(a) for a in rows.index)
+        for k in range(len(ages)):
+            out[s, k] = (float(rows.loc[ages[k], "rate_g1"])
+                         + float(rows.loc[ages[k], "rate_g2"]))
+    return out
+
+
+def sub65_gradient():
+    """The log-gradient of the disclosed 예정위험률 per year of age, by sex: float64 [sex],
+    M 0 and F 1.
+
+    :mod:`~.LTC_KR_S`'s ``sub65_gradient()`` at each sex, ``ln(i(hi) / i(lo)) / (hi -
+    lo)`` over the sex's lowest and highest ages, 40 and 60 as shipped, on the combined
+    1·2등급 rate, its operations in its order with Python's ``math.log``, so that each
+    element is its float: 0.1222 for men and 0.1648 for women [S1].  Read through
+    :func:`incidence_rates`, which checks the table first: each sex holds two ages or more
+    and each combined rate is above 0, where :mod:`~.LTC_KR_S` divided by zero.
+    """
+    out = np.zeros(2, dtype="float64")                               # noqa: F821
+    for s in range(2):
+        tbl = incidence_rates().loc[("M", "F")[s]]
+        ages = sorted(int(a) for a in tbl.index)
+        lo, hi = ages[0], ages[-1]
+        r_lo = float(tbl.loc[lo, "rate_g1"]) + float(tbl.loc[lo, "rate_g2"])
+        r_hi = float(tbl.loc[hi, "rate_g1"]) + float(tbl.loc[hi, "rate_g2"])
+        out[s] = math.log(r_hi / r_lo) / (hi - lo)                   # noqa: F821
+    return out
+
+
+def dem_ceil():
+    """The dementia logistic's ceiling, *dementia_table.csv*'s ``dem_ceil``: a float.
+
+    :mod:`~.LTC_KR_S`'s ``dem_param("dem_ceil")``, read through :func:`dementia_params`,
+    which checks the table first.
+    """
+    return float(dementia_params().loc["dem_ceil", "value"])
+
+
+def dem_beta():
+    """The dementia logistic's slope, *dementia_table.csv*'s ``dem_beta``: a float."""
+    return float(dementia_params().loc["dem_beta", "value"])
+
+
+def dem_x_mid():
+    """The dementia logistic's midpoint, *dementia_table.csv*'s ``dem_x_mid``: a float."""
+    return float(dementia_params().loc["dem_x_mid", "value"])
+
+
+def dem_factor():
+    """The dementia prevalence's 65+ sex factor: float64 [sex], M 0 the table's
+    ``dem_factor_m`` and F 1 its ``dem_factor_f``.
+
+    :mod:`~.LTC_KR_S`'s ``dem_param("dem_factor_m" if sex() == "M" else
+    "dem_factor_f")`` at each sex, read through :func:`dementia_params`.
+    """
+    tbl = dementia_params()
+    out = np.zeros(2, dtype="float64")                               # noqa: F821
+    out[0] = float(tbl.loc["dem_factor_m", "value"])
+    out[1] = float(tbl.loc["dem_factor_f", "value"])
+    return out
+
+
+def lapse_year1():
+    """The first-year lapse rate of the log-linear curve, *lapse_table.csv*'s
+    ``lapse_year1``: a float.
+
+    :mod:`~.LTC_KR_S`'s ``lapse_param("lapse_year1")``, read through
+    :func:`lapse_params`, which checks the table first.
+    """
+    return float(lapse_params().loc["lapse_year1", "value"])
+
+
+def lapse_completion():
+    """The lapse curve's rate in the year 납입완료 falls in, *lapse_table.csv*'s
+    ``lapse_completion``: a float."""
+    return float(lapse_params().loc["lapse_completion", "value"])
+
+
+def lapse_ultimate():
+    """The post-완납 ultimate lapse rate, *lapse_table.csv*'s ``lapse_ultimate``: a
+    float."""
+    return float(lapse_params().loc["lapse_ultimate", "value"])
+
+
+def lapse_level_std():
+    """The 표준형 level lapse rate, *lapse_table.csv*'s ``lapse_level_std``: a float."""
+    return float(lapse_params().loc["lapse_level_std", "value"])
+
+
+def av_count():
+    """The number of anchors *av_table.csv* holds, the table checked first: an int, 4 as
+    shipped."""
+    return len(av_anchors().index)
+
+
+def av_fraction():
+    """The 계약자적립액 progression's run-off fractions, in ascending order: float64
+    [anchor].
+
+    :mod:`~.LTC_KR_S`'s ``sorted(float(v) for v in tbl.index)`` of :func:`av_anchors`,
+    which checks the table first, no fraction twice.
+    """
+    xs = sorted(float(v) for v in av_anchors().index)
+    out = np.zeros(len(xs), dtype="float64")                         # noqa: F821
+    for k in range(len(xs)):
+        out[k] = xs[k]
+    return out
+
+
+def av_ratio():
+    """The 계약자적립액 progression's ratios, at :func:`av_fraction`'s fractions in their
+    order: float64 [anchor].
+
+    Each :mod:`~.LTC_KR_S`'s ``float(tbl.loc[fraction, "av_ratio"])``.
+    """
+    tbl = av_anchors()
+    xs = sorted(float(v) for v in tbl.index)
+    out = np.zeros(len(xs), dtype="float64")                         # noqa: F821
+    for k in range(len(xs)):
+        out[k] = float(tbl.loc[xs[k], "av_ratio"])
+    return out
+
+
+def av_ratio_start():
+    """The 계약자적립액's ratio to cumulative premiums at 납입완료, the run-off's fraction 0:
+    a float.
+
+    :mod:`~.LTC_KR_S`'s ``av_ratio_at(0.0)``, its operations in its order: the first
+    anchor's ratio where 0 is at or below the first fraction, as on the shipped table, whose
+    first anchor is 0, 0.974; the last's where 0 is at or past the last; and otherwise the
+    line between the two anchors about it.  ``Projection.net_prem_ratio`` and
+    ``Projection.check_av_continuity_resid`` read it, where :mod:`~.LTC_KR_S` asked
+    ``av_ratio_at(0.0)``.
+    """
+    tbl = av_anchors()
+    xs = sorted(float(v) for v in tbl.index)
+    fraction = 0.0
+    if fraction <= xs[0]:
+        return float(tbl.loc[xs[0], "av_ratio"])
+    if fraction >= xs[-1]:
+        return float(tbl.loc[xs[-1], "av_ratio"])
+    for lo, hi in zip(xs[:-1], xs[1:]):
+        if lo <= fraction <= hi:
+            v_lo = float(tbl.loc[lo, "av_ratio"])
+            v_hi = float(tbl.loc[hi, "av_ratio"])
+            return v_lo + (v_hi - v_lo) * (fraction - lo) / (hi - lo)
+    raise ValueError("fraction out of range")
+
+
 # ---------------------------------------------------------------------------
 # References
 
@@ -1021,3 +1822,7 @@ future_horizon_mth = 120
 state_sum_tol = 1e-10
 
 pd = ("Module", "pandas")
+
+np = ("Module", "numpy")
+
+math = ("Module", "math")

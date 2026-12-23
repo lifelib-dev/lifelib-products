@@ -5,22 +5,46 @@
 
 """The by-policy projection of the :mod:`~.LTC_KR_SEC` model; holds all formulas.
 
-The Space is parameterized by ``point_id``, as :mod:`~.LTC_KR_S`'s is:
-``Projection[13]`` is an ItemSpace projecting model point 13, :mod:`~.LTC_KR_S`'s anchor
-cell restated in force 130 months::
+The Space is parameterized by ``idx``, the position of a model point in the table and in
+every :mod:`~.LTC_KR_SEC.Data` vector, as ``basiclife.BasicTerm_SC`` is:
+``Projection[12]`` is an ItemSpace projecting the table's thirteenth row, model point 13,
+:mod:`~.LTC_KR_S`'s anchor cell restated in force 130 months, and :func:`point_id` is its
+label::
 
-    >>> Projection[13].result_cf()          # one row per month from the valuation date
-    >>> Projection[13].result_pols()        # the counts behind it
-    >>> Projection.point_id = 5             # or switch the default
+    >>> Projection[12].result_cf()          # one row per month from the valuation date
+    >>> Projection[12].result_pols()        # the counts behind it
+    >>> Projection[12].point_id()           # 13, the row's point_id
+    >>> Projection.idx = 4                  # or switch the default, before it computes
+
+Compiled, no cache is ever cleared: set ``idx``, like every Reference, on a model just
+imported, before anything is computed, or project through ``Projection[i]``. modelx
+recomputes what a Reference reaches when it is set; a compiled ItemSpace takes the
+References when it is made and keeps every value it has computed until it is deleted, and
+the base ``Projection`` and ``Data`` keep theirs for good.
+
+Any ``idx`` makes an ItemSpace, and none is refused here. ``Projection[-1]`` reads every
+vector at its last element, as numpy and a compiled memoryview both do, so it is the
+table's last point, under that point's own :func:`point_id`; an ``idx`` past the last row
+raises ``IndexError`` at its first read of a vector, which modelx reports inside its
+``FormulaError``.
 
 This is :mod:`~.LTC_KR_S` taught to run in force at a valuation date, as lifelib's
-``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.6). A
-formula of :mod:`~.LTC_KR_S` is rewritten where it depends on where the projection starts,
-where it must answer for a month outside cover, where it read a policy month as ``t``, or
-where it rebuilt history from today's References and tables; every other formula is
-:mod:`~.LTC_KR_S`'s own, its caps with their bounds second among them.
+``basiclife.BasicTerm_SE`` extends ``basiclife.BasicTerm_S`` (KRLIB-SEC-PLAN.md §6.6), and
+then made to compile, as ``basiclife.BasicTerm_SC`` is made from ``basiclife.BasicTerm_S``.
+A formula of :mod:`~.LTC_KR_S` is rewritten where it depends on where the projection
+starts, where it must answer for a month outside cover, where it read a policy month as
+``t``, or where it rebuilt history from today's References and tables; every other formula
+is :mod:`~.LTC_KR_S`'s own, its caps with their bounds second among them.
 ``products/long_term_care/model-sec.md`` lists the rewritten cells with the reason for
-each.
+each. Making it compile changed how each cell reads its inputs and spells its codes, and
+no number: every model point attribute a projection cell uses is read as a number from a
+``Data`` vector, every table as an array or a number indexed by integers, every timing and
+kind is an int code (*Codes*, below), every text column is decoded into the number a
+formula branches on, the age-keyed basis is keyed by the whole age it reads, the
+care-state survival by the month and the months survived, and the 계약자적립액's run-off by
+the policy month. :mod:`~.LTC_KR_S` sums nothing with ``sum``: its claims' total is an
+explicit chain of ``+``, kept in its order, and its cohort loops accumulate in its order,
+so no total here is a compensated loop.
 
 .. rubric:: Two clocks
 
@@ -74,14 +98,14 @@ two of a point counting one. The annuity cohorts carried in are the exception, a
 below.
 
 ``pols_if(t)`` is the count that weights row ``t``, healthy, light and care together:
-``pols_if_at(t, "BEF_DECR")``. A point in force at the valuation date opens with its
+``pols_if_at(t, BEF_DECR)``. A point in force at the valuation date opens with its
 ``policy_count``, split by its opening shares; one issued at or after the valuation date
 opens with none, and takes its ``policy_count`` as new business in its issue month,
-:func:`pols_new_biz`, entering the healthy compartment. ``"BEF_NB"`` is the count carried
+:func:`pols_new_biz`, entering the healthy compartment. ``BEF_NB`` is the count carried
 in, ``pols_if`` less the month's new business. The recursions' base is :func:`t_entry`, the
 first month on the books, and nothing is counted before issue: there every count, and so
-every cash flow, is zero. :mod:`~.LTC_KR_S`'s three timings are kept, ``"BEF_DECR"``,
-``"BEF_LAPSE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is the one running in force adds. The
+every cash flow, is zero. :mod:`~.LTC_KR_S`'s three timings are kept, ``BEF_DECR``,
+``BEF_LAPSE`` and ``AFT_DECR``, and ``BEF_NB`` is the one running in force adds. The
 frame's last row is the 만기 instant, the 계약해당일 at ``term_age``: :func:`pols_maturity`
 takes the lives left and no cash flow moves, so the count carried into ``t = proj_len()``
 is 0.0, as :mod:`~.LTC_KR_S`'s ``pols_if(proj_len())`` is.
@@ -156,6 +180,94 @@ lapse_table_file         data.lapse_table()                    lapse_table.csv
 av_table_file            data.av_table()                       av_table.csv
 =======================  ====================================  ==========================
 
+No cell here but the reporting cells, :func:`model_point`, the label accessors and the
+engine cells, reads the readers' DataFrames. Every other reads
+:mod:`~.LTC_KR_SEC.Data`'s vectors and arrays, one element at a time: a model point's
+attribute at its position, ``data.issue_age()[idx]``, decoded already into the number the
+formula needs, the sex into its row, the benefit grade into its row of the grade shares,
+the surrender-value form into a code and the lapse form into a flag; the mortality table
+at the sex's row and the attained age less the table's first,
+``data.mort_table_array()[sex_code(), x - data.mort_age_first()]``; the cohorts at the
+point and ``z``, ``data.ann_live_init()[idx, z]``; the logistics' parameters, by sex where
+the file keys them so; the grade shares at the grade and each band; the disclosed incidence
+by sex and age; the lapse table's four values; and the 계약자적립액 progression's anchors.
+``Data``'s docstring lists them.
+
+.. rubric:: Codes
+
+What :mod:`~.LTC_KR_S` spells as text, a timing or a kind, is here an int Reference named
+as the text it replaces, so that every cell takes and returns C numbers. A call site reads
+as it did, less the quotes: ``pols_if_at(t, BEF_DECR)``, ``claims(t, LUMP)``.
+
+=============  =====  ===========================================================
+Reference      Value  Meaning
+=============  =====  ===========================================================
+BEF_NB         0      :func:`pols_if_at`: the count carried in from month t - 1
+BEF_DECR       1      :func:`pols_if_at`: that count plus month t's new business
+BEF_LAPSE      2      :func:`pols_if_at`: after certification and mortality
+AFT_DECR       3      :func:`pols_if_at`: the end of the month, after its decrements
+LUMP           0      :func:`claims`: the 장기요양진단급여금
+ANNUITY        1      :func:`claims`: the 간병연금
+DEMENTIA       2      :func:`claims`: the 치매진단급여금 rider
+DEATH          3      :func:`claims`: the 계약자적립액 on a death the cover excludes
+LAPSE          4      :func:`claims`: the 해약환급금
+VOID           5      :func:`claims`: the premiums returned on a voided cover
+MATURITY       6      :func:`claims`: the 만기환급금, identically nil
+ALL            7      :func:`claims`: the seven kinds' total
+=============  =====  ===========================================================
+
+A code a cell takes indexes that cell's cache, a C array of eight codes a month for
+:func:`pols_if_at` and :func:`claims` alike, whose eight kinds set the width, so codes are
+numbered densely from 0. Timings are numbered in the order of their instants within the
+month, ``BEF_NB`` before ``BEF_DECR``, as in every SEC model, then :mod:`~.LTC_KR_S`'s two
+others in its processing order; kinds in :func:`result_cf`'s order, the order
+:mod:`~.LTC_KR_S` adds them in its total, and then ``ALL``, which is :mod:`~.LTC_KR_S`'s
+``kind=None``. A code a cell does not take raises, ``invalid timing`` or ``invalid kind``:
+the timings 4 to 7, inside the width, among them. They are References, not cells, so the
+symbol map below does not list them.
+
+.. rubric:: Reporting cells
+
+:func:`model_point`, the label accessors :func:`policy_id`, :func:`sex`,
+:func:`benefit_grade`, :func:`prem_mode`, :func:`cv_form` and :func:`lapse_form`, and the
+reports :func:`result_cf` and :func:`result_pols` return Python values, a table row, text
+and DataFrames, for a reader and for the comparison with :mod:`~.LTC_KR_S`, which has every
+one of them but :func:`result_pols`. No cell but these calls a label accessor or a report:
+every other reads the number ``Data`` decoded from the same column instead. So they stay
+Python when the model compiles, and every other cell returns a C ``bint``, ``long long`` or
+``double``. :func:`sex`, :func:`benefit_grade`, :func:`prem_mode`, :func:`cv_form` and
+:func:`lapse_form` validate their column, as :mod:`~.LTC_KR_S`'s do, so each returns text
+or raises; :func:`policy_id` returns ``str()`` of its column, as :mod:`~.LTC_KR_S`'s does,
+and refuses nothing, ``Data`` refusing a label that is not text. The six checks,
+:func:`check_pols_roll_fwd`, :func:`check_nesting`, :func:`check_ann_ledger`,
+:func:`check_av_continuity`, :func:`check_cv_form` and :func:`check_net_cf`, are reporting
+cells too, which no cell calls, and each compiles to a ``bint``, a verdict over cells that
+compile.
+
+**Engine cells.** Six of :mod:`~.LTC_KR_S`'s cells take a text or a fractional parameter
+and stay its formulas, for a reader who asks by name and for the twin identity, which
+compares each at every argument :mod:`~.LTC_KR_S` asks: :func:`prev_param`,
+:func:`lapse_param` and :func:`dem_param`, a table's value by its name;
+:func:`share_ge_at` and :func:`share_slope_at`, the grade shares at a grade named as text;
+and :func:`av_ratio_at`, the 계약자적립액's ratio at a fraction of its run-off. No compiled
+cell calls one: each reads ``Data``'s floats and arrays in its place, the grade shares
+through :func:`share_ge_g1`, :func:`share_ge_gb` and :func:`share_slope_gb`, at the grade
+each names, and the run-off through :func:`av_ratio_m`, keyed by the policy month, whose
+fraction it computes as :mod:`~.LTC_KR_S`'s :func:`av_pp` does.
+
+**The age-keyed basis is keyed by the whole age.** :mod:`~.LTC_KR_S` evaluates its
+morbidity and mortality basis at ``age(t)``, an int, and at ``max(float(x),
+float(sub65_age))``, a float, every one of them a whole number. Each cell of an age here
+takes the int, ``max(x, sub65_age)``, which is the same number: an int's float is exact,
+and every comparison and operation of an int with a float is the float's. So each is
+cached in a C array by age, and computes :mod:`~.LTC_KR_S`'s float at every age it
+reads. The logistics, the sub-65 carry-down and the disclosed incidence stay formulas of
+the age in their cells, as :mod:`~.LTC_KR_S` writes them, Python's ``math.exp`` and
+``math.log`` in them, each the one argument of a ``float(...)``, admitted by the registry
+in those cells alone (``"python_calls"``): so an exponent past the largest float raises
+Python's own ``OverflowError`` in both engines, as in :mod:`~.LTC_KR_S`, and each rate is
+:mod:`~.LTC_KR_S`'s on every platform.
+
 .. rubric:: The age basis
 
 The projection runs on **만나이** (*man nai*, age last birthday), incremented at each
@@ -172,18 +284,26 @@ valuation date falls, and the model point's ``issue_age`` column is 만나이.
 Cells names follow lifelib's ``basiclife.BasicTerm_S`` wherever that model has an analogue
 -- ``pols_*`` for policy counts, plural nouns for cash flows, ``*_rate`` for annual rates
 and ``*_mth`` for their monthly counterparts, ``claims(t, kind)`` with an uppercase ``kind``
-string. What running in force adds is named as ``basiclife.BasicTerm_SE`` names it:
+code. What running in force adds is named as ``basiclife.BasicTerm_SE`` names it:
 ``duration_mth`` read from the model point, ``policy_count``, ``pols_new_biz``,
-``pols_if_at``'s ``"BEF_NB"`` timing, ``is_active`` and ``result_pols``'s new column.
+``pols_if_at``'s ``BEF_NB`` timing, ``is_active`` and ``result_pols``'s new column.
 ``duration_mth_init``, the policy months completed at the valuation date, takes
 ``UL_US_S``'s name; ``t_entry`` and ``end_mth`` are uslib's and uklib's; each opening-state
 cell is the cell it opens with ``_init`` added, and each share the count it is the share of
-with ``_frac`` added. The technical notes use compact symbols instead. The mapping is:
+with ``_frac`` added. What compiling adds is named as ``basiclife.BasicTerm_SC`` names it:
+``point_id``, the label of the point at ``idx``, and each decode the column it decodes with
+``_code`` added, ``sex_code``, ``grade_code`` and ``cv_form_code``, or the flag it is,
+``is_level_lapse``; each cell of the grade shares at a grade the grade it is read at,
+``share_ge_g1`` and ``share_ge_gb``, ``gb`` the benefit grade, and ``share_slope_gb``; and
+``av_ratio_m``, :func:`av_ratio_at` at the policy month ``m``. The technical notes use
+compact symbols instead. The mapping is:
 
 =========================  ====================================  ========================
 Notes symbol               Cells                                 Meaning
 =========================  ====================================  ========================
 (model point row)          model_point()                         The selected model point
+(label)                    point_id()                            The point at idx
+(sex row)                  sex_code()                            M 0, F 1, from Data
 t                          (the index of result_cf)              Month from valuation
 (none)                     duration_mth_init()                   Policy months at t = 0
 (none)                     duration_mth(t)                       Policy months at month t
@@ -200,10 +320,16 @@ A_B                        lump_amount()                         진단급여금
 A_1 / A_2                  annuity_high() / annuity_low()        간병연금 by entry grade
 n_A                        annuity_max_mths()                    간병연금 cap in months
 G_B                        benefit_grade()                       The 등급 threshold
+(G_B row)                  grade_code()                          G_B as its row, 1 to 6
+(CV form)                  cv_form_code()                        cv_form as 0, 1 or 2
+(lapse form)               is_level_lapse()                      lapse_form is pyojun
 q(x)                       mort_rate(t)                          Healthy annual mortality
 q_C(x)                     mort_rate_care(t)                     Care-state mortality
 P(x)                       prev_rate_at(x)                       All-grade prevalence
 P_C(x) / P_L(x)            prev_care_at(x) / prev_light_at(x)    Prevalence at, below G_B
+s_G1(x)                    share_ge_g1(x)                        Share at 1등급
+s_G(x)                     share_ge_gb(x)                        Share at G_B or above
+s_G'(x)                    share_slope_gb(x)                     Its slope in age
 i_D(x)                     inc_rate_direct_at(x)                 Healthy to care, direct
 i_L(x)                     inc_rate_light_at(x)                  Healthy to light grade
 rho(x)                     prog_rate_at(x)                       Light to care, progress
@@ -244,7 +370,8 @@ n_C(t)                     pols_entry_care(t)                    Certifications 
 (share)                    pols_entry_care_frac(t)               The same, per policy
 (rider entry)              pols_entry_dem(t)                     First rider diagnoses
 (share)                    pols_entry_dem_frac(t)                The same, per policy
-S_C(s, t)                  care_surv(s, t)                       Care survival, s to t
+S_C(t - k, t)              care_surv(t, k)                       Care survival, k to t
+(run-off ratio)            av_ratio_m(m)                         AV ratio at month m
 AV(t)                      av_pp(t)                              계약자적립액 per policy
 CV(t)                      cv_pp(t)                              해약환급금 per policy
 CF(t)                      net_cf(t)                             Net cash flow, income +
@@ -320,7 +447,7 @@ order certification, then mortality, then lapse.
 
 from modelx.serialize.jsonvalues import *
 
-_formula = lambda point_id: None
+_formula = lambda idx: None
 
 _bases = []
 
@@ -337,17 +464,33 @@ _spaces = []
 def model_point():
     """The selected model point, its row of ``model_point_table_sec.csv``, as a Series.
 
-    The row ``point_id`` of this model's own table, which carries the in-force interface
-    beside :mod:`~.LTC_KR_S`'s columns, checked as :mod:`~.LTC_KR_SEC.Data` reads it.
+    Row ``idx`` of this model's own table, which carries the in-force interface beside
+    :mod:`~.LTC_KR_S`'s columns, checked as :mod:`~.LTC_KR_SEC.Data` reads it, for a
+    reader who wants every column at once: a reporting cell (the Space docstring), which no
+    projection cell reads.  Each attribute a formula reads has an accessor below, which
+    reads its own ``Data`` vector instead.
     """
-    return data.model_point_table().loc[point_id]                    # noqa: F821
+    return data.model_point_table().iloc[idx]                        # noqa: F821
+
+
+def point_id():
+    """The label of the selected model point, its ``point_id``, from ``Data.point_id``.
+
+    ``Projection`` is indexed by position, ``idx``, as ``basiclife.BasicTerm_SC`` is; the
+    label is what a reader finds in the table, so every refusal names it.
+    """
+    return int(data.point_id()[idx])                                 # noqa: F821
 
 
 def policy_id():
     """The policy identifier of the selected model point, ``str()`` of its column.
 
-    A label alone: no formula reads it.  ``Data`` holds it to text, so that ``str()``
-    returns the column's own value, as :mod:`~.LTC_KR_S`'s does.
+    A reporting cell (the Space docstring), :mod:`~.LTC_KR_S`'s, which returns ``str`` of
+    the column, in modelx as compiled, where it is a Python object, which ``spec_sec.py``
+    declares, since it refuses nothing.  ``Data`` refuses a ``policy_id`` that is not
+    text, naming the file, the column and every point at fault, so the label is its
+    point's column as the table holds it, as the compiled conventions hold every label to
+    be (USLIB-SEC-PLAN.md R17).  No formula reads it.
     """
     return str(model_point()["policy_id"])
 
@@ -359,23 +502,35 @@ def issue_age():
     composite issues from 30 to 70, the modal envelope of the long-term-care benefit itself
     **[std]**; :func:`proj_len` holds it there, ``issue_age_min`` to ``issue_age_max``,
     where :mod:`~.LTC_KR_S` raised a bare ``KeyError`` below the mortality table and
-    projected above 70.  ``Data`` holds it to a whole number, which :mod:`~.LTC_KR_S`'s
-    ``int`` would truncate.  The contract ages on 보험나이; see the Space docstring for why
-    this model does not convert.
+    projected above 70.  From ``Data.issue_age``, ``int`` of the column as
+    :mod:`~.LTC_KR_S` reads it, which ``Data`` holds to a whole number.  The contract ages
+    on 보험나이; see the Space docstring for why this model does not convert.
     """
-    return int(model_point()["issue_age"])
+    return int(data.issue_age()[idx])                                # noqa: F821
 
 
 def sex():
     """The sex (M / F) of the insured: a rating factor, and a key into every basis table.
 
-    It is the only rating factor besides age.  ``Data`` refuses any other code before a
-    projection reads it.
+    It is the only rating factor besides age.  A reporting cell (the Space docstring),
+    :mod:`~.LTC_KR_S`'s, which returns the column as read, refusing any other value: no
+    projection cell reads it here, and each reads ``Data``'s decode of the same column
+    instead, :func:`sex_code`.
     """
     v = model_point()["sex"]
     if v not in ("M", "F"):
         raise ValueError("invalid sex")
     return v
+
+
+def sex_code():
+    """The row of the mortality, prevalence, incidence and dementia tables the sex
+    selects, from ``Data.sex_code``: 0 for M, 1 for F.
+
+    ``Data`` decodes the ``sex`` column into the row ``Data.mort_table_array`` and every
+    vector by sex number the sexes by, and refuses a sex other than the two.
+    """
+    return int(data.sex_code()[idx])                                 # noqa: F821
 
 
 def term_age():
@@ -384,8 +539,9 @@ def term_age():
     Observed 85 / 90 / 95 / 100세만기 and 종신; 90세만기 is the modal Korean maturity.
     ``Data`` holds it to a whole number above the issue age, and :func:`proj_len` at or
     below ``term_age_max``, 100, where :mod:`~.LTC_KR_S` projected 110 without a word.
+    From ``Data.term_age``.
     """
-    return int(model_point()["term_age"])
+    return int(data.term_age()[idx])                                 # noqa: F821
 
 
 def prem_period_years():
@@ -394,8 +550,9 @@ def prem_period_years():
     20년납 is the basis of both published rate cards and the 해약공제계수 cap of 별표 14
     [REG-R20].  ``Data`` holds it to a whole number from 1 to the years of cover, where
     :mod:`~.LTC_KR_S` divided by zero at 0 and charged premium to the 만기 past the cover.
+    From ``Data.prem_period_years``.
     """
-    return int(model_point()["prem_period_years"])
+    return int(data.prem_period_years()[idx])                        # noqa: F821
 
 
 def prem_period_mths():
@@ -406,8 +563,10 @@ def prem_period_mths():
 def prem_mode():
     """The 납입주기: 월납 on every model point, which is why the grid is monthly.
 
-    Read by no formula: ``Data`` refuses any other mode, which :mod:`~.LTC_KR_S` would
-    project as monthly with every number unchanged.  감독규정 제7-65조제2항 permits the
+    A reporting cell (the Space docstring), read by no formula: ``Data`` refuses any other
+    mode, which :mod:`~.LTC_KR_S` would project as monthly with every number unchanged.  It
+    returns the column and refuses any other value, as :mod:`~.LTC_KR_S`'s does, so that
+    it returns text or raises, whatever ``Data`` holds.  감독규정 제7-65조제2항 permits the
     계약자적립액 to be computed 「연납보험료를 기준으로」 [REG-R18].
     """
     v = str(model_point()["prem_mode"])
@@ -420,13 +579,27 @@ def benefit_grade():
     """G_B: the contractual 장기요양등급 threshold, cumulative from the top of the scale.
 
     ``g1`` is 1등급 only, ``g2`` is 1~2등급 (the composite), through to ``g6`` for
-    1~인지지원등급.  ``Data`` refuses any other code, where :mod:`~.LTC_KR_S` raised a
-    ``ValueError`` naming no point.
+    1~인지지원등급.  A reporting cell (the Space docstring), :mod:`~.LTC_KR_S`'s, which
+    returns the column, refusing any other code, where :mod:`~.LTC_KR_S` raised a
+    ``ValueError`` naming no point: each projection cell reads ``Data``'s decode of the
+    same column instead, :func:`grade_code`.
     """
     v = str(model_point()["benefit_grade"])
     if v not in ("g1", "g2", "g3", "g4", "g5", "g6"):
         raise ValueError("invalid benefit_grade")
     return v
+
+
+def grade_code():
+    """The benefit grade's row of the grade shares, from ``Data.grade_code``: 1 for ``g1``
+    to 6 for ``g6``.
+
+    ``Data`` decodes the ``benefit_grade`` column into the row ``Data.grade_share_array``
+    numbers the grades by, and refuses a grade other than the six; :func:`share_ge_gb` and
+    :func:`share_slope_gb` read the shares at it, where :mod:`~.LTC_KR_S` read
+    ``share_ge_at(benefit_grade(), x)``.
+    """
+    return int(data.grade_code()[idx])                               # noqa: F821
 
 
 def lump_amount():
@@ -435,17 +608,17 @@ def lump_amount():
     Paid **최초 1회한** on the first award at or above ``benefit_grade()``, extinguishing
     that benefit line but **not** the contract.  ``Data`` holds it to a number, 0 or more.
     """
-    return float(model_point()["lump_amount"])
+    return float(data.lump_amount()[idx])                            # noqa: F821
 
 
 def annuity_on():
     """True where the 간병연금 rider is attached.  On in the base run.
 
-    ``Data`` holds the column to True or False, reading the text of either as itself, where
-    :mod:`~.LTC_KR_S`'s ``bool`` read a blank as on, and any text, ``"False"`` among it,
-    as on too.
+    ``bool`` of ``Data.annuity_on``, the column ``Data`` holds to True or False, reading
+    the text of either as itself, where :mod:`~.LTC_KR_S`'s ``bool`` read a blank as on,
+    and any text, ``"False"`` among it, as on too.
     """
-    return bool(model_point()["annuity_on"])
+    return bool(data.annuity_on()[idx])                              # noqa: F821
 
 
 def annuity_high():
@@ -454,7 +627,7 @@ def annuity_high():
     Frozen at first certification, so a life entering at 2등급 and deteriorating keeps the
     lower rate.  ``Data`` holds it to a number, 0 or more.
     """
-    return float(model_point()["annuity_high"])
+    return float(data.annuity_high()[idx])                           # noqa: F821
 
 
 def annuity_low():
@@ -464,7 +637,7 @@ def annuity_low():
     the threshold is carried at the lower amount **[std]**.  ``Data`` holds it to a number,
     0 or more.
     """
-    return float(model_point()["annuity_low"])
+    return float(data.annuity_low()[idx])                            # noqa: F821
 
 
 def annuity_max_mths():
@@ -476,7 +649,7 @@ def annuity_max_mths():
     ``annuity_on`` (KRLIB-SEC-PLAN.md §6.6, *Decided* 2).  It sizes the companion's cohorts,
     ``z`` from 1 to ``n_A - 1``.
     """
-    return int(model_point()["annuity_max_mths"])
+    return int(data.annuity_max_mths()[idx])                         # noqa: F821
 
 
 def annuity_guar_mths():
@@ -489,17 +662,17 @@ def annuity_guar_mths():
     cohort only where the guarantee ends on an anniversary (§6.6, *Decided* 2).  At 0 it is
     the 12 of the composite, the first block released at certification.
     """
-    return int(model_point()["annuity_guar_mths"])
+    return int(data.annuity_guar_mths()[idx])                        # noqa: F821
 
 
 def dementia_rider():
     """True where the 치매진단급여금 rider is attached.  Off on the anchor cell.
 
     A different trigger, the CDR 척도, with its own wait, ``dementia_wait_mths``, on the
-    policy clock.  ``Data`` holds the column to True or False, as it holds
-    :func:`annuity_on`'s.
+    policy clock.  ``bool`` of ``Data.dementia_rider``, the column ``Data`` holds to True
+    or False, as it holds :func:`annuity_on`'s.
     """
-    return bool(model_point()["dementia_rider"])
+    return bool(data.dementia_rider()[idx])                          # noqa: F821
 
 
 def dementia_amount():
@@ -507,7 +680,7 @@ def dementia_amount():
 
     Paid once only.  ``Data`` holds it to a number, 0 or more.
     """
-    return float(model_point()["dementia_amount"])
+    return float(data.dementia_amount()[idx])                        # noqa: F821
 
 
 def wait_mths():
@@ -519,7 +692,7 @@ def wait_mths():
     contract does.  ``Data`` holds it to a whole number, 0 or more, where
     :mod:`~.LTC_KR_S` accepted -3 without a word.
     """
-    return int(model_point()["wait_mths"])
+    return int(data.wait_mths()[idx])                                # noqa: F821
 
 
 def red_mths():
@@ -529,7 +702,7 @@ def red_mths():
     halved, and the 감액 decision is **frozen at first certification** for the whole life of
     the annuity.  ``Data`` holds it to a whole number, 0 or more.
     """
-    return int(model_point()["red_mths"])
+    return int(data.red_mths()[idx])                                 # noqa: F821
 
 
 def cv_form():
@@ -537,8 +710,10 @@ def cv_form():
 
     ``mijigeup`` (해약환급금 미지급형) pays nothing during the 납입기간 and 50% of the
     계약자적립액 after it; ``half_during`` pays 50% during and 100% after; ``pyojun``
-    (표준형) the 계약자적립액 less the 해약공제액 from year 1.  ``Data`` refuses any other
-    code.
+    (표준형) the 계약자적립액 less the 해약공제액 from year 1.  A reporting cell (the Space
+    docstring), :mod:`~.LTC_KR_S`'s, which returns the column, refusing any other code:
+    each projection cell reads ``Data``'s decode of the same column instead,
+    :func:`cv_form_code`.
     """
     v = str(model_point()["cv_form"])
     if v not in ("mijigeup", "half_during", "pyojun"):
@@ -546,15 +721,37 @@ def cv_form():
     return v
 
 
+def cv_form_code():
+    """The surrender-value form, from ``Data.cv_form_code``: 0 for ``mijigeup``, 1 for
+    ``half_during``, 2 for ``pyojun``.
+
+    ``Data`` decodes the ``cv_form`` column as :mod:`~.LTC_KR_S`'s comparisons of
+    ``cv_form()`` with the three codes read it, and refuses any other form.
+    """
+    return int(data.cv_form_code()[idx])                             # noqa: F821
+
+
 def lapse_form():
     """The lapse vector: ``mujihae`` (the regulated log-linear model) or ``pyojun``.
 
-    ``Data`` refuses any other code.
+    A reporting cell (the Space docstring), :mod:`~.LTC_KR_S`'s, which returns the column,
+    refusing any other code: :func:`lapse_rate` reads ``Data``'s decode of the same column
+    instead, :func:`is_level_lapse`.
     """
     v = str(model_point()["lapse_form"])
     if v not in ("mujihae", "pyojun"):
         raise ValueError("invalid lapse_form")
     return v
+
+
+def is_level_lapse():
+    """Whether the lapse vector is the 표준형's level one, ``lapse_form`` ``pyojun``, from
+    ``Data.is_level_lapse``.
+
+    ``Data`` decodes the column as :mod:`~.LTC_KR_S`'s comparison, ``lapse_form() ==
+    "pyojun"``, reads it, and refuses a form other than ``mujihae`` and ``pyojun``.
+    """
+    return bool(data.is_level_lapse()[idx])                          # noqa: F821
 
 
 def uw_loading():
@@ -563,54 +760,55 @@ def uw_loading():
     A **premium** multiplier only.  ``Data`` holds it to a number, 1 or more, where a
     negative loading failed :mod:`~.LTC_KR_S`'s ``check_cv_form``.
     """
-    return float(model_point()["uw_loading"])
+    return float(data.uw_loading()[idx])                             # noqa: F821
 
 
 def premium_mth_pp():
     """P: the level monthly office premium per policy, a model point **input**.
 
-    ``uw_loading()`` times the ``premium`` column, which ``Data`` holds to a number, 0 or
-    more.
+    ``uw_loading()`` times the ``premium`` column, ``Data.premium``, which ``Data`` holds
+    to a number, 0 or more.
     """
-    return uw_loading() * float(model_point()["premium"])
+    return uw_loading() * float(data.premium()[idx])                 # noqa: F821
 
 
 def prem_int_rate():
     """i: the 예정이율 at which the 계약자적립액 accumulates, fixed at issue, the point's own.
 
-    Its ``prem_int_rate`` column, where :mod:`~.LTC_KR_S` holds one Reference of the name
-    for the whole block, 2.0% 연단위 복리, the one carrier's 기초서류 extract states [S1], of
-    which every generated row carries the value.  A 2023-vintage rate that moves with the
-    market, so a block of several vintages holds it at several values (KRLIB-SEC-PLAN.md
-    §6.6, *Decided* 4; §9 item 11): it fixes :func:`net_prem_ratio` and so the account, its
-    run-off's anchor and the 해약환급금 on it.  ``Data`` holds it to a number at most 1, a
-    domain chosen, at which the monthly rate :func:`prem_accum_factor` divides by is above
-    0: at 0, or at a rate so small that ``1 + i`` rounds to 1, :mod:`~.LTC_KR_S`'s divides
-    by zero.
+    Its ``prem_int_rate`` column, ``Data.prem_int_rate``, where :mod:`~.LTC_KR_S` holds one
+    Reference of the name for the whole block, 2.0% 연단위 복리, the one carrier's 기초서류
+    extract states [S1], of which every generated row carries the value.  A 2023-vintage
+    rate that moves with the market, so a block of several vintages holds it at several
+    values (KRLIB-SEC-PLAN.md §6.6, *Decided* 4; §9 item 11): it fixes
+    :func:`net_prem_ratio` and so the account, its run-off's anchor and the 해약환급금 on it.
+    ``Data`` holds it to a number at most 1, a domain chosen, at which the monthly rate
+    :func:`prem_accum_factor` divides by is above 0: at 0, or at a rate so small that ``1 +
+    i`` rounds to 1, :mod:`~.LTC_KR_S`'s divides by zero.
     """
-    return float(model_point()["prem_int_rate"])
+    return float(data.prem_int_rate()[idx])                          # noqa: F821
 
 
 def surr_chg_ratio():
     """The 표준해약공제액 as a multiple of the monthly premium, fixed at issue, the point's
     own.
 
-    Its ``surr_chg_ratio`` column, where :mod:`~.LTC_KR_S` holds one Reference, 13 times
-    the monthly premium, the supervisor's rule of thumb for a 보장성보험 [REG-R29], of which
-    every generated row carries the value; the 표준형's 해약공제 basis, which a block holds
-    by vintage (§6.6, *Decided* 4).  ``Data`` holds it to a number, 0 or more.
+    Its ``surr_chg_ratio`` column, ``Data.surr_chg_ratio``, where :mod:`~.LTC_KR_S` holds one
+    Reference, 13 times the monthly premium, the supervisor's rule of thumb for a 보장성보험
+    [REG-R29], of which every generated row carries the value; the 표준형's 해약공제 basis,
+    which a block holds by vintage (§6.6, *Decided* 4).  ``Data`` holds it to a number, 0
+    or more.
     """
-    return float(model_point()["surr_chg_ratio"])
+    return float(data.surr_chg_ratio()[idx])                         # noqa: F821
 
 
 def surr_chg_years():
     """The cap on the 해약공제기간 in years, fixed at issue, the point's own.
 
-    Its ``surr_chg_years`` column, where :mod:`~.LTC_KR_S` holds one Reference, 7 years
-    [REG-R19 제7-66조제1항], of which every generated row carries the value.  ``Data`` holds
-    it to a whole number, 0 or more.
+    Its ``surr_chg_years`` column, ``Data.surr_chg_years``, where :mod:`~.LTC_KR_S` holds
+    one Reference, 7 years [REG-R19 제7-66조제1항], of which every generated row carries the
+    value.  ``Data`` holds it to a whole number, 0 or more.
     """
-    return int(model_point()["surr_chg_years"])
+    return int(data.surr_chg_years()[idx])                           # noqa: F821
 
 
 # ===== Cells: the in-force interface =====
@@ -624,9 +822,9 @@ def policy_count():
     enters the projection once: every count of lives is ``policy_count()`` times a share per
     policy counted (:func:`pols_healthy_frac` and its kin), and the opening compartments and
     the rider's ledger are shares of it, which no count moves.  The annuity cohorts carried
-    in are counts beside it (:func:`ann_live_init`).
+    in are counts beside it (:func:`ann_live_init`).  From ``Data.policy_count``.
     """
-    return float(model_point()["policy_count"])
+    return float(data.policy_count()[idx])                           # noqa: F821
 
 
 def duration_mth_init():
@@ -636,9 +834,9 @@ def duration_mth_init():
     0 for a point issued at the valuation date, and -13 for one to be issued 13 months after
     it, which ``Data`` admits up to ``future_horizon_mth`` months ahead.  It is read as
     ``basiclife.BasicTerm_SE`` reads it, and is the one fact the policy clock takes from the
-    model point.
+    model point, ``Data.duration_mth``.
     """
-    return int(model_point()["duration_mth"])
+    return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
@@ -731,9 +929,9 @@ def pols_healthy_init():
     ``pols_if`` there: the lives that pay the premium, lapse and are the only ones a first
     certification is made from.  1 on a point not yet in force, which ``Data`` requires.
     History, read from the model point; with the light and care shares it sums to 1, which
-    ``Data`` holds within ``state_sum_tol``.
+    ``Data`` holds within ``state_sum_tol``.  From ``Data.pols_healthy_init``.
     """
-    return float(model_point()["pols_healthy_init"])
+    return float(data.pols_healthy_init()[idx])                      # noqa: F821
 
 
 def pols_light_init():
@@ -744,9 +942,9 @@ def pols_light_init():
     still paying and lapsing, on an impaired mortality, and the pool progression draws
     from.  A column of its own, never rebuilt as ``1 - healthy - care``, which cancels.  0
     on a ``g6`` point, whose gate leaves no light state, and on a point not yet in force,
-    each of which ``Data`` requires.
+    each of which ``Data`` requires.  From ``Data.pols_light_init``.
     """
-    return float(model_point()["pols_light_init"])
+    return float(data.pols_light_init()[idx])                        # noqa: F821
 
 
 def pols_care_init():
@@ -757,9 +955,9 @@ def pols_care_init():
     A column of its own: rebuilt as ``1 - healthy - light`` it cancels to 8.1e-10 of itself
     early in cover (KRLIB-SEC-PLAN.md §6.6).  0 at a ``duration_mth`` at or before the
     보장개시일, ``wait_mths``, no certification paying before it, and on a point not yet in
-    force, each of which ``Data`` requires.
+    force, each of which ``Data`` requires.  From ``Data.pols_care_init``.
     """
-    return float(model_point()["pols_care_init"])
+    return float(data.pols_care_init()[idx])                         # noqa: F821
 
 
 def pols_dem_init():
@@ -772,9 +970,10 @@ def pols_dem_init():
     requires, and at a ``duration_mth`` of ``dementia_wait_mths`` or less, which
     :func:`proj_len` refuses: the first diagnoses are the rider's first month past its wait,
     in the ledger from the month after.  Never above the three compartments' sum by more
-    than half ``check_nesting``'s tolerance (:func:`proj_len`).
+    than half ``check_nesting``'s tolerance (:func:`proj_len`).  From
+    ``Data.pols_dem_init``.
     """
-    return float(model_point()["pols_dem_init"])
+    return float(data.pols_dem_init()[idx])                          # noqa: F821
 
 
 def ann_window():
@@ -798,19 +997,21 @@ def ann_live_init(z):
 
     :mod:`~.LTC_KR_S`'s ``pols_entry_care(d - z) x care_surv(d - z, d)`` for a point valued
     at policy month ``d``, read from the companion ``ann_cohorts_sec.csv``,
-    ``Data.ann_cohorts``, at the point and ``z``, for ``z`` from 1 to :func:`ann_window`; 0
-    for any other ``z``, without a read.  Counted as the policies are, a count beside
-    ``policy_count`` and never a ratio to it (KRLIB-SEC-PLAN.md §9 item 13).  Every survival
-    test of the cohort from month 0 on is made on it, at the valuation date's care
-    mortality: the block opening at the cohort's anniversary ``a`` months past its
-    진단확정일 is paid on ``ann_live_init(z) x care_surv(t_entry(), t_entry() + a - z)``
-    (:func:`ann_carried`).  It asks :func:`proj_len` before it reads, which refuses by name a
-    companion that does not hold the point's cohorts, whoever asks.
+    ``Data.ann_live_init``, at the point's row and ``z``, for ``z`` from 1 to
+    :func:`ann_window`; 0 for any other ``z``, without a read.  Counted as the policies
+    are, a count beside ``policy_count`` and never a ratio to it
+    (KRLIB-SEC-PLAN.md §9 item 13).  Every survival test of the cohort from month 0 on is
+    made on it, at the valuation date's care mortality: the block opening at the cohort's
+    anniversary ``a`` months past its 진단확정일 is paid on
+    ``ann_live_init(z) x care_surv(t_entry() + a - z, a - z)`` (:func:`ann_carried`).  It
+    asks :func:`proj_len` before it reads, which refuses by name a companion that does not
+    hold the point's cohorts, whoever asks, so that the array's column ``z`` is the cohort
+    at that ``z``, and no read meets its padding.
     """
     if z < 1 or z > ann_window():
         return 0.0
     proj_len()
-    return float(data.ann_cohorts().loc[(point_id, z), "ann_live_init"])  # noqa: F821
+    return float(data.ann_live_init()[idx, z])                       # noqa: F821
 
 
 def ann_paid_init(z):
@@ -824,13 +1025,15 @@ def ann_paid_init(z):
     the cohort's next anniversary, or to the guarantee's end (:func:`ann_carried`).  Blank
     where it is read nowhere, at a ``z`` that is a whole number of years at or past the
     guarantee, whose test is month 0's event, made on :func:`ann_live_init`; there it reads
-    as NaN.  Counted as the policies are, as :func:`ann_live_init` is, and at least it.  0
-    outside :func:`ann_window`, without a read.
+    as NaN, ``Data.ann_paid_init``'s padding of the blank, which no formula reads.  Counted
+    as the policies are, as :func:`ann_live_init` is, and at least it.  0 outside
+    :func:`ann_window`, without a read, which asks :func:`proj_len` first, as
+    :func:`ann_live_init` does.
     """
     if z < 1 or z > ann_window():
         return 0.0
     proj_len()
-    return float(data.ann_cohorts().loc[(point_id, z), "ann_paid_init"])  # noqa: F821
+    return float(data.ann_paid_init()[idx, z])                       # noqa: F821
 
 
 def ann_amount_init(z):
@@ -843,12 +1046,13 @@ def ann_amount_init(z):
     결정되며」 [S1].  One column holds both freezes, the product the instalment reads, since
     no formula reads the blend or the factor alone (KRLIB-SEC-PLAN.md §6.6, *Decided* 9).
     History: :mod:`~.LTC_KR_S` rebuilds it from today's grade table, ``red_fraction`` and
-    ``disease_share``.  0 outside :func:`ann_window`, without a read.
+    ``disease_share``.  From ``Data.ann_amount_init``, read as :func:`ann_live_init` reads;
+    0 outside :func:`ann_window`, without a read.
     """
     if z < 1 or z > ann_window():
         return 0.0
     proj_len()
-    return float(data.ann_cohorts().loc[(point_id, z), "ann_amount_init"])  # noqa: F821
+    return float(data.ann_amount_init()[idx, z])                     # noqa: F821
 
 
 def ann_held_init():
@@ -955,162 +1159,175 @@ def proj_len():
     as a float and an age or month bound as an int, so that the message is the same in both.
     """
     if not issue_age_min % 1.0 == 0.0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_min must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: issue_age_min must be a whole number of "
                          f"years, not {float(issue_age_min)}")       # noqa: F821
     if not issue_age_max % 1.0 == 0.0:                               # noqa: F821
-        raise ValueError(f"point_id {point_id}: issue_age_max must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: issue_age_max must be a whole number of "
                          f"years, not {float(issue_age_max)}")       # noqa: F821
     if not term_age_max % 1.0 == 0.0:                                # noqa: F821
-        raise ValueError(f"point_id {point_id}: term_age_max must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: term_age_max must be a whole number of "
                          f"years, not {float(term_age_max)}")        # noqa: F821
     if not instalments_max % 1.0 == 0.0:                             # noqa: F821
-        raise ValueError(f"point_id {point_id}: instalments_max must be a whole number of "
+        raise ValueError(f"point_id {point_id()}: instalments_max must be a whole number of "
                          f"months, not {float(instalments_max)}")    # noqa: F821
     if term_age_max > 120:                                           # noqa: F821
-        raise ValueError(f"point_id {point_id}: term_age_max must be at most 120, the age "
+        raise ValueError(f"point_id {point_id()}: term_age_max must be at most 120, the age "
                          f"mort_rate_at_age clamps to, not {int(term_age_max)}")  # noqa: F821
     if not (sub65_age % 1.0 == 0.0 and sub65_age <= term_age_max):   # noqa: F821
-        raise ValueError(f"point_id {point_id}: sub65_age must be a whole number of years, "
+        raise ValueError(f"point_id {point_id()}: sub65_age must be a whole number of years, "
                          f"at most term_age_max, {int(term_age_max)}, not "
                          f"{float(sub65_age)}")                      # noqa: F821
     if not (dementia_wait_mths >= 0 and dementia_wait_mths % 1.0 == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: dementia_wait_mths must be a whole number "
+        raise ValueError(f"point_id {point_id()}: dementia_wait_mths must be a whole number "
                          f"of months, 0 or more, not {float(dementia_wait_mths)}")  # noqa: F821
     if not roll_fwd_tol - roll_fwd_tol == 0.0:                       # noqa: F821
-        raise ValueError(f"point_id {point_id}: roll_fwd_tol must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: roll_fwd_tol must be a finite number, not "
                          f"{float(roll_fwd_tol)}")                   # noqa: F821
     if not val_tol - val_tol == 0.0:                                 # noqa: F821
-        raise ValueError(f"point_id {point_id}: val_tol must be a finite number, not "
+        raise ValueError(f"point_id {point_id()}: val_tol must be a finite number, not "
                          f"{float(val_tol)}")                        # noqa: F821
     if not (care_mort_mult >= 0.0 and care_mort_mult - care_mort_mult == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: care_mort_mult must be a finite number, 0 "
+        raise ValueError(f"point_id {point_id()}: care_mort_mult must be a finite number, 0 "
                          f"or more, not {float(care_mort_mult)}")    # noqa: F821
     if not (light_mort_mult >= 0.0                                   # noqa: F821
             and light_mort_mult - light_mort_mult == 0.0):           # noqa: F821
-        raise ValueError(f"point_id {point_id}: light_mort_mult must be a finite number, 0 "
+        raise ValueError(f"point_id {point_id()}: light_mort_mult must be a finite number, 0 "
                          f"or more, not {float(light_mort_mult)}")   # noqa: F821
     if not (dem_mort_mult >= 0.0 and dem_mort_mult - dem_mort_mult == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: dem_mort_mult must be a finite number, 0 "
+        raise ValueError(f"point_id {point_id()}: dem_mort_mult must be a finite number, 0 "
                          f"or more, not {float(dem_mort_mult)}")     # noqa: F821
     if not (prog_rate_cap >= 0.0 and prog_rate_cap - prog_rate_cap == 0.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: prog_rate_cap must be a finite number, 0 "
+        raise ValueError(f"point_id {point_id()}: prog_rate_cap must be a finite number, 0 "
                          f"or more, not {float(prog_rate_cap)}")     # noqa: F821
     if not (direct_entry_share >= 0.0 and direct_entry_share <= 1.0):  # noqa: F821
-        raise ValueError(f"point_id {point_id}: direct_entry_share must be a number from 0 "
+        raise ValueError(f"point_id {point_id()}: direct_entry_share must be a number from 0 "
                          f"to 1, not {float(direct_entry_share)}")   # noqa: F821
     if not (disease_share >= 0.0 and disease_share <= 1.0):          # noqa: F821
-        raise ValueError(f"point_id {point_id}: disease_share must be a number from 0 to 1, "
+        raise ValueError(f"point_id {point_id()}: disease_share must be a number from 0 to 1, "
                          f"not {float(disease_share)}")              # noqa: F821
     if not (red_fraction >= 0.0 and red_fraction <= 1.0):            # noqa: F821
-        raise ValueError(f"point_id {point_id}: red_fraction must be a number from 0 to 1, "
+        raise ValueError(f"point_id {point_id()}: red_fraction must be a number from 0 to 1, "
                          f"not {float(red_fraction)}")               # noqa: F821
     x = issue_age()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the issue age, {x}, is outside issue_age_min to "
+            f"point_id {point_id()}: the issue age, {x}, is outside issue_age_min to "
             f"issue_age_max, {int(issue_age_min)} to {int(issue_age_max)}")  # noqa: F821
     e = term_age()
     if e > term_age_max:                                             # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: the term age, {e}, is above term_age_max, "
+            f"point_id {point_id()}: the term age, {e}, is above term_age_max, "
             f"{int(term_age_max)}: a frame would outrun the contract's longest "
             f"cover")                                                # noqa: F821
     n_a = annuity_max_mths()
     if not (n_a % 12 == 0 and 12 <= n_a <= instalments_max):         # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: annuity_max_mths, {n_a}, must be a whole number of "
+            f"point_id {point_id()}: annuity_max_mths, {n_a}, must be a whole number of "
             f"years from 12 months to instalments_max, {int(instalments_max)}")  # noqa: F821
     g = annuity_guar_mths()
     if not (g % 12 == 0 and 0 <= g <= n_a):
         raise ValueError(
-            f"point_id {point_id}: annuity_guar_mths, {g}, must be a whole number of "
+            f"point_id {point_id()}: annuity_guar_mths, {g}, must be a whole number of "
             f"years, 0 to annuity_max_mths, {n_a}")
     first = data.mort_age_first()                                    # noqa: F821
     last = data.mort_age_last()                                      # noqa: F821
     if first > issue_age_min or last < term_age_max:                 # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: mort_table.csv holds ages {first} to {last}, where a "
+            f"point_id {point_id()}: mort_table.csv holds ages {first} to {last}, where a "
             f"frame of the contract reads every age from issue_age_min, "
             f"{int(issue_age_min)}, to term_age_max, {int(term_age_max)}")  # noqa: F821
-    ages = range(int(issue_age_min), int(term_age_max) + 1)          # noqa: F821
-    floor = float(sub65_age)                                         # noqa: F821
-    beta = prev_param("prev_beta")
-    x_mid = prev_param("prev_x_mid")
-    for a in ages:
+    floor = sub65_age                                                # noqa: F821
+    beta = float(data.prev_beta()[sex_code()])                       # noqa: F821
+    x_mid = float(data.prev_x_mid()[sex_code()])                     # noqa: F821
+    a = issue_age_min                                                # noqa: F821
+    while a <= term_age_max:                                         # noqa: F821
         arg = -beta * (a - x_mid)
         if arg > 709.782712893384:
             raise ValueError(
-                f"point_id {point_id}: prevalence_table.csv's logistic overflows at age "
-                f"{a}: its exponent, -prev_beta (x - prev_x_mid), is {arg!r}, past "
+                f"point_id {point_id()}: prevalence_table.csv's logistic overflows at age "
+                f"{int(a)}: its exponent, -prev_beta (x - prev_x_mid), is {arg!r}, past "
                 f"709.782712893384, the largest exp() takes")
+        a = a + 1
     gradient = sub65_gradient()
-    for a in ages:
-        arg = -gradient * (sub65_age - a)                            # noqa: F821
-        if a < sub65_age and arg > 709.782712893384:                 # noqa: F821
+    a = issue_age_min                                                # noqa: F821
+    while a <= term_age_max:                                         # noqa: F821
+        arg = -gradient * (floor - a)
+        if a < floor and arg > 709.782712893384:
             raise ValueError(
-                f"point_id {point_id}: incidence_table.csv's carry-down below sub65_age "
-                f"overflows at age {a}: its exponent, -sub65_gradient() (sub65_age - x), "
-                f"is {arg!r}, past 709.782712893384, the largest exp() takes")
+                f"point_id {point_id()}: incidence_table.csv's carry-down below sub65_age "
+                f"overflows at age {int(a)}: its exponent, -sub65_gradient() (sub65_age - "
+                f"x), is {arg!r}, past 709.782712893384, the largest exp() takes")
+        a = a + 1
     rider = dementia_rider()
     if rider:
-        beta = dem_param("dem_beta")
-        x_mid = dem_param("dem_x_mid")
-        for a in ages:
-            arg = -beta * (max(float(a), floor) - x_mid)
+        beta = data.dem_beta()                                       # noqa: F821
+        x_mid = data.dem_x_mid()                                     # noqa: F821
+        a = issue_age_min                                            # noqa: F821
+        while a <= term_age_max:                                     # noqa: F821
+            xe = max(a, floor)
+            arg = -beta * (xe - x_mid)
             if arg > 709.782712893384:
                 raise ValueError(
-                    f"point_id {point_id}: dementia_table.csv's logistic overflows at age "
-                    f"{int(max(float(a), floor))}: its exponent, -dem_beta (x - "
-                    f"dem_x_mid), is {arg!r}, past 709.782712893384, the largest exp() "
-                    f"takes")
-    for a in ages:
-        xe = max(float(a), floor)
+                    f"point_id {point_id()}: dementia_table.csv's logistic overflows at "
+                    f"age {int(xe)}: its exponent, -dem_beta (x - dem_x_mid), is "
+                    f"{arg!r}, past 709.782712893384, the largest exp() takes")
+            a = a + 1
+    a = issue_age_min                                                # noqa: F821
+    while a <= term_age_max:                                         # noqa: F821
+        xe = max(a, floor)
         if 1.0 - prev_rate_at(xe) <= 0.0:
             raise ValueError(
-                f"point_id {point_id}: prevalence_table.csv's prevalence rounds to 1 at age "
-                f"{int(xe)}, where the entry rates divide by 1 less it")
-    for a in ages:
-        xe = max(float(a), floor)
+                f"point_id {point_id()}: prevalence_table.csv's prevalence rounds to 1 at "
+                f"age {int(xe)}, where the entry rates divide by 1 less it")
+        a = a + 1
+    a = issue_age_min                                                # noqa: F821
+    while a <= term_age_max:                                         # noqa: F821
+        xe = max(a, floor)
         if rider and 1.0 - dem_prev_at(xe) <= 0.0:
             raise ValueError(
-                f"point_id {point_id}: dementia_table.csv's prevalence rounds to 1 at age "
+                f"point_id {point_id()}: dementia_table.csv's prevalence rounds to 1 at age "
                 f"{int(xe)}, where the dementia rate divides by 1 less it")
-    for a in ages:
+        a = a + 1
+    a = issue_age_min                                                # noqa: F821
+    while a <= term_age_max:                                         # noqa: F821
         v = inc_rate_direct_at(a) / 12.0 + inc_rate_light_at(a) / 12.0
         if v > 1.0:
             raise ValueError(
-                f"point_id {point_id}: the month's entry rate from health, "
-                f"(inc_rate_direct_at + inc_rate_light_at) / 12, is {v!r} at age {a}, "
+                f"point_id {point_id()}: the month's entry rate from health, "
+                f"(inc_rate_direct_at + inc_rate_light_at) / 12, is {v!r} at age {int(a)}, "
                 f"past 1")
-    for a in ages:
+        a = a + 1
+    a = issue_age_min                                                # noqa: F821
+    while a <= term_age_max:                                         # noqa: F821
         v = dem_inc_rate_at(a) / 12.0 if rider else 0.0
         if v > 1.0:
             raise ValueError(
-                f"point_id {point_id}: the month's dementia rate, dem_inc_rate_at / 12, is "
-                f"{v!r} at age {a}, past 1")
+                f"point_id {point_id()}: the month's dementia rate, dem_inc_rate_at / 12, "
+                f"is {v!r} at age {int(a)}, past 1")
+        a = a + 1
     n = end_mth() - duration_mth_init()
     if n <= 0:
         raise ValueError(
-            f"point_id {point_id}: duration_mth {duration_mth_init()} is past the end of "
+            f"point_id {point_id()}: duration_mth {duration_mth_init()} is past the end of "
             f"the frame, whose last row, the 만기 instant, is policy month "
             f"{end_mth() - 1}")
-    held = data.ann_cohorts_count()[point_id]                        # noqa: F821
-    if held != ann_window():
+    cohorts = data.ann_cohorts_count()[idx]                          # noqa: F821
+    if cohorts != ann_window():
         raise ValueError(
-            f"point_id {point_id}: ann_cohorts_sec.csv holds {held} cohorts, where the "
+            f"point_id {point_id()}: ann_cohorts_sec.csv holds {cohorts} cohorts, where the "
             f"point holds one for each z from 1 to {ann_window()}: min(annuity_max_mths - "
             f"1, duration_mth - wait_mths) on a point in force with the annuity, and none "
             f"on any other")
     dem = pols_dem_init()
     if duration_mth_init() <= dementia_wait_mths and dem != 0.0:     # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: pols_dem_init, {dem!r}, must be 0 at a duration_mth of "
+            f"point_id {point_id()}: pols_dem_init, {dem!r}, must be 0 at a duration_mth of "
             f"dementia_wait_mths, {int(dementia_wait_mths)}, or less: no diagnosis has "
             f"reached the rider's ledger")                           # noqa: F821
     held = (pols_healthy_init() + pols_light_init()) + pols_care_init()
     if dem - held > roll_fwd_tol / 2.0:                              # noqa: F821
         raise ValueError(
-            f"point_id {point_id}: pols_dem_init, {dem!r}, is above the three compartments' "
+            f"point_id {point_id()}: pols_dem_init, {dem!r}, is above the three compartments' "
             f"sum, {held!r}, by more than half roll_fwd_tol, {float(roll_fwd_tol)}, where "
             f"check_nesting would fail")                             # noqa: F821
     return n
@@ -1144,17 +1361,26 @@ def mort_rate_at_age(x):
     A **[std] Makeham-Gompertz construction** calibrated on the published 제10회 경험생명표
     65세 기대여명 [REG-R33]; the table itself is not published [REG-R34].  Read at 만나이
     without adjustment, through :mod:`~.LTC_KR_S`'s clamp to 120, the table's last age.
-    ``Data.mort_age_first`` checks the table before a value of it is read, and
+    From ``Data.mort_table_array``, at the sex's row, :func:`sex_code`, and the clamped age
+    less the table's first, its index: ``Data.mort_age_first`` checks the table first, and
     :func:`proj_len` holds it to every age of the contract, so every age a frame reads is
     one it holds; an age below its first, which :mod:`~.LTC_KR_S` met as a bare
-    ``KeyError``, is refused naming the point.  Keyed by age rather than by ``t`` because
-    the morbidity construction evaluates the whole basis at ``sub65_age`` when the life is
-    younger than that.
+    ``KeyError``, and one past its last, are refused naming the point.  Keyed by the whole
+    age, an int, where :mod:`~.LTC_KR_S`'s cells passed it the float of one too: an int's
+    float is exact, so it reads :mod:`~.LTC_KR_S`'s rate at every age (the Space
+    docstring), and the clamped age is passed through ``int`` before it indexes the table,
+    so that an age modelx is passed as a whole float reads as its int, as a compiled
+    ``long long`` holds it.  Keyed by age rather than by ``t`` because the morbidity
+    construction evaluates the whole basis at ``sub65_age`` when the life is younger than
+    that.
     """
-    if x < data.mort_age_first():                                    # noqa: F821
-        raise ValueError(f"point_id {point_id}: mort_table.csv has no rate at age {x}")
-    return float(data.mort_table().loc[(sex(), min(x, 120)),         # noqa: F821
-                                       "mort_rate"])
+    first = data.mort_age_first()                                    # noqa: F821
+    if x < first:
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at age {x}")
+    if min(x, 120) > data.mort_age_last():                           # noqa: F821
+        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at age "
+                         f"{min(x, 120)}")
+    return float(data.mort_table_array()[sex_code(), int(min(x, 120)) - first])  # noqa: F821
 
 
 def mort_rate(t):
@@ -1220,7 +1446,13 @@ def mort_rate_dem_mth(t):
 
 def lapse_param(name):
     """One parameter of the lapse vector, from *lapse_table.csv*, through
-    ``Data.lapse_params``, which checks the table before a value of it is read."""
+    ``Data.lapse_params``, which checks the table before a value of it is read.
+
+    An engine cell (the Space docstring), :mod:`~.LTC_KR_S`'s formula, kept for a reader
+    who asks a parameter by name and for the twin identity: no projection cell calls it.
+    ``Data.lapse_year1``, ``Data.lapse_completion``, ``Data.lapse_ultimate`` and
+    ``Data.lapse_level_std`` hold the same four floats, which :func:`lapse_rate` reads.
+    """
     return float(data.lapse_params().loc[name, "value"])             # noqa: F821
 
 
@@ -1230,20 +1462,21 @@ def lapse_rate(t):
     On the ``mujihae`` form the regulated **log-linear** principle model [REG-R27]: the
     first-year rate decays geometrically in policy year to the 0.1% convergence point in the
     year 납입완료 falls in, and the post-완납 ultimate rate is 0.8%; on the ``pyojun`` form a
-    level rate at every duration.  Read at the policy year, on the policy clock.  0 outside
-    the frame, where :mod:`~.LTC_KR_S`'s curve would extrapolate past its first year without
-    a word.
+    level rate at every duration, :func:`is_level_lapse`.  Read at the policy year, on the
+    policy clock, from ``Data``'s four floats, :mod:`~.LTC_KR_S`'s ``lapse_param`` of each.
+    0 outside the frame, where :mod:`~.LTC_KR_S`'s curve would extrapolate past its first
+    year without a word.
     """
     if not is_active(t):
         return 0.0
-    if lapse_form() == "pyojun":
-        return lapse_param("lapse_level_std")
+    if is_level_lapse():
+        return data.lapse_level_std()                                # noqa: F821
     y = policy_year(t)
     n = prem_period_years()
     if y > n:
-        return lapse_param("lapse_ultimate")
-    first = lapse_param("lapse_year1")
-    last = lapse_param("lapse_completion")
+        return data.lapse_ultimate()                                 # noqa: F821
+    first = data.lapse_year1()                                       # noqa: F821
+    last = data.lapse_completion()                                   # noqa: F821
     if n <= 1:
         return last
     return first * (last / first) ** ((y - 1) / (n - 1))
@@ -1267,7 +1500,11 @@ def prev_param(name):
 
     ``prev_ceil``, ``prev_beta`` and ``prev_x_mid`` are the **[std]** parameters of the
     three-parameter logistic fitted to the five sourced 연령별 인정률 of the 2024
-    노인장기요양보험 통계연보 [R4]; the file also carries the five anchors themselves.
+    노인장기요양보험 통계연보 [R4]; the file also carries the five anchors themselves.  An
+    engine cell (the Space docstring), :mod:`~.LTC_KR_S`'s formula, kept for a reader who
+    asks a parameter by name and for the twin identity: no projection cell calls it.
+    ``Data.prev_ceil``, ``Data.prev_beta`` and ``Data.prev_x_mid`` hold the same floats by
+    sex, which :func:`prev_rate_at` and :func:`prev_slope_at` read.
     """
     return float(data.prevalence_params().loc[(sex(), name), "value"])  # noqa: F821
 
@@ -1277,19 +1514,26 @@ def prev_rate_at(x):
 
     A logistic in age **[std]**, ``prev_ceil / (1 + exp(-beta (x - x_mid)))``, fitted to the
     five sourced band rates [R4].  **Nothing above 88.5 is sourced, and that is where the
-    claims are.**  A formula of the age, ``math.exp`` in it, as :mod:`~.LTC_KR_S` has it.
+    claims are.**  A formula of the age, :mod:`~.LTC_KR_S`'s, its operations in its order,
+    from the sex's ``Data.prev_ceil``, ``Data.prev_beta`` and ``Data.prev_x_mid``: its
+    ``math.exp``, Python's own, is one of the Python calls a compiled projection cell keeps,
+    admitted in this cell by the registry, wrapped in ``float(...)`` so that every local
+    stays a C double; so an exponent past the largest float raises Python's own
+    ``OverflowError`` here in both engines, which :func:`proj_len` refuses at every age of
+    the contract first.
     """
-    ceil = prev_param("prev_ceil")
-    beta = prev_param("prev_beta")
-    x_mid = prev_param("prev_x_mid")
-    return ceil / (1.0 + math.exp(-beta * (x - x_mid)))              # noqa: F821
+    ceil = float(data.prev_ceil()[sex_code()])                       # noqa: F821
+    beta = float(data.prev_beta()[sex_code()])                       # noqa: F821
+    x_mid = float(data.prev_x_mid()[sex_code()])                     # noqa: F821
+    return ceil / (1.0 + float(math.exp(-beta * (x - x_mid))))       # noqa: F821
 
 
 def prev_slope_at(x):
     """P'(x): the **analytic** derivative of :func:`prev_rate_at` in age, ``beta P (1 -
-    P / ceil)``, a rate per year."""
-    ceil = prev_param("prev_ceil")
-    beta = prev_param("prev_beta")
+    P / ceil)``, a rate per year, from the sex's ``Data.prev_ceil`` and
+    ``Data.prev_beta``."""
+    ceil = float(data.prev_ceil()[sex_code()])                       # noqa: F821
+    beta = float(data.prev_beta()[sex_code()])                       # noqa: F821
     p = prev_rate_at(x)
     return beta * p * (1.0 - p / ceil)
 
@@ -1300,7 +1544,10 @@ def share_ge_at(grade, x):
     Linear in age between the six sourced band representative ages -- 60 for the under-65
     band, then 67, 72, 77, 82 and 88.5 -- and flat outside them [R4], read through
     ``Data.grade_shares``, which checks the table first.  A **proportion of a population**,
-    never a rate.
+    never a rate.  An engine cell (the Space docstring), :mod:`~.LTC_KR_S`'s formula, of a
+    grade named as text, kept for a reader and for the twin identity: no projection cell
+    calls it, :func:`share_ge_g1` and :func:`share_ge_gb` reading it at the two grades the
+    projection reads, from ``Data``'s arrays.
     """
     tbl = data.grade_shares().loc[grade]                             # noqa: F821
     ages = sorted(float(a) for a in tbl.index)
@@ -1318,7 +1565,12 @@ def share_ge_at(grade, x):
 
 def share_slope_at(grade, x):
     """s_G'(x): the slope of :func:`share_ge_at` in age, per year: the constant slope of the
-    bracketing segment, zero outside the sourced range."""
+    bracketing segment, zero outside the sourced range.
+
+    An engine cell (the Space docstring), :mod:`~.LTC_KR_S`'s formula, of a grade named as
+    text: no projection cell calls it, :func:`share_slope_gb` reading it at the benefit
+    grade, from ``Data``'s arrays.
+    """
     tbl = data.grade_shares().loc[grade]                             # noqa: F821
     ages = sorted(float(a) for a in tbl.index)
     if x < ages[0] or x >= ages[-1]:
@@ -1331,17 +1583,85 @@ def share_slope_at(grade, x):
     return 0.0
 
 
+def share_ge_g1(x):
+    """s_G1(x): the share of certified lives at 1등급 at 만나이 ``x``, the 간병연금 blend's
+    high share.
+
+    :mod:`~.LTC_KR_S`'s ``share_ge_at("g1", x)``, its scan and its interpolation in its
+    order, over ``Data.grade_band_age`` and the grade's row of ``Data.grade_share_array``,
+    row 1: flat below the first band age and past the last, and linear between the two
+    band ages about ``x`` otherwise, the first pair that holds it.
+    """
+    n = data.grade_band_count()                                      # noqa: F821
+    if x <= data.grade_band_age()[0]:                                # noqa: F821
+        return float(data.grade_share_array()[1, 0])                        # noqa: F821
+    if x >= data.grade_band_age()[n - 1]:                            # noqa: F821
+        return float(data.grade_share_array()[1, n - 1])                    # noqa: F821
+    for k in range(n - 1):
+        lo = float(data.grade_band_age()[k])                                # noqa: F821
+        hi = float(data.grade_band_age()[k + 1])                            # noqa: F821
+        if lo <= x <= hi:
+            v_lo = float(data.grade_share_array()[1, k])                    # noqa: F821
+            v_hi = float(data.grade_share_array()[1, k + 1])                # noqa: F821
+            return v_lo + (v_hi - v_lo) * (x - lo) / (hi - lo)
+    raise ValueError("age out of range")
+
+
+def share_ge_gb(x):
+    """s_G(x): the share of certified lives at ``benefit_grade()`` or above at 만나이 ``x``.
+
+    :mod:`~.LTC_KR_S`'s ``share_ge_at(benefit_grade(), x)``, read as :func:`share_ge_g1`
+    reads, at the benefit grade's row of ``Data.grade_share_array``, :func:`grade_code`.
+    """
+    g = grade_code()
+    n = data.grade_band_count()                                      # noqa: F821
+    if x <= data.grade_band_age()[0]:                                # noqa: F821
+        return float(data.grade_share_array()[g, 0])                        # noqa: F821
+    if x >= data.grade_band_age()[n - 1]:                            # noqa: F821
+        return float(data.grade_share_array()[g, n - 1])                    # noqa: F821
+    for k in range(n - 1):
+        lo = float(data.grade_band_age()[k])                                # noqa: F821
+        hi = float(data.grade_band_age()[k + 1])                            # noqa: F821
+        if lo <= x <= hi:
+            v_lo = float(data.grade_share_array()[g, k])                    # noqa: F821
+            v_hi = float(data.grade_share_array()[g, k + 1])                # noqa: F821
+            return v_lo + (v_hi - v_lo) * (x - lo) / (hi - lo)
+    raise ValueError("age out of range")
+
+
+def share_slope_gb(x):
+    """s_G'(x): the slope of :func:`share_ge_gb` in age, per year.
+
+    :mod:`~.LTC_KR_S`'s ``share_slope_at(benefit_grade(), x)``: the constant slope of the
+    bracketing segment of ``Data.grade_band_age``, the first that holds ``x`` below its
+    upper end, at the benefit grade's row of ``Data.grade_share_array``; zero outside the
+    sourced range.
+    """
+    g = grade_code()
+    n = data.grade_band_count()                                      # noqa: F821
+    if x < data.grade_band_age()[0] or x >= data.grade_band_age()[n - 1]:  # noqa: F821
+        return 0.0
+    for k in range(n - 1):
+        lo = float(data.grade_band_age()[k])                                # noqa: F821
+        hi = float(data.grade_band_age()[k + 1])                            # noqa: F821
+        if lo <= x < hi:
+            v_lo = float(data.grade_share_array()[g, k])                    # noqa: F821
+            v_hi = float(data.grade_share_array()[g, k + 1])                # noqa: F821
+            return (v_hi - v_lo) / (hi - lo)
+    return 0.0
+
+
 def prev_care_at(x):
     """P_C(x): the prevalence of certification at or above ``benefit_grade()``,
     ``s_G(x) P(x)``."""
-    return share_ge_at(benefit_grade(), x) * prev_rate_at(x)
+    return share_ge_gb(x) * prev_rate_at(x)
 
 
 def prev_care_slope_at(x):
     """P_C'(x): the full derivative of :func:`prev_care_at`, by the product rule,
     ``s_G'(x) P(x) + s_G(x) P'(x)``."""
-    return (share_slope_at(benefit_grade(), x) * prev_rate_at(x)
-            + share_ge_at(benefit_grade(), x) * prev_slope_at(x))
+    return (share_slope_gb(x) * prev_rate_at(x)
+            + share_ge_gb(x) * prev_slope_at(x))
 
 
 def prev_light_at(x):
@@ -1360,22 +1680,25 @@ def prev_light_slope_at(x):
 
 def mort_force_at(x):
     """mu_H(x): the force of healthy mortality at 만나이 ``x``, ``-ln(1 - q(x))``, the rate
-    capped at 0.999999 with the bound second."""
-    return -math.log(1.0 - min(mort_rate_at_age(x), 0.999999))       # noqa: F821
+    capped at 0.999999 with the bound second; Python's ``math.log``, admitted here by the
+    registry."""
+    return -float(math.log(1.0 - min(mort_rate_at_age(x), 0.999999)))  # noqa: F821
 
 
 def mort_force_light_at(x):
     """mu_L(x): the force of mortality of a light-grade life **[std]**, its rate capped at
-    0.999999 with the bound second."""
+    0.999999 with the bound second; Python's ``math.log``, admitted here by the
+    registry."""
     q = min(light_mort_mult * mort_rate_at_age(x), 0.999999)         # noqa: F821
-    return -math.log(1.0 - q)                                        # noqa: F821
+    return -float(math.log(1.0 - q))                                 # noqa: F821
 
 
 def mort_force_care_at(x):
     """mu_C(x): the force of mortality of a life in the care state **[std]**, its rate
-    capped at 0.999999 with the bound second."""
+    capped at 0.999999 with the bound second; Python's ``math.log``, admitted here by the
+    registry."""
     q = min(care_mort_mult * mort_rate_at_age(x), 0.999999)          # noqa: F821
-    return -math.log(1.0 - q)                                        # noqa: F821
+    return -float(math.log(1.0 - q))                                 # noqa: F821
 
 
 def mort_force_avg_at(x):
@@ -1423,13 +1746,22 @@ def inc_rate_direct_at(x):
 
     ``direct_entry_share x inflow_C(x) / (1 - P(x))`` where there is a light state, and the
     whole inflow where the gate leaves none.  Below ``sub65_age`` the rate is carried down
-    from its value there on :func:`sub65_factor_at`.
+    from its value there on :func:`sub65_factor_at`, the whole basis read at ``xe =
+    max(x, sub65_age)``, :mod:`~.LTC_KR_S`'s ``max(float(x), float(sub65_age))``, the same
+    whole number as an int.  The divisor is 0 where the prevalence rounds to 1, which
+    :func:`proj_len` refuses at every age of the contract; it is tested first, raising
+    Python's words, ``float division by zero``, where a compiled division by a C double
+    says ``float division``, so that both engines raise :mod:`~.LTC_KR_S`'s error at any
+    age a cell is asked at.
     """
-    xe = max(float(x), float(sub65_age))                             # noqa: F821
+    xe = max(x, sub65_age)                                           # noqa: F821
     pl = prev_light_at(xe)
     share = direct_entry_share if pl > 1e-12 else 1.0                # noqa: F821
-    rate = share * inflow_care_at(xe) / (1.0 - prev_rate_at(xe))
-    return rate * sub65_factor_at(x)
+    inflow = share * inflow_care_at(xe)
+    divisor = 1.0 - prev_rate_at(xe)
+    if divisor == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    return inflow / divisor * sub65_factor_at(x)
 
 
 def inc_rate_light_at(x):
@@ -1438,14 +1770,18 @@ def inc_rate_light_at(x):
     ``[P_L'(x) + P_L(x) (rho(x) + mu_L(x) - mu_bar(x))] / (1 - P(x))``, floored at zero as
     :mod:`~.LTC_KR_S` floors it, its operands in its order wherever the inflow is a number
     and the inflow itself where it is NaN, and carried below ``sub65_age`` on
-    :func:`sub65_factor_at` like the direct rate.  Exactly 0 on ``g6``.
+    :func:`sub65_factor_at` like the direct rate.  Exactly 0 on ``g6``.  Its divisor is
+    tested first, as :func:`inc_rate_direct_at`'s is, raising Python's words.
     """
-    xe = max(float(x), float(sub65_age))                             # noqa: F821
+    xe = max(x, sub65_age)                                           # noqa: F821
     inflow = (prev_light_slope_at(xe)
               + prev_light_at(xe) * (prog_rate_at(xe) + mort_force_light_at(xe)
                                      - mort_force_avg_at(xe)))
     floored = inflow if inflow != inflow else max(0.0, inflow)
-    return floored / (1.0 - prev_rate_at(xe)) * sub65_factor_at(x)
+    divisor = 1.0 - prev_rate_at(xe)
+    if divisor == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    return floored / divisor * sub65_factor_at(x)
 
 
 def disclosed_inc_at(x):
@@ -1453,47 +1789,52 @@ def disclosed_inc_at(x):
 
     The sum of the 요양(1등급) and 요양(2등급) 발생률 of the one carrier that publishes
     them [S1], log-linearly graduated between the quoted ages and extrapolated on the end
-    gradients, read through ``Data.incidence_rates``, which checks the table first.  A
-    *pricing* rate, read for its gradient and its sex ratio, and published against the
-    model's own by :func:`disclosed_inc_ratio_at`; no report or check reads it.
+    gradients, read from ``Data.inc_table_age`` and ``Data.inc_table_rate`` at the sex's
+    row, :mod:`~.LTC_KR_S`'s scan and its arithmetic in its order: the lowest two ages at
+    or below the first, the highest two at or past the last, and otherwise the first pair
+    of ages about ``x``.  A *pricing* rate, read for its gradient and its sex ratio, and
+    published against the model's own by :func:`disclosed_inc_ratio_at`; no report or check
+    reads it.  Its ``math.log`` and ``math.exp`` are Python's, admitted here by the
+    registry.
     """
-    tbl = data.incidence_rates().loc[sex()]                          # noqa: F821
-    ages = sorted(int(a) for a in tbl.index)
-    def rate(a):
-        return float(tbl.loc[a, "rate_g1"]) + float(tbl.loc[a, "rate_g2"])
-    lo, hi = ages[0], ages[-1]
-    if x <= lo:
-        a, b = ages[0], ages[1]
-    elif x >= hi:
-        a, b = ages[-2], ages[-1]
+    s = sex_code()
+    n = data.inc_table_count()[s]                                    # noqa: F821
+    if x <= data.inc_table_age()[s, 0]:                              # noqa: F821
+        k = 0
+    elif x >= data.inc_table_age()[s, n - 1]:                        # noqa: F821
+        k = n - 2
     else:
-        a, b = next((p, q) for p, q in zip(ages[:-1], ages[1:]) if p <= x <= q)
-    g = math.log(rate(b) / rate(a)) / (b - a)                        # noqa: F821
-    return rate(a) * math.exp(g * (x - a))                           # noqa: F821
+        k = 0
+        while not (data.inc_table_age()[s, k] <= x                   # noqa: F821
+                   and x <= data.inc_table_age()[s, k + 1]):         # noqa: F821
+            k = k + 1
+    a = float(data.inc_table_age()[s, k])                            # noqa: F821
+    b = float(data.inc_table_age()[s, k + 1])                        # noqa: F821
+    r_a = float(data.inc_table_rate()[s, k])                         # noqa: F821
+    r_b = float(data.inc_table_rate()[s, k + 1])                     # noqa: F821
+    g = float(math.log(r_b / r_a)) / (b - a)                         # noqa: F821
+    return r_a * float(math.exp(g * (x - a)))                        # noqa: F821
 
 
 def sub65_gradient():
     """The log-gradient of the disclosed 예정위험률 per year of age, for this life's sex.
 
     ``ln(i(hi) / i(lo)) / (hi - lo)`` over the table's lowest and highest ages, 40 and 60,
-    on the combined 1·2등급 rate: 0.1222 for men and 0.1648 for women [S1].  ``Data``
-    holds each sex to two ages or more and each rate above 0, where :mod:`~.LTC_KR_S`
-    divided by zero.
+    on the combined 1·2등급 rate: 0.1222 for men and 0.1648 for women [S1].  From
+    ``Data.sub65_gradient``, at the sex, :mod:`~.LTC_KR_S`'s formula computed there with
+    Python's ``math.log``.  ``Data`` holds each sex to two ages or more and each rate above
+    0, where :mod:`~.LTC_KR_S` divided by zero.
     """
-    tbl = data.incidence_rates().loc[sex()]                          # noqa: F821
-    ages = sorted(int(a) for a in tbl.index)
-    lo, hi = ages[0], ages[-1]
-    r_lo = float(tbl.loc[lo, "rate_g1"]) + float(tbl.loc[lo, "rate_g2"])
-    r_hi = float(tbl.loc[hi, "rate_g1"]) + float(tbl.loc[hi, "rate_g2"])
-    return math.log(r_hi / r_lo) / (hi - lo)                         # noqa: F821
+    return float(data.sub65_gradient()[sex_code()])                  # noqa: F821
 
 
 def sub65_factor_at(x):
     """The factor carrying the entry rates below ``sub65_age``, ``exp(-g (sub65_age -
-    x))``; 1 at ``sub65_age`` and over **[std]**."""
+    x))``; 1 at ``sub65_age`` and over **[std]**.  Python's ``math.exp``, admitted here by
+    the registry."""
     if x >= sub65_age:                                               # noqa: F821
         return 1.0
-    return math.exp(-sub65_gradient() * (sub65_age - x))             # noqa: F821
+    return float(math.exp(-sub65_gradient() * (sub65_age - x)))      # noqa: F821
 
 
 def disclosed_inc_ratio_at(x):
@@ -1502,13 +1843,21 @@ def disclosed_inc_ratio_at(x):
     ``i_D(x) + P_L(xe) rho(xe) sub65_factor_at(x) / (1 - P_C(xe))`` over
     :func:`disclosed_inc_at`, the whole basis read at ``xe = max(x, sub65_age)``: roughly
     one fifth at ages 40 to 60, the largest single uncertainty in the model, published
-    rather than hidden.  No report or check reads it.
+    rather than hidden.  No report or check reads it.  Each divisor is tested first, raising
+    Python's words where it is 0, as :func:`inc_rate_direct_at`'s is: the disclosed rate's
+    graduation can underflow to 0 at an age far from its ages.
     """
-    xe = max(float(x), float(sub65_age))                             # noqa: F821
-    model_rate = (inc_rate_direct_at(x)
-                  + prev_light_at(xe) * prog_rate_at(xe) * sub65_factor_at(x)
-                  / (1.0 - prev_care_at(xe)))
-    return model_rate / disclosed_inc_at(x)
+    xe = max(x, sub65_age)                                           # noqa: F821
+    direct = inc_rate_direct_at(x)
+    progressed = prev_light_at(xe) * prog_rate_at(xe) * sub65_factor_at(x)
+    divisor = 1.0 - prev_care_at(xe)
+    if divisor == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    model_rate = direct + progressed / divisor
+    disclosed = disclosed_inc_at(x)
+    if disclosed == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    return model_rate / disclosed
 
 
 def inc_rate_direct(t):
@@ -1555,7 +1904,14 @@ def prog_rate_mth(t):
 
 def dem_param(name):
     """One parameter of the dementia-prevalence logistic, from *dementia_table.csv*, through
-    ``Data.dementia_params``, which checks the table before a value of it is read."""
+    ``Data.dementia_params``, which checks the table before a value of it is read.
+
+    An engine cell (the Space docstring), :mod:`~.LTC_KR_S`'s formula, kept for a reader
+    who asks a parameter by name and for the twin identity: no projection cell calls it.
+    ``Data.dem_ceil``, ``Data.dem_beta``, ``Data.dem_x_mid`` and ``Data.dem_factor``, by
+    sex, hold the same floats, which :func:`dem_prev_at` and :func:`dem_prev_slope_at`
+    read.
+    """
     return float(data.dementia_params().loc[name, "value"])          # noqa: F821
 
 
@@ -1563,21 +1919,23 @@ def dem_prev_at(x):
     """The prevalence of dementia at CDR 1 or above at 만나이 ``x``, for this life's sex.
 
     A logistic **[std]** fitted to the five sourced band prevalences of the 2023
-    치매역학조사 [R7], times the sourced 65+ sex factor.  ``Data`` holds each factor times
-    the ceiling at 1 or less, so that the prevalence stays below 1.
+    치매역학조사 [R7], times the sourced 65+ sex factor, the sex's ``Data.dem_factor``.
+    ``Data`` holds each factor times the ceiling at 1 or less, so that the prevalence stays
+    below 1.  Python's ``math.exp``, admitted here by the registry, as in
+    :func:`prev_rate_at`.
     """
-    ceil = dem_param("dem_ceil")
-    beta = dem_param("dem_beta")
-    x_mid = dem_param("dem_x_mid")
-    factor = dem_param("dem_factor_m" if sex() == "M" else "dem_factor_f")
-    return factor * ceil / (1.0 + math.exp(-beta * (x - x_mid)))     # noqa: F821
+    ceil = data.dem_ceil()                                           # noqa: F821
+    beta = data.dem_beta()                                           # noqa: F821
+    x_mid = data.dem_x_mid()                                         # noqa: F821
+    factor = float(data.dem_factor()[sex_code()])                    # noqa: F821
+    return factor * ceil / (1.0 + float(math.exp(-beta * (x - x_mid))))  # noqa: F821
 
 
 def dem_prev_slope_at(x):
     """The analytic derivative of :func:`dem_prev_at` in age."""
-    ceil = dem_param("dem_ceil")
-    beta = dem_param("dem_beta")
-    factor = dem_param("dem_factor_m" if sex() == "M" else "dem_factor_f")
+    ceil = data.dem_ceil()                                           # noqa: F821
+    beta = data.dem_beta()                                           # noqa: F821
+    factor = float(data.dem_factor()[sex_code()])                    # noqa: F821
     p = dem_prev_at(x) / factor
     return factor * beta * p * (1.0 - p / ceil)
 
@@ -1589,17 +1947,22 @@ def dem_inc_rate_at(x):
     dementia state's own excess mortality in it, its rate capped at 0.999999 with the bound
     second and the inflow floored at 0 as :mod:`~.LTC_KR_S` floors it, its operands in its
     order wherever the inflow is a number and the inflow itself where it is NaN; carried
-    below ``sub65_age`` on :func:`sub65_factor_at`.
+    below ``sub65_age`` on :func:`sub65_factor_at`.  Python's ``math.log``, admitted here
+    by the registry; the divisor tested first, raising Python's words, as
+    :func:`inc_rate_direct_at`'s is.
     """
-    xe = max(float(x), float(sub65_age))                             # noqa: F821
+    xe = max(x, sub65_age)                                           # noqa: F821
     p = dem_prev_at(xe)
     q = min(dem_mort_mult * mort_rate_at_age(xe), 0.999999)          # noqa: F821
-    mu_d = -math.log(1.0 - q)                                        # noqa: F821
+    mu_d = -float(math.log(1.0 - q))                                 # noqa: F821
     mu_h = mort_force_at(xe)
     mu_bar = (1.0 - p) * mu_h + p * mu_d
     inflow = dem_prev_slope_at(xe) + p * (mu_d - mu_bar)
     floored = inflow if inflow != inflow else max(0.0, inflow)
-    return floored / (1.0 - p) * sub65_factor_at(x)
+    divisor = 1.0 - p
+    if divisor == 0.0:
+        raise ZeroDivisionError("float division by zero")
+    return floored / divisor * sub65_factor_at(x)
 
 
 def dem_inc_rate_mth(t):
@@ -1738,7 +2101,7 @@ def pols_if(t):
     """l(t): the number of policies in force at the **start** of month t, the row's weight.
 
     ``policy_count()`` times :func:`pols_if_frac`, healthy, light and care together, alive,
-    not lapsed, not voided and not matured: ``pols_if_at(t, "BEF_DECR")``.  On the frame's
+    not lapsed, not voided and not matured: ``pols_if_at(t, BEF_DECR)``.  On the frame's
     last row, the 만기 instant, it is the count that reaches the 계약해당일 at
     ``term_age``, paid **nothing**; 0 before :func:`t_entry` and from ``t = proj_len()``.
     """
@@ -1748,39 +2111,43 @@ def pols_if(t):
 def pols_if_at(t, timing):
     """The number of policies in force at a point inside month t.
 
-    ``"BEF_NB"``
+    ``BEF_NB``
         before the month's new business: the count carried in from ``t - 1``,
         ``pols_if_init()`` at ``t = 0``.
 
-    ``"BEF_DECR"``
+    ``BEF_DECR``
         l(t), after new business and before any decrement; :func:`pols_if`, the weight on
         that month's cash flows.
 
-    ``"BEF_LAPSE"``
+    ``BEF_LAPSE``
         after certification and mortality, before lapse -- the processing order is
         **certification, then mortality, then lapse** **[std order]** -- so the population
         lapses are taken from, plus the care lives that are not exposed to them.  On the
         만기 row it applies a month's mortality that :func:`pols_death`, 0 there, does not
         take, as :mod:`~.LTC_KR_S`'s does; nothing reads it.  0 outside the frame.
 
-    ``"AFT_DECR"``
-        after the month's decrements, which is ``"BEF_NB"`` of month ``t + 1``; 0 outside
+    ``AFT_DECR``
+        after the month's decrements, which is ``BEF_NB`` of month ``t + 1``; 0 outside
         the frame.
+
+    These are int References, 0 to 3, named as :mod:`~.LTC_KR_S`'s strings (the Space
+    docstring's *Codes*), and any other raises, ``invalid timing``, the codes 4 to 7 inside
+    the cache's width among them, as :mod:`~.LTC_KR_S` refuses a timing it does not know.
     """
-    if timing == "BEF_NB":
+    if timing == BEF_NB:                                             # noqa: F821
         return pols_if(t) - pols_new_biz(t)
-    if timing == "BEF_DECR":
+    if timing == BEF_DECR:                                           # noqa: F821
         return pols_if(t)
-    if timing == "BEF_LAPSE":
+    if timing == BEF_LAPSE:                                          # noqa: F821
         if not is_active(t):
             return 0.0
         return (pols_healthy_mid(t) * (1.0 - mort_rate_mth(t))
                 + pols_light_mid(t) * (1.0 - mort_rate_light_mth(t))
                 + pols_care_mid(t) * (1.0 - mort_rate_care_mth(t)))
-    if timing == "AFT_DECR":
+    if timing == AFT_DECR:                                           # noqa: F821
         if not is_active(t):
             return 0.0
-        return pols_if_at(t + 1, "BEF_NB")
+        return pols_if_at(t + 1, BEF_NB)                             # noqa: F821
     raise ValueError("invalid timing")
 
 
@@ -1848,7 +2215,7 @@ def pols_void(t):
     """Lives certified inside the 보장개시일 window, whose cover is void.
 
     ``n_D(t) + n_P(t)`` in a policy month before ``wait_mths()``: the benefit is 무효 and
-    **the premiums paid for it are returned** (``claims(t, "VOID")``); the contract ends.
+    **the premiums paid for it are returned** (``claims(t, VOID)``); the contract ends.
     0 from the window's end and outside cover.
     """
     if not in_cover(t) or duration_mth(t) >= wait_mths():
@@ -1962,17 +2329,28 @@ def pols_entry_dem(t):
 # ===== Cells: the 간병연금 =====
 
 
-def care_surv(s, t):
-    """S_C(s, t): survival in the care state from month s to month t.
+def care_surv(t, k):
+    """S_C(t - k, t): survival in the care state over the ``k`` months to month t.
 
-    The **partial product** of ``(1 - q_C(u))`` over ``u = s ... t-1``, never a ratio of
-    cumulative products, as in :mod:`~.LTC_KR_S`.  Both months are on the valuation clock.
-    A cohort carried in is carried from the valuation instant, ``s = t_entry()``, its
-    survival before it being in its opening counts.
+    The **partial product** of ``(1 - q_C(u))`` over ``u = t - k ... t - 1``, never a ratio
+    of cumulative products, as in :mod:`~.LTC_KR_S`, whose ``care_surv(s, t)`` it is at ``s
+    = t - k``.  Keyed by the month and the months survived where :mod:`~.LTC_KR_S` keys it by
+    the entry month and the month (USLIB-SEC-PLAN.md R15), so that its cache is one C
+    array, by ``t`` and by ``k`` from 0 to 108, ``12 (instalments_max // 12 - 1)``, the
+    most months a survival is read over: a cohort's test is at most 108 months past its
+    진단확정일, and a cohort carried in is read at most 107 months past the valuation
+    instant.  The product is :mod:`~.LTC_KR_S`'s, factor for factor and in its order:
+    ``care_surv(t - 1, k - 1)``, :mod:`~.LTC_KR_S`'s ``care_surv(s, t - 1)``, times the
+    month's factor; and 1 at ``k`` 0 or less, where :mod:`~.LTC_KR_S`'s is 1 at ``t <= s``.
+    Both months are on the valuation clock.  A cohort carried in is carried from the
+    valuation instant, ``t - k = t_entry()``, its survival before it being in its opening
+    counts.  Every formula asks it at ``t - k`` the row's first month on the books or
+    later; asked at more months survived than ``t``, it recurses to a month below 0, which
+    modelx computes and the compiled cache does not hold, raising ``IndexError``.
     """
-    if t <= s:
+    if k <= 0:
         return 1.0
-    return care_surv(s, t - 1) * (1.0 - mort_rate_care_mth(t - 1))
+    return care_surv(t - 1, k - 1) * (1.0 - mort_rate_care_mth(t - 1))
 
 
 def red_factor(t):
@@ -1994,15 +2372,18 @@ def ann_amount_at(s):
 
     The blend of ``annuity_high()`` at 1등급 and ``annuity_low()`` at every other grade
     inside the gate, weighted by the **age-specific** grade shares at ``max(age(s),
-    sub65_age)``, times the 감액 factor at ``s``.  A cohort certified before the valuation
+    sub65_age)``, times the 감액 factor at ``s``: :mod:`~.LTC_KR_S`'s ``share_ge_at("g1",
+    x)`` and ``share_ge_at(benefit_grade(), x)``, :func:`share_ge_g1` and
+    :func:`share_ge_gb` here, at the whole age.  A cohort certified before the valuation
     date carries its own, :func:`ann_amount_init`, which today's tables need not rebuild.
-    0 without the annuity and outside cover.
+    0 without the annuity and outside cover.  Keyed by ``s``, a month on the valuation
+    clock, as :mod:`~.LTC_KR_S`'s is, its cache ``t``'s size.
     """
     if not annuity_on() or not in_cover(s):
         return 0.0
-    x = max(float(age(s)), float(sub65_age))                         # noqa: F821
-    s_g1 = share_ge_at("g1", x)
-    s_gb = share_ge_at(benefit_grade(), x)
+    x = max(age(s), sub65_age)                                       # noqa: F821
+    s_g1 = share_ge_g1(x)
+    s_gb = share_ge_gb(x)
     blended = (s_g1 * annuity_high() + (s_gb - s_g1) * annuity_low()) / s_gb
     return blended * red_factor(s)
 
@@ -2017,8 +2398,11 @@ def ann_carried(t, z):
     12 floor(u / 12)``: where that test fell before the valuation instant, ``a < z``, the
     paid count again, and where it fell at or after it, its live count carried from the
     instant on the valuation date's care mortality, ``ann_live_init(z) x
-    care_surv(t_entry(), t_entry() + a - z)``.  0 past the cap, outside :func:`ann_window`,
-    without the annuity and outside cover.
+    care_surv(t_entry() + a - z, a - z)``.  0 past the cap, outside :func:`ann_window`,
+    without the annuity and outside cover.  Only a point in force holds a cohort, so
+    ``t_entry()`` is 0 wherever one is read, and a formula asks it at ``t + z`` at most
+    ``n_A - 1``, ``z`` at least 1: ``t`` at most 118 at the contract's 120-month cap, its
+    cache 119 months by 120 ``z``, an outer size of its own.
     """
     if not annuity_on() or not in_cover(t) or z < 1 or z > ann_window():
         return 0.0
@@ -2030,7 +2414,7 @@ def ann_carried(t, z):
     a = 12 * (u // 12)
     if a < z:
         return ann_paid_init(z)
-    return ann_live_init(z) * care_surv(t_entry(), t_entry() + a - z)
+    return ann_live_init(z) * care_surv(t_entry() + a - z, a - z)
 
 
 def ann_count(t):
@@ -2063,7 +2447,7 @@ def ann_count(t):
         if u < annuity_guar_mths():
             w = 1.0
         else:
-            w = care_surv(s, s + 12 * (u // 12))
+            w = care_surv(s + 12 * (u // 12), 12 * (u // 12))
         total += pols_entry_care(s) * w
     return total
 
@@ -2088,7 +2472,7 @@ def ann_pay(t):
         if u < annuity_guar_mths():
             w = 1.0
         else:
-            w = care_surv(s, s + 12 * (u // 12))
+            w = care_surv(s + 12 * (u // 12), 12 * (u // 12))
         total += ann_amount_at(s) * pols_entry_care(s) * w
     return total
 
@@ -2099,7 +2483,7 @@ def ann_tests(t):
     One per surviving claimant on each anniversary of the 진단확정일 after the first, up to
     the cap: an **administrative event**, on which the claim-handling expense is charged.
     A cohort carried in is tested on its live count carried from the valuation instant,
-    ``ann_live_init(z) x care_surv(t_entry(), t)``, a test at the instant itself among
+    ``ann_live_init(z) x care_surv(t, t - t_entry())``, a test at the instant itself among
     them.  0 in the issue month, before which no cohort is a year old, and outside cover.
     """
     if not annuity_on() or not in_cover(t) or duration_mth(t) <= 0:
@@ -2110,9 +2494,9 @@ def ann_tests(t):
         if s < t_entry():
             z = t_entry() - s
             if z <= ann_window():
-                total += ann_live_init(z) * care_surv(t_entry(), t)
+                total += ann_live_init(z) * care_surv(t, t - t_entry())
             continue
-        total += pols_entry_care(s) * care_surv(s, t)
+        total += pols_entry_care(s) * care_surv(t, t - s)
     return total
 
 
@@ -2158,6 +2542,12 @@ def av_ratio_at(fraction):
     third of the way on, 1.010 two thirds, and **0.000** at maturity [S2], the published
     해약환급금 미지급형 환급률 progression doubled.  The one file both models read: it has no
     per-vintage rows to carry (KRLIB-SEC-PLAN.md §6.6, *Decided* 4).
+
+    An engine cell (the Space docstring), :mod:`~.LTC_KR_S`'s formula, of a fraction, kept
+    for a reader and for the twin identity, which compares it at every fraction
+    :mod:`~.LTC_KR_S` asks: no projection cell calls it.  :func:`av_pp` reads
+    :func:`av_ratio_m` at the policy month instead, and :func:`net_prem_ratio` and
+    :func:`check_av_continuity_resid` ``Data.av_ratio_start``, this cell's value at 0.
     """
     tbl = data.av_anchors()                                          # noqa: F821
     xs = sorted(float(v) for v in tbl.index)
@@ -2173,15 +2563,45 @@ def av_ratio_at(fraction):
     raise ValueError("fraction out of range")
 
 
+def av_ratio_m(m):
+    """The 계약자적립액 as a ratio to cumulative premiums at policy month ``m`` of the
+    run-off, :func:`av_ratio_at` at ``(m - n_P) / (end_mth() - 1 - n_P)``.
+
+    :mod:`~.LTC_KR_S`'s ``av_ratio_at`` of the fraction :func:`av_pp` computes, keyed by the
+    policy month, an int, where :mod:`~.LTC_KR_S` keyed it by the fraction, a float
+    (USLIB-SEC-PLAN.md R14): the fraction is computed here as :func:`av_pp` computed it, and
+    the scan and the line between the two anchors about it are :mod:`~.LTC_KR_S`'s, in its
+    order, over ``Data.av_fraction`` and ``Data.av_ratio``, the anchors in the order of
+    their fractions.  :func:`av_pp` reads it past 납입완료 alone, where ``m`` is above
+    ``n_P``, so that the fraction's divisor is above 0.
+    """
+    n = prem_period_mths()
+    fraction = (m - n) / (end_mth() - 1 - n)
+    count = data.av_count()                                          # noqa: F821
+    if fraction <= data.av_fraction()[0]:                            # noqa: F821
+        return float(data.av_ratio()[0])                                    # noqa: F821
+    if fraction >= data.av_fraction()[count - 1]:                    # noqa: F821
+        return float(data.av_ratio()[count - 1])                            # noqa: F821
+    for k in range(count - 1):
+        lo = float(data.av_fraction()[k])                                   # noqa: F821
+        hi = float(data.av_fraction()[k + 1])                               # noqa: F821
+        if lo <= fraction <= hi:
+            v_lo = float(data.av_ratio()[k])                                # noqa: F821
+            v_hi = float(data.av_ratio()[k + 1])                            # noqa: F821
+            return v_lo + (v_hi - v_lo) * (fraction - lo) / (hi - lo)
+    raise ValueError("fraction out of range")
+
+
 def net_prem_ratio():
     """The net premium as a fraction of the office premium, **derived** not assumed.
 
     ``av_ratio_at(0) x n_P / prem_accum_factor(n_P)``: the fraction that, accumulated at the
     point's 예정이율 over the 납입기간, reproduces the sourced 계약자적립액 at 납입완료; 0.7932
-    on the anchor cell at 2.0%.
+    on the anchor cell at 2.0%.  ``av_ratio_at(0)`` is ``Data.av_ratio_start``, computed
+    there as :mod:`~.LTC_KR_S`'s ``av_ratio_at(0.0)`` computes it.
     """
     n = prem_period_mths()
-    return av_ratio_at(0.0) * n / prem_accum_factor(n)
+    return data.av_ratio_start() * n / prem_accum_factor(n)          # noqa: F821
 
 
 def av_pp(t):
@@ -2190,9 +2610,9 @@ def av_pp(t):
     Two branches meeting at 납입완료, on the policy clock ``m = duration_mth(t)``: up to it,
     the net premium accumulated at the point's 예정이율, ``net_prem_ratio() x P x
     prem_accum_factor(m)``; after it, the sourced run-off, ``av_ratio_at((m - n_P) /
-    (end_mth() - 1 - n_P)) x P x n_P``, 0 at the 만기 instant.  Payable on death from a
-    cause the contract does not cover [REG-R17], and the 해약환급금's base.  0 outside the
-    frame.
+    (end_mth() - 1 - n_P)) x P x n_P``, :func:`av_ratio_m` at ``m``, 0 at the 만기
+    instant.  Payable on death from a cause the contract does not cover [REG-R17], and the
+    해약환급금's base.  0 outside the frame.
     """
     if not is_active(t):
         return 0.0
@@ -2200,8 +2620,7 @@ def av_pp(t):
     m = duration_mth(t)
     if m <= n:
         return net_prem_ratio() * premium_mth_pp() * prem_accum_factor(m)
-    return (av_ratio_at((m - n) / (end_mth() - 1 - n))
-            * premium_mth_pp() * n)
+    return av_ratio_m(m) * premium_mth_pp() * n
 
 
 def surr_chg_pp(t):
@@ -2235,17 +2654,18 @@ def cv_pp(t):
         the statutory form, ``max(AV(t) - 해약공제액, 0)`` from year 1, its ``max`` value
         first as :mod:`~.LTC_KR_S` has it [REG-R19 제7-66조제1항].
 
-    On the policy clock; 0 outside the frame.
+    On the policy clock, the form's code :func:`cv_form_code`, 0, 1 or 2; 0 outside the
+    frame.
     """
     if not is_active(t):
         return 0.0
     a = av_pp(t)
     n = prem_period_mths()
     m = duration_mth(t)
-    form = cv_form()
-    if form == "mijigeup":
+    form = cv_form_code()
+    if form == 0:
         return 0.0 if m < n else 0.5 * a
-    if form == "half_during":
+    if form == 1:
         return 0.5 * a if m < n else a
     return max(a - surr_chg_pp(t), 0.0)
 
@@ -2264,57 +2684,65 @@ def premiums(t):
     return premium_mth_pp() * pols_act(t)
 
 
-def claims(t, kind=None):
-    """Benefit outgo at the end of month t, by ``kind``; the total when it is omitted.
+def claims(t, kind):
+    """Benefit outgo at the end of month t, by ``kind``, and the seven kinds' total.
 
-    ``"LUMP"``
+    ``LUMP``
         ``A_B r(t) n_C(t)``: the 장기요양진단급여금, **최초 1회한**, at the 감액 factor of
         the certification month.
 
-    ``"ANNUITY"``
+    ``ANNUITY``
         :func:`ann_pay` -- a **living** benefit, the cohorts carried in among it.
 
-    ``"DEMENTIA"``
+    ``DEMENTIA``
         the 치매진단급여금 rider, once per contract.  Zero unless attached.
 
-    ``"DEATH"``
+    ``DEATH``
         ``AV(t) x pols_death_act(t)``: the **계약자적립액** on death from a cause the
         contract does not cover [REG-R17]; deaths in the care state pay nothing.
 
-    ``"LAPSE"``
+    ``LAPSE``
         ``CV(t) x pols_lapse(t)``: the 해약환급금.
 
-    ``"VOID"``
+    ``VOID``
         ``cum_prem_pp(t + 1) x pols_void(t)``: every premium paid returned where a
         certification inside the 보장개시일 window makes the cover 무효.
 
-    ``"MATURITY"``
+    ``MATURITY``
         identically **zero**: there is no 만기환급금.
 
-    With no ``kind``, the total of all seven, an explicit left-to-right ``+`` in
-    :mod:`~.LTC_KR_S`'s order, not a ``sum``.  Any other kind raises ``invalid kind``, in
-    cover or out; every kind is 0 outside cover.
+    ``ALL``
+        the seven kinds' total, :mod:`~.LTC_KR_S`'s ``claims(t)``, whose ``kind=None`` adds
+        them with an explicit left-to-right ``+``, not a ``sum``, so the total is written as
+        :mod:`~.LTC_KR_S` writes it, in its order, one IEEE addition at a time in both
+        engines, with no compensated loop (KRLIB-SEC-PLAN.md §6.6, *C*).
+
+    These are int References, 0 to 7, named as :mod:`~.LTC_KR_S`'s strings (the Space
+    docstring's *Codes*), and any other raises, ``invalid kind``, in cover or out, as
+    :mod:`~.LTC_KR_S` refuses a kind it does not know; every kind is 0 outside cover.
     """
-    if kind is None:
-        return (claims(t, "LUMP") + claims(t, "ANNUITY") + claims(t, "DEMENTIA")
-                + claims(t, "DEATH") + claims(t, "LAPSE") + claims(t, "VOID")
-                + claims(t, "MATURITY"))
-    if not (kind == "LUMP" or kind == "ANNUITY" or kind == "DEMENTIA" or kind == "DEATH"
-            or kind == "LAPSE" or kind == "VOID" or kind == "MATURITY"):
+    if kind == ALL:                                                  # noqa: F821
+        return (claims(t, LUMP) + claims(t, ANNUITY)                 # noqa: F821
+                + claims(t, DEMENTIA) + claims(t, DEATH)             # noqa: F821
+                + claims(t, LAPSE) + claims(t, VOID)                 # noqa: F821
+                + claims(t, MATURITY))                               # noqa: F821
+    if not (kind == LUMP or kind == ANNUITY or kind == DEMENTIA      # noqa: F821
+            or kind == DEATH or kind == LAPSE or kind == VOID        # noqa: F821
+            or kind == MATURITY):                                    # noqa: F821
         raise ValueError("invalid kind")
     if not in_cover(t):
         return 0.0
-    if kind == "LUMP":
+    if kind == LUMP:                                                 # noqa: F821
         return lump_amount() * red_factor(t) * pols_entry_care(t)
-    if kind == "ANNUITY":
+    if kind == ANNUITY:                                              # noqa: F821
         return ann_pay(t)
-    if kind == "DEMENTIA":
+    if kind == DEMENTIA:                                             # noqa: F821
         return dementia_amount() * pols_entry_dem(t)
-    if kind == "DEATH":
+    if kind == DEATH:                                                # noqa: F821
         return av_pp(t) * pols_death_act(t)
-    if kind == "LAPSE":
+    if kind == LAPSE:                                                # noqa: F821
         return cv_pp(t) * pols_lapse(t)
-    if kind == "VOID":
+    if kind == VOID:                                                 # noqa: F821
         return cum_prem_pp(t + 1) * pols_void(t)
     return 0.0
 
@@ -2328,8 +2756,19 @@ def inflation_factor(t):
     date (D7).  :mod:`~.LTC_KR_S`'s text, which inflated from issue on its own clock; on a
     point issued at ``t = 0`` the two are the same.  2.0% a year, the Bank of Korea's
     inflation target **[std]**.
+
+    Written in uslib's M22 form: where the power is infinite from a finite base, which
+    Python's float power refuses with ``OverflowError`` and C's ``pow`` gives as an
+    infinity, the cell calls Python's own power, so that the compiled model raises as
+    :mod:`~.LTC_KR_S` does; from a base that is not finite, an inflation of NaN or
+    infinity, it returns the NaN or the infinity Python's power gives, in both engines.
     """
-    return (1.0 + inflation_rate) ** (t // 12)                       # noqa: F821
+    base = 1.0 + inflation_rate                                      # noqa: F821
+    n = t // 12
+    factor = base ** n
+    if factor - factor != 0.0 and base - base == 0.0:
+        raise float.__pow__(base, n)
+    return factor
 
 
 def expenses(t):
@@ -2387,7 +2826,7 @@ def net_cf(t):
     the 해약환급금 on lapse, the premiums returned on a voided cover, acquisition and
     maintenance expense, the claim-handling expense and commission; 0 outside cover.
     """
-    return (premiums(t) - claims(t) - expenses(t) - claim_expenses(t)
+    return (premiums(t) - claims(t, ALL) - expenses(t) - claim_expenses(t)  # noqa: F821
             - commissions(t))
 
 
@@ -2397,12 +2836,12 @@ def net_cf(t):
 def check_pols_roll_fwd_resid(t):
     """The in-force roll-forward residual in month t; zero everywhere.
 
-    ``pols_if(t) - pols_if_at(t + 1, "BEF_NB") - deaths - lapses - voids - maturities``:
+    ``pols_if(t) - pols_if_at(t + 1, BEF_NB) - deaths - lapses - voids - maturities``:
     the count carried into month ``t + 1``, before its new business, closes against the
     month's four decrements.
     """
-    return (pols_if(t) - pols_if_at(t + 1, "BEF_NB") - pols_death(t) - pols_lapse(t)
-            - pols_void(t) - pols_maturity(t))
+    return (pols_if(t) - pols_if_at(t + 1, BEF_NB) - pols_death(t)  # noqa: F821
+            - pols_lapse(t) - pols_void(t) - pols_maturity(t))
 
 
 def check_pols_roll_fwd():
@@ -2466,11 +2905,11 @@ def check_ann_ledger_resid(t):
                 if u < annuity_guar_mths() or a < z:
                     built += ann_paid_init(z)
                 else:
-                    built += ann_live_init(z) * care_surv(t_entry(), t_entry() + a - z)
+                    built += ann_live_init(z) * care_surv(t_entry() + a - z, a - z)
         elif u < annuity_guar_mths():
             built += pols_entry_care(s)
         else:
-            built += pols_entry_care(s) * care_surv(s, s + 12 * (u // 12))
+            built += pols_entry_care(s) * care_surv(s + 12 * (u // 12), 12 * (u // 12))
     return ann_count(t) - built
 
 
@@ -2490,7 +2929,8 @@ def check_av_continuity_resid(t):
     elsewhere by construction.
 
     ``net_prem_ratio() x P x prem_accum_factor(n_P) - av_ratio_at(0) x P x n_P`` in the
-    policy month of 납입완료, on the policy clock.  An identity for any input, since
+    policy month of 납입완료, on the policy clock, ``av_ratio_at(0)`` being
+    ``Data.av_ratio_start``.  An identity for any input, since
     :func:`net_prem_ratio` is that quotient: it guards the derivation, and fires only where
     납입완료 falls in the frame (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*, 5).
     """
@@ -2498,7 +2938,7 @@ def check_av_continuity_resid(t):
     if duration_mth(t) != n:
         return 0.0
     return (net_prem_ratio() * premium_mth_pp() * prem_accum_factor(n)
-            - av_ratio_at(0.0) * premium_mth_pp() * n)
+            - data.av_ratio_start() * premium_mth_pp() * n)          # noqa: F821
 
 
 def check_av_continuity():
@@ -2516,10 +2956,11 @@ def check_cv_form_resid(t):
     **exactly nil** for the whole 납입기간, on the policy clock.  :mod:`~.LTC_KR_S`'s two
     ``min`` calls, which keep a NaN as they stand: a NaN in the value is a NaN in the first
     slack too, and one in the account in the first slack alone, and each ``min`` holds the
-    NaN-able slack first, where Python's ``min`` returns it.
+    NaN-able slack first, where Python's ``min`` returns it.  The 미지급형 is the form's
+    code 0, :func:`cv_form_code`.
     """
     slack = min(av_pp(t) - cv_pp(t), cv_pp(t))
-    if cv_form() == "mijigeup" and duration_mth(t) < prem_period_mths():
+    if cv_form_code() == 0 and duration_mth(t) < prem_period_mths():
         slack = min(slack, -abs(cv_pp(t)))
     return slack
 
@@ -2540,10 +2981,10 @@ def check_net_cf_resid(t):
     - commissions``, which are exactly the columns of :func:`result_cf`.
     """
     return net_cf(t) - (premiums(t)
-                        - claims(t, "LUMP") - claims(t, "ANNUITY")
-                        - claims(t, "DEMENTIA") - claims(t, "DEATH")
-                        - claims(t, "LAPSE") - claims(t, "VOID")
-                        - claims(t, "MATURITY")
+                        - claims(t, LUMP) - claims(t, ANNUITY)       # noqa: F821
+                        - claims(t, DEMENTIA) - claims(t, DEATH)     # noqa: F821
+                        - claims(t, LAPSE) - claims(t, VOID)         # noqa: F821
+                        - claims(t, MATURITY)                        # noqa: F821
                         - expenses(t) - claim_expenses(t) - commissions(t))
 
 
@@ -2582,13 +3023,13 @@ def result_cf():
             "pols_light": [pols_light(t) for t in ts],
             "pols_care": [pols_care(t) for t in ts],
             "premiums": [premiums(t) for t in ts],
-            "claims_lump": [claims(t, "LUMP") for t in ts],
-            "claims_annuity": [claims(t, "ANNUITY") for t in ts],
-            "claims_dementia": [claims(t, "DEMENTIA") for t in ts],
-            "claims_death": [claims(t, "DEATH") for t in ts],
-            "claims_lapse": [claims(t, "LAPSE") for t in ts],
-            "claims_void": [claims(t, "VOID") for t in ts],
-            "claims_maturity": [claims(t, "MATURITY") for t in ts],
+            "claims_lump": [claims(t, LUMP) for t in ts],  # noqa: F821
+            "claims_annuity": [claims(t, ANNUITY) for t in ts],  # noqa: F821
+            "claims_dementia": [claims(t, DEMENTIA) for t in ts],  # noqa: F821
+            "claims_death": [claims(t, DEATH) for t in ts],  # noqa: F821
+            "claims_lapse": [claims(t, LAPSE) for t in ts],  # noqa: F821
+            "claims_void": [claims(t, VOID) for t in ts],  # noqa: F821
+            "claims_maturity": [claims(t, MATURITY) for t in ts],  # noqa: F821
             "expenses": [expenses(t) for t in ts],
             "claim_expenses": [claim_expenses(t) for t in ts],
             "commissions": [commissions(t) for t in ts],
@@ -2638,7 +3079,31 @@ def result_pols():
 
 data = ("Interface", ("..", "Data"), "auto")
 
-point_id = 1
+idx = 0
+
+BEF_NB = 0
+
+BEF_DECR = 1
+
+BEF_LAPSE = 2
+
+AFT_DECR = 3
+
+LUMP = 0
+
+ANNUITY = 1
+
+DEMENTIA = 2
+
+DEATH = 3
+
+LAPSE = 4
+
+VOID = 5
+
+MATURITY = 6
+
+ALL = 7
 
 issue_age_min = 30
 

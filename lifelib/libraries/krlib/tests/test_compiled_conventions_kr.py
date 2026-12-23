@@ -1419,7 +1419,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # own test; and the four sums, the claims' total, the risk premium's seven kinds and the
 # two diagnosed states' six buckets, written out as sum() adds from Python 3.12, whose
 # kinds counted and sums against their months' own terms, added as sum() adds them in the
-# test itself, and the rows where each sum's order shows, rest on no sum.
+# test itself, and the rows where each sum's order shows, rest on no sum.  LTC's C step
+# (M14) pins none: LTC_KR_S takes no sum, its claims total a chain of + and its cohort
+# loops adding one term at a time, each held to S's order on any Python.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},

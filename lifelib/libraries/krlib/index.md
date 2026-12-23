@@ -153,7 +153,7 @@ and in care, the rider's ledger of the 치매진단급여금 (*chimae jindan geu
 benefit) paid, the 간병연금 (*ganbyeong yeongeum*, care annuity) cohorts in payment by the
 months since their certification, in a companion `ann_cohorts_sec.csv`, each with its lives
 in care, the lives its year under way is paid on and its amount frozen at certification, and
-the basis each contract was priced on, as history. `Pension_KR_SEC` is the eighth: it runs in
+the basis each contract was priced on, as history, and it compiles. `Pension_KR_SEC` is the eighth: it runs in
 force through its deferral, carrying the annuitant's survival, the premiums paid, the
 계약자적립액, the 보험계약대출 and the 계약자배당 (*gyeyakja baedang*, dividends), and in
 payment the 연금연액 struck at its 연금개시일 (*yeongeum gaesiil*, annuity commencement date),

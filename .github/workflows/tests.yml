@@ -448,7 +448,7 @@ jobs:
     # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2), immediate
     # annuity's, Immediate_KR_SEC's (M16), indemnity medical's, Medical_KR_SEC's (M10),
     # variable annuity's, VA_KR_SEC's (M18), whole life's, WholeLife_KR_SEC's (M4), and
-    # cancer's, Cancer_KR_SEC's (M12).
+    # cancer's, Cancer_KR_SEC's (M12), and long-term care's, LTC_KR_SEC's (M14).
     name: Compile krlib ${{ matrix.shard }} on ${{ matrix.os }}
     # On a pull request, where `changes` selects krlib; on any other event, always.
     needs: changes
@@ -459,7 +459,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [toolchain, term_life, immediate_annuity, indemnity_medical,
-                variable_annuity, whole_life, cancer]
+                variable_annuity, whole_life, cancer, long_term_care]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:

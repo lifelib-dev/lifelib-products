@@ -2106,13 +2106,52 @@ def _ltc_cohorts(s_model, table):
     return pd.DataFrame(rows, columns=list(_LTC_COHORTS))
 
 
-# LTC_KR_SEC's cells of a code: the count's four timings and the claims' seven kinds.  No
-# formula reads the count at AFT_DECR or BEF_LAPSE; the reports reach every kind, and net_cf
-# the total, which S and this model at stage "E" spell claims(t), its kind None, and which
-# the C step makes a code of its own.
+# The cells of LTC_KR_SEC's age-keyed basis, each keyed by the whole age it reads, an int,
+# where LTC_KR_S passes some of them the float of one, max(float(x), float(sub65_age))
+# (KRLIB-SEC-PLAN.md §6.6, *C*): mort_rate_at_age and the _at(x) cells but the grade
+# shares' two, which take a grade's text and stay S's formulas, engine cells.
+_LTC_AGED = frozenset({
+    "mort_rate_at_age", "prev_rate_at", "prev_slope_at", "prev_care_at",
+    "prev_care_slope_at", "prev_light_at", "prev_light_slope_at", "mort_force_at",
+    "mort_force_light_at", "mort_force_care_at", "mort_force_avg_at", "inflow_care_at",
+    "prog_rate_at", "inc_rate_direct_at", "inc_rate_light_at", "disclosed_inc_at",
+    "sub65_factor_at", "disclosed_inc_ratio_at", "dem_prev_at", "dem_prev_slope_at",
+    "dem_inc_rate_at"})
+
+
+def _ltc_twin_args(name, args):
+    """``LTC_KR_S``'s keys as ``LTC_KR_SEC`` takes them at stage ``"EC"`` (R9, R12, R14,
+    R15).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  S's
+    ``care_surv(s, t)``, the care-state survival from a cohort's month ``s`` to month
+    ``t``, is SEC's ``care_surv(t, k)``, keyed by the month and the months survived, ``k =
+    t - s``, so ``(s, t)`` is mapped to ``(t, t - s)``, whose ``t`` then moves onto SEC's
+    clock as every ``t`` does, and whose ``k`` does not move.  A cell of the age-keyed basis
+    S passed a whole float, ``65.0``, takes its int, ``65``, the same number, which SEC's
+    arrays read as an index.  Every other key, and every other cell's arguments, pass as
+    they are, SEC's own codes among them.  The map takes S's keys: no comparison of two
+    SEC models passes it, since it would read SEC's ``care_surv(t, k)`` as S's ``(s, t)``.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name == "care_surv" and len(args) == 2:
+        return (args[1], args[1] - args[0])
+    if (name in _LTC_AGED and len(args) == 1 and isinstance(args[0], float)
+            and args[0].is_integer()):
+        return (int(args[0]),)
+    return args
+
+
+# LTC_KR_SEC's cells of a code: the count's four timings and the claims' seven kinds and
+# their total.  No formula reads the count at AFT_DECR or BEF_LAPSE; the reports reach every
+# kind, and net_cf the total, ALL, which S, and this model at stage "E", spell claims(t),
+# its kind None, and which the C step made a code of its own (M14).
 _LTC_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
               "claims": ("LUMP", "ANNUITY", "DEMENTIA", "DEATH", "LAPSE", "VOID",
-                         "MATURITY")}
+                         "MATURITY", "ALL")}
 
 
 def _ltc_c4_also(proj):
@@ -2896,18 +2935,28 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_long_term_care_kr_sec.py compares the
     #     report itself with S's, on every column both hold.
-    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
-    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
-    # care_surv(s, t) re-keyed (t, t - s) and the age-keyed basis's whole-float ages ints,
-    # and gives the spec its twin_arg_map then.  C4's also, _ltc_c4_also, asks the count at
-    # every timing and the claims at every kind.
+    # At stage "EC" S's timings and kinds are SEC's int codes, which codes() maps; S's
+    # kind=None total its net_cf caches, claims(t, None), is SEC's code ALL, S's
+    # care_surv(s, t) SEC's care_surv(t, t - s), and a whole-float age S passes a cell of
+    # the age-keyed basis its int: the spec's twin_arg_map, _ltc_twin_args (M14).  S's
+    # prev_param(name), lapse_param(name), dem_param(name), share_ge_at(grade, x),
+    # share_slope_at(grade, x) and av_ratio_at(fraction), of a text or fractional
+    # parameter, are SEC's engine cells, which no compiled cell calls, Data holding their
+    # values and the projection reading the grade shares and the run-off at int keys of its
+    # own: T1 compares each at every argument S's sweep asks.  S's label accessors stay
+    # S's, called by reporting and T1 alone.  Every other S cell is SEC's, at S's
+    # arguments.  C4's also, _ltc_c4_also, asks the count at every timing and the claims at
+    # every kind and their total.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.6, *C*):
+    # The C step sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..962: the 100세만기 from issue_age_min, 30, a frame of 841 rows, issued
-    #     future_horizon_mth, 120 months, after the valuation date, the roll-forward's t + 1
-    #     there and the void refund's;
-    #   z 1..instalments_max - 1, the companion; k 0..108, care_surv's months survived;
-    #   ages 30 to 100, the mortality table held to them, and to 120 for the table.
+    #     future_horizon_mth, 120 months, after the valuation date, the month after it and
+    #     the roll-forward's t + 1 there;
+    #   z 1..instalments_max - 1, the companion; (t, k), care_surv, k 0..108, in an outer
+    #     size of its own, 964; (t, z), ann_carried, 119 by 120, t at most 118 where a
+    #     cohort carried in is paid;
+    #   x 0..100, the ages a frame reads, the mortality table held from its first age in
+    #     Data; m 0..840, the policy months of the account's accumulation and run-off.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a term age
     # above term_age_max, a cap off whole years or past instalments_max and a guarantee off
     # whole years or past the cap, each naming the point, and Data a term at or below the
@@ -2922,6 +2971,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_state={**_LTC_BASIS, **_LTC_STATE},
         exempt=frozenset({"result_pols"}),
         companions={"ann_cohorts_sec.csv": _ltc_cohorts},
+        twin_arg_map=_ltc_twin_args,
         c4_also=_ltc_c4_also,
     ),
     # Pension's state is nine columns per policy (_PENSION_STATE above): on every row in

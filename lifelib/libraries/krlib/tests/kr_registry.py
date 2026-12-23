@@ -149,8 +149,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
 # M10, WholeLife_KR_SEC the fourth, at M3, moved to "EC" at M4, VA_KR_SEC the fifth, at
 # M17, moved to "EC" at M18, Cancer_KR_SEC the sixth, at M11, moved to "EC" at M12,
-# LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth,
-# at M5, and Child_KR_SEC the tenth, at M7.
+# LTC_KR_SEC the seventh, at M13, moved to "EC" at M14, Pension_KR_SEC the eighth, at
+# M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at M7.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -180,7 +180,21 @@ MODELS = {
                                                      "waiver_trigger", "cv_form")}),
     "LTC_KR_S": ("products/long_term_care/LTC_KR_S", MONTHLY | MAN),
     "LTC_KR_SEC": ("products/long_term_care/LTC_KR_SEC",
-                   MONTHLY | MAN | {"twin": "LTC_KR_S", "stage": "E"}),
+                   MONTHLY | MAN | {"twin": "LTC_KR_S", "stage": "EC", "param": "idx",
+                                    "reporting": ("policy_id", "sex", "benefit_grade",
+                                                  "prem_mode", "cv_form", "lapse_form"),
+                                    "python_calls": {
+                                        "prev_rate_at": ("math.exp",),
+                                        "dem_prev_at": ("math.exp",),
+                                        "sub65_factor_at": ("math.exp",),
+                                        "disclosed_inc_at": ("math.log", "math.exp"),
+                                        "mort_force_at": ("math.log",),
+                                        "mort_force_light_at": ("math.log",),
+                                        "mort_force_care_at": ("math.log",),
+                                        "dem_inc_rate_at": ("math.log",)},
+                                    "engine": ("prev_param", "lapse_param", "dem_param",
+                                               "share_ge_at", "share_slope_at",
+                                               "av_ratio_at")}),
     "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
     "Child_KR_SEC": ("products/child/Child_KR_SEC",
                      MONTHLY | BOHEOM | {"twin": "Child_KR_S", "stage": "E"}),

@@ -8,11 +8,15 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: issue_age
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: term_age
 
@@ -23,6 +27,8 @@ Cells Descriptions
 .. autofunction:: prem_mode
 
 .. autofunction:: benefit_grade
+
+.. autofunction:: grade_code
 
 .. autofunction:: lump_amount
 
@@ -46,7 +52,11 @@ Cells Descriptions
 
 .. autofunction:: cv_form
 
+.. autofunction:: cv_form_code
+
 .. autofunction:: lapse_form
+
+.. autofunction:: is_level_lapse
 
 .. autofunction:: uw_loading
 
@@ -131,6 +141,12 @@ Cells Descriptions
 .. autofunction:: share_ge_at
 
 .. autofunction:: share_slope_at
+
+.. autofunction:: share_ge_g1
+
+.. autofunction:: share_ge_gb
+
+.. autofunction:: share_slope_gb
 
 .. autofunction:: prev_care_at
 
@@ -267,6 +283,8 @@ Cells Descriptions
 .. autofunction:: prem_accum_factor
 
 .. autofunction:: av_ratio_at
+
+.. autofunction:: av_ratio_m
 
 .. autofunction:: net_prem_ratio
 
