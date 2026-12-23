@@ -664,7 +664,8 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     """Every restated row runs with its amounts in cents and its rates to six decimals: the
     relations ``Data`` asks for leave a rounded number room.  So does an *Indexjahr* whose
     five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %; and no
-    check fails on it where the seven months ahead meet that Cap too."""
+    check fails on it where the seven months ahead meet that Cap too.  So do nine premiums
+    of 1,234.565 given as 11,111.09, and credits given a cent above the account."""
     table = CASES.committed()
     amounts = [*ACCOUNT[:4], "index_base_pp_init"]
     rounded = table.assign(**{c: table[c].round(2) for c in amounts},
@@ -675,6 +676,11 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
         p = point(model, 15)
         assert p.index_sum(8) == pytest.approx(0.1608 + 7 * 0.032155, rel=1e-12)
         assert p.check_index_credit()
+    for case, label, up in (
+            ("premiums", 15, {"prem_gross_pp": 1_234.565, "prem_paid_init": 11_111.09}),
+            ("credits", 8, {"guar_locked_init": 50_000.01})):
+        with reading(CASES.inputs(tmp_path / case, put(label, **up)(table)), case) as model:
+            assert raised(model.Data.model_point_table) is None, case
     with (reading(model_path(SEC), "whole") as whole,
           reading(CASES.inputs(tmp_path, rounded), "cents") as cents):
         for label in table.index[table["row_kind"] == "derived"]:
