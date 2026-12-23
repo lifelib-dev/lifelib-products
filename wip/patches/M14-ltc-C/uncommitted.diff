@@ -1,28 +1,23 @@
 diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
-index 73b0512..02d2231 100644
+index 73b0512..4d88c35 100644
 --- a/.github/workflows/tests.yml
 +++ b/.github/workflows/tests.yml
-@@ -445,7 +445,11 @@ jobs:
+@@ -445,7 +445,8 @@ jobs:
      # here, and test_compiled_conventions_kr.py, in the `test` job, fails until the list
      # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2), immediate
      # annuity's, Immediate_KR_SEC's (M16), indemnity medical's, Medical_KR_SEC's (M10),
-+<<<<<<< HEAD
-     # variable annuity's, VA_KR_SEC's (M18), and whole life's, WholeLife_KR_SEC's (M4).
-+=======
-+    # variable annuity's, VA_KR_SEC's (M18), and long-term care's, LTC_KR_SEC's (M14).
-+>>>>>>> 2705bb9 (WIP: LTC_KR_SEC's C step, set aside for the rebase onto b7c1c7d)
+-    # variable annuity's, VA_KR_SEC's (M18), and whole life's, WholeLife_KR_SEC's (M4).
++    # variable annuity's, VA_KR_SEC's (M18), whole life's, WholeLife_KR_SEC's (M4), and
++    # long-term care's, LTC_KR_SEC's (M14).
      name: Compile krlib ${{ matrix.shard }} on ${{ matrix.os }}
      # On a pull request, where `changes` selects krlib; on any other event, always.
      needs: changes
-@@ -456,7 +460,11 @@ jobs:
+@@ -456,7 +457,7 @@ jobs:
        fail-fast: false
        matrix:
          shard: [toolchain, term_life, immediate_annuity, indemnity_medical,
-+<<<<<<< HEAD
-                 variable_annuity, whole_life]
-+=======
-+                variable_annuity, long_term_care]
-+>>>>>>> 2705bb9 (WIP: LTC_KR_SEC's C step, set aside for the rebase onto b7c1c7d)
+-                variable_annuity, whole_life]
++                variable_annuity, whole_life, long_term_care]
          os: [ubuntu-latest, windows-latest]
          python-version: ['3.13']
      env:
@@ -3979,28 +3974,21 @@ index 0000000..136a084
 +        ("t", "k"): (964, 109), ("t", "z"): (119, 120), "z": 120, "x": 101, "m": 841},
 +    "cells": {"policy_id": {"return_type": "object"}}}}}
 diff --git a/lifelib/libraries/krlib/tests/kr_registry.py b/lifelib/libraries/krlib/tests/kr_registry.py
-index ff5957e..70d3427 100644
+index ff5957e..f9d285d 100644
 --- a/lifelib/libraries/krlib/tests/kr_registry.py
 +++ b/lifelib/libraries/krlib/tests/kr_registry.py
-@@ -147,10 +147,17 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
- # Each is entered directly after its twin, with its INPUT_FILES set below.  Term_KR_SEC is
- # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
+@@ -149,8 +149,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
  # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
-+<<<<<<< HEAD
  # M10, WholeLife_KR_SEC the fourth, at M3, moved to "EC" at M4, VA_KR_SEC the fifth, at
  # M17, moved to "EC" at M18, Cancer_KR_SEC the sixth, at M11, LTC_KR_SEC the seventh, at
- # M13, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC
- # the tenth, at M7.
-+=======
-+# M10, WholeLife_KR_SEC the fourth, at M3, VA_KR_SEC the fifth, at M17, moved to "EC" at
-+# M18, Cancer_KR_SEC the sixth, at M11, LTC_KR_SEC the seventh, at M13, moved to "EC" at
-+# M14, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the
-+# tenth, at M7.
-+>>>>>>> 2705bb9 (WIP: LTC_KR_SEC's C step, set aside for the rebase onto b7c1c7d)
+-# M13, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC
+-# the tenth, at M7.
++# M13, moved to "EC" at M14, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth, at
++# M5, and Child_KR_SEC the tenth, at M7.
  MODELS = {
      # 보장성 — protection
      "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
-@@ -178,7 +185,21 @@ MODELS = {
+@@ -178,7 +178,21 @@ MODELS = {
                        MONTHLY | MAN | {"twin": "Cancer_KR_S", "stage": "E"}),
      "LTC_KR_S": ("products/long_term_care/LTC_KR_S", MONTHLY | MAN),
      "LTC_KR_SEC": ("products/long_term_care/LTC_KR_SEC",
@@ -4133,7 +4121,7 @@ index 68335ce..46c6572 100644
      ),
      # Pension's state is nine columns per policy (_PENSION_STATE above): on every row in
 diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-index 2993d8d..fba6bf9 100644
+index 2993d8d..93424da 100644
 --- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 @@ -508,6 +508,37 @@ def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
@@ -4208,19 +4196,14 @@ index 2993d8d..fba6bf9 100644
  
  
  # C4's comparison, and the harness whose functions a module may reach it through, each held
-@@ -1372,10 +1413,15 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
- # de-risking, on the twins the test reads, each first held to S's to 1e-12 and to the
- # twin's own terms added as sum() adds them from Python 3.12, written out in the test,
- # which rest on no sum.  Its claims total is S's chain of +, no sum, held to S's bits on
-+<<<<<<< HEAD
+@@ -1375,7 +1416,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
  # any Python.  WholeLife's come with its C step (M4): the guard's own test; and the claims'
  # total, its only sum, written out as sum() adds from Python 3.12, whose codes, the kinds
  # counted, each 0 or more, the total against its row's own kinds and the point where a
- # plain sum parts from it rest on no sum.
-+=======
-+# any Python.  LTC's C step (M14) pins none: LTC_KR_S takes no sum, its claims total a chain
-+# of + and its cohort loops adding one term at a time, each held to S's order on any Python.
-+>>>>>>> 2705bb9 (WIP: LTC_KR_SEC's C step, set aside for the rebase onto b7c1c7d)
+-# plain sum parts from it rest on no sum.
++# plain sum parts from it rest on no sum.  LTC's C step (M14) pins none: LTC_KR_S takes no
++# sum, its claims total a chain of + and its cohort loops adding one term at a time, each
++# held to S's order on any Python.
  HELD_BEFORE_THE_GUARD = {
      "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                    "test_the_sums_are_s_sums_bit_for_bit": 3},

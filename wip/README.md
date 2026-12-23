@@ -1,6 +1,6 @@
 # Work in progress on krlib's SEC models (a snapshot)
 
-This branch is `claude/dreamy-newton-23mpnk` at `b7c1c7d` plus this `wip/` folder, refreshed
+This branch is `claude/dreamy-newton-23mpnk` at `2272cd0` plus this `wip/` folder, refreshed
 as the work moves: a snapshot, taken so that unfinished work survives the loss of the machine it was built on. It
 is not for merging. The finished, gated work is on `claude/dreamy-newton-23mpnk` itself, and
 `KRLIB-SEC-PLAN.md` there is the spec and the record.
@@ -8,7 +8,8 @@ is not for merging. The finished, gated work is on `claude/dreamy-newton-23mpnk`
 ## `patches/`: the steps under way
 
 One folder a step, each a `git format-patch` series of the step's commits on the base its
-`BASE` file names, and `uncommitted.diff`, the step's work not yet committed when the
+`BASE` file names (a commit of `claude/dreamy-newton-23mpnk`, which has moved on since this
+branch began), and `uncommitted.diff`, the step's work not yet committed when the
 snapshot was taken (tracked and new files, against the series' last commit). To restore a
 step:
 
