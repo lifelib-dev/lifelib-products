@@ -133,6 +133,10 @@ MODELS = {
     # Geförderte Altersvorsorge (Schicht 1 und Schicht 2)
     "Basis_DE_S": ("products/basisrente/Basis_DE_S", MONTHLY),
     "Riester_DE_S": ("products/riester_rente/Riester_DE_S", MONTHLY),
+    "Riester_DE_SEC": ("products/riester_rente/Riester_DE_SEC", MONTHLY | {
+        "twin": "Riester_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "contrib_form", "income_id", "zulage_id",
+                      "prem_freq", "scenario_id")}),
     # Rentenbezug
     "Sofort_DE_S": ("products/sofortrente/Sofort_DE_S", MONTHLY),
     # Biometrie
@@ -195,6 +199,10 @@ INPUT_FILES = {
     "Riester_DE_S": {
         "annuity_mort_table.csv", "freq_loading.csv", "income_schedule.csv",
         "lapse_table.csv", "model_point_table.csv", "mort_table_accum.csv",
+        "surplus_scenario.csv", "zulage_schedule.csv"},
+    "Riester_DE_SEC": {
+        "annuity_mort_table.csv", "freq_loading.csv", "income_schedule.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table_accum.csv",
         "surplus_scenario.csv", "zulage_schedule.csv"},
     "Sofort_DE_S": {
         "hoechstrechnungszins_table.csv", "improvement_table.csv",
