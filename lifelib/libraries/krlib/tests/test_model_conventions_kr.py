@@ -1667,6 +1667,8 @@ TWIN_FLOORS = {}
 SUM_COMPENSATES = sum([0.1] * 10) == 1.0
 if SUM_COMPENSATES:
     TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
+# test_whole_life_s_floor_holds_exactly_where_sum_compensates holds WholeLife_KR_SEC's
+# floor's scope (M4's review, finding 4).
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_KR_S's sums round
 # apart from Term_KR_SEC's loops in their last bits (KRLIB-SEC-PLAN.md, M2): the two
@@ -2149,6 +2151,42 @@ def test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "CI_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("CI_KR_SEC") == CI_FLOORS_3_11, TWIN_FLOORS
+
+
+# The floor WholeLife_KR_SEC takes where sum() compensates, and nowhere else: a tenth of the
+# decrement sum's check's tolerance on a twin, roll_fwd_tol a life on the books.
+WHOLE_LIFE_FLOORS = {"check_decrement_sum_resid": 1e-11}
+
+
+def test_whole_life_s_floor_holds_exactly_where_sum_compensates():
+    """``TWIN_FLOORS`` floors ``WholeLife_KR_SEC``'s decrement sum's residual exactly where
+    ``sum()`` compensates, from Python 3.12, and nowhere else, at a tenth of its check's
+    tolerance on a twin (M4's review, finding 4).
+
+    :data:`SUM_COMPENSATES` must be ``sum()``'s own answer on this interpreter, which
+    ``math.fsum``, rounding once, gives too.  ``WholeLife_KR_S`` re-adds every exit and
+    every 부활 from issue at every month with ``sum()``, and the SEC model carries the two
+    totals as running totals, left to right: ``sum()``'s floats where it adds left to
+    right, as on Python 3.11, where T1 holds every twin with no floor, and a rounding apart
+    where it compensates, where the residual takes :data:`WHOLE_LIFE_FLOORS`, no more cells
+    and no wider floor.  T1 itself fails only where the condition is inverted, and passes
+    any wider floor; this holds the scope and the floor on every Python: a tenth of
+    ``roll_fwd_tol``, read from the model's source, to the float's rounding, ``1e-10 / 10``
+    being a float above 1e-11, one life on the books.  A floor at or above the tolerance
+    would compare nothing the check's bool does not (KRLIB-SEC-PLAN.md §4, *Decided at the
+    review of M15*, extended at the review of M9).
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    source = (model_path("WholeLife_KR_SEC") / "Projection" / "__init__.py").read_text(
+        encoding="utf-8")
+    tol = float(re.search(r"^roll_fwd_tol = (\S+)$", source, re.MULTILINE).group(1))
+    assert set(WHOLE_LIFE_FLOORS) == {"check_decrement_sum_resid"}, WHOLE_LIFE_FLOORS
+    floor = WHOLE_LIFE_FLOORS["check_decrement_sum_resid"]
+    assert math.isclose(floor, tol / 10, rel_tol=1e-15), (floor, tol)
+    if SUM_COMPENSATES:
+        assert TWIN_FLOORS.get("WholeLife_KR_SEC") == WHOLE_LIFE_FLOORS, TWIN_FLOORS
+    else:
+        assert "WholeLife_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
 
 
 @sec_family

@@ -415,7 +415,9 @@ WON_RESIDUALS = frozenset({"check_pol_val_roll_fwd_resid", "check_pol_val_prosp_
                            "check_net_cf_resid"})
 RESIDUALS = COUNT_RESIDUALS | WON_RESIDUALS
 
-# The share of its check's tolerance at which each residual's floor sits.
+# The share of its check's tolerance at which each residual's floor sits: a tenth, which
+# test_each_residual_floor_is_a_tenth_of_its_checks_tolerance holds (M4's review,
+# finding 3).
 FLOOR_SHARE = 0.1
 
 # The decrement rates and the reads keyed by an attained age or a policy year, none of
@@ -524,20 +526,34 @@ LOOK_AHEAD = frozenset()
 # closed forms of the contract's terms read before it by design (KRLIB-SEC-PLAN.md §4,
 # *Settled by Medical's E step*, as M9's review sharpened it, in the form a ledger kept by
 # the month takes; M3's review, finding 10): as (cell, the one argument read before
-# d_base(), or None for any), the schedules fixed at issue, sa_factor at the month-ends
-# either side of the 감액 and cum_prem_pp at 납입완료 for the bonus, and the premium's
-# pricing at issue, epv_death_mth and annuity_due_mth at u = 0.
+# d_base(), None for any, or LOAN_DRAW for the month-end of the row's draw), the schedules
+# fixed at issue, sa_factor at the month-ends either side of the 감액 and cum_prem_pp at
+# 납입완료 for the bonus; the premium's pricing at issue, epv_death_mth and annuity_due_mth
+# at u = 0; and, since M4's review (finding 2), the payable value at the draw's month-end,
+# 12 (loan_year() - 1), which proj_len() reads on a 금리확정형 loan point valued past its
+# draw to refuse a balance carried from a draw that lent nothing: the prospective account
+# there, prosp_val_pp, with the two accrual-rate annuities of the month it reads,
+# epv_death_acc_mth and annuity_due_acc_mth, and the value's other closed forms,
+# surr_chg_pp, cv_mult and bonus_pp.
 LEDGERS = frozenset({"pol_val_base_pp", "loan_pp"})
+LOAN_DRAW = "the draw's month-end"
 BEFORE_THE_BOOKS = {"sa_factor": None, "cum_prem_pp": None, "epv_death_mth": 0,
-                    "annuity_due_mth": 0}
+                    "annuity_due_mth": 0, "prosp_val_pp": LOAN_DRAW,
+                    "epv_death_acc_mth": LOAN_DRAW, "annuity_due_acc_mth": LOAN_DRAW,
+                    "surr_chg_pp": LOAN_DRAW, "cv_mult": LOAN_DRAW, "bonus_pp": LOAN_DRAW}
 
 
-def _read_before_the_books(name, month):
+def _read_before_the_books(proj, name, month):
     """Whether cell ``name`` may be read at policy month or month-end ``month`` before the
-    one its row carries (:data:`BEFORE_THE_BOOKS`)."""
+    one its row, ``proj``, carries (:data:`BEFORE_THE_BOOKS`)."""
     if name not in BEFORE_THE_BOOKS:
         return False
-    return BEFORE_THE_BOOKS[name] is None or month == BEFORE_THE_BOOKS[name]
+    allowed = BEFORE_THE_BOOKS[name]
+    if allowed is None:
+        return True
+    if allowed == LOAN_DRAW:
+        return proj.loan_year() > 0 and month == 12 * (proj.loan_year() - 1)
+    return month == allowed
 
 
 def _month_ends_outside(proj):
@@ -552,7 +568,7 @@ def _month_ends_outside(proj):
             continue
         for args in _cached_args(cells):
             if any(args[i] > last
-                   or (args[i] < first and not _read_before_the_books(name, args[i]))
+                   or (args[i] < first and not _read_before_the_books(proj, name, args[i]))
                    for i in d_pos):
                 found.append(f"{name}{args}")
     return found
@@ -3232,7 +3248,9 @@ def test_a_point_past_its_cover_is_refused_by_proj_len(tmp_path):
 # floor of cover; point 6 the loan point; point 10 the 감액 point at the largest cover.  A
 # premium term, a loan or a 감액 that the cover does not reach is held on a point issued
 # past the contract's ages, the age bound raised to reach it.  A payment term or a unit of
-# cover off the menus is Data's, in MALFORMED.
+# cover off the menus is Data's, in MALFORMED.  And a balance carried from a draw that
+# lent nothing, which no cap and no history of the loan rate could have carried, on
+# _LENT_NOTHING.
 def _age_bounds(point, age, low, high):
     return (f"point_id {point}: the issue age, {age}, is outside issue_age_min to "
             f"issue_age_max, {low} to {high}")
@@ -3246,6 +3264,21 @@ def _cover_bounds(point, cover, low, high):
 def _omega(point, bound):
     return (f"point_id {point}: mort_table.csv's terminal age for the point's sex, 115, is "
             f"past omega_age_max, {bound}")
+
+
+def _lent_nothing(point, balance, draw):
+    return (f"point_id {point}: loan_pp_init, {balance}, is carried from the draw at "
+            f"policy month-end {draw}, which lent nothing, the payable value there "
+            f"being 0")
+
+
+# The anchor cell in force at 15 months, its loan drawn in full at year 2, off month-end
+# 12, where the 해약공제 still exceeds the account by about 561,490 won, so that the payable
+# value is 0 at every account the prospective check's tolerance, 120 won, allows: S's
+# cv_pp(12) is 0.0, and S draws 0.0 and carries 0.0 for life (M4's review, finding 2).
+_LENT_NOTHING = _label(_committed(), "derived", 1, 15)
+_LOAN_AT_YEAR_2 = _then(_set("loan_util", [_LENT_NOTHING], 1.0),
+                        _set("loan_year", [_LENT_NOTHING], 2))
 
 
 NOT_ISSUED = [
@@ -3308,6 +3341,16 @@ NOT_ISSUED = [
     ("a 감액 past cover", _set("issue_age", [10], 102), {"issue_age_max": 110}, 10,
      "point_id 10: the 감액 falls at policy month-end 180, past cover, which ends at policy "
      "month 168", None),
+    # A balance carried from a draw that lent nothing (_LENT_NOTHING): ₩1,000,000 and the
+    # float above a won, each refused, a won itself projecting (the test of a balance's
+    # edges; M4's review, finding 2, after M5's, finding 1).
+    ("a balance from a draw that lent nothing",
+     _then(_LOAN_AT_YEAR_2, _set("loan_pp_init", [_LENT_NOTHING], 1000000.0)), {},
+     _LENT_NOTHING, _lent_nothing(_LENT_NOTHING, "1000000.00", 12), None),
+    ("a balance one float above a won from a draw that lent nothing",
+     _then(_LOAN_AT_YEAR_2,
+           _set("loan_pp_init", [_LENT_NOTHING], math.nextafter(1.0, 2.0))), {},
+     _LENT_NOTHING, _lent_nothing(_LENT_NOTHING, "1.00", 12), None),
 ]
 
 
@@ -3533,11 +3576,14 @@ def test_a_pipeline_the_frame_does_not_read_whole_is_refused_by_proj_len(
 # side of a boundary, and is named by the first, as (case, the table's edit, the
 # pipeline's edit, the References set, the point, the message).  The stretches, in order:
 # the References not finite; the contract's bounds; the terminal age; past cover; the
-# References' domains; a premium term, a loan or a 감액 past cover; the loan's limit and the
-# bonus's spike on the points that read them; the pipeline; and the account's basis.  Row
-# 15 is the anchor cell in its last covered month, 21 the loan point at 871, and 29 the
+# References' domains; a premium term, a loan or a 감액 past cover; the loan's limit on the
+# points that read it; a balance from a draw that lent nothing (M4's review, finding 2);
+# the bonus's spike on the points that read it; the pipeline; and the account's basis.
+# Row 15 is the anchor cell in its last covered month, 21 the loan point at 871, 29 the
 # 감액 and 부활 point at 179, which takes the loan at year 20 here, past the 감액's
-# anniversary.
+# anniversary, and 11 the anchor at 15 months, its loan drawn at year 2 off a payable
+# value of 0 (_LENT_NOTHING); each takes S point 8's bonus rate where its row must read
+# the spike.
 _PAST_COVER = _label(_committed(), "derived", 1, 911)
 _LOAN_PAST_COVER = _label(_committed(), "derived", 6, 871)
 _PIPELINE = _label(_committed(), "derived", 10, 179)
@@ -3572,6 +3618,18 @@ REFUSAL_ORDER = [
     ("a loan limit of 1.5 on a 부활 point whose pipeline is short", _LOAN_ON,
      _drop_lag(_PIPELINE, 3), {"loan_limit": 1.5}, _PIPELINE,
      f"point_id {_PIPELINE}: loan_limit must be a number from 0 to 1, not 1.5"),
+    ("a loan limit of 1.5 on a balance from a draw that lent nothing",
+     _then(_LOAN_AT_YEAR_2, _set("loan_pp_init", [_LENT_NOTHING], 1000000.0)), None,
+     {"loan_limit": 1.5}, _LENT_NOTHING,
+     f"point_id {_LENT_NOTHING}: loan_limit must be a number from 0 to 1, not 1.5"),
+    ("a balance from a draw that lent nothing on a bonus point under a spike of 1.5",
+     _then(_LOAN_AT_YEAR_2, _set("loan_pp_init", [_LENT_NOTHING], 1000000.0),
+           _set("bonus_rate", [_LENT_NOTHING], 0.138)), None, {"lapse_bonus_spike": 1.5},
+     _LENT_NOTHING, _lent_nothing(_LENT_NOTHING, "1000000.00", 12)),
+    ("a spike of 1.5 on a 부활 bonus point whose pipeline is short",
+     _set("bonus_rate", [_PIPELINE], 0.138), _drop_lag(_PIPELINE, 3),
+     {"lapse_bonus_spike": 1.5}, _PIPELINE,
+     f"point_id {_PIPELINE}: lapse_bonus_spike must be a number from 0 to 1, not 1.5"),
     ("a fixed point off its basis whose pipeline is short",
      lambda t: _set("pol_val_init", [_PIPELINE],
                     1.01 * t.at[_PIPELINE, "pol_val_init"])(t),
@@ -4013,6 +4071,85 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
         model.close()
 
 
+# The anchor cell in force at 84 months, its loan drawn in full at year 3, off month-end 24,
+# where the payable value is ₩1,015,152.82, S's cv_pp(24), half the account's excess over
+# the 해약공제 on the point's 저해지 multiplier: a balance of ₩1,000,000 lies within what a
+# cap of 1 lent against it, about ₩1,235,235 at 84 accrued at the point's loan rate (M4's
+# review, finding 2).
+_LENT_AT_24 = _label(_committed(), "derived", 1, 84)
+
+
+def test_a_balance_carried_past_its_draw_is_read_at_the_edges_of_lending_nothing(tmp_path):
+    """A balance carried past a draw projects where the draw may have lent, and a won where
+    it lent nothing (M4's review, finding 2, after M5's, finding 1).
+
+    ``proj_len()`` refuses a 금리확정형 point's balance above a won where the payable value
+    at the draw's month-end is 0 at every account within ``check_pol_val_prosp``'s
+    tolerance of the prospective value there (:data:`NOT_ISSUED`).  :data:`_LENT_NOTHING`
+    carrying a won projects, 897 months, every check True; and :data:`_LENT_AT_24`,
+    drawing at year 3 off a prospective payable value above 0, carries ₩1,000,000 and
+    projects, 828 months, every check True.  The value is read at the tolerance's top:
+    under a ``val_tol`` at which the tolerance passes, by a thousandth, the gap of about
+    561,490 won between the 해약공제 and the account at :data:`_LENT_NOTHING`'s draw, its
+    ₩1,000,000 projects, and under one at which the tolerance falls short of it by a
+    thousandth, it is refused, so that a refusal read at the prospective value alone, or
+    at another share of the tolerance, fails here.  The most a draw could have lent is held
+    on no point, the loan rate of the months a balance ran being history and no ceiling on
+    it sourced, and no 금리연동형 point's balance, its account at the draw being history:
+    the 금리연동형 point at 240 drawing at year 2, where the prospective payable value is
+    0, carries ₩1,000,000 and projects, 612 months, every check True.
+    """
+    linked = _label(_committed(), "derived", 9, 240)
+
+    def edit(table):
+        table = _then(_LOAN_AT_YEAR_2, _set("loan_pp_init", [_LENT_NOTHING], 1.0))(table)
+        table = _then(_set("loan_util", [linked], 1.0), _set("loan_year", [linked], 2),
+                      _set("loan_pp_init", [linked], 1000000.0))(table)
+        return _then(_set("loan_util", [_LENT_AT_24], 1.0),
+                     _set("loan_year", [_LENT_AT_24], 3),
+                     _set("loan_pp_init", [_LENT_AT_24], 1000000.0))(table)
+
+    def payable(proj, d):
+        """The payable value at month-end ``d`` on the prospective account."""
+        return proj.cv_mult(d) * max(proj.prosp_val_pp(d) * proj.sa_factor(d)
+                                     - proj.surr_chg_pp(d), 0.0) + proj.bonus_pp(d)
+
+    model = _read_edited(tmp_path / "edges", edit)
+    try:
+        for label, frame in ((_LENT_NOTHING, 897), (_LENT_AT_24, 828), (linked, 612)):
+            p = _point(model, label)
+            assert p.proj_len() == frame, label
+            assert all(p.cells[check]() is True for check in CHECK_CELLS), label
+            del p
+        assert payable(_point(model, _LENT_AT_24), 24) > 0.0
+        assert _point(model, linked).is_linked()
+        assert payable(_point(model, linked), 12) == 0.0
+        none = _point(model, _LENT_NOTHING)
+        gap = none.surr_chg_pp(12) - none.prosp_val_pp(12) * none.sa_factor(12)
+        edge = gap / (12.0 * max(none.sum_assured(), 1.0))
+        assert 561_000.0 < gap < 562_000.0 and none.cv_mult(12) > 0.0, gap
+        del none
+    finally:
+        _release_all(model)
+        model.close()
+    carried = _then(_LOAN_AT_YEAR_2, _set("loan_pp_init", [_LENT_NOTHING], 1000000.0))
+    for share, accepted in ((1.001, True), (0.999, False)):
+        model = _read_edited(tmp_path / f"top_{accepted}", carried)
+        try:
+            model.Projection.val_tol = share * edge
+            p = _point(model, _LENT_NOTHING)
+            if accepted:
+                assert p.proj_len() == 897
+                assert all(p.cells[check]() is True for check in CHECK_CELLS)
+            else:
+                _refused_exactly(p.result_cf,
+                                 _lent_nothing(_LENT_NOTHING, "1000000.00", 12))
+            del p
+        finally:
+            _release_all(model)
+            model.close()
+
+
 # The month the 무해지 loan point's cliff test restates it at, ten months past its draw
 # at 납입완료.
 CLIFF_LOAN_MTH = 250
@@ -4230,51 +4367,65 @@ def _reversed(sex):
 
 
 # Each table at the edge of a range, as (case, the file, its edit, the Data cell that checks
-# it, the point that reads it, and the frame it projects).  Data accepts a sex's ages in
-# any order, so the terminal age, a scan of the rows, is read with them out of order too
+# it, each point that reads it with the frame it projects, and the terminal ages by sex,
+# M then F, Data.omega_age() must hold, or None).  Data accepts a sex's ages in any order,
+# so the terminal age, a scan of the rows, is read with them out of order too
 # (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*; M3's review,
 # finding 3): WholeLife_KR_S takes the first row of rate 1 in the file's order, which on
-# the male rows reversed is 115, not 114, and its account divides by 1 - q at 0.
+# the male rows reversed is 115, not 114, and its account divides by 1 - q at 0.  And each
+# sex's terminal age is its own, moved for one sex alone and read by a man and a woman,
+# point 1 issued at 40 and point 4 at 30 (M4's review, finding 6): a scan that took one
+# sex's terminal age for both would give the women the men's 114, their frames a year
+# short, or carry them past their own, the account dividing by 1 - q at 0.
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _mort("M", 40)),
-     "mort_age_first", 1, 912),
+     "mort_age_first", {1: 912}, None),
     ("a mortality rate of 1 a year before the terminal age", MORT,
-     _written("mort_rate", 1.0, _mort("M", 114)), "mort_age_first", 1, 900),
+     _written("mort_rate", 1.0, _mort("M", 114)), "mort_age_first", {1: 900, 4: 1032},
+     [114, 115]),
     ("a mortality rate of 1 a year before the terminal age, the rows out of order", MORT,
      _then(_written("mort_rate", 1.0, _mort("M", 114)), _reversed("M")),
-     "mort_age_first", 1, 900),
+     "mort_age_first", {1: 900, 4: 1032}, [114, 115]),
+    ("a female mortality rate of 1 a year before the terminal age", MORT,
+     _written("mort_rate", 1.0, _mort("F", 114)), "mort_age_first", {1: 912, 4: 1020},
+     [115, 114]),
     ("a completion lapse rate of 0", LAPSE,
      _written("completion_rate", 0.0, _key_is("lapse_basis", "loglinear")),
-     "lapse_bases", 1, 912),
+     "lapse_bases", {1: 912}, None),
     ("a first-year lapse rate of 0", LAPSE,
      _written("first_year_rate", 0.0, _key_is("lapse_basis", "loglinear")),
-     "lapse_bases", 1, 912),
+     "lapse_bases", {1: 912}, None),
     ("an ultimate lapse rate of 1", LAPSE,
-     _written("ultimate_rate", 1.0, _key_is("lapse_basis", "flat")), "lapse_bases", 10,
-     792),
+     _written("ultimate_rate", 1.0, _key_is("lapse_basis", "flat")), "lapse_bases",
+     {10: 792}, None),
 ]
 
 
-@pytest.mark.parametrize("case, file, edit, cell, point, frame", TABLE_EDGES,
+@pytest.mark.parametrize("case, file, edit, cell, frames, omega", TABLE_EDGES,
                          ids=[c[0] for c in TABLE_EDGES])
 def test_a_table_rate_at_the_edge_of_its_range_is_read(tmp_path, case, file, edit, cell,
-                                                       point, frame):
+                                                       frames, omega):
     """A rate at the edge of its range is read, and a point projects on it (§4, *Settled by
     Medical's E step*).
 
     Each range :data:`UNREADABLE` refuses one float past its edge is held at the edge too:
-    the cell that checks the table reads a copy of it holding the edge's rate, and the
+    the cell that checks the table reads a copy of it holding the edge's rate, and each
     point of :data:`TABLE_EDGES` that reads that row projects on it, over the frame the
-    table gives it, every number finite and every check closing.
+    table gives it, every number finite and every check closing.  Where a sex's terminal
+    age moves, ``Data.omega_age()`` holds each sex's own, and a man and a woman each
+    project the frame of their own sex's (M4's review, finding 6).
     """
     model = _read_edited(tmp_path, lambda t: t, edits={file: edit})
     try:
         model.Data.cells[cell]()
-        p = _point(model, point)
-        assert p.proj_len() == frame
-        assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all()
-        assert all(p.cells[check]() is True for check in CHECK_CELLS)
-        del p
+        if omega is not None:
+            assert [int(age) for age in model.Data.omega_age()] == omega
+        for point, frame in frames.items():
+            p = _point(model, point)
+            assert p.proj_len() == frame, point
+            assert np.isfinite(p.result_cf().to_numpy(dtype=float)).all(), point
+            assert all(p.cells[check]() is True for check in CHECK_CELLS), point
+            del p
     finally:
         _release_all(model)
         model.close()
@@ -4763,7 +4914,10 @@ def test_each_residual_floor_is_a_tenth_of_its_checks_tolerance(tmp_path):
     the largest cover and the core's points, each check is True, and at the float above
     it False.  So the floors, a tenth of it (:func:`_residual_floor`), follow each check's
     own tolerance, its References, the cover and the lives on the books, and a check whose
-    tolerance moved would part from its floor here.
+    tolerance moved would part from its floor here.  And each floor is held ten times
+    inside its tolerance, as Cancer's, Child's, CI's and LTC's are, so that a share of it
+    wider than the rule's, :data:`FLOOR_SHARE` at 1, a floor comparing nothing the check's
+    bool does not, fails here (M4's review, finding 3).
     """
     edit = _set("policy_count", [1], PROBE_LIVES)
     model = _read_edited(tmp_path, edit)
@@ -4781,7 +4935,9 @@ def test_each_residual_floor_is_a_tenth_of_its_checks_tolerance(tmp_path):
                 tol = _check_tolerance(p, resid)
                 if label == 1:
                     assert max(p.pols_on_books(), 1.0) == PROBE_LIVES
-                assert _residual_floor(p, resid) == FLOOR_SHARE * tol
+                floor = _residual_floor(p, resid)
+                assert floor == FLOOR_SHARE * tol, (label, resid, floor, tol)
+                assert floor * 10.0 <= tol * (1.0 + 1e-12), (label, resid, floor, tol)
                 del p
                 for value, held in ((tol, True), (math.nextafter(tol, math.inf), False)):
                     model.Projection.probe_tol = value
@@ -6201,6 +6357,46 @@ def _compensated(terms):
 # 25,519,753,343.155037.  One count in 269 tried from 0.125 to 199 parts so (M4).
 PLAIN_POINT, PLAIN_COUNT = 19, 153.0
 
+# A row on which the claims total's order shows, of the test's own making (M4's review,
+# finding 1; JPLIB-SEC-PLAN.md §4, *Decided at the review of M5*): the compensated loop's
+# total is fl(s + fl(e1 + e2)), s the plain sum and e1, e2 its two additions' exact errors,
+# the same in every order wherever e1 + e2 is a float, and so it parts only where a kind
+# lies near or below half an ulp of the total, beside a rounding tie, which random draws
+# of three terms meet about once in 2**52 (none of the 6,400,000 drawn at M4).  S point
+# 10's twin, issued at the valuation date, at a 부활 rate one float pair below 1, 1 - 2**-52,
+# which pandas' default parser reads exactly (1 - 2**-53 it reads as 1.0), so that one ulp
+# of the month's lapses goes unreinstated and is paid; at a 감액 share of
+# 1.3235352765795051e-19; on a lapse table whose flat basis is 0.12% in all three columns:
+# each a value Data accepts.  In its 감액 month, ORDER_MTH, the death claim is ₩505,555.56,
+# 0x1.edb4e3df2c748p+18, the lapses' 0x1.11c1d79e7e73fp-36 and the 감액's
+# 0x1.3b8f8a1860630p-34, and the loop gives 0x1.edb4e3df2c749p+18 in S's order, S's own
+# claims(179), and 0x1.edb4e3df2c74ap+18 reversed.  Its frame is ORDER_LEN months.
+ORDER_ROW = {"reinstate_rate": 1.0 - 2.0 ** -52, "reduce_frac": 1.3235352765795051e-19}
+ORDER_FLAT, ORDER_MTH, ORDER_LEN = 0.0012, 179, 792
+
+
+def _order_flat(table):
+    """*lapse_table.csv* with its flat basis's three rates at :data:`ORDER_FLAT`."""
+    table = table.copy()
+    table.loc[table["lapse_basis"] == "flat",
+              ["first_year_rate", "completion_rate", "ultimate_rate"]] = ORDER_FLAT
+    return table
+
+
+def _order_models(tmp_path):
+    """S on its point 10 and SEC on that point's committed twin, each at
+    :data:`ORDER_ROW` and on :func:`_order_flat`'s lapse table, read from copies: ``(s,
+    sec)``, both for the caller to release and close."""
+    twin = _label(_committed(), "twin", 10, 0)
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
+                                  model_points=_s_table().loc[[10]].assign(**ORDER_ROW),
+                                  edits={LAPSE: _order_flat}), name=_name("order_s"))
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec",
+                                    _committed().loc[[twin]].assign(**ORDER_ROW),
+                                    _committed_pipe().iloc[0:0], {LAPSE: _order_flat}),
+                        name=_name("order"))
+    return s, sec
+
 
 def _variant_twins(tmp_path, edits=None):
     """S on its table with the :data:`VARIANTS` and :data:`PLAIN_POINT` appended, read from
@@ -6238,14 +6434,16 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
     non-zero in some month, a 감액 month, and two in others, which is asserted, so that the
     count is no vacuous one.  On :data:`PLAIN_POINT`'s twin, in its 감액 month, the three
     kinds added left to right must part from the total, so that a total so written fails
-    here.  No row holds the kinds' order, for none can show it: three terms added by the
-    compensated loop give the same float in every order (measured at M4: no triple of
-    6,400,000 drawn, positive and of mixed signs, at magnitudes up to 2**131 apart, gave
-    two orders apart, 2,000,000 of them asked in all six orders), so reversing the order
-    moves no total.  Then, where ``sum()`` compensates, the total on every twin is compared
-    with S's ``claims(t)`` itself by ``float.hex``, and a plain sum of S's three kinds must
-    part from S's total in some month, so that the comparison can fail.  T1 compares the
-    totals to 1e-9; this compares their bits.
+    here.  And on :data:`ORDER_ROW`, the order row (:func:`_order_models`), whose every
+    month is held as the rest's, accepted with every check True, the three kinds are
+    each above 0 in its 감액 month, :data:`ORDER_MTH`, the total is the kinds in S's order
+    added as ``sum`` adds them, and the kinds reversed must part from it, so that a loop
+    run in another order fails here (M4's review, finding 1, which found the order shown on
+    this accepted row where 6,400,000 random triples drawn at M4 had shown it nowhere).
+    Then, where ``sum()`` compensates, the total on every twin and on the order row is
+    compared with S's ``claims(t)`` itself by ``float.hex``, and a plain sum of S's three
+    kinds must part from S's total in some month of the twins, so that the comparison can
+    fail.  T1 compares the totals to 1e-9; this compares their bits.
 
     On Python 3.11 (:data:`SUM_COMPENSATES`) S's ``sum`` adds left to right and parts from
     this model's total where the three kinds part so: there the count and the total
@@ -6257,8 +6455,9 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
     assert kinds == list(range(3)) and total == 3, (kinds, total)
     found, counts, parted = [], {n: 0 for n in range(4)}, 0
     s, sec = _variant_twins(tmp_path)
+    order_s, order = _order_models(tmp_path / "order")
     try:
-        for model in (sec_model, sec):
+        for model in (sec_model, sec, order):
             table = model.Data.model_point_table()
             for key, label in zip(point_keys(model), table.index):
                 p = projection(model, key)
@@ -6280,22 +6479,37 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
         assert counts[3] > 0 and counts[2] > 0, counts
         assert not found, found[:10]
         assert parted, "a plain sum of the kinds does not part on PLAIN_POINT's 감액 month"
+        op = projection(order, point_keys(order)[0])
+        assert op.proj_len() == ORDER_LEN and all(op.cells[check]() is True
+                                                  for check in CHECK_CELLS)
+        values = [op.claims(ORDER_MTH, kind) for kind in kinds]
+        have = op.claims(ORDER_MTH, total)
+        assert all(v > 0.0 for v in values), values
+        assert have.hex() == float(_compensated(values)).hex(), (have, values)
+        assert float(_compensated(values[::-1])).hex() != have.hex(), (have, values)
         _hold_the_sums_bits()
         bits, plain = [], 0
         table = sec.Data.model_point_table()
-        for key, label in zip(point_keys(sec), table.index):
-            p, sp = projection(sec, key), _point(s, label)
+
+        def rows():
+            for key, label in zip(point_keys(sec), table.index):
+                yield projection(sec, key), _point(s, label), label, key
+            yield op, _point(order_s, 10), "the order row", None
+
+        for p, sp, label, key in rows():
             for t in range(sp.proj_len()):
                 want = sp.claims(t)
                 if p.claims(t, total).hex() != float(want).hex():
                     bits.append(f"point {label}, t = {t}: {p.claims(t, total)!r}, S "
                                 f"{want!r}")
-                plain += float(_plain(sp.claims(t, kind) for kind in KINDS)) != want
-            _release(sec, key)
+                if key is not None:
+                    plain += float(_plain(sp.claims(t, kind) for kind in KINDS)) != want
+            if key is not None:
+                _release(sec, key)
         assert not bits, bits[:10]
         assert plain > 0, "a plain sum of S's kinds parts from S's total in no month"
     finally:
-        for model in (sec, s):
+        for model in (sec, s, order, order_s):
             _release_all(model)
             model.close()
 
@@ -9469,14 +9683,18 @@ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
 @pytest.mark.cython
 def test_the_compiled_model_computes_what_modelx_computes_where_a_plain_total_parts(
         sec_build, tmp_path):
-    """C4 on the point where a total added left to right parts from S's: compiled, the
-    total is modelx's, the compensated loop's.
+    """C4 on the point where a total added left to right parts from S's, and on the row
+    where its order shows: compiled, the total is modelx's, the compensated loop's in S's
+    order.
 
     The twin of :data:`PLAIN_POINT`, S point 10 at :data:`PLAIN_COUNT` policies, whose
     three kinds paid in its 감액 month sum to one float compensated and to another left to
-    right (:func:`test_the_all_total_is_s_total_bit_for_bit`), goes beside the build.
-    modelx sweeps the row fully, and the compiled model must agree everywhere, so that a
-    compiled loop that dropped the compensation parts here.
+    right (:func:`test_the_all_total_is_s_total_bit_for_bit`), goes beside the build, and
+    so does the order row, :data:`ORDER_ROW` on S point 10's committed twin with
+    :func:`_order_flat`'s lapse table, whose kinds in its 감액 month sum to one float in
+    S's order and to another reversed (M4's review, finding 1).  modelx sweeps each row
+    fully, and the compiled model must agree everywhere, so that a compiled loop that
+    dropped the compensation, or ran the kinds in another order, parts here.
     """
     build = sec_build(SEC)
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
@@ -9491,6 +9709,12 @@ def test_the_compiled_model_computes_what_modelx_computes_where_a_plain_total_pa
         s.close()
     folder = compiled_case(build, tmp_path / "plain", model_points=rows,
                            edits={PIPE: companions[PIPE]})
+    found = compiled_mismatches(build, folder, also=_whole_life_c4_also)
+    assert not found, _mismatch_lines(found)
+    twin = _label(_committed(), "twin", 10, 0)
+    folder = compiled_case(build, tmp_path / "order",
+                           model_points=_committed().loc[[twin]].assign(**ORDER_ROW),
+                           edits={PIPE: _committed_pipe().iloc[0:0], LAPSE: _order_flat})
     found = compiled_mismatches(build, folder, also=_whole_life_c4_also)
     assert not found, _mismatch_lines(found)
 
