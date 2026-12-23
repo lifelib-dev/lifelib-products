@@ -533,9 +533,9 @@ def proj_len():
     """The number of months from the valuation date to the terminal age.
 
     ``end_mth() - duration_mth_init()``: 852 for the anchor cell issued at ``t = 0``, 708
-    for model point 6, twenty years into its contract, and 807 for the anchor's 45-year-old
-    issued thirteen months late.  The frame is ``t = 0, 1, ..., proj_len() - 1``;
-    ``proj_len()`` is its exclusive end and the row count of :func:`result_cf`.
+    for model point 6, twenty years into its contract, and 925 for model point 25, issued at
+    45 thirteen months after the valuation date.  The frame is ``t = 0, 1, ..., proj_len() -
+    1``; ``proj_len()`` is its exclusive end and the row count of :func:`result_cf`.
 
     It refuses, raising ``ValueError`` and naming the point:
 
