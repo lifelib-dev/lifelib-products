@@ -553,9 +553,12 @@ its own shows it on the shipped paths.
 issued later. Bit for bit with modelx compiled, on the committed points, the splice grid,
 the contract's longest frames and where the caps bind. On the twelve new-business twins
 every cell is S's to the last bit but `irr_ann` and `reduction_in_yield`, which agree to
-1e-14. What the nine open with is also what an account of each contract comes to that is
-kept outside both models (§8, *A shared oracle*), to 1e-14. The module: 143 tests in its
-default run and 8 compile tests, and 37 more on the full grid. FAULTS-SENTENCE
+1e-14. What the nine open with is also, to 1e-14, what an account of each contract kept
+outside both models comes to (§8, *A shared oracle*). The module: 143 tests in its default
+run and 8 compile tests, and 37 more on the full grid. Of the thirty-seven faults put into
+the model one at a time, thirty-six fail a test. The other changes no number: it strikes the
+acquisition commission on the count in force, and in the issue month, the only one that has
+the commission, that count is the policies issued.
 
 **What S does where no shipped point goes.** Opened in force, S takes an *Einmalbeitrag* a
 second time, and starts the premium cycle again at the valuation date: point 5 opened at
