@@ -1095,13 +1095,53 @@ whole, the instalments still due among it. The formulas were right in both.
 The product is closed to new business from the valuation date on. Points 2, 24 and 25, which
 stand for what is written then, show the mechanics.
 
-**What S does that SEC repeats.** The final bonus is struck on the guarantee, which a
-rider's carve-out has lowered: 261.90 € on point 9, where 2 % of what was credited is
-343.50 €. The carve-out goes on after a *Beitragsfreistellung*. An account below 0 is
-credited and paid like any other, and a rate declared below the *Rechnungszins* takes back
-surplus already credited. The last three touch no shipped point. A *Kleinbetragsrente* is
-commuted up to 1 % of the *Bezugsgröße*, where the statute has 1.5 %, and tested after the
-*Teilkapital*. That test commutes too many contracts; S's docstring and notes say too few.
+**Review.** The model was then reviewed by a reader who had not built it. The arithmetic
+held: a second projection written from the notes agrees with it on the 25 points and on 77
+invented contracts to 4e-15, and compiled equals modelx on 41. One number is wrong, and is
+S's. The rest lay in what the tests did not ask, a 0 or a number in another unit that runs,
+and in what the page did not say:
+
+- a rider lowers the guarantee by its whole premium, in S and here. AltZertG takes the
+  carve-out off all contributions, the rider's premium among them; the model takes it off
+  the others. Point 9 is guaranteed 13,095.00 € at its *Rentenbeginn*, where the statute
+  gives 19,895.00 €, and on the `low` path that binds. SEC keeps S's number (§8, §10). The
+  page has the figures, and what a real block gives instead: a rider of a fifth of all
+  contributions or less as 0, which leaves the statute's guarantee, and for a larger one the
+  difference in `guar_pp_init`;
+- a *Deckungskapital* of 0 passed once contributions were over: point 20 would draw 77.87 €
+  a month for 94.07 €. It is refused on every policy in force up to its *Rentenbeginn*. An
+  account can be 0 in truth, withdrawn whole or used up by its charges, and is then given as
+  0.01;
+- three numbers passed in another unit: a `bfs_year` of 2023, which read as never; a
+  *Rentenfaktor* on 1,000 €, which gave way to today's, or of a year, which struck twelve
+  times the annuity; and *Bewertungsreserven* of 1 for 1 %, which nearly doubled the
+  capital. A `bfs_year` is now the *Rentenbeginn*'s at the latest, a guaranteed
+  *Rentenfaktor* from a third of today's to three times it, or 1 for none, and
+  `bewres_rate` 0.2 at most;
+- a contract that bears no acquisition charge was refused in its first five years, and the
+  page's own recipe gave it the 0 that was. It is given 0.01;
+- the page called the paths the calendar's. They go by years from the valuation date, and so
+  are the calendar's on a 1 January alone. It says that now, what a 1 July would mistake,
+  and that a policy due after the turn of the year is given paths that begin with the later
+  one;
+- and it left out that an *Eigenheimbetrag* or a *Versorgungsausgleich* lowers the
+  guarantee, how an annuity that began inside a policy year counts its months, three
+  refusals, what a compiled int Reference does with a fraction, and what widening each of
+  the three bounds takes.
+
+Each is mended in the model or said on the page, and what is the model's is held by a test.
+That a rider's premium counts toward the *Mindesteigenbeitrag* (§ 82 Abs. 3 EStG) is not in
+the product's sources; the page says only that the model leaves it out of that test. The
+module now runs 209 tests by default and 8 compile tests, and 56 more on the full grid.
+Twelve more faults were put into the model one at a time, and each fails a test.
+
+**What S does that SEC repeats.** A rider lowers the guarantee by its whole premium, and
+with it the final bonus, as above: 261.90 € on point 9 for 397.90 €. The carve-out goes on
+after a *Beitragsfreistellung*. An account below 0 is credited and paid like any other, and
+a rate declared below the *Rechnungszins* takes back surplus already credited. The last
+three touch no shipped point. A *Kleinbetragsrente* is commuted up to 1 % of the
+*Bezugsgröße*, where the statute has 1.5 %, and tested after the *Teilkapital*. That test
+commutes too many contracts; S's docstring and notes say too few.
 
 ### 6.8 Sofort_DE_SEC — Sofortrente (M15, M16)
 
@@ -1392,7 +1432,7 @@ part. Every figure is the S model's own, and §6 has the detail.
 | `BU_DE_S` | A claim inside its *Karenzzeit* is billed its premium, from which `technical-notes.md` frees it in one place and not in another | point 13: 157.96 € of the 17,651.42 € billed | same |
 | `Sofort_DE_S` | The *volldynamisch* scale opens at 0 and grows from that 0, so the form never has an *Überschussrente* | points 6 and 12 | same |
 | `Basis_DE_S` | The survivor's option takes 7 % off the *Rentenfaktor* and pays nothing on a death after *Rentenbeginn* | points 3 and 12 | same |
-| `Riester_DE_S` | The *Schlussüberschuss* is struck on a guarantee the rider's carve-out has lowered | point 9: 261.90 € for 343.50 € | same |
+| `Riester_DE_S` | A rider lowers the *Beitragsgarantie* by its whole premium: AltZertG takes the carve-out off all contributions, the rider's premium among them, and S off the others. The *Schlussüberschuss* is struck on it. `technical-notes.md` pitfall 8 has the same reading | point 9 at its *Rentenbeginn*: 13,095.00 € guaranteed for 19,895.00 €, and 261.90 € for 397.90 € | same |
 | `Riester_DE_S` | A *Kleinbetragsrente* is commuted up to 1 % of the *Bezugsgröße*, where the statute has 1.5 %, and tested after the *Teilkapital* | the points that commute | same |
 | `Riester_DE_S` | The renewal commission leaves out the extra contribution, as its notes have it | point 8: 31.50 € a year, where 1.5 % of all it pays is 45.00 € | same |
 | `RV_DE_S` | An account the first charges take below 0 has no floor, nor has the death benefit that is the account | point 12, months 0 to 11: −0.004 € of death claims | same |
