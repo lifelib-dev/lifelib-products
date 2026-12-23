@@ -345,7 +345,8 @@ contract was written under, and dates nothing by it.
 A point in force opens with its `policy_count` and has no new business. One issued at or
 after the valuation date opens with none, and its `policy_count` arrives in its issue month
 as `pols_new_biz(t)`, which alone bears the acquisition expense and the
-*Abschlussprovision*: on a policy in force both are sunk. Before issue every count and every
+*Abschlussprovision*: on a policy in force both are sunk. The expense is not inflated,
+however late the issue, as in `basiclife/BasicTerm_SE`. Before issue every count and every
 cash flow is an exact zero.
 
 A policy year closes at the end of month `anniv_mth(k)`, with the year's interest, its

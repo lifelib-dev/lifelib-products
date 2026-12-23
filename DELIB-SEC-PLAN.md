@@ -145,8 +145,10 @@ bits.
 ### G8 — Documentation
 
 Each product's `model-sec.md` says what running in force changes and how the model compiles,
-in `RLV_DE_SEC`'s sections. delib's `index.md`, `README.md` and `MERGE.md` name the SEC
-models at the close, and `tools/gen_scaffolding.py` writes their pages.
+in `RLV_DE_SEC`'s sections. delib's `index.md` and `README.md` name the SEC models at the
+close, and `tools/gen_scaffolding.py` writes their pages. `MERGE.md` covers uslib, uklib and
+jplib, and `README.md` says that it has not been revised for delib: its revision for delib
+is to name both of a product's models.
 
 ---
 
@@ -1260,7 +1262,7 @@ of §6 is the order they are numbered in, not a dependency.
 5. C6, on a quiet machine, into the page.
 
 **The close (M21):** delib's `index.md` names the SEC models beside the S models and carries
-the speed table; `README.md` and `MERGE.md` name them beside the other libraries';
+the speed table; `README.md` names them beside the other libraries';
 `tools/gen_scaffolding.py` writes the pages and the docs build runs without a warning; every
 suite of delib's, the harness check and the sister libraries' suites that read a changed
 file pass on the final tree.

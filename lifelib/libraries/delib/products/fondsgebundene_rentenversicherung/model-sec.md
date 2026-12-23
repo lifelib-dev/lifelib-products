@@ -202,8 +202,9 @@ company whose tariffs stand on different tables needs a key to tell them apart, 
 one with contracts from before 21 December 2012, whose tariffs need not be unisex.
 
 **Its acquisition cost is behind it.** The issue expense and the *Abschlussprovision* fall
-on `pols_new_biz(t)`, the policies issued in the month. A policy in force bears neither, and
-what it still owes of the acquisition charge recovers a cost already spent.
+on `pols_new_biz(t)`, the policies issued in the month; the expense is not inflated, however
+late the issue, as in `basiclife/BasicTerm_SE`. A policy in force bears neither, and what it
+still owes of the acquisition charge recovers a cost already spent.
 
 **Everything else is today's**, on a policy in force as on new business:
 

@@ -385,7 +385,8 @@ stays above the zillmered one for good.
 A point in force opens with its `policy_count` and has no new business. One issued at or
 after the valuation date opens with none, and its `policy_count` arrives in its issue month
 as `pols_new_biz(t)`, which alone bears the acquisition expense: on a policy in force it is
-sunk. Before issue every count and every cash flow is an exact zero.
+sunk. The expense is not inflated, however late the issue, as in `basiclife/BasicTerm_SE`.
+Before issue every count and every cash flow is an exact zero.
 
 The annuity is paid on `pols_annuity(t)`: the annuities begun, `pols_annuitized()`, in the
 *Rentengarantiezeit*, and `pols_if(t)` after it. An annual movement of an account is
