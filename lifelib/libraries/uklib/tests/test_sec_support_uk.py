@@ -32,16 +32,18 @@ regeneration round trip, generates a table from Term's eight points.
   point 8's twin opens at month 60 on both clocks; and the spec cases add three refusals
   that only an in-force S row reaches: the default ``duration_of``, a derived row at the
   twin's own entry month, and a future row of a point in force.
-* Toy registry entries.  uklib registers no SEC model yet, so a test that asks the
-  registry about one asks about a toy entry, put in ``uk_registry.MODELS`` under
-  ``monkeypatch``: :class:`SecBuilds` builds ``Toy_UK_SEC`` where uslib's test built
+* Toy registry entries.  uklib registered no SEC model when these tests were written, at
+  its M0, so a test that asks the registry about one asks about a toy entry, put in
+  ``uk_registry.MODELS`` under ``monkeypatch``; ``Term_UK_SEC``, registered since M1 and at
+  stage ``"EC"`` since M2, leaves them as they are, each holding the harness on a shape of
+  its own.  :class:`SecBuilds` builds ``Toy_UK_SEC`` where uslib's test built
   ``Term_US_SEC``; :func:`labels_refusing_non_text` reads a toy model written to a
   temporary folder, which has both kinds of label, where uslib's read ``SPIA_US_SEC`` and
   ``MYGA_US_SEC``; and :func:`label_faults`, given its entry, is called for
   ``Toy_UK_SEC``, where uslib's named ``SPIA_US_SEC``.  The block-sum check reads a toy
-  runner's ``add``, where uslib's read ``Term_US_SEC``'s ``run_sec.py``: uklib has no
-  runner yet.  The benchmark test finds ``tools/`` from ``Term_UK_S``'s folder, where
-  uslib's found it from ``DIA_US_SEC``'s.
+  runner's ``add``, written before Term's runner was, where uslib's read
+  ``Term_US_SEC``'s ``run_sec.py``.  The benchmark test finds ``tools/`` from
+  ``Term_UK_S``'s folder, where uslib's found it from ``DIA_US_SEC``'s.
 * Dropped: three tests, each of a function among uslib's product specs, which
   ``uk_sec_support`` leaves out with the rest of them (U3), so that the function is not
   there to test:
@@ -1443,7 +1445,8 @@ def test_every_departure_from_a_fingerprint_is_reported():
 
 
 # A toy SEC model's registry entry, for a test that asks the registry about one: uklib
-# registers none yet.  Its folder need not exist where nothing reads the model from it.
+# registered none when these tests were written.  Its folder need not exist where nothing
+# reads the model from it.
 TOY = "Toy_UK_SEC"
 TOY_ENTRY = {"twin": "Toy_UK_S", "stage": "EC", "param": "idx"}
 
@@ -2662,7 +2665,7 @@ def test_the_block_sum_check_holds_a_runner_to_groupby_bit_for_bit(tmp_path):
     of unequal lengths to ``groupby``'s sum, bit for bit, and a plain running sum, which
     departs by an ulp, is a fault; so are a frame not finite, where ``groupby`` skips a
     NaN, and one not indexed from 0.  :func:`runner_add` reads ``add`` from a runner
-    without running it: here a toy's, since uklib has no runner yet."""
+    without running it: here a toy's, written before uklib had a runner."""
     from uk_sec_support import block_sum_faults, runner_add
 
     def plain(total, compensation, frame):

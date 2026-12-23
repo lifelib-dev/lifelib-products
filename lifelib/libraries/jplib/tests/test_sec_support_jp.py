@@ -1444,7 +1444,8 @@ def test_every_departure_from_a_fingerprint_is_reported():
 
 
 # A toy SEC model's registry entry, for a test that asks the registry about one: jplib
-# registers none yet.  Its folder need not exist where nothing reads the model from it.
+# registered none when these tests were written.  Its folder need not exist where nothing
+# reads the model from it.
 TOY = "Toy_JP_SEC"
 TOY_ENTRY = {"twin": "Toy_JP_S", "stage": "EC", "param": "idx"}
 
@@ -2632,7 +2633,7 @@ def test_the_block_sum_check_holds_a_runner_to_groupby_bit_for_bit(tmp_path):
     of unequal lengths to ``groupby``'s sum, bit for bit, and a plain running sum, which
     departs by an ulp, is a fault; so are a frame not finite, where ``groupby`` skips a
     NaN, and one not indexed from 0.  :func:`runner_add` reads ``add`` from a runner
-    without running it: here a toy's, since jplib has no runner yet."""
+    without running it: here a toy's, written before jplib had a runner."""
     from jp_sec_support import block_sum_faults, runner_add
 
     def plain(total, compensation, frame):
