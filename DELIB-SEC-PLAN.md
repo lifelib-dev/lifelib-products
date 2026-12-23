@@ -412,7 +412,7 @@ rounding of a sum about zero, and rounds anew on a restated row.
 | § | Model | S's clock | In force in S | Chassis | E | C | Crux |
 |---|---|---|---|---|---|---|---|
 | 6.1 | RLV | from issue | point 8 | monthly, level premium | M1 | M2 | the guaranteed premium against today's declaration |
-| 6.2 | KLV | from issue | 10, 12, 14 | annual reserve, monthly flows | M3 | M4 | surplus history; the declaration on the valuation clock |
+| 6.2 | KLV | from issue | 10 | annual reserve, monthly flows | M3 | M4 | surplus history; the declaration on the valuation clock |
 | 6.3 | RV | from issue | 6, 14 | annual account, monthly payout | M5 | M6 | mid-year account; annuities in payment and in guarantee |
 | 6.4 | FRV | from issue | 6 | monthly account | M7 | M8 | units and charges; the fund path; a deep monthly chain |
 | 6.5 | Index | from issue | 8, 13 | annual account, monthly index | M9 | M10 | the index year under way |
@@ -473,23 +473,36 @@ compares the bill under way with itself, and is 1.0 all the same.
 values are closed loops by policy year; the surplus account, the bonus sum and the terminal
 bonus roll by policy year; premiums, claims and the count run by month.
 
-**Opening state.** The guaranteed premium, struck at issue on the point's `rechnungszins`
-and `cost_id`, both of which the point carries. S's `av_sur_pp_init` and `bonus_si_init`.
-New: the terminal bonus accrued, which S opens at 0; the surplus credited at the last
-anniversary, which *Beitragsverrechnung* takes off the bills of the year under way and S
-opens at 0; and the *beitragsfreie* sum of a policy already paid up, whose minimum test was
-decided at the conversion.
+**Opening state.** Three values fixed at issue: `prem_gross_pp_init`, the guaranteed
+*Bruttobeitrag*; `prem_freq_load_init`, the surcharge on it; and `unisex_share_1st_init`,
+the male weight of the first-order rates the tariff was struck on. Four the declarations
+have made since: S's `av_sur_pp_init` and `bonus_si_init`; `term_bonus_pp_init`, the
+terminal bonus accrued; and `surplus_credit_pp_init`, the credit of the last anniversary,
+which *Beitragsverrechnung* takes off the bills of the year under way. And `bfz_si_pp_init`,
+the *beitragsfreie* sum of a policy already paid up, whose minimum test was decided at the
+conversion. S opens the last three at 0 on its in-force point, and so does that point's
+twin.
 
 **Clocks.** `surplus_rate_table` is keyed by scenario and policy year: on the valuation
 clock, at the credit's month. `deckrv_table`'s ceilings are the issue year's.
 `inflation_factor(k)` is S's by policy year and SEC's on `t`.
 
-**Crux.** The surplus accounts are constant within a year, so mid-year needs no column
-beyond those. S pays no renewal commission in the first projected year of a point it opens
-in force, since its test is on `k_start()`: SEC pays it, the in-force twins leave
-`commissions` and the cash flows to a test that states the difference. Premium freeze
-(`bfz_year`), the surrender floor, the shock and gap lapses that ship off are switched on in
-the splice.
+**Crux.** The reserves of a policy in force are struck on the basis of its own premium. The
+point carries that basis, its `rechnungszins`, `rating_factor`, `zillmer_on` and, through
+`cost_id`, its *Zillmersatz*; but the blend of the sexes is a Reference in S, today's
+tariff, and a contract written before 21 December 2012 has none. So it is a column, as in
+`Endowment_JP_SEC`. The net premium needs none: it follows from the basis. The surplus
+accounts are constant within a year, so mid-year needs no column beyond those. S pays no
+renewal commission in the first projected year of a point it opens in force, since its test
+is on `k_start()`: SEC pays it, and the twin leaves `commissions` and the cash flows of that
+month to a test that states the difference (`Cases.twin_departs`).
+
+**S's own.** `beta_shock`, `lapse_gap_a` and `ref_rate` are declared and described, and no
+cell of S reads them, so neither loading moves anything: SEC ships them and refuses values
+they could not hold. A `bfz_year` equal to `policy_term` whose election fails counts the
+cohort out twice in the last month, as a surrender and at the *Ablauf*: SEC does the same,
+and two of its checks are False there. A `bfz_year` past `policy_term` divides by zero in S,
+and is refused in SEC.
 
 **Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
 
