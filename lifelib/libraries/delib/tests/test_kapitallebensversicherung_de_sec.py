@@ -7,11 +7,12 @@ splice restates in force, and which cells count policies.  Below them are the te
 this product needs: the declaration and the expenses on the valuation clock, and when the
 first reaches a policy; an anniversary, or the *Ablauf*, less than a month ahead; what the
 contract keeps of the tariff it was written on, its reserve compared with one formed here,
-and what of today reaches it; the parts a changed contract is stated in; the paid-up sum
-already bought; the one flow in which the twin of S's in-force point parts from S; the caps,
-the floors and the checks; five things S does that a reader would not expect; and C4, the
-compiled model against modelx, on the splice grid, at the contract's extremes and where the
-caps bind (DELIB-SEC-PLAN.md §5, §6.2).
+and what of today reaches it; the parts a changed contract is stated in; the net premium its
+own is held to; the bounds on what is issued, widened; the paid-up sum already bought; the
+one flow in which the twin of S's in-force point parts from S; the caps, the floors and the
+checks; five things S does that a reader would not expect; and C4, the compiled model
+against modelx, on the splice grid, at the contract's extremes and where the caps bind
+(DELIB-SEC-PLAN.md §5, §6.2).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
@@ -227,8 +228,8 @@ CASES = Cases(
     },
     read_on={**dict.fromkeys(STATE[:6], (10, 15)), "surplus_credit_pp_init": (21, 22),
              "bfz_si_pp_init": (23, 24)},
-    # A quarter less than no surcharge is none a policy pays.
-    moves={"prem_freq_load_init": (18, 1.1)},
+    # Three quarters of a premium are less than its net premium, and of no surcharge none.
+    moves={"prem_gross_pp_init": (10, 1_900.0), "prem_freq_load_init": (18, 1.1)},
     malformed=(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
@@ -236,10 +237,6 @@ CASES = Cases(
          f"{FILE}: prem_term must be policy_term or less; it is not at point_id [1]"),
         ("an election past the cover", put(1, bfz_year=26),
          f"{FILE}: bfz_year must be policy_term or less; it is not at point_id [1]"),
-        ("a premium given per instalment", put(18, prem_gross_pp_init=167.0),
-         f"{FILE}: prem_gross_pp_init must be a year's premium, and times prem_term at "
-         "least the smaller guaranteed sum, discounted over policy_term at rechnungszins; "
-         "it is not at point_id [18]"),
         *((f"a premium of {value} once the premiums are over",
            put(label, prem_gross_pp_init=value),
            f"{FILE}: prem_gross_pp_init must be {NUMBER}, {IN_FORCE}; it is not at "
@@ -375,12 +372,22 @@ CASES = Cases(
     not_issued=(
         ("a cover past forty years", 1, {"policy_term": 41},
          "policy_term 41 is above policy_term_max, 40"),
-        ("a life under 25", 1, {"issue_age": 24},
-         "issue_age 24 is below issue_age_min, 25"),
+        ("a life under 18", 1, {"issue_age": 17},
+         "issue_age 17 is below issue_age_min, 18"),
         ("a life past 60", 1, {"issue_age": 61},
          "issue_age 61 is above issue_age_max, 60"),
         ("in force past its cover", 10, {"duration_mth": 360},
          "duration_mth 360 is at or past the end of cover, policy month 360"),
+        ("a premium given per instalment", 18, {"prem_gross_pp_init": 167.0},
+         "prem_gross_pp_init 167.0 is below the net premium of its basis, 1811.15 a year"),
+        ("half a year's premium, on a man's contract of 1999", 10,
+         {"issue_year": 1999, "rechnungszins": 0.04, "sum_assured": 50_000.0,
+          "issue_age": 25, "policy_term": 40, "prem_term": 40, "duration_mth": 324,
+          "unisex_share_1st_init": 1.0, "prem_gross_pp_init": 356.26},
+         "prem_gross_pp_init 356.26 is below the net premium of its basis, 559.54 a year"),
+        ("the premiums of the whole term", 15, {"prem_gross_pp_init": 50_101.0},
+         "prem_gross_pp_init 50101.0 is above twice the net premium of its basis, 1811.15 "
+         "a year"),
     ),
     # New business, and one issued later; the paying term over; monthly bills inside the
     # § 161 window; the Bonussystem; Beitragsverrechnung; a contract paid up; and one whose
@@ -843,6 +850,114 @@ def test_a_contract_pays_what_its_parts_pay(tmp_path):
             assert frame_mismatches(whole, cut[0] + cut[1], rtol=1e-12, atol=1e-9) == [], n
 
 
+def test_ten_increases_are_ten_contracts_and_not_one_of_today_s_sum(tmp_path):
+    """A *Dynamik* of 5 per cent on the anchor cell, at each of its first ten
+    anniversaries, 126 months after its issue.
+
+    Each increase is struck at the age and for the years left on its day, so each is a
+    contract of its own.  ``KLV_DE_S`` has the eleven at 27,568.63 € together at the end of
+    the policy year under way, and so has this model, each in force for as long as it has
+    run.  One point of today's sum, 81,444.73 €, and of today's premium, 3,723.56 €, is
+    5,746.26 € above them, and nothing refuses it: its premium could be a contract's.  The
+    residual of the equivalence says that it is not one the point's own basis strikes.  The
+    expenses are those of eleven policies, or of one where ten take a tariff without any.
+    """
+    steps = range(1, 11)
+    sums = [50_000.0, *(0.05 * 50_000.0 * 1.05 ** (j - 1) for j in steps)]
+    ages, terms = [37 + j for j in range(11)], [25 - j for j in range(11)]
+    theirs = pd.read_csv(CASES.folder / "model_point_table.csv", index_col="point_id")
+    labels = pd.RangeIndex(1, 12, name="point_id")
+
+    def eleven(row, **columns):
+        return pd.concat([row] * 11).set_axis(labels).assign(
+            sum_assured=sums, issue_age=ages, policy_term=terms, prem_term=terms, **columns)
+    folder = temp_inputs(tmp_path / "s", model_path(S),
+                         model_points=eleven(theirs.loc[[1]]))
+    with reading(folder, "increases") as model:
+        parts = [projection(model, label) for label in labels]
+        premiums = [p.prem_gross_pp() for p in parts]
+        worth = [p.res_guar_pp(10 - j) for j, p in enumerate(parts)]
+    assert sum(worth) == pytest.approx(27_568.63, abs=0.005)
+    assert sum(sums) == pytest.approx(81_444.73, abs=0.005)
+    assert sum(premiums) == pytest.approx(3_723.56, abs=0.005)
+    held = eleven(CASES.committed().loc[[1]], prem_gross_pp_init=premiums,
+                  prem_freq_load_init=1.0, unisex_share_1st_init=0.5,
+                  duration_mth=[126 - 12 * j for j in range(11)])
+    one = held.loc[[1]].assign(sum_assured=sum(sums), prem_gross_pp_init=sum(premiums))
+    table = pd.concat([held, one, held.assign(cost_id=["std_2026"] + ["shared"] * 10)])
+    folder = CASES.inputs(tmp_path / "sec", table.set_axis(
+        pd.RangeIndex(1, 24, name="point_id")), {
+            "cost_table.csv": lambda costs: pd.concat([costs, costs.assign(
+                cost_id="shared", acq_expense=0.0, maint_expense=0.0, claim_expense=0.0)],
+                ignore_index=True)})
+    with reading(folder, "increases") as model:
+        points = [point(model, label) for label in range(1, 24)]
+        assert [p.res_guar_close_pp(5) for p in points[:11]] == pytest.approx(worth,
+                                                                              rel=1e-10)
+        assert points[11].res_guar_close_pp(5) == pytest.approx(33_314.89, abs=0.005)
+        assert points[11].proj_len() == 174
+        assert max(abs(p.check_equivalence_resid(0)) for p in points[:11]) < 1e-9
+        assert points[11].check_equivalence_resid(0) == pytest.approx(9_369.79, abs=0.005)
+        assert sum(p.expenses_pp(0) for p in points[:11]) == pytest.approx(
+            11 * points[0].expenses_pp(0), rel=1e-12)
+        assert sum(p.expenses_pp(0) for p in points[12:]) == points[0].expenses_pp(0) > 3.0
+
+
+def test_a_premium_that_runs_is_held_to_the_net_premium_of_its_basis(tmp_path):
+    """It lies between that premium, less a cent for a tariff without loadings rounded, and
+    twice it; and one no bill is to come of may be anything from 0.
+
+    The net premiums are formed here, from the mortality table alone.  Point 17's last bill
+    is behind it at month 180, the end of its paying term, and point 23's at month 120,
+    where it went *beitragsfrei*; a month before, the premium of either still runs.
+    """
+    table, nets = CASES.committed(), {}
+    for label in (15, 17, 23):
+        row = table.loc[label]
+        back = _first_order(row["unisex_share_1st_init"], int(row["issue_age"]),
+                            int(row["policy_term"]), row["rechnungszins"])
+        nets[label] = (back(row["sum_assured"], row["sum_assured"])[0]
+                       / back(0.0, 0.0, 1.0, int(row["prem_term"]))[0])
+    net = nets[15]
+    under, over = "below the net premium", "above twice the net premium"
+    asked = (
+        (15, net - 0.0099, {}, None), (15, net - 0.0101, {}, under),
+        (15, 2.0 * net - 0.0001, {}, None), (15, 2.0 * net + 0.0001, {}, over),
+        (17, 1.0, {"duration_mth": 179}, under), (17, 1.0, {"duration_mth": 180}, None),
+        (17, 1e6, {"duration_mth": 180}, None),
+        (23, 1.0, {"duration_mth": 119, "bfz_si_pp_init": 0.0}, under),
+        (23, 1.0, {"duration_mth": 120}, None))
+    rows = pd.concat([put(label, prem_gross_pp_init=premium, **values)(table).loc[[label]]
+                      for label, premium, values, _ in asked])
+    rows = rows.set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id"))
+    folder = CASES.inputs(tmp_path, rows, source=[case[0] for case in asked])
+    with reading(folder, "premiums") as model:
+        for n, (label, premium, values, bound) in enumerate(asked, start=1):
+            want = None if bound is None else (
+                f"ValueError: point_id {n}: prem_gross_pp_init {premium} is {bound} of its "
+                f"basis, {nets[label]:.2f} a year")
+            assert raised(point(model, n).proj_len) == want, (label, premium, values)
+
+
+def test_a_bound_widened_takes_the_contract_it_kept_out(tmp_path):
+    """The three bounds on what is issued are References, and modelx needs no more than one
+    to be set: ``KLV_DE_S``, which has none, projects a life of 17, one of 61 and a cover of
+    41 years, whose last year lapses at the table's last row, and so does this model."""
+    theirs = pd.read_csv(CASES.folder / "model_point_table.csv", index_col="point_id")
+    for name, bound, values in (
+            ("issue_age_min", 17, {"issue_age": 17}),
+            ("issue_age_max", 61, {"issue_age": 61}),
+            ("policy_term_max", 41, {"policy_term": 41, "prem_term": 41})):
+        edit = put(1, **values)
+        folder = temp_inputs(tmp_path / f"s_{name}", model_path(S),
+                             model_points=edit(theirs))
+        ours = CASES.inputs(tmp_path / name, edit(CASES.committed()))
+        with (reading(folder, "wide") as s_read,
+              reading(ours, "wide", {name: bound}) as model):
+            want, have = projection(s_read, 1).result_cf(), point(model, 1).result_cf()
+            assert frame_mismatches(want, have, rtol=1e-11, atol=1e-9) == [], name
+
+
 def test_the_equivalence_is_asserted_where_this_model_strikes_the_premium(tmp_path):
     """The premium of a policy in force is given, and rounded to the cent: the check says
     nothing of it, and the residual says how far it lies from the contract's own basis.
@@ -1153,17 +1268,28 @@ def test_a_credit_that_finds_no_bill_is_paid_nowhere(tmp_path):
             assert p.check_surplus_roll_fwd()
 
 
-def test_a_surrender_pays_no_bonus_sum_and_is_held_to_no_death_benefit(s_model, sec_model):
+def test_a_surrender_pays_no_bonus_sum_and_is_held_to_no_death_benefit(
+        s_model, sec_model, tmp_path):
     """Two things § 169 VVG says that neither model does: Abs. 7 adds the surplus already
     allocated to the *Rückkaufswert*, and Abs. 2 holds the whole to what a claim that day
     would pay.  Point 8's *Bonussumme* is surrendered for nothing, and point 14, whose death
-    benefit is 0.6 of its sum, for more than a death pays."""
+    benefit is 0.6 of its sum, for more than a death pays.  Point 20, point 8 in force, is
+    paid the same with a *Bonussumme* and without one."""
+    def worth(p, t):
+        return p.bonus_si_close_pp(t) * p.pu_single_prem(p.duration(t) + p.is_anniv(t))
     for p in (projection(s_model, 8), point(sec_model, 8)):
-        assert p.bonus_si_close_pp(239) == pytest.approx(7_205.52, abs=0.005)
-        assert p.bonus_si_close_pp(239) * p.pu_single_prem(20) == pytest.approx(
-            6_860.32, abs=0.005)
+        assert worth(p, 239) == pytest.approx(6_860.32, abs=0.005)
         assert p.surr_value_pp(239) == pytest.approx(37_870.06, abs=0.005)
         assert p.surr_value_pp(239) == p.res_guar_close_pp(239) * (1.0 - p.storno_rate(19))
+        assert p.result_cf()["claims_lapse"].sum() == pytest.approx(7_967.46, abs=0.005)
+        assert sum(p.pols_lapse(t) * worth(p, t) for t in range(300)) == pytest.approx(
+            1_046.39, abs=0.005)
+    folder = CASES.inputs(tmp_path, put(20, bonus_si_init=0.0)(CASES.committed()))
+    with reading(folder, "none") as none:
+        has, has_none = point(sec_model, 20), point(none, 20)
+        assert worth(has, 0) == pytest.approx(747.07, abs=0.005) and worth(has_none, 0) == 0
+        assert has.surr_value_pp(0) == has_none.surr_value_pp(0) == pytest.approx(
+            11_825.72, abs=0.005)
     for p in (projection(s_model, 14), point(sec_model, 14)):
         assert p.benefit_death_pp(107) == 18_000.0
         assert p.surr_value_pp(107) == pytest.approx(20_279.67, abs=0.005)

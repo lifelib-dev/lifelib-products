@@ -108,7 +108,9 @@ where *Beitragsverrechnung* takes it off a bill still to come in the policy year
 ``bfz_si_pp_init`` from the anniversary ``bfz_year`` on; and the other four on every policy
 in force. Elsewhere on a policy in force a column may be blank, or hold what the
 administration system holds: no cash flow reads it, and it is handed on as the table gives
-it, 0 for a blank. On a policy not in force all eight are 0 or blank.
+it, 0 for a blank. Two are held to a rule even there: a premium is a number, 0 or more, and
+a paid-up sum is 0 before ``bfz_year`` and at most the sum insured. On a policy not in force
+all eight are 0 or blank.
 
 **What an extract must hold.** The reserves of a policy in force run on the contract's own
 basis, and the point carries it: ``rechnungszins``, ``zillmer_on``, ``rating_factor``, the
@@ -130,9 +132,9 @@ fails raises ``ValueError``, naming the file and every point, line or key at fau
 missing column, a repeated key, a value that is not a number or lies outside its range, a
 path whose policy years leave a gap, opening columns that cannot be true together or of
 that contract. ``KLV_DE_S`` met most of the first only when a projection reached them, and
-read some without a word. Whether a point is still in cover at the valuation date, and
-whether the contract issues it, are rules of the product rather than of the table, and
-``Projection.proj_len`` checks them.
+read some without a word. Whether a point is still in cover at the valuation date, whether
+the contract issues it, and whether the premium of a policy in force is a year's are rules
+of the product rather than of the table, and ``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -256,12 +258,9 @@ def model_point_table():
     5. an opening column holds such a number on every policy in force whose cash flows read
        it, and nothing on a policy not in force;
     6. ``prem_term`` and ``bfz_year`` are at most ``policy_term``;
-    7. a policy in force whose premiums run brings a year's premium, ``prem_term`` times
-       which is worth the smaller of its two guaranteed sums, discounted over the whole term
-       at its ``rechnungszins``, as no *Bruttobeitrag* can fail to be, and less in
-       proportion on a ``rating_factor`` below 1; one whose premiums are over brings none
-       below 0, which its reserves would read; and a *Ratenzahlungszuschlag* is 1 where
-       nothing is paid in instalments;
+    7. a policy in force whose premiums are over brings no premium below 0, which its
+       reserves would read; and a *Ratenzahlungszuschlag* is 1 where nothing is paid in
+       instalments;
     8. it weighs the male rates above 0 in its tariff, unless it is a woman's written before
        2013, when a tariff could still price on sex;
     9. it brings no *Überschussguthaben*, *Bonussumme* or *Schlussüberschussanteil* before
@@ -269,10 +268,11 @@ def model_point_table():
     10. it brings a paid-up sum only past its ``bfz_year``, and none above the sum that one
         replaces.
 
-    An amount within 1 per cent of its bound passes 7 and 10, as one rounded to the cent
-    must.  An opening column no cash flow of its point reads is returned as the table gives
-    it, 0 where it is blank and NaN where it is a text, so that a check which reads it sees
-    what is there.
+    A paid-up sum within 1 per cent of that bound passes, as one rounded to the cent must.
+    An opening column no cash flow of its point reads is returned as the table gives it, 0
+    where it is blank and NaN where it is a text, so that a check which reads it sees what
+    is there.  Whether a premium that runs is a year's is ``Projection``'s to say, which has
+    the contract's net premium to hold it to: its ``proj_len`` refuses one that is not.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -356,16 +356,10 @@ def model_point_table():
         values[column] = v.where(table[column].notna(), 0.0).astype("float64")
     level, load, share = (values[column] for column in state[:3])
     total, term = values["sum_assured"], values["policy_term"]
-    worth = (total * values["death_ratio"].clip(upper=1.0)
-             * values["rating_factor"].clip(upper=1.0)
-             * (1.0 + values["rechnungszins"]) ** -term)
     no_instalments = (table["unterjaehrig_form"] == "echt") | (count == 1)
     rules = [
         (years <= term, "prem_term must be policy_term or less"),
         (bfz <= term, "bfz_year must be policy_term or less"),
-        (~paying | (level * years >= 0.99 * worth),
-         f"{state[0]} must be a year's premium, and times prem_term at least the smaller "
-         f"guaranteed sum, discounted over policy_term at rechnungszins"),
         (~held | ((level >= 0) & (level < inf)),
          f"{state[0]} must be a number, 0 or more, {in_force}"),
         (~paying | ~no_instalments | (load == 1),

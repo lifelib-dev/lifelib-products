@@ -559,7 +559,8 @@ def prem_gross_pp_init():
     """The guaranteed annual *Bruttobeitrag* of a policy in force, struck at issue.
 
     Before the *Ratenzahlungszuschlag*, as :func:`prem_gross_pp` is; 0 on a policy not in
-    force, and where the extract gives none because the premiums are over.
+    force, and where the extract gives none because the premiums are over.  While they run,
+    :func:`proj_len` holds it to :func:`prem_net_level_pp`.
     """
     return float(data.prem_gross_pp_init()[idx])                     # noqa: F821
 
@@ -692,12 +693,18 @@ def proj_len():
       which an in-force extract should not carry, or it ends less than a month after it, and
       is given one month fewer, its last;
     * one the contract does not issue: a *Versicherungsdauer* above ``policy_term_max``, 40
-      years, or an *Eintrittsalter* below ``issue_age_min``, 25, or above ``issue_age_max``,
-      60 (``product-spec.md``).
+      years, or an *Eintrittsalter* below ``issue_age_min``, 18, or above ``issue_age_max``,
+      60;
+    * one in force whose premium, while it runs, is no year's *Bruttobeitrag*: below
+      :func:`prem_net_level_pp`, the net premium of its own basis, by more than a cent, as
+      an instalment is, or above twice it, as the premiums of the whole term are.  A right
+      one lies above it by its loadings, 1.06 to 1.29 times it on the tariff as shipped.
 
-    The three bounds and ``Data.future_horizon_mth`` are the contract the compiled model's
-    caches are sized from (``spec_sec.py``).  Raising ``policy_term_max``, ``issue_age_max``
-    or the horizon needs the spec's sizes raised and the model rebuilt.
+    ``product-spec.md`` issues the product from age 25, and an older book holds contracts
+    written younger.  The three bounds and ``Data.future_horizon_mth`` are the contract the
+    compiled model's caches are sized from (``spec_sec.py``).  Raising ``policy_term_max``,
+    ``issue_age_max`` or the horizon needs the spec's sizes raised and the model rebuilt;
+    lowering ``issue_age_min`` needs neither.
     """
     basis_ok()
     n = end_mth() - duration_mth_init()
@@ -713,6 +720,16 @@ def proj_len():
     if issue_age() > issue_age_max:                                  # noqa: F821
         raise ValueError(f"point_id {point_id()}: issue_age {issue_age()} is above "
                          f"issue_age_max, {issue_age_max}")          # noqa: F821
+    if (duration_mth_init() > 0 and duration_mth_init() < 12 * prem_term()
+            and (bfz_year() <= 0 or duration_mth_init() < 12 * bfz_year())):
+        if prem_gross_pp_init() < prem_net_level_pp() - 0.01:
+            raise ValueError(f"point_id {point_id()}: prem_gross_pp_init "
+                             f"{prem_gross_pp_init()} is below the net premium of its "
+                             f"basis, {prem_net_level_pp():.2f} a year")
+        if prem_gross_pp_init() > 2.0 * prem_net_level_pp():
+            raise ValueError(f"point_id {point_id()}: prem_gross_pp_init "
+                             f"{prem_gross_pp_init()} is above twice the net premium of "
+                             f"its basis, {prem_net_level_pp():.2f} a year")
     return n
 
 
@@ -2801,7 +2818,7 @@ BONUS = 1
 
 BEITRAGSVERRECHNUNG = 2
 
-issue_age_min = 25
+issue_age_min = 18
 
 issue_age_max = 60
 

@@ -132,8 +132,16 @@ the end of the *Beitragszahlungsdauer* or of `bfz_year`; `surplus_credit_pp_init
 *Beitragsverrechnung* takes it off a bill still to come in the policy year under way;
 `bfz_si_pp_init` from the anniversary `bfz_year` on; and the other four on every policy in
 force. Elsewhere it may be blank, or hold what the administration system holds, and is
-handed on as it stands, 0 for a blank alone. No column holds a premium paid: the bills still
-to come in the policy year under way are billed in their months, whatever the *Zahlweise*.
+handed on as it stands, 0 for a blank alone. Some values are refused there all the same:
+
+- any but 0 on a policy not in force;
+- a `prem_gross_pp_init` that is no number, 0 or more, on a policy whose premiums are over:
+  its reserves read it when no bill does;
+- a `bfz_si_pp_init` on a contract that has not gone *beitragsfrei*, its `bfz_year` 0 or
+  still ahead, and one above the sum insured on any.
+
+No column holds a premium paid: the bills still to come in the policy year under way are
+billed in their months, whatever the *Zahlweise*.
 
 **What the balances hold goes by `duration_mth`, not by the date.** The contract credits
 once a year, as a policy year closes. For a policy inside a policy year the opening
@@ -185,7 +193,11 @@ still ahead: `lapse_table.csv` holds one scale, and `bfz_min_si` is one sum.
 its own. The net premium, the acquisition cost on the *Beitragssumme* and so every reserve
 are struck from the sum, the premium, the terms and the `rating_factor` of the point, as
 though those had stood since issue. One point with today's sum and today's premium would
-give the contract the reserve of another.
+give the contract the reserve of another. Take the anchor cell after ten increases of 5 %,
+126 months in: today's sum is 81,444.73 € and today's premium 3,723.56 €. As one point it
+has a § 169 value of 33,314.89 € at the end of its eleventh year, and as the eleven
+contracts it is made of 27,568.63 €. Nothing refuses the one point, but its
+`check_equivalence_resid(0)` is 9,369.79 €, and theirs are 0.
 
 | What has changed | The points |
 |---|---|
@@ -196,10 +208,11 @@ give the contract the reserve of another.
 
 Every amount is in proportion to the sum, the premium and the balances, so parts of a
 contract pay together what it pays. Three things go by the part, though. Each bears the
-expenses of a policy and counts as one in `pols_if`, so all but one take a `cost_id` with
-the loadings of their tariff and no expenses. An increase leaves, and bears the
-*Stornoabzug*, at the rates of its own policy years, and can be stated only at an age the
-contract issues, 25 to 60. And an election ahead is tested on the sum of each part.
+expenses of a policy, eleven parts 495 € of maintenance a year for 45 €, and counts as one
+in `pols_if`; so all but one take a `cost_id` with the loadings of their tariff and no
+expenses. An increase leaves, and bears the *Stornoabzug*, at the rates of its own policy
+years, and can be stated only at an age the model takes, 18 to 60. And an election ahead is
+tested on the sum of each part.
 
 A contract made *beitragsfrei* between two anniversaries gives as `bfz_year` the anniversary
 before that day. A changed *Zahlweise* or *Überschussverwendung* needs no parts: the columns
@@ -209,13 +222,33 @@ hold the present one, and a balance of the former stands beside it.
 fault: a column missing, a number that is not one its column can hold, a paying term or an
 election past the cover, an opening state on a policy that is not in force, and one that
 contradicts itself. A `rechnungszins` of 0.25 was given in per cent, and so was a
-`rating_factor` of 150. A premium that would not pay for the smaller of the two guaranteed
-sums was given per instalment; an annual payer, or an *echt* one, pays no surcharge; no man
-was written on women's rates alone, nor anyone since 2013; nothing is credited before the
-first anniversary; and a paid-up sum needs an election behind it, and is no larger than the
-sum it replaces. Amounts are compared to 1 %, so an extract may round them to the cent. It
-needs none of the three columns the generator adds, `row_kind`, `source_policy_id` and
-`source_mth`, which no formula reads.
+`rating_factor` of 150. An annual payer, or an *echt* one, pays no surcharge; no man was
+written on women's rates alone, nor anyone since 2013; nothing is credited before the first
+anniversary; and a paid-up sum needs an election behind it, and is no larger than the sum it
+replaces, to 1 %, so that an extract may round it to the cent. It needs none of the three
+columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
+formula reads.
+
+**A premium that runs is held to the contract's own net premium.** `proj_len()`, which every
+report and every check reads first, refuses a `prem_gross_pp_init` below
+`prem_net_level_pp()`, by more than a cent, or above twice it. A right one lies above it by
+its loadings: 1.06 to 1.25 times it on the tariff as shipped, and up to 1.29 times at the
+40 ‰ allowed until 2014. One below it was given per instalment or per half-year, or for part
+of the sum; one above twice it, for the whole term. A policy fee large enough to double the
+premium of a small contract is left out of it.
+
+**Three bounds say which contracts the model takes**, and `proj_len()` refuses one outside
+them. In modelx a bound is a Reference, and to widen it is to set it. The compiled model has
+caches of a fixed length, so some take a size in `spec_sec.py` and a rebuild too:
+
+| Bound | Ships at | What widening it takes |
+|---|---|---|
+| `issue_age_min` | 18. The product is issued from 25, and an older book holds contracts written younger | nothing more: `mort_table.csv` starts at age 0 |
+| `issue_age_max` | 60 | the size of `x`, and a rebuild. `mort_table.csv` has rows to age 120, the last a contract may reach |
+| `policy_term_max` | 40, where `lapse_table.csv` ends | rows of `lapse_table.csv` for the years past 40, or its last row stands for them; the sizes of `t`, `k` and `x`; and a rebuild |
+
+`Data.future_horizon_mth`, 120, is a fourth, on how far ahead a policy may be issued. To
+raise it takes the size of `t` and a rebuild.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -329,7 +362,7 @@ cover did, and here they are 0. What differs besides, and where:
 
 | Cell | Here | Why |
 |---|---|---|
-| `proj_len()` | months from the valuation date; refuses a point past its cover, one the contract does not issue, and a Reference that is no number | S counted from issue, and projected whatever it was given |
+| `proj_len()` | months from the valuation date; refuses a point past its cover, one the contract does not issue, a premium in force that is no year's, and a Reference that is no number | S counted from issue, and projected whatever it was given |
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
 | `prem_gross_pp()`, `prem_freq_load()`, `mort_rate_at_age(x)` | the premium, the surcharge and the blend of the point in force | above |
 | `term_bonus_pp(k)`, `surplus_credit_pp(k)`, `is_paid_up(k)`, `bfz_si_pp()` | open on the columns; S opened its in-force point on 0, on no credit, and on an election tested again | above |
@@ -357,22 +390,25 @@ twin of an S point parts from S.
 and perhaps with a policy fee in it, so `check_equivalence()` asserts nothing there. Its
 residual is formed all the same. `check_equivalence_resid(0)` is the distance, in present
 value at issue, between the premium given and the one the point's own basis strikes. A large
-one says that the extract's `cost_id`, `rechnungszins` or share is another tariff's.
+one says that the extract's `cost_id`, `rechnungszins` or share is another tariff's, or that
+the contract has changed since issue and stands in one row.
 
 **Five things S does are kept**, and a user of either model should know them:
 
+- **A surrender forfeits the *Bonussumme*.** Under the *Bonussystem* `surr_value_pp` pays
+  nothing for it, though § 169 Abs. 7 VVG makes a surplus already allocated payable with the
+  *Rückkaufswert*. Point 20 has one that holds a reserve of 747.07 €, and is surrendered for
+  11,825.72 € with it or without it. Point 8 at the end of its twentieth year is surrendered
+  for 37,870.06 €, and 6,860.32 € are lost beside them. Of all its surrenders, weighted by
+  their rates, the model pays 7,967.46 €, and 1,046.39 € are lost.
+- Nor is a *Rückkaufswert* held to what a death that day would pay, as § 169 Abs. 2 VVG
+  has it. That matters where `death_ratio` is below 1: point 14, at 0.6, is surrendered for
+  20,279.67 € at the end of its ninth year, when a death pays 18,000 €.
 - A credit that finds no bill under *Beitragsverrechnung* is paid nowhere: what exceeds the
   year's premium, every credit once the premiums are over, and the last policy year's. Point
   9 is credited 850.00 € in its last month, and its *Ablauf* does not pay it. On a paying
   term of 15 years for 25 the same policy would lose 8,907.87 € of the 14,009.81 € it is
   credited.
-- A surrender under the *Bonussystem* pays nothing for the *Bonussumme*, though § 169 Abs. 7
-  VVG makes a surplus already allocated payable with the *Rückkaufswert*. At the end of its
-  twentieth year point 8 has 7,205.52 € of it, which hold a reserve of 6,860.32 €, and is
-  surrendered for 37,870.06 € without them.
-- Nor is a *Rückkaufswert* held to what a death that day would pay, as § 169 Abs. 2 VVG
-  has it. That matters where `death_ratio` is below 1: point 14, at 0.6, is surrendered for
-  20,279.67 € at the end of its ninth year, when a death pays 18,000 €.
 - `beta_shock`, `lapse_gap_a` and `ref_rate` are the parameters of two dynamic lapse
   constructions that `KLV_DE_S` describes. No cell of either model reads them, so they move
   nothing at any value.
@@ -449,7 +485,8 @@ state, `policy_term_max` 40, `issue_age_max` 60 and `Data.future_horizon_mth` 12
 | `x` and `sex_code`, `x` | 101 and 2 by 101 | attained age 99 |
 
 `proj_len()` refuses a point outside those bounds in modelx as compiled, so no report runs
-past a cache. Raise a bound, and the sizes must be derived again and the model rebuilt.
+past a cache. Raise one of the three, and the sizes must be derived again and the model
+rebuilt; [The in-force interface](#the-in-force-interface) says what else each takes.
 
 ### What a compiled run needs
 
@@ -467,13 +504,14 @@ gives a program's main thread.
 
 The compiled model refuses what modelx refuses, with the same message, which names the point
 by its label: every rule of the table above; a file with a missing column, a rate that is no
-rate, a path with a gap; an age the mortality table does not give, `point_id 1:
-mort_table.csv has no rate at age 61`; a point past its cover, `point_id 10: duration_mth
-360 is at or past the end of cover, policy month 360`; one the contract does not issue,
-`point_id 14: issue_age 61 is above issue_age_max, 60`; a tariff no premium can be struck
-on; and a Reference that is no number, or lies outside its domain, `suicide_share must be a
-number from 0 to 1, not nan`. An argument past a cache raises `IndexError` in the compiled
-model alone.
+rate, a path with a gap; an age the mortality table does not give,
+`point_id 1: mort_table.csv has no rate at age 61`; a point past its cover,
+`point_id 10: duration_mth 360 is at or past the end of cover, policy month 360`; one the
+contract does not issue, `point_id 14: issue_age 61 is above issue_age_max, 60`; a premium
+that is not a year's, `point_id 18: prem_gross_pp_init 167.0 is below the net premium of its
+basis, 1811.15 a year`; a tariff no premium can be struck on; and a Reference that is no
+number, or lies outside its domain, `suicide_share must be a number from 0 to 1, not nan`.
+An argument past a cache raises `IndexError` in the compiled model alone.
 
 ### Speed
 
@@ -518,9 +556,10 @@ model to what every `_DE_SEC` model must do.
   surrender value of a policy in force is the one a recursion outside the model forms on the
   contract's own basis, on men's rates, women's or the blend, and before 2008; what of today
   reaches a policy is the list above, no more and no less; and a contract cut in two pays
-  what it paid whole.
-- **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it.
+  what it paid whole, and one with ten increases is the eleven it is made of.
+- **What is refused**, each by its whole message, in modelx and compiled; the premium's two
+  bounds, to a cent; the bounds on what is issued, which, widened, let S's projection
+  through; and what is not asked for, because no cash flow of the point reads it.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `KLV_DE_S` generates, and every committed point computes

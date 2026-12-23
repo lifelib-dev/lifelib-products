@@ -499,15 +499,20 @@ renewal commission in the first projected year of a point it opens in force, sin
 is on `k_start()`: SEC pays it, and the twin leaves `commissions` and the cash flows of that
 month to a test that states the difference (`Cases.twin_departs`).
 
-**S's own.** Under *Beitragsverrechnung* a credit that finds no bill is paid nowhere, the
-excess over a premium, all of them after the last one, and the last policy year's: 850.00 €
-of S's point 9. A surrender under the *Bonussystem* pays nothing for the *Bonussumme*, which
-§ 169 Abs. 7 VVG makes payable, and no *Rückkaufswert* is held to the death benefit, as
-Abs. 2 has it. `beta_shock`, `lapse_gap_a` and `ref_rate` are declared and described, and no
-cell of S reads them, so neither lapse loading moves anything. A `bfz_year` equal to
-`policy_term` whose election fails counts the cohort out twice in the last month, as a
-surrender and at the *Ablauf*. SEC computes the same in all five, and says so on its page. A
-`bfz_year` past `policy_term` divides by zero in S, and is refused in SEC.
+**S's own, for the owner to decide.** First, a surrender under the *Bonussystem* forfeits
+the *Bonussumme*: § 169 Abs. 7 VVG owes the surplus already allotted beside the
+*Rückkaufswert*, and `surr_value_pp` pays nothing for it. S's point 8 is surrendered for
+37,870.06 € at the end of its twentieth year, and 6,860.32 € are lost beside them; of all
+its surrenders, weighted by their rates, the model pays 7,967.46 € and loses 1,046.39 €. No
+*Rückkaufswert* is held to the death benefit, as Abs. 2 has it: point 14 is surrendered for
+20,279.67 € when a death pays 18,000 €. Under *Beitragsverrechnung* a credit that finds no
+bill is paid nowhere, the excess over a premium, all of them after the last one, and the
+last policy year's: 850.00 € of point 9. `beta_shock`, `lapse_gap_a` and `ref_rate` are
+declared and described, and no cell of S reads them, so neither lapse loading moves
+anything. A `bfz_year` equal to `policy_term` whose election fails counts the cohort out
+twice in the last month, as a surrender and at the *Ablauf*. SEC computes the same in all
+five, and says so on its page. A `bfz_year` past `policy_term` divides by zero in S, and is
+refused in SEC.
 
 **Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
 
@@ -552,6 +557,35 @@ a payer by instalment is asked for the whole of the last credit, whatever its bi
 used of it, and for nothing else of its own. And the tolerances were right: a test now fails
 each check on a fault of a euro on a contract, at one contract, a million and a thousand
 million.
+
+**Review.** The model was also reviewed by a reader who had not built it, as it stood before
+that check. The projection held: twenty-five random policies reopened at 114 later months on
+their own state, and sixty random rows projected apart from the model, agree to 1e-15;
+compiled equals modelx bit for bit on fifty invented points; and every number on the page is
+the model's. Beside the floor and the ranges above, it found:
+
+- the *Bonussumme* a surrender forfeits, which SEC repeats and the page had among the lesser
+  of S's habits. It comes first there now, and above;
+- half a year's premium taken for a year's, and the whole term's too. `Data` asked no more
+  than that the premiums pay for the smaller of the guaranteed sums, discounted. Now
+  `proj_len()` holds a premium that runs to the net premium of the contract's own basis,
+  which a right one is 6 to 29 % above, and to twice it, in modelx and compiled;
+- a contract with ten increases of 5 %, which one row values at 33,314.89 € for 27,568.63 €.
+  The page says how each change of a contract is entered, an increase as a contract of its
+  own, and what its parts do to the expenses of a policy;
+- an `issue_age_min` of 25, the youngest age the product is issued at, which refused
+  contracts any older book holds. It ships at 18, and the page names the three bounds and
+  says what widening each takes;
+- a page that let any column no flow reads hold what it may, while a paid-up sum is refused
+  on a contract still paying. It names the exceptions;
+- and five checks that could have been void unseen, since the twins compare one residual of
+  0 with another. Each is False on a faulted model, for one contract and for a million.
+
+The module now runs 201 tests by default, 8 compile tests, and 35 more on the full grid.
+Twenty-two more faults were put in, sixteen of them in what is refused and five a check made
+void, and each fails a test. And the second projection, on 224 more random points, of lives
+from 18 on, tells the seventeen premiums that are out of range from the others as the model
+does, and agrees with it on the rest.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 
