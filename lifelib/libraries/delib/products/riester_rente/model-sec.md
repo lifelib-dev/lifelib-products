@@ -182,14 +182,15 @@ there, and `issue_age` is the age at **issue**.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, a *Rentenbeginn* no
-later than the issue, an opening state on a policy that is not in force, and one that
-contradicts itself. An annuity before the *Rentenbeginn*, an *Überschussguthaben* before the
-first anniversary, and a guarantee that pays fewer annuities than there are annuitants are
-each refused; the counts are compared to 1 %, so an extract may round them. So is a
-*Deckungskapital* of exactly 0 on a saver, which is what an extract holds that leaves the
-account out. A surcharge given as 0.03 or 103 and a *Teilkapital* given as 30 are refused by
-their ranges. The table needs none of the three columns the generator adds, `row_kind`,
-`source_policy_id` and `source_mth`, which no formula reads.
+later than the issue, a `bfs_year` of 0, an opening state on a policy that is not in force,
+and one that contradicts itself. An annuity before the *Rentenbeginn*, an
+*Überschussguthaben* before the first anniversary, and a guarantee that pays fewer annuities
+than there are annuitants are each refused; the counts are compared to 1 %, so an extract
+may round them. So is a *Deckungskapital* of exactly 0 while contributions are still to
+come, which is what an extract holds that leaves the account out. A surcharge given as 0.03
+or 103 and a *Teilkapital* given as 30 are refused by their ranges. The table needs none of
+the three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which
+no formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -321,8 +322,11 @@ policy year may lie in two years of the calendar.
 - `garantieluecke_pp(y)` after the *Rentenbeginn* is the whole frozen guarantee, on which
   nothing is owed any more.
 
-One thing S computes is refused: a `zulage_lag` other than 1. The *Zulage* in flight is one
-year's. S runs with a lag of 0, against its own check, and raises `KeyError` on one of 2.
+Two things S computes are refused. One is a `zulage_lag` other than 1: the *Zulage* in
+flight is one year's. S runs with a lag of 0, against its own check, and raises `KeyError`
+on one of 2. The other is a `bfs_year` of 0 while a contribution year is to come: counted
+from issue it is a contract that never paid a contribution, and an extract may hold it for
+one that is not paid up, which is -1.
 
 On the point both models issue at the valuation date the shipped numbers are the same to the
 last bit, two residuals aside, which are roundings about 0.

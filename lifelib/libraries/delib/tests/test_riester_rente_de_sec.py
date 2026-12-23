@@ -327,6 +327,9 @@ CASES = _Cases(
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
         ("a Rentenbeginn at the age at issue", put(2, rentenbeginn_age=47),
          f"{FILE}: rentenbeginn_age must be above issue_age; it is not at point_id [2]"),
+        ("a contract that never paid", put(1, bfs_year=0),
+         f"{FILE}: bfs_year must be -1 for never, or the first policy year without a "
+         "contribution, 1 or more; it is not at point_id [1]"),
         *((f"{column} on new business", put(2, **{column: 0.6}),
            f"{FILE}: {column} must be 0 {NOT_IN_FORCE}; it is not at point_id [2]")
           for column in (*ACCOUNT_COLUMNS, *TOTALS, *ANNUITY_COLUMNS)),
@@ -428,8 +431,7 @@ CASES = _Cases(
         ("instalments without their load", FREQ, lambda t: t.drop(columns="load"),
          f"{FREQ} has no load column"),
         ("a payment frequency twice", FREQ, lambda t: pd.concat([t, t.head(1)]),
-         f"{FREQ}: prem_freq must appear once; it does not at prem_freq ['annual', "
-         "'annual']"),
+         f"{FREQ}: prem_freq must appear once; it does not at prem_freq ['annual']"),
         ("a surcharge given without its 1", FREQ, _cell("load", 0.03, 5),
          f"{FREQ}: load must be a number from 0.5 to 1.5; it is not at prem_freq "
          "['monthly']"),

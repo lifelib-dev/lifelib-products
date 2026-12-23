@@ -114,13 +114,15 @@ On a policy not in force all of these but ``income_init`` are 0 or blank.
 
 **What an extract must hold.** ``bfs_year`` is the 0-based policy year contributions stop
 from, -1 for a contract that is never paid up: 4 stops them on the fourth anniversary.
-``Riester_DE_S`` counts it from the valuation date. The years ``t`` of
-*income_schedule.csv*, *zulage_schedule.csv* and *surplus_scenario.csv* are those after the
-valuation date for every point, so a path is what the saver earns, or the insurer declares,
-from that date on. The charges, the *Stornoabzug* and the charge on a transfer are
-References of ``Projection``, the one tariff of every point, as in ``Riester_DE_S``; a book
-written on two tariffs runs as two. A contract commuted as a *Kleinbetragsrente* is no
-longer in force, and leaves the extract.
+``Riester_DE_S`` counts it from the valuation date. 0 would be a contract that never paid
+one, and is refused, because an extract may hold it for a contract that is not paid up.
+
+The years ``t`` of *income_schedule.csv*, *zulage_schedule.csv* and *surplus_scenario.csv*
+are those after the valuation date for every point, so a path is what the saver earns, or
+the insurer declares, from that date on. The charges, the *Stornoabzug* and the charge on a
+transfer are References of ``Projection``, the one tariff of every point, as in
+``Riester_DE_S``; a book written on two tariffs runs as two. A contract commuted as a
+*Kleinbetragsrente* is no longer in force, and leaves the extract.
 
 .. rubric:: What is checked
 
@@ -316,7 +318,7 @@ def model_point_table():
        can hold, whole where it is a count of months or years, below ``2**53`` in size, and
        finite;
     4. no ``point_id`` appears twice;
-    5. ``rentenbeginn_age`` is above ``issue_age``;
+    5. ``rentenbeginn_age`` is above ``issue_age``, and ``bfs_year`` is not 0;
     6. a policy not in force brings none of the opening columns but ``income_init``;
     7. a policy in force before its *Rentenbeginn* brings no annuity and no count of those
        paid one; a *Deckungskapital* other than 0 while contributions are still to come,
@@ -397,7 +399,10 @@ def model_point_table():
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     rules = [(values["rentenbeginn_age"] > values["issue_age"],
-              "rentenbeginn_age must be above issue_age")]
+              "rentenbeginn_age must be above issue_age"),
+             (~ahead["contrib_year"] | (values["bfs_year"] != 0),
+              "bfs_year must be -1 for never, or the first policy year without a "
+              "contribution, 1 or more")]
     rules += [
         (held | table[column].isna() | (given[column] == 0),
          f"{column} must be 0 on a policy not in force, duration_mth 0 or less")
