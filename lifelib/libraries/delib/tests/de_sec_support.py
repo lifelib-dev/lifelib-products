@@ -1294,6 +1294,59 @@ def _frv_c4_also(proj):
 # ---- Riester_DE_SEC (DELIB-SEC-PLAN.md §6.7) ----
 
 
+# What Riester_DE_S carries into month d, before any month-d event.  Its accounts, its
+# guarantee and its Zulage move by projection year, k = d // 12, and a year opens with the
+# contributions and the charges.  So where d is an anniversary the Deckungskapital and the
+# guarantee stand before that year's contributions, and the Zulage in flight is the one
+# month d credits; inside a year they stand after them, and it is the one that year has
+# earned, credited at the next anniversary.  -(-d // 12) is the first projection year to
+# open at d or after it, whose income the first contribution to come is struck on.  Past
+# Rentenbeginn the accounts are gone, and a policy brings its annuity and the count a
+# running Rentengarantiezeit pays, neither of which a commuted contract has.
+_RIESTER_STATE = {
+    "dk_pp_init": lambda s, d: 0.0 if d > s.t_conv() else s.dk_pp(d // 12) + (
+        s.prem_to_av_pp(d // 12) if d % 12 else 0.0),
+    "surplus_pp_init": lambda s, d: 0.0 if d > s.t_conv() else s.surplus_acct_pp(d // 12),
+    "guar_pp_init": lambda s, d: s.guar_pp(-(-d // 12)),
+    "zulage_init_pp": lambda s, d: s.zulage_pp(-(-d // 12)),
+    "zulage_cum_pp_init": lambda s, d: s.zulage_cum_pp(-(-d // 12) - 1),
+    "pool_gefoerdert_pp_init": lambda s, d: s.pool_gefoerdert_pp(-(-d // 12) - 1),
+    "pool_ungefoerdert_pp_init": lambda s, d: s.pool_ungefoerdert_pp(-(-d // 12) - 1),
+    "prem_freq_load_init": lambda s, d: s.prem_freq_load(),
+    "annuity_month_pp_init": lambda s, d: s.annuity_month_pp() if d > s.t_conv() else 0.0,
+    "pols_conv_init": lambda s, d: (
+        s.pols_conv() if d > s.t_conv() and not s.is_kleinbetrag() else 0.0),
+}
+
+_RIESTER_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DECR"),
+                  "claims": ("DEATH", "LAPSE", "TRANSFER", "LUMPSUM", "COMMUTATION",
+                             "ANNUITY", "ALL")}
+
+
+def _riester_arg_map(name, args):
+    """S's arguments as ``Riester_DE_SEC`` takes them: ``claims`` as :func:`_total_is_all`
+    has it, and ``annuity_mort_rate(x, tau)``, whose calendar year ``tau`` SEC counts from
+    the valuation year, S's ``valuation_year`` 2027."""
+    if name == "annuity_mort_rate":
+        return (args[0], args[1] - 2027)
+    return _total_is_all(name, args)
+
+
+def _riester_c4_also(proj):
+    """What C4 compares of a ``Riester_DE_SEC`` point beyond its full sweep: the count and
+    the claims at every code, in every month, and every cell of a policy year, those of a
+    timing at each, from the year the frame opens in to the one after its last."""
+    _every_code(proj, _RIESTER_CODED)
+    yearly = [name for name, cells in proj.cells.items()
+              if tuple(cells.parameters) == ("y",)]
+    for y in range(proj.y_start(), proj.y_end() + 1):
+        for name in yearly:
+            proj.cells[name](y)
+        for timing in ("BEF_PREM", "AFT_PREM", "AFT_INT"):
+            for name in ("av_total_pp_at", "av_total_at"):
+                proj.cells[name](y, _code_of(proj, timing))
+
+
 # ---- Sofort_DE_SEC (DELIB-SEC-PLAN.md §6.8) ----
 
 def _sofort_surplus(s, d):
@@ -1416,6 +1469,38 @@ SEC_SPECS: dict[str, SecSpec] = {
     # -- Index_DE_SEC (§6.5)
     # -- Basis_DE_SEC (§6.6)
     # -- Riester_DE_SEC (§6.7)
+    # Derived rows, one of each state a policy can be in: the one point S issues, inside its
+    # first policy year; a rider, with an acquisition charge to come; a monthly payer; one
+    # paid up; one in the last month before a Rentenbeginn its guarantee binds at; one in
+    # the last saving year of a contract that will be commuted; the anchor at its
+    # Rentenbeginn, and inside its Rentengarantiezeit; an annuity whose Rentengarantiezeit
+    # is over; and one in the policy year it began in.  The point S issues is issued again
+    # in the first year after the valuation date and in the second.
+    "Riester_DE_SEC": SecSpec(
+        twin="Riester_DE_S",
+        column_map={"duration_init": None},
+        duration_of=lambda row: 12 * row["duration_init"],
+        derived=((2, 5), (9, 5), (3, 101), (10, 40), (11, 83), (4, 80), (1, 204),
+                 (1, 250), (8, 330), (6, 520)),
+        future=((2, 3), (2, 15)),
+        state={**_RIESTER_STATE,
+               "income_init": lambda s, d: s.income_ref(-(-d // 12))},
+        # S's month 0 is the valuation date whatever the policy's age, so a twin's
+        # source_mth is 0 even in force, and S's duration_init says whether it is.  S counts
+        # bfs_year from the valuation date and SEC from issue; -1 is never in both.
+        twin_state={
+            **_in_force_only(_RIESTER_STATE, held=lambda s, d: s.duration_init() > 0),
+            "bfs_year": lambda s, d: (s.bfs_year() + s.duration_init()
+                                      if s.bfs_year() >= 0 else -1)},
+        # S's projection years, which SEC counts from issue: duration_mth has taken the
+        # place of duration_init, y_conv of k_conv, y_end of proj_len_y and duration of
+        # proj_year; duration_y is the policy year itself; and calendar_year_y has no
+        # counterpart, a policy year lying in two years of the calendar.
+        exempt=frozenset({"duration_init", "k_conv", "proj_len_y", "proj_year",
+                          "duration_y", "calendar_year_y"}),
+        twin_arg_map=_riester_arg_map,
+        c4_also=_riester_c4_also,
+    ),
     # Derived rows: the anchor midway through a policy year inside its guarantee, and at
     # the anniversary its guarantee ends on; the refund one instalment from exhaustion; the
     # Hinterbliebenenrente late, and inside a guarantee; the Aufschubzeit half run; a

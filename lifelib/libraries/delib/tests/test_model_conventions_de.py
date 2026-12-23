@@ -1266,6 +1266,9 @@ TWIN_FLOORS = {
     # -- Index_DE_SEC (§6.5)
     # -- Basis_DE_SEC (§6.6)
     # -- Riester_DE_SEC (§6.7)
+    # The statement's residual, which S takes from one frame's own row and so finds 0 by the
+    # same additions; and the account's, which sums each year's exits.
+    "Riester_DE_SEC": {"check_net_cf_resid": 1e-9, "check_av_roll_fwd_resid": 1e-9},
     # -- Sofort_DE_SEC (§6.8)
     # -- BU_DE_SEC (§6.9)
     # -- Pflege_DE_SEC (§6.10)

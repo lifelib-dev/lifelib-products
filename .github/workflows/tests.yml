@@ -438,7 +438,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [toolchain, risikolebensversicherung, fondsgebundene_rentenversicherung,
-                sofortrente]
+                riester_rente, sofortrente]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
@@ -663,7 +663,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [risikolebensversicherung, fondsgebundene_rentenversicherung, sofortrente]
+        module: [risikolebensversicherung, fondsgebundene_rentenversicherung, riester_rente,
+                 sofortrente]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

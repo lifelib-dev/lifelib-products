@@ -273,6 +273,10 @@ class Cases:
     """``{opening column: (point_id, value)}`` for a column of which a quarter less is not a
     state: a value that is one on that point, and moves its cash flows."""
 
+    diagnostics: Mapping = dataclasses.field(default_factory=dict)
+    """``{opening column: read}`` for a column that opens a running total no cash flow
+    reads: ``read(point)`` is what it moves instead, and it must move no cash flow."""
+
     read_on: Mapping = dataclasses.field(default_factory=dict)
     """``{column: (label, label)}`` for a numeric column asked of some points alone: two
     committed ones that are, on which T5 puts what the column refuses.  Any other column is
@@ -1399,7 +1403,8 @@ class SecTests:
 
         A quarter less of any one of them, or what :attr:`Cases.moves` gives, on a point in
         force, is what the cell of its name returns, and moves the cash flows, the splice's
-        switches on.  A state rebuilt from today's References would not answer.
+        switches on, or of a column of :attr:`Cases.diagnostics` what that reads and nothing
+        else.  A state rebuilt from today's References would not answer.
         """
         table, state = cases.committed(), list(cases.spec.state)
         for column in state:
@@ -1418,7 +1423,13 @@ class SecTests:
                     p = point(model, label)
                     if column in p.cells:
                         assert p.cells[column]() == pytest.approx(value, rel=1e-12)
-                    moved.append(not p.result_cf().equals(point(base, label).result_cf()))
+                    was = point(base, label)
+                    same = p.result_cf().equals(was.result_cf())
+                    if column in cases.diagnostics:
+                        assert same, f"{column} moves a cash flow of point {label}"
+                        read = cases.diagnostics[column]
+                        same = read(p) == read(was)
+                    moved.append(not same)
                 if moved[-1]:
                     break
             assert any(moved), f"{column} moves no cash flow of any committed point"
