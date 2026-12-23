@@ -1423,7 +1423,13 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # kinds counted and sums against their months' own terms, added as sum() adds them in the
 # test itself, and the rows where each sum's order shows, rest on no sum.  LTC's C step
 # (M14) pins none: LTC_KR_S takes no sum, its claims total a chain of + and its cohort
-# loops adding one term at a time, each held to S's order on any Python.
+# loops adding one term at a time, each held to S's order on any Python.  Pension's come
+# with its C step (M20): the guard's own test; and the 표준해약공제액's loading and 주6
+# deduction and a payment year's instalments, on the twins the test reads, each first held
+# to S's to 1e-12 and to the twin's own terms added as sum() adds them from Python 3.12,
+# written out in the test, which rest on no sum.  Its claims total, S's sum() of at most
+# two non-zero kinds, is their one rounded addition whether sum() compensates or not, held
+# to S's bits on any Python.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},
@@ -1433,6 +1439,7 @@ HELD_BEFORE_THE_GUARD = {
     "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
     "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5},
     "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
+    "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
 }
 
 

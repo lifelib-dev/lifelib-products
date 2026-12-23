@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -24,11 +28,15 @@ Cells Descriptions
 
 .. autofunction:: payout_form
 
+.. autofunction:: is_life_form
+
 .. autofunction:: payout_term_y
 
 .. autofunction:: guar_term_y
 
 .. autofunction:: mort_vintage
+
+.. autofunction:: vintage_code
 
 .. autofunction:: min_fund_on
 
@@ -44,9 +52,15 @@ Cells Descriptions
 
 .. autofunction:: lapse_basis
 
+.. autofunction:: lapse_basis_code
+
 .. autofunction:: decl_path_id
 
+.. autofunction:: path_code
+
 .. autofunction:: guar_ladder
+
+.. autofunction:: ladder_code
 
 .. autofunction:: mort_table_issue
 
@@ -83,6 +97,8 @@ Cells Descriptions
 .. autofunction:: surv_to_payout_init
 
 .. autofunction:: mort_table_struck
+
+.. autofunction:: mort_table_struck_code
 
 .. autofunction:: prem_end_t
 
@@ -129,6 +145,8 @@ Cells Descriptions
 .. autofunction:: maint_charge_rate
 
 .. autofunction:: mort_table_name
+
+.. autofunction:: mort_row
 
 .. autofunction:: omega_age
 

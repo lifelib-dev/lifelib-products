@@ -15,8 +15,9 @@ composite ``products/pension_savings/product-spec.md`` specifies and
 ``products/pension_savings/technical-notes.md`` models;
 ``products/pension_savings/model-sec.md`` says what running in force changes. ``SEC`` adds
 lifelib's letters to ``S``: ``E`` for in force, as in ``BasicTerm_SE``, and ``C`` for the
-compiled form, as in ``basiclife.BasicTerm_SC``, which this model takes at its C step
-(KRLIB-SEC-PLAN.md KR2); at this stage it runs in modelx alone.
+compiled form, as in ``basiclife.BasicTerm_SC``: from its C step (KRLIB-SEC-PLAN.md KR2,
+M20) it compiles under modelx-cython into C-typed code, and runs in modelx as before,
+computing the same numbers.
 
 **Two clocks.** ``t`` counts months from the valuation date, the same month for every model
 point, so the frames of a block line up and sum row by row; ``duration_mth(t)`` counts the
@@ -54,9 +55,11 @@ before drawing any conclusion from the output.
     it.
 
 :mod:`~.Pension_KR_SEC.Projection`
-    The by-contract projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.Pension_KR_SEC.Data` Space.
+    The by-contract projection, parameterized by ``idx``, a model point's position in the
+    table: ``Projection[0]`` is an ItemSpace projecting the table's first row, model point
+    1. It reaches the input tables through its ``data`` Reference, which resolves to the
+    single :mod:`~.Pension_KR_SEC.Data` Space, and reads each model point attribute and
+    each table as a ``Data`` vector or array, by element.
 
 Input data is **external**: CSVs in the model folder's parent directory, read at run time
 rather than stored inside the model. The model folder itself holds no data, so the model
@@ -74,7 +77,7 @@ Example:
 
     >>> import modelx as mx
     >>> model = mx.read_model("products/pension_savings/Pension_KR_SEC")
-    >>> model.Projection[11].result_cf()     # the anchor cell in force 84 months
+    >>> model.Projection[10].result_cf()     # the anchor cell in force 84 months, point 11
 """
 
 from modelx.serialize.jsonvalues import *

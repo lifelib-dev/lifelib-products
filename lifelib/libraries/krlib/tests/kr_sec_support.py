@@ -2324,15 +2324,42 @@ def _pension_ladders(s_model, table):
 
 
 # Pension_KR_SEC's cells of a code: the count's four timings, the fund's three instants and
-# the claims' three kinds.  No formula reads the count at AFT_DECR outside the decrements'
-# roll-forward, nor the fund at AFT_INT outside the fund's check; the reports reach every
-# kind, and net_cf the total, which S and this model at stage "E" spell claims(t), its kind
-# None, and which the C step makes a code of its own.  And the two schedules keyed by the
-# policy month, the 계약체결비용 and 계약관리비용 rates, at every month of the premium term
-# from issue, which surr_chg_cap_pp() sums.
+# the claims' three kinds and their total.  No formula reads the count at AFT_DECR outside
+# the decrements' roll-forward, nor the fund at AFT_INT outside the fund's check; the
+# reports reach every kind, and net_cf the total, which S, and this model at stage "E",
+# spell claims(t), its kind None, and which the C step made a code of its own, ALL (M20).
+# And the two schedules keyed by the policy month, the 계약체결비용 and 계약관리비용 rates, at
+# every month of the premium term from issue, which surr_chg_cap_pp() sums.
 _PENSION_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                   "av_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_INT"),
-                  "claims": ("ANNUITY", "DEATH", "LAPSE")}
+                  "claims": ("ANNUITY", "DEATH", "LAPSE", "ALL")}
+
+# The cells Pension_KR_S keys by an annuitant table's key, its first argument, which
+# Pension_KR_SEC keys by the table's code from its C step (M20).
+_PENSION_TABLE_CELLS = ("omega_age", "mort_anchor", "mort_rate_law", "mort_rate_at_age",
+                        "annuity_due_factor_on")
+
+
+def _pension_args(name, args):
+    """``Pension_KR_S``'s keys as ``Pension_KR_SEC`` takes them at stage ``"EC"`` (R9, R10,
+    R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds, timings and instants.  S
+    names an annuitant table by its key, ``"annuitant_issue"`` or ``"annuitant_revised"``,
+    in the cells of :data:`_PENSION_TABLE_CELLS`, and SEC by its code, the key in capitals,
+    ``ANNUITANT_ISSUE`` standing for the point's issue table, which the generator writes
+    ``annuitant_issue`` on every row, so the key is mapped to its capitals, which
+    :func:`codes` turns into the int.  Every other key, and every other cell's arguments,
+    pass as they are, SEC's own codes among them, where a comparison of two SEC models
+    passes it SEC's keys; ``mort_anchor``'s item, an engine cell's text, keeps S's.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name in _PENSION_TABLE_CELLS and args and isinstance(args[0], str):
+        return (args[0].upper(), *args[1:])
+    return args
 
 
 def _pension_c4_also(proj):
@@ -3024,19 +3051,32 @@ SEC_SPECS: dict[str, SecSpec] = {
     #   rate_scenario: SEC's column and cell are decl_path_id, renamed for the path they
     #     name on the valuation clock; on a twin its value is S's scenario, and every cell
     #     that reads it, decl_rate first, T1 compares.
-    # At stage "E" S's timings, instants and kinds are SEC's strings, so no twin_arg_map is
-    # needed; the C step makes them int codes, the total claims(t, None) a code of its own,
-    # ALL, and gives the spec its twin_arg_map then.  C4's also, _pension_c4_also, asks the
-    # count at every timing, the fund at every instant, the claims at every kind and the
-    # two charge schedules at every policy month of the premium term.
+    #   mort_table_name: S's names the annuitant table the annuity is struck on by its key,
+    #     text; from the C step (M20) SEC's names it by its code, ANNUITANT_ISSUE or
+    #     ANNUITANT_REVISED, which no comparison of S's text can map (R10), and
+    #     test_pension_savings_kr_sec.py holds each code to the key S names on every twin.
+    # At stage EC (M20), S's timings, instants and kinds are SEC's int codes, BEF_NB to
+    # AFT_INT and ANNUITY to LAPSE, which codes maps; S's claims(t, None) keys, the
+    # kind=None total its net_cf caches, are SEC's code ALL; and S's table keys are SEC's
+    # table codes: the spec's twin_arg_map, _pension_args, maps None to "ALL" and each
+    # table's key to its capitals, and codes maps them and the rest.  S's label accessors
+    # stay S's, called by reporting and T1 alone: sex(), payout_form(), mort_vintage() and
+    # lapse_basis() each validate and return the column of its own name.  S's
+    # pricing_basis(item), expense_basis(item), tax_basis(item) and mort_anchor(table,
+    # item), of an item's name, are SEC's engine cells, which no compiled cell calls, Data
+    # holding each item and each table's parameters as numbers: T1 compares each at every
+    # argument S's sweep asks.  Every other S cell is SEC's, at S's arguments.  C4's also,
+    # _pension_c4_also, asks the count at every timing, the fund at every instant, the
+    # claims at every kind and their total and the two charge schedules at every policy
+    # month of the premium term.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.8, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..1,573: the 종신연금형 from issue_age_min, 0, to the terminal age omega_age_max,
     #     120, 1,452 months, issued future_horizon_mth, 120 months, after the valuation
     #     date, its month after, and the roll-forward's t + 1 there;
-    #   (t, timing) and (t, kind) one inner width, 7; m 0..995, the policy months of the
-    #     charge schedules over the longest premium term, the whole deferral from issue age
-    #     0 to 80 paid with a three-year 납입유예; (table, x) 2 by 121.
+    #   (t, timing) and (t, kind) one inner width, 7; m 0..1,451, the policy months of the
+    #     longest frame from issue, which the charge schedules are asked at in cover;
+    #   table 0..1, the two table codes, and (table, x) 2 by 121, the ages 0 to 120.
     # proj_len() refuses an issue age below issue_age_min, a 연금개시나이 outside
     # annuity_start_age_min to annuity_start_age_max, a table whose terminal age passes
     # omega_age_max and a guarantee past the terminal age, each naming the point, and Data
@@ -3053,9 +3093,10 @@ SEC_SPECS: dict[str, SecSpec] = {
                "decl_path_id": lambda s, d: f"{s.rate_scenario()}-M{d}"},
         twin_state={**_PENSION_BASIS, "lives_if_init": _PENSION_STATE["lives_if_init"]},
         future_state={"decl_path_id": lambda s, k: f"{s.rate_scenario()}-F{k}"},
-        exempt=frozenset({"result_pols", "rate_scenario"}),
+        exempt=frozenset({"result_pols", "rate_scenario", "mort_table_name"}),
         companions={"decl_rate_table_sec.csv": _pension_paths,
                     "guar_rate_table_sec.csv": _pension_ladders},
+        twin_arg_map=_pension_args,
         c4_also=_pension_c4_also,
     ),
     # CI's state is the pre-CI count, policy_count, S's pols_if_pre(d) and not its pols_if(d),

@@ -159,7 +159,7 @@ force through its deferral, carrying the annuitant's survival, the premiums paid
 payment the 연금연액 struck at its 연금개시일 (*yeongeum gaesiil*, annuity commencement date),
 the 평가액 (*pyeonggaaek*) it was bought with, the survival to the switch and the vintage the
 ratchet struck, as history; each point reads its own 공시이율 path, 최저보증이율 (*choejeo
-bojeung iyul*, guaranteed floor) ladder and issue vintage. `CI_KR_SEC` is the ninth: it runs
+bojeung iyul*, guaranteed floor) ladder and issue vintage, and it compiles. `CI_KR_SEC` is the ninth: it runs
 in force before and after the claim, carrying beside its pre-CI policies the share of them
 whose premium is waived, the 보험계약대출 balance and the basis each contract was priced on, and,
 in a companion, each post-CI cohort still holding lives, with the nominal residual its

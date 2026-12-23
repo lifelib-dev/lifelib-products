@@ -150,7 +150,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # M10, WholeLife_KR_SEC the fourth, at M3, moved to "EC" at M4, VA_KR_SEC the fifth, at
 # M17, moved to "EC" at M18, Cancer_KR_SEC the sixth, at M11, moved to "EC" at M12,
 # LTC_KR_SEC the seventh, at M13, moved to "EC" at M14, Pension_KR_SEC the eighth, at
-# M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at M7.
+# M19, moved to "EC" at M20, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at
+# M7.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -201,7 +202,17 @@ MODELS = {
     # 저축·연금 — savings and annuity
     "Pension_KR_S": ("products/pension_savings/Pension_KR_S", MONTHLY | BOHEOM),
     "Pension_KR_SEC": ("products/pension_savings/Pension_KR_SEC",
-                       MONTHLY | BOHEOM | {"twin": "Pension_KR_S", "stage": "E"}),
+                       MONTHLY | BOHEOM | {"twin": "Pension_KR_S", "stage": "EC",
+                                           "param": "idx",
+                                           "reporting": ("sex", "payout_form",
+                                                         "mort_vintage", "lapse_basis",
+                                                         "decl_path_id", "guar_ladder",
+                                                         "mort_table_issue",
+                                                         "mort_table_struck"),
+                                           "engine": ("pricing_basis", "expense_basis",
+                                                      "tax_basis", "mort_anchor"),
+                                           "python_calls": {
+                                               "mort_rate_law": ("math.exp", "round")}}),
     "VA_KR_S": ("products/variable_annuity/VA_KR_S", MONTHLY | BOHEOM),
     "VA_KR_SEC": ("products/variable_annuity/VA_KR_SEC",
                   MONTHLY | BOHEOM | {"twin": "VA_KR_S", "stage": "EC", "param": "idx",

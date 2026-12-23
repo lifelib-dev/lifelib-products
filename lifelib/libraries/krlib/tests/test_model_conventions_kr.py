@@ -1612,8 +1612,15 @@ def twin_model(name, tmp_path_factory):
 # survival and the account are S's formulas on S's operands.
 # And Pension_KR_SEC's, its nine residuals among them: its sums, the 표준해약공제액's loading
 # over the premium term, read from the charge schedules keyed by the policy month, which
-# give S's rates, the 종신연금형's factor, the guaranteed instalments' total and the claims'
-# three kinds, are S's own sum() over the same terms in the same order; its fund, its
+# give S's rates, and its 주6 deduction, and a payment year's instalments, written out since
+# its C step (M20) as sum()'s loop from Python 3.12, are S's own sum() over the same terms
+# in the same order where sum() compensates, and part from it on Python 3.11 in their last
+# bits, the cap on two of the nine twins by at most 1.4e-16 relative and the instalments'
+# residual at 9 of their 379 anniversaries in payment by at most 3.2e-16 (measured at
+# M20), which T1's 1e-9 compares as equal, the residual a headroom of the 연금수령한도 and
+# no rounding about zero, so that no floor is needed; the guaranteed instalments'
+# total, in a check, and the claims' three kinds are S's own sum(), at most two kinds
+# non-zero in a month; the 종신연금형's factor is S's loop in S's order; its fund, its
 # survival, its loan and its dividends make S's steps on S's operands in S's order, one
 # cell a month, and its count's recursion S's products in S's order, the payout count S's
 # closed form on the count at the 연금개시일.  And Child_KR_SEC's, its twelve residuals
