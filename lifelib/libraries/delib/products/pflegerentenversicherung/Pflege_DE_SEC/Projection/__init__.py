@@ -2056,7 +2056,7 @@ def result_cf():
 
     Row 0 is the valuation month for every model point, so the frames of a block line up and
     sum row by row.  A point issued after the valuation date has zeros until its issue
-    month. The columns are ``Pflege_DE_S``'s: ``pols_act`` and ``pols_care`` split
+    month.  The columns are ``Pflege_DE_S``'s: ``pols_act`` and ``pols_care`` split
     ``pols_if``, and ``pols_prem`` is the part of it that pays; ``net_cf`` is ``premiums``
     less the three ``claims`` columns, ``expenses`` and ``claim_expenses``; and
     ``liability_cf`` is its negative.

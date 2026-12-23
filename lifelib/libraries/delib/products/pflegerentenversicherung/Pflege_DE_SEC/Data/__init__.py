@@ -215,7 +215,8 @@ def model_point_table():
     6. a policy in force, ``duration_mth`` above 0, brings a premium above 0 while its
        premium term runs, and after it where it has a *Beitragsrückgewähr*;
     7. a policy not in force brings none of the eleven columns of an opening state;
-    8. a policy in force pays no annuity before its first *Karenzzeit* can have ended;
+    8. a policy in force pays no annuity before its first *Karenzzeit* can have ended.  Its
+       *Wartezeit* is not held against it, for one is usually waived for an accident;
     9. the escalated units of a grade are its share where there is no *Leistungsdynamik*,
        and no less than it on any point; and no more than that share raised every month
        since the first annuity can have begun, ``karenz_months + 1`` months after issue.
@@ -407,10 +408,15 @@ def mort_table():
     this rate's force multiplied by *care_table.csv*'s ``mort_mult``.
 
     Refused, naming the lines, the header line 1: a missing column, a sex other than M or F,
-    an age that is not a whole number from 0 to 150, a rate that is not a number above 0 and
-    at most 1; and, naming the sex, ages that do not run over the file's whole range without
-    a gap or a repeat, and a rate below 1 at ``omega_age - 1``, the last age of the cover:
+    an age that is not a whole number from 0 to 150, a rate that is not a number from 1e-9
+    to 1; and, naming the sex, ages that do not run over the file's whole range without a
+    gap or a repeat, and a rate below 1 at ``omega_age - 1``, the last age of the cover:
     whoever outlived it would leave the projection without a decrement.
+
+    A month's exits from a state are allotted by force, so every state must be left at some
+    force.  The least rate here, with the least ``mort_mult`` of *care_table.csv* and the
+    least mortality margins of *basis_table.csv*, 0.001 each, keeps every death rate, the
+    tariff's too, above what ``1 - q`` can tell from 1.
     """
     name, last = mort_table_file, omega_age() - 1                    # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -425,8 +431,8 @@ def mort_table():
             (table["sex"].isin(("M", "F")), "sex must be M or F; it is not"),
             ((age >= 0) & (age <= 150) & (age % 1 == 0),
              "age must be a whole number from 0 to 150; it is not"),
-            ((rate > 0) & (rate <= 1),
-             "mort_rate must be a number above 0 and at most 1; it is not")):
+            ((rate >= 1e-9) & (rate <= 1),
+             "mort_rate must be a number from 1e-9 to 1; it is not")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {rule} on line {bad}")
@@ -485,10 +491,11 @@ def care_table():
     and ``mort_mult``, the multiple on the **force** of active mortality.  All **[std]**.
 
     Refused: a missing column; an ``entry_share``, ``det_rate`` or ``rec_rate`` that is not
-    a number from 0 to 1 and a ``mort_mult`` that is not above 0, naming the lines, the
-    header line 1; grades other than 1 to 5, each once; entry shares that do not sum to 1;
-    and a ``det_rate`` above 0 at grade 5, which has no grade above it.  Either of the last
-    two would lose lives between two states.
+    a number from 0 to 1 and a ``mort_mult`` that is not a number, 0.001 or more
+    (:func:`mort_table`), naming the lines, the header line 1; grades other than 1 to 5,
+    each once; entry shares that do not sum to 1; and a ``det_rate`` above 0 at grade 5,
+    which has no grade above it.  Either of the last two would lose lives between two
+    states.
     """
     name = care_file                                                 # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -502,7 +509,8 @@ def care_table():
             ((entry >= 0) & (entry <= 1), "entry_share must be a number from 0 to 1"),
             ((worse >= 0) & (worse <= 1), "det_rate must be a number from 0 to 1"),
             ((better >= 0) & (better <= 1), "rec_rate must be a number from 0 to 1"),
-            ((mult > 0) & (mult < float("inf")), "mort_mult must be a number above 0")):
+            ((mult >= 0.001) & (mult < float("inf")),
+             "mort_mult must be a number, 0.001 or more")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {rule}; it is not on line {bad}")
@@ -612,8 +620,8 @@ def basis_table():
     prudence margins.  Only the *Rechnungszins* is cited; the rest is **[std]**.
 
     Refused, naming the parameter: a missing column, a parameter given other than once, and
-    a value outside its range.  The two margins on mortality must be above 0, for a state
-    nobody leaves has no share of its exits to allot.
+    a value outside its range, 0.001 or more for the two margins on mortality
+    (:func:`mort_table`).
     """
     name = basis_file                                                # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -634,8 +642,8 @@ def basis_table():
             ("inc_margin", 0.0, inf, False, "a number, 0 or more"),
             ("det_margin", 0.0, inf, False, "a number, 0 or more"),
             ("rec_margin", 0.0, inf, False, "a number, 0 or more"),
-            ("care_mort_margin", 5e-324, inf, False, "a number above 0"),
-            ("act_mort_margin", 5e-324, inf, False, "a number above 0")):
+            ("care_mort_margin", 0.001, inf, False, "a number, 0.001 or more"),
+            ("act_mort_margin", 0.001, inf, False, "a number, 0.001 or more")):
         rows = value[table["param"] == param].tolist()
         if len(rows) != 1:
             raise ValueError(f"{name}: {param} must be given once, not {len(rows)} times")

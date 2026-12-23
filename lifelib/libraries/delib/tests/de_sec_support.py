@@ -1375,13 +1375,14 @@ SEC_SPECS: dict[str, SecSpec] = {
     # Derived rows: the anchor on its tenth anniversary; a contract between two quarterly
     # bills, and one between two annual ones; two whose premium term is over, one of them
     # with a Beitragsrückgewähr still to pay; an Einmalbeitrag paid long ago; lives in every
-    # month of a Karenzzeit; an annuity escalated for years; and a cover in its last month.
+    # month of a Karenzzeit; an annuity escalated for years; and a policy at 94, in the last
+    # month of its policy year.
     "Pflege_DE_SEC": SecSpec(
         twin="Pflege_DE_S",
         column_map={"duration_mth_init": None, "status": None},
         duration_of=lambda row: row["duration_mth_init"],
         derived=((1, 120), (3, 100), (4, 310), (5, 150), (6, 60), (7, 400), (8, 480),
-                 (9, 290), (13, 539)),
+                 (9, 290), (13, 359)),
         future=((1, 3), (7, 5)),
         state=_PFLEGE_STATE,
         twin_state=_PFLEGE_TWIN_STATE,

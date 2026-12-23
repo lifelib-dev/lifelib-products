@@ -95,28 +95,29 @@ CASES = Cases(
     # and a refund, on the schedule that pays grade 1, with a deduction from the
     # Rueckkaufswert and a premium term that ends inside the cover; and a year of Karenzzeit
     # after five years of Wartezeit, from the oldest entry age.
-    variants={101: (13, {"policy_id": "PFL-V00101", "sex": "F", "staffel_id": "bahr",
-                         "karenz_months": 3, "leistungsdynamik": 0.03,
-                         "beitragsrueckgewaehr": True, "prem_end_age": 85,
-                         "prem_mode": "half_yearly", "stornoabzug_rate": 0.25}),
+    variants={101: (13, {"policy_id": "PFL-V00101", "sex": "F", "age_at_entry": 55,
+                         "staffel_id": "bahr", "karenz_months": 3,
+                         "leistungsdynamik": 0.03, "beitragsrueckgewaehr": True,
+                         "prem_end_age": 65, "prem_mode": "half_yearly",
+                         "stornoabzug_rate": 0.25}),
               102: (7, {"policy_id": "PFL-V00102", "age_at_entry": 75,
                         "wartezeit_months": 60, "karenz_months": 12,
                         "prem_mode": "annual", "prem_end_age": 85})},
     splices=((1, 1), (3, 101), (4, 299), (5, 12), (6, 1), (7, 37), (8, 360), (9, 239),
-             (10, 200), (12, 400), (13, 539), (101, 30), (101, 239), (102, 70),
+             (10, 200), (12, 400), (13, 539), (101, 30), (101, 120), (102, 70),
              # the full grid's
              (1, 345), (1, 779), (2, 120), (2, 479), (3, 12), (3, 659), (4, 300), (4, 839),
              (5, 11), (5, 401), (6, 600), (7, 1), (7, 30), (7, 36), (7, 42), (7, 500),
              (8, 1), (8, 779), (9, 240), (9, 600), (10, 1), (11, 500), (13, 1), (13, 300),
-             (14, 600), (14, 1103), (101, 3), (101, 4), (101, 240), (102, 5), (102, 60),
-             (102, 419)),
+             (14, 600), (14, 1103), (101, 3), (101, 4), (101, 119), (101, 500), (102, 5),
+             (102, 60), (102, 419)),
     futures=((3, 1), (6, 13), (9, 5), (101, 40), (102, 120)),
     full=frozenset({(1, 345), (1, 779), (2, 120), (2, 479), (3, 12), (3, 659), (4, 300),
                     (4, 839), (5, 11), (5, 401), (6, 600), (7, 1), (7, 30), (7, 36),
                     (7, 42), (7, 500), (8, 1), (8, 779), (9, 240), (9, 600), (10, 1),
                     (11, 500), (13, 1), (13, 300), (14, 600), (14, 1103), (101, 3),
-                    (101, 4), (101, 240), (102, 5), (102, 60), (102, 419), (6, -13),
-                    (9, -5), (102, -120)}),
+                    (101, 4), (101, 119), (101, 500), (102, 5), (102, 60), (102, 419),
+                    (6, -13), (9, -5), (102, -120)}),
     coded={"pols_if_at": ("BEG", "END"), "claims": ("ANNUITY", "LAPSE", "DEATH")},
     # What a policy in force brings instead of S's: its policy month and its guaranteed
     # premium, and with that no equivalence to check.  And the dead and the lapsed, which
@@ -251,12 +252,12 @@ CASES = Cases(
         ("a mortality age past 150", "mort_table.csv", _cell("age", 151, 7),
          "mort_table.csv: age must be a whole number from 0 to 150; it is not on line [7]"),
         ("a mortality of 0", "mort_table.csv", _cell("mort_rate", 0.0, 8),
-         "mort_table.csv: mort_rate must be a number above 0 and at most 1; it is not on "
-         "line [8]"),
+         "mort_table.csv: mort_rate must be a number from 1e-9 to 1; it is not on line "
+         "[8]"),
         ("a mortality rate past 1", "mort_table.csv",
          _cell("mort_rate", math.nextafter(1.0, 2.0), 8),
-         "mort_table.csv: mort_rate must be a number above 0 and at most 1; it is not on "
-         "line [8]"),
+         "mort_table.csv: mort_rate must be a number from 1e-9 to 1; it is not on line "
+         "[8]"),
         ("a gap in the mortality ages", "mort_table.csv", lambda t: t.drop(index=9),
          f"mort_table.csv: the ages of sex F {AGES}"),
         ("lives that outlast the cover", "mort_table.csv", _cell("mort_rate", 0.99, 93),
@@ -294,7 +295,8 @@ CASES = Cases(
         ("a recovery that is no number", "care_table.csv", _cell("rec_rate", "x", 4),
          "care_table.csv: rec_rate must be a number from 0 to 1; it is not on line [4]"),
         ("care nobody dies in", "care_table.csv", _cell("mort_mult", 0.0, 5),
-         "care_table.csv: mort_mult must be a number above 0; it is not on line [5]"),
+         "care_table.csv: mort_mult must be a number, 0.001 or more; it is not on line "
+         "[5]"),
         ("four grades", "care_table.csv", lambda t: t.iloc[:4],
          "care_table.csv: the pflegegrad must run from 1 to 5, each once"),
         ("entrants of no grade", "care_table.csv", _cell("entry_share", 0.1),
@@ -337,7 +339,7 @@ CASES = Cases(
          "basis_table.csv: omega_age must be a whole number of years from 1 to 150, not "
          "109.5"),
         ("a margin of nothing", "basis_table.csv", _item("param", care_mort_margin=0.0),
-         "basis_table.csv: care_mort_margin must be a number above 0, not 0.0"),
+         "basis_table.csv: care_mort_margin must be a number, 0.001 or more, not 0.0"),
     ),
     not_issued=(
         ("a life under 18", 14, {"age_at_entry": 17},
@@ -350,9 +352,9 @@ CASES = Cases(
          "duration_mth 660 is at or past the end of cover, policy month 660"),
     ),
     # Every state a policy in force can be in, among them the Karenzzeit, with a
-    # Leistungsdynamik, a refund, a premium term that is over and a last month; new
-    # business, and one issued later.
-    sampled=(13, 12, 17, 20, 21, 22, 23, 24),
+    # Leistungsdynamik, a refund and a premium term that is over; new business, and one
+    # issued later.
+    sampled=(13, 12, 17, 20, 21, 22, 24),
     unread=(
         ("the premium terms of a paid-up policy", 17, {},
          {"premium_mth": None, "stornoabzug_rate": None, "rating_factor": None}),
@@ -363,6 +365,18 @@ CASES = Cases(
     extremes=_extremes,
     stale=None,
 )
+
+
+@pytest.fixture(autouse=True)
+def _release(request):
+    """Drop the points a test projected on a model the module shares, which are up to 140
+    megabytes a point in modelx."""
+    yield
+    for name in ("sec_model", "s_model", "spliced"):
+        if name in request.fixturenames:
+            model = request.getfixturevalue(name)
+            model = model.sec if name == "spliced" else model
+            model.Projection.clear_items()
 
 
 class TestSec(SecTests):
@@ -567,24 +581,31 @@ def test_a_tariff_no_premium_can_be_struck_on_is_refused_on_new_business(
 
 
 def test_the_lives_that_outlast_the_last_month_are_counted_and_paid_nothing(
-        sec_model, s_model):
+        tmp_path, sec_model, s_model):
     """The capped force of the last year of age lets a tenth of the active lives outlive a
     month, so a group in its last month at the valuation date leaves a tenth of itself, less
     the month's lapses: ``pols_maturity``, with which the exits make up ``policy_count``.
 
     ``Pflege_DE_S`` leaves the same lives past its frame, where nothing counts them.  One
-    issued at the valuation date ends with 1e-23 of itself.
+    issued at the valuation date ends with 1e-23 of itself, so the group is a thousand
+    policies in the state S reaches there.
     """
-    p, s = point(sec_model, 23), projection(s_model, 13)
-    assert p.proj_len() == 1 and p.duration_mth(0) == 539
-    left = p.pols_maturity(0)
-    assert left / p.policy_count() == pytest.approx(
-        0.1 * (1.0 - p.lapse_rate_mth(0)), rel=1e-4)
-    assert p.pols_if_at(0, p.AFT_DECR) == left == pytest.approx(s.pols_if(540), rel=1e-9)
-    assert p.pols_death(0) + p.pols_lapse(0) + left == pytest.approx(
-        p.policy_count(), rel=1e-14)
-    assert p.net_cf(0) == pytest.approx(
-        p.premiums(0) - p.claims(0, p.ANNUITY) - p.expenses(0) - p.claim_expenses(0))
+    s = projection(s_model, 13)
+    row = CASES.committed().loc[[13]].assign(
+        duration_mth=539, policy_count=1000.0,
+        **{column: read(s, 539) for column, read in CASES.spec.state.items()})
+    with reading(CASES.inputs(tmp_path, row), "last_month") as model:
+        p = point(model, 13)
+        assert p.proj_len() == 1 and p.duration_mth(0) == 539
+        left = p.pols_maturity(0)
+        assert left == pytest.approx(100.0 * (1.0 - p.lapse_rate_mth(0)), rel=1e-4)
+        assert p.pols_if_at(0, p.AFT_DECR) == left == pytest.approx(
+            1000.0 * s.pols_if(540) / s.pols_if(539), rel=1e-9)
+        assert p.pols_death(0) + p.pols_lapse(0) + left == pytest.approx(
+            1000.0, rel=1e-14)
+        assert p.net_cf(0) == pytest.approx(
+            p.premiums(0) - p.claims(0, p.ANNUITY) - p.expenses(0) - p.claim_expenses(0))
+        assert p.check_pols_roll_fwd() and p.check_states()
     new = point(sec_model, 13)
     assert 0.0 < new.pols_maturity(539) < 1e-22
     assert not any(new.pols_maturity(t) for t in range(539))
@@ -613,11 +634,21 @@ NINETY = {"mort_table.csv": _rate("mort_rate", 1.0, 89),
           "basis_table.csv": _item("param", omega_age=90, beitragssumme_cap_age=70)}
 """A terminal age of 90."""
 
+LEAST = {
+    "mort_table.csv": lambda t: t.assign(
+        mort_rate=t["mort_rate"].where(t["age"] == 109, 1e-9)),
+    "incidence_table.csv": lambda t: t.assign(inc_rate=0.0),
+    "care_table.csv": lambda t: t.assign(det_rate=0.0, rec_rate=0.0, mort_mult=0.001),
+    "basis_table.csv": _item("param", act_mort_margin=0.001, care_mort_margin=0.001)}
+"""The least death rates ``Data`` accepts, and no other way out of any state."""
 
-@pytest.mark.parametrize("edits", (CAPPED, NINETY), ids=("the caps", "a cover to 90"))
+
+@pytest.mark.parametrize("edits", (CAPPED, NINETY, LEAST), ids=(
+    "the caps", "a cover to 90", "the least forces"))
 def test_the_caps_and_the_terminal_age_are_pflege_de_s_s(tmp_path, edits):
-    """On tables where every cap binds, and on ones whose lives end at 90, a new-business
-    point is still S's, cell by cell: a man of 65 on a *Risikozuschlag*.
+    """On tables where every cap binds, on ones whose lives end at 90, and on ones where
+    next to nothing leaves a state, a new-business point is still S's, cell by cell: a man
+    of 65 on a *Risikozuschlag*.
 
     No committed input reaches a cap but the last year's certain death.  The caps are shown
     to bind: a rate of 1 is a force of 27.63 a year, ``-ln 1e-12``, and a margin takes no
@@ -635,6 +666,9 @@ def test_the_caps_and_the_terminal_age_are_pflege_de_s_s(tmp_path, edits):
                    if name.startswith("check_"))
         if edits is NINETY:
             assert p.proj_len() == 12 * (90 - 65)
+        if edits is LEAST:
+            assert 0.0 < p.tar_mort_force_care(0, 5) < 2e-15
+        if edits is not CAPPED:
             return
         most = 1.0 - 1e-12
         old, very = 12 * (95 - 65), 12 * (104 - 65)
@@ -690,3 +724,8 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
     lines = compiled_mismatches(build, folder, also=_pflege_c4_also)
     assert not lines, "\n".join(lines)
 
+
+
+# BEGIN generated fingerprint: Pflege_DE_SEC -- tools/gen_sec_fingerprint.py
+FINGERPRINT = {}
+# END generated fingerprint: Pflege_DE_SEC

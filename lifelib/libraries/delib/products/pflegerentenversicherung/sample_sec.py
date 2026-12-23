@@ -10,15 +10,14 @@ and ``prem_net_level_pp``, which are published to be compared with; and the two 
 reads for a *Beitragsrückgewähr* alone.  The run also asks the count and the claims at every
 code, which C4 compares.
 
-The run takes three of the committed points, the shortest that meet every cell: one that
-opens with policies in all three ledgers, in the *Karenzzeit* too; one in its last covered
-month; and one issued after the valuation date, whose premium the tariff strikes.  Each call
-is traced, and all twenty-five points make two million of them.  The three leave branches
-untaken, the *Leistungsdynamik*, the end of the premium term and the caps on the rates among
-them.  That is enough to type every cell, because every branch of a cell returns the one
-type its other branches return.  What the compiled model computes on every branch is not
-traced but tested: the compile tests run it on points that take them, and compare it with
-modelx.
+The run takes two of the committed points, which meet every cell between them: one that
+opens with policies in all three ledgers, in the *Karenzzeit* too, and one issued after the
+valuation date, whose premium the tariff strikes.  Each call is traced, and all twenty-five
+points make two million of them.  The two leave branches untaken, the *Leistungsdynamik*,
+the end of the premium term and the caps on the rates among them.  That is enough to type
+every cell, because every branch of a cell returns the one type its other branches return.
+What the compiled model computes on every branch is not traced but tested: the compile tests
+run it on points that take them, and compare it with modelx.
 
 The label accessors are typed from more than the committed points.  Each returns its
 point's column as read, and ``Data`` accepts a table whose labels are blank, which pandas
@@ -47,7 +46,7 @@ from Pflege_DE_SEC_nomx import mx_model  # noqa: E402
 from Pflege_DE_SEC_nomx._mx_model import _c_Pflege_DE_SEC  # noqa: E402
 
 LABELS = ("policy_id", "sex", "staffel_id", "prem_mode")
-POINTS = (20, 23, 25)
+POINTS = (20, 25)
 
 projection, labels = mx_model.Projection, list(mx_model.Data.model_point_table().index)
 for point_id in POINTS:
