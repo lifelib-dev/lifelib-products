@@ -523,6 +523,19 @@ def test_the_costs_of_a_policy_in_force_are_in_the_euros_of_the_valuation_date(
             factor * 1.015 ** 28, rel=1e-12), t
 
 
+def test_a_policy_issued_later_is_priced_as_one_issued_today(sec_model):
+    """The tariff inflates its costs from issue, whenever that is, so a policy issued months
+    after the valuation date is charged today's premium, while its own costs, inflated from
+    the valuation date, open that much higher.  The splice levels the inflation, and cannot
+    tell the two apart."""
+    for now, later, k in ((1, 24, 3), (7, 25, 5)):
+        p, q = point(sec_model, now), point(sec_model, later)
+        assert q.duration_mth(0) == -k
+        assert q.premium_mth_pp() == p.premium_mth_pp() > 0.0
+        assert q.expenses(k) - p.expenses(0) == pytest.approx(
+            2.0 * (1.015 ** (k / 12) - 1.0), rel=1e-9)
+
+
 # ---------------------------------------------------------------------------
 # The first-order tariff
 
