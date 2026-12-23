@@ -4671,11 +4671,11 @@ def test_every_parameterless_cell_returns_a_python_number(sec_model):
 
     R11: a ``Projection`` cell that reads a ``Data`` vector converts the element, ``int()``,
     ``float()`` or ``bool()``, so that modelx returns a Python number, as the compiled cell
-    does, and not a numpy scalar, whose arithmetic and printing differ, and which C4
-    compares as a kind of its own.  A conversion left out moves no number and still
-    compiles, so it is asserted here: on every committed point, each parameterless cell
-    outside :func:`uk_sec_support.reporting_cells` returns exactly an ``int``, a ``float``
-    or a ``bool``, and so does each cell of a life at each life the point has.
+    does, and not a numpy scalar, whose arithmetic and printing differ.  A conversion left
+    out moves no number and still compiles, so it is asserted here: on every committed
+    point, each parameterless cell outside :func:`uk_sec_support.reporting_cells` returns
+    exactly an ``int``, a ``float`` or a ``bool``, and so does each cell of a life at each
+    life the point has.
     """
     space = sec_model.Projection
     reporting = reporting_cells(SEC, space)
