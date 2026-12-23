@@ -455,7 +455,11 @@ today's basis:
 - `pols_if(-1)` ran a policy in force back to its issue;
 - and four statements of the page were not exact.
 
-Each is mended in the model, held by a test, and a rule of §4.
+Each is mended in the model, held by a test, and a rule of §4. The module now runs 142 tests
+by default, 8 compile tests, and 22 more on the full grid. Of the twenty-three faults put into
+the model one at a time, twelve before the review and eleven after it, twenty-two fail a test.
+The other changes no number: without its test for `is_opening_year(t)`, `shock_lapse_factor`
+compares the bill under way with itself, and is 1.0 all the same.
 
 ### 6.2 KLV_DE_SEC — Kapitallebensversicherung (M3, M4)
 
