@@ -252,7 +252,9 @@ else:
     print("proj_len = {} months from the valuation date (t = 0..{}); cover ends at policy "
           "month {}".format(proj.proj_len(), proj.proj_len() - 1, proj.end_mth()))
     if proj.duration_mth_init() > 0:
-        struck = "guaranteed since issue"
+        struck, paid = "guaranteed", proj.cum_prem_max_pp_init()
+        if paid > 0.0:
+            struck += "; {:,.2f} EUR paid before the valuation date".format(paid)
         print("the policies in force: {}".format(states(proj)))
     else:
         struck = ("as the model point gives it" if proj.premium_mth() > 0.0

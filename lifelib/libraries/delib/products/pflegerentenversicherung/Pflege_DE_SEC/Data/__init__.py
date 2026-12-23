@@ -283,7 +283,7 @@ def model_point_table():
             ok = ok & (v % 1 == 0)
         if column in unread:
             v = values[column] = v.mask(unread[column] & table[column].isna(), 0.0)
-            table[column], ok = v, ok | (unread[column] & (v.abs() < inf))
+            ok = ok | (unread[column] & (v.abs() < inf))
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
@@ -323,7 +323,8 @@ def model_point_table():
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {rule}; it is not at point_id {bad}")
-    return table.set_index("point_id")
+    return table.assign(**{column: values[column] for column in unread}).set_index(
+        "point_id")
 
 
 def inforce_karenz():
