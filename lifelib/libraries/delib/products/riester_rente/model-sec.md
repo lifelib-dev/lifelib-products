@@ -84,17 +84,28 @@ and its frame has 771.
 |---|---|
 | the contribution year, the credit of its *Zulage* a policy year later, the two charges and the five years of the acquisition charge, the *Beitragsfreistellung*, the credit of interest, the surrender and transfer table, the attained age, the *Rentenbeginn* and the *Rentengarantiezeit* | the saver's earnings and the *Zulage* drivers, `val_year(y)`; the declared rate, `decl_year(y)`; the year the annuitants' mortality is improved to, `calendar_year(t)`; and expense inflation, `inflation_factor(t) = 1.02 ^ (t // 12)` |
 
-**The paths are the calendar's.** *income_schedule.csv*, *zulage_schedule.csv* and
-*surplus_scenario.csv* hold what the saver earns, what he is entitled to and what the
-insurer declares in the years after the valuation date, the same years for every point. A
+**The paths go by years from the valuation date.** *income_schedule.csv*,
+*zulage_schedule.csv* and *surplus_scenario.csv* hold what the saver earns and is entitled
+to, and what the insurer declares in the years after it, the same years for every point. A
 contribution reads the entitlement of the year it falls due in, and the earnings of the year
 before that; where it falls due in the first year they are `income_init`. The interest of a
 policy year is credited at the rate of the year the policy year closes in.
 
-So does each policy meet the calendar where it stands. Point 14 is five months old. Its
+So does each policy meet those years where it stands. Point 14 is five months old. Its
 interest falls due in month 6, at the rate of the first year. Its second contribution falls
 due in month 7 and is struck on `income_init`, 42,000 €, and on the first year's children;
 its third, in month 19, on the first year's earnings and the second year's children.
+
+**They are the calendar's years where the valuation date is a 1 January**, as the shipped
+one is. On another day a year of the paths holds the end of one and the beginning of the
+next. Valued on 1 July 2027, a contribution due in September and one due the February after
+it both read the first. Let *Kindergeld* end with 2027: both are struck on 475.00 € of
+*Zulage* and are 1,205.00 €, where the second falls due in 2028, which grants 175.00 €, and
+should be 1,505.00 €. Each point names its own paths: a policy whose contribution falls due
+after the turn of the year is given an `income_id` and a `zulage_id` whose paths begin with
+the later year, and one whose interest does, a `scenario_id` whose path does. The
+improvement of the annuitants' mortality is one for all points, and on that day a
+`valuation_year` of 2027.5 puts it between the two years.
 
 Because row `t` is the same month for every point, the frames of a block line up and sum row
 by row, which is what `run_sec.py --block` prints:
@@ -132,7 +143,7 @@ aside. The first five are `Riester_DE_S`'s:
 |---|---|---|
 | `dk_pp_init` | the *Deckungskapital*, with its sign: it stands below 0 in the first years of a contract whose charges exceed its contributions | the contributions, charges and interest of the years behind it |
 | `surplus_pp_init` | the *Überschussguthaben* beside it | the declarations of the years behind it |
-| `guar_pp_init` | the *Beitragsgarantie*: the contributions and *Zulagen* credited, less what a rider carved out | the contributions as they were paid |
+| `guar_pp_init` | the *Beitragsgarantie*: the contributions and *Zulagen* credited, less what a rider carved out and what an *Eigenheimbetrag* or a *Versorgungsausgleich* has taken off it | the contributions as they were paid |
 | `zulage_init_pp` | the *Zulage* in flight: the one the last contribution year has earned, credited on the first policy anniversary at the valuation date or after it | granted on the law, the earnings and the contribution of that year |
 | `income_init` | the earnings the first contribution to come is struck on, where it falls due within a year; a policy still to be issued needs it too | they are the year before the path's first |
 | `prem_freq_load_init` | the *Ratenzuschlag* multiplier the contract pays, by its own tariff, 1.03 for 3 % | a term of the contract: a surcharge changed since is new business's |
@@ -215,36 +226,82 @@ there, and `issue_age` is the age at **issue**.
 - **The contract as it stands.** The contribution, the rider, the surcharge, the
   *Rentenbeginn* and the terms of the payout are read for what is still to come. A contract
   changed since its issue is given with what it pays and promises now; what it paid before
-  is in its accounts and its guarantee.
+  is in its accounts and its guarantee. An *Eigenheimbetrag* or a *Versorgungsausgleich* has
+  lowered both. With 5,000 € taken off each, point 18 converts 16,000.00 €; with its
+  guarantee left at the contributions credited it would convert 21,000.00 €.
 - **Its `beitragssumme`** as the acquisition charge was struck on it, whatever the
   contribution has become since. Each contract year left to the fifth takes a fifth of 2.5 %
   of it, and nothing else reads it in force. A contract that bears another charge is given
-  200 times the charge of a year. From the sixth year on there is none, so the charge on an
-  increase made since cannot be stated.
+  200 times the charge of a year, and one that bears none 0.01. From the sixth year on there
+  is none, so the charge on an increase made since cannot be stated.
 - **What the year of its conclusion decided.** The *Rechnungszins* and the guaranteed
   *Rentenfaktor*, which may be by sex on a contract of before 2006, are its columns. So is
   the *Rentenbeginn*, which is at 62 or later, or at 60 or later on a contract of before
   2012. The model asks for no year of conclusion, and checks none of the three against it. A
   contract that guarantees no *Rentenfaktor* is given 1, and today's strikes its annuity.
+- **The premium of a rider as 0, where it is a fifth of all contributions or less**, its own
+  and the *Zulagen* among them. The statute then guarantees the contributions and *Zulagen*
+  without it, and so does the model on a `rider_prem_pp` of 0, a column nothing but the
+  guarantee reads. The premium itself would lower the guarantee by its whole amount, as in
+  `Riester_DE_S` (below). For a larger rider 0 leaves the guarantee short, each year, of the
+  premium less a fifth of all contributions: at point 9, of 400 − 240 = 160.00 €. No cash
+  flow reads the guarantee before the *Rentenbeginn*, so on a policy in force `guar_pp_init`
+  can hold in advance what the years to come will lack. Whatever the column holds, the
+  *Mindesteigenbeitrag* is tested on the contribution without the rider's premium.
+- **A *Rentenbeginn* on an anniversary**, `rentenbeginn_age − issue_age` years after the
+  issue. One still to come is taken there. In payment `duration_mth` is 12 times those years
+  and the months begun since the annuity did, whichever month of a policy year that was, and
+  the annuitant's age turns with the years of the annuity. One that began in month 246 and
+  has been paid for 46 months is given 286, as point 21 is, and 74 months of its ten years
+  are left. By its months from the issue, 292, it would have 68.
 - **One tariff.** The charges, the *Stornoabzug*, the charge on a transfer and the caps are
   References of `Projection`, one value for every point, as in `Riester_DE_S`. A book
   written on two tariffs runs as two models.
 - **No commuted contract.** One paid off as a *Kleinbetragsrente* is no longer in force.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
-fault: a column missing, a number that is not one its column can hold, a *Rentenbeginn* no
-later than the issue, a `bfs_year` of 0, an opening state on a policy that is not in force,
-and one that contradicts itself. An annuity before the *Rentenbeginn*, an
-*Überschussguthaben* before the first anniversary, and a guarantee that pays fewer annuities
-than there are annuitants are each refused; the counts are compared to 1 %, so an extract
-may round them. So is a 0 where the contract has an amount, which is what an extract holds
-that leaves it out: a *Deckungskapital* or a contribution while contributions are still to
-come, a guarantee before the *Rentenbeginn*, a guaranteed *Rentenfaktor*, an annuity in
-payment, and a *Beitragssumme* while it is charged, which `Projection.proj_len()` asks for
-in force. A surcharge given as 0.03 or 103, a `contrib_ratio` given as 100, a *Teilkapital*
-given as 30 and a *Rentenfaktor* given for one euro of capital are refused by their ranges.
-The table needs none of the three columns the generator adds, `row_kind`,
-`source_policy_id` and `source_mth`, which no formula reads.
+fault: a column missing, a number that is not one its column can hold, a `point_id` given
+twice, a *Rentenbeginn* no later than the issue, a `bfs_year` of 0 or past the
+*Rentenbeginn*, an opening state on a policy that is not in force, and one that contradicts
+itself. An annuity before the *Rentenbeginn*, an *Überschussguthaben* before the first
+anniversary, and a guarantee that pays fewer annuities than there are annuitants are each
+refused; the counts are compared to 1 %, so an extract may round them. The table needs none
+of the three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`,
+which no formula reads. `Projection.proj_len()` refuses a point the tables cannot follow to
+its end: one whose *Rentenbeginn* lies past `omega_age`, the last age of the mortality
+tables, or whose *Rentengarantiezeit* outlasts them.
+
+**A 0 is refused where the contract has an amount**, because it is what an extract holds
+that leaves the amount out: a *Deckungskapital* and a guarantee up to the *Rentenbeginn*, a
+contribution while contributions are still to come, a guaranteed *Rentenfaktor*, an annuity
+in payment, and a *Beitragssumme* while it is charged, which `proj_len()` asks for in force.
+An amount that is 0 in truth is given as 0.01, which costs the projection a cent or two:
+the `beitragssumme` of a contract that bears no acquisition charge, or the account of one
+whose capital has been withdrawn whole or used up by its charges.
+
+**A number in another unit is refused where its range or the model shows it.** A surcharge
+given as 0.03 or 103, a `contrib_ratio` given as 100, a *Teilkapital* given as 30, a
+*Rentenfaktor* given for one euro of capital and a `bfs_year` given as a year of the
+calendar lie outside their ranges. A guaranteed *Rentenfaktor* is held to today's as well,
+`rentenfaktor_curr()`: `proj_len()` refuses one below a third of it, or above three times
+it. Point 1's is 27.95 €, so neither 2.90 €, the factor on 1,000 €, nor 348.00 €, a year's,
+is taken for its 29.00 €. The other amounts are taken as they are: those of one policy and
+not of the block, a year's contribution and rider, and a month's annuity.
+
+**Three bounds say which contracts the model takes**, and an older book may hold others. In
+modelx a bound is a Reference, and to widen it is to set it. The caches of the compiled
+model have a fixed length, so there it takes the sizes of `spec_sec.py` and a rebuild too:
+
+| Bound | Ships at | What widening it takes besides |
+|---|---|---|
+| `Projection.issue_age_min` | 16, the first age of *mort_table_accum.csv* | rows of that table for the younger ages a projection still passes through, none where the saver is 16 by the valuation date; the sizes by `t`, `y` and `j` |
+| `Projection.omega_age` | 110, the last age of both mortality tables | rows of both from 110, whose rate ships at 1, to the year before the new last age; the sizes by `t`, `y`, `x` and `j` |
+| `Data.future_horizon_mth` | 120, how far ahead a policy may be issued | the sizes by `t` and `j` |
+
+The other bounds are rows, and a contract that runs past them is refused by the file's name
+and the year or the age it lacks: sixty contract years in *lapse_table.csv*, sixty years
+from the valuation date in *income_schedule.csv* and *zulage_schedule.csv* and ninety in
+*surplus_scenario.csv*, and the ages from 55 on in *annuity_mort_table.csv*.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -330,8 +387,8 @@ The tests move the paths with the rows, and there a restated point continues S t
 A point in force opens with its `policy_count` and has no new business. One issued at or
 after the valuation date opens with none, and its `policy_count` arrives in its issue month
 as `pols_new_biz(t)`, which alone bears the acquisition expense and the initial commission:
-on a policy in force both are sunk. Before issue every count and every cash flow is an exact
-zero.
+on a policy in force both are sunk. The expense is not inflated, however late the issue, as
+in `basiclife/BasicTerm_SE`. Before issue every count and every cash flow is an exact zero.
 
 The annuity is paid on `pols_annuity_pay(t)`: the policies converted, `pols_conv()`, in the
 *Rentengarantiezeit*, and `pols_if(t)` after it. An amount of a policy year is weighted by
@@ -371,6 +428,19 @@ policy year may lie in two years of the calendar.
 
 **What S does with these is kept**, and a user of either model should know it:
 
+- A rider lowers the guarantee by its whole premium. The statute guarantees all
+  contributions, the rider's premium among them, and takes that premium off them up to a
+  fifth of them all: § 1 Abs. 1 Satz 1 Nr. 3 AltZertG, quoted at R1 of
+  [`sources.md`](sources.md). `guar_pp(y)` takes the same off the contributions without it.
+  Point 9 pays 625.00 € a year, is credited 175.00 € and has a rider of 400.00 €. Its
+  guarantee should rise by 1,200 − 240 = 960.00 € a year and rises by 560.00 €, to
+  13,095.00 € at the *Rentenbeginn* and not 19,895.00 €. The *Schlussüberschuss* struck on
+  it is 261.90 € for 397.90 €, and the annuity 43.06 € a month for 43.34 €. On the `low`
+  path the statute's guarantee binds: it converts 19,895.00 €, pays 5,968.50 € at once and
+  40.39 € a month. The model's does not: it pays off the 17,523.80 € of the account as a
+  *Kleinbetragsrente*. Pitfall 8 of [`technical-notes.md`](technical-notes.md) states the
+  same reading, and that a rider past the cap lowers the guarantee no further, where each
+  further euro lowers it by 20 cents.
 - An account below 0 is credited, and paid, like any other. A saver who pays a tenth of the
   minimum on point 2's contract stands below 0 for five years, and a death or a surrender in
   them is a negative claim. No shipped point has one.
@@ -380,8 +450,6 @@ policy year may lie in two years of the calendar.
 - `guar_carve_out_pp(y)` goes on after a *Beitragsfreistellung*, so the guarantee of a
   paid-up contract with a rider falls every year once its last *Zulage* is credited. No
   shipped point has both.
-- `slueb_pp()` is struck on the guarantee, and so on the contributions less what a rider
-  carved out of it.
 - `garantieluecke_pp(y)` after the *Rentenbeginn* is the whole frozen guarantee, on which
   nothing is owed any more.
 - `is_kleinbetrag()` commutes an annuity of 39.55 € a month or less, 1 % of the monthly
@@ -390,11 +458,12 @@ policy year may lie in two years of the calendar.
   contracts and the second too many. [`technical-notes.md`](technical-notes.md) records
   both, and takes the second for too few as well.
 
-Two things S computes are refused. One is a `zulage_lag` other than 1: the *Zulage* in
-flight is one year's. S runs with a lag of 0, against its own check, and raises `KeyError`
-on one of 2. The other is a `bfs_year` of 0 while a contribution year is to come: counted
-from issue it is a contract that never paid a contribution, and an extract may hold it for
-one that is not paid up, which is -1.
+Most of the input this model refuses, as above, S computes with. Two of the refusals take
+away something S can state. One is a `zulage_lag` other than 1: the *Zulage* in flight is
+one year's. S runs with a lag of 0, against its own check, and raises `KeyError` on one of
+2. The other is a `bfs_year` of 0 while a contribution year is to come: counted from issue
+it is a contract that never paid a contribution, and an extract may hold it for one that is
+not paid up, which is -1.
 
 On the point both models issue at the valuation date the shipped numbers are the same to the
 last bit, two residuals aside, which are roundings about 0.
@@ -466,7 +535,7 @@ state, `issue_age_min` 16, `omega_age` 110 and `Data.future_horizon_mth` 120:
 | `x`, `j` | 111 by 105 | that age, and the years after the valuation date the longest frame reaches |
 
 `proj_len()` refuses a point outside those bounds in modelx as compiled, so no report runs
-past a cache. Raise a bound, and the sizes must be derived again and the model rebuilt.
+past a cache. Widen a bound, and the sizes must be derived again and the model rebuilt.
 
 ### What a compiled run needs
 
@@ -488,11 +557,13 @@ is no rate, a run of ages or years with a gap; an age or a year a table does not
 `point_id 1: mort_table_accum.csv has no rate at age 61`; a point past its horizon,
 `point_id 22: duration_mth 768 is at or past the end of the mortality table, policy month
 768`; one the contract does not issue, `point_id 2: issue_age 15 is below issue_age_min,
-16`; one in force without the *Beitragssumme* it is still charged on; and a Reference that
-is no number, or lies outside its domain, `mindest_rate must be a number from 0 to 1, not
-nan`. An argument past a cache raises `IndexError` in the compiled model alone. An int
-Reference given a fraction is cut to a whole number on the compiled model as it is set,
-before any formula sees it: `Data.future_horizon_mth` 2.5, which modelx refuses, is 2 there.
+16`; one in force without the *Beitragssumme* it is still charged on; one whose guaranteed
+*Rentenfaktor* is far from today's; and a Reference that is no number, or lies outside its
+domain, `mindest_rate must be a number from 0 to 1, not nan`. An argument past a cache
+raises `IndexError` in the compiled model alone. An int Reference given a fraction is cut to
+a whole number on the compiled model as it is set, before any formula sees it: a
+`zulage_lag` of 1.5 is 1 there, an `omega_age` of 109.5 is 109 and a
+`Data.future_horizon_mth` of 2.5 is 2, where modelx stops on all three.
 
 ### Speed
 
@@ -539,8 +610,13 @@ model to what every `_DE_SEC` model must do.
   payment and no contribution in force; and a guarantee paid on where no annuitant lives.
 - **What of today reaches a policy**: every number of the tariff and the basis, a Reference
   or a column of a table, moves the policies of the table above and no other.
-- **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it, from which month on.
+- **What an extract states another way**: a rider's premium of a fifth or less as 0,
+  against the statute's guarantee worked by hand; an amount of 0 as 0.01, against S, which
+  takes the 0; an annuity that began inside a policy year; and paths that begin with the
+  later year of the calendar.
+- **What is refused**, each by its whole message, in modelx and compiled; what is not asked
+  for, because no cash flow of the point reads it, from which month on; and the three
+  bounds, each widened as the table above says.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `Riester_DE_S` generates, and every committed point

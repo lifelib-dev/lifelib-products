@@ -90,9 +90,11 @@ valuation date a contribution year begins in (:func:`val_year`), and the declare
 the one its credit falls in (:func:`decl_year`). The annuitants' mortality improves, and the
 maintenance expense inflates (:func:`inflation_factor`), by the years since the valuation
 date, ``t // 12``, so that the expense is in valuation-date euros for every point alike.
-:mod:`~.Riester_DE_S` inflates it from issue, on a policy in force too; the other four it
-reads as here, its policies in force all standing on an anniversary. On a point issued at
-``t = 0`` the two clocks are one, and there every cell the two models share agrees.
+Those years turn on the anniversaries of the valuation date, and with the calendar's where
+it is a 1 January. :mod:`~.Riester_DE_S` inflates the expense from issue, on a policy in
+force too; the other four it reads as here, its policies in force all standing on an
+anniversary. On a point issued at ``t = 0`` the two clocks are one, and there every cell the
+two models share agrees.
 
 .. rubric:: Counts
 
@@ -452,7 +454,8 @@ def rider_prem_pp():
 
     **Not a cash flow of this model.**  The rider's own liability lives in
     ``products/berufsunfaehigkeit/``; what it does here is create the guarantee carve-out
-    of :func:`guar_carve_out_pp`.
+    of :func:`guar_carve_out_pp`.  It is no part of :func:`eigenbeitrag_pp`, on which the
+    *Mindesteigenbeitrag* is tested.
     """
     return float(data.rider_prem_pp()[idx])                          # noqa: F821
 
@@ -511,7 +514,8 @@ def rentenfaktor_guar():
     rather than a function of the model's own annuity basis, so it and
     :func:`rentenfaktor_curr` can disagree; :func:`rentenfaktor_applied` says which wins.
     1 or more, so that a factor left out, or given for one euro, is refused; a contract that
-    guarantees none is given 1, and :func:`rentenfaktor_curr` strikes its annuity.
+    guarantees none is given 1, and :func:`rentenfaktor_curr` strikes its annuity.  One on
+    1 000 euros, or a year's, lies far from today's, and :func:`proj_len` refuses it.
     """
     return float(data.rentenfaktor_guar()[idx])                      # noqa: F821
 
@@ -561,7 +565,8 @@ def guar_pp_init():
     """G(0): the *Beitragsgarantie* per policy in force at the valuation date.
 
     The *Altersvorsorgebeiträge* credited so far, the saver's own and the Zulagen actually
-    credited, less what a rider carved out, as month 0 opens: without the contributions of
+    credited, less what a rider carved out and what an *Eigenheimbetrag* or a
+    *Versorgungsausgleich* has taken off it, as month 0 opens: without the contributions of
     month 0 where it opens a policy year, and with those of the year under way otherwise.
     On the anchor it is **above** the account, the normal state of a charged contract in its
     early durations.  0 on a policy not in force.
@@ -644,8 +649,9 @@ def basis_ok():
     projected: :func:`proj_len` reads this first, and every report and check reads
     :func:`proj_len` first.  A NaN would otherwise read as a contract that is never
     commuted, an infinity as certain death at a cap, and a rate past 1 would turn a benefit
-    negative.  An interest rate and a best-estimate factor given in per cent lie past 0.1
-    and past 10.
+    negative.  The bound of each rate lies below what its shipped value would be in per
+    cent: 0.1 for the interest of the annuity, and 0.2 for the *Bewertungsreserven*, whose
+    1 % would otherwise double the account.
     """
     if not (valuation_year >= 1900.0 and valuation_year <= 2200.0):  # noqa: F821
         raise ValueError(f"valuation_year must be a number from 1900 to 2200, not "
@@ -695,8 +701,8 @@ def basis_ok():
     if not (slueb_rate >= 0.0 and slueb_rate <= 1.0):                # noqa: F821
         raise ValueError(f"slueb_rate must be a number from 0 to 1, not "
                          f"{float(slueb_rate)}")                     # noqa: F821
-    if not (bewres_rate >= 0.0 and bewres_rate <= 1.0):              # noqa: F821
-        raise ValueError(f"bewres_rate must be a number from 0 to 1, not "
+    if not (bewres_rate >= 0.0 and bewres_rate <= 0.2):              # noqa: F821
+        raise ValueError(f"bewres_rate must be a number from 0 to 0.2, not "
                          f"{float(bewres_rate)}")                    # noqa: F821
     if not (teilkapital_cap >= 0.0 and teilkapital_cap <= 1.0):      # noqa: F821
         raise ValueError(f"teilkapital_cap must be a number from 0 to 1, not "
@@ -794,7 +800,10 @@ def proj_len():
     * one the contract does not issue: an age at issue below ``issue_age_min``, 16;
     * a *Rentenbeginn* past ``omega_age``, or a *Rentengarantiezeit* that outlasts the
       mortality table, whose last instalments no month would pay;
-    * one without a *Beitragssumme* whose acquisition charge is not all taken yet.
+    * one without a *Beitragssumme* whose acquisition charge is not all taken yet;
+    * one still to be converted whose guaranteed *Rentenfaktor* lies below a third of
+      today's, :func:`rentenfaktor_curr`, or above three times it, as one on 1 000 euros or
+      a year's does.  1 passes: it stands for no guarantee.
 
     ``issue_age_min``, ``omega_age`` and ``Data.future_horizon_mth`` are the contract the
     compiled model's caches are sized from (``spec_sec.py``).  Lowering the first, or
@@ -822,6 +831,14 @@ def proj_len():
             and acq_charge_rate > 0.0 and not beitragssumme() > 0.0):  # noqa: F821
         raise ValueError(f"point_id {point_id()}: beitragssumme must be a number above 0 "
                          f"until the last acquisition charge is taken")
+    factor = rentenfaktor_guar()
+    if not is_converted() and factor != 1.0:
+        today = rentenfaktor_curr()
+        if not (3.0 * factor >= today and factor <= 3.0 * today):
+            raise ValueError(f"point_id {point_id()}: rentenfaktor_guar must be from a "
+                             f"third of today's {today:.2f} to three times it, or 1 for "
+                             f"none, in euros a month for 10 000 euros of capital, not "
+                             f"{factor}")
     return n
 
 
@@ -1621,11 +1638,15 @@ def guar_carve_out_pp(y):
 
     ``min(rider_prem_pp(), 0.20 x (E + Z + extra + rider))``.  Contributions used to insure
     reduced earning capacity or a survivor's benefit are excluded from the
-    *Beitragserhaltungszusage*, but only up to a share of total contributions, so raising
-    ``rider_prem_pp`` past the cap does **not** shrink the guarantee any further.  Model
-    point 9 sits exactly at the cap: 400,00 € of rider premium on a 1 200,00 € contribution
-    carves out 240,00 € and no more.  Zero once the accumulation has ended, and in a policy
-    year that had begun before the valuation date.
+    *Beitragserhaltungszusage*, but only up to a share of all contributions.  Model point 9
+    is past the cap: of 400,00 € of rider premium in 1 200,00 € of contributions 240,00 €
+    are carved out.  Zero once the accumulation has ended, and in a policy year that had
+    begun before the valuation date.
+
+    The statute takes it off all contributions, the rider's premium among them.
+    :func:`guar_pp`, like ``Riester_DE_S``'s, takes it off the others, and so lacks the
+    whole premium of every year: ``model-sec.md`` has the figures, and what an extract gives
+    instead.
     """
     if y < y_next() or y >= y_conv():
         return 0.0
@@ -1855,11 +1876,12 @@ def slueb_pp():
 
     ``slueb_rate`` of the contributions credited over the life of the contract, which is
     ``guar_pp(y_conv() + 1)`` where no rider carve-out ran — the guarantee accumulator is
-    exactly that sum, opening balance included.  It is **counted toward the guarantee**,
-    which is the provider-favourable reading of a question the German corpus does not
-    settle; excluding it, and the *Bewertungsreserven* share with it, raises the projected
-    guarantee cost by their whole amount.  Zero where the *Rentenbeginn* is past, as every
-    cell of the conversion but the annuity it bought.
+    exactly that sum, opening balance included, and lower beside a rider
+    (:func:`guar_carve_out_pp`).  It is **counted toward the guarantee**, which is the
+    provider-favourable reading of a question the German corpus does not settle; excluding
+    it, and the *Bewertungsreserven* share with it, raises the projected guarantee cost by
+    their whole amount.  Zero where the *Rentenbeginn* is past, as every cell of the
+    conversion but the annuity it bought.
     """
     if is_converted():
         return 0.0
@@ -2452,8 +2474,7 @@ def check_guar_roll_fwd():
 
     Two conditions, because the second is the one a rider premium breaks silently:
     ``guar_carve_out_pp(y)`` must never exceed ``guar_carve_out_cap`` times the total
-    contribution including the rider premium, so raising ``rider_prem_pp`` past the cap
-    cannot shrink the guarantee further.  Both are stated per policy **year**, of one
+    contribution including the rider premium.  Both are stated per policy **year**, of one
     policy, and hold within ``roll_fwd_tol`` of the guarantee, or of one euro.
     """
     proj_len()

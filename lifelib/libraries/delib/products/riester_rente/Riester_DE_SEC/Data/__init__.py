@@ -71,7 +71,9 @@ Column                     What a policy in force carries into the valuation dat
 dk_pp_init                 The *Deckungskapital*
 surplus_pp_init            The *Überschussguthaben* beside it
 guar_pp_init               The *Beitragsgarantie*: the contributions and *Zulagen*
-                           credited, less what a biometric rider carved out
+                           credited, less what a biometric rider carved out and
+                           what an *Eigenheimbetrag* or a *Versorgungsausgleich*
+                           has taken off it
 zulage_init_pp             The *Zulage* in flight, credited at the first policy
                            anniversary at or after the valuation date
 income_init                The earnings the first contribution to come is struck on
@@ -143,11 +145,24 @@ guarantees none is given 1, and today's strikes its annuity. ``bfs_year`` is the
 policy year contributions stop from, -1 for a contract that is never paid up: 4 stops them
 on the fourth anniversary. ``Riester_DE_S`` counts it from the valuation date. 0 would be a
 contract that never paid one, and is refused, because an extract may hold it for a contract
-that is not paid up.
+that is not paid up; and so is a year past the *Rentenbeginn*, which a year of the calendar
+is.
+
+An amount that is 0 in truth, where 0 is refused because it is what an extract holds that
+leaves the amount out, is given as 0.01: the ``beitragssumme`` of a contract that bears no
+acquisition charge, or the account of one whose capital has been withdrawn whole or used up
+by its charges.
+
+The *Rentenbeginn* is an anniversary, ``rentenbeginn_age - issue_age`` years after the
+issue. In payment ``duration_mth`` counts from there: it is 12 times those years and the
+months begun since the annuity did, whatever month of a policy year that was in, or the
+*Rentengarantiezeit* ends too early.
 
 The years ``t`` of *income_schedule.csv*, *zulage_schedule.csv* and *surplus_scenario.csv*
-are those after the valuation date for every point, so a path is what the saver earns, or
-the insurer declares, from that date on. The charges, the *Stornoabzug* and the charge on a
+are the twelve months from each anniversary of the valuation date on, for every point: the
+years of the calendar where that date is a 1 January. On another day a policy whose
+contribution, or whose interest, falls due after the turn of the year is given paths of its
+own, which begin with the later year. The charges, the *Stornoabzug* and the charge on a
 transfer are References of ``Projection``, the one tariff of every point, as in
 ``Riester_DE_S``; a book written on two tariffs runs as two. A contract commuted as a
 *Kleinbetragsrente* is no longer in force, and leaves the extract.
@@ -160,9 +175,9 @@ missing column, a repeated key, a value that is not a number or lies outside its
 rate given in per cent among them, a run of ages or years with a gap, an opening state that
 contradicts itself. ``Riester_DE_S`` met most of these only when a projection reached them,
 and read some without a word. Whether a point is still short of the terminal age at the
-valuation date, whether the contract issues it, and whether one in force still bears an
-acquisition charge are rules of the product rather than of the table, and
-``Projection.proj_len`` checks them.
+valuation date, whether the contract issues it, whether one in force still bears an
+acquisition charge, and whether the *Rentenfaktor* it guarantees is near today's are rules
+of the product rather than of the table, and ``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -342,14 +357,14 @@ def model_point_table():
        column can hold, whole where it is a count of months or years, below ``2**53`` in
        size, and finite;
     4. no ``point_id`` appears twice;
-    5. ``rentenbeginn_age`` is above ``issue_age``; ``bfs_year`` is not 0 while a
-       contribution year is still to come; and a policy with a contribution still to come
-       has one above 0;
+    5. ``rentenbeginn_age`` is above ``issue_age``; ``bfs_year`` is neither 0 nor past the
+       *Rentenbeginn* while a contribution year is still to come; and a policy with a
+       contribution still to come has one above 0;
     6. a policy not in force brings none of the opening columns but ``income_init``;
-    7. a policy in force before its *Rentenbeginn* brings no annuity and no count of those
-       paid one; a *Deckungskapital* other than 0 while contributions are still to come,
-       because 0 is what an extract holds that leaves the account out; and no
-       *Überschussguthaben* before its first anniversary, which is the first to credit any;
+    7. a policy in force up to its *Rentenbeginn* brings no annuity and no count of those
+       paid one; a *Deckungskapital* other than 0, because 0 is what an extract holds that
+       leaves the account out; and no *Überschussguthaben* before its first anniversary,
+       which is the first to credit any;
     8. the policies a running *Rentengarantiezeit* pays are no fewer than those in force.  A
        count within 1 per cent passes, as one rounded in the extract must.
 
@@ -429,11 +444,11 @@ def model_point_table():
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     own = values["contrib_ratio"].where(~fixed, values["contrib_fixed_pp"])
-    rules = [(values["rentenbeginn_age"] > values["issue_age"],
-              "rentenbeginn_age must be above issue_age"),
-             (~rows["contrib_year_ahead"] | (values["bfs_year"] != 0),
+    stop, saving = values["bfs_year"], values["rentenbeginn_age"] - values["issue_age"]
+    rules = [(saving > 0, "rentenbeginn_age must be above issue_age"),
+             (~rows["contrib_year_ahead"] | ((stop != 0) & (stop <= saving)),
               "bfs_year must be -1 for never, or the first policy year without a "
-              "contribution, 1 or more"),
+              "contribution, from 1 to rentenbeginn_age - issue_age"),
              (~due | (own > 0) | (values["contrib_extra_pp"] > 0),
               "contrib_ratio, or contrib_fixed_pp on the fixed form, must be above 0 on a "
               "policy with contributions still to come and a contrib_extra_pp of 0")]
@@ -447,9 +462,8 @@ def model_point_table():
          f"12 * (rentenbeginn_age - issue_age) or less")
         for column in annuity]
     rules += [
-        (~(kept & due) | (values["dk_pp_init"] != 0),
-         "dk_pp_init must be other than 0 on a policy in force whose contributions are "
-         "still to come"),
+        (~kept | (values["dk_pp_init"] != 0),
+         "dk_pp_init must be other than 0 on a policy in force up to its Rentenbeginn"),
         (~kept | (mth >= 12) | (values["surplus_pp_init"] == 0),
          "surplus_pp_init must be 0 before the first anniversary, duration_mth 12"),
         (~guaranteed | (values["pols_conv_init"] >= 0.99 * values["policy_count"]),
