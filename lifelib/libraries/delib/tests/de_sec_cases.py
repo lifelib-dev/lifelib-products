@@ -273,6 +273,16 @@ class Cases:
     """``{opening column: (point_id, value)}`` for a column of which a quarter less is not a
     state: a value that is one on that point, and moves its cash flows."""
 
+    read_on: Mapping = dataclasses.field(default_factory=dict)
+    """``{column: (label, label)}`` for a numeric column asked of some points alone: two
+    committed ones that are, on which T5 puts what the column refuses.  Any other column is
+    asked of every point, and T5 takes the table's second row and its fourth."""
+
+    unread: tuple = ()
+    """What a point in some state is not asked for: ``((case, point_id, {column: value} its
+    row is given, {column: value} that then moves nothing), ...)``, such as the premium once
+    the paying term is over, or a blank second life on a single one."""
+
     checked: Mapping = dataclasses.field(default_factory=dict)
     """``{check: point_id}`` for a check that says nothing on :meth:`new_business`: a
     committed point on which it reads its residual."""
@@ -806,11 +816,16 @@ class SecTests:
                                                           s_point, month):
         """T2: opened on S's state at month ``d``, the point is S from ``d`` on, whole.
 
-        The test that says the opening state is complete, and that no policy month is
-        passed as ``t``: on a point issued at ``t = 0`` the clocks coincide and hide both.
-        Every ``result_cf`` column is compared row by row, both frames ending together, and
-        then every cell S has, at every argument it holds from month ``d`` on.  The twin of
-        a point S issues is compared whole, its frame and its annual report with it.
+        The test that says the opening state holds what the rest of S's projection reads,
+        and that no policy month is passed as ``t``: on a point issued at ``t = 0`` the
+        clocks coincide and hide both.  Every ``result_cf`` column is compared row by row,
+        both frames ending together, and then every cell S has, at every argument it holds
+        from month ``d`` on.  The twin of a point S issues is compared whole, its frame and
+        its annual report with it.
+
+        It cannot say that the state is complete.  S's past ran on today's basis, so what
+        this model rebuilds from today's inputs, where it should read a column, agrees here
+        too: :attr:`Cases.held` is what looks for that.
         """
         s_proj = spliced.s_point(s_point)
         sec_proj, d = spliced.row(kind, s_point, month)
@@ -1011,6 +1026,30 @@ class SecTests:
                         found.append(f"point {label}: {name}({t}) is {value}, not 0")
         assert not found, found[:10]
 
+    def test_nothing_is_on_the_books_before_the_valuation_date(self, cases):
+        """Month -1 is no part of the projection, nor is the month a policy in force was
+        issued in: every counted cell of a month is an exact 0.0 there or has no value.
+
+        A policy in force has a past, and it is its opening state: a count run back to
+        issue on today's decrements would be a number of the model's own making.
+        """
+        found, limit = [], mx.get_recursion()
+        with reading(model_path(cases.sec), "before") as model:
+            mx.set_recursion(1000)
+            try:
+                for label in cases.sample():
+                    p = point(model, label)
+                    for t in {-1, min(-1, -p.duration_mth_init())}:
+                        assert not p.is_active(t), (label, t)
+                        for name in sorted(cases.counted):
+                            cells = p.cells[name]
+                            if (tuple(cells.parameters) == ("t",)
+                                    and raised(cells, t) is None and cells(t) != 0.0):
+                                found.append(f"point {label}: {name}({t}) is {cells(t)}")
+            finally:
+                mx.set_recursion(limit)
+        assert not found, found
+
     def test_every_value_is_a_python_number(self, cases, sec_model):
         """R11: a projection cell returns a Python int, float or bool, not a numpy scalar,
         as the compiled cell does."""
@@ -1116,13 +1155,13 @@ class SecTests:
         too big for a double where it must be whole, and what its rule excludes; and the
         message states the rule and names every point at fault."""
         table = cases.committed()
-        labels = [table.index[1], table.index[3]]
         found = []
         with reading(model_path(cases.sec), "table") as model:
             home = model.Data.input_dir()
             path = tmp_path / "table.csv"
             for column, (rule, bad) in cases.columns.items():
                 assert column in table.columns, column
+                labels = list(cases.read_on.get(column, table.index[[1, 3]]))
                 more = (2.0 ** 53, 0.5) if "whole" in rule else ()
                 for value in (None, "x1", *NOT_FINITE[1:], *more, *bad):
                     put(labels[0], **{column: value})(
@@ -1153,6 +1192,27 @@ class SecTests:
             text = read_table(pd.concat([table, table.iloc[[2]]]))
             assert text.endswith(f"[{table.index[2]}] appears more than once"), text
             assert read_table(table.drop(columns=list(GENERATED_COLUMNS))) is None
+
+    def test_what_no_cash_flow_reads_is_not_asked_for(self, cases, tmp_path):
+        """A point is refused for what contradicts, not for what nothing reads: with each
+        change of :attr:`Cases.unread` it projects as it did, and so does every other point
+        of the table, whose readers decode the same columns."""
+        committed, source = cases.committed(), list(cases.sample())
+        rows = [committed.loc[source]]
+        for _, label, given, unread in cases.unread:
+            row = put(label, **given)(committed.loc[[label]])
+            rows += [row, put(label, **unread)(row)]
+            source += [label, label]
+        table = pd.concat(rows).set_axis(
+            pd.RangeIndex(1, 1 + len(source), name="point_id"))
+        folder = cases.inputs(tmp_path, table, source=source)
+        with reading(folder, "unread", cases.refs) as model:
+            assert first_refusal(model) is None
+            first = 1 + len(cases.sample())
+            for i, (case, *_) in enumerate(cases.unread):
+                as_was, changed = (point(model, first + 2 * i + j).result_cf()
+                                   for j in (0, 1))
+                assert changed.equals(as_was), case
 
     def test_a_malformed_row_is_refused(self, cases, tmp_path, malformed):
         """T5: the rules between columns, and the decoding of text, each by its whole
