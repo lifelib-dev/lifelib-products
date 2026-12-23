@@ -138,6 +138,14 @@ or paid at one *Pflegegrad*, and on an annuity that had never risen. Its `pols_i
 columns carried over mean what they mean there: `age_at_entry` is the age at **issue**, and
 `rente_mth` the *Pflegerente* agreed, as it stands at the valuation date.
 
+**The lives in care are those whose claim is accepted.** The projection pays what falls due
+from month 0 on, and nothing of the time before it. A claim reported and not yet decided is
+owed that too once it is accepted, for a *Pflegegrad* is often backdated: the annuities due
+since, and the *Beiträge* paid beside them. They belong to the reserve for such claims,
+beside the projection. Enter the life itself by the share of such claims expected to be
+accepted, and leave the rest active. A life in care that has not claimed yet is active in an
+extract: move the share expected of those from `pols_act_init` to the state they are in.
+
 `Data` checks each file as it is read, over the whole of it at once, and names every point,
 or every line, at fault: a column missing, a number that is not one its column can hold, a
 key given twice, an opening state on a policy that is not in force, and one that contradicts
@@ -176,6 +184,11 @@ An increase goes in with the rest, and its *Rückkaufswert* is struck on the con
 policy year; a row of its own would bear the costs of a second policy. A contract made
 *beitragsfrei* has the *Pflegerente* it was left with, and its age at the valuation date as
 its `prem_end_age`.
+
+The escalated units hold the *Leistungsdynamik* alone. An annuity in payment that a *Bonus*
+of the surplus has raised besides, or one of a contract of another size than the row's,
+takes a row of its own: the lives in payment, their share again as their units, and the
+`rente_mth` that gives what they draw.
 
 The entry ages are bounded for what is issued. A policy in force that an older tariff wrote
 on a younger or an older life runs like any other, once the life has reached 18. These are
@@ -436,7 +449,9 @@ does not give, `point_id 1: mort_table.csv has no rate at age 45`; a point past 
 contract does not issue, `point_id 14: age_at_entry 17 is below age_at_entry_min, 18`; and a
 tariff no premium can be struck on, `point_id 1: degenerate premium equivalence: the
 loadings exceed the premium`. An argument past a cache raises `IndexError` in the compiled
-model alone.
+model alone. An int Reference given a fraction is cut to a whole number on the compiled
+model as it is set, before any formula sees it: `Data.future_horizon_mth` 2.5, which modelx
+refuses, is 2 there.
 
 ### Speed
 
