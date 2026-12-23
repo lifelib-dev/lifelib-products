@@ -53,7 +53,8 @@ freq_loading_file         freq_loading_table()          freq_loading_table.csv
 .. rubric:: The in-force interface
 
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``: the
-policies the point stands for, and the policy months **begun before the valuation date**.
+policies the point stands for, on a point in force those still there at the valuation date
+and not those once concluded, and the policy months **begun before the valuation date**.
 A policy issued on that date is 0; one issued two weeks before it is 1, its first premium
 behind it; one whose tenth anniversary it is, 120, and one whose tenth anniversary was two
 weeks before it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
@@ -93,16 +94,24 @@ Both carry ``rente_pay_pp_init``, the monthly *BU-Rente* each is paid in month 0
 of a point are of one count, its policies in force, so with ``pols_actv_init`` they sum to
 1, and ``policy_count`` alone scales them.
 
+The other columns are the contract's terms as they stand at the valuation date. Two of the
+amounts are given before the increases of the *Beitragsdynamik*, ``bu_rente_mth`` and
+``gross_prem_ann``: ``Projection.dyn_factor`` raises both once for each policy anniversary
+since issue. ``model-sec.md`` says how a contract is given whose increases did not all come,
+or whose cover or premium was changed.
+
 .. rubric:: What is checked
 
 Each reader checks the file it reads, over the whole of it at once, and the first rule that
 fails raises ``ValueError``, naming the file and every point, line or key at fault: a
 missing column, a repeated key, a value that is not a number or lies outside its range, a
 table whose ages or years leave a gap, an opening state that contradicts itself or its own
-contract. ``BU_DE_S`` met most of these only when a projection reached them, and read some
-without a word. What no cash flow of a point reads is not asked of it, and may be blank:
-the rate of a *Beitragsdynamik* on a ``level`` premium, the uplift of an *AU-Klausel* not
-elected, a guaranteed premium with no instalment left, a *BU-Rente* past the
+contract. A multiple is bounded, so that one given in per cent is refused. ``BU_DE_S`` met
+most of these only when a projection reached them, and read some without a word.
+
+Some columns are not asked of a point none of whose cash flows reads them, and may be blank
+on it: the rate of a *Beitragsdynamik* on a ``level`` premium, the uplift of an *AU-Klausel*
+not elected, the premium of a policy with no instalment left, a *BU-Rente* past the
 *Leistungsendalter*. Whether a point is still in cover at the valuation date, and whether
 the contract issues it, are rules of the product rather than of the table, and
 ``Projection.proj_len`` checks them.
@@ -201,12 +210,13 @@ def model_point_table():
     replace, and ``row_kind``, ``source_policy_id`` and ``source_mth``, which record where
     the generator took each shipped row from and which no formula reads.
 
-    Four columns are read on some points alone, and on any other may hold anything, a blank
+    Six columns are read on some points alone, and on any other may hold anything, a blank
     included.  The ``beitragsdyn_rate`` of a premium that is not ``dynamik`` is returned as
     0 and the ``au_uplift`` of a point without the *AU-Klausel* as 1, the numbers that
-    change nothing; and the ``gross_prem_ann`` and ``freq_load_init`` of a policy in force
-    whose last instalment is behind it as they are given, or as 0 where they are no number
-    the column can hold.
+    change nothing.  The four columns of the premium, ``gross_prem_ann``,
+    ``freq_load_init``, ``risk_factor`` and ``beitragsverrechnung``, are returned as they
+    are given on a policy in force whose last instalment is behind it, and as 0 where they
+    are blank or no finite number.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -214,7 +224,9 @@ def model_point_table():
     1. ``future_horizon_mth`` is a whole number of months, 0 or more;
     2. every column a formula reads is present;
     3. every number that is read is one its column can hold, whole where it is a count of
-       months, years or lives, below ``2**53`` in size, and finite;
+       months, years or lives, below ``2**53`` in size, and finite; the two multiples,
+       ``risk_factor`` and ``au_uplift``, are from 1 to 10, 1.25 for 25 per cent more, and
+       ``beitragsverrechnung`` is above 0, for no *Zahlbeitrag* is nothing;
     4. no ``point_id`` appears twice;
     5. ``benefit_end_age`` lies above ``entry_age`` and no higher than ``cover_end_age``:
        the projection ends with the cover, and would cut a longer benefit without a word;
@@ -243,11 +255,11 @@ def model_point_table():
         ("leistungsdyn_rate", 0.0, below_1, False, "a number from 0 to below 1"),
         ("beitragsdyn_rate", 0.0, below_1, False, "a number from 0 to below 1"),
         ("gross_prem_ann", 0.0, inf, False, "a number, 0 or more"),
-        ("beitragsverrechnung", 0.0, 1.0, False, "a number from 0 to 1"),
-        ("risk_factor", above_0, inf, False, "a number above 0"),
-        ("au_uplift", above_0, inf, False, "a number above 0"),
-        ("wiedereingliederung_months", 0.0, big, True,
-         "a whole number of months, 0 or more"),
+        ("beitragsverrechnung", above_0, 1.0, False, "a number above 0 and up to 1"),
+        ("risk_factor", 1.0, 10.0, False, "a number from 1 to 10"),
+        ("au_uplift", 1.0, 10.0, False, "a number from 1 to 10"),
+        ("wiedereingliederung_months", 0.0, 120.0, True,
+         "a whole number of months from 0 to 120"),
         ("freq_load_init", 0.0, 2.0 - 2.0 ** -52, False, "a number from 0 to below 2"),
         ("pols_actv_init", 0.0, 1.0, False, "a number from 0 to 1"),
     )
@@ -261,19 +273,21 @@ def model_point_table():
     last_due = (12 * (values["cover_end_age"] - values["entry_age"])
                 - table["prem_mode"].map(freq_loading_table()["prem_mode_months"]))
     held, billed = mth > 0, (mth > 0) & ~(mth <= last_due)
-    unread = {"beitragsdyn_rate": (table["premium_form"] != "dynamik", 0.0),
-              "au_uplift": (~table["au_klausel"].isin((True, "True")), 1.0)}
-    for column, bound in (("gross_prem_ann", inf), ("freq_load_init", 2.0)):
-        given = (values[column] >= 0) & (values[column] < bound)
-        unread[column] = (billed & ~given, 0.0)
+    premium = ("gross_prem_ann", "freq_load_init", "risk_factor", "beitragsverrechnung")
+    for column, unread, neutral in (
+            ("beitragsdyn_rate", table["premium_form"] != "dynamik", 0.0),
+            ("au_uplift", ~table["au_klausel"].isin((True, "True")), 1.0)):
+        values[column] = values[column].mask(unread, neutral)
+        table[column] = values[column]
+    for column in premium:
+        table[column] = values[column].where(values[column].abs() < inf, 0.0)
     for column, least, most, whole, rule in numbers:
-        if column in unread:
-            values[column] = values[column].mask(*unread[column])
-            table[column] = values[column]
         v = values[column]
         ok = (v >= least) & (v <= most) & (v < inf)
         if whole:
             ok = ok & (v % 1 == 0)
+        if column in premium:
+            ok = ok | billed
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
@@ -323,14 +337,17 @@ def inforce_claims():
     5. ``z`` is from 1 to the point's ``duration_mth``, no claim being older than its
        policy;
     6. ``pols_dis_init`` is a number from 0 to 1;
-    7. where the row holds claims, ``rente_pay_pp_init`` is the point's ``bu_rente_mth``
-       raised by its ``leistungsdyn_rate`` at each anniversary of the onset, or more on a
-       ``dynamik`` point, whose insured *BU-Rente* may have grown by then.  1 per cent
-       either way passes, as an amount rounded to the cent must.
+    7. where the row holds claims, ``rente_pay_pp_init`` is at least the point's
+       ``bu_rente_mth``, raised by its ``leistungsdyn_rate`` at each anniversary of the
+       onset, less 1 per cent, as an amount rounded to the cent may be; and on a ``dynamik``
+       point, whose insured *BU-Rente* may have been smaller when the claim began, above 0;
+    8. and it is at most three times the insured *BU-Rente* of month 0, so raised.  What
+       surplus has added to a claim besides is in it, and 3 per cent a year reach three
+       times the amount in 37 years; an amount given per year is past it.
 
     Past the *Leistungsendalter*, on a point without a *Wiedereingliederungshilfe*, no
     payment reads ``rente_pay_pp_init`` any more: it may hold anything there, and is
-    returned as it is given, or as 0 where it is no number, 0 or more.
+    returned as it is given, or as 0 where it is blank or no finite number.
     """
     name, points = inforce_claims_file, model_point_table()          # noqa: F821
     known = model_point_file                                         # noqa: F821
@@ -348,8 +365,9 @@ def inforce_claims():
             raise ValueError(f"{name}: {column} must be a whole number; it is not on line "
                              f"{bad}")
     at = points.reindex(point.to_numpy(dtype="int64")).set_index(table.index)
-    mth, paid = at["duration_mth"], at["bu_rente_mth"] * (
-        1.0 + at["leistungsdyn_rate"]) ** ((z - 1) // 12)
+    mth, level = at["duration_mth"], at["premium_form"] == "level"
+    paid = at["bu_rente_mth"] * (1.0 + at["leistungsdyn_rate"]) ** ((z - 1) // 12)
+    most = 3.0 * paid * (1.0 + at["beitragsdyn_rate"]) ** (mth // 12)
     read = (share > 0) & ((at["entry_age"] + mth // 12 < at["benefit_end_age"])
                           | (at["wiedereingliederung_months"] > 0))
     for ok, rule in (
@@ -362,19 +380,20 @@ def inforce_claims():
                                     "not"),
             ((share >= 0) & (share <= 1), "pols_dis_init must be a number from 0 to 1; it "
                                           "is not"),
-            (~read | ((rente >= 0.99 * paid) & (rente < float("inf"))
-                      & ((rente <= 1.01 * paid) | (at["premium_form"] != "level"))),
-             "rente_pay_pp_init must be the point's bu_rente_mth, raised by its "
-             "leistungsdyn_rate at each anniversary of the onset, or more on a dynamik "
-             "point; it is not")):
+            (~read | ((rente > 0) & ((rente >= 0.99 * paid) | ~level)),
+             "rente_pay_pp_init must be at least the point's bu_rente_mth, raised by its "
+             "leistungsdyn_rate at each anniversary of the onset, or on a dynamik point "
+             "above 0; it is not"),
+            (~read | (rente <= most),
+             "rente_pay_pp_init must be at most three times the insured BU-Rente of month "
+             "0, so raised; it is not")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {rule} on line {bad}")
     return table.assign(point_id=point.astype("int64"), z=z.astype("int64"),
                         pols_dis_init=share.astype("float64"),
                         rente_pay_pp_init=rente.where(
-                            read | ((rente >= 0) & (rente < float("inf"))),
-                            0.0).astype("float64"))
+                            rente.abs() < float("inf"), 0.0).astype("float64"))
 
 
 def inforce_runoff():
@@ -390,8 +409,9 @@ def inforce_runoff():
     Checked as :func:`inforce_claims` is, with two rules of its own.  ``k`` is from 1 to 11
     and below the point's ``duration_mth``, no run-off being older than the shortest claim;
     ``Projection.proj_len`` refuses one past ``runoff_months``.  And ``rente_pay_pp_init``
-    is at least the point's ``bu_rente_mth``, and on a ``level`` point no more than the
-    oldest claim it can have held then was paid.
+    is held to the claim it was: at least the point's ``bu_rente_mth``, less 1 per cent, or
+    on a ``dynamik`` point above 0; and at most three times the insured *BU-Rente* of month
+    0, raised as that of the oldest claim that can have ended then.
     """
     name, points = inforce_runoff_file, model_point_table()          # noqa: F821
     known = model_point_file                                         # noqa: F821
@@ -409,8 +429,9 @@ def inforce_runoff():
             raise ValueError(f"{name}: {column} must be a whole number; it is not on line "
                              f"{bad}")
     at = points.reindex(point.to_numpy(dtype="int64")).set_index(table.index)
-    mth, paid = at["duration_mth"], at["bu_rente_mth"]
-    most = paid * (1.0 + at["leistungsdyn_rate"]) ** ((mth - k - 1) // 12)
+    mth, level, paid = at["duration_mth"], at["premium_form"] == "level", at["bu_rente_mth"]
+    most = (3.0 * paid * (1.0 + at["beitragsdyn_rate"]) ** (mth // 12)
+            * (1.0 + at["leistungsdyn_rate"]) ** ((mth - k - 1) // 12))
     read = (share > 0) & ((at["entry_age"] + mth // 12 < at["benefit_end_age"])
                           | (at["wiedereingliederung_months"] > 0))
     for ok, rule in (
@@ -423,18 +444,19 @@ def inforce_runoff():
              "k must be from 1 to 11 and below the point's duration_mth; it is not"),
             ((share >= 0) & (share <= 1), "pols_runoff_init must be a number from 0 to 1; "
                                           "it is not"),
-            (~read | ((rente >= 0.99 * paid) & (rente < float("inf"))
-                      & ((rente <= 1.01 * most) | (at["premium_form"] != "level"))),
-             "rente_pay_pp_init must be the point's bu_rente_mth or more, and on a level "
-             "point no more than its oldest claim was paid; it is not")):
+            (~read | ((rente > 0) & ((rente >= 0.99 * paid) | ~level)),
+             "rente_pay_pp_init must be at least the point's bu_rente_mth, or on a dynamik "
+             "point above 0; it is not"),
+            (~read | (rente <= most),
+             "rente_pay_pp_init must be at most three times the insured BU-Rente of month "
+             "0, raised as its oldest claim's; it is not")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {rule} on line {bad}")
     return table.assign(point_id=point.astype("int64"), k=k.astype("int64"),
                         pols_runoff_init=share.astype("float64"),
                         rente_pay_pp_init=rente.where(
-                            read | ((rente >= 0) & (rente < float("inf"))),
-                            0.0).astype("float64"))
+                            rente.abs() < float("inf"), 0.0).astype("float64"))
 
 
 def inception_table():
@@ -476,9 +498,9 @@ def claim_duration_table():
     duration of the claim.  Rows 1 to 10 are claim years 1 to 10 and **row 11 is the
     ultimate**, applied to claim year 11 and beyond.  Both columns are **[std]**; DAV 1997
     RI and DAV 1997 TI are not shipped.  Refused: a missing column, a reactivation rate that
-    is not a number from 0 to 1 and a factor that is not a number, 0 or more, naming the
-    lines, and claim years other than 1 to 11, each once: the projection holds the claims by
-    these eleven.
+    is not a number from 0 to 1 and a factor that is not one from 0 to 50, as one given in
+    per cent is not, naming the lines, and claim years other than 1 to 11, each once: the
+    projection holds the claims by these eleven.
     """
     name = claim_duration_file                                       # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -490,8 +512,8 @@ def claim_duration_table():
     factor = pd.to_numeric(table["mort_dis_sel_factor"], errors="coerce")  # noqa: F821
     for ok, rule in (
             ((rate >= 0) & (rate <= 1), "recov_rate must be a number from 0 to 1"),
-            ((factor >= 0) & (factor < float("inf")),
-             "mort_dis_sel_factor must be a number, 0 or more")):
+            ((factor >= 0) & (factor <= 50),
+             "mort_dis_sel_factor must be a number from 0 to 50")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {rule}; it is not on line {bad}")
@@ -542,7 +564,7 @@ def occupation_table():
     **inception rate** and reaches the premium only through the equivalence — it is not the
     *Risikozuschlag*, which loads the premium alone.  Entirely **[std]**.  Refused, naming
     the *Berufsgruppe*: a missing column, a repeated class, and a loading that is not a
-    number above 0.
+    number above 0 and up to 50, as one given in per cent is not.
     """
     name = occupation_file                                           # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -553,8 +575,8 @@ def occupation_table():
     for ok, rule in (
             (~table["berufsgruppe"].duplicated(),
              "berufsgruppe must appear once; it does not"),
-            ((factor > 0) & (factor < float("inf")),
-             "occ_factor must be a number above 0; it is not")):
+            ((factor > 0) & (factor <= 50),
+             "occ_factor must be a number above 0 and up to 50; it is not")):
         bad = table.loc[~ok, "berufsgruppe"].tolist()
         if bad:
             raise ValueError(f"{name}: {rule} at berufsgruppe {bad}")

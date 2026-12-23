@@ -102,10 +102,14 @@ the three ledgers.
 
 Today's basis would give wrong what a policy in force carries into the valuation date, so
 it is read from the inputs. :func:`gross_prem_ann` is its guaranteed *Bruttobeitrag*, struck
-at issue on the basis of that day: a new *Rechnungszins*, a new loading or a new table
-prices new business and moves no policy in force, for which no cell of the first-order run
-is read. :func:`freq_load` is the *Ratenzahlungszuschlag* it was written with.
-:func:`beitragsverrechnung`, the declaration, is the point's own column on every point.
+at issue on the basis of that day: a new *Rechnungszins*, a new first-order load or a new
+table reprices new business and moves no premium already guaranteed, and no cell of the
+first-order run is read for a policy in force. :func:`freq_load` is the
+*Ratenzahlungszuschlag* it was written with. :func:`beitragsverrechnung`, the declaration,
+is the point's own column on every point. Both that premium and :func:`bu_rente_mth` are
+given before the increases of the *Beitragsdynamik*, which :func:`dyn_factor` counts from
+issue. What is to come a policy in force meets as a new one does, at today's rates and
+costs.
 
 The rest is where its policies are. A group of policies part-way through their term is not
 all active: some are in claim, since different months and on different *BU-Renten*, and some
@@ -360,10 +364,11 @@ def occ_factor():
 def bu_rente_mth():
     """R: the agreed monthly *BU-Rente* at inception, in euros.
 
-    The product's only substantive benefit, at issue on a policy in force too: the
-    increases of the *Beitragsdynamik* since are :func:`dyn_factor`'s.  Subject in the
-    market to an *Angemessenheitsgrenze* capping it at 60-70 % of gross income, which is an
-    underwriting rule rather than a projection parameter and is not modelled.
+    The product's only substantive benefit, and on a policy in force too the amount before
+    the increases of the *Beitragsdynamik*, which are :func:`dyn_factor`'s: where they did
+    not all come, today's insured amount divided by it.  Subject in the market to an
+    *Angemessenheitsgrenze* capping it at 60-70 % of gross income, which is an underwriting
+    rule rather than a projection parameter and is not modelled.
     """
     return float(data.bu_rente_mth()[idx])                           # noqa: F821
 
@@ -493,9 +498,9 @@ def gross_prem_ann():
 def beitragsverrechnung():
     """theta: the *Zahlbeitrag* / *Bruttobeitrag* ratio, held constant **[std]**.
 
-    Today's declaration, on a policy in force as on a new one: § 153 VVG gives a policy in
-    force its share of today's surplus.  0.70 on almost every shipped model point, against a
-    recalled market range of 0.50 - 0.80.  This is the *Beitragsverrechnung*: the
+    Today's declaration, on a policy in force as on a new one, for a policy in force has its
+    share of today's surplus.  0.70 on almost every shipped model point, against a recalled
+    market range of 0.50 - 0.80.  This is the *Beitragsverrechnung*: the
     anticipated *Ueberschuss* credited against the premium in advance under § 153 VVG
     through § 176, with the MindZV risk-result minimum allocation behind it.  Holding it
     constant is the model's single largest discretionary assumption; the insurer may reduce
@@ -508,10 +513,11 @@ def beitragsverrechnung():
 def risk_factor():
     """rho: the *Risikozuschlag* — a multiplier on the *Bruttobeitrag* **and nothing else**.
 
-    It prices an individually assessed impairment that the base inception table does not
-    carry, and which this model does not carry either, so the loaded contract is
-    projected above its own modelled cost.  Contrast :func:`occ_factor`, which loads the
-    inception rate and so moves every claim and every decrement.
+    1 at the *Normaltarif*, 1.25 for a surcharge of 25 per cent.  It prices an individually
+    assessed impairment that the base inception table does not carry, and which this model
+    does not carry either, so the loaded contract is projected above its own modelled cost.
+    Contrast :func:`occ_factor`, which loads the inception rate and so moves every claim and
+    every decrement.
     """
     return float(data.risk_factor()[idx])                            # noqa: F821
 
@@ -590,29 +596,28 @@ def basis_ok():
     One that does not is refused by name, on every point alike, before anything is
     projected: :func:`proj_len` reads this first, and every report and check reads
     :func:`proj_len` first.  A NaN would otherwise run through to the cash flows without a
-    word, and a check would have to find it.
+    word, and a check would have to find it; and so would a load or a *Rechnungszins* given
+    in per cent, which the bounds of 10 and 0.2 refuse.
     """
     if not (accept_factor >= 0.0 and accept_factor <= 1.0):          # noqa: F821
         raise ValueError(f"accept_factor must be a number from 0 to 1, not "
                          f"{float(accept_factor)}")                  # noqa: F821
-    if not (inc_load_first >= 0.0                                    # noqa: F821
-            and inc_load_first - inc_load_first == 0.0):             # noqa: F821
-        raise ValueError(f"inc_load_first must be a number, 0 or more, not "
+    if not (inc_load_first >= 0.0 and inc_load_first <= 10.0):       # noqa: F821
+        raise ValueError(f"inc_load_first must be a number from 0 to 10, not "
                          f"{float(inc_load_first)}")                 # noqa: F821
-    if not (recov_load_first >= 0.0                                  # noqa: F821
-            and recov_load_first - recov_load_first == 0.0):         # noqa: F821
-        raise ValueError(f"recov_load_first must be a number, 0 or more, not "
+    if not (recov_load_first >= 0.0 and recov_load_first <= 10.0):   # noqa: F821
+        raise ValueError(f"recov_load_first must be a number from 0 to 10, not "
                          f"{float(recov_load_first)}")               # noqa: F821
     if not (mort_dis_load_first >= 0.0                               # noqa: F821
-            and mort_dis_load_first - mort_dis_load_first == 0.0):   # noqa: F821
-        raise ValueError(f"mort_dis_load_first must be a number, 0 or more, not "
+            and mort_dis_load_first <= 10.0):                        # noqa: F821
+        raise ValueError(f"mort_dis_load_first must be a number from 0 to 10, not "
                          f"{float(mort_dis_load_first)}")            # noqa: F821
     if not (mort_actv_load_first >= 0.0                              # noqa: F821
-            and mort_actv_load_first - mort_actv_load_first == 0.0):  # noqa: F821
-        raise ValueError(f"mort_actv_load_first must be a number, 0 or more, not "
+            and mort_actv_load_first <= 10.0):                       # noqa: F821
+        raise ValueError(f"mort_actv_load_first must be a number from 0 to 10, not "
                          f"{float(mort_actv_load_first)}")           # noqa: F821
-    if not (rechnungszins >= 0.0 and rechnungszins <= 1.0):          # noqa: F821
-        raise ValueError(f"rechnungszins must be a number from 0 to 1, not "
+    if not (rechnungszins >= 0.0 and rechnungszins <= 0.2):          # noqa: F821
+        raise ValueError(f"rechnungszins must be a number from 0 to 0.2, not "
                          f"{float(rechnungszins)}")                  # noqa: F821
     if not (acq_rate >= 0.0 and acq_rate <= 1.0):                    # noqa: F821
         raise ValueError(f"acq_rate must be a number from 0 to 1, not "

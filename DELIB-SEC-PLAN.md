@@ -660,7 +660,9 @@ points, the splice grid, the contract's longest frames and where the caps bind. 
 by month and claim duration, written from `technical-notes.md` alone, gives the cash flows
 of seventy-two random contracts to 2e-13, fifty of them in force with up to forty claims,
 each on an amount of its own. The module: 166 tests in its default run and 8 compile tests,
-and 31 more on the full grid. @@FAULTS@@
+and 31 more on the full grid. Of 39 faults put into the model one at a time, the module
+sees 38; the last, claims past the ultimate year counted at another month of it, changes no
+number, for every month of that year has the same rates.
 
 What the building showed:
 
@@ -675,6 +677,14 @@ What the building showed:
 - *S pays the run-off of claims it never paid.* A claim that ends inside the *Karenzzeit*
   enters the three months of § 174 VVG as one in payment does: 1.8 % of the *BU-Renten* of
   point 13, whose *Karenzzeit* is twelve months. SEC keeps S's number.
+- *A contract's past is not what its columns would make of it.* The claims' relation, meant
+  to catch an amount per year, also refused a claim that surplus had raised, and one struck
+  under larger increases than those to come. It now asks for what must hold and no more, and
+  the page says how to give a contract that has changed since issue, or was concluded before
+  2008. Multiples and the *Rechnungszins* are bounded against figures in per cent. A premium
+  nothing asks for is handed on as it is given, where an impossible one had become 0. And
+  the page's list of what of today reaches a policy in force, which had left out four
+  inputs, is held by a test that moves each Reference and each table column alone.
 
 ### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
 

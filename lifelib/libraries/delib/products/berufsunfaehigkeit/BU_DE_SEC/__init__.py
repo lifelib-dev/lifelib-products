@@ -67,9 +67,9 @@ of it.
 What the policies in force bring with them is read from the inputs: the guaranteed
 *Bruttobeitrag* struck when they were written and the *Ratenzahlungszuschlag* on it, and
 where they are, the share that is *aktiv*, the share in claim at each claim duration and the
-share in each month of the § 174 run-off, each with the *BU-Rente* it is paid. Today's
-References strike the tariff of new business; they move no guaranteed premium already
-written.
+share in each month of the § 174 run-off, each with the *BU-Rente* it is paid. Today's basis
+strikes the tariff of new business and moves no premium already guaranteed; its rates and
+its costs project every policy, in force as new.
 
 **What is sourced and what is not.** The contractual mechanics are sourced, as
 :mod:`~.BU_DE_S` cites them, and **every level is a standardization**: the DAV 1997 tables

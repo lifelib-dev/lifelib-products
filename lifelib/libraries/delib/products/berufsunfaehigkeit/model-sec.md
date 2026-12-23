@@ -92,7 +92,7 @@ four, and four of its own. The first two are `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
 |---|---|---|
-| `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies in force at the valuation date, or the policies issued; not necessarily whole |
+| `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies still in force at the valuation date, not those once concluded, or the policies issued; not necessarily whole |
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
@@ -130,21 +130,53 @@ in one state. Its `pols_if_init` is `policy_count` here, and its `duration_init_
 `entry_age` is the age at **issue**, and `bu_rente_mth` the *BU-Rente* agreed at issue,
 which `dyn_factor(t)` raises, with the premium, to the policy year of a `dynamik` point.
 
+**A contract that has changed since issue** is given by what it is today. By month 0
+`dyn_factor` has raised `bu_rente_mth` and `gross_prem_ann` by
+`(1 + beitragsdyn_rate) ^ (duration_mth // 12)`, one increase for each policy anniversary.
+Where some were declined or came at another rate, or cover or premium was changed since,
+divide the insured *BU-Rente* and the annual *Bruttobeitrag* of today by that factor. It is
+1 on a `level` point, and on a `dynamik` one whose right to further increases is over, given
+a `beitragsdyn_rate` of 0. The *Risikozuschlag*, the payment frequency with its surcharge,
+the two end ages and the *Karenzzeit* are those the contract has now. A contract made
+*beitragsfrei* is one neither model projects: a premium of 0 is refused while an instalment
+is to come.
+
+**A contract concluded before 2008** differs in two rules besides, for Art. 4 Abs. 3 EGVVG
+keeps §§ 174 and 176 VVG from it `[unverified]`. Its claims run off as its own conditions
+say, and not over § 174's three months; and as some later conditions give longer than the
+law, the same holds for them. `runoff_months` is one Reference for the whole table, so run
+such contracts in a table of their own, with `runoff_months` set to theirs, 1 to 11. And it
+participates in the surplus as its conditions say, not by § 153, which reaches this product
+through § 176: `beitragsverrechnung` takes its ratio as it takes any other. What the law of
+its day gave a contract's tariff, the *Rechnungszins*, the charge for acquisition and,
+before 21 December 2012, a price by sex, is in its `gross_prem_ann`.
+
 `Data` checks each file as it is read, over the whole of it at once, and names every point,
 or every line, at fault: a column missing, a number that is not one its column can hold, a
 key given twice, an opening state on a policy that is not in force, and one that contradicts
-itself. The shares of a policy in force must sum to 1, within 1e-10. No claim is older than
-its policy. A claim is on `bu_rente_mth` raised at each anniversary of its onset, or on more
-where a *Beitragsdynamik* has raised what was insured when it began; so an amount given per
-year, or before its increases, is refused. Amounts are compared to 1 %, so an extract may
-round them to the cent.
+itself. The shares of a policy in force must sum to 1, within 1e-10, and no claim is older
+than its policy. `risk_factor` and `au_uplift` are multiples from 1 to 10, so that neither a
+surcharge of 25 % given as 0.25 nor one given as 125 passes, and `beitragsverrechnung` is
+above 0.
 
-What no cash flow of a point reads is not asked of it, and may be blank: `gross_prem_ann`
-and `freq_load_init` once the last instalment is behind the policy, `rente_pay_pp_init` past
-the *Leistungsendalter* on a contract without a *Wiedereingliederungshilfe*,
-`beitragsdyn_rate` on a `level` premium and `au_uplift` without the *AU-Klausel*. An
-administration extract needs none of the three columns the generator adds, `row_kind`,
-`source_policy_id` and `source_mth`, which no formula reads.
+A claim on a `level` point is on `bu_rente_mth` at least, raised at each anniversary of its
+onset. 1 % less passes, for an extract may round it, and anything below that is refused, as
+an amount given before its increases may be. On a `dynamik` point it may be on less, for
+less may have been insured when it began. On either it may be on more than the contract
+gives it, where surplus has raised it besides, as a *Bonusrente* does, but on no more than
+three times the insured amount so raised, so an amount given per year is refused. From the
+valuation date on it rises by the *Leistungsdynamik* alone, for the product's surplus goes
+into the premium. The amount of a run-off is held likewise, to the claim it was: at least
+`bu_rente_mth` on a `level` point, and at most three times what the oldest claim the policy
+can have had was on.
+
+Some columns are not asked of a point none of whose cash flows reads them, and may be blank
+on it: `gross_prem_ann`, `freq_load_init`, `risk_factor` and `beitragsverrechnung` once the
+last instalment is behind the policy, `rente_pay_pp_init` past the *Leistungsendalter* on a
+contract without a *Wiedereingliederungshilfe*, `beitragsdyn_rate` on a `level` premium and
+`au_uplift` without the *AU-Klausel*. An administration extract needs none of the three
+columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
+formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -168,13 +200,23 @@ claims are on as many amounts as they have onsets. Point 14's 126 run from 1,434
 1,612.70 € a month. A claim that has ended is paid, for its three months, what it was on
 then.
 
-**Today's assumptions project everyone.** The inception, reactivation, mortality and lapse
-rates and the costs are best estimates of what is to come, on a policy in force as on a new
-one. Five of the References do two jobs: `accept_factor`, `admin_prem_rate`,
-`admin_flat_ann`, `claim_assess_cost` and `claim_maint_cost_mth` load the tariff, and are
-the acceptance and the expenses projected. In force only the second job is left: a new
-`admin_prem_rate` moves a policy's expenses and not its premium. `acq_rate` reaches new
-business alone.
+**Today's assumptions project everyone.** The rates and the costs are best estimates of what
+is to come, on a policy in force as on a new one. Many do two jobs on new business: they
+load the tariff, and are what is projected. In force only the second is left, so a new
+`admin_prem_rate` moves a policy's expenses and not its premium. File by file and Reference
+by Reference:
+
+| Of today's basis | In force it moves | On new business it moves |
+|---|---|---|
+| *inception_table.csv*, *claim_duration_table.csv*, *mortality_table.csv*, *occupation_table.csv*, `accept_factor`, `runoff_months` | what is projected | that, and the premium |
+| *lapse_table.csv* | what is projected | that: the tariff takes no lapse |
+| `admin_prem_rate`, `admin_flat_ann`, `claim_assess_cost`, `claim_maint_cost_mth` | the expenses | those, and the premium |
+| *freq_loading_table.csv* | the months between two instalments | those, and the *Ratenzahlungszuschlag* |
+| `rechnungszins`, `inc_load_first`, `recov_load_first`, `mort_dis_load_first`, `mort_actv_load_first` | nothing | the premium |
+| `acq_rate` | nothing | the premium, and the acquisition charge |
+
+`roll_fwd_tol`, `entry_age_min`, `cover_end_age_max` and `Data.future_horizon_mth` move no
+number: they are the checks' tolerance and what the model takes.
 
 ## The claims, by onset and claim year
 
@@ -384,8 +426,8 @@ a rate that is no rate, an age or a claim year missing; a point past its cover,
 contract does not issue, `point_id 4: entry_age 14 is below entry_age_min, 15`; one with
 policies in a month past `runoff_months`; a tariff no premium can be struck on, naming the
 two loadings that take all of it; and a Reference that is no number, or lies outside its
-domain, `rechnungszins must be a number from 0 to 1, not nan`. An argument past a cache
-raises `IndexError` in the compiled model alone.
+domain, as a rate given in per cent does, `rechnungszins must be a number from 0 to 0.2, not
+1.0`. An argument past a cache raises `IndexError` in the compiled model alone.
 
 ### Speed
 
@@ -416,14 +458,17 @@ model to what every `_DE_SEC` model must do.
 - **The claims** of each claim year, on both sides of the *Karenzzeit*, against `BU_DE_S`'s
   lists by claim duration.
 - **The opening state**, against numbers formed outside S: a mixed group is the sum of its
-  parts; and with nothing left to end them, a claim and a run-off open at the valuation date
-  are paid what their contract says, month by month.
+  parts; with nothing left to end them, a claim and a run-off open at the valuation date are
+  paid what their contract says, month by month; and so is a contract whose past increases
+  were not the ones its columns name.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
-  policy; the checks close on no policy and on a million.
+  policy; the checks close on no policy and on a million, and on a million each is false of
+  the error it is there for.
 - **What a policy keeps**: today's tariff, its surcharge table among it, moves no premium in
-  force, and no cell of the pricing run is evaluated there.
+  force, and no cell of the pricing run is evaluated there. Every Reference and every table
+  column, moved alone, reaches a policy in force where the table above says it does.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it.
+  asked for, because no cash flow of the point reads it, and is handed on as it is given.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table and its companions** are what `BU_DE_S` generates, and every
