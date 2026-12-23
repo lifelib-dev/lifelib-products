@@ -270,7 +270,7 @@ the minimum the *Bundesgerichtshof* has read into its terms: entry R36 of
 read them, so that level is **[unverified]**. `res_min_pp(k)` takes the one or the other by
 `issue_year`. Point 10, of 2012, is surrendered for 25,279.28 € in month 0; as a contract of
 2007 it would be worth its *gezillmerte* reserve, and fetch 24,631.10 €. The right to unwind
-an old contract whose policyholder was not properly told of his right to withdraw is not
+an old contract whose policyholder was not properly told of the right to withdraw is not
 modelled.
 
 **The guarantees stand; the participation is declared anew, from the next anniversary.**
@@ -464,8 +464,8 @@ imported, before anything is computed, where modelx would recompute.
 - **Timings and kinds are int References** named as the strings they replace:
   `claims(t, DEATH)`, `pols_if_at(t, BEF_DECR)`.
 - **Sums are loops** and every branch of a cell returns one type, so every cell a projection
-  runs is a C `double`, `long long` or `bint`. The reports, the checks, `model_point()` and
-  the eight label accessors stay Python: only a reader calls them.
+  runs, and every check, is a C `double`, `long long` or `bint`. The reports,
+  `model_point()` and the eight label accessors stay Python: only a reader calls them.
 
 ### The sample and the spec
 

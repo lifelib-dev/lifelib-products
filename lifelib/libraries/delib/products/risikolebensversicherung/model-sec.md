@@ -118,9 +118,9 @@ read, is dropped. For a policy in force the columns carried over mean what they 
 premium, its margin and its bill are its own columns. `sum_assured` is what the two sum
 schedules are measured on, so where cover was changed it is the sum insured now, divided by
 their factors for the policy year under way. An increase made outside *nvg_schedule.csv* has
-no § 161 window of its own: in its first three years give it a row of its own, issued when it
-was made. The first-order diagnostics below are those of a contract that had these terms from
-issue, and enter no cash flow.
+no § 161 window of its own: in its first three years give it a row to itself, issued when it
+was made. The first-order diagnostics below are those of a contract that had these terms
+from issue, and enter no cash flow.
 
 **The contracts it takes** are those of three References: `issue_age_min`, 18,
 `policy_term_max`, 40 years, and `end_age_max`, 75. An older book may hold others. A lower
@@ -291,8 +291,8 @@ imported, before anything is computed, where modelx would recompute.
 - **Timings and kinds are int References** named as the strings they replace:
   `claims(t, DEATH)`, `pols_if_at(t, BEF_DECR)`.
 - **Sums are loops** and every branch of a cell returns one type, so every cell a projection
-  runs is a C `double`, `long long` or `bint`. The reports, the checks, `model_point()` and
-  the ten label accessors stay Python: only a reader calls them.
+  runs, and every check, is a C `double`, `long long` or `bint`. The reports,
+  `model_point()` and the ten label accessors stay Python: only a reader calls them.
 
 ### The sample and the spec
 
@@ -335,8 +335,8 @@ mort_table.csv has no rate at age 61`; a point past its cover, `point_id 8: dura
 is at or past the end of cover, policy month 360`; one the contract does not issue,
 `point_id 14: policy_term 41 is above policy_term_max, 40`; a tariff no premium can be
 struck on; and a Reference that is no number, or lies outside its domain, `rechnungszins
-must be a number from 0 to 0.1, not nan`. An argument past a cache raises `IndexError` in the
-compiled model alone.
+must be a number from 0 to 0.1, not nan`. An argument past a cache raises `IndexError` in
+the compiled model alone.
 
 ### Speed
 
