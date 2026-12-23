@@ -497,12 +497,13 @@ renewal commission in the first projected year of a point it opens in force, sin
 is on `k_start()`: SEC pays it, and the twin leaves `commissions` and the cash flows of that
 month to a test that states the difference (`Cases.twin_departs`).
 
-**S's own.** `beta_shock`, `lapse_gap_a` and `ref_rate` are declared and described, and no
-cell of S reads them, so neither loading moves anything: SEC ships them and refuses values
-they could not hold. A `bfz_year` equal to `policy_term` whose election fails counts the
-cohort out twice in the last month, as a surrender and at the *Ablauf*: SEC does the same,
-and two of its checks are False there. A `bfz_year` past `policy_term` divides by zero in S,
-and is refused in SEC.
+**S's own.** Under *Beitragsverrechnung* a credit that finds no bill is paid nowhere, the
+excess over a premium, all of them after the last one, and the last policy year's: 850.00 €
+of S's point 9. `beta_shock`, `lapse_gap_a` and `ref_rate` are declared and described, and
+no cell of S reads them, so neither lapse loading moves anything. A `bfz_year` equal to
+`policy_term` whose election fails counts the cohort out twice in the last month, as a
+surrender and at the *Ablauf*. SEC computes the same in all three, and says so on its page.
+A `bfz_year` past `policy_term` divides by zero in S, and is refused in SEC.
 
 **Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
 

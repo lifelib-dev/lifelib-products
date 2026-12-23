@@ -210,9 +210,10 @@ its table, and the tests regenerate it and compare, so no row is typed by hand:
 
 A restated point opens with what S carries into that month, its count among it, 0.683 of a
 policy at month 126, and from there on its premiums, claims and commissions are S's, the
-shipped declarations being level. Its expenses are not: they inflate from the valuation
-date, S's from issue. Point 10 opens with the 6,000 € of *Überschussguthaben* `KLV_DE_S`
-gives it, and with no *Schlussüberschussanteil*, which that model has no column for.
+shipped declarations being level. Its expenses are not, nor are point 10's: they inflate
+from the valuation date, S's from issue. Point 10 opens with the 6,000 € of
+*Überschussguthaben* `KLV_DE_S` gives it, and with no *Schlussüberschussanteil*, which that
+model has no column for.
 
 ## Counts and timings
 
@@ -249,7 +250,7 @@ differs besides, and where:
 | `term_bonus_pp(k)`, `surplus_credit_pp(k)`, `is_paid_up(k)`, `bfz_si_pp()` | open on the columns; S opened its in-force point on 0, on no credit, and on an election tested again | above |
 | `decl_rate(k)`, `term_rate(k)`, `ans_rate(k)` | the rates of year `decl_year(k)`, and 0 for a policy year closed before the valuation date | the valuation clock |
 | `inflation_factor(t)` | on `t`, where S's takes the policy year | the valuation clock |
-| `expenses(t)`, `commissions(t)` | acquisition on `pols_new_biz(t)`; the renewal commission from the second **policy** year | S counted both from the first month of its frame |
+| `expenses(t)`, `commissions(t)` | acquisition on `pols_new_biz(t)`; the renewal commission from the second **policy** year | S took the first at `t = 0`, and counted the second from the first year of its frame |
 | `check_equivalence()` | asked where this model strikes the premium, and True in force | below |
 | `prem_gross_pp()`, `mort_rate_at_age(x)` | refuse loadings that exceed the annuity, an age the table does not give, and a rate that reaches 1, naming the point | S returned a negative premium, or raised without a name |
 | `av_sur(k)`, `av_sur_at(k, timing)` | weighted by `pols_if_y(k)`, the policies in force when year `k` opens, or at the valuation date in the year under way | S weighted by its month `12 k`, which on this clock is another month |
@@ -263,8 +264,8 @@ column this table does not carry, the frame always starts at 0, and the third wa
 **The renewal commission of point 10.** `KLV_DE_S` pays the *Bestandsprovision* from the
 second policy year of its frame, so its in-force point earns none on the premium of month
 168. The policy is then in its fifteenth year, and here the commission is paid: 1.5 % of
-1,531.21 €, 22.97 € in month 0. It is the one payment in which a twin of an S point parts
-from S.
+1,531.21 €, 22.97 € in month 0. Expense inflation apart, it is the one payment in which a
+twin of an S point parts from S.
 
 **The equivalence of a premium already struck.** A premium in force is given, to the cent
 and perhaps with a policy fee in it, so `check_equivalence()` asserts nothing there. Its
@@ -272,12 +273,20 @@ residual is formed all the same. `check_equivalence_resid(0)` is the distance, i
 value at issue, between the premium given and the one the point's own basis strikes. A large
 one says that the extract's `cost_id`, `rechnungszins` or share is another tariff's.
 
-**Two things S does are kept.** `beta_shock`, `lapse_gap_a` and `ref_rate` are the
-parameters of two dynamic lapse constructions that `KLV_DE_S` describes, and no cell of
-either model reads them, so they move nothing at any value. And an election that fails in
-the last policy year, `bfz_year` equal to `policy_term`, surrenders the cohort in the month
-of the *Ablauf*, which pays it again: `check_decrement_closure()` and
-`check_pols_roll_fwd()` are False there. S computes the same, and no shipped point does it.
+**Three things S does are kept**, and a user of either model should know them:
+
+- A credit that finds no bill under *Beitragsverrechnung* is paid nowhere: what exceeds the
+  year's premium, every credit once the premiums are over, and the last policy year's. Point
+  9 is credited 850.00 € in its last month, and its *Ablauf* does not pay it. On a paying
+  term of 15 years for 25 the same policy would lose 8,907.87 € of the 14,009.81 € it is
+  credited.
+- `beta_shock`, `lapse_gap_a` and `ref_rate` are the parameters of two dynamic lapse
+  constructions that `KLV_DE_S` describes. No cell of either model reads them, so they move
+  nothing at any value.
+- An election that fails in the last policy year, `bfz_year` equal to `policy_term`,
+  surrenders the cohort in the month of the *Ablauf*, which pays it again.
+  `check_decrement_closure()` and `check_pols_roll_fwd()` are False there. No shipped point
+  does it.
 
 The shipped numbers agree to about 1e-12 rather than to the last bit, because the sums are
 plain loops here and `sum()` in S, which Python 3.12 made a compensated sum.
@@ -396,17 +405,18 @@ model to what every `_DE_SEC` model must do.
 - **The splice**: S's points, and four variants of them that take *Beitragsverrechnung* in
   monthly bills its credit outgrows, a woman's *Bonussystem* made *beitragsfrei*, a tariff
   of 2005 whose *Zillmerung* outweighs the first year's reserve, and an election after the
-  last premium, are restated in force at chosen months, first and last months, anniversaries
-  and the ends of the paying terms and of the § 161 windows among them, and continue the S
-  projection in every cell; with what ships off switched on, expense inflation off, and
-  uneven declarations moved to the valuation date. And every eleventh month of every S
-  point, or every month on the full grid, opens on S's.
+  last premium, are restated in force at sixty-four chosen months, first and last months,
+  anniversaries and the ends of the paying terms and of the § 161 windows among them, and
+  continue the S projection in every cell; with what ships off switched on, expense
+  inflation off, and uneven declarations moved to the valuation date. And every eleventh
+  month of every S point, or every month on the full grid, opens on S's.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy and on a million.
-- **The declaration**: two policies credited in one month are credited one rate, whatever
-  their ages, and today's reaches a policy at its next anniversary.
+- **The valuation clock**: two policies credited in one month are credited one rate,
+  whatever their ages, today's reaches a policy at its next anniversary, and a month's
+  maintenance costs the same on every policy.
 - **What a contract keeps**: today's tariff moves no premium and no reserve in force, and
   the § 169 value of a policy in force is the one a recursion outside the model forms on the
   contract's own basis, on men's rates, women's or the blend.

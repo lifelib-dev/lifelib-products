@@ -7,7 +7,7 @@ splice restates in force, and which cells count policies.  Below them are the te
 this product needs: the declaration and the expenses on the valuation clock, and when the
 first reaches a policy; what the contract keeps of the tariff it was written on, its reserve
 compared with one formed here; the paid-up sum already bought; the one flow in which the
-twin of S's in-force point parts from S; the caps and the floors; two things S does that a
+twin of S's in-force point parts from S; the caps and the floors; three things S does that a
 reader would not expect; and C4, the compiled model against modelx, on the splice grid, at
 the contract's extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.2).
 
@@ -179,7 +179,8 @@ CASES = Cases(
     splice_exempt=frozenset({"k_start", "av_sur_pp_init", "bonus_si_init", "scenario_id"}),
     # S counts the renewal commission's policy years from the first of its frame, so its
     # in-force point pays none on the premium of month 168, the only one its first projected
-    # year bills; here it is due (§6.2).  What the difference is, the first test below says.
+    # year bills; here it is due (§6.2).  What the difference is,
+    # test_a_policy_in_force_owes_the_renewal_commission_of_the_year_under_way says.
     twin_departs={10: {"commissions": (168,), "net_cf": (168,), "liability_cf": (168,),
                        "result_cf_annual": None}},
     counted=frozenset({
@@ -393,7 +394,7 @@ class TestSec(SecTests):
 
 
 # ---------------------------------------------------------------------------
-# The declaration, on the valuation clock
+# The declaration and the expenses, on the valuation clock
 
 
 def test_a_policy_is_credited_the_declaration_of_the_year_its_credit_falls_in(tmp_path):
@@ -499,10 +500,11 @@ def test_expenses_inflate_from_the_valuation_date_for_every_policy_alike(s_model
                                                                         sec_model):
     """The splice levels the expenses, whose two clocks part, so their clock is held here.
 
-    A month's maintenance is 45 € a year at 1.8 per cent for each whole year since the
-    valuation date, on the day-old policy and on point 10 alike, where ``KLV_DE_S`` has had
-    it inflate for fourteen years; the 300 € of acquisition fall in the issue month alone,
-    uninflated.  On new business the schedule is S's, a policy year being a year of ``t``.
+    A month's maintenance is a twelfth of 45 €, 1.8 per cent more for each whole year since
+    the valuation date, on a policy issued that day and on point 10 alike, whose own
+    ``KLV_DE_S`` has inflated for fourteen years by then.  The 300 € of acquisition fall in
+    the issue month alone, uninflated.  On new business the schedule is S's, a policy year
+    being a year of ``t``.
     """
     for key in point_keys(sec_model):
         p = projection(sec_model, key)
@@ -784,7 +786,7 @@ def test_a_guarantee_or_a_zillmersatz_above_its_ceiling_is_reported(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# What S publishes beside the cash flows, and two things it does
+# What S publishes beside the cash flows, and three things it does
 
 
 def test_the_account_of_the_whole_point_is_weighted_at_the_anniversary(s_model, sec_model,
@@ -802,6 +804,28 @@ def test_the_account_of_the_whole_point_is_weighted_at_the_anniversary(s_model, 
     assert p.av_sur(10) == p.av_sur_pp_init() * p.policy_count() > 0.0
     for k in range(11, 25):
         assert close(s.av_sur(k), p.av_sur(k), 1e-12), k
+
+
+def test_a_credit_that_finds_no_bill_is_paid_nowhere(tmp_path):
+    """Under *Beitragsverrechnung* both models drop it: the credit of the last policy year,
+    1.7 per cent of the 50,000 € its reserve has reached, and on a paying term of 15 years
+    every one from the fifteenth on.  The *Ablauf* pays the sum insured and the terminal
+    bonus, and the surplus ledger closes on what was offset."""
+    edit = put(9, prem_term=15)
+    theirs = pd.read_csv(CASES.folder / "model_point_table.csv", index_col="point_id")
+    folder = temp_inputs(tmp_path / "s", model_path(S), model_points=edit(theirs))
+    with (reading(folder, "bills") as s_read,
+          reading(CASES.inputs(tmp_path / "sec", edit(CASES.committed())), "bills") as c):
+        for p in (projection(s_read, 9), point(c, 9)):
+            credits = [p.surplus_credit_pp(k) for k in range(25)]
+            offsets = [p.prem_offset_pp(k) for k in range(25)]
+            assert credits[24] == pytest.approx(0.017 * 50_000.0, rel=1e-12)
+            assert offsets[1:15] == credits[:14] and not any(offsets[15:])
+            assert sum(credits) == pytest.approx(14_009.81, abs=0.005)
+            assert sum(credits[14:]) == pytest.approx(8_907.87, abs=0.005)
+            assert p.benefit_maturity_pp(299) == pytest.approx(
+                50_000.0 + p.term_bonus_pp(25), rel=1e-14)
+            assert p.check_surplus_roll_fwd()
 
 
 @pytest.mark.parametrize("name", ("beta_shock", "lapse_gap_a", "ref_rate"))

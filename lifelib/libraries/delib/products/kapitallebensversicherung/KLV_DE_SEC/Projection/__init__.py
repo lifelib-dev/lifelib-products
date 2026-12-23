@@ -106,9 +106,10 @@ Three were fixed at issue, on the tariff of that day. :func:`prem_gross_pp` is t
 guaranteed *Bruttobeitrag* and :func:`prem_freq_load` the *Ratenzahlungszuschlag* on it: a
 new tariff prices new business and moves no premium already agreed. :func:`unisex_share_1st`
 is the male weight in the first-order death rates, which every reserve is struck on. **The
-reserves run on the contract's own basis**: those three, and the ``rechnungszins``, the
-``rating_factor``, the *Zillmerung* and the *Zillmersatz* the point carries itself. So no
-tariff of today moves a guaranteed value.
+reserves run on the contract's own basis**: that share, the premium, whose sum the
+*Zillmersatz* is charged on, and the ``rechnungszins``, the ``rating_factor``, the
+*Zillmerung* and the *Zillmersatz* the point carries itself. So no tariff of today moves a
+guaranteed value.
 
 Four are the surplus standing since the last anniversary, which nothing at the valuation
 date can restate, the declarations behind it being history: the *Überschussguthaben*
@@ -1686,6 +1687,10 @@ def prem_offset_pp(k):
     the policy year under way at the valuation date the credit is the one made at the last
     anniversary, :func:`surplus_credit_pp_init`, so the bills of that year stand as they
     were struck when it began.  The first policy year has no year before it.
+
+    **A credit that finds no bill is paid nowhere**, as in ``KLV_DE_S``: what exceeds the
+    year's premium, every credit once the premiums are over, and the credit of the last
+    policy year.
 
     What it reduces is a *Zahlbeitrag*, not a *Bruttobeitrag*: the tariff premium is
     unchanged and the offset is a **discretionary** rebate the insurer may withdraw without
