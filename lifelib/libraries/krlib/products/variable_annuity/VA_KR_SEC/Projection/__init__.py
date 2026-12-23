@@ -1028,7 +1028,7 @@ def proj_len():
     if held < bond_floor():
         raise ValueError(
             f"point_id {point_id()}: its fund set puts {held} of the premium in the "
-            f"chaegwonhyeong, below the ladder's floor of {bond_floor()} for a "
+            f"chaegwonhyeong, below the ladder's floor of {float(bond_floor())} for a "
             f"{defer_years()}-year deferral")
     n = end_mth() - duration_mth_init()
     if n <= 0:

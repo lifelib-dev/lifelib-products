@@ -28,14 +28,16 @@ reached by the reports and the checks.  A code a cell refuses is not called, sin
 is not traced.
 
 The run takes the committed points alone, at the shipped References, and they leave
-branches untaken: a set of three funds, a 채권형 at nil at a de-risking, a power past the
-largest float, the 월공제액 capped at an account run dry, the 중도인출's cumulative cap,
-which the splice grid's variants and the refusals reach.  That is enough to type every
-cell, because every branch of a cell returns the one type its other branches return, an
-amount or a count a float in every branch, ``0.0`` or ``False`` outside cover.  What the
-compiled model computes on those branches is not traced but tested: the compile tests run
-it there and compare it with modelx, C4 on the splice grid, at the contract's longest
-covers and on a set of three funds, and the refusal test on the overflows.
+branches untaken: a set of three funds, the 월공제액 capped at an account run dry and the
+중도인출's cumulative cap, which the splice grid's variants reach; a power past the largest
+float, which the refusals reach; and a 채권형 at nil at a de-risking, which no row the
+generator writes reaches, a row opened so by the tests' own hand reaching it.  That is
+enough to type every cell, because every branch of a cell returns the one type its other
+branches return, an amount or a count a float in every branch, ``0.0`` or ``False``
+outside cover.  What the compiled model computes on those branches is not traced but
+tested: the compile tests run it there and compare it with modelx, C4 on the splice grid,
+at the contract's longest covers, on a set of three funds and on the opening state's
+edges, a 채권형 at nil at a de-risking among them, and the refusal test on the overflows.
 
 The label accessors ``policy_id()``, ``sex()``, ``fund_set()``, ``scenario_id()`` and
 ``crediting_basis()`` each return their column as read, as ``VA_KR_S``'s do, and are

@@ -144,7 +144,9 @@ pols_annuitised_init()      float64  [point]          ``pols_annuitised_init``, 
                                                       blank
 fund_pp_init()              float64  [point, pos]     ``fund_pp_init_<j>`` of each fund of
                                                       the point's set, by its position in
-                                                      the set, 0.0 where blank
+                                                      the set, 0.0 where blank or where
+                                                      the table has no column, as for a
+                                                      fund of a set no point holds
 set_size()                  int64    [set]            *fund_table.csv*: the funds each set
                                                       holds
 set_fund_id()               int64    [set, pos]       *fund_table.csv*'s ``fund_id``, each
@@ -1257,7 +1259,10 @@ def fund_pp_init():
     cent, on a point in force, 0 on one valued after its 연금개시, and blank on a point not
     yet in force, where the funds open at nil at issue; ``Projection.fund_pp_init`` reads
     the array only where the point is in force, at the position of the fund it is asked
-    for, so that no NaN reaches a formula and the 0.0 of a blank is never read.
+    for, so that no NaN reaches a formula and the 0.0 of a blank is never read.  A fund no
+    point's set holds may have no column (:func:`model_point_table`, rule 20), and reads
+    as blank, as the in-force model read it: a fund of a set no point holds, at the
+    positions of no point's row.
     """
     table = model_point_table()
     pairs = fund_sets().index.tolist()
@@ -1267,9 +1272,14 @@ def fund_pp_init():
     values = {}
     for ids in members:
         for j in ids:
-            if j not in values:
-                values[j] = pd.to_numeric(table[f"fund_pp_init_{j}"],  # noqa: F821
+            if j in values:
+                continue
+            column = f"fund_pp_init_{j}"
+            if column in table.columns:
+                values[j] = pd.to_numeric(table[column],             # noqa: F821
                                           errors="coerce").tolist()
+            else:
+                values[j] = [float("nan")] * len(table)
     sets = table["fund_set"].tolist()
     out = np.full((len(sets), width), np.nan)                        # noqa: F821
     for i in range(len(sets)):
