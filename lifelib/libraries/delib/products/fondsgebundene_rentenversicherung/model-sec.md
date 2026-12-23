@@ -144,6 +144,9 @@ it holds is not refused:
 | `topup_amount`, `wd_amount` | those whose *Zuzahlung* or *Teilentnahme* is still to come |
 | `cum_prem_init` | those whose death benefit returns the premiums; and every policy in force where `lapse_dyn_beta` is above 0 |
 
+Where `cum_prem_init` is left blank, `cum_prem_pp` is blank in `result_fund()`, and no other
+column is.
+
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing; a number that is not one its column can hold, a rate or a multiple
 given in per cent among them; a paying term longer than the *Aufschubzeit*; units or
@@ -384,6 +387,8 @@ model to what every `_DE_SEC` model must do.
   not level reads one of its own, S's from the policy year the row opens in, so that the
   splice holds the market's clock too. And every eleventh month of every S point, or every
   month on the full grid, opens on S's.
+- **The opening state** of the nine restated points is what a second account of each
+  contract comes to at its month, kept from issue in euros and outside both models.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per

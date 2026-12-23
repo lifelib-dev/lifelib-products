@@ -544,10 +544,28 @@ left on one in force, whose fund enters as an inflow, as S has it on point 6.
 other years than S's. Rather than level the paths, `Cases.sec_inputs` gives each such row a
 path of its own, S's begun at the policy year the row opens in. It is S's to the month where
 the row opens on an anniversary, or the path is level from there on, and the splice restates
-rows on moving paths nowhere else. So it holds the market's clock, and needs no test beside
-it.
+rows on moving paths nowhere else. So the splice holds the market's clock too, and a test of
+its own shows it on the shipped paths.
 
 **Precedents.** `VUL_US_SEC`, `VA_US_SEC`, `ULB_UK_SEC`.
+
+**Record — M7 and M8.** Twenty-four points: thirteen twins, nine restated in force, two
+issued later. Bit for bit with modelx compiled, on the committed points, the splice grid,
+the contract's longest frames and where the caps bind. On the twelve new-business twins
+every cell is S's to the last bit but `irr_ann` and `reduction_in_yield`, which agree to
+1e-14. What the nine open with is also what an account of each contract comes to that is
+kept outside both models (§8, *A shared oracle*), to 1e-14. The module: 143 tests in its
+default run and 8 compile tests, and 37 more on the full grid. FAULTS-SENTENCE
+
+**What S does where no shipped point goes.** Opened in force, S takes an *Einmalbeitrag* a
+second time, and starts the premium cycle again at the valuation date: point 5 opened at
+month 40 is billed there and at month 52, where its bills fall at 48 and 60. It divides by
+zero on an acquisition charge spread over less than one payment period, and past a monthly
+death rate of 1 its count goes below none. SEC bills on the policy's calendar, refuses the
+spread by name and caps the rate. One thing it repeats: `acq_instalments` counts whole
+periods, and an instalment falls due in every billing month of the window, so a spread that
+is no multiple of the period takes more than the charge, on point 5 with one of thirty
+months 4,725 € for 3,150 €, and `check_acq_charge`, which counts the same way, passes.
 
 ### 6.5 Index_DE_SEC — Indexpolice (M9, M10)
 

@@ -4,11 +4,12 @@ compiled.
 The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run here on
 :data:`CASES`: what this product issues and refuses, which months of which S points the
 splice restates in force, and which cells count policies.  Below them are the tests only
-this product needs: what a point is asked for, the premium and the acquisition charge on the
-policy's own calendar, the return path on the market's, a fund its charges use up, the last
-month, the caps, the yield of a policy in force, and what stands beside the cash flows; and
-C4, the compiled model against modelx, on the splice grid, at the contract's extremes and
-where the caps bind (DELIB-SEC-PLAN.md §5, §6.4).
+this product needs: the opening state against an account kept outside both models, what a
+point is asked for, the premium and the acquisition charge on the policy's own calendar, the
+return path on the market's, a fund its charges use up, the last month, the caps, the yield
+of a policy in force, and what stands beside the cash flows; and C4, the compiled model
+against modelx, on the splice grid, at the contract's extremes and where the caps bind
+(DELIB-SEC-PLAN.md §5, §6.4).
 
 **The return paths.**  ``FRV_DE_S`` reads a path at the contract's policy year and this
 model at the years after the valuation date, so a row restated in force at S's month ``d``
@@ -342,12 +343,80 @@ class TestSec(SecTests):
     def release_the_rows_a_test_has_compared(self, request):
         """Drop this model's rows of the splice once a test is done with them.
 
-        A row holds a value for each of 130 cells in each of up to 500 months, some 40 MB,
-        and the full grid has 82 of them.  S's points, which the rows share, stay.
+        A row of 444 months holds some 36,000 values in 50 MB, and the full grid compares
+        82 rows.  S's points, which the rows share, stay.
         """
         yield
         if "spliced" in request.fixturenames:
             request.getfixturevalue("spliced").sec.Projection.clear_items()
+
+
+# ---------------------------------------------------------------------------
+# The opening state, formed outside S
+
+
+def _account(row, months):
+    """The unit price, the units, the premiums paid and the policies left of the S contract
+    ``row`` after ``months`` months: the account ``technical-notes.md`` states, kept from
+    issue in euros, from the input tables and no cell of either model."""
+    def table(file, *keys):
+        return pd.read_csv(CASES.folder / file).set_index(list(keys))
+    rate = table("charge_table.csv", "charge_id").loc[row["charge_id"]]
+    path = table(PATHS, "scenario_id", "policy_year").loc[row["scenario_id"]]
+    qx = table("mort_table.csv", "age")["qx_tariff"]
+    lapse = table("lapse_table.csv", "policy_year")["lapse_rate"]
+    beta, once = rate["beta_rate"], rate["zuzahlung_charge_rate"]
+    end = 12 * (row["annuity_age"] - row["entry_age"])
+    base, mode, term = row["prem_pp"], row["prem_mode_months"], 12 * row["prem_term_y"]
+    if row["prem_form"] == "einmal":
+        bills, spread, instalment = range(1), 1, once * base
+    else:
+        bills = range(0, min(term, row["pup_month"] or term), mode)
+        spread = min(60, term)
+        instalment = rate["alpha_rate"] * base * term / mode / (spread / mode)
+    price, fund, paid, lives = 100.0, 0.0, 0.0, 1.0
+    for t in range(months):
+        year, x = t // 12 + 1, row["entry_age"] + t // 12
+        bill = base * (1.0 + row["dynamik_rate"]) ** (year - 1) if t in bills else 0.0
+        extra = row["topup_amount"] if t == row["topup_month"] > 0 else 0.0
+        paid += bill + extra
+        fund += (1.0 - beta) * bill + (1.0 - once) * extra
+        fund -= instalment if t in bills and t < spread else 0.0
+        gross, left = path.at[year, "gross_return_ann"], end - 1 - t
+        if row["ablauf_flag"] and left < 60:
+            gross += (0.015 - gross) * (60 - left) / 60
+        growth = (1.0 + gross - path.at[year, "ter_ann"]) ** (1 / 12)
+        price, fund = price * growth, fund * growth
+        fund -= rate["gamma_rate_ann"] / 12 * fund
+        fund -= min(fund, rate["policy_fee_mth"])
+        fund -= min(fund, row["wd_amount"]) if t == row["wd_month"] > 0 else 0.0
+        least = {"fund": 0.0, "prem_return": paid, "pct_fund": row["db_pct"] * fund,
+                 "sum_assured": row["sum_assured"]}[row["db_form"]]
+        fund -= min(fund, qx[x] / 12 * max(least - fund, 0.0))
+        step = 2.5 if year == max(13, 62 - row["entry_age"] + 1) else 1.0
+        lives *= 1.0 - 0.75 * qx[x] / 12
+        lives *= (1.0 - min(step * lapse[year], 0.4)) ** (1 / 12)
+    return price, fund / price, paid, lives
+
+
+def test_a_restated_row_opens_on_what_the_contract_leaves():
+    """What the nine restated rows open with is what an account of each contract, kept
+    outside both models, comes to at its month: the price of a unit before the month's
+    return, the units after the last month's charges, the premiums paid before the month's
+    own, and the count.
+
+    The generator reads all four off ``FRV_DE_S``, and the splice compares this model with
+    ``FRV_DE_S`` again.  A column both took for another instant than the page gives it, or
+    an amount both had wrong, would pass there.
+    """
+    contracts = pd.read_csv(CASES.folder / "model_point_table.csv").set_index("policy_id")
+    table = CASES.committed()
+    rows = table[table["row_kind"] == "derived"]
+    assert len(rows) == 9
+    for label, row in rows.iterrows():
+        opened = row[["unit_price_init", "units_init", "cum_prem_init", "policy_count"]]
+        assert list(opened) == pytest.approx(_account(
+            contracts.loc[row["source_policy_id"]], row["source_mth"]), rel=1e-12), label
 
 
 # ---------------------------------------------------------------------------
@@ -406,11 +475,16 @@ def test_a_column_is_asked_for_exactly_where_a_cash_flow_reads_it(spliced, tmp_p
 def test_the_premiums_paid_are_asked_for_where_the_dynamic_lapse_reads_them(
         sec_model, tmp_path):
     """A policy in force whose benefit does not return its premiums need not say what it has
-    paid while ``lapse_dyn_beta`` is 0, and is refused by name without it once that is on:
-    a Reference decides it, so ``proj_len()`` and not the table's reader."""
+    paid while ``lapse_dyn_beta`` is 0: ``cum_prem_pp`` alone is then blank in its reports.
+    Once that is on it is refused by name without it: a Reference decides it, so
+    ``proj_len()`` and not the table's reader."""
     folder = CASES.inputs(tmp_path, put(22, cum_prem_init=None)(CASES.committed()))
     with reading(folder, "off") as model:
-        assert point(model, 22).result_cf().equals(point(sec_model, 22).result_cf())
+        p, was = point(model, 22), point(sec_model, 22)
+        assert p.result_cf().equals(was.result_cf())
+        fund = p.result_fund()
+        assert fund.pop("cum_prem_pp").isna().all()
+        assert fund.equals(was.result_fund().drop(columns="cum_prem_pp"))
     with reading(folder, "on", {"lapse_dyn_beta": 0.15}) as model:
         assert raised(point(model, 22).result_cf) == (
             "ValueError: point_id 22: cum_prem_init must be above 0 on a policy in force "
