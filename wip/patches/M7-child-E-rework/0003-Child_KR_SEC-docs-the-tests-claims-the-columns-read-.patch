@@ -1,0 +1,180 @@
+From f299487605739aaa73b774dc7f4cd7ca4e1277eb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 13:36:30 +0000
+Subject: [PATCH 3/3] Child_KR_SEC docs: the tests' claims, the columns read on
+ some points, the menu, the comments rewrapped
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The review of M7, finding 8. model-sec.md's Tests say what the module
+holds now, the columns the projection reads on some points alone are
+listed, every one, and the 납입기간 menu is written out; the conventions'
+comments the rebases merged are rewrapped, each entry on lines of its own;
+and the sec_kr job's comment gives Child's times as the rework measured
+them.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .github/workflows/tests.yml                   |  4 +-
+ .../krlib/products/child/model-sec.md         | 71 +++++++++++--------
+ .../krlib/tests/test_model_conventions_kr.py  | 24 +++----
+ 3 files changed, 57 insertions(+), 42 deletions(-)
+
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+index c292557..b82433d 100644
+--- a/.github/workflows/tests.yml
++++ b/.github/workflows/tests.yml
+@@ -693,8 +693,8 @@ jobs:
+     # full grid, Pension_KR_SEC's about eight over its core and thirty over its full
+     # grid, CI_KR_SEC's about fifteen over its core and sixty-seven over its full grid, its
+     # S model's post-CI cohorts holding the square of each frame, and Child_KR_SEC's about
+-    # sixteen over its core and an hour and three-quarters over its full grid, 976 rows of
+-    # frames up to 1,441 months. Two and a half hours hold Cancer's full leg, which the
++    # eighteen over its core and nearly two hours over its full grid, 976 rows of frames up
++    # to 1,441 months. Two and a half hours hold Cancer's full leg, which the
+     # `sec_us` job's hour would cut off, and CI's and Child's, and still fail a hung leg
+     # long before the six-hour default.
+     timeout-minutes: 150
+diff --git a/lifelib/libraries/krlib/products/child/model-sec.md b/lifelib/libraries/krlib/products/child/model-sec.md
+index d407fe5..f5ed582 100644
+--- a/lifelib/libraries/krlib/products/child/model-sec.md
++++ b/lifelib/libraries/krlib/products/child/model-sec.md
+@@ -185,27 +185,34 @@ tables, as on a point issued then.
+ 
+ `Data.model_point_table` refuses a table any formula could not read, as it is read, naming
+ the file, the column and every point at fault; a point the contract does not issue, issued
+-below 계약나이 0, off the 만기 ladder, 10 to 110세, or the 납입기간 menu, 10 to 30 years and no longer
+-than the cover, a 태아 point not issued at 계약나이 0 or born at its 계약일, and a 면책기간 below 보험나이 15
+-or on a 태아 point (KRLIB-SEC-PLAN.md §6.7, *Decided* 8); and a state `Child_KR_S` never
+-brings a point to: the issue values on a point not yet in force, the cap blank there and
+-required on a point in force, a waived strand before any waiver of the point can fire, and a
+-ledger drained before the birth. `Projection.proj_len` refuses a point outside the issue
+-ages 0 to 30, past the 110세만기, born past six months, or, where the 계약자's waiver is attached,
+-with a 계약자 outside the ages 20 to 47; a point past its frame; a rate a factor would carry
+-past 1 at an age its cover reads, where `Child_KR_S`'s monthly rate would be complex; and a
+-Reference outside its domain, naming the point: `issue_age_min` below 0 among them, a domain
+-chosen, below which a frame would outrun the contract's longest cover, and `inflation_rate`
+-below −1, where the expense inflation `(1 + r) ** (t / 12)` has no real value and Python's
+-power is complex in every month that is not a multiple of twelve, which no check would
+-catch. Each assumption table is checked before a value of it is read: a rate past 1 or, on
+-the incidence and the log-linear lapse, at or below 0, a key repeated or not whole, and a
+-table short of an age the clamp reads, naming the lines.
+-
+-The model reads every column of `model_point_table_sec.csv` but the four that record where
+-the generator took each shipped row from: `row_kind`, `source_policy_id`, `source_mth` and
+-`source_refs`. Two more are read only on some points: `payer_age` and `payer_sex` where the
+-계약자's waiver is attached, `premium_foetal_mth` and `sa_neonatal` on a 태아 point. An
++below 계약나이 0, off the 만기 ladder, 10 to 110세, or the 납입기간 menu, 10, 15, 20, 25 or 30 years
++and no longer than the cover, a 태아 point not issued at 계약나이 0 or born at its 계약일, and a 면책기간
++below 보험나이 15 or on a 태아 point (KRLIB-SEC-PLAN.md §6.7, *Decided* 8); and a state
++`Child_KR_S` never brings a point to: the issue values on a point not yet in force, the cap
++blank there and required on a point in force, a waived strand before any waiver of the point
++can fire, and a ledger drained before the birth. `Projection.proj_len` refuses a point
++outside the issue ages 0 to 30, past the 110세만기, born past six months, or, where the 계약자's
++waiver is attached, with a 계약자 outside the ages 20 to 47; a point past its frame; a rate a
++factor would carry past 1 at an age its cover reads, where `Child_KR_S`'s monthly rate would
++be complex; and a Reference outside its domain, naming the point: `issue_age_min` below 0
++among them, a domain chosen, below which a frame would outrun the contract's longest cover,
++and `inflation_rate` below −1, where the expense inflation `(1 + r) ** (t / 12)` has no real
++value and Python's power is complex in every month that is not a multiple of twelve, which
++no check would catch. Each assumption table is checked before a value of it is read: a rate
++past 1 or, on the incidence and the log-linear lapse, at or below 0, a key repeated or not
++whole, and a table short of an age the clamp reads, naming the lines.
++
++`Data` reads every column of `model_point_table_sec.csv` but the four that record where the
++generator took each shipped row from: `row_kind`, `source_policy_id`, `source_mth` and
++`source_refs`. The projection, its reports and its checks, reads `policy_id` nowhere, a
++label, and these on some points alone: `payer_age` and `payer_sex` where the 계약자's waiver
++is attached; `birth_month` and `premium_foetal_mth` on a 태아 point, and `sa_neonatal` there
++when it is valued before its module's cover ends, `birth_month + 12`; `reduction_mths` on
++a point that is not 태아; `cv_floor_ratio` on the 미지급형 and graded forms;
++`prem_discount_rate` on a point valued inside its 2026 discount's window;
++`surr_chg_cap_pp_init` on a point in force; and `waiting_mths`, `prem_discount_mths`,
++`hosp_daily` and every `sa_*` column but `sa_disability` and `sa_neonatal` on every point
++with a month of cover, not on a frame of one row at its terminal 계약해당일. An
+ administration extract without the generator's four reads and projects the same numbers;
+ `run_sec.py` reads `policy_id`, and the generator's columns where the table carries them, to
+ say where a point came from.
+@@ -333,13 +340,21 @@ facts: the splice, each S point and eight variants restated in force at months t
+ the product's events and continuing S's projection in every cell, and again where the cap's
+ formula limb binds; future new business, S's projection `k` months on; the recursions' rules
+ and the chains one cell a month at the longest cover; the count algebra on the committed
+-points, both strands scaled together, a wholly waived point and ten billion policies; the
+-malformed tables, the contract's points and menus, each Reference's domain and each refusal
+-in its order, each range read at its edge and refused one float past it, and every int
+-column's `2**53` bound; each floor and cap keeping a NaN and each check failing one; the
+-state read, not recomputed, each column by value and in each of its readers; regeneration;
+-and the Phase 1 fingerprint. By default it runs a core of the splice grid, which a test
+-holds to reach every branch the full grid reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
++points, both strands scaled together, a wholly waived point, and ten billion policies with a
++wholly waived row beside them; each check's tolerance either side of its edge, on the
++anchor's twin and, for the three a count enters, on a point whose strands part; the
++malformed tables and the assumption tables, the rules' order held by a row in each stretch
++of `Data`'s list and of each table checker's and inside the rules that read several columns;
++the contract's points and menus; each Reference's domain, each edge accepted and the value
++past it refused, and `proj_len`'s refusals in their order; each rate bound read at its edge
++and refused one float past it, and the child's waiver at both ends of its window; every int
++column's `2**53` bound; each floor and cap a NaN can reach keeping it, each by a NaN of its
++own, the three that no NaN of their own reaches named, and each check failing one; each
++value no point refuses failing a check or changing no number on the points the test reads,
++three by default and five on the full grid; the state read, not recomputed, each column by
++value and in each of its readers; regeneration; and the Phase 1 fingerprint. By default it
++runs a core of the splice grid, which a test holds to reach every branch the full grid
++reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
+ `tests/test_model_conventions_kr.py` holds the twins to `Child_KR_S` cell by cell.
+ 
+ <!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+index a194ddf..9211994 100644
+--- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+@@ -1046,12 +1046,12 @@ def test_pols_if_is_the_start_of_period_count(name, model):
+ # Nor has CI_KR_SEC: CI_KR_S has no entry to carry over, and test_ci_insurance_kr_sec.py
+ # holds its two states, the pre-CI and the post-CI, the waived count within the first, its
+ # cohorts and its loan against the roll-forwards on every point, the opening count, share,
+-# cohorts and balance among them.  Nor has Child_KR_SEC:
+-# Child_KR_S has no entry, and test_child_kr_sec.py holds its two strands against the
+-# roll-forward on every committed point, the voids and the maturity among the exits, its
+-# opening state, the waived strand, each ledger and the cap fixed at issue, read by value
+-# and in each of its readers, and every committed row against Child_KR_S from its month
+-# on.
++# cohorts and balance among them.
++# Nor has Child_KR_SEC: Child_KR_S has no entry, and test_child_kr_sec.py holds its two
++# strands against the roll-forward on every committed point, the voids and the maturity
++# among the exits, its opening state, the waived strand, each ledger and the cap fixed at
++# issue, read by value and in each of its readers, and every committed row against
++# Child_KR_S from its month on.
+ EXTRA_POINT_ASSERTIONS = {}
+ 
+ 
+@@ -1300,10 +1300,10 @@ ROW_KINDS = {"twin", "derived", "future"}
+ # Nor is CI_KR_SEC's: BEF_DECR too, the pre-CI and the post-CI policies carried in and the
+ # month's new business, as CI_KR_S's pols_if opens the month; an acceleration moves a
+ # policy from the one state to the other within the count, and no decrement of the month
+-# has left it.  Nor is
+-# Child_KR_SEC's: its ``pols_if`` is the paying and the waived strands carried in, with the
+-# month's new business on the paying one, BEF_DECR, the count that weights row t, as
+-# Child_KR_S's is.
++# has left it.
++# Nor is Child_KR_SEC's: its ``pols_if`` is the paying and the waived strands carried in,
++# with the month's new business on the paying one, BEF_DECR, the count that weights row t,
++# as Child_KR_S's is.
+ #
+ # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
+ # weighted by survival, and no krlib model is registered with it, so kr_registry has no
+@@ -1770,8 +1770,8 @@ if not SUM_COMPENSATES:
+ # on the 확정기간연금형: no frame turns on the account either, which a 납입유예 may run below
+ # 0, and CI_KR_SEC's at its end_mth(), CI_KR_S's frame from issue to the end of the table's
+ # terminal year, whatever its cohorts hold: the post-CI policies die by the same terminal
+-# age as the pre-CI ones, and Child_KR_SEC's at its
+-# end_mth(), Child_KR_S's frame from issue, the terminal 계약해당일 its last row.
++# age as the pre-CI ones, and Child_KR_SEC's at its end_mth(), Child_KR_S's frame from
++# issue, the terminal 계약해당일 its last row.
+ TWIN_FRAME_ENDS = {}
+ 
+ 
+-- 
+2.43.0
+

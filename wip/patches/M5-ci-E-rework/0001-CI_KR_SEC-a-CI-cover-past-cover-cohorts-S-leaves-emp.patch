@@ -1,0 +1,319 @@
+From 25793547704e7757dd927f121a969b8130180028 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:15:27 +0000
+Subject: [PATCH 1/3] CI_KR_SEC: a CI cover past cover, cohorts S leaves empty
+ and a balance from a draw that lent nothing refused; the floor check's sweep
+ gone
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+M5's review, findings 1, 2, 3 and 8 (KRLIB-SEC-PLAN.md §6.3), in the model.
+
+- proj_len() refuses, beside the 납입기간 past cover, a CI cover that does not end
+  before cover does, ci_cover_end() at or past end_mth(), the terminal age below
+  ci_cover_end_age, naming the point, the Reference and the terminal age: cover's
+  last month's accelerations would enter the post-CI count past the frame and leave
+  the books by no decrement. The cohort bound's branch at the terminal age goes, its
+  loop running inside CI cover alone (finding 2).
+- proj_len() refuses a carried cohort at a label CI_KR_S leaves empty, naming the
+  point and the label: a full cohort where the claim month's reduced share is 1, every
+  first-year claim of an all point below a first_year_factor of 1, and a 감액 cohort
+  where it is 0, the 90-day wait on a breast point, a factor of 1 or more, a breast
+  share of 0. The share on the policy clock is a cell of its own,
+  ci_reduced_share_at(u), which ci_reduced_share(t) reads in cover. The refusal reads
+  the first year's References at a carried cohort's claim month, so a point carrying a
+  cohort paid in its first policy year has them held to their domains, as a point in
+  its first year does, before it (finding 3).
+- proj_len() refuses, in a stretch of its own after the loan's cap, a balance carried
+  past a draw that lent nothing, the payable value at its month-end 0, above a won
+  (finding 1, the part every history of the loan rate allows; the bound of a balance
+  by the draw's most accrued at the point's rate would refuse the committed K14 row,
+  whose history ran at 6% where its rate is now 4%, and is left to the orchestrator).
+- check_resid_floor_resid holds the aggregate form alone: the cohort-wise sweep at
+  each 계약해당일 compared a maximum it took itself with that maximum's operands, and
+  could fail on no input; the aggregate form, its docstring says, holds by
+  construction too, and catches an edit of the amounts paid and no input (finding 8).
+
+No committed number moves: gen_sec_points.py --check and gen_sec_fingerprint.py
+--check are clean, and every committed point projects with every check True.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../ci_insurance/CI_KR_SEC/Data/__init__.py   |   3 +
+ .../CI_KR_SEC/Projection/__init__.py          | 158 +++++++++++-------
+ 2 files changed, 102 insertions(+), 59 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Data/__init__.py b/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Data/__init__.py
+index 5d265a7..8acd6ef 100644
+--- a/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Data/__init__.py
++++ b/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Data/__init__.py
+@@ -195,6 +195,9 @@ def model_point_table():
+         ``duration_mth`` at most ``12 pol_loan_year``, where the draw is month 0's event or
+         a later one; and on a 무해지 point, ``cv_floor_ratio`` 0, whose draw fell inside
+         납입기간, or on a 전기납 one, there having been no value to lend against.
++        ``Projection.proj_len()``, which alone computes the value the draw was made
++        against, holds a balance carried past a draw that lent nothing, that value 0, to a
++        won.
+     """
+     name = model_point_file                                          # noqa: F821
+     table = pd.read_csv(input_dir() / name)                          # noqa: F821
+diff --git a/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Projection/__init__.py b/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Projection/__init__.py
+index ec16ac0..089e2c3 100644
+--- a/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Projection/__init__.py
++++ b/lifelib/libraries/krlib/products/ci_insurance/CI_KR_SEC/Projection/__init__.py
+@@ -255,6 +255,7 @@ q_ci^m(t)                  ci_rate_mth(t)                      The CI decrement
+ (none)                     ci_wait_factor_mth(u)               90-day 보장개시일, by month
+ (none)                     ci_wait_share(u)                    Share the wait applies to
+ (none)                     ci_reduced_share(t)                 Share paid reduced
++(none)                     ci_reduced_share_at(u)              The same, policy month u
+ (none)                     breast_share()                      Breast cancer's share
+ w(t)                       lapse_rate(t)                       Pre-CI surrender, annual
+ w^m(t)                     lapse_rate_mth(t)                   Pre-CI surrender decrement
+@@ -348,9 +349,9 @@ the premiums paid, so the cohorts are not merged. Every post-CI cohort runs the
+ decrements, so the aggregates the cash flow needs, :func:`pols_if_ci`,
+ :func:`resid_nom_total_pp` and :func:`resid_db_total_pp`, are carried as recursions of their
+ own, and the cohorts are read one by one only inside :func:`resid_db_total_pp`'s loop, where
+-the 105% account floor sits between the least and the largest nominal, inside
+-``claims(t, "DEATH_CI")``'s loop, where the loan does, and in :func:`check_resid_floor`'s
+-anniversary sweep: no Cells is keyed by a month and a cohort. A cohort's count in month
++the 105% account floor sits between the least and the largest nominal, and inside
++``claims(t, "DEATH_CI")``'s loop, where the loan does: no Cells is keyed by a month and a
++cohort. A cohort's count in month
+ ``t`` is its count where it joined the books times ``ci_surv(t)`` over :func:`ci_surv`
+ there: for a cohort carried in, its count at the valuation instant, :func:`pols_if_ci_init`,
+ at :func:`t_entry`; for one formed since, the entrants of the month it accelerated in,
+@@ -850,25 +851,39 @@ def proj_len():
+       rates the table lacks; ``ci_wait_days`` not a whole number of days, 0 or more; and
+       ``lapse_ci_factor`` below 0;
+     * a 납입기간 that does not end before cover does, ``12 m`` at or past :func:`end_mth`,
+-      on which :mod:`~.CI_KR_S` reads its annuity past the table; and a loan drawn past
+-      cover, which :mod:`~.CI_KR_S` projects as none;
+-    * on a loan point, a ``loan_cap_rate`` outside 0 to 1, a share of the value; on a point
+-      whose first policy year is at or after the valuation date, a ``first_year_factor``
+-      outside 0 to 1, a reduction's share, and on such a ``breast`` point the
+-      ``breast_share`` of its sex outside 0 to 1; on a ``log_linear`` point, a
+-      ``lapse_ll_first`` or ``lapse_ll_target`` outside above 0 to 1, whose ratio the
+-      curve takes the logarithm of, or a ``lapse_post_paidup`` outside 0 to 1: each a
+-      domain chosen, a probability's or a share's range;
++      on which :mod:`~.CI_KR_S` reads its annuity past the table; a CI cover that does not
++      end before cover does, :func:`ci_cover_end` at or past :func:`end_mth`, the terminal
++      age below ``ci_cover_end_age``, where cover's last month's accelerations would enter
++      the post-CI count past the frame and leave the books by no decrement (M5's review,
++      finding 2); and a loan drawn past cover, which :mod:`~.CI_KR_S` projects as none;
++    * on a loan point, a ``loan_cap_rate`` outside 0 to 1, a share of the value;
++    * on a loan point valued past its draw, a balance carried in, :func:`loan_pp_init`,
++      above a won where the draw lent nothing, the payable value at its month-end,
++      ``cv_pp(12 pol_loan_year())``, being 0: under any cap and any history of the loan
++      rate, a draw off a value of 0 lends nothing (JPLIB-SEC-PLAN.md §4, *Settled by
++      WholeLife's E step*; M5's review, finding 1);
++    * on a point whose first policy year is at or after the valuation date, or that
++      carries a cohort paid in it, whose claim month the last refusal reads the first
++      year's References at, a ``first_year_factor`` outside 0 to 1, a reduction's share,
++      and on such a ``breast`` point the ``breast_share`` of its sex outside 0 to 1; on a
++      ``log_linear`` point, a ``lapse_ll_first`` or ``lapse_ll_target`` outside above 0
++      to 1, whose ratio the curve takes the logarithm of, or a ``lapse_post_paidup``
++      outside 0 to 1: each a domain chosen, a probability's or a share's range;
+     * a point whose post-CI annual surrender rate, ``lapse_ci_factor`` times the ultimate,
+       or whose post-CI annual mortality, ``mort_adj`` times ``mort_ci_factor`` times the
+       table rate, at an attained age inside CI cover, reaches 1: the year's monthly rate
+       then ends on exactly 1, :func:`ci_surv` reaches 0, and :mod:`~.CI_KR_S`'s closed form
+       reads every cohort formed after it as empty while its aggregate carries them
+-      (KRLIB-SEC-PLAN.md §6.3, *Decided* 6);
++      (KRLIB-SEC-PLAN.md §6.3, *Decided* 6), CI cover ending before the terminal age;
+     * a post-CI cohort carried in ``ci_cohort_sec.csv`` whose label, the month-end its
+       acceleration was paid at, is past CI cover, ``ci_cover_end()``: no claim is paid
+       after cover ends.  ``Data`` refuses a cohort formed after the valuation date, or a
+-      감액 cohort past the first policy year.
++      감액 cohort past the first policy year;
++    * a carried cohort at a label :mod:`~.CI_KR_S` leaves empty, by its reduced share of
++      the claim month, :func:`ci_reduced_share_at`: a full cohort where that share is 1,
++      every first-year claim of an ``all`` point below a ``first_year_factor`` of 1, and a
++      감액 cohort where it is 0, the 90-day wait on a ``breast`` point, a factor of 1 or
++      more, a breast share of 0 (M5's review, finding 3).
+ 
+     Every report and check reads this cell first, so no point outside them is projected.
+     They are the contract the compiled model's caches will be sized from: a cover of at
+@@ -1012,6 +1027,13 @@ def proj_len():
+         raise ValueError(
+             f"point_id {point_id}: the premium term, {prem_term()} years, does not end "
+             f"before cover does, at policy month {end_mth()}")
++    if ci_cover_end() >= end_mth():
++        raise ValueError(
++            f"point_id {point_id}: CI cover, to ci_cover_end_age, "
++            f"{int(ci_cover_end_age)}, does not end before cover does, at the mortality "
++            f"table's terminal age for the point's sex, {omega_age()}: the accelerations "
++            f"of cover's last month would enter the post-CI count past the "
++            f"frame")                                                # noqa: F821
+     if (pol_loan_util() > 0.0 and pol_loan_year() > 0
+             and 12 * pol_loan_year() >= end_mth()):
+         raise ValueError(
+@@ -1022,7 +1044,16 @@ def proj_len():
+         if not (loan_cap_rate >= 0.0 and loan_cap_rate <= 1.0):      # noqa: F821
+             raise ValueError(f"point_id {point_id}: loan_cap_rate must be a number from 0 "
+                              f"to 1, not {float(loan_cap_rate)}")    # noqa: F821
+-    if duration_mth_init() < 12:
++    draw = 12 * pol_loan_year()
++    if (pol_loan_util() > 0.0 and pol_loan_year() > 0 and duration_mth_init() > draw
++            and not cv_pp(draw) > 0.0 and not loan_pp_init() <= 1.0):
++        raise ValueError(
++            f"point_id {point_id}: loan_pp_init, {loan_pp_init():.2f}, is carried from the "
++            f"draw at policy month-end {draw}, which lent nothing, the payable value there "
++            f"being 0")
++    if duration_mth_init() < 12 or (
++            ci_cohorts_held() > 0
++            and min(data.ci_cohorts().loc[point_id]["s"].tolist()) <= 12):  # noqa: F821
+         if not (first_year_factor >= 0.0 and first_year_factor <= 1.0):  # noqa: F821
+             raise ValueError(f"point_id {point_id}: first_year_factor must be a number "
+                              f"from 0 to 1, not {float(first_year_factor)}")  # noqa: F821
+@@ -1050,9 +1081,7 @@ def proj_len():
+             f"times the ultimate rate, reaches 1, where CI_KR_S's cohort closed form "
+             f"would read every cohort formed after it as empty")
+     for y in range(x, int(ci_cover_end_age)):                        # noqa: F821
+-        q = 1.0
+-        if y < omega_age():
+-            q = min(mort_rate_at_age(y) * mort_be_factor(), 1.0)
++        q = min(mort_rate_at_age(y) * mort_be_factor(), 1.0)
+         if not min(q * mort_ci_factor(), 1.0) < 1.0:
+             raise ValueError(
+                 f"point_id {point_id}: the post-CI annual mortality, mort_adj times "
+@@ -1066,6 +1095,19 @@ def proj_len():
+             f"point_id {point_id}: ci_cohort_sec.csv carries a cohort paid at policy "
+             f"month-end {last}, past CI cover, which ends at policy month "
+             f"{ci_cover_end()}")
++    if ci_cohorts_held() > 0:
++        cohorts = data.ci_cohorts().loc[point_id]                    # noqa: F821
++        for label, reduced in zip(cohorts["s"].tolist(), cohorts["reduced"].tolist()):
++            if reduced == 0 and label <= 12 and ci_reduced_share_at(label - 1) >= 1.0:
++                raise ValueError(
++                    f"point_id {point_id}: ci_cohort_sec.csv carries a full cohort paid "
++                    f"at policy month-end {label}, where CI_KR_S pays every claim of the "
++                    f"month at the reduced first-year rate")
++            if reduced == 1 and not ci_reduced_share_at(label - 1) > 0.0:
++                raise ValueError(
++                    f"point_id {point_id}: ci_cohort_sec.csv carries a 감액 cohort paid at "
++                    f"policy month-end {label}, where CI_KR_S's reduced share of the "
++                    f"month's claims is 0")
+     return n
+ 
+ 
+@@ -1151,7 +1193,8 @@ def loan_pp_init():
+     rebuild (K14).  ``Data`` holds it a number, 0 or more, and 0 on a point not yet in
+     force, on a point with no loan or valued at or before its draw's month-end, which is
+     then month 0's event or a later one, and on a 무해지 point whose draw fell inside 납입기간 or
+-    on 전기납, there having been no value to lend against.
++    on 전기납, there having been no value to lend against; and :func:`proj_len` holds it to
++    a won where the draw lent nothing, the payable value at its month-end being 0.
+     """
+     return float(model_point()["loan_pp_init"])
+ 
+@@ -1564,18 +1607,33 @@ def ci_reduced_share(t):
+     first two policy months, where no 중대한 암 is covered at all.  Zero, too, at a
+     ``first_year_factor`` of 1 or more, no claim being reduced, and outside cover.
+     """
+-    if not is_active(t) or duration_mth(t) >= 12 or first_year_factor >= 1.0:  # noqa: F821
++    if not is_active(t):
++        return 0.0
++    return ci_reduced_share_at(duration_mth(t))
++
++
++def ci_reduced_share_at(u):
++    """The share of policy month u's CI claims paid at the reduced first-year rate.
++
++    :func:`ci_reduced_share`'s value, on the policy clock alone: zero outside the first
++    policy year, ``u = 0 … 11``, and at a ``first_year_factor`` of 1 or more; 1 on an
++    ``all`` point; and on a ``breast`` point the breast share of the month's 중대한 암
++    decrement after the 보장개시일 factor over :func:`ci_rate_mth_base`, capped at 1 with
++    the bound second, as :mod:`~.CI_KR_S` writes it.  A closed form of the pricing basis's
++    rates, so :func:`proj_len` reads it at a carried cohort's claim month, before the
++    valuation date, to hold the cohort to a month :mod:`~.CI_KR_S` could form it in.
++    """
++    if u < 0 or u >= 12 or first_year_factor >= 1.0:                # noqa: F821
+         return 0.0
+     if first_year_scope() == "all":
+         return 1.0
+-    u = duration_mth(t)
+     base = ci_rate_mth_base(u)
+     if base <= 0.0:
+         return 0.0
+     q = ci_rate_base(u)
+     if q >= 1.0:
+         return 0.0
+-    y = age(t)
++    y = age_at_entry() + u // 12
+     total = 0.0
+     for cause in ("cancer", "ami", "stroke", "other", "ltc"):
+         total = total + ci_rate_at_age(y, cause)
+@@ -2703,49 +2761,31 @@ def check_resid_floor_resid(t):
+     """The residual-floor residual for month t; zero everywhere.
+ 
+     Read at the policy month-end ``duration_mth(t) + 1``, where a post-CI death in month
+-    ``t`` is paid.  The post-CI death benefit must be at or above **both** of its limbs, the
+-    nominal fixed at the acceleration and 105% of the account now, so the two shortfalls,
+-    each floored above at zero with the value first, so that a NaN reaches the check, must
+-    vanish.  In every month the **aggregate** form is checked; and at every
+-    **계약해당일**, ``duration_mth(t) mod 12 = 0`` on the policy clock, every cohort live
+-    on the books is read against both of its limbs, those carried in on the nominal their
+-    claim was paid at, in :func:`resid_db_total_pp`'s order.  0 outside cover.
++    ``t`` is paid.  The post-CI death benefit paid, :func:`resid_db_total_pp`, must be at
++    or above **both** of its limbs summed over the cohorts on the books, the nominals fixed
++    at the accelerations, :func:`resid_nom_total_pp`, and 105% of the account now times
++    the post-CI count, so the two shortfalls, each floored above at zero with the value
++    first, so that a NaN reaches the check, must vanish.  The aggregate form alone:
++    :mod:`~.CI_KR_S` reads each cohort against both limbs at every 계약해당일 too, through
++    its ``resid_db_pp``, which this model forms inside the loops that read it (the
++    square of the frame a cache by month and cohort would hold), so that a cohort-wise
++    sweep here could compare only a maximum it took itself with that maximum's own
++    operands, holding on every input (M5's review, finding 8).  The aggregate form holds
++    by construction on every input ``Data`` accepts too, each cohort's benefit paid being
++    the larger of its two limbs, up to the rounding of the cohorts' counts against the
++    totals': so it catches an edit of the amounts paid, their maximum or their floor, and
++    no input, as :func:`check_cv_carve_out_resid` does.  0 outside cover.
+     """
+     if not is_active(t):
+         return 0.0
+-    d = duration_mth(t)
+-    floor = resid_floor_mult() * pol_val_pp(d + 1)
+-    resid = (min(resid_db_total_pp(t) - resid_nom_total_pp(t), 0.0)
+-             + min(resid_db_total_pp(t) - floor * pols_if_ci(t), 0.0))
+-    if d % 12 == 0:
+-        first = t_entry()
+-        held, red = ci_cohorts_held(), ci_cohorts_reduced_held()
+-        for j in range(1, red + 1):
+-            nominal = resid_nominal_pp_init(j)
+-            db = max(nominal, floor)
+-            resid = resid + min(db - nominal, 0.0)
+-            resid = resid + min(db - floor, 0.0)
+-        for u in range(first, t):
+-            if duration_mth(u) < 12:
+-                nominal = resid_nominal_pp(duration_mth(u) + 1, 1)
+-                db = max(nominal, floor)
+-                resid = resid + min(db - nominal, 0.0)
+-                resid = resid + min(db - floor, 0.0)
+-        for j in range(red + 1, held + 1):
+-            nominal = resid_nominal_pp_init(j)
+-            db = max(nominal, floor)
+-            resid = resid + min(db - nominal, 0.0)
+-            resid = resid + min(db - floor, 0.0)
+-        for u in range(first, t):
+-            nominal = resid_nominal_pp(duration_mth(u) + 1, 0)
+-            db = max(nominal, floor)
+-            resid = resid + min(db - nominal, 0.0)
+-            resid = resid + min(db - floor, 0.0)
+-    return resid
++    floor = resid_floor_mult() * pol_val_pp(duration_mth(t) + 1)
++    return (min(resid_db_total_pp(t) - resid_nom_total_pp(t), 0.0)
++            + min(resid_db_total_pp(t) - floor * pols_if_ci(t), 0.0))
+ 
+ 
+ def check_resid_floor():
+-    """True when the residual death benefit is the maximum of its two limbs, every month.
++    """True when the post-CI death benefit paid is at or above both of its limbs, summed
++    over the cohorts on the books, every month.
+ 
+     Tested against ``val_tol`` times ``max(SA, 1)`` times ``max(pols_on_books(), 1)``: its
+     aggregate terms are won amounts on that many lives, the post-CI ones and those the
+-- 
+2.43.0
+

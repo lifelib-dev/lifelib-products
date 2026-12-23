@@ -21,12 +21,13 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M14-ltc-C` | `LTC_KR_SEC`'s C step: `notes/records/M14.md`, once written |
-| `M20-pension-C` | `Pension_KR_SEC`'s C step: `notes/records/M20.md`, once written |
+| `M5-ci-E-rework` | `CI_KR_SEC`'s E-step rework on M5's review: `notes/records/M5-rework.md`, once written |
+| `M7-child-E-rework` | `Child_KR_SEC`'s E-step rework on M7's review: `notes/records/M7-rework.md`, once written |
 
-The reviews under way write to `notes/reviews/M5.md` (CI's E step), `notes/reviews/M7.md`
-(Child's E step), `notes/reviews/M16.md` (Immediate's C step) and `notes/reviews/M10.md`
-(Medical's C step).
+The reviews under way write to `notes/reviews/M18.md` (VA's C step), `notes/reviews/M4.md`
+(WholeLife's C step), `notes/reviews/M12.md` (Cancer's C step) and `notes/reviews/M14.md`
+(LTC's C step). The prompts of the steps still to start are in `notes/prompts/`:
+`M20-pension-C-review.md`, `M6-ci-C.md` and `M8-child-C.md`.
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.

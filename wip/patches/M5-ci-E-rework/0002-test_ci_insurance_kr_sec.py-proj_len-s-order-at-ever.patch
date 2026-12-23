@@ -1,0 +1,906 @@
+From 168514163fd9f1f9a56a219c03a11e64fd562418 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 14:54:27 +0000
+Subject: [PATCH 2/3] test_ci_insurance_kr_sec.py: proj_len's order at every
+ boundary, the thresholds at their edges, each limb's NaN, each check's own
+ tolerance
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+M5's review, findings 1 to 7 and 9 (KRLIB-SEC-PLAN.md §6.3), in the tests.
+
+- REFUSAL_ORDER holds proj_len()'s order at each boundary of its list, 22 rows: the
+  review's eight (the issue age, the sum assured, the 납입기간 against the loan, a loan
+  past cover against the cap, the cap, the first-year factor, the breast share, the
+  log-linear curve), and one at each boundary the rework adds, a CI cover past cover
+  between the 납입기간 and a loan past cover, a balance from a draw that lent nothing
+  between the cap and the first year's References, and a cohort CI_KR_S leaves empty
+  after a cohort past CI cover; a row may edit the assumption tables (finding 4).
+- The thresholds at their edges (finding 5): MALFORMED's rule 17 at the draw's
+  month-end and on each condition of the loan module alone; NOT_ISSUED's 납입기간 and
+  loan ending with cover, refused, beside a year before, projecting, in
+  test_the_frames_last_bounds_are_held_at_their_edges, which also reads the first
+  year's References on a point valued at 11 and not at 12; UNREADABLE's incidence and
+  lapse rates one float past 1.
+- A CI cover that does not end before cover does, refused at both post-CI factors on
+  the male table at 1 from 99, accepted from 100, and refused there at
+  ci_cover_end_age 101 (finding 2); the cohorts CI_KR_S leaves empty, refused by name
+  (EMPTY_COHORTS, finding 3); a balance from a draw that lent nothing, refused at
+  ₩1,000,000 and a float above a won, a won and a balance off a value above 0
+  projecting (finding 1, the part the model holds).
+- NAN_BOUNDS sends a NaN to each limb of the post-CI floor's residual alone, a formed
+  cohort's floor under the loan and a carried full cohort's floor (finding 6).
+- test_each_residual_floor_is_a_tenth_of_its_checks_tolerance, in WholeLife's form:
+  each residual replaced by a Reference the test sets, each check True at its tolerance
+  and False one float above it, on twin 1 at a thousand lives, twin 6 at the largest
+  cover and the core's points (finding 7).
+- MENU_AND_EDGES and VARIANTS gain a 납입기간 of one year on the log-linear curve, at its
+  target rate (variant 26 in T2 and T3), and the domain test compares the twin with S
+  cell by cell at each value accepted; it reads the first year's References on the
+  points carrying a cohort paid in it, which a factor of 1 or a breast share of 0
+  leaves empty, refused by that cohort (finding 9).
+- The rules test allows the reads proj_len() makes before the month-end a row carries:
+  ci_reduced_share_at at a carried cohort's claim month, and the value at the loan's
+  draw; the module's T5 and the comment above SCALED_RESIDUALS say what the tests hold
+  (finding 10), and the parser's comments what each pandas reads.
+- _run_sec's child writes UTF-8 on every platform (PYTHONIOENCODING), as the harness's
+  own runs do, so that a refusal's Korean reaches the message tests on Windows, whose
+  pipes take the ANSI code page otherwise (the coordinator's, for every SEC module).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../krlib/tests/test_ci_insurance_kr_sec.py   | 553 +++++++++++++++---
+ 1 file changed, 486 insertions(+), 67 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py b/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py
+index 5c18b75..3b6dd40 100644
+--- a/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_ci_insurance_kr_sec.py
+@@ -34,12 +34,13 @@ tests (its §5) and the product's own facts:
+   waiver and the suppressed surrender value end; the CI cover's end at the 100세
+   계약해당일; the value's passing of the cover and the post-CI mortality cap; each point's
+   terminal year and its last month; and on the loan point its draw and the ends of the
+-  window in which the post-CI deaths are paid cohort by cohort under the loan.  Sixteen
++  window in which the post-CI deaths are paid cohort by cohort under the loan.  Seventeen
+   variants of S's points, in a copy of S's table, add a loan on every point and at an early
+   year, the 감액 alone in the first year with a loan after 납입완료, the 전기납 point from 15,
+   the premiums paid binding the benefit from month-end 61, the 110% floor with a 1% waiver
+-  on a 50% point, the post-CI mortality factor at 5, and the mortality cap below the
+-  terminal age with the cohort bound nearly met.
++  on a 50% point, the post-CI mortality factor at 5, the mortality cap below the terminal
++  age with the cohort bound nearly met, and a 납입기간 of one year on the log-linear curve,
++  at its target rate.
+ * T3, future new business: a point issued ``k`` months after the valuation date is S's
+   projection ``k`` months on, with zeros before issue and no rate evaluated there.
+ * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
+@@ -60,11 +61,15 @@ tests (its §5) and the product's own facts:
+   that is not a number in its range, is refused before a value of it is read, naming its
+   lines, and a read beyond a table is refused naming the point; the future horizon is a
+   Reference that bounds future business; a point past its cover, one the contract does not
+-  issue, one whose companion is not its cohorts, one whose post-CI lives would all die in a
++  issue, one whose 납입기간, CI cover or loan does not end before cover does, one carrying
++  a loan balance from a draw that lent nothing, one whose companion is not its cohorts or
++  carries a cohort ``CI_KR_S`` forms none at, one whose post-CI lives would all die in a
+   month inside CI cover and one under a Reference outside its domain are refused by the
+-  frame, each value just past a bound; each Reference that some point would read as
+-  another is refused on every point; the edges of the interface and of each bound are
+-  accepted; and so is every state ``CI_KR_S`` reaches.
++  frame, in the order its docstring lists them, at each boundary of the list; each
++  threshold of the rules, of the tables' ranges and of the frame's bounds is held at its
++  edge and one float past it; each Reference that some point would read as another is
++  refused on every point; the edges of the interface and of each bound are accepted; and
++  so is every state ``CI_KR_S`` reaches.
+ * T6, regeneration: the committed ``model_point_table_sec.csv`` and ``ci_cohort_sec.csv``
+   are what the generator makes of ``CI_KR_S`` and its table as they stand.
+ * Then the product's own facts: the two clocks on the shipped points; the committed rows
+@@ -199,7 +204,7 @@ POINT_MTHS = {7: (143, 144, 145, 424, 425, 426, 682, 683, 684)}
+ FUTURE_MTHS = (1, 12)
+ LATE_FUTURES = ((7, 13), (13, 13), (12, 120))
+ 
+-# Sixteen more S points, in the splice's copy of S's table and never in the committed one,
++# Seventeen more S points, in the splice's copy of S's table and never in the committed one,
+ # each one of S's points changed in its columns alone, to reach what S's own points cannot
+ # (§6.3, *Splice months*, its variants):
+ #
+@@ -216,7 +221,10 @@ LATE_FUTURES = ((7, 13), (13, 13), (12, 120))
+ # 16, S point 1 at a mortality factor of 1.2, which takes the annual rate past 1 at
+ #   attained age 109, the cap binding a year before the terminal age, and the cohort bound
+ #   to 0.9954 at 99, the last age inside CI cover;
+-# 17 to 25, S points 1 to 9 with the loan at half the room drawn at year 5.
++# 17 to 25, S points 1 to 9 with the loan at half the room drawn at year 5;
++# 26, S point 1 issued at 54 on a 세납 term to 55, a 납입기간 of a year, so that the
++#   log-linear curve runs at its target rate, CI_KR_S's branch for a term of a year or less
++#   (M5's review, finding 9).
+ #
+ # S's variant of mortality and incidence factors of 3, which meets S's cohort defect, is
+ # refused here, and a test of its own (TestBesideS).  Each variant is (the S point it
+@@ -234,6 +242,7 @@ VARIANTS = {
+     16: (1, {"policy_id": "CI-KR-9016", "mort_adj": 1.2}),
+     **{16 + p: (p, {"policy_id": f"CI-KR-90{16 + p}", "pol_loan_util": 0.5,
+                     "pol_loan_year": 5}) for p in S_POINTS},
++    26: (1, {"policy_id": "CI-KR-9026", "issue_age": 54, "prem_term": 1}),
+ }
+ VARIANT_MTHS = {10: (1, 2, 35, 36, 37, 239, 240, 241, 719, 720, 851),
+                 11: (1, 2, 3, 12, 13, 239, 240, 251, 252, 253, 720, 851),
+@@ -242,7 +251,8 @@ VARIANT_MTHS = {10: (1, 2, 35, 36, 37, 239, 240, 241, 719, 720, 851),
+                 14: (1, 12, 13, 84, 239, 240, 241, 599, 600, 601, 731),
+                 15: (1, 2, 3, 12, 13, 239, 240, 241, 839, 840, 841, 971),
+                 16: (719, 720, 721, 827, 828, 829, 840, 851),
+-                **{16 + p: (59, 60, 61, 300) for p in S_POINTS}}
++                **{16 + p: (59, 60, 61, 300) for p in S_POINTS},
++                26: (1, 11, 12, 13)}
+ 
+ # The shipped mortality table's terminal age, where its rate is 1, for both sexes, and the
+ # CI cover's end, ci_cover_end_age, the 100세 계약해당일.
+@@ -488,7 +498,7 @@ COHORT_COLUMNS = ("point_id", "s", "reduced", "pols_if_ci_init", "resid_nominal_
+ NEW_CELLS = ("policy_count", "duration_mth_init", "duration_mth", "t_entry", "is_active",
+              "end_mth", "d_base", "pols_new_biz", *STATE, *BASIS, "ci_cohorts_held",
+              "ci_cohorts_reduced_held", "pols_if_ci_init", "resid_nominal_pp_init",
+-             "pols_on_books", "pols_exit_cum")
++             "pols_on_books", "pols_exit_cum", "ci_reduced_share_at")
+ 
+ INFLATION = 0.01        # the shipped inflation_rate, which the inflation test reads
+ 
+@@ -522,8 +532,12 @@ LOOK_AHEAD = frozenset()
+ READ_BEFORE_BASE = frozenset({
+     "annuity_due", "epv_ben", "epv_resid", "mort_rate_base", "mort_rate_base_mth",
+     "mort_rate_ci_base", "mort_rate_ci_base_mth", "ci_rate_base", "ci_rate_mth_base",
+-    "ci_wait_factor_mth", "ci_wait_share"})
++    "ci_wait_factor_mth", "ci_wait_share", "ci_reduced_share_at"})
+ READ_AT_PREMIUM_END = frozenset({"lapse_rate_base"})
++# And on a loan point valued past its draw, the value at the draw's month-end, 12
++# pol_loan_year(), which proj_len() reads to hold a balance carried from a draw that lent
++# nothing (M5's review, finding 1): a closed form of the contract's terms, as the pricing's.
++READ_AT_DRAW = frozenset({"cv_pp", "cv_mult", "cv_std_pp", "pol_val_pp", "surr_chg_pp"})
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -1145,8 +1159,9 @@ def _rule_breaches(proj):
+     a month beyond ``t + 1`` of a call keyed by ``t``, but :data:`LOOK_AHEAD`'s, which is
+     empty; every cached call of a cell keyed by the policy month, ``d`` or ``u``, or by a
+     cohort's label, ``s``, past the frame's last month-end, ``end_mth()``, or before the
+-    month-end the row carries, ``d_base()``, but :data:`READ_BEFORE_BASE`'s and the lapse
+-    table at 납입완료's month (:data:`READ_AT_PREMIUM_END`), and of
++    month-end the row carries, ``d_base()``, but :data:`READ_BEFORE_BASE`'s, the lapse
++    table at 납입완료's month (:data:`READ_AT_PREMIUM_END`) and the value at the loan's draw
++    (:data:`READ_AT_DRAW`), and of
+     ``result_val``'s first row at a month-end other than ``d_base() + 1``; every call the
+     full sweep found raising; and every check that is not the bool True, which the light
+     sweep of S leaves the decrement sum's to compare with nothing (:func:`_sweep_s`).  A
+@@ -1157,7 +1172,7 @@ def _rule_breaches(proj):
+               if name.startswith("check_") and value is not True]
+     raised = [f"{name}{args}: {text}" for (name, args), text in full_sweep(proj).items()]
+     entry, first, last = proj.t_entry(), proj.d_base(), proj.end_mth()
+-    paid_up = proj.prem_period_mths()
++    paid_up, drawn = proj.prem_period_mths(), 12 * proj.pol_loan_year()
+     negative, early, ahead, months = [], [], [], []
+     for name, cells in proj.cells.items():
+         t_pos = cells.parameters.index("t") if "t" in cells.parameters else None
+@@ -1167,7 +1182,8 @@ def _rule_breaches(proj):
+                 negative.append(f"{name}{args}")
+             if any(args[i] > last
+                    or (args[i] < first and name not in READ_BEFORE_BASE
+-                       and not (name in READ_AT_PREMIUM_END and args[i] == paid_up))
++                       and not (name in READ_AT_PREMIUM_END and args[i] == paid_up)
++                       and not (name in READ_AT_DRAW and args[i] == drawn))
+                    for i in d_pos):
+                 months.append(f"{name}{args}")
+             if t_pos is None:
+@@ -1684,9 +1700,10 @@ class TestTheSplice:
+         * The month-ends: no cell keyed by the policy month, or by a cohort's label, was
+           evaluated past the frame's last month-end, ``end_mth()``, nor at a month-end
+           before the one the row carries, ``d_base()``, but the pricing basis's closed
+-          forms (:data:`READ_BEFORE_BASE`) and the lapse table's ultimate rate at
+-          납입완료's month (:data:`READ_AT_PREMIUM_END`): no check's residual, no value and
+-          not the loan,
++          forms (:data:`READ_BEFORE_BASE`), the lapse table's ultimate rate at 납입완료's
++          month (:data:`READ_AT_PREMIUM_END`) and the value the loan was drawn against
++          (:data:`READ_AT_DRAW`): no check's residual, no value of a month the row prices
++          and not the loan,
+           a ledger kept by the month-end; and ``result_val``'s first row is the month-end
+           after it, ``d_base() + 1``, its loan at ``d_base()``.  A recursion that opened
+           below it would read history the row does not have, a check cached there would
+@@ -1786,10 +1803,10 @@ class TestTheSplice:
+         moves no state, one point at a time, each closed before the next is read: by
+         default the anchor, the 무해지 point whose first-year claims are all 감액 and the
+         loan point (:data:`EVERY_STATE_POINTS`), and with ``KRLIB_SEC_FULL=1`` S's nine
+-        points and the sixteen variants, which reach the states S's own points cannot: a
++        points and the seventeen variants, which reach the states S's own points cannot: a
+         loan at every early year, a loan after 납입완료, 전기납 from 15, the premiums paid
+-        binding, the post-CI factor at 5 and the mortality cap below the terminal age, at
+-        more months each.  ``CI_KR_SEC`` refuses
++        binding, the post-CI factor at 5, the mortality cap below the terminal age and a
++        one-year 납입기간 on the log-linear curve, at more months each.  ``CI_KR_SEC`` refuses
+         no state ``CI_KR_S`` reaches on these inputs, so none is set aside: S's cohort
+         defect is met only past the bound this model refuses (TestBesideS).
+         """
+@@ -3054,9 +3071,12 @@ MANY_POLICIES = 1e12
+ # The residuals whose checks scale their tolerances with the lives on the books, each with
+ # its unscaled tolerance as the References give it: the counts' in lives, the cash flows'
+ # and the post-CI floor's in won.  The post-CI floor's residual takes each limb's shortfall
+-# against an amount it is built from, min(x, 0), which no rounding makes negative: on every
+-# committed point at a trillion it is 0 in every month, and so passes its unscaled
+-# tolerance where the other four pass theirs by orders of magnitude (UNSCALED_AT_0).
++# against an amount the benefit paid is built from, min(x, 0): on every committed point at
++# a trillion it is 0 in every month, a property of these points, which nothing holds where
++# the loop's closed-form counts and the total's recursion round apart, and so it passes
++# its unscaled tolerance where the other four pass theirs by orders of magnitude
++# (UNSCALED_AT_0).  Its scaling by the lives is held by
++# test_each_residual_floor_is_a_tenth_of_its_checks_tolerance, on a row of a thousand.
+ SCALED_RESIDUALS = {"check_pols_roll_fwd_resid": "roll_fwd_tol",
+                     "check_ci_state_roll_fwd_resid": "roll_fwd_tol",
+                     "check_decrement_sum_resid": "roll_fwd_tol",
+@@ -3508,6 +3528,16 @@ MALFORMED = [
+      _then(_set("prem_term", [11], 0), _set("pol_loan_util", [11], 0.5),
+            _set("pol_loan_year", [11], 5), _set("loan_pp_init", [11], 1000.0)),
+      _no_balance([11])),
++    # Rule 17's edges: the balance at the draw's month-end itself, the draw month 0's event;
++    # and each condition of the loan module alone, a share drawn in year 0 and a year drawn
++    # at a share of 0 (M5's review, finding 5).
++    ("a loan balance at the draw's month-end", _set("duration_mth", [14], 144),
++     _no_balance([14])),
++    ("a loan balance from a share drawn in year 0",
++     _then(_set("pol_loan_util", [10], 0.5), _set("loan_pp_init", [10], 1000.0)),
++     _no_balance([10])),
++    ("a loan balance from a year drawn at a share of 0", _set("pol_loan_util", [14], 0.0),
++     _no_balance([14])),
+     ("a premium term of 2**53", _set("prem_term", [12], 2.0 ** 53),
+      _below("prem_term", [12])),
+     ("a loan year of 2**53", _set("pol_loan_year", [7], 2.0 ** 53),
+@@ -3874,10 +3904,13 @@ def _run_sec(script, *args, check=True):
+     """Run ``script``, a ``run_sec.py``, with ``args``; its output, checked ASCII.
+ 
+     With ``check=False`` the finished process is returned instead, whatever its exit code,
+-    for a test that expects the runner to fail.
++    for a test that expects the runner to fail.  The runner writes UTF-8 on every
++    platform, as the harness's own runs do: a pipe on Windows takes the ANSI code page
++    otherwise, which writes a refusal's Korean as backslash escapes no message test finds.
+     """
+     done = subprocess.run([sys.executable, str(script), *args], capture_output=True,
+-                          timeout=900)
++                          timeout=900,
++                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+     if not check:
+         return done
+     assert done.returncode == 0, done.stderr.decode(errors="replace")
+@@ -3930,6 +3963,29 @@ def test_a_point_past_its_cover_is_refused_by_proj_len(tmp_path):
+ # loan that the cover does not reach is held on a point issued past the contract's ages,
+ # the age bound raised to reach it.  A payment term, an acceleration rate or a floor off
+ # the menus is Data's, in MALFORMED.
++def _mort_from(sex, age):
++    """The rows of ``sex`` from ``age`` on, to the table's last."""
++    return lambda t: (t["sex"] == sex) & (t["age"] >= age)
++
++
++# The male table at a rate of 1 from 99, so that its terminal age falls where CI cover ends,
++# at the 100세 계약해당일 of a point issued at 40, and from 100, a year past it.
++FROM_99 = {MORT: _written("mort_rate", 1.0, _mort_from("M", 99))}
++FROM_100 = {MORT: _written("mort_rate", 1.0, _mort_from("M", 100))}
++
++
++def _ci_cover_past(point, cover_age, omega):
++    return (f"point_id {point}: CI cover, to ci_cover_end_age, {cover_age}, does not end "
++            f"before cover does, at the mortality table's terminal age for the point's sex, "
++            f"{omega}: the accelerations of cover's last month would enter the post-CI count "
++            f"past the frame")
++
++
++def _lent_nothing(point, balance, draw):
++    return (f"point_id {point}: loan_pp_init, {balance}, is carried from the draw at policy "
++            f"month-end {draw}, which lent nothing, the payable value there being 0")
++
++
+ def _age_bounds(point, age, low, high):
+     return (f"point_id {point}: the issue age, {age}, is outside issue_age_min to "
+             f"issue_age_max, {low} to {high}")
+@@ -4002,6 +4058,32 @@ NOT_ISSUED = [
+      {"issue_age_max": 110}, 7,
+      "point_id 7: the loan is drawn at policy month-end 144, past cover, which ends at "
+      "policy month 48", None),
++    # Each at its edge: a 납입기간 ending with cover, from 81 on 30 years, and a loan drawn at
++    # the end of cover, from 107 at year 4, each refused where a year before projects
++    # (test_the_frames_last_bounds_are_held_at_their_edges; M5's review, finding 5).
++    ("a premium term ending with cover", _then(_set("issue_age", [1], 81),
++                                               _set("prem_term", [1], 30)),
++     {"issue_age_max": 100}, 1,
++     "point_id 1: the premium term, 30 years, does not end before cover does, at policy "
++     "month 360", None),
++    ("a loan drawn at the end of cover", _then(_set("issue_age", [7], 107),
++                                               _set("prem_term", [7], 0),
++                                               _set("pol_loan_year", [7], 4)),
++     {"issue_age_max": 110}, 7,
++     "point_id 7: the loan is drawn at policy month-end 48, past cover, which ends at "
++     "policy month 48", None),
++    # A balance carried from a draw that lent nothing: the anchor drawing half its room at
++    # year 1, where the 해약공제 still exceeds the account and the payable value is 0, at
++    # ₩1,000,000 and at the float above a won, each refused, a won itself projecting (M5's
++    # review, finding 1).
++    ("a balance from a draw that lent nothing",
++     _then(_set("pol_loan_util", [10], 0.5), _set("pol_loan_year", [10], 1),
++           _set("loan_pp_init", [10], 1000000.0)), {}, 10,
++     _lent_nothing(10, "1000000.00", 12), None),
++    ("a balance one float above a won from a draw that lent nothing",
++     _then(_set("pol_loan_util", [10], 0.5), _set("pol_loan_year", [10], 1),
++           _set("loan_pp_init", [10], math.nextafter(1.0, 2.0))), {}, 10,
++     _lent_nothing(10, "1.00", 12), None),
+ ]
+ 
+ 
+@@ -4045,17 +4127,29 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
+ 
+ # proj_len()'s refusals held in their order, as its docstring lists them: each row sets at
+ # fault the input of one refusal and of the next after it, and is refused by the first
+-# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M11*; M3's review, finding 7), as (case,
+-# the table's edit, the References set, the point, the message, and the companion's edit,
+-# if any).  Point 1 is the anchor, issued at 40 and moved to 85 where its premium term must
+-# pass cover; point 5 issued at 15; point 6 at 60; point 7 the loan point; point 18 the
+-# anchor in its last month, moved past its cover or given a cohort paid past its CI cover.
+-# Within the post-CI bound, the surrender is refused before the mortality, which is read
+-# at every age from issue to the CI cover's end, wherever the point is valued.
++# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M11*; M3's review, finding 7; M5's,
++# finding 4), as (case, the table's edit, the References set, the point, the message, and
++# the companion's edit and the tables' edits, if any), one row at each boundary of the
++# docstring's list: the References not finite, the issue age, the sum assured, the terminal
++# age, past cover, the References' domains, a 납입기간, a CI cover and a loan past cover, the
++# loan's cap, a balance from a draw that lent nothing, the first-year factor, the breast
++# share, the log-linear curve, the post-CI surrender, the post-CI mortality, a cohort past
++# CI cover and a cohort CI_KR_S leaves empty.  Point 1 is the anchor, issued at 40 and
++# moved to 85 where its premium term must pass cover; point 2 the female anchor; point 5
++# issued at 15; point 6 at 60; point 7 the loan point; point 10 the anchor at 13; point 14
++# the loan point at 145, past its draw, carrying a balance and first-year cohorts, which
++# read the first year's References; point 18 the anchor in its last month.  A few rows
++# span several boundaries, as the review found them.
+ REFUSAL_ORDER = [
+     ("a bound not finite and an issue age past it", _set("issue_age", [6], 61),
+      {"issue_age_max": -math.inf}, 6,
+      "point_id 6: issue_age_max must be a finite number, not -inf"),
++    ("an issue age below its bound and a cover below its",
++     _then(_set("issue_age", [5], 14), _set("sum_assured", [5], 9000000)), {}, 5,
++     _age_bounds(5, 14, 15, 60)),
++    ("a cover below its bound and a terminal age past omega_age_max",
++     _set("sum_assured", [5], 9000000), {"omega_age_max": 109}, 5,
++     _cover_bounds(5, 9000000.0, 10000000.0, 200000000.0)),
+     ("an issue age below its bound and a terminal age past omega_age_max",
+      _set("issue_age", [5], 14), {"omega_age_max": 109}, 5, _age_bounds(5, 14, 15, 60)),
+     ("a terminal age past omega_age_max and a point past its cover",
+@@ -4067,14 +4161,53 @@ REFUSAL_ORDER = [
+      _then(_set("issue_age", [1], 85), _set("prem_term", [1], 30)),
+      {"issue_age_max": 100, "surr_chg_years_cap": -1}, 1,
+      "point_id 1: surr_chg_years_cap must be a whole number of years, 0 or more, not -1.0"),
++    ("a premium term past cover and a CI cover past it",
++     _then(_set("issue_age", [1], 85), _set("prem_term", [1], 30)),
++     {"issue_age_max": 100}, 1,
++     "point_id 1: the premium term, 30 years, does not end before cover does, at policy "
++     "month 180", None, FROM_99),
++    ("a CI cover past cover and a loan drawn past it",
++     _then(_set("issue_age", [7], 88), _set("prem_term", [7], 0)),
++     {"issue_age_max": 100}, 7, _ci_cover_past(7, 100, 99), None, FROM_99),
++    ("a premium term past cover and a loan drawn past it",
++     _then(_set("issue_age", [7], 85), _set("prem_term", [7], 30),
++           _set("pol_loan_year", [7], 30)),
++     {"issue_age_max": 100}, 7,
++     "point_id 7: the premium term, 30 years, does not end before cover does, at policy "
++     "month 312"),
++    ("a loan drawn past cover and a loan cap past 1",
++     _then(_set("issue_age", [7], 107), _set("prem_term", [7], 0)),
++     {"issue_age_max": 110, "loan_cap_rate": 1.5}, 7,
++     "point_id 7: the loan is drawn at policy month-end 144, past cover, which ends at "
++     "policy month 48"),
+     ("a premium term past cover and a loan cap past 1",
+      _then(_set("issue_age", [7], 85), _set("prem_term", [7], 30)),
+      {"issue_age_max": 100, "loan_cap_rate": 1.5}, 7,
+      "point_id 7: the premium term, 30 years, does not end before cover does, at policy "
+      "month 312"),
++    ("a loan cap past 1 and a balance from a draw that lent nothing",
++     _then(_set("pol_loan_util", [10], 0.5), _set("pol_loan_year", [10], 1),
++           _set("loan_pp_init", [10], 1000000.0)),
++     {"loan_cap_rate": 1.5}, 10,
++     "point_id 10: loan_cap_rate must be a number from 0 to 1, not 1.5"),
++    ("a loan cap past 1 and a first-year factor past 1", None,
++     {"loan_cap_rate": 1.5, "first_year_factor": 1.5}, 7,
++     "point_id 7: loan_cap_rate must be a number from 0 to 1, not 1.5"),
++    ("a balance from a draw that lent nothing and a first-year factor past 1",
++     _set("pol_loan_year", [14], 1), {"first_year_factor": 1.5}, 14,
++     _lent_nothing(14, f"{_committed().loc[14, 'loan_pp_init']:.2f}", 12)),
+     ("a loan cap past 1 and the post-CI surrender reaching 1", None,
+      {"loan_cap_rate": 1.5, "lapse_ci_factor": 126}, 7,
+      "point_id 7: loan_cap_rate must be a number from 0 to 1, not 1.5"),
++    ("a first-year factor past 1 and a breast share past 1", None,
++     {"first_year_factor": 1.5, "breast_share_f": 1.5}, 2,
++     "point_id 2: first_year_factor must be a number from 0 to 1, not 1.5"),
++    ("a breast share past 1 and a log-linear first rate past 1", None,
++     {"breast_share_f": 1.5, "lapse_ll_first": 2}, 2,
++     "point_id 2: breast_share_f must be a number from 0 to 1, not 1.5"),
++    ("a log-linear first rate past 1 and the post-CI surrender reaching 1", None,
++     {"lapse_ll_first": 2, "lapse_ci_factor": 126}, 1,
++     "point_id 1: lapse_ll_first must be a number above 0 and at most 1, not 2.0"),
+     ("the post-CI surrender reaching 1 and the post-CI lives dying inside CI cover",
+      _set("mort_adj", [7], 3.0), {"lapse_ci_factor": 126}, 7,
+      "point_id 7: the post-CI annual surrender rate, lapse_ci_factor times the ultimate "
+@@ -4088,25 +4221,170 @@ REFUSAL_ORDER = [
+      "after it as empty",
+      _extra(point_id=18, s=800, reduced=0, pols_if_ci_init=1e-6,
+             resid_nominal_pp_init=20000000.0)),
++    ("a cohort paid past CI cover and a 감액 cohort CI_KR_S leaves empty", None, {}, 18,
++     "point_id 18: ci_cohort_sec.csv carries a cohort paid at policy month-end 800, past "
++     "CI cover, which ends at policy month 720",
++     _then(_extra(point_id=18, s=800, reduced=0, pols_if_ci_init=1e-6,
++                  resid_nominal_pp_init=20000000.0),
++           _extra(point_id=18, s=1, reduced=1, pols_if_ci_init=1e-6,
++                  resid_nominal_pp_init=20000000.0))),
+ ]
+ 
+ 
+-@pytest.mark.parametrize("case, edit, refs, point, message, cohort_edit",
+-                         [(*c, None)[:6] for c in REFUSAL_ORDER],
++@pytest.mark.parametrize("case, edit, refs, point, message, cohort_edit, edits",
++                         [(*c, None, None)[:7] for c in REFUSAL_ORDER],
+                          ids=[c[0] for c in REFUSAL_ORDER])
+ def test_proj_len_refuses_in_the_order_its_docstring_lists(tmp_path, case, edit, refs,
+-                                                           point, message, cohort_edit):
++                                                           point, message, cohort_edit,
++                                                           edits):
+     """A refusal decided first is held first: each row of :data:`REFUSAL_ORDER` breaks two
+     of ``proj_len()``'s refusals in turn, and is refused by the first, its message whole
+     (JPLIB-SEC-PLAN.md §4, *Decided at the review of M11*).
+ 
+     Every case of :data:`NOT_ISSUED`, :data:`REFERENCE_DOMAINS` and
+     :data:`NONFINITE_DOMAINS` sets one fault, so a refusal moved after the next would pass
+-    them all: here the next one's input is at fault too.  The Data rules' order is
+-    :data:`MALFORMED`'s.  Every Reference is set on a model just read, before its
+-    projection computes anything (K7).
++    them all: here the next one's input is at fault too, at each boundary of the
++    docstring's list.  The Data rules' order is :data:`MALFORMED`'s.  Every Reference is
++    set on a model just read, before its projection computes anything (K7).
+     """
+-    model = _read_edited(tmp_path, edit or (lambda t: t), cohort_edit)
++    model = _read_edited(tmp_path, edit or (lambda t: t), cohort_edit, edits)
++    try:
++        for ref, value in refs.items():
++            setattr(model.Projection, ref, value)
++        _refused_exactly(_point(model, point).result_cf, message)
++    finally:
++        _release_all(model)
++        model.close()
++
++
++def test_the_frames_last_bounds_are_held_at_their_edges(tmp_path):
++    """Each of the frame's last bounds projects a year before the edge it is refused at,
++    and the first year's References are read up to a point valued at 11 months alone (M5's
++    review, findings 1 and 5).
++
++    A 납입기간 from 80 on 30 years ends a year before cover does, 360 against 372, where
++    from 81 it ends with it (:data:`NOT_ISSUED`); the loan point issued at 107 on 전기납
++    draws at year 3, a year before cover ends, where at year 4 it draws at the end; the
++    anchor drawing half its room at year 1, off a payable value of 0, carries a won and
++    projects, where a float more is refused; and the anchor at 211 drawing at year 2, off
++    a value above 0, carries ₩1,000,000.  Each projects, every check True.  And under a
++    ``first_year_factor`` of 1.5 the twin moved to 11 months, in its first policy year, is
++    refused by it, and the twin moved to 12, past it, projects.
++    """
++    def edit(table):
++        table = _then(_set("issue_age", [1], 80), _set("prem_term", [1], 30))(table)
++        table = _then(_set("issue_age", [7], 107), _set("prem_term", [7], 0),
++                      _set("pol_loan_year", [7], 3))(table)
++        table = _then(_set("pol_loan_util", [10], 0.5), _set("pol_loan_year", [10], 1),
++                      _set("loan_pp_init", [10], 1.0))(table)
++        return _then(_set("pol_loan_util", [12], 0.5), _set("pol_loan_year", [12], 2),
++                     _set("loan_pp_init", [12], 1000000.0))(table)
++
++    model = _read_edited(tmp_path / "edges", edit)
++    try:
++        model.Projection.issue_age_max = 110
++        for label, frame in ((1, 372), (7, 48), (10, 839), (12, 641)):
++            p = _point(model, label)
++            assert p.proj_len() == frame, label
++            assert all(p.cells[check]() is True for check in CHECK_CELLS), label
++            del p
++        assert _point(model, 12).cv_pp(24) > 0.0
++    finally:
++        _release_all(model)
++        model.close()
++    model = _read_edited(tmp_path / "first", _then(_set("duration_mth", [2], 11),
++                                                   _set("duration_mth", [3], 12)))
++    try:
++        model.Projection.first_year_factor = 1.5
++        _refused_exactly(_point(model, 2).result_cf,
++                         "point_id 2: first_year_factor must be a number from 0 to 1, not "
++                         "1.5")
++        assert _point(model, 3).proj_len() == 852 - 12
++    finally:
++        _release_all(model)
++        model.close()
++
++
++def test_a_ci_cover_that_does_not_end_before_cover_is_refused(tmp_path):
++    """A CI cover that does not end before cover does is refused by ``proj_len()``, naming
++    the point, the Reference and the terminal age, whatever the post-CI factor (M5's
++    review, finding 2).
++
++    With the male table at a rate of 1 from 99, the anchor's cover ends at the 100세
++    계약해당일, where CI cover does: cover's last month's accelerations would enter the
++    post-CI count past the frame, which carries nothing there, and leave the books by no
++    decrement, the roll-forward failing by them, as ``CI_KR_S``'s does.  So the anchor is
++    refused at its committed post-CI factor of 3 and at 0.5, by the cover and not by the
++    post-CI bound, which no longer reads the terminal age.  From 100, CI cover ends a year
++    before cover does, and the anchor projects every check True; and there
++    ``ci_cover_end_age`` at 101, its domain's edge, takes CI cover to the end, refused.
++    """
++    message = _ci_cover_past(1, 100, 99)
++    for factor in (3.0, 0.5):
++        model = _read_edited(tmp_path / str(factor), _set("mort_ci_factor", [1], factor),
++                             edits=FROM_99)
++        try:
++            _refused_exactly(_point(model, 1).result_cf, message)
++        finally:
++            _release_all(model)
++            model.close()
++    model = _read_edited(tmp_path / "100", lambda t: t, edits=FROM_100)
++    try:
++        p = _point(model, 1)
++        assert p.proj_len() == 732 and p.ci_cover_end() == 720
++        assert all(p.cells[check]() is True for check in CHECK_CELLS)
++        del p
++        _release_all(model)
++        model.Projection.ci_cover_end_age = 101
++        _refused_exactly(_point(model, 1).result_cf, _ci_cover_past(1, 101, 100))
++    finally:
++        _release_all(model)
++        model.close()
++
++
++# The cohorts a companion may carry where CI_KR_S forms none, as (case, the companion's
++# edit, the References set, the point, the label in the message, its kind): a full cohort
++# in the first year of an all point, below a first_year_factor of 1, where every claim is a
++# 감액 (point 11, S point 4 at 98); a 감액 cohort inside the 90-day wait of a breast point,
++# where no 중대한 암 is covered (point 10, the anchor at 13); and at a first_year_factor of 1
++# the anchor's committed 감액 cohorts, the first of them labelled 3.
++EMPTY_COHORTS = [
++    ("a full cohort in the first year of an all point",
++     _extra(point_id=11, s=5, reduced=0, pols_if_ci_init=1e-6,
++            resid_nominal_pp_init=20000000.0), {}, 11, 5, "full"),
++    ("a 감액 cohort inside the wait of a breast point",
++     _extra(point_id=10, s=1, reduced=1, pols_if_ci_init=1e-6,
++            resid_nominal_pp_init=20000000.0), {}, 10, 1, "감액"),
++    ("a 감액 cohort inside the wait, labelled 2",
++     _extra(point_id=10, s=2, reduced=1, pols_if_ci_init=1e-6,
++            resid_nominal_pp_init=20000000.0), {}, 10, 2, "감액"),
++    ("the anchor's 감액 cohorts at a first-year factor of 1", None,
++     {"first_year_factor": 1.0}, 10, 3, "감액"),
++]
++
++
++@pytest.mark.parametrize("case, cohort_edit, refs, point, label, kind", EMPTY_COHORTS,
++                         ids=[c[0] for c in EMPTY_COHORTS])
++def test_a_cohort_s_leaves_empty_is_refused_by_proj_len(tmp_path, case, cohort_edit, refs,
++                                                        point, label, kind):
++    """A carried cohort at a label ``CI_KR_S`` forms none at is refused by ``proj_len()``,
++    naming the point and the label (M5's review, finding 3).
++
++    ``CI_KR_S`` splits each month's claims by the month's reduced share,
++    ``ci_reduced_share``: a full cohort where it is 1, every first-year claim of an ``all``
++    point, and a 감액 cohort where it is 0, the wait on a ``breast`` point, a factor of 1 or
++    more, are each a history no contract writes, an extract's claim under the wrong kind.
++    ``Data``'s companion rules read neither the scope nor the wait; the frame reads the
++    share at the cohort's claim month (:data:`EMPTY_COHORTS`).  The committed cohorts, a
++    full one from month-end 13 on the ``all`` point and 감액 ones from 3 on the anchor, are
++    read, every committed point projecting.
++    """
++    message = (f"point_id {point}: ci_cohort_sec.csv carries a full cohort paid at policy "
++               f"month-end {label}, where CI_KR_S pays every claim of the month at the "
++               f"reduced first-year rate") if kind == "full" else (
++        f"point_id {point}: ci_cohort_sec.csv carries a 감액 cohort paid at policy month-end "
++        f"{label}, where CI_KR_S's reduced share of the month's claims is 0")
++    model = _read_edited(tmp_path, lambda t: t, cohort_edit)
+     try:
+         for ref, value in refs.items():
+             setattr(model.Projection, ref, value)
+@@ -4356,12 +4634,21 @@ DOMAINS_CORE = frozenset(
+                     if r == ref and o == "accepted"))
+ 
+ 
+-def _readers(table, readers):
++def _first_year_cohorts(cohorts):
++    """The labels of the points ``cohorts``, a companion as ``Data`` reads it, carries a
++    cohort paid in the first policy year for, whose claim month ``proj_len()`` reads the
++    first year's References at (M5's review, finding 3)."""
++    paid = cohorts[cohorts["s"] <= 12]
++    return set(paid.index.get_level_values("point_id"))
++
++
++def _readers(table, readers, firsts=frozenset()):
+     """The labels of ``table``'s points that read a Reference of ``readers``
+     (:data:`REFERENCE_DOMAINS`): every point, the loan's, those whose first policy year is
+-    at or after the valuation date, those of them on which the first-year 감액 takes the
+-    breast cancers of a sex, the log-linear lapse's, or the lapse table's."""
+-    first = table["duration_mth"] < 12
++    at or after the valuation date or that carry a cohort paid in it (``firsts``), those
++    of them on which the first-year 감액 takes the breast cancers of a sex, the log-linear
++    lapse's, or the lapse table's."""
++    first = (table["duration_mth"] < 12) | table.index.isin(sorted(firsts))
+     breast = first & (table["first_year_scope"] == "breast")
+     picked = {
+         "all": table["duration_mth"] == table["duration_mth"],
+@@ -4396,12 +4683,19 @@ def test_a_reference_outside_its_domain_is_refused(case, ref, value, readers, ou
+     next outside an edge is refused, and so is a value written as an int, which the message
+     prints as the float a compiled model holds (JPLIB-SEC-PLAN.md §4, *Settled by
+     IncomeTerm's C step*); NaN and the infinities are refused on every point
+-    (:data:`NONFINITE_DOMAINS`).  Inside it the frame refuses no such point, and the twin
+-    of S's point is S's in every report, to 1e-9 relative.  A point that does not read the
+-    Reference takes whatever finite number it is.  The value is set in both models as each
+-    is read, before either computes anything, the form that runs compiled unchanged (K7).
+-    By default each Reference is asked at every value refused and at its first edge
+-    accepted, and with the full grid at every value (:data:`DOMAINS_CORE`).
++    (:data:`NONFINITE_DOMAINS`).  The first year's References are read on the points in
++    their first policy year and on those carrying a cohort paid in it, at whose claim month
++    ``proj_len()`` reads them (:func:`_first_year_cohorts`).  Inside its domain the frame
++    refuses no such point but one carrying a 감액 cohort the value leaves empty, at a
++    ``first_year_factor`` of 1 or a breast share of 0, each refused by that cohort (M5's
++    review, finding 3); and the twin of S's point is S's cell by cell, as T1 has it, every
++    cell of S's but the splice's exemptions, and in every report, to 1e-9 relative, the
++    cohorts' split by flag at a factor of 1 among them (M5's review, finding 9).  A point
++    that does not read the Reference takes whatever finite number it is.  The value is set
++    in both models as each is read, before either computes anything, the form that runs
++    compiled unchanged (K7).  By default each Reference is asked at every value refused and
++    at its first edge accepted, and with the full grid at every value
++    (:data:`DOMAINS_CORE`).
+     """
+     sec = mx.read_model(model_path(SEC), name=_name("domains"))
+     s = mx.read_model(model_path(TWIN), name=_name("domains_s"))
+@@ -4409,7 +4703,8 @@ def test_a_reference_outside_its_domain_is_refused(case, ref, value, readers, ou
+         setattr(sec.Projection, ref, value)
+         setattr(s.Projection, ref, value)
+         table = sec.Data.model_point_table()
+-        reads = _readers(table, readers)
++        cohorts = sec.Data.ci_cohorts()
++        reads = _readers(table, readers, _first_year_cohorts(cohorts))
+         others = [label for label in table.index if label not in reads]
+         assert reads and (others or readers == "all")
+         if outcome == "refused":
+@@ -4417,13 +4712,22 @@ def test_a_reference_outside_its_domain_is_refused(case, ref, value, readers, ou
+                 _refused_exactly(_point(sec, label).result_cf,
+                                  f"point_id {label}: {message}")
+         else:
++            emptied = ((ref == "first_year_factor" and value >= 1.0)
++                       or (ref.startswith("breast_share") and value == 0.0))
+             for label in reads:
+-                assert _point(sec, label).proj_len() > 0, label
++                reduced = (cohorts.loc[label].query("reduced == 1")["s"].tolist()
++                           if label in cohorts.index.get_level_values("point_id") else [])
++                if emptied and reduced:
++                    _refused_exactly(
++                        _point(sec, label).result_cf,
++                        f"point_id {label}: ci_cohort_sec.csv carries a 감액 cohort paid at "
++                        f"policy month-end {reduced[0]}, where CI_KR_S's reduced share of "
++                        f"the month's claims is 0")
++                else:
++                    assert _point(sec, label).proj_len() > 0, label
+             s_proj = _point(s, DOMAIN_TWIN[readers])
+             twin = _point(sec, _label(table, "twin", DOMAIN_TWIN[readers], 0))
+-            for report in ("result_cf", "result_val"):
+-                assert frame_mismatches(s_proj.cells[report](), twin.cells[report](),
+-                                        atol=0.0) == [], (case, report)
++            assert _compare(s_proj, twin, 0, SPLICE_EXEMPT) == [], case
+             del s_proj, twin
+         for label in others[:1]:
+             assert _point(sec, label).proj_len() > 0
+@@ -4673,8 +4977,9 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path):
+ # issue age it does not take to a 세납 age, so that only the year menu admits it; 5 on the
+ # 기본환급형; and a 세납 term to 55, 60, 65, 70 and 80, each off the year menu, which only the
+ # 세납 rule admits (the edges test holds 75).  The ranges at their edges: a loan share of 1
+-# with its balance, the float below 1 of the waiver rate that pandas' default parser reads
+-# back, two floats below (the first reads back as 1.0), each factor and each basis rate at
++# with its balance, the float below 1 of the waiver rate that every pandas' default parser
++# reads back exactly, two floats below (3.0.5's reads the first as 1.0, 3.1.2's exactly),
++# each factor and each basis rate at
+ # 0, the least premium, a 무해지 point drawing at 납입완료, policy year m, with its balance,
+ # the draw lending the full value, a waiver rate of 0, and a cohort holding the least count
+ # at the least nominal (M3's review, findings 1, 5 and 6).
+@@ -4712,8 +5017,17 @@ MENU_AND_EDGES = [
+     ("a waiver rate of 0 with no waived share", 13,
+      {"waiver_rate": 0.0, "waived_frac_init": 0.0, "duration_mth": 840}),
+     ("a cohort of the least count at the least nominal", 18, {}),
++    # The log-linear curve's one-year 납입기간, read at the target rate from its first
++    # month: the loan point's future row moved to new business at 54 on a 세납 term to 55,
++    # its whole frame (M5's review, finding 9).
++    ("a one-year 세납 term on the log-linear curve", 19,
++     {"issue_age": 54, "prem_term": 1, "duration_mth": 0}),
+ ]
+ 
++# The frame each row of MENU_AND_EDGES projects: twelve months, its last policy year, but
++# the cohort's row in its last month and the one-year term's from issue.
++MENU_FRAMES = {18: 1, 19: (OMEGA + 1 - 54) * 12}
++
+ 
+ def test_each_menu_member_and_range_edge_is_read_and_projects(tmp_path):
+     """The contract's menu members no committed row takes, and each range's edge, are read
+@@ -4725,13 +5039,15 @@ def test_each_menu_member_and_range_edge_is_read_and_projects(tmp_path):
+     row of :data:`MENU_AND_EDGES` is a committed row moved to its last policy year, so that
+     its frame is twelve months, the menu's member or the edge written into it; the 무해지
+     point draws at 납입완료, the month-end its full value is first payable, lent against
+-    that value as ``CI_KR_S`` lends it.  And the least cover is read by ``Data``, its range
+-    open at 0, and refused by ``proj_len()`` by the contract's bound: the two refusals are
+-    each the other's edge.
++    that value as ``CI_KR_S`` lends it.  The one-year 세납 term on the log-linear curve
++    projects its whole frame at the curve's target rate, ``CI_KR_S``'s branch for a
++    납입기간 of a year or less, where the curve's slope would divide by 0 (M5's review,
++    finding 9).  And the least cover is read by ``Data``, its range open at 0, and refused
++    by ``proj_len()`` by the contract's bound: the two refusals are each the other's edge.
+     """
+     edits = [_set(column, [label], value) for _, label, columns in MENU_AND_EDGES
+              for column, value in columns.items()]
+-    edits.append(_set("sum_assured", [19], _LEAST))
++    edits.append(_set("sum_assured", [20], _LEAST))
+     cohort = _extra(point_id=18, s=700, reduced=0, pols_if_ci_init=_LEAST,
+                     resid_nominal_pp_init=_LEAST)
+     model = _read_edited(tmp_path, _then(*edits), cohort)
+@@ -4741,12 +5057,16 @@ def test_each_menu_member_and_range_edge_is_read_and_projects(tmp_path):
+         assert read.loc[10, "premium_annual"] == _LEAST
+         for what, label, columns in MENU_AND_EDGES:
+             p = _point(model, label)
+-            assert p.proj_len() == (1 if label == 18 else 12), what
++            assert p.proj_len() == MENU_FRAMES.get(label, 12), what
+             assert all(p.cells[check]() is True for check in CHECK_CELLS), what
+             del p
+         assert _point(model, 18).ci_cohorts_held() == 1
+-        _refused_exactly(_point(model, 19).result_cf,
+-                         _cover_bounds(19, _LEAST, 10000000.0, 200000000.0))
++        one_year = _point(model, 19)
++        assert one_year.prem_end() == 1
++        assert [one_year.lapse_rate(t) for t in (0, 11)] == [model.Projection.lapse_ll_target] * 2
++        del one_year
++        _refused_exactly(_point(model, 20).result_cf,
++                         _cover_bounds(20, _LEAST, 10000000.0, 200000000.0))
+     finally:
+         _release_all(model)
+         model.close()
+@@ -4878,6 +5198,9 @@ UNREADABLE = [
+     ("an incidence one float below 0", INCIDENCE,
+      _written("ci_rate", math.nextafter(0.0, -1.0), _incidence("M", 15, "ltc")),
+      "ci_age_first", CI_RATE + "[6]"),
++    ("an incidence one float past 1", INCIDENCE,
++     _written("ci_rate", math.nextafter(1.0, 2.0), _incidence("M", 40, "ami")),
++     "ci_age_first", CI_RATE + "[128]"),
+     ("an infinite incidence", INCIDENCE,
+      _written("ci_rate", math.inf, _incidence("F", 100, "ltc")),
+      "ci_age_first", CI_RATE + "[861]"),
+@@ -4907,6 +5230,9 @@ UNREADABLE = [
+      "lapse_last_year", LAPSE_RATE + "[4]"),
+     ("a lapse rate past 1", LAPSE, _written("lapse_rate", 1.5, _key_is("policy_year", 1)),
+      "lapse_last_year", LAPSE_RATE + "[2]"),
++    ("a lapse rate one float past 1", LAPSE,
++     _written("lapse_rate", math.nextafter(1.0, 2.0), _key_is("policy_year", 2)),
++     "lapse_last_year", LAPSE_RATE + "[3]"),
+     ("a lapse rate one float below 0", LAPSE,
+      _written("lapse_rate", math.nextafter(0.0, -1.0), _key_is("policy_year", 7)),
+      "lapse_last_year", LAPSE_RATE + "[8]"),
+@@ -5167,8 +5493,8 @@ def test_the_mortality_caps_bind_in_both_models(tmp_path):
+ # Each rate it bounds is written at 0.8, so that a factor of 1.25 takes the product to
+ # exactly 1.0, and one float either side of 1.25 takes it one float either side of 1.0;
+ # the factor is a column, which the models read with pandas' default parser, and that
+-# parser reads each of the three exactly, where it reads the float below a power of two,
+-# 2.0's, as 2.0.  The mortality cap: the male rate at attained age 40, point 1's at issue,
++# parser reads each of the three exactly, in 3.0.5, which reads the float below a power of
++# two, 2.0's, as 2.0, and in 3.1.2, which reads every float exactly.  The mortality cap: the male rate at attained age 40, point 1's at issue,
+ # the post-CI factor put at 0.5 so that the cohort bound stays below 1.  The post-CI cap:
+ # the male rate at 101, past the CI cover, read at POST_CI_CAP, the post-CI factor moved,
+ # its cohort bound inside the cover at most 0.35.  The incidence cap: the male cancer
+@@ -5267,6 +5593,15 @@ def _nan_of_label(s, reduced):
+     return float("nan")
+ 
+ 
++def _nan_of_full_cohort(j):
++    """NaN for every full cohort carried, and each 감액 cohort's nominal as the companion
++    holds it."""
++    if j > ci_cohorts_reduced_held():                                # noqa: F821
++        return float("nan")
++    return float(data.ci_cohorts().loc[(point_id, j),               # noqa: F821
++                                       "resid_nominal_pp_init"])
++
++
+ # A NaN sent to each cap and floor written with the value first, its bound second, so that a
+ # NaN stays NaN, as (the bound, the cell whose formula is replaced by one that returns NaN,
+ # or the Reference set to NaN, the committed point whose row reads it, and the calls that
+@@ -5328,6 +5663,25 @@ NAN_BOUNDS = [
+     ("the post-CI floor residual's caps, min(D - N, 0.0) and min(D - c V n, 0.0)",
+      ("resid_db_total_pp", _nan_in_month_t), ("twin", 1, 0),
+      [("check_resid_floor_resid", (5,))]),
++    # Each limb and each loop's floor alone, the NaN reaching it by no other path (M5's
++    # review, finding 6): the nominal limb at 211, where the floor binds every cohort and the
++    # benefit paid is the floor times the count; the floor limb at 13, off the cohorts'
++    # anniversaries, where the benefit takes each nominal, max(N, NaN) being N; a formed
++    # cohort's floor under the loan in the post-CI deaths, on the loan point at 425, whose
++    # loan falls among the residuals from month 0; and a carried full cohort's floor in the
++    # benefit paid, at the first month the anchor's floor lies between its nominals.
++    ("the post-CI floor residual's nominal limb, min(D - N, 0.0)",
++     ("resid_nom_total_pp", _nan_in_month_t), ("twin", 1, 0),
++     [("check_resid_floor_resid", (211,))]),
++    ("the post-CI floor residual's floor limb, min(D - c V n, 0.0)",
++     ("resid_floor_mult", _nan_value), ("twin", 1, 0),
++     [("check_resid_floor_resid", (13,))]),
++    ("a formed cohort's floor under the loan, max(max(N, c V) - L, 0.0)",
++     ("resid_nominal_pp", _nan_of_label), ("derived", 7, 425),
++     [("claims", (1, "DEATH_CI"))]),
++    ("a carried full cohort's floor in the benefit paid, max(N, c V)",
++     ("resid_nominal_pp_init", _nan_of_full_cohort), ("derived", 1, 13),
++     [("resid_db_total_pp", (65,))]),
+ ]
+ 
+ 
+@@ -5568,6 +5922,71 @@ def test_a_check_reads_no_residual_outside_its_range(check, resid, formulas):
+         model.close()
+ 
+ 
++
++
++def _at_the_probe_in_month(t):
++    """``probe_tol`` in every month: a formula a test puts in place of a residual's, the
++    Reference the test sets."""
++    return probe_tol                                                 # noqa: F821
++
++
++def _at_the_probe_in_policy_month(u):
++    """``probe_tol`` in every policy month."""
++    return probe_tol                                                 # noqa: F821
++
++
++def _at_the_probe_at_month_end(d):
++    """``probe_tol`` at every policy month-end."""
++    return probe_tol                                                 # noqa: F821
++
++
++# The formula put in place of a residual's, by the residual's own parameter; and the lives
++# twin 1 is read at by the tolerance test, so that a tolerance scaled by the lives on the
++# books is held at more than one.
++PROBES = {"t": _at_the_probe_in_month, "u": _at_the_probe_in_policy_month,
++          "d": _at_the_probe_at_month_end}
++PROBE_LIVES = 1000.0
++
++
++def test_each_residual_floor_is_a_tenth_of_its_checks_tolerance(tmp_path):
++    """Each residual's floor is a tenth of the tolerance its own check holds it to
++    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of M9 extended it;
++    M5's review, finding 7, after WholeLife's rework).
++
++    On a model read for the test, twin 1 counting :data:`PROBE_LIVES` policies, each
++    residual's formula is replaced by one returning a Reference the test sets,
++    ``probe_tol`` (:data:`PROBES`): at the tolerance :func:`_tolerance` gives, on twin 1,
++    twin 6 at the largest cover and the core's points, each check is True, and at the
++    float above it False.  So the floors, a tenth of it (:func:`_residual_floor`), follow
++    each check's own tolerance, its References, the cover and the lives on the books, the
++    post-CI floor's and the cash flows' among them on a row of more than one life; and a
++    check whose tolerance moved would part from its floor here.
++    """
++    model = _read_edited(tmp_path, _set("policy_count", [1], PROBE_LIVES))
++    try:
++        model.Projection.probe_tol = 0.0
++        for check, resid, _ in CHECKS:
++            keyed = model.Projection.cells[resid].parameters[0]
++            model.Projection.cells[resid].formula = PROBES[keyed]
++        for label in (1, 6, *CORE_POINTS):
++            for check, resid, _ in CHECKS:
++                p = _point(model, label)
++                if not list(_range_of(p, resid)):
++                    continue
++                tol = _tolerance(p, resid)
++                if label == 1:
++                    assert max(p.pols_on_books(), 1.0) == PROBE_LIVES
++                assert _residual_floor(p, resid) == FLOOR_SHARE * tol
++                del p
++                for value, held in ((tol, True), (math.nextafter(tol, math.inf), False)):
++                    model.Projection.probe_tol = value
++                    p = _point(model, label)
++                    assert p.cells[check]() is held, (label, check, value)
++                    del p
++    finally:
++        _release_all(model)
++        model.close()
++
+ # ---------------------------------------------------------------------------
+ # The product's own facts on the committed model
+ 
+-- 
+2.43.0
+

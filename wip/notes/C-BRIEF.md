@@ -103,6 +103,47 @@ it, your note's list of powers a floor; the 3.11 floors share `SUM_COMPENSATES`;
 representation and compiled sections port Term's (`test_term_life_kr_sec.py`), krlib's own
 template, before jplib's.
 
+## Rules the later C steps settled (read each record's *Carried into later products*)
+
+Every C record in the plan ends with *Carried into later products*: Term's review (§6.1,
+after *Record — M2*), Immediate's (§6.10, M16), Medical's (§6.4, M10), VA's (§6.9, M18),
+WholeLife's (§6.2, M4), Cancer's (§6.5, M12), and LTC's and Pension's as they land. Read
+each; they bind your step. In short:
+- *Term's review* (M2): a cell reached only under a module but swept on every point by C4's
+  full sweep is guarded off it; the sample's limit is four times the export's need,
+  bisected on every cell the closing time reads (not the chain heads alone), one child at a
+  time; a total is held at an infinite total and, with four kinds or more, in its order
+  (`ORDER_ROW`; a total of three kinds shows no order, M4); every array is held on inputs
+  that move it; each Reference a refusal names has a case written as an int; every
+  compiled-only `IndexError` is listed.
+- *The stack, first* (M18, M12): measure the deepest cold call of every chain on the first
+  build, before any test, a chain on its own clock (a ledger from month 0) and the month
+  after the frame included; over K22's 320 KiB, read a chain previous-month-first (VA's way,
+  376 KiB to 296) or block it by policy year, and say which.
+- *Every cell called compiled at the last index of each of its caches* (M4, M12), on rows of
+  the shortest and the longest cover: the compiled-only `IndexError`s the plan names are not
+  all, and a cache read by a cell of a wider width must share that width.
+- *Sizes from your own E model's largest argument* (M4), each held by C4 at the extremes
+  (VA's `k` was held by nothing else).
+- *Each local typed once* (M4); *a loop counted from a cell that holds the int,* not from
+  `int()` of a double (M18).
+- *Every array element read with `float()` or `int()`, in a message too* (M12): a numpy
+  element prints `np.float64(...)` in modelx and a plain float compiled.
+- *A record kept by label is read by label* (M12): at EC the projection's key is a position.
+- *The compiled conventions' C4 takes the committed points ten at a time* (`C4_POINTS`, M12),
+  each companion's rows with them; measure each compiled comparison's time before the full
+  grid takes it, and keep the `cython_kr` shard inside its hour on ubuntu (M12, *Decided* 1).
+- *Never edit a test file while its module runs* (M12): modelx reads replaced formulas'
+  source from the file as it is.
+- *The first CI run* (§4, *Decided at the first CI run*): CI installs pandas 3.1.2, whose
+  parser reads a float's text exactly where this machine's 3.0.5 reads some an ulp off, so
+  no test may assert that a value read back from a CSV differs from the value written; and
+  a test that reads a child process's output passes it
+  `env={**os.environ, "PYTHONIOENCODING": "utf-8"}`, since a Windows pipe writes Korean as
+  backslash escapes otherwise. A venv with CI's versions is at
+  `/tmp/claude-0/s/320316467262/scratchpad/ci/venv_pd31`: run your module there by default
+  once, in a slot.
+
 ## Memory
 
 Run every heavy command through `/tmp/claude-0/s/320316467262/scratchpad/bin/heavy.sh`,
