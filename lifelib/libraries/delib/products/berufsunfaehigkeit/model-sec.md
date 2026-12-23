@@ -202,9 +202,9 @@ then.
 
 **Today's assumptions project everyone.** The rates and the costs are best estimates of what
 is to come, on a policy in force as on a new one. Many do two jobs on new business: they
-load the tariff, and are what is projected. In force only the second is left, so a new
-`admin_prem_rate` moves a policy's expenses and not its premium. File by file and Reference
-by Reference:
+load the tariff, and are what is projected. In force only the second is left: a new
+`admin_prem_rate` moves what a policy costs the insurer and not its premium, which holds the
+charge its own tariff made. File by file and Reference by Reference:
 
 | Of today's basis | In force it moves | On new business it moves |
 |---|---|---|

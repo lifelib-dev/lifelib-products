@@ -609,30 +609,35 @@ def test_what_of_today_reaches_a_policy_in_force(tmp_path):
 
 
 @pytest.mark.parametrize("check, cell, formula", [
-    ("check_net_cf", "premiums", "lambda t: prem_gross_pp(t) * pols_if(t)"),
+    ("check_net_cf", "premiums",
+     "lambda t: prem_gross_pp(t) * (pols_prem(t) + 1e-6 * (pols_if(t) - pols_prem(t)))"),
     ("check_prem_split", "surplus_credit",
      "lambda t: surplus_credit_pp(t) * pols_prem(t) * (1.0 - 1e-6)"),
     ("check_states", "pols_reactivation",
-     "lambda t: pols_recovery(t) + pols_runoff_slot(t, runoff_months) "
-     "* (1.0 - mort_rate_mth(t))"),
+     "lambda t: pols_runoff_slot(t, runoff_months) * (1.0 - mort_rate_mth(t)) "
+     "+ 1e-6 * pols_recovery(t)"),
     ("check_pols_roll_fwd", "pols_maturity",
-     "lambda t: pols_maturity_actv(t) + pols_maturity_dis(t)"),
+     "lambda t: pols_maturity_actv(t) + pols_maturity_dis(t) "
+     "+ (1.0 - 1e-6) * pols_maturity_runoff(t)"),
     ("check_dis_roll_fwd", "pols_dis",
-     "lambda t: 0.0 if age(t) >= benefit_end_age() else "
-     "sum(pols_dis_year(t, cy, ALL) for cy in range(1, 12))"),
-    ("check_runoff_roll_fwd", "pols_reactivation", "lambda t: pols_recovery(t)"),
+     "lambda t: (1.0 - 1e-6 * (age(t) >= benefit_end_age())) "
+     "* sum(pols_dis_year(t, cy, ALL) for cy in range(1, 12))"),
+    ("check_runoff_roll_fwd", "pols_reactivation",
+     "lambda t: (1.0 - 1e-6) * pols_runoff_slot(t, runoff_months) "
+     "* (1.0 - mort_rate_mth(t)) + 1e-6 * pols_recovery(t)"),
     ("check_cover_end", "claims",
-     "lambda t, kind: dis_val_paid(t) if kind in (BU_RENTE, ALL) else 0.0"),
+     "lambda t, kind: 1e-8 * dis_val_paid(t) if kind in (BU_RENTE, ALL) else 0.0"),
 ])
 def test_each_check_sees_its_fault_at_a_million_contracts(tmp_path, check, cell, formula):
-    """The checks' tolerances grow with ``policy_count``, as the flows and the counts they
-    are held to do: on a million contracts each is true of the model, and false of the error
-    it is there for.
+    """The checks' tolerances grow with ``policy_count`` as the flows and the counts they
+    are held to do, and no faster: on a million contracts each is true of the model, and
+    false of a millionth part of the error it is there for.
 
-    The errors are the premium weighted by everyone in force; a credit off by a millionth;
-    a recovery that is active at once and still run off; survivors forgotten at the end of
-    cover; claims deleted where their benefits end; a recovery that skips its run-off; and
-    a *BU-Rente* paid past the *Leistungsendalter*.
+    The errors are the premium weighted by everyone in force; a credit that is not the rest
+    of the *Zahlbeitrag*; a recovery that is active at once and still run off; survivors of
+    the run-off forgotten at the end of cover; claims deleted where their benefits end; a
+    recovery that skips its run-off; and, a hundredth of a millionth of it, a *BU-Rente*
+    paid past the *Leistungsendalter*.
     """
     table, edits = _short(policy_count=1e6, benefit_end_age=59)
     with reading(CASES.inputs(tmp_path, table, edits), "checks") as model:
