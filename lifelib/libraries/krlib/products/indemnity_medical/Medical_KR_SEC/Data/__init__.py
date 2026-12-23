@@ -726,7 +726,10 @@ def util_band_last():
        is ``5 (x // 5)`` of the attained age ``x``, held at the last past it, and every band
        a frame reaches reads its own row.  Every fault is named in one message: an
        ``age_start`` that is not a band's edge, a band a sex repeats, each with its lines,
-       and each band a sex lacks;
+       and each span of bands a sex lacks, found from the bands it holds, in order, and
+       never by counting over the table's extent, which a band far past the rest would
+       stretch past any memory (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*; the
+       review of M10, finding 6), as :func:`mort_age_first` finds the ages;
     4. each of the six frequencies, ``adm_rate`` to ``act_rate_mri``, and ``los_days`` is a
        number, zero or more: a count of events a year, or of days.
     """
@@ -759,10 +762,17 @@ def util_band_last():
         for a in sorted(set(run[run.duplicated()])):
             faults.append(f"sex {s}, age_start {a} repeats on lines "
                           f"{lines[group & (starts == a).to_numpy()].tolist()}")
-        held = set(run.tolist())
-        missing = [a for a in range(0, last + 1, 5) if a not in held]
-        if missing:
-            faults.append(f"no line holds sex {s}, age_start {missing}")
+        spans, expected = [], 0
+        for a in sorted(set(run.tolist())):
+            if a > expected:
+                spans.append([expected, a - 5])
+            expected = a + 5
+        if expected <= last:
+            spans.append([expected, last])
+        for low, high in spans:
+            faults.append(f"no line holds sex {s}, "
+                          + (f"age_start {low} to {high}" if high > low
+                             else f"age_start {low}"))
     if faults:
         raise ValueError(f"{name}: each sex must hold the bands 0, 5, 10, ... to {last}, "
                          f"the table's last, one row a band; " + "; ".join(faults))

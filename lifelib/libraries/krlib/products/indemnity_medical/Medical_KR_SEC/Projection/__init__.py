@@ -1477,7 +1477,19 @@ def pols_if(t):
     :mod:`~.Medical_KR_S`'s ``pols_if``.  At ``t = proj_len()`` it is 0.0, every survivor
     having left through :func:`pols_maturity` in the frame's last month, as
     :mod:`~.Medical_KR_S`'s is; 0 before issue and after that.
+
+    It reads the month before first, ``pols_if(t - 1)``, and drops what it returns.  The
+    value is the same either way; what the read moves is the C stack a cold call needs
+    compiled.  The count's chain runs through this cell, one call a month back to
+    :func:`t_entry`, and each month's own steps, ``pols_if_at``'s, are taken above it,
+    finding the month before cached.  This cell's C frames are smaller than
+    ``pols_if_at``'s, so the deepest cold call at the contract's longest cover needs about
+    two thirds of the stack it would through ``pols_if_at`` (``model-sec.md``, *What a
+    compiled run needs*; KRLIB-SEC-PLAN.md §8, K22; the review of M10, finding 1).  A test
+    holds the chain to this cell, so that the read is not dropped as dead code.
     """
+    if t > t_entry():
+        pols_if(t - 1)
     return pols_if_at(t, BEF_DECR)                                   # noqa: F821
 
 
@@ -1518,15 +1530,19 @@ def pols_if_at(t, timing):
     in :mod:`~.Medical_KR_S`'s order, rather than calling for them: the same products in the
     same order, so the same numbers, and the chain of calls from month t back to
     :func:`t_entry` is one cell a month, where :mod:`~.Medical_KR_S`'s ``pols_if`` chain runs
-    five: a compiled model runs that chain on the C stack.  The processing order —
-    mortality, then lapse, then suspension, then the renewal decline — is **[std]**.  Any
-    other timing raises.
+    five: a compiled model runs that chain on the C stack.  ``BEF_NB`` reads
+    ``pols_if(t - 1)`` first and drops what it returns, so that a cold call enters the
+    chain through :func:`pols_if`, whose C frames are the smaller, and its product then
+    finds month t - 1's counts cached; the value is the same either way (:func:`pols_if`
+    says why the read is there).  The processing order — mortality, then lapse, then
+    suspension, then the renewal decline — is **[std]**.  Any other timing raises.
     """
     if timing == BEF_NB:                                             # noqa: F821
         if t < t_entry() or duration_mth(t) > end_mth():
             return 0.0
         if t == t_entry():
             return pols_if_init()
+        pols_if(t - 1)
         return ((pols_if_at(t - 1, BEF_NB) + pols_new_biz(t - 1))   # noqa: F821
                 * (1.0 - mort_rate_mth(t - 1)) * (1.0 - lapse_rate_mth(t - 1))
                 * (1.0 - suspend_rate_mth(t - 1)) * (1.0 - renewal_decline(t - 1))
