@@ -98,8 +98,9 @@ UKLIB-SEC-PLAN.md adopts:
   a spike in a month the freeze does not name and a zero column that moves included.
 * Compiling: :func:`cython_missing` names what a machine lacks, and :func:`require_cython`
   skips, or fails under ``UKLIB_REQUIRE_CYTHON=1``; :class:`SecBuilds` builds a model
-  once and keeps a failed build's error for every asker; C3's readers find every kind of
-  fault in written declarations, a reporting label typed as text among them, a written
+  once and keeps a failed build's error for every asker; a case that :func:`compiled_case`
+  copies from read-only folders can be deleted; C3's readers find every kind of fault in
+  written declarations, a reporting label typed as text among them, a written
   spec and written C; C5's static check finds every construct it forbids in a synthetic
   model, a negative literal index among them, and passes the ones it allows; the sample
   check finds an engine cell no call reaches; C4's comparison keeps a value's kind and
@@ -1543,6 +1544,47 @@ def test_sec_builds_compiles_each_model_once_and_keeps_a_failure(monkeypatch,
             builds("Term_UK_S")
         errors.append(excinfo.value)
     assert errors[0] is errors[1] and calls == [TOY, "Term_UK_S"]
+
+
+def test_a_case_copied_from_read_only_folders_can_be_deleted(monkeypatch, tmp_path):
+    """A case whose model and build have read-only folders, as every folder of a checkout
+    under OneDrive is, can be deleted, and the folders it was copied from stay read-only.
+
+    A plain ``shutil.copytree`` copies the mark too.  Windows then refuses to remove the
+    copy's folders, and POSIX what they hold, so a compile test that deletes its case would
+    stop there, before its assert.
+    """
+    import shutil
+    import stat
+
+    import uk_sec_support
+    model = tmp_path / "product" / TOY
+    package = tmp_path / "build" / f"{TOY}_nomx_cy"
+    marked = [model, model / "Projection", package, package / "Projection"]
+    for folder in marked:
+        folder.mkdir(parents=True)
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+
+    def read_only(folders):
+        return [folder.relative_to(tmp_path).as_posix() for folder in folders
+                if not folder.stat().st_mode & stat.S_IWUSR]
+
+    monkeypatch.setattr(uk_sec_support, "model_path", lambda name: model)
+    build = uk_sec_support.Build(TOY, package.parent, package, "")
+    case = tmp_path / "case"
+    try:
+        for folder in marked:
+            folder.chmod(0o555)
+        uk_sec_support.compiled_case(build, case)
+        copies = [path for path in case.rglob("*") if path.is_dir()]
+        assert len(copies) == len(marked)
+        assert read_only(copies) == []
+        shutil.rmtree(case)
+        assert not case.exists()
+        assert len(read_only(marked)) == len(marked)
+    finally:
+        for folder in marked:
+            folder.chmod(0o755)
 
 
 # A compiled model's declarations, as mx2cy writes them: Data, then Projection.  Of the
