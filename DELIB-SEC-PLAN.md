@@ -564,6 +564,30 @@ five clocks, the year's charges taken again mid-year, the surplus rule in paymen
 readers among them. The other asked a policy inside its last paying year for a premium no
 cash flow reads; a case was added, and it now fails one too.
 
+**Review.** The model was then reviewed by a reader who had not built it. The arithmetic in
+force held: a second projection written from the notes agrees with it on points 15 to 25 and
+on thirty-eight random points to 1e-11, and compiled equals modelx on seventy-eight. What
+the tests could not see was wrong, or was not said:
+
+- the acquisition charge of a policy in force was struck again on the premium it pays today,
+  so a contract changed since was charged the § 169 spread of another: now
+  `alpha_total_pp_init`;
+- the page went by the date where the model goes by `duration_mth`. The two part in the last
+  weeks of a policy year, and an extract made then lost that year's interest and surplus
+  credit;
+- nothing said that the accounts of a payer by instalments hold the year's premium whole;
+- impossible opening states ran: a guaranteed *Rentenfaktor* of 0, a § 169 difference of 0
+  while the charge is spread, a rate for the part of the charge met, one instalment for the
+  premiums paid;
+- and two things S does were not listed, the last two of *S's own* that SEC repeats.
+
+Each is mended in the model or on its page, and held by a test. The module now runs 215
+tests by default, 8 compile tests, and 33 more on the full grid. Forty more faults were put
+in, one at a time, and thirty-seven failed a test at once. The other three let the tolerance
+of a check grow with the policies. The test had put the fault that check is for into every
+policy year, those among them whose flows are 0 and whose tolerance is at its least; it now
+puts it into one year alone, and the three fail too.
+
 ### 6.4 FRV_DE_SEC — Fondsgebundene Rentenversicherung (M7, M8)
 
 **Chassis.** Monthly throughout: units at a price, premiums less the *Abschlusskosten*
