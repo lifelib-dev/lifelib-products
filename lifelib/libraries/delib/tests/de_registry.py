@@ -29,8 +29,8 @@ compile, and ``"EC"`` once it does; the name does not change with it.  ``"param"
 ``Projection`` parameter: ``"point_id"``, the default, or ``"idx"``, the position of a model
 point in the ``Data`` vectors, which a compiled model takes as ``basiclife/BasicTerm_SC``
 does.  ``"closing_pols_if"`` marks a model whose ``pols_if`` is a closing count, as
-``SPIA_US_SEC``'s and ``PA_UK_SEC``'s are, not the count that weights row ``t``; no delib
-product needs one.  At stage ``"EC"``, ``"reporting"`` names the model's label accessors,
+``SPIA_US_SEC``'s and ``PA_UK_SEC``'s are, not the count that weights row ``t``; delib's one
+is ``Sofort_DE_SEC``.  At stage ``"EC"``, ``"reporting"`` names the model's label accessors,
 the S cells that return a model point's text, which no other cell calls and which stay
 Python when the model compiles; ``"reporting_columns"`` says what a label returns where that
 is not its point's column of the label's own name; ``"python_calls"`` maps a ``Projection``
@@ -135,6 +135,13 @@ MODELS = {
     "Riester_DE_S": ("products/riester_rente/Riester_DE_S", MONTHLY),
     # Rentenbezug
     "Sofort_DE_S": ("products/sofortrente/Sofort_DE_S", MONTHLY),
+    # closing_pols_if: its pols_if, like S's, counts the contracts on which a payment
+    # obligation remains, which falls as the lives die, where the count that weights a row,
+    # pols_if_at(t, BEF_DECR), is never decremented.
+    "Sofort_DE_SEC": ("products/sofortrente/Sofort_DE_SEC", MONTHLY | {
+        "twin": "Sofort_DE_S", "stage": "EC", "param": "idx", "closing_pols_if": True,
+        "reporting": ("policy_id", "sex", "refund_form", "payment_timing", "surplus_form"),
+        "reporting_columns": {"sex": {1: "sex", 2: "surv_sex"}}}),
     # Biometrie
     "RLV_DE_S": ("products/risikolebensversicherung/RLV_DE_S", MONTHLY),
     "RLV_DE_SEC": ("products/risikolebensversicherung/RLV_DE_SEC", MONTHLY | {
@@ -199,6 +206,9 @@ INPUT_FILES = {
     "Sofort_DE_S": {
         "hoechstrechnungszins_table.csv", "improvement_table.csv",
         "model_point_table.csv", "mort_table.csv", "surplus_scale_table.csv"},
+    "Sofort_DE_SEC": {
+        "hoechstrechnungszins_table.csv", "improvement_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv", "surplus_scale_table.csv"},
 }
 
 

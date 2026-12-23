@@ -1270,6 +1270,70 @@ def _rlv_c4_also(proj):
 
 # ---- Sofort_DE_SEC (DELIB-SEC-PLAN.md §6.8) ----
 
+def _sofort_surplus(s, d):
+    """The *Überschussrente* ``Sofort_DE_S`` carries into policy month ``d``: 0 where the
+    *Rentenbezug* has not begun before it, and else what stands in month ``d - 1``.
+
+    That is ``annuity_surp_pp(d - 1)``, but for a contract in arrears still waiting for its
+    first instalment, where S's cell is 0 and the grant of *Rentenbeginn* is its closed
+    form, ``R u0 (1 + psi) ** years``.
+    """
+    if d <= s.defer_mths():
+        return 0.0
+    if d > s.first_pay_mth():
+        return s.annuity_surp_pp(d - 1)
+    return (s.annuity_guar_pp(d - 1) * s.surplus_init_pct()
+            * (1.0 + s.surplus_growth()) ** ((d - 1 - s.defer_mths()) // 12))
+
+
+# What Sofort_DE_S carries into month d, before any month-d event: the garantierte Rente,
+# struck at Vertragsbeginn; the Ueberschussrente; and each life's survival, a share, 0 for a
+# second life no Hinterbliebenenrente covers.
+_SOFORT_OPENING = {
+    "annuity_surp_pp_init": _sofort_surplus,
+    "lives_if_init_1": lambda s, d: s.lives_if(d, 1),
+    "lives_if_init_2": lambda s, d: s.lives_if(d, 2),
+}
+
+# S never decrements its count, so a restated point stands for as many contracts as S's,
+# where the default, pols_if(d), is S's measure of those that still owe something.
+_SOFORT_STATE = {
+    "policy_count": lambda s, d: s.pols_if_init(),
+    "annuity_pp_init": lambda s, d: s.annuity_guar_pp(d),
+} | _SOFORT_OPENING
+
+_SOFORT_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR"),
+                 "annuity_payments": ("ANNUITANT", "SURVIVOR", "ALL"),
+                 "claims": ("GUARANTEE", "REFUND", "ALL")} | dict.fromkeys(
+    ("age", "mort_rate", "mort_rate_mth", "lives_if", "lives_death", "mort_rate_tariff",
+     "mort_rate_tariff_mth"), (1, 2))
+
+
+def _sofort_args(name, args):
+    """S's keys as ``Sofort_DE_SEC`` takes them: ``kind=None``, S's total of the annuity
+    payments as of the claims, is the code ``ALL``."""
+    if name in ("annuity_payments", "claims") and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+def _sofort_c4_also(proj):
+    """What C4 compares of a ``Sofort_DE_SEC`` point beyond its full sweep: the count and
+    the flows at every code and the survival of both lives, in every month, and the tariff's
+    cells over the whole contract, from Vertragsbeginn to its end, on every point."""
+    _every_code(proj, _SOFORT_CODED)
+    end = proj.end_mth()
+    for life in (1, 2):
+        for k in range(end + 1):
+            proj.tariff_lives(k, life)
+        for y in range((end - 1) // 12 + 1):
+            proj.mort_rate_tariff_y(y, life)
+            proj.mort_rate_tariff_mth_y(y, life)
+    for k in range(end):
+        for cell in ("tariff_death_pv", "is_payment_pm", "certain_floor_pm",
+                     "instalments_paid_pm"):
+            proj.cells[cell](k)
+
 
 # ---- BU_DE_SEC (DELIB-SEC-PLAN.md §6.9) ----
 
@@ -1306,7 +1370,28 @@ SEC_SPECS: dict[str, SecSpec] = {
     # -- Index_DE_SEC (§6.5)
     # -- Basis_DE_SEC (§6.6)
     # -- Riester_DE_SEC (§6.7)
-    # -- Sofort_DE_SEC (§6.8)
+    # Derived rows: the anchor midway through a policy year inside its guarantee, and at
+    # the anniversary its guarantee ends on; the refund one instalment from exhaustion; the
+    # Hinterbliebenenrente late, and inside a guarantee; the Aufschubzeit half run; a
+    # quarterly payer between two instalments; the arrears payer still waiting for its
+    # first; and S's own contract in force, past its guarantee.
+    "Sofort_DE_SEC": SecSpec(
+        twin="Sofort_DE_S",
+        column_map={"duration_mth_init": None},
+        duration_of=lambda row: row["duration_mth_init"],
+        derived=((1, 30), (1, 120), (3, 333), (4, 300), (5, 100), (6, 30), (7, 31), (9, 1),
+                 (10, 200)),
+        future=((3, 4), (6, 7)),
+        state=_SOFORT_STATE,
+        # annuity_pp_init is S's own column, and a twin carries S's value.
+        twin_state=_in_force_only(_SOFORT_OPENING),
+        # t_start is 0 in every frame; mort_rate_gen takes the life, where S's takes its
+        # cohort, and the module compares the two key by key; and result_pols has
+        # pols_new_biz beside S's columns, each of which is a cell T1 compares.
+        exempt=frozenset({"t_start", "mort_rate_gen", "result_pols"}),
+        twin_arg_map=_sofort_args,
+        c4_also=_sofort_c4_also,
+    ),
     # -- BU_DE_SEC (§6.9)
     # -- Pflege_DE_SEC (§6.10)
 }

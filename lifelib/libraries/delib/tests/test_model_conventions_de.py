@@ -301,7 +301,9 @@ def test_a_monthly_registry_entry_means_a_monthly_frame(name, model):
         assert is_sec(name) or proj.proj_len() - t0 > 12, (
             f"{name} point {point_id}: the frame is {proj.proj_len() - t0} periods long, "
             "too short to read a grid off")
-        ages = [proj.age(t0 + i) for i in range(13)]
+        # A model of more than one life takes the life after t; the first is read.
+        life = (1,) if len(proj.age.formula.parameters) == 2 else ()
+        ages = [proj.age(t0 + i, *life) for i in range(13)]
         steps = sum(1 for i in range(12) if ages[i + 1] != ages[i])
         if grid == "annual":
             assert steps == 12, (
@@ -1018,7 +1020,12 @@ ROW_KINDS = {"twin", "derived", "future"}
 # the registry test at the end confines the flag to the models named here: set on any
 # other, it would switch that convention off without a word.  A product whose analysis finds
 # its count a closing one (DELIB-SEC-PLAN.md §6) is entered here with its E step.
-CLOSING_POLS_IF = frozenset()
+#
+# Sofort_DE_SEC: S's pols_if counts the contracts on which a payment obligation remains,
+# the guarantee running, the annuitant alive or a survivor's annuity still to come, and
+# falls as the lives die; the count that weights a row's flows, pols_if_at(t, BEF_DECR), is
+# never decremented, death being in the lives (§6.8).
+CLOSING_POLS_IF = frozenset({"Sofort_DE_SEC"})
 
 
 def _base_sweep(model):

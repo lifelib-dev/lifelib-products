@@ -1534,16 +1534,32 @@ class SecTests:
     @pytest.mark.cython
     def test_the_compiled_labels_are_modelx_s(self, cases, sec_build, tmp_path):
         """A label that is blank, or a number, comes back compiled as modelx returns it:
-        an accessor typed ``str`` would raise ``TypeError``."""
+        an accessor typed ``str`` would raise ``TypeError``.
+
+        A label that takes a life, whose ``"reporting_columns"`` maps each life to its
+        column, is called for each, and returns what the test wrote in that column.
+        """
         build = sec_build(cases.sec)
-        labels = meta(cases.sec)["reporting"]
-        columns = meta(cases.sec).get("reporting_columns", {})
+        shapes = meta(cases.sec).get("reporting_columns", {})
+        labels = [label for label in meta(cases.sec)["reporting"]
+                  if not isinstance(shapes.get(label), dict)]
+        by_life = [((label, (life,)), column) for label, shape in shapes.items()
+                   if isinstance(shape, dict) for life, column in shape.items()]
         first, found = cases.committed().iloc[[0]], []
         for case, value in (("blank", None), ("numeric", 7)):
-            rows = first.assign(**{columns.get(label, label): value for label in labels})
+            rows = first.assign(**{shapes.get(label, label): value for label in labels},
+                                **{column: value for _, column in by_life})
             folder = cases.compiled_inputs(build, tmp_path / case, rows)
             found += [f"{case}: {line}"
                       for line in label_mismatches(build, folder, labels)[1]]
+            if by_life:
+                got = run_compiled(folder.parent, build.package.name, {
+                    "refs": {}, "calls": {0: [call for call, _ in by_life]}})
+                assert got["exit"] == 0, got["stderr"]
+                found += [f"{case}: {call} is {have!r} compiled"
+                          for (call, _), (kind, have) in zip(by_life, got["values"][0])
+                          if kind != "ok" or not (have == value or value is None
+                                                  and have != have)]
         assert not found, "\n".join(found)
 
     @pytest.mark.cython
