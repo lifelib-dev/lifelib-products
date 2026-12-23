@@ -54,12 +54,12 @@ param_file                param_table()                 param_table.csv
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``. The
 first is the policies the point stands for. The second is the policy months **begun before
 the valuation date**: 1 for a policy issued two weeks before it, whose first premium and
-acquisition cost are behind it; 120 for one whose tenth anniversary is the valuation date,
-that anniversary's premium being month 0's; 121 for one whose tenth anniversary was two
-weeks before, whose next annual premium falls at ``t = 11``; 0 for a policy issued on the
-valuation date; and ``-k`` for one issued ``k`` months after it, at most
-``future_horizon_mth`` months, 120 as shipped. They replace ``RV_DE_S``'s ``pols_if_init``
-and ``duration_init``, a number of whole policy years.
+acquisition cost are behind it; 120 for one whose tenth anniversary is the valuation date or
+comes within a month after it, that anniversary's premium being month 0's; 121 for one whose
+tenth anniversary was two weeks before, whose next annual premium falls at ``t = 11``; 0 for
+a policy issued on the valuation date; and ``-k`` for one issued ``k`` months after it, at
+most ``future_horizon_mth`` months, 120 as shipped. They replace ``RV_DE_S``'s
+``pols_if_init`` and ``duration_init``, a number of whole policy years.
 
 Eleven more columns hold what a policy in force, ``duration_mth`` above 0, brings with it.
 Every one is measured at the valuation date, before anything that falls in month 0, and all
@@ -93,11 +93,26 @@ pols_annuity_init              The annuities a running *Rentengarantiezeit* pays
                                ``policy_count``
 =============================  ====================================================
 
-The first four are ``RV_DE_S``'s columns. **The accounts are the policy year's.** Everything
-annual on this contract happens when a policy year opens, but the interest and the surplus
-credit, which close it. So inside a policy year the first, third, fourth and fifth columns
-hold the balance after that year's premium and charges and before its interest; and where
-the valuation date is an anniversary, the balance before them, which are then month 0's.
+The first four are ``RV_DE_S``'s columns. **The accounts are the policy year's**, and
+``duration_mth`` says what they hold, not the date. Everything annual on this contract
+happens when a policy year opens, but the interest and the surplus credit, which close it:
+
+- where ``duration_mth`` is no multiple of 12, month 0 lies inside a policy year, and the
+  first, third, fourth and fifth columns hold the balance after that year's premium and
+  charges and before its interest;
+- where it is a multiple of 12, month 0 opens a policy year, and they hold the balance it
+  opens on: after the interest and the surplus credit of the year before, and before its own
+  premium and charges, which are month 0's.
+
+The second holds though the anniversary may still be days ahead. An extract whose balances
+are from before that close gives one month fewer, and the projection closes the year itself;
+so at the *Rentenbeginn*, where an annuity not struck yet is ``12 * aufschub_y - 1`` months
+old.
+
+A year's premium is taken whole as the year opens, whatever the *Zahlweise*. So the same
+four columns count the premiums of the policy years begun, whole: the instalments still due
+in the year under way are in them, in the accounts net of their charges, and in no month of
+the projection.
 
 **A column is asked for where a cash flow reads it.** Elsewhere on a policy in force it may
 be left blank or hold what the administration system holds, short of what contradicts the
@@ -285,9 +300,17 @@ def model_point_table():
     8. the premiums of a policy in force have met no more than its acquisition charge, with
        1 % of leeway for amounts rounded to the cent, and on a charge set without one there
        is none;
-    9. a ``volldynamisch`` annuity has no level part, a ``konstant`` one no growing part,
-       and none has grown in its first payout year;
-    10. the annuities of a *Rentengarantiezeit* are no fewer than the policies in force, and
+    9. on a policy that still pays, the premiums paid, where its death benefit returns them,
+       are a tenth of a year's premium or more, and so is the part of the acquisition charge
+       they have met, or a tenth of the whole charge where that is less.  A monthly
+       instalment for a year's premium is not, nor is a rate for an amount; a tenth and no
+       more, because the premium may have been raised since;
+    10. while a policy year of the § 169 spread of an acquisition charge is still to be
+        charged, ``spread_diff_pp_init`` is not 0, but on a policy paid up since, whose two
+        accounts became one then;
+    11. a ``volldynamisch`` annuity has no level part, a ``konstant`` one no growing part,
+        and none has grown in its first payout year;
+    12. the annuities of a *Rentengarantiezeit* are no fewer than the policies in force, and
         as many at the *Rentenbeginn*; and where no guarantee runs there is no such count.
 
     Whether a premium is still to come, or a § 169 spread still to be charged, is read from
@@ -332,9 +355,11 @@ def model_point_table():
     last = last.where(last < n, n)
     last = last.where((pup <= 0) | (last < pup - 1), pup - 1)
     due = waiting & (year < last)
+    spreads = waiting & (year < spread_years) & (year < n)
     met = held & due & (alpha > 0)
-    charged = held & (due | (waiting & (year < spread_years) & (year < n)))
+    charged = held & (due | spreads)
     settled = (pup > 0) & (year >= pup - 1)
+    merged = (pup > 0) & (months >= 12 * (pup - 1))
     refund = table["death_benefit_form"] != "deckungskapital"
     level = in_payment & (table["payout_system"] != "volldynamisch") & (months % 12 > 0)
     grows = in_payment & (table["payout_system"] != "konstant") & (months > 12 * (n + 1))
@@ -391,6 +416,9 @@ def model_point_table():
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     values["prem_term_y"] = values["prem_term_y"].where(~single, 1)
     count, annuities = values["policy_count"], values["pols_annuity_init"]
+    yearly = values["prem_gross_pp"] * values["freq_load_init"]
+    met_first = yearly.where(yearly < values["alpha_total_pp_init"],
+                             values["alpha_total_pp_init"])
     absent = {column: table[column].isna() | (given[column] == 0)
               for column in (*accounts, *annuity)}
     rules = [
@@ -407,7 +435,15 @@ def model_point_table():
         (~met | (values["alpha_amort_pp_init"] <= 1.01 * values["alpha_total_pp_init"]),
          "alpha_amort_pp_init must be alpha_total_pp_init or less"),
         (~charged | (alpha != 0) | absent["alpha_total_pp_init"],
-         "alpha_total_pp_init must be 0 where the charge set has no acquisition charge")]
+         "alpha_total_pp_init must be 0 where the charge set has no acquisition charge"),
+        (~(held & due & refund) | (values["prem_cum_pp_init"] >= 0.1 * yearly),
+         "prem_cum_pp_init must be a tenth of a year's premium or more"),
+        (~met | (values["alpha_amort_pp_init"] >= 0.1 * met_first),
+         "alpha_amort_pp_init must be a tenth or more of a year's premium, or of "
+         "alpha_total_pp_init where that is less"),
+        (~(held & spreads & (alpha > 0)) | merged | ~absent["spread_diff_pp_init"],
+         "spread_diff_pp_init must be other than 0 while the acquisition charge is spread, "
+         "but on a policy paid up since")]
     rules += [
         (~waiting | absent[column],
          f"{column} must be 0 before the Rentenbeginn, duration_mth 12 * aufschub_y")

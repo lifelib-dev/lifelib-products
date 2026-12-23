@@ -513,17 +513,18 @@ in the past needs none: the account was reset then, and the policy was not cashe
 by it: the contract's own calendar, which stays. Expenses inflate on `t`. Today's surplus
 scale reaches an annuity in payment at its next anniversary.
 
-**Crux.** The account mid-year holds the year's premium, `AFT_PREM`, and on an anniversary
-not. A *Überschussrente* in payment is the policy's for what has been granted and today's
-for what is declared next: the level part is declared anew each year and can fall, the
-growing part is never taken back, and the *teildynamische Rente* has one of each, which one
-column could not tell apart. All parameters lie in `param_table.csv` and `charge_table.csv`,
-so there is no float Reference: the readers refuse what `basis_ok()` would. A paid-up
-conversion and a *Rentenbeginn* behind the valuation date are history, and `pup_ahead()` and
-`in_payment()` keep the projection from forming them again. `annuity_due_factor()` reads
-mortality by policy year. S's `check_decrement_closure` sums every exit so far in every
-month, nine tenths of the memory of a sweep of these frames: here a running sum, and the
-splice takes the pair out of its copy of S.
+**Crux.** Where `duration_mth` is no multiple of 12 the account holds the year's premium,
+`AFT_PREM`; at a multiple, which the last weeks of a policy year are too, it holds what the
+next year opens on. A *Überschussrente* in payment is the policy's for what has been granted
+and today's for what is declared next: the level part is declared anew each year and can
+fall, the growing part is never taken back, and the *teildynamische Rente* has one of each,
+which one column could not tell apart. All parameters lie in `param_table.csv` and
+`charge_table.csv`, so there is no float Reference: the readers refuse what `basis_ok()`
+would. A paid-up conversion and a *Rentenbeginn* behind the valuation date are history, and
+`pup_ahead()` and `in_payment()` keep the projection from forming them again.
+`annuity_due_factor()` reads mortality by policy year. S's `check_decrement_closure` sums
+every exit so far in every month, nine tenths of the memory of a sweep of these frames: here
+a running sum, and the splice takes the pair out of its copy of S.
 
 **S's own.** The *Deckungskapital* has no floor of 0, nor has a death benefit that is the
 account, and a shipped cell meets it. The charges take more than the first premium of point
@@ -532,13 +533,19 @@ surplus on it −0.06 € and its death benefit −4.05 €, so the death claims
 months are negative, by 0.004 € in all. The rest moves no shipped number. The surrender
 value has no floor of 0 either, and is −9.69 € in the first year on 40 ‰ and forty premiums
 that rise by 5 %. On an *Aufschubzeit* under five years the § 169 charge runs on past the
-*Rentenbeginn*, where no surrender reads it. SEC computes the same in all three. A
-`pup_year` of 1 reads the policy year before issue, and one of `aufschub_y + 1` breaks
-`check_av_roll_fwd()`: SEC refuses both. `check_decrement_closure()` passes a projection
-that ends with annuitants alive, on an `omega_age` below the death table's last or a
-`mort_be_factor` below 1: SEC's fails it. The § 169 floor is given to every contract, point
-6 of 2005 among them, though it is the rule of those concluded from 2008 on; there it moves
-nothing, and an older contract states its own minimum in `spread_diff_pp_init`.
+*Rentenbeginn*, where no surrender reads it. After a *Beitragsfreistellung* inside those
+years it runs on too, on two accounts that are one by then, and takes the floor below the
+*Deckungskapital*: point 7's contract at 30,000 € a year, paid up from its third year and on
+the `low` declaration, is worth 51,524.49 € at the end of that year, on a *Deckungskapital*
+of 52,046.26 €. And `guar_capital_pp` is not reduced by a *Beitragsfreistellung*: with
+60,000 € guaranteed, point 17 converts that sum from accounts of 43,761.39 €. SEC computes
+the same in all five. A `pup_year` of 1 reads the policy year before issue, and one of
+`aufschub_y + 1` breaks `check_av_roll_fwd()`: SEC refuses both. `check_decrement_closure()`
+passes a projection that ends with annuitants alive, on an `omega_age` below the death
+table's last or a `mort_be_factor` below 1: SEC's fails it. The § 169 floor is given to
+every contract, point 6 of 2005 among them, though it is the rule of those concluded from
+2008 on; there it moves nothing, and an older contract states its own minimum in
+`spread_diff_pp_init`.
 
 **Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`, `MYGA_US_SEC`.
 

@@ -59,8 +59,7 @@ value and the death benefit, from the policy year under way at the valuation dat
 
 What the contract does once a year takes **`k`**, the 0-based policy year from issue, as in
 `RV_DE_S`: the premium and its charges, the two accounts, the § 169 floor, the surrender
-value, the *Überschussrente*. `k_start()` is the policy year under way at the valuation
-date, or the one that opens on it.
+value, the *Überschussrente*. `k_start()` is the policy year month 0 lies in, or opens.
 
 Point 6 is 240 months in force: at `t = 0` it is in policy year 21, at attained age 62, and
 its frame has 708 rows. `RV_DE_S` runs the same policy from its month 240 to its month 947,
@@ -102,10 +101,10 @@ two, and nine of its own. The first two of the thirteen below are
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
-whose tenth anniversary is the valuation date is 120, and pays its eleventh annual premium
-in month 0; one whose tenth anniversary was two weeks before it is 121, has paid it, and
-pays its next at `t = 11`; one issued two weeks before it is 1, its first premium and its
-acquisition cost behind it.
+whose tenth anniversary is the valuation date, or comes within a month after it, is 120, and
+pays its eleventh annual premium in month 0; one whose tenth anniversary was two weeks
+before it is 121, has paid it, and pays its next at `t = 11`; one issued two weeks before it
+is 1, its first premium and its acquisition cost behind it.
 
 The other eleven are what a policy in force brings with it, and are 0 or blank on any other.
 All but the last are per policy, and the first four are `RV_DE_S`'s:
@@ -124,20 +123,43 @@ All but the last are per policy, and the first four are `RV_DE_S`'s:
 | `annuity_sur_dyn_mth_pp_init` | its growing part, a month, as last paid | the rises granted so far |
 | `pols_annuity_init` | the annuities a running *Rentengarantiezeit* pays, the annuitant alive or not: a count of its own like `policy_count`, and no share of it | those begun at the *Rentenbeginn*, whose dead `policy_count` leaves out |
 
-**What an account column holds depends on the day.** Everything annual on this contract
-falls when a policy year opens, but the interest and the surplus credit, which close it. So
-for a policy valued **inside** a policy year the premium of that year is paid and its
-charges are taken, and the columns hold the balances after them and before the year's
-interest. For one valued **on** an anniversary the interest and the surplus credit of the
-year just ended are in the columns, and the premium and the charges of the one that opens
-are not: they are month 0's. Point 15, thirty months in, has paid three annual premiums of
-1,890.00 €: `prem_cum_pp_init` is 5,670.00 €, `av_pp_init`, 4,184.89 €, stands after the
-third, and its next premium falls at `t = 6`. The § 169 spread is measured at the same
-instant as `av_pp_init`.
+**What an account column holds is decided by `duration_mth`, not by the date.** Everything
+annual on this contract falls when a policy year opens, but the interest and the surplus
+credit, which close it.
+
+- **`duration_mth` is no multiple of 12.** Month 0 lies inside a policy year, whose premium
+  is paid and whose charges are taken. The columns hold the balances after them and before
+  the year's interest. Point 15, thirty months in, has paid three annual premiums of
+  1,890.00 €: `prem_cum_pp_init` is 5,670.00 €, `av_pp_init`, 4,184.89 €, stands after the
+  third, and its next premium falls at `t = 6`.
+- **`duration_mth` is a multiple of 12.** Month 0 opens a policy year, and the columns hold
+  the balances it opens on. The interest and the surplus credit of the year before are in
+  them. The premium and the charges of the year that opens are not: they are month 0's.
+
+The § 169 difference is measured at the same instant as `av_pp_init`.
+
+The second holds although the anniversary may still be days ahead: two weeks before its
+tenth, a policy has 120 months begun, and the close of its year lies in no month of the
+projection. **An extract whose balances are from before that close gives one month fewer**,
+and the model closes the year itself. On point 1 the interest and the surplus credit of the
+tenth year are 774.74 €. Given 119 months and the balances before them, it converts the
+59,670.82 € it converts from issue. Given 120 months and the same balances it never has
+them, and converts 58,728.72 €. The same goes for the *Rentenbeginn*: two weeks before it no
+annuity is struck and no *Kapitalabfindung* paid, and the policy is given as `12 aufschub_y
+− 1` months old, as point 20 is, so that both fall in month 0.
+
+**A payer by instalments is taken to have paid the year.** The model takes a year's premium
+whole as the policy year opens, whatever the *Zahlweise*, as `RV_DE_S` does. So
+`av_pp_init`, `prem_cum_pp_init`, `alpha_amort_pp_init` and `spread_diff_pp_init` count the
+premiums of the policy years begun, whole. An administration system that books by the month
+has thirty instalments of 157.50 € on point 15, 4,725.00 €, where `prem_cum_pp_init` wants
+5,670.00 €. The 945.00 € still due in the year under way belong in the columns, in the
+accounts net of their charges, and are in no month of the projection. Without them the death
+benefit stays 945.00 € short up to the *Rentenbeginn*.
 
 **A column is asked for where a cash flow reads it.** Elsewhere on a policy in force it may
 be blank, or hold what the administration system holds, short of what contradicts the state
-the policy is in (below):
+the policy is in, a `pols_annuity_init` past the *Rentengarantiezeit* for one (below):
 
 - `freq_load_init`, `prem_gross_pp`, `dynamik_rate` and `alpha_amort_pp_init` while a
   premium is still to come. The *Einmalbeitrag* of a policy in force is behind it, and
@@ -153,8 +175,8 @@ the policy is in (below):
 - `pols_annuity_init` in the *Rentengarantiezeit*. An annuity whose annuitant has died in it
   is a point with a `policy_count` of 0, and is paid to its end.
 
-The *Rentenbeginn* itself belongs to the annuity: a policy valued on it is past its
-commutation, which falls in the month before, and has drawn no instalment, so its
+The *Rentenbeginn* itself belongs to the annuity: a policy `12 aufschub_y` months old is
+past its commutation, which falls in the month before, and has drawn no instalment, so its
 `policy_count` is the annuities begun, and so is its `pols_annuity_init` where a guarantee
 runs.
 
@@ -180,16 +202,17 @@ mean there: `issue_age` is the age at **issue**, and `aufschub_y`, `prem_term_y`
   some policy was written on is never edited.
 - **Its own least surrender value.** The five-year spread of § 169 Abs. 3 VVG is the rule of
   contracts concluded from 2008 on, and the model, like `RV_DE_S`, keeps that account for
-  every contract. One concluded before has another minimum, and states it in the same
+  every contract. One concluded before has another minimum, and gives it in the same
   column: `spread_diff_pp_init` is that minimum less `av_pp_init`, below 0 where it is the
-  lower. Point 6, of 2005, carries `RV_DE_S`'s 0, and is paid the tariff value in every
-  year.
+  lower, and earns the *Rechnungszins* from there on. Point 6, of 2005, carries `RV_DE_S`'s
+  0, and is paid the tariff value in every year.
 - **One first-order table.** `mort_table.csv` is the tariff table of every point. A book
   written on two runs as two models.
 - **One surrender table.** `lapse_table.csv` steps up in the twelfth policy year, for the
   tax rule of contracts concluded from 2005 on, and every contract reads it. A block
-  concluded earlier, which `product-spec.md` says surrenders next to never and `RV_DE_S`
-  leaves out, needs a table of its own and runs as its own model.
+  concluded earlier, whose surrenders and commutations `product-spec.md` puts close to nil
+  and which `RV_DE_S` leaves out, needs a table of its own, and runs as its own model; its
+  commutations are the point's, `kapitalwahl_rate`.
 - **Its `issue_year`**, from which the calendar above is counted.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
@@ -198,13 +221,27 @@ policy that is not in force, an election outside the *Aufschubzeit*, and a state
 contradicts itself. An *Ansammlungsguthaben* before the first anniversary, premiums that
 have met more of the acquisition charge than there is, an annuity before the *Rentenbeginn*,
 a level part on a `volldynamisch` annuity, growth on a `konstant` one or in the first payout
-year, and a guarantee that pays fewer annuities than there are annuitants are each refused.
-So is a *Deckungskapital* of exactly 0 before the *Rentenbeginn*, which is what an extract
-holds that leaves the account out: where the charges have taken the whole of the first
-premiums, the account is given with its sign. A rate given in per cent, `dynamik_rate` 5, is
-refused by its range, and so is a surcharge without its 1 or in per cent, `freq_load_init`
-0.05 or 105. The table needs none of the three columns the generator adds, `row_kind`,
-`source_policy_id` and `source_mth`, which no formula reads.
+year, a guarantee that pays fewer annuities than there are annuitants, and a count of
+annuities where no guarantee runs are each refused.
+
+So are the opening accounts that cannot be:
+
+- a *Deckungskapital* of exactly 0 before the *Rentenbeginn*, which is what an extract holds
+  that leaves the account out. Where the charges have taken the whole of the first premiums,
+  the account is given with its sign;
+- a § 169 difference of exactly 0 while a year of the spread is still to be charged, which
+  puts the floor of the years to come below the *Deckungskapital*. Only a
+  *Beitragsfreistellung* makes the two accounts one;
+- on a policy that still pays, premiums paid, where the death benefit returns them, of less
+  than a tenth of a year's premium, and an acquisition charge met of less than that, or than
+  a tenth of the whole charge where that is less. A monthly instalment for the year's
+  premium is refused so, and a rate for the amount. It is a tenth and no more, because the
+  premium may have been raised since.
+
+A rate given in per cent, `dynamik_rate` 5, is refused by its range, and so is a surcharge
+without its 1 or in per cent, `freq_load_init` 0.05 or 105. The table needs none of the
+three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
+formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -227,10 +264,10 @@ year its policy year under way began in, whatever is declared for 2035.
 **A *Beitragsfreistellung* behind the valuation date is not made again.** Point 18 went
 *beitragsfrei* at the end of month 107 and is valued at month 150. It pays no premium, its
 account is the one it brings, and neither `pup_value_pp()` nor `pup_cashout()` is formed
-again, because a policy cashed out under § 165 VVG would not be in force. Valued on the very
-anniversary it takes effect, a policy brings the account it was reset to. Point 17 is the
-same contract eight months before the event, and its paid-up value, 30,303.91 €, is the
-projection's own.
+again, because a policy cashed out under § 165 VVG would not be in force. On the very
+anniversary it takes effect, `12 (pup_year − 1)` months in, a policy brings the account it
+was reset to. Point 17 is the same contract eight months before the event, and its paid-up
+value, 30,303.91 €, is the projection's own.
 
 **A *Rentenbeginn* behind the valuation date is not struck again.** Points 15 and 22 are one
 contract, thirty months in and 54 months into payment. Factors a tenth higher than today's
@@ -361,6 +398,14 @@ point meets any other:
   where the *Dynamik* swells the *Beitragssumme* enough: on a *Zillmersatz* of 40 ‰ and
   forty premiums that begin at 1,500.00 € and rise by 5 % a year, `cv_pp(0)` is −9.69 €, and
   a surrender pays the insurer.
+- A *Beitragsfreistellung* inside the five years does not end the § 169 charge. The two
+  accounts are one from that day, and the charge of the years left takes the floor below the
+  *Deckungskapital*, so that a surrender is paid the tariff value alone. Point 7's contract
+  at a premium of 30,000 €, paid up from the third year on (`pup_year` 3) and on the `low`
+  declaration, is worth 51,524.49 € at the end of that year, on a *Deckungskapital* of
+  52,046.26 €.
+- A *Beitragsfreistellung* does not reduce `guar_capital_pp`. With 60,000 € guaranteed,
+  point 17 converts 60,000.00 € from accounts of 43,761.39 €.
 - On an *Aufschubzeit* under five years the § 169 charge runs on past the *Rentenbeginn*,
   and `cv_floor_pp(k)` is negative in those years. No surrender is paid there, so no cash
   flow reads it.
@@ -495,16 +540,22 @@ model to what every `_DE_SEC` model must do.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times the two counts is 2.5 times every flow and moves nothing per
-  policy; the checks close on no policy and on a million, and on one policy and on a million
-  each is False on a fault of a cent a policy or of one policy in 100,000; and a guarantee
-  whose annuitant has died is paid to its end.
+  policy; the policies carried into a row of the splice are the exits of its months; the
+  checks close on no policy and on a million, and on one policy and on a million each is
+  False on a fault of a cent a policy or of one policy in 100,000; and a guarantee whose
+  annuitant has died is paid to its end.
+- **What the opening columns hold**: the premium and the charges of a policy year under way;
+  the balances of a year in its last month, which the projection closes itself, before an
+  anniversary and before the *Rentenbeginn*; and the instalments still due.
 - **What a policy keeps**: a granted *Überschussrente* that is not today's scale's, in the
   three systems; today's *Rentenfaktoren* and surcharges, which move no annuity in payment
   and no premium in force; the acquisition charge of a contract whose premium was cut since;
-  a declaration, which waits for the next anniversary; and a conversion, which is not tested
-  again.
-- **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it.
+  a contract whose *Dynamik* has ended, which surrenders and converts for what the premium
+  it now pays gives; a declaration, which waits for the next anniversary; and a conversion,
+  which is not tested again.
+- **What is refused**, each by its whole message, in modelx and compiled, and an opening
+  account on either side of the least it can be; and what is not asked for, because no cash
+  flow of the point reads it.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `RV_DE_S` generates, and every committed point computes

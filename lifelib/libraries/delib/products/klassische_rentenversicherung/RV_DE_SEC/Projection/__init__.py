@@ -61,13 +61,13 @@ every point, so the frames of a block line up and sum row by row.
 ``duration_mth(t)`` counts **policy months** from issue: ``duration_mth_init() + t``, where
 :func:`duration_mth_init`, read from the model point, is the policy months begun before the
 valuation date, so that month 0 is the first to begin on it or after it. It is 120 for a
-policy whose tenth anniversary is the valuation date, 121 for one whose tenth anniversary
-was two weeks before it, 0 for one issued on it and ``-k`` for one issued ``k`` months
-later. The clock is :mod:`~.RV_DE_S`'s ``t``, and everything contractual reads it: the
-policy year :func:`duration` and through it the annual account, the *Dynamik* and the
-surrender table; the *Rentenbeginn*, policy month :func:`rb_mth`, with the last month before
-it, which converts and commutes; the *Rentengarantiezeit*; and the last month of a policy
-year, in which a death rate of 1 and the cash-out of § 165 fall.
+policy whose tenth anniversary is the valuation date or comes within a month after it, 121
+for one whose tenth anniversary was two weeks before it, 0 for one issued on it and ``-k``
+for one issued ``k`` months later. The clock is :mod:`~.RV_DE_S`'s ``t``, and everything
+contractual reads it: the policy year :func:`duration` and through it the annual account,
+the *Dynamik* and the surrender table; the *Rentenbeginn*, policy month :func:`rb_mth`, with
+the last month before it, which converts and commutes; the *Rentengarantiezeit*; and the
+last month of a policy year, in which a death rate of 1 and the cash-out of § 165 fall.
 
 The calendar of the contract stays with it too: policy year ``k`` is the calendar year
 ``issue_year + k``, at which the declared rate and the mortality trend are read. So the year
@@ -99,12 +99,13 @@ count at the year's anniversary, or at the valuation date in the year under way 
 **The accounts.** :func:`av_pp`, :func:`av_sur_pp`, :func:`prem_cum_pp`,
 :func:`alpha_cum_pp` and :func:`spread_diff_pp` open at the first projected policy year,
 :func:`k_start`, on a column of the model point. The premium and the charges of a policy
-year fall at its start and its interest and surplus credit at its end. So where the
-valuation date lies inside a policy year (:func:`is_opening_year_y`) the premium and the
-charges of that year are behind it: the columns hold the balances after them,
-:func:`prem_pp` and the charges are 0 in that year, and the year's credits, its surrender
-value and its death benefit follow as in any other. Where the valuation date is an
-anniversary the columns hold the balances before them, and they are month 0's.
+year fall at its start and its interest and surplus credit at its end. So where month 0 lies
+inside a policy year (:func:`is_opening_year_y`) the premium and the charges of that year
+are behind it: the columns hold the balances after them, :func:`prem_pp` and the charges are
+0 in that year, and the year's credits, its surrender value and its death benefit follow as
+in any other. Where month 0 opens a policy year, ``duration_mth_init()`` a multiple of 12,
+the columns hold the balances it opens on, the credits of the year before among them, and
+the premium and the charges are month 0's.
 
 **What it was written on.** :func:`freq_load` is the *Ratenzahlungszuschlag* the premium was
 written with, whatever today's table charges, and :func:`alpha_total_pp` the acquisition
@@ -401,7 +402,10 @@ def kapitalwahl_rate():
 
 
 def guar_capital_pp():
-    """The least conversion capital the contract guarantees, 0 for none."""
+    """The least conversion capital the contract guarantees, 0 for none.
+
+    As in ``RV_DE_S``, a *Beitragsfreistellung* does not reduce it.
+    """
     return float(data.guar_capital_pp()[idx])                        # noqa: F821
 
 
@@ -449,7 +453,8 @@ def av_pp_init():
     """The *Deckungskapital* per policy the projection opens on; 0 where not in force.
 
     After the premium and the charges of the policy year under way, before its interest;
-    where the valuation date is an anniversary, before both.
+    where month 0 opens a policy year, before that year's premium and charges and after the
+    interest of the year before.
     """
     return float(data.av_pp_init()[idx])                             # noqa: F821
 
@@ -461,8 +466,8 @@ def av_sur_pp_init():
 
 
 def prem_cum_pp_init():
-    """The premiums paid per policy before the valuation date, that of the policy year under
-    way among them; 0 where not in force."""
+    """The premiums per policy of the policy years begun before the valuation date, each a
+    whole year's; 0 where not in force."""
     return float(data.prem_cum_pp_init()[idx])                       # noqa: F821
 
 
@@ -642,8 +647,8 @@ def is_anniv(t):
 
 
 def k_start():
-    """The first projected policy year: the one under way at the valuation date, or opening
-    on it; 0 for a policy issued then or later.
+    """The first projected policy year: the one month 0 lies in, or opens; 0 for a policy
+    issued at the valuation date or later.
 
     The annual account opens here on the model point's columns.
     """
@@ -699,10 +704,12 @@ def rb_mth():
 
 
 def in_payment():
-    """Whether the annuity was already in payment at the valuation date.
+    """Whether the annuity is in payment from month 0 on, its first instalment paid before
+    it or in it.
 
-    ``duration_mth_init() >= rb_mth()``.  The conversion is then history: what it struck is
-    in the opening columns, and nothing of it is rebuilt on today's basis.
+    ``duration_mth_init() >= rb_mth()``.  The conversion, which falls in the month before
+    the first instalment, is then history: what it struck is in the opening columns, and
+    nothing of it is rebuilt on today's basis.
     """
     return duration_mth_init() >= rb_mth()
 
@@ -849,7 +856,8 @@ def charge_acq_spread_pp(k):
     ``alpha_total_pp() / alpha_spread_years`` in each, zero after: the § 169 Abs. 3 VVG
     treatment.  It enters no account of its own and drives :func:`spread_diff_pp`.  Zero in
     a year of the *Aufschubzeit* under way at the valuation date, whose charge is in
-    :func:`spread_diff_pp_init`.
+    :func:`spread_diff_pp_init`.  As in ``RV_DE_S``, a *Beitragsfreistellung* inside the
+    five years does not end it.
     """
     c = data.charge_no()[idx]                                        # noqa: F821
     years = data.alpha_spread_years()[c]                             # noqa: F821
@@ -1443,7 +1451,7 @@ def pup_ahead():
     """Whether a *Beitragsfreistellung* is still ahead at the valuation date.
 
     ``duration_mth_init() < 12 * (pup_year() - 1)``.  False where none is elected, and where
-    the paid-up year opened on the valuation date or before it: the account was reset then,
+    the paid-up year opens in month 0 or opened before it: the account was reset then,
     :func:`av_pp_init` is what it was reset to and earned since, and the policy was not
     cashed out, or it would not be in force.
     """

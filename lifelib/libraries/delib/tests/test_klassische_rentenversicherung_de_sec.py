@@ -4,9 +4,10 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 :data:`CASES`: what this product issues and refuses, which months of which S points the
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: what an annuity in payment keeps of what it was granted and what of
-today's scale reaches it, the declaration of the policy year under way, the acquisition
-charge a contract changed since was written with, the paid-up conversion ahead and the one
-behind, the *Rentenbeginn* on either side of the valuation date, the charge table, which the
+today's scale reaches it, the declaration of the policy year under way, a contract whose
+premium has changed since issue, the paid-up conversion ahead and the one behind, the
+*Rentenbeginn* on either side of the valuation date, a policy year that has not closed yet,
+instalments still due, the opening accounts that cannot be, the charge table, which the
 model point reader reads, and the checks at a million policies, each on the fault it is for;
 and C4, the compiled model against modelx, on the splice grid, at the contract's extremes
 and where the caps bind (DELIB-SEC-PLAN.md §5, §6.3).
@@ -16,6 +17,7 @@ T1 on the committed points, the frame and count conventions, C3 and C5 are
 the registry.
 """
 import math
+import os
 import textwrap
 
 import pandas as pd
@@ -98,6 +100,11 @@ DEFERMENT = ("pup_year", "prem_term_y", "int_rate_guar", "annuity_rate_guar",
 NUMBER, ABOVE_0 = "a number, 0 or more", "a number above 0"
 YEARS = "a whole number of years, 0 or more"
 SOME_YEARS = "a whole number of years, 1 or more"
+TENTH_PAID = "prem_cum_pp_init must be a tenth of a year's premium or more"
+TENTH_MET = ("alpha_amort_pp_init must be a tenth or more of a year's premium, or of "
+             "alpha_total_pp_init where that is less")
+APART = ("spread_diff_pp_init must be other than 0 while the acquisition charge is spread, "
+         "but on a policy paid up since")
 
 
 def _blank(*columns):
@@ -108,8 +115,8 @@ def _blank(*columns):
 # What S sums afresh over every exit so far, in every month: as many additions as the square
 # of a frame of 1032 months, and as many reads modelx keeps, seven tenths of the time of a
 # sweep of S and nine of its memory.  SummedLess takes the two cells out of the copy of S it
-# reads.  T1 compares them on S's own points.  Of each row of the splice, what they assert
-# is asserted by test_every_restated_row_accounts_for_its_policies.
+# reads.  T1 compares them on S's own points, and SummedLess.row asserts what they assert of
+# each row of the splice.
 SUMMED = frozenset({"check_decrement_closure", "check_decrement_closure_resid"})
 
 CASES = Cases(
@@ -122,9 +129,9 @@ CASES = Cases(
     # that the acquisition charge outruns the first year's premium and is met over two.
     # 102: a Rentenbeginn before the § 169 spread is over.  103: a Rentengarantiezeit that
     # outlasts the terminal age.  104: paid up on the larger of two death benefits, with the
-    # surplus.  105: half commuted and no guarantee.  106: paid up at the first anniversary,
-    # with the spread still running after it.  107: paid up for the last policy year alone,
-    # on a single premium.
+    # surplus, and a guaranteed capital above its accounts.  105: half commuted and no
+    # guarantee.  106: paid up at the first anniversary, with the spread still running after
+    # it.  107: paid up for the last policy year alone, on a single premium.
     variants={101: (8, {"policy_id": "DE-RV-V101", "issue_age": 22, "aufschub_y": 45,
                         "prem_term_y": 45, "pup_year": 0, "charge_id": "zillmer_40",
                         "payout_system": "volldynamisch"}),
@@ -133,7 +140,8 @@ CASES = Cases(
                         "payout_system": "teildynamisch"}),
               103: (10, {"policy_id": "DE-RV-V103", "rgz_years": 60}),
               104: (7, {"policy_id": "DE-RV-V104", "death_benefit_form": "max",
-                        "db_incl_surplus": 1, "prem_freq": "monthly"}),
+                        "db_incl_surplus": 1, "prem_freq": "monthly",
+                        "guar_capital_pp": 60000.0}),
               105: (11, {"policy_id": "DE-RV-V105", "kapitalwahl_rate": 0.5,
                          "rgz_years": 0}),
               106: (3, {"policy_id": "DE-RV-V106", "prem_gross_pp": 20000.0,
@@ -248,6 +256,12 @@ CASES = Cases(
          put(15, alpha_amort_pp_init=1290.0),
          f"{FILE}: alpha_amort_pp_init must be alpha_total_pp_init or less; it is not at "
          "point_id [15]"),
+        ("a rate for the acquisition charge met", put(15, alpha_amort_pp_init=0.025),
+         f"{FILE}: {TENTH_MET}; it is not at point_id [15]"),
+        ("a monthly instalment for the premiums paid", put(15, prem_cum_pp_init=157.5),
+         f"{FILE}: {TENTH_PAID}; it is not at point_id [15]"),
+        ("a § 169 account that is the policy's own", put(15, spread_diff_pp_init=0.0),
+         f"{FILE}: {APART}; it is not at point_id [15]"),
         *((f"{column} before the Rentenbeginn", put(20, **{column: value}),
            f"{FILE}: {column} must be 0 before the Rentenbeginn, duration_mth 12 * "
            "aufschub_y; it is not at point_id [20]")
@@ -481,12 +495,19 @@ class SummedLess(Spliced):
         return super().s_point(point_id)
 
     def row(self, kind, s_point, month):
-        """The base's, after letting go of the row before it."""
+        """The base's, after letting go of the row before it, and with every policy carried
+        into it accounted for: the exits of every month add up to them, on a row opened
+        part-way through a policy year, past a *Beitragsfreistellung* or in payment too.
+        T2 cannot compare that, S's cells of it being :data:`SUMMED`."""
         for key in list(getattr(self, "_held", ())):
             del self.sec.Projection[key]
         label = self.label(kind, s_point, month)
         self._held = [list(self.table.index).index(label)]
-        return super().row(kind, s_point, month)
+        proj, d = super().row(kind, s_point, month)
+        assert proj.check_decrement_closure() is True, label
+        assert proj.pols_exit_cum(proj.proj_len() - 1) == pytest.approx(
+            proj.policy_count(), rel=1e-12), label
+        return proj, d
 
 
 @pytest.fixture(scope="module")
@@ -501,20 +522,19 @@ class TestSec(SecTests):
     """The tests every delib SEC model takes, on :data:`CASES`."""
 
 
+def _in_force_at(s_point, months, **terms):
+    """The committed row of ``s_point``, a point of S, in force at each of ``months`` on the
+    state S carries into it, and on ``terms`` in place of its own; labelled by the month."""
+    row = CASES.committed().loc[[s_point.point_id]]
+    return pd.concat([
+        row.assign(**{column: carried(s_point, month)
+                      for column, carried in CASES.spec.state.items()},
+                   policy_count=s_point.pols_if(month), duration_mth=month, **terms)
+        .set_axis(pd.Index([month], name="point_id")) for month in months])
+
+
 # ---------------------------------------------------------------------------
 # What a policy in force brings, and what of today reaches it
-
-
-def test_every_restated_row_accounts_for_its_policies(spliced):
-    """On every row of the splice, opened part-way through a policy year, past a
-    *Beitragsfreistellung* or in payment, the policies carried in are the exits of every
-    month: what T2 leaves unread on S (:data:`SUMMED`)."""
-    for key, label in enumerate(spliced.table.index):
-        p = projection(spliced.sec, key)
-        assert p.check_decrement_closure() is True, label
-        assert p.pols_exit_cum(p.proj_len() - 1) == pytest.approx(
-            p.policy_count(), rel=1e-12), label
-        del p, spliced.sec.Projection[key]
 
 
 def test_an_event_still_ahead_is_the_projection_s_own(spliced):
@@ -658,14 +678,17 @@ def test_a_declaration_reaches_a_policy_at_its_next_anniversary(tmp_path, sec_mo
 
 
 def test_a_new_surcharge_moves_no_cash_flow_of_a_policy_in_force(tmp_path, sec_model):
-    """*freq_load_table.csv* prices new business: a policy in force keeps the multiplier its
-    premium was written with, in every flow."""
+    """*freq_load_table.csv* prices new business, whose first premium follows it: a policy
+    in force keeps the multiplier its premium was written with, in every flow."""
     dearer = {"freq_load_table.csv": lambda t: t.assign(freq_load=t["freq_load"] + 0.1)}
     with reading(CASES.inputs(tmp_path, edits=dearer), "dearer") as model:
         for label, row in CASES.committed().iterrows():
-            now, was = (point(m, label).result_cf() for m in (model, sec_model))
-            keeps = row["duration_mth"] > 0 or row["premium_form"] == "einmal"
-            assert now.equals(was) is keeps, label
+            now, was = point(model, label), point(sec_model, label)
+            if row["duration_mth"] > 0:
+                assert now.result_cf().equals(was.result_cf()), label
+            else:
+                assert (now.prem_pp(0) > was.prem_pp(0)) is (
+                    row["premium_form"] == "laufend"), label
 
 
 def test_a_contract_changed_since_keeps_the_acquisition_charge_it_was_written_with(
@@ -702,12 +725,47 @@ def test_a_contract_changed_since_keeps_the_acquisition_charge_it_was_written_wi
                 1.01 * (owing.spread_diff_pp(k) + owing.charge_acq_pp(k) - 255.15))
 
 
+def test_a_contract_whose_dynamik_ended_is_stated_by_the_premium_it_now_pays(tmp_path):
+    """A policy whose *Dynamik* has ended gives the premium it now pays, a
+    ``dynamik_rate`` of 0 and the acquisition charge it was written with, and runs on as the
+    contract does.
+
+    The contract is formed on ``RV_DE_S``: point 12, 1,500.00 € a year rising by 5 %, its
+    premium held at that of policy year 15, and then at that of year 3, on the acquisition
+    charge of the premiums as written, 1,443.95 €.  In force at month 180 it pays 2,969.90 €
+    and converts 64,003.83 €; at month 30, its § 169 spread still running, its fifth year's
+    surrender value is 6,524.79 €.
+    """
+    clocked = ["expenses", "liability_cf", "net_cf"]
+    with reading(model_path(CASES.twin), "ended") as s:
+        for month, last, premium, cell, args, amount in (
+                (180, 14, 2969.90, "capital_conv_pp", (), 64003.83),
+                (30, 2, 1653.75, "cv_pp", (4,), 6524.79)):
+            s.Projection.cells["prem_pp"].formula = (
+                f"lambda k: prem_pp_sched(min(k, {last})) if prem_pp_sched(k) > 0.0 "
+                "else 0.0")
+            was = projection(s, 12)
+            assert was.prem_pp(21) == pytest.approx(premium, abs=0.005)
+            assert was.alpha_total_pp() == pytest.approx(1443.95, abs=0.005)
+            rows = _in_force_at(was, [month], prem_gross_pp=1500.0 * 1.05 ** last,
+                                dynamik_rate=0.0)
+            with reading(CASES.inputs(tmp_path / str(month), rows), "ended") as model:
+                now = point(model, month)
+                assert now.cells[cell](*args) == pytest.approx(
+                    was.cells[cell](*args), rel=1e-12)
+                assert now.cells[cell](*args) == pytest.approx(amount, abs=0.005)
+                have = now.result_cf().drop(columns=clocked)
+                want = was.result_cf().drop(columns=clocked).iloc[month:]
+                pd.testing.assert_frame_equal(have, want.set_axis(have.index), rtol=1e-12)
+
+
 def test_a_tariff_without_an_acquisition_charge_asks_for_none(tmp_path):
     """On a charge set whose ``alpha_rate`` is 0 a policy in force brings no acquisition
-    charge, 0 or blank, and is charged none; one that brings a charge is refused."""
+    charge, 0 or blank, and no § 169 account of its own, and is charged none; one that
+    brings a charge is refused."""
     free = {"charge_table.csv": _item("alpha_rate", 0.0, "zillmer_25")}
-    none = CASES.committed().loc[[15, 19]].assign(alpha_total_pp_init=[0.0, None],
-                                                  alpha_amort_pp_init=None)
+    none = CASES.committed().loc[[15, 19]].assign(
+        alpha_total_pp_init=[0.0, None], alpha_amort_pp_init=None, spread_diff_pp_init=0.0)
     with reading(CASES.inputs(tmp_path / "none", none, free), "none") as model:
         for label in (15, 19):
             p = point(model, label)
@@ -754,6 +812,96 @@ def test_the_columns_of_a_year_under_way_hold_its_premium(sec_model):
     assert p.av_pp(3) == pytest.approx(1.01 * row["av_pp_init"], rel=1e-14)
     assert p.cv_pp(2) == pytest.approx(
         1.01 * (row["av_pp_init"] + row["spread_diff_pp_init"]), rel=1e-14)
+
+
+def test_a_policy_year_not_closed_yet_is_given_one_month_fewer(tmp_path, s_model):
+    """``duration_mth`` says what the accounts hold: at a multiple of 12 the year before is
+    closed, whatever the date, and one month fewer is that year's last month, which the
+    projection closes itself.
+
+    Two weeks before its tenth anniversary point 1 has 120 months begun, and an extract may
+    hold its balances before the close, 774.74 € short of those after it.  Given 119 months
+    with them it is the contract that is given 120 with the others, and converts the
+    59,670.82 € it converts from issue; given 120 with them it never has the 774.74 €, and
+    converts 58,728.72 €.  Two weeks before the *Rentenbeginn* no annuity is struck: given
+    203 months it is converted in month 0, and draws from month 1 what it draws from month 0
+    where it is given 204.
+    """
+    s = projection(s_model, 1)
+    rows = _in_force_at(s, [119, 120, 203, 204])
+    early = rows.loc[[119]].assign(duration_mth=120).set_axis(
+        pd.Index([1], name="point_id"))
+    rows = pd.concat([rows, early])
+    held = rows["av_pp_init"] + rows["av_sur_pp_init"]
+    assert held[120] - held[119] == pytest.approx(774.74, abs=0.005)
+    with reading(CASES.inputs(tmp_path, rows, source=[1] * 5), "close") as model:
+        before, after, last, begun, short = (point(model, i) for i in rows.index)
+        for p in (before, after):
+            assert p.av_pp(10) + p.av_sur_pp(10) == pytest.approx(held[120], rel=1e-14)
+            assert p.capital_conv_pp() == pytest.approx(s.capital_conv_pp(), rel=1e-14)
+            assert p.capital_conv_pp() == pytest.approx(59670.82, abs=0.005)
+        assert [before.premiums(t) > 0.0 for t in (0, 1)] == [False, True]
+        assert [after.premiums(t) > 0.0 for t in (0, 1)] == [True, False]
+        assert short.av_pp(10) + short.av_sur_pp(10) == held[119]
+        assert short.capital_conv_pp() == pytest.approx(58728.72, abs=0.005)
+        for p, first, paid in ((last, 1, True), (begun, 0, False)):
+            assert p.annuity_guar_mth_pp() == pytest.approx(
+                s.annuity_guar_mth_pp(), rel=1e-14)
+            assert (p.claims(0, p.COMMUTATION) > 0.0) is paid
+            assert [p.annuity_payments(t) for t in range(first + 1)] == pytest.approx(
+                [0.0] * first + [s.annuity_payments(204)], rel=1e-12)
+
+
+def test_the_columns_count_a_year_s_premium_whole(tmp_path, sec_model):
+    """The model takes a year's premium as the year opens, whatever the *Zahlweise*, so
+    the instalments still due in the year under way are in the columns and in no month.
+
+    Point 15, a monthly payer thirty months in, has paid thirty instalments of 157.50 €,
+    4,725.00 €, and its column holds three annual premiums, 5,670.00 €.  On the instalments
+    alone its death benefit stays 945.00 € short up to the *Rentenbeginn*.
+    """
+    p = point(sec_model, 15)
+    assert CASES.committed().at[15, "prem_freq"] == "monthly"
+    assert p.prem_cum_pp_init() == pytest.approx(36 * 157.5, rel=1e-14)
+    assert [t for t in range(12) if p.premiums(t) > 0.0] == [6]
+    booked = put(15, prem_cum_pp_init=30 * 157.5)(CASES.committed())
+    with reading(CASES.inputs(tmp_path, booked), "booked") as model:
+        q = point(model, 15)
+        assert [p.db_pp(k) - q.db_pp(k) for k in range(2, 28)] == pytest.approx(
+            [945.0] * 25 + [0.0])
+
+
+def test_an_opening_account_is_refused_where_it_cannot_be_and_nowhere_else(tmp_path):
+    """The two tenths of the reader, and its 0, from both sides.
+
+    Point 15 pays 1,890.00 € a year and was written with a charge of 1,275.75 €.  Premiums
+    paid of 189.00 € pass, since the premium may have been raised since, and so do 127.58 €
+    of the charge met, or 189.00 € where the charge is more than a year's premium.  A § 169
+    difference of 0 passes where the policy was paid up since, or the last year of the
+    spread has begun, and not where the *Beitragsfreistellung* is still ahead, though no
+    premium is, nor on a single premium, whose accounts are as far apart.
+    """
+    table, path = CASES.committed(), tmp_path / "table.csv"
+    apart = {"spread_diff_pp_init": 0.0}
+    with reading(model_path(SEC), "opening") as model:
+        file = os.path.relpath(path, model.Data.input_dir())
+        for label, values, refused in (
+                (15, {"prem_cum_pp_init": 189.0}, None),
+                (15, {"prem_cum_pp_init": 188.9}, TENTH_PAID),
+                (15, {"alpha_amort_pp_init": 127.58}, None),
+                (15, {"alpha_amort_pp_init": 127.5}, TENTH_MET),
+                (15, {"alpha_amort_pp_init": 189.0, "alpha_total_pp_init": 5000.0}, None),
+                (15, {"alpha_amort_pp_init": 188.9, "alpha_total_pp_init": 5000.0},
+                 TENTH_MET),
+                (15, {"pup_year": 3, **apart}, None), (15, {"pup_year": 4, **apart}, APART),
+                (15, {"prem_term_y": 3, **apart}, APART), (19, apart, APART),
+                (19, {"duration_mth": 48, **apart}, APART),
+                (19, {"duration_mth": 49, **apart}, None)):
+            put(label, **values)(table).to_csv(path)
+            model.Data.model_point_file = file
+            assert raised(model.Data.model_point_table) == (
+                refused and f"ValueError: {file}: {refused}; it is not at point_id "
+                            f"[{label}]"), (label, values)
 
 
 # ---------------------------------------------------------------------------
@@ -880,18 +1028,20 @@ def test_a_cell_nothing_reads_is_handed_on_as_it_is_given(tmp_path, sec_model):
                    if name.startswith("check_") and not name.endswith("_resid"))
 
 
-# One fault in the cell each check watches, so small that a tolerance which grew with the
-# policies would pass it at a million of them: a cent a policy, or one policy in 100,000.
+# One fault in the cell each check watches, a cent a policy or one policy in 100,000: so
+# small that a tolerance which grew with the policies would pass it at a million of them.
+# It is put at one month or policy year alone, one whose flows and accounts are not 0, since
+# a tolerance is at its least where they are.
 FAULTS = {
-    "check_net_cf": ("net_cf", "v + 0.01 * pols_if(t)"),
-    "check_pols_roll_fwd": ("pols_lapse", "1.00001 * v"),
-    "check_decrement_closure": ("pols_new_biz", "1.00001 * v"),
-    "check_av_roll_fwd": ("av_release", "v + 0.01 * pols_if_y(k)"),
-    "check_av_sur_roll_fwd": ("av_sur_release", "v + 0.01 * pols_if_y(k)"),
-    "check_prem_split": ("prem_to_av_pp", "v + 0.01"),
-    "check_cv_floor": ("cv_pp", "v - 0.01"),
-    "check_annuity_conv": ("annuity_guar_mth_pp", "v + 0.01"),
-    "check_annuity_guarantee": ("pols_annuity", "1.00001 * v"),
+    "check_net_cf": ("net_cf", 12, "v + 0.01 * pols_if(t)"),
+    "check_pols_roll_fwd": ("pols_lapse", 12, "1.00001 * v"),
+    "check_decrement_closure": ("pols_new_biz", 0, "1.00001 * v"),
+    "check_av_roll_fwd": ("av_release", 5, "v + 0.01 * pols_if_y(k)"),
+    "check_av_sur_roll_fwd": ("av_sur_release", 5, "v + 0.01 * pols_if_y(k)"),
+    "check_prem_split": ("prem_to_av_pp", 5, "v + 0.01"),
+    "check_cv_floor": ("cv_pp", 5, "v - 0.01"),
+    "check_annuity_conv": ("annuity_guar_mth_pp", None, "v + 0.01"),
+    "check_annuity_guarantee": ("pols_annuity", 240, "1.00001 * v"),
 }
 
 
@@ -906,12 +1056,13 @@ def test_every_check_sees_the_fault_it_is_for_whatever_the_count(tmp_path):
         checks = {name for name in space.cells
                   if name.startswith("check_") and not name.endswith("_resid")}
         assert checks == set(FAULTS)
-        for check, (cell, fault) in FAULTS.items():
+        for check, (cell, at, fault) in FAULTS.items():
             assert all(space[key].cells[check]() is True for key in (0, 1)), check
             cells = space.cells[cell]
             args, shipped = ", ".join(cells.parameters), cells.formula.source
+            faulted = f"{fault} if {args} == {at} else v" if args else fault
             cells.formula = (f"def {cell}({args}):\n{textwrap.indent(shipped, '    ')}\n"
-                             f"    v = {cell}({args})\n    return {fault}\n")
+                             f"    v = {cell}({args})\n    return {faulted}\n")
             assert [space[key].cells[check]() for key in (0, 1)] == [False, False], check
             cells.formula = shipped
 
