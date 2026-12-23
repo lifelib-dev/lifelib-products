@@ -1261,15 +1261,26 @@ def _rlv_c4_also(proj):
 # ---- FRV_DE_SEC (DELIB-SEC-PLAN.md §6.4) ----
 
 
+def _frv_instalment(s, d):
+    """The instalment of the acquisition charge ``FRV_DE_S`` struck at issue, where a policy
+    in force at month ``d`` has a premium to come that gives one up, and 0.0 on any other:
+    one S issues, one past the months the charge is spread over, a single premium."""
+    due = d > 0 and any(s.prem_pp(t) > 0.0 for t in range(d, s.acq_window_months()))
+    return s.charge_acq_total() / s.acq_instalments() if due else 0.0
+
+
 # What FRV_DE_S carries into month d, before any month-d event: the price of a unit and the
 # units held after the charges of month d - 1, and the gross premiums paid to the end of
-# that month, which the Beitragsrueckgewaehr returns.  All three are S's own columns, so its
-# table gives them on a twin.  The acquisition charge withheld by then is no column: no cash
-# flow reads it.
+# that month, which the Beitragsrueckgewaehr returns.  The three are S's own columns, so its
+# table gives them on a twin.  Then two terms of the contract: the acquisition instalment
+# struck at issue, and the year of life the tax step waits for, which S has at 62 for every
+# contract.  The acquisition charge withheld by month d is no column: no cash flow reads it.
 _FRV_STATE = {
     "unit_price_init": lambda s, d: s.unit_price_open(d),
     "units_init": lambda s, d: s.units_pp(d),
     "cum_prem_init": lambda s, d: s.cum_prem_pp(d - 1),
+    "charge_acq_pp_init": _frv_instalment,
+    "lapse_tax_age_init": lambda s, d: 62,
 }
 
 _FRV_FUND_TIMINGS = ("BEF_CHARGE", "AFT_CHARGE", "AFT_WD", "BEF_DECR")
@@ -1343,6 +1354,8 @@ SEC_SPECS: dict[str, SecSpec] = {
                  (10, 77), (12, 30)),
         future=((9, 3), (2, 14)),
         state=_FRV_STATE,
+        twin_state={column: _FRV_STATE[column]
+                    for column in ("charge_acq_pp_init", "lapse_tax_age_init")},
         # duration_init_m is duration_mth's; proj_start is 0 in every frame, and t_entry
         # the first month on the books; and charge_row is a Series, whose numbers each have
         # a cell of their own.

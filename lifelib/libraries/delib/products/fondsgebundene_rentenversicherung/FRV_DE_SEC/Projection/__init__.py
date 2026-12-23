@@ -91,14 +91,21 @@ every count, and so every cash flow, is zero.
 
 .. rubric:: What a policy in force brings with it
 
-Three amounts a policy in force carries into the valuation date are read from its model
-point, in :mod:`~.FRV_DE_S`'s own columns. :func:`unit_price_init` and :func:`units_init`
-are its *Fondsguthaben*, the price of a unit and the units held. :func:`cum_prem_init` is
-the premiums it has paid, which the *Beitragsrückgewähr* returns and the dynamic lapse
-compares the fund with.
+Three amounts a policy in force carries into month 0 are read from its model point in
+:mod:`~.FRV_DE_S`'s own columns. :func:`unit_price_init` and :func:`units_init` are its
+*Fondsguthaben*, the price of a unit and the units held. :func:`cum_prem_init` is the
+premiums it has paid, which the *Beitragsrückgewähr* returns and the dynamic lapse compares
+the fund with.
 
-The acquisition charge it has paid is not among them, because no cash flow reads it: the
-instalments still due follow from the policy month. :func:`cum_charge_acq_pp` counts the
+Two more are terms the contract was concluded on, which today's inputs cannot give back.
+:func:`charge_acq_pp_init` is the instalment of the acquisition charge, struck at issue on
+the premiums payable then: a premium cut since, or a step of the *Beitragsdynamik* declined,
+leaves it where it was. :func:`lapse_tax_age_init` is the year of life the tax law of its
+day asks it to have completed, on which the lapse rate steps up: 62 today, 60 for a contract
+of 2005 to 2011, and none for an older one.
+
+What it has paid of the acquisition charge is not among them, because no cash flow reads it:
+the instalments still due follow from the policy month. :func:`cum_charge_acq_pp` counts the
 charge from the valuation date on, as :mod:`~.FRV_DE_S` counts it on its own point in force.
 
 Its tariff comes with it by name. ``charge_id`` and ``rentenfaktor_id`` point at the charge
@@ -108,7 +115,8 @@ a policy in force are spent, and fall on :func:`pols_new_biz` alone.
 
 A column no cash flow of a policy reads need not be filled for it: the *Beitrag* and its
 frequency once the premiums are over, the terms of a death benefit it does not have, a
-*Zuzahlung* it has made, the premiums paid where nothing returns them. ``Data`` says which.
+*Zuzahlung* it has made, the premiums paid where nothing returns them, the instalment once
+the last is paid. ``Data`` says which.
 
 .. rubric:: The unit fund, one cell a month
 
@@ -188,6 +196,8 @@ n                          end_mth()                        Policy months to Ren
 (none)                     is_active(t)                     Whether t is inside cover
 (none)                     basis_ok()                       Whether the References can be
                                                             run on
+(none)                     prem_charges_ok()                Whether each Beitrag covers the
+                                                            charges taken from it
 y(t)                       policy_year(t)                   1-based contractual label
 x(t)                       age(t)                           Attained age in month t
 (none)                     scenario_year(t)                 1-based year of the market
@@ -197,7 +207,9 @@ S                          beitragssumme()                  Sum of premiums paya
 B(t)                       prem_pp(t)                       Gross Beitrag due in month t
 Z(t)                       topup_pp(t)                      Zuzahlung in month t
 d(t)                       dynamik_factor(t)                Beitragsdynamik factor
-alpha(t)                   charge_acq_pp(t)                 Acquisition instalment
+alpha(t)                   charge_acq_pp(t)                 Acquisition charge in month t
+(instalment)               acq_instalment_pp(),             One instalment of it, struck at
+                           charge_acq_pp_init()             issue
 (ledger)                   cum_charge_acq_pp(t)             Acquisition charge since the
                                                             valuation date
 beta B(t)                  charge_admin_prem_pp(t)          Premium-based admin charge
@@ -230,6 +242,8 @@ q(t)                       mort_rate_mth(t)                 Second-order monthly
 f                          mort_be_factor                   0.75; q(t) = f q_I(t)
 (table)                    lapse_rate_base(t)               Table lapse rate
 (tax)                      lapse_tax_step(t)                x 2.5 in the threshold year
+(tax age)                  lapse_tax_age(),                 Year of life the tax law asks
+                           lapse_tax_age_init()             to be completed; 62 at issue
 w(t)                       lapse_rate_mth(t)                Monthly lapse rate; w(n-1) = 0
 l(t)                       pols_if(t)                       In force weighting month t
 l(t)(1-q), l(t+1)          pols_if_at(t, timing)            BEF_NB / BEF_DECR / AFT_DEATH /
@@ -345,14 +359,19 @@ def is_einmal():
 
 
 def prem_pp_base():
-    """The *Beitrag* the policy states, per instalment, at the initial level.
+    """The *Beitrag* the policy states, per instalment, at the level of policy year 1.
 
     It **already contains** whatever *Ratenzahlungszuschlag* the tariff applied for paying
     more often than annually, so nothing in this model loads it again — re-applying the
     fractionation loading is a listed pitfall.  :func:`prem_pp` is what is actually due in
     a given month, after the frequency, the premium term, any *Beitragsfreistellung* and
-    any *Beitragsdynamik*.  A policy with no premium left to pay need not state one: a blank
-    is NaN here, and no cash flow reads it.
+    any *Beitragsdynamik*.
+
+    On a policy in force it has only to give the premiums still to come.  One that has
+    declined a step of its *Beitragsdynamik*, or had its *Beitrag* cut, states its present
+    *Beitrag* over ``dynamik_factor(0)``; the instalment of its acquisition charge does not
+    follow, being :func:`charge_acq_pp_init`.  A policy with no premium left to pay need not
+    state one: a blank is NaN here, and no cash flow reads it.
     """
     return float(data.prem_pp()[idx])                                # noqa: F821
 
@@ -459,20 +478,21 @@ def rentenfaktor_id():
 def unit_price_init():
     """The *Anteilspreis* the point opens at, ``unit_price_open(t_entry())``.
 
-    At the valuation date on a policy in force, the price a *Standmitteilung* would report;
-    at issue on any other, where 100.00 EUR on every shipped policy makes the unit counts
-    readable.
+    That of month 0 on a policy in force, the price a *Standmitteilung* would report; that
+    of its issue on any other, where 100.00 EUR on every shipped policy makes the unit
+    counts readable.
     """
     return float(data.unit_price_init()[idx])                        # noqa: F821
 
 
 def units_init():
-    """*Anteileinheiten* held at the valuation date; 0 on a policy not in force.
+    """*Anteileinheiten* that open month 0; 0 on a policy not in force.
 
     On model point 6, 190.0 units at 118.40 EUR — a *Fondsguthaben* of 22 496,00 EUR
     against 24 000,00 EUR of premiums paid, so the policy opens with a positive net amount
-    at risk and a live *Risikobeitrag*.  0 on a policy in force is a fund its charges have
-    used up.
+    at risk and a live *Risikobeitrag*.  A policy valued inside a policy month brings them
+    net of the charges the end of that month still takes, which no month of the frame does.
+    0 on a policy in force is a fund its charges have used up.
     """
     return float(data.units_init()[idx])                             # noqa: F821
 
@@ -487,6 +507,29 @@ def cum_prem_init():
     which is NaN here.
     """
     return float(data.cum_prem_init()[idx])                          # noqa: F821
+
+
+def charge_acq_pp_init():
+    """What each premium still inside the acquisition window gives up to the acquisition
+    charge, as struck at issue: the instalment of a policy in force,
+    :func:`acq_instalment_pp`.
+
+    30,00 EUR on model point 14, a sixtieth of its 1 800,00, and 630,00 EUR on point 17, a
+    fifth of its 3 150,00.  A column, because the premiums it was struck on may have changed
+    since; 0 on a *Nettotarif*, which takes none.  A policy with no instalment left to pay
+    may leave it blank, which is NaN here.
+    """
+    return float(data.charge_acq_pp_init()[idx])                     # noqa: F821
+
+
+def lapse_tax_age_init():
+    """The year of life the tax law asks a policy in force to have completed: 62, 60 or 0,
+    :func:`lapse_tax_age`.
+
+    A column, because it is the law of the day the contract was concluded.  A policy whose
+    tax step can no longer come may leave it blank, which is 0 here.
+    """
+    return int(data.lapse_tax_age_init()[idx])                       # noqa: F821
 
 
 def topup_month():
@@ -674,7 +717,9 @@ def proj_len():
       ``entry_age_min``, 18, or a *Rentenbeginn* above ``annuity_age_max``, 85
       (``product-spec.md``);
     * one in force without the premiums it has paid, :func:`cum_prem_init`, where the
-      dynamic lapse is on and compares the fund with them.
+      dynamic lapse is on and compares the fund with them;
+    * one whose *Beitrag* does not cover the charges taken from it
+      (:func:`prem_charges_ok`).
 
     The two bounds and ``Data.future_horizon_mth`` are the contract the compiled model's
     caches are sized from (``spec_sec.py``).  Raising any of the three needs the spec's
@@ -695,6 +740,7 @@ def proj_len():
             and not cum_prem_init() > 0.0):
         raise ValueError(f"point_id {point_id()}: cum_prem_init must be above 0 on a "
                          f"policy in force where lapse_dyn_beta is, not {cum_prem_init()}")
+    prem_charges_ok()
     return n
 
 
@@ -937,9 +983,10 @@ def beitragssumme():
     the premiums actually paid is a listed pitfall — it would make the acquisition charge a
     function of the lapse assumption, which is both wrong and circular.
 
-    Only a policy with an acquisition instalment or an *Abschlussprovision* still to come
-    needs it.  One that no longer states its payment frequency has none, and is refused,
-    naming the point.
+    Only a policy issued at or after the valuation date needs it, for its acquisition
+    charge and its *Abschlussprovision*.  On one in force it is struck on the *Beitrag* the
+    model point states, which may have changed since issue, and no cash flow reads it; a
+    policy that no longer states its payment frequency is refused, naming the point.
     """
     if is_einmal():
         return prem_pp_base()
@@ -966,9 +1013,10 @@ def acq_instalments():
     """The number of acquisition instalments: the window divided by the premium frequency.
 
     60 on the anchor cell, 20 quarterly, 10 half-yearly, 5 annual, 24 on the two-year
-    premium term, and 1 on a single premium.  The count matters because the instalment is
-    ``charge_acq_total() / acq_instalments()``, so spreading a shortened window over sixty
-    months would understate every instalment and leave the ledger short at the end.
+    premium term, and 1 on a single premium.  The count matters because it divides the
+    charge into its instalments (:func:`acq_instalment_pp`), so spreading a shortened window
+    over sixty months would understate every one of them and leave the ledger short at the
+    end.
 
     A window shorter than one payment period holds no instalment to take the charge in, and
     is refused, naming the point; ``FRV_DE_S`` divides by zero there.
@@ -991,21 +1039,40 @@ def charge_acq_total():
     72 000,00 = **1 800,00 EUR** on the anchor cell — and
     ``zuzahlung_charge_rate() x prem_pp_base()`` on a single-premium one, where there is
     no *Beitragssumme* to zillmer against and no five-year spread to obey.
+
+    Read at issue alone, as :func:`beitragssumme` is: what a policy in force still owes of
+    it is struck in :func:`charge_acq_pp_init`.
     """
     if is_einmal():
         return zuzahlung_charge_rate() * prem_pp_base()
     return alpha_rate() * beitragssumme()
 
 
+def acq_instalment_pp():
+    """One instalment of the acquisition charge: what each premium inside the window gives
+    up to it, per policy.
+
+    ``charge_acq_total() / acq_instalments()``, struck at issue on the premiums payable
+    then: 1 800,00 / 60 = **30,00 EUR** on the anchor cell, and the whole charge on an
+    *Einmalbeitrag*.  A policy in force states the amount, :func:`charge_acq_pp_init`,
+    because it is a term of the contract that its present *Beitrag* need not give back: a
+    premium halved since, or one that has declined a step of its *Beitragsdynamik*, gives up
+    what it gave up before.
+    """
+    if duration_mth_init() > 0:
+        return charge_acq_pp_init()
+    return charge_acq_total() / acq_instalments()
+
+
 def charge_acq_pp(t):
     """The acquisition charge withheld from month t's premium, per policy.
 
-    One instalment of ``charge_acq_total() / acq_instalments()`` on each premium date
-    inside the window, nothing after it, plus the *Zuzahlungskosten* on any *Zuzahlung*
-    falling in the month.  On the anchor cell that is **30,00 EUR for policy months 0 to 59
-    and 0,00 from policy month 60** — 15 % of each of the first sixty premiums, then a
-    cliff.  That cliff is the characteristic shape of a German unit-linked contract's early
-    values and it is the reason this model runs monthly.
+    One instalment, :func:`acq_instalment_pp`, on each premium date inside the window,
+    nothing after it, plus the *Zuzahlungskosten* on any *Zuzahlung* falling in the month.
+    On the anchor cell that is **30,00 EUR for policy months 0 to 59 and 0,00 from policy
+    month 60** — 15 % of each of the first sixty premiums, then a cliff.  That cliff is the
+    characteristic shape of a German unit-linked contract's early values and it is the
+    reason this model runs monthly.
 
     The window runs on the policy clock, so a policy in force inside it pays the instalments
     it still owes, and one past it sees zero at every projected month: the charge and the
@@ -1019,7 +1086,7 @@ def charge_acq_pp(t):
         if mth == 0:
             reg = charge_acq_total()
     elif mth < acq_window_months() and prem_pp(t) > 0.0:
-        reg = charge_acq_total() / acq_instalments()
+        reg = acq_instalment_pp()
     return reg + zuzahlung_charge_rate() * topup_pp(t)
 
 
@@ -1059,6 +1126,35 @@ def prem_to_av_pp(t):
     """
     return (prem_pp(t) + topup_pp(t)
             - charge_acq_pp(t) - charge_admin_prem_pp(t))
+
+
+def prem_charges_ok():
+    """True where the *Beitrag* covers the charges taken from it.
+
+    A premium inside the acquisition window gives up one instalment and the
+    *beitragsbezogene* charge, and what is left buys units.  Together the two may take the
+    whole of it, to within ``val_tol``, and no more: past that the *Anlagebeitrag* is
+    negative, and the *Stückkosten*, capped at a fund that is below 0, hand the shortfall
+    back to the policyholder.  ``FRV_DE_S`` computes that, with every check holding;
+    here the point is refused, naming it and the amounts, by :func:`proj_len`.
+
+    The first premium still to come decides for all of them: the *Beitragsdynamik* raises
+    the later ones and no instalment.  It falls within a year of the first month on the
+    books.
+    """
+    first = t_entry()
+    for t in range(first, first + 12):
+        if prem_pp(t) > 0.0:
+            acq = 0.0
+            if is_einmal() or duration_mth(t) < acq_window_months():
+                acq = acq_instalment_pp()
+            if acq + charge_admin_prem_pp(t) > prem_pp(t) * (1.0 + val_tol):  # noqa: F821
+                raise ValueError(f"point_id {point_id()}: a Beitrag of {prem_pp(t)} does "
+                                 f"not cover the charges taken from it, {acq} for "
+                                 f"acquisition and {charge_admin_prem_pp(t)} for "
+                                 f"administration")
+            return True
+    return True
 
 
 def cum_prem_pp(t):
@@ -1498,23 +1594,44 @@ def lapse_rate_base(t):
     return float(data.lapse_rate_array()[y])                         # noqa: F821
 
 
+def lapse_tax_age():
+    """The year of life the tax law asks the policyholder to have completed, on which
+    :func:`lapse_tax_step` waits: 62, 60 or, for none, 0.
+
+    62 on every policy issued at or after the valuation date, as ``FRV_DE_S`` has it for
+    every contract.  A policy in force states its own, :func:`lapse_tax_age_init`, because
+    the age is that of the law it was concluded under: 62 from 2012 on and 60 from 2005 to
+    2011 (§ 52 Abs. 28 EStG).  A contract concluded before 2005 is not under that law, and 0
+    puts its step at the twelve years alone **[std]**.
+    """
+    return lapse_tax_age_init() if duration_mth_init() > 0 else 62
+
+
 def lapse_tax_step(t):
     """The tax-threshold multiplier on the lapse rate in month t: 2.5, or 1.0.
 
     Under § 20 Abs. 1 Nr. 6 EStG only **half** the *Unterschiedsbetrag* is taxable where
     the contract has run at least **twelve years** and payment falls after completion of
-    the **62nd year of life**.  Surrenders are suppressed as the threshold approaches and
-    spike once both limbs are met, so the multiplier applies for the twelve months of the
-    policy year ``max(13, 62 - entry_age() + 1)``.
+    the **62nd year of life**, :func:`lapse_tax_age` on an older contract.  Surrenders are
+    suppressed as the threshold approaches and spike once both limbs are met, so the
+    multiplier applies for the twelve months of the policy year
+    ``max(13, lapse_tax_age() - entry_age() + 1)``: the thirteenth where the law asks no
+    age.
 
     **Keying the spike on duration alone is wrong**, and is a listed pitfall: the anchor
     cell passes duration 12 at age 48, fourteen years before the tax benefit exists, so
     its step falls in policy year 26 — policy months 300 to 311, where the base 3.0 %
     becomes 7.5 %.  On model point 12 the step never fires, because its cover ends with
     policy month 143 and the step year begins at 144.
+
+    The age is asked for only in a policy year that is some contract's step, the thirteenth
+    or one at an attained age of 60 or 62, so a policy with none of them left need not state
+    it.
     """
-    step_year = max(13, 62 - entry_age() + 1)
-    return 2.5 if policy_year(t) == step_year else 1.0
+    y = policy_year(t)
+    if y < 13 or (y > 13 and age(t) != 60 and age(t) != 62):
+        return 1.0
+    return 2.5 if y == max(13, lapse_tax_age() - entry_age() + 1) else 1.0
 
 
 def lapse_dyn_add(t):
@@ -1526,6 +1643,12 @@ def lapse_dyn_add(t):
     feedback it introduces is real: a falling fund raises lapse, which removes the
     policies whose charges would have recovered the acquisition cost.  A policy in force
     brings both sides of the ratio, so it answers from its first month.
+
+    The two sides of the ratio stand at two instants, as in ``FRV_DE_S``: the fund before
+    the month's money, the premiums with it.  So a policy whose fund is worth every euro it
+    has paid is still under water in the month a premium falls, by that premium, and one
+    that has paid nothing before opens its first month at the whole of ``lapse_dyn_beta``: 6
+    per cent becomes 21 on the anchor cell at 0.15, and 15.02 the month after.
 
     ``lapse_dyn_beta = 0`` in the base run and 0.15 is the reference value.  No German
     calibration evidence for a coefficient of any size exists in this corpus.
@@ -1802,7 +1925,7 @@ def expense_acq_pp(t):
 
     The insurer's own acquisition cost **excluding the commission**, which is
     :func:`comm_acq_pp` — the split :func:`expenses` and :func:`commissions` publish
-    separately, and which is why this cells is not the whole 2 000,00 EUR of acquisition
+    separately, and which is why this cell is not the whole 2 000,00 EUR of acquisition
     cash that leaves at inception.
 
     It falls in policy month 0 and only there, so a policy in force at the valuation date
@@ -2000,7 +2123,9 @@ def gross_return_ref():
     The geometric mean of the scenario's **gross** returns from :func:`t_entry` to
     *Rentenbeginn*, before the TER and before every policy charge.  It is the yardstick the
     reduction in yield is measured against, and on a level path it is simply that path's
-    rate — 5.00 % on the base scenario.
+    rate — 5.00 % on the base scenario.  Every month weighs alike in it, whatever the policy
+    holds then: a time-weighted return, as :func:`reduction_in_yield` says of a path that is
+    not level.
     """
     n = proj_len()
     first = t_entry()
@@ -2026,8 +2151,9 @@ def irr_ann():
     with growing money the projection never received.
 
     The bracket is ``FRV_DE_S``'s, -99 % to 500 %, halved until no rate lies between its
-    ends, which gives the rate its two hundred halvings give.  A contract that pays nothing
-    in has no yield, and returns the top of the bracket, as there.
+    ends, which gives the rate its two hundred halvings give.  An end of it is no yield: a
+    policy with no fund and nothing left to pay in returns the top, as there, and one whose
+    charges use up all it has the bottom.
     """
     n = proj_len()
     first = t_entry()
@@ -2057,6 +2183,16 @@ def reduction_in_yield():
     both of them together.  On a policy in force it measures the charges still to come, on
     the money it holds and has yet to pay in (:func:`irr_ann`); the acquisition charge
     already taken is not in it.
+
+    **It is the cost of the charges on a level path only.**  The reference is a
+    time-weighted return and the yield a money-weighted one, and where the path moves, or
+    the *Ablaufmanagement* glide does, the two differ before any charge is taken.  With
+    every charge, the TER and the death rates at 0 the reduction is 0 on a level path,
+    -1.67 % a year on model point 12, which pays in over the year its path falls and the
+    year after, and +0.29 % on model point 8, whose fund is at its largest in the months of
+    the glide.  And where the policy has no fund and no premium to come, or its charges use
+    both up, the yield is an end of its bracket and the reduction says nothing.  The
+    definition is ``FRV_DE_S``'s.
 
     **It is a delib-defined measure and it is not the statutory *Effektivkostenquote***.
     The German figure is aligned to the total-cost-indicator method of the PRIIPs RTS over
@@ -2243,8 +2379,9 @@ def check_acq_charge_resid(t):
     """The acquisition-charge ledger residual at the end of month t; zero.
 
     ``cum_charge_acq_pp(t)`` against an expectation **counted rather than accumulated**:
-    the number of instalment dates from the valuation date to month t, times the
-    instalment, plus the *Zuzahlungskosten* on any *Zuzahlung* received in those months.
+    the number of instalment dates from the valuation date to month t, times the instalment
+    (:func:`acq_instalment_pp`), plus the *Zuzahlungskosten* on any *Zuzahlung* received in
+    those months.
     Because the count is closed form and the ledger is a recursion, the two disagree if the
     window runs one month too long, if a shortened premium term is still spread over sixty
     months, if an instalment is charged in a month with no premium, or if a policy in force
@@ -2269,7 +2406,7 @@ def check_acq_charge_resid(t):
             due = last // k + 1 - (first + k - 1) // k
     expected = 0.0
     if due > 0:
-        expected = due * (charge_acq_total() / acq_instalments())
+        expected = due * acq_instalment_pp()
     if 0 < topup_month() <= mth and topup_month() >= first:
         expected = expected + zuzahlung_charge_rate() * topup_amount()
     return cum_charge_acq_pp(t) - expected

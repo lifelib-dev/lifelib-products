@@ -76,6 +76,11 @@ their unit price in their first twelve rows. The price point 22 opens at comes f
 projection that had the fall behind it. Nothing here ties the two together: an opening price
 is data, and the path after it an assumption.
 
+A path must last as long as the frame, and a point whose frame outruns its path is refused.
+The shipped paths end with year 50. Point 5's 42 years fit into that when they begin up to
+96 months after the valuation date; a month later they do not, and the point is refused:
+`point_id 5: fund_scenario_table.csv has no return for year 51`.
+
 Expense inflation runs on `t` too, so the maintenance expense is in valuation-date euros for
 every point alike; `FRV_DE_S` inflates it from issue. Because row `t` is the same month for
 every point, the frames of a block line up and sum row by row, which is what `run_sec.py
@@ -91,7 +96,8 @@ block = pd.concat(frames).groupby(level="t").sum()
 ## The in-force interface
 
 The model point table is `model_point_table_sec.csv`. It carries `FRV_DE_S`'s columns but
-two, and in their place the two of `basiclife/BasicTerm_SE`:
+two, in their place the two of `basiclife/BasicTerm_SE`, and two of its own. The two that
+replace S's:
 
 | Column | Measured at | Meaning |
 |---|---|---|
@@ -103,25 +109,49 @@ whose tenth anniversary is the valuation date is 120, and pays its eleventh annu
 in month 0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one
 issued two weeks before it is 1, its first premium and its acquisition cost behind it.
 
-Three columns are what a policy in force brings with it, per policy, before any event of
-month 0. They are `FRV_DE_S`'s own, and each opens the cell it is named for:
+Five columns are what a policy in force brings with it, per policy, before any event of
+month 0, each read by the cell of its own name. The first three are `FRV_DE_S`'s. The other
+two are terms the contract was concluded on, which today's inputs cannot give back:
 
 | Column | What it is | On a policy not in force |
 |---|---|---|
-| `unit_price_init` | the *Anteilspreis* at the valuation date | the price at issue, 100.00 € on the shipped points |
-| `units_init` | the *Anteileinheiten* the policy holds; 0 once its charges have used up its fund | 0 |
-| `cum_prem_init` | the gross premiums it has paid, any *Zuzahlung* among them: what the *Beitragsrückgewähr* returns, and what the dynamic lapse compares the fund with | 0 |
+| `unit_price_init` | the *Anteilspreis* month 0 opens at | the price at issue, 100.00 € on the shipped points |
+| `units_init` | the *Anteileinheiten* that open month 0; 0 once the charges have used up the fund | 0 |
+| `cum_prem_init` | the gross premiums paid, any *Zuzahlung* among them: what the *Beitragsrückgewähr* returns, and what the dynamic lapse compares the fund with | 0 |
+| `charge_acq_pp_init` | the instalment of the acquisition charge, struck at issue: what each premium still inside its window gives up; 0 where the tariff takes none | 0 or blank |
+| `lapse_tax_age_init` | the year of life the tax law asks it to have completed, on which the lapse rate steps up: 62; 60 for a contract of 2005 to 2011; 0, none, for an older one | 62, today's law, for which 0 or a blank stands too |
 
-**The acquisition charge already paid is no column.** The instalments a policy still owes
-follow from its policy month: point 14, a year in force, pays 30.00 € to month 47 and
-nothing from month 48, and point 17 its fifth and last annual instalment, 630.00 €, in month
-8. No cash flow asks what was paid before. `cum_charge_acq_pp(t)`, the ledger, counts from
-the valuation date on, as `FRV_DE_S`'s does on point 6.
+**The units are those that open month 0.** Month 0 is the first policy month to begin on the
+valuation date or after it. A policy valued inside a policy month therefore brings its units
+net of the charges the end of that month still takes: no row of the frame takes them.
 
-**`prem_pp` is stated at the level of policy year 1**, as in `FRV_DE_S`, and the
-*Beitragsdynamik* takes it to today's. Point 21 states 150.00 € and is billed 179.11 € in
-month 0, its seventh policy year at 3 per cent. The *Beitragssumme*, the base of the
-acquisition charge, is struck on the stated level.
+**The acquisition instalment is the contract's.** It was struck at issue on the premiums
+payable then, and it stays when they change. Point 14, a year in force, gives up 30.00 € to
+month 47 and nothing from month 48, and point 17 its fifth and last annual instalment,
+630.00 €, in month 8. How many are left follows from the policy month. A policy that pays at
+another frequency than it did states what falls on each premium now: point 14, had it paid
+by the year from its first anniversary on, 12 × 30.00 = 360.00 €. What was paid before the
+valuation date is no column, because no cash flow asks for it: `cum_charge_acq_pp(t)`, the
+ledger, counts from the valuation date on, as `FRV_DE_S`'s does on point 6.
+
+**`prem_pp` gives the premiums still to come, at the level of policy year 1**, as in
+`FRV_DE_S`, and the *Beitragsdynamik* takes it to today's. Point 21 states 150.00 € and is
+billed 179.11 € in month 0, its seventh policy year at 3 per cent. A policy whose increases
+were declined, or whose premium was cut, states its present premium, that of the policy year
+month 0 lies in, divided by `(1 + dynamik_rate) ** (policy_year(0) − 1)`:
+
+- had point 21 declined its last two increases, it would pay 168.83 € now, state
+  168.83 / 1.03 ** 6 = 141.39 €, and pay 173.89 € from its next anniversary, in month 7;
+- point 14, its 200.00 € cut to 100.00 and no *Beitragsdynamik* on it, states 100.00 €, and
+  each premium to month 47 still gives up 30.00 €.
+
+**The tax step has the age of the contract's own law.** Half the gain is free of tax once a
+contract has run twelve years and its holder has completed a year of life, and the lapse
+rate is 2.5 times the table's in the policy year both are met. The age is 62 on a contract
+concluded from 2012 on and 60 on one of 2005 to 2011 (EStG § 52 Abs. 28); one concluded
+before 2005 is not under that law, and 0 puts its step at the twelve years alone **[std]**.
+A contract entered at 40 and valued at its month 216 has its step in rows 48 to 59 with 62,
+and in rows 24 to 35 with 60.
 
 `FRV_DE_S`'s `pols_if_init` is `policy_count` here, and its `duration_init_m` is
 `duration_mth`. For a policy in force the columns carried over mean what they mean there:
@@ -143,17 +173,19 @@ it holds is not refused:
 | `sum_assured` | those whose death benefit has a fixed minimum, `sum_assured` |
 | `topup_amount`, `wd_amount` | those whose *Zuzahlung* or *Teilentnahme* is still to come |
 | `cum_prem_init` | those whose death benefit returns the premiums; and every policy in force where `lapse_dyn_beta` is above 0 |
+| `charge_acq_pp_init` | `laufend` in force, with an instalment of the acquisition charge still to pay |
+| `lapse_tax_age_init` | in force, before the last month, where a policy year from the present one on can be the tax step's: the thirteenth, or a later one at an attained age of 60 or 62 |
 
 Where `cum_prem_init` is left blank, `cum_prem_pp` is blank in `result_fund()`, and no other
 column is.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing; a number that is not one its column can hold, a rate or a multiple
-given in per cent among them; a paying term longer than the *Aufschubzeit*; units or
-premiums paid on a policy that is not in force; and a policy in force whose death benefit
-returns premiums it is said not to have paid. An administration extract needs none of the
-three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
-formula reads.
+given in per cent and a premium or a guaranteed sum of 0 among them; a paying term longer
+than the *Aufschubzeit*; units, premiums paid, an instalment struck or an older tax law on a
+policy that is not in force; and a policy in force whose death benefit returns premiums it
+is said not to have paid. An administration extract needs none of the three columns the
+generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -164,14 +196,29 @@ force. Editing the rows of an id moves every policy written on it.
 
 **The first-order death table is not.** `mort_table.csv` is one file keyed by age alone, so
 a new table moves the *Risikobeitrag* of the policies in force with that of new business. A
-company whose tariffs stand on different tables needs a key to tell them apart.
+company whose tariffs stand on different tables needs a key to tell them apart, and so does
+one with contracts from before 21 December 2012, whose tariffs need not be unisex.
 
 **Its acquisition cost is behind it.** The issue expense and the *Abschlussprovision* fall
 on `pols_new_biz(t)`, the policies issued in the month. A policy in force bears neither, and
 what it still owes of the acquisition charge recovers a cost already spent.
 
-**Everything else is today's**: the second-order mortality, the lapses, the expenses and the
-return path.
+**Everything else is today's**, on a policy in force as on new business:
+
+- the second-order mortality, `mort_be_factor` times the first-order table;
+- the lapses: `lapse_table.csv`, its cap `lapse_cap`, and `lapse_dyn_beta`;
+- the maintenance, claim, surrender and annuitisation expenses, and their inflation;
+- the renewal commission, `comm_renew_rate`;
+- the return path with the fund's TER on it, and of the *Ablaufmanagement* the months it
+  takes, `glide_months`, and the return it glides to, `mmkt_return_ann`.
+
+Each is one table or one number for the whole block. A contract written on another renewal
+commission or another glide cannot say so.
+
+**The dynamic lapse ships off**, at a `lapse_dyn_beta` of 0. With it on, the fund before the
+month's money is set against premiums that include it, as in `FRV_DE_S`. So a new policy
+opens at the base rate plus the whole `lapse_dyn_beta`: at 0.15, point 1's 6 per cent a year
+is 21 in month 0 and 15.02 in month 1.
 
 **Its yield runs from the valuation date.** `irr_ann()`, `gross_return_ref()` and
 `reduction_in_yield()` cover the whole contract on a policy issued at the valuation date or
@@ -179,8 +226,20 @@ later. The opening state of a policy in force does not say when its premiums wer
 its yield is that of the months it has left: the fund it holds and the premiums still to
 come go in, and what it withdraws and the fund at *Rentenbeginn* come out. `FRV_DE_S` treats
 point 6 so. The two do not compare. The charges cost point 2's *Einmalbeitrag* 1.23 per cent
-a year from issue, and cost point 15, the same contract five years in, 0.82: the 2.5 per
-cent taken on receipt is behind it.
+a year from issue, and cost point 15, the same contract five years in, 0.81: the 6.5 per
+cent taken on receipt, 2.5 of *Zuzahlungskosten* and 4 of *beitragsbezogene* charge, is
+behind it.
+
+**The reduction in yield is the cost of the charges on a level path only.** It is
+`FRV_DE_S`'s definition: the path's return, in which every month weighs alike, less the
+policyholder's yield, in which each weighs by the money in it. Where the path moves, or the
+*Ablaufmanagement* glide does, the two part before any charge is taken. With every charge,
+the TER and the death rates at 0 the reduction is 0 on a level path, but −1.67 per cent a
+year on point 12, which pays in over the year its path falls and the year after, and +0.29
+on point 8, whose fund is at its largest in the glide. And without a fund, or with next to
+none, it says nothing. `irr_ann()` is sought between −99 and 500 per cent, and where there
+is nothing to earn a yield on it is one end or the other: with no units point 18 would show
+a reduction of −500 per cent, and with one, which its charges use up, of +99.
 
 ## The model points
 
@@ -237,10 +296,12 @@ on as though the cover did, and here they are 0. What differs besides, and where
 
 | Cell | Here | Why |
 |---|---|---|
-| `proj_len()` | months from the valuation date; refuses a point at or past *Rentenbeginn*, one whose ages the contract does not admit, and a Reference that is no number | S counted from issue, and projected whatever it was given |
+| `proj_len()` | months from the valuation date; refuses a point at or past *Rentenbeginn*, one whose ages the contract does not admit, one whose *Beitrag* does not cover the charges taken from it, and a Reference that is no number | S counted from issue, and projected whatever it was given |
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
 | `prem_pp(t)` | the cycle of the premium starts at issue, and an *Einmalbeitrag* falls at issue alone | S starts the cycle again where a point in force opens, and takes the *Einmalbeitrag* there a second time; its one point in force opens on an anniversary and pays monthly |
 | `check_acq_charge_resid(t)` | counts the instalments the policy's own calendar puts after the valuation date | the same |
+| `charge_acq_pp(t)` | in force, the instalment is `charge_acq_pp_init` | S strikes it on the premium its table states, which is today's |
+| `lapse_tax_step(t)` | in force, waits for the age of `lapse_tax_age_init` | S has 62 for every contract |
 | `fund_return_gross_ann(t)`, `fund_ter_ann(t)` | read at `scenario_year(t)` | the valuation clock |
 | `expense_maint_pp(t)` | on `t` | the valuation clock |
 | `expenses(t)`, `commissions(t)` | acquisition on `pols_new_biz(t)` | S charged it at its `t = 0` |
@@ -349,14 +410,21 @@ gives a program's main thread.
 
 The compiled model refuses what modelx refuses, with the same message, which names the point
 by its label: every rule of the interface above; a file with a missing column, a rate that
-is no rate, a scenario whose years leave a gap; an age, a policy year or a year of the path
-a table does not give, `point_id 5: fund_scenario_table.csv has no return for year 41`; a
-point past its cover, `point_id 6: duration_mth 444 is at or past Rentenbeginn, policy month
-444`; one the contract does not admit, `point_id 13: annuity_age 86 is above
-annuity_age_max, 85`; one in force without the premiums it has paid where the dynamic lapse
-asks for them; and a Reference that is no number, or lies outside its domain, `lapse_cap
-must be a number from 0 to 1, not nan`. An argument past a cache raises `IndexError` in the
-compiled model alone.
+is no rate, a return or a TER given in per cent, a scenario whose years leave a gap; an age,
+a policy year or a year of the path a table does not give; a point past its cover, `point_id
+6: duration_mth 444 is at or past Rentenbeginn, policy month 444`; one the contract does not
+admit, `point_id 13: annuity_age 86 is above annuity_age_max, 85`; one in force without the
+premiums it has paid where the dynamic lapse asks for them; and a Reference that is no
+number, or lies outside its domain, `lapse_cap must be a number from 0 to 1, not nan`. An
+argument past a cache raises `IndexError` in the compiled model alone.
+
+**A premium must cover the charges taken from it.** An instalment of the acquisition charge
+and the *beitragsbezogene* charge may take a premium whole and no more, on a policy issued
+and on one in force: `point_id 14: a Beitrag of 31.0 does not cover the charges taken from
+it, 30.0 for acquisition and 1.24 for administration`. An acquisition charge spread over too
+few months comes to that too. `FRV_DE_S` buys a negative number of units there, and its
+*Stückkosten*, capped at a fund that is below 0, give the shortfall back, with every check
+holding.
 
 ### Speed
 
@@ -378,29 +446,34 @@ model to what every `_DE_SEC` model must do.
 - **The twin identity**: on the twelve new-business twins every cell of `FRV_DE_S`'s agrees
   at every argument its reports evaluate, so the worked example of
   [`technical-notes.md`](technical-notes.md) holds here with no number restated.
-- **The splice**: S's points, and five variants of them, are restated in force at chosen
+- **The splice**: S's points, and six variants of them, are restated in force at chosen
   months and continue the S projection in every cell; with the dynamic lapse on, and expense
   inflation off, whose clocks part. The variants are two paid-up funds, one the
   *Risikobeitrag* uses up and one the *Stückkosten*; a four-year paying term billed by the
   quarter, under a glide; a single premium with a *Zuzahlung* and a *Teilentnahme* of all it
-  holds; and a *Beitragsdynamik* on a path that changes every year. A row on a path that is
-  not level reads one of its own, S's from the policy year the row opens in, so that the
-  splice holds the market's clock too. And every eleventh month of every S point, or every
-  month on the full grid, opens on S's.
+  holds; a *Beitragsdynamik* on a path that changes every year; and a contract that ends in
+  the policy year its holder is 60. A row on a path that is not level reads one of its own,
+  S's from the policy year the row opens in, so that the splice holds the market's clock
+  too. And every eleventh month of every S point, or every month on the full grid, opens on
+  S's.
 - **The opening state** of the nine restated points is what a second account of each
   contract comes to at its month, kept from issue in euros and outside both models.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy, on a million, and on contracts a million times the
-  size.
+  size, and each of the seven fails, on one contract and on a million, for a fault of the
+  kind it is for.
 - **The policy's calendar and the market's**: which month bills a policy valued between two
-  premiums, which instalments of the acquisition charge it still owes, a single premium paid
-  once, and one year of the path for every point.
+  premiums, a single premium paid once, and one year of the path for every point.
+- **The terms of the contract**: which instalments of the acquisition charge it still owes,
+  and that a premium changed since moves none; and the tax step under each of the three
+  laws.
 - **The fund and the last month**: a fund used up stays in force, nobody surrenders in the
   month that ends at *Rentenbeginn*, and the two ways to a month's closing fund agree to the
   last bit.
-- **The yield of a policy in force**, counted a second way, flow by flow.
+- **The yield of a policy in force**, counted a second way, flow by flow; and a reduction in
+  yield of 0 where nothing is charged and the path is level.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not
   asked for: each column is asked for on exactly the points whose cash flows read it.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
