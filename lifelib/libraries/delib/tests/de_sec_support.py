@@ -1391,9 +1391,8 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((2, 5), (12, 13)),
         state=_RV_STATE,
         twin_state=_in_force_only(_RV_STATE),
-        # t_start is 0 in every frame; and result_pols is monthly here, S's table of policy
-        # years being result_pols_annual, whose columns are all cells T1 compares.
-        exempt=frozenset({"t_start", "result_pols"}),
+        # t_start is 0 in every frame.
+        exempt=frozenset({"t_start"}),
         twin_arg_map=_total_is_all,
         c4_also=_rv_c4_also,
     ),

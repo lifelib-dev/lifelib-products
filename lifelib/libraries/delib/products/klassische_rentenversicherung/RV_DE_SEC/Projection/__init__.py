@@ -11,7 +11,7 @@ an ItemSpace projecting the table's sixth row, model point 6, twenty years in fo
 valuation date, and :func:`point_id` is its label::
 
     >>> Projection[5].result_cf()          # one row per month from the valuation date
-    >>> Projection[5].result_pols_annual()  # the annual account behind it, by policy year
+    >>> Projection[5].result_pols()        # the annual account behind it, by policy year
     >>> Projection[5].point_id()           # 6, the row's point_id
 
 This is :mod:`~.RV_DE_S` taught to run in force at a valuation date, as lifelib's
@@ -176,11 +176,10 @@ ROLL_FWD_TOL        10     the same: the relative tolerance of the checks
 
 .. rubric:: Reporting cells
 
-:func:`model_point` and the reports :func:`result_cf`, :func:`result_cf_annual`,
-:func:`result_pols` and :func:`result_pols_annual` return Python values, for a reader and
-for the comparison with :mod:`~.RV_DE_S`. No cell but these calls them, so they stay Python
-when the model compiles, and every other cell returns a C ``bint``, ``long long`` or
-``double``.
+:func:`model_point` and the reports :func:`result_cf`, :func:`result_cf_annual` and
+:func:`result_pols` return Python values, for a reader and for the comparison with
+:mod:`~.RV_DE_S`. No cell but these calls them, so they stay Python when the model compiles,
+and every other cell returns a C ``bint``, ``long long`` or ``double``.
 
 .. rubric:: Symbols
 
@@ -838,10 +837,10 @@ def charge_acq_spread_pp(k):
     :func:`spread_diff_pp_init`.
     """
     c = data.charge_no()[idx]                                        # noqa: F821
-    years = int(data.alpha_spread_years()[c])                        # noqa: F821
+    years = data.alpha_spread_years()[c]                             # noqa: F821
     if k >= years or (k < aufschub_y() and is_opening_year_y(k)):
         return 0.0
-    return alpha_total_pp() / years
+    return alpha_total_pp() / float(years)
 
 
 def charge_prem_pp(k):
@@ -1173,7 +1172,8 @@ def mort_rate_at_age(x):
     """
     if x < data.mort_age_first() or x > data.mort_age_last():        # noqa: F821
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at age {x}")
-    return float(data.mort_rate_array()[data.sex_code()[idx], x])    # noqa: F821
+    s = data.sex_code()[idx]                                         # noqa: F821
+    return float(data.mort_rate_array()[s, x])                       # noqa: F821
 
 
 def improve_rate(x):
@@ -1185,7 +1185,8 @@ def improve_rate(x):
     """
     if x < data.mort_age_first() or x > data.mort_age_last():        # noqa: F821
         raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at age {x}")
-    return float(data.improve_rate_array()[data.sex_code()[idx], x])  # noqa: F821
+    s = data.sex_code()[idx]                                         # noqa: F821
+    return float(data.improve_rate_array()[s, x])                    # noqa: F821
 
 
 def mort_rate_guar_y(k):
@@ -1261,10 +1262,9 @@ def decl_rate(k):
     *laufende Zinsüberschussbeteiligung*, never a surplus on top of the guarantee.
     """
     s = data.decl_scenario_no()[idx]                                 # noqa: F821
-    first = int(data.decl_first_year()[s])                           # noqa: F821
-    last = int(data.decl_last_year()[s])                             # noqa: F821
-    year = min(max(calendar_year_y(k), first), last)
-    return float(data.decl_rate_array()[s, year])                    # noqa: F821
+    y = max(calendar_year_y(k), data.decl_first_year()[s])           # noqa: F821
+    y = min(y, data.decl_last_year()[s])                             # noqa: F821
+    return float(data.decl_rate_array()[s, y])                       # noqa: F821
 
 
 def bonus_rate(k):
@@ -1458,7 +1458,7 @@ def pup_cashout():
         return False
     c = data.charge_no()[idx]                                        # noqa: F821
     return (pup_value_pp() / 10000.0 * annuity_rate_guar()
-            < data.min_annuity_mth()[c])                             # noqa: F821
+            < float(data.min_annuity_mth()[c]))                      # noqa: F821
 
 
 def pup_uplift(k):
@@ -2279,7 +2279,7 @@ def result_cf():
     ``net_cf`` outgo-positive.
 
     The account movements are not here: they move once a policy year and live in
-    :func:`result_pols_annual`.
+    :func:`result_pols`.
     """
     ts = list(range(proj_len()))
     return pd.DataFrame(                                             # noqa: F821
@@ -2319,54 +2319,16 @@ def result_cf_annual():
 
 
 def result_pols():
-    """The counts, rates and per-policy amounts, one row per month of the frame.
-
-    The decrements one by one, with ``pols_new_biz``, the part of ``pols_if`` issued in the
-    month, and ``pols_annuitization``, the annuities begun; each **annual** rate beside the
-    **monthly** rate derived from it; and the per-policy amounts of the month's policy year,
-    flat across its months and zero outside cover.  ``RV_DE_S``'s table of that name has a
-    row a policy year: it is :func:`result_pols_annual` here.
-    """
-    ts = list(range(proj_len()))
-    return pd.DataFrame(                                             # noqa: F821
-        {
-            "age": [age(t) for t in ts],
-            "policy_year": [policy_year(t) for t in ts],
-            "pols_if": [pols_if(t) for t in ts],
-            "pols_new_biz": [pols_new_biz(t) for t in ts],
-            "pols_death": [pols_death(t) for t in ts],
-            "pols_lapse": [pols_lapse(t) for t in ts],
-            "pols_commutation": [pols_commutation(t) for t in ts],
-            "pols_annuitization": [pols_annuitization(t) for t in ts],
-            "pols_annuity": [pols_annuity(t) for t in ts],
-            "mort_rate_guar": [mort_rate_guar(t) for t in ts],
-            "mort_rate": [mort_rate(t) for t in ts],
-            "mort_rate_mth": [mort_rate_mth(t) for t in ts],
-            "lapse_rate": [lapse_rate(t) for t in ts],
-            "lapse_rate_mth": [lapse_rate_mth(t) for t in ts],
-            "prem_pp": [prem_pp(duration(t)) if is_active(t) else 0.0 for t in ts],
-            "av_pp": [av_pp(duration(t)) if is_active(t) else 0.0 for t in ts],
-            "av_sur_pp": [av_sur_pp(duration(t)) if is_active(t) else 0.0 for t in ts],
-            "av_spread_pp": [av_spread_pp(duration(t)) if is_active(t) else 0.0
-                             for t in ts],
-            "db_pp": [db_pp(duration(t)) if is_active(t) else 0.0 for t in ts],
-            "cv_pp": [cv_pp(duration(t)) if is_active(t) else 0.0 for t in ts],
-            "annuity_pp": [annuity_pp(t) for t in ts],
-        },
-        index=pd.Index(ts, name="t"),                                # noqa: F821
-    )
-
-
-def result_pols_annual():
     """The **annual** state behind the monthly cash flows, indexed by the 1-based
     ``policy_year``.
 
-    ``RV_DE_S``'s ``result_pols()``, a row a policy year from the one under way at the
-    valuation date, :func:`k_start`: the two mortality bases, the surrender rate, the
-    premium and its decomposition, the three accounts per policy and at fund level, the
-    year's credits, the surrender value with its two branches, the death benefit and the
-    monthly annuity instalment.  In a year under way at the valuation date the premium and
-    the charges are 0 and the balances are those after them.
+    A row a policy year from the one under way at the valuation date, :func:`k_start`: the
+    two mortality bases, the surrender rate, the premium and its decomposition, the three
+    accounts per policy and at fund level, the year's credits, the surrender value with its
+    two branches, the death benefit and the monthly annuity instalment.  In a year under way
+    at the valuation date the premium and the charges are 0 and the balances are those after
+    them.  Nothing here is a monthly quantity: the rates are the annual ones, and the
+    account movements are weighted with the counts of :func:`pols_if_y`.
     """
     proj_len()
     ks = list(range(k_start(), proj_len_y()))

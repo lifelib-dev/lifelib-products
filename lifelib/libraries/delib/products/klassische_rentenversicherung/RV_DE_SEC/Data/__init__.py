@@ -58,8 +58,8 @@ acquisition cost are behind it; 120 for one whose tenth anniversary is the valua
 that anniversary's premium being month 0's; 121 for one whose tenth anniversary was two
 weeks before, whose next annual premium falls at ``t = 11``; 0 for a policy issued on the
 valuation date; and ``-k`` for one issued ``k`` months after it, at most
-``future_horizon_mth`` months, 120 as shipped. It replaces ``RV_DE_S``'s ``duration_init``,
-a number of whole policy years.
+``future_horizon_mth`` months, 120 as shipped. They replace ``RV_DE_S``'s ``pols_if_init``
+and ``duration_init``, a number of whole policy years.
 
 Ten more columns hold what a policy in force, ``duration_mth`` above 0, brings with it.
 Every one is measured at the valuation date, before anything that falls in month 0, and all
@@ -257,9 +257,9 @@ def model_point_table():
     """The model point table, read from *model_point_table_sec.csv* and checked.
 
     Indexed by ``point_id``.  Twelve columns are the in-force interface (the Space
-    docstring); the rest are ``RV_DE_S``'s, but ``duration_init``, which ``duration_mth``
-    replaces, and ``row_kind``, ``source_policy_id`` and ``source_mth``, which record where
-    the generator took each shipped row from and which no formula reads.
+    docstring); the rest are ``RV_DE_S``'s, and ``row_kind``, ``source_policy_id`` and
+    ``source_mth``, which record where the generator took each shipped row from and which no
+    formula reads.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
