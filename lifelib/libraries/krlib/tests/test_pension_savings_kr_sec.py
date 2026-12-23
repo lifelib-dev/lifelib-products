@@ -2340,9 +2340,11 @@ _FUND_RATIO = float(_SHIPPED_PRICING["min_fund_ratio"])
 _CHARGE = float(_SHIPPED_PRICING["annuity_charge_rate"])
 
 
-# A 기본보험료 on the 20년납 anchor whose premiums paid, ``P / 12 x 240``, a table holds as
-# itself and whose 100.1% floor of them it does not, the default parser reading the floor's
-# text an ulp below it (the edges test).
+# A 기본보험료 on the 20년납 anchor whose premiums paid, ``P / 12 x 240``, and the float one
+# below their 100.1% floor, the 평가액 the edges test writes, are each read as written by
+# pandas' default parser, 3.0's and 3.1's alike, in the text the house writer gives them;
+# the floor itself 3.0's parser reads an ulp below it, and 3.1's exactly, so no case
+# writes it here.
 _FLOORED_PREMIUM = 6293000.0
 
 
@@ -3109,31 +3111,30 @@ def test_a_reference_not_finite_is_refused_on_every_point(tmp_path, case, ref, v
 def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
     """A zero count, whole numbers in any type, the horizon and each range's edge are read.
 
-    A count of 0 is a point that projects zeros, here in the anchor's last months;
-    ``84.0`` is a whole number of months, read back as the int the policy clock counts in;
-    a contract issued 120 months after the valuation date, the shipped
-    ``future_horizon_mth``, is the last one the table admits.  Each range's edge is read, as
-    one float past it is refused (:data:`MALFORMED`, :data:`NOT_ISSUED`): a survival of 1,
-    in force a year; the premiums paid at the least a 납입유예 can leave, the holiday run
-    from issue, and at the most, every month paid; a fund below 0, which a 납입유예 reaches;
-    a loan of 0 after the draw, and dividends of 0 where none is declared; a loan at its
-    cap and a cent; an annuity and its 평가액 of 0, on the every-module point past its
-    guarantee, whose loan nets against its fund; a 평가액 at its 100.1% floor, which the
-    floor point in payment holds exactly, and one written at its floor that the default
-    parser reads back an ulp below it, which the floor's 1e-12 of slack admits, on the
-    anchor past its guarantee paying ₩6,293,000 a year; and an annuity at the most its 평가액
-    strikes on either form, on the certain form's last instalment and the anchor's last
-    months; a survival to the switch equal to the survival, and of 1; a survival of 0 on the
-    확정기간연금형 in payment, whose instalments outlive the annuitant, and in its deferral
-    counting no contract; a survival one float above 0 on the anchor in its deferral; the
-    추가납입 at its 200% cap and the contribution at its ceiling; and the 납입유예 at its
-    three years.  And each bound and menu term of the contract projects: an issue age of 0
-    with a 연금개시나이 of 55, a 연금개시나이 of 80, the 15년납, the one term of
-    the menu no committed point holds, and the 전기납 of 8 years, off the menu of 5, 10, 15
-    and 20 the other premium terms keep, with a one-year 납입유예 from the model-wide year
-    8, the latest the rule admits.  The default run reads the interface's edges, each on the
-    point that carries it, and the full grid projects the contract's, each on a twin, over
-    its frame, with every check.
+    A count of 0 is a point that projects zeros, here in the anchor's last months; ``84.0``
+    is a whole number of months, read back as the int the policy clock counts in; a contract
+    issued 120 months after the valuation date, the shipped ``future_horizon_mth``, is the
+    last one the table admits.  Each range's edge is read, as one float past it is refused
+    (:data:`MALFORMED`, :data:`NOT_ISSUED`): a survival of 1, in force a year; the premiums
+    paid at the least a 납입유예 can leave, the holiday run from issue, and at the most, every
+    month paid; a fund below 0, which a 납입유예 reaches; a loan of 0 after the draw, and
+    dividends of 0 where none is declared; a loan at its cap and a cent; an annuity and its
+    평가액 of 0, on the every-module point past its guarantee, whose loan nets against its
+    fund; a 평가액 at its 100.1% floor, which the floor point in payment holds exactly, and one
+    float below it, which the floor's 1e-12 of slack admits, written in a text pandas 3.0's
+    and 3.1's parsers both read as itself and read so, on the anchor past its guarantee
+    paying ₩6,293,000 a year; and an annuity at the most its 평가액 strikes on either form, on
+    the certain form's last instalment and the anchor's last months; a survival to the
+    switch equal to the survival, and of 1; a survival of 0 on the 확정기간연금형 in payment, whose
+    instalments outlive the annuitant, and in its deferral counting no contract; a survival
+    one float above 0 on the anchor in its deferral; the 추가납입 at its 200% cap and the
+    contribution at its ceiling; and the 납입유예 at its three years.  And each bound and menu
+    term of the contract projects: an issue age of 0 with a 연금개시나이 of 55, a 연금개시나이 of 80,
+    the 15년납, the one term of the menu no committed point holds, and the 전기납 of 8 years, off
+    the menu of 5, 10, 15 and 20 the other premium terms keep, with a one-year 납입유예 from the
+    model-wide year 8, the latest the rule admits.  The default run reads the interface's
+    edges, each on the point that carries it, and the full grid projects the contract's,
+    each on a twin, over its frame, with every check.
     """
     committed = _committed()
     last = _label(committed, "derived", 1, 965)
@@ -3152,7 +3153,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
     floored = _label(committed, "derived", 6, 61)
     unborn = _label(committed, "derived", 6, 30)
     faint = _label(committed, "derived", 1, 125)
-    parsed = _label(committed, "derived", 1, 420)
+    under = _label(committed, "derived", 1, 420)
 
     def edit(table):
         table = _set("policy_count", [last], 0.0)(table)
@@ -3179,10 +3180,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
             _set("annuity_amount_pp_init", [last], strikes[last]),
             _set("policy_count", [unborn], 0.0), _set("lives_if_init", [unborn], 0.0),
             _set("lives_if_init", [faint], math.nextafter(0.0, 1.0)),
-            _set("premium_pp", [parsed], _FLOORED_PREMIUM),
-            _set("cum_prem_pp_init", [parsed], _FLOORED_PREMIUM / 12.0 * 240),
-            _set("annuity_fund_net_pp_init", [parsed],
-                 _FUND_RATIO * (_FLOORED_PREMIUM / 12.0 * 240)),
+            _set("premium_pp", [under], _FLOORED_PREMIUM),
+            _set("cum_prem_pp_init", [under], _FLOORED_PREMIUM / 12.0 * 240),
+            _set("annuity_fund_net_pp_init", [under], math.nextafter(
+                _FUND_RATIO * (_FLOORED_PREMIUM / 12.0 * 240), 0.0)),
             _set("addl_prem_pp", [T3], 7200000.0), _set("addl_prem_pp", [T5], 6000000.0),
             _set("holiday_years", [T4], 3),
             _set("issue_age", [T1], 0), _set("defer_gap_y", [T1], 35),
@@ -3230,9 +3231,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
         assert p.proj_len() > 0 and (df == 0.0).all().all()
         p = _point(model, faint)
         assert p.lives_if(0) == math.nextafter(0.0, 1.0) and p.pols_if(0) > 0.0
-        p = _point(model, parsed)
+        p = _point(model, under)
         floor = _FUND_RATIO * p.cum_prem_pp(0)
         assert floor == _FUND_RATIO * (_FLOORED_PREMIUM / 12.0 * 240)
+        assert p.annuity_fund_net_pp() == math.nextafter(floor, 0.0)
         assert floor * (1.0 - 1e-12) <= p.annuity_fund_net_pp() < floor
         for point in (early, first, holiday, draw, drawn, capped, nil, level, female,
                       certain):
