@@ -185,9 +185,10 @@ a cell of it. So a new *Rechnungszins*, a new margin or a new incidence table re
 business and moves no premium already struck.
 
 **And so is what it has paid.** `cum_prem_max_pp(t)` opens on `cum_prem_max_pp_init` and
-adds each instalment from the valuation date on. The *Rückkaufswert* is a fraction of it and
-the *Beitragsrückgewähr* the whole. `Pflege_DE_S` multiplies today's *Beitrag* by the
-instalments since issue, which is right while the *Beitrag* has never changed.
+adds each instalment from the valuation date on, a waived one too, as `Pflege_DE_S` counts
+it. The *Rückkaufswert* is a fraction of it and the *Beitragsrückgewähr* the whole.
+`Pflege_DE_S` multiplies today's *Beitrag* by the instalments since issue, and so has no
+contract whose *Beitrag* has changed.
 
 **An annuity keeps the rises it has had.** It rises by the *Leistungsdynamik* from its own
 beginning, so a group's annuities have risen by as many amounts as they have beginnings.
