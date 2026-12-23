@@ -1294,10 +1294,12 @@ def _respellings(model, path, product_dir):
         assert rewritten or path.stat().st_mtime_ns == stamp
         return drift
 
-    # The derived row's count, 0.9534729149999999, is one pandas' default parser reads an
-    # ulp off in its shortest text, so the writer spells it with 17 digits, and the
-    # shortest text is the spelling otherwise here, read back by value.
-    spelled = repr(count)
+    # The derived row's count, 0.9534729149999999, is one pandas 3.0's default parser reads
+    # an ulp off in its shortest text, so there the writer spells it with 17 digits, and
+    # the shortest text is the spelling otherwise, read back by value. pandas 3.1's parser
+    # reads the shortest text exactly, so there the writer writes it, and the 17-digit
+    # scientific text is the spelling otherwise.
+    spelled = repr(count) if repr(count) != row[at] else f"{count:.16e}"
     assert spelled != row[at] and float(spelled) == count
     assert committed(with_count(spelled)) == []
     assert committed(with_count(repr(math.nextafter(count, 2.0)))) == []
