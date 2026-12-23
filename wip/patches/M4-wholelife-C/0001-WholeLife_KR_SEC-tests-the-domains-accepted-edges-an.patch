@@ -1,4 +1,4 @@
-From 4a1fe0a5acd16fe123437931b2426886b0a7d9c4 Mon Sep 17 00:00:00 2001
+From e8ec715df2156504f9f69ba2bfb92e18941d7b8a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 22 Dec 2026 19:51:57 +0000
 Subject: [PATCH 1/2] WholeLife_KR_SEC tests: the domains' accepted edges and

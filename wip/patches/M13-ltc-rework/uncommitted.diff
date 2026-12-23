@@ -1,0 +1,1549 @@
+diff --git a/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Data/__init__.py b/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Data/__init__.py
+index 53992af..aa5c592 100644
+--- a/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Data/__init__.py
++++ b/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Data/__init__.py
+@@ -63,9 +63,10 @@ when a projection reaches it: a flag that is not True or False, which
+ code it does not know; an age, a term, a period or a window that is not a whole number,
+ which ``int`` truncates, or that leaves no cover; an amount below 0; and a basis the account
+ cannot run on (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*, 3). :func:`ann_cohorts` refuses
+-a cohort a point cannot hold, a count no cohort can have and a sum of live lives the care
+-compartment does not hold. The checks run in turn, and the first that fails raises, naming
+-the missing column, the lines or every point that fails it.
++a cohort a point cannot hold, a count no cohort can have, an amount the grade blend and the
++감액 do not reach, and a sum of live lives the care compartment does not hold. The checks
++run in turn, and the first that fails raises, naming the missing column, the lines or every
++point that fails it.
+ 
+ **Each assumption table is checked before a value of it is read.** Its keys are read by
+ their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
+@@ -390,7 +391,13 @@ def ann_cohorts():
+        its point's larger annuity, ``max(annuity_high, annuity_low)``, the grade blend
+        times a 감액 factor of at most 1, within ``2**-51`` of it: on a g1 point the blend
+        divides the share it multiplied by, which rounds an amount to a float above the
+-       annuity, one ulp above it on the shipped tables;
++       annuity, one ulp above it on the shipped tables.  On a cohort certified at or
++       after the point's ``red_mths``, ``duration_mth - z`` at least it, the 감액 factor is
++       exactly 1 and the blend a weighted mean of the two annuities, so the amount is at
++       least the smaller annuity, ``min(annuity_high, annuity_low)``, within ``2**-51`` of
++       it, the blend's rounding the other way, whatever grade table or References struck it
++       (KRLIB-SEC-PLAN.md §6.6, M13's review, finding 1); inside the 감액기간 the factor runs
++       from 0 to 1 over the References' domains, and 0 stays the bound;
+     7. ``ann_paid_init`` is blank exactly where it is read nowhere, at a ``z`` that is a
+        whole number of years at or past ``annuity_guar_mths``, whose survival test is the
+        valuation month's event, made on the live lives (§6.6, *Decided* 3), and elsewhere a
+@@ -460,6 +467,19 @@ def ann_cohorts():
+         raise ValueError(f"{name}: ann_amount_init must be a number from 0 to its point's "
+                          f"max(annuity_high, annuity_low), within 2**-51 of it, the rounding "
+                          f"of the grade blend; it is not on line {bad}")
++    least = pd.concat([pd.to_numeric(model_points[c], errors="coerce")  # noqa: F821
++                       for c in ("annuity_high", "annuity_low")], axis=1).min(axis=1)
++    least_amount = (least * (1.0 - 2.0 ** -51)).reindex(
++        keys["point_id"].to_numpy()).to_numpy()
++    reds = pd.to_numeric(model_points["red_mths"], errors="coerce")  # noqa: F821
++    certified = months.reindex(keys["point_id"].to_numpy()).to_numpy() - keys["z"].to_numpy()
++    past = certified >= reds.reindex(keys["point_id"].to_numpy()).to_numpy()
++    bad = (table.index[past & ~(amount >= least_amount)] + 2).tolist()
++    if bad:
++        raise ValueError(f"{name}: ann_amount_init must be at least its point's "
++                         f"min(annuity_high, annuity_low), within 2**-51 of it, on a cohort "
++                         f"certified at or after red_mths, whose 감액 factor is 1; it is not "
++                         f"on line {bad}")
+     guars = pd.to_numeric(model_points["annuity_guar_mths"], errors="coerce")  # noqa: F821
+     guar = guars.reindex(keys["point_id"].to_numpy()).to_numpy()
+     tested = ((keys["z"] % 12 == 0) & (keys["z"] >= guar)).to_numpy()
+diff --git a/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py b/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py
+index 9b9cf18..43b714d 100644
+--- a/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py
++++ b/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py
+@@ -298,7 +298,12 @@ count, a prevalence ceiling past 1 as a negative incidence, and divides by zero
+ paying period of 0, a 예정이율 of 0, a first-year lapse rate of 0, a disclosed incidence of
+ 0 and a grade share of 0 at the gate, each without naming the point. ``Data`` refuses each
+ before a projection reads it, and :func:`proj_len` each Reference outside the domain it has
+-on every point (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*). The caps are
++on every point (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*). :mod:`~.LTC_KR_S` raises a
++bare ``OverflowError`` too where a logistic's exponent or the sub-65 carry-down's passes
++what ``math.exp`` takes, a bare ``ZeroDivisionError`` where a prevalence rounds to 1, and
++lets the healthy share fall below 0 where a month's entry rate passes 1; :func:`proj_len`
++refuses each table so, at any age of the contract, naming the point (M13's review, finding
++2). The caps are
+ :mod:`~.LTC_KR_S`'s, bound second, and its three floors keep its operands where each is a
+ number and the NaN where it is not, so that a NaN reaches the checks. One defect that moves
+ numbers is kept, as :mod:`~.LTC_KR_S` has it: the rider's ledger is carried on the dementia
+@@ -913,6 +918,23 @@ def proj_len():
+       :mod:`~.LTC_KR_S` raised a bare ``KeyError``.  So no frame runs past the 100세만기:
+       at most 841 months from an issue age of ``issue_age_min``, the contract's longest
+       cover;
++    * tables on which a formula of :mod:`~.LTC_KR_S`'s would raise without a name, or an
++      entry rate leave its range without a word, at a whole age of the contract,
++      ``issue_age_min`` to ``term_age_max``, each in the cells' own arithmetic
++      (KRLIB-SEC-PLAN.md §6.6, M13's review, finding 2), in this order: *prevalence_table.csv*'s
++      logistic, its exponent ``-prev_beta (x - prev_x_mid)`` past 709.782712893384, the
++      largest ``math.exp`` takes, at any age ``x``, the progression reading it at the
++      attained age; *incidence_table.csv*'s carry-down below ``sub65_age``, its exponent
++      ``-sub65_gradient() (sub65_age - x)`` past it; on a point with the rider,
++      *dementia_table.csv*'s logistic past it at ``max(x, sub65_age)``, where the rider
++      reads it; the prevalence rounding to 1 at ``max(x, sub65_age)``, where the entry rates
++      divide by ``1 - P``, raising ``ZeroDivisionError`` in :mod:`~.LTC_KR_S`, and on the
++      rider the dementia prevalence the same; the month's entry rate from health,
++      ``(inc_rate_direct_at(x) + inc_rate_light_at(x)) / 12``, past 1, where the healthy
++      share would fall below 0 with :func:`check_nesting` alone failing; and on the rider
++      the month's dementia rate, ``dem_inc_rate_at(x) / 12``, past 1.  Each table is the
++      point's own: its sex's logistic, its gate's shares, the rider's table on the rider
++      alone.  A NaN rate is not refused here: it reaches a check and fails it;
+     * one whose frame ended before the valuation date, ``duration_mth`` at or past
+       :func:`end_mth`, which an in-force extract should not carry.  A point valued at the
+       만기 instant itself, ``end_mth() - 1``, is a frame of one row (§6.6, *Decided* 1);
+@@ -1010,6 +1032,62 @@ def proj_len():
+             f"point_id {point_id}: mort_table.csv holds ages {first} to {last}, where a "
+             f"frame of the contract reads every age from issue_age_min, "
+             f"{int(issue_age_min)}, to term_age_max, {int(term_age_max)}")  # noqa: F821
++    ages = range(int(issue_age_min), int(term_age_max) + 1)          # noqa: F821
++    floor = float(sub65_age)                                         # noqa: F821
++    beta = prev_param("prev_beta")
++    x_mid = prev_param("prev_x_mid")
++    for a in ages:
++        arg = -beta * (a - x_mid)
++        if arg > 709.782712893384:
++            raise ValueError(
++                f"point_id {point_id}: prevalence_table.csv's logistic overflows at age "
++                f"{a}: its exponent, -prev_beta (x - prev_x_mid), is {arg!r}, past "
++                f"709.782712893384, the largest exp() takes")
++    gradient = sub65_gradient()
++    for a in ages:
++        arg = -gradient * (sub65_age - a)                            # noqa: F821
++        if a < sub65_age and arg > 709.782712893384:                 # noqa: F821
++            raise ValueError(
++                f"point_id {point_id}: incidence_table.csv's carry-down below sub65_age "
++                f"overflows at age {a}: its exponent, -sub65_gradient() (sub65_age - x), "
++                f"is {arg!r}, past 709.782712893384, the largest exp() takes")
++    rider = dementia_rider()
++    if rider:
++        beta = dem_param("dem_beta")
++        x_mid = dem_param("dem_x_mid")
++        for a in ages:
++            arg = -beta * (max(float(a), floor) - x_mid)
++            if arg > 709.782712893384:
++                raise ValueError(
++                    f"point_id {point_id}: dementia_table.csv's logistic overflows at age "
++                    f"{int(max(float(a), floor))}: its exponent, -dem_beta (x - "
++                    f"dem_x_mid), is {arg!r}, past 709.782712893384, the largest exp() "
++                    f"takes")
++    for a in ages:
++        xe = max(float(a), floor)
++        if 1.0 - prev_rate_at(xe) <= 0.0:
++            raise ValueError(
++                f"point_id {point_id}: prevalence_table.csv's prevalence rounds to 1 at age "
++                f"{int(xe)}, where the entry rates divide by 1 less it")
++    for a in ages:
++        xe = max(float(a), floor)
++        if rider and 1.0 - dem_prev_at(xe) <= 0.0:
++            raise ValueError(
++                f"point_id {point_id}: dementia_table.csv's prevalence rounds to 1 at age "
++                f"{int(xe)}, where the dementia rate divides by 1 less it")
++    for a in ages:
++        v = inc_rate_direct_at(a) / 12.0 + inc_rate_light_at(a) / 12.0
++        if v > 1.0:
++            raise ValueError(
++                f"point_id {point_id}: the month's entry rate from health, "
++                f"(inc_rate_direct_at + inc_rate_light_at) / 12, is {v!r} at age {a}, "
++                f"past 1")
++    for a in ages:
++        v = dem_inc_rate_at(a) / 12.0 if rider else 0.0
++        if v > 1.0:
++            raise ValueError(
++                f"point_id {point_id}: the month's dementia rate, dem_inc_rate_at / 12, is "
++                f"{v!r} at age {a}, past 1")
+     n = end_mth() - duration_mth_init()
+     if n <= 0:
+         raise ValueError(
+diff --git a/lifelib/libraries/krlib/products/long_term_care/model-sec.md b/lifelib/libraries/krlib/products/long_term_care/model-sec.md
+index b964781..026e5bc 100644
+--- a/lifelib/libraries/krlib/products/long_term_care/model-sec.md
++++ b/lifelib/libraries/krlib/products/long_term_care/model-sec.md
+@@ -111,9 +111,11 @@ block = pd.concat(frames).groupby(level="t").sum()
+ ```
+ 
+ On a point issued at `t = 0` the two clocks coincide, and the model computes what
+-`LTC_KR_S` computes: every cell the two models share agrees, bit for bit, but
+-`pols_if_init()`, now the count already in force at the valuation date, 0 for new business,
+-`model_point()`, a row of another table, and `result_pols()`, which gains `pols_new_biz`.
++`LTC_KR_S` computes: every cell the two models share agrees, bit for bit, at every argument
++`LTC_KR_S` evaluates in its sweep, but `pols_if_init()`, now the count already in force at
++the valuation date, 0 for new business, `model_point()`, a row of another table, and
++`result_pols()`, which gains `pols_new_biz`. Outside the frame, at `t = −1` and at
++`proj_len()`, which no report reads, `LTC_KR_S` reads its tables where this model answers 0.
+ 
+ ## The in-force interface
+ 
+@@ -170,18 +172,23 @@ cohort whose survival test falls at the valuation instant is tested in month 0.
+ 
+ `Data.model_point_table` refuses a table any formula could not read, as it is read, naming
+ the file, the column and every point at fault, and a state `LTC_KR_S` never brings a point
+-to: the issue values on a point not yet in force, lives in care inside the 보장개시일, a
+-light state on a g6 point, whose gate leaves none, and a rider's ledger without the rider;
+-`Data.ann_cohorts` refuses the companion the same way, naming its lines, and the cohorts'
+-lives past the care lives; and `Projection.proj_len` refuses a point the contract does not
+-issue, outside the issue ages 30 to 70 or past the 100세만기, an annuity cap or guarantee
+-off whole years or outside the contract's, a point past its frame, a point whose cohorts do
+-not hold its window, a rider's ledger before its first diagnosis or above the compartments,
+-and a Reference outside its domain, naming the point. The model reads every column of
+-`model_point_table_sec.csv` but the three that record where the generator took each shipped
+-row from: `row_kind`, `source_policy_id` and `source_mth`. An administration extract without
+-them reads and projects the same numbers; `run_sec.py` reads `policy_id`, and the
+-generator's columns where the table carries them, to say where a point came from.
++to: the issue values on a point not yet in force, lives in care inside the 보장개시일, a light
++state on a g6 point, whose gate leaves none, and a rider's ledger without the rider;
++`Data.ann_cohorts` refuses the companion the same way, naming its lines, the cohorts' lives
++past the care lives, and an amount below the smaller annuity on a cohort certified past the
++감액기간, where `LTC_KR_S`'s blend never falls below it; and `Projection.proj_len` refuses a
++point the contract does not issue, outside the issue ages 30 to 70 or past the 100세만기, an
++annuity cap or guarantee off whole years or outside the contract's, a mortality table short
++of the contract's ages, a prevalence, incidence or dementia table on which a logistic or the
++sub-65 carry-down overflows, a prevalence rounds to 1 or a month's entry rate passes 1 at an
++age of the contract, where `LTC_KR_S` raises a bare error or projects a share below 0, a
++point past its frame, a point whose cohorts do not hold its window, a rider's ledger before
++its first diagnosis or above the compartments, and a Reference outside its domain, naming
++the point. The model reads every column of `model_point_table_sec.csv` but the three that
++record where the generator took each shipped row from: `row_kind`, `source_policy_id` and
++`source_mth`. An administration extract without them reads and projects the same numbers;
++`run_sec.py` reads `policy_id`, and the generator's columns where the table carries them, to
++say where a point came from.
+ 
+ ## The model points
+ 
+@@ -270,6 +277,8 @@ Each rewritten formula, and why. A formula not named here is `LTC_KR_S`'s own.
+ | `pols_if_at`, `pols_if_init`, `pols_void`, `pols_maturity`, `result_pols` | `BEF_NB`, the count in force at the valuation date, the outflows inside the frame, and the new business beside the count, `result_pols`' rates read inside the frame alone |
+ | `age`, `policy_year`, `red_factor`, `cum_prem_pp`, `prem_accum_factor` | the policy clock; the accumulation factor keyed by the policy month |
+ | `mort_rate`, `lapse_rate`, the incidence and progression rates, `mort_rate_at_age` | 0 outside the frame, and each table read through the `Data` cell that checked it; an age below the table refused by name |
++| `prev_param`, `lapse_param`, `dem_param`, `share_ge_at`, `share_slope_at`, `sub65_gradient`, `disclosed_inc_at`, `av_ratio_at` | `LTC_KR_S`'s own arithmetic, each table read through the `Data` cell that checked it |
++| `pols_death_act`, `pols_death_care`, `pols_lapse`, `ann_amount_at` | inside cover alone: `LTC_KR_S`'s frame guard, `t < 0 or t >= proj_len() - 1`, rebased to `in_cover(t)`, and the guard added to the amount |
+ | `inflow_care_at`, `inc_rate_light_at`, `dem_inc_rate_at` | each floor keeping a NaN, so that it fails a check |
+ | `expenses`, `commissions` | acquisition and the initial commission on `pols_new_biz(t)` alone |
+ | `av_pp`, `surr_chg_pp`, `cv_pp` | on the policy clock, from the point's basis |
+@@ -286,11 +295,14 @@ pass the count, and its `min` holds it there (KRLIB-SEC-PLAN.md §6.6, *Decided*
+ 
+ `tests/test_long_term_care_kr_sec.py` holds the plan's tests (KRLIB-SEC-PLAN.md §5) and the
+ product's facts: the splice, each S point restated in force at months that straddle the
+-product's events and continuing S's projection in every cell, on a heavy lapse table where
+-the rider's `min` binds and under a care-state mortality where its cap binds; future new
+-business, S's projection `k` months on; the recursions' rules and the chains one cell a
+-month; the count algebra on the committed points; the malformed tables and cohorts, the
+-contract's bounds and each Reference's domain; the state read, not recomputed; regeneration;
+-and the Phase 1 fingerprint. By default it runs a core of the splice grid, which a test holds
+-to reach every branch the full grid reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
+-`tests/test_model_conventions_kr.py` holds the twins to `LTC_KR_S` cell by cell.
++product's events and continuing S's projection in every cell, the published incidence and
++its ratio among them, on a heavy lapse table where the rider's `min` binds and under
++mortality multiples at which the care-state, the light-grade and the rider's caps bind;
++future new business, S's projection `k` months on; the recursions' rules and the chains one
++cell a month; the count algebra on the committed points; the malformed tables and cohorts,
++the tables whose rates leave their range, the contract's bounds and each Reference's domain,
++each threshold at its edge and one float past it, and the refusals in their order; the state
++read, not recomputed; regeneration; and the Phase 1 fingerprint. By default it runs a core
++of the splice grid, which a test holds to reach every branch the full grid reaches; with
++`KRLIB_SEC_FULL=1` it runs the rest. `tests/test_model_conventions_kr.py` holds the twins to
++`LTC_KR_S` cell by cell.
+diff --git a/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py b/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
+index 4c389c1..0e0668c 100644
+--- a/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
+@@ -36,8 +36,8 @@ tests (its §5) and the product's own facts:
+   on in both models (:data:`SWITCHED_ON`), and the variants reach what the shipped points do
+   not: guarantees of 0, 24 and 36 months, no wait and no 감액, a 24-month cap, a female life
+   to 100세만기 on a gate with a light state, 85세만기 15년납, the rider's point on the level
+-  lapse vector, the rider's ``min`` binding on a heavy lapse table, and the care-state cap
+-  binding under ``care_mort_mult`` 6.
++  lapse vector, the rider's ``min`` binding on a heavy lapse table, and the care-state, the
++  light-grade and the rider's mortality caps binding under multiples of 6.
+ * T3, future new business: a point issued ``k`` months after the valuation date is S's
+   projection ``k`` months on, with zeros before issue and no rate evaluated there.
+ * D11's R1 and R2, and D3's and D5's chains: on the splice's grid no cell is called at a
+@@ -56,11 +56,15 @@ tests (its §5) and the product's own facts:
+   them; each assumption table, malformed or holding a value that is not a number in its
+   range, is refused before a value of it is read, naming its lines; the future horizon and
+   the state sum's tolerance are References held to their domains; a point past its frame,
+-  one the contract does not issue, cohorts that do not hold their point's window, a rider's
+-  ledger past its bound, and a point under a Reference outside its domain are refused by
+-  the frame, each value just past a bound; each Reference that some point would read as
+-  another is refused on every point; the edges of the interface are accepted; and so is
+-  every state ``LTC_KR_S`` reaches, on each set of inputs on which those states differ.
++  one the contract does not issue, a table whose logistic overflows, whose prevalence
++  rounds to 1 or whose month's entry rate passes 1 at an age of the contract, cohorts that
++  do not hold their point's window, a rider's ledger past its bound, and a point under a
++  Reference outside its domain are refused by the frame; each rule's threshold is held at
++  its edge and at the next value past it a table holds, a float or for the contract's
++  bounds a year, and ``Data``'s rules and ``proj_len()``'s refusals in their order, each
++  pair of neighbours broken together; each Reference that some point would read as another
++  is refused on every point; the edges of the interface are accepted; and so is every
++  state ``LTC_KR_S`` reaches, on each set of inputs on which those states differ.
+ * T6, regeneration: the committed ``model_point_table_sec.csv`` and ``ann_cohorts_sec.csv``
+   are what the generator makes of ``LTC_KR_S`` and its table as they stand.
+ * Then the product's own facts: the two clocks on the shipped points; expense inflation on
+@@ -94,7 +98,7 @@ leg of the CI matrix sets it, and ``KRLIB_SEC_FULL=1 python -m pytest -m sec_ful
+ lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py`` runs them alone.
+ 
+ **Memory.**  A point of this model holds about 190 cached values a month, its cohorts'
+-survivals ``care_surv(s, t)`` half of them, and its committed points run 1 to 825 months.
++survivals ``care_surv(s, t)`` half of them, and its committed points run 1 to 841 months.
+ So no fixture holds the committed model swept: one pass, ``committed``, sweeps each
+ committed point once, in table order, records what the tests over the committed points read
+ of it, its reports among them, and its comparison with S, and releases it before the next;
+@@ -197,12 +201,17 @@ VARIANTS = {
+ # 18 and 19, S points 7 and 1 on a lapse table at 50% in every year, the rider on, where the
+ # rider's ledger reaches the count in force, its min binding from policy month 100 on point
+ # 7 and from 157 on point 1, which no derived row can set (§6.6, *Decided* 5: the heavy
+-# variant); and 20, S point 5 under care_mort_mult 6, the care-state cap binding from age
+-# 99, policy month 828, a Reference no committed row moves.
++# variant); and 20 and 21, S point 5 under care_mort_mult, light_mort_mult and
++# dem_mort_mult of 6, the care-state, the light-grade and the rider's mortality caps
++# binding from age 99, policy month 828, References no committed row moves: on 20 its gate,
++# g6, the care cap and the rider's, and on 21 the gate made g2, which holds a light state,
++# the light-grade cap too (finding 6 of M13's review: "each branch of a cap is met by a
++# test input").
+ HEAVY = {18: (7, {"policy_id": "LTC-009018"}), 19: (1, {"policy_id": "LTC-009019"})}
+ HEAVY_LAPSE = 0.5
+-CAPPED = {20: (5, {"policy_id": "LTC-009020"})}
+-CAPPED_REFS = {"care_mort_mult": 6.0}
++CAPPED = {20: (5, {"policy_id": "LTC-009020"}),
++          21: (5, {"policy_id": "LTC-009021", "benefit_grade": "g2"})}
++CAPPED_REFS = {"care_mort_mult": 6.0, "light_mort_mult": 6.0, "dem_mort_mult": 6.0}
+ 
+ 
+ def _s_table():
+@@ -293,7 +302,8 @@ VARIANT_MTHS = {10: (14, 15, 16, 130),
+                 17: (15, 16, 17, 181, 300),
+                 18: (1, 99, 100, 101, 120, 239),
+                 19: (156, 157, 158, 300, 599),
+-                20: (827, 828, 829, 839, 840)}
++                20: (827, 828, 829, 839, 840),
++                21: (827, 828, 829, 839, 840)}
+ FUTURE_MTHS = (1, 12)
+ LATE_FUTURES = ((7, 13), (7, 120), (9, 13), (3, 13))
+ 
+@@ -321,6 +331,7 @@ CORE_SPLICES = {
+     ("derived", 7, 120): "the 10년납 end at t = 0: premiums stopping, the account's run-off",
+     ("derived", 7, 239): "the last covered month",
+     ("derived", 7, 240): "the 만기 instant, a frame of one row",
++    ("derived", 3, 59): "age 64 at t = 0, the sub-65 carry-down in its last year",
+     ("derived", 3, 60): "age 65 at t = 0, the sub-65 carry-down ending",
+     ("derived", 6, 119): "half_during in its 10년납's last month, half the account paid "
+                          "while paying, the month before an anniversary",
+@@ -336,6 +347,8 @@ CORE_SPLICES = {
+                           "table",
+     ("derived", 18, 99): "the rider's min binding in month 1",
+     ("derived", 20, 839): "the care-state cap binding, under care_mort_mult 6",
++    ("derived", 21, 839): "the light-grade and the rider's mortality caps binding, the "
++                          "multiples 6, on a gate with a light state",
+ }
+ CORE_FUTURES = {
+     (7, 1): "issued a month off the valuation anniversaries",
+@@ -521,7 +534,7 @@ NEW_CELLS = ("policy_count", "duration_mth_init", "duration_mth", "t_entry", "en
+ # sweep runs about three dozen cells deep, the morbidity basis below the first month's
+ # entries and the cohorts' loops among them, and passes under this limit.  A backward
+ # recursion over the frame, through t + 1, opens a chain as long as the frame, and every
+-# committed frame but four runs 41 months or more.
++# committed frame but the one-row 만기 frame runs 41 months or more.
+ CALL_DEPTH = 60
+ 
+ # The reads beyond t + 1 the model makes, as (reader, cell read): none.  care_surv(s, t)'s
+@@ -701,23 +714,78 @@ def _refused_exactly(call, message):
+     assert _raised(excinfo.value) == f"ValueError: {message}", _raised(excinfo.value)
+ 
+ 
++def _read_back(x):
++    """``x`` as ``Data`` reads it back from a table ``kr_sec_support.temp_inputs`` writes:
++    the house writer's text for it (``_float_texts``), read by pandas' default parser,
++    which ``LTC_KR_S`` reads its tables with and which cannot produce every double, so that
++    the writer gives the nearest it can where it cannot."""
++    text = _float_texts([x])[0]
++    return float(pd.read_csv(io.StringIO(f"x\n{text}\n"))["x"].iloc[0])
++
++
++def _held_below(edge):
++    """The largest float below ``edge`` that a table holds as a float below it, through
++    :func:`_read_back`: pandas' parser produces no text of the float just below this edge,
++    reading the nearest as the edge itself."""
++    x = math.nextafter(edge, 0.0)
++    while not _read_back(x) < edge:
++        x = math.nextafter(x, 0.0)
++    return x
++
++
++def _held_above(edge):
++    """The smallest float above ``edge`` that a table holds as a float above it, through
++    :func:`_read_back`."""
++    x = math.nextafter(edge, math.inf)
++    while not _read_back(x) > edge:
++        x = math.nextafter(x, math.inf)
++    return x
++
++
++def _edge_of(holds, start, toward):
++    """``(edge, past)``: the float nearest ``toward`` from ``start`` at which ``holds`` is
++    still true, and the first past it at which it is false, each a float a table holds
++    through :func:`_read_back`, found float by float in the rule's own arithmetic, the
++    edge the last held value the rule accepts and the past the first held value it
++    refuses."""
++    x = start
++    while not holds(x):
++        x = math.nextafter(x, -toward)
++    while holds(math.nextafter(x, toward)):
++        x = math.nextafter(x, toward)
++    edge = x
++    while _read_back(edge) != edge:
++        edge = math.nextafter(edge, -toward)
++    past = math.nextafter(x, toward)
++    while _read_back(past) != past:
++        past = math.nextafter(past, toward)
++    assert holds(edge) and not holds(past)
++    return edge, past
++
++
+ def _sweep_s(proj):
+-    """Evaluate on an S point what the splice compares: the sweep, and the count at its
+-    timings over the frame.
++    """Evaluate on an S point what the splice compares: the sweep, the count at its timings
++    over the frame, and the two published cells at each attained age the frame reads.
+ 
+     :func:`kr_sec_support.sweep` reaches ``LTC_KR_S``'s ``pols_if_at`` nowhere, no S
+     formula reading it, so a cell S never evaluates would be compared nowhere.  It is
+     evaluated here, at ``"BEF_DECR"``, ``"BEF_LAPSE"`` and ``"AFT_DECR"``, over the frame,
+-    so the splice and the future comparison see it too.  The timing is passed through
+-    :func:`_code`, so the same sweep serves an SEC point.  ``disclosed_inc_at`` and
+-    ``disclosed_inc_ratio_at``, the published diagnostic no report or check reads, and the
+-    two labels, ``policy_id`` and ``prem_mode``, stay unread, as in S.
++    so the splice and the future comparison see it too.  So are ``disclosed_inc_at`` and
++    ``disclosed_inc_ratio_at``, the published incidence and the model's ratio to it, which
++    no report or check reads, at each attained age of the frame from the month on the books
++    (finding 8 of M13's review): T2, T3 and the committed rows compare them with S.  The
++    timing is passed through :func:`_code`, so the same sweep serves an SEC point.  The two
++    labels, ``policy_id`` and ``prem_mode``, stay unread, as in S.
+     """
+     sweep(proj)
+     for timing in ("BEF_DECR", "BEF_LAPSE", "AFT_DECR"):
+         code = _code(proj, timing)
+         for t in range(proj.proj_len()):
+             proj.pols_if_at(t, code)
++    start = proj.t_entry() if "t_entry" in proj.cells else 0
++    for x in sorted({proj.age(t) for t in range(start, proj.proj_len())}):
++        proj.disclosed_inc_at(x)
++        proj.disclosed_inc_ratio_at(x)
+ 
+ 
+ # The cells that take a month from the valuation date as an argument not named ``t``, which
+@@ -1231,6 +1299,12 @@ IN_FRAME = {
+         x.pols_light(t) > 0.0 and x.prog_rate(t) == x.prog_rate_cap),
+     "the progression below its cap": lambda x, t: 0.0 < x.prog_rate(t) < x.prog_rate_cap,
+     "the care cap binding": lambda x, t: x.mort_rate_care(t) == 1.0,
++    "the light mortality's cap binding": lambda x, t: x.mort_rate_light(t) == 1.0,
++    "the rider's mortality's cap binding": lambda x, t: (
++        x.dementia_rider() and x.dem_mort_mult * x.mort_rate(t) >= 1.0),
++    "an age below sub65_age": lambda x, t: x.is_active(t) and x.age(t) < x.sub65_age,
++    "a gate without a light state": lambda x, t: (
++        x.is_active(t) and x.prev_light_at(x.age(t)) <= 1e-12),
+     "the rider's min binding in the frame": lambda x, t: (
+         t > x.t_entry() and x.dementia_rider() and 0.0 < x.pols_if(t) == x.pols_dem(t)),
+     "the rider's min slack": lambda x, t: 0.0 < x.pols_dem(t) < x.pols_if(t),
+@@ -1770,7 +1844,8 @@ class TestTheSplice:
+         S table, each property below holds of some core case: both sexes; the oldest point;
+         each 납입기간 of the shipped points, gate, surrender form, lapse form, 보장개시일 and
+         감액기간; a guarantee of 0 and of more than a year, a cap below the product's; the
+-        heavy lapse table and the capped care mortality; and each kind of valuation month:
++        heavy lapse table, the capped care mortality, and the capped light-grade and rider
++        mortality on a gate with a light state; and each kind of valuation month:
+         inside the 보장개시일, an anniversary, the month before one and the months between,
+         the frame's last covered month and its 만기 instant alone.  And of some core future
+         case: issued off the valuation anniversaries and on them, more than a year on, and
+@@ -1811,6 +1886,9 @@ class TestTheSplice:
+             "a cap below 120": lambda k, p, d: at(p, "annuity_max_mths") < 120,
+             "the heavy lapse table": lambda k, p, d: p in HEAVY,
+             "the capped care mortality": lambda k, p, d: p in CAPPED,
++            "the capped light-grade and rider mortality on a gate with a light state": (
++                lambda k, p, d: p in CAPPED and at(p, "benefit_grade") != "g6"
++                and bool(at(p, "dementia_rider"))),
+             "inside the 보장개시일": lambda k, p, d: d < at(p, "wait_mths"),
+             "on an anniversary": lambda k, p, d: d % 12 == 0,
+             "in the month before one": lambda k, p, d: (d + 1) % 12 == 0,
+@@ -2225,6 +2303,20 @@ PAYING = ("{file}: prem_period_years must be 1 or more, at most the years of cov
+           "term_age - issue_age; it is not at point_id {points}")
+ SUMS = ("{file}: pols_healthy_init, pols_light_init and pols_care_init must sum to 1 within "
+         "1e-10; they do not at point_id {points}")
++def _sum_edge(point):
++    """``(edge, past)``: the largest healthy share of committed ``point`` at which its three
++    compartments, as ``Data`` reads them back, sum to 1 within ``state_sum_tol``, and the
++    first float past it, each found float by float in ``Data``'s own arithmetic,
++    ``((h + l) + c - 1).abs() <= tol`` (finding 5 of M13's review)."""
++    table = _committed()
++    light = _read_back(float(table.at[point, "pols_light_init"]))
++    care = _read_back(float(table.at[point, "pols_care_init"]))
++
++    def holds(h):
++        return abs(((h + light) + care) - 1.0) <= 1e-10
++    return _edge_of(holds, float(table.at[point, "pols_healthy_init"]), math.inf)
++
++
+ HORIZON_121 = ("{file}: duration_mth must be -120 or more, a policy issued at most 120 "
+                "months after the valuation date; it is not at point_id [28]")
+ 
+@@ -2342,10 +2434,8 @@ MALFORMED = [
+      _issued("pols_healthy_init", 1, [3])),
+     ("a future point with the rider paid", _set("pols_dem_init", [28], 0.01),
+      _issued("pols_dem_init", 0, [28])),
+-    ("the compartments off 1 by twice the tolerance",
+-     lambda t: _set("pols_healthy_init", [13],
+-                    float(t.at[13, "pols_healthy_init"]) + 2e-10)(t),
+-     SUMS.replace("{points}", "[13]")),
++    ("the compartments off 1 one float past the tolerance",
++     _set("pols_healthy_init", [13], _sum_edge(13)[1]), SUMS.replace("{points}", "[13]")),
+     ("care lives at the 보장개시일",
+      _then(_set("duration_mth", [10], 3), _sum_kept(10, "pols_care_init", 1e-9)),
+      "{file}: pols_care_init must be 0 at a duration_mth of wait_mths or less, no "
+@@ -2360,9 +2450,20 @@ MALFORMED = [
+      "{file}: pols_dem_init must be 0 without the rider; it is not at point_id [12]"),
+     # Each row below breaks two rules and is named by the first, one in each stretch of the
+     # list (JPLIB-SEC-PLAN.md §4, *Decided at the review of M17*).
++    ("a missing column and a repeated point_id (rules 1, 2)",
++     lambda t: pd.concat([t, t.loc[[16]]]).drop(columns="pols_dem_init"),
++     "{file} has no pols_dem_init column"),
++    ("a repeated point_id and a negative count (rules 2, 3)",
++     lambda t: pd.concat([_set("policy_count", [17], -1.0)(t), t.loc[[16]]]),
++     "{file}: point_id [16] appears more than once"),
+     ("a negative count and a fractional duration (rules 3, 4)",
+      _then(_set("policy_count", [16], -1.0), _set("duration_mth", [17], 0.5)),
+      _count([16])),
++    ("a fractional duration and a point issued 121 months on (rules 4, 5)",
++     _then(_set("duration_mth", [16], 600.5), _set("duration_mth", [28], -121)),
++     "{file}: duration_mth must be a whole number of months; it is not at point_id [16]"),
++    ("a point issued 121 months on and a flag of 2 (rules 5, 6)",
++     _then(_set("duration_mth", [28], -121), _set("annuity_on", [17], 2)), HORIZON_121),
+     ("a blank flag and an unknown sex (rules 6, 7)",
+      _then(_set("annuity_on", [16], NAN), _set("sex", [17], "X")),
+      _flag("annuity_on", [16])),
+@@ -2426,6 +2527,14 @@ AMOUNT = ("{file}: ann_amount_init must be a number from 0 to its point's "
+ # point projects (the edges test).
+ AMOUNT_EDGE = 500000.0 * (1.0 + 2.0 ** -51)
+ 
++# And the least it accepts on a cohort certified at or after the point's red_mths, whose
++# 감액 factor is 1, on a point whose smaller annuity is the shipped 300,000 (finding 1 of
++# M13's review): one float below it is refused, and at it a point projects.
++AMOUNT_LOW_EDGE = 300000.0 * (1.0 - 2.0 ** -51)
++AMOUNT_LOW = ("{file}: ann_amount_init must be at least its point's min(annuity_high, "
++              "annuity_low), within 2**-51 of it, on a cohort certified at or after "
++              "red_mths, whose 감액 factor is 1; it is not on line {lines}")
++
+ BLANK_AT_TEST = ("{file}: ann_paid_init must be blank at a z that is a whole number of "
+                  "years at or past annuity_guar_mths, its survival test the valuation "
+                  "month's event; it is not on line {lines}")
+@@ -2449,6 +2558,8 @@ COHORTS_MALFORMED = [
+      "{file}: point_id must be a whole number; it is not on line [3]"),
+     ("a z at 2**53", _cohort_set("z", [2], 2.0 ** 53),
+      "{file}: z must be below 2**53 in size; it is not on line [2]"),
++    ("a point_id at 2**53", _cohort_set("point_id", [2], 2.0 ** 53),
++     "{file}: point_id must be below 2**53 in size; it is not on line [2]"),
+     ("a point the table lacks", _cohort_set("point_id", [2], 99),
+      "{file}: point_id [99] on line [2] is no point of model_point_table_sec.csv"),
+     ("a z twice", _cohort_set("z", [4], 1),
+@@ -2477,6 +2588,16 @@ COHORTS_MALFORMED = [
+     ("an amount one float below 0",
+      _cohort_set("ann_amount_init", [3], math.nextafter(0.0, -1.0)),
+      AMOUNT.replace("{lines}", "[3]")),
++    # Point 11, the anchor at 16, whose red_mths is 12: its z 4 certified at policy month
++    # 12, the first whose 감액 factor is 1, and its z 5 at 11, inside the 감액기간, read at
++    # an amount of 0 in the edges test.
++    ("an amount one float below the smaller annuity's rounding, certified at red_mths",
++     lambda c: _cohort_set("ann_amount_init", _lines_of(11, [4]),
++                           _held_below(AMOUNT_LOW_EDGE))(c),
++     AMOUNT_LOW.replace("{lines}", str(_lines_of(11, [4])))),
++    ("an amount of 1 won past the 감액, the anchor at 130's z 1",
++     lambda c: _cohort_set("ann_amount_init", _lines_of(13, [1]), 1.0)(c),
++     AMOUNT_LOW.replace("{lines}", str(_lines_of(13, [1])))),
+     ("paid lives at a test month", lambda c: _cohort_set(
+         "ann_paid_init", _lines_of(11, [12]), 1e-9)(c),
+      BLANK_AT_TEST.replace("{lines}", str(_lines_of(11, [12])))),
+@@ -2484,6 +2605,10 @@ COHORTS_MALFORMED = [
+      PAID_READ.replace("{lines}", "[2]")),
+     ("paid lives below the live ones", _cohort_set("ann_paid_init", [3], 0.0),
+      PAID_READ.replace("{lines}", "[3]")),
++    ("paid lives one float below the live ones",
++     lambda c: _cohort_set("ann_paid_init", [3],
++                           _held_below(float(c.at[1, "ann_live_init"])))(c),
++     PAID_READ.replace("{lines}", "[3]")),
+     ("infinite paid lives", _cohort_set("ann_paid_init", [3], float("inf")),
+      PAID_READ.replace("{lines}", "[3]")),
+     ("the live lives past the care lives",
+@@ -2492,7 +2617,20 @@ COHORTS_MALFORMED = [
+      LIVE_SUM.replace("{points}", "[10]")),
+     ("the live lives short of the care lives in a whole window",
+      _cohort_set("ann_live_init", [3], 0.0), LIVE_SUM.replace("{points}", "[11]")),
+-    # Rules held in their order, each case breaking two and named by the first.
++    # Rules held in their order, each case breaking two and named by the first, one in each
++    # stretch of the list (JPLIB-SEC-PLAN.md §4, *Decided at the review of M17*).
++    ("a missing column and a fractional z (rules 1, 2)",
++     _then(lambda c: c.drop(columns="ann_paid_init"), _cohort_set("z", [2], 1.5)),
++     "{file} has no ann_paid_init column"),
++    ("a fractional z and an unknown point (rules 2, 3)",
++     _then(_cohort_set("z", [2], 1.5), _cohort_set("point_id", [3], 99)),
++     "{file}: z must be a whole number; it is not on line [2]"),
++    ("an unknown point and a z twice (rules 3, 4)",
++     _then(_cohort_set("point_id", [2], 99), _cohort_set("z", [4], 1)),
++     "{file}: point_id [99] on line [2] is no point of model_point_table_sec.csv"),
++    ("a z twice and a z of 0 (rules 4, 5)",
++     _then(_cohort_set("z", [4], 1), _cohort_set("z", [2], 0)),
++     "{file}: each point_id and z must have one row; point_id 11 z 1 is on line [3, 4]"),
+     ("a fractional z and a z twice (rules 2, 4)",
+      _then(_cohort_set("z", [2], 1.5), _cohort_set("z", [4], 1)),
+      "{file}: z must be a whole number; it is not on line [2]"),
+@@ -2610,6 +2748,32 @@ class TestMalformed:
+         _refused_exactly(model.Data.ann_cohorts, message.format(file=files[case]))
+ 
+ 
++def _cohorts_sum_edge(label, count, z):
++    """``(edge, past)``: the live lives of ``label``'s cohort ``z``, its count ``count``
++    and its cohorts' lives scaled with it, at the largest value at which the cohorts sum to
++    its care lives within ``state_sum_tol`` times the count, and at the first value past
++    it, each a value the table holds, found float by float in ``Data``'s own arithmetic:
++    the read-back lives summed by ``pandas``' ``groupby`` in the file's order, the care
++    lives the count times the read-back share (finding 5 of M13's review)."""
++    table = _committed()
++    cohorts = _committed_cohorts()
++    mine = cohorts[cohorts["point_id"] == label]
++    factor = count / float(table.at[label, "policy_count"])
++    lives = [_read_back(factor * v) for v in mine["ann_live_init"]]
++    at = list(mine["z"]).index(z)
++    care = count * _read_back(float(table.at[label, "pols_care_init"]))
++    room = 1e-10 * max(count, 1.0)
++
++    def held(v):
++        each = pd.Series([*lives[:at], v, *lives[at + 1:]])
++        return float(each.groupby(np.zeros(len(each))).sum().iloc[0])
++
++    def holds(v):
++        return held(v) - care <= room and abs(held(v) - care) <= room
++
++    return _edge_of(holds, lives[at] + (care - held(lives[at])) + room, math.inf)
++
++
+ def test_the_cohorts_sum_is_held_within_a_tolerance_scaled_by_the_count(tmp_path):
+     """The cohorts' live lives meet the care lives within ``state_sum_tol`` times
+     ``max(policy_count, 1)``, a count's rounding (T5; §6.6).
+@@ -2617,23 +2781,29 @@ def test_the_cohorts_sum_is_held_within_a_tolerance_scaled_by_the_count(tmp_path
+     Both sides are counts, their rounding as large as the lives counted, so the anchor at
+     16, whose window holds every cohort since cover attached, is read at ten million
+     policies, its cohorts' lives scaled with its count, and its oldest cohort's lives moved
+-    off the care lives by half the scaled tolerance: the table and the cohorts read.  Moved
+-    by twice it, they are refused, naming the point.  An unscaled tolerance, 1e-10 lives,
+-    would refuse the first.
++    to the largest value at which the cohorts sum to the care lives within the scaled
++    tolerance, found float by float in ``Data``'s own arithmetic
++    (:func:`_cohorts_sum_edge`): the table and the cohorts read.  Moved one float past it,
++    they are refused, naming the point (finding 5 of M13's review).  An unscaled
++    tolerance, 1e-10 lives, would refuse the first.  The paid lives move with the live
++    ones, ``ann_paid_init`` at least ``ann_live_init``.
+     """
+     label = _label(_committed(), "derived", 1, 16)
+     table = _committed()
+     factor = 1e7 / float(table.at[label, "policy_count"])
+-    room = 1e-10 * 1e7
+-    for share, refused in ((0.5, False), (2.0, True)):
++    edge, past = _cohorts_sum_edge(label, 1e7, 13)
++    assert past - edge < 1e-12 * 1e7
++    for value, refused in ((edge, False), (past, True)):
+         cohorts = _committed_cohorts()
+         mine = cohorts["point_id"] == label
+         oldest = mine & (cohorts["z"] == 13)
+         live = cohorts["ann_live_init"].where(~mine, factor * cohorts["ann_live_init"])
+         paid = cohorts["ann_paid_init"].where(~mine, factor * cohorts["ann_paid_init"])
+-        cohorts = cohorts.assign(ann_live_init=live.where(~oldest, live + share * room),
+-                                 ann_paid_init=paid.where(~oldest, paid + share * room))
+-        model = _read_edited(tmp_path / str(share), _set("policy_count", [label], 1e7),
++        shift = value - float(live[oldest].iloc[0])
++        cohorts = cohorts.assign(ann_live_init=live.where(~oldest, value),
++                                 ann_paid_init=paid.where(~oldest, paid + shift))
++        assert float(cohorts.loc[oldest, "ann_paid_init"].iloc[0]) > value
++        model = _read_edited(tmp_path / str(refused), _set("policy_count", [label], 1e7),
+                              cohorts=cohorts)
+         try:
+             assert len(model.Data.model_point_table()) == len(table)
+@@ -2642,7 +2812,7 @@ def test_the_cohorts_sum_is_held_within_a_tolerance_scaled_by_the_count(tmp_path
+                                  LIVE_SUM.replace("{file}", COHORTS).replace(
+                                      "{points}", f"[{label}]"))
+             else:
+-                assert len(model.Data.ann_cohorts()) == len(cohorts)
++                assert model.Data.ann_cohorts().at[(label, 13), "ann_live_init"] == value
+         finally:
+             _release_all(model)
+             model.close()
+@@ -2656,9 +2826,11 @@ def test_the_state_sum_tolerance_is_a_finite_reference(tmp_path):
+     care lives: at infinity no sum could fail either rule, and at NaN or minus infinity
+     every sum would, each then named as off.  So each value not finite is refused by name,
+     before the sums are compared, by the cell that reads it, and every point reads it alike.
+-    The tolerance is pinned from both sides as well: compartments off 1 by twice it are
+-    refused (:data:`MALFORMED`), and off by half of it read (the edges test).  Restored, the
+-    table and the cohorts read again.
++    The tolerance is held at its edge as well: compartments at the largest healthy share at
++    which they sum to 1 within it are read (the edges test), and one float past it refused
++    (:data:`MALFORMED`), each found float by float in ``Data``'s arithmetic
++    (:func:`_sum_edge`; finding 5 of M13's review).  Restored, the table and the cohorts
++    read again.
+     """
+     model = mx.read_model(_sec_inputs(tmp_path, _committed()), name=_name("tolerance"))
+     try:
+@@ -2806,11 +2978,15 @@ def test_a_point_past_its_frame_is_refused_by_proj_len(tmp_path):
+ # does, but whole, so each reads.  product-spec.md writes issue ages from 30 to 70 and terms
+ # to the 100세만기, and a 간병연금 cap of whole years to 120 months with a guarantee of whole
+ # years inside it (KRLIB-SEC-PLAN.md §6.6, *Decided* 2), and the compiled caches will be
+-# sized from them; each bound is refused just outside it here, and accepted at it in the
+-# edges test.  And each bound, moved past a committed twin, refuses it, which at the shipped
+-# bound projects its frame: the Reference is what refuses it.  Point 5 is the youngest,
+-# issued at 30, to the 100세만기; point 7 the oldest, 70, its cap 60 months; point 1 the
+-# anchor at 40.
++# sized from them.  Each bound is refused here at the next value past it the contract's unit
++# allows, a year of age or of months, the issue ages at 29 and 71, the term at 101, the cap
++# at 132 and at 0, the guarantee at 72 over a cap of 60, and accepted at it: the issue ages
++# and the 100세만기 on the committed twins 5 and 7, the cap of 120 on the committed points,
++# and the cap's least, 12, and a guarantee at the cap, 12 and 60, in the edges test (finding
++# 5 of M13's review).  And each bound, moved past a committed twin, refuses it, which at
++# the shipped bound projects its frame: the Reference is what refuses it.  Point 5 is the
++# youngest, issued at 30, to the 100세만기; point 7 the oldest, 70, its cap 60 months;
++# point 1 the anchor at 40.
+ def _age_bounds(point, age, low, high):
+     return (f"point_id {point}: the issue age, {age}, is outside issue_age_min to "
+             f"issue_age_max, {low} to {high}")
+@@ -2918,13 +3094,14 @@ def test_a_mortality_table_short_of_the_contract_s_ages_is_refused(tmp_path):
+     point issued below it.  This model's ``Data`` checks the table's ages, each sex from the
+     first to the last, and ``proj_len()`` refuses, on every point whatever its ages, a table
+     that does not hold every age from ``issue_age_min`` to ``term_age_max``, naming both
+-    ends; ``mort_rate_at_age``'s own refusal of an age below the table, asked directly, names
+-    the point and the age.
++    ends, a year short at either end among them, cut at 99 and from 31, the bound held one
++    past its edge (finding 5 of M13's review); ``mort_rate_at_age``'s own refusal of an age
++    below the table, asked directly, names the point and the age.
+     """
+     def cut(low, high):
+         return lambda m: m[(m["age"] >= low) & (m["age"] <= high)]
+ 
+-    for low, high in ((30, 90), (35, 120)):
++    for low, high in ((30, 90), (35, 120), (30, 99), (31, 120)):
+         model = _read_edited(tmp_path / f"m{low}_{high}", lambda t: t,
+                              {MORT: cut(low, high)})
+         try:
+@@ -2934,7 +3111,7 @@ def test_a_mortality_table_short_of_the_contract_s_ages_is_refused(tmp_path):
+                     f"point_id {point}: mort_table.csv holds ages {low} to {high}, where a "
+                     f"frame of the contract reads every age from issue_age_min, 30, to "
+                     f"term_age_max, 100")
+-            if low == 35:
++            if low > 30:
+                 _refused_exactly(
+                     lambda: _point(model, 5).mort_rate_at_age(30),
+                     "point_id 5: mort_table.csv has no rate at age 30")
+@@ -3251,6 +3428,350 @@ def test_proj_len_refuses_in_the_order_it_states(first, second):
+         model.close()
+ 
+ 
++# Tables on which a formula of LTC_KR_S's would raise without a name or an entry rate leave
++# its range, which proj_len() refuses on the points that read them (finding 2 of M13's
++# review), as edits of the shipped tables: the male prevalence logistic with a slope of 40
++# about 50, its exponent at 30 past what exp() takes; the male incidence at 60 all but 0,
++# the sub-65 gradient so steep a fall that the carry-down's exponent at 30 passes it; the
++# dementia logistic with a slope of 40 about 90, past it at 65; a prevalence at a ceiling of
++# 1 with a slope of 3 about 70, and the dementia's with both factors and the ceiling 1, each
++# rounding to 1 by 83; a male prevalence just short of 1 with a slope of 15.7 about 75, the
++# month's entry rate from health past 1 at 82, the exponent at 30 inside the bound; and the
++# dementia's at 0.999999 with a slope of 30 about 85, its month's rate past 1 at 85.  The
++# female sets the same where a rider point with a light state reads them, point 8.
++def _prevalence(sex, **values):
++    def edit(t):
++        cells = t["value"].astype(object)
++        for name, value in values.items():
++            cells = cells.where(~((t["sex"] == sex) & (t["param"] == name)), value)
++        return t.assign(value=cells)
++    return edit
++
++
++def _dementia(**values):
++    def edit(t):
++        cells = t["value"].astype(object)
++        for name, value in values.items():
++            cells = cells.where(~(t["param"] == name), value)
++        return t.assign(value=cells)
++    return edit
++
++
++def _carry_down(sex):
++    def edit(t):
++        at = (t["sex"] == sex) & (t["age"] == 60)
++        return t.assign(rate_g1=t["rate_g1"].astype(object).where(~at, 1e-300),
++                        rate_g2=t["rate_g2"].astype(object).where(~at, 0.0))
++    return edit
++
++
++def _cut(low, high):
++    return lambda m: m[(m["age"] >= low) & (m["age"] <= high)]
++
++
++EXP_MAX = 709.782712893384
++OVERFLOW = {"M": _prevalence("M", prev_beta=40.0, prev_x_mid=50.0),
++            "F": _prevalence("F", prev_beta=40.0, prev_x_mid=50.0)}
++ROUND_TO_1 = {s: _prevalence(s, prev_ceil=1.0, prev_beta=3.0, prev_x_mid=70.0)
++              for s in ("M", "F")}
++PAST_1 = {s: _prevalence(s, prev_ceil=0.9999, prev_beta=15.7, prev_x_mid=75.0)
++          for s in ("M", "F")}
++DEM_OVERFLOW = _dementia(dem_beta=40.0, dem_x_mid=90.0)
++DEM_ROUND_TO_1 = _dementia(dem_ceil=1.0, dem_factor_m=1.0, dem_factor_f=1.0, dem_beta=3.0,
++                           dem_x_mid=70.0)
++DEM_PAST_1 = _dementia(dem_ceil=0.999999, dem_factor_m=1.0, dem_factor_f=1.0,
++                       dem_beta=30.0, dem_x_mid=85.0)
++
++
++# Each exponent as the refusal names it.
++EXPONENTS = {PREV: "-prev_beta (x - prev_x_mid)", DEM: "-dem_beta (x - dem_x_mid)",
++             INC: "-sub65_gradient() (sub65_age - x)"}
++
++
++def _overflows(point, file, what, age, arg):
++    return (f"point_id {point}: {file}'s {what} overflows at age {age}: its exponent, "
++            f"{EXPONENTS[file]}, is {arg!r}, past 709.782712893384, the largest exp() "
++            f"takes")
++
++
++def _rounds(point, file, age):
++    reader = ("the entry rates divide" if file == PREV else "the dementia rate divides")
++    return (f"point_id {point}: {file}'s prevalence rounds to 1 at age {age}, where "
++            f"{reader} by 1 less it")
++
++
++def _entry_past(point, value, age):
++    return (f"point_id {point}: the month's entry rate from health, (inc_rate_direct_at + "
++            f"inc_rate_light_at) / 12, is {value!r} at age {age}, past 1")
++
++
++def _dementia_past(point, value, age):
++    return (f"point_id {point}: the month's dementia rate, dem_inc_rate_at / 12, is "
++            f"{value!r} at age {age}, past 1")
++
++
++RATE_TABLES = [
++    ("the prevalence logistic overflowing", {PREV: OVERFLOW["M"]}, 1, 2,
++     _overflows(1, PREV, "logistic", 30, 800.0)),
++    ("the carry-down below sub65_age overflowing", {INC: _carry_down("M")}, 1, 2,
++     _overflows(1, INC, "carry-down below sub65_age", 30, 1191.3801527892924)),
++    ("the dementia logistic overflowing", {DEM: DEM_OVERFLOW}, 5, 1,
++     _overflows(5, DEM, "logistic", 65, 1000.0)),
++    ("the prevalence rounding to 1", {PREV: ROUND_TO_1["M"]}, 1, 2, _rounds(1, PREV, 83)),
++    ("the dementia prevalence rounding to 1", {DEM: DEM_ROUND_TO_1}, 5, 1,
++     _rounds(5, DEM, 83)),
++    ("the month's entry rate from health past 1", {PREV: PAST_1["M"]}, 1, 2,
++     _entry_past(1, 1.7420366720909184, 82)),
++    ("the month's dementia rate past 1", {DEM: DEM_PAST_1}, 5, 1,
++     _dementia_past(5, 1.253304096899111, 85)),
++]
++
++
++@pytest.mark.parametrize("case, edits, point, other, message", RATE_TABLES,
++                         ids=[c[0] for c in RATE_TABLES])
++def test_a_table_whose_entry_rates_leave_their_range_is_refused_by_proj_len(
++        tmp_path, case, edits, point, other, message):
++    """``proj_len()`` refuses, by name, a prevalence, incidence or dementia table on which
++    a formula of ``LTC_KR_S``'s would raise without a name, or an entry rate leave its range
++    without a word, at a whole age of the contract (finding 2 of M13's review, its option
++    (a)).
++
++    ``LTC_KR_S`` met each of :data:`RATE_TABLES` with a bare ``OverflowError`` or
++    ``ZeroDivisionError``, or with a healthy share below 0 and ``check_nesting`` alone
++    failing: a logistic whose exponent passes 709.782712893384, the largest ``math.exp``
++    takes, the carry-down below ``sub65_age`` the same, a prevalence rounding to 1 where the
++    entry rates divide by ``1 - P``, and a month's entry rate past 1.  ``Data`` holds each
++    table's ceilings and ranges, and accepts each of these; the frame, which holds the
++    contract's ages, refuses it on the point that reads it, the message whole, and a point
++    that reads it not, of the other sex or without the rider, projects.
++    """
++    model = _read_edited(tmp_path, lambda t: t, edits=edits)
++    try:
++        _refused_exactly(_point(model, point).result_cf, message)
++        assert _point(model, other).proj_len() > 0
++    finally:
++        _release_all(model)
++        model.close()
++
++
++# proj_len()'s refusals from the cap on, each row breaking the two refusals either side of a
++# boundary and named by the earlier, on a model read for it (finding 3 of M13's review;
++# JPLIB-SEC-PLAN.md §4, *Decided at the review of M11*), as (case, the table's edit, the
++# other files' edits, the References, the cohorts, the point, the message): the cap before
++# the guarantee; the guarantee, and the issue age, before the mortality table; the table
++# before the logistics; each of finding 2's refusals before the next; the dementia rate
++# before the frame; the table before the frame; the frame before the cohorts; the cohorts
++# before the rider's ledger inside its wait; and the ledger inside its wait before the
++# ledger above the compartments.
++_RIDER_AT_15, _RIDER_COHORTS = _without(18, (13,))
++_RIDER_SHORT, _RIDER_SHORT_COHORTS = _without(18, (13, 5))
++PAST_THE_CAP = [
++    ("the cap, then the guarantee",
++     _then(_set("annuity_max_mths", [1], 30), _set("annuity_guar_mths", [1], 18)), {}, {},
++     None, 1, _cap(1, 30)),
++    ("the guarantee, then the mortality table", _set("annuity_guar_mths", [1], 18),
++     {MORT: _cut(30, 99)}, {}, None, 1, _guar(1, 18, 120)),
++    ("the issue age, then the mortality table", None, {MORT: _cut(30, 90)},
++     {"issue_age_max": 39}, None, 1, _age_bounds(1, 40, 30, 39)),
++    ("the mortality table, then the prevalence logistic", None,
++     {MORT: _cut(30, 90), PREV: OVERFLOW["M"]}, {}, None, 1,
++     "point_id 1: mort_table.csv holds ages 30 to 90, where a frame of the contract reads "
++     "every age from issue_age_min, 30, to term_age_max, 100"),
++    ("the prevalence logistic, then the carry-down", None,
++     {PREV: OVERFLOW["M"], INC: _carry_down("M")}, {}, None, 1,
++     _overflows(1, PREV, "logistic", 30, 800.0)),
++    ("the carry-down, then the dementia logistic", None,
++     {INC: _carry_down("F"), DEM: DEM_OVERFLOW}, {}, None, 8,
++     _overflows(8, INC, "carry-down below sub65_age", 30, 1189.6381536975348)),
++    ("the dementia logistic, then the prevalence rounding to 1", None,
++     {DEM: DEM_OVERFLOW, PREV: ROUND_TO_1["F"]}, {}, None, 8,
++     _overflows(8, DEM, "logistic", 65, 1000.0)),
++    ("the prevalence rounding to 1, then the dementia's", None,
++     {PREV: ROUND_TO_1["F"], DEM: DEM_ROUND_TO_1}, {}, None, 8, _rounds(8, PREV, 83)),
++    ("the dementia's rounding to 1, then the entry rate from health", None,
++     {DEM: DEM_ROUND_TO_1, PREV: PAST_1["F"]}, {}, None, 8, _rounds(8, DEM, 83)),
++    ("the entry rate from health, then the dementia rate", None,
++     {PREV: PAST_1["F"], DEM: DEM_PAST_1}, {}, None, 8,
++     _entry_past(8, 1.084180200423426, 81)),
++    ("the dementia rate, then the frame", _set("duration_mth", [23], 481),
++     {DEM: DEM_PAST_1}, {}, None, 23, _dementia_past(23, 1.2522111657502513, 85)),
++    ("the mortality table, then the frame", _set("duration_mth", [16], 601),
++     {MORT: _cut(30, 90)}, {}, None, 16,
++     "point_id 16: mort_table.csv holds ages 30 to 90, where a frame of the contract reads "
++     "every age from issue_age_min, 30, to term_age_max, 100"),
++    ("the frame, then the cohorts", _set("duration_mth", [16], 601), {}, {},
++     lambda c: c[~((c["point_id"] == 16) & (c["z"] == 50))], 16,
++     "point_id 16: duration_mth 601 is past the end of the frame, whose last row, the 만기 "
++     "instant, is policy month 600"),
++    ("the cohorts, then the rider's ledger inside its wait",
++     _then(_RIDER_SHORT, _set("duration_mth", [18], 15)), {}, {},
++     lambda c: _RIDER_SHORT_COHORTS, 18,
++     "point_id 18: ann_cohorts_sec.csv holds 11 cohorts, where the point holds one for "
++     "each z from 1 to 12: min(annuity_max_mths - 1, duration_mth - wait_mths) on a point "
++     "in force with the annuity, and none on any other"),
++    ("the rider's ledger inside its wait, then above the compartments",
++     lambda t: _then(_RIDER_AT_15, _set("duration_mth", [18], 15),
++                     _set("pols_healthy_init", [18],
++                          float(_RIDER_AT_15(t).at[18, "pols_healthy_init"]) - 1e-11),
++                     _set("pols_dem_init", [18], 1.0))(t), {}, {},
++     lambda c: _RIDER_COHORTS, 18,
++     "point_id 18: pols_dem_init, 1.0, must be 0 at a duration_mth of dementia_wait_mths, "
++     "15, or less: no diagnosis has reached the rider's ledger"),
++]
++
++
++@pytest.mark.parametrize("case, edit, edits, refs, cohorts, point, message", PAST_THE_CAP,
++                         ids=[c[0] for c in PAST_THE_CAP])
++def test_proj_len_refuses_past_the_cap_in_the_order_it_states(
++        tmp_path, case, edit, edits, refs, cohorts, point, message):
++    """``proj_len()``'s refusals from the 간병연금's cap on come in the order its docstring
++    states, each pair either side of a boundary broken together and named by the earlier,
++    the message whole (finding 3 of M13's review; JPLIB-SEC-PLAN.md §4, *Decided at the
++    review of M11*: "a refusal decided first is held first, each case setting a later
++    refusal's input at fault too").
++
++    :data:`ORDER` holds the References' domains and the contract's bounds as far as the
++    cap with References alone; past it each refusal reads a column, a table or the
++    cohorts, so each row of :data:`PAST_THE_CAP` is read from a copy of its own, its
++    References set on the model just read.  The rider's two rows restate its g6 point at
++    15, inside its wait, its cohorts held to the window of 12 with their lives moved to the
++    healthy share (:func:`_without`).
++    """
++    model = _read_edited(tmp_path, edit or (lambda t: t), edits=edits,
++                         cohorts=None if cohorts is None else cohorts(_committed_cohorts()))
++    try:
++        for ref, value in refs.items():
++            setattr(model.Projection, ref, value)
++        _refused_exactly(_point(model, point).result_cf, message)
++    finally:
++        _release_all(model)
++        model.close()
++
++
++def _float_edge(holds, start, far):
++    """``(edge, past)``: the last float from ``start`` toward ``far`` at which ``holds`` is
++    true, and the next, the first at which it is not, found by bisection down to adjacent
++    floats in the rule's own arithmetic; ``holds`` true at ``start``, false at ``far`` and
++    monotone between."""
++    lo, hi = start, far
++    assert holds(lo) and not holds(hi)
++    while math.nextafter(lo, hi) != hi:
++        mid = lo + (hi - lo) / 2.0
++        if mid in (lo, hi):
++            mid = math.nextafter(lo, hi)
++        lo, hi = (mid, hi) if holds(mid) else (lo, mid)
++    return lo, hi
++
++
++def _with_formula(model, cell, at, value):
++    """Give ``cell`` of ``model``'s ``Projection`` its own formula but ``value`` at the
++    age ``at``, on a model read for the test."""
++    cells = model.Projection.cells[cell]
++    lines = cells.formula.source.splitlines()
++    cells.formula = "\n".join([lines[0], f"    if x == {at!r}:",
++                               f"        return {value!r}", *lines[1:]])
++
++
++def test_each_rate_refusal_is_held_at_its_edge(tmp_path):
++    """Each of finding 2's refusals is held at its edge and one float past it, in the
++    cells' own arithmetic (finding 5 of M13's review; JPLIB-SEC-PLAN.md §4, *Settled by
++    Medical's E step*).
++
++    The logistics' exponents at 709.782712893384, the largest ``math.exp`` takes: the male
++    prevalence's with a slope of that much about 31, at 30, read, the anchor projecting,
++    and refused at the float past; the dementia's about 66, at 65, past its refusal, the
++    rider's month's rate refusing next, and refused at the float past; the carry-down's,
++    its gradient set on a model read for the test (``sub65_gradient`` its own formula but
++    the edge's value, which no table writes), at 30, past it, the month's entry rate
++    refusing next, and refused at the float past.  The prevalence's rounding to 1: the
++    largest slope about 70 at a ceiling of 1 at which ``1 - P(100)`` is above 0, past it,
++    the entry rate refusing next, and the float past refused; the dementia's the same, the
++    rider's point projecting.  And the two months' rates at 1: ``inc_rate_light_at`` at 70
++    and ``dem_inc_rate_at`` at 85 given the largest value at which the month's rate is at
++    most 1, read, and the float past, refused.  Each table value is one a table holds
++    (:func:`_read_back`).
++    """
++    def logistic(beta, mid, x):
++        return 1.0 / (1.0 + math.exp(-beta * (x - mid)))
++
++    beta_edge, beta_past = _float_edge(lambda b: 1.0 - logistic(b, 70.0, 100.0) > 0.0, 1.0,
++                                       3.0)
++    for value in (EXP_MAX, math.nextafter(EXP_MAX, math.inf), beta_edge, beta_past):
++        assert _read_back(value) == value
++    past = math.nextafter(EXP_MAX, math.inf)
++    cases = [
++        ({PREV: _prevalence("M", prev_beta=EXP_MAX, prev_x_mid=31.0)}, 1, None),
++        ({PREV: _prevalence("M", prev_beta=past, prev_x_mid=31.0)}, 1,
++         _overflows(1, PREV, "logistic", 30, past)),
++        ({DEM: _dementia(dem_beta=EXP_MAX, dem_x_mid=66.0)}, 5,
++         _dementia_past(5, 19.46945367493277, 66)),
++        ({DEM: _dementia(dem_beta=past, dem_x_mid=66.0)}, 5,
++         _overflows(5, DEM, "logistic", 65, past)),
++        ({PREV: _prevalence("M", prev_ceil=1.0, prev_beta=beta_edge, prev_x_mid=70.0)}, 1,
++         _entry_past(1, 3.0287192399070264, 79)),
++        ({PREV: _prevalence("M", prev_ceil=1.0, prev_beta=beta_past, prev_x_mid=70.0)}, 1,
++         _rounds(1, PREV, 100)),
++        ({DEM: _dementia(dem_ceil=1.0, dem_factor_m=1.0, dem_factor_f=1.0,
++                         dem_beta=beta_edge, dem_x_mid=70.0)}, 5, None),
++        ({DEM: _dementia(dem_ceil=1.0, dem_factor_m=1.0, dem_factor_f=1.0,
++                         dem_beta=beta_past, dem_x_mid=70.0)}, 5, _rounds(5, DEM, 100)),
++    ]
++    for number, (edits, point, message) in enumerate(cases):
++        model = _read_edited(tmp_path / str(number), lambda t: t, edits=edits)
++        try:
++            if message is None:
++                assert _point(model, point).proj_len() > 0, number
++            else:
++                _refused_exactly(_point(model, point).result_cf, message)
++        finally:
++            _release_all(model)
++            model.close()
++    gradient_edge, gradient_past = _float_edge(lambda g: -g * (65 - 30) <= EXP_MAX,
++                                               -EXP_MAX / 36.0, -EXP_MAX / 34.0)
++    for gradient, refused in ((gradient_edge, False), (gradient_past, True)):
++        model = mx.read_model(model_path(SEC), name=_name("carry_down"))
++        try:
++            model.Projection.cells["sub65_gradient"].formula = (
++                f"def sub65_gradient():\n    return {gradient!r}\n")
++            with pytest.raises(Exception) as excinfo:
++                _point(model, 1).proj_len()
++            text = _raised(excinfo.value)
++            if refused:
++                assert text == "ValueError: " + _overflows(
++                    1, INC, "carry-down below sub65_age", 30, -gradient * 35), text
++            else:
++                assert text.startswith("ValueError: point_id 1: the month's entry rate "
++                                       "from health, ") and text.endswith(
++                    " at age 30, past 1"), text
++        finally:
++            _release_all(model)
++            model.close()
++    for cell, point, at, other in (("inc_rate_light_at", 1, 70, "inc_rate_direct_at"),
++                                   ("dem_inc_rate_at", 5, 85, None)):
++        shipped = mx.read_model(model_path(SEC), name=_name("rate_edge"))
++        try:
++            base = (_point(shipped, point).cells[other](at) / 12.0 if other else 0.0)
++        finally:
++            _release_all(shipped)
++            shipped.close()
++        edge, over = _float_edge(lambda v: base + v / 12.0 <= 1.0, 0.0, 24.0)
++        for value, refused in ((edge, False), (over, True)):
++            model = mx.read_model(model_path(SEC), name=_name("rate_edge"))
++            try:
++                _with_formula(model, cell, at, value)
++                p = _point(model, point)
++                if refused:
++                    v = base + value / 12.0
++                    _refused_exactly(p.result_cf, _entry_past(point, v, at) if other
++                                     else _dementia_past(point, v, at))
++                else:
++                    assert p.proj_len() > 0
++                del p
++            finally:
++                _release_all(model)
++                model.close()
++
++
+ # The References refused by name on every point, first in the frame, at each value read as
+ # another, a check vacuous at, or a refusal unformable at (JPLIB-SEC-PLAN.md §4, *Decided at
+ # the reviews of M10, M4 and Term's pool*, *of M5* and *of M7*; KRLIB-SEC-PLAN.md §4,
+@@ -3422,25 +3943,6 @@ def _smallest_rate():
+ SMALLEST_RATE = _smallest_rate()
+ 
+ 
+-def _read_back(x):
+-    """``x`` as ``Data`` reads it back from a table ``kr_sec_support.temp_inputs`` writes:
+-    the house writer's text for it (``_float_texts``), read by pandas' default parser,
+-    which ``LTC_KR_S`` reads its tables with and which cannot produce every double, so that
+-    the writer gives the nearest it can where it cannot."""
+-    text = _float_texts([x])[0]
+-    return float(pd.read_csv(io.StringIO(f"x\n{text}\n"))["x"].iloc[0])
+-
+-
+-def _held_below(edge):
+-    """The largest float below ``edge`` that a table holds as a float below it, through
+-    :func:`_read_back`: pandas' parser produces no text of the float just below this edge,
+-    reading the nearest as the edge itself."""
+-    x = math.nextafter(edge, 0.0)
+-    while not _read_back(x) < edge:
+-        x = math.nextafter(x, 0.0)
+-    return x
+-
+-
+ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path):
+     """A zero count, whole numbers in any type, the horizon and each range's edge are read.
+ 
+@@ -3449,36 +3951,48 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path):
+     the int the policy clock counts in; a policy issued 120 months after the valuation date,
+     the shipped ``future_horizon_mth``, is the last one the table admits.  A row valued in
+     its first month, 1, inside the 보장개시일, holds no cohort, ``min(n_A - 1, 1 - W)``
+-    below 1: the 표준형 point at 63 moved to 1.  Each range's edge is read too, as one float
+-    past it is refused
++    below 1: the 1등급 point's twin moved to 1.  Each range's edge is read too, each a value
++    a table holds through the writer (:func:`_read_back`), as the float past it is refused
+     (:data:`MALFORMED`, :data:`COHORTS_MALFORMED`; JPLIB-SEC-PLAN.md §4, *Settled by
+-    Medical's E step*): on the oldest point at 84, compartments off 1 by half their
+-    tolerance, a 예정이율 of 1, a cohort's amount at :data:`AMOUNT_EDGE`, and its oldest
++    Medical's E step*): on the oldest point at 84, the largest healthy share at which its
++    compartments sum to 1 within ``state_sum_tol``, found float by float in ``Data``'s own
++    arithmetic (:func:`_sum_edge`), a 예정이율 of 1, a cohort's amount at :data:`AMOUNT_EDGE`
++    and another at :data:`AMOUNT_LOW_EDGE`, each certified past the 감액기간, and its oldest
+     cohort of no live lives, its window short of the cohorts since cover attached, so that
+     its cohorts' lives fall short of its care lives, which ``Data`` accepts there and refuses
+-    where the window holds every cohort; on the oldest point's twin the smallest 예정이율 at
+-    which the account's monthly rate is above 0, :data:`SMALLEST_RATE`, one float below
+-    which ``Data`` refuses (:func:`test_the_smallest_rate_is_refused_one_float_below`); on
+-    the 표준형 point moved to 1, a 해약공제 of 0 over 0 years; amounts of 0, one year of cover and
+-    a 납입기간 of all of it; a 납입기간 of all of a 30-year cover; and on the loaded rider's
+-    point, a loading of 1 and the ledger at 0.  Each such point projects, every number
+-    finite and every check True.  The contract's bounds at their edges, issue ages of 30 and
+-    70 and the 100세만기, are the committed twins 5 and 7, which the committed pass projects.
++    where the window holds every cohort; on the 표준형 point at 63, a 해약공제 of 0 over 0
++    years and an amount of 0 on its cohort certified inside the 감액기간, where the factor
++    may be 0; on the oldest point's twin the smallest 예정이율 at which the account's monthly
++    rate is above 0, :data:`SMALLEST_RATE`, one float below which ``Data`` refuses
++    (:func:`test_the_smallest_rate_is_refused_one_float_below`), and a guarantee at the
++    cap, 60 months; on the 1등급 twin, amounts of 0, one year of cover and a 납입기간 of all
++    of it, and a cap of 12 months, the contract's least, with a guarantee of 12; a 납입기간
++    of all of a 30-year cover; and on the loaded rider's point, a loading of 1 and the
++    ledger at 0.  Each such point projects, every number finite and every check True.  And
++    ``Data`` reads an amount of 0 on the anchor at 16's cohort certified in policy month 11,
++    the 감액기간's last, the month before the first whose amount it holds to the smaller
++    annuity (:data:`COHORTS_MALFORMED`).  The contract's bounds at their edges, issue ages
++    of 30 and 70 and the 100세만기, are the committed twins 5 and 7, which the committed
++    pass projects.
+     """
+     committed = _committed()
+     zero = _label(committed, "derived", 1, 600)
+     late = _label(committed, "derived", 7, 84)
+     future = _label(committed, "future", 9, -13)
+-    first = pyojun = _label(committed, "derived", 7, 63)
++    pyojun = _label(committed, "derived", 7, 63)
+     rider = _label(committed, "derived", 8, 181)
+-    healthy = float(committed.at[late, "pols_healthy_init"])
++    first = 6
+     edges = {
+-        late: _then(_set("pols_healthy_init", [late], healthy + 5e-11),
++        late: _then(_set("pols_healthy_init", [late], _sum_edge(late)[0]),
+                     _set("prem_int_rate", [late], 1.0)),
+-        7: _set("prem_int_rate", [7], SMALLEST_RATE),
+-        6: _then(_set("term_age", [6], 66), _set("prem_period_years", [6], 1),
+-                 *[_set(c, [6], 0.0) for c in ("lump_amount", "annuity_high", "annuity_low",
+-                                               "dementia_amount", "premium")]),
++        7: _then(_set("prem_int_rate", [7], SMALLEST_RATE),
++                 _set("annuity_guar_mths", [7], 60)),
++        first: _then(_set("term_age", [first], 66), _set("prem_period_years", [first], 1),
++                     _set("annuity_max_mths", [first], 12),
++                     _set("annuity_guar_mths", [first], 12),
++                     *[_set(c, [first], 0.0) for c in ("lump_amount", "annuity_high",
++                                                       "annuity_low", "dementia_amount",
++                                                       "premium")]),
+         pyojun: _then(_set("surr_chg_years", [pyojun], 0),
+                       _set("surr_chg_ratio", [pyojun], 0.0)),
+         3: _set("prem_period_years", [3], 30),
+@@ -3494,17 +4008,24 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path):
+         return _set("duration_mth", [first], 1.0)(table)
+ 
+     cohorts = _committed_cohorts()
+-    cohorts = cohorts[cohorts["point_id"] != first]
+     oldest = (cohorts["point_id"] == late) & (cohorts["z"] == 59)
+     youngest = (cohorts["point_id"] == late) & (cohorts["z"] == 1)
++    second = (cohorts["point_id"] == late) & (cohorts["z"] == 2)
++    reduced = (cohorts["point_id"] == pyojun) & (cohorts["z"] == 59)
++    anchor = _label(committed, "derived", 1, 16)
++    last_reduced = (cohorts["point_id"] == anchor) & (cohorts["z"] == 5)
+     none = cohorts["point_id"] == zero
++    amounts = cohorts["ann_amount_init"].where(~youngest, AMOUNT_EDGE)
++    amounts = amounts.where(~second, AMOUNT_LOW_EDGE).where(~(reduced | last_reduced), 0.0)
+     cohorts = cohorts.assign(
+         ann_live_init=cohorts["ann_live_init"].where(~(oldest | none), 0.0),
+         ann_paid_init=cohorts["ann_paid_init"].where(~none | cohorts["ann_paid_init"].isna(),
+                                                      0.0),
+-        ann_amount_init=cohorts["ann_amount_init"].where(~youngest, AMOUNT_EDGE))
+-    edges[first] = _then(edges[pyojun], _sum_kept(first, "pols_care_init", 0.0))
++        ann_amount_init=amounts)
+     assert _read_back(AMOUNT_EDGE) == AMOUNT_EDGE
++    assert _read_back(AMOUNT_LOW_EDGE) == AMOUNT_LOW_EDGE
++    assert 63 - 59 < int(committed.at[pyojun, "red_mths"]) <= 84 - 2
++    assert int(committed.at[anchor, "red_mths"]) == 16 - 4 == 16 - 5 + 1
+     model = _read_edited(tmp_path, edit, cohorts=cohorts)
+     try:
+         read = model.Data.model_point_table()
+@@ -3513,14 +4034,16 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path):
+         assert len(df) == 1 and (df == 0.0).all().all()
+         p = _point(model, late)
+         assert p.duration_mth(0) == 84 and type(p.duration_mth(0)) is int
+-        assert p.ann_amount_init(1) == AMOUNT_EDGE and p.ann_live_init(59) == 0.0
++        assert (p.ann_amount_init(1), p.ann_amount_init(2)) == (AMOUNT_EDGE, AMOUNT_LOW_EDGE)
++        assert p.ann_live_init(59) == 0.0
++        assert _point(model, pyojun).ann_amount_init(59) == 0.0
++        assert model.Data.ann_cohorts().at[(anchor, 5), "ann_amount_init"] == 0.0
+         q = _point(model, future)
+         assert (q.t_entry(), q.proj_len()) == (120, 661)
+         assert q.pols_new_biz(120) == 1.0
+         one = _point(model, first)
+-        assert (one.duration_mth_init(), one.proj_len(), one.ann_window()) == (1, 240, 0)
++        assert (one.duration_mth_init(), one.proj_len(), one.ann_window()) == (1, 12, 0)
+         assert model.Data.ann_cohorts_count()[first] == 0
+-        assert _point(model, 6).proj_len() == 13
+         for label in (*edges, zero, future):
+             x = _point(model, label)
+             assert np.isfinite(x.result_cf().to_numpy(dtype=float)).all(), label
+@@ -3614,6 +4137,24 @@ LAPSE_FIRST = (f"{LAPSE}: lapse_year1 must be above 0, the log-linear curve's di
+                f"lapse_completion over it a finite number; it is not on line [2]")
+ RIDER_POINT = 5
+ 
++
++def _factor_edge(ceil):
++    """The largest sex factor whose product with the dementia ceiling ``ceil`` is at most 1,
++    found float by float in ``Data``'s own product."""
++    f = 1.0 / ceil
++    while f * ceil > 1.0:
++        f = math.nextafter(f, 0.0)
++    while math.nextafter(f, 2.0) * ceil <= 1.0:
++        f = math.nextafter(f, 2.0)
++    return f
++
++
++# The dementia table's ceiling as Data reads it, and the female factor at its edge, the
++# largest whose product with the ceiling is at most 1, and one float past it, each a float a
++# table holds (finding 5 of M13's review): read in TABLE_EDGES, refused in UNREADABLE.
++DEM_CEIL = float(pd.read_csv(model_path(SEC).parent / DEM).at[0, "value"])
++FACTOR_EDGE, FACTOR_PAST = _edge_of(lambda f: f * DEM_CEIL <= 1.0, 1.0 / DEM_CEIL, math.inf)
++
+ UNREADABLE = [
+     ("a mortality age not whole", MORT, _written("age", 40.5, _sex_age("M", 40)),
+      "mort_age_first", 1, f"{MORT}: age must be a whole number; it is not on line [12]"),
+@@ -3635,6 +4176,10 @@ UNREADABLE = [
+      _written("mort_rate", math.nextafter(1.0, 2.0), _sex_age("M", 40)),
+      "mort_age_first", 1,
+      f"{MORT}: mort_rate must be a number from 0 to 1; it is not on line [12]"),
++    ("a mortality rate one float below 0", MORT,
++     _written("mort_rate", math.nextafter(0.0, -1.0), _sex_age("M", 40)),
++     "mort_age_first", 1,
++     f"{MORT}: mort_rate must be a number from 0 to 1; it is not on line [12]"),
+     ("a blank mortality rate", MORT, _written("mort_rate", NAN, _sex_age("F", 70)),
+      "mort_age_first", 1,
+      f"{MORT}: mort_rate must be a number from 0 to 1; it is not on line [133]"),
+@@ -3656,6 +4201,9 @@ UNREADABLE = [
+     ("a prevalence ceiling of 1.2", PREV, _written("value", 1.2, _line(10)),
+      "prevalence_params", 1,
+      f"{PREV}: prev_ceil must be above 0 and at most 1; it is not on line [10]"),
++    ("a prevalence ceiling one float past 1", PREV,
++     _written("value", _held_above(1.0), _line(10)), "prevalence_params", 1,
++     f"{PREV}: prev_ceil must be above 0 and at most 1; it is not on line [10]"),
+     ("a prevalence ceiling of 0", PREV, _written("value", 0.0, _line(2)),
+      "prevalence_params", 1,
+      f"{PREV}: prev_ceil must be above 0 and at most 1; it is not on line [2]"),
+@@ -3676,12 +4224,18 @@ UNREADABLE = [
+      f"{GRADE}: share_ge must be a number above 0 and at most 1; it is not on line [32]"),
+     ("the 1등급 share above the 1~2등급 share", GRADE, _written("share_ge", 0.3, _line(2)),
+      "grade_shares", 1, GRADE_ORDER + "age 60.0: g1 0.3 above g2 0.222"),
++    ("the 1등급 share one float above the 1~2등급 share", GRADE,
++     _written("share_ge", _held_above(0.222), _line(2)), "grade_shares", 1,
++     GRADE_ORDER + f"age 60.0: g1 {_held_above(0.222)!r} above g2 0.222"),
+     ("the g6 share below 1", GRADE, _written("share_ge", 0.99, _line(32)), "grade_shares",
+      1, GRADE_ORDER + "age 60.0: g6 0.99 not 1"),
+     ("an incidence sex code", INC, _written("sex", "X", _line(2)), "incidence_rates", 1,
+      f"{INC}: sex must be M or F; it is not on line [2]"),
+     ("an incidence age not whole", INC, _written("age", 40.5, _line(2)), "incidence_rates",
+      1, f"{INC}: age must be a whole number; it is not on line [2]"),
++    ("an incidence age at 2**53", INC, _written("age", 2.0 ** 53, _line(2)),
++     "incidence_rates", 1,
++     f"{INC}: age must be 0 or more, below 2**53 in size; it is not on line [2]"),
+     ("an incidence age twice", INC, _written("age", 40, _line(3)), "incidence_rates", 1,
+      f"{INC}: each sex and age must have one row; sex M age 40 is on line [2, 3]"),
+     ("an incidence sex with one age", INC, _dropped(lambda t: t.index.isin([4, 5])),
+@@ -3691,6 +4245,9 @@ UNREADABLE = [
+     ("a negative incidence rate", INC, _written("rate_g1", -1e-6, _line(2)),
+      "incidence_rates", 1,
+      f"{INC}: rate_g1 must be a finite number, 0 or more; it is not on line [2]"),
++    ("an incidence rate one float below 0", INC,
++     _written("rate_g1", math.nextafter(0.0, -1.0), _line(2)), "incidence_rates", 1,
++     f"{INC}: rate_g1 must be a finite number, 0 or more; it is not on line [2]"),
+     # The gradient takes the combined rate's logarithm: ZeroDivisionError in LTC_KR_S.
+     ("a combined incidence rate of 0", INC,
+      _then(_written("rate_g1", 0.0, _line(2)), _written("rate_g2", 0.0, _line(2))),
+@@ -3709,6 +4266,9 @@ UNREADABLE = [
+     ("a dementia ceiling of 1.1", DEM, _written("value", 1.1, _line(2)), "dementia_params",
+      RIDER_POINT, DEM_PARAMS + "dem_factor_m 0.9568 times dem_ceil 1.1 is above 1; "
+                                "dem_factor_f 1.0346 times dem_ceil 1.1 is above 1"),
++    ("a dementia factor one float past its edge", DEM,
++     _written("value", FACTOR_PAST, _line(6)), "dementia_params", RIDER_POINT,
++     DEM_PARAMS + f"dem_factor_f {FACTOR_PAST!r} times dem_ceil {DEM_CEIL!r} is above 1"),
+     ("a dementia sex factor of 0", DEM, _written("value", 0.0, _line(5)),
+      "dementia_params", RIDER_POINT, DEM_PARAMS + "dem_factor_m 0.0 is not above 0"),
+     ("a lapse parameter twice", LAPSE, _written("param", "lapse_year1", _line(3)),
+@@ -3738,11 +4298,15 @@ UNREADABLE = [
+     ("a negative 계약자적립액 ratio", AV, _written("av_ratio", -0.001, _line(3)),
+      "av_anchors", 1,
+      f"{AV}: av_ratio must be a finite number, 0 or more; it is not on line [3]"),
++    ("a 계약자적립액 ratio one float below 0", AV,
++     _written("av_ratio", math.nextafter(0.0, -1.0), _line(3)), "av_anchors", 1,
++     f"{AV}: av_ratio must be a finite number, 0 or more; it is not on line [3]"),
+ ]
+ 
+ 
+ # A table's value at either edge of its range, as (case, the file, its edit, the Data cell
+-# that reads it, the points projected): each refused one float past the edge (UNREADABLE).
++# that reads it, the points projected): each refused one float past the edge, or past the
++# same rule's edge on another line of the table (UNREADABLE; finding 5 of M13's review).
+ # The male rate at 60, point 3's at issue, at 0 and at 1, where every policy in force dies
+ # in the year; the male prevalence ceiling at 1; the 1등급 share at the 1~2등급 share, every
+ # certified life at the gate a 1등급 one; a 1등급 rate of 0 beside a 2등급 rate above it; the
+@@ -3753,17 +4317,6 @@ UNREADABLE = [
+ _BOTH = (3, None)
+ 
+ 
+-def _factor_edge(ceil):
+-    """The largest sex factor whose product with the dementia ceiling ``ceil`` is at most 1,
+-    found float by float in ``Data``'s own product."""
+-    f = 1.0 / ceil
+-    while f * ceil > 1.0:
+-        f = math.nextafter(f, 0.0)
+-    while math.nextafter(f, 2.0) * ceil <= 1.0:
+-        f = math.nextafter(f, 2.0)
+-    return f
+-
+-
+ TABLE_EDGES = [
+     ("a mortality rate of 0", MORT, _written("mort_rate", 0.0, _sex_age("M", 60)),
+      "mort_age_first", _BOTH),
+@@ -3776,8 +4329,7 @@ TABLE_EDGES = [
+     ("a 1등급 rate of 0", INC, _written("rate_g1", 0.0, _line(2)), "incidence_rates",
+      _BOTH),
+     ("a dementia factor at the ceiling's edge", DEM,
+-     lambda t: _written("value", _factor_edge(float(t.at[0, "value"])), _line(6))(t),
+-     "dementia_params", (8, "rider")),
++     _written("value", FACTOR_EDGE, _line(6)), "dementia_params", (8, "rider")),
+     ("lapse rates of 1 and 0", LAPSE,
+      _then(_written("value", 1.0, _line(2)), _written("value", 0.0, _line(3))),
+      "lapse_params", _BOTH),
+@@ -4033,6 +4585,35 @@ def _nan_account_at_the_first_month(t):
+             * premium_mth_pp() * n)                                  # noqa: F821
+ 
+ 
++def _nan_diagnoses_at_the_second_month(t):
++    """``pols_entry_dem_frac``'s own formula, but NaN at ``t = 1``: the ledger carries the
++    NaN into month 2 through ``carried``, the ``min``'s first operand."""
++    if t == 1:
++        return float("nan")
++    if not in_cover(t):                                              # noqa: F821
++        return 0.0
++    return (pols_if_frac(t) - pols_dem_frac(t)) * dem_inc_rate_mth(t)  # noqa: F821
++
++
++def _nan_mortality_at_65(x):
++    """``mort_rate_at_age``'s own formula, but NaN at age 65, the rider's g6 point's at
++    420."""
++    if x == 65:
++        return float("nan")
++    if x < data.mort_age_first():                                    # noqa: F821
++        raise ValueError(f"point_id {point_id}: mort_table.csv has no rate at age {x}")
++    return float(data.mort_table().loc[(sex(), min(x, 120)),         # noqa: F821
++                                       "mort_rate"])
++
++
++def _force_from_the_table(x):
++    """``mort_force_at``'s own value, its rate read from the table, not through
++    ``mort_rate_at_age``: so that a NaN rate at an age reaches the rider's cap in
++    ``dem_inc_rate_at`` alone, and not its ``mu_h`` too."""
++    q = float(data.mort_table().loc[(sex(), min(x, 120)), "mort_rate"])  # noqa: F821
++    return -math.log(1.0 - min(q, 0.999999))                         # noqa: F821
++
++
+ _RIDER_ROW = ("derived", 5, 420)
+ 
+ # Each bound written value first that a NaN can reach, as (case, the row, the cell made
+@@ -4044,40 +4625,60 @@ _RIDER_ROW = ("derived", 5, 420)
+ # bound), by a NaN bound, which LTC_KR_S's reads as no bound; the 표준형's floor, max(a -
+ # charge, 0.0), by a NaN account; and the checks' own: the nesting's min of five slacks, by a
+ # NaN ledger in its fourth, and the surrender form's, by a NaN account on the 미지급형 in its
+-# 납입기간, the first slack NaN and the second, the value, 0.  On numbers the two orders agree
+-# bit for bit, which T1 and T2 assert.
++# 납입기간, the first slack NaN and the second, the value, 0.  And two each reached by a NaN of
++# its own (finding 7 of M13's review): the rider's min by a NaN carried, its first operand,
++# the month's diagnoses NaN in month 1, the ledger the month after asserted NaN, which a min
++# with its operands swapped would read as the bound; and dem_inc_rate_at's cap, min(m q,
++# 0.999999), by a NaN rate at 65 with mort_force_at given its own value from the table, so
++# that the NaN reaches the inflow through the cap alone.  Each row is (case, the row, the
++# cell, its formula, the calls, the check, the month from which the cell's own recursion
++# carries the NaN, or None, and other cells given formulas of their own).  On numbers the
++# two orders agree bit for bit, which T1 and T2 assert.
+ FLOORS = [
+     ("the three mortality caps", ("derived", 7, 84), "mort_rate",
+      _nan_mortality_at_the_first_month,
+      (("mort_rate_light", 0), ("mort_rate_care", 0), ("mort_rate_dem_mth", 0)),
+-     "check_pols_roll_fwd"),
++     "check_pols_roll_fwd", None, {}),
+     ("the forces' caps and the progression's", ("derived", 7, 84), "mort_rate_at_age",
+      _nan_mortality_at_77,
+      (("mort_force_at", 77), ("mort_force_light_at", 77), ("mort_force_care_at", 77),
+-      ("inflow_care_at", 77), ("prog_rate_at", 77)), "check_pols_roll_fwd"),
++      ("inflow_care_at", 77), ("prog_rate_at", 77)), "check_pols_roll_fwd", None, {}),
+     ("the care inflow's floor", ("derived", 7, 84), "prev_care_slope_at",
+      _nan_care_slope_at_77, (("inflow_care_at", 77), ("inc_rate_direct", 0)),
+-     "check_pols_roll_fwd"),
++     "check_pols_roll_fwd", None, {}),
+     ("the light inflow's floor", ("derived", 7, 84), "prev_light_slope_at",
+      _nan_light_slope_at_77, (("inc_rate_light_at", 77), ("inc_rate_light", 0)),
+-     "check_pols_roll_fwd"),
++     "check_pols_roll_fwd", None, {}),
+     ("the rider's inflow's floor", _RIDER_ROW, "dem_prev_slope_at", _nan_rider_slope_at_65,
+-     (("dem_inc_rate_at", 65), ("dem_inc_rate_mth", 0)), "check_net_cf"),
++     (("dem_inc_rate_at", 65), ("dem_inc_rate_mth", 0)), "check_net_cf", None, {}),
+     ("the rider's min", _RIDER_ROW, "pols_if_frac", _nan_count_at_the_second_month,
+-     (("pols_dem_frac", 1), ("pols_entry_dem", 1)), "check_nesting"),
++     (("pols_dem_frac", 1), ("pols_entry_dem", 1)), "check_nesting", None, {}),
++    ("the rider's min, its carried operand", _RIDER_ROW, "pols_entry_dem_frac",
++     _nan_diagnoses_at_the_second_month, (("pols_dem_frac", 2),), "check_nesting", 1, {}),
++    ("the rider's mortality cap in its inflow", _RIDER_ROW, "mort_rate_at_age",
++     _nan_mortality_at_65, (("dem_inc_rate_at", 65), ("mort_force_at", 65)), "check_net_cf",
++     None, {"mort_force_at": _force_from_the_table}),
+     ("the 표준형's floor", ("derived", 7, 84), "av_pp", _nan_account_at_the_first_month,
+-     (("cv_pp", 0), ("check_cv_form_resid", 0)), "check_cv_form"),
++     (("cv_pp", 0), ("check_cv_form_resid", 0)), "check_cv_form", None, {}),
+     ("the nesting check's slacks", _RIDER_ROW, "pols_dem_frac",
+-     _nan_ledger_in_the_last_month, (("check_nesting_resid", "last"),), "check_nesting"),
++     _nan_ledger_in_the_last_month, (("check_nesting_resid", "last"),), "check_nesting",
++     None, {}),
+     ("the surrender form check's slacks", ("twin", 3, 0), "av_pp",
+-     _nan_account_at_the_first_month, (("check_cv_form_resid", 0),), "check_cv_form"),
++     _nan_account_at_the_first_month, (("check_cv_form_resid", 0),), "check_cv_form", None,
++     {}),
+ ]
+ 
++# The calls of FLOORS asserted a number, not NaN: mort_force_at at 65 on the rider's
++# mortality cap's row, its own value from the table, so that dem_inc_rate_at's NaN is the
++# cap's alone.
++FLOORS_NUMBERS = {("the rider's mortality cap in its inflow", "mort_force_at", 65)}
++
+ 
+-@pytest.mark.parametrize("case, row, cell, formula, calls, check", FLOORS,
++@pytest.mark.parametrize("case, row, cell, formula, calls, check, carried, also", FLOORS,
+                          ids=[c[0] for c in FLOORS])
+ def test_a_nan_that_reaches_a_bound_written_value_first_stays_nan(case, row, cell, formula,
+-                                                                   calls, check):
++                                                                   calls, check, carried,
++                                                                   also):
+     """Each ``max`` and ``min`` that a NaN can reach keeps it, so that a check fails, and
+     that alone (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step* and *Decided at the
+     review of M5*; KRLIB-SEC-PLAN.md §6.10, *Review and rework*, finding 2).
+@@ -4091,7 +4692,11 @@ def test_a_nan_that_reaches_a_bound_written_value_first_stays_nan(case, row, cel
+     its own formula but NaN at one month or one age, a recursion's in the frame's last
+     month, which no other month reads, and every other key the shipped point's sweep cached
+     is asserted the shipped value, bit for bit and in type, so that the check's False is
+-    the NaN's alone.  Each call named is then NaN, and the check is the bool False.
++    the NaN's alone; where the cell's own recursion carries the NaN on (the ledger's
++    diagnoses), every key before the NaN's month is the shipped value.  Another cell may be
++    given its own value by another route (:data:`FLOORS_NUMBERS`), so that the NaN reaches a
++    bound by that one route alone.  Each call named is then NaN, but those, and the check is
++    the bool False.
+     """
+     model = mx.read_model(model_path(SEC), name=_name("floor"))
+     try:
+@@ -4103,17 +4708,26 @@ def test_a_nan_that_reaches_a_bound_written_value_first_stays_nan(case, row, cel
+         del p
+         _release_all(model)
+         model.Projection.cells[cell].formula = formula
++        for other, other_formula in also.items():
++            model.Projection.cells[other].formula = other_formula
+         p = _point(model, label)
+         nan_keys = [args for args, want in shipped.items()
+                     if math.isnan(p.cells[cell](*args))]
+-        assert len(nan_keys) == 1, (cell, nan_keys)
++        if carried is None:
++            assert len(nan_keys) == 1, (cell, nan_keys)
++        else:
++            assert min(nan_keys) == (carried,), (cell, nan_keys)
+         for args, want in shipped.items():
+             if args not in nan_keys:
+                 got = p.cells[cell](*args)
+                 assert got == want and type(got) is type(want), (cell, args, got, want)
+         for name, arg in calls:
+             arg = p.proj_len() - 1 if arg == "last" else arg
+-            assert math.isnan(p.cells[name](arg)), (name, arg)
++            value = p.cells[name](arg)
++            if (case, name, arg) in FLOORS_NUMBERS:
++                assert not math.isnan(value), (name, arg)
++            else:
++                assert math.isnan(value), (name, arg)
+         assert p.cells[check]() is False
+         del p
+     finally:
+@@ -4670,7 +5284,10 @@ def test_the_contract_s_months_run_on_the_policy_clock(sec_model):
+     so its lump sum is reduced until ``t = 20``; and its 20년납 premium stops at policy
+     month 240, ``t = 237``.  The oldest point at 120, its 10년납 ended, pays no premium from
+     ``t = 0``.  The rider's g6 twin's first diagnoses are at its policy month 15, the first
+-    past ``dementia_wait_mths``.  And the anchor in force 600 months is at its 만기 instant,
++    past ``dementia_wait_mths``, and its point in force 16 months diagnoses from ``t = 0``,
++    its wait behind it on the policy clock and 15 months ahead on the valuation clock (the
++    twin alone, where the two clocks coincide, held nothing of which clock the wait reads:
++    finding 10 of M13's review).  And the anchor in force 600 months is at its 만기 instant,
+     policy month 600, its count maturing there.
+     """
+     table = sec_model.Data.model_point_table()
+@@ -4686,9 +5303,11 @@ def test_the_contract_s_months_run_on_the_policy_clock(sec_model):
+     assert ended.premiums(0) == 0.0 and ended.pols_act(0) > 0.0
+     rider = _point(sec_model, _label(table, "twin", 5, 0))
+     assert [rider.dem_inc_rate_mth(t) > 0.0 for t in (14, 15)] == [False, True]
++    waited = _point(sec_model, _label(table, "derived", 5, 16))
++    assert waited.duration_mth(0) == 16 and waited.dem_inc_rate_mth(0) > 0.0
+     at_end = _point(sec_model, _label(table, "derived", 1, 600))
+     assert at_end.pols_maturity(0) == at_end.pols_if(0) > 0.0
+-    del early, ended, rider, at_end
++    del early, ended, rider, waited, at_end
+     _release_all(sec_model)
+ 
+ 
+@@ -5136,8 +5755,8 @@ def test_run_sec_prints_the_block(committed, tmp_path, grid):
+ 
+     By default the runner runs beside a copy of the inputs holding the core's points,
+     :data:`CORE_POINTS`, and their cohorts, the block's kinds, a point in force, a point
+-    issued later, the rider and the 보장개시일, at a quarter of the shipped block's months;
+-    with the full grid it runs the shipped block, all 28 points.
++    issued later, the rider and the 보장개시일, 1,549 of the shipped block's 11,930 rows,
++    13% of them; with the full grid it runs the shipped block, all 28 points.
+     """
+     table = _committed()
+     if grid == "core":

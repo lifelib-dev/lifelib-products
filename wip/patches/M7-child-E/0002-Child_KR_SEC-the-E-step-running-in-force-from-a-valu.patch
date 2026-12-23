@@ -1,7 +1,7 @@
-From 5649f8168483b8ae62531ad8c42a0fc46f04b0e2 Mon Sep 17 00:00:00 2001
+From 82328ced143518a26553fb9d1db129a2b79e4f90 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 22 Dec 2026 19:16:49 +0000
-Subject: [PATCH 2/2] Child_KR_SEC: the E step, running in force from a
+Subject: [PATCH 2/3] Child_KR_SEC: the E step, running in force from a
  valuation date
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -45,7 +45,7 @@ Endowment_JP_SEC.
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
 ---
- .github/workflows/tests.yml                   |    2 +-
+ .github/workflows/tests.yml                   |   12 +-
  .../child/Child_KR_SEC/Child_KR_SEC.rst       |   11 +
  .../products/child/Child_KR_SEC/Data.rst      |   39 +
  .../child/Child_KR_SEC/Projection.rst         |  301 +
@@ -62,7 +62,7 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  .../libraries/krlib/tests/kr_sec_support.py   |  144 +
  .../krlib/tests/test_child_kr_sec.py          | 5663 +++++++++++++++++
  .../krlib/tests/test_model_conventions_kr.py  |   35 +-
- 17 files changed, 9214 insertions(+), 1371 deletions(-)
+ 17 files changed, 9220 insertions(+), 1375 deletions(-)
  create mode 100644 doc/source/libraries/krlib/products/child/Child_KR_SEC/Child_KR_SEC.rst
  create mode 100644 doc/source/libraries/krlib/products/child/Child_KR_SEC/Data.rst
  create mode 100644 doc/source/libraries/krlib/products/child/Child_KR_SEC/Projection.rst
@@ -73,10 +73,26 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  create mode 100644 lifelib/libraries/krlib/tests/test_child_kr_sec.py
 
 diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
-index 7c807c9..0c51399 100644
+index 97954e5..67dc8af 100644
 --- a/.github/workflows/tests.yml
 +++ b/.github/workflows/tests.yml
-@@ -684,7 +684,7 @@ jobs:
+@@ -678,17 +678,19 @@ jobs:
+     # forty-five over its full grid, its frames of up to 1,141 months each six to eight
+     # times another product's, LTC_KR_SEC's nine minutes over its core and fifty over its
+     # full grid, Pension_KR_SEC's about five over its core and twenty-five over its full
+-    # grid, and CI_KR_SEC's about fifteen over its core and sixty-seven over its full grid,
+-    # its S model's post-CI cohorts holding the square of each frame. Two and a half hours
+-    # hold Cancer's full leg, which the `sec_us` job's hour would cut off, and CI's, and
+-    # still fail a hung leg long before the six-hour default.
++    # grid, CI_KR_SEC's about fifteen over its core and sixty-seven over its full grid, its
++    # S model's post-CI cohorts holding the square of each frame, and Child_KR_SEC's about
++    # sixteen over its core and an hour and three-quarters over its full grid, 976 rows of
++    # frames up to 1,441 months. Two and a half hours hold Cancer's full leg, which the
++    # `sec_us` job's hour would cut off, and CI's and Child's, and still fail a hung leg
++    # long before the six-hour default.
+     timeout-minutes: 150
+     strategy:
+       fail-fast: false
        matrix:
          module: [term_life, immediate_annuity, indemnity_medical, whole_life,
                   variable_annuity, cancer, long_term_care, pension_savings,
@@ -486,7 +502,7 @@ index 0000000..19eb5d1
 +```{include} ../../../../../../lifelib/libraries/krlib/products/child/model-sec.md
 +```
 diff --git a/lifelib/libraries/krlib/index.md b/lifelib/libraries/krlib/index.md
-index 0690a6b..a045dbc 100644
+index f1a5ce7..2ade10b 100644
 --- a/lifelib/libraries/krlib/index.md
 +++ b/lifelib/libraries/krlib/index.md
 @@ -161,9 +161,15 @@ the 평가액 (*pyeonggaaek*) it was bought with, the survival to the switch and
@@ -5985,21 +6001,21 @@ index 0000000..b1c701c
 +if not cython:
 +    model.close()
 diff --git a/lifelib/libraries/krlib/tests/kr_registry.py b/lifelib/libraries/krlib/tests/kr_registry.py
-index adc8f0c..a206e35 100644
+index 91351f5..3d84fac 100644
 --- a/lifelib/libraries/krlib/tests/kr_registry.py
 +++ b/lifelib/libraries/krlib/tests/kr_registry.py
 @@ -148,8 +148,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
  # the first, entered at M1 at stage "E" and moved to "EC" at M2, Immediate_KR_SEC the
- # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, WholeLife_KR_SEC
- # the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the sixth, at M11,
--# LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, and CI_KR_SEC the
--# ninth, at M5.
-+# LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth,
-+# at M5, and Child_KR_SEC the tenth, at M7.
+ # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
+ # M10, WholeLife_KR_SEC the fourth, at M3, VA_KR_SEC the fifth, at M17, Cancer_KR_SEC the
+-# sixth, at M11, LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, and
+-# CI_KR_SEC the ninth, at M5.
++# sixth, at M11, LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19,
++# CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at M7.
  MODELS = {
      # 보장성 — protection
      "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
-@@ -175,6 +175,8 @@ MODELS = {
+@@ -176,6 +176,8 @@ MODELS = {
      "LTC_KR_SEC": ("products/long_term_care/LTC_KR_SEC",
                     MONTHLY | MAN | {"twin": "LTC_KR_S", "stage": "E"}),
      "Child_KR_S": ("products/child/Child_KR_S", MONTHLY | BOHEOM),
@@ -6008,7 +6024,7 @@ index adc8f0c..a206e35 100644
      # 저축·연금 — savings and annuity
      "Pension_KR_S": ("products/pension_savings/Pension_KR_S", MONTHLY | BOHEOM),
      "Pension_KR_SEC": ("products/pension_savings/Pension_KR_SEC",
-@@ -225,6 +227,9 @@ INPUT_FILES = {
+@@ -226,6 +228,9 @@ INPUT_FILES = {
      "Child_KR_S": {
          "av_table.csv", "basis_table.csv", "incidence_table.csv", "lapse_table.csv",
          "model_point_table.csv", "mort_table.csv", "neonatal_table.csv"},
@@ -6019,10 +6035,10 @@ index adc8f0c..a206e35 100644
          "charge_table.csv", "crediting_table.csv", "model_point_table.csv",
          "mort_table.csv"},
 diff --git a/lifelib/libraries/krlib/tests/kr_sec_support.py b/lifelib/libraries/krlib/tests/kr_sec_support.py
-index 71d9a13..383e4b6 100644
+index adb8e05..85a0a31 100644
 --- a/lifelib/libraries/krlib/tests/kr_sec_support.py
 +++ b/lifelib/libraries/krlib/tests/kr_sec_support.py
-@@ -2207,6 +2207,67 @@ def _pension_c4_also(proj):
+@@ -2231,6 +2231,67 @@ def _pension_c4_also(proj):
          proj.cells["maint_charge_rate_pm"](m)
  
  
@@ -6090,7 +6106,7 @@ index 71d9a13..383e4b6 100644
  SEC_SPECS: dict[str, SecSpec] = {
      # Term's state is two columns (_TERM_STATE above) and the 부활 pool, a long companion,
      # lapse_pool_sec.csv, keyed (point_id, lag), lag the months before the valuation date of
-@@ -2867,6 +2928,89 @@ SEC_SPECS: dict[str, SecSpec] = {
+@@ -2916,6 +2977,89 @@ SEC_SPECS: dict[str, SecSpec] = {
          derived_refs={(7, 300): {"i_loan": 0.06}},
          c4_also=_ci_c4_also,
      ),
@@ -11850,10 +11866,10 @@ index 0000000..81e860a
 +FINGERPRINT = {}
 +# END generated fingerprint: Child_KR_SEC
 diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-index 03d7f55..8c5176d 100644
+index 082085d..685bbd4 100644
 --- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
-@@ -1045,7 +1045,12 @@ def test_pols_if_is_the_start_of_period_count(name, model):
+@@ -1046,7 +1046,12 @@ def test_pols_if_is_the_start_of_period_count(name, model):
  # Nor has CI_KR_SEC: CI_KR_S has no entry to carry over, and test_ci_insurance_kr_sec.py
  # holds its two states, the pre-CI and the post-CI, the waived count within the first, its
  # cohorts and its loan against the roll-forwards on every point, the opening count, share,
@@ -11867,7 +11883,7 @@ index 03d7f55..8c5176d 100644
  EXTRA_POINT_ASSERTIONS = {}
  
  
-@@ -1058,11 +1063,15 @@ EXTRA_POINT_ASSERTIONS = {}
+@@ -1059,11 +1064,15 @@ EXTRA_POINT_ASSERTIONS = {}
  #
  # krlib registers none: every check holds on every point of every model, the twins of
  # Term_KR_SEC, Immediate_KR_SEC, Medical_KR_SEC, WholeLife_KR_SEC, VA_KR_SEC, Cancer_KR_SEC,
@@ -11888,7 +11904,7 @@ index 03d7f55..8c5176d 100644
  CHECK_EXEMPTIONS = {}
  
  
-@@ -1290,7 +1299,10 @@ ROW_KINDS = {"twin", "derived", "future"}
+@@ -1291,7 +1300,10 @@ ROW_KINDS = {"twin", "derived", "future"}
  # Nor is CI_KR_SEC's: BEF_DECR too, the pre-CI and the post-CI policies carried in and the
  # month's new business, as CI_KR_S's pols_if opens the month; an acceleration moves a
  # policy from the one state to the other within the count, and no decrement of the month
@@ -11900,7 +11916,7 @@ index 03d7f55..8c5176d 100644
  #
  # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
  # weighted by survival, and no krlib model is registered with it, so kr_registry has no
-@@ -1589,7 +1601,11 @@ def twin_model(name, tmp_path_factory):
+@@ -1595,7 +1607,11 @@ def twin_model(name, tmp_path_factory):
  # three kinds, are S's own sum() over the same terms in the same order; its fund, its
  # survival, its loan and its dividends make S's steps on S's operands in S's order, one
  # cell a month, and its count's recursion S's products in S's order, the payout count S's
@@ -11913,7 +11929,7 @@ index 03d7f55..8c5176d 100644
  TWIN_FLOORS = {}
  # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
  # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
-@@ -1701,7 +1717,8 @@ if not SUM_COMPENSATES:
+@@ -1707,7 +1723,8 @@ if not SUM_COMPENSATES:
  # on the 확정기간연금형: no frame turns on the account either, which a 납입유예 may run below
  # 0, and CI_KR_SEC's at its end_mth(), CI_KR_S's frame from issue to the end of the table's
  # terminal year, whatever its cohorts hold: the post-CI policies die by the same terminal
