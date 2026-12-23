@@ -6,10 +6,11 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: the declaration and the expenses on the valuation clock, and when the
 first reaches a policy; what the contract keeps of the tariff it was written on, its reserve
-compared with one formed here; the paid-up sum already bought; the one flow in which the
-twin of S's in-force point parts from S; the caps and the floors; three things S does that a
-reader would not expect; and C4, the compiled model against modelx, on the splice grid, at
-the contract's extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.2).
+compared with one formed here, and what of today reaches it; the parts a changed contract is
+stated in; the paid-up sum already bought; the one flow in which the twin of S's in-force
+point parts from S; the caps, the floors and the checks; five things S does that a reader
+would not expect; and C4, the compiled model against modelx, on the splice grid, at the
+contract's extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.2).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
@@ -78,9 +79,9 @@ def _uneven(rates):
 
 def _level_costs(costs):
     """The tariff's row with expenses that do not inflate, whose two clocks part on a policy
-    in force (D7), and beside it a tariff of 2005, of 40 per mille *Zillmersatz*."""
+    in force (D7), and beside it one of 40 per mille *Zillmersatz*, the ceiling to 2014."""
     costs = costs.assign(expense_infl=0.0)
-    return pd.concat([costs, costs.assign(cost_id="std_2005", alpha_rate=0.04)],
+    return pd.concat([costs, costs.assign(cost_id="std_40", alpha_rate=0.04)],
                      ignore_index=True)
 
 
@@ -124,6 +125,7 @@ def _own_paths(table):
 # What the tests every SEC model takes need to know of this one
 
 NUMBER, WHOLE_YEARS = "a number, 0 or more", "a whole number of years, 1 or more"
+MULTIPLE = "a number above 0, at most 10"
 IN_FORCE = "on a policy in force"
 PAYING = f"{IN_FORCE} whose premiums run"
 STATE = ("prem_gross_pp_init", "prem_freq_load_init", "unisex_share_1st_init",
@@ -149,15 +151,15 @@ CASES = Cases(
     sec_inputs=_own_paths,
     # Branches S's own points leave: Beitragsverrechnung in monthly bills, on a credit that
     # outgrows them; a woman's Bonussystem made paid-up, on two unequal sums and a loaded
-    # death leg; a tariff of 2005, whose 40 per mille over forty premiums leave the first
+    # death leg; a tariff of 2011, whose 40 per mille over forty premiums leave the first
     # year's reserve below 0, where the surplus and the § 169 value are both floored; and an
     # election after the last premium, which buys the whole sum.
     variants={101: (9, {"policy_id": "DE-KLV-V101", "prem_freq": "monthly",
                         "scenario_id": "high"}),
               102: (8, {"policy_id": "DE-KLV-V102", "sex": "F", "death_ratio": 0.8,
                         "prem_freq": "quarterly", "bfz_year": 8, "rating_factor": 1.25}),
-              103: (1, {"policy_id": "DE-KLV-V103", "issue_year": 2005,
-                        "rechnungszins": 0.0275, "cost_id": "std_2005",
+              103: (1, {"policy_id": "DE-KLV-V103", "issue_year": 2011,
+                        "rechnungszins": 0.0225, "cost_id": "std_40",
                         "policy_term": 40, "prem_term": 40}),
               104: (3, {"policy_id": "DE-KLV-V104", "bfz_year": 18})},
     splices=((1, 11), (1, 12), (1, 126), (2, 60), (3, 179), (3, 180), (4, 30), (5, 100),
@@ -205,10 +207,10 @@ CASES = Cases(
         "policy_term": (WHOLE_YEARS, (0,)),
         "prem_term": (WHOLE_YEARS, (0,)),
         "sum_assured": ("a number above 0", (0.0, -1.0)),
-        "death_ratio": (NUMBER, (-0.1,)),
-        "rechnungszins": ("a number from 0 to 1", (-0.01, 1.01, 1.75)),
+        "death_ratio": (MULTIPLE, (0.0, -0.1, math.nextafter(10.0, 11.0), 100.0)),
+        "rechnungszins": ("a number from 0 to 0.1", (-0.01, 0.1001, 0.25, 1.0)),
         "zillmer_on": ("0 or 1", (-1, 0.5, 2)),
-        "rating_factor": ("a number above 0", (0.0, -1.0)),
+        "rating_factor": (MULTIPLE, (0.0, -1.0, math.nextafter(10.0, 11.0), 150.0)),
         "bfz_year": ("a whole number of years, 0 or more", (-1,)),
         "prem_gross_pp_init": (f"a number above 0 {PAYING}", (0.0, -1.0)),
         "prem_freq_load_init": (f"a number from 1 to below 2 {PAYING}",
@@ -236,6 +238,11 @@ CASES = Cases(
          f"{FILE}: prem_gross_pp_init must be a year's premium, and times prem_term at "
          "least the smaller guaranteed sum, discounted over policy_term at rechnungszins; "
          "it is not at point_id [18]"),
+        *((f"a premium of {value} once the premiums are over",
+           put(label, prem_gross_pp_init=value),
+           f"{FILE}: prem_gross_pp_init must be {NUMBER}, {IN_FORCE}; it is not at "
+           f"point_id [{label}]")
+          for label, value in ((17, -2_800.0), (24, math.inf))),
         ("a surcharge on an annual payer", put(15, prem_freq_load_init=1.05),
          f"{FILE}: prem_freq_load_init must be 1 where prem_freq is one premium a year or "
          "unterjaehrig_form is echt; it is not at point_id [15]"),
@@ -280,7 +287,7 @@ CASES = Cases(
          "freq_loading_table.csv has no row for the prem_freq of point_id [5]"),
         ("a Zahlweise with no row, in force", put(15, prem_freq="weekly"),
          "freq_loading_table.csv has no row for the prem_freq of point_id [15]"),
-        ("a tariff with no row", put(5, cost_id="std_2005"),
+        ("a tariff with no row", put(5, cost_id="std_40"),
          "cost_table.csv has no row for the cost_id of point_id [5]"),
         ("a declaration with no rows", put(5, scenario_id="high"),
          "surplus_rate_table.csv has no scenario for the scenario_id of point_id [5]"),
@@ -325,8 +332,10 @@ CASES = Cases(
          f"{RATES} has no ans_rate column"),
         ("a blank scenario", RATES, _cell("scenario_id", None, 3),
          f"{RATES}: scenario_id must not be blank; it is on line [3]"),
-        ("a declaration in per cent", RATES, _cell("decl_rate", 2.7, 4),
-         f"{RATES}: decl_rate must be a number from 0 to 1; it is not on line [4]"),
+        *((f"a declared {column} in per cent", RATES, _cell(column, value, 4),
+           f"{RATES}: {column} must be a number from 0 to 0.2; it is not on line [4]")
+          for column, value in (("decl_rate", 2.7), ("term_rate", 0.4),
+                                ("ans_rate", 0.9))),
         ("a year of a path missing", RATES, lambda t: t.drop(index=3),
          f"{RATES}: the years of scenario base must run from 1 without a gap or a repeat"),
         ("costs without a loading", "cost_table.csv",
@@ -341,9 +350,9 @@ CASES = Cases(
         ("an expense below 0", "cost_table.csv", _cell("maint_expense", -45.0),
          "cost_table.csv: maint_expense must be a number, 0 or more; it is not at cost_id "
          "['std_2026']"),
-        ("an inflation in per cent", "cost_table.csv", _cell("expense_infl", 1.8),
-         "cost_table.csv: expense_infl must be a number from -1 to 1; it is not at cost_id "
-         "['std_2026']"),
+        ("an inflation in per cent", "cost_table.csv", _cell("expense_infl", 0.9),
+         "cost_table.csv: expense_infl must be a number from -0.2 to 0.2; it is not at "
+         "cost_id ['std_2026']"),
         ("loadings past the annuity", "cost_table.csv", _cell("alpha_rate", 1.0),
          "point_id 1: degenerate premium equivalence: loadings exceed the annuity"),
         ("instalments without their column", "freq_loading_table.csv",
@@ -355,9 +364,11 @@ CASES = Cases(
         ("five instalments a year", "freq_loading_table.csv", _cell("instalments", 5),
          "freq_loading_table.csv: instalments must divide the 12 months of a year; it does "
          "not at prem_freq ['annual']"),
-        ("a surcharge of nothing", "freq_loading_table.csv", _cell("prem_freq_load", 0.0),
-         "freq_loading_table.csv: prem_freq_load must be a number above 0; it is not at "
-         "prem_freq ['annual']"),
+        *((f"a surcharge {case}", "freq_loading_table.csv",
+           _cell("prem_freq_load", value, 5),
+           "freq_loading_table.csv: prem_freq_load must be a number from 1 to below 2; it "
+           "is not at prem_freq ['monthly']")
+          for case, value in (("without its 1", 0.05), ("in per cent", 105.0))),
     ),
     not_issued=(
         ("a cover past forty years", 1, {"policy_term": 41},
@@ -534,46 +545,218 @@ def test_expenses_inflate_from_the_valuation_date_for_every_policy_alike(s_model
 # What the contract keeps of the tariff it was written on
 
 
-@pytest.mark.parametrize("label, share, sex", [(10, 1.0, "M"), (15, 0.5, "M"),
-                                               (19, 0.0, "F")],
-                         ids=("a man's tariff", "a unisex tariff", "a woman's tariff"))
+def _first_order(share, x0, years, interest):
+    """The worth of a contract from its last year back, on the first-order table and
+    nothing of the model's: a function of what is paid at the end, on a death and as a
+    premium, the last in the first ``m`` years, that returns the value at every year.
+
+    ``V(k) = v (q D + (1 - q) V(k + 1)) + P``, the recursion a *Deckungskapital* follows, on
+    ``share`` of the men's rates and the rest of the women's from age ``x0`` on.
+    """
+    rates = pd.read_csv(CASES.folder / "mort_table.csv").set_index(["sex", "age"])
+    q = [share * rates.at[("M", x0 + k), "mort_rate_1st"]
+         + (1.0 - share) * rates.at[("F", x0 + k), "mort_rate_1st"] for k in range(years)]
+
+    def back(end, claim, premium=0.0, m=0):
+        values = [end]
+        for k in range(years - 1, -1, -1):
+            values.append((q[k] * claim + (1.0 - q[k]) * values[-1]) / (1.0 + interest)
+                          + premium * (k < m))
+        return values[::-1]
+    return back
+
+
+@pytest.mark.parametrize("label, share, sex, year, d", [
+    (10, 1.0, "M", 2012, 168), (15, 0.5, "M", 2012, 126), (19, 0.0, "F", 2012, 299),
+    (10, 1.0, "M", 2007, 13)],
+    ids=("a man's tariff", "a unisex tariff", "a woman's tariff", "before the VVG of 2008"))
 def test_a_reserve_in_force_is_struck_on_the_contract_s_own_basis(tmp_path, label, share,
-                                                                  sex):
+                                                                  sex, year, d):
     """The § 169 value of a policy in force, against one formed here.
 
-    By the recursion a *Deckungskapital* follows from its last year back, ``V(k) + P =
-    v (q D + (1 - q) V(k + 1))``, on the first-order table and nothing of the model's: on
-    the men's rates alone or the women's, as tariffs priced before 21 December 2012, and on
-    the blend; at the policy's own *Rechnungszins*; and with the acquisition cost of the
-    premium the policy was written at, spread over five years, or over all its premiums
-    where that leaves more.
+    By the recursion of :func:`_first_order`: on the men's rates alone or the women's, as
+    tariffs priced before 21 December 2012, and on the blend; at the policy's own
+    *Rechnungszins*; and with the acquisition cost of the premium the policy was written at
+    spread over all its premiums, or, where that leaves more, over five years.  A contract
+    of 2007 has half the net reserve in the place of the second, which leaves it more at the
+    end of its first year and at no other.
     """
-    table = put(label, unisex_share_1st_init=share, issue_year=2012,
+    table = put(label, unisex_share_1st_init=share, issue_year=year, duration_mth=d,
                 rechnungszins=0.0175)(CASES.committed())
     row = table.loc[label]
     assert row["sex"] == sex
-    n, m, x0 = int(row["policy_term"]), int(row["prem_term"]), int(row["issue_age"])
-    rates = pd.read_csv(CASES.folder / "mort_table.csv").set_index(["sex", "age"])
-    q = [share * rates.at[("M", x0 + k), "mort_rate_1st"]
-         + (1.0 - share) * rates.at[("F", x0 + k), "mort_rate_1st"] for k in range(n)]
-    v, total = 1.0 / 1.0175, row["sum_assured"]
-
-    def back(end, claim, premium):
-        values = [end]
-        for k in range(n - 1, -1, -1):
-            values.append(v * (q[k] * claim + (1.0 - q[k]) * values[-1])
-                          + premium * (k < m))
-        return values[::-1]
-    benefit, annuity = back(total, total, 0.0), back(0.0, 0.0, 1.0)
+    n, m, total = int(row["policy_term"]), int(row["prem_term"]), row["sum_assured"]
+    back = _first_order(share, int(row["issue_age"]), n, 0.0175)
+    benefit, annuity = back(total, total), back(0.0, 0.0, 1.0, m)
     net = [b - benefit[0] / annuity[0] * a for b, a in zip(benefit, annuity)]
     cost = 0.025 * row["prem_gross_pp_init"] * m
-    want = [max(net[k] - cost * max(1.0 - k / 5.0, 0.0),
-                net[k] - cost * annuity[k] / annuity[0], 0.0) for k in range(n + 1)]
+    zillmer = [net[k] - cost * annuity[k] / annuity[0] for k in range(n + 1)]
+    floor = [net[k] / 2.0 if year < 2008 else net[k] - cost * max(1.0 - k / 5.0, 0.0)
+             for k in range(n + 1)]
+    want = [max(*both, 0.0) for both in zip(zillmer, floor)]
     with reading(CASES.inputs(tmp_path, table), "basis") as model:
         p = point(model, label)
+        assert p.res_guar_close_pp(0) == pytest.approx(
+            want[p.k_start() + p.is_anniv(0)], rel=1e-10)
         for k in range(p.k_start(), n):
             assert p.res_guar_pp(k) == pytest.approx(want[k + 1], rel=1e-10), k
             assert p.res_net_pp(k) == pytest.approx(net[k], rel=1e-10), k
+    if year < 2008:
+        assert [k for k in range(1, n) if floor[k] > zillmer[k]] == [1]
+
+
+def test_the_floor_under_the_surrender_value_is_that_of_the_year_of_conclusion(tmp_path):
+    """§ 169 Abs. 3 VVG is the law of the contracts concluded since 2008.
+
+    Point 10, of 2012, is surrendered for 25,279.28 € in month 0, and for as much as a
+    contract of 2008.  As one of 2007 it is worth its *gezillmerte Deckungskapital*, and
+    fetches 648.18 € less; and what it pays on a death and at the *Ablauf* is the same.
+    ``KLV_DE_S`` gives the contract of 2007 the floor of the others.
+    """
+    paid = {}
+    for year in (2012, 2008, 2007):
+        folder = CASES.inputs(tmp_path / str(year), put(10, issue_year=year)(
+            CASES.committed()))
+        with reading(folder, "year") as model:
+            p = point(model, 10)
+            paid[year] = p.surr_value_pp(0), p.result_cf()
+            assert p.check_surr_floor() and p.check_surr_nonneg()
+            if year == 2007:
+                assert p.res_guar_close_pp(0) == p.res_zill_pp(14) > 0.5 * p.res_net_pp(14)
+                old = p.surr_value_pp(0) - p.surr_value_pp(12)
+    assert paid[2012][0] == paid[2008][0] == pytest.approx(25_279.28, abs=0.005)
+    assert paid[2012][1].equals(paid[2008][1])
+    assert paid[2012][0] - paid[2007][0] == pytest.approx(648.18, abs=0.005)
+    moved = [column for column in paid[2007][1]
+             if not paid[2007][1][column].equals(paid[2012][1][column])]
+    assert moved == ["claims_lapse", "net_cf", "liability_cf"]
+    table = pd.read_csv(CASES.folder / "model_point_table.csv", index_col="point_id")
+    folder = temp_inputs(tmp_path / "s", model_path(S),
+                         model_points=put(10, issue_year=2007)(table))
+    with reading(folder, "theirs") as theirs:
+        s = projection(theirs, 10)
+        assert s.surr_value_pp(168) == pytest.approx(paid[2012][0], rel=1e-12)
+        assert s.surr_value_pp(168) - s.surr_value_pp(180) != pytest.approx(old, rel=1e-3)
+
+
+LIVES = frozenset({"pols_if", "premiums", "claims_death", "claims_maturity", "claims_lapse",
+                   "expenses", "commissions"})
+CLAIMS = frozenset({"claims_death", "claims_maturity", "claims_lapse"})
+#: Every number of today's basis, as the page sorts them: what reaches a policy in force, by
+#: the flows it moves and the value it is given here, a Reference's own or, for a column,
+#: 1.1 times the table's; and what does not.
+REACHES = {
+    "mort_be_factor": (LIVES, 0.8), "suicide_share": ({"claims_death"}, 0.05),
+    "bfz_min_si": (LIVES - {"premiums", "commissions"}, 800.0),
+    "term_surr_share": ({"claims_death", "claims_lapse"}, 0.4),
+    "bwr_rate": ({"claims_maturity"}, 0.05),
+    "mort_rate_1st": (LIVES, None), "lapse_rate": (LIVES, None),
+    "storno_rate": ({"claims_death", "claims_lapse"}, None),
+    "decl_rate": (CLAIMS | {"premiums"}, None),
+    "term_rate": ({"claims_death", "claims_maturity"}, None), "ans_rate": (CLAIMS, None),
+    "alpha_rate": (CLAIMS | {"premiums"}, None), "maint_expense": ({"expenses"}, None),
+    "expense_infl": ({"expenses"}, None), "claim_expense": ({"expenses"}, None),
+    "comm_renew_rate": ({"commissions"}, None)}
+KEPT = {
+    "unisex_share": 0.9, "beta_shock": 2.0, "lapse_gap_a": 2.0, "ref_rate": 0.05,
+    "issue_age_min": 30, "issue_age_max": 65, "policy_term_max": 45, "roll_fwd_tol": 1e-9,
+    **dict.fromkeys(("beta_rate", "gamma_rate", "acq_expense", "comm_init_rate",
+                     "prem_freq_load", "hoechstrechnungszins", "hoechstzillmersatz"))}
+
+
+def test_what_of_today_reaches_a_policy_in_force_is_what_the_page_lists(tmp_path,
+                                                                        sec_model):
+    """Each Reference and each column of the six tables is moved, and the flows of three
+    policies in force compared: a monthly payer 30 months in, whose surrender value serves
+    the § 161 window; one on *Beitragsverrechnung*; and one whose election lies ahead.
+
+    What the page says reaches a policy moves the flows it says, and what it says does not
+    is moved all at once and moves none.  And the two lists together are every number there
+    is, so that a new one cannot be left out.  The keys of the tables, the codes and the
+    instalments a *Zahlweise* stands for are no assumptions.
+    """
+    files = {}
+    for path in CASES.folder.glob("*_table.csv"):
+        for column, kind in pd.read_csv(path).dtypes.items():
+            if kind.kind in "if" and not path.name.startswith("model_point"):
+                files[column] = path.name
+    keys = {"age", "policy_year", "issue_year", "instalments"}
+    refs = {name for name, value in sec_model.Projection.refs.items()
+            if isinstance(value, (int, float)) and name == name.lower() and name != "idx"}
+    assert set(files) - keys | refs == set(REACHES) | set(KEPT)
+    assert not set(REACHES) & set(KEPT)
+
+    def flows(tag, values):
+        edits = {}
+        for column in (name for name, value in values.items() if value is None):
+            edits.setdefault(files[column], []).append(column)
+        def up(columns):
+            return lambda t: t.assign(**{c: (1.1 * t[c]).clip(upper=1.0) for c in columns})
+        folder = CASES.inputs(tmp_path / tag, edits={
+            name: up(columns) for name, columns in edits.items()})
+        with reading(folder, "today", {name: value for name, value in values.items()
+                                       if value is not None}) as model:
+            return [point(model, label).result_cf()[sorted(LIVES)]
+                    for label in (18, 21, 25)]
+    was = flows("was", {})
+    def moved(now):
+        return {column for a, b in zip(was, now) for column in a
+                if not a[column].equals(b[column])}
+    assert moved(flows("kept", KEPT)) == set()
+    for name, (columns, value) in REACHES.items():
+        assert moved(flows(name, {name: value})) == columns, name
+    folder = CASES.inputs(tmp_path / "row", edits={
+        "cost_table.csv": lambda t: t.assign(alpha_rate=0.04)})
+    with reading(folder, "row") as model:
+        assert point(sec_model, 18).surr_value_pp(0) == pytest.approx(2_590.38, abs=0.005)
+        assert point(model, 18).surr_value_pp(0) == pytest.approx(2_184.56, abs=0.005)
+
+
+def test_what_no_flow_reads_reaches_the_model_as_the_table_gives_it(tmp_path):
+    """An opening column no flow of its point reads is neither refused nor mended.
+
+    Point 21, five months past its ninth anniversary, has paid the year's bill, which was
+    net of the last credit.  A blank there is 0 and a credit below 0 stands; and a text is
+    NaN, which the one check that reads the credit does not pass.  The flows are the same
+    each time.
+    """
+    row = put(21, duration_mth=113)(CASES.committed()).loc[[21]]
+    was = row.at[21, "surplus_credit_pp_init"]
+    table = pd.concat([put(21, surplus_credit_pp_init=value)(row)
+                       for value in (was, None, -50.0, "offen")])
+    folder = CASES.inputs(tmp_path, table.set_axis(
+        pd.RangeIndex(1, 5, name="point_id")), source=[21] * 4)
+    with reading(folder, "unread") as model:
+        points = [point(model, label) for label in range(1, 5)]
+        held = [p.surplus_credit_pp_init() for p in points]
+        assert held[:3] == [was, 0.0, -50.0] and math.isnan(held[3])
+        assert all(p.result_cf().equals(points[0].result_cf()) for p in points)
+        assert [p.check_surplus_roll_fwd() for p in points] == [True, True, True, False]
+
+
+def test_a_contract_pays_what_its_parts_pay(tmp_path):
+    """The page states a contract whose terms have changed as its parts, each a point.
+
+    Here one that has not is cut in two, 0.3 and 0.7 of its sum, its premium and every
+    balance, the second part on a tariff of the same loadings and no expenses: what the
+    whole pays and is paid is what the two do, on each *Überschussverwendung*, inside the
+    § 161 window, once the premiums are over, and paid up.
+    """
+    table = CASES.committed().loc[[10, 17, 18, 20, 21, 24]]
+    amounts = ["sum_assured", *(column for column in STATE if column not in
+                                ("prem_freq_load_init", "unisex_share_1st_init"))]
+    parts = [table, table.assign(**(0.3 * table[amounts])),
+             table.assign(cost_id="shared", **(0.7 * table[amounts]))]
+    folder = CASES.inputs(tmp_path, pd.concat(parts).set_axis(
+        pd.RangeIndex(1, 1 + 3 * len(table), name="point_id")), {
+            "cost_table.csv": lambda costs: pd.concat([costs, costs.assign(
+                cost_id="shared", acq_expense=0.0, maint_expense=0.0, claim_expense=0.0)],
+                ignore_index=True)})
+    with reading(folder, "parts") as model:
+        for n in range(1, 1 + len(table)):
+            whole, *cut = (point(model, n + i * len(table)).result_cf().drop(
+                columns="pols_if") for i in range(3))
+            assert frame_mismatches(whole, cut[0] + cut[1], rtol=1e-12, atol=1e-9) == [], n
 
 
 def test_the_equivalence_is_asserted_where_this_model_strikes_the_premium(tmp_path):
@@ -786,7 +969,7 @@ def test_the_ceilings_are_refused_by_the_checks_that_read_them(tmp_path, edit, m
 def test_a_guarantee_or_a_zillmersatz_above_its_ceiling_is_reported(tmp_path):
     """A contract of 2026 that guarantees 4 per cent, and one zillmered at 40 per mille, run
     and fail their check, as in ``KLV_DE_S``; the same two contracts of 1995 pass."""
-    table = put(2, rechnungszins=0.04)(put(3, cost_id="std_2005")(CASES.committed()))
+    table = put(2, rechnungszins=0.04)(put(3, cost_id="std_40")(CASES.committed()))
     for year, within in ((2026, False), (1995, True)):
         folder = CASES.inputs(tmp_path / str(year), table.assign(issue_year=year),
                               {"cost_table.csv": _level_costs})
@@ -796,8 +979,53 @@ def test_a_guarantee_or_a_zillmersatz_above_its_ceiling_is_reported(tmp_path):
             assert point(model, 1).check_zillmer_cap()
 
 
+#: A fault of the kind each check is for: the point it shows on, the cell, what is taken out
+#: of its formula and what is put in.  It is of a euro or so on a contract, or of a contract
+#: or so in the count of a million.
+FAULTS = (
+    ("check_net_cf", 10, "net_cf", "(premiums(t)", "(pols_if(t) + premiums(t)"),
+    ("check_pols_roll_fwd", 10, "pols_lapse", "return pols_if_at(t, AFT_MORT)",
+     "return pols_if(t)"),
+    ("check_decrement_closure", 10, "pols_maturity", "return pols_if_at(t, AFT_MORT)",
+     "return pols_if(t)"),
+    ("check_res_roll_fwd", 10, "prem_zill_pp", "return ", "return 1.0 + "),
+    ("check_surplus_roll_fwd", 15, "av_sur_pp", "return av_sur_pp_at(",
+     "return -1.0 + av_sur_pp_at("),
+    ("check_surplus_roll_fwd", 20, "bonus_si_pp", "return bonus_si_pp(k - 1)",
+     "return -1.0 + bonus_si_pp(k - 1)"),
+    ("check_surplus_roll_fwd", 21, "prem_offset_pp", "return min(", "return 1.0 + min("),
+    ("check_surr_floor", 10, "res_guar_pp", "return max(max(", "return -1.0 + max(max("),
+    ("check_surr_nonneg", 1, "surr_value_pp", "return (", "return -1.0 + ("),
+    ("check_equivalence", 1, "prem_gross_pp", "return (", "return 0.01 + ("),
+    ("check_rechnungszins_cap", 1, "rechnungszins", "return ", "return 0.00005 + "),
+    ("check_zillmer_cap", 1, "alpha_rate", "return ", "return 0.00001 + "))
+
+
+@pytest.mark.parametrize("count", (1.0, 1e6))
+def test_each_check_is_false_on_the_fault_it_is_for_whatever_the_count(tmp_path, count):
+    """A residual of a contract is held to its sum insured, whatever the point stands for,
+    and one of the whole point to a tolerance that grows with it.
+
+    On a sum of 50,000 € the first is five millionths of a euro.  Multiplied by a million
+    contracts it would be 5 €, and would pass every fault here that is one of a contract.
+    """
+    folder = CASES.inputs(tmp_path, CASES.committed().assign(policy_count=count))
+    with reading(folder, "faults") as model:
+        space = model.Projection
+        checks = {name for name in space.cells
+                  if name.startswith("check_") and not name.endswith("_resid")}
+        assert checks == {fault[0] for fault in FAULTS}
+        for name, label, cell, was, now in FAULTS:
+            assert point(model, label).cells[name]() is True, (name, label)
+            shipped = space.cells[cell].formula.source
+            assert shipped.count(was) == 1, (name, cell)
+            space.cells[cell].formula = shipped.replace(was, now)
+            assert point(model, label).cells[name]() is False, (name, label)
+            space.cells[cell].formula = shipped
+
+
 # ---------------------------------------------------------------------------
-# What S publishes beside the cash flows, and three things it does
+# What S publishes beside the cash flows, and five things it does
 
 
 def test_the_account_of_the_whole_point_is_weighted_at_the_anniversary(s_model, sec_model,
@@ -837,6 +1065,22 @@ def test_a_credit_that_finds_no_bill_is_paid_nowhere(tmp_path):
             assert p.benefit_maturity_pp(299) == pytest.approx(
                 50_000.0 + p.term_bonus_pp(25), rel=1e-14)
             assert p.check_surplus_roll_fwd()
+
+
+def test_a_surrender_pays_no_bonus_sum_and_is_held_to_no_death_benefit(s_model, sec_model):
+    """Two things § 169 VVG says that neither model does: Abs. 7 adds the surplus already
+    allocated to the *Rückkaufswert*, and Abs. 2 holds the whole to what a claim that day
+    would pay.  Point 8's *Bonussumme* is surrendered for nothing, and point 14, whose death
+    benefit is 0.6 of its sum, for more than a death pays."""
+    for p in (projection(s_model, 8), point(sec_model, 8)):
+        assert p.bonus_si_close_pp(239) == pytest.approx(7_205.52, abs=0.005)
+        assert p.bonus_si_close_pp(239) * p.pu_single_prem(20) == pytest.approx(
+            6_860.32, abs=0.005)
+        assert p.surr_value_pp(239) == pytest.approx(37_870.06, abs=0.005)
+        assert p.surr_value_pp(239) == p.res_guar_close_pp(239) * (1.0 - p.storno_rate(19))
+    for p in (projection(s_model, 14), point(sec_model, 14)):
+        assert p.benefit_death_pp(107) == 18_000.0
+        assert p.surr_value_pp(107) == pytest.approx(20_279.67, abs=0.005)
 
 
 @pytest.mark.parametrize("name", ("beta_shock", "lapse_gap_a", "ref_rate"))
@@ -903,13 +1147,13 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
     """C4 with every cap, floor and table's end met: death certain from 57 on, a credit
     above the bill, a declaration below the guarantee, a first reserve below 0, a minimum
     sum that fails one election and finds another behind it, tables that end after twelve
-    years and after three, an issue year before the first ceiling, and each share paid
-    whole."""
+    years and after three, an issue year before the first ceiling, the floor of contracts
+    older than 2008, and each share paid whole."""
     build = sec_build(SEC)
     table = CASES.committed()
     for label, values in ((2, {"issue_year": 1950}),
                           (3, {"issue_year": 2005, "rechnungszins": 0.0275,
-                               "cost_id": "std_2005", "policy_term": 40, "prem_term": 40}),
+                               "cost_id": "std_40", "policy_term": 40, "prem_term": 40}),
                           (21, {"surplus_credit_pp_init": 5000.0})):
         table = put(label, **values)(table)
     folder = compiled_case(

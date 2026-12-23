@@ -484,8 +484,10 @@ conversion. S opens the last three at 0 on its in-force point, and so does that 
 twin.
 
 **Clocks.** `surplus_rate_table` is keyed by scenario and policy year: on the valuation
-clock, at the credit's month. `deckrv_table`'s ceilings are the issue year's.
-`inflation_factor(k)` is S's by policy year and SEC's on `t`.
+clock, at the credit's month. `deckrv_table`'s ceilings are the issue year's, and so is the
+floor under the surrender value: § 169 Abs. 3 VVG's from 2008 on, and half the net reserve
+before, which the library's reference R36 asks for and S, whose oldest contract is of 2012,
+does not do. `inflation_factor(k)` is S's by policy year and SEC's on `t`.
 
 **Crux.** The reserves of a policy in force are struck on the basis of its own premium. The
 point carries that basis, its `rechnungszins`, `rating_factor`, `zillmer_on` and, through
@@ -499,11 +501,13 @@ month to a test that states the difference (`Cases.twin_departs`).
 
 **S's own.** Under *Beitragsverrechnung* a credit that finds no bill is paid nowhere, the
 excess over a premium, all of them after the last one, and the last policy year's: 850.00 €
-of S's point 9. `beta_shock`, `lapse_gap_a` and `ref_rate` are declared and described, and
-no cell of S reads them, so neither lapse loading moves anything. A `bfz_year` equal to
+of S's point 9. A surrender under the *Bonussystem* pays nothing for the *Bonussumme*, which
+§ 169 Abs. 7 VVG makes payable, and no *Rückkaufswert* is held to the death benefit, as
+Abs. 2 has it. `beta_shock`, `lapse_gap_a` and `ref_rate` are declared and described, and no
+cell of S reads them, so neither lapse loading moves anything. A `bfz_year` equal to
 `policy_term` whose election fails counts the cohort out twice in the last month, as a
-surrender and at the *Ablauf*. SEC computes the same in all three, and says so on its page.
-A `bfz_year` past `policy_term` divides by zero in S, and is refused in SEC.
+surrender and at the *Ablauf*. SEC computes the same in all five, and says so on its page. A
+`bfz_year` past `policy_term` divides by zero in S, and is refused in SEC.
 
 **Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
 
@@ -519,6 +523,25 @@ in force and issued later, are S's cell by cell and compile bit for bit. And a s
 projection, written from the notes and the page and not from the model, gives the cash flows
 of 120 random points to 5e-16 of the sum insured. 88 of them are in force, on premiums,
 surcharges, blends and balances that are not today's, which S cannot open on.
+
+**The seven kinds.** The reviews of FRV and Sofort found errors of seven kinds that a
+builder's own tests do not see, and this model was held against each. Four were here:
+
+- § 169's floor was given to a contract of any year, as S gives it. It goes by `issue_year`
+  now;
+- an opening value no flow reads was replaced by 0 where it was out of range, so that a
+  check which reads it passed. It is handed on as given, and a premium below 0 is refused,
+  since the reserves read it when no bill does;
+- a guarantee of 0.25, a declared rate of 0.9 or a `rating_factor` of 150, each in per cent,
+  was projected. The bounds are now 0.1, 0.2 and 10;
+- the page left out of what reaches a policy in force that its reserves read
+  `mort_table.csv` and the `alpha_rate` of its row. It lists every Reference and every
+  column now, and a test holds the list to be whole.
+
+The page also says how to state a contract whose sum, premium or terms have changed since
+issue, as its parts, since the *Beitragssumme* and the net premium are formed from the
+point's present ones. No share here counts an exit twice. And the tolerances were right: a
+test now fails each check at a million contracts on a fault of a euro on one.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 

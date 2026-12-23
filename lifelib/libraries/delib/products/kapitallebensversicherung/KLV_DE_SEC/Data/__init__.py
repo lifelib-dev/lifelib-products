@@ -52,7 +52,8 @@ deckrv_file               deckrv_table()                deckrv_table.csv
 .. rubric:: The in-force interface
 
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``. The
-first is the policies the point stands for. The second is the policy months **begun before
+first is the policies the point stands for: on a policy in force those still in force at the
+valuation date, not those once concluded. The second is the policy months **begun before
 the valuation date**: 1 for a policy issued two weeks before it, whose first premium and
 acquisition cost are behind it; 120 for one whose tenth anniversary is the valuation date,
 that anniversary's premium being month 0's; 121 for one whose tenth anniversary was two
@@ -69,8 +70,8 @@ Column                      What a policy in force carries into the valuation da
 ==========================  =======================================================
 prem_gross_pp_init          The guaranteed annual *Bruttobeitrag*, struck at issue,
                             before the *Ratenzahlungszuschlag*
-prem_freq_load_init         The *Ratenzahlungszuschlag* multiplier it was written
-                            with, 1.05 for 5 per cent; 1 where nothing is paid in
+prem_freq_load_init         The *Ratenzahlungszuschlag* multiplier agreed with it,
+                            1.05 for 5 per cent; 1 where nothing is paid in
                             instalments, one premium a year or an ``echt`` form
 unisex_share_1st_init       The male weight of the first-order death rates its
                             tariff was struck on: 0.5 as shipped, and 1 or 0 on a
@@ -97,17 +98,21 @@ to the end of the *Beitragszahlungsdauer* or of ``bfz_year``; ``surplus_credit_p
 where *Beitragsverrechnung* takes it off a bill still to come in the policy year under way;
 ``bfz_si_pp_init`` past ``bfz_year``; and the other four on every policy in force. Elsewhere
 on a policy in force a column may be blank, or hold what the administration system holds: no
-cash flow reads it. On a policy not in force all eight are 0 or blank.
+cash flow reads it, and it is handed on as the table gives it, 0 for a blank. On a policy
+not in force all eight are 0 or blank.
 
 **What an extract must hold.** The reserves of a policy in force run on the contract's own
 basis, and the point carries it: ``rechnungszins``, ``zillmer_on``, ``rating_factor``, the
-premium and the share above, and, through ``cost_id``, the *Zillmersatz* of its tariff. So a
-new tariff takes a new ``cost_id`` in *cost_table.csv*, and the loadings of an existing row
-are never edited: a row's ``alpha_rate`` belongs to every policy written on it, while its
-expenses and commission are today's assumptions. The one *mort_table.csv* is the first-order
-table of every policy, the one *Stornoabzug* scale the deduction agreed with every policy,
-and ``Projection``'s ``bfz_min_si`` the *Mindestversicherungsleistung* agreed for every
-election still ahead, so a book written on two of any of them runs as two.
+premium and the share above, its ``issue_year``, which decides the floor under the surrender
+value, and, through ``cost_id``, the *Zillmersatz* of its tariff. So a new tariff takes a
+new ``cost_id`` in *cost_table.csv*, and the loadings of an existing row are never edited: a
+row's ``alpha_rate`` belongs to every policy written on it, while its expenses and
+commission are today's assumptions. The one *mort_table.csv* is the first-order table of
+every policy, the one *Stornoabzug* scale the deduction agreed with every policy, and
+``Projection``'s ``bfz_min_si`` the *Mindestversicherungsleistung* agreed for every election
+still ahead, so a book written on two of any of them runs as two. And the sum, the premium
+and the terms are read as those agreed at issue: a contract that has changed one is stated
+as its parts, as ``model-sec.md`` says.
 
 .. rubric:: What is checked
 
@@ -236,7 +241,8 @@ def model_point_table():
     1. ``future_horizon_mth`` is a whole number of months, 0 or more;
     2. every column a formula reads is present;
     3. every number is one its column can hold, whole where it is a count of months or
-       years, below ``2**53`` in size, and finite;
+       years, below ``2**53`` in size, and finite; a *Rechnungszins* above 0.1, or a
+       ``death_ratio`` or a ``rating_factor`` above 10, is one given in per cent;
     4. no ``point_id`` appears twice;
     5. an opening column holds such a number on every policy in force whose cash flows read
        it, and nothing on a policy not in force;
@@ -244,7 +250,8 @@ def model_point_table():
     7. a policy in force whose premiums run brings a year's premium, ``prem_term`` times
        which is worth the smaller of its two guaranteed sums, discounted over the whole term
        at its ``rechnungszins``, as no *Bruttobeitrag* can fail to be, and less in
-       proportion on a ``rating_factor`` below 1; and a *Ratenzahlungszuschlag* of 1 where
+       proportion on a ``rating_factor`` below 1; one whose premiums are over brings none
+       below 0, which its reserves would read; and a *Ratenzahlungszuschlag* is 1 where
        nothing is paid in instalments;
     8. it weighs the male rates above 0 in its tariff, unless it is a woman's written before
        2013, when a tariff could still price on sex;
@@ -254,8 +261,9 @@ def model_point_table():
         replaces.
 
     An amount within 1 per cent of its bound passes 7 and 10, as one rounded to the cent
-    must.  An opening column no cash flow of its point reads is returned as given where its
-    rule admits it, and as 0 where it is blank or anything else.
+    must.  An opening column no cash flow of its point reads is returned as the table gives
+    it, 0 where it is blank and NaN where it is a text, so that a check which reads it sees
+    what is there.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -274,10 +282,10 @@ def model_point_table():
         ("policy_term", 1.0, big, True, "a whole number of years, 1 or more"),
         ("prem_term", 1.0, big, True, "a whole number of years, 1 or more"),
         ("sum_assured", above_0, inf, False, "a number above 0"),
-        ("death_ratio", 0.0, inf, False, "a number, 0 or more"),
-        ("rechnungszins", 0.0, 1.0, False, "a number from 0 to 1"),
+        ("death_ratio", above_0, 10.0, False, "a number above 0, at most 10"),
+        ("rechnungszins", 0.0, 0.1, False, "a number from 0 to 0.1"),
         ("zillmer_on", 0.0, 1.0, True, "0 or 1"),
-        ("rating_factor", above_0, inf, False, "a number above 0"),
+        ("rating_factor", above_0, 10.0, False, "a number above 0, at most 10"),
         ("bfz_year", 0.0, big, True, "a whole number of years, 0 or more"),
     )
     state = ("prem_gross_pp_init", "prem_freq_load_init", "unisex_share_1st_init",
@@ -336,7 +344,7 @@ def model_point_table():
         if bad:
             raise ValueError(f"{name}: {column} must be 0 on a policy not in force, "
                              f"duration_mth 0 or less; it is not at point_id {bad}")
-        values[column] = v.where(ok, 0.0).astype("float64")
+        values[column] = v.where(table[column].notna(), 0.0).astype("float64")
     level, load, share = (values[column] for column in state[:3])
     total, term = values["sum_assured"], values["policy_term"]
     worth = (total * values["death_ratio"].clip(upper=1.0)
@@ -349,6 +357,8 @@ def model_point_table():
         (~paying | (level * years >= 0.99 * worth),
          f"{state[0]} must be a year's premium, and times prem_term at least the smaller "
          f"guaranteed sum, discounted over policy_term at rechnungszins"),
+        (~held | ((level >= 0) & (level < inf)),
+         f"{state[0]} must be a number, 0 or more, {in_force}"),
         (~paying | ~no_instalments | (load == 1),
          f"{state[1]} must be 1 where prem_freq is one premium a year or unterjaehrig_form "
          f"is echt"),
@@ -361,7 +371,7 @@ def model_point_table():
     rules += [
         (elected | (values[state[7]] == 0),
          f"{state[7]} must be 0 on a policy whose bfz_year is 0 or lies ahead"),
-        (values[state[7]] <= 1.01 * total, f"{state[7]} must be sum_assured or less")]
+        (~(values[state[7]] > 1.01 * total), f"{state[7]} must be sum_assured or less")]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
@@ -452,8 +462,8 @@ def surplus_rate_table():
     for a policy issued at the valuation date, which is every point of ``KLV_DE_S`` but one.
 
     Refused, naming the lines or the scenario: a missing column, a blank ``scenario_id``, a
-    rate that is not a number from 0 to 1, and a scenario whose years do not run from 1
-    without a gap or a repeat.
+    rate that is not a number from 0 to 0.2, a bound one given in per cent breaks, and a
+    scenario whose years do not run from 1 without a gap or a repeat.
     """
     name = surplus_rate_file                                         # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -467,10 +477,10 @@ def surplus_rate_table():
     year = pd.to_numeric(table["policy_year"], errors="coerce")      # noqa: F821
     for column in rates:
         rate = pd.to_numeric(table[column], errors="coerce")         # noqa: F821
-        bad = (table.index[~((rate >= 0) & (rate <= 1))] + 2).tolist()
+        bad = (table.index[~((rate >= 0) & (rate <= 0.2))] + 2).tolist()
         if bad:
-            raise ValueError(f"{name}: {column} must be a number from 0 to 1; it is not on "
-                             f"line {bad}")
+            raise ValueError(f"{name}: {column} must be a number from 0 to 0.2; it is not "
+                             f"on line {bad}")
         table[column] = rate.astype("float64")
     for scenario in table["scenario_id"].unique().tolist():
         years = year[table["scenario_id"] == scenario].tolist()
@@ -493,7 +503,8 @@ def cost_table():
 
     Refused, naming the ``cost_id``: a missing column, one that is blank or repeated, a
     loading or a commission rate that is not a number from 0 to 1, an expense that is not a
-    number, 0 or more, and an ``expense_infl`` that is not a number from -1 to 1.
+    number, 0 or more, and an ``expense_infl`` that is not a number from -0.2 to 0.2, as one
+    in per cent is not.
     """
     name = cost_file                                                 # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -501,7 +512,7 @@ def cost_table():
                                                          "a number, 0 or more")
     columns = {"alpha_rate": share, "beta_rate": share, "gamma_rate": share,
                "acq_expense": amount, "maint_expense": amount,
-               "expense_infl": (-1.0, 1.0, "a number from -1 to 1"),
+               "expense_infl": (-0.2, 0.2, "a number from -0.2 to 0.2"),
                "claim_expense": amount, "comm_init_rate": share,
                "comm_renew_rate": share}
     for column in ["cost_id"] + list(columns):
@@ -528,7 +539,8 @@ def freq_loading_table():
 
     ``KLV_DE_S``'s *freq_loading_table.csv*, indexed by ``prem_freq``.  Refused, naming the
     *Zahlweise*: a missing column, a repeated one, a number of instalments that does not
-    divide the 12 months of a year, and a multiplier that is not a number above 0.
+    divide the 12 months of a year, and a multiplier that is not a number from 1 to below 2,
+    as one given without its 1, or in per cent, is not.
     """
     name = freq_loading_file                                         # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -541,8 +553,8 @@ def freq_loading_table():
             (~table["prem_freq"].duplicated(), "prem_freq must appear once; it does not"),
             (count.isin((1, 2, 3, 4, 6, 12)),
              "instalments must divide the 12 months of a year; it does not"),
-            ((load > 0) & (load < float("inf")),
-             "prem_freq_load must be a number above 0; it is not")):
+            ((load >= 1) & (load < 2),
+             "prem_freq_load must be a number from 1 to below 2; it is not")):
         bad = table.loc[~ok, "prem_freq"].tolist()
         if bad:
             raise ValueError(f"{name}: {rule} at prem_freq {bad}")
@@ -737,8 +749,9 @@ def prem_gross_pp_init():
 
 
 def prem_freq_load_init():
-    """The *Ratenzahlungszuschlag* multiplier a policy in force pays: float64 [point]; 0 on
-    any other, and where its premiums are over."""
+    """The *Ratenzahlungszuschlag* multiplier agreed with a policy in force: float64
+    [point]; 0 on any other, and where the extract gives none because the premiums are
+    over."""
     return model_point_table()["prem_freq_load_init"].to_numpy(dtype="float64")
 
 

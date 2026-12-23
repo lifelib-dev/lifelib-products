@@ -102,14 +102,19 @@ every count, and so every cash flow, is zero.
 
 A policy in force carries eight values into the valuation date, read from its model point.
 
-Three were fixed at issue, on the tariff of that day. :func:`prem_gross_pp` is the
+Three were fixed by the contract, on the tariff of its day. :func:`prem_gross_pp` is the
 guaranteed *Bruttobeitrag* and :func:`prem_freq_load` the *Ratenzahlungszuschlag* on it: a
 new tariff prices new business and moves no premium already agreed. :func:`unisex_share_1st`
 is the male weight in the first-order death rates, which every reserve is struck on. **The
 reserves run on the contract's own basis**: that share, the premium, whose sum the
 *Zillmersatz* is charged on, and the ``rechnungszins``, the ``rating_factor``, the
-*Zillmerung* and the *Zillmersatz* the point carries itself. So no tariff of today moves a
-guaranteed value.
+*Zillmerung* and the *Zillmersatz* the point carries itself, under the surrender floor of
+its ``issue_year``. The first-order table is the one part no column carries: there is one,
+*mort_table.csv*, for every policy, and a new one moves the reserves in force with it.
+
+They are struck as though the sum, the premium and the terms of the point had stood since
+issue. ``products/kapitallebensversicherung/model-sec.md`` says how a contract is stated
+whose terms have changed.
 
 Four are the surplus standing since the last anniversary, which nothing at the valuation
 date can restate, the declarations behind it being history: the *Überschussguthaben*
@@ -365,10 +370,10 @@ def smoker():
 def issue_year():
     """The calendar year of conclusion: the contract's **cohort identity**.
 
-    It fixes the two DeckRV ceilings, :func:`hrz_max` and :func:`zillmer_max`, both of which
-    stay with the contract for its whole term.  It is on neither clock: a 4,00 % guarantee
-    on a 2026 issue year is not a stress, it is a data error, which
-    :func:`check_rechnungszins_cap` reports.
+    It fixes the two DeckRV ceilings, :func:`hrz_max` and :func:`zillmer_max`, and the floor
+    under the surrender value, :func:`res_min_pp`, all of which stay with the contract for
+    its whole term.  It is on neither clock: a 4,00 % guarantee on a 2026 issue year is not
+    a stress, it is a data error, which :func:`check_rechnungszins_cap` reports.
     """
     return int(data.issue_year()[idx])                               # noqa: F821
 
@@ -558,8 +563,8 @@ def prem_gross_pp_init():
 
 
 def prem_freq_load_init():
-    """The *Ratenzahlungszuschlag* multiplier a policy in force was written with; 0 on any
-    other, and where the extract gives none because the premiums are over."""
+    """The *Ratenzahlungszuschlag* multiplier agreed with a policy in force; 0 on any other,
+    and where the extract gives none because the premiums are over."""
     return float(data.prem_freq_load_init()[idx])                    # noqa: F821
 
 
@@ -985,7 +990,7 @@ def instalments():
 def prem_freq_load():
     """phi: the *Ratenzahlungszuschlag* multiplier on the annual *Bruttobeitrag*.
 
-    Part of the guaranteed premium: a policy in force keeps the one it was written with,
+    Part of the guaranteed premium: a policy in force keeps the one agreed with it,
     :func:`prem_freq_load_init`.  On a policy issued at the valuation date or after it,
     *freq_loading_table.csv*'s, 1.000 annual, 1.020 half-yearly, 1.030 quarterly and 1.050
     monthly **[std]**, and **exactly 1.000 where the form is ``echt``**, because a genuine
@@ -1290,17 +1295,26 @@ def res_zill_pp(k):
 
 
 def res_min_pp(k):
-    """V^min: the § 169 Abs. 3 VVG floor reserve at the start of policy year k, per policy.
+    """V^min: the reserve the § 169 value may not fall below at the start of policy year k,
+    per policy, by the year the contract was concluded in.
 
-    ``res_net_pp(k) - alpha_cost() * max(1 - k/5, 0)`` for the 0-based **policy year**
-    ``k``: the same net reserve with the *angesetzte Abschluss- und Vertriebskosten* spread
-    **evenly over the first five contract years** rather than over the whole premium term.
-    The straight-line reading is **[std]**.
+    **From 2008 on** the § 169 Abs. 3 VVG floor, ``res_net_pp(k) - alpha_cost() * max(1 -
+    k/5, 0)`` for the 0-based **policy year** ``k``: the same net reserve with the
+    *angesetzte Abschluss- und Vertriebskosten* spread **evenly over the first five contract
+    years** rather than over the whole premium term.  The straight-line reading is
+    **[std]**.  On a long *gezillmert* contract this floor **normally binds**, with equality
+    to :func:`res_zill_pp` only at durations 0 and ``m``.  A model publishing only the
+    Zillmer reserve as the surrender value understates it at essentially every duration.
 
-    On a long *gezillmert* contract this floor **normally binds**, with equality to
-    :func:`res_zill_pp` only at durations 0 and ``m``.  A model publishing only the Zillmer
-    reserve as the surrender value understates it at essentially every duration.
+    **Before 2008** half the net reserve, ``res_net_pp(k) / 2``.  § 169 came with the VVG of
+    2008 and is not the law of an older contract, whose floor is the one the courts have
+    read into its terms, half of the *ungezillmerte Deckungskapital* **[unverified]**.  It
+    binds in the first years alone, so an older contract is surrendered at its
+    :func:`res_zill_pp`.  ``KLV_DE_S``, whose contracts are of 2012 and later, gives every
+    ``issue_year`` the first.
     """
+    if issue_year() < 2008:
+        return 0.5 * res_net_pp(k)
     return res_net_pp(k) - alpha_cost() * max(1.0 - k / 5.0, 0.0)
 
 
@@ -1408,9 +1422,9 @@ def bfz_si_pp():
     election year, which is what § 165 VVG prescribes: the paid-up benefit calculated by
     recognised actuarial rules on the *Rechnungsgrundlagen der Prämienkalkulation* **on the
     basis of the *Rückkaufswert* under § 169 Abs. 3 bis 5**.  So the paid-up sum inherits
-    the five-year spreading floor, and because that floor generally exceeds the Zillmer
-    reserve the sum bought is worth more than the reserve released, the difference being
-    :func:`bfz_uplift_pp`.
+    the floor, :func:`res_min_pp`, and where that exceeds the Zillmer reserve, as § 169's
+    generally does, the sum bought is worth more than the reserve released, the difference
+    being :func:`bfz_uplift_pp`.
 
     A policy in force past ``bfz_year`` has made the purchase, and this is the sum it
     bought, :func:`bfz_si_pp_init`.  Where the result falls below ``bfz_min_si``, 2 500 €
@@ -1681,7 +1695,7 @@ def bonus_si_pp(k):
 def prem_offset_pp(k):
     """The *Beitragsverrechnung* offset applied to the year-k *Zahlbeitrag*, per policy.
 
-    ``min(prem_charged_pp(k), surplus_credit_pp(k - 1))`` under ``beitragsverrechnung`` and
+    ``min(surplus_credit_pp(k - 1), prem_charged_pp(k))`` under ``beitragsverrechnung`` and
     zero otherwise: **last** year's declared surplus reduces **this** year's premium, capped
     at the premium so that a larger surplus never becomes a payment to the policyholder.  In
     the policy year under way at the valuation date the credit is the one made at the last
@@ -1699,7 +1713,7 @@ def prem_offset_pp(k):
     """
     if data.surplus_use_code()[idx] != BEITRAGSVERRECHNUNG or k < 1:  # noqa: F821
         return 0.0
-    return min(prem_charged_pp(k), surplus_credit_pp(k - 1))
+    return min(surplus_credit_pp(k - 1), prem_charged_pp(k))
 
 
 # ==========================================================================
@@ -2458,7 +2472,7 @@ def check_surplus_roll_fwd_resid(k):
 
     Under ``ansammlung``, ``av_sur_pp(k+1) - [av_sur_pp(k) (1 + a(k)) + C(k)]``; under
     ``bonus``, ``bonus_si_pp(k+1) - [bonus_si_pp(k) + C(k) / pu_single_prem(k+1)]``; under
-    ``beitragsverrechnung``, ``prem_offset_pp(k) - min(prem_charged_pp(k), C(k-1))``.
+    ``beitragsverrechnung``, ``prem_offset_pp(k) - min(C(k-1), prem_charged_pp(k))``.
 
     One check for three ledgers, because exactly one of them is live on any model point, and
     a model that credits the same surplus to two of them fails here rather than quietly
@@ -2471,7 +2485,7 @@ def check_surplus_roll_fwd_resid(k):
         return (bonus_si_pp(k + 1)
                 - (bonus_si_pp(k) + surplus_credit_pp(k) / pu_single_prem(k + 1)))
     credit = surplus_credit_pp(k - 1) if k >= 1 else 0.0
-    return prem_offset_pp(k) - min(prem_charged_pp(k), credit)
+    return prem_offset_pp(k) - min(credit, prem_charged_pp(k))
 
 
 def check_surplus_roll_fwd():
@@ -2489,7 +2503,7 @@ def check_surplus_roll_fwd():
 
 
 def check_surr_floor_resid(k):
-    """The § 169 Abs. 3 VVG surrender-floor residual in **policy year** k; zero everywhere.
+    """The surrender floor's residual in **policy year** k; zero everywhere.
 
     The sum of four one-sided violations, each of which can only be negative:
     ``res_guar_pp(k)`` below :func:`res_zill_pp` at ``k + 1``, below :func:`res_min_pp` at
@@ -2513,7 +2527,7 @@ def check_surr_floor_resid(k):
 
 
 def check_surr_floor():
-    """True when the § 169 Abs. 3 floor holds in every projected policy year.
+    """True when the floor under the surrender value holds in every projected policy year.
 
     From the one under way at the valuation date on, within ``roll_fwd_tol`` of the sum
     insured.  The *Rückkaufswert* is also checked non-negative in **every month** by
