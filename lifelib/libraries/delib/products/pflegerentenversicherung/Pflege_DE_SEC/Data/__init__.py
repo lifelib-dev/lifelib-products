@@ -216,10 +216,10 @@ def model_point_table():
        premium term runs, and after it where it has a *Beitragsrückgewähr*;
     7. a policy not in force brings none of the eleven columns of an opening state;
     8. a policy in force pays no annuity before its first *Karenzzeit* can have ended;
-    9. the escalated units of a grade are its share where there is no *Leistungsdynamik*, and
-       no less than it on any point; and no more than that share raised every month since
-       the first annuity can have begun, ``karenz_months + 1`` months after issue.  1 per
-       cent more passes, as a rounded number must.
+    9. the escalated units of a grade are its share where there is no *Leistungsdynamik*,
+       and no less than it on any point; and no more than that share raised every month
+       since the first annuity can have begun, ``karenz_months + 1`` months after issue.
+       1 per cent more passes, as a rounded number must.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -309,14 +309,14 @@ def model_point_table():
 
 
 def inforce_karenz():
-    """The policies in force inside the *Karenzzeit*, from *inforce_karenz_sec.csv*, checked.
+    """The policies in force inside the *Karenzzeit*, *inforce_karenz_sec.csv*, checked.
 
     One row for each *Pflegegrad* and month of the *Karenzzeit* in which a point in force
-    holds lives at the valuation date.  ``z`` counts the months since the onset, 1 for a life
-    that came into care in the last month before that date, and ``pols_karenz_init`` is the
-    share of the point's policies in force that is there.  They are paid nothing yet, pay
-    their *Beitrag*, and begin to draw the annuity ``karenz_months + 1 - z`` months on.  A
-    month without a row holds nobody, and the file may hold no row at all.
+    holds lives at the valuation date.  ``z`` counts the months since the onset, 1 for a
+    life that came into care in the last month before that date, and ``pols_karenz_init`` is
+    the share of the point's policies in force that is there.  They are paid nothing yet,
+    pay their *Beitrag*, and begin to draw the annuity ``karenz_months + 1 - z`` months on.
+    A month without a row holds nobody, and the file may hold no row at all.
 
     The checks run over the whole file at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or the lines, the header line 1:
@@ -394,8 +394,8 @@ def benefit_scale_table():
             raise ValueError(f"{name}: {rule} on line {bad}")
     for staffel_id in table["staffel_id"].unique().tolist():
         if sorted(grade[table["staffel_id"] == staffel_id].tolist()) != [1, 2, 3, 4, 5]:
-            raise ValueError(f"{name}: the schedule {staffel_id} must give the pflegegrad 1 "
-                             f"to 5, each once")
+            raise ValueError(f"{name}: the schedule {staffel_id} must give the "
+                             f"pflegegrad 1 to 5, each once")
     return table.assign(pflegegrad=grade.astype("int64"), benefit_pct=pct.astype("float64"))
 
 
@@ -445,8 +445,8 @@ def mort_table():
 def incidence_table():
     """The annual incidence into **any** *Pflegegrad*, from *incidence_table.csv*, checked.
 
-    ``Pflege_DE_S``'s file, a **[std]** exponential proxy by sex and attained age.  It is the
-    rate of leaving the active state for care; the grade entered is drawn from
+    ``Pflege_DE_S``'s file, a **[std]** exponential proxy by sex and attained age.  It is
+    the rate of leaving the active state for care; the grade entered is drawn from
     *care_table.csv*'s ``entry_share``.  Refused as :func:`mort_table` refuses its own,
     without the rule of the last age and with a rate from 0 to 1.
     """
@@ -484,11 +484,11 @@ def care_table():
     rate to the grade below, out to the active state from grade 1, before the age damping;
     and ``mort_mult``, the multiple on the **force** of active mortality.  All **[std]**.
 
-    Refused: a missing column; an ``entry_share``, ``det_rate`` or ``rec_rate`` that is not a
-    number from 0 to 1 and a ``mort_mult`` that is not above 0, naming the lines, the header
-    line 1; grades other than 1 to 5, each once; entry shares that do not sum to 1; and a
-    ``det_rate`` above 0 at grade 5, which has no grade above it.  Either of the last two
-    would lose lives between two states.
+    Refused: a missing column; an ``entry_share``, ``det_rate`` or ``rec_rate`` that is not
+    a number from 0 to 1 and a ``mort_mult`` that is not above 0, naming the lines, the
+    header line 1; grades other than 1 to 5, each once; entry shares that do not sum to 1;
+    and a ``det_rate`` above 0 at grade 5, which has no grade above it.  Either of the last
+    two would lose lives between two states.
     """
     name = care_file                                                 # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -523,10 +523,10 @@ def care_table():
 def lapse_table():
     """The annual lapse rates of the **active** state, from *lapse_table.csv*, checked.
 
-    ``Pflege_DE_S``'s file, by **1-based** policy year, entirely **[std]**; year 40's rate is
-    the ultimate, for every later year.  Refused: a missing column, a rate that is not a
-    number from 0 to 1, naming the lines, the header line 1, and policy years other than 1 to
-    40, each once.
+    ``Pflege_DE_S``'s file, by **1-based** policy year, entirely **[std]**; year 40's rate
+    is the ultimate, for every later year.  Refused: a missing column, a rate that is not a
+    number from 0 to 1, naming the lines, the header line 1, and policy years other than 1
+    to 40, each once.
     """
     name = lapse_file                                                # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -549,9 +549,9 @@ def surrender_table():
     """The guaranteed *Rückkaufswert* as a fraction of the premiums paid to date, checked.
 
     ``Pflege_DE_S``'s *surrender_table.csv*, by **1-based** policy year, the current one and
-    not the completed one; year 40's ratio is the ultimate, for every later year.  A **[std]**
-    shape, scale-free as a German contract states it.  Refused as :func:`lapse_table`
-    refuses its own, with a ratio that is a number, 0 or more.
+    not the completed one; year 40's ratio is the ultimate, for every later year.  A
+    **[std]** shape, scale-free as a German contract states it.  Refused as
+    :func:`lapse_table` refuses its own, with a ratio that is a number, 0 or more.
     """
     name = surrender_file                                            # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -757,8 +757,8 @@ def leistungsdynamik():
 def beitragsrueckgewaehr():
     """Whether each point pays the premiums back on death: int64 [point], 1 or 0.
 
-    Refused where the column is neither True nor False, naming every such point.  An int, not
-    a bool: a numpy bool array compiles as a Python object, not a memoryview.
+    Refused where the column is neither True nor False, naming every such point.  An int,
+    not a bool: a numpy bool array compiles as a Python object, not a memoryview.
     """
     table = model_point_table()
     codes = {True: 1, False: 0, "True": 1, "False": 0}
