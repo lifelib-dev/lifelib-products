@@ -2901,9 +2901,12 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
 
 def _run_sec(script, *args, check=True):
     """Run ``script``, a copy of ``run_sec.py``, with ``args``: its ASCII output, or the
-    completed process where ``check`` is false."""
+    completed process where ``check`` is false.  The runner writes UTF-8 on every platform,
+    as the harness's own runs do: a pipe on Windows takes the ANSI code page otherwise,
+    which writes a refusal's Korean as backslash escapes no message test finds."""
     done = subprocess.run([sys.executable, str(script), *args], capture_output=True,
-                          timeout=600)
+                          timeout=600,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     if not check:
         return done
     assert done.returncode == 0, done.stderr.decode(errors="replace")
