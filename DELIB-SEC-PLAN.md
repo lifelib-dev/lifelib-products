@@ -567,18 +567,15 @@ the splice leaves it level, and a test of its own moves one that is not, a row a
 
 **Precedents.** `FIA_US_SEC`, `IUL_US_SEC`, `RILA_US_SEC`.
 
-**Record — M9 and M10.** `c81bb54`. Twenty-five points: thirteen twins, ten restated in
+**Record — M9 and M10.** `cfd6936`. Twenty-five points: thirteen twins, ten restated in
 force, two issued later. Bit for bit with modelx compiled, on the committed points, the
-splice grid, the contract's longest frames and where the caps bind. The module: 210 tests in
-its default run and 8 compile tests, and 27 more on the full grid. Of sixty-four faults put
-into the model one at a time, sixty-three failed a test; the other, `Data`'s leeway for a
-rounded balance or premium, had none, and has one now.
+splice grid, the contract's longest frames and where the caps bind.
 
-Checked besides, outside the suite: eighty-four random contracts, restated in force in 251
-rows and issued later in 28, continue S; a month loop written from the contract, with no
-cell of either model, gives the cash flows of 460 random points to 1e-12, every path,
-declaration, election and rate changing by year; and compiled equals modelx on twelve
-invented sets of tables.
+Checked besides, outside the suite: forty random contracts, restated in force in 119 rows
+and issued later in 14, continue S; a month loop written from the contract, with no cell of
+either model, gives the cash flows of 400 random points to 1e-12, every path, declaration,
+election and rate changing by year; and compiled equals modelx on twelve invented sets of
+tables.
 
 What the build settled:
 
@@ -614,6 +611,31 @@ What the build settled:
   given and a Cap for each month ahead: twelve Caps would fail an extract's rounding;
 - the shipped paths and declarations hold forty years from the valuation date, so a policy
   issued years after it with a long *Aufschubdauer* is refused by name.
+
+**Review.** The model was then reviewed by a reader who had not built it. Its arithmetic
+held: a second projection agrees with it on the 25 points, on 480 invented contracts and on
+27 extremes to 1e-11. What was wrong lay in what a policy in force is given:
+
+- the balances from before an anniversary, given at a multiple of 12 months with the columns
+  of the *Indexjahr* that closes there, ran, and no month made that year's interest and
+  credits: such a base is refused;
+- today's election moved the *Indexjahr* under way, which was elected before it began: now
+  `elect_index_init`;
+- a policy made paid-up, on a tariff that takes its acquisition charge at once, was refused:
+  no premium bears that charge any more, so its shadow account was held to a charge of 0;
+- the page did not say that a month under way on the valuation date is one of those behind,
+  nor what a paying term cut to fewer than five years gives for its charge;
+- the runner printed an average for the premium, and where it had changed, nobody's;
+- and compiled, a policy past the end of two tables was refused for the other of them, as a
+  compiled `min` evaluates its second argument first, and each write into a DataFrame
+  printed a warning.
+
+Each is mended in the model or on the page, and held by a test. The module now runs 215
+tests by default and 10 compile tests, and 26 more on the full grid. Of the 142 faults put
+into the model one at a time, 64 before the review, 55 on what the reviews of its siblings
+changed and 23 after its own, 140 failed a test. The other two, `Data`'s leeway for a
+rounded balance or premium and an acquisition charge asked for on a tariff that has none,
+had none, and each has one now.
 
 **S bills a single premium again.** Its `prem_base_pp`, `prem_charge_acq_pp` and
 `prem_charge_acq_min_pp` take an *Einmalbeitrag* in the year `k_start()`, which on a point
