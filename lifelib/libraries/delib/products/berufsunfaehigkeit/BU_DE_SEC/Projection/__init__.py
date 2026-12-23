@@ -158,10 +158,10 @@ ALL            3      :func:`claims`: the three kinds together, ``BU_DE_S``'s
 .. rubric:: Reporting cells
 
 :func:`model_point`, the label accessors, which return the model point's text as the table
-spells it, and the reports :func:`result_cf`, :func:`result_states` and :func:`result_pols`
-return Python values, for a reader and for the comparison with :mod:`~.BU_DE_S`. No cell but
-these calls them, so they stay Python when the model compiles, and every other cell returns
-a C ``bint``, ``long long`` or ``double``.
+spells it, and the two reports, :func:`result_cf` and :func:`result_states`, return Python
+values, for a reader and for the comparison with :mod:`~.BU_DE_S`. No cell but these calls
+them, so they stay Python when the model compiles, and every other cell returns a C
+``bint``, ``long long`` or ``double``.
 
 .. rubric:: Symbols
 
@@ -277,7 +277,6 @@ expenses(t)                expenses(t)                       Acquisition and adm
 claim_expenses(t)          claim_expenses(t)                 Leistungsbearbeitungskosten
 net_cf(t)                  net_cf(t)                         Net cash flow, income positive
 liability_cf(t)            liability_cf(t)                   The same, outgo positive
-(none)                     result_pols()                     The counts, for a reader
 =========================  ================================  ============================
 
 .. rubric:: Sign convention
@@ -2360,36 +2359,6 @@ def result_states():
             "bu_rente_pp": [bu_rente_pp(t) for t in ts],
             "prem_gross_pp": [prem_gross_pp(t) for t in ts],
             "prem_zahl_pp": [prem_zahl_pp(t) for t in ts],
-        },
-        index=pd.Index(ts, name="t"),                                # noqa: F821
-    )
-
-
-def result_pols():
-    """The counts behind the cash flows, one row per month of the frame.
-
-    The three ledgers of :func:`result_cf` with what moves them: the month's issues,
-    ``pols_new_biz``; the premium-paying count and the claims in payment, which weigh the
-    premium and the maintenance cost; the transfers between the ledgers; and the three
-    exits, ``pols_maturity`` being the survivors of the last covered month.  ``BU_DE_S`` has
-    no issues to show and lets its survivors run past its frame, so it has no such table.
-    """
-    ts = list(range(proj_len()))
-    return pd.DataFrame(                                             # noqa: F821
-        {
-            "pols_if": [pols_if(t) for t in ts],
-            "pols_new_biz": [pols_new_biz(t) for t in ts],
-            "pols_actv": [pols_actv(t) for t in ts],
-            "pols_dis": [pols_dis(t) for t in ts],
-            "pols_runoff": [pols_runoff(t) for t in ts],
-            "pols_prem": [pols_prem(t) for t in ts],
-            "pols_dis_paid": [pols_dis_paid(t) for t in ts],
-            "pols_inception": [pols_inception(t) for t in ts],
-            "pols_recovery": [pols_recovery(t) for t in ts],
-            "pols_reactivation": [pols_reactivation(t) for t in ts],
-            "pols_death": [pols_death(t) for t in ts],
-            "pols_lapse": [pols_lapse(t) for t in ts],
-            "pols_maturity": [pols_maturity(t) for t in ts],
         },
         index=pd.Index(ts, name="t"),                                # noqa: F821
     )

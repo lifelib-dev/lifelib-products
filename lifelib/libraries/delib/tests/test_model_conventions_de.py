@@ -1260,7 +1260,10 @@ TWIN_FLOORS = {
     # -- Basis_DE_SEC (§6.6)
     # -- Riester_DE_SEC (§6.7)
     # -- Sofort_DE_SEC (§6.8)
-    # -- BU_DE_SEC (§6.9)
+    # The six residuals: each is the rounding of a difference about zero.
+    "BU_DE_SEC": {"check_net_cf_resid": 1e-9, "check_states_resid": 1e-9,
+                  "check_pols_roll_fwd_resid": 1e-9, "check_dis_roll_fwd_resid": 1e-9,
+                  "check_runoff_roll_fwd_resid": 1e-9, "check_prem_split_resid": 1e-9},
     # -- Pflege_DE_SEC (§6.10)
 }
 
