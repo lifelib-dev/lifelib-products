@@ -66,7 +66,7 @@ transitions act over it; surrender and death benefits fall at its **end**. Expen
 alone runs on ``t``, so the administration and claims costs are in valuation-date euros.
 
 What the policies in force bring with them is read from the inputs: the guaranteed *Beitrag*
-struck when they were written, and where they are, the share that is active, the share paid
+and the *Beiträge* paid so far; and where they are, the share that is active, the share paid
 at each *Pflegegrad* with what the *Leistungsdynamik* has made of its annuity, and the share
 in each month of the *Karenzzeit*. Today's basis strikes the tariff of new business; it
 moves no guaranteed premium already written.

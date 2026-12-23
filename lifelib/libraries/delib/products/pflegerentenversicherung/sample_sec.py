@@ -6,9 +6,9 @@ and the typing guard fails on it (DELIB-SEC-PLAN.md §4, C3).  So the run calls 
 ``Projection`` cell at least once.  The two reports and the six checks reach all but the
 cells called by name below: the reporting cells ``model_point`` and the label accessors,
 which only a reader asks for; ``point_id``, which only a refusal names; ``mort_rate_mth``
-and ``prem_net_level_pp``, which are published to be compared with; and the two the tariff
-reads for a *Beitragsrückgewähr* alone.  The run also asks the count and the claims at every
-code, which C4 compares.
+and ``prem_net_level_pp``, which are published to be compared with; and ``tar_pols_death``,
+which the tariff reads for a *Beitragsrückgewähr* alone.  The run also asks the count and
+the claims at every code, which C4 compares.
 
 The run takes two of the committed points, which meet every cell between them: one that
 opens with policies in all three ledgers, in the *Karenzzeit* too, and one issued after the
@@ -68,7 +68,7 @@ for point_id in POINTS:
 # The last of them is the one the tariff has priced.
 p.prem_net_level_pp()
 for s in range(p.end_mth()):
-    p.prem_units_at(s), p.tar_pols_death(s)
+    p.tar_pols_death(s)
 
 data = mx_model.Data
 blank = pd.read_csv(data.input_dir() / data.model_point_file).iloc[[0]]
