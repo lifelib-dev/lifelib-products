@@ -1203,11 +1203,23 @@ def pols_waived(t):
 
 
 def pols_prem(t):
-    """The policies that actually pay a *Beitrag*: ``pols_in_term(t) - pols_waived(t)``.
+    """The policies that actually pay a *Beitrag*: inside the premium term, the active, the
+    lives in their *Karenzzeit* and those at a grade the *Leistungsstaffel* pays nothing
+    for.
 
+    The in-term policies less the waived, to which :func:`check_waiver` holds it.  Summed
+    over those who pay, for where few do, the difference of the two is their rounding.
     **Not monotone**: it rises again when a *Herabstufung* revives a premium.
     """
-    return pols_in_term(t) - pols_waived(t)
+    if age(t) >= prem_end_age():
+        return 0.0
+    total = pols_act(t)
+    for g in range(1, 6):
+        if not waiver_flag(g):
+            total += pols_pg(t, g)
+        for z in range(1, karenz_months() + 1):
+            total += pols_karenz(t, g, z)
+    return total
 
 
 def pols_death(t):

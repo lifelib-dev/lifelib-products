@@ -474,7 +474,7 @@ def test_a_life_in_its_karenzzeit_is_paid_once_it_has_served_the_rest(states):
         annuity = point(model, label).result_cf()["claims_annuity"]
         assert (annuity.iloc[:7 - z] == 0.0).all() and annuity.iloc[7 - z] > 0.0, (label, z)
         frame = point(model, label).result_cf().iloc[:7 - z]
-        assert (frame["pols_prem"] == frame["pols_if"]).all(), (label, z)
+        assert abs(frame["pols_prem"] - frame["pols_if"]).max() < 1e-14, (label, z)
 
 
 def test_a_companion_without_a_row_is_a_group_without_a_life_in_its_karenzzeit(tmp_path):
@@ -603,8 +603,10 @@ def test_the_lives_that_outlast_the_last_month_are_counted_and_paid_nothing(
             1000.0 * s.pols_if(540) / s.pols_if(539), rel=1e-9)
         assert p.pols_death(0) + p.pols_lapse(0) + left == pytest.approx(
             1000.0, rel=1e-14)
+        paid = (p.claims(0, p.ANNUITY) + p.rkw_pp(0) * p.pols_lapse(0)
+                + p.brg_pp(0) * p.pols_death(0))
         assert p.net_cf(0) == pytest.approx(
-            p.premiums(0) - p.claims(0, p.ANNUITY) - p.expenses(0) - p.claim_expenses(0))
+            p.premiums(0) - paid - p.expenses(0) - p.claim_expenses(0), rel=1e-12)
         assert p.check_pols_roll_fwd() and p.check_states()
     new = point(sec_model, 13)
     assert 0.0 < new.pols_maturity(539) < 1e-22

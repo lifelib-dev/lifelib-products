@@ -111,8 +111,8 @@ already, put to a second use:
 |---|---|---|
 | `premium_mth` | the guaranteed *Beitrag* struck at issue, *Risikozuschlag* included: a month's, whatever the *Zahlweise*, or the whole *Einmalbeitrag*; on a policy not in force `Pflege_DE_S`'s column, 0 or a premium that overrides the tariff's | struck on the first-order basis of that day |
 | `pols_act_init` | the share of the point's policies in force that is active, needing no care; 0 on any other | what the years behind them have left |
-| `pols_pg1_init` … `pols_pg5_init` | the share at each *Pflegegrad* whose *Karenzzeit* is served: it draws the annuity where the *Leistungsstaffel* pays one; 0 on any other | the same |
-| `esc_pg1_init` … `esc_pg5_init` | those lives again, each counted as many times over as the *Leistungsdynamik* has raised its annuity: the share itself without one; 0 on any other | each annuity rises from its own beginning |
+| `pols_pg1_init`, `pols_pg2_init`, `pols_pg3_init`, `pols_pg4_init`, `pols_pg5_init` | the share at each *Pflegegrad* whose *Karenzzeit* is served: it draws the annuity where the *Leistungsstaffel* pays one; 0 on any other | the same |
+| `esc_pg1_init`, `esc_pg2_init`, `esc_pg3_init`, `esc_pg4_init`, `esc_pg5_init` | those lives again, each counted as many times over as the *Leistungsdynamik* has raised its annuity: the share itself without one; 0 on any other | each annuity rises from its own beginning |
 
 The rest of the policies in force are in care and still inside the *Karenzzeit*. A companion
 file holds them, `inforce_karenz_sec.csv`, a row for each *Pflegegrad* and month of the
@@ -250,6 +250,7 @@ ledgers still hold the lives above, and here they are 0. What differs besides, a
 | `end_mth()` | S's `proj_len()` | the policy month cover ends at, which the pricing engine runs to |
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
 | `pols_act(t)`, `pols_karenz(t, g, z)`, `pols_pg(t, g)`, `esc_pg(t, g)` | open on the shares of the policies in force | S's `status_init()` opened a point in one state |
+| `pols_prem(t)` | the sum of the policies that pay, which `check_waiver()` holds to the in-term less the waived | S took that difference, which is the rounding of the two where few pay, and which its check could not fail |
 | `premium_mth_pp()` | the policy's own in force, whether or not today's tariff could strike one; refuses a tariff whose loadings take the whole premium, and one that comes to 0, naming the point | S struck a premium below 0, or of 0 |
 | `expense_infl_factor(t)` | on `t` | the valuation clock |
 | `expenses(t)` | acquisition on `pols_new_biz(t)` | S charged it at `t = 0` |
