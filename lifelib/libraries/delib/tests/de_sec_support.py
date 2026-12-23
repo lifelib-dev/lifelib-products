@@ -1279,6 +1279,68 @@ def _rlv_c4_also(proj):
 # ---- Pflege_DE_SEC (DELIB-SEC-PLAN.md §6.10) ----
 
 
+# What Pflege_DE_S carries into month d, before any month-d event: the guaranteed Beitrag
+# struck at issue, a month's or the whole Einmalbeitrag; and, per policy in force there, the
+# lives that are active, those paid in each Pflegegrad, and the escalated units of each
+# grade.  The lives inside the Karenzzeit are the companion's.
+_PFLEGE_STATE = {
+    "premium_mth": lambda s, d: s.premium_mth_pp(),
+    "pols_act_init": lambda s, d: s.pols_act(d) / s.pols_if(d),
+}
+for _g in range(1, 6):
+    _PFLEGE_STATE[f"pols_pg{_g}_init"] = (
+        lambda s, d, g=_g: s.pols_pg(d, g) / s.pols_if(d))
+for _g in range(1, 6):
+    _PFLEGE_STATE[f"esc_pg{_g}_init"] = (
+        lambda s, d, g=_g: s.esc_pg(d, g) / s.pols_if(d))
+
+# A twin's premium_mth is S's own column: 0 where S's tariff strikes the premium.
+_PFLEGE_TWIN_STATE = _in_force_only(_PFLEGE_STATE) | {
+    "premium_mth": lambda s, d: s.premium_mth()}
+
+
+def _pflege_karenz(s_model, table):
+    """``inforce_karenz_sec.csv``: the lives of each row in force inside the *Karenzzeit*.
+
+    One row for each *Pflegegrad* and month ``z`` of the *Karenzzeit* that holds any, with
+    its lives as a share of the policies in force."""
+    points = {policy_id: point_id for point_id, policy_id
+              in s_model.Data.model_point_table()["policy_id"].items()}
+    rows = []
+    for row in table[table["duration_mth"] > 0].itertuples(index=False):
+        s, d = s_model.Projection[points[row.source_policy_id]], row.source_mth
+        rows += [(row.point_id, g, z, s.pols_karenz(d, g, z) / s.pols_if(d))
+                 for g in range(1, 6) for z in range(1, s.karenz_months() + 1)
+                 if s.pols_karenz(d, g, z) > 0.0]
+    return pd.DataFrame(rows, columns=["point_id", "pflegegrad", "z", "pols_karenz_init"])
+
+
+def _pflege_arg_map(name, args):
+    """S's keys as ``Pflege_DE_SEC`` takes them.
+
+    S names the start and the end of a month ``BEG`` and ``END``, SEC the count before the
+    month's decrements and after them.  S keys its first-order rates by policy month, SEC by
+    the policy year they are constant over; a deterioration rate is constant for good.
+    """
+    if name == "pols_if_at":
+        return (args[0], {"BEG": "BEF_DECR", "END": "AFT_DECR"}[args[1]])
+    if name in ("tar_mort_rate", "tar_inc_rate", "tar_mort_rate_care", "tar_rec_rate"):
+        return (args[0] // 12, *args[1:])
+    if name == "tar_det_rate":
+        return args[1:]
+    return _total_is_all(name, args)
+
+
+_PFLEGE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DECR"),
+                 "claims": ("ANNUITY", "LAPSE", "DEATH", "ALL")}
+
+
+def _pflege_c4_also(proj):
+    """What C4 compares of a ``Pflege_DE_SEC`` point beyond its full sweep: the count and
+    the claims at every code, in every month."""
+    _every_code(proj, _PFLEGE_CODED)
+
+
 # Per product, how its SEC table is generated from its S twin (D8).
 SEC_SPECS: dict[str, SecSpec] = {
     # Derived rows: the anchor at its first anniversary, where its renewal commission starts,
@@ -1310,7 +1372,26 @@ SEC_SPECS: dict[str, SecSpec] = {
     # -- Riester_DE_SEC (§6.7)
     # -- Sofort_DE_SEC (§6.8)
     # -- BU_DE_SEC (§6.9)
-    # -- Pflege_DE_SEC (§6.10)
+    # Derived rows: the anchor on its tenth anniversary; a contract between two quarterly
+    # bills, and one between two annual ones; two whose premium term is over, one of them
+    # with a Beitragsrückgewähr still to pay; an Einmalbeitrag paid long ago; lives in every
+    # month of a Karenzzeit; an annuity escalated for years; and a cover in its last month.
+    "Pflege_DE_SEC": SecSpec(
+        twin="Pflege_DE_S",
+        column_map={"duration_mth_init": None, "status": None},
+        duration_of=lambda row: row["duration_mth_init"],
+        derived=((1, 120), (3, 100), (4, 310), (5, 150), (6, 60), (7, 400), (8, 480),
+                 (9, 290), (13, 539)),
+        future=((1, 3), (7, 5)),
+        state=_PFLEGE_STATE,
+        twin_state=_PFLEGE_TWIN_STATE,
+        companions={"inforce_karenz_sec.csv": _pflege_karenz},
+        # status is the state columns' now; and S's two tuples are a cell for each number,
+        # which the product's module compares with them.
+        exempt=frozenset({"status_init", "tar_p_act", "tar_p_pg"}),
+        twin_arg_map=_pflege_arg_map,
+        c4_also=_pflege_c4_also,
+    ),
 }
 
 

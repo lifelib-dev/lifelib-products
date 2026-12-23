@@ -144,6 +144,9 @@ MODELS = {
                       "mort_table_id")}),
     "BU_DE_S": ("products/berufsunfaehigkeit/BU_DE_S", MONTHLY),
     "Pflege_DE_S": ("products/pflegerentenversicherung/Pflege_DE_S", MONTHLY),
+    "Pflege_DE_SEC": ("products/pflegerentenversicherung/Pflege_DE_SEC", MONTHLY | {
+        "twin": "Pflege_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "staffel_id", "prem_mode")}),
 }
 
 
@@ -182,6 +185,11 @@ INPUT_FILES = {
         "basis_table.csv", "benefit_scale_table.csv", "care_table.csv",
         "expense_table.csv", "incidence_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "surrender_table.csv"},
+    "Pflege_DE_SEC": {
+        "basis_table.csv", "benefit_scale_table.csv", "care_table.csv",
+        "expense_table.csv", "incidence_table.csv", "inforce_karenz_sec.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table.csv",
+        "surrender_table.csv"},
     "RLV_DE_S": {
         "benefit_schedule.csv", "freq_loading_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "nvg_schedule.csv"},
