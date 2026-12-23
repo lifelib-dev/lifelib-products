@@ -904,7 +904,7 @@ def test_ten_increases_are_ten_contracts_and_not_one_of_today_s_sum(tmp_path):
 
 
 def test_a_premium_that_runs_is_held_to_the_net_premium_of_its_basis(tmp_path):
-    """It lies between that premium, less a cent for a tariff without loadings rounded, and
+    """It lies from that premium, less a cent, since one without loadings may be rounded, to
     twice it; and one no bill is to come of may be anything from 0.
 
     The net premiums are formed here, from the mortality table alone.  Point 18 pays by the
@@ -944,12 +944,13 @@ def test_a_premium_that_runs_is_held_to_the_net_premium_of_its_basis(tmp_path):
 def test_a_bound_widened_takes_the_contract_it_kept_out(tmp_path):
     """The three bounds on what is issued are References, and modelx needs no more than one
     to be set: ``KLV_DE_S``, which has none, projects a life of 17, one of 61 and a cover of
-    41 years, whose last year lapses at the table's last row, and so does this model."""
+    45 years, whose forty-first to forty-fourth lapse at the table's last row, and so does
+    this model."""
     theirs = pd.read_csv(CASES.folder / "model_point_table.csv", index_col="point_id")
     for name, bound, values in (
             ("issue_age_min", 17, {"issue_age": 17}),
             ("issue_age_max", 61, {"issue_age": 61}),
-            ("policy_term_max", 41, {"policy_term": 41, "prem_term": 41})):
+            ("policy_term_max", 45, {"policy_term": 45, "prem_term": 45})):
         edit = put(1, **values)
         folder = temp_inputs(tmp_path / f"s_{name}", model_path(S),
                              model_points=edit(theirs))
@@ -958,6 +959,7 @@ def test_a_bound_widened_takes_the_contract_it_kept_out(tmp_path):
               reading(ours, "wide", {name: bound}) as model):
             want, have = projection(s_read, 1).result_cf(), point(model, 1).result_cf()
             assert frame_mismatches(want, have, rtol=1e-11, atol=1e-9) == [], name
+    assert have.loc[40 * 12:44 * 12 - 1, "claims_lapse"].min() > 0.0
 
 
 def test_the_equivalence_is_asserted_where_this_model_strikes_the_premium(tmp_path):
