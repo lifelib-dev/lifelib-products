@@ -71,7 +71,8 @@ frame has 327.
 |---|---|
 | the premium and its paying term, the charges, the *Indexjahr* and its twelve months, the *Wahlrecht*, the lapse table and the zero of the final policy year, the attained age | the monthly index returns; the Cap, the Quote and the *Überschussanteilsatz*; expense inflation, `inflation_factor(t) = 1.015 ^ (t // 12)` |
 
-`Index_DE_S` reads all of the second column from issue. Here each is what it is in the world:
+`Index_DE_S` reads all of the second column from issue. Here each is what it is in the
+world:
 
 - **The index is one path for every policy.** Month `t` of the projection is month `t` of
   *index_return_table.csv*, row `t // 12` and column `t % 12 + 1`, whatever month of its own
@@ -159,9 +160,9 @@ fault: a column missing, a number that is not one its column can hold, a paying 
 runs past *Rentenbeginn*, an opening state on a policy that is not in force, and one that
 contradicts itself. The account holds every credit, so the ledger is no more than the
 account; the premiums paid and those to come are no more than the *Beitragssumme*; no month
-adds more than its Cap to the sum. Numbers are compared to 1 %, so an extract may round them.
-It needs none of the three columns the generator adds, `row_kind`, `source_policy_id` and
-`source_mth`, which no formula reads.
+adds more than its Cap to the sum. Numbers are compared to 1 %, so an extract may round
+them. It needs none of the three columns the generator adds, `row_kind`, `source_policy_id`
+and `source_mth`, which no formula reads.
 
 ## The *Indexjahr* under way
 
@@ -413,7 +414,9 @@ model to what every `_DE_SEC` model must do.
   at one `t`; the election stays with the policy year; and a declaration that changes each
   year splices as a level one does.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
-  policy; the checks close on no policy and on a million.
+  policy.
+- **The checks** close on no policy and on a million, on an extract rounded to the cent and
+  on one that leaves blank what no cash flow reads; and each fails on the fault it is for.
 - **What a policy keeps**: today's *Ratenzahlungszuschlag* moves no premium in force, and a
   single premium is billed once.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not
