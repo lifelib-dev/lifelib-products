@@ -61,7 +61,8 @@ DELIB-SEC-PLAN.md adopts:
 * C2's fingerprint: :func:`fingerprint_months` names the frame's first, last and quartile
   months; :func:`fingerprint_text` writes a literal that reads back as the freeze exactly,
   within 92 columns; and :func:`fingerprint_mismatches` reports every kind of departure,
-  a spike in a month the freeze does not name and a zero column that moves included.
+  a spike in a month the freeze does not name and a zero column that moves included.  It
+  reads the reports a model has by month, which delib's name after what they hold.
 * Compiling: :func:`cython_missing` names what a machine lacks, and :func:`require_cython`
   skips, or fails under ``DELIB_REQUIRE_CYTHON=1``; :class:`SecBuilds` builds a model
   once and keeps a failed build's error for every asker; C3's readers find every kind of
@@ -1431,6 +1432,53 @@ def test_every_departure_from_a_fingerprint_is_reported():
     assert found["columns"] == ["point 1: result_pols columns ['pols_death'], frozen "
                                 "['pols_lapse']"]
     assert found["points"] == ["points: frozen [1], now [1, 2]"]
+
+
+_FP_REPORT = """def {name}():
+    ts = list(range(rows if {by_month} else 2))
+    return pd.DataFrame({{"state": [1.5 * t for t in ts]}},
+                        index=pd.Index(ts, name="t" if {by_month} else "policy_year"))
+"""
+
+
+def test_a_fingerprint_takes_the_reports_a_model_has_by_month():
+    """The cash flows of every model, and beside them the second report of one that sets it
+    out by month, whatever its name.
+
+    One by policy year is left out, under a name the fingerprint knows or another: its rows
+    are not the frame's months.  And a report frozen by month that a model later sets out
+    by year, or drops, is a departure, not a report left out.
+    """
+    taken, frozen = {}, {}
+    cases = {"fund": ("result_fund", True), "states": ("result_states", True),
+             "pols_by_year": ("result_pols", False), "surplus": ("result_surplus", False)}
+    for case, (name, by_month) in cases.items():
+        model = _fp_model(f"fp_{case}", 9)
+        try:
+            del model.Projection.result_pols
+            model.Projection.new_cells(
+                name, formula=_FP_REPORT.format(name=name, by_month=by_month))
+            frozen[case] = fingerprint(model)
+            assert fingerprint_mismatches(frozen[case], model) == []
+            taken[case] = [k for k in frozen[case][2] if k not in ("rows", "months")]
+        finally:
+            model.close()
+    assert taken == {"fund": ["result_cf", "result_fund"],
+                     "states": ["result_cf", "result_states"],
+                     "pols_by_year": ["result_cf"], "surplus": ["result_cf"]}
+    assert frozen["fund"][1]["result_fund"]["state"] == (54.0, 12.0,
+                                                         (0.0, 3.0, 6.0, 9.0, 12.0))
+    monthly, model = _fp_model("fp_monthly", 9), _fp_model("fp_yearly", 9)
+    try:
+        by_month = fingerprint(monthly)
+        model.Projection.result_pols.formula = _FP_REPORT.format(
+            name="result_pols", by_month=False)
+        lines = fingerprint_mismatches(by_month, model)
+    finally:
+        monthly.close()
+        model.close()
+    assert lines == [f"point {label}: result_pols columns None, frozen ['pols_death']"
+                     for label in (1, 2)]
 
 
 # ---------------------------------------------------------------------------

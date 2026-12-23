@@ -1345,11 +1345,11 @@ def _bu_c4_also(proj):
 
 # Per product, how its SEC table is generated from its S twin (D8).
 SEC_SPECS: dict[str, SecSpec] = {
-    # Derived rows: the anchor at its first anniversary, where its renewal commission starts,
-    # and midway through a policy year, between two annual instalments; the other sex in its
-    # last month of cover; a monthly payer on a falling sum; a paying term with one
-    # instalment left; an increment inside its own § 161 window; and two lives in the last
-    # year of the base cover's.
+    # Derived rows: the anchor at its first anniversary, where its renewal commission
+    # starts, and midway through a policy year, between two annual instalments; the other
+    # sex in its last month of cover; a monthly payer on a falling sum; a paying term with
+    # one instalment left; an increment inside its own § 161 window; and two lives in the
+    # last year of the base cover's.
     "RLV_DE_SEC": SecSpec(
         twin="RLV_DE_S",
         column_map={"duration_y": None, "issue_date": None},
@@ -1928,11 +1928,16 @@ def check_generated(spec_name, product_dir=None, *, s_model=None):
 # C2 -- the Phase 1 fingerprint
 
 
-FINGERPRINT_REPORTS = ("result_cf", "result_pols")
-"""The reports a fingerprint freezes: the cash flows, and the counts behind them (§5.4).
+FINGERPRINT_REPORTS = ("result_cf", "result_pols", "result_fund", "result_states")
+"""The reports a fingerprint freezes, of those a model has with a row a month: the cash
+flows, and the counts or the state behind them (§5.4).
 
 ``result_pols`` carries what no ``result_cf`` column shows, the decrements one by one and
-the expiries, and it is cheap, so it is frozen beside the cash flows.
+the expiries, and it is cheap, so it is frozen beside the cash flows.  A delib model names
+that report after what it holds, ``FRV_DE_S`` ``result_fund`` and ``BU_DE_S``
+``result_states``.  Where it runs by policy year, as ``RV_DE_S``'s ``result_pols`` does and
+``KLV_DE_S``'s ``result_surplus``, the cash flows alone are frozen: a fingerprint's months
+are the frame's.
 """
 
 FINGERPRINT_RTOL = 1e-12
@@ -1958,12 +1963,16 @@ def _report_print(df, months):
 
 
 def _point_frames(model):
-    """``(label, {report: frame})`` for every model point of ``model``, in table order."""
+    """``(label, {report: frame})`` for every model point of ``model``, in table order: of
+    :data:`FINGERPRINT_REPORTS`, those the model has that are indexed by ``t``."""
     from de_registry import point_keys, projection
     labels = model.Data.model_point_table().index
     for key, label in zip(point_keys(model), labels):
         proj = projection(model, key)
-        yield int(label), {name: proj.cells[name]() for name in FINGERPRINT_REPORTS}
+        frames = {name: proj.cells[name]() for name in FINGERPRINT_REPORTS
+                  if name in proj.cells}
+        yield int(label), {name: df for name, df in frames.items()
+                           if df.index.name == "t"}
 
 
 def fingerprint(model):
