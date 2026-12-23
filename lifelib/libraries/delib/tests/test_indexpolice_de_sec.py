@@ -263,8 +263,8 @@ CASES = Cases(
           for label, shadow in ((8, 75_001.0), (13, 15_751.0))),
         *((f"a charge above its {n} premiums",
            put(14, prem_term_y=term, acq_charge_pp_init=charge),
-           f"{FILE}: acq_charge_pp_init must be at most prem_gross_pp for each of the "
-           "first five premiums; it is not at point_id [14]")
+           f"{FILE}: acq_charge_pp_init must be at most the first five premiums, those "
+           "paid and those still to fall due; it is not at point_id [14]")
           for n, term, charge in (("five", 27, 12_121.0), ("two", 2, 4_849.0))),
         ("no surcharge for a last premium due at t = 0",
          put(23, duration_mth=132, prem_paid_init=33_000.0, freq_load_init=None),
@@ -781,6 +781,64 @@ def test_a_value_no_cash_flow_reads_is_handed_on_as_given(tmp_path):
                 0.98 * max(account, given[2]) * 1.01, rel=1e-12)
 
 
+def test_an_anniversary_less_than_a_month_ahead_is_given_either_way(tmp_path):
+    """Two weeks before its ninth anniversary point 15 has begun 108 policy months.  Month 0
+    then opens on the anniversary, and the balances are those after the close: no month
+    makes the ninth *Indexjahr*'s interest and credit, and what that year ran on is not
+    read.  With the balances from before the close it is given 107 months, and the model
+    closes the year in month 0.
+
+    Either way the policy goes on as its row in the table does seven months on, each on the
+    index path from its own valuation date: in the premiums and the benefits of every month,
+    and in every annual amount from the tenth policy year on.
+    """
+    def later(months):
+        """The index's paths from a valuation date so many months later."""
+        def edit(t):
+            t = t.sort_values(["index_id", "t"])
+            paths = t[MONTHS].to_numpy().reshape(t["index_id"].nunique(), -1)
+            moved = np.roll(paths, -months, axis=1).reshape(-1, 12)
+            return t.assign(**dict(zip(MONTHS, moved.T)))
+        return {RETURNS: edit}
+    flows = ["pols_if", "premiums", "claims_death", "claims_lapse", "claims_maturity"]
+    with reading(model_path(SEC), "whole") as model:
+        p = point(model, 15)
+        cash, years = p.result_cf(), p.result_index().loc[10:]
+        returns = [p.index_return(8, m) for m in range(6, 12)]
+        before = {"duration_mth": 107, "policy_count": p.pols_if(6),
+                  "index_sum_init": p.index_sum_init() + sum(
+                      min(r, p.index_cap_init()) for r in returns),
+                  "index_return_year_init": (1.0 + p.index_return_year_init()) * math.prod(
+                      1.0 + r for r in returns) - 1.0}
+        after = {**before, "duration_mth": 108, "policy_count": p.pols_if(7),
+                 "av_pp_init": p.av_pp(9), "av_min_pp_init": p.av_min_pp(9),
+                 "guar_locked_init": p.credit_cum_pp(9)}
+        close_of_year = (p.av_pp_init(), p.guar_int_pp(8), p.index_credit_pp(8), p.av_pp(9))
+        assert [round(x, 2) for x in close_of_year] == [
+            21_680.91, 216.81, 1_271.17, 23_168.89]
+    for months, given in ((6, before), (7, after)):
+        folder = CASES.inputs(tmp_path / str(months), put(15, **given)(CASES.committed()),
+                              later(months))
+        with reading(folder, "later") as model:
+            q = point(model, 15)
+            assert frame_mismatches(cash, q.result_cf(), t_offset=months, columns=flows,
+                                    rtol=1e-12) == [], months
+            assert frame_mismatches(years, q.result_index().loc[10:], rtol=1e-12) == [], (
+                months)
+
+
+def test_a_year_s_premium_is_whole_in_the_columns_whatever_the_zahlweise(sec_model):
+    """Point 18 pays 210 a month and has paid three times.  As ``Index_DE_S`` takes a year's
+    premium as the year opens, its columns hold all twelve, less the year's charges in the
+    account, and no month of the projection shows the nine still to come."""
+    p, year = point(sec_model, 18), 12 * 210.0
+    charges = 0.03 * year + 0.025 * 2_400.0 * 32 / 5
+    assert p.duration_mth_init() == 3 and p.prem_gross_pp(1) == year
+    assert p.prem_paid_init() == year / 1.05 == 2_400.0
+    assert p.av_pp_init() == pytest.approx((year - charges) * (1.0 - 0.0025), rel=1e-12)
+    assert [p.premiums(t) > 0.0 for t in range(10)] == [False] * 9 + [True]
+
+
 # ---------------------------------------------------------------------------
 # A contract that has changed since issue, or is of another day
 
@@ -792,15 +850,17 @@ def test_a_contract_changed_since_issue_is_projected_as_it_stands(tmp_path):
 
     Point 14 has paid one premium of 2,400 of 27, and 324 of its charge of 1,620.  Its
     premium is cut to 1,200, or raised to 4,800: 26 premiums at the new one are to come, and
-    the next four bear 324 each, where today's premium would give 162 or 648.  Made paid-up,
-    it has one premium and bears no more.  Point 8 has paid six premiums of its eight, two
-    having been waived.  And point 19 has paid 10,000 into its *Einmalbeitrag* of 50,000.
+    the next four bear 324 each, where today's premium would give 162 or 648.  Cut to 300,
+    it brings less than it bears, and the account makes up the rest.  Made paid-up, it has
+    one premium and bears no more.  Point 8 has paid six premiums of its eight, two having
+    been waived.  And point 19 has paid 10,000 into its *Einmalbeitrag* of 50,000.
     """
     changed = (
         # (point, {column: value}), Beitragssumme, the premium of the next policy year, the
         # acquisition charge on it, and what of it reaches the account
         ((14, {"prem_gross_pp": 1_200.0}), 33_600.0, 1_200.0, 324.0, 840.0),
         ((14, {"prem_gross_pp": 4_800.0}), 127_200.0, 4_800.0, 324.0, 4_332.0),
+        ((14, {"prem_gross_pp": 300.0}), 10_200.0, 300.0, 324.0, -33.0),
         ((14, {"prem_term_y": 1, **_blank("prem_gross_pp", "freq_load_init",
                                           "acq_charge_pp_init")}), 2_400.0, 0.0, 0.0, 0.0),
         ((8, {"prem_paid_init": 36_000.0}), 150_000.0, 6_000.0, 0.0, 5_820.0),

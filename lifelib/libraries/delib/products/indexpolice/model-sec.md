@@ -113,9 +113,10 @@ two, and eleven of its own. The first two are `basiclife/BasicTerm_SE`'s:
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
-whose tenth anniversary is the valuation date is 120, and pays its eleventh premium in month
-0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one issued
-two weeks before it is 1, its first premium and its acquisition expense behind it.
+whose tenth anniversary is the valuation date, or falls two weeks after it, is 120, and pays
+its eleventh premium in month 0; one whose tenth anniversary was two weeks before it is 121,
+and has paid it; one issued two weeks before it is 1, its first premium and its acquisition
+expense behind it.
 
 Twelve columns are what a policy in force brings with it, per policy, and are 0 on any
 other. Six are its own in whatever month of its policy year it is, three of them
@@ -123,14 +124,15 @@ other. Six are its own in whatever month of its policy year it is, three of them
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
-| `av_pp_init` | the *Deckungskapital*: at an anniversary the balance before that year's premium; part-way through a policy year the balance after its premium, the charges on it and the charge on the account, and before its interest | the premiums, the charges and the credits of the years behind it |
+| `av_pp_init` | the *Deckungskapital* as month 0 opens: on an anniversary, the balance before that year's premium; inside a policy year, the balance after its premium, the charges on it and the charge on the account, and before its interest | the premiums, the charges and the credits of the years behind it |
 | `av_min_pp_init` | the same balance with the acquisition cost spread over five years, § 169 Abs. 3 VVG, which floors the surrender value | the same. `Index_DE_S` has no column for it, and opens it at the account |
 | `guar_locked_init` | the *Höchststandsicherung* ledger, every credit made so far | the *Indexjahre* behind it |
-| `prem_paid_init` | the annual-mode premiums fallen due before the valuation date, that of the policy year under way among them | the *Beitragsgarantie* stands on what was paid |
+| `prem_paid_init` | the annual-mode premiums of the policy years begun before the valuation date, each of them whole | the *Beitragsgarantie* stands on what was paid |
 | `freq_load_init` | the *Ratenzahlungszuschlag* multiplier of its *Zahlweise*, 1.05 for 5 % | part of the premium it was written at: a surcharge changed since is new business's |
 | `acq_charge_pp_init` | the acquisition charge struck at issue, the whole of it, which its first five premiums bear in equal parts | struck on the *Beitragssumme* and the tariff of that day: its premium may have changed since, and the *Höchstzillmersatz* has, from 40 ‰ to 25 ‰ in 2015 |
 
-The other six are of the *Indexjahr* it is part-way through:
+The other six are of the *Indexjahr* it is part-way through, `duration_mth` no multiple of
+12:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
@@ -140,6 +142,35 @@ The other six are of the *Indexjahr* it is part-way through:
 | `index_quote_init` | its *Partizipationsquote* | the same |
 | `index_sum_init` | the sum of its months behind the valuation date, each capped above and not floored below | the path begins at the valuation date |
 | `index_return_year_init` | the index's growth over the same months, compounded and uncapped | the same |
+
+**The balances are those month 0 opens on.** `duration_mth` says which those are, and not
+the date.
+
+- **A multiple of 12**: month 0 opens on an anniversary, the valuation date or a day in the
+  month after it. The interest and the credits of the policy year that closes there are in
+  the accounts and the ledger, even where they are still to be made on the valuation date,
+  because no month of the projection makes them. The premium of the year that opens is not.
+  None of the six columns of an *Indexjahr* is read.
+- **Any other number**: month 0 falls inside a policy year. That year's premium and charges
+  are in the accounts. Its interest and its credits are not: the model makes them as the
+  year ends.
+
+Seven months on, two weeks before its ninth anniversary, point 15 is at 108. Its
+`av_pp_init` is then 23,168.89 €, with the 216.81 € of interest and the 1,271.17 € its ninth
+*Indexjahr* is about to credit in it. An extract that has the 21,680.91 € from before the
+close gives 107 instead, with the six columns and eleven months behind. Month 0 is then that
+*Indexjahr*'s twelfth, its return the path's; the model closes the year, and the anniversary
+falls in month 1. No premium is taken twice, as there is one a year. A policy less than a
+month before its *Rentenbeginn* is given in that way alone, as point 22 is, at 443 months of
+444: at 444 it is refused, as one past its *Rentenbeginn*.
+
+**A year's premium is taken whole as the year opens**, whatever the *Zahlweise*, as in
+`Index_DE_S`. A policy that pays by instalment brings the whole premium of each policy year
+begun, in `prem_paid_init` and in its accounts. The instalments of the year under way that
+are still to be paid are in them, and in no month of the projection. Point 18 has paid three
+instalments of 210 €: its `prem_paid_init` is 2,400 €, the year's premium before the
+*Ratenzahlungszuschlag*, and the nine still to come, 1,890 €, are in no row of
+`result_cf()`.
 
 A column is asked for where a cash flow reads it. The six are read part-way through a policy
 year after the first, whose base is zero: the base always, the declared rate where some of
@@ -162,7 +193,7 @@ premiums from issue.
 fault: a column missing, a number that is not one its column can hold, a paying term that
 runs past *Rentenbeginn*, an opening state on a policy that is not in force, and one that
 contradicts itself. The account holds every credit, so the ledger is no more than the
-account; no premium bears more of the acquisition charge than it brings; no month adds more
+account; the acquisition charge is no more than the first five premiums; no month adds more
 than its Cap to the sum. Numbers are compared to 1 %, so an extract may round them. It needs
 none of the three columns the generator adds, `row_kind`, `source_policy_id` and
 `source_mth`, which no formula reads.
@@ -179,17 +210,19 @@ A contract is given as it stands at the valuation date, on the terms it was writ
   `prem_paid_init` what was paid, at the premiums there were. The *Beitragssumme*, which a
   death benefit's floor stands on, is the two together: point 14, cut from 2,400 € to
   1,200 € after its first premium, has 2,400 + 26 × 1,200 = 33,600 €. Its acquisition charge
-  stays the 1,620 € struck at issue, and its next four premiums bear 324 € each. The charge
-  a later increase brings, over five years of its own, has no column: `Index_DE_S` has no
-  *Dynamik*.
-- **It was made paid-up**: `prem_term_y` is the number of premiums it paid. **A
-  *Zuzahlung***, or a premium waived, is in `prem_paid_init` and the account.
+  stays the 1,620 € struck at issue, and its next four premiums bear 324 € each.
+- **It was made paid-up**: `prem_term_y` is the number of premiums it paid.
+- **It was topped up**, or a premium was waived: `prem_paid_init` and the accounts hold what
+  was paid.
 - **It is older than a rule of today's.** The bounds of what is issued are asked of new
   business alone. One of them is a *Rentenbeginn* from 62 on, the age § 20 EStG ties its
   relief to for contracts concluded from 2012 on; for an older one it is 60. Only the
   *Aufschubdauer* of at most forty years is asked of every point, because the compiled
   caches are sized from it. A contract whose terms have no § 169 Abs. 3 VVG floor gives its
   `av_pp_init` as its `av_min_pp_init`.
+- **What has no column** is what `Index_DE_S` does not model: a second *Garantieniveau* or
+  *Rechnungszins* for later premiums, as each step of a *Dynamik* may bring, and the
+  acquisition charge of that step, spread over five years of its own.
 
 ## The *Indexjahr* under way
 
@@ -235,7 +268,8 @@ Every table but the model points, and every Reference of the basis:
 | in a report alone | `rentenfaktor_guar` and `rentenfaktor_curr`, which `ann_monthly_pp()` reads |
 | never | *freq_load_table.csv*; `acq_cost_rate` and `zill_cap_rate`, the acquisition charge of new business; `acq_expense_rate`, the insurer's expense at issue; `entry_age_min`, `entry_age_max`, `ann_start_age_min`, `ann_start_age_max` and `proj_len_y_min`, the bounds of what is issued |
 
-An anniversary on the valuation date is the next one, and falls in month 0.
+An anniversary that falls in month 0, on the valuation date or less than a month after it,
+is the next one.
 
 The charges, `zill_years`, the *Stornoabzug* and the *Rentenfaktor* are the tariff's, and
 the model holds one, as `Index_DE_S` does. A new value moves policies in force with the
@@ -451,6 +485,9 @@ model to what every `_DE_SEC` model must do.
 - **The *Indexjahr* under way**: what is behind it is zero, what is to come is S's, and its
   months ahead are S's one by one. The opening columns of four rows are worked out from the
   input files and the tariff, with no model read.
+- **An anniversary less than a month ahead**: with the balances from after the close at a
+  multiple of 12 months, or from before it at one month fewer, a policy has the same years
+  from there on.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **What of today's basis reaches a policy in force, and when**: every table and Reference,

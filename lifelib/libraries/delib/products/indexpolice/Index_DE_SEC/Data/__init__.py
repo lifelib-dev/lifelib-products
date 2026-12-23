@@ -61,10 +61,10 @@ freq_load_file         freq_load_table()           freq_load_table.csv
 first is the policies the point stands for: those still in force at the valuation date, or
 those issued on it or after. The second is the policy months **begun before the valuation
 date**. A policy issued on that date is 0; one issued two weeks before it is 1, its first
-premium behind it; one whose tenth anniversary it is, 120, and that anniversary's premium is
-month 0's; one whose tenth anniversary was two weeks before it, 121, and its next premium
-falls at ``t = 11``. A policy issued ``k`` months after it is ``-k``, ``k`` at most
-``future_horizon_mth``, 120 as shipped.
+premium behind it; one whose tenth anniversary it is, or falls two weeks after it, 120, and
+that anniversary's premium is month 0's; one whose tenth anniversary was two weeks before
+it, 121, and its next premium falls at ``t = 11``. A policy issued ``k`` months after it is
+``-k``, ``k`` at most ``future_horizon_mth``, 120 as shipped.
 
 Twelve more hold what a policy in force brings with it, per policy, and are 0 or blank on
 any other. Six are the policy's in whatever month of its policy year it is:
@@ -72,22 +72,23 @@ any other. Six are the policy's in whatever month of its policy year it is:
 ======================  ===============================================================
 Column                  What a policy in force carries into the valuation date
 ======================  ===============================================================
-av_pp_init              The *Deckungskapital*: at a policy anniversary the balance
-                        before that year's premium; part-way through a policy year the
+av_pp_init              The *Deckungskapital* as month 0 opens: on an anniversary the
+                        balance before that year's premium; inside a policy year the
                         balance after its premium and charges, before its interest
 av_min_pp_init          The same balance on the § 169 Abs. 3 VVG spread of the
                         acquisition cost, which floors the surrender value
 guar_locked_init        The *Höchststandsicherung* ledger: every credit made so far
-prem_paid_init          The annual-mode premiums fallen due before the valuation date,
-                        that of the policy year under way among them
+prem_paid_init          The annual-mode premiums of the policy years begun before the
+                        valuation date, each of them whole
 freq_load_init          The *Ratenzahlungszuschlag* multiplier the policy was written
                         with, 1.05 for 5 per cent
 acq_charge_pp_init      The acquisition charge struck at issue, the whole of it, which the
                         first premiums bear in equal parts
 ======================  ===============================================================
 
-Six describe the *Indexjahr* a policy is part-way through. What it runs on was fixed when it
-began and holds to its end, whatever has been declared since:
+Six describe the *Indexjahr* a policy is part-way through, ``duration_mth`` no multiple of
+12. What it runs on was fixed when it began and holds to its end, whatever has been declared
+since:
 
 ======================  ===============================================================
 Column                  What the *Indexjahr* under way carries into the valuation date
@@ -104,6 +105,21 @@ index_return_year_init  The index's growth over the same months, compounded, unc
 ``av_pp_init``, ``guar_locked_init`` and ``prem_paid_init`` are :mod:`~.Index_DE_S`'s
 columns, which it reads at an anniversary. ``duration_mth`` replaces its ``dur_init``, a
 number of whole policy years.
+
+**The balances are those month 0 opens on,** and ``duration_mth`` says which those are, not
+the date. At a multiple of 12 month 0 opens on an anniversary, the valuation date or a day
+in the month after it. The interest and the credits of the policy year that closes there are
+in the accounts and the ledger, even where they are still to be made on the valuation date,
+because no month of the projection makes them; the premium of the year that opens is not,
+and the six are not read. At any other number the year's premium and charges are in the
+accounts, and its interest and credits are not: the model makes them as the year ends. An
+extract that has the balances from before the close gives one month fewer, 119 for 120, and
+the six with eleven months behind; the model then closes the year in month 0. A policy less
+than a month before its *Rentenbeginn* is given in that way alone.
+
+**A year's premium is taken whole as the year opens,** whatever the *Zahlweise*, as in
+:mod:`~.Index_DE_S`. The instalments of the year under way that are still to be paid are in
+``prem_paid_init`` and in the accounts, and in no month of the projection.
 
 **A column is asked for where a cash flow reads it.** The six are read part-way through a
 policy year after the first, whose base is 0: the base always, the declared rate where some
@@ -133,12 +149,12 @@ are References of ``Projection``, the one tariff of every point, as in
 
 Each reader checks the file it reads, over the whole of it at once, and the first rule that
 fails raises ``ValueError``, naming the file and every point, line or key at fault: a
-missing column, a repeated key, a value that is not a number or lies outside its range, a
-rate given in per cent among them, a path whose years leave a gap, an opening state that
-contradicts itself. ``Index_DE_S`` met most of these only when a projection reached them,
-and read some without a word. Whether a point is still before its *Rentenbeginn* at the
-valuation date, whether the contract issues it, and whether a policy in force lacks an
-acquisition charge its tariff has, are rules of the product rather than of the table, and
+missing column, a repeated key, a value that is not a number or lies outside its range, as
+2.5 for 2.5 per cent does, a path whose years leave a gap, an opening state that contradicts
+itself. ``Index_DE_S`` met most of these only when a projection reached them, and read some
+without a word. Whether a point is still before its *Rentenbeginn* at the valuation date,
+whether the contract issues it, and whether a policy in force lacks an acquisition charge
+its tariff has, are rules of the product rather than of the table, and
 ``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
@@ -259,10 +275,10 @@ def model_point_table():
     8. what a policy brings can be true together.  Its account holds every credit of its
        ledger, and the base of its *Indexjahr*, less a charge of 5 per cent at the most; its
        shadow account is at most half as much again as the account and the acquisition
-       charge together, more than any spread of that charge makes; no premium bears more of
-       that charge than it brings; and capped months sum to no more than the Cap for each.
-       A number within 1 per cent passes, as one rounded to the cent, or to a few decimals,
-       must.
+       charge together, more than any spread of that charge makes; that charge is no more
+       than the first five premiums, those paid and those still to fall due; and capped
+       months sum to no more than the Cap for each.  A number within 1 per cent passes, as
+       one rounded to the cent, or to a few decimals, must.
 
     The premium, or an opening column, that no cash flow of its point reads is returned as
     given, and as 0 where it is blank.
@@ -371,8 +387,10 @@ def model_point_table():
     rules += [(~held | (mth >= 12) | nothing[column],
                f"{column} must be 0 in the first policy year")
               for column in ("guar_locked_init", "index_base_pp_init")]
-    account = 1.01 * values["av_pp_init"]
+    account, premium = 1.01 * values["av_pp_init"], values["prem_gross_pp"]
     charge = values["acq_charge_pp_init"].where(bears, 0.0)
+    five = (values["prem_paid_init"].clip(lower=fallen * premium)
+            + (term.clip(upper=5) - fallen) * premium)
     rules += [
         (term <= years, "prem_term_y must be at most ann_start_age less entry_age"),
         (~held | (values["guar_locked_init"] <= account),
@@ -380,9 +398,9 @@ def model_point_table():
         (~floored | (values["av_min_pp_init"] <= 1.5 * (values["av_pp_init"] + charge)),
          "av_min_pp_init must be at most half as much again as av_pp_init and "
          "acq_charge_pp_init together"),
-        (~bears | (charge <= 1.01 * term.clip(upper=5) * values["prem_gross_pp"]),
-         "acq_charge_pp_init must be at most prem_gross_pp for each of the first five "
-         "premiums"),
+        (~bears | (charge <= 1.01 * five),
+         "acq_charge_pp_init must be at most the first five premiums, those paid and those "
+         "still to fall due"),
         (~later | (0.95 * values["index_base_pp_init"] <= account),
          "index_base_pp_init must be at most av_pp_init, which holds it"),
         (~by_cap | (values["index_sum_init"]
@@ -485,8 +503,8 @@ def surplus_rate_table():
     ``Index_DE_S``'s file, **[std]**: the rate that is the option budget.  **Its years count
     from the valuation date here**, as the Caps' do: two policies whose *Indexjahre* begin
     in the same twelve months are granted one declaration, whatever their ages.  Refused,
-    naming the lines: a missing column, a rate that is not a number from 0 to 0.2, as one
-    given in per cent is not, and years that do not run from 0 without a gap or a repeat.
+    naming the lines: a missing column, a rate that is not a number from 0 to 0.2, such as
+    2.5 for 2.5 per cent, and years that do not run from 0 without a gap or a repeat.
     """
     name = surplus_rate_file                                         # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -719,8 +737,8 @@ def freq_load():
 def av_pp_init():
     """The *Deckungskapital* of a policy in force: float64 [point]; 0 on any other.
 
-    At a policy anniversary the balance before the year's premium; part-way through a policy
-    year the balance after its premium and charges.
+    As month 0 opens: on an anniversary the balance before the year's premium, inside a
+    policy year the balance after its premium and charges.
     """
     return model_point_table()["av_pp_init"].to_numpy(dtype="float64")
 
@@ -738,8 +756,8 @@ def guar_locked_init():
 
 
 def prem_paid_init():
-    """The annual-mode premiums fallen due before the valuation date: float64 [point]; 0 on
-    a policy not in force."""
+    """The annual-mode premiums of the policy years begun before the valuation date, each of
+    them whole: float64 [point]; 0 on a policy not in force."""
     return model_point_table()["prem_paid_init"].to_numpy(dtype="float64")
 
 

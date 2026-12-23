@@ -60,11 +60,11 @@ every point, so the frames of a block line up and sum row by row.
 ``duration_mth(t)`` counts **policy months** from issue: ``duration_mth_init() + t``, where
 :func:`duration_mth_init`, read from the model point, is the policy months begun before the
 valuation date, so that month 0 is the first to begin on it or after it. It is 120 for a
-policy whose tenth anniversary is the valuation date, 121 for one whose tenth anniversary
-was two weeks before it, 0 for one issued on it and ``-k`` for one issued ``k`` months
-later. The clock is :mod:`~.Index_DE_S`'s ``t``, and the contract runs on it: the premium
-and its paying term, the *Indexjahr*, the lapse table and the zero of the final policy year,
-the *Wahlrecht*, the attained age.
+policy whose tenth anniversary is the valuation date or falls two weeks after it, 121 for
+one whose tenth anniversary was two weeks before it, 0 for one issued on it and ``-k`` for
+one issued ``k`` months later. The clock is :mod:`~.Index_DE_S`'s ``t``, and the contract
+runs on it: the premium and its paying term, the *Indexjahr*, the lapse table and the zero
+of the final policy year, the *Wahlrecht*, the attained age.
 
 **Almost nothing on this product is monthly, and the argument of a cell says so.** What the
 contract does once a year takes the 0-based policy year ``k``, counted from issue as in
@@ -102,11 +102,14 @@ Twelve amounts a policy in force carries into the valuation date are read from i
 point, because today's basis would give them wrong. Four are balances: the account
 (:func:`av_pp_init`), its § 169 Abs. 3 shadow (:func:`av_min_pp_init`), the
 *Höchststandsicherung* ledger (:func:`guar_locked_init`) and the premiums paid
-(:func:`prem_paid_init`), on which the guarantee at *Rentenbeginn* stands. Two were struck
-at issue: the *Ratenzahlungszuschlag* its premium was guaranteed with
-(:func:`freq_load_init`), whatever today's table charges, and its acquisition charge
-(:func:`acq_charge_pp_init`), whatever its premium has become since. The *Beitragssumme*
-needs none: it is the premiums paid and those still to fall due (:func:`prem_sum`).
+(:func:`prem_paid_init`), on which the guarantee at *Rentenbeginn* stands. They are those
+month 0 opens on: where that is an anniversary, the interest and the credits of the year
+that closes there are in them, made or not on the valuation date, because no month of the
+projection makes them. Two were struck at issue: the *Ratenzahlungszuschlag* its premium was
+guaranteed with (:func:`freq_load_init`), whatever today's table charges, and its
+acquisition charge (:func:`acq_charge_pp_init`), whatever its premium has become since. The
+*Beitragssumme* needs none: it is the premiums paid and those still to fall due
+(:func:`prem_sum`).
 
 The other six are of the *Indexjahr* a policy is part-way through
 (:func:`is_opening_year_y`). Its premium, the charges on it and the charge on the account
@@ -438,11 +441,11 @@ def pols_if_init():
 
 
 def av_pp_init():
-    """The *Deckungskapital* per policy as the projection opens; 0 on a policy not in force.
+    """The *Deckungskapital* per policy as month 0 opens; 0 on a policy not in force.
 
-    At a policy anniversary the balance before that year's premium.  Part-way through a
-    policy year the balance after its premium, the charges on it and the charge on the
-    account, and before its interest.
+    On an anniversary the balance before that year's premium, with the interest and the
+    credits of the year that closes in it.  Inside a policy year the balance after its
+    premium, the charges on it and the charge on the account, and before its interest.
     """
     return float(data.av_pp_init()[idx])                             # noqa: F821
 
@@ -457,18 +460,20 @@ def av_min_pp_init():
 
 
 def guar_locked_init():
-    """The *Höchststandsicherung* ledger as the projection opens; 0 where not in force.
+    """The *Höchststandsicherung* ledger as month 0 opens; 0 where not in force.
 
-    Every credit made before the valuation date, of either arm.  The account says what the
-    policy is worth, the ledger how much of it can never be lost.
+    Every credit made until then, of either arm.  The account says what the policy is worth,
+    the ledger how much of it can never be lost.
     """
     return float(data.guar_locked_init()[idx])                       # noqa: F821
 
 
 def prem_paid_init():
-    """The annual-mode premiums fallen due before the valuation date; 0 where not in force.
+    """The annual-mode premiums of the policy years begun before the valuation date, each of
+    them whole; 0 where not in force.
 
-    That of the policy year under way among them: the base of the guarantee so far.
+    The base of the guarantee so far.  That of the year under way is whole too, though some
+    of its instalments may still have to be paid: they are in no month of the projection.
     """
     return float(data.prem_paid_init()[idx])                         # noqa: F821
 
@@ -609,8 +614,8 @@ def proj_len():
     It refuses, raising ``ValueError``, a Reference the formulas cannot run on
     (:func:`basis_ok`) and, naming the point:
 
-    * one whose *Rentenbeginn* fell at or before the valuation date, which an in-force
-      extract should not carry;
+    * one whose *Rentenbeginn* falls in month 0 or fell before it.  A policy less than a
+      month before its *Rentenbeginn* is given one month fewer, its last (``Data``);
     * one issued from the valuation date on that the contract does not issue: an
       *Eintrittsalter* outside ``entry_age_min``, 25, and ``entry_age_max``, 55; a
       *Rentenbeginn* outside ``ann_start_age_min``, 62, and ``ann_start_age_max``, 70; an
@@ -662,10 +667,11 @@ def proj_len():
 def duration_mth_init():
     """The policy months begun before the valuation date, the ``duration_mth`` column.
 
-    96 for a policy issued eight years to the day before the valuation date, whose ninth
-    premium is month 0's, and 97 for one issued two weeks earlier, which has paid it; 0 for
-    one issued on it; and -3 for one to be issued three months after it, which ``Data``
-    admits up to ``future_horizon_mth`` months ahead.
+    96 for a policy whose eighth anniversary is the valuation date or falls two weeks after
+    it, and whose ninth premium is month 0's; 97 for one whose eighth anniversary was two
+    weeks before it, which has paid that premium; 0 for one issued on it; and -3 for one to
+    be issued three months after it, which ``Data`` admits up to ``future_horizon_mth``
+    months ahead.
     """
     return int(data.duration_mth()[idx])                             # noqa: F821
 
@@ -704,7 +710,7 @@ def k_start():
     12``.
 
     0 for a policy not in force.  For one in force it is the year under way, or the one that
-    begins on the valuation date where that is an anniversary.  Every annual construction is
+    begins with month 0 where that opens on an anniversary.  Every annual construction is
     defined from here: what came before it is in the opening state.
     """
     return max(duration_mth_init(), 0) // 12
@@ -725,8 +731,8 @@ def is_opening_year_y(k):
 
     ``12 k < duration_mth_init() < 12 (k + 1)``.  Its opening events, the premium, the
     charges and the terms of the *Indexjahr*, are history, which the opening state holds;
-    its interest and its credits are still to come.  Never on a policy whose anniversary the
-    valuation date is, nor on one issued at it or after.
+    its interest and its credits are still to come.  Never on a policy whose anniversary
+    falls in month 0, nor on one issued at the valuation date or after it.
     """
     return 12 * k < duration_mth_init() < 12 * (k + 1)
 
