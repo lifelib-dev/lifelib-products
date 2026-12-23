@@ -195,6 +195,9 @@ def model_point_table():
         ``duration_mth`` at most ``12 pol_loan_year``, where the draw is month 0's event or
         a later one; and on a 무해지 point, ``cv_floor_ratio`` 0, whose draw fell inside
         납입기간, or on a 전기납 one, there having been no value to lend against.
+        ``Projection.proj_len()``, which alone computes the value the draw was made
+        against, holds a balance carried past a draw that lent nothing, that value 0, to a
+        won.
     """
     name = model_point_file                                          # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
