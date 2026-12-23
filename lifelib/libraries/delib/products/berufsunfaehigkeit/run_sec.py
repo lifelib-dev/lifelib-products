@@ -245,7 +245,9 @@ else:
     struck = ("guaranteed since issue" if proj.duration_mth_init() > 0
               else "given with the point" if proj.gross_prem_ann() > 0
               else "struck on today's tariff")
-    ratio = proj.prem_zahl_ratio(proj.t_entry())
+    bill = next((t for t in range(proj.t_entry(), proj.proj_len()) if proj.prem_due(t)),
+                proj.t_entry())           # a year with no bill to come may have no ratio
+    ratio = proj.prem_zahl_ratio(bill)
     print("Bruttobeitrag {:,.2f} EUR/y in instalments, {}; Zahlbeitrag {:,.2f} EUR/y, "
           "{:.0%} of it; insured BU-Rente {:,.2f} EUR/month".format(
               annual, struck, ratio * annual, ratio, proj.bu_rente_pp(proj.t_entry())))

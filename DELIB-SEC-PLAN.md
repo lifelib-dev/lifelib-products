@@ -1233,14 +1233,16 @@ cohorts as two lists a month, one of lives and one of lives times their annuity.
 first-order chain of the same form prices the contract at issue.
 
 **Opening state.** The guaranteed premium, S's own `gross_prem_ann`, above 0 in force, and
-`freq_load_init`, its *Ratenzahlungszuschlag*, both while an instalment is still to come.
-Shares of the policies in force: active, `pols_actv_init`; in claim at each claim duration,
-`inforce_claims_sec.csv`; and in each run-off month, `inforce_runoff_sec.csv`, the two with
-the annuity each cohort is paid. They sum to 1, and replace `status` and
-`claim_duration_init`, which could say one state of one policy.
+`freq_load_init`, its *Ratenzahlungszuschlag*, both while an instalment is still to come;
+and `beitragsverrechnung_init`, the share of it the policy year under way is billed, while
+an instalment of that year is. Shares of the policies in force: active, `pols_actv_init`; in
+claim at each claim duration, `inforce_claims_sec.csv`; and in each run-off month,
+`inforce_runoff_sec.csv`, the two with the annuity each cohort is on. They sum to 1, and
+replace `status` and `claim_duration_init`, which could say one state of one policy.
 
 **Clocks.** All the contract's: S has no expense inflation and no path, and its month 0 is
-the valuation date already.
+the valuation date already. Today's *Beitragsverrechnung* reaches a policy in force at its
+next anniversary.
 
 **Crux.** The cohort lists. As cells of `(t, z)` they would grow with the square of the
 term, on both bases. A claim is held instead by two numbers that do not change from month to
@@ -1253,17 +1255,39 @@ first-order chain is read in force.
 
 **Precedents.** `IP_UK_SEC`, whose companion holds claim cohorts; `LTC_JP_SEC`.
 
-**Record — M17 and M18.** `618e737`. Twenty-four points: thirteen twins, two of them in
+**Record — M17 and M18.** `8d9bc36`. Twenty-four points: thirteen twins, two of them in
 force; nine restated in force; two issued later. Bit for bit with modelx compiled, on the
 committed points, the splice grid, the contract's longest frames and where the caps bind. A
 simulation by month and claim duration, written from `technical-notes.md` alone, gives the
-cash flows of a hundred and eight random contracts to 3e-13, seventy-two of them in force
-with up to forty claims, each on an amount of its own. The module: 182 tests in its default
-run and 8 compile tests, and 31 more on the full grid. Of 67 faults put into the model one
-at a time, it sees 64. The other three move no number and no verdict: claims past the
-ultimate year counted at another month of it, which all have the same rates; and two checks'
-tolerances that do not grow with the count, whose rounding stays below them even on a
-million contracts.
+cash flows of sixty-four random contracts to 4e-13, forty-eight of them in force with up to
+forty claims, each on an amount of its own. The module: 195 tests in its default run and 9
+compile tests, and 31 more on the full grid, which has not been run since the review below.
+Of 81 faults put into the model one at a time, it sees 78. The other three move no number
+and no verdict: claims past the ultimate year counted at another month of it, which all have
+the same rates; and two checks' tolerances that do not grow with the count, whose rounding
+stays below them even on a million contracts. Fourteen of the 81 lie in the lines the review
+changed. Another 29 were written for those lines and have not been run: in the refusal of a
+ratio on new business, in what `Data` hands on where nothing reads a column, in the
+companions' band, and in `is_opening_year(t)` and `prem_zahl_ratio(t)`.
+
+**Review.** The model was then reviewed by a reader who had not built it. A simulation of
+the reader's own agrees with it on 42 random contracts in force to 5e-15, and no test was
+found that could not fail. What was wrong lay again where S has nothing to compare with, in
+what a policy in force brings along:
+
+- a *Beitragsverrechnung* declared since the last anniversary was billed from month 0, and
+  not from the next one: now `beitragsverrechnung_init`;
+- the page gave a claim inside its *Karenzzeit* by what it would first be paid, an increase
+  too much where an anniversary of the onset is still ahead: it is given by what it is on;
+- the claims' relation still refused true claims, one whose increases count from the first
+  payment, as S's specification has them, and those of a row that stands for contracts of
+  several sizes: now one band, from a sixth of to six times what the row's terms give;
+- the page did not say what the opening claims leave out, that neither model has cover that
+  ends before the benefits do, nor which of S's conventions on the *Karenzzeit* are kept;
+- and `Data` wrote columns into the frame it returns, which pandas takes for a chained
+  assignment in compiled code: the numbers were right, and four warnings came with them.
+
+Each is mended, and each that moves a number or a refusal is held by a test.
 
 What the building showed:
 
@@ -1277,17 +1301,20 @@ What the building showed:
   digits, which every parser reads alike.
 - *S pays the run-off of claims it never paid.* A claim that ends inside the *Karenzzeit*
   enters the three months of § 174 VVG as one in payment does: 1.8 % of the *BU-Renten* of
-  point 13, whose *Karenzzeit* is twelve months. SEC keeps S's number.
+  point 13, whose *Karenzzeit* is twelve months. And one still inside it is billed, where
+  the conditions waive its premium from the month after the onset: 0.9 % of the
+  *Zahlbeitrag* there. SEC keeps S's numbers, and the page gives them.
 - *A contract's past is not what its columns would make of it.* The claims' relation, meant
-  to catch an amount per year, also refused a claim that surplus had raised, and one struck
-  under larger increases than those to come. It now asks for what must hold and no more, and
-  the page says how to give a contract that was concluded before 2008, or has changed since
-  issue: by its amounts of month 0, which is the next anniversary's month where that is less
-  than a month ahead, so that today's would lose an increase. Multiples and the
-  *Rechnungszins* are bounded against figures in per cent. A premium nothing asks for is
-  handed on as it is given, where an impossible one had become 0. And the page's list of
-  what of today reaches a policy in force, which had left out four inputs, is held by a test
-  that moves each Reference and each table column alone.
+  to catch an amount per year, also refused a claim that surplus had raised, one struck
+  under larger increases than those to come, and those the review found. It is there for a
+  factor of twelve, and asks for no more than it takes to see one. The page says how to give
+  a contract that was concluded before 2008, or has changed since issue: by its amounts of
+  month 0, which is the next anniversary's month where that is less than a month ahead, so
+  that today's would lose an increase. Multiples and the *Rechnungszins* are bounded against
+  figures in per cent. A premium nothing asks for is handed on as it is given, where an
+  impossible one had become 0. And the page's list of what of today reaches a policy in
+  force, which had left out four inputs, is held by a test that moves each Reference and
+  each table column alone.
 
 ### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
 
