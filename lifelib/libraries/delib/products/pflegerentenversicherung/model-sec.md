@@ -327,11 +327,10 @@ imported, before anything is computed, where modelx would recompute.
 
 ### The sample and the spec
 
-`sample_sec.py` is the run mx2cy types each cell from. It calls every cell on three of the
-committed points, the shortest that between them meet every cell, because each call is
-traced and all twenty-five would make two million. The labels are called once more on a copy
-whose labels are blank, so that they compile to Python objects and return a blank as modelx
-does.
+`sample_sec.py` is the run mx2cy types each cell from. It calls every cell on two of the
+committed points, which meet every cell between them, because each call is traced and all
+twenty-five would make two million. The labels are called once more on a copy whose labels
+are blank, so that they compile to Python objects and return a blank as modelx does.
 
 `spec_sec.py` sizes each cell's C-array cache from the contract the model's own References
 state, `age_at_entry_min` 18, `omega_age_max` 110, `karenz_months_max` 12 and
@@ -401,7 +400,7 @@ model to what every `_DE_SEC` model must do.
   inflation off, whose clocks part. And every STRIDE-PENDING month of every S point, or
   every month on the full grid, opens on S's.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
-  behind exact zeros.
+  behind exact zeros, and is charged the premium of one issued today.
 - **The opening state**, against numbers formed outside S: a mixed group is the sum of its
   states, each is paid, and pays, what its contract says in month 0, and a life inside the
   *Karenzzeit* is paid once it has served the rest of it.
