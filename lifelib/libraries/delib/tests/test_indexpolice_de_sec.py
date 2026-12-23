@@ -814,11 +814,13 @@ def test_what_a_true_contract_might_hold_passes_right_or_wrong(tmp_path):
     """The page names what ``Data`` cannot tell from a true contract, and each runs: a Cap
     of 0.9 % given as 0.9, an instalment of 210 for the year's 2,400, the *Beitragssumme* of
     the whole term for what was paid, for the premiums of whole years the instalments paid
-    so far, seven of twelve in a first year or one in a ninth, and an *Indexjahr* without
-    the month under way.
+    so far, seven of twelve in a first year or one in a ninth, an *Indexjahr* without the
+    month under way, and the balances from before the close of one at a multiple of 12.
 
-    That is point 15 given the sum of its four completed months, 3.30 %, and not of the five
-    behind month 0, the fifth of which lost 3.70 %: it is credited 10.25 % for 6.55 %.
+    The last two are point 15's.  Given the sum of its four completed months, 3.30 %, and
+    not of the five behind month 0, the fifth of which lost 3.70 %, it is credited 10.25 %
+    for 6.55 %.  Given at its ninth anniversary the account from before the ninth year's
+    close, with no base, it goes on from that, and the year's 1,487.98 is made nowhere.
     """
     table = CASES.committed()
     for i, (label, given) in enumerate((
@@ -827,13 +829,16 @@ def test_what_a_true_contract_might_hold_passes_right_or_wrong(tmp_path):
             (18, {"prem_paid_init": 32 * 2_400.0}),
             (18, {"prem_paid_init": 7 * 210.0}),
             (15, {"prem_paid_init": 8 * 2_400.0 + 210.0}),
-            (15, {"index_sum_init": 0.033}))):
+            (15, {"index_sum_init": 0.033}),
+            (15, {"duration_mth": 108, "index_base_pp_init": 0.0}))):
         folder = CASES.inputs(tmp_path / str(i), put(label, **given)(table))
         with reading(folder, "taken") as model:
             p = point(model, label)
             assert p.result_cf().notna().all(axis=None) and p.check_av_roll_fwd(), i
             if "index_sum_init" in given:
                 assert p.index_credit_pp(8) == pytest.approx(0.1025 * 19_407.244973881945)
+            if "duration_mth" in given:
+                assert p.av_pp(9) == p.av_pp_init() == pytest.approx(21_680.91, abs=0.005)
 
 
 def test_a_value_no_cash_flow_reads_is_handed_on_as_given(tmp_path):

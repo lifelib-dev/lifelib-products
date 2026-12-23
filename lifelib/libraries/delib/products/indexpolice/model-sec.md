@@ -227,8 +227,10 @@ nothing. One monthly instalment given for `prem_gross_pp` reads as a contract cu
 twelfth. The *Beitragssumme* of the whole term given for `prem_paid_init` reads as one
 topped up by the premiums still to come, and the guarantee holds those twice. The
 instalments paid so far pass for the premiums of whole years once they come near them, as
-seven of point 18's twelve do in its first year, and a single one in point 15's ninth. And
-the sum of an *Indexjahr* passes without its month under way.
+seven of point 18's twelve do in its first year, and a single one in point 15's ninth. The
+sum of an *Indexjahr* passes without its month under way. And the balances from before the
+close of an *Indexjahr* pass at a multiple of 12 where no base is beside them; no month then
+makes that year's interest and credits.
 
 ### A contract that has changed, or is of another day
 
