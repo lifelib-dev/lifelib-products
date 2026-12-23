@@ -1130,13 +1130,14 @@ def _stray_in_shipped(s_model, table):
 
 @pytest.mark.parametrize("build, fault", [
     (_fixed_rows, "it wrote rows without a point_id"),
-    (_first_point, r"given 1 rows, it wrote rows of point_id \[1\], which it was not given"),
+    (_first_point,
+     r"given 1 rows, it wrote rows of point_id \[1\], which it was not given"),
     (_stray_in_shipped,
      r"given 16 rows, it wrote rows of point_id \[17\], which it was not given"),
 ])
 def test_a_companion_builder_that_is_not_row_local_is_refused_beside_derived_refs(build,
                                                                                   fault):
-    """A builder that writes rows beyond those it is given is refused beside ``derived_refs``.
+    """A builder writing rows beyond those it is given is refused beside ``derived_refs``.
 
     Each ``derived_refs`` row's companion rows are built from that row alone and joined to
     the rest, so a builder that writes rows of its own on every call, as uslib's re-based

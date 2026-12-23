@@ -12,8 +12,8 @@ turn, read for this one.
 export (F2): one whose cells still read pandas, the shape mx2cy handles least well, where
 the SEC models' compile tests compile the shape the C step writes for it.  mx2cy's two
 inputs are written by the test rather than added to the product directory.  The sample
-runs ``result_cf()`` on every point of the shipped table, all fourteen.  The spec sizes every
-cache of integer parameters for the longest frame any contract can have, because a
+runs ``result_cf()`` on every point of the shipped table, all fourteen.  The spec sizes
+every cache of integer parameters for the longest frame any contract can have, because a
 compiled cache raises ``IndexError`` past its end (F4), and the test reads the generated
 declarations to see that it did, since the numbers cannot show it: mx2cy ignores a spec
 key or space name it does not know and sizes each cache from the sample instead, and the
