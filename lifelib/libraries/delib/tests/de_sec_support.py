@@ -1471,11 +1471,11 @@ def _index_growth(s, k, m):
 # What Index_DE_S carries into month d, before any month-d event: the account and its § 169
 # Abs. 3 shadow; the credits locked in and the premiums paid; the surcharge its premium was
 # written with and the acquisition charge struck on it, whole; and of the Indexjahr under
-# way, whose premium is behind and whose credit is ahead, what it fixed when it began, the
-# base, the declared surplus, the Cap and the Quote, and what its months behind have given,
-# the capped returns' sum and the index's growth.  Both payoff designs' columns are carried
-# on either, because S reports both.  S opens the shadow of its own in-force points at the
-# account, and so do those points' twins.
+# way, whose premium is behind and whose credit is ahead, what was fixed when it began, the
+# base, the election, the declared surplus, the Cap and the Quote, and what its months
+# behind have given, the capped returns' sum and the index's growth.  Both payoff designs'
+# columns are carried on either, because S reports both.  S opens the shadow of its own
+# in-force points at the account, and so do those points' twins.
 _INDEX_STATE = {
     "av_pp_init": _index_account("av_pp"),
     "av_min_pp_init": _index_account("av_min_pp"),
@@ -1485,6 +1485,7 @@ _INDEX_STATE = {
     "acq_charge_pp_init":
         lambda s, d: min(s.acq_cost_rate, s.zill_cap_rate) * s.prem_sum(),
     "index_base_pp_init": _index_under_way(lambda s, k, m: s.index_base_pp(k)),
+    "elect_index_init": _index_under_way(lambda s, k, m: s.elect_index(k)),
     "surplus_rate_init": _index_under_way(lambda s, k, m: s.surplus_rate(k)),
     "index_cap_init": _index_under_way(lambda s, k, m: s.index_cap(k)),
     "index_quote_init": _index_under_way(lambda s, k, m: s.index_quote(k)),

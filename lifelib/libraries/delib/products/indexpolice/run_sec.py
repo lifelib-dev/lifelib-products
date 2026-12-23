@@ -170,12 +170,18 @@ def describe(proj):
 
 
 def product(proj):
-    """The point's contract in one line: its life, its term and its premium."""
-    premium = "{:,.2f} EUR".format(proj.prem_sum() / proj.prem_term_y())
+    """The point's contract in one line: its life, its term and its premium, today's where
+    it has changed since issue.  A table may leave a premium out once the last is paid."""
+    premium, years = proj.model_point()["prem_gross_pp"], proj.prem_term_y()
+    amount = "{:,.2f} EUR".format(premium)
+    if proj.prem_form() == "single":
+        pays = amount + " single premium" if premium else "a single premium, paid"
+    elif premium:
+        pays = "{} a year for {} years, {}".format(amount, years, proj.prem_freq())
+    else:
+        pays = "premiums of {} years, all paid".format(years)
     return "{}{} -> Rentenbeginn at {}, {}".format(
-        proj.sex(), proj.entry_age(), proj.ann_start_age(),
-        premium + " single premium" if proj.prem_form() == "single" else
-        "{} a year for {} years, {}".format(premium, proj.prem_term_y(), proj.prem_freq()))
+        proj.sex(), proj.entry_age(), proj.ann_start_age(), pays)
 
 
 def payoff(proj):

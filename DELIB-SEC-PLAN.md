@@ -810,16 +810,16 @@ the credit, and the credit is locked in.
 `av_min_pp_init`, the account on the minimum basis, which S opens at the account;
 `freq_load_init`, the *Ratenzahlungszuschlag* of the premium; and `acq_charge_pp_init`, the
 acquisition charge struck at issue. For an *Indexjahr* under way: `index_base_pp_init`, the
-base the pay-off is written on; `surplus_rate_init`, the declared surplus; `index_cap_init`
-and `index_quote_init`; and what the year's months have already given, `index_sum_init`, the
-capped sum, and `index_return_year_init`, the compounded growth. The elected share needs no
-column: S's election is a path by policy year, the policyholder's own, and holds the year
-under way.
+base the pay-off is written on; `elect_index_init`, the share of the surplus elected to the
+index; `surplus_rate_init`, the declared surplus; `index_cap_init` and `index_quote_init`;
+and what the months behind month 0 have given, one under way on the valuation date among
+them, `index_sum_init`, the capped sum, and `index_return_year_init`, the compounded growth.
 
 **Clocks.** The index's monthly returns run on `t`, one path for every policy. The cap,
-quote and surplus an *Indexjahr* starts on are read at the valuation year it starts in;
-those of the year under way are the policy's own columns. The election and the lapse table
-stay on the policy clock. Expense inflation runs on `t`.
+quote and surplus an *Indexjahr* starts on are read at the valuation year it starts in, and
+the election at its policy year, the path being the policyholder's own; all four of the year
+under way are the policy's own columns, as each was fixed before the year began. The lapse
+table stays on the policy clock. Expense inflation runs on `t`.
 
 **Crux.** The year under way. Its credit is formed from the months behind the valuation
 date, in the columns, and those ahead, on the path. The month-by-month path of a restated
@@ -858,8 +858,15 @@ What the build settled:
 - the balances are those month 0 opens on, and `duration_mth` decides which: a policy less
   than a month before an anniversary is given after the close of its year, at a multiple of
   12 months, or before it, at one month fewer, and the model closes the year; one less than
-  a month before its *Rentenbeginn* at its last month alone. The columns hold a year's
-  premium whole, the instalments still to be paid with it;
+  a month before its *Rentenbeginn* at its last month alone. At a multiple of 12 a base is
+  refused: beside the balances from before the close it is that of a year no month would
+  close. The columns hold a year's premium whole, the instalments still to be paid with it;
+- the election for a year is made before it begins (`product-spec.md`), so that of the year
+  under way is a column, as its Cap is, and *election_table.csv* reaches a policy in force
+  at its next anniversary;
+- `acq_charge_pp_init` is borne in equal parts by the premiums that bear it, the first five
+  or all of a shorter term, so a paying term cut to fewer than five years gives the
+  instalment still charged times their number;
 - the charges on the premium and the account, `zill_years`, the *Stornoabzug* and the
   *Rentenfaktor* stay References, one tariff for every point, as in S, so a book written on
   two tariffs runs as two;
