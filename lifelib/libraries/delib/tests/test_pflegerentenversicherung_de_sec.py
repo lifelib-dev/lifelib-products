@@ -15,17 +15,20 @@ T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
 the registry.
 """
+import gc
 import math
+import types
 
 import pandas as pd
 import pytest
 
 from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
-    Cases, SecTests, cases, close, point, put, raised, reading, s_model, sec_model, spliced)
+    Cases, SecTests, Spliced, cases, close, point, put, raised, reading, s_model,
+    sec_model)
 from de_sec_support import (
-    _pflege_c4_also, codes, compiled_mismatches, full_sweep, sweep, temp_inputs,
-    twin_mismatches)
+    _pflege_c4_also, codes, compiled_case, compiled_mismatches, full_sweep, sweep,
+    temp_inputs, twin_mismatches)
 
 SEC = "Pflege_DE_SEC"
 FILE, KARENZ = "model_point_table_sec.csv", "inforce_karenz_sec.csv"
@@ -107,13 +110,13 @@ CASES = Cases(
              (10, 200), (12, 400), (13, 539), (101, 30), (101, 120), (102, 70),
              # the full grid's
              (1, 345), (1, 779), (2, 120), (2, 479), (3, 12), (3, 659), (4, 300), (4, 839),
-             (5, 11), (5, 401), (6, 600), (7, 1), (7, 30), (7, 36), (7, 42), (7, 500),
+             (5, 11), (5, 401), (6, 599), (7, 1), (7, 30), (7, 36), (7, 42), (7, 500),
              (8, 1), (8, 779), (9, 240), (9, 600), (10, 1), (11, 500), (13, 1), (13, 300),
              (14, 600), (14, 1103), (101, 3), (101, 4), (101, 119), (101, 500), (102, 5),
              (102, 60), (102, 419)),
     futures=((3, 1), (6, 13), (9, 5), (101, 40), (102, 120)),
     full=frozenset({(1, 345), (1, 779), (2, 120), (2, 479), (3, 12), (3, 659), (4, 300),
-                    (4, 839), (5, 11), (5, 401), (6, 600), (7, 1), (7, 30), (7, 36),
+                    (4, 839), (5, 11), (5, 401), (6, 599), (7, 1), (7, 30), (7, 36),
                     (7, 42), (7, 500), (8, 1), (8, 779), (9, 240), (9, 600), (10, 1),
                     (11, 500), (13, 1), (13, 300), (14, 600), (14, 1103), (101, 3),
                     (101, 4), (101, 119), (101, 500), (102, 5), (102, 60), (102, 419),
@@ -367,16 +370,90 @@ CASES = Cases(
 )
 
 
+class Swept:
+    """An S point as the splice reads it: every value its sweep left, by cell, and none of
+    modelx's record of which value read which, nine tenths of the 130 to 340 megabytes a
+    swept point holds."""
+
+    class Cell(dict):
+        """The values of one cell, keyed as modelx keys them: by the argument where there is
+        one, and otherwise by the tuple of them."""
+
+        def __call__(self, *args):
+            return self[args[0] if len(args) == 1 else args]
+
+    def __init__(self, proj):
+        self.cells = {}
+        for name, cells in proj.cells.items():
+            self.cells[name] = kept = self.Cell(cells)
+            kept.parameters = tuple(cells.parameters)
+
+    def __getattr__(self, name):
+        return self.cells[name]
+
+
+class SweptPoints(dict):
+    """The points of S by label, in the place of its ``Projection``."""
+
+    parameters = ("point_id",)
+
+
+class SweptOnce(Spliced):
+    """The splice, whose S points are swept once, one at a time, and kept as :class:`Swept`.
+
+    The splice's rows, and every month's, are generated from them and compared with them.
+    """
+
+    def sec_table(self, derived, future=()):
+        """The base's, the first of whose calls precedes every reading of S."""
+        if not self._swept:
+            for s_point in self.ids.values():
+                self._swept[s_point] = Swept(self.s_point(s_point))
+                self.s.Projection.clear_items()
+            self.s = types.SimpleNamespace(Data=self.s.Data,
+                                           Projection=SweptPoints(self._swept))
+        return super().sec_table(derived, future)
+
+
+@pytest.fixture(scope="module")
+def spliced(cases, tmp_path_factory):  # noqa: F811 -- the fixture of the harness's name
+    """S and SEC on the splice's inputs (:class:`SweptOnce`)."""
+    pair = SweptOnce(cases, tmp_path_factory.mktemp("spliced"))
+    yield pair
+    pair.close()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _seldom_collected():
+    """Fewer passes of the cyclic collector: a point in modelx is some 500,000 objects, and
+    at the default threshold the passes over them take a third of the splice's time."""
+    shipped = gc.get_threshold()
+    gc.set_threshold(50_000, *shipped[1:])
+    yield
+    gc.set_threshold(*shipped)
+    gc.unfreeze()
+
+
 @pytest.fixture(autouse=True)
 def _release(request):
-    """Drop the points a test projected on a model the module shares, which are up to 140
-    megabytes a point in modelx."""
+    """Drop the points a test projected on a model the module shares, up to 140 megabytes
+    each in modelx, and collect what the test left.
+
+    ``sec_model`` keeps the whole table until the fingerprint, the last of three tests that
+    read it.  What is kept is frozen, so that no later pass goes over it.
+    """
     yield
     for name in ("sec_model", "s_model", "spliced"):
-        if name in request.fixturenames:
-            model = request.getfixturevalue(name)
-            model = model.sec if name == "spliced" else model
+        if name not in request.fixturenames:
+            continue
+        model = request.getfixturevalue(name)
+        model = model.sec if name == "spliced" else model
+        if (name != "sec_model" or request.node.name == "test_the_fingerprint_is_reproduced"
+                or len(model.Projection.itemspaces) < len(model.Data.model_point_table())):
+            gc.unfreeze()
             model.Projection.clear_items()
+    gc.collect()
+    gc.freeze()
 
 
 class TestSec(SecTests):
@@ -710,10 +787,18 @@ def test_a_terminal_age_past_the_caches_is_refused(tmp_path):
 @pytest.mark.cython
 def test_the_compiled_model_computes_modelx_s_numbers_on_the_splice_grid(
         spliced, sec_build, tmp_path):
-    """C4 on every row of the splice, on its inputs: every value, bit for bit."""
-    build = sec_build(SEC)
-    folder = spliced.compiled(build, tmp_path / "splice")
-    lines = compiled_mismatches(build, folder, also=_pflege_c4_also)
+    """C4 on every row of the splice, on its inputs: every value, bit for bit.
+
+    A dozen rows at a time, since a comparison holds each of its rows to its end, up to 140
+    megabytes apiece, and the splice has sixty-eight.
+    """
+    build, karenz, lines = sec_build(SEC), spliced.edits[KARENZ], []
+    for i in range(0, len(spliced.table), 12):
+        rows = spliced.table.iloc[i:i + 12]
+        folder = compiled_case(build, tmp_path / f"splice{i}", model_points=rows, edits={
+            **spliced.edits, KARENZ: karenz[karenz["point_id"].isin(rows.index)]})
+        lines += compiled_mismatches(build, folder, also=_pflege_c4_also)
+        gc.collect()
     assert not lines, "\n".join(lines)
 
 
