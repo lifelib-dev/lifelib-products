@@ -129,6 +129,10 @@ MODELS = {
     "KLV_DE_S": ("products/kapitallebensversicherung/KLV_DE_S", MONTHLY),
     "RV_DE_S": ("products/klassische_rentenversicherung/RV_DE_S", MONTHLY),
     "FRV_DE_S": ("products/fondsgebundene_rentenversicherung/FRV_DE_S", MONTHLY),
+    "FRV_DE_SEC": ("products/fondsgebundene_rentenversicherung/FRV_DE_SEC", MONTHLY | {
+        "twin": "FRV_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "prem_form", "db_form", "charge_id",
+                      "scenario_id", "rentenfaktor_id")}),
     "Index_DE_S": ("products/indexpolice/Index_DE_S", MONTHLY),
     # Geförderte Altersvorsorge (Schicht 1 und Schicht 2)
     "Basis_DE_S": ("products/basisrente/Basis_DE_S", MONTHLY),
@@ -170,6 +174,9 @@ INPUT_FILES = {
     "FRV_DE_S": {
         "charge_table.csv", "fund_scenario_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv"},
+    "FRV_DE_SEC": {
+        "charge_table.csv", "fund_scenario_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv"},
     "Index_DE_S": {
         "election_table.csv", "freq_load_table.csv", "index_param_table.csv",
         "index_return_table.csv", "lapse_table.csv", "model_point_table.csv",
