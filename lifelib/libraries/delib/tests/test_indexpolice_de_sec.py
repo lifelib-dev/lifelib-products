@@ -624,6 +624,42 @@ def test_no_check_fails_on_what_a_point_may_leave_unsaid(tmp_path):
             assert [name for name in checks if not p.cells[name]()] == [], label
 
 
+def test_each_check_sees_the_fault_it_is_for(tmp_path):
+    """A residual that is zero whatever the model does says nothing: with one formula at
+    fault, the check that guards it is False, on new business and on point 15, part-way
+    through an *Indexjahr*.
+
+    The faults: the capital at *Rentenbeginn* left out of the cash flow, and out of the
+    count; the year's credit given to the lives that left in it too; a surplus both spent
+    and credited; an *Indexjahr* not floored at zero, and its months not capped.  The index
+    rises 20 per cent in each month of one year and falls 10 in each of the next, so the
+    seven months point 15's *Indexjahr* still has are each 17 points past their Cap.
+    """
+    wild = {RETURNS: lambda t: t.assign(**dict.fromkeys(MONTHS, 0.2 - 0.3 * (t["t"] % 2)))}
+    faults = {
+        "check_net_cf": ("net_cf", "lambda t: premiums(t) - claims(t, DEATH) - "
+                                   "claims(t, LAPSE) - expenses(t)"),
+        "check_pols_roll_fwd": ("pols_maturity", "lambda t: 0.0"),
+        "check_av_roll_fwd": ("index_credit",
+                              "lambda k: index_credit_pp(k) * pols_if_y(k)"),
+        "check_surplus_alloc": ("surplus_credit_pp",
+                                "lambda k: surplus_rate(k) * index_base_pp(k)"),
+        "check_lock_in": ("index_credit_rate", "lambda k: index_sum(k)"),
+        "check_index_credit": ("index_return_capped_mth", "lambda t: index_return_mth(t)")}
+    with reading(CASES.inputs(tmp_path, edits=wild), "faults") as model:
+        for check, (cell, fault) in faults.items():
+            cells = model.Projection.cells[cell]
+            shipped = cells.formula.source
+            assert all(point(model, label).cells[check]() for label in (1, 15)), check
+            cells.formula = fault
+            for label in (1, 15):
+                assert point(model, label).cells[check]() is False, (check, label)
+            if check == "check_index_credit":
+                assert point(model, 15).check_index_credit_resid(8) == pytest.approx(
+                    -7 * 0.17)
+            cells.formula = shipped
+
+
 def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     """Every restated row runs with its amounts in cents and its rates to six decimals: the
     relations ``Data`` asks for leave a rounded number room.  So does an *Indexjahr* whose
