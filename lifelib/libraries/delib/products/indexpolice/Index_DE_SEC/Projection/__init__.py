@@ -99,7 +99,7 @@ in force as it begins, or at the valuation date where it had begun before.
 
 .. rubric:: What a policy in force brings with it
 
-Twelve amounts a policy in force carries into the valuation date are read from its model
+Thirteen numbers a policy in force carries into the valuation date are read from its model
 point, because today's basis would give them wrong. Four are balances: the account
 (:func:`av_pp_init`), its § 169 Abs. 3 shadow (:func:`av_min_pp_init`), the
 *Höchststandsicherung* ledger (:func:`guar_locked_init`) and the premiums paid
@@ -112,23 +112,23 @@ acquisition charge (:func:`acq_charge_pp_init`), whatever its premium has become
 *Beitragssumme* needs none: it is the premiums paid and those still to fall due
 (:func:`prem_sum`).
 
-The other six are of the *Indexjahr* a policy is part-way through
+The other seven are of the *Indexjahr* a policy is part-way through
 (:func:`is_opening_year_y`). Its premium, the charges on it and the charge on the account
 fell due when it began, and are behind the valuation date: the opening accounts hold them,
 and in that year these cells are zero. Its interest and its credits fall at its end, and are
 made for the whole of it: the interest on the opening account; the credits on the base, the
-declared surplus and the Cap or the Quote it began with, and on all twelve months of the
-index, those behind the valuation date from :func:`index_sum_init` or
-:func:`index_return_year_init` and the rest from the path. **What is declared today reaches
-a policy at its next anniversary.**
+election, the declared surplus and the Cap or the Quote it began with, and on all twelve
+months of the index, those behind month 0 from :func:`index_sum_init` or
+:func:`index_return_year_init` and the rest from the path. **What is elected or declared
+today reaches a policy at its next anniversary.**
 
-Nor does the rest of today's basis reach every policy alike. The index, the *Wahlrecht*, the
-two decrement tables, the *Stornoabzug* and the maintenance expense count from the valuation
-date on, in the policy year under way too. The charges on the premium and the account, and
-the number of premiums the acquisition charge is spread over, reach a policy at its next
-anniversary; they are the tariff's, and the model holds one, so a new value moves every
-point. *freq_load_table.csv*, ``acq_cost_rate``, ``zill_cap_rate``, ``acq_expense_rate`` and
-the bounds of what is issued, all but ``proj_len_y_max``, are new business's alone.
+Nor does the rest of today's basis reach every policy alike. The index, the two decrement
+tables, the *Stornoabzug* and the maintenance expense count from the valuation date on, in
+the policy year under way too. The charges on the premium and the account, and the number of
+premiums the acquisition charge is spread over, reach a policy at its next anniversary; they
+are the tariff's, and the model holds one, so a new value moves every point.
+*freq_load_table.csv*, ``acq_cost_rate``, ``zill_cap_rate``, ``acq_expense_rate`` and the
+bounds of what is issued, all but ``proj_len_y_max``, are new business's alone.
 
 .. rubric:: Codes
 
@@ -237,7 +237,8 @@ G(k)                       index_base_pp(k),               Capital the Indexjahr
                            index_base_pp_init()            participates on
 b(k)                       surplus_rate(k),                Declared
                            surplus_rate_init()             Ueberschussanteilsatz
-w(k)                       elect_index(k)                  Fraction elected to the index
+w(k)                       elect_index(k),                 Fraction elected to the index
+                           elect_index_init()
 B(k)                       opt_budget_pp(k)                Option budget, spent
 U(k)                       surplus_credit_pp(k)            Safe-arm credit
 r(t)                       index_return_mth(t)             Month t's index return
@@ -499,6 +500,12 @@ def index_base_pp_init():
     return float(data.index_base_pp_init()[idx])                     # noqa: F821
 
 
+def elect_index_init():
+    """The share of its surplus the policyholder left to the index for the *Indexjahr* under
+    way; 0 where none is."""
+    return float(data.elect_index_init()[idx])                       # noqa: F821
+
+
 def surplus_rate_init():
     """The *Überschussanteilsatz* declared for the *Indexjahr* under way; 0 where none
     is."""
@@ -516,8 +523,12 @@ def index_quote_init():
 
 
 def index_sum_init():
-    """The sum of its months behind the valuation date, each capped above and not floored
-    below; 0 where no *Indexjahr* is under way."""
+    """The sum of its months behind month 0, each capped above and not floored below; 0
+    where no *Indexjahr* is under way.
+
+    ``duration_mth_init() % 12`` months.  One under way on the valuation date is among them,
+    with its return so far or the return expected of it: month 0 is the next.
+    """
     return float(data.index_sum_init()[idx])                         # noqa: F821
 
 
@@ -989,12 +1000,15 @@ def surplus_rate(k):
 def elect_index(k):
     """``w(k)``: the fraction of policy year k's declared surplus elected to the index arm.
 
-    The *Wahlrecht*, read from this policy's path at the **policy** year: the election is
-    the policyholder's, and a policy part-way through a year has made that year's.  A
-    fraction in [0, 1], because some tariffs permit a partial election.  A **behavioural**
-    assumption and not a contractual one.  A policy year the path does not give is refused,
-    naming the point.
+    The *Wahlrecht*, read from this policy's path at the **policy** year, the path being the
+    policyholder's own.  It is made before the year begins: one under way at the valuation
+    date runs on :func:`elect_index_init`, whatever the path says now.  A fraction in [0,
+    1], because some tariffs permit a partial election.  A **behavioural** assumption and
+    not a contractual one.  A policy year the path does not give is refused, naming the
+    point.
     """
+    if is_opening_year_y(k):
+        return elect_index_init()
     e = data.elect_no()[idx]                                         # noqa: F821
     if k < 0 or k > data.election_last_year()[e]:                    # noqa: F821
         raise ValueError(f"point_id {point_id()}: election_table.csv has no share of its "
@@ -1129,7 +1143,9 @@ def index_return_capped_mth(t):
     """
     if not is_active(t):
         return 0.0
-    return min(index_return_mth(t), index_cap(duration(t)))
+    r = index_return_mth(t)
+    c = index_cap(duration(t))
+    return min(r, c)
 
 
 def index_return_capped(k, m):
@@ -1137,7 +1153,9 @@ def index_return_capped(k, m):
 
     Refused, as :func:`index_return` is, for a month behind the valuation date.
     """
-    return min(index_return(k, m), index_cap(k))
+    r = index_return(k, m)
+    c = index_cap(k)
+    return min(r, c)
 
 
 def index_sum(k):

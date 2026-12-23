@@ -28,8 +28,7 @@ label blank, written to a temporary directory and read by a second instance of t
 whose ``Data`` reads it by an absolute ``model_point_file``.  mx2cy then types them as
 Python objects, as the reporting cells they are, and the compiled model returns what modelx
 returns.  Nothing is written beside the export, and no other cell is called there but
-``model_point``, ``model_point_table``, ``election_table`` and ``input_dir``, which are
-Python objects already.
+``model_point``, ``model_point_table`` and ``input_dir``, which are Python objects already.
 """
 import pathlib
 import sys

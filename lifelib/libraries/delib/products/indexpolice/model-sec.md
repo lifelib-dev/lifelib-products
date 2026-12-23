@@ -86,7 +86,8 @@ world:
 
 The *Wahlrecht* is the policyholder's own path and stays on the policy clock:
 `switch_at_15` leaves the index after fifteen policy years, whenever the valuation date
-falls. So the year under way needs no column for it.
+falls. The election for a year is made before it begins, so the year under way brings its
+own, `elect_index_init`, and the path is read from the next year on.
 
 Because row `t` is the same month for every point, the frames of a block line up and sum row
 by row, which is what `run_sec.py --block` prints:
@@ -105,7 +106,7 @@ one of forty from issue. Here a policy issued years after the valuation date wit
 ## The in-force interface
 
 The model point table is `model_point_table_sec.csv`. It carries `Index_DE_S`'s columns but
-two, and eleven of its own. The first two are `basiclife/BasicTerm_SE`'s:
+two, and twelve of its own. The first two are `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
 |---|---|---|
@@ -118,7 +119,7 @@ its eleventh premium in month 0; one whose tenth anniversary was two weeks befor
 and has paid it; one issued two weeks before it is 1, its first premium and its acquisition
 expense behind it.
 
-Twelve columns are what a policy in force brings with it, per policy, and are 0 on any
+Thirteen columns are what a policy in force brings with it, per policy, and are 0 on any
 other. Six are its own in whatever month of its policy year it is, three of them
 `Index_DE_S`'s:
 
@@ -131,17 +132,24 @@ other. Six are its own in whatever month of its policy year it is, three of them
 | `freq_load_init` | the *Ratenzahlungszuschlag* multiplier of its *Zahlweise*, 1.05 for 5 % | part of the premium it was written at: a surcharge changed since is new business's |
 | `acq_charge_pp_init` | the acquisition charge struck at issue, the whole of it, which its first five premiums bear in equal parts | struck on the *Beitragssumme* and the tariff of that day: its premium may have changed since, and the *Höchstzillmersatz* has, from 40 ‰ to 25 ‰ in 2015 |
 
-The other six are of the *Indexjahr* it is part-way through, `duration_mth` no multiple of
+The other seven are of the *Indexjahr* it is part-way through, `duration_mth` no multiple of
 12:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
 | `index_base_pp_init` | the capital the *Indexjahr* participates on, the balance it opened with | `av_pp_init` has that year's premium in it |
+| `elect_index_init` | the share of its surplus elected to the index, 0 to 1 | elected before it began: *election_table.csv* says what is elected from now on |
 | `surplus_rate_init` | the *Überschussanteilsatz* declared for it, its option budget | declared before it began, and spent |
 | `index_cap_init` | its monthly Cap | fixed before it began, and binding for its length |
 | `index_quote_init` | its *Partizipationsquote* | the same |
-| `index_sum_init` | the sum of its months behind the valuation date, each capped above and not floored below | the path begins at the valuation date |
+| `index_sum_init` | the sum of its months behind month 0, `duration_mth % 12` of them, each capped above and not floored below | the path begins at the valuation date |
 | `index_return_year_init` | the index's growth over the same months, compounded and uncapped | the same |
+
+**A month under way on the valuation date is one of those behind.** It has begun, so
+`duration_mth` counts it, and month 0 is the next. The sum and the growth hold it with its
+return so far, or with the return expected of it; left out, it is in no month at all. Of
+point 15's five the fifth lost 3.70 %. Given the four before it alone, which sum to 3.30 %
+and not to −0.40 %, its *Indexjahr* credits 1,989.24 € instead of 1,271.17 €.
 
 **The balances are those month 0 opens on.** `duration_mth` says which those are, and not
 the date.
@@ -150,7 +158,9 @@ the date.
   month after it. The interest and the credits of the policy year that closes there are in
   the accounts and the ledger, even where they are still to be made on the valuation date,
   because no month of the projection makes them. The premium of the year that opens is not.
-  None of the six columns of an *Indexjahr* is read.
+  None of the seven columns of an *Indexjahr* is read, and `index_base_pp_init` must be 0 or
+  blank: a base beside the balances from before the close is that of a year no month would
+  close, and is refused.
 - **Any other number**: month 0 falls inside a policy year. That year's premium and charges
   are in the accounts. Its interest and its credits are not: the model makes them as the
   year ends.
@@ -158,11 +168,11 @@ the date.
 Seven months on, two weeks before its ninth anniversary, point 15 is at 108. Its
 `av_pp_init` is then 23,168.89 €, with the 216.81 € of interest and the 1,271.17 € its ninth
 *Indexjahr* is about to credit in it. An extract that has the 21,680.91 € from before the
-close gives 107 instead, with the six columns and eleven months behind. Month 0 is then that
-*Indexjahr*'s twelfth, its return the path's; the model closes the year, and the anniversary
-falls in month 1. No premium is taken twice, as there is one a year. A policy less than a
-month before its *Rentenbeginn* is given in that way alone, as point 22 is, at 443 months of
-444: at 444 it is refused, as one past its *Rentenbeginn*.
+close gives 107 instead, with the seven columns and eleven months behind. Month 0 is then
+that *Indexjahr*'s twelfth, its return the path's; the model closes the year, and the
+anniversary falls in month 1. No premium is taken twice, as there is one a year. A policy
+less than a month before its *Rentenbeginn* is given in that way alone, as point 22 is, at
+443 months of 444: at 444 it is refused, as one past its *Rentenbeginn*.
 
 **A year's premium is taken whole as the year opens**, whatever the *Zahlweise*, as in
 `Index_DE_S`. A policy that pays by instalment brings the whole premium of each policy year
@@ -172,17 +182,18 @@ instalments of 210 €: its `prem_paid_init` is 2,400 €, the year's premium be
 *Ratenzahlungszuschlag*, and the nine still to come, 1,890 €, are in no row of
 `result_cf()`.
 
-A column is asked for where a cash flow reads it. The six are read part-way through a policy
-year after the first, whose base is zero: the base always, the declared rate where some of
-the surplus is left to the *sichere Verzinsung*, the Cap and the sum where a Cap pays the
-rest, the Quote and the growth where a Quote does. `av_min_pp_init` is read until the final
-policy year, in which nobody surrenders; `freq_load_init`, and `prem_gross_pp` itself, until
-the last premium has fallen due; `acq_charge_pp_init` until the fifth has, or the last of
-fewer; and `prem_paid_init` where the policy has a *Garantieniveau* or a floor under its
-death benefit. Elsewhere a column may be blank, or hold what the administration system
-holds. No cash flow reads it, and it is handed on as given, not made a 0. The row of
-`result_index()` for the year under way prints the terms of both designs, and what is struck
-on such a number, or on a blank, says nothing there.
+A column is asked for where a cash flow reads it. The seven are read part-way through a
+policy year after the first, whose base is zero: the base and the election always, the
+declared rate where some of the surplus is left to the *sichere Verzinsung*, the Cap and the
+sum where a Cap pays the rest, the Quote and the growth where a Quote does. `av_min_pp_init`
+is read until the final policy year, in which nobody surrenders; `freq_load_init`, and
+`prem_gross_pp` itself, until the last premium has fallen due; `acq_charge_pp_init` until
+the fifth has, or the last of fewer; and `prem_paid_init` where the policy has a
+*Garantieniveau* or a floor under its death benefit. Elsewhere, the base at a multiple of 12
+aside, a column may be blank, or hold what the administration system holds. No cash flow
+reads it, and it is handed on as given, not made a 0. The row of `result_index()` for the
+year under way prints the terms of both designs, and what is struck on such a number, or on
+a blank, says nothing there.
 
 `Index_DE_S`'s `pols_if_init` is `policy_count` here, and its `dur_init`, in whole policy
 years, is replaced by `duration_mth`. For a policy in force the columns carried over mean
@@ -217,7 +228,8 @@ nothing. One monthly instalment given for `prem_gross_pp` reads as a contract cu
 twelfth. The *Beitragssumme* of the whole term given for `prem_paid_init` reads as one
 topped up by the premiums still to come, and the guarantee holds those twice. The
 instalments paid so far pass for the premiums of whole years once they come near them, as
-seven of point 18's twelve do in its first year, and a single one in point 15's ninth.
+seven of point 18's twelve do in its first year, and a single one in point 15's ninth. And
+the sum of an *Indexjahr* passes without its month under way.
 
 ### A contract that has changed, or is of another day
 
@@ -230,6 +242,13 @@ A contract is given as it stands at the valuation date, on the terms it was writ
   26 × 1,200 = 33,600 €. Its acquisition charge stays the 1,620 € struck at issue, and its
   next four premiums bear 324 € each.
 - **It was made paid-up**: `prem_term_y` is the number of premiums it paid.
+- **Its paying term was cut to fewer than five years**, or drawn out from fewer, while its
+  premiums bear the acquisition charge. The model divides `acq_charge_pp_init` by the number
+  of premiums that bear it, the first five or all of a shorter term, so give the instalment
+  still charged times that number. Cut from 27 years to 3 after one premium, point 14 has
+  two premiums to come. It gives 972 € where each goes on bearing the 324 € struck at issue,
+  and 1,944 € where they bear the 1,296 € left, 648 € each. On the 1,620 € struck they would
+  bear 540 € each, which is neither.
 - **It was topped up**, or a premium was waived: `prem_paid_init` and the accounts hold what
   was paid.
 - **Part of it was withdrawn**: the accounts, the base, the ledger and `prem_paid_init` are
@@ -270,8 +289,9 @@ before that year ends. The year is then in three parts.
   account, which fell due as the year began. The opening accounts hold them, and in that
   year `prem_base_pp(k)`, the charges and `av_charge_pp(k)` are zero. `is_opening_year_y(k)`
   says which year that is.
-- **Fixed when it began, and kept to its end**: the base, the declared surplus, and the Cap
-  or the Quote. What is declared today reaches a policy at its next anniversary.
+- **Fixed when it began, and kept to its end**: the base, the election, the declared
+  surplus, and the Cap or the Quote. What is elected or declared today reaches a policy at
+  its next anniversary.
 - **Still to come**: the year's interest, whole; its credits, whole, given to the survivors
   at its end; and the months of the index ahead. The sum of the capped returns goes on from
   `index_sum_init()`, and the compounded growth from `index_return_year_init()`.
@@ -280,9 +300,10 @@ Point 15 is the anchor cell 101 months in, five months into its ninth *Indexjahr
 five months, each capped at 3.00 %, sum to −0.40 %, and the path's first seven add 6.95 %.
 So the year closes at 6.55 % on a base of 19,407.24 €, and credits 1,271.17 € at the end of
 month 6. Halve today's Caps, and that credit stays: the tenth *Indexjahr*, which opens in
-month 7, is the first at 1.50 %. The first cash flow to move is month 19's. An exit is paid
-the balance before its year's credits, so the tenth year's credit is first paid out in the
-eleventh.
+month 7, is the first at 1.50 %. Halve the elections of *election_table.csv* instead, and it
+is the first with half its surplus in the index. The first cash flow to move is month 19's.
+An exit is paid the balance before its year's credits, so the tenth year's credit is first
+paid out in the eleventh.
 
 The *Ratenzahlungszuschlag* is the policy's own for as long as it pays. Raise today's by two
 points, and a new monthly policy, point 4, pays 2,568 € a year instead of 2,520 €, while
@@ -299,9 +320,9 @@ Every table but the model points, and every Reference of the basis:
 
 | When | What |
 |---|---|
-| in the policy year under way | the months ahead of *index_return_table.csv*; that policy year's row of *election_table.csv* and *lapse_table.csv*; *mort_table.csv*; `storno_rate`, the *Stornoabzug*; `exp_fixed_pp`, the maintenance expense |
+| in the policy year under way | the months ahead of *index_return_table.csv*; that policy year's row of *lapse_table.csv*; *mort_table.csv*; `storno_rate`, the *Stornoabzug*; `exp_fixed_pp`, the maintenance expense |
 | in month 12 | `exp_infl`, which compounds from the valuation date for every policy |
-| from its next anniversary | the Cap and the Quote of *index_param_table.csv*; *surplus_rate_table.csv*; `exp_prem_rate` and `exp_av_rate`, the charges on the premium and on the account; `zill_years`, the number of premiums the acquisition charge is spread over, while one of them is still to fall due |
+| from its next anniversary | *election_table.csv*; the Cap and the Quote of *index_param_table.csv*; *surplus_rate_table.csv*; `exp_prem_rate` and `exp_av_rate`, the charges on the premium and on the account; `zill_years`, the number of premiums the acquisition charge is spread over, while one of them is still to fall due |
 | in a report alone | `rentenfaktor_guar` and `rentenfaktor_curr`, which `ann_monthly_pp()` reads |
 | never | *freq_load_table.csv*; `acq_cost_rate` and `zill_cap_rate`, the acquisition charge of new business; `acq_expense_rate`, the insurer's expense at issue; `entry_age_min`, `entry_age_max`, `ann_start_age_min`, `ann_start_age_max` and `proj_len_y_min`, the bounds of what is issued |
 
@@ -381,7 +402,7 @@ in every cell the two share, in every month of the frame and every policy year t
 | `prem_charge_acq_pp(k)`, `prem_charge_acq_min_pp(k)` | of a policy in force, parts of its `acq_charge_pp_init()` | S strikes the charge on today's premium and tariff |
 | `prem_base_pp(k)`, `prem_charge_acq_pp(k)`, `prem_charge_acq_min_pp(k)`, `av_charge_pp(k)` | 0 in the year under way; an *Einmalbeitrag* and its charge in the first policy year alone | they are behind the valuation date. S bills a single premium in the first year of its frame, which on a policy in force would be a second time |
 | `av_pp(k)`, `av_min_pp(k)`, `prem_paid_pp(k)` | in the year under way, after its premium and charges; `av_min_pp(k)` on its own column | the balance before them is history |
-| `index_base_pp(k)`, `surplus_rate(k)`, `index_cap(k)`, `index_quote(k)` | read from the point in the year under way; the last three at `val_year(k)` in every other | above |
+| `index_base_pp(k)`, `elect_index(k)`, `surplus_rate(k)`, `index_cap(k)`, `index_quote(k)` | read from the point in the year under way; the last three at `val_year(k)` in every other | above |
 | `index_sum(k)`, `index_return_year(k)` | go on from the point's in the year under way | above |
 | `index_return_mth(t)` | month `t` of the path from the valuation date | above |
 | `index_return(k, m)`, `index_return_capped(k, m)` | refuse a month behind the valuation date | the path begins there |
@@ -489,7 +510,9 @@ one the contract does not issue, `point_id 7: an Aufschubdauer of 41 years is ab
 proj_len_y_max, 40`; a policy in force that says it bears no acquisition charge where it
 does; and a Reference that is no number, or lies outside its domain,
 `exp_prem_rate must be a number from 0 to 1, not nan`. An argument past a cache raises
-`IndexError` in the compiled model alone.
+`IndexError` in the compiled model alone. An int Reference given a fraction,
+`Data.future_horizon_mth` 90.5, raises in modelx, and on the compiled model is cut to 90 as
+it is set, before any formula sees it.
 
 ### Speed
 
@@ -524,18 +547,20 @@ model to what every `_DE_SEC` model must do.
   input files and the tariff, with no model read.
 - **An anniversary less than a month ahead**: with the balances from after the close at a
   multiple of 12 months, or from before it at one month fewer, a policy has the same years
-  from there on.
+  from there on; and with the base of the *Indexjahr* that closes at the first, it is
+  refused.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **What of today's basis reaches a policy in force, and when**: every table and Reference,
   against the list above.
 - **The clocks**: a Cap, a Quote and a surplus are those of the year an *Indexjahr* begins
-  in; every policy reads one month of the index at one `t`; the election stays with the
-  policy year; and a declaration that changes each year splices as a level one does.
-- **A contract that has changed**: its premium cut or raised, made paid-up, waived or topped
-  up, against numbers worked by hand; an acquisition charge that stays the contract's on any
-  tariff of today's; and one of forty-seven years, refused until the bounds above are
-  widened and projected then.
+  in; every policy reads one month of the index at one `t`; the election is by policy year,
+  and made before it begins; and a declaration that changes each year splices as a level one
+  does.
+- **A contract that has changed**: its premium cut or raised, its paying term cut, made
+  paid-up, waived or topped up, against numbers worked by hand; an acquisition charge that
+  stays the contract's on any tariff of today's; and one of forty-seven years, refused until
+  the bounds above are widened and projected then.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy.
 - **The checks** close on no policy and on a million, on an extract rounded to the cent and
