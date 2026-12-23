@@ -2723,7 +2723,10 @@ def test_a_cash_flow_that_is_not_a_finite_number_is_refused_in_its_month(
 # issue age with cover to the oldest end, the contract's longest cover, and the oldest issue
 # age with a year of it; re-ratings that lower the card; a capital accelerated to no age,
 # and past the end of cover; a window longer than cover; no additional capital beside a
-# rating near 0; and a level on the revisable form, which no formula reads.
+# rating near 0; and a level on the revisable form, which no formula reads.  On a row valued
+# on an anniversary, the share lapsed by the last one is its share lapsed to date, taken
+# from the row and not typed: pandas before 3.1 reads that number two units in the last
+# place off (fr_sec_support, "Floats in CSV"), and rule 11 asks that the two be one.
 EDGES = {
     22: (("derived", 1, 54), {"duration_mth": 54.0}, 150),
     23: (("derived", 1, 54), {
@@ -2737,7 +2740,7 @@ EDGES = {
     28: (("derived", 4, 30), {**_AT_23[0], "prem_refund_pp_init": _AT_23[1] - 0.125}, 337),
     29: (("derived", 4, 30), {
         "duration_mth": 24, "prem_pp_prev_init": float("nan"),
-        "lapse_cum_prev_anniv_init": 0.23989963437699835,
+        "lapse_cum_prev_anniv_init": lambda row: row["lapse_cum_init"],
         "prem_refund_pp_init": 1016.4 + 1099.6}, 336),
     30: (("future", 9, -13), {"duration_mth": -120}, 396),
     31: (("twin", 1, 0), {"issue_age": 18}, 684),
@@ -2756,7 +2759,7 @@ EDGES = {
     42: (("derived", 8, 90), {"prem_refund_pp_init": 3344.4 + 3640.8 / 2 - 0.04}, 114),
     43: (("derived", 4, 30), {
         "duration_mth": 12, "prem_pp_init": 933.2, "prem_pp_prev_init": float("nan"),
-        "lapse_cum_prev_anniv_init": 0.23989963437699835,
+        "lapse_cum_prev_anniv_init": lambda row: row["lapse_cum_init"],
         "prem_refund_pp_init": 933.24}, 348),
     44: (("derived", 4, 30), {
         "duration_mth": 23, "prem_pp_init": 1016.4, "prem_pp_prev_init": 933.2,
