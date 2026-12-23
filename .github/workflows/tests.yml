@@ -29,6 +29,10 @@
 # each jplib SEC model at stage "EC" adds its shard. `sec_jp`, the `sec_uk` job over
 # jplib's `_JP_SEC` modules, came with the first of them, Term_JP_SEC's, at M1.
 #
+# `cython_de` and `sec_de` are the same two jobs over delib's compile tests and its
+# `_DE_SEC` modules (DELIB-SEC-PLAN.md G7). `cython_de`'s `toolchain` shard compiles
+# RLV_DE_S, and each delib SEC model at stage "EC" adds its shard.
+#
 # A pull request runs what its change can reach, and nothing else. A job ahead of the rest,
 # `changes`, reads the paths the pull request's merge commit changes and selects the
 # libraries they reach (tools/select_libraries.py): a library's own folder reaches that
@@ -39,10 +43,11 @@
 # deselects the tests of the libraries not selected, so that on a pull request as on main
 # every library's conftest.py, registry and test modules are imported together, and the
 # tests that run, run among them. `cython_us` and `sec_us` run where uslib is selected,
-# `cython_uk` and `sec_uk` where uklib is, and `cython_jp` and `sec_jp` where jplib is; a
-# pull request that reaches no library runs no job but `changes`. A push to main and a
-# manual run select nothing: they run all of it, every library in every job, whatever
-# `changes` gives, so that what a pull request leaves out runs as it lands.
+# `cython_uk` and `sec_uk` where uklib is, `cython_jp` and `sec_jp` where jplib is, and
+# `cython_de` and `sec_de` where delib is; a pull request that reaches no library runs no
+# job but `changes`. A push to main and a manual run select nothing: they run all of it,
+# every library in every job, whatever `changes` gives, so that what a pull request leaves
+# out runs as it lands.
 
 name: Tests
 
@@ -74,6 +79,7 @@ jobs:
       uslib: ${{ steps.select.outputs.uslib }}
       uklib: ${{ steps.select.outputs.uklib }}
       jplib: ${{ steps.select.outputs.jplib }}
+      delib: ${{ steps.select.outputs.delib }}
 
     steps:
     - name: Checkout code
@@ -145,19 +151,19 @@ jobs:
       # suites are slow -- every model reproduces its technical notes' worked example,
       # cell by cell -- so report the slowest tests to keep an eye on which models
       # dominate the run. uslib's `_US_SEC` and uklib's `_UK_SEC` modules are left to the
-      # `sec_us` and `sec_uk` jobs below, and jplib's `_JP_SEC` modules, from M1's first
-      # on, to `sec_jp`; the SEC models' conventions, their registries and each library's
-      # harness still run here. On a pull request every library is collected all the
-      # same, and then the tests of each library `changes` did not select are deselected,
-      # `--deselect lifelib/libraries/<lib>/`; on any other event none is, and this is the
-      # bare `pytest` above.
+      # `sec_us` and `sec_uk` jobs below, jplib's `_JP_SEC` modules, from M1's first on, to
+      # `sec_jp`, and delib's `_DE_SEC` modules to `sec_de`; the SEC models' conventions,
+      # their registries and each library's harness still run here. On a pull request every
+      # library is collected all the same, and then the tests of each library `changes` did
+      # not select are deselected, `--deselect lifelib/libraries/<lib>/`; on any other event
+      # none is, and this is the bare `pytest` above.
       run: >-
         pytest -q --durations=10
         --ignore-glob='*test_*_us_sec.py' --ignore-glob='*test_*_uk_sec.py'
-        --ignore-glob='*test_*_jp_sec.py'
+        --ignore-glob='*test_*_jp_sec.py' --ignore-glob='*test_*_de_sec.py'
         ${{ github.event_name == 'pull_request' && needs.changes.outputs.deselect || '' }}
 
-    - name: Run uklib's and jplib's tests of a sum's bits where sum() adds left to right
+    - name: Run the tests of a sum's bits where sum() adds left to right
       # Python 3.11's sum() adds floats left to right, where from 3.12 it compensates, so
       # each uklib SEC test that holds a total to `sum`'s last bit holds what rests on no
       # sum first, and then skips the bits there, naming 3.11 (UKLIB-SEC-PLAN.md, M15).
@@ -175,9 +181,11 @@ jobs:
       # sum's bits (JPLIB-SEC-PLAN.md J7, M2), IncomeTerm_JP_SEC's following with its own
       # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4),
       # Endowment_JP_SEC's with its (M6), Cancer_JP_SEC's with its (M12) and
-      # FXWholeLife_JP_SEC's with its (M8), and every node id to one of the two suites.
-      # On a pull request it runs whether `changes` selects uklib or jplib or not, since
-      # each library's test holds its condition to the leg alone.
+      # FXWholeLife_JP_SEC's with its (M8); test_compiled_conventions_de.py holds those
+      # under delib's tests to delib's, which join it with each product's C step
+      # (DELIB-SEC-PLAN.md G7), and every node id to one of the three suites. On a pull
+      # request it runs whichever of the three `changes` selects, or none, since each
+      # library's test holds its condition to the leg alone.
       if: matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest'
       run: >-
         pytest -q -rs
@@ -213,14 +221,14 @@ jobs:
         lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/jplib/tests/test_cancer_jp_sec.py::test_the_cash_flow_residual_adds_its_claims_as_s_report_does
 
-    - name: Hold uklib's and jplib's SEC harnesses to uslib's
-      # uk_sec_support.py and jp_sec_support.py are uslib's sec_support.py under uklib's
-      # and jplib's own names, the libraries' product specs apart; the check holds each
-      # copy to uslib's, reported on its own, and fails on any shared function, class or
-      # constant whose code differs (UKLIB-SEC-PLAN.md U3, K10; JPLIB-SEC-PLAN.md J3). It
-      # reads the three files alone. It runs on every leg the job runs, whatever `changes`
-      # selects, so a pull request that changes any copy is held to uslib's, and through
-      # it to the other copy.
+    - name: Hold uklib's, jplib's and delib's SEC harnesses to uslib's
+      # uk_sec_support.py, jp_sec_support.py and de_sec_support.py are uslib's
+      # sec_support.py under uklib's, jplib's and delib's own names, the libraries' product
+      # specs apart; the check holds each copy to uslib's, reported on its own, and fails
+      # on any shared function, class or constant whose code differs (UKLIB-SEC-PLAN.md U3,
+      # K10; JPLIB-SEC-PLAN.md J3; DELIB-SEC-PLAN.md G3). It reads the four files alone. It
+      # runs on every leg the job runs, whatever `changes` selects, so a pull request that
+      # changes any copy is held to uslib's, and through it to the other copies.
       run: python tools/check_sec_harness.py
 
   cython_us:
@@ -411,6 +419,56 @@ jobs:
       # jplib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
       # that selects nothing fails, as in the `cython_us` job.
       run: pytest -q -m cython --durations=10 lifelib/libraries/jplib/tests
+
+  cython_de:
+    # delib's compile tests, as the `cython_jp` job runs jplib's (DELIB-SEC-PLAN.md G7):
+    # one shard to a leg, `toolchain`, test_cython_toolchain_de.py, which compiles
+    # RLV_DE_S, and any compile test tied to no one model, and for each delib SEC model at
+    # stage "EC" its product directory, its module's compile tests with its cases of
+    # test_compiled_conventions_de.py, in one session. A product's C step adds its shard
+    # here, and test_compiled_conventions_de.py, in the `test` job, fails until the list
+    # is exactly delib's registry's.
+    name: Compile delib ${{ matrix.shard }} on ${{ matrix.os }}
+    # On a pull request, where `changes` selects delib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.delib == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [toolchain]
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.13']
+    env:
+      # As in the `cython_us` job: here a skip is a failure, the compiled grids run at full
+      # size on Linux, and the leg runs one shard, which conftest.py selects.
+      DELIB_REQUIRE_CYTHON: '1'
+      DELIB_SEC_FULL: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+      DELIB_CYTHON_SHARD: ${{ matrix.shard }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ matrix.python-version }}
+        cache: 'pip'
+        cache-dependency-path: |
+          requirements.txt
+          requirements-cython.txt
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt -r requirements-cython.txt
+
+    - name: Run the compile tests with pytest
+      # delib's suite alone, and of it the tests marked `cython` in the leg's shard. A run
+      # that selects nothing fails, as in the `cython_us` job.
+      run: pytest -q -m cython --durations=10 lifelib/libraries/delib/tests
 
   sec_us:
     # uslib's `_US_SEC` test modules, one to a leg (USLIB-SEC-PLAN.md K6). Each module

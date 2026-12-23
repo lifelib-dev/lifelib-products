@@ -1,17 +1,18 @@
 """Compile a library's SEC model with modelx-cython: export, trace, translate, build.
 
 USLIB-SEC-PLAN.md's Phase 2 makes each ``<Name>_US_SEC`` model compile (its D12), each
-uklib product's C step its ``<Name>_UK_SEC`` (UKLIB-SEC-PLAN.md U2), and each jplib
-product's its ``<Name>_JP_SEC`` (JPLIB-SEC-PLAN.md J2).  This is the tool that compiles
-them.  It sits at the root of each of the three libraries, ``uslib/build_sec_cy.py``,
-``uklib/build_sec_cy.py`` and ``jplib/build_sec_cy.py``, so that it goes wherever the
-library goes: into lifelib, which takes a library and not the source repository's
-``tools/``, and into every ``lifelib.create()`` copy made from it.  Each product's
-``run_sec.py --cython`` builds with it, and so do the compile tests, jplib's toolchain test
-among them before any jplib SEC model compiles.
+uklib product's C step its ``<Name>_UK_SEC`` (UKLIB-SEC-PLAN.md U2), each jplib product's
+its ``<Name>_JP_SEC`` (JPLIB-SEC-PLAN.md J2), and each delib product's its
+``<Name>_DE_SEC`` (DELIB-SEC-PLAN.md G2).  This is the tool that compiles them.  It sits at
+the root of each of the four libraries, ``uslib/build_sec_cy.py``,
+``uklib/build_sec_cy.py``, ``jplib/build_sec_cy.py`` and ``delib/build_sec_cy.py``, so that
+it goes wherever the library goes: into lifelib, which takes a library and not the source
+repository's ``tools/``, and into every ``lifelib.create()`` copy made from it.  Each
+product's ``run_sec.py --cython`` builds with it, and so do the compile tests, each
+library's toolchain test among them before any of its SEC models compiles.
 
-The three copies are one file, byte for byte, this docstring with them, so a change to one
-is made to all three at once.  Nothing holds them to each other: the test that held
+The four copies are one file, byte for byte, this docstring with them, so a change to one
+is made to all four at once.  Nothing holds them to each other: the test that held
 uklib's to uslib's read another library's file and was removed, and a tool that would hold
 them, run by the ``test`` job as ``tools/check_sec_harness.py`` holds the SEC harnesses, is
 the repository owner's to add (JPLIB-SEC-PLAN.md J4).
@@ -153,11 +154,12 @@ lines, and the first error of a chained traceback when they leave it out
 the tool raises before writing anything, naming the release to install,
 :data:`MODELX_CYTHON`, the one the compile tests run.
 
-Usage, from the library's folder, each of the first three lines in its library's copy::
+Usage, from the library's folder, each of the first four lines in its library's copy::
 
     python build_sec_cy.py term_life                  # uslib's Term_US_SEC, in place
     python build_sec_cy.py term_assurance             # uklib's Term_UK_SEC, in place
     python build_sec_cy.py term_life                  # jplib's Term_JP_SEC, from M2
+    python build_sec_cy.py risikolebensversicherung   # delib's RLV_DE_SEC, in place
     python build_sec_cy.py <product> --out /tmp/out   # elsewhere, with the CSVs
     python build_sec_cy.py products/<product> \\
         --model <Name>_S --sample my_sample.py --spec my_spec.py

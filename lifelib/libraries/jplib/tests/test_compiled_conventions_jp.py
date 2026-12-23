@@ -1305,9 +1305,10 @@ ON_3_11 =("matrix.python-version=='3.11'&&matrix.os=='ubuntu-latest'",
 # Each module's test of its guard, which reaches the guard to hold it.
 GUARD_TEST = "test_the_sums_bits_skip_only_where_sum_adds_left_to_right"
 
-# uklib's suite, whose guarded tests share the 3.11 step with jplib's: a prefix of node
-# ids, which no test here reads a file under.
+# uklib's and delib's suites, whose guarded tests share the 3.11 step with jplib's: prefixes
+# of node ids, which no test here reads a file under.
 UK_TESTS = "lifelib/libraries/uklib/tests"
+DE_TESTS = "lifelib/libraries/delib/tests"
 
 # How many assertions each test the 3.11 step runs makes before it first reaches the
 # guard, by product: what rests on no sum, which on Python 3.11 it holds before it skips,
@@ -1396,8 +1397,8 @@ def _marks(test):
 
 def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     """CI's ``test`` job has a step that runs, on Python 3.11 on Linux, exactly the jplib
-    tests that reach the guard of the sums' bits, by node id, beside uklib's
-    (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md J7).
+    tests that reach the guard of the sums' bits, by node id, beside uklib's and delib's
+    (UKLIB-SEC-PLAN.md, M15; JPLIB-SEC-PLAN.md J7; DELIB-SEC-PLAN.md G7).
 
     A test that holds a total to ``sum``'s last bit reaches :data:`SUMS_GUARD`, directly
     or through a function of its module, and the guard skips the rest of it where ``sum()``
@@ -1413,10 +1414,10 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
     either could leave a test out; and its node ids under jplib's tests must be exactly the
     tests that reach the guard, read from the sources (:func:`_guarded_tests`), each once,
     so that a test given a guard later fails here until its node id is added.  The step is
-    shared with uklib, whose node ids under uklib's tests uklib's suite holds to its own
-    guarded tests, as this holds jplib's (J7); so every node id of the step must lie under
-    one of the two libraries' tests, read by its path alone, since one under neither would
-    be held by no suite.  None may carry a ``cython`` or ``docutils`` mark, which the job
+    shared with uklib and delib, whose node ids each holds to its own guarded tests in its
+    own suite, as this holds jplib's (J7); so every node id of the step must lie under one
+    of the three libraries' tests, read by its path alone, since one under none would be
+    held by no suite.  None may carry a ``cython`` or ``docutils`` mark, which the job
     installs nothing for.  And each must make before it first reaches the guard as many
     assertions as :data:`HELD_BEFORE_THE_GUARD` pins for it (:func:`_held_before`), so that
     on 3.11 it holds what rests on no ``sum``, as its skip says, and does not skip having
@@ -1435,10 +1436,10 @@ def test_the_test_job_runs_the_sums_bits_where_sum_adds_left_to_right():
             in ON_3_11 and _pytest_args(step.get("run", "")) is not None]
     listed = [node for step in runs for node in _pytest_args(step["run"])[1]]
     outside = [node for node in listed
-               if not node.startswith((UK_TESTS + "/", JP_TESTS + "/"))]
+               if not node.startswith((UK_TESTS + "/", JP_TESTS + "/", DE_TESTS + "/"))]
     assert not outside, (
-        f"the 3.11 step runs {outside}, under neither {UK_TESTS} nor {JP_TESTS}: no "
-        f"library's suite holds them")
+        f"the 3.11 step runs {outside}, under none of {UK_TESTS}, {JP_TESTS} and "
+        f"{DE_TESTS}: no library's suite holds them")
     if not (want or HELD_BEFORE_THE_GUARD
             or any(node.startswith(JP_TESTS + "/") for node in listed)):
         pytest.skip(f"no test of a test_*_jp_sec.py reaches {SUMS_GUARD} yet, "
