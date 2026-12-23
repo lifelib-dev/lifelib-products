@@ -485,9 +485,10 @@ not give, `point_id 2: mort_table.csv has no rate at age 35`; a point past the t
 of mort_table.csv, 121`; one the contract does not issue, `point_id 1: entry_age 17 is below
 entry_age_min, 18`; and a Reference that is no number, or lies outside its domain,
 `mort_be_factor must be a number, 0 or more, not nan`. An argument past a cache raises
-`IndexError` in the compiled model alone. An int Reference given a fraction,
-`future_horizon_mth` 2.5, raises in modelx, and on the compiled model is cut to 2 as it is
-set, before any formula sees it.
+`IndexError` in the compiled model alone. An int Reference given a fraction is cut on the
+compiled model as it is set, before any formula sees it: `future_horizon_mth` 2.5, which
+raises in modelx, to 2, and `entry_age_min` 17.5, which in modelx keeps out a life of 17, to
+17.
 
 ### Speed
 

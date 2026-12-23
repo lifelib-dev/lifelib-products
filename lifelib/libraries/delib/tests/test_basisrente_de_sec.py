@@ -1471,8 +1471,9 @@ def test_the_compiled_model_computes_modelx_s_numbers_at_the_contract_s_extremes
 def test_a_reference_out_of_its_domain_on_the_compiled_model(sec_build, tmp_path):
     """An int Reference given a fraction is cut to its whole number as it is set, before
     any formula sees it: a ``future_horizon_mth`` of 6.5, which modelx refuses, is 6
-    compiled, and point 24, issued in month 7, lies past it.  ``ann_freq`` is a double, and
-    is refused as modelx refuses it."""
+    compiled, and point 24, issued in month 7, lies past it; and an ``entry_age_min`` of
+    45.5, which in modelx keeps out point 1, a life of 45, is 45 and takes it.
+    ``ann_freq`` is a double, and is refused as modelx refuses it."""
     build = sec_build(SEC)
     folder = compiled_case(build, tmp_path / "references")
 
@@ -1484,6 +1485,10 @@ def test_a_reference_out_of_its_domain_on_the_compiled_model(sec_build, tmp_path
     assert said("Data.future_horizon_mth", 6.5) == (
         "raised", f"ValueError: {FILE}: duration_mth must be a whole number of months, -6 "
                   "or more; it is not at point_id [24]")
+    with reading(model_path(SEC), "cut", {"entry_age_min": 45.5}) as model:
+        assert raised(point(model, 1).proj_len) == (
+            "ValueError: point_id 1: entry_age 45 is below entry_age_min, 45.5")
+    assert said("entry_age_min", 45.5) == ("ok", 12 * (121 + 1 - 45))
     assert said("ann_freq", 1.0) == (
         "raised", "ValueError: ann_freq must be 12, the instalments of a year, not 1.0")
 
