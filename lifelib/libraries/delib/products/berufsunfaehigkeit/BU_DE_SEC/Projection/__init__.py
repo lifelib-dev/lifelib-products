@@ -71,14 +71,14 @@ every point, so the frames of a block line up and sum row by row.
 ``duration_mth(t)`` counts **policy months** from issue: ``duration_mth_init() + t``, where
 :func:`duration_mth_init`, read from the model point, is the policy months begun before the
 valuation date, so that month 0 is the first to begin on it or after it. It is 120 for a
-policy whose tenth anniversary is the valuation date, 121 for one whose tenth anniversary
-was two weeks before it, 0 for one issued on it and ``-k`` for one issued ``k`` months
-later. Everything contractual reads this clock: :func:`age` and :func:`policy_year`, and
-through them every rate, the *Beitragsdynamik*, the *Leistungsendalter* and the end of
-cover; the instalment cycle of the payment frequency, which starts at issue; and the claims,
-whose ``onset`` is a policy month. The first-order pricing run knows the policy month alone,
-``s``, and starts at issue. Nothing in this product inflates or follows a calendar, so no
-rate and no amount reads ``t`` itself.
+policy whose tenth anniversary is the valuation date or less than a month ahead, 121 for one
+whose tenth anniversary was two weeks before it, 0 for one issued on it and ``-k`` for one
+issued ``k`` months later. Everything contractual reads this clock: :func:`age` and
+:func:`policy_year`, and through them every rate, the *Beitragsdynamik*, the
+*Leistungsendalter* and the end of cover; the instalment cycle of the payment frequency,
+which starts at issue; and the claims, whose ``onset`` is a policy month. The first-order
+pricing run knows the policy month alone, ``s``, and starts at issue. Nothing in this
+product inflates or follows a calendar, so no rate and no amount reads ``t`` itself.
 
 .. rubric:: Counts
 
@@ -366,7 +366,7 @@ def bu_rente_mth():
 
     The product's only substantive benefit, and on a policy in force too the amount before
     the increases of the *Beitragsdynamik*, which are :func:`dyn_factor`'s: where they did
-    not all come, today's insured amount divided by it.  Subject in the market to an
+    not all come, the amount insured in month 0 divided by it.  Subject in the market to an
     *Angemessenheitsgrenze* capping it at 60-70 % of gross income, which is an underwriting
     rule rather than a projection parameter and is not modelled.
     """

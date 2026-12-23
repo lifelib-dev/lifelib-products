@@ -659,7 +659,7 @@ force; nine restated in force; two issued later. Bit for bit with modelx compile
 committed points, the splice grid, the contract's longest frames and where the caps bind. A
 simulation by month and claim duration, written from `technical-notes.md` alone, gives the
 cash flows of seventy-two random contracts to 2e-13, fifty of them in force with up to forty
-claims, each on an amount of its own. The module: 181 tests in its default run and 8 compile
+claims, each on an amount of its own. The module: 182 tests in its default run and 8 compile
 tests, and 31 more on the full grid. Of 67 faults put into the model one at a time, it sees
 64. The other three move no number and no verdict: claims past the ultimate year counted at
 another month of it, which all have the same rates; and two checks' tolerances that do not
@@ -681,11 +681,13 @@ What the building showed:
 - *A contract's past is not what its columns would make of it.* The claims' relation, meant
   to catch an amount per year, also refused a claim that surplus had raised, and one struck
   under larger increases than those to come. It now asks for what must hold and no more, and
-  the page says how to give a contract that has changed since issue, or was concluded before
-  2008. Multiples and the *Rechnungszins* are bounded against figures in per cent. A premium
-  nothing asks for is handed on as it is given, where an impossible one had become 0. And
-  the page's list of what of today reaches a policy in force, which had left out four
-  inputs, is held by a test that moves each Reference and each table column alone.
+  the page says how to give a contract that was concluded before 2008, or has changed since
+  issue: by its amounts of month 0, which is the next anniversary's month where that is less
+  than a month ahead, so that today's would lose an increase. Multiples and the
+  *Rechnungszins* are bounded against figures in per cent. A premium nothing asks for is
+  handed on as it is given, where an impossible one had become 0. And the page's list of
+  what of today reaches a policy in force, which had left out four inputs, is held by a test
+  that moves each Reference and each table column alone.
 
 ### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
 

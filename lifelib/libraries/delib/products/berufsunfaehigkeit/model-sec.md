@@ -98,7 +98,10 @@ four, and four of its own. The first two are `basiclife/BasicTerm_SE`'s:
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
 whose tenth anniversary is the valuation date is 120, and pays its eleventh annual premium
 in month 0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one
-issued two weeks before it is 1, its first premium and its acquisition cost behind it.
+issued two weeks before it is 1, its first premium and its acquisition cost behind it. One
+whose tenth anniversary is two weeks ahead is 120 too: month 0 is that anniversary's month,
+and what the table and its companions hold is what the policy has then, the increases of
+that day included.
 
 Three columns hold what a policy in force brings with it. The first is one `BU_DE_S` has
 already, put to a second use:
@@ -115,14 +118,15 @@ either state in which the point holds any:
 
 | File | Key, beside `point_id` | Share | Amount |
 |---|---|---|---|
-| `inforce_claims_sec.csv` | `z`, the months since the onset: 1 for a claim that began in the last month before the valuation date | `pols_dis_init` | `rente_pay_pp_init` |
-| `inforce_runoff_sec.csv` | `k`, the months since the claim ended: 1 for one that ended in the last month before it | `pols_runoff_init` | `rente_pay_pp_init` |
+| `inforce_claims_sec.csv` | `z`, the policy months since the onset: 1 for a claim that began in the last one before month 0 | `pols_dis_init` | `rente_pay_pp_init` |
+| `inforce_runoff_sec.csv` | `k`, the policy months since the claim ended: 1 for one that ended in the last one before month 0 | `pols_runoff_init` | `rente_pay_pp_init` |
 
 `rente_pay_pp_init` is the monthly *BU-Rente* each is paid in month 0, or will be paid once
-its *Karenzzeit* is over. The shares of a point are of one count, its policies in force, so
-with `pols_actv_init` they sum to 1, and `policy_count` alone scales them. A single policy
-whose state is known is a share of 1: point 7 has an active share of 0 and one claim, in its
-ninth month, on 1,800 € a month.
+its *Karenzzeit* is over; where month 0 is an anniversary of the onset, it is raised
+already. The shares of a point are of one count, its policies in force, so with
+`pols_actv_init` they sum to 1, and `policy_count` alone scales them. A single policy whose
+state is known is a share of 1: point 7 has an active share of 0 and one claim, in its ninth
+month, on 1,800 € a month.
 
 They replace `BU_DE_S`'s `status` and `claim_duration_init`, which put the whole of a point
 in one state. Its `pols_if_init` is `policy_count` here, and its `duration_init_months`
@@ -130,16 +134,16 @@ in one state. Its `pols_if_init` is `policy_count` here, and its `duration_init_
 `entry_age` is the age at **issue**, and `bu_rente_mth` the *BU-Rente* agreed at issue,
 which `dyn_factor(t)` raises, with the premium, to the policy year of a `dynamik` point.
 
-**A contract that has changed since issue** is given by what it is today. By month 0
+**A contract that has changed since issue** is given by what it is in month 0. By then
 `dyn_factor` has raised `bu_rente_mth` and `gross_prem_ann` by
-`(1 + beitragsdyn_rate) ^ (duration_mth // 12)`, one increase for each policy anniversary.
-Where some were declined or came at another rate, or cover or premium was changed since,
-divide the insured *BU-Rente* and the annual *Bruttobeitrag* of today by that factor. It is
-1 on a `level` point, and on a `dynamik` one whose right to further increases is over, given
-a `beitragsdyn_rate` of 0. The *Risikozuschlag*, the payment frequency with its surcharge,
-the two end ages and the *Karenzzeit* are those the contract has now. A contract made
-*beitragsfrei* is one neither model projects: a premium of 0 is refused while an instalment
-is to come.
+`(1 + beitragsdyn_rate) ^ (duration_mth // 12)`, one increase for each policy anniversary,
+the one that opens month 0 among them. Where some were declined or came at another rate, or
+cover or premium was changed since, divide the insured *BU-Rente* and the annual
+*Bruttobeitrag* of month 0 by that factor. It is 1 on a `level` point, and on a `dynamik`
+one whose right to further increases is over, given a `beitragsdyn_rate` of 0. The
+*Risikozuschlag*, the payment frequency with its surcharge, the two end ages and the
+*Karenzzeit* are those the contract has now. A contract made *beitragsfrei* is one neither
+model projects: a premium of 0 is refused while an instalment is to come.
 
 **A contract concluded before 2008** differs in two rules besides, for Art. 4 Abs. 3 EGVVG
 keeps §§ 174 and 176 VVG from it `[unverified]`. Its claims run off as its own conditions
@@ -460,7 +464,7 @@ model to what every `_DE_SEC` model must do.
 - **The opening state**, against numbers formed outside S: a mixed group is the sum of its
   parts; with nothing left to end them, a claim and a run-off open at the valuation date are
   paid what their contract says, month by month; and so is a contract whose past increases
-  were not the ones its columns name.
+  were not the ones its columns name, on an anniversary and between two.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy and on a million, and on a million each is false of
   the error it is there for.

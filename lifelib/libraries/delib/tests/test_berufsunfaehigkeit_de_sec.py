@@ -742,33 +742,43 @@ def test_a_run_off_is_paid_to_its_end_and_then_pays_premium_again(tmp_path):
         assert df["premiums"].iloc[2] == pytest.approx(2690.9313813791414 * 1.05 / 12)
 
 
-def test_a_contract_changed_since_issue_is_given_by_what_it_is_today(tmp_path):
+@pytest.mark.parametrize("mth, z, raises", [(126, 113, 1), (120, 109, 0)],
+                         ids=["between-anniversaries", "on-an-anniversary"])
+def test_a_contract_changed_since_issue_is_given_by_what_it_is_in_month_0(
+        tmp_path, mth, z, raises):
     """The past of a contract need not be the one its columns would give it.
 
-    Point 14's has the right to increases of 3 per cent, and has had ten of 5: today it
+    Point 14's has the right to increases of 3 per cent, and by month 0 has had ten of 5: it
     insures 1,200 raised ten times by 5, for a premium raised with it, and both are given
     divided by the ten increases of 3 that ``dyn_factor`` counts.  One contract in ten has a
-    claim that began under the second of the ten, on less than ten years of 3 per cent would
-    have made it, and that surplus has raised once by 4 per cent besides.  From the
-    valuation date on, with nothing to end anything, all of it is a closed form.
+    claim that began after ``raises`` of the ten, on less than ten years of 3 per cent would
+    have made it, and that surplus has raised once by 4 per cent besides.  From month 0 on,
+    with nothing to end anything, all of it is a closed form.
+
+    120 months are also those of a policy whose tenth anniversary is still a week or two
+    ahead, and 109 those of a claim whose ninth is.  Month 0 opens on both, so the tenth
+    increase and the ninth raise are in the amounts given, though neither had come on the
+    valuation date.
     """
     rente, prem = 1200.0 * 1.05 ** 10, 1300.0 * 1.05 ** 10
-    claim = 1200.0 * 1.05 * 1.02 ** 9 * 1.04
+    claim = 1200.0 * 1.05 ** raises * 1.02 ** 9 * 1.04
     table, edits = _in_force(
-        [(14, {"pols_actv_init": 0.9, "policy_count": 10.0, "gross_prem_ann": prem / 1.03
-               ** 10, "bu_rente_mth": rente / 1.03 ** 10})],
-        claims=[(1, 113, 0.1, claim)])
+        [(14, {"duration_mth": mth, "pols_actv_init": 0.9, "policy_count": 10.0,
+               "gross_prem_ann": prem / 1.03 ** 10, "bu_rente_mth": rente / 1.03 ** 10})],
+        claims=[(1, z, 0.1, claim)])
     assert claim < 0.99 * rente / 1.03 ** 10 * 1.02 ** 9
     folder = CASES.inputs(tmp_path, table, edits | _nothing_ends())
     with reading(folder, "changed") as model:
         p = point(model, 1)
-        assert p.proj_len() == 378 and p.bu_rente_pp(0) == pytest.approx(rente, rel=1e-14)
+        assert p.proj_len() == 504 - mth
+        assert p.bu_rente_pp(0) == pytest.approx(rente, rel=1e-14)
         df = p.result_cf()
-        for t in range(378):
-            due = 9.0 * prem * 1.03 ** ((t + 6) // 12) if t % 12 == 6 else 0.0
+        for t in range(504 - mth):
+            years, month = divmod(mth + t, 12)
+            due = 0.0 if month else 9.0 * prem * 1.03 ** (years - 10)
             assert df.at[t, "premiums"] == pytest.approx(due, rel=1e-13), t
             assert df.at[t, "claims_bu_rente"] == pytest.approx(
-                claim * 1.02 ** ((112 + t) // 12 - 9), rel=1e-13), t
+                claim * 1.02 ** ((z - 1 + t) // 12 - 9), rel=1e-13), t
 
 
 def test_what_nothing_asks_for_is_handed_on_as_it_is_given(tmp_path):

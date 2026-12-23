@@ -81,24 +81,25 @@ the point holds any:
 ==========================  ==============================  ======================
 File                        Key, beside ``point_id``        Share
 ==========================  ==============================  ======================
-*inforce_claims_sec.csv*    ``z``, months since the onset:  ``pols_dis_init``
-                            1 for a claim that began in
-                            the last month before the
-                            valuation date
-*inforce_runoff_sec.csv*    ``k``, months into the run-     ``pols_runoff_init``
-                            off: 1 for a claim that ended
-                            in that month
+*inforce_claims_sec.csv*    ``z``, policy months since the  ``pols_dis_init``
+                            onset: 1 for a claim that
+                            began in the last one before
+                            month 0
+*inforce_runoff_sec.csv*    ``k``, policy months since the  ``pols_runoff_init``
+                            claim ended: 1 for one that
+                            ended in that month
 ==========================  ==============================  ======================
 
 Both carry ``rente_pay_pp_init``, the monthly *BU-Rente* each is paid in month 0. The shares
 of a point are of one count, its policies in force, so with ``pols_actv_init`` they sum to
 1, and ``policy_count`` alone scales them.
 
-The other columns are the contract's terms as they stand at the valuation date. Two of the
-amounts are given before the increases of the *Beitragsdynamik*, ``bu_rente_mth`` and
-``gross_prem_ann``: ``Projection.dyn_factor`` raises both once for each policy anniversary
-since issue. ``model-sec.md`` says how a contract is given whose increases did not all come,
-or whose cover or premium was changed.
+The other columns are the contract's terms as they stand in month 0, which is the month of
+the next anniversary where that is less than a month ahead. Two of the amounts are given
+before the increases of the *Beitragsdynamik*, ``bu_rente_mth`` and ``gross_prem_ann``:
+``Projection.dyn_factor`` raises both once for each policy anniversary since issue, month
+0's among them. ``model-sec.md`` says how a contract is given whose increases did not all
+come, or whose cover or premium was changed.
 
 .. rubric:: What is checked
 
@@ -320,8 +321,8 @@ def inforce_claims():
     """The claims of the policies in force, read from *inforce_claims_sec.csv* and checked.
 
     One row for each claim duration at which a point in force holds claims at the valuation
-    date.  ``z`` counts the months since the onset, 1 for a claim that began in the last
-    month before that date; ``pols_dis_init`` is the share of the point's policies in force
+    date.  ``z`` counts the policy months since the onset, 1 for a claim that began in the
+    last one before month 0; ``pols_dis_init`` is the share of the point's policies in force
     that is in claim there; and ``rente_pay_pp_init`` is the monthly *BU-Rente* each is
     paid in month 0, raised already where month 0 is an anniversary of the onset, or will be
     paid once its *Karenzzeit* is over.  A claim duration without a row holds no claim, and
@@ -400,8 +401,8 @@ def inforce_runoff():
     """The § 174 run-off of the policies in force, from *inforce_runoff_sec.csv*, checked.
 
     One row for each month of the run-off in which a point in force holds policies at the
-    valuation date.  ``k`` counts the months since the claim ended, 1 for one that ended in
-    the last month before that date; ``pols_runoff_init`` is the share of the point's
+    valuation date.  ``k`` counts the policy months since the claim ended, 1 for one that
+    ended in the last one before month 0; ``pols_runoff_init`` is the share of the point's
     policies in force that is there; and ``rente_pay_pp_init`` is the monthly *BU-Rente*
     each is still paid, the one it was on when its claim ended.  The file may hold no row at
     all.
