@@ -600,24 +600,84 @@ row shifts exactly, so the splice shifts it.
 
 ### 6.6 Basis_DE_SEC — Basisrente (M11, M12)
 
-**Chassis.** Annual, in S on the projection year `k`; SEC runs on the policy year `y`, `k`
-past `duration_init`. A paying account and a fund of paid-up policies; conversion at
-`ret_age`; the annuity with its *Rentengarantiezeit* and a survivor's annuity; no surrender
-value and no lapse, only *Beitragsfreistellung*.
+**Chassis.** Annual, in S on the projection year `k`, from a month 0 that must be a policy
+anniversary; SEC runs on the policy year `y`, `k` past `duration_init`. A paying account and
+a block of paid-up policies; conversion at `ret_age`; the annuity with its
+*Rentengarantiezeit*; a survivor's annuity, bought at a death before *Rentenbeginn* with the
+reserve it releases; no surrender value and no lapse, only *Beitragsfreistellung*.
 
 **Opening state.** `duration_mth` replaces `duration_init`. A share `pols_paidup_init`
-replaces `paidup_at_init`, and the paid-up policies' account per policy joins S's
-`av_pp_init`. S's `ann_pp_init`, the annuity in payment. The survivor annuities and the
-guaranteed payments running after death are counts of their own.
+replaces `paidup_at_init`: S's `av_pp_init` is the account of a policy that pays,
+`av_pu_pp_init` that of a paid-up one. S's `ann_pp_init`, the annuity in payment, and
+`pols_gtd_init`, the annuities running on in the *Rentengarantiezeit*, the one count beside
+the lives. `beitragssumme_pp_init`, the sum the *Zillmerung* was struck on, which the
+contributions still to come do not give where an increase was declined. And
+`prem_freq_load_init` and `rf_option_factor_init`, what *option_table.csv* priced the policy
+at when it was written: its surcharge, and what its options leave of its *Rentenfaktor*.
 
 **Clocks.** `surplus_table` is keyed by projection year: the declaration, on the valuation
-clock. The mortality trend runs from `conclusion_year`: the policy's. Unit costs inflate by
-projection year: on the valuation clock. The behaviour table is by policy year.
+clock, at the valuation year a policy year ends in. The mortality trend runs from
+`conclusion_year`: the policy's. Unit costs inflate by projection year: on the valuation
+clock. The behaviour table is by policy year. Today's *aktueller Rentenfaktor* reaches every
+conversion ahead.
 
-**Crux.** Mid-year on two accounts, one of them an aggregate (§4). `option_table`'s keys are
-formatted numbers, decoded in `Data`.
+**Crux.** Mid-year on two accounts, one of them an aggregate in S (§4). `option_table`'s
+keys are formatted numbers, decoded in `Data`. And what S leaves out of a point it opens in
+force: the renewal commission of its month 0, and the part of a *Rentengarantiezeit* an
+annuity in payment has behind it.
 
 **Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`.
+
+**Record — M11 and M12.** `30495a3`. Twenty-four points: thirteen twins, three of them in
+force, nine restated in force, two issued later. Bit for bit with modelx compiled, on the
+committed points, the splice grid, the contract's longest frames and where the caps bind,
+and, before the changes below, on twenty-one invented tables of ten contracts each, under
+other References and other input tables. The module: 187 tests in its default run and 8
+compile tests, and 43 more on the full grid.
+
+S's past is today's basis, so the splice cannot see a past rebuilt from today's tables. A
+projection written from the notes alone, with an account for every cohort that stopped
+paying, gave 348 random contracts a past of their own: other declarations, charges, deaths,
+*Beitragsfreistellungen*, surcharges and option prices, and to a hundred of them another
+*Beitragssumme*. The model's cash flows from the valuation date are that projection's, to
+4e-15 of each column's largest. A short form of it is a test of the module.
+
+The frames run to 1,104 months, and a run that kept every point it projected took 5.5 GB.
+The module releases the splice's rows after each test, and compares them compiled a dozen at
+a time.
+
+Forty-four faults were put into the model one at a time. One passed at first, the instalment
+of a *Zillmerung* struck again in the year under way, which no account took; it has a test
+now. All fail a test, the fingerprint left out.
+
+**Held against its siblings' reviews.** The reviews of Sofort, FRV, RV and KLV found twelve
+kinds of error that a builder's own tests do not see. Nine were here:
+
+- the *Zillmerung* of a policy in force was struck on a sum rebuilt from the contributions
+  still to come, so that no table could state a policy that had declined an increase: now
+  `beitragssumme_pp_init`;
+- a number given where no cash flow reads it came back as 0. It is handed on as given, and a
+  share given past *Rentenbeginn*, where a report reads it, must be a share;
+- the rates a year could be anything up to 1, so that 0.25 for 0.25 % passed, and so did a
+  guaranteed *Rentenfaktor* of 0;
+- the page's list of what of today reaches a policy in force left inputs out. It names every
+  column of the tables and every Reference now, and a test changes each alone;
+- the page decided by the date what an account holds, where `duration_mth` does: a policy
+  whose anniversary or *Rentenbeginn* is less than a month ahead brings the year before it
+  closed, or gives one month fewer and the model closes it;
+- the page did not say what a monthly payer brings inside a policy year: the year's
+  *Beitrag* whole;
+- the page said how a declined increase is stated, and not a *Beitrag* cut, an increase on
+  terms of its own or an option changed. It has all four now, and a test holds that the
+  points of one contract pay together what it pays;
+- the bounds taken from new business stood on the page as sizes of the compiled model alone.
+  It names the five and what widening each takes, and a test widens three;
+- a guaranteed *Rentenfaktor* on 1,000 € passed, and so did a year's *Beitrag* for the
+  *Beitragssumme*. Both are refused, by today's *Rentenfaktor* and the contributions to
+  come.
+
+The tolerances of the checks were right as built, and a test now holds each check False on
+faults of its own, on a million policies.
 
 ### 6.7 Riester_DE_SEC — Riester-Rente (M13, M14)
 

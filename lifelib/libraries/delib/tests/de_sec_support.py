@@ -1291,6 +1291,56 @@ def _frv_c4_also(proj):
 # ---- Basis_DE_SEC (DELIB-SEC-PLAN.md §6.6) ----
 
 
+def _basis_timing(d):
+    """Where ``Basis_DE_S``'s accounts stand at the start of month d: before the year's
+    premium and charges on an anniversary, after them in any other month."""
+    return "AFT_PREM" if d % 12 else "BEF_PREM"
+
+
+def _basis_av_pu_pp(s, d):
+    """The *Deckungskapital* of a paid-up policy that ``Basis_DE_S`` carries into month d:
+    the paid-up fund of the year over the paid-up policies it opened on, 0 without any."""
+    n = s.pols_paidup(12 * (d // 12))
+    return s.av_pu_at(d // 12, _basis_timing(d)) / n if n > 0.0 else 0.0
+
+
+# What Basis_DE_S carries into month d, before any month-d event: the share of the policies
+# that is paid up; the account of a paying policy and of a paid-up one, once the year's
+# premium and charges have fallen; past Rentenbeginn, the annual annuity in payment, and the
+# annuities running on to survivors in the Rentengarantiezeit; the Beitragssumme the
+# Zillmerung was struck on; and the two factors the contract was written with, the
+# Ratenzahlungszuschlag and the options' share of the Rentenfaktor.  S's months count from
+# the first of its own frame, an anniversary.
+_BASIS_STATE = {
+    "pols_paidup_init": lambda s, d: s.pols_paidup(d) / s.pols_if(d),
+    "av_pp_init": lambda s, d: s.av_pp_at(d // 12, _basis_timing(d)),
+    "av_pu_pp_init": _basis_av_pu_pp,
+    "ann_pp_init": lambda s, d: s.ann_pp(d // 12) if d > s.ret_t() else 0.0,
+    "pols_gtd_init": lambda s, d: s.pols_gtd(d),
+    "beitragssumme_pp_init": lambda s, d: s.beitragssumme_pp(),
+    "prem_freq_load_init": lambda s, d: s.prem_freq_load(),
+    "rf_option_factor_init": lambda s, d: s.rf_option_factor(),
+}
+
+_BASIS_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DEATH", "AFT_FREEZE"),
+                "claims": ("DEATH", "ANNUITY", "SURVIVOR", "ALL")}
+
+
+def _basis_c4_also(proj):
+    """What C4 compares of a ``Basis_DE_SEC`` point beyond its full sweep: the count and the
+    claims at every code, in every month; and, in every policy year from the one under way
+    to the year after the last, the accounts at every timing and the cells of a year no
+    report reads."""
+    _every_code(proj, _BASIS_CODED)
+    for y in range(proj.y_start(), proj.proj_len_y() + 1):
+        for timing in ("BEF_PREM", "AFT_PREM", "AFT_INT"):
+            for cell in ("av_pp_at", "av_pu_pp_at", "av_pu_at", "av_at"):
+                proj.cells[cell](y, _code_of(proj, timing))
+        for cell in ("cal_year_y", "prem_base_pp", "prem_total_pp", "zuz_take_up", "db_pp",
+                     "db_pu_pp"):
+            proj.cells[cell](y)
+
+
 # ---- Riester_DE_SEC (DELIB-SEC-PLAN.md §6.7) ----
 
 
@@ -1533,7 +1583,31 @@ SEC_SPECS: dict[str, SecSpec] = {
         c4_also=_frv_c4_also,
     ),
     # -- Index_DE_SEC (§6.5)
-    # -- Basis_DE_SEC (§6.6)
+    # Derived rows: the anchor midway through a policy year, with paying policies and
+    # paid-up ones, and at Rentenbeginn, where month 0 converts the fund; a monthly payer at
+    # its first anniversary; the survivor's rider midway through a year of the
+    # Aufschubphase; an annuity in its Rentengarantiezeit, midway through a payout year, and
+    # another, with both options, on a payout anniversary; a single premium inside the
+    # Zillmerung's five years; the last month of a deferment; and the last month a mortality
+    # table gives.
+    "Basis_DE_SEC": SecSpec(
+        twin="Basis_DE_S",
+        column_map={"duration_init": None, "paidup_at_init": None},
+        duration_of=lambda row: 12 * row["duration_init"],
+        derived=((1, 125), (1, 264), (2, 12), (3, 100), (4, 250), (12, 300), (5, 30),
+                 (13, 251), (9, 863)),
+        future=((1, 3), (4, 7)),
+        state=_BASIS_STATE,
+        # S's points in force are those that have completed policy years before month 0.
+        twin_state=_in_force_only(
+            _BASIS_STATE, held=lambda s, d: int(s.model_point()["duration_init"]) > 0),
+        # duration_y is the policy year y itself; ret_t and gtd_end_t, months of S's own
+        # frame, are policy months here, ret_mth and gtd_end_mth; and mort_rate_at_age,
+        # whose calendar year no cache can hold, is written out in mort_rate_base.
+        exempt=frozenset({"duration_y", "ret_t", "gtd_end_t", "mort_rate_at_age"}),
+        twin_arg_map=_total_is_all,
+        c4_also=_basis_c4_also,
+    ),
     # -- Riester_DE_SEC (§6.7)
     # Derived rows, one of each state a policy can be in: the one point S issues, inside its
     # first policy year; a rider, with an acquisition charge to come; a monthly payer; one
