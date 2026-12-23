@@ -344,11 +344,16 @@ Any other timing raises. The survivors carried into month `t` are those of month
 `BEF_DECR` count, which `BEF_NB` forms itself, and takes through the four decrements in
 one product, in `Medical_KR_S`'s order: the same products, so the same numbers, and the chain
 of calls from month `t` back to `t_entry()` is one cell a month, where `Medical_KR_S`'s
-`pols_if` chain runs five. The renewal recursion, `prem_ge_base(y)` and `prem_np_base(y)`,
-is a chain of its own, one cell a year, opening at the year in force at the valuation date
-on the point's own bases. On a model just read, a cold `net_cf` in the last month runs a
-handful of cells deeper than one a month, at the contract's longest cover, 1,200 months
-from issue at 0, issued now and 120 months on; `Medical_KR_S`'s runs 6,000 deep there.
+`pols_if` chain runs five. That cell is `pols_if`: it and `BEF_NB` each read
+`pols_if(t − 1)` first and drop what it returns, so that a cold call opens the chain
+through `pols_if`, whose compiled frames are the smaller, and takes each month's own steps
+through `pols_if_at` above it, from caches: the same numbers on about two thirds of the
+stack (*What a compiled run needs*), which a test holds on a cold call's deepest path. The
+renewal recursion, `prem_ge_base(y)` and `prem_np_base(y)`, is a chain of its own, one cell
+a year, opening at the year in force at the valuation date on the point's own bases. On a
+model just read, a cold `net_cf` in the last month runs a handful of cells deeper than one
+a month, at the contract's longest cover, 1,200 months from issue at 0, issued now and 120
+months on; `Medical_KR_S`'s runs 6,000 deep there.
 
 The roll-forward closes as
 
@@ -391,7 +396,7 @@ model lacked and did not name would fail it.
 |---|---|---|---|
 | `policy_year`, `age` | `t // 12` | `duration_mth(t) // 12`, `duration_mth(t) = duration_mth_init() + t` | The policy clock, opened from the model point |
 | `proj_len`; `end_mth`, `entry_year`, `policy_year_init`, new | `12 min(cycles × period, ω − x)` from issue | `end_mth() − duration_mth_init()`, from the valuation date; raises outside the contract's bounds, past cover and on a Reference outside its domain | The frame starts at the valuation date |
-| `pols_if`, `pols_if_at`, `pols_if_init` | a recursion through `"AFT_DECR"`, five cells a month, from the column's count at `t = 0` | `BEF_DECR`, one cell a month from `t_entry()`; `pols_if_init()` is 0 unless in force; `BEF_NB` carried into `proj_len()` | Policies in force at the valuation date open the count; new business joins it in its issue month |
+| `pols_if`, `pols_if_at`, `pols_if_init` | a recursion through `"AFT_DECR"`, five cells a month, from the column's count at `t = 0` | `BEF_DECR`, one cell a month from `t_entry()`, through `pols_if`; `pols_if_init()` is 0 unless in force; `BEF_NB` carried into `proj_len()` | Policies in force at the valuation date open the count; new business joins it in its issue month |
 | `prem_ge_base`, `prem_np_base`; their `_init`, new | the recursion from the issue premium at today's References | from the year in force at the valuation date, on the point's own bases | The bases were set at each renewal, at the References then in force (K14) |
 | `band_share`, `noclaim_share`; `band_share_1_init` to `band_share_5_init`, `noclaim_share_init`, new | rebuilt from the year before's claim at today's tables | the year in force's the point's own; each later year's drawn as S draws it | The band mix was drawn at its renewal (K14) |
 | `claims_np_rated_pp`; `claims_np_rated_init`, new | the year's expectation from today's tables | the year that closed at the valuation date the point's own; every later year's expected | The renewal at `t = 0` draws its mix from a year already run (K14) |
@@ -715,13 +720,19 @@ base alive after each collection.
 **Stack, not recursion limit.** A compiled chain of cells calls C to C, on the C stack,
 which the interpreter's recursion limit does not count, so the compiled model needs no limit
 raised: the deepest call the contract allows runs under a limit of 29. What it needs is
-stack. That call, a cold `net_cf` in the last month of the longest cover, issued at 0 and
-covered to 100, 1,200 months, every module on, now or 120 months on, runs the count chain
-back to `t_entry()`, 1,208 cells deep in modelx, one cell a month and 8 more, which a test
-holds, and compiled with gcc it needs between 320 and 322 KiB: it ran on a thread of 322
-KiB and not of 320, and so do the claims' total and the maturity there. The count's own
-head needs between 318 and 320 KiB, and each base premium, whose chain runs a year a cell,
-between 128 and 134. A test runs every chain head
+stack. The deepest calls run the count's chain back to `t_entry()` from the last month of
+the longest cover, issued at 0 and covered to 100, 1,200 months, every module on, now or
+120 months on: a cold `net_cf` there runs 1,208 cells deep in modelx, one cell a month and
+9 more, and the maturity, which reads the count at its month's end, 1,210, which a test
+holds. The chain runs through `pols_if` (*Counts and timings*), about 160 bytes of stack a
+month compiled with gcc where through `pols_if_at` it took 256, and with gcc the maturity
+and the renewal decline there touch 200 KiB of their thread's stack beyond the thread's own
+start, 212 KiB of it in all, and run on a thread of 212 KiB and not of 208; `net_cf`, the
+count's own head, the claims' total and the two residuals run on 208 and not 204. About 12
+KiB of that is `Data`'s first reading of its tables, at the chain's foot. Through
+`pols_if_at`, as the C step first had it, the same calls needed 324 KiB. Each base premium,
+whose chain runs a year a cell, touches 20 KiB beyond its thread's start, 32 in all, and
+runs on the smallest thread Python makes, 32 KiB. A test runs every chain head
 at the longest cover in a thread of 1 MiB, the stack Windows gives a program's main thread
 unless the program is linked for more, and again on the main thread, which is where
 `run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the `cython_kr` CI
@@ -745,7 +756,8 @@ naming its point's label on an extract whose labels are no row's position plus o
 A message prints each Reference as the compiled model holds it: a rate, an amount, a
 deductible and the cover's References as a float, and an age bound as an int. So a rate
 written as an int, or a bound written as a float, gives one message in both engines,
-which a test holds for each Reference a refusal prints. Each bound, `issue_age_min`,
+which a test holds for each Reference a refusal prints, a band threshold as the next one's
+refusal prints it and `Data`'s two tolerances among them. Each bound, `issue_age_min`,
 `issue_age_max`, `max_cover_age_max` and `Data`'s `future_horizon_mth`, is an int, a C
 `long long` compiled. modelx refuses one not finite by name on every point, and one not
 whole too, the horizon in `Data`; the compiled model raises as NaN or an infinity is set,
@@ -830,8 +842,9 @@ business enters once, and nothing happens before issue.
   which on an anniversary read the year just ended; there the report and every check run
   from the year renewing at `t = 0`, and the corridor check measures that renewal against
   the bases the point carries. The policy clock is a closed form, each chain, called cold,
-  runs one cell a month, or a year, at the contract's longest cover, and no cell a chain
-  recurses through builds text, a refusal's message or any other string.
+  runs one cell a month, the count's through `pols_if`, or a year, at the contract's
+  longest cover, and no cell a chain recurses through builds text, a refusal's message or
+  any other string.
 - **The count algebra**: the roll-forward, `result_pols` against S's, the count scaled by
   2.5, scaling every flow and moving no per-policy value, and the checks closing on a
   million policies.
@@ -841,8 +854,10 @@ business enters once, and nothing happens before issue.
   each range read at its edge and refused one float past it; each bound of the contract
   refusing the value just past it, written as an int and as a float, the message whole, and
   a twin once the bound moves past it, and `proj_len()`'s refusals held in their order;
-  each Reference held to its domain; each Reference refused alike on every point where a
-  value would be read as another, a check vacuous or a refusal unformable, and each value
+  each Reference held to its domain, and each a refusal prints refused written as an int;
+  a band far past the utilisation table named at once, its gaps found from the bands each
+  sex holds; each Reference refused alike on every point where a value would be read as
+  another, a check vacuous or a refusal unformable, and each value
   no point refuses failing a check on every committed point; and every state
   `Medical_KR_S` reaches accepted in force, the point without the rider holding the
   무사고 할인 among them.
@@ -867,9 +882,10 @@ business enters once, and nothing happens before issue.
   test's own where the reverse order parts from it, and S's infinity where the 3대비급여
   passes the largest float; each severity stream's mean, the surcharge pool and the two
   residuals' sums are `Medical_KR_S`'s by their bits on every twin, on a claim-shape table
-  of the test's own whose sums show their compensation, and on severity streams and
-  relativities of its own whose order shows, and a stream's mean is S's infinity where it
-  passes the largest float from finite terms; each bit test skipped on Python 3.11, whose
+  of the test's own whose sums show their compensation, and on severity streams,
+  relativities and a claim-shape table of its own whose order shows, and a stream's mean
+  and the pool are S's infinity where each passes the largest float from finite terms;
+  each bit test skipped on Python 3.11, whose
   `sum` adds left to right; the claim-shape table's mean is pandas' sum, in pandas' order,
   on a table where a sum left to right parts from it; every value each decoded column can
   hold decodes as `Medical_KR_S` reads it, the sex's row of the mortality and utilisation
@@ -885,9 +901,10 @@ business enters once, and nothing happens before issue.
   states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes, and
   each cell's parameters they size it by, and `sample_sec.py`'s recursion limit are what
   their comments derive; the runner rebuilds in place exactly when a source is newer than
-  its build; a label the vectors cannot hold and a code no cell takes are refused; and
-  each power past the largest float raises what `Medical_KR_S` raises, and a power from a
-  base that is not finite returns what it returns.
+  its build; a label the vectors cannot hold, a code no cell takes and a band no
+  relativity is tabulated for are refused; and each power past the largest float raises
+  what `Medical_KR_S` raises, and a power from a base that is not finite returns what it
+  returns.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest

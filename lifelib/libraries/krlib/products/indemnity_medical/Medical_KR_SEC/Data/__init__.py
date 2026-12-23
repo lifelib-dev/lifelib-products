@@ -805,10 +805,13 @@ def severity_table():
 def sev_table():
     """The severity table, indexed by ``stream`` and ``point``, checked first.
 
-    ``Projection.sev_points`` reads a stream's rows of it, in the file's order, as
-    :mod:`~.Medical_KR_S` reads them, so a table it cannot read is refused before any value
-    of it is.  The rules, each over the whole table, the first that fails raising
-    ``ValueError`` and naming the lines, the header line 1:
+    :func:`sev_count`, :func:`sev_cost` and :func:`sev_prob` read a stream's rows of it, in
+    the file's order, as :mod:`~.Medical_KR_S` reads them, and ``Projection.sev_mean``, the
+    per-visit and per-act payments (``paid_clinic_visit``, ``paid_hospital_visit``,
+    ``paid_np_visit``, ``paid_physio_act``, ``paid_inject_act`` and ``paid_mri_act``) and
+    ``Projection.claims_np_in_pp`` read those, so a table they cannot read is refused
+    before any value of it is.  The rules, each over the whole table, the first that fails
+    raising ``ValueError`` and naming the lines, the header line 1:
 
     1. each ``stream`` is one of the eight the projection reads, ``ge_in``, ``ge_out``,
        ``np_in``, ``np_room``, ``np_out``, ``physio``, ``inject`` and ``mri``, and each of
@@ -898,10 +901,12 @@ def claim_shape_table():
 def shape_table():
     """The claim-shape table, indexed by ``bucket``, checked first.
 
-    ``Projection.shape_buckets``, ``Projection.shape_share``, ``Projection.shape_mean`` and
-    ``Projection.shape_rel`` read it, in the file's order, as :mod:`~.Medical_KR_S` reads
-    it, so a table it cannot read is refused before any value of it is.  The rules, the
-    first that fails raising ``ValueError`` and naming the lines, the header line 1:
+    :func:`shape_count`, :func:`shape_share`, :func:`shape_amount` and :func:`shape_mean`
+    read it, in the file's order, as :mod:`~.Medical_KR_S` reads it;
+    ``Projection.band_share`` and ``Projection.check_claim_shape_resid`` read the first
+    three, and ``Projection.shape_mean`` the last, so a table they cannot read is refused
+    before any value of it is.  The rules, the first that fails raising ``ValueError`` and
+    naming the lines, the header line 1:
 
     1. each ``bucket`` is a whole number, read by its value, below ``2**53`` in size, and
        no bucket appears twice;
