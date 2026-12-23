@@ -612,10 +612,11 @@ with a guarantee period or a refund of the unpaid capital; surplus as a level, r
 combined annuity.
 
 **Opening state.** `annuity_pp_init`, S's own column: the guaranteed annuity, above 0 in
-force. `annuity_surp_pp_init`, the surplus annuity as it stands in the policy month under
-way; it is granted at *Rentenbeginn*, so a contract that waits in arrears for its first
-instalment has one. `lives_if_init_1` and `lives_if_init_2`, each life's survival, since a
-contract in its guarantee period pays with neither alive.
+force. `annuity_surp_pp_init`, the surplus annuity as it stands in the last policy month
+begun before the valuation date; it is granted at *Rentenbeginn*, so a contract that waits
+in arrears for its first instalment has one. Both are the annuitant's in full, whoever is
+alive. `lives_if_init_1` and `lives_if_init_2`, each life's survival, since a contract in
+its guarantee period pays with neither alive.
 
 **Clocks.** Everything is the contract's but expense inflation: the *Aufschubzeit*, the
 payment months, the guarantee, the ages, and the years cohort mortality is read in. The
@@ -641,9 +642,50 @@ in force, to 5e-14 of the contract's largest flow. The module: 148 tests in its 
 and 9 compile tests, and 31 more on the full grid. Thirty-eight faults were put into the
 model one at a time, and each fails a test.
 
-**S's defect.** The `volldynamisch` scale opens at 0, and S raises that 0 by 2 % a year. So
-`annuity_surp_pp` is 0 in every month of points 6 and 12, where the scale's own text has the
-*Überschussrente* rising with each declaration. SEC computes what S computes (§8).
+**Review.** The model was then reviewed by a reader who had not built it. Its cash flows
+held on one row for each contract: a second projection written from the notes agrees with it
+on 8,532 invented contracts to 3e-14. What was wrong lay where the tests did not look, in
+what a count and a share say together, in the tolerance of a check, and in rows that
+contradict themselves:
+
+- `policy_count` was called the contracts on the books while a life's survival could be a
+  share, which counts the deaths twice: 1 or 0 now goes with the contracts that still owe
+  something and a share with the contracts concluded, and a group on two lives is a row for
+  each state of them;
+- the checks scaled their tolerance by the *Einmalbeitrag* times the count, as S's do: with
+  the premium left blank, correct flows of a million contracts failed, and with it given, a
+  surplus that never steps passed from a thousand contracts on. A flow is now held to the
+  flows of its month, and what is per contract to one contract's;
+- `check_refund_run_off` failed a contract whose refund outlasts its frame;
+- a tariff whose loadings and refund leave nothing struck an annuity of 0, now refused;
+- a year of birth that contradicts the year and the age at entry ran, on another
+  generation's mortality;
+- a `tariff_int_rate` of 1.75 in force was made 0, and passed the cap; and an `entry_year`
+  that is no year was made a blank, which has none;
+- and five statements were not exact: whose instalment the two annuity columns hold, what
+  expense inflation reaches, whom a guarantee behind an *Aufschubzeit* pays, when `pols_if`
+  takes a guarantee up, and what a compiled int Reference does with a fraction.
+
+Each is mended in the model or on the page, and held by a test. Three things the reviews of
+the sister models found are said here too: which policy month `annuity_surp_pp_init` is of
+where an anniversary is less than a month ahead, which of today's inputs reach a contract in
+force, all of them, and how one is entered whose annuity § 163 VVG changed. The module now
+runs 165 tests by default and 10 compile tests, and 31 more on the full grid. Of the
+sixty-nine faults put into the model one at a time, thirty-eight before the review and
+thirty-one after it, every one fails a test.
+
+**What SEC repeats from S.** SEC computes what S computes (§8), four odd results among it:
+
+- the `volldynamisch` scale opens at 0, and S raises that 0 by 2 % a year. So
+  `annuity_surp_pp` is 0 in every month of points 6 and 12, where the scale's own text has
+  the *Überschussrente* rising with each declaration;
+- a guarantee behind an *Aufschubzeit* is paid for annuitants who died before
+  *Rentenbeginn*, though `Data` refuses a contract in force whose last life is dead there.
+  No shipped point has both. Point 6 with ten years of guarantee in place of its refund pays
+  6,184 € of guarantee claims, 2,513 € of them for annuitants dead by *Rentenbeginn*;
+- a survivor's payment run costs `surv_pct` of `expense_pay_pp`, not the whole of it;
+- and an annuity paid yearly in arrears has `pols_if` 0 between *Rentenbeginn* and its first
+  instalment where the annuitant is dead, though its guarantee is owed.
 
 ### 6.9 BU_DE_SEC — Berufsunfähigkeit (M17, M18)
 
