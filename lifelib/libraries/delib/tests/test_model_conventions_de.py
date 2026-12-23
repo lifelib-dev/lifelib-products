@@ -1262,6 +1262,10 @@ TWIN_FLOORS = {
     # -- Sofort_DE_SEC (§6.8)
     # -- BU_DE_SEC (§6.9)
     # -- Pflege_DE_SEC (§6.10)
+    # The residual of the last month alone: S sets the count it rolls past its frame against
+    # the month's own, 1e-20 and less rounded two ways, and SEC, whose lives have left as
+    # pols_maturity, sets 0 against 0.
+    "Pflege_DE_SEC": {"check_pols_roll_fwd_resid": 1e-9},
 }
 
 # Python 3.11's sum() adds left to right, uncompensated, and there an S model's sums round

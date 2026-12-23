@@ -658,7 +658,7 @@ def duration_mth_init():
 
 
 def duration_mth(t):
-    """The policy month at time t: ``duration_mth_init() + t``, the months begun since issue.
+    """The policy month at time t, ``duration_mth_init() + t``: the months since issue.
 
     0 in the issue month, and negative before it on a point not yet issued.
     """
