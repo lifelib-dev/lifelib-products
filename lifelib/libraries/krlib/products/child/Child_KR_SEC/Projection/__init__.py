@@ -254,24 +254,29 @@ birth month at most ``birth_month_max``, 6, on a 태아 point [S8 제61조]; and
 [S4]; the 납입기간, 10, 15, 20, 25 or 30 years and no longer than the cover; a 태아 point
 issued at 계약나이 0 and born from policy month 1; and a 면책기간 only from 보험나이 15 and
 never on a 태아 point [S3] [S11] (KRLIB-SEC-PLAN.md §6.7, *Decided* 8). Each bound is an
-int, read only by refusals: set each as a whole number.
+int, read only by refusals: set each as a whole number, and ``issue_age_min`` at 0 or more,
+the 계약나이 of a 태아 point [S8 제60조], a domain chosen, below which a frame would outrun
+the contract's longest cover.
 
 .. rubric:: What S lets leave its range
 
-:mod:`~.Child_KR_S` caps no rate. Past 1, ``1 - (1 - r)^(1/12)`` is complex, and it raises an
-unnamed ``TypeError`` at the next comparison; a zero incidence pivot or first-year lapse rate
-is a ``math.log`` domain error; a flag read with ``bool(int(...))`` raises unnamed at a
+:mod:`~.Child_KR_S` caps no rate. Past 1, ``1 - (1 - r)^(1/12)`` is complex, and it raises
+an unnamed ``TypeError`` at the next comparison; a zero incidence pivot or first-year lapse
+rate is a ``math.log`` domain error; a flag read with ``bool(int(...))`` raises unnamed at a
 blank and truncates a fraction; and a NaN ``cv_floor_ratio`` or ``surr_chg_cap_months`` is
-read as no floor or no cap with every check True. ``Data`` refuses each table value and
-column outside its range before a projection reads it, and :func:`proj_len` the References
-outside their domains and each product of a rate with a factor that would pass 1 at an age
-the point's cover reads: the insured's mortality times ``mort_be_factor``, the 계약자's
-times ``1 + payer_disab_ratio``, the broad definitions' incidence times ``broad_def_factor``
-and the child's waiver rate (§6.7, *S's own defects met*). The floors S writes bound first,
-``max(0.0, x)``, keep S's operands where ``x`` is a number and the NaN where it is not, so
-that a NaN reaches the checks. Two of S's choices that move numbers are kept, as
-:mod:`~.Child_KR_S` has them: the void refunds the *scheduled* premium, which overstates the
-refund under the 2026 discount and on the waived strand (§6.7, *Decided* 7).
+read as no floor or no cap with every check True; and an expense inflation below -1 makes
+``(1 + r) ** (t / 12)`` complex in every month that is not a multiple of twelve, which only
+its pricing check, dropped here, met, as an unnamed ``TypeError``. ``Data`` refuses each
+table value and column outside its range before a projection reads it, and :func:`proj_len`
+the References outside their domains, the inflation below -1 among them, and each product of
+a rate with a factor that would pass 1 at an age the point's cover reads: the insured's
+mortality times ``mort_be_factor``, the 계약자's times ``1 + payer_disab_ratio``, the broad
+definitions' incidence times ``broad_def_factor`` and the child's waiver rate (§6.7, *S's
+own defects met*). The floors S writes bound first, ``max(0.0, x)``, keep S's operands where
+``x`` is a number and the NaN where it is not, so that a NaN reaches the checks. Two of S's
+choices that move numbers are kept, as :mod:`~.Child_KR_S` has them: the void refunds the
+*scheduled* premium, which overstates the refund under the 2026 discount and on the waived
+strand (§6.7, *Decided* 7).
 
 .. rubric:: Sign convention
 
@@ -337,7 +342,7 @@ def issue_age():
     보험나이 15세 [S2] [S4] [S5] [S6]; the pre-2023 generation of the same product lines
     accepted to 30 [S1] [S7], shipped as a documented historic variant.  :func:`proj_len`
     holds it from ``issue_age_min`` to ``issue_age_max``, and ``Data`` to a whole number,
-    which :mod:`~.Child_KR_S`'s ``int`` would truncate.
+    which :mod:`~.Child_KR_S`'s ``int`` would truncate, 0 or more.
     """
     return int(model_point()["issue_age"])
 
@@ -847,34 +852,44 @@ def proj_len():
       ``payer_age_min`` or ``payer_age_max``, which only refusals read: no comparison with
       NaN holds, so at NaN each would bound nothing, and at an infinity it bounds nothing,
       or its refusal's ``int()`` raises ``OverflowError`` in place of the message.
-      ``term_age_max`` past 120, the age :func:`mort_rate_at_age` clamps to, a domain
-      chosen.  ``ref_age`` not a whole number of years from 0 to 120, and ``ref_sex`` not M
-      or F, the 기준연령 요건 the notional 보험가입금액 is read at, where
-      :mod:`~.Child_KR_S`'s table lookup raised a bare ``KeyError``; ``surr_chg_max_coef``
-      and ``surr_chg_max_years``, the 해약공제계수's cap and the 해약공제기간's, not whole
-      numbers, 0 or more, which a compiled model would truncate as they are set (JPLIB-SEC-
-      PLAN.md §4, *Decided at the review of M12*); and ``liability_cycle_mths`` not a whole
-      number of months, 1 or more, the liability block's renewal cycle, which
-      :mod:`~.Child_KR_S` divided by without a word at 0.  ``roll_fwd_tol`` and ``val_tol``
-      not finite numbers: at infinity every check would pass whatever it compares, and at
-      NaN or minus infinity each would fail.  ``surr_chg_prem_rate``, ``surr_chg_sa_rate``
-      and ``surr_chg_cap_months`` not finite numbers, 0 or more: points issued at or after
-      the valuation date alone read them, and a NaN cap's months read as no cap
+      ``issue_age_min`` below 0, a domain chosen: 0 is the 계약나이 of a 태아 point [S8 제60조], the
+      youngest the contract issues at, and below it an issue age the frame accepted would
+      run a frame past the contract's longest cover, which the compiled model's caches are
+      sized from.  ``term_age_max`` past 120, the age :func:`mort_rate_at_age` clamps to, a
+      domain chosen.  ``ref_age`` not a whole number of years from 0 to 120, and ``ref_sex``
+      not M or F, the 기준연령 요건 the notional 보험가입금액 is read at, where :mod:`~.Child_KR_S`'s
+      table lookup raised a bare ``KeyError``; ``surr_chg_max_coef`` and
+      ``surr_chg_max_years``, the 해약공제계수's cap and the 해약공제기간's, not whole numbers, 0 or
+      more, which a compiled model would truncate as they are set (JPLIB-SEC- PLAN.md §4,
+      *Decided at the review of M12*); and ``liability_cycle_mths`` not a whole number of
+      months, 1 or more, the liability block's renewal cycle, which :mod:`~.Child_KR_S`
+      divided by without a word at 0.  ``roll_fwd_tol`` and ``val_tol`` not finite numbers:
+      at infinity every check would pass whatever it compares, and at NaN or minus infinity
+      each would fail.  ``surr_chg_prem_rate``, ``surr_chg_sa_rate`` and
+      ``surr_chg_cap_months`` not finite numbers, 0 or more: points issued at or after the
+      valuation date alone read them, and a NaN cap's months read as no cap
       (KRLIB-SEC-PLAN.md §4, *Settled by Term's E step*).  ``acq_cost_ratio`` not a finite
       number, 0 or more, ``comm_init_share`` not a number from 0 to 1, and
       ``comm_renewal_rate`` not a finite number, 0 or more, which a point past its premium
-      term never reads, each a domain chosen.  The three expenses and the inflation are
-      not refused: a value not finite reaches :func:`net_cf` and fails
-      :func:`check_net_cf`, or, on a frame it does not reach, changes no number; and
-      ``decl_rate``, ``min_guar_rate`` and ``avg_decl_rate``, which no cell reads, change
-      none either;
+      term never reads, each a domain chosen.  Last, ``inflation_rate`` below -1, minus
+      infinity among it: below -1 :func:`inflation_factor`'s ``(1 + inflation_rate) ** (t /
+      12)`` has no real value, Python's power giving a complex number in every month that is
+      not a multiple of twelve, which no check would catch, the complex expenses cancelling
+      in :func:`check_net_cf`'s residual, and a compiled model's ``pow`` NaN, where
+      :mod:`~.Child_KR_S`'s dropped pricing check raised an unnamed ``TypeError``.  The
+      three expenses are not refused, nor the inflation at NaN or plus infinity: a value not
+      finite reaches :func:`net_cf` and fails :func:`check_net_cf`, or, on a frame it does
+      not reach, changes no number; and ``decl_rate``, ``min_guar_rate`` and
+      ``avg_decl_rate``, which no cell reads, change none either;
     * a point the contract does not issue: an issue age below ``issue_age_min``, 0, or above
       ``issue_age_max``, 30; a ``term_age`` above ``term_age_max``, 110; a 태아 point born
       past ``birth_month_max``, 6 [S8 제61조]; a 계약자 aged below ``payer_age_min``, 20, or
       above ``payer_age_max``, 47, where the 계약자's waiver is attached; and a mortality
       table that does not hold every age from 0 to 120, which :mod:`~.Child_KR_S`'s clamp
-      reads, where it raised a bare ``KeyError``.  So no frame runs past the 110세만기: at
-      most 1,321 months from issue at 0, the contract's longest cover;
+      reads, where it raised a bare ``KeyError``.  So no frame runs past the 110세만기, the
+      만기 ladder's top, which ``Data`` holds every ``term_age`` to, from an issue age of 0
+      or more, which ``Data`` and ``issue_age_min``'s domain hold: at most 1,321 months
+      from issue at 0, the contract's longest cover;
     * one whose frame ended before the valuation date, ``duration_mth`` at or past
       :func:`end_mth`, which an in-force extract should not carry.  A point valued at the
       terminal 계약해당일 itself, ``end_mth() - 1``, is a frame of one row;
@@ -894,13 +909,14 @@ def proj_len():
 
     Every report and check reads this cell first, so no point outside them is projected.
     They are the contract the compiled model's caches will be sized from: a frame of at most
-    1,321 months, issued ``Data.future_horizon_mth``, 120 months, on.  A refusal prints a
+    1,321 months from issue, whatever the bounds are set to in their domains, issued at most
+    ``Data.future_horizon_mth``, 120 months as shipped, on.  A refusal prints a
     Reference as the compiled model will hold it, a rate, a share, a factor or a tolerance
     as a float and an age or month bound as an int, so that the message is the same in both.
     """
-    if not issue_age_min % 1.0 == 0.0:                               # noqa: F821
+    if not (issue_age_min >= 0 and issue_age_min % 1.0 == 0.0):      # noqa: F821
         raise ValueError(f"point_id {point_id}: issue_age_min must be a whole number of "
-                         f"years, not {float(issue_age_min)}")       # noqa: F821
+                         f"years, 0 or more, not {float(issue_age_min)}")  # noqa: F821
     if not issue_age_max % 1.0 == 0.0:                               # noqa: F821
         raise ValueError(f"point_id {point_id}: issue_age_max must be a whole number of "
                          f"years, not {float(issue_age_max)}")       # noqa: F821
@@ -963,6 +979,10 @@ def proj_len():
             and comm_renewal_rate - comm_renewal_rate == 0.0):       # noqa: F821
         raise ValueError(f"point_id {point_id}: comm_renewal_rate must be a finite number, "
                          f"0 or more, not {float(comm_renewal_rate)}")  # noqa: F821
+    if inflation_rate < -1.0:                                        # noqa: F821
+        raise ValueError(f"point_id {point_id}: inflation_rate must be -1 or more, below "
+                         f"which (1 + inflation_rate) ** (t / 12) has no real value, not "
+                         f"{float(inflation_rate)}")                 # noqa: F821
     x = issue_age()
     if x < issue_age_min or x > issue_age_max:                       # noqa: F821
         raise ValueError(
@@ -2154,7 +2174,8 @@ def inflation_factor(t):
     maintenance charge it inflates is in valuation-date won, whatever the policy's age, and
     every point of a block inflates alike (D7).  :mod:`~.Child_KR_S`'s text, which inflated
     from issue on its own clock; on a point issued at ``t = 0`` the two are the same.  2.0%
-    a year, the Bank of Korea's own inflation target.
+    a year, the Bank of Korea's own inflation target.  Below -1 the power has no real value,
+    and :func:`proj_len` refuses such a rate on every point.
     """
     return (1.0 + inflation_rate) ** (t / 12.0)                      # noqa: F821
 

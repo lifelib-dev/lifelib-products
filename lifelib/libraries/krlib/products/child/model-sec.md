@@ -184,20 +184,23 @@ at the valuation date itself is month 0's, made at the valuation date's Referenc
 tables, as on a point issued then.
 
 `Data.model_point_table` refuses a table any formula could not read, as it is read, naming
-the file, the column and every point at fault; a point the contract does not issue, off the
-만기 ladder, 10 to 110세, or the 납입기간 menu, 10 to 30 years and no longer than the cover,
-a 태아 point not issued at 계약나이 0 or born at its 계약일, and a 면책기간 below 보험나이 15
+the file, the column and every point at fault; a point the contract does not issue, issued
+below 계약나이 0, off the 만기 ladder, 10 to 110세, or the 납입기간 menu, 10 to 30 years and no longer
+than the cover, a 태아 point not issued at 계약나이 0 or born at its 계약일, and a 면책기간 below 보험나이 15
 or on a 태아 point (KRLIB-SEC-PLAN.md §6.7, *Decided* 8); and a state `Child_KR_S` never
 brings a point to: the issue values on a point not yet in force, the cap blank there and
 required on a point in force, a waived strand before any waiver of the point can fire, and a
-ledger drained before the birth. `Projection.proj_len` refuses a point outside the issue ages
-0 to 30, past the 110세만기, born past six months, or, where the 계약자's waiver is
-attached, with a 계약자 outside the ages 20 to 47; a point past its frame; a rate a factor
-would carry past 1 at an age its cover reads, where `Child_KR_S`'s monthly rate would be
-complex; and a Reference outside its domain, naming the point. Each assumption table is
-checked before a value of it is read: a rate past 1 or, on the incidence and the
-log-linear lapse, at or below 0, a key repeated or not whole, and a table short of an age
-the clamp reads, naming the lines.
+ledger drained before the birth. `Projection.proj_len` refuses a point outside the issue
+ages 0 to 30, past the 110세만기, born past six months, or, where the 계약자's waiver is attached,
+with a 계약자 outside the ages 20 to 47; a point past its frame; a rate a factor would carry
+past 1 at an age its cover reads, where `Child_KR_S`'s monthly rate would be complex; and a
+Reference outside its domain, naming the point: `issue_age_min` below 0 among them, a domain
+chosen, below which a frame would outrun the contract's longest cover, and `inflation_rate`
+below −1, where the expense inflation `(1 + r) ** (t / 12)` has no real value and Python's
+power is complex in every month that is not a multiple of twelve, which no check would
+catch. Each assumption table is checked before a value of it is read: a rate past 1 or, on
+the incidence and the log-linear lapse, at or below 0, a key repeated or not whole, and a
+table short of an age the clamp reads, naming the lines.
 
 The model reads every column of `model_point_table_sec.csv` but the four that record where
 the generator took each shipped row from: `row_kind`, `source_policy_id`, `source_mth` and

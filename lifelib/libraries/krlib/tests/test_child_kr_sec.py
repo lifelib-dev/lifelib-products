@@ -2339,6 +2339,9 @@ MALFORMED = [
       for c, p in (("issue_age", 2), ("birth_month", 1), ("term_age", 16),
                    ("prem_period_years", 16), ("payer_age", 1), ("waiting_mths", 23),
                    ("reduction_mths", 23), ("prem_discount_mths", 26))],
+    # And the issue age 0 or more, the 계약나이 of a 태아 point, which the committed 태아
+    # points hold.
+    ("an issue age of -1", _set("issue_age", [2], -1), _zero_up("issue_age", [2])),
     # Rule 9.
     *[(f"a term age of {age}", _set("term_age", [p], age), _p(LADDER, [p]))
       for p, age in ((2, 50), (16, 120), (8, 105))],
@@ -2468,6 +2471,9 @@ MALFORMED = [
     ("issue_age and birth_month both fractional (rule 8's order)",
      _then(_set("birth_month", [1], 5.5), _set("issue_age", [2], 5.5)),
      _whole("issue_age", [2])),
+    ("an issue age of -1 and prem_discount_mths fractional (rule 8's order)",
+     _then(_set("issue_age", [2], -1), _set("prem_discount_mths", [26], 11.5)),
+     _whole("prem_discount_mths", [26])),
     ("hosp_daily and sa_cancer both below 0 (rule 12's order)",
      _then(_set("sa_cancer", [1], -1.0), _set("hosp_daily", [2], -1.0)),
      _amount("hosp_daily", [2])),
@@ -2537,17 +2543,17 @@ class TestMalformed:
         table, which needs a table of its own (the next test), is broken here: a column
         missing, a label repeated, a count or a duration not a number in its range, a policy
         issued past the horizon, a flag that is not 0 or 1, a code off its menu, an integer
-        column that is not whole or not below ``2**53``, a term off the 만기 ladder or a
-        납입기간 off its menu or past the cover, a 태아 point not issued at 0 or born at or
-        before the 계약일, an ordinary point with a birth month, a 면책기간 the contract
-        does not write, an amount or a share outside its range, an opening state no policy
-        not yet in force holds, a point in force without its cap, a waived strand before the
-        first month a waiver can fire, and a ledger drained before the birth.  Each range is
-        read one float past each edge, and each state rule at its edge month: the carve-out's
-        end, the birth.  Each table is relabelled off its positions (:func:`malformed`), and
-        each message names the rows at fault by the labels the file gives them.  The last
-        cases hold the rules' order, each breaking two rules and named by the first, and
-        inside a rule its columns' order.
+        column that is not whole or not below ``2**53``, an issue age below 0, a term off
+        the 만기 ladder or a 납입기간 off its menu or past the cover, a 태아 point not issued at 0
+        or born at or before the 계약일, an ordinary point with a birth month, a 면책기간 the
+        contract does not write, an amount or a share outside its range, an opening state no
+        policy not yet in force holds, a point in force without its cap, a waived strand
+        before the first month a waiver can fire, and a ledger drained before the birth.
+        Each range is read one float past each edge, and each state rule at its edge month:
+        the carve-out's end, the birth.  Each table is relabelled off its positions
+        (:func:`malformed`), and each message names the rows at fault by the labels the file
+        gives them.  The last cases hold the rules' order, each breaking two rules and named
+        by the first, and inside a rule its columns' order.
         """
         model, files = malformed
         model.Data.model_point_file = files[case]
@@ -2835,6 +2841,11 @@ def _share(ref, value):
     return f"{ref} must be a number from 0 to 1, not {float(value)}"
 
 
+def _inflation_said(value):
+    return (f"inflation_rate must be -1 or more, below which (1 + inflation_rate) ** "
+            f"(t / 12) has no real value, not {float(value)}")
+
+
 def _zero_or_more(ref):
     return [(f"{ref} at {case}", ref, value, outcome,
              None if outcome == "accepted" else _from_0(ref, value))
@@ -2873,6 +2884,15 @@ DOMAINS = [
                                                         ("the int -1", -1, "refused"))),
     *_whole_from("liability_cycle_mths", 1, " of months",
                  (("1", 1, "accepted"), ("0", 0, "refused"), ("35.5", 35.5, "refused"))),
+    *_whole_from("issue_age_min", 0, " of years", (("0", 0, "accepted"),
+                                                   ("the int -1", -1, "refused"))),
+    *[(f"inflation_rate at {case}", "inflation_rate", value, outcome,
+       None if outcome == "accepted" else _inflation_said(value))
+      for case, value, outcome in (("-1", -1.0, "accepted"),
+                                   ("the float below -1", math.nextafter(-1.0, -2.0),
+                                    "refused"),
+                                   ("the int -2", -2, "refused"),
+                                   ("minus infinity", -math.inf, "refused"))],
     *[(f"ref_age at {case}", "ref_age", value, outcome,
        None if outcome == "accepted"
        else f"ref_age must be a whole number of years from 0 to 120, not {float(value)}")
@@ -2894,12 +2914,14 @@ DOMAINS = [
 # the shortest frame.
 DOMAIN_TWIN = 9
 
-# The accepted cases whose twin the default run compares with S, one: a twin's comparison
+# The accepted cases whose twin the default run compares with S, two: a twin's comparison
 # costs most, and the frame's acceptance, asked of every point, costs little.  The full grid
 # compares every accepted case's twin (KR6).  At a cap of 0 months the cap, the surrender
 # charge, the acquisition cost and the initial commission are 0, and the account takes the
-# other side of its min.
-DOMAINS_COMPARED = frozenset({"surr_chg_cap_months at 0"})
+# other side of its min; at an inflation of -1, the edge of its domain, the factor is
+# 0.0 ** (t / 12), 1 at t = 0 and 0 in every month after, and every expense but the first
+# month's is 0, in both models.
+DOMAINS_COMPARED = frozenset({"surr_chg_cap_months at 0", "inflation_rate at -1"})
 
 
 @pytest.mark.parametrize("case, ref, value, outcome, message", DOMAINS,
@@ -2917,9 +2939,12 @@ def test_a_reference_outside_its_domain_is_refused(case, ref, value, outcome, me
     it holds, where ``Child_KR_S``'s lookup raised a bare ``KeyError``; the cap's months and
     rates, the acquisition ratio and the renewal commission are numbers 0 or more, the
     initial commission's share a share, the 해약공제계수's cap and the 해약공제기간's whole
-    numbers 0 or more, and the liability block's cycle a whole number of months, 1 or more,
-    which ``Child_KR_S`` divided by without a word at 0.  Inside it the frame refuses no
-    point, and the twin of S's 30세만기 point is S's in every cell.  The value is set in both
+    numbers 0 or more, the liability block's cycle a whole number of months, 1 or more,
+    which ``Child_KR_S`` divided by without a word at 0, the youngest issue age a whole
+    number of years, 0 or more, the 계약나이 of a 태아 point, and the expense inflation -1
+    or more, below which its power ``(1 + r) ** (t / 12)`` has no real value, minus infinity
+    among the refused.  Inside it the frame refuses no point, and the twin of S's 30세만기
+    point is S's in every cell.  The value is set in both
     models as each is read, before either computes anything, the form that runs compiled
     unchanged (K7).  Every case runs by default; the twin's comparison with S runs by
     default on :data:`DOMAINS_COMPARED`, and on every accepted case with the full grid.
@@ -3033,7 +3058,7 @@ def _waiver_said(p):
 _PAST = _label(_committed(), "derived", 9, 359)
 ORDER = [
     ("issue_age_min not whole", {"issue_age_min": 0.5}, None, 1,
-     "issue_age_min must be a whole number of years, not 0.5"),
+     "issue_age_min must be a whole number of years, 0 or more, not 0.5"),
     ("issue_age_max not whole", {"issue_age_max": 29.5}, None, 1,
      "issue_age_max must be a whole number of years, not 29.5"),
     ("term_age_max not whole", {"term_age_max": 109.5}, None, 1,
@@ -3066,6 +3091,7 @@ ORDER = [
      _share("comm_init_share", 1.5)),
     ("comm_renewal_rate below 0", {"comm_renewal_rate": -1.0}, None, 1,
      _from_0("comm_renewal_rate", -1.0)),
+    ("inflation_rate below -1", {"inflation_rate": -1.5}, None, 1, _inflation_said(-1.5)),
     ("the issue age below its bound", {"issue_age_min": 1}, None, 1,
      "the issue age, 0, is outside issue_age_min to issue_age_max, 1 to 30"),
     ("the term above its bound", {"term_age_max": 90}, None, 1,
@@ -3377,9 +3403,9 @@ def test_no_mortality_at_the_reference_age_is_refused_on_new_business_alone(tmp_
 # which never read them, among them.  Data's horizon not finite is Data's, in its own test.
 _VALUES = (("NaN", math.nan), ("infinity", math.inf), ("minus infinity", -math.inf))
 _NONFINITE_MESSAGES = {
+    "issue_age_min": "issue_age_min must be a whole number of years, 0 or more, not {}",
     **{ref: f"{ref} must be a whole number of years, not {{}}"
-       for ref in ("issue_age_min", "issue_age_max", "term_age_max", "payer_age_min",
-                   "payer_age_max")},
+       for ref in ("issue_age_max", "term_age_max", "payer_age_min", "payer_age_max")},
     "birth_month_max": "birth_month_max must be a whole number of months, not {}",
     "ref_age": "ref_age must be a whole number of years from 0 to 120, not {}",
     "surr_chg_max_coef": "surr_chg_max_coef must be a whole number, 0 or more, not {}",
@@ -3455,7 +3481,8 @@ def test_a_reference_not_finite_is_refused_on_every_point(tmp_path, case, ref, v
 
 # The values of the References every point reads that no point refuses, as (case, the
 # Reference, the value, the committed points whose numbers it leaves as they are): NaN and
-# the infinities of the three expenses and the inflation (JPLIB-SEC-PLAN.md §4).  Each fails
+# the infinities of the three expenses, and NaN and infinity of the inflation, whose minus
+# infinity its bound refuses (DOMAINS) (JPLIB-SEC-PLAN.md §4).  Each fails
 # check_net_cf on every committed point it reaches: a NaN or an infinity times a count, a
 # premium or a factor, or an infinity less itself, is NaN in the statement's residual, and
 # the expenses are read on every point in cover.  Each leaves the one-row frame, the
@@ -3474,7 +3501,8 @@ ONE_ROW = ("the one-row frame",)
 LAST_MONTH = ("the one-row frame", "the 30세만기 point at 359")
 HELD_NONFINITE = [(f"{ref} at {name}", ref, value,
                    LAST_MONTH if ref == "inflation_rate" else ONE_ROW)
-                  for ref in _HELD for name, value in _VALUES]
+                  for ref in _HELD for name, value in _VALUES
+                  if not (ref == "inflation_rate" and value == -math.inf)]
 HELD_NONFINITE += [(f"{ref} at {name}", ref, value, ("every point",))
                    for ref in _UNREAD for name, value in _VALUES]
 

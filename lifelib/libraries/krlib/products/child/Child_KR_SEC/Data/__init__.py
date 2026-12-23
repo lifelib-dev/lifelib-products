@@ -161,7 +161,9 @@ def model_point_table():
     8. ``issue_age``, ``birth_month``, ``term_age``, ``prem_period_years``, ``payer_age``,
        ``waiting_mths``, ``reduction_mths`` and ``prem_discount_mths`` are whole numbers,
        below ``2**53`` in size, which :mod:`~.Child_KR_S` reads with ``int``, so that 40.5
-       would be 40;
+       would be 40; and then ``issue_age`` is 0 or more, the 계약나이 of a 태아 point [S8
+       제60조] the youngest, so that no frame runs past the 만기 ladder's top from issue at
+       0, the contract's longest cover, whatever ``Projection.issue_age_min`` is set to;
     9. ``term_age`` is on the contract's 만기 ladder, 10, 20, 30, 80, 90, 100 or 110 [S2]
        [S4], and ``prem_period_years`` on its 납입기간 menu, 10, 15, 20, 25 or 30 [S2] [S4],
        at most the years of cover, ``term_age - issue_age``: past it the premium would
@@ -281,6 +283,10 @@ def model_point_table():
             raise ValueError(f"{name}: {column} must be below 2**53 in size; it is not "
                              f"at point_id {bad}")
         whole[column] = v
+    bad = table.index[~(whole["issue_age"] >= 0)].tolist()
+    if bad:
+        raise ValueError(f"{name}: issue_age must be 0 or more; it is not at point_id "
+                         f"{bad}")
     bad = table.index[~whole["term_age"].isin((10, 20, 30, 80, 90, 100, 110))].tolist()
     if bad:
         raise ValueError(f"{name}: term_age must be 10, 20, 30, 80, 90, 100 or 110, the "
