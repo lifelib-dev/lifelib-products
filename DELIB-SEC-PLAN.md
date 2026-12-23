@@ -1,0 +1,681 @@
+# delib SEC models — the plan, and its record
+
+**Status:** in progress. M0, the shared files, and M1 and M2, `RLV_DE_SEC`, are done; the
+other nine products follow (§7).
+
+**Goal.** Beside each of delib's ten `<Name>_DE_S` models, a `<Name>_DE_SEC` that adds two
+things and changes nothing else:
+
+1. **E** — it projects from a **valuation date**, and takes policies already in force there,
+   policies issued at it and policies to be written after it, as `basiclife/BasicTerm_SE`
+   extends `basiclife/BasicTerm_S`;
+2. **C** — it **compiles** under modelx-cython, as `basiclife/BasicTerm_SC` does, and
+   computes compiled what modelx computes.
+
+On a point issued at the valuation date, an SEC model computes what its S model computes,
+cell by cell. The S models stay as they are.
+
+---
+
+## 0. How this plan relates to the three before it
+
+uslib, uklib and jplib each took this road, and their plans record what every step found:
+USLIB-SEC-PLAN.md, UKLIB-SEC-PLAN.md and JPLIB-SEC-PLAN.md. This plan adopts them by
+reference. What they settled binds here in its final form, jplib's where the three differ,
+unless this plan says otherwise:
+
+- USLIB-SEC-PLAN.md's decisions D1–D13, with the compile rules R1–R17 of D11, and its tests
+  T1–T6 and C1–C6;
+- UKLIB-SEC-PLAN.md's U1–U8;
+- JPLIB-SEC-PLAN.md's J1–J8, and the recipe its records built up (its §4 and §5).
+
+Where they name an artefact of their own library, read delib's:
+
+| uslib | uklib | jplib | delib |
+|---|---|---|---|
+| `<Name>_US_SEC` | `<Name>_UK_SEC` | `<Name>_JP_SEC` | `<Name>_DE_SEC` |
+| `tests/us_registry.py` | `tests/uk_registry.py` | `tests/jp_registry.py` | `tests/de_registry.py` |
+| `tests/sec_support.py` | `tests/uk_sec_support.py` | `tests/jp_sec_support.py` | `tests/de_sec_support.py` |
+| `tests/test_model_conventions.py` | `…_uk.py` | `…_jp.py` | `tests/test_model_conventions_de.py` |
+| `tests/test_compiled_conventions.py` | `…_uk.py` | `…_jp.py` | `tests/test_compiled_conventions_de.py` |
+| `tests/test_<product>_us_sec.py` | `…_uk_sec.py` | `…_jp_sec.py` | `tests/test_<product>_de_sec.py`, over `tests/de_sec_cases.py` (§5) |
+| `USLIB_SEC_FULL`, `…_REQUIRE_CYTHON`, `…_CYTHON_SHARD`, `…_REQUIRE_DOCUTILS` | `UKLIB_…` | `JPLIB_…` | `DELIB_…` |
+| the jobs `cython_us`, `sec_us` | `cython_uk`, `sec_uk` | `cython_jp`, `sec_jp` | `cython_de`, `sec_de` |
+
+A milestone named bare, M0 to M21, is delib's (§7).
+
+**What is leaner here.** The three earlier plans built each product's tests, records and
+reviews from scratch, and each product paid for the ones before it. Three things are written
+once in delib instead: the tests every SEC model takes (`de_sec_cases.py`, §5), the recipe
+in its final form (§4), and each model, whose formulas are written compilable from their
+first line rather than rewritten at the C step (§4).
+
+---
+
+## 1. Findings that shape this plan
+
+**F1. The S models keep three clocks.** Six count `t` from issue, and open the frame of a
+point already in force late, at the policy month it has reached: KLV (point 10 at month
+168), RV (6 at 240, 14 at 96), FRV (6 at 96), Index (8 at 96, 13 at 48), Sofort (10 at 156),
+RLV (8 at 144) and Pflege (11 at 240, 12 at 336). Three count `t` from a valuation date
+already: BU (points 6 and 7, 180 and 200 months in force), Basis (6, 7 and 8, by
+`duration_init` in years) and Riester (`duration_init` on most points). No S model takes a
+policy part-way through a policy year where its chassis is annual, and none takes one to be
+written later.
+
+**F2. Five chassis are annual.** KLV, RV, Index, Basis and Riester credit, charge and
+declare once a policy year, in cells of a year `k`, and pay and decrement by month. A
+valuation date mid-year falls inside a cell. It is the crux of those five (§4, *Mid-year*).
+
+**F3. Declared paths are keyed four ways**: by policy year (KLV's *Überschusssätze*, FRV's
+fund scenarios, Index's caps), by projection year (Basis's and Riester's declarations), by
+calendar year (RV's declared rate, off the contract's `issue_year`) and by entry cohort
+(Sofort's surplus scale). Which of them move with the valuation date is D7's question,
+settled for delib in §4, *The valuation clock*.
+
+**F4. Sums.** The S models add with `sum()`, which from Python 3.12 carries the rounding of
+each addition to the next. A compiled cell adds in a loop. uslib, uklib and jplib wrote the
+compensation out in their loops and held it to the bit; delib does not (§4, *Sums*).
+
+**F5. Two S defects stood in the way of any SEC model** and were fixed at M0 (§3): caps
+written bound first, which read a NaN as certain death, and counts that did not scale with
+the policy count. Defects met since are recorded in the product's note, and the S model is
+changed only where a fix moves no shipped number.
+
+---
+
+## 2. Decisions
+
+Each is JPLIB-SEC-PLAN.md's of the same number, J1–J8, taken to delib.
+
+### G1 — Name, place, derivation
+
+`<Name>_DE_SEC` lives in `products/<product>/` beside `<Name>_DE_S`, and reads the S model's
+assumption CSVs in place. Its own inputs are `model_point_table_sec.csv` and any companion
+named `*_sec.csv`, every row generated by `tools/gen_sec_points.py` from the S model and its
+table, none typed. Beside them stand `model-sec.md`, `run_sec.py`, `sample_sec.py` and
+`spec_sec.py`.
+
+### G2 — Sequence: a product at a time, E and then C
+
+The model is written in its compiled form at once. The E step's tests, T1–T6, are run and
+settled first; then the fingerprint is frozen with `tools/gen_sec_fingerprint.py`; then the
+C step's, C1–C6, are run, and `tools/bench_sec_cy.py` times the three engines. The registry
+entry goes straight to stage `"EC"`.
+
+### G3 — The harness is a copy, held by a tool
+
+`de_sec_support.py` is uslib's `sec_support.py` under a name of delib's own, with delib's
+product specs between two marker lines. `tools/check_sec_harness.py`, a step of CI's `test`
+job, holds the four copies to one another outside those lines. No test of delib reads
+another library's file (CLAUDE.md).
+
+### G4 — One set of tools
+
+`tools/sec_libraries.py` knows the tag `_DE_`, so `gen_sec_points.py`,
+`gen_sec_fingerprint.py`, `build_sec_cy.py` and `bench_sec_cy.py` serve delib as they serve
+the others. `build_sec_cy.py` ships at delib's root, byte for byte the other libraries' own.
+
+### G5 — Registry and conventions
+
+`de_registry.py` carries the SEC keys, `twin`, `stage`, `param`, `reporting`,
+`reporting_columns`, `python_calls`, `engine` and `closing_pols_if`.
+`test_model_conventions_de.py` and `test_compiled_conventions_de.py` ask of every registered
+SEC model what an SEC model must do.
+
+### G6 — Tests: a core by default
+
+A product's module runs a core of its splice grid by default, in five minutes or less, and
+the rest under the `sec_full` marker, which skips unless `DELIB_SEC_FULL=1`. CI's `sec_de`
+job sets it on Linux.
+
+### G7 — CI: two jobs of delib's own
+
+`cython_de` runs the compile tests, a shard to a product, and `sec_de` the product modules,
+a module to a leg. The `test` job leaves out every `test_*_de_sec.py`, and its Python 3.11
+step stays shared: delib gives it no node id, since delib holds no sum to `sum()`'s own
+bits.
+
+### G8 — Documentation
+
+Each product's `model-sec.md` says what running in force changes and how the model compiles,
+in `RLV_DE_SEC`'s sections. delib's `index.md`, `README.md` and `MERGE.md` name the SEC
+models at the close, and `tools/gen_scaffolding.py` writes their pages.
+
+---
+
+## 3. Phase 0 — the shared files (M0)
+
+**Item 0, the S side** (`cd03ff7`). Every cap of an S model has its bound second,
+`min(q, 1.0)`, so that a NaN reaches the cash flows (`test_mortality_caps_de.py`).
+`pols_if_init` is read from the model point table in all ten models and scales every flow
+(`test_policy_count_de.py`), and the acquisition charge falls on the policies issued. BU's
+and Riester's tables gain a `policy_id`. The product tests hold their own model's inputs
+without refusing a second model's beside them, and write to `tmp_path`. No value of any cell
+moved on any shipped point.
+
+**Item 1, the tools** (`9fd81bf`): the tag, the checker's fourth copy, `build_sec_cy.py` in
+the library, `select_libraries.py`'s gate.
+
+**Item 2, the harness** and **item 3, its tests** (`de_sec_support.py`,
+`test_sec_support_de.py`, `test_check_sec_harness_de.py`).
+
+**Item 4, the toolchain test** (`test_cython_toolchain_de.py`), which compiles a stand-in
+model.
+
+**Item 5, the hooks** in `conftest.py`: the markers `sec_full`, `cython` and `docutils`, the
+compile shards, and a skip that fails where a job says the tool must be there
+(`test_conftest_de.py`).
+
+**Item 6, the workflow**: `cython_de`, and with M1 `sec_de`.
+
+**The conventions** (`6dcca2b`): the generic suite serves both families, and gains the SEC
+section.
+
+**Record — M0.** With no SEC model registered, delib's conventions: 289 passed, 11 skipped;
+the rest of its suite: 1,106 passed, 14 skipped; the harness check: three copies agree with
+uslib's; each sister library's suites that read a changed file passed; the docs build's
+baseline is 585 pages without a warning.
+
+---
+
+## 4. Per product: the recipe
+
+`RLV_DE_SEC` is the template. Copy its shape, its docstrings' sections, its page's sections
+and its files, and change what the product changes. The rules below are the earlier plans',
+in the form delib uses.
+
+### Names and clocks
+
+- `t` counts months from the valuation date and `duration_mth(t) = duration_mth_init() + t`
+  months from issue, in closed form. `t_entry() = max(0, -duration_mth_init())`.
+  `is_active(t)` is `0 <= duration_mth(t) < end_mth()`, and `proj_len()` is `end_mth() -
+  duration_mth_init()`.
+- `policy_count()` is the column. `pols_if_init()` is it on a point in force and 0.0 on any
+  other; `pols_new_biz(t)` is it where `duration_mth(t) == 0`. `pols_if_at` takes `BEF_NB`
+  beside S's timings, and `pols_if(t)` is `pols_if_at(t, BEF_DECR)`.
+- Acquisition cost and initial commission fall on `pols_new_biz(t)`, never on `t == 0`.
+- An event of the contract, a paying term, a guarantee window, a premium cycle, a *Storno*
+  year, reads the policy clock.
+- **No policy month is passed as `t`.** Where S reads a monthly cell at the policy month
+  `12 y`, or a schedule at a month of its own, SEC has a cell of a policy year,
+  `<cell>_y(y)`, `y` 0-based, or of a policy month, whose parameter is not named `t`. A cell
+  of S's that takes a year keeps S's letter where the year keeps S's meaning; where S's year
+  counts from the valuation date, as Basis's and Riester's `k` do, SEC's is the policy year
+  `y`.
+- Before issue and past the frame every count, and so every flow, is an exact 0.0, and no
+  table is read.
+
+### The opening state
+
+- **History is a column** (K14): what the contract has already given, fixed or counted, and
+  today's basis cannot give back. A premium, a tariff factor or an annuity struck at issue,
+  an account, a locked-in guarantee, what lapses have taken. Its name is that of the cell it
+  opens with `_init`; S's own column is used where S has one.
+- **Every column is measured at one instant**: the start of month 0, before any event of
+  month
+  0. An anniversary, a premium or a declaration that falls on the valuation date is the
+  projection's first event, made at today's References. A credit S makes at the end of a
+  policy year belongs to that year's last month, so a policy valued on its anniversary opens
+  after it, as S's own in-force points do.
+- **Per policy, or a share.** A column of an amount is per policy in force. A column of a
+  state the policies in force are divided between is a share of them, 0 to 1, named
+  `pols_<state>_init`. A share of the *issued* cohort that a per-policy value reads is a
+  chain of its own with a column of its own, never a ratio to the count. Only `policy_count`
+  scales the flows; where a count can outlive the lives, as annuities running on in their
+  guarantee period do, it is a count of its own, `Cases.count_columns` names it, and it
+  scales too.
+- **A premium or an annuity a tariff derives at issue is given in force**, in S's own column
+  where S has one that says so. `Data` refuses a policy in force without it: solved again on
+  today's basis it would reprice the book.
+- **Cohorts** a scalar cannot hold, claims by duration, are a companion file `*_sec.csv`
+  keyed by `point_id` and the cohort's age, generated by the spec's `companions`. Its reader
+  refuses a point the table lacks, a repeated key and an entry on a policy not in force.
+- Every other row holds 0 in every opening column, which `Data` checks.
+
+### Mid-year, on an annual chassis
+
+A policy year's own events stand at its two ends. What S does at the start of policy year
+`y` (the premium, its charges, a *Zulage*, the index election) is done, for the year under
+way, by the valuation date, unless the date is the anniversary itself; what S does at its
+end (interest, bonus, the index credit) is still to come. So for a policy opened mid-year at
+`y0 = duration_mth_init() // 12`:
+
+- the opening column of an account holds the balance **after** the year's opening events,
+  S's `…_at(y0, AFT_PREM)` or its like, and the SEC cell returns the column at that instant;
+- a year-end credit reads it as S reads its own, for the whole year;
+- what the year fixed when it opened (a cap, a budget, an election, a declared rate already
+  granted) is a column where the projection still reads it;
+- the balance before the year's opening events is history: no formula reads it, and the
+  splice leaves it at `y0` (`Cases.year_exempt`).
+
+On an anniversary the column holds the balance before the year's events, which are then
+month 0's.
+
+An **aggregate** S carries across a year (a fund of paid-up policies) is restated on the
+policies in force at the later of the anniversary and the valuation date, and decremented
+over the months left.
+
+### The valuation clock
+
+Expense inflation, and any declared or market path, is dated by the valuation date (D7): two
+policies in force side by side are credited one declaration. So:
+
+- expense inflation reads `t`;
+- a rate credited at the end of policy year `y` is read at the valuation year of the month
+  it is credited in, `(12 * (y + 1) - 1 - duration_mth_init()) // 12`, 0-based; for a policy
+  whose year is under way that is year 0, today's declaration;
+- a monthly path is read at `t // 12`, or at `t`;
+- a path dated by the contract's own calendar, RV's `issue_year + k`, a mortality trend from
+  a birth or a conclusion year, an entry cohort's scale, stays on the policy clock: those
+  dates are the policy's.
+
+S reads some of these paths by policy year, so on a restated row the two clocks part. The
+splice compares them through `Cases.sec_inputs`, which gives each row a scenario of its own
+shifted by its source month, or on level paths (`Cases.edits`), with a test of the shift
+beside it.
+
+### Compiled form
+
+- **Inputs are vectors.** `Data`'s readers check whole files and return pandas tables;
+  `Projection` reads int64 and float64 arrays one element at a time, `data.x()[idx]`. No
+  cell of `Data` or `Projection` takes `len()` of an array, slices it, loops over it or
+  passes it to numpy, but the reader-side cells that build one. A table keyed by more than a
+  number becomes an array indexed by integers, padded with NaN, and the one cell that reads
+  it refuses an index outside the file at both ends, naming the point.
+- **Text is decoded in `Data`**, in the vector it selects; a text that selects nothing is
+  refused there, naming every point. Labels stay as `Projection`'s reporting cells, which
+  return the table's text whatever it is.
+- **Timings, kinds and states are int References** in capitals, named as S's strings, with
+  `ALL` for S's `kind=None`. Every other Reference is lower case. A parameter is a float,
+  even one S wrote as an int; an int Reference is a bound, or a count that sizes a loop.
+- **Every cell returns one type** on every branch: a Python int, float or bool, held by
+  `int()`, `float()` or `bool()` where it is read from a vector. No cell returns a tuple, a
+  list, a text, a Series or `None` but the reporting cells. A tuple or a list of S's becomes
+  a cell for each element, or a loop.
+- **Calls are positional**, no cell takes a float parameter or a default, and no cell holds
+  a lambda, a closure or a generator expression. The builtins `Projection` may use are
+  `int`, `float`, `bool`, `abs`, `min`, `max` and `range`; `math`'s functions through a
+  module Reference.
+- **A value from a vector used in a subscript is held as read**, in a local without `int()`,
+  and a row index is computed in a local before the subscript.
+- **`min(value, 1.0)`, `max(value, 0.0)`**: the value first, so that a NaN is not a bound.
+- **No Python exception C would not raise.** A power that can overflow, a division by zero
+  and a root of a negative are refused by name, or their inputs bounded so that they cannot
+  occur.
+- **One cell a month** on every chain that recurses through `t - 1`, and **no far read**: no
+  cell reads beyond `t + 1`. The base of a chain is `t_entry()`.
+- **No cell on a recursive chain formats text**: `raise ValueError("invalid timing")` alone.
+- **Caches are sized** by parameter name in `spec_sec.py`, from the contract's bounds, which
+  are References `proj_len()` refuses a point past. Two-dimensional caches of one outer size
+  share one inner size. A parameter whose range differs takes a name of its own.
+
+### Refusals
+
+- `basis_ok()` refuses every float Reference that is not a finite number inside its domain,
+  by name, in the words `"<name> must be a number from <a> to <b>, not <value>"` or
+  `"… a number, <a> or more, not …"`; `proj_len()` reads it first, and every report and
+  check reads `proj_len()` first. Where a model's basis lies in tables, their readers do the
+  same.
+- `Data.model_point_table()` checks its columns by one table of rules, then the rules
+  between columns, whole table at once, naming every point at fault (RLV's form, word for
+  word).
+- Each assumption reader refuses a missing column, a value that is no number or outside its
+  range, a repeated key and a gap in a run of ages or years, naming the lines or the key.
+- `proj_len()` refuses a point the contract does not issue, against References that also
+  size the caches, and a point at or past the end of its cover.
+- What S raises without a name, a `KeyError` on a table, a division by zero in a tariff, is
+  refused by name where the point's columns or the tables decide it.
+
+### Sums
+
+A sum is a loop, left to right, with no compensation. So SEC parts from S in the last bits
+of an amount built on a sum, about 1e-13 relative, and the comparison's 1e-9 absorbs it, but
+in a cell that is itself a rounding about zero, an identity's residual or a reserve the
+equivalence makes zero. Those cells, and no others, are entered in `TWIN_FLOORS` with a
+floor of 1e-9 or what the amounts need. The compiled model is held to modelx's numbers bit
+for bit, since both run the same loop.
+
+### Files of a product
+
+`<Name>_DE_SEC/{__init__.py,_system.json,Data/__init__.py,Projection/__init__.py}`;
+`model_point_table_sec.csv` and companions, generated; `run_sec.py`, `sample_sec.py`,
+`spec_sec.py`, `model-sec.md`; the `SecSpec` in `de_sec_support.py`; the registry entry and
+its `INPUT_FILES`; `tests/test_<product>_de_sec.py`; `TWIN_FLOORS`; the shard and the module
+in the workflow. No input file names a company or a product (CLAUDE.md): the generator
+composes its texts from S's keys.
+
+---
+
+## 5. The tests
+
+`tests/de_sec_cases.py` holds the tests every SEC model takes, once. A product's module
+describes its product in a `Cases`, takes the set by subclassing `SecTests`, and adds what
+only that product needs. The conventions modules hold what they ask of every registered
+model.
+
+| | What it holds | Where |
+|---|---|---|
+| T1 | each new-business twin equals S in every cell the two share, at every argument S's reports evaluate, to 1e-9 relative and no floor but `TWIN_FLOORS`' | the conventions |
+| T2 | an S point restated in force at month `d` continues S's projection, every cell S has, to the end; and at every eleventh month, or every one on the full grid, opens on S's month | `SecTests` |
+| T3 | a policy issued `k` months on is S's projection `k` months on, behind exact zeros | `SecTests` |
+| T4 | 2.5 times the count is 2.5 times every flow and moves nothing per policy; every check closes on no policy and on a million, and fails a residual that is NaN | `SecTests` |
+| T5 | each refusal, by its whole message | `SecTests`, from the module's `CASES` |
+| T6 | the committed inputs are what S generates; the fingerprint is reproduced | `SecTests` |
+| C3, C5 | every cell is typed, no Python object in a formula, no pandas in `Projection` | the compiled conventions |
+| C4 | compiled equals modelx, bit for bit on x86-64: on the committed points (conventions), and on the splice grid, at the contract's extremes and where the caps bind (the module) | |
+| C6 | the speed of the three engines, `tools/bench_sec_cy.py`, one bench at a time at a load below 2 | recorded on the page |
+
+`Cases` documents each field. Beyond RLV's, a product may name: `policy_years`, the letter
+of S's year cells, whose history the splice then leaves; `year_exempt`; `count_columns`;
+`sampled`, a sample that reaches every state; `moves` and `checked`, for a column or a check
+that needs a point of its own; `past`; `full_stride`; `frame_atol`.
+
+**What a product's own module must add** is what its note's *Crux* names: a test whose
+opening column departs from what today's References would give, for each kind of history;
+the valuation clock's shift; each cap and floor at equality and past it; what the S model
+did that SEC refuses.
+
+**Residuals** are compared at an absolute floor of 1e-9 in the splice: a residual is the
+rounding of a sum about zero, and rounds anew on a restated row.
+
+---
+
+## 6. Per-product notes
+
+| § | Model | S's clock | In force in S | Chassis | E | C | Crux |
+|---|---|---|---|---|---|---|---|
+| 6.1 | RLV | from issue | point 8 | monthly, level premium | M1 | M2 | the guaranteed premium against today's declaration |
+| 6.2 | KLV | from issue | 10, 12, 14 | annual reserve, monthly flows | M3 | M4 | surplus history; the declaration on the valuation clock |
+| 6.3 | RV | from issue | 6, 14 | annual account, monthly payout | M5 | M6 | mid-year account; annuities in payment and in guarantee |
+| 6.4 | FRV | from issue | 6 | monthly account | M7 | M8 | units and charges; the fund path; a deep monthly chain |
+| 6.5 | Index | from issue | 8, 13 | annual account, monthly index | M9 | M10 | the index year under way |
+| 6.6 | Basis | from the valuation date | 6, 7, 8 | annual | M11 | M12 | policy years from issue; the paid-up fund; survivor annuities |
+| 6.7 | Riester | from the valuation date | most | annual | M13 | M14 | the *Zulage* in flight; conversion; calendar years |
+| 6.8 | Sofort | from issue | 10 | monthly, two lives | M15 | M16 | a count that closes; lives and guarantee; the tariff's solver |
+| 6.9 | BU | from the valuation date | 6, 7 | multi-state, by claim duration | M17 | M18 | claim cohorts; the first-order chain at issue |
+| 6.10 | Pflege | from issue | 11, 12 | multi-state, by *Pflegegrad* | M19 | M20 | grades, *Karenz* and the escalated annuity; the tariff's chain |
+
+Each note gives what S carries across a valuation date and where the product's work lies;
+each record, what was built and what it measured.
+
+### 6.1 RLV_DE_SEC — Risikolebensversicherung (M1, M2)
+
+**Opening state.** `prem_gross_level_pp_init`, the guaranteed *Bruttobeitrag*;
+`risk_margin_rate_init`, the mortality margin in it, which the declaration returns a part
+of; `prem_paid_pp_init`, the last *Zahlbeitrag* billed, which the shock lapse compares the
+next with; `lapse_cum_init`, the share of the issued cohort lapses have taken.
+
+**Clocks.** Everything is the contract's but expense inflation. Today's declaration reaches
+a policy in force; today's tariff does not.
+
+**Record — M1 and M2.** `3fce85e`. Twenty-three points: fourteen twins, seven restated in
+force, two issued later. Bit for bit with modelx compiled, on the committed points, the
+splice grid, the contract's longest frames and where the caps bind. A block point's `net_cf`
+takes 0.162 ms compiled, 1.82 ms in the export and 62.7 ms in modelx. The module: 132 tests
+in its default run and 8 compile tests, and 22 more on the full grid.
+
+### 6.2 KLV_DE_SEC — Kapitallebensversicherung (M3, M4)
+
+**Chassis.** `k` is the policy year from issue. The first-order reserve and the present
+values are closed loops by policy year; the surplus account, the bonus sum and the terminal
+bonus roll by policy year; premiums, claims and the count run by month.
+
+**Opening state.** The guaranteed premium, struck at issue on the point's `rechnungszins`
+and `cost_id`, both of which the point carries. S's `av_sur_pp_init` and `bonus_si_init`.
+New: the terminal bonus accrued, which S opens at 0; the surplus credited at the last
+anniversary, which *Beitragsverrechnung* takes off the bills of the year under way and S
+opens at 0; and the *beitragsfreie* sum of a policy already paid up, whose minimum test was
+decided at the conversion.
+
+**Clocks.** `surplus_rate_table` is keyed by scenario and policy year: on the valuation
+clock, at the credit's month. `deckrv_table`'s ceilings are the issue year's.
+`inflation_factor(k)` is S's by policy year and SEC's on `t`.
+
+**Crux.** The surplus accounts are constant within a year, so mid-year needs no column
+beyond those. S pays no renewal commission in the first projected year of a point it opens
+in force, since its test is on `k_start()`: SEC pays it, the in-force twins leave
+`commissions` and the cash flows to a test that states the difference. Premium freeze
+(`bfz_year`), the surrender floor, the shock and gap lapses that ship off are switched on in
+the splice.
+
+**Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
+
+### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
+
+**Chassis.** The account, its surplus account and the *Zillmer* spread roll by policy year
+`k`; after the *Aufschubzeit* the annuity is paid by month, and in the *Rentengarantiezeit*
+on the count annuitized.
+
+**Opening state.** S's `av_pp_init`, `av_sur_pp_init`, `prem_cum_pp_init` and
+`alpha_amort_pp_init`. New: the *Zillmer* spread balance, which S opens at 0; the guaranteed
+annuity in payment, struck at conversion; the annuities running on in the guarantee period,
+a count of its own; and a policy paid up in the past, whose cash-out was decided then.
+
+**Clocks.** `decl_rate` is keyed by calendar year, `issue_year + k`, and mortality improves
+by it: the contract's own calendar, which stays. Expenses inflate on `t`.
+
+**Crux.** The account mid-year holds the year's premium, `AFT_PREM`. All parameters lie in
+`param_table.csv` and `charge_table.csv`, so there is no float Reference: the readers refuse
+what `basis_ok()` would. `annuity_due_factor()` loops over months and reads mortality by
+policy year. The conversion's *Kapitalwahl* and commutation, on a point past them, are
+history.
+
+**Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`, `MYGA_US_SEC`.
+
+### 6.4 FRV_DE_SEC — Fondsgebundene Rentenversicherung (M7, M8)
+
+**Chassis.** Monthly throughout: units at a price, premiums less the *Abschlusskosten*
+spread over sixty months, fund charges, the risk charge on the sum at risk, a minimum death
+benefit.
+
+**Opening state.** S's `units_init`, `unit_price_init` and `cum_prem_init`. New: the
+acquisition charge already taken, which S opens at 0.
+
+**Clocks.** `fund_scenario_table` is keyed by policy year and is a market path: `t // 12`.
+The glide path runs by the cover left, the premium cycle, the paid-up month, the top-up and
+the withdrawal by policy month. S's `expense_maint_pp` inflates by `(1 + i) ** (t / 12)`: on
+`t`.
+
+**Crux.** The account's chain runs several cells a month in S; SEC's must run one, or the
+stack of the longest frame be measured and the cells merged. An annual return path shifted
+mid-year is not an annual path, so the splice runs on level paths, and a test on
+anniversaries shows the shift. The dynamic lapse ships off and is on in the splice.
+`irr_ann`, `gross_return_ref` and the *Effektivkosten* are report diagnostics S computes
+over the whole contract with lists: loops, on the policy clock.
+
+**Precedents.** `VUL_US_SEC`, `VA_US_SEC`, `ULB_UK_SEC`.
+
+### 6.5 Index_DE_SEC — Indexpolice (M9, M10)
+
+**Chassis.** An annual account whose surplus buys an index participation: at each
+anniversary the policyholder elects *Index* or *sichere Verzinsung*, the declared surplus is
+the option budget, the cap or quote fixes the pay-off, twelve monthly index returns decide
+the credit, and the credit is locked in.
+
+**Opening state.** S's `av_pp_init`, `guar_locked_init` and `prem_paid_init`. New: the
+account on the minimum basis, which S opens at the account. For an index year under way: the
+base the pay-off is written on, the elected share, the declared surplus, the cap or quote,
+and what the year's months have already given, the capped sum or the compounded growth.
+
+**Clocks.** The index's monthly returns run on `t`. The cap, quote, surplus and election a
+year starts on are read at the valuation year it starts in; those of the year under way are
+the policy's own columns.
+
+**Crux.** The year under way. Its credit is formed from the months behind the valuation
+date, in the columns, and those ahead, on the path. The month-by-month path of a restated
+row shifts exactly, so the splice shifts it.
+
+**Precedents.** `FIA_US_SEC`, `IUL_US_SEC`, `RILA_US_SEC`.
+
+### 6.6 Basis_DE_SEC — Basisrente (M11, M12)
+
+**Chassis.** Annual, in S on the projection year `k`; SEC runs on the policy year `y`, `k`
+past `duration_init`. A paying account and a fund of paid-up policies; conversion at
+`ret_age`; the annuity with its *Rentengarantiezeit* and a survivor's annuity; no surrender
+value and no lapse, only *Beitragsfreistellung*.
+
+**Opening state.** `duration_mth` replaces `duration_init`. A share `pols_paidup_init`
+replaces `paidup_at_init`, and the paid-up policies' account per policy joins S's
+`av_pp_init`. S's `ann_pp_init`, the annuity in payment. The survivor annuities and the
+guaranteed payments running after death are counts of their own.
+
+**Clocks.** `surplus_table` is keyed by projection year: the declaration, on the valuation
+clock. The mortality trend runs from `conclusion_year`: the policy's. Unit costs inflate by
+projection year: on the valuation clock. The behaviour table is by policy year.
+
+**Crux.** Mid-year on two accounts, one of them an aggregate (§4). `option_table`'s keys are
+formatted numbers, decoded in `Data`.
+
+**Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`.
+
+### 6.7 Riester_DE_SEC — Riester-Rente (M13, M14)
+
+**Chassis.** Annual, in S on the projection year `k`. The *Mindesteigenbeitrag* follows last
+year's income; the *Zulage* of a contribution year is credited a year later; the account and
+the *Beitragsgarantie* roll; at *Rentenbeginn* a *Teilkapital* is paid, a *Kleinbetrag* is
+commuted, the rest converts at the better of two factors, and the annuity is paid, by month,
+through the *Rentengarantiezeit*.
+
+**Opening state.** S's `dk_pp_init`, `surplus_pp_init`, `guar_pp_init`, `zulage_init_pp` and
+`income_init`. New: the *Zulagen* credited to date and the two tax pools, which S opens at
+0; the *Zulage* of the contribution year under way, in flight; in payout, the annuity struck
+at conversion and the annuities running on in the guarantee.
+
+**Clocks.** `income_schedule`, `zulage_schedule` and `surplus_scenario` are keyed by
+projection year: on the valuation clock, a year's event at the valuation year it falls in.
+The annuity factor's mortality improves from `valuation_year`: today's. Expenses inflate by
+S's `duration(t)`: on `t`. `bfs_year` counts S's projection years, a date of the policy:
+restated on the policy clock.
+
+**Crux.** The *Zulage* lag across a mid-year date, and conversion on today's basis for a
+point still saving against history for one in payout.
+
+**Precedents.** `Annuity_JP_SEC`, `MYGA_US_SEC`.
+
+### 6.8 Sofort_DE_SEC — Sofortrente (M15, M16)
+
+**Chassis.** Monthly. A single premium buys an annuity on one or two lives, deferred or not,
+with a guarantee period or a refund of the unpaid capital; surplus as a level, rising or
+combined annuity.
+
+**Opening state.** S's `annuity_pp_init`, the guaranteed annuity, above 0 in force. New:
+each life's survival at the valuation date, since a contract in its guarantee period pays
+with neither alive; the surplus annuity in payment.
+
+**Clocks.** Cohort mortality and `entry_year`'s surplus scale are the policy's calendar.
+Expenses inflate on `t`.
+
+**Crux.** S's flows are contracts sold times probabilities, and its `pols_if` counts those
+with an obligation left, a closing count (`SPIA_US_SEC`, `PA_UK_SEC`): the registry's
+`closing_pols_if` with its reason, or a count that opens the month. The tariff solves its
+annuity by bisection over lists: a loop, at issue alone. `surv_pct` and the refund's
+cumulative payments continue from the months already paid, which the policy clock gives.
+
+**Precedents.** `SPIA_US_SEC`, `PA_UK_SEC`, `DIA_US_SEC`.
+
+### 6.9 BU_DE_SEC — Berufsunfähigkeit (M17, M18)
+
+**Chassis.** Monthly, multi-state: active, disabled by claim duration, and three run-off
+months after a recovery; each cohort's annuity rises on its own anniversary. S rolls the
+cohorts as two lists a month, one of lives and one of their annuities. A first-order chain
+of the same form prices the contract at issue.
+
+**Opening state.** The guaranteed premium, S's own `gross_prem_ann`, above 0 in force.
+Shares of the policies in force: active, in a column; disabled at each claim duration, and
+in each run-off month, in a companion with the annuity each cohort is paid. They replace
+`status` and `claim_duration_init`, which could say one state of one policy.
+
+**Clocks.** All the contract's: S has no expense inflation and no path.
+
+**Crux.** The cohort lists become cells of `(t, z)`, and the first-order ones of `(s, z)`,
+`s` the policy month: the largest caches in the library and the slowest to run in modelx, to
+be measured before the tests are written. `karenz_months`, `benefit_end_age` before
+`cover_end_age` and the *Wiedereingliederungshilfe* act on the cohorts. S's
+`max_claim_dur()` and lists' lengths give way to the contract's bounds.
+
+**Precedents.** `IP_UK_SEC`, whose companion holds claim cohorts; `LTC_JP_SEC`.
+
+### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
+
+**Chassis.** Monthly, multi-state: active, *Karenz* by grade and month, five *Pflegegrade*,
+with death, deterioration and recovery as competing forces; the annuity by grade from a
+scale, escalated in payment; the premium waived in a paying grade. Its first-order chain
+prices the contract at issue.
+
+**Opening state.** The guaranteed premium, S's own `premium_mth`, above 0 in force. Shares
+of the policies in force: active, each grade, and *Karenz* by grade and month; and the
+escalated annuity units of each grade, which S carries as a ledger of its own. They replace
+`status`.
+
+**Clocks.** Expenses inflate by `(1 + i) ** (t / 12)`, on `t`, and in the tariff's chain by
+the policy month. All else is the contract's.
+
+**Crux.** Every parameter lies in a table, so the readers refuse what `basis_ok()` would.
+S's tuple cells, `tar_p_act` and `tar_p_pg`, become a cell for each force. The dead and
+lapsed since the valuation date, which `check_states` closes on, open at 0 there. The last
+age's forces: `mort_rate` 1 is a force capped at `1 - 1e-12`.
+
+**Precedents.** `LTC_JP_SEC`, `CI_UK_SEC`.
+
+---
+
+## 7. Order, gates and the close
+
+| Milestone | What |
+|---|---|
+| M0 | the shared files (§3) |
+| M1, M2 | RLV, E and C: the template, and `de_sec_cases.py` |
+| M3–M20 | the other nine, two milestones each, in the order of §6 |
+| M21 | the close |
+
+RLV goes first, as each library's term model did. The nine others share no formula, so they
+are built side by side, each on the branch as RLV left it, and land one at a time; the order
+of §6 is the order they are numbered in, not a dependency.
+
+**A product's gate**, on the branch it lands on:
+
+1. its module, default and full grid, and its compile tests;
+2. the conventions over its two models, the registry tests and the compiled conventions;
+3. `tools/gen_sec_points.py <Name>_DE_SEC --check` and `tools/check_sec_harness.py`;
+4. the search of its new CSVs for every publisher and product its `sources.md` cites
+   (CLAUDE.md);
+5. C6, on a quiet machine, into the page.
+
+**The close (M21):** delib's `index.md` names the SEC models beside the S models and carries
+the speed table; `README.md` and `MERGE.md` name them beside the other libraries';
+`tools/gen_scaffolding.py` writes the pages and the docs build runs without a warning; every
+suite of delib's, the harness check and the sister libraries' suites that read a changed
+file pass on the final tree.
+
+---
+
+## 8. Risks
+
+- **A shared oracle.** T2 opens on what S computes, so an opening column misnamed the same
+  way in the extractor and in the model would agree. Each product's module therefore tests
+  at least one opening column against a number formed outside S, or a column that departs
+  from S's.
+- **Neutralized clocks.** The splice levels the paths whose clocks part. A product whose
+  path is levelled tests the shift on its own.
+- **Time.** BU's and Pflege's states, and the longest frames of RV, Basis, Riester and
+  Sofort, run long in modelx. The default budget is five minutes a module (G6); past it the
+  module says why.
+- **S defects.** A defect that moves a shipped number is not fixed here: SEC reproduces S,
+  the note records it, and the owner decides.
+
+---
+
+## 9. Taken without asking
+
+The request was one line, so these were decided here, and are the owner's to reopen:
+
+- the sums are plain loops, and agree with S to 1e-9 rather than to the last bit (§4,
+  *Sums*);
+- the tests are shared across products, where each earlier library wrote each product's own
+  (§5);
+- the models are written compilable from the start, with no commit at stage `"E"` (G2);
+- a declared or market path keyed by policy year in S is read on the valuation clock in SEC
+  (§4, *The valuation clock*);
+- three of S's model point tables gained a column at M0: BU's `policy_id` and `pols_if_init`,
+  Riester's `policy_id` and RLV's `pols_if_init`, each at the value the model already assumed.

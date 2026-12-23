@@ -1186,11 +1186,17 @@ def _every_code(proj, coded):
                 proj.cells[cell](t, _code_of(proj, label))
 
 
-def _in_force_only(state):
+def _in_force_only(state, held=lambda s, d: d > 0):
     """``state``'s extractors for the twins: S's own opening state on a point S has in
-    force, and 0.0, which carries nothing, on one it issues."""
+    force, and 0.0, which carries nothing, on one it issues.
+
+    ``held(s, d)`` says which a twin is, from S's projection and ``d``, the first month of
+    its frame.  That month is above 0 on a point in force where S counts its months from
+    issue; where S's month 0 is the valuation date whatever the policy's age, the spec asks
+    the projection how long the policy has been in force.
+    """
     def at(extract):
-        return lambda s, d: extract(s, d) if d > 0 else 0.0
+        return lambda s, d: extract(s, d) if held(s, d) else 0.0
     return {column: at(extract) for column, extract in state.items()}
 
 
@@ -1244,6 +1250,33 @@ def _rlv_c4_also(proj):
                 proj.cells[cell](y, _code_of(proj, timing))
 
 
+# ---- KLV_DE_SEC (DELIB-SEC-PLAN.md §6.2) ----
+
+
+# ---- RV_DE_SEC (DELIB-SEC-PLAN.md §6.3) ----
+
+
+# ---- FRV_DE_SEC (DELIB-SEC-PLAN.md §6.4) ----
+
+
+# ---- Index_DE_SEC (DELIB-SEC-PLAN.md §6.5) ----
+
+
+# ---- Basis_DE_SEC (DELIB-SEC-PLAN.md §6.6) ----
+
+
+# ---- Riester_DE_SEC (DELIB-SEC-PLAN.md §6.7) ----
+
+
+# ---- Sofort_DE_SEC (DELIB-SEC-PLAN.md §6.8) ----
+
+
+# ---- BU_DE_SEC (DELIB-SEC-PLAN.md §6.9) ----
+
+
+# ---- Pflege_DE_SEC (DELIB-SEC-PLAN.md §6.10) ----
+
+
 # Per product, how its SEC table is generated from its S twin (D8).
 SEC_SPECS: dict[str, SecSpec] = {
     # Derived rows: the anchor at its first anniversary, where its renewal commission starts,
@@ -1267,6 +1300,15 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_arg_map=_total_is_all,
         c4_also=_rlv_c4_also,
     ),
+    # -- KLV_DE_SEC (§6.2)
+    # -- RV_DE_SEC (§6.3)
+    # -- FRV_DE_SEC (§6.4)
+    # -- Index_DE_SEC (§6.5)
+    # -- Basis_DE_SEC (§6.6)
+    # -- Riester_DE_SEC (§6.7)
+    # -- Sofort_DE_SEC (§6.8)
+    # -- BU_DE_SEC (§6.9)
+    # -- Pflege_DE_SEC (§6.10)
 }
 
 

@@ -193,7 +193,8 @@ class Cases:
     held: tuple
     """What a policy in force was written on: ``((Reference, value, cells), ...)``.  Setting
     the Reference moves the cells, ``"name"`` or ``("name", args)``, of a point issued at
-    ``t = 0`` and none of a point in force."""
+    ``t = 0`` and none of a point in force.  Where the tariff lies in a table, the Reference
+    is the file's name and the value an edit of it."""
 
     sizes: Callable
     """``sizes(projection refs, data refs)``: ``spec_sec.py``'s cache sizes, derived."""
@@ -203,12 +204,14 @@ class Cases:
     frames the contract allows, and the edits of the input files they need, for
     ``temp_inputs``."""
 
-    stale: tuple
+    stale: tuple | None
     """``(Reference, value, cell, args)``: a Reference that moves ``cell(*args)`` on every
-    committed point, for the compiled model's cache test."""
+    committed point, for the compiled model's cache test; ``None`` for a model whose basis
+    lies in tables alone."""
 
     valuation_clock: tuple = ()
-    """The monthly cells that read ``t`` itself, months from the valuation date (D7)."""
+    """The monthly cells that read ``t`` itself, months from the valuation date, and give
+    every point one value (D7); none for a model that has no such cell."""
 
     variants: Mapping = dataclasses.field(default_factory=dict)
     """S points the splice adds to a copy of S's table, for the branches its own points
@@ -240,9 +243,55 @@ class Cases:
     """``sec_inputs(table)``: ``(table, edits)`` where a row of the generated table needs
     inputs of its own, a path on the valuation clock moved by the row's ``source_mth``."""
 
+    policy_years: str = ""
+    """The parameter S's cells of a year take, ``"k"``, where a policy in force computes no
+    policy year before the one under way: what S computed there is history, which the
+    opening columns hold, and is not compared.  S counts its years from the first of its
+    frame and SEC from issue, so a year is moved by the policy years completed before S's
+    month 0, which is none where S counts from issue.  Blank, the default, compares every
+    year S computed, under S's number."""
+
+    year_exempt: frozenset = frozenset()
+    """The S cells of a year the splice leaves in the year under way of a row restated
+    part-way through it, each with its reason beside it: they read the year's opening, or an
+    event of its first month, which the opening state lies past."""
+
+    annual: frozenset = frozenset({"result_cf_annual"})
+    """The reports by year, whose rows S totals or labels otherwise than SEC on a row
+    restated in force, or numbers from the first year of its own frame."""
+
+    count_columns: tuple = ("policy_count",)
+    """The columns that count policies, which T4 scales together: ``policy_count``, and any
+    count of its own that a share of it cannot give, such as annuities running on in a
+    guarantee period after their lives."""
+
+    sampled: tuple = ()
+    """The labels :meth:`sample` gives where a product's kinds of point are more than its
+    default's: one of each state a policy in force can be in, and of each kind of flow."""
+
+    moves: Mapping = dataclasses.field(default_factory=dict)
+    """``{opening column: (point_id, value)}`` for a column of which a quarter less is not a
+    state: a value that is one on that point, and moves its cash flows."""
+
+    checked: Mapping = dataclasses.field(default_factory=dict)
+    """``{check: point_id}`` for a check that says nothing on :meth:`new_business`: a
+    committed point on which it reads its residual."""
+
+    past: str = "the end of cover"
+    """What a policy may not be at or past at the valuation date, as ``proj_len()`` says
+    it."""
+
     stride: int = 11
     """The every-month test's step by default: prime to 12, so that every month of a policy
-    year is met.  The full grid takes every month."""
+    year is met."""
+
+    full_stride: int = 1
+    """The same step on the full grid: every month, or, where a product's S sweep makes that
+    too long, another number prime to 12."""
+
+    frame_atol: float = 0.0
+    """The absolute floor the splice compares the ``result_cf`` columns at: 0 but where a
+    column is itself the rounding of a difference."""
 
     chain_overhead: int = 24
     """How many cells deeper than one a month a cold ``net_cf`` may run."""
@@ -294,7 +343,9 @@ class Cases:
 
     def sample(self):
         """One committed row of each kind of start, by label: the first point issued at
-        ``t = 0``, the first two in force and the first issued later."""
+        ``t = 0``, the first two in force and the first issued later; or :attr:`sampled`."""
+        if self.sampled:
+            return list(self.sampled)
         table = self.committed()
         mths = table["duration_mth"]
         return [*table.index[mths == 0][:1], *table.index[mths > 0][:2],
@@ -311,16 +362,62 @@ class Cases:
         table = self.committed()
         return table.index[table["duration_mth"] == 0][0]
 
-    def inputs(self, folder, table=None, edits=None):
-        """A copy of the product's directory whose SEC table is ``table``; its model."""
+    def companions(self, table, source=None):
+        """The edits that cut each companion of the committed table to the rows of
+        ``table``, for ``temp_inputs``.
+
+        Row ``i`` of ``table`` takes the companion's rows of the committed point
+        ``source[i]``, its own label by default, under its own label.
+        """
+        labels = list(table.index)
+        source = labels if source is None else list(source)
+        def cut(frame):
+            parts = [frame[frame["point_id"] == was].assign(point_id=label)
+                     for was, label in zip(source, labels)]
+            return pd.concat(parts, ignore_index=True)
+        return {name: cut for name in self.spec.companions}
+
+    def inputs(self, folder, table=None, edits=None, source=None):
+        """A copy of the product's directory whose SEC table is ``table``, and whose
+        companions, but for one ``edits`` gives, are cut to it (:meth:`companions`); its
+        model."""
+        if table is not None:
+            edits = {**self.companions(table, source), **(edits or {})}
         return temp_inputs(folder, model_path(self.sec), model_points=table,
                            model_point_file=self.file, edits=edits)
+
+    def compiled_inputs(self, build, folder, table, edits=None, source=None):
+        """The same beside the compiled model of ``build`` (``compiled_case``)."""
+        return compiled_case(build, folder, model_points=table, edits={
+            **self.companions(table, source), **(edits or {})})
 
     def floor(self, cell):
         """The absolute floor the splice compares ``cell`` at: T1's, 1e-9 for a residual,
         which is the rounding of a sum about zero and rounds anew on a restated row, and
         otherwise none."""
         return self.floors.get(cell, 1e-9 if cell.endswith("_resid") else 0.0)
+
+    def arg_map(self, s_proj, sec_proj, offset):
+        """S's arguments as this SEC point takes them: the spec's ``twin_arg_map``, and then
+        the year of :attr:`policy_years`, or ``None`` for a key that is history here."""
+        spelled, param = self.spec.twin_arg_map, self.policy_years
+        if not param:
+            return spelled
+        held = sec_proj.duration_mth_init()
+        moved, now, begun = (held - offset) // 12, held // 12, held % 12 != 0
+        def mapped(name, args):
+            args = args if spelled is None else spelled(name, args)
+            params = s_proj.cells[name].parameters
+            if (args is None or param not in params
+                    or "t" in sec_proj.cells[name].parameters):
+                return args
+            at = params.index(param)
+            year = args[at] + moved
+            if held > 0 and (year < now or (year == now and begun
+                                            and name in self.year_exempt)):
+                return None
+            return (*args[:at], year, *args[at + 1:])
+        return mapped
 
     def twin_faults(self, s_proj, sec_proj, offset, more=frozenset()):
         """Where ``sec_proj`` departs from ``s_proj`` moved ``offset`` months, cell by cell:
@@ -332,7 +429,8 @@ class Cases:
         for floor, cells in sorted(at.items()):
             found += twin_mismatches(
                 s_proj, sec_proj, t_offset=offset, exempt=set(s_proj.cells) - cells,
-                arg_map=self.spec.twin_arg_map, codes=codes(sec_proj), atol=floor)
+                arg_map=self.arg_map(s_proj, sec_proj, offset), codes=codes(sec_proj),
+                atol=floor)
         return found
 
     def splice_params(self):
@@ -717,10 +815,12 @@ class SecTests:
         s_proj = spliced.s_point(s_point)
         sec_proj, d = spliced.row(kind, s_point, month)
         assert frame_mismatches(s_proj.result_cf(), sec_proj.result_cf(), t_offset=d,
-                                atol=0.0) == []
+                                atol=cases.frame_atol) == []
         more = {"proj_len"} if d else set()         # S's own frame may run from issue
         if kind == "derived":
-            more |= {"policy_id", "result_cf_annual"}
+            more |= {"policy_id"}
+        if kind == "derived" or sec_proj.duration_mth_init() != d:
+            more |= cases.annual                    # part of a year, or S's own numbers
         assert cases.twin_faults(s_proj, sec_proj, d, more) == []
 
     def test_future_new_business_is_the_s_projection_k_months_on(self, cases, spliced,
@@ -728,30 +828,36 @@ class SecTests:
         """T3: issued ``k`` months after the valuation date, the point is S ``k`` months on.
 
         Its policy years are whole, so its annual report is S's.  Before issue every cash
-        flow and every count is an exact zero, in rows the frame does hold, and the policies
-        arrive in month ``k`` as new business.
+        flow and every count is an exact zero, in rows each monthly report does hold, and
+        the policies arrive in month ``k`` as new business.
         """
         s_proj = spliced.s_point(s_point)
         sec_proj, d = spliced.row("future", s_point, -k)
         assert d == -k
-        df, pols = sec_proj.result_cf(), sec_proj.result_pols()
-        assert frame_mismatches(s_proj.result_cf(), df, t_offset=-k, atol=0.0) == []
+        df = sec_proj.result_cf()
+        assert frame_mismatches(s_proj.result_cf(), df, t_offset=-k,
+                                atol=cases.frame_atol) == []
         assert cases.twin_faults(s_proj, sec_proj, -k, {"policy_id", "proj_len"}) == []
-        assert list(df.index[:k]) == list(pols.index[:k]) == list(range(k))
         assert (df.iloc[:k] == 0.0).all().all()
-        counts = [c for c in pols.columns if c.startswith("pols_")]
-        assert (pols[counts].iloc[:k] == 0.0).all().all()
+        for name in sec_proj.cells:
+            report = sec_proj.cells[name]() if name.startswith("result_") else None
+            if report is None or report.index.name != "t":
+                continue
+            assert list(report.index[:k]) == list(range(k)), name
+            counts = [c for c in report.columns if c.startswith("pols_")]
+            assert (report[counts].iloc[:k] == 0.0).all().all(), name
         assert sec_proj.pols_new_biz(k) == sec_proj.policy_count() > 0.0
 
     def test_every_month_s_reaches_opens_on_s_s_month(self, cases, spliced, tmp_path):
         """Restated in force at any month of S's, a point opens on that month of S's.
 
         The splice compares a few months to the end of the frame.  This compares every
-        :attr:`Cases.stride`-th month of every S point, and on the full grid every month, at
-        its first row: the state S reaches is one ``Data`` and ``proj_len()`` take, and
-        every monthly cell of S's at month ``d`` is SEC's at ``t = 0``.
+        :attr:`Cases.stride`-th month of every S point, and on the full grid every
+        :attr:`Cases.full_stride`-th, at its first row: the state S reaches is one ``Data``
+        and ``proj_len()`` take, and every monthly cell of S's at month ``d`` is SEC's at
+        ``t = 0``.
         """
-        step = 1 if SEC_FULL else cases.stride
+        step = cases.full_stride if SEC_FULL else cases.stride
         derived = []
         for s_point in spliced.ids.values():
             s_proj = projection(spliced.s, s_point)
@@ -936,7 +1042,7 @@ class SecTests:
         rows = cases.committed().loc[cases.sample()]
         base = cases.inputs(tmp_path / "base", rows)
         many = cases.inputs(tmp_path / "many", rows.assign(
-            policy_count=factor * rows["policy_count"]))
+            **{column: factor * rows[column] for column in cases.count_columns}))
         moved, found = set(), []
         with (reading(base, "one", cases.refs) as one_model,
               reading(many, "many", cases.refs) as many_model):
@@ -963,8 +1069,11 @@ class SecTests:
 
     @pytest.mark.parametrize("count", (0.0, 1e6), ids=("no-policy", "a-million"))
     def test_the_checks_close_whatever_the_count(self, cases, tmp_path, count):
-        """Every ``check_*`` holds on a point standing for no policy, and for a million."""
-        rows = cases.committed().loc[cases.sample()].assign(policy_count=count)
+        """Every ``check_*`` holds on a point standing for none of its policies, and for a
+        million times as many."""
+        rows = cases.committed().loc[cases.sample()]
+        rows = rows.assign(**{column: count * rows[column]
+                              for column in cases.count_columns})
         with reading(cases.inputs(tmp_path, rows), "count") as model:
             for key in point_keys(model):
                 p = projection(model, key)
@@ -980,13 +1089,14 @@ class SecTests:
         past its tolerance would pass it; and a loop a month short passes the month it
         skips.  The residual's formula is replaced, on a model read for the test.
         """
+        labels = list(cases.committed().index)
         with reading(model_path(cases.sec), "residuals") as model:
-            space, key = model.Projection, list(cases.committed().index).index(
-                cases.new_business())
+            space = model.Projection
             pairs = [(name, name + "_resid") for name in space.cells
                      if name.startswith("check_") and name + "_resid" in space.cells]
             assert pairs
             for name, resid in pairs:
+                key = labels.index(cases.checked.get(name, cases.new_business()))
                 assert space[key].cells[name]() is True, name
                 ranges = sorted(cached_args(space[key].cells[resid]))
                 cells = space.cells[resid]
@@ -1090,8 +1200,8 @@ class SecTests:
                                   edits)
             with reading(folder, "past") as model:
                 assert raised(point(model, label).proj_len) == (
-                    f"ValueError: point_id {label}: duration_mth {d} is at or past the end "
-                    f"of cover, policy month {end}")
+                    f"ValueError: point_id {label}: duration_mth {d} is at or past "
+                    f"{cases.past}, policy month {end}")
 
     def test_the_future_horizon_bounds_future_business(self, cases):
         """``Data.future_horizon_mth`` is how late a policy may be issued, and a whole
@@ -1120,7 +1230,6 @@ class SecTests:
             space = model.Projection
             names = [name for name, value in space.refs.items()
                      if isinstance(value, float)]
-            assert names
             keys = [k for k, label in zip(point_keys(model),
                                           model.Data.model_point_table().index)
                     if label in cases.sample()]
@@ -1213,7 +1322,6 @@ class SecTests:
     def test_the_valuation_clock_cells_are_one_schedule(self, cases, sec_model, s_model):
         """D7: a cell on the valuation clock gives every point one value at one ``t``, and
         S's on a point issued at ``t = 0``."""
-        assert cases.valuation_clock
         for name in cases.valuation_clock:
             seen = {}
             for key in point_keys(sec_model):
@@ -1229,17 +1337,20 @@ class SecTests:
     def test_every_opening_column_is_read_and_moves_the_projection(self, cases, tmp_path):
         """K14: each column of the opening state is what the point runs on.
 
-        A quarter more in any one of them, on a point in force, is what the cell of its name
-        returns, and moves the cash flows, the splice's switches on.  A state rebuilt from
-        today's References would not answer.
+        A quarter less of any one of them, or what :attr:`Cases.moves` gives, on a point in
+        force, is what the cell of its name returns, and moves the cash flows, the splice's
+        switches on.  A state rebuilt from today's References would not answer.
         """
         table, state = cases.committed(), list(cases.spec.state)
         for column in state:
             held = table.index[(table["duration_mth"] > 0) & (table[column] != 0)]
+            if column in cases.moves:
+                held = [cases.moves[column][0]]
             assert len(held), f"{column} is 0 on every committed point in force"
             moved = []
             for label in held:
-                value = 0.75 * float(table.at[label, column])
+                value = (cases.moves[column][1] if column in cases.moves
+                         else 0.75 * float(table.at[label, column]))
                 folder = cases.inputs(tmp_path / f"{column}{label}",
                                       put(label, **{column: value})(table))
                 with (reading(folder, "state", cases.refs) as model,
@@ -1252,14 +1363,18 @@ class SecTests:
                     break
             assert any(moved), f"{column} moves no cash flow of any committed point"
 
-    def test_what_a_policy_was_written_on_does_not_move_with_today_s_basis(self, cases):
-        """K14: a Reference of today's tariff moves a policy issued at the valuation date,
-        and none already in force."""
+    def test_what_a_policy_was_written_on_does_not_move_with_today_s_basis(self, cases,
+                                                                           tmp_path):
+        """K14: a Reference of today's tariff, or a table of it, moves a policy issued at
+        the valuation date, and none already in force."""
         in_force = cases.committed()
         in_force = in_force.index[in_force["duration_mth"] > 0]
-        for ref, value, names in cases.held:
+        for i, (ref, value, names) in enumerate(cases.held):
+            folder, refs = model_path(cases.sec), {ref: value}
+            if ref.endswith(".csv"):
+                folder, refs = cases.inputs(tmp_path / str(i), edits=refs), None
             with (reading(model_path(cases.sec), "shipped") as was,
-                  reading(model_path(cases.sec), "repriced", {ref: value}) as now):
+                  reading(folder, "repriced", refs) as now):
                 for name in names:
                     cell, args = (name, ()) if isinstance(name, str) else name
                     new = cases.new_business()
@@ -1281,7 +1396,7 @@ class SecTests:
         table = cases.committed().drop(columns=list(GENERATED_COLUMNS))
         extract = table.set_axis(pd.Index(range(900 + len(table), 900, -1),
                                           name="point_id"))
-        folder = cases.inputs(tmp_path / "extract", extract)
+        folder = cases.inputs(tmp_path / "extract", extract, source=table.index)
         with reading(folder, "extract") as model:
             for key in point_keys(model):
                 mine, base = projection(model, key), projection(sec_model, key)
@@ -1426,7 +1541,7 @@ class SecTests:
         first, found = cases.committed().iloc[[0]], []
         for case, value in (("blank", None), ("numeric", 7)):
             rows = first.assign(**{columns.get(label, label): value for label in labels})
-            folder = compiled_case(build, tmp_path / case, model_points=rows)
+            folder = cases.compiled_inputs(build, tmp_path / case, rows)
             found += [f"{case}: {line}"
                       for line in label_mismatches(build, folder, labels)[1]]
         assert not found, "\n".join(found)
@@ -1449,7 +1564,8 @@ class SecTests:
         rows = pd.concat([put(label, **values)(table).loc[[label]]
                           for _, label, values, _ in cases.not_issued])
         rows = rows.set_axis(pd.RangeIndex(101, 101 + len(rows), name="point_id"))
-        folder = compiled_case(build, tmp_path / "not_issued", model_points=rows)
+        folder = cases.compiled_inputs(build, tmp_path / "not_issued", rows,
+                                       source=[case[1] for case in cases.not_issued])
         got = run_compiled(folder.parent, package, {
             "refs": {}, "calls": {i: [("proj_len", ())] for i in range(len(rows))}})
         assert got["exit"] == 0, got["stderr"]
@@ -1483,8 +1599,9 @@ class SecTests:
                 want[name] = raised(model.Projection[key].result_cf)
                 setattr(model.Projection, name, value)
         rows = pd.concat([table.loc[[cases.new_business()]]] * (len(shipped) + 1))
+        source = rows.index
         rows = rows.set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id"))
-        folder = compiled_case(build, tmp_path / "refs", model_points=rows)
+        folder = cases.compiled_inputs(build, tmp_path / "refs", rows, source=source)
         have = compiled_child(REFUSAL_CHILD, folder, package, shipped, sizes["t"])
         for name in shipped:
             differ(name, want[name], have[name])
@@ -1499,7 +1616,7 @@ class SecTests:
         numbers."""
         build = sec_build(cases.sec)
         rows, edits = cases.extremes()
-        folder = compiled_case(build, tmp_path / "extremes", model_points=rows, edits=edits)
+        folder = cases.compiled_inputs(build, tmp_path / "extremes", rows, edits)
         calls, want = {}, {}
         with reading(folder, "extremes") as model:
             for key in point_keys(model):
@@ -1527,6 +1644,8 @@ class SecTests:
                                                                       sec_build, tmp_path):
         """Compiled, a point that has computed keeps its values when a Reference is set, and
         one made afterwards takes it, as the page tells a user."""
+        if cases.stale is None:
+            pytest.skip(f"no Reference of {cases.sec} moves a projection")
         ref, value, cell, args = cases.stale
         build = sec_build(cases.sec)
         folder = compiled_case(build, tmp_path / "stale")

@@ -1245,7 +1245,7 @@ def twin_model(name, tmp_path_factory):
 #
 # delib's have one reason.  A compiled cell adds in a loop, left to right, where S calls
 # sum(), which from Python 3.12 carries the rounding of each addition to the next, so an
-# amount built on a sum may part from S's in its last bit (DELIB-SEC-PLAN.md §5).  1e-9
+# amount built on a sum may part from S's in its last bits (DELIB-SEC-PLAN.md §4).  1e-9
 # relative absorbs that everywhere but in a cell that is itself a rounding about zero: a
 # residual of an identity, or a reserve where the equivalence makes it zero.  The entries
 # below are those cells and no others.
@@ -1253,6 +1253,15 @@ TWIN_FLOORS = {
     # The two residuals, and the first-order reserve at issue.
     "RLV_DE_SEC": {"check_prem_split_resid": 1e-9, "check_res_roll_fwd_resid": 1e-9,
                    "res_pp_at": 1e-9},
+    # -- KLV_DE_SEC (§6.2)
+    # -- RV_DE_SEC (§6.3)
+    # -- FRV_DE_SEC (§6.4)
+    # -- Index_DE_SEC (§6.5)
+    # -- Basis_DE_SEC (§6.6)
+    # -- Riester_DE_SEC (§6.7)
+    # -- Sofort_DE_SEC (§6.8)
+    # -- BU_DE_SEC (§6.9)
+    # -- Pflege_DE_SEC (§6.10)
 }
 
 # Python 3.11's sum() adds left to right, uncompensated, and there an S model's sums round
