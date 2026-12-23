@@ -50,20 +50,14 @@ rentenfaktor_file         rentenfaktor_table()          rentenfaktor_table.csv
 .. rubric:: The in-force interface
 
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``: the
-policies the point stands for, and the number of policy months **begun** before the
-valuation date.
-
-* 1 is a policy issued two weeks before the valuation date: its first premium and its
-  acquisition cost are behind it.
-* 120 is one whose tenth anniversary is the valuation date: that anniversary's premium is
-  month 0's.
-* 121 is one whose tenth anniversary was two weeks before it: an annual payer's next premium
-  falls at ``t = 11``.
-* 0 is a policy issued on the valuation date, and ``-k`` one issued ``k`` months later, at
-  most ``future_horizon_mth``, 120 as shipped.
-
-Three more, ``FRV_DE_S``'s own columns, are the state of the contract at the valuation date,
-per policy, before any event of month 0. The last two are 0 on a policy not in force:
+policies the point stands for, and the policy months **begun before the valuation date**.
+A policy issued on that date is 0; one issued two weeks before it is 1, its first premium
+and its acquisition cost behind it; one whose tenth anniversary it is, 120, that
+anniversary's premium still to come; and one whose tenth anniversary was two weeks before
+it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
+``future_horizon_mth``, 120 as shipped. Three more, ``FRV_DE_S``'s own, are the state of
+the contract at the valuation date, per policy, before any event of month 0; the last two
+are 0 on a policy not in force:
 
 ================  ==================================================================
 Column            What a policy in force carries into the valuation date
@@ -77,7 +71,8 @@ cum_prem_init     The gross premiums paid, any *Zuzahlung* among them: the base 
 .. rubric:: What a point need not state
 
 A column no cash flow of a point reads is not asked for there, and whatever it holds is not
-refused. A blank is NaN in the point's row and vectors, or 0 in a vector of int64:
+refused. A cell that holds no number is NaN in the point's row and vectors, or 0 in a vector
+of int64:
 
 ==================  ================================================================
 Column              The points that read it
@@ -211,8 +206,7 @@ def model_point_table():
     the rest are ``FRV_DE_S``'s, but its ``duration_init_m`` and ``pols_if_init``, which
     ``duration_mth`` and ``policy_count`` replace, and ``row_kind``, ``source_policy_id``
     and ``source_mth``, which record where the generator took each shipped row from and
-    which no formula reads.  A number a point has and need not state is NaN where it is none
-    its column can hold.
+    which no formula reads.  A cell a point need not state is NaN where it holds no number.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -222,11 +216,10 @@ def model_point_table():
     3. every number a point must state (the Space docstring) is one its column can hold,
        whole where it is a count of months or years, below ``2**53`` in size, and finite;
     4. no ``point_id`` appears twice;
-    5. ``prem_mode_months`` is 1, 3, 6 or 12, and ``prem_term_y`` is at most the
-       *Aufschubzeit*, ``annuity_age`` less ``entry_age``;
+    5. ``prem_term_y`` is at most the *Aufschubzeit*, ``annuity_age`` less ``entry_age``;
     6. a policy in force, ``duration_mth`` above 0, whose death benefit returns the premiums
-       has paid some, ``cum_prem_init`` above 0, and one not in force brings no units and no
-       premiums paid.
+       has paid some, ``cum_prem_init`` above 0;
+    7. a policy not in force brings no units and no premiums paid.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -235,8 +228,7 @@ def model_point_table():
                          f"more, not {float(horizon)}")
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
     above_0, big, inf = 5e-324, 2.0 ** 53 - 1, float("inf")
-    amount, mode = "a number, 0 or more", "1, 3, 6 or 12"
-    years = "a whole number of years, 0 or more"
+    amount, years = "a number, 0 or more", "a whole number of years, 0 or more"
     months = "a whole number of months, 0 or more"
     numbers = (
         ("point_id", -big, big, True, "a whole number"),
@@ -247,10 +239,10 @@ def model_point_table():
         ("annuity_age", 0.0, big, True, years),
         ("prem_term_y", 1.0, big, True, "a whole number of years, 1 or more"),
         ("pup_month", 0.0, big, True, months),
-        ("prem_mode_months", 1.0, 12.0, True, mode),
+        ("prem_mode_months", 1.0, 12.0, True, "1, 3, 6 or 12"),
         ("prem_pp", 0.0, inf, False, amount),
-        ("dynamik_rate", 0.0, 1.0, False, "a number from 0 to 1"),
-        ("db_pct", 0.0, inf, False, amount),
+        ("dynamik_rate", 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),
+        ("db_pct", 0.0, 10.0, False, "a number from 0 to 10"),
         ("sum_assured", 0.0, inf, False, amount),
         ("topup_month", 0.0, big, True, months),
         ("topup_amount", 0.0, inf, False, amount),
@@ -288,21 +280,20 @@ def model_point_table():
         read[sum_paid] = (v[event] > 0) & (v[event] >= mth) & (v[event] < end)
     for column, least, most, whole, rule in numbers:
         x = v[column]
-        ok = (x >= least) & (x <= most) & (x < inf)
-        if whole:
-            ok = ok & (x % 1 == 0)
+        number = (x.abs() <= big) & (x % 1 == 0) if whole else x.abs() < inf
+        ok = number & (x >= least) & (x <= most)
+        if column == "prem_mode_months":
+            ok = x.isin((1, 3, 6, 12))
         bad = table.loc[~ok & read.get(column, True), "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
                              f"{bad}")
-        v[column] = x.where(ok)
+        v[column] = x.where(number)
     repeated = table.loc[v["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     held = mth > 0
-    rules = [(~paying | v["prem_mode_months"].isin((1, 3, 6, 12)),
-              f"prem_mode_months must be {mode}"),
-             (einmal | (term <= end), "prem_term_y must be at most annuity_age less "
+    rules = [(einmal | (term <= end), "prem_term_y must be at most annuity_age less "
                                       "entry_age"),
              (~held | (form != "prem_return") | (v["cum_prem_init"] > 0),
               "cum_prem_init must be above 0 on a policy in force whose db_form is "
@@ -551,31 +542,30 @@ def is_einmal():
 
 def prem_pp():
     """The *Beitrag* every policy states, per instalment, at the initial level: float64
-    [point]; NaN where left blank."""
+    [point]."""
     return model_point_table()["prem_pp"].to_numpy(dtype="float64")
 
 
 def prem_mode_months():
-    """The months between two instalments of every model point, 1, 3, 6 or 12: int64
-    [point]; 0 where left blank."""
+    """The months between two instalments of every model point, 1, 3, 6 or 12 while it
+    pays: int64 [point]."""
     return model_point_table()["prem_mode_months"].fillna(0).to_numpy(dtype="int64")
 
 
 def prem_term_y():
-    """The premium-paying term of every model point in years: int64 [point]; 0 on an
-    *Einmalbeitrag*, which has none."""
+    """The premium-paying term of every model point in years: int64 [point].  An
+    *Einmalbeitrag* has none, 0 in the shipped table."""
     return model_point_table()["prem_term_y"].fillna(0).to_numpy(dtype="int64")
 
 
 def dynamik_rate():
-    """The *Beitragsdynamik* of every model point, 0 where off: float64 [point]; NaN where
-    left blank."""
+    """The *Beitragsdynamik* of every model point, 0 where off: float64 [point]."""
     return model_point_table()["dynamik_rate"].to_numpy(dtype="float64")
 
 
 def pup_month():
-    """The policy month every contract goes *beitragsfrei* in, 0 for never or left blank:
-    int64 [point]."""
+    """The policy month every contract goes *beitragsfrei* in, 0 for never: int64
+    [point]."""
     return model_point_table()["pup_month"].fillna(0).to_numpy(dtype="int64")
 
 
@@ -595,14 +585,14 @@ def db_form_code():
 
 
 def db_pct():
-    """The multiple of the *Fondsguthaben* a ``pct_fund`` benefit guarantees: float64
-    [point]; NaN where left blank."""
+    """The multiple of the *Fondsguthaben* a ``pct_fund`` benefit guarantees, 1.1 for 110
+    per cent: float64 [point]."""
     return model_point_table()["db_pct"].to_numpy(dtype="float64")
 
 
 def sum_assured():
     """The *garantierte Mindesttodesfallleistung* of a ``sum_assured`` benefit: float64
-    [point]; NaN where left blank."""
+    [point]."""
     return model_point_table()["sum_assured"].to_numpy(dtype="float64")
 
 
@@ -612,7 +602,7 @@ def topup_month():
 
 
 def topup_amount():
-    """The *Zuzahlung* of every model point: float64 [point]; NaN where left blank."""
+    """The *Zuzahlung* of every model point: float64 [point]."""
     return model_point_table()["topup_amount"].to_numpy(dtype="float64")
 
 
@@ -622,7 +612,7 @@ def wd_month():
 
 
 def wd_amount():
-    """The *Teilentnahme* of every model point: float64 [point]; NaN where left blank."""
+    """The *Teilentnahme* of every model point: float64 [point]."""
     return model_point_table()["wd_amount"].to_numpy(dtype="float64")
 
 
@@ -670,7 +660,7 @@ def units_init():
 
 def cum_prem_init():
     """The gross premiums paid before the valuation date: float64 [point]; 0 on a policy
-    not in force, and NaN where left blank."""
+    not in force."""
     return model_point_table()["cum_prem_init"].to_numpy(dtype="float64")
 
 

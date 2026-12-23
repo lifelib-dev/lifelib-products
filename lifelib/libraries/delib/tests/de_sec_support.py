@@ -1333,14 +1333,15 @@ SEC_SPECS: dict[str, SecSpec] = {
     # month; an annual payer between two bills, on the tariff that carries a Stornoabzug; a
     # paid-up contract that decays under a fixed death benefit; a glide under way; a
     # contract between its Zuzahlung and its Teilentnahme; a premium that has grown six
-    # times; and one whose premiums are over, on the stress path.
+    # times; and one whose premiums are over, on the stress path.  Issued later: a contract
+    # with both events before it, and a single premium.
     "FRV_DE_SEC": SecSpec(
         twin="FRV_DE_S",
         column_map={"duration_init_m": None},
         duration_of=lambda row: row["duration_init_m"],
         derived=((1, 12), (2, 60), (4, 263), (5, 40), (7, 150), (8, 200), (9, 130),
                  (10, 77), (12, 30)),
-        future=((1, 3), (2, 14)),
+        future=((9, 3), (2, 14)),
         state=_FRV_STATE,
         # duration_init_m is duration_mth's; proj_start is 0 in every frame, and t_entry
         # the first month on the books; and charge_row is a Series, whose numbers each have

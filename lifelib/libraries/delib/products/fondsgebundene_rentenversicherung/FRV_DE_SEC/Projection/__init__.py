@@ -56,24 +56,19 @@ for every model point, however old the policy, period ``t`` runs from time ``t``
 ``t + 1``, and the frame is ``t = 0 .. proj_len() - 1``. Row ``t`` is the same month for
 every point, so the frames of a block line up and sum row by row.
 
-``duration_mth(t)`` is the **policy month** that month ``t`` is, 0-based from issue:
-``duration_mth_init() + t``. :func:`duration_mth_init` is read from the model point, the
-number of policy months **begun** before the valuation date:
-
-* 1 for a policy issued two weeks before it, whose first premium and acquisition cost are
-  behind it;
-* 120 for one whose tenth anniversary is the valuation date, and that anniversary's premium
-  is month 0's;
-* 121 for one whose tenth anniversary was two weeks before it: an annual payer's next
-  premium falls at ``t = 11``;
-* 0 for one issued on it, and ``-k`` for one issued ``k`` months later.
-
-It is :mod:`~.FRV_DE_S`'s ``t``, and everything contractual reads it: :func:`policy_year`
-and :func:`age`, and through them the mortality, the lapse table with its tax step and the
-*Beitragsdynamik*; the cycle, the term and the *Beitragsfreistellung* of the premium; the
-*Zuzahlung* and the *Teilentnahme*; the months the acquisition charge is spread over; the
-*Ablaufmanagement* glide; the issue expense and the *Abschlussprovision*; and the last
-month, in which nobody surrenders.
+``duration_mth(t)`` counts **policy months** from issue: ``duration_mth_init() + t``, where
+:func:`duration_mth_init`, read from the model point, is the policy months **begun before
+the valuation date**, so that month 0 is the first to begin on it or after it. It is 120 for
+a policy whose tenth anniversary is the valuation date, and that anniversary's premium is
+month 0's; 121 for one whose tenth anniversary was two weeks before it, and an annual
+payer's next premium falls at ``t = 11``; 1 for one issued two weeks before it, its first
+premium and its acquisition cost behind it; 0 for one issued on it and ``-k`` for one issued
+``k`` months later. The clock is :mod:`~.FRV_DE_S`'s ``t``, and everything contractual reads
+it: :func:`policy_year` and :func:`age`, and through them the mortality, the lapse table
+with its tax step and the *Beitragsdynamik*; the cycle, the term and the
+*Beitragsfreistellung* of the premium; the *Zuzahlung* and the *Teilentnahme*; the months
+the acquisition charge is spread over; the *Ablaufmanagement* glide; the issue expense and
+the *Abschlussprovision*; and the last month, in which nobody surrenders.
 
 Two inputs read the valuation clock instead. The **fund's return** does, at
 :func:`scenario_year`, ``t // 12 + 1``: *fund_scenario_table.csv* holds paths of the market,
@@ -91,8 +86,8 @@ carried in from ``t - 1`` (``BEF_NB``) plus the month's new business, :func:`pol
 before the month's decrements. A point in force at the valuation date opens with
 :func:`pols_if_init`, its ``policy_count``; one issued at or after it opens with none, and
 takes its ``policy_count`` as new business in its issue month. Nothing is counted outside
-cover (:func:`is_active`): before issue every count, and so every cash flow, is zero, and
-the past of a policy in force, before ``t = 0``, is not projected.
+cover (:func:`is_active`): before issue, and before the valuation date on a policy in force,
+every count, and so every cash flow, is zero.
 
 .. rubric:: What a policy in force brings with it
 
@@ -594,8 +589,9 @@ def basis_ok():
     One that does not is refused by name, on every point alike, before anything is
     projected: :func:`proj_len` reads this first, and every report and check reads
     :func:`proj_len` first.  A NaN would otherwise read as a glide that never opens or as a
-    dynamic lapse that is on, and a cap on the lapse rate past 1 would give
-    :func:`lapse_rate_mth` no real value.
+    dynamic lapse that is on; a cap on the lapse rate past 1 would give
+    :func:`lapse_rate_mth` no real value; and a money-market return at or near -1 would give
+    :func:`gross_return_ref` none.
     """
     if not (mort_be_factor >= 0.0                                    # noqa: F821
             and mort_be_factor - mort_be_factor == 0.0):             # noqa: F821
@@ -608,8 +604,8 @@ def basis_ok():
             and lapse_dyn_beta - lapse_dyn_beta == 0.0):             # noqa: F821
         raise ValueError(f"lapse_dyn_beta must be a number, 0 or more, not "
                          f"{float(lapse_dyn_beta)}")                 # noqa: F821
-    if not (mmkt_return_ann >= -1.0 and mmkt_return_ann <= 1.0):     # noqa: F821
-        raise ValueError(f"mmkt_return_ann must be a number from -1 to 1, not "
+    if not (mmkt_return_ann >= -0.9 and mmkt_return_ann <= 1.0):     # noqa: F821
+        raise ValueError(f"mmkt_return_ann must be a number from -0.9 to 1, not "
                          f"{float(mmkt_return_ann)}")                # noqa: F821
     if not (glide_months >= 0.0 and glide_months - glide_months == 0.0):  # noqa: F821
         raise ValueError(f"glide_months must be a number, 0 or more, not "
@@ -664,9 +660,10 @@ def proj_len():
     """The number of months from the valuation date to *Rentenbeginn*.
 
     ``end_mth() - duration_mth_init()``: 360 for the anchor cell issued at ``t = 0``, 348
-    for model point 6, eight years into thirty-seven, and 363 for the anchor cell issued
-    three months after the valuation date.  The frame is ``t = 0, 1, ..., proj_len() - 1``;
-    ``proj_len()`` is its exclusive end and the row count of :func:`result_cf`.
+    for model point 6, eight years into thirty-seven, and 387 for model point 23, issued
+    three months after the valuation date for thirty-two years.  The frame is ``t = 0, 1,
+    ..., proj_len() - 1``; ``proj_len()`` is its exclusive end and the row count of
+    :func:`result_cf`.
 
     It refuses, raising ``ValueError``, a Reference the formulas cannot run on
     (:func:`basis_ok`) and, naming the point:
@@ -702,23 +699,22 @@ def proj_len():
 
 
 def duration_mth_init():
-    """Policy months begun before the valuation date, the ``duration_mth`` column.
+    """The policy months begun before the valuation date, the ``duration_mth`` column.
 
-    The policy month that ``t = 0`` is: 96 for a policy whose eighth anniversary is the
-    valuation date, 97 for one whose eighth anniversary was two weeks before it, 0 for one
-    issued on it, and -3 for one to be issued three months after it, which ``Data`` admits
-    up to ``future_horizon_mth`` months ahead.
+    96 for a policy issued eight years to the day before the valuation date, whose
+    ninety-seventh monthly premium is month 0's, and 97 for one issued two weeks earlier,
+    which has paid it; 0 for one issued on it; and -3 for one to be issued three months
+    after it, which ``Data`` admits up to ``future_horizon_mth`` months ahead.
     """
     return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
-    """The policy month that month t is, 0-based from issue: the **policy** clock.
+    """Policy months from issue to the start of month t, the **policy** clock.
 
-    ``duration_mth_init() + t``, the number of policy months begun before it.  Negative
-    before issue.  Everything contractual reads this clock: ``duration_mth(t) = 60`` means
-    the same thing on every model point, the first month after the acquisition-charge
-    instalments end.
+    ``duration_mth_init() + t``.  Negative before issue.  Everything contractual reads this
+    clock: ``duration_mth(t) = 60`` means the same thing on every model point, the first
+    month after the acquisition-charge instalments end.
     """
     return duration_mth_init() + t
 
@@ -734,12 +730,12 @@ def t_entry():
 
 
 def is_active(t):
-    """Whether month t is projected cover: from :func:`t_entry` to *Rentenbeginn*.
+    """Whether month t is inside cover, on the books: ``t >= t_entry()`` and
+    ``duration_mth(t) < end_mth()``.
 
-    False before issue, before the valuation date on a policy in force, whose past is not
-    projected, and from ``duration_mth(t) = end_mth()``.  Where it is False every count is
-    zero, and so every cash flow, and no table is read at a year or an age the policy does
-    not have.
+    False before issue, from *Rentenbeginn*, and before the valuation date, which is no part
+    of the projection.  Outside cover every count is zero, and so every cash flow, and no
+    table is read at a year or an age the policy does not have.
     """
     return t >= t_entry() and duration_mth(t) < end_mth()
 
@@ -940,10 +936,18 @@ def beitragssumme():
     does not grow with a *Beitragsdynamik* increment or a *Zuzahlung*.  Letting it follow
     the premiums actually paid is a listed pitfall — it would make the acquisition charge a
     function of the lapse assumption, which is both wrong and circular.
+
+    Only a policy with an acquisition instalment or an *Abschlussprovision* still to come
+    needs it.  One that no longer states its payment frequency has none, and is refused,
+    naming the point.
     """
     if is_einmal():
         return prem_pp_base()
-    return prem_pp_base() * (12.0 / prem_mode_months()) * prem_term_y()
+    k = prem_mode_months()
+    if k < 1:
+        raise ValueError(f"point_id {point_id()}: prem_mode_months is not stated, so the "
+                         f"Beitragssumme is not known")
+    return prem_pp_base() * (12.0 / k) * prem_term_y()
 
 
 def acq_window_months():
@@ -971,11 +975,12 @@ def acq_instalments():
     """
     if is_einmal():
         return 1
-    n = acq_window_months() // prem_mode_months()
+    k = prem_mode_months()
+    n = acq_window_months() // k if k > 0 else 0
     if n < 1:
         raise ValueError(f"point_id {point_id()}: an acquisition charge spread over "
                          f"{acq_window_months()} months has no instalment on a premium "
-                         f"paid every {prem_mode_months()} months")
+                         f"paid every {k} months")
     return n
 
 
@@ -1925,7 +1930,8 @@ def rentenfaktor_guar():
     No cash flow reads it, so an id or an age the table does not give is refused here,
     naming the point, and stops no projection.
     """
-    f, x = data.rentenfaktor_no()[idx], annuity_age()                # noqa: F821
+    f = data.rentenfaktor_no()[idx]                                  # noqa: F821
+    x = annuity_age()
     if (f < 0 or x < data.rentenfaktor_age_first()                   # noqa: F821
             or x > data.rentenfaktor_age_last()):                    # noqa: F821
         raise ValueError(f"point_id {point_id()}: rentenfaktor_table.csv has no factor for "
@@ -1941,7 +1947,8 @@ def rentenfaktor_curr():
     bites.  Both are **[std]**.  What the table does not give is refused as
     :func:`rentenfaktor_guar` refuses it.
     """
-    f, x = data.rentenfaktor_no()[idx], annuity_age()                # noqa: F821
+    f = data.rentenfaktor_no()[idx]                                  # noqa: F821
+    x = annuity_age()
     if (f < 0 or x < data.rentenfaktor_age_first()                   # noqa: F821
             or x > data.rentenfaktor_age_last()):                    # noqa: F821
         raise ValueError(f"point_id {point_id()}: rentenfaktor_table.csv has no factor for "
@@ -1995,7 +2002,8 @@ def gross_return_ref():
     reduction in yield is measured against, and on a level path it is simply that path's
     rate — 5.00 % on the base scenario.
     """
-    n, first = proj_len(), t_entry()
+    n = proj_len()
+    first = t_entry()
     prod = 1.0
     for t in range(first, n):
         prod *= (1.0 + fund_return_gross_ann(t)) ** (1.0 / 12.0)
@@ -2021,7 +2029,8 @@ def irr_ann():
     ends, which gives the rate its two hundred halvings give.  A contract that pays nothing
     in has no yield, and returns the top of the bracket, as there.
     """
-    n, first = proj_len(), t_entry()
+    n = proj_len()
+    first = t_entry()
     target = av_maturity_pp()
     lo = -0.99
     hi = 5.0
