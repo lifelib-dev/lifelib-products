@@ -5,9 +5,9 @@ computes (D2), and each uklib, jplib and delib product's C step does the same
 (UKLIB-SEC-PLAN.md U2, JPLIB-SEC-PLAN.md J2, DELIB-SEC-PLAN.md G2).  So before a product's C
 step changes anything, what its Phase 1 model computes is frozen, in brief and in a form a
 reviewer can read: for every point of the committed SEC table, each column of
-``result_cf()`` and ``result_pols()``, its sum, its largest absolute value and its values at
-five fixed months (§5.4).  C2 then holds every later version of the model to it, to 1e-12
-relative.
+``result_cf()`` and ``result_pols()``, or for delib of whichever reports its model has by
+month, its sum, its largest absolute value and its values at five fixed months (§5.4).  C2
+then holds every later version of the model to it, to 1e-12 relative.
 
 The freeze is a literal, ``FINGERPRINT = {...}``, in the product's own test module, between
 two marker lines that name the model::
