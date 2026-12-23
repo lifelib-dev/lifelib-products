@@ -176,7 +176,14 @@ COPIES = {
 # reason} for the copies it names.  Each entry is reviewed like code, and one whose name no
 # longer differs in a comparison it reaches is an error there, as is one that names no
 # copy's library, or no library.
-DIVERGENCES = {}
+DIVERGENCES = {
+    "FINGERPRINT_REPORTS": {
+        "delib": "its S models name their second report after what it holds, result_fund "
+                 "and result_states beside result_pols"},
+    "_point_frames": {
+        "delib": "of those reports it takes the ones a model has by month: some models set "
+                 "their second report out by policy year"},
+}
 
 DIFF_LINES = 40         # the most lines of diff shown for one name
 
