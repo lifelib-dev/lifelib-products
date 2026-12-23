@@ -129,17 +129,17 @@ for a policy valued **inside** a policy year the premium of that year is paid an
 charges are taken, and the columns hold the balances after them and before the year's
 interest. For one valued **on** an anniversary the interest and the surplus credit of the
 year just ended are in the columns, and the premium and the charges of the one that opens
-are not: they are month 0's. Point 15, thirty months in, has paid three annual
-premiums of 1,890.00 €: `prem_cum_pp_init` is 5,670.00 €, `av_pp_init`, 4,184.89 €, stands
-after the third, and its next premium falls at `t = 6`. The § 169 spread is measured at the
-same instant as `av_pp_init`.
+are not: they are month 0's. Point 15, thirty months in, has paid three annual premiums of
+1,890.00 €: `prem_cum_pp_init` is 5,670.00 €, `av_pp_init`, 4,184.89 €, stands after the
+third, and its next premium falls at `t = 6`. The § 169 spread is measured at the same
+instant as `av_pp_init`.
 
 **A column is asked for where a cash flow reads it.** Elsewhere on a policy in force it may
 be blank, or hold what the administration system holds:
 
-- `freq_load_init` and `alpha_amort_pp_init` while a premium is still to come, the first
-  also in the years whose § 169 spread is still to be charged; and so `prem_gross_pp` with
-  `dynamik_rate`, or `premium_single_pp`;
+- `freq_load_init`, `prem_gross_pp` and `dynamik_rate`, or on an *Einmalbeitrag*
+  `premium_single_pp`, while a premium is still to come or a year of the § 169 spread still
+  to be charged; and `alpha_amort_pp_init` while a premium is still to come;
 - `prem_cum_pp_init` in the *Aufschubzeit*, where the death benefit returns the premiums;
 - the other three accounts in the *Aufschubzeit*, with every term of the contract that ends
   there, `kapitalwahl_rate` and the *Rentenfaktoren* among them;
@@ -151,7 +151,8 @@ be blank, or hold what the administration system holds:
 
 The *Rentenbeginn* itself belongs to the annuity: a policy valued on it is past its
 commutation, which falls in the month before, and has drawn no instalment, so its
-`policy_count` and its `pols_annuity_init` are both the annuities begun.
+`policy_count` is the annuities begun, and so is its `pols_annuity_init` where a guarantee
+runs.
 
 `RV_DE_S`'s `pols_if_init` is `policy_count` here, and its `duration_init`, in whole years,
 is replaced by `duration_mth`. For a policy in force the columns carried over mean what they
@@ -166,9 +167,9 @@ mean there: `issue_age` is the age at **issue**, and `aufschub_y`, `prem_term_y`
   whose steps were unequal, needs the pair that gives the premiums still to come. Where the
   next one, of policy year `k`, is `P` with its surcharge, and rises by `r` a year from
   there, that is `r` and `prem_gross_pp = P / freq_load_init / (1 + r) ** k`; where the
-  *Dynamik* has ended, `r` is 0. The acquisition charge is struck on the sum of the premiums
-  so stated, so where it is met, `alpha_amort_pp_init` should be no less than
-  `alpha_total_pp()`.
+  *Dynamik* has ended, `r` is 0. The acquisition charge and its § 169 spread are struck on
+  the sum of the premiums so stated, so a policy that has met its charge in full brings an
+  `alpha_amort_pp_init` of `alpha_total_pp()` or more.
 - **Its own charge set.** A row of `charge_table.csv` is a tariff's: the *Zillmersatz*, the
   charges, the *Stornoabzug* and the *Mindestversicherungsleistung* agreed. A new tariff
   takes a new `charge_id`, and a set some policy was written on is never edited.
@@ -185,9 +186,10 @@ in the first payout year, and a guarantee that pays fewer annuities than there a
 annuitants are each refused. So is a *Deckungskapital* of exactly 0 before the
 *Rentenbeginn*, which is what an extract holds that leaves the account out: where the
 charges have taken the whole of the first premiums, the account is given with its sign. A
-rate given in per cent, `dynamik_rate` 5 or `freq_load_init` 0.05 or 105, is refused by its
-range. The table needs none of the three columns the generator adds, `row_kind`,
-`source_policy_id` and `source_mth`, which no formula reads.
+rate given in per cent, `dynamik_rate` 5, is refused by its range, and so is a surcharge
+without its 1 or in per cent, `freq_load_init` 0.05 or 105. The table needs none of the
+three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
+formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -331,8 +333,10 @@ point meets any of this:
   year before issue, and books the second's reset in the year of the *Rentenbeginn*, where
   `check_av_roll_fwd()` fails.
 
-The shipped numbers agree to about 1e-12 rather than to the last bit, because the sums are
-plain loops here and `sum()` in S, which Python 3.12 made a compensated sum.
+Eleven of the twelve twins issued at the valuation date are S's to the last bit, in every
+cell but the checks' residuals, which are roundings about 0. The twelfth, the *Dynamik*
+cell, is S's to 1e-13: the *Beitragssumme* of its unequal premiums is a plain loop here and
+`sum()` in S, which Python 3.12 made a compensated sum.
 
 ## The compiled model
 

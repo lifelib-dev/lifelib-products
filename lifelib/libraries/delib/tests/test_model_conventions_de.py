@@ -1256,8 +1256,11 @@ TWIN_FLOORS = {
     # -- KLV_DE_SEC (§6.2)
     # -- RV_DE_SEC (§6.3)
     # The statement's residual, which S takes from one frame's own row and so finds 0 by the
-    # same additions; and the exits, which S sums afresh in each month.
-    "RV_DE_SEC": {"check_net_cf_resid": 1e-9, "check_decrement_closure_resid": 1e-9},
+    # same additions; the exits, which S sums afresh in each month; and the surplus
+    # account's on the Dynamik cell, whose Beitragssumme of unequal premiums S sums
+    # compensated, which moves its accounts by a last bit.
+    "RV_DE_SEC": {"check_net_cf_resid": 1e-9, "check_decrement_closure_resid": 1e-9,
+                  "check_av_sur_roll_fwd_resid": 1e-9},
     # -- FRV_DE_SEC (§6.4)
     # -- Index_DE_SEC (§6.5)
     # -- Basis_DE_SEC (§6.6)
