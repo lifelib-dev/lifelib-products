@@ -1306,7 +1306,9 @@ def _bu_cohorts(s_model, table, ledger, month, share):
     ``ledger(s, d)`` gives S's two lists at the start of its month ``d``, the lives in each
     month of the state and those lives times the *BU-Rente* they are paid.  One row for each
     month that holds any: ``month``, 1-based; ``share``, its lives as a share of the
-    policies in force; and the *BU-Rente* each is paid.
+    policies in force; and the *BU-Rente* each is paid.  Both to thirteen digits, which the
+    models' reader takes in exactly: it misreads some longer numbers by a bit, and a copy
+    of the file would then not hold what the file does.
     """
     points = {policy_id: point_id for point_id, policy_id
               in s_model.Data.model_point_table()["policy_id"].items()}
@@ -1314,7 +1316,7 @@ def _bu_cohorts(s_model, table, ledger, month, share):
     for row in table[table["duration_mth"] > 0].itertuples(index=False):
         s, d = s_model.Projection[points[row.source_policy_id]], row.source_mth
         pols, values = ledger(s, d)
-        rows += [(row.point_id, i, n / s.pols_if(d), v / n)
+        rows += [(row.point_id, i, *(float(f"{x:.12e}") for x in (n / s.pols_if(d), v / n)))
                  for i, (n, v) in enumerate(zip(pols, values), start=1) if n > 0.0]
     return pd.DataFrame(rows, columns=["point_id", month, share, "rente_pay_pp_init"])
 

@@ -1463,6 +1463,7 @@ class SecTests:
                 assert mine.point_id() == extract.index[key]
                 assert frame_mismatches(base.result_cf(), mine.result_cf(), rtol=0.0,
                                         atol=0.0) == []
+                del mine, model.Projection[key]
         runner = folder.parent / "run_sec.py"
         shutil.copy(cases.folder / "run_sec.py", runner)
         label = extract.index[-1]

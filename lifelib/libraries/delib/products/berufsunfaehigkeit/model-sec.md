@@ -121,8 +121,8 @@ either state in which the point holds any:
 `rente_pay_pp_init` is the monthly *BU-Rente* each is paid in month 0, or will be paid once
 its *Karenzzeit* is over. The shares of a point are of one count, its policies in force, so
 with `pols_actv_init` they sum to 1, and `policy_count` alone scales them. A single policy
-whose state is known is a share of 1: point 7 is active 0, and one claim in its ninth month,
-on 1,800 € a month.
+whose state is known is a share of 1: point 7 has an active share of 0 and one claim, in its
+ninth month, on 1,800 € a month.
 
 They replace `BU_DE_S`'s `status` and `claim_duration_init`, which put the whole of a point
 in one state. Its `pols_if_init` is `policy_count` here, and its `duration_init_months`
@@ -172,9 +172,9 @@ then.
 rates and the costs are best estimates of what is to come, on a policy in force as on a new
 one. Five of the References do two jobs: `accept_factor`, `admin_prem_rate`,
 `admin_flat_ann`, `claim_assess_cost` and `claim_maint_cost_mth` load the tariff, and are
-the acceptance and the expenses projected. In force the second is left, so a new
-`admin_prem_rate` moves its expenses and not its premium. `acq_rate` reaches new business
-alone.
+the acceptance and the expenses projected. In force only the second job is left: a new
+`admin_prem_rate` moves a policy's expenses and not its premium. `acq_rate` reaches new
+business alone.
 
 ## The claims, by onset and claim year
 
@@ -408,10 +408,9 @@ model to what every `_DE_SEC` model must do.
   at every argument its reports evaluate, so the worked example of
   [`technical-notes.md`](technical-notes.md) holds here with no number restated.
 - **The splice**: S's points, and three variants of them, are restated in force at chosen
-  months, first and last months, the months on either side of a *Karenzzeit*, of the
-  *Leistungsendalter* and of the tenth claim year among them, and continue the S projection
-  in every cell. And every eleventh month of every S point, or every month on the full grid,
-  opens on S's.
+  months, first and last months and months about the end of a *Karenzzeit*, of the benefits
+  and of the tenth claim year among them, and continue the S projection in every cell. And
+  every eleventh month of every S point, or every month on the full grid, opens on S's.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The claims** of each claim year, on both sides of the *Karenzzeit*, against `BU_DE_S`'s

@@ -29,7 +29,8 @@ cells at a time.  Deleting the ItemSpace is not enough, because it sits in refer
 cycles that only Python's cyclic collector frees, so the runner collects after each
 release, in both passes.  It freezes everything alive (``gc.freeze``) once the model and
 its table are read, and again once it has every point's frame, so that each collection
-scans only what the block has made since.  The block's sum is kept as it goes, a frame at
+scans only what the block has made since; and it turns the automatic ones off, which would
+scan a point again and again as it grows.  The block's sum is kept as it goes, a frame at
 a time, compensated as pandas' ``groupby`` sum is, so that it is the sum of the frames
 concatenated and grouped by ``t``, bit for bit.
 
@@ -200,6 +201,7 @@ if point_id is None:
     # that the collection after each release scans only what the release left.
     rows = {}
     gc.freeze()
+    gc.disable()
     for label in table.index:
         rows[label] = model.Projection[key[label]].proj_len()
         release(label)
