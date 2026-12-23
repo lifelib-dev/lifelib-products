@@ -261,7 +261,7 @@ L_p(t)                     pols_prem(t)                      Premium-paying coun
                            pols_dis_paid_first(s),
                            dis_val_paid_first(s)
 (the pricing run)          dis_surv_first_mth(x, cy),        Its claims, by onset and by
-                           dis_surv_year_first(onset, cy),  claim year
+                           dis_surv_year_first(onset, cy),   claim year
                            pols_dis_coh_first(onset, cy),
                            dis_val_coh_first(onset, cy),
                            dis_val_year_first(s, cy, part),

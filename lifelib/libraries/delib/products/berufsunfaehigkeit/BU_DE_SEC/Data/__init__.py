@@ -201,11 +201,12 @@ def model_point_table():
     replace, and ``row_kind``, ``source_policy_id`` and ``source_mth``, which record where
     the generator took each shipped row from and which no formula reads.
 
-    Four columns are read on some points alone.  On any other they may hold anything, a
-    blank included, and are returned as the number that changes nothing: 0 for the
-    ``beitragsdyn_rate`` of a premium that is not ``dynamik``, 1 for the ``au_uplift`` of a
-    point without the *AU-Klausel*, and 0 for the ``gross_prem_ann`` and ``freq_load_init``
-    of a policy in force whose last instalment is behind it.
+    Four columns are read on some points alone, and on any other may hold anything, a blank
+    included.  The ``beitragsdyn_rate`` of a premium that is not ``dynamik`` is returned as
+    0 and the ``au_uplift`` of a point without the *AU-Klausel* as 1, the numbers that
+    change nothing; and the ``gross_prem_ann`` and ``freq_load_init`` of a policy in force
+    whose last instalment is behind it as they are given, or as 0 where they are no number
+    the column can hold.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -261,8 +262,10 @@ def model_point_table():
                 - table["prem_mode"].map(freq_loading_table()["prem_mode_months"]))
     held, billed = mth > 0, (mth > 0) & ~(mth <= last_due)
     unread = {"beitragsdyn_rate": (table["premium_form"] != "dynamik", 0.0),
-              "au_uplift": (~table["au_klausel"].isin((True, "True")), 1.0),
-              "gross_prem_ann": (billed, 0.0), "freq_load_init": (billed, 0.0)}
+              "au_uplift": (~table["au_klausel"].isin((True, "True")), 1.0)}
+    for column, bound in (("gross_prem_ann", inf), ("freq_load_init", 2.0)):
+        given = (values[column] >= 0) & (values[column] < bound)
+        unread[column] = (billed & ~given, 0.0)
     for column, least, most, whole, rule in numbers:
         if column in unread:
             values[column] = values[column].mask(*unread[column])
@@ -327,7 +330,7 @@ def inforce_claims():
 
     Past the *Leistungsendalter*, on a point without a *Wiedereingliederungshilfe*, no
     payment reads ``rente_pay_pp_init`` any more: it may hold anything there, and is
-    returned as 0.
+    returned as it is given, or as 0 where it is no number, 0 or more.
     """
     name, points = inforce_claims_file, model_point_table()          # noqa: F821
     known = model_point_file                                         # noqa: F821
@@ -369,7 +372,9 @@ def inforce_claims():
             raise ValueError(f"{name}: {rule} on line {bad}")
     return table.assign(point_id=point.astype("int64"), z=z.astype("int64"),
                         pols_dis_init=share.astype("float64"),
-                        rente_pay_pp_init=rente.where(read, 0.0).astype("float64"))
+                        rente_pay_pp_init=rente.where(
+                            read | ((rente >= 0) & (rente < float("inf"))),
+                            0.0).astype("float64"))
 
 
 def inforce_runoff():
@@ -427,7 +432,9 @@ def inforce_runoff():
             raise ValueError(f"{name}: {rule} on line {bad}")
     return table.assign(point_id=point.astype("int64"), k=k.astype("int64"),
                         pols_runoff_init=share.astype("float64"),
-                        rente_pay_pp_init=rente.where(read, 0.0).astype("float64"))
+                        rente_pay_pp_init=rente.where(
+                            read | ((rente >= 0) & (rente < float("inf"))),
+                            0.0).astype("float64"))
 
 
 def inception_table():
