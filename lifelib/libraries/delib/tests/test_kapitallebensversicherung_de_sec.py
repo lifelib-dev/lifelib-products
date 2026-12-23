@@ -403,8 +403,9 @@ CASES = Cases(
         ("the last credit once the year's last quarterly bill is paid", 21,
          {"duration_mth": 118, "prem_freq": "quarterly", "prem_freq_load_init": 1.03},
          {"surplus_credit_pp_init": None}),
-        ("the paid-up sum of a contract no one holds", 25,
-         {"duration_mth": 40, "policy_count": 0.0}, {"bfz_si_pp_init": None}),
+        *(("the paid-up sum of a contract no one holds", 25,
+           {"duration_mth": 40, "policy_count": 0.0}, {"bfz_si_pp_init": value})
+          for value in (None, "offen")),
         ("a smoker status", 15, {}, {"smoker": None}),
     ),
     sizes=_sizes,
@@ -1084,13 +1085,15 @@ FAULTS = (
     ("check_zillmer_cap", 1, "alpha_rate", "return ", "return 0.00001 + "))
 
 
-@pytest.mark.parametrize("count", (1.0, 1e6))
+@pytest.mark.parametrize("count", (1.0, 1e6, 1e9))
 def test_each_check_is_false_on_the_fault_it_is_for_whatever_the_count(tmp_path, count):
     """A residual of a contract is held to its sum insured, whatever the point stands for,
     and one of the whole point to a tolerance that grows with it.
 
     On a sum of 50,000 € the first is five millionths of a euro.  Multiplied by a million
     contracts it would be 5 €, and would pass every fault here that is one of a contract.
+    The cash flow of a thousand million rounds by more than those millionths, and fails a
+    tolerance that does not grow.
     """
     folder = CASES.inputs(tmp_path, CASES.committed().assign(policy_count=count))
     with reading(folder, "faults") as model:

@@ -506,8 +506,8 @@ model to what every `_DE_SEC` model must do.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
-  policy; the checks close on no policy and on a million, and a fault of a euro a contract
-  fails its check at either count.
+  policy; the checks close on no policy and on a million, and each fails on a fault of its
+  kind, of a euro or so a contract, at one contract, a million and a thousand million.
 - **The valuation clock**: two policies credited in one month are credited one rate,
   whatever their ages, today's reaches a policy at its next anniversary, and a month's
   maintenance costs the same on every policy.
