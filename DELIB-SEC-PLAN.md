@@ -608,16 +608,16 @@ point still saving against history for one in payout.
 
 **Precedents.** `Annuity_JP_SEC`, `MYGA_US_SEC`.
 
-**Record — M13 and M14.** `61b340d`. Twenty-five points: thirteen twins, ten restated in
-force, two issued later. S opens twelve of its thirteen points in force, each on an
-anniversary, and their twins are S's in every cell but the maintenance expense, which S
-inflates from issue. Bit for bit with modelx compiled, on the committed points, the splice
-grid, the contract's longest frames and where the caps bind. A projection written from the
-technical notes alone reproduces 454 random contracts, 387 of them in force, to 1e-14 of
-each column's largest flow. The module: 194 tests in its default run and 8 compile tests,
-and 56 more on the full grid.
+**Record — M13 and M14.** `61b340d`, and `f91def7` after the reviews of three others.
+Twenty-five points: thirteen twins, ten restated in force, two issued later. S opens twelve
+of its thirteen points in force, each on an anniversary, and their twins are S's in every
+cell but the maintenance expense, which S inflates from issue. Bit for bit with modelx
+compiled, on the committed points, the splice grid, the contract's longest frames and where
+the caps bind. A projection written from the technical notes alone reproduces 454 random
+contracts, 387 of them in force, to 1e-14 of each column's largest flow. The module: 194
+tests in its default run and 8 compile tests, and 56 more on the full grid.
 
-Eighty-eight faults were put into the model one at a time, and each fails a test. Three did
+Ninety-one faults were put into the model one at a time, and each fails a test. Three did
 not at first, and each had its test then: a guarantee whose count was asked for a year too
 short a time, so that a blank would have paid nobody; the 1 % two rounded counts may lie
 apart, taken away; and a *Grundzulage* drawn whatever the schedule says, because no shipped
