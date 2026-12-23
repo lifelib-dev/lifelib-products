@@ -667,8 +667,7 @@ def test_no_check_fails_on_what_a_point_may_leave_unsaid(tmp_path):
 def test_each_check_sees_the_fault_it_is_for(tmp_path):
     """A residual that is zero whatever the model does says nothing: with one formula at
     fault, the check that guards it is False, on new business and on point 15, part-way
-    through an *Indexjahr*, and on either standing for a million policies: a residual per
-    policy keeps its tolerance, and one of the block has its own grow with the count.
+    through an *Indexjahr*, and on either standing for a million policies.
 
     The faults: the capital at *Rentenbeginn* left out of the cash flow, and out of the
     count; the year's credit given to the lives that left in it too; a surplus both spent
@@ -702,6 +701,28 @@ def test_each_check_sees_the_fault_it_is_for(tmp_path):
                 assert [point(model, label).check_index_credit_resid(8)
                         for label in (15, 115)] == pytest.approx([-7 * 0.17] * 2)
             cells.formula = shipped
+
+
+@pytest.mark.parametrize("count", (1.0, 1e6), ids=("one-policy", "a-million"))
+def test_a_cent_a_policy_fails_every_check(tmp_path, count):
+    """A residual of one policy is held to the amounts of one policy, whatever
+    ``policy_count`` is, and one of the block to the block's: a cent out per policy, or a
+    hundredth of a point of the *Indexrendite*, or one policy in a million, is a check's
+    False on one policy and on a million alike."""
+    cent = {"check_net_cf": "lambda t: 0.01 * policy_count()",
+            "check_av_roll_fwd": "lambda k: 0.01 * policy_count()",
+            "check_pols_roll_fwd": "lambda t: 1e-6 * policy_count()",
+            "check_surplus_alloc": "lambda k: 0.01", "check_lock_in": "lambda k: -0.01",
+            "check_index_credit": "lambda k: -0.0001"}
+    rows = CASES.committed().loc[[1, 15]].assign(policy_count=count)
+    with reading(CASES.inputs(tmp_path, rows), "cent") as model:
+        assert set(cent) == {name for name in model.Projection.cells
+                             if name.startswith("check_") and name[-6:] != "_resid"}
+        for check, fault in cent.items():
+            assert all(point(model, label).cells[check]() for label in rows.index), check
+            model.Projection.cells[check + "_resid"].formula = fault
+            for label in rows.index:
+                assert point(model, label).cells[check]() is False, (check, label)
 
 
 def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
@@ -807,8 +828,10 @@ def test_the_acquisition_charge_is_the_contract_s_whatever_today_s_tariff(tmp_pa
     and ``proj_len`` on a tariff that takes more.
 
     Point 17, moved to 77 months, may leave it blank on the shipped tariff.  On one of eight
-    premiums its eighth is still to come, and bears an eighth.  And on a tariff that charges
-    new business nothing, point 14 goes on bearing its 324, or nothing where it says so.
+    premiums its eighth is still to come, and bears an eighth.  On one of three, point 13's
+    fifth bears nothing, but its § 169 account a fifth, and it may not say 0.  And on a
+    tariff that charges new business nothing, point 14 goes on bearing its 324, or nothing
+    where it says so.
     """
     table = put(17, duration_mth=77)(CASES.committed())
     unsaid = CASES.inputs(tmp_path / "unsaid", put(17, acq_charge_pp_init=None)(table))
@@ -823,6 +846,13 @@ def test_the_acquisition_charge_is_the_contract_s_whatever_today_s_tariff(tmp_pa
         p = point(model, 17)
         assert [p.prem_charge_acq_pp(k) for k in (6, 7, 8)] == [0.0, 202.5, 0.0]
         assert p.prem_charge_acq_min_pp(7) == 0.0
+    for charge, want in ((900.0, None), (0.0, refusal.replace("17", "13"))):
+        folder = CASES.inputs(tmp_path / str(charge),
+                              put(13, acq_charge_pp_init=charge)(table))
+        with reading(folder, "three", {"zill_years": 3.0}) as model:
+            assert raised(point(model, 13).result_cf) == want, charge
+            assert want or [point(model, 13).prem_charge_acq_pp(4),
+                            point(model, 13).prem_charge_acq_min_pp(4)] == [0.0, 180.0]
     none = CASES.inputs(tmp_path / "none", put(14, acq_charge_pp_init=0.0)(table))
     for folder, charge in ((model_path(SEC), 324.0), (none, 0.0)):
         with reading(folder, "free", {"acq_cost_rate": 0.0}) as model:
@@ -1115,11 +1145,16 @@ def test_the_five_year_spread_floors_the_surrender_value(tmp_path):
 
     On a tariff that takes the whole charge from the first premium, 2.5 per cent of 64,800,
     point 1's account holds 708.00 after it, less the charge on the account, and the
-    statutory one 2,004.00.  Point 15 brings a statutory account 700 above its own, and is
-    paid on it; and one 700 below, and is not.
+    statutory one 2,004.00; restated at its first anniversary, the one 2.8 times the other,
+    it is paid the same.  Point 15 brings a statutory account 700 above its own, and is paid
+    on it; and one 700 below, and is not.
     """
-    with reading(model_path(SEC), "zillmered", {"zill_years": 1.0}) as model:
+    year_end = 0.9975 * 1.01
+    first = put(14, av_pp_init=708.0 * year_end, av_min_pp_init=2_004.0 * year_end)
+    with reading(CASES.inputs(tmp_path / "first", first(CASES.committed())), "zillmered",
+                 {"zill_years": 1.0}) as model:
         p = point(model, 1)
+        assert point(model, 14).cv_pp(1) == pytest.approx(p.cv_pp(1), rel=1e-12)
         assert p.av_pp_at(0, p.AFT_PREM) == pytest.approx(708.0)
         assert p.av_min_pp_at(0, p.AFT_PREM) == pytest.approx(2_004.0)
         assert p.cv_pp(0) == pytest.approx(0.98 * 2_004.0 * 0.9975 * 1.01, rel=1e-12)
