@@ -1485,11 +1485,13 @@ def av_pp(y):
     """A^p(y): the *Deckungskapital* **per premium-paying policy** at the start of policy
     year ``y``.
 
-    :func:`av_pp_init` in the first year of the frame, 0 where the policy is issued in it or
-    every policy of the point is *beitragsfrei*, then ``av_pp_at(y - 1, AFT_INT)``.  In a
-    year begun before the valuation date it is the balance left after that year's *Beitrag*
-    and charges.  Zero before :func:`y_start` and from ``y = ret_y() + 1``, the fund having
-    become an annuity obligation.
+    :func:`av_pp_init` in the first year of the frame, 0 where the policy is issued in it,
+    then ``av_pp_at(y - 1, AFT_INT)``.  In a year begun before the valuation date it is the
+    balance left after that year's *Beitrag* and charges.  Zero before :func:`y_start` and
+    from ``y = ret_y() + 1``, the fund having become an annuity obligation.
+
+    Where every policy of the point is *beitragsfrei* nobody has this account: it goes on
+    from what the column holds, 0 for a text or an infinity, and no cash flow reads it.
 
     Per **policy**, against :func:`av_pu_pp_at`, which is per premium-free policy.  The two
     diverge from the first freeze and must not be averaged into one figure.
@@ -1497,7 +1499,8 @@ def av_pp(y):
     if y < y_start() or y > ret_y() or duration_mth_init() > ret_mth():
         return 0.0
     if y == y_start():
-        return av_pp_init() if pols_paidup_init() < 1.0 else 0.0
+        av = av_pp_init()
+        return av if av - av == 0.0 else 0.0
     return av_pp_at(y - 1, AFT_INT)                                  # noqa: F821
 
 
