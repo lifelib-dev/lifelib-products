@@ -2900,7 +2900,7 @@ SEC_SPECS: dict[str, SecSpec] = {
     #   t 0..1,573: the 종신연금형 from issue_age_min, 0, to the terminal age omega_age_max,
     #     120, 1,452 months, issued future_horizon_mth, 120 months, after the valuation
     #     date, its month after, and the roll-forward's t + 1 there;
-        #   (t, timing) and (t, kind) one inner width, 7; m 0..995, the policy months of the
+    #   (t, timing) and (t, kind) one inner width, 7; m 0..995, the policy months of the
     #     charge schedules over the longest premium term, the whole deferral from issue age
     #     0 to 80 paid with a three-year 납입유예; (table, x) 2 by 121.
     # proj_len() refuses an issue age below issue_age_min, a 연금개시나이 outside

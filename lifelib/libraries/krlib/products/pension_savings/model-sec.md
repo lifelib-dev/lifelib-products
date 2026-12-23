@@ -118,10 +118,15 @@ block = pd.concat(frames).groupby(level="t").sum()
 
 On a point issued at `t = 0` the two clocks coincide, and the model computes what
 `Pension_KR_S` computes: every cell the two models share agrees, at every argument
-`Pension_KR_S` evaluates, but `pols_if_init()`, now the count already in force at the
-valuation date, 0 for new business, `model_point()`, a row of another table, and
-`result_pols()`, which gains `pols_new_biz`; and `rate_scenario`, renamed `decl_path_id`
-for the path it names, holds the scenario's own name on a twin. `Pension_KR_S` charges the
+`Pension_KR_S` evaluates in its sweep, inside the frame, but `pols_if_init()`, now the count
+already in force at the valuation date, 0 for new business, `model_point()`, a row of
+another table, and `result_pols()`, which gains `pols_new_biz`; and `rate_scenario`, renamed
+`decl_path_id` for the path it names, holds the scenario's own name on a twin. Outside the
+frame the two part: this model answers 0 for a month before issue and at
+`t = proj_len()`, where `Pension_KR_S` reads its tables on, its `mort_rate(-1)` 0.0007900615
+on the anchor's twin, its `prem_paying(-1)` true, its `tax_credit_pp(-1)` 82,500 and its
+`mort_rate(972)` 1.0 against this model's 0.0, false, 0.0 and 0.0, and its
+`lapse_rate(-1)` raising. `Pension_KR_S` charges the
 acquisition expense and the initial commission on its count at `t = 0`, which on such a
 point is the count issued, so the two agree at any count.
 
@@ -243,7 +248,8 @@ naming the point:
 
 No Reference of the model is left that a point reads and no point refuses: the charges, the
 rates, the 100.1% ratio, θ and the loan's terms are `pricing_table.csv`'s, model-wide
-(§6.8, *Decided* 5), each checked by `Data`, and expense inflation is `expense_table.csv`'s.
+(§6.8, *Decided* 2 and 7), each checked by `Data`, and expense inflation is
+`expense_table.csv`'s.
 
 ## The model points
 
@@ -367,9 +373,10 @@ written here to keep a NaN of either operand, `v if v != v else max(0.0, v)`, an
 rate's floor, the 해약공제액's run-off and its statutory cap, the surrender value's floor, the
 death and surrender benefits net of the loan, the loan's cap at the 해약환급금, the 100.1%
 floor against the fund, the 평가액's floor, the factor's guarantee, the payout count's `max`
-and its run-off's floor, the 세액공제 (*seaek gongje*, tax credit)'s cap and the floor in
-`check_cv_floor`'s residual. No input the frame accepts gives any of them a NaN; the tests
-replace a formula to send one.
+and its run-off's floor, the 세액공제 (*seaek gongje*, tax credit)'s cap, the law's age and
+the floor in `check_cv_floor`'s residual. No input the frame accepts gives any of them a
+NaN; the tests replace a formula to send each its own (JPLIB-SEC-PLAN.md §4, *Decided at
+the review of M5*).
 
 The checks whose residual weighs the count scale their tolerance by it,
 `max(policy_count(), 1)`: the count's roll-forward, and the cash flow ledger, which
@@ -443,19 +450,22 @@ before issue.
 
 `tests/test_pension_savings_kr_sec.py` holds the rest:
 
-- **The splice**: each S point and twelve variants, restated in force at months that straddle
-  the product's events — the first anniversary, the ladder's steps, the 계약체결비용's end,
-  납입완료, the last surrender month, the 연금개시일 and the month after, the
-  보증지급기간's end, the 납입유예, the loan's draw, the certain period's last instalment and
-  the terminal year's spread — continues its S projection from there, in every cell and in
-  each of its three reports. The variants put every module on the anchor and on the point with no gap and the two
-  certain forms; the 해약공제액 at
-  its 별표 14 cap; a 납입유예 on the certain form; the floor scenario on the 종신연금형; the
-  female ratchet in the money; the commencement vintage with a 20-year guarantee; the longest
-  life cover, from issue age 0; the longest deferral, from 0 to 80 with a three-year
-  납입유예; and the hybrid path on the certain form. The commissions `Pension_KR_S` ships at
-  0 are switched on throughout, expense inflation held at 0, and the female revised vintage
-  made heavier than the issue one, so that the ratchet strikes it.
+- **The splice**: each S point and fourteen variants, restated in force at months that
+  straddle the product's events — the first anniversary, the ladder's steps, the
+  계약체결비용's end, 납입완료, the last surrender month, the 연금개시일 and the month after,
+  the 보증지급기간's end, the 납입유예, the loan's draw, the certain period's last instalment
+  and the terminal year's spread — continues its S projection from there, in every cell and in
+  each of its three reports. The variants put every module on the anchor and on the point
+  with no gap and the two certain forms; the 해약공제액 at its 별표 14 cap; a 납입유예 on the
+  certain form; the floor scenario on the 종신연금형; the female ratchet in the money; the
+  commencement vintage with a 20-year guarantee; the longest life cover, from issue age 0;
+  the longest deferral, from 0 to 80 with a three-year 납입유예; the hybrid path on the
+  certain form; a female annuitant from issue age 0, younger than the law's setback, on
+  the ratchet; and the ratchet on the certain form, in payment. The commissions
+  `Pension_KR_S` ships at 0 are switched on throughout, expense inflation held at 0, and
+  the female revised vintage made heavier than the issue one, so that the ratchet strikes
+  it. And a pair of rows on the charges at 0.5 and 0.5 holds the 해약공제액's statutory cap
+  at its floor, 0, which no row on the splice's tables reaches.
 - **Future new business**: issued `k` months on, a point is S's projection moved `k`
   months, with zeros before issue and no rate read there, its path re-based to `−k`.
 - **The statement cells**: the cells of `Pension_KR_S` no report or check reads, the policy
@@ -472,16 +482,22 @@ before issue.
   the count's and the ledger's residuals pass their unscaled tolerances.
 - **Validation**: each malformed table or assumption table refused by name, each column
   `Pension_KR_S` reads with `int()` at a half, a 납입기간, a certain period and a guarantee
-  off their menus, a state no contract holds and every int column's `2**53` bound among
-  them, each table relabelled off its positions so that each refusal names the rows at
-  fault by their labels, and `Data`'s rules held in their order; each range read at its
-  edge and refused one float past it; each bound of the contract refusing the value just
-    past it, written as an int and as a float, the message whole, and a twin once the bound
-  moves past it, and `proj_len()`'s order held by rows that each break two of its stretches;
-  each menu term of the contract projected, the 15년납 and an 8-year 전기납 with a 납입유예
-  at its latest start among them; each Reference refused alike on every point where a value
-  would be read as another, a check vacuous or a refusal unformable; and every state
-  `Pension_KR_S` reaches accepted in force.
+  off their menus, a state no contract holds and every int column's and whole number's
+  `2**53` bound among them, each table relabelled off its positions so that each refusal
+  names the rows at fault by their labels, and `Data`'s rules held in their order, a row in
+  each stretch of the list; each range read at its edge and refused one float past it; each
+  zero divisor the tables and a point decide refused by name, one float past its edge, and
+  read at it, and a survival the projection alone takes to 0 raising `Pension_KR_S`'s own
+  words; each bound of the contract refusing the value just past it, written as an int and
+  as a float, the message whole, and a twin once the bound moves past it, a guarantee
+  ending at the terminal age read, and `proj_len()`'s order held by rows that each break two
+  of its stretches, the terminal ages of the tables a point reads among them; each menu
+  term of the contract projected, the 15년납 and an 8-year 전기납 with a 납입유예 at its
+  latest start among them; each Reference refused alike on every point where a value would
+  be read as another, a check vacuous or a refusal unformable; and every state
+  `Pension_KR_S` reaches accepted in force, on the splice's tables and on an annuity charge
+  of 1 and a 납입유예 from issue besides, the premiums paid on twelfths that are not exact
+  among them.
 - **Regeneration**: the committed table and its two companions are what the generator makes
   of `Pension_KR_S` today, and points S counts 2 contracts on give counts twice S's at 1 and
   the state per contract the same.
