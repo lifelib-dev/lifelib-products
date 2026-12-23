@@ -63,9 +63,10 @@ when a projection reaches it: a flag that is not True or False, which
 code it does not know; an age, a term, a period or a window that is not a whole number,
 which ``int`` truncates, or that leaves no cover; an amount below 0; and a basis the account
 cannot run on (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*, 3). :func:`ann_cohorts` refuses
-a cohort a point cannot hold, a count no cohort can have and a sum of live lives the care
-compartment does not hold. The checks run in turn, and the first that fails raises, naming
-the missing column, the lines or every point that fails it.
+a cohort a point cannot hold, a count no cohort can have, an amount the grade blend and the
+감액 do not reach, and a sum of live lives the care compartment does not hold. The checks
+run in turn, and the first that fails raises, naming the missing column, the lines or every
+point that fails it.
 
 **Each assumption table is checked before a value of it is read.** Its keys are read by
 their value, so an age written ``35.0`` is age 35, and a key that is not whole, text among
@@ -390,7 +391,13 @@ def ann_cohorts():
        its point's larger annuity, ``max(annuity_high, annuity_low)``, the grade blend
        times a 감액 factor of at most 1, within ``2**-51`` of it: on a g1 point the blend
        divides the share it multiplied by, which rounds an amount to a float above the
-       annuity, one ulp above it on the shipped tables;
+       annuity, one ulp above it on the shipped tables.  On a cohort certified at or
+       after the point's ``red_mths``, ``duration_mth - z`` at least it, the 감액 factor is
+       exactly 1 and the blend a weighted mean of the two annuities, so the amount is at
+       least the smaller annuity, ``min(annuity_high, annuity_low)``, within ``2**-51`` of
+       it, the blend's rounding the other way, whatever grade table or References struck it
+       (KRLIB-SEC-PLAN.md §6.6, M13's review, finding 1); inside the 감액기간 the factor runs
+       from 0 to 1 over the References' domains, and 0 stays the bound;
     7. ``ann_paid_init`` is blank exactly where it is read nowhere, at a ``z`` that is a
        whole number of years at or past ``annuity_guar_mths``, whose survival test is the
        valuation month's event, made on the live lives (§6.6, *Decided* 3), and elsewhere a
@@ -460,6 +467,19 @@ def ann_cohorts():
         raise ValueError(f"{name}: ann_amount_init must be a number from 0 to its point's "
                          f"max(annuity_high, annuity_low), within 2**-51 of it, the rounding "
                          f"of the grade blend; it is not on line {bad}")
+    least = pd.concat([pd.to_numeric(model_points[c], errors="coerce")  # noqa: F821
+                       for c in ("annuity_high", "annuity_low")], axis=1).min(axis=1)
+    least_amount = (least * (1.0 - 2.0 ** -51)).reindex(
+        keys["point_id"].to_numpy()).to_numpy()
+    reds = pd.to_numeric(model_points["red_mths"], errors="coerce")  # noqa: F821
+    certified = months.reindex(keys["point_id"].to_numpy()).to_numpy() - keys["z"].to_numpy()
+    past = certified >= reds.reindex(keys["point_id"].to_numpy()).to_numpy()
+    bad = (table.index[past & ~(amount >= least_amount)] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: ann_amount_init must be at least its point's "
+                         f"min(annuity_high, annuity_low), within 2**-51 of it, on a cohort "
+                         f"certified at or after red_mths, whose 감액 factor is 1; it is not "
+                         f"on line {bad}")
     guars = pd.to_numeric(model_points["annuity_guar_mths"], errors="coerce")  # noqa: F821
     guar = guars.reindex(keys["point_id"].to_numpy()).to_numpy()
     tested = ((keys["z"] % 12 == 0) & (keys["z"] >= guar)).to_numpy()

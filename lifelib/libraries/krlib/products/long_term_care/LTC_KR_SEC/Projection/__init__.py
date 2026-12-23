@@ -298,7 +298,12 @@ count, a prevalence ceiling past 1 as a negative incidence, and divides by zero 
 paying period of 0, a 예정이율 of 0, a first-year lapse rate of 0, a disclosed incidence of
 0 and a grade share of 0 at the gate, each without naming the point. ``Data`` refuses each
 before a projection reads it, and :func:`proj_len` each Reference outside the domain it has
-on every point (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*). The caps are
+on every point (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*). :mod:`~.LTC_KR_S` raises a
+bare ``OverflowError`` too where a logistic's exponent or the sub-65 carry-down's passes
+what ``math.exp`` takes, a bare ``ZeroDivisionError`` where a prevalence rounds to 1, and
+lets the healthy share fall below 0 where a month's entry rate passes 1; :func:`proj_len`
+refuses each table so, at any age of the contract, naming the point (M13's review, finding
+2). The caps are
 :mod:`~.LTC_KR_S`'s, bound second, and its three floors keep its operands where each is a
 number and the NaN where it is not, so that a NaN reaches the checks. One defect that moves
 numbers is kept, as :mod:`~.LTC_KR_S` has it: the rider's ledger is carried on the dementia
@@ -913,6 +918,23 @@ def proj_len():
       :mod:`~.LTC_KR_S` raised a bare ``KeyError``.  So no frame runs past the 100세만기:
       at most 841 months from an issue age of ``issue_age_min``, the contract's longest
       cover;
+    * tables on which a formula of :mod:`~.LTC_KR_S`'s would raise without a name, or an
+      entry rate leave its range without a word, at a whole age of the contract,
+      ``issue_age_min`` to ``term_age_max``, each in the cells' own arithmetic
+      (KRLIB-SEC-PLAN.md §6.6, M13's review, finding 2), in this order: *prevalence_table.csv*'s
+      logistic, its exponent ``-prev_beta (x - prev_x_mid)`` past 709.782712893384, the
+      largest ``math.exp`` takes, at any age ``x``, the progression reading it at the
+      attained age; *incidence_table.csv*'s carry-down below ``sub65_age``, its exponent
+      ``-sub65_gradient() (sub65_age - x)`` past it; on a point with the rider,
+      *dementia_table.csv*'s logistic past it at ``max(x, sub65_age)``, where the rider
+      reads it; the prevalence rounding to 1 at ``max(x, sub65_age)``, where the entry rates
+      divide by ``1 - P``, raising ``ZeroDivisionError`` in :mod:`~.LTC_KR_S`, and on the
+      rider the dementia prevalence the same; the month's entry rate from health,
+      ``(inc_rate_direct_at(x) + inc_rate_light_at(x)) / 12``, past 1, where the healthy
+      share would fall below 0 with :func:`check_nesting` alone failing; and on the rider
+      the month's dementia rate, ``dem_inc_rate_at(x) / 12``, past 1.  Each table is the
+      point's own: its sex's logistic, its gate's shares, the rider's table on the rider
+      alone.  A NaN rate is not refused here: it reaches a check and fails it;
     * one whose frame ended before the valuation date, ``duration_mth`` at or past
       :func:`end_mth`, which an in-force extract should not carry.  A point valued at the
       만기 instant itself, ``end_mth() - 1``, is a frame of one row (§6.6, *Decided* 1);
@@ -1010,6 +1032,62 @@ def proj_len():
             f"point_id {point_id}: mort_table.csv holds ages {first} to {last}, where a "
             f"frame of the contract reads every age from issue_age_min, "
             f"{int(issue_age_min)}, to term_age_max, {int(term_age_max)}")  # noqa: F821
+    ages = range(int(issue_age_min), int(term_age_max) + 1)          # noqa: F821
+    floor = float(sub65_age)                                         # noqa: F821
+    beta = prev_param("prev_beta")
+    x_mid = prev_param("prev_x_mid")
+    for a in ages:
+        arg = -beta * (a - x_mid)
+        if arg > 709.782712893384:
+            raise ValueError(
+                f"point_id {point_id}: prevalence_table.csv's logistic overflows at age "
+                f"{a}: its exponent, -prev_beta (x - prev_x_mid), is {arg!r}, past "
+                f"709.782712893384, the largest exp() takes")
+    gradient = sub65_gradient()
+    for a in ages:
+        arg = -gradient * (sub65_age - a)                            # noqa: F821
+        if a < sub65_age and arg > 709.782712893384:                 # noqa: F821
+            raise ValueError(
+                f"point_id {point_id}: incidence_table.csv's carry-down below sub65_age "
+                f"overflows at age {a}: its exponent, -sub65_gradient() (sub65_age - x), "
+                f"is {arg!r}, past 709.782712893384, the largest exp() takes")
+    rider = dementia_rider()
+    if rider:
+        beta = dem_param("dem_beta")
+        x_mid = dem_param("dem_x_mid")
+        for a in ages:
+            arg = -beta * (max(float(a), floor) - x_mid)
+            if arg > 709.782712893384:
+                raise ValueError(
+                    f"point_id {point_id}: dementia_table.csv's logistic overflows at age "
+                    f"{int(max(float(a), floor))}: its exponent, -dem_beta (x - "
+                    f"dem_x_mid), is {arg!r}, past 709.782712893384, the largest exp() "
+                    f"takes")
+    for a in ages:
+        xe = max(float(a), floor)
+        if 1.0 - prev_rate_at(xe) <= 0.0:
+            raise ValueError(
+                f"point_id {point_id}: prevalence_table.csv's prevalence rounds to 1 at age "
+                f"{int(xe)}, where the entry rates divide by 1 less it")
+    for a in ages:
+        xe = max(float(a), floor)
+        if rider and 1.0 - dem_prev_at(xe) <= 0.0:
+            raise ValueError(
+                f"point_id {point_id}: dementia_table.csv's prevalence rounds to 1 at age "
+                f"{int(xe)}, where the dementia rate divides by 1 less it")
+    for a in ages:
+        v = inc_rate_direct_at(a) / 12.0 + inc_rate_light_at(a) / 12.0
+        if v > 1.0:
+            raise ValueError(
+                f"point_id {point_id}: the month's entry rate from health, "
+                f"(inc_rate_direct_at + inc_rate_light_at) / 12, is {v!r} at age {a}, "
+                f"past 1")
+    for a in ages:
+        v = dem_inc_rate_at(a) / 12.0 if rider else 0.0
+        if v > 1.0:
+            raise ValueError(
+                f"point_id {point_id}: the month's dementia rate, dem_inc_rate_at / 12, is "
+                f"{v!r} at age {a}, past 1")
     n = end_mth() - duration_mth_init()
     if n <= 0:
         raise ValueError(

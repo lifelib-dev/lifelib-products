@@ -170,18 +170,23 @@ cohort whose survival test falls at the valuation instant is tested in month 0.
 
 `Data.model_point_table` refuses a table any formula could not read, as it is read, naming
 the file, the column and every point at fault, and a state `LTC_KR_S` never brings a point
-to: the issue values on a point not yet in force, lives in care inside the 보장개시일, a
-light state on a g6 point, whose gate leaves none, and a rider's ledger without the rider;
-`Data.ann_cohorts` refuses the companion the same way, naming its lines, and the cohorts'
-lives past the care lives; and `Projection.proj_len` refuses a point the contract does not
-issue, outside the issue ages 30 to 70 or past the 100세만기, an annuity cap or guarantee
-off whole years or outside the contract's, a point past its frame, a point whose cohorts do
-not hold its window, a rider's ledger before its first diagnosis or above the compartments,
-and a Reference outside its domain, naming the point. The model reads every column of
-`model_point_table_sec.csv` but the three that record where the generator took each shipped
-row from: `row_kind`, `source_policy_id` and `source_mth`. An administration extract without
-them reads and projects the same numbers; `run_sec.py` reads `policy_id`, and the
-generator's columns where the table carries them, to say where a point came from.
+to: the issue values on a point not yet in force, lives in care inside the 보장개시일, a light
+state on a g6 point, whose gate leaves none, and a rider's ledger without the rider;
+`Data.ann_cohorts` refuses the companion the same way, naming its lines, the cohorts' lives
+past the care lives, and an amount below the smaller annuity on a cohort certified past the
+감액기간, where `LTC_KR_S`'s blend never falls below it; and `Projection.proj_len` refuses a
+point the contract does not issue, outside the issue ages 30 to 70 or past the 100세만기, an
+annuity cap or guarantee off whole years or outside the contract's, a mortality table short
+of the contract's ages, a prevalence, incidence or dementia table on which a logistic or the
+sub-65 carry-down overflows, a prevalence rounds to 1 or a month's entry rate passes 1 at an
+age of the contract, where `LTC_KR_S` raises a bare error or projects a share below 0, a
+point past its frame, a point whose cohorts do not hold its window, a rider's ledger before
+its first diagnosis or above the compartments, and a Reference outside its domain, naming
+the point. The model reads every column of `model_point_table_sec.csv` but the three that
+record where the generator took each shipped row from: `row_kind`, `source_policy_id` and
+`source_mth`. An administration extract without them reads and projects the same numbers;
+`run_sec.py` reads `policy_id`, and the generator's columns where the table carries them, to
+say where a point came from.
 
 ## The model points
 
