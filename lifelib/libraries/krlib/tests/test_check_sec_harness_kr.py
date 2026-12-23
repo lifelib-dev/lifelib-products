@@ -55,6 +55,7 @@ tool gives krlib's copy.  The tool is the source repository's, outside the libra
 is loaded by its path, under a module name of its own, and every test skips, with the
 reason, where it is absent, as from a ``lifelib.create()`` copy.
 """
+import ast
 import importlib.util
 
 import pytest
@@ -160,6 +161,13 @@ def check():
     spec = importlib.util.spec_from_file_location("check_sec_harness_kr", TOOL)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # The repository's deliberate divergences name what the repository's harnesses hold,
+    # krlib's FINGERPRINT_RTOL among them, which no synthetic file holds: each would read
+    # as stale, or as naming no copy, in every synthetic comparison.  So the tests run on
+    # none, each that needs one setting its own, and the repository's are kept for a test
+    # that reads the repository's files.
+    module.REPOSITORY_DIVERGENCES = module.DIVERGENCES
+    module.DIVERGENCES = {}
     return module
 
 
@@ -550,6 +558,25 @@ def test_the_check_holds_krlib_s_own_copy_with_its_spellings(check):
     assert tuple(held.substitutions) == KR_SPELLINGS, held.substitutions
     assert check.copy_of(own) == held
 
+
+
+def test_krlib_s_one_divergence_is_its_fingerprint_tolerance(check):
+    """The repository's divergences reach krlib's copy with one name alone,
+    ``FINGERPRINT_RTOL``, entered for krlib alone with its reason, and krlib's copy holds
+    the tolerance the reason gives, 1e-10, where uslib's is 1e-12 (KRLIB-SEC-PLAN.md §4,
+    *Decided at the first CI run*).  It reads the tool and krlib's own harness, parsed, not
+    imported, and no file of another library."""
+    reaching = {name: entry for name, entry in check.REPOSITORY_DIVERGENCES.items()
+                if not isinstance(entry, dict) or "krlib" in entry}
+    assert list(reaching) == ["FINGERPRINT_RTOL"], reaching
+    entry = reaching["FINGERPRINT_RTOL"]
+    assert isinstance(entry, dict) and list(entry) == ["krlib"], entry
+    assert "1e-10" in entry["krlib"] and "macos-latest" in entry["krlib"], entry
+    tree = ast.parse((LIB / "tests" / "kr_sec_support.py").read_text(encoding="utf-8"))
+    values = [ast.literal_eval(node.value) for node in tree.body
+              if isinstance(node, ast.Assign)
+              and [getattr(t, "id", None) for t in node.targets] == ["FINGERPRINT_RTOL"]]
+    assert values == [1e-10], values
 
 # Each copy's synthetic product specs, which uslib's shared code in its spellings goes
 # around.

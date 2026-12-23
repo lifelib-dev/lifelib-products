@@ -175,7 +175,16 @@ COPIES = {
 # reason} for the copies it names.  Each entry is reviewed like code, and one whose name no
 # longer differs in a comparison it reaches is an error there, as is one that names no
 # copy's library, or no library.
-DIVERGENCES = {}
+DIVERGENCES = {
+    "FINGERPRINT_RTOL": {
+        "krlib": "C2 at 1e-10, not 1e-12: on macos-latest the monthly death count of "
+                 "Medical_KR_SEC, a count times 1 - (1 - q) ** (1/12), parts from the "
+                 "fingerprint frozen on Linux by 2e-12 of its largest value, the platform's "
+                 "last bits magnified by the subtraction (the Tests run dispatched on "
+                 "d2714a3); T2's 1e-9 sees nothing that 1e-10 misses (KRLIB-SEC-PLAN.md "
+                 "§4, Decided at the first CI run)",
+    },
+}
 
 DIFF_LINES = 40         # the most lines of diff shown for one name
 

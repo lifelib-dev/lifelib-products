@@ -3745,8 +3745,16 @@ FINGERPRINT_REPORTS = ("result_cf", "result_pols")
 the expiries, and it is cheap, so it is frozen beside the cash flows.
 """
 
-FINGERPRINT_RTOL = 1e-12
-"""C2's tolerance: relative, floored at the same fraction of the column's own magnitude."""
+FINGERPRINT_RTOL = 1e-10
+"""C2's tolerance: relative, floored at the same fraction of the column's own magnitude.
+
+krlib's is 1e-10 where uslib's is 1e-12, the one deliberate divergence of this copy
+(``tools/check_sec_harness.py``'s ``DIVERGENCES``; KRLIB-SEC-PLAN.md §4, *Decided at the
+first CI run*): a decrement count is the count times ``1 - (1 - q) ** (1/12)``, whose
+subtraction magnifies the last bits a platform's ``pow`` returns, and on ``macos-latest``
+Medical_KR_SEC's monthly deaths part from the fingerprint frozen on Linux by 2e-12 of the
+column's largest value.  T2 compares at 1e-9, so nothing it sees passes here.
+"""
 
 
 def fingerprint_months(rows):
@@ -3856,10 +3864,10 @@ def fingerprint_mismatches(frozen, model):
 
     The same points in the same order, frames of the same length, and the same reports
     with the same columns in the same order, exactly.  Then each column, at the months the
-    freeze names: its values, each held to ``1e-12 * scale``, its scale held the same way,
-    so that a spike in a month the freeze does not name is still seen, and its sum to
-    ``1e-12 * rows * scale``; and each to 1e-12 of the larger of the two where that is
-    larger still (:data:`FINGERPRINT_RTOL`).  So a frozen zero is compared as finely as
+    freeze names: its values, each held to ``FINGERPRINT_RTOL * scale``, its scale held the
+    same way, so that a spike in a month the freeze does not name is still seen, and its
+    sum to ``FINGERPRINT_RTOL * rows * scale``; and each to :data:`FINGERPRINT_RTOL`, 1e-10,
+    of the larger of the two where that is larger still.  So a frozen zero is compared as finely as
     the column's own magnitude allows and no finer, and a column whose scale is 0, such as
     the conversion credits at the shipped zero conversion rates, must stay exactly 0.
 

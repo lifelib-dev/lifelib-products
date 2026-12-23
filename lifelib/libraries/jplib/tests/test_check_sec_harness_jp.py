@@ -151,6 +151,13 @@ def check():
     spec = importlib.util.spec_from_file_location("check_sec_harness_jp", TOOL)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # The repository's deliberate divergences name what the repository's harnesses hold,
+    # krlib's FINGERPRINT_RTOL among them, which no synthetic file holds: each would read
+    # as stale, or as naming no copy, in every synthetic comparison.  So the tests run on
+    # none, each that needs one setting its own, and the repository's are kept for a test
+    # that reads the repository's files.
+    module.REPOSITORY_DIVERGENCES = module.DIVERGENCES
+    module.DIVERGENCES = {}
     return module
 
 

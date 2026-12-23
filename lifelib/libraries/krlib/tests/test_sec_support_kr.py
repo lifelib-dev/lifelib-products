@@ -1421,7 +1421,7 @@ def test_every_departure_from_a_fingerprint_is_reported():
     try:
         frozen = fingerprint(model)
         found = {"unchanged": fingerprint_mismatches(frozen, model)}
-        for case, ref, value in (("lift", "lift", 1e-8), ("spike", "spike", 50.0),
+        for case, ref, value in (("lift", "lift", 1e-6), ("spike", "spike", 50.0),
                                  ("zero", "zero", 1e-300), ("rows", "rows", 10)):
             setattr(model.Projection, ref, value)
             found[case] = fingerprint_mismatches(frozen, model)
@@ -1433,11 +1433,13 @@ def test_every_departure_from_a_fingerprint_is_reported():
     finally:
         model.close()
     assert found["unchanged"] == []
+    # A lift of 1e-6 on a month near 100 is 1e-8 of it, past krlib's FINGERPRINT_RTOL,
+    # 1e-10, where uslib's 1e-12 sees a lift of 1e-8.
     assert found["lift"] == [
-        "point 1: result_cf['net_cf'] sums to 936.00000001, frozen 936.0",
-        "point 1: result_cf['net_cf'] at t=4 is 104.00000001, frozen 104.0",
-        "point 2: result_cf['net_cf'] sums to 1836.00000001, frozen 1836.0",
-        "point 2: result_cf['net_cf'] at t=4 is 204.00000001, frozen 204.0"]
+        "point 1: result_cf['net_cf'] sums to 936.000001, frozen 936.0",
+        "point 1: result_cf['net_cf'] at t=4 is 104.000001, frozen 104.0",
+        "point 2: result_cf['net_cf'] sums to 1836.0000009999999, frozen 1836.0",
+        "point 2: result_cf['net_cf'] at t=4 is 204.000001, frozen 204.0"]
     assert found["spike"] == [
         "point 1: result_cf['net_cf'] reaches 151.0, frozen 108.0",
         "point 2: result_cf['net_cf'] reaches 251.0, frozen 208.0"]

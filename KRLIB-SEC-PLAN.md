@@ -1627,6 +1627,16 @@ bound its own.
     on Windows takes the ANSI code page otherwise, which writes a refusal's Korean as
     backslash escapes no message test finds (Child's and LTC's runner refusals failed on
     `windows-latest`).
+  - *C2 holds krlib's fingerprints to 1e-10, not 1e-12,* the owner's decision on that run.
+    On `macos-latest` `Medical_KR_SEC`'s monthly deaths, the count times
+    `1 - (1 - q) ** (1/12)`, parted from the fingerprint frozen on Linux by 2e-12 of the
+    column's largest value, the platform's last bits magnified by the subtraction, every
+    other test of the module passing there. `kr_sec_support.py`'s `FINGERPRINT_RTOL` is
+    1e-10, and `tools/check_sec_harness.py`'s `DIVERGENCES`, empty until then, holds it
+    for krlib alone, with its reason (K10): uslib's, uklib's and jplib's stay at 1e-12. T2
+    compares at 1e-9, so nothing it sees passes C2. The three libraries' tests of the tool
+    run their synthetic files on no divergence, the repository's kept for the tests that
+    read the repository's files, and krlib's holds its one entry.
 - **Decided at M0** (2026-12-20; *Record — M0 item 0*, *Decided* 4), for every step:
   - *The files a step authors name no company or product.* CLAUDE.md bars the names from
     every input file, generated ones included. krlib's S documents name carriers in places,
