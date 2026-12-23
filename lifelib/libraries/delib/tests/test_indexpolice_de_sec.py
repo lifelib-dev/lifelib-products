@@ -274,10 +274,10 @@ CASES = Cases(
           for case, label, paid in (("three instalments of twelve", 18, 630.0),
                                     ("half a year for the first", 18, 1_200.0),
                                     ("one year for nine", 15, 2_400.0))),
-        ("an account past what was paid and credited", put(14, av_pp_init=3_636.01),
+        ("an account past what was paid and credited", put(8, av_pp_init=84_280.0),
          f"{FILE}: av_pp_init must be at most half as much again as prem_paid_init and "
          "guar_locked_init together, with interest at guar_rate; it is not at point_id "
-         "[14]"),
+         "[8]"),
         *((f"a premium to come of {case}", put(label, prem_gross_pp=premium),
            f"{FILE}: prem_gross_pp must be at most ten times a year's average of "
            f"prem_paid_init; it is not at point_id [{label}]")
@@ -473,6 +473,9 @@ CASES = Cases(
         ("an acquisition charge once the fifth premium has fallen due", 17,
          {"duration_mth": 49}, _blank("acq_charge_pp_init")),
         ("a charge of nothing after it", 8, {}, {"acq_charge_pp_init": 0.0}),
+        ("a rate for it after it", 8, {}, {"acq_charge_pp_init": 0.025}),
+        ("a premium not the contract's once the last is paid", 23, {},
+         {"prem_gross_pp": 500_000.0}),
         ("an Indexjahr at an anniversary", 14, {}, _blank(*YEAR)),
         ("an Indexjahr in the first policy year", 18, {}, _blank(*YEAR)),
         ("the Quote of a Cap policy", 15, {},
@@ -758,8 +761,9 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %; and no
     check fails on it where the seven months ahead meet that Cap too.  So do credits given a
     cent above the account, and an acquisition charge a cent above the premiums that bear
-    it.  And an account half as much again as the premium paid with its interest, or a
-    charge of a thousandth of a premium, is as far as an amount may be."""
+    it.  And an account may stand half as much again above the 48,000 paid and the 4,300
+    credited, with eight years' interest at 0.9 per cent, 84,279.56, and a charge at a
+    thousandth of a premium."""
     table = CASES.committed()
     amounts = [*ACCOUNT[:5], "index_base_pp_init"]
     rounded = table.assign(**{c: table[c].round(2) for c in amounts},
@@ -773,7 +777,7 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     for case, label, up in (
             ("credits", 8, {"guar_locked_init": 50_000.01}),
             ("charge", 14, {"acq_charge_pp_init": 12_000.01}),
-            ("account", 14, {"av_pp_init": 3_636.0}),
+            ("account", 8, {"av_pp_init": 84_279.0}),
             ("least", 14, {"acq_charge_pp_init": 2.4})):
         with reading(CASES.inputs(tmp_path / case, put(label, **up)(table)), case) as model:
             assert raised(model.Data.model_point_table) is None, case
