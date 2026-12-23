@@ -61,10 +61,11 @@ every point, so the frames of a block line up and sum row by row.
 :func:`duration_mth_init`, read from the model point, is the policy months begun before the
 valuation date, so that month 0 is the first to begin on it or after it. It is 120 for a
 policy whose tenth anniversary is the valuation date or falls two weeks after it, 121 for
-one whose tenth anniversary was two weeks before it, 0 for one issued on it and ``-k`` for
-one issued ``k`` months later. The clock is :mod:`~.Index_DE_S`'s ``t``, and the contract
-runs on it: the premium and its paying term, the *Indexjahr*, the lapse table and the zero
-of the final policy year, the *Wahlrecht*, the attained age.
+one whose tenth anniversary was two weeks before it, 0 for one issued on it or less than a
+month after it, and ``-k`` for one issued ``k`` months later. The clock is
+:mod:`~.Index_DE_S`'s ``t``, and the contract runs on it: the premium and its paying term,
+the *Indexjahr*, the lapse table and the zero of the final policy year, the *Wahlrecht*, the
+attained age.
 
 **Almost nothing on this product is monthly, and the argument of a cell says so.** What the
 contract does once a year takes the 0-based policy year ``k``, counted from issue as in

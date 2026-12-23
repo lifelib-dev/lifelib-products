@@ -60,11 +60,12 @@ freq_load_file         freq_load_table()           freq_load_table.csv
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``. The
 first is the policies the point stands for: those still in force at the valuation date, or
 those issued on it or after. The second is the policy months **begun before the valuation
-date**. A policy issued on that date is 0; one issued two weeks before it is 1, its first
-premium behind it; one whose tenth anniversary it is, or falls two weeks after it, 120, and
-that anniversary's premium is month 0's; one whose tenth anniversary was two weeks before
-it, 121, and its next premium falls at ``t = 11``. A policy issued ``k`` months after it is
-``-k``, ``k`` at most ``future_horizon_mth``, 120 as shipped.
+date**. A policy issued on that date, or less than a month after it, is 0; one issued two
+weeks before it is 1, its first premium behind it; one whose tenth anniversary it is, or
+falls two weeks after it, 120, and that anniversary's premium is month 0's; one whose tenth
+anniversary was two weeks before it, 121, and its next premium falls at ``t = 11``. A policy
+issued ``k`` months after it is ``-k``, ``k`` at most ``future_horizon_mth``, 120 as
+shipped.
 
 Twelve more hold what a policy in force brings with it, per policy, and are 0 or blank on
 any other. Six are the policy's in whatever month of its policy year it is:

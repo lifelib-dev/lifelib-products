@@ -110,7 +110,7 @@ two, and eleven of its own. The first two are `basiclife/BasicTerm_SE`'s:
 | Column | Measured at | Meaning |
 |---|---|---|
 | `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies still in force at the valuation date, not those once issued; or the policies issued; not necessarily whole |
-| `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
+| `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it or less than a month after it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
 whose tenth anniversary is the valuation date, or falls two weeks after it, is 120, and pays
