@@ -267,6 +267,25 @@ CASES = Cases(
            f"{FILE}: acq_charge_pp_init must be at most the first five premiums, those "
            "paid and those still to fall due; it is not at point_id [14]")
           for n, term, charge in (("five", 27, 12_121.0), ("two", 2, 4_849.0))),
+        *((f"the premiums paid of {case}", put(label, prem_paid_init=paid),
+           f"{FILE}: av_pp_init must be at most half as much again as prem_paid_init and "
+           "guar_locked_init together, with interest at guar_rate; it is not at point_id "
+           f"[{label}]")
+          for case, label, paid in (("three instalments of twelve", 18, 630.0),
+                                    ("half a year for the first", 18, 1_200.0),
+                                    ("one year for nine", 15, 2_400.0))),
+        ("an account past what was paid and credited", put(14, av_pp_init=3_636.01),
+         f"{FILE}: av_pp_init must be at most half as much again as prem_paid_init and "
+         "guar_locked_init together, with interest at guar_rate; it is not at point_id "
+         "[14]"),
+        *((f"a premium to come of {case}", put(label, prem_gross_pp=premium),
+           f"{FILE}: prem_gross_pp must be at most ten times a year's average of "
+           f"prem_paid_init; it is not at point_id [{label}]")
+          for case, label, premium in (("the whole term", 15, 64_800.0),
+                                       ("more than ten times those paid", 14, 24_000.01))),
+        *((f"an acquisition charge of {charge}", put(14, acq_charge_pp_init=charge),
+           f"{FILE}: acq_charge_pp_init must be 0, or a thousandth of prem_gross_pp or "
+           "more; it is not at point_id [14]") for charge in (0.025, 2.39)),
         ("no surcharge for a last premium due at t = 0",
          put(23, duration_mth=132, prem_paid_init=33_000.0, freq_load_init=None),
          f"{FILE}: freq_load_init must be a number from 1 to 2 {DUE}; it is not at "
@@ -739,7 +758,8 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %; and no
     check fails on it where the seven months ahead meet that Cap too.  So do credits given a
     cent above the account, and an acquisition charge a cent above the premiums that bear
-    it."""
+    it.  And an account half as much again as the premium paid with its interest, or a
+    charge of a thousandth of a premium, is as far as an amount may be."""
     table = CASES.committed()
     amounts = [*ACCOUNT[:5], "index_base_pp_init"]
     rounded = table.assign(**{c: table[c].round(2) for c in amounts},
@@ -752,7 +772,9 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
         assert p.check_index_credit()
     for case, label, up in (
             ("credits", 8, {"guar_locked_init": 50_000.01}),
-            ("charge", 14, {"acq_charge_pp_init": 12_000.01})):
+            ("charge", 14, {"acq_charge_pp_init": 12_000.01}),
+            ("account", 14, {"av_pp_init": 3_636.0}),
+            ("least", 14, {"acq_charge_pp_init": 2.4})):
         with reading(CASES.inputs(tmp_path / case, put(label, **up)(table)), case) as model:
             assert raised(model.Data.model_point_table) is None, case
     with (reading(model_path(SEC), "whole") as whole,
@@ -859,9 +881,10 @@ def test_a_contract_changed_since_issue_is_projected_as_it_stands(tmp_path):
     Point 14 has paid one premium of 2,400 of 27, and 324 of its charge of 1,620.  Its
     premium is cut to 1,200, or raised to 4,800: 26 premiums at the new one are to come, and
     the next four bear 324 each, where today's premium would give 162 or 648.  Cut to 300,
-    it brings less than it bears, and the account makes up the rest.  Made paid-up, it has
-    one premium and bears no more.  Point 8 has paid six premiums of its eight, two having
-    been waived.  And point 19 has paid 10,000 into its *Einmalbeitrag* of 50,000.
+    it brings less than it bears, and the account makes up the rest.  Raised tenfold, it is
+    the most ``Data`` takes for a true one.  Made paid-up, it has one premium and bears no
+    more.  Point 8 has paid six premiums of its eight, two having been waived, and has the
+    smaller account.  And point 19 has paid 10,000 into its *Einmalbeitrag* of 50,000.
     """
     changed = (
         # (point, {column: value}), Beitragssumme, the premium of the next policy year, the
@@ -869,9 +892,11 @@ def test_a_contract_changed_since_issue_is_projected_as_it_stands(tmp_path):
         ((14, {"prem_gross_pp": 1_200.0}), 33_600.0, 1_200.0, 324.0, 840.0),
         ((14, {"prem_gross_pp": 4_800.0}), 127_200.0, 4_800.0, 324.0, 4_332.0),
         ((14, {"prem_gross_pp": 300.0}), 10_200.0, 300.0, 324.0, -33.0),
+        ((14, {"prem_gross_pp": 24_000.0}), 626_400.0, 24_000.0, 324.0, 22_956.0),
         ((14, {"prem_term_y": 1, **_blank("prem_gross_pp", "freq_load_init",
                                           "acq_charge_pp_init")}), 2_400.0, 0.0, 0.0, 0.0),
-        ((8, {"prem_paid_init": 36_000.0}), 150_000.0, 6_000.0, 0.0, 5_820.0),
+        ((8, {"prem_paid_init": 36_000.0, "av_pp_init": 38_000.0,
+              "av_min_pp_init": 38_000.0}), 150_000.0, 6_000.0, 0.0, 5_820.0),
         ((19, {"prem_paid_init": 60_000.0, "av_pp_init": 59_675.9,
                "av_min_pp_init": 59_675.9}), 60_000.0, 0.0, 0.0, 0.0))
     for i, ((label, given), total, premium, charge, invested) in enumerate(changed):
@@ -926,6 +951,38 @@ def test_the_acquisition_charge_is_the_contract_s_whatever_today_s_tariff(tmp_pa
         with reading(folder, "free", {"acq_cost_rate": 0.0}) as model:
             assert point(model, 14).prem_charge_acq_pp(1) == charge
             assert point(model, 1).prem_charge_acq_pp(0) == 0.0
+
+
+def test_a_contract_longer_than_today_s_runs_once_the_bounds_are_widened(tmp_path):
+    """Point 15 written from 20 to 67, forty-seven years: refused by ``proj_len_y_max``;
+    with that raised, by the first table to end before its policy years do; and with a row
+    in both for each year past the fortieth, projected to its *Rentenbeginn*, as the page
+    says.  The index files need none: it has 463 months to go, and they hold 480.
+
+    Its account is point 15's, on the same premiums and path, for as long as both run.
+    """
+    def seven_more(t):
+        last = t[t["t"] == t["t"].max()]
+        return pd.concat([t, *(last.assign(t=last["t"] + y) for y in range(1, 8))],
+                         ignore_index=True)
+    table = put(15, entry_age=20)(CASES.committed())
+    wider = {"proj_len_y_max": 47}
+    for case, edits, refs, refused in (
+            ("shipped", {}, {}, "an Aufschubdauer of 47 years is above proj_len_y_max, 40"),
+            ("bound", {}, wider, f"{LAPSE} has no rate at t = 40"),
+            ("lapse", {LAPSE: seven_more}, wider,
+             f"{ELECTION} has no share of its election at t = 40")):
+        with reading(CASES.inputs(tmp_path / case, table, edits), case, refs) as model:
+            assert raised(point(model, 15).result_cf) == (
+                f"ValueError: point_id 15: {refused}"), case
+    rows = CASES.inputs(tmp_path / "rows", table, {LAPSE: seven_more, ELECTION: seven_more})
+    with reading(rows, "rows", wider) as model, reading(model_path(SEC), "whole") as whole:
+        p, was = point(model, 15), point(whole, 15)
+        assert len(p.result_cf()) == p.proj_len() == 47 * 12 - 101
+        assert p.claims(p.proj_len() - 1, p.MATURITY) > 0.0
+        assert [p.av_pp(k) for k in range(8, 28)] == [was.av_pp(k) for k in range(8, 28)]
+        assert all(p.cells[name]() for name in p.cells
+                   if name.startswith("check_") and not name.endswith("_resid"))
 
 
 # ---------------------------------------------------------------------------

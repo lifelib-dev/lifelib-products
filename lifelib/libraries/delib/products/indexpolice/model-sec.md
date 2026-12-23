@@ -199,33 +199,63 @@ an extract may round them. An account of 0 or below is refused as one the extrac
 on this tariff every policy in force has one. The table needs none of the three columns the
 generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
 
+An amount far from what it must agree with is refused too. Where the premiums paid are asked
+for, the account is no more than half as much again as they and the ledger with their
+interest, so the three instalments point 18 has paid, 630 €, are refused for its 2,400 €;
+and the premium to come is no more than ten times a year's average of them, so the premiums
+of the whole term are refused for one year's. An acquisition charge above 0 is no less than
+a thousandth of that premium, so a rate is refused for the amount.
+
 A rate is a decimal, and one given in per cent is refused where it lies past what the rate
 can be: a *Rechnungszins* above 0.1, a declared surplus above 0.2, a Cap or a return above
-1, a Quote above 10. One below passes: a Cap of 0.9 % given as 0.9 caps nothing.
+1, a Quote above 10.
+
+What a true contract might hold passes, right or wrong. A Cap of 0.9 % given as 0.9 caps
+nothing. One monthly instalment for `prem_gross_pp` is a contract cut to a twelfth. And the
+*Beitragssumme* of the whole term for `prem_paid_init` is a contract topped up by the
+premiums still to come, which the guarantee then holds twice.
 
 ### A contract that has changed, or is of another day
 
 A contract is given as it stands at the valuation date, on the terms it was written on.
 
-- **Its premium was changed.** `prem_gross_pp` is today's, what falls due from now on, and
-  `prem_paid_init` what was paid, at the premiums there were. The *Beitragssumme*, which a
+- **Its premium was changed**: raised, cut, or made paid-up in part. `prem_gross_pp` is
+  today's, what falls due from now on, and `prem_paid_init` what was paid, at the premiums
+  there were. The *Beitragssumme*, which a
   death benefit's floor stands on, is the two together: point 14, cut from 2,400 € to
   1,200 € after its first premium, has 2,400 + 26 × 1,200 = 33,600 €. Its acquisition charge
   stays the 1,620 € struck at issue, and its next four premiums bear 324 € each.
 - **It was made paid-up**: `prem_term_y` is the number of premiums it paid.
 - **It was topped up**, or a premium was waived: `prem_paid_init` and the accounts hold what
   was paid.
+- **Part of it was withdrawn**: the accounts, the base, the ledger and `prem_paid_init` are
+  what the withdrawal left of them.
 - **It is older than a rule of today's.** The bounds of what is issued are asked of new
   business alone. One of them is a *Rentenbeginn* from 62 on, the age § 20 EStG ties its
-  relief to for contracts concluded from 2012 on; for an older one it is 60. Only the
-  *Aufschubdauer* of at most forty years is asked of every point, because the compiled
-  caches are sized from it. Its *Rechnungszins*, its *Garantieniveau* and the floor under
-  its death benefit, which § 20 EStG asks for since April 2009, are columns of its own. A
-  contract whose terms have no § 169 Abs. 3 VVG floor gives its `av_pp_init` as its
-  `av_min_pp_init`.
-- **What has no column** is what `Index_DE_S` does not model: a second *Garantieniveau* or
-  *Rechnungszins* for later premiums, as each step of a *Dynamik* may bring, and the
-  acquisition charge of that step, spread over five years of its own.
+  relief to for contracts concluded from 2012 on; for an older one it is 60. Its
+  *Rechnungszins*, its *Garantieniveau* and the floor under its death benefit, which § 20
+  EStG asks for since April 2009, are columns of its own. A contract whose terms have no
+  § 169 Abs. 3 VVG floor gives its `av_pp_init` as its `av_min_pp_init`.
+- **It was raised on terms of their own**, as each step of a *Dynamik* may be: a
+  *Garantieniveau* or a *Rechnungszins* for the new premiums, and an acquisition charge
+  spread over five years from the step. `Index_DE_S` models none, and there is no column for
+  them. Such a step can be a row of its own, its months counted from the step, its premium,
+  accounts and charge its own. The row then lapses and elects by its own policy years, has
+  its guarantee struck apart, and brings a second maintenance expense.
+
+An older book also holds longer terms and younger lives than what is issued today. These are
+the bounds, and what a wider one takes:
+
+| Bound | Asked of | A wider one takes |
+|---|---|---|
+| `proj_len_y_max`, an *Aufschubdauer* of 40 years | every point, in force or not | the Reference; a row of *lapse_table.csv*, and of *election_table.csv* for each election, for each policy year past the fortieth; to compile, the sizes of `spec_sec.py` and a rebuild |
+| the ages of *mort_table.csv*, 20 to 100 | every point, from its age on the valuation date to its *Rentenbeginn* | rows, for both sexes |
+| the forty years from the valuation date that *index_return_table.csv*, *index_param_table.csv* and *surplus_rate_table.csv* hold | every point, to its *Rentenbeginn* | rows |
+| `Data.future_horizon_mth`, 120 months | a policy issued later | the Reference; to compile, the sizes and a rebuild |
+| `entry_age_min`, `entry_age_max`, `ann_start_age_min`, `ann_start_age_max` and `proj_len_y_min` | new business alone | the Reference |
+
+A contract from 20 to 67, forty-seven years, runs once the first row is met: in force for
+seven of them, it needs no more of the index than the files hold.
 
 ## The *Indexjahr* under way
 
@@ -499,8 +529,9 @@ model to what every `_DE_SEC` model must do.
   in; every policy reads one month of the index at one `t`; the election stays with the
   policy year; and a declaration that changes each year splices as a level one does.
 - **A contract that has changed**: its premium cut or raised, made paid-up, waived or topped
-  up, against numbers worked by hand; and an acquisition charge that stays the contract's on
-  any tariff of today's.
+  up, against numbers worked by hand; an acquisition charge that stays the contract's on any
+  tariff of today's; and one of forty-seven years, refused until the bounds above are
+  widened and projected then.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy.
 - **The checks** close on no policy and on a million, on an extract rounded to the cent and

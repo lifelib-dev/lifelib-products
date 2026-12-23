@@ -139,7 +139,8 @@ the premium still to fall due, and ``prem_paid_init`` what has been paid, at the
 there were, a *Zuzahlung* among them; the *Beitragssumme* is the two together
 (``Projection.prem_sum``). ``prem_term_y`` is the number of premiums counted from issue, so
 a policy made paid-up has as many as it has paid. The acquisition charge stays what it was
-struck at.
+struck at. Where part was withdrawn, the accounts, the base, the ledger and
+``prem_paid_init`` are what that left.
 
 **What is not the policy's own.** The charges on the premium and on the account, the number
 of premiums the acquisition charge is spread over, the *Stornoabzug* and the *Rentenfaktor*
@@ -280,7 +281,15 @@ def model_point_table():
        premiums paid are asked for, is no more than the first five premiums, those paid and
        those still to fall due; and capped months sum to no more than the Cap for each.  A
        number within 1 per cent passes, as one rounded to the cent, or to a few decimals,
-       must.
+       must;
+    9. no amount is far from what it must agree with.  Where the premiums paid are asked
+       for, the account is at most half as much again as they and the ledger together, with
+       interest at ``guar_rate`` for the policy years closed, and the premium to come at
+       most ten times a year's average of them; and an acquisition charge is 0, or a
+       thousandth of that premium or more.  The instalments paid so far for the premiums of
+       whole years are not, nor the premiums of the whole term for one year's, nor a rate
+       for an amount.  The room is for what a contract may have been through, a withdrawal
+       or a raise.
 
     The premium, or an opening column, that no cash flow of its point reads is returned as
     given, and as 0 where it is blank.
@@ -391,8 +400,9 @@ def model_point_table():
               for column in ("guar_locked_init", "index_base_pp_init")]
     account = 1.01 * values["av_pp_init"]
     charge = values["acq_charge_pp_init"].where(bears, 0.0)
-    five = (values["prem_paid_init"]
-            + (term.clip(upper=5) - fallen) * values["prem_gross_pp"])
+    paid, premium = values["prem_paid_init"], values["prem_gross_pp"]
+    five = paid + (term.clip(upper=5) - fallen) * premium
+    grown = (paid + values["guar_locked_init"]) * (1 + values["guar_rate"]) ** (mth // 12)
     rules += [
         (term <= years, "prem_term_y must be at most ann_start_age less entry_age"),
         (~held | (values["guar_locked_init"] <= account),
@@ -409,6 +419,13 @@ def model_point_table():
                     <= 1.01 * behind * values["index_cap_init"]),
          "index_sum_init must be at most index_cap_init for each month of the Indexjahr "
          "behind the valuation date"),
+        (~promised | (values["av_pp_init"] <= 1.5 * grown),
+         "av_pp_init must be at most half as much again as prem_paid_init and "
+         "guar_locked_init together, with interest at guar_rate"),
+        (~(promised & due) | (premium * fallen <= 10 * paid),
+         "prem_gross_pp must be at most ten times a year's average of prem_paid_init"),
+        ((charge == 0) | (charge >= 0.001 * premium),
+         "acq_charge_pp_init must be 0, or a thousandth of prem_gross_pp or more"),
     ]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
