@@ -181,8 +181,8 @@ jobs:
       # sum's bits (JPLIB-SEC-PLAN.md J7, M2), IncomeTerm_JP_SEC's following with its own
       # (M16), Medical_JP_SEC's with its (M10), WholeLife_JP_SEC's with its (M4),
       # Endowment_JP_SEC's with its (M6), Cancer_JP_SEC's with its (M12) and
-      # FXWholeLife_JP_SEC's with its (M8); test_compiled_conventions_de.py holds those
-      # under delib's tests to delib's, which join it with each product's C step
+      # FXWholeLife_JP_SEC's with its (M8); test_compiled_conventions_de.py holds that the
+      # step runs none of delib's, since no delib test holds a total to `sum`'s last bit
       # (DELIB-SEC-PLAN.md G7), and every node id to one of the three suites. On a pull
       # request it runs whichever of the three `changes` selects, or none, since each
       # library's test holds its condition to the leg alone.
