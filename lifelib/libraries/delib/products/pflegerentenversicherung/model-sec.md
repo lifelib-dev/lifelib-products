@@ -66,7 +66,7 @@ frame has 783.
 
 | Read on the policy clock | Read on the valuation clock |
 |---|---|
-| every biometric rate and the lapse rate, by attained age or policy year; the *Wartezeit*; the end of the premium term and of cover; the instalment cycle of the *Zahlweise*, which starts at issue; and the premiums paid to date, on which the *Rückkaufswert* and the *Beitragsrückgewähr* are struck | expense inflation, `expense_infl_factor(t) = 1.015 ^ (t / 12)` |
+| every biometric rate and the lapse rate, by attained age or policy year; the *Wartezeit*; the end of the premium term and of cover; and the instalment cycle of the *Zahlweise*, which starts at issue, and by which the premiums paid grow | expense inflation, `expense_infl_factor(t) = 1.015 ^ (t / 12)` |
 
 The *Karenzzeit* has a clock of its own, the months since a life came into care.
 
@@ -92,11 +92,11 @@ block = pd.concat(frames).groupby(level="t").sum()
 ## The in-force interface
 
 The model point table is `model_point_table_sec.csv`. It carries `Pflege_DE_S`'s columns but
-three, and thirteen of its own. The first two are `basiclife/BasicTerm_SE`'s:
+three, and fourteen of its own. The first two are `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
 |---|---|---|
-| `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies in force at the valuation date, or the policies issued; not necessarily whole |
+| `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies in force at the valuation date, or the policies issued; not necessarily whole. Those who died or surrendered before it have left the count, and no column asks for them |
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
@@ -109,7 +109,8 @@ already, put to a second use:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
-| `premium_mth` | the guaranteed *Beitrag* struck at issue, *Risikozuschlag* included: a month's, whatever the *Zahlweise*, or the whole *Einmalbeitrag*; on a policy not in force `Pflege_DE_S`'s column, 0 or a premium that overrides the tariff's | struck on the first-order basis of that day |
+| `premium_mth` | the guaranteed *Beitrag* as it stands at the valuation date, *Risikozuschlag* included: a month's, whatever the *Zahlweise*, or the whole *Einmalbeitrag*; on a policy not in force `Pflege_DE_S`'s column, 0 or a premium that overrides the tariff's | struck on the first-order basis of its day |
+| `cum_prem_max_pp_init` | the *Beiträge* paid before the valuation date, per policy, on which the *Rückkaufswert* and the *Beitragsrückgewähr* are struck; 0 on any other | the *Beitrag* may have been another when they were paid |
 | `pols_act_init` | the share of the point's policies in force that is active, needing no care; 0 on any other | what the years behind them have left |
 | `pols_pg1_init`, `pols_pg2_init`, `pols_pg3_init`, `pols_pg4_init`, `pols_pg5_init` | the share at each *Pflegegrad* whose *Karenzzeit* is served: it draws the annuity where the *Leistungsstaffel* pays one; 0 on any other | the same |
 | `esc_pg1_init`, `esc_pg2_init`, `esc_pg3_init`, `esc_pg4_init`, `esc_pg5_init` | those lives again, each counted as many times over as the *Leistungsdynamik* has raised its annuity: the share itself without one; 0 on any other | each annuity rises from its own beginning |
@@ -134,12 +135,15 @@ They replace `Pflege_DE_S`'s `status`, which put the whole of a point in one sta
 or paid at one *Pflegegrad*, and on an annuity that had never risen. Its `pols_if_init` is
 `policy_count` here, and its `duration_mth_init` `duration_mth`. For a policy in force the
 columns carried over mean what they mean there: `age_at_entry` is the age at **issue**, and
-`rente_mth` the *Pflegerente* agreed.
+`rente_mth` the *Pflegerente* agreed, as it stands at the valuation date.
 
 `Data` checks each file as it is read, over the whole of it at once, and names every point,
 or every line, at fault: a column missing, a number that is not one its column can hold, a
 key given twice, an opening state on a policy that is not in force, and one that contradicts
-itself. The shares of a policy in force must sum to 1, within 5e-11. No annuity is in
+itself. The bounds of a rate and of a multiple are wide, and there to stop one given in per
+cent. A policy in force has a *Beitrag* above 0 where an instalment is still to fall due,
+and has paid premiums above 0 where a *Rückkaufswert* or a refund is struck on them. The
+shares of a policy in force must sum to 1, within 5e-11. No annuity is in
 payment before the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than the
 contract's or older than the policy; a *Wartezeit* still running is no contradiction, for
 one is usually waived for an accident. The escalated units are no less than the lives, and
@@ -147,12 +151,30 @@ no more than the lives raised by the *Leistungsdynamik* since the first annuity 
 begun; so units given in euros are refused. They are compared to 1 %, so an extract may
 round them.
 
-What no cash flow of a point reads is not asked of it, and may be blank: `premium_mth` and
-`stornoabzug_rate` once the premium term is over, the first of the two only where there is
-no *Beitragsrückgewähr* to pay it back; and `rating_factor` where the point gives its
-premium, which has the *Risikozuschlag* in it. An administration extract needs none of the
-three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
-formula reads.
+What no cash flow of a point reads is not asked of it: it may be blank, and a number there
+is handed on as it is given. Such are `premium_mth` where no instalment is left to fall due;
+`stornoabzug_rate` once the premium term is over, for no lapse is left;
+`cum_prem_max_pp_init` then too, where no *Beitragsrückgewähr* pays the premiums back; and
+`rating_factor` where the point gives its premium, which has the *Risikozuschlag* in it. An
+administration extract needs none of the three columns the generator adds, `row_kind`,
+`source_policy_id` and `source_mth`, which no formula reads.
+
+### A contract that has changed, or is older
+
+A contract that has changed since issue is stated as it stands: `rente_mth`, `premium_mth`,
+`prem_mode` and `prem_end_age` are its terms at the valuation date, and
+`cum_prem_max_pp_init` is what it has in fact paid, whatever a *Beitragsdynamik*, a cut of
+the *Pflegerente* or another *Zahlweise* made of its *Beitrag* meanwhile. One made
+*beitragsfrei* has the *Pflegerente* it was left with, and its age at the valuation date as
+its `prem_end_age`.
+
+The entry ages are bounded for what is issued. A policy in force that an older tariff wrote
+on a life above `age_at_entry_max`, 75, runs like any other.
+
+A contract of before 2017 that still pays by the three *Pflegestufen* is neither model's.
+They became the five *Pflegegrade* on 1 January 2017, and no *Pflegegrad* says which
+*Pflegestufe* a life would have had, as [`product-spec.md`](product-spec.md) has it from the
+courts. One whose insurer has moved it to the *Pflegegrade* is stated like any other.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -160,8 +182,12 @@ formula reads.
 force. The first-order equivalence is struck on today's tables only where a policy is issued
 at the valuation date or after it, and no report and no check of a policy in force evaluates
 a cell of it. So a new *Rechnungszins*, a new margin or a new incidence table reprices new
-business and moves no premium already struck, and with it neither the *Rückkaufswert* nor
-the *Beitragsrückgewähr*, which are fractions of the premiums paid.
+business and moves no premium already struck.
+
+**And so is what it has paid.** `cum_prem_max_pp(t)` opens on `cum_prem_max_pp_init` and
+adds each instalment from the valuation date on. The *Rückkaufswert* is a fraction of it and
+the *Beitragsrückgewähr* the whole. `Pflege_DE_S` multiplies today's *Beitrag* by the
+instalments since issue, which is right while the *Beitrag* has never changed.
 
 **An annuity keeps the rises it has had.** It rises by the *Leistungsdynamik* from its own
 beginning, so a group's annuities have risen by as many amounts as they have beginnings.
@@ -251,6 +277,7 @@ ledgers still hold the lives above, and here they are 0. What differs besides, a
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
 | `pols_act(t)`, `pols_karenz(t, g, z)`, `pols_pg(t, g)`, `esc_pg(t, g)` | open on the shares of the policies in force | S's `status_init()` opened a point in one state |
 | `pols_prem(t)` | the sum of the policies that pay, which `check_waiver()` holds to the in-term less the waived | S took that difference, which is the rounding of the two where few pay, and which its check could not fail |
+| `cum_prem_max_pp(t)` | in force, opens on what the policy has paid, `cum_prem_max_pp_init` | S took every instalment since issue at today's *Beitrag* |
 | `premium_mth_pp()` | the policy's own in force, whether or not today's tariff could strike one; refuses a tariff whose loadings take the whole premium, and one that comes to 0, naming the point | S struck a premium below 0, or of 0 |
 | `expense_infl_factor(t)` | on `t` | the valuation clock |
 | `expenses(t)` | acquisition on `pols_new_biz(t)` | S charged it at `t = 0` |
@@ -407,7 +434,10 @@ model to what every `_DE_SEC` model must do.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy and on a million.
 - **What a policy keeps**: today's tariff moves no premium in force, and no cell of the
-  pricing engine is evaluated there.
+  pricing engine is evaluated there; and the premiums it has paid are its own, whatever its
+  *Beitrag* is now.
+- **The checks**: with one formula a millionth out, the check that guards it is False, for
+  one policy and for a million, on new business and in force.
 - **The end of cover**: the lives that reach 110, and a terminal age of 90.
 - **The caps**, on tables where every one binds, against `Pflege_DE_S` on the same tables.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not

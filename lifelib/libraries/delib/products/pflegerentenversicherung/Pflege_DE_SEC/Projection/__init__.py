@@ -74,11 +74,11 @@ policy whose tenth anniversary is the valuation date, 121 for one whose tenth an
 was two weeks before it, 0 for one issued on it and ``-k`` for one issued ``k`` months
 later. The clock is :mod:`~.Pflege_DE_S`'s ``t``, and everything contractual reads it:
 :func:`age` and :func:`policy_year`, and through them every rate, the end of the premium
-term and the end of cover; the *Wartezeit*; the instalment cycle, which starts at issue; and
-the premiums paid to date, on which the *Rückkaufswert* and the *Beitragsrückgewähr* are
-struck. The pricing engine knows the policy's own clock alone and starts at issue: its
-ledgers take the policy month ``s``, and its rates the completed policy years ``y``, for no
-rate moves inside a policy year.
+term and the end of cover; the *Wartezeit*; and the instalment cycle, which starts at issue,
+and by which the premiums paid grow, on which the *Rückkaufswert* and the
+*Beitragsrückgewähr* are struck. The pricing engine knows the policy's own clock alone and
+starts at issue: its ledgers take the policy month ``s``, and its rates the completed policy
+years ``y``, for no rate moves inside a policy year.
 
 One input reads the valuation clock instead: expense inflation, :func:`expense_infl_factor`,
 ``(1 + expense_infl)**(t/12)``, so that the administration and the claims cost are in
@@ -111,9 +111,12 @@ These lives are :func:`pols_maturity`, paid nothing.
 .. rubric:: What a policy in force brings with it
 
 Today's basis would give wrong what a policy in force carries into the valuation date, so it
-is read from the inputs. :func:`premium_mth` is its guaranteed *Beitrag*, struck at issue on
-the basis of that day: a new *Rechnungszins*, a new margin or a new table prices new
-business and moves no policy in force, for which no cell of the pricing engine is read.
+is read from the inputs. :func:`premium_mth` is its guaranteed *Beitrag*, struck on the
+basis of the day: a new *Rechnungszins*, a new margin or a new table prices new business and
+moves no policy in force, for which no cell of the pricing engine is read. And
+:func:`cum_prem_max_pp_init` is what it has paid before the valuation date, on which its
+*Rückkaufswert* and its *Beitragsrückgewähr* are struck: its *Beitrag* may have been another
+until then, before a *Beitragsdynamik* raised it or a smaller *Pflegerente* cut it.
 
 The rest is where its policies are. A group of policies part-way through their life is not
 all active: some are paid at each *Pflegegrad*, and some are in care and inside the
@@ -182,6 +185,8 @@ d                           leistungsdynamik()              Annual rise of an an
 m                           prem_mode_months()              1, 3, 6, 12, or 0 for single
 P                           premium_mth(),                  Level monthly gross Beitrag:
                             premium_mth_pp()                the point's, and the one used
+(none)                      cum_prem_max_pp_init()          Premium paid before the
+                                                            valuation date
 (none)                      prem_net_level_pp()             Net level premium, A / U
 (table)                     mort_rate_at_age(s, x),         A shipped rate, at an age
                             inc_rate_at_age(s, x)
@@ -238,7 +243,10 @@ pols_lapse(t)               pols_lapse(t)                   Surrenders, active s
 (none)                      premium_due(t),                 Is an instalment due, in a
                             premium_due_at(s)               month and a policy month
 (none)                      premium_pp(t)                   The instalment charged
-(none)                      cum_prem_max_pp(t)              Premium payable to date
+(none)                      cum_prem_max_pp(t)              That, and the premium payable
+                                                            since
+(none)                      prem_units_at(s)                Premium payable since issue,
+                                                            in units of P
 premiums(t)                 premiums(t)                     Beitrag income
 (none)                      rkw_pp(t)                       Rückkaufswert per policy
 (none)                      brg_pp(t)                       Beitragsrückgewähr per policy
@@ -281,8 +289,6 @@ v**t                        disc_factor(s)                  (1 + i)^(-s/12)
 (first order)               tar_pols_if(s)                  Tariff in force
 (first order)               tar_pols_prem(s)                Tariff premium-paying units
 (first order)               tar_pols_death(s)               Tariff deaths
-(none)                      prem_units_at(s)                Premium payable to date, in
-                                                            units of P
 A                           epv_benefits()                  EPV of the Pflegerente
 U                           epv_prem_units()                EPV of premium, in units of P
 G                           epv_admin()                     EPV of per-policy admin
@@ -360,8 +366,8 @@ def rente_mth():
     """R: the *vereinbarte Pflegerente* at *Pflegegrad* 5, in euro per month.
 
     The scaling constant of the benefit schedule: a grade pays ``benefit_pct(g)`` of it.
-    The amount agreed at issue; what the *Leistungsdynamik* adds in payment is in
-    :func:`esc_pg`.
+    The amount agreed, as it stands at the valuation date; what the *Leistungsdynamik* adds
+    in payment is in :func:`esc_pg`.
     """
     return float(data.rente_mth()[idx])                              # noqa: F821
 
@@ -401,10 +407,21 @@ def prem_mode_months():
 def premium_mth():
     """The *Beitrag* on the model point: a month's, or the whole *Einmalbeitrag*.
 
-    Of a policy in force the guaranteed one, struck at issue.  On any other 0, which means
-    **derive it by equivalence**, :func:`premium_mth_pp`, or a premium taken as it stands.
+    Of a policy in force the guaranteed one, as it stands at the valuation date.  On any
+    other 0, which means **derive it by equivalence**, :func:`premium_mth_pp`, or a premium
+    taken as it stands.
     """
     return float(data.premium_mth()[idx])                            # noqa: F821
+
+
+def cum_prem_max_pp_init():
+    """The *Beiträge* paid before the valuation date, per policy; 0 on a point not in force.
+
+    Those of the policy months begun before it, each at the *Beitrag* of its day, so that a
+    contract whose premium has changed since issue has the *Rückkaufswert* and the
+    *Beitragsrückgewähr* of what it has paid.
+    """
+    return float(data.cum_prem_max_pp_init()[idx])                   # noqa: F821
 
 
 def rating_factor():
@@ -617,8 +634,9 @@ def proj_len():
     Raised here, since every report and check calls it first, are the points the contract
     does not issue or the projection cannot hold, by the point's label:
 
-    * an ``age_at_entry`` below ``age_at_entry_min``, 18, or above ``age_at_entry_max``, 75,
-      the widest entry ages found for the product;
+    * an ``age_at_entry`` below ``age_at_entry_min``, 18, or, on a policy not yet in force,
+      above ``age_at_entry_max``, 75, the widest entry ages found for the product: an older
+      tariff may have taken a life later;
     * a *Karenzzeit* above ``karenz_months_max``, 12: a year, twice the longest found;
     * a terminal age above ``omega_age_max``, 110;
     * a point whose cover is over at the valuation date, which an in-force extract produces
@@ -635,7 +653,7 @@ def proj_len():
     if age_at_entry() < age_at_entry_min:                            # noqa: F821
         raise ValueError(f"point_id {point_id()}: age_at_entry {age_at_entry()} is below "
                          f"age_at_entry_min, {age_at_entry_min}")    # noqa: F821
-    if age_at_entry() > age_at_entry_max:                            # noqa: F821
+    if duration_mth_init() <= 0 and age_at_entry() > age_at_entry_max:  # noqa: F821
         raise ValueError(f"point_id {point_id()}: age_at_entry {age_at_entry()} is above "
                          f"age_at_entry_max, {age_at_entry_max}")    # noqa: F821
     if karenz_months() > karenz_months_max:                          # noqa: F821
@@ -1289,6 +1307,19 @@ def premium_due_at(s):
     return s % m == 0
 
 
+def prem_units_at(s):
+    """The number of premium **units of P** payable by the end of policy month ``s`` on an
+    uninterrupted path, from the contract's own terms: 12 for a year of any *Zahlweise*, 1
+    for the *Einmalbeitrag*.  The tariff reads it too, before ``P`` is known."""
+    m = prem_mode_months()
+    if s < 0:
+        return 0.0
+    if m == 0:
+        return 1.0
+    last = min(s, 12 * (prem_end_age() - age_at_entry()) - 1)
+    return float(m * (last // m + 1))
+
+
 def premium_due(t):
     """Whether an instalment falls due at the start of month t.
 
@@ -1312,21 +1343,19 @@ def premium_pp(t):
 
 
 def cum_prem_max_pp(t):
-    """The *Beitrag* payable to date per policy on an **uninterrupted** path, month t's
-    instalment included.
+    """The *Beiträge* paid to date per policy on an **uninterrupted** path, month t's
+    instalment included: the base of both the *Rückkaufswert* and the *Beitragsrückgewähr*.
 
-    What a policy that never claimed, never lapsed and never died would have paid since
-    issue, the base of both the *Rückkaufswert* and the *Beitragsrückgewähr*.  In closed
-    form on the policy's own clock, so that a point in force counts the premiums paid before
-    the valuation date.
+    :func:`cum_prem_max_pp_init`, what a policy in force has paid before the valuation date,
+    and since then, or since issue, what one that never claims, never lapses and never dies
+    pays: the units payable by month t, :func:`prem_units_at`, less those behind it.
     """
     if not is_active(t):
         return 0.0
-    m = prem_mode_months()
-    if m == 0:
-        return premium_mth_pp()
-    last = min(duration_mth(t), 12 * (prem_end_age() - age_at_entry()) - 1)
-    return premium_mth_pp() * m * (last // m + 1)
+    units = prem_units_at(duration_mth(t))
+    if duration_mth_init() > 0:
+        units = units - prem_units_at(duration_mth_init() - 1)
+    return cum_prem_max_pp_init() + premium_mth_pp() * units
 
 
 def premiums(t):
@@ -1865,18 +1894,6 @@ def premium_mth_pp():
     if p <= 0.0:
         raise ValueError(f"point_id {point_id()}: the Beitrag is {p}, not above 0")
     return p
-
-
-def prem_units_at(s):
-    """The number of premium **units of P** payable by the end of policy month ``s`` on an
-    uninterrupted path: ``cum_prem_max_pp`` over ``P``, before ``P`` is known."""
-    m = prem_mode_months()
-    if s < 0:
-        return 0.0
-    if m == 0:
-        return 1.0
-    last = min(s, 12 * (prem_end_age() - age_at_entry()) - 1)
-    return float(m * (last // m + 1))
 
 
 def check_net_cf_resid(t):

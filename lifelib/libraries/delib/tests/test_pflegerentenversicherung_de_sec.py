@@ -5,8 +5,9 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: the opening state, a share of the policies in force in each of three
 ledgers, and what each share brings; the lives inside the Karenzzeit at the valuation date
-and when their annuity begins; the guaranteed premium, for which no policy in force consults
-today's tariff; the lives that outlast the last month of cover; the caps, against
+and when their annuity begins; the premiums a policy has paid, whatever its Beitrag is now;
+the guaranteed premium, for which no policy in force consults today's tariff; each check on
+the fault it is for; the lives that outlast the last month of cover; the caps, against
 ``Pflege_DE_S`` on the same tables; the tariff no premium can be struck on; and C4, the
 compiled model against modelx, on the splice grid, at the contract's extremes and where the
 caps bind (DELIB-SEC-PLAN.md §5, §6.10).
@@ -83,8 +84,10 @@ def _committed(label, column):
 
 NUMBER, SHARE = "a number, 0 or more", "a number from 0 to 1"
 MONTHS = "a whole number of months, 0 or more"
-DUE = ("premium_mth must be above 0 on a policy in force whose premium term runs or whose "
-       "beitragsrueckgewaehr is True")
+DUE = ("premium_mth must be above 0 on a policy in force with an instalment still to fall "
+       "due")
+BEHIND = ("cum_prem_max_pp_init must be above 0 on a policy in force whose premium term "
+          "runs or whose beitragsrueckgewaehr is True")
 SUM = (f"{FILE}: pols_act_init, pols_pg1_init to pols_pg5_init and the shares of {KARENZ} "
        "must sum to 1 on a policy in force; they do not at point_id ")
 NEW = "must be 0 on a policy not in force, duration_mth 0 or less; it is not at point_id"
@@ -151,10 +154,11 @@ CASES = Cases(
         "rente_mth": ("a number above 0", (0.0, -1.0)),
         "prem_end_age": ("a whole number of years, 1 or more", (0,)),
         "premium_mth": (NUMBER, (-1.0,)),
-        "rating_factor": ("a number above 0", (0.0, -1.0)),
+        "cum_prem_max_pp_init": (NUMBER, (-1.0,)),
+        "rating_factor": ("a number above 0 and at most 10", (0.0, -1.0, 150.0)),
         "wartezeit_months": (MONTHS, (-1,)),
         "karenz_months": (MONTHS, (-1,)),
-        "leistungsdynamik": ("a number from 0 to below 1", (-0.01, 1.0, 2.0)),
+        "leistungsdynamik": ("a number from 0 to 0.2", (-0.01, 0.5, 2.0)),
         "stornoabzug_rate": (SHARE, (-0.01, 1.01, 5.0)),
         **{column: (SHARE, (-0.1, 1.01, 98.6)) for column in SHARES},
         **{column: (NUMBER, (-0.1,)) for column in UNITS},
@@ -171,10 +175,15 @@ CASES = Cases(
          f"{FILE}: prem_end_age must be above age_at_entry; it is not at point_id [9]"),
         ("in force without its premium", put(15, premium_mth=0.0),
          f"{FILE}: {DUE}; it is not at point_id [15]"),
-        ("a refund of no premium", put(22, premium_mth=0.0),
-         f"{FILE}: {DUE}; it is not at point_id [22]"),
+        ("in force without the premiums it has paid", put(15, cum_prem_max_pp_init=0.0),
+         f"{FILE}: {BEHIND}; it is not at point_id [15]"),
+        ("a refund of no premium", put(22, cum_prem_max_pp_init=0.0),
+         f"{FILE}: {BEHIND}; it is not at point_id [22]"),
+        ("an unread premium that is no number", put(19, premium_mth="x1"),
+         f"{FILE}: premium_mth must be {NUMBER}; it is not at point_id [19]"),
         *((f"{column} on new business", put(3, **{column: 0.5}),
-           f"{FILE}: {column} {NEW} [3]") for column in (*SHARES, *UNITS)),
+           f"{FILE}: {column} {NEW} [3]")
+          for column in ("cum_prem_max_pp_init", *SHARES, *UNITS)),
         ("an annuity before the first Karenzzeit can end", put(20, duration_mth=6),
          f"{FILE}: pols_pg1_init must be 0 on a policy that is not older than its "
          "karenz_months; it is not at point_id [20]"),
@@ -298,8 +307,11 @@ CASES = Cases(
         ("a recovery that is no number", "care_table.csv", _cell("rec_rate", "x", 4),
          "care_table.csv: rec_rate must be a number from 0 to 1; it is not on line [4]"),
         ("care nobody dies in", "care_table.csv", _cell("mort_mult", 0.0, 5),
-         "care_table.csv: mort_mult must be a number, 0.001 or more; it is not on line "
+         "care_table.csv: mort_mult must be a number from 0.001 to 50; it is not on line "
          "[5]"),
+        ("a multiple in per cent", "care_table.csv", _cell("mort_mult", 150.0),
+         "care_table.csv: mort_mult must be a number from 0.001 to 50; it is not on line "
+         "[2]"),
         ("four grades", "care_table.csv", lambda t: t.iloc[:4],
          "care_table.csv: the pflegegrad must run from 1 to 5, each once"),
         ("entrants of no grade", "care_table.csv", _cell("entry_share", 0.1),
@@ -320,8 +332,12 @@ CASES = Cases(
          "surrender_table.csv has no rkw_prem_ratio column"),
         ("a surrender value below 0", "surrender_table.csv",
          _cell("rkw_prem_ratio", -0.1, 4),
-         "surrender_table.csv: rkw_prem_ratio must be a number, 0 or more; it is not on "
+         "surrender_table.csv: rkw_prem_ratio must be a number from 0 to 5; it is not on "
          "line [4]"),
+        ("surrender values in per cent", "surrender_table.csv",
+         _cell("rkw_prem_ratio", 70.0, 41),
+         "surrender_table.csv: rkw_prem_ratio must be a number from 0 to 5; it is not on "
+         "line [41]"),
         ("a year of surrender values twice", "surrender_table.csv",
          _cell("policy_year", 2),
          "surrender_table.csv: the policy years must run from 1 to 40, each once, the last "
@@ -334,6 +350,12 @@ CASES = Cases(
         ("a charge of the whole premium", "expense_table.csv",
          _item("item", admin_prem_pct=1.0),
          "expense_table.csv: admin_prem_pct must be a number from 0 to below 1, not 1.0"),
+        ("a charge of the whole Beitragssumme", "expense_table.csv",
+         _item("item", acq_permille=1000.0),
+         "expense_table.csv: acq_permille must be a number from 0 to below 1000, not "
+         "1000.0"),
+        ("an inflation in per cent", "expense_table.csv", _item("item", expense_infl=0.5),
+         "expense_table.csv: expense_infl must be a number from -0.2 to 0.2, not 0.5"),
         ("a basis without its value", "basis_table.csv", lambda t: t.drop(columns="value"),
          "basis_table.csv has no value column"),
         ("a basis given twice", "basis_table.csv", lambda t: pd.concat([t, t.head(1)]),
@@ -342,7 +364,12 @@ CASES = Cases(
          "basis_table.csv: omega_age must be a whole number of years from 1 to 150, not "
          "109.5"),
         ("a margin of nothing", "basis_table.csv", _item("param", care_mort_margin=0.0),
-         "basis_table.csv: care_mort_margin must be a number, 0.001 or more, not 0.0"),
+         "basis_table.csv: care_mort_margin must be a number from 0.001 to 10, not 0.0"),
+        ("a margin in per cent", "basis_table.csv", _item("param", inc_margin=125.0),
+         "basis_table.csv: inc_margin must be a number from 0 to 10, not 125.0"),
+        ("a Rechnungszins in per cent", "basis_table.csv",
+         _item("param", rechnungszins=0.25),
+         "basis_table.csv: rechnungszins must be a number from 0 to 0.1, not 0.25"),
     ),
     not_issued=(
         ("a life under 18", 14, {"age_at_entry": 17},
@@ -360,7 +387,13 @@ CASES = Cases(
     sampled=(13, 12, 17, 20, 21, 22, 24),
     unread=(
         ("the premium terms of a paid-up policy", 17, {},
-         {"premium_mth": None, "stornoabzug_rate": None, "rating_factor": None}),
+         {"premium_mth": None, "cum_prem_max_pp_init": None, "stornoabzug_rate": None,
+          "rating_factor": None}),
+        ("the premium of a refund that is paid up", 22, {}, {"premium_mth": None}),
+        ("an Einmalbeitrag paid long ago", 19, {}, {"premium_mth": None}),
+        # Quarterly to 70, and in month 178 of 180: the last instalment fell due in 177.
+        ("the premium of a policy inside its last quarter", 16,
+         {"duration_mth": 178, "prem_end_age": 70}, {"premium_mth": None}),
         ("the loading of a premium struck at issue", 12, {}, {"rating_factor": None}),
         ("the loading of a premium the point gives", 10, {}, {"rating_factor": None}),
     ),
@@ -439,21 +472,28 @@ def _release(request):
     """Drop the points a test projected on a model the module shares, up to 140 megabytes
     each in modelx, and collect what the test left.
 
-    ``sec_model`` keeps the whole table until the fingerprint, the last of three tests that
-    read it.  What is kept is frozen, so that no later pass goes over it.
+    ``sec_model`` alone keeps its points once every one has run to its end, until the
+    fingerprint, the last of three tests that read the whole table.  They are frozen then,
+    so that no later pass of the collector goes over them.
     """
     yield
-    for name in ("sec_model", "s_model", "spliced"):
-        if name not in request.fixturenames:
-            continue
-        model = request.getfixturevalue(name)
-        model = model.sec if name == "spliced" else model
-        if (name != "sec_model" or request.node.name == "test_the_fingerprint_is_reproduced"
-                or len(model.Projection.itemspaces) < len(model.Data.model_point_table())):
+    names, held = request.fixturenames, False
+    if "s_model" in names:
+        request.getfixturevalue("s_model").Projection.clear_items()
+    if "spliced" in names:
+        request.getfixturevalue("spliced").sec.Projection.clear_items()
+    if "sec_model" in names:
+        model = request.getfixturevalue("sec_model")
+        points = model.Projection.itemspaces.values()
+        held = (request.node.name != "test_the_fingerprint_is_reproduced"
+                and len(points) == len(model.Data.model_point_table())
+                and all(len(p.cells["result_cf"]) for p in points))
+        if not held:
             gc.unfreeze()
             model.Projection.clear_items()
     gc.collect()
-    gc.freeze()
+    if held:
+        gc.freeze()
 
 
 class TestSec(SecTests):
@@ -585,6 +625,61 @@ def test_the_units_are_held_to_what_the_dynamik_can_have_raised(tmp_path):
                 if refused else None), factor
 
 
+def test_what_a_policy_has_paid_is_its_own_whatever_its_beitrag_is_now(tmp_path):
+    """The *Rückkaufswert* and the *Beitragsrückgewähr* are struck on the 9,000 EUR a policy
+    has paid, which 30 EUR a month, its *Beitrag* now, do not make; and each instalment from
+    the valuation date on adds today's.
+
+    One pays monthly to 60, and its tenth anniversary is at 55; the other quarterly to 70,
+    issued at 55 and 100 months before the valuation date, so that its next instalment falls
+    due in policy month 102.
+    """
+    rows = put(16, prem_end_age=70)(put(15, prem_end_age=60)(CASES.committed()))
+    rows = rows.loc[[15, 16]].assign(
+        premium_mth=30.0, cum_prem_max_pp_init=9000.0, beitragsrueckgewaehr=True)
+    with reading(CASES.inputs(tmp_path, rows), "paid") as model:
+        table = model.Data.surrender_table()
+        ratio = dict(zip(table["policy_year"], table["rkw_prem_ratio"]))
+        for label, due in ((15, range(60)), (16, range(2, 80, 3))):
+            p = point(model, label)
+            assert p.proj_len() > 80
+            for t in range(p.proj_len()):
+                paid = 9000.0 + p.prem_mode_months() * 30.0 * sum(m <= t for m in due)
+                assert p.cum_prem_max_pp(t) == paid, (label, t)
+                assert p.brg_pp(t) == paid, (label, t)
+                year = min(p.duration_mth(t) // 12 + 1, 40)
+                assert p.rkw_pp(t) == pytest.approx(ratio[year] * paid, rel=1e-14)
+
+
+def test_a_number_no_cash_flow_reads_is_handed_on_as_it_is_given(tmp_path):
+    """0 stands for a blank alone.  A number out of its column's range, on a point no cash
+    flow of which reads it, comes back from its cell as the table has it, so that whoever
+    reads the cell sees it, and moves no cash flow; point 17's *Beitrag* has ended."""
+    odd = {"premium_mth": -76.11, "cum_prem_max_pp_init": -1.0, "stornoabzug_rate": 5.0,
+           "rating_factor": 150.0}
+    row = CASES.committed().loc[[17]]
+    frames = []
+    for values in (odd, dict.fromkeys(odd)):
+        folder = CASES.inputs(tmp_path / str(len(frames)), row.assign(**values))
+        with reading(folder, "handed_on") as model:
+            p = point(model, 17)
+            for column, value in values.items():
+                assert p.cells[column]() == (0.0 if value is None else value), column
+            frames.append(p.result_cf())
+    assert frames[0].equals(frames[1])
+
+
+def test_a_life_that_entered_past_today_s_highest_age_is_in_force_all_the_same(tmp_path):
+    """``age_at_entry_max`` bounds what is issued: a policy in force that an older tariff
+    wrote on a life of 80 runs to the end of its cover, and its checks close."""
+    row = put(12, age_at_entry=80, duration_mth=100)(CASES.committed()).loc[[12]]
+    with reading(CASES.inputs(tmp_path, row), "older") as model:
+        p = point(model, 12)
+        assert p.proj_len() == 12 * (110 - 80) - 100
+        assert all(value is True for name, value in sweep(p).items()
+                   if name.startswith("check_"))
+
+
 def test_the_dead_and_the_lapsed_are_counted_from_the_valuation_date(spliced):
     """The two counts of exits open at 0 on a policy in force, whose dead and lapsed are no
     part of ``policy_count``: S's since the valuation date, S's at ``d + t`` less S's at
@@ -637,7 +732,7 @@ def test_a_policy_issued_later_is_priced_as_one_issued_today(sec_model):
 def test_no_policy_in_force_consults_the_tariff():
     """The guaranteed premium is read, and no cell of the pricing engine: today's basis
     prices new business alone.  Each point's reports and checks leave the engine empty."""
-    engine = ("tar_", "epv_", "disc_factor", "prem_net_level_pp", "prem_units_at")
+    engine = ("tar_", "epv_", "disc_factor", "prem_net_level_pp")
     with reading(model_path(SEC), "engine") as model:
         for label in (12, 17, 20, 22, 23):
             p = point(model, label)
@@ -751,6 +846,10 @@ LEAST = {
     "basis_table.csv": _item("param", act_mort_margin=0.001, care_mort_margin=0.001)}
 """The least death rates ``Data`` accepts, and no other way out of any state."""
 
+FLOORED = {"check_net_cf_resid", "check_waiver_resid", "check_pols_roll_fwd_resid"}
+"""The residuals in which the two models round apart, by design: ``TWIN_FLOORS`` in
+*test_model_conventions_de.py* gives the reasons."""
+
 
 @pytest.mark.parametrize("edits", (CAPPED, NINETY, LEAST), ids=(
     "the caps", "a cover to 90", "the least forces"))
@@ -761,16 +860,19 @@ def test_the_caps_and_the_terminal_age_are_pflege_de_s_s(tmp_path, edits):
 
     No committed input reaches a cap but the last year's certain death.  The caps are shown
     to bind: a rate of 1 is a force of 27.63 a year, ``-ln 1e-12``, and a margin takes no
-    first-order rate past ``1 - 1e-12``, nor the incidence past ``inc_cap``.
+    first-order rate past ``1 - 1e-12``, nor the incidence past ``inc_cap``.  The three
+    residuals of :data:`FLOORED` are held to T1's floor on them, and every other cell to
+    none.
     """
     s_folder = temp_inputs(tmp_path / "s", model_path(CASES.twin), edits=edits)
     folder = CASES.inputs(tmp_path / "sec", CASES.committed().loc[[13]], edits=edits)
     with reading(s_folder, "s") as s_model, reading(folder, "sec") as model:
         s, p = projection(s_model, 13), point(model, 13)
         full_sweep(s)
-        faults = twin_mismatches(s, p, exempt=CASES.exempt, codes=codes(p),
-                                 arg_map=CASES.spec.twin_arg_map, atol=0.0)
-        assert [f for f in faults if "check_pols_roll_fwd_resid" not in f] == []
+        for exempt, floor in ((CASES.exempt | FLOORED, 0.0),
+                              (set(s.cells) - FLOORED, 1e-9)):
+            assert twin_mismatches(s, p, exempt=exempt, codes=codes(p), atol=floor,
+                                   arg_map=CASES.spec.twin_arg_map) == []
         assert all(value is True for name, value in sweep(p).items()
                    if name.startswith("check_"))
         if edits is NINETY:
@@ -787,6 +889,47 @@ def test_the_caps_and_the_terminal_age_are_pflege_de_s_s(tmp_path, edits):
             assert force == pytest.approx(27.6310, abs=1e-3)
         assert p.tar_mort_rate(39) == p.tar_mort_rate_care(39, 5) == most
         assert p.tar_det_rate(2) == most and p.tar_inc_rate(30) == p.inc_cap() == 1.0
+
+
+def test_each_check_sees_the_fault_it_is_for(tmp_path):
+    """With one formula a millionth out, the check that guards it is False, for one policy
+    and for a million, on new business and on policies in force; with none out it is True.
+
+    A check whose residual is 0 whatever the model does would say nothing, and one whose
+    tolerance outgrew its block, or did not grow with it, would pass a faulty model or fail
+    a right one.  The first-order equivalence says nothing of a policy in force; and with a
+    *Leistungsdynamik*, point 21's, the units are held to no more than being no less than
+    the lives.  The covers end at 90.
+    """
+    faults = {"check_net_cf": ("net_cf", "t", (13, 20, 21)),
+              "check_pols_roll_fwd": ("pols_death", "t", (13, 20, 21)),
+              "check_states": ("pols_dead_cum", "t", (13, 20, 21)),
+              "check_waiver": ("pols_waived", "t", (13, 20, 21)),
+              "check_esc_ledger": ("esc_pg", "t, g", (13, 20)),
+              "check_prem_equiv": ("premium_mth_pp", "", (13,))}
+    rows = CASES.committed().loc[[13, 20, 21]]
+    folder = CASES.inputs(tmp_path, pd.concat([
+        rows.assign(policy_count=1.0),
+        rows.assign(policy_count=1e6).set_axis(rows.index + 1000)]), edits={
+            **NINETY, KARENZ: lambda t: pd.concat([
+                t[t["point_id"] == 20],
+                t[t["point_id"] == 20].assign(point_id=1020)])})
+    with reading(folder, "faults") as model:
+        space = model.Projection
+        for label in (13, 20, 21, 1013, 1020, 1021):
+            p = point(model, label)
+            assert all(p.cells[check]() is True for check in faults), label
+        for check, (cell, names, seen) in faults.items():
+            cells = space.cells[cell]
+            shipped = cells.formula.source
+            space.new_cells("shipped", formula=shipped)
+            cells.formula = f"lambda {names}: 1.000001 * shipped({names})"
+            for label in seen:
+                for count in (0, 1000):
+                    got = point(model, label + count).cells[check]()
+                    assert got is False, (check, label + count)
+            cells.formula = shipped
+            del space.shipped
 
 
 def test_a_terminal_age_past_the_caches_is_refused(tmp_path):

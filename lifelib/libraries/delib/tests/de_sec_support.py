@@ -1280,11 +1280,13 @@ def _rlv_c4_also(proj):
 
 
 # What Pflege_DE_S carries into month d, before any month-d event: the guaranteed Beitrag
-# struck at issue, a month's or the whole Einmalbeitrag; and, per policy in force there, the
-# lives that are active, those paid in each Pflegegrad, and the escalated units of each
-# grade.  The lives inside the Karenzzeit are the companion's.
+# struck at issue, a month's or the whole Einmalbeitrag; the Beitraege paid by the end of
+# month d - 1; and, per policy in force there, the lives that are active, those paid in each
+# Pflegegrad, and the escalated units of each grade.  The lives inside the Karenzzeit are
+# the companion's.
 _PFLEGE_STATE = {
     "premium_mth": lambda s, d: s.premium_mth_pp(),
+    "cum_prem_max_pp_init": lambda s, d: s.cum_prem_max_pp(d - 1),
     "pols_act_init": lambda s, d: s.pols_act(d) / s.pols_if(d),
 }
 for _g in range(1, 6):

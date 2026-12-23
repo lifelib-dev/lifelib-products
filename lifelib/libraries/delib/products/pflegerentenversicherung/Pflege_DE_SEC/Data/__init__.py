@@ -58,25 +58,30 @@ policies the point stands for, and the policy months **begun before the valuatio
 A policy issued on that date is 0; one issued two weeks before it is 1, its first premium
 behind it; one whose tenth anniversary it is, 120, and one whose tenth anniversary was two
 weeks before it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
-``future_horizon_mth``, 120 as shipped. Twelve more columns hold what a policy in force
-brings with it:
+``future_horizon_mth``, 120 as shipped. ``policy_count`` is the policies still there at the
+valuation date, not those once concluded: the dead and the surrendered have left it, and no
+column counts them. Thirteen more columns hold what a policy in force brings with it:
 
-=================  =================================================================
-Column             What a policy in force carries into the valuation date
-=================  =================================================================
-premium_mth        The guaranteed *Beitrag* struck at issue: a month's, whatever the
-                   payment mode, or the whole *Einmalbeitrag*.  On a policy not in
-                   force the column is ``Pflege_DE_S``'s: 0, or a premium that
-                   overrides the tariff's
-pols_act_init      The share of the point's policies in force that is active, needing
-                   no care; 0 on any other
-pols_pg1_init ..   The share receiving the annuity at each *Pflegegrad*, or past its
-pols_pg5_init      *Karenzzeit* at a grade the *Leistungsstaffel* pays nothing for; 0
-                   on any other
-esc_pg1_init ..    The same lives, each counted as many times over as the
-esc_pg5_init       *Leistungsdynamik* has raised its annuity: the share itself without
-                   one; 0 on any other
-=================  =================================================================
+====================  ================================================================
+Column                What a policy in force carries into the valuation date
+====================  ================================================================
+premium_mth           The guaranteed *Beitrag* as it stands at the valuation date: a
+                      month's, whatever the payment mode, or the whole
+                      *Einmalbeitrag*.  On a policy not in force the column is
+                      ``Pflege_DE_S``'s: 0, or a premium that overrides the tariff's
+cum_prem_max_pp_init  The *Beiträge* paid before the valuation date, per policy, on
+                      which the *Rückkaufswert* and the *Beitragsrückgewähr* are
+                      struck: today's *Beitrag* need not be the one they were paid
+                      at.  0 on any other
+pols_act_init         The share of the point's policies in force that is active,
+                      needing no care; 0 on any other
+pols_pg1_init         And so to ``pols_pg5_init``: the share receiving the annuity at
+                      each *Pflegegrad*, or past its *Karenzzeit* at a grade the
+                      *Leistungsstaffel* pays nothing for; 0 on any other
+esc_pg1_init          And so to ``esc_pg5_init``: the same lives, each counted as many
+                      times over as the *Leistungsdynamik* has raised its annuity, the
+                      share itself without one; 0 on any other
+====================  ================================================================
 
 The rest of its policies in force are inside the *Karenzzeit*, in care and not yet paid.
 They are the rows of the companion, *inforce_karenz_sec.csv*, one for each *Pflegegrad* and
@@ -92,11 +97,13 @@ fails raises ``ValueError``, naming the file and every point, line or key at fau
 missing column, a repeated key, a value that is not a number or lies outside its range, a
 table whose ages, years or grades leave a gap, an opening state that contradicts itself or
 its own contract. ``Pflege_DE_S`` met most of these only when a projection reached them, and
-read some without a word. What no cash flow of a point reads is not asked of it, and may be
-blank: a guaranteed premium that is neither charged nor paid back any more, a *Stornoabzug*
-where no lapse is left, a *Risikozuschlag* where the premium is given. Whether a point is
-still in cover at the valuation date, and whether the contract issues it, are rules of the
-product rather than of the table, and ``Projection.proj_len`` checks them.
+read some without a word. The bounds of a rate and of a multiple are wide, and there to stop
+one given in per cent. What no cash flow of a point reads is not asked of it: it may be
+blank, and a number there is handed on as it is given. Such is a guaranteed premium with no
+instalment left to fall due, a *Stornoabzug* where no lapse is left, a *Risikozuschlag*
+where the premium is given. Whether a point is still in cover at the valuation date, and
+whether the contract issues it, are rules of the product rather than of the table, and
+``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -126,6 +133,7 @@ prem_end_age()            int64    [point]         ``prem_end_age``
 prem_mode_months()        int64    [point]         ``prem_mode``, in months, 0 for
                                                    ``single``
 premium_mth()             float64  [point]         ``premium_mth``
+cum_prem_max_pp_init()    float64  [point]         ``cum_prem_max_pp_init``
 rating_factor()           float64  [point]         ``rating_factor``
 wartezeit_months()        int64    [point]         ``wartezeit_months``
 karenz_months()           int64    [point]         ``karenz_months``
@@ -190,18 +198,19 @@ def input_dir():
 def model_point_table():
     """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  Fourteen columns are the in-force interface (the Space
+    Indexed by ``point_id``.  Fifteen columns are the in-force interface (the Space
     docstring); the rest are ``Pflege_DE_S``'s, but ``duration_mth_init`` and ``status``,
     which ``duration_mth`` and the opening shares replace, and ``row_kind``,
     ``source_policy_id`` and ``source_mth``, which record where the generator took each
     shipped row from and which no formula reads.
 
-    Three columns are read on some points alone.  On any other they may hold anything, a
-    blank included, and a value the column cannot hold is returned as the number that
-    changes nothing: 0 for the ``premium_mth`` of a policy in force whose premium term is
-    over and which has no *Beitragsrückgewähr*, 0 for the ``stornoabzug_rate`` of any policy
-    in force whose premium term is over, for no lapse is left to deduct it from, and 1 for
-    the ``rating_factor`` of a point whose premium is given.
+    Four columns are not read on every point, and where one is not, a blank is returned as 0
+    and a number as it is given, in the column's range or out of it: ``premium_mth`` on a
+    policy in force with no instalment left to fall due, one with an *Einmalbeitrag* or in
+    its last paying year among them; ``cum_prem_max_pp_init`` on one whose premium term is
+    over, for no lapse is left, and which has no *Beitragsrückgewähr*; ``stornoabzug_rate``
+    on any whose premium term is over; and ``rating_factor`` on a point whose premium is
+    given.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -212,9 +221,10 @@ def model_point_table():
        months or years, below ``2**53`` in size, and finite;
     4. no ``point_id`` appears twice;
     5. ``prem_end_age`` is above ``age_at_entry``;
-    6. a policy in force, ``duration_mth`` above 0, brings a premium above 0 while its
-       premium term runs, and after it where it has a *Beitragsrückgewähr*;
-    7. a policy not in force brings none of the eleven columns of an opening state;
+    6. a policy in force, ``duration_mth`` above 0, brings a premium above 0 where an
+       instalment is still to fall due, and above 0 the premiums it has paid where its
+       premium term runs or it has a *Beitragsrückgewähr*;
+    7. a policy not in force brings none of the twelve columns of an opening state;
     8. a policy in force pays no annuity before its first *Karenzzeit* can have ended.  Its
        *Wartezeit* is not held against it, for one is usually waived for an accident;
     9. the escalated units of a grade are its share where there is no *Leistungsdynamik*,
@@ -240,10 +250,11 @@ def model_point_table():
         ("rente_mth", above_0, inf, False, "a number above 0"),
         ("prem_end_age", 1.0, big, True, years + "1 or more"),
         ("premium_mth", 0.0, inf, False, "a number, 0 or more"),
-        ("rating_factor", above_0, inf, False, "a number above 0"),
+        ("cum_prem_max_pp_init", 0.0, inf, False, "a number, 0 or more"),
+        ("rating_factor", above_0, 10.0, False, "a number above 0 and at most 10"),
         ("wartezeit_months", 0.0, big, True, months),
         ("karenz_months", 0.0, big, True, months),
-        ("leistungsdynamik", 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),
+        ("leistungsdynamik", 0.0, 0.2, False, "a number from 0 to 0.2"),
         ("stornoabzug_rate", 0.0, 1.0, False, "a number from 0 to 1"),
         ("pols_act_init", 0.0, 1.0, False, "a number from 0 to 1"),
     ) + tuple((f"pols_pg{g}_init", 0.0, 1.0, False, "a number from 0 to 1") for g in grades
@@ -258,18 +269,21 @@ def model_point_table():
     held, term = mth > 0, 12 * (values["prem_end_age"] - values["age_at_entry"])
     paid_up = held & (mth >= term)
     refunds = table["beitragsrueckgewaehr"].isin((True, "True"))
-    unread = {"premium_mth": (paid_up & ~refunds, 0.0),
-              "stornoabzug_rate": (paid_up, 0.0),
-              "rating_factor": (held | (values["premium_mth"] > 0), 1.0)}
+    every = table["prem_mode"].map({"monthly": 1.0, "quarterly": 3.0, "half_yearly": 6.0,
+                                    "annual": 12.0})
+    bills = held & (every * np.ceil(mth / every) < term)             # noqa: F821
+    unread = {"premium_mth": held & ~bills,
+              "cum_prem_max_pp_init": paid_up & ~refunds,
+              "stornoabzug_rate": paid_up,
+              "rating_factor": held | (values["premium_mth"] > 0)}
     for column, least, most, whole, rule in numbers:
         v = values[column]
         ok = (v >= least) & (v <= most) & (v < inf)
         if whole:
             ok = ok & (v % 1 == 0)
         if column in unread:
-            free, neutral = unread[column]
-            v = values[column] = v.mask(free & ~ok, neutral)
-            table[column], ok = v, ok | free
+            v = values[column] = v.mask(unread[column] & table[column].isna(), 0.0)
+            table[column], ok = v, ok | (unread[column] & (v.abs() < inf))
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
@@ -280,11 +294,14 @@ def model_point_table():
     wait, rise = values["karenz_months"], 1.0 + values["leistungsdynamik"]
     rules = [
         (term > 0, "prem_end_age must be above age_at_entry"),
-        (~held | (paid_up & ~refunds) | (values["premium_mth"] > 0),
-         "premium_mth must be above 0 on a policy in force whose premium term runs or "
-         "whose beitragsrueckgewaehr is True")]
-    for column in ["pols_act_init"] + [f"{kind}{g}_init" for kind in ("pols_pg", "esc_pg")
-                                       for g in grades]:
+        (~bills | (values["premium_mth"] > 0),
+         "premium_mth must be above 0 on a policy in force with an instalment still to "
+         "fall due"),
+        (~held | (paid_up & ~refunds) | (values["cum_prem_max_pp_init"] > 0),
+         "cum_prem_max_pp_init must be above 0 on a policy in force whose premium term "
+         "runs or whose beitragsrueckgewaehr is True")]
+    for column in ["cum_prem_max_pp_init", "pols_act_init"] + [
+            f"{kind}{g}_init" for kind in ("pols_pg", "esc_pg") for g in grades]:
         rules.append((held | (values[column] == 0),
                       f"{column} must be 0 on a policy not in force, duration_mth 0 or "
                       f"less"))
@@ -491,9 +508,9 @@ def care_table():
     and ``mort_mult``, the multiple on the **force** of active mortality.  All **[std]**.
 
     Refused: a missing column; an ``entry_share``, ``det_rate`` or ``rec_rate`` that is not
-    a number from 0 to 1 and a ``mort_mult`` that is not a number, 0.001 or more
-    (:func:`mort_table`), naming the lines, the header line 1; grades other than 1 to 5,
-    each once; entry shares that do not sum to 1; and a ``det_rate`` above 0 at grade 5,
+    a number from 0 to 1 and a ``mort_mult`` that is not one from 0.001
+    (:func:`mort_table`) to 50, naming the lines, the header line 1; grades other than 1 to
+    5, each once; entry shares that do not sum to 1; and a ``det_rate`` above 0 at grade 5,
     which has no grade above it.  Either of the last two would lose lives between two
     states.
     """
@@ -509,8 +526,8 @@ def care_table():
             ((entry >= 0) & (entry <= 1), "entry_share must be a number from 0 to 1"),
             ((worse >= 0) & (worse <= 1), "det_rate must be a number from 0 to 1"),
             ((better >= 0) & (better <= 1), "rec_rate must be a number from 0 to 1"),
-            ((mult >= 0.001) & (mult < float("inf")),
-             "mort_mult must be a number, 0.001 or more")):
+            ((mult >= 0.001) & (mult <= 50),
+             "mort_mult must be a number from 0.001 to 50")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {rule}; it is not on line {bad}")
@@ -559,7 +576,7 @@ def surrender_table():
     ``Pflege_DE_S``'s *surrender_table.csv*, by **1-based** policy year, the current one and
     not the completed one; year 40's ratio is the ultimate, for every later year.  A
     **[std]** shape, scale-free as a German contract states it.  Refused as
-    :func:`lapse_table` refuses its own, with a ratio that is a number, 0 or more.
+    :func:`lapse_table` refuses its own, with a ratio from 0 to 5.
     """
     name = surrender_file                                            # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -568,9 +585,9 @@ def surrender_table():
             raise ValueError(f"{name} has no {column} column")
     year = pd.to_numeric(table["policy_year"], errors="coerce")      # noqa: F821
     ratio = pd.to_numeric(table["rkw_prem_ratio"], errors="coerce")  # noqa: F821
-    bad = (table.index[~((ratio >= 0) & (ratio < float("inf")))] + 2).tolist()
+    bad = (table.index[~((ratio >= 0) & (ratio <= 5))] + 2).tolist()
     if bad:
-        raise ValueError(f"{name}: rkw_prem_ratio must be a number, 0 or more; it is not "
+        raise ValueError(f"{name}: rkw_prem_ratio must be a number from 0 to 5; it is not "
                          f"on line {bad}")
     if sorted(year.tolist()) != list(range(1, 41)):
         raise ValueError(f"{name}: the policy years must run from 1 to 40, each once, the "
@@ -587,8 +604,9 @@ def expense_table():
     fraction of each *Beitrag* collected; ``admin_mth_pp``, EUR a month a policy in force;
     ``claim_expense_pp``, EUR an annuity payment; and ``expense_infl``, a year.  Refused,
     naming the item: a missing column, an item given other than once, and a value outside
-    its range, from 0 to below 1 for ``admin_prem_pct``, from -1 to 1 for ``expense_infl``
-    and 0 or more for the rest.
+    its range, from 0 to below 1,000 for ``acq_permille`` and to below 1 for
+    ``admin_prem_pct``, neither of which can take the whole of what it is charged on, from
+    -0.2 to 0.2 for ``expense_infl``, and 0 or more for the two in euros.
     """
     name = expense_file                                              # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -597,11 +615,11 @@ def expense_table():
             raise ValueError(f"{name} has no {column} column")
     value, inf = pd.to_numeric(table["value"], errors="coerce"), float("inf")  # noqa: F821
     for item, least, most, rule in (
-            ("acq_permille", 0.0, inf, "a number, 0 or more"),
+            ("acq_permille", 0.0, 1000.0 - 2.0 ** -43, "a number from 0 to below 1000"),
             ("admin_prem_pct", 0.0, 1.0 - 2.0 ** -53, "a number from 0 to below 1"),
             ("admin_mth_pp", 0.0, inf, "a number, 0 or more"),
             ("claim_expense_pp", 0.0, inf, "a number, 0 or more"),
-            ("expense_infl", -1.0, 1.0, "a number from -1 to 1")):
+            ("expense_infl", -0.2, 0.2, "a number from -0.2 to 0.2")):
         rows = value[table["item"] == item].tolist()
         if len(rows) != 1:
             raise ValueError(f"{name}: {item} must be given once, not {len(rows)} times")
@@ -620,35 +638,35 @@ def basis_table():
     prudence margins.  Only the *Rechnungszins* is cited; the rest is **[std]**.
 
     Refused, naming the parameter: a missing column, a parameter given other than once, and
-    a value outside its range, 0.001 or more for the two margins on mortality
-    (:func:`mort_table`).
+    a value outside its range.  The *Rechnungszins* runs from 0 to 0.1, and a margin from 0,
+    or from 0.001 where it is one on mortality (:func:`mort_table`), to 10.
     """
     name = basis_file                                                # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
     for column in ("param", "value"):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
-    value, inf = pd.to_numeric(table["value"], errors="coerce"), float("inf")  # noqa: F821
+    value = pd.to_numeric(table["value"], errors="coerce")           # noqa: F821
     for param, least, most, whole, rule in (
-            ("rechnungszins", 0.0, 1.0, False, "a number from 0 to 1"),
+            ("rechnungszins", 0.0, 0.1, False, "a number from 0 to 0.1"),
             ("omega_age", 1.0, 150.0, True, "a whole number of years from 1 to 150"),
             ("unisex_mix_male", 0.0, 1.0, False, "a number from 0 to 1"),
-            ("rec_age_ref", 0.0, inf, False, "a number, 0 or more"),
-            ("rec_age_decay", 0.0, inf, False, "a number, 0 or more"),
+            ("rec_age_ref", 0.0, 150.0, False, "a number of years from 0 to 150"),
+            ("rec_age_decay", 0.0, 1.0, False, "a number from 0 to 1"),
             ("inc_cap", 0.0, 1.0, False, "a number from 0 to 1"),
             ("beitragssumme_cap_age", 0.0, 150.0, True,
              "a whole number of years from 0 to 150"),
             ("roll_fwd_tol", 0.0, 1.0, False, "a number from 0 to 1"),
-            ("inc_margin", 0.0, inf, False, "a number, 0 or more"),
-            ("det_margin", 0.0, inf, False, "a number, 0 or more"),
-            ("rec_margin", 0.0, inf, False, "a number, 0 or more"),
-            ("care_mort_margin", 0.001, inf, False, "a number, 0.001 or more"),
-            ("act_mort_margin", 0.001, inf, False, "a number, 0.001 or more")):
+            ("inc_margin", 0.0, 10.0, False, "a number from 0 to 10"),
+            ("det_margin", 0.0, 10.0, False, "a number from 0 to 10"),
+            ("rec_margin", 0.0, 10.0, False, "a number from 0 to 10"),
+            ("care_mort_margin", 0.001, 10.0, False, "a number from 0.001 to 10"),
+            ("act_mort_margin", 0.001, 10.0, False, "a number from 0.001 to 10")):
         rows = value[table["param"] == param].tolist()
         if len(rows) != 1:
             raise ValueError(f"{name}: {param} must be given once, not {len(rows)} times")
         v = rows[0]
-        if not (v >= least and v <= most and v < inf and (v % 1 == 0 or not whole)):
+        if not (v >= least and v <= most and (v % 1 == 0 or not whole)):
             raise ValueError(f"{name}: {param} must be {rule}, not {v}")
     return table.assign(value=value.astype("float64")).set_index("param")
 
@@ -731,6 +749,12 @@ def prem_mode_months():
         raise ValueError(f"{model_point_file}: prem_mode must be monthly, quarterly, "
                          f"half_yearly, annual or single; it is not at point_id {bad}")
     return table["prem_mode"].map(months).to_numpy(dtype="int64")
+
+
+def cum_prem_max_pp_init():
+    """The ``cum_prem_max_pp_init`` of every model point, the premiums paid before the
+    valuation date: float64 [point]."""
+    return model_point_table()["cum_prem_max_pp_init"].to_numpy(dtype="float64")
 
 
 def premium_mth():

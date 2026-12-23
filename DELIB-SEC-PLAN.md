@@ -655,12 +655,15 @@ with death, deterioration and recovery as competing forces; the annuity by grade
 scale, escalated in payment; the premium waived in a paying grade. Its first-order chain
 prices the contract at issue.
 
-**Opening state.** The guaranteed premium, S's own `premium_mth`, above 0 in force while it
-is still charged or paid back. Shares of the policies in force: active, `pols_act_init`;
-past the *Karenzzeit* at each grade, `pols_pg1_init` to `pols_pg5_init`; and inside it by
-grade and month, `inforce_karenz_sec.csv`. They sum to 1 and replace `status`, which could
-say one state of a whole point. And `esc_pg1_init` to `esc_pg5_init`, the escalated annuity
-units of each grade, which S carries as a ledger of its own.
+**Opening state.** The guaranteed premium, S's own `premium_mth`, above 0 in force while an
+instalment is still to fall due. The premiums paid, `cum_prem_max_pp_init`, on which the
+surrender value and the refund are struck: S takes every instalment since issue at today's
+premium, and so can state no contract whose premium has changed. Shares of the policies in
+force: active, `pols_act_init`; past the *Karenzzeit* at each grade, `pols_pg1_init` to
+`pols_pg5_init`; and inside it by grade and month, `inforce_karenz_sec.csv`. They sum to 1
+and replace `status`, which could say one state of a whole point. And `esc_pg1_init` to
+`esc_pg5_init`, the escalated annuity units of each grade, which S carries as a ledger of
+its own.
 
 **Clocks.** Expenses inflate by `(1 + i) ** (t / 12)`, on `t`, and in the tariff's chain by
 the policy month. All else is the contract's.
