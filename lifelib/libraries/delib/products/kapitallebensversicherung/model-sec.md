@@ -511,7 +511,9 @@ contract does not issue, `point_id 14: issue_age 61 is above issue_age_max, 60`;
 that is not a year's, `point_id 18: prem_gross_pp_init 167.0 is below the net premium of its
 basis, 1811.15 a year`; a tariff no premium can be struck on; and a Reference that is no
 number, or lies outside its domain, `suicide_share must be a number from 0 to 1, not nan`.
-An argument past a cache raises `IndexError` in the compiled model alone.
+An argument past a cache raises `IndexError` in the compiled model alone. An int Reference
+given a fraction is cut to a whole number on the compiled model as it is set, before any
+formula sees it: `Data.future_horizon_mth` 2.5, which modelx refuses, is 2 there.
 
 ### Speed
 

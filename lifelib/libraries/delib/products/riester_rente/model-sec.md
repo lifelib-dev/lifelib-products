@@ -490,7 +490,9 @@ is no rate, a run of ages or years with a gap; an age or a year a table does not
 768`; one the contract does not issue, `point_id 2: issue_age 15 is below issue_age_min,
 16`; one in force without the *Beitragssumme* it is still charged on; and a Reference that
 is no number, or lies outside its domain, `mindest_rate must be a number from 0 to 1, not
-nan`. An argument past a cache raises `IndexError` in the compiled model alone.
+nan`. An argument past a cache raises `IndexError` in the compiled model alone. An int
+Reference given a fraction is cut to a whole number on the compiled model as it is set,
+before any formula sees it: `Data.future_horizon_mth` 2.5, which modelx refuses, is 2 there.
 
 ### Speed
 

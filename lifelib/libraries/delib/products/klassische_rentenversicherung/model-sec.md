@@ -540,7 +540,9 @@ rate, a run of ages or years with a gap, a charge set with an item missing; an a
 does not give, `point_id 1: mort_table.csv has no rate at age 101`; a point past its
 horizon, `point_id 23: duration_mth 828 is at or past the terminal age, policy month 828`;
 and one the contract does not issue, `point_id 8: issue_age 17 is below issue_age_min, 18`.
-An argument past a cache raises `IndexError` in the compiled model alone.
+An argument past a cache raises `IndexError` in the compiled model alone. An int Reference
+given a fraction is cut to a whole number on the compiled model as it is set, before any
+formula sees it: `Data.future_horizon_mth` 2.5, which modelx refuses, is 2 there.
 
 ### Speed
 

@@ -1272,7 +1272,7 @@ file pass on the final tree.
   Sofort, run long in modelx. The default budget is five minutes a module (G6); past it the
   module says why.
 - **S defects.** A defect that moves a shipped number is not fixed here: SEC reproduces S,
-  the note records it, and the owner decides.
+  the note records it, and the owner decides. §10 lists them all.
 
 ---
 
@@ -1289,3 +1289,62 @@ The request was one line, so these were decided here, and are the owner's to reo
   (§4, *The valuation clock*);
 - three of S's model point tables gained a column at M0: BU's `policy_id` and `pols_if_init`,
   Riester's `policy_id` and RLV's `pols_if_init`, each at the value the model already assumed.
+
+---
+
+## 10. What was found in the S models
+
+Building and reviewing the SEC models took each `_DE_S` model where no shipped point goes,
+and read each against its own notes. What that found is listed here once, for the owner to
+decide: no `_DE_S` formula was changed for it (§8). Under *SEC*, **same** is that the SEC
+model computes what S computes, and its page says so; **refused** is that it names the point
+and stops; **mended** is that it computes the other number, and its page says where the two
+part. Every figure is the S model's own, and §6 has the detail.
+
+**On points the library ships:**
+
+| Model | What S does | Where it shows | SEC |
+|---|---|---|---|
+| `KLV_DE_S` | A surrender under the *Bonussystem* forfeits the *Bonussumme*, which § 169 Abs. 7 VVG owes beside the *Rückkaufswert* | point 8 at the end of its year 20: 6,860.32 € lost beside 37,870.06 € | same |
+| `KLV_DE_S` | A *Rückkaufswert* is not held to the death benefit, as § 169 Abs. 2 VVG has it | point 14 in month 107: 20,279.67 €, where a death pays 18,000 € | same |
+| `KLV_DE_S` | Under *Beitragsverrechnung* a credit that finds no bill is paid nowhere | point 9: 850.00 € of 10,323.16 € | same |
+| `KLV_DE_S`, `Basis_DE_S` | A point in force pays no renewal commission in its first projected policy year, on Basis in its month 0 | KLV point 10: 22.97 €; Basis point 6: 79 € | mended |
+| `BU_DE_S` | A claim that ends inside its *Karenzzeit*, never paid, is paid the three months' run-off and the *Wiedereingliederungshilfe* all the same | point 13: 236.99 € of run-off in 12,959.18 € of *BU-Renten* | same |
+| `BU_DE_S` | A claim inside its *Karenzzeit* is billed its premium, from which `technical-notes.md` frees it in one place and not in another | point 13: 157.96 € of the 17,651.42 € billed | same |
+| `Sofort_DE_S` | The *volldynamisch* scale opens at 0 and grows from that 0, so the form never has an *Überschussrente* | points 6 and 12 | same |
+| `Basis_DE_S` | The survivor's option takes 7 % off the *Rentenfaktor* and pays nothing on a death after *Rentenbeginn* | points 3 and 12 | same |
+| `Riester_DE_S` | The *Schlussüberschuss* is struck on a guarantee the rider's carve-out has lowered | point 9: 261.90 € for 343.50 € | same |
+| `Riester_DE_S` | A *Kleinbetragsrente* is commuted up to 1 % of the *Bezugsgröße*, where the statute has 1.5 %, and tested after the *Teilkapital* | the points that commute | same |
+| `Riester_DE_S` | The renewal commission leaves out the extra contribution, as its notes have it | point 8: 31.50 € a year, where 1.5 % of all it pays is 45.00 € | same |
+| `RV_DE_S` | An account the first charges take below 0 has no floor, nor has the death benefit that is the account | point 12, months 0 to 11: −0.004 € of death claims | same |
+| `FRV_DE_S` | `reduction_in_yield` is a time-weighted return less a money-weighted yield, so off a level path it is not the cost of the charges | point 12 with every charge at 0: −1.67 % a year | same |
+
+**Where no shipped point goes:**
+
+| Model | What S does | Example | SEC |
+|---|---|---|---|
+| `Index_DE_S`, `FRV_DE_S` | A point in force pays its single premium again, with the acquisition charge; on FRV the billing starts again at the valuation date too | Index point 7 at its second anniversary: 50,000 € and 1,250 € again. FRV point 5 opened at month 40: billed at 40 and 52, not at 48 and 60 | mended |
+| `FRV_DE_S` | A spread of the acquisition charge that is no multiple of the payment period takes more than the charge, and `check_acq_charge` passes | point 5 spread over 30 months: 4,725 € for 3,150 € | same |
+| `FRV_DE_S` | An instalment of that charge may exceed its premium: units are bought below 0, and the *Stückkosten* give the shortfall back | point 5 spread over 12 months: −4.5 units in month 0 | refused |
+| `FRV_DE_S` | A spread shorter than one payment period divides by zero; a monthly death rate above 1 takes the count below 0 | | refused; capped |
+| `FRV_DE_S` | `lapse_dyn_add` sets the fund before the month's money against premiums that include it | with the dynamic lapse on, every new policy opens at the base rate plus all of `lapse_dyn_beta` | same |
+| `RV_DE_S` | After a *Beitragsfreistellung* inside the first five years the § 169 charge runs on, and the floor falls below the *Deckungskapital* | point 7 at 30,000 € a year, paid up from its third year, on `low`: 51,524.49 € on 52,046.26 € | same |
+| `RV_DE_S` | `guar_capital_pp` is not reduced by a *Beitragsfreistellung* | point 7 with 60,000 € guaranteed: converted from 43,761.39 € | same |
+| `RV_DE_S` | A surrender value may be below 0; the § 169 charge runs past a *Rentenbeginn* inside five years, where nothing reads it | 40 ‰ and forty premiums rising by 5 %: −9.69 € in the first year | same |
+| `RV_DE_S` | A `pup_year` of 1 reads the year before issue, and one of `aufschub_y + 1` breaks `check_av_roll_fwd()` | | refused |
+| `RV_DE_S` | `check_decrement_closure()` passes a projection that ends with annuitants alive | an `omega_age` below the death table's last | fails it |
+| `KLV_DE_S`, `RV_DE_S` | A contract concluded before 2008 is given the surrender floor of § 169 VVG, which is not its own | | KLV mended; RV a column |
+| `KLV_DE_S` | A `bfz_year` equal to `policy_term` whose election fails takes the cohort out twice; one past it divides by zero | | same; refused |
+| `KLV_DE_S` | `beta_shock`, `lapse_gap_a` and `ref_rate` are described, and read by no cell | | same |
+| `Basis_DE_S` | An account below 0 at *Rentenbeginn* becomes an annuity below 0, and every check passes | point 10 with a *Beitrag* of 30 €: −4.95 € a month | same |
+| `Basis_DE_S` | A *Rentengarantiezeit* under way starts again at the valuation date | point 8 with ten years: to month 119, not 83 | mended |
+| `Basis_DE_S` | An `ann_freq` other than 12 changes what an annuity in payment is divided by, and not how often it is paid | point 8 at 1: 7,200 € every month for 600 € | refused |
+| `Riester_DE_S` | The rider's carve-out goes on after a *Beitragsfreistellung*; an account below 0 is credited and paid; a rate declared below the *Rechnungszins* takes back surplus already credited | | same |
+| `Sofort_DE_S` | A guarantee behind an *Aufschubzeit* is paid for annuitants who died before *Rentenbeginn* | point 6 with ten years of guarantee for its refund: 2,513 € of 6,184 € | same |
+| `Sofort_DE_S` | A tariff whose loadings and refund leave nothing strikes an annuity of about 0; one with no instalment ever due divides by zero | | refused |
+| `Sofort_DE_S` | A survivor's payment run costs `surv_pct` of `expense_pay_pp`; `pols_if` is 0 before the first instalment of a yearly annuity in arrears whose annuitant is dead, though its guarantee is owed | | same |
+| `BU_DE_S` | A `benefit_end_age` past `cover_end_age` is cut to it silently; `runoff_months` 0 raises an `IndexError`; loadings that take the whole premium strike one below 0 | | refused |
+| `Pflege_DE_S` | Loadings that take the whole premium strike one below 0, and `check_prem_equiv` passes; a recovery rate of 1 stops with the logarithm's own error | point 13 at an `admin_prem_pct` of 0.97: −24,793.63 € | refused |
+| `Pflege_DE_S` | A contract whose *Beitrag* has changed has its *Rückkaufswert* and refund struck on every instalment at today's | | a column |
+| `Pflege_DE_S` | A group opened in the last month of its cover leaves a tenth of itself past the frame, and `check_pols_roll_fwd` passes | point 13 opened at month 539 for 1,000 policies: 99.87 | counted |
+| `Pflege_DE_S` | `premium_pp`'s docstring has a quarterly contract pay three times a year; the cell pays four | | right |

@@ -418,7 +418,9 @@ a policy year or a year of the path a table does not give; a point past its cove
 admit, `point_id 13: annuity_age 86 is above annuity_age_max, 85`; one in force without the
 premiums it has paid where the dynamic lapse asks for them; and a Reference that is no
 number, or lies outside its domain, `lapse_cap must be a number from 0 to 1, not nan`. An
-argument past a cache raises `IndexError` in the compiled model alone.
+argument past a cache raises `IndexError` in the compiled model alone. An int Reference
+given a fraction is cut to a whole number on the compiled model as it is set, before any
+formula sees it: `Data.future_horizon_mth` 2.5, which modelx refuses, is 2 there.
 
 **A premium must cover the charges taken from it.** An instalment of the acquisition charge
 and the *beitragsbezogene* charge may take a premium whole and no more, on a policy issued

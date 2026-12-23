@@ -336,7 +336,9 @@ is at or past the end of cover, policy month 360`; one the contract does not iss
 `point_id 14: policy_term 41 is above policy_term_max, 40`; a tariff no premium can be
 struck on; and a Reference that is no number, or lies outside its domain, `rechnungszins
 must be a number from 0 to 0.1, not nan`. An argument past a cache raises `IndexError` in
-the compiled model alone.
+the compiled model alone. An int Reference given a fraction is cut to a whole number on the
+compiled model as it is set, before any formula sees it: `Data.future_horizon_mth` 2.5,
+which modelx refuses, is 2 there.
 
 ### Speed
 
