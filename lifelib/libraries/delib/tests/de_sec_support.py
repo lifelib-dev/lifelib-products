@@ -1288,13 +1288,11 @@ _PFLEGE_STATE = {
     "premium_mth": lambda s, d: s.premium_mth_pp(),
     "cum_prem_max_pp_init": lambda s, d: s.cum_prem_max_pp(d - 1),
     "pols_act_init": lambda s, d: s.pols_act(d) / s.pols_if(d),
+    **{f"pols_pg{g}_init": lambda s, d, g=g: s.pols_pg(d, g) / s.pols_if(d)
+       for g in range(1, 6)},
+    **{f"esc_pg{g}_init": lambda s, d, g=g: s.esc_pg(d, g) / s.pols_if(d)
+       for g in range(1, 6)},
 }
-for _g in range(1, 6):
-    _PFLEGE_STATE[f"pols_pg{_g}_init"] = (
-        lambda s, d, g=_g: s.pols_pg(d, g) / s.pols_if(d))
-for _g in range(1, 6):
-    _PFLEGE_STATE[f"esc_pg{_g}_init"] = (
-        lambda s, d, g=_g: s.esc_pg(d, g) / s.pols_if(d))
 
 # A twin's premium_mth is S's own column: 0 where S's tariff strikes the premium.
 _PFLEGE_TWIN_STATE = _in_force_only(_PFLEGE_STATE) | {
