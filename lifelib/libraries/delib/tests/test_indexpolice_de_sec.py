@@ -956,8 +956,8 @@ def test_the_acquisition_charge_is_the_contract_s_whatever_today_s_tariff(tmp_pa
     Point 17, moved to 77 months, may leave it blank on the shipped tariff.  On one of eight
     premiums its eighth is still to come, and bears an eighth.  On one of three, point 13's
     fifth bears nothing, but its § 169 account a fifth, and it may not say 0.  And on a
-    tariff that charges new business nothing, point 14 goes on bearing its 324, or nothing
-    where it says so.
+    tariff that charges new business nothing, by its rate or by the cap on it, point 14 goes
+    on bearing its 324, or runs on nothing where it says so.
     """
     table = put(17, duration_mth=77)(CASES.committed())
     unsaid = CASES.inputs(tmp_path / "unsaid", put(17, acq_charge_pp_init=None)(table))
@@ -980,10 +980,13 @@ def test_the_acquisition_charge_is_the_contract_s_whatever_today_s_tariff(tmp_pa
             assert want or [point(model, 13).prem_charge_acq_pp(4),
                             point(model, 13).prem_charge_acq_min_pp(4)] == [0.0, 180.0]
     none = CASES.inputs(tmp_path / "none", put(14, acq_charge_pp_init=0.0)(table))
-    for folder, charge in ((model_path(SEC), 324.0), (none, 0.0)):
-        with reading(folder, "free", {"acq_cost_rate": 0.0}) as model:
-            assert point(model, 14).prem_charge_acq_pp(1) == charge
-            assert point(model, 1).prem_charge_acq_pp(0) == 0.0
+    for rate in ("acq_cost_rate", "zill_cap_rate"):
+        for folder, charge in ((model_path(SEC), 324.0), (none, 0.0)):
+            with reading(folder, "free", {rate: 0.0}) as model:
+                p = point(model, 14)
+                assert raised(p.result_cf) is None, (rate, charge)
+                assert p.prem_charge_acq_pp(1) == charge, rate
+                assert point(model, 1).prem_charge_acq_pp(0) == 0.0, rate
 
 
 def test_a_contract_longer_than_today_s_runs_once_the_bounds_are_widened(tmp_path):
