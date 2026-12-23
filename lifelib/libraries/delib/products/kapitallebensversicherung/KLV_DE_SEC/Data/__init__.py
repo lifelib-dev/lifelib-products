@@ -438,6 +438,7 @@ def lapse_table():
             raise ValueError(f"{name} has no {column} column")
     if not len(table):
         raise ValueError(f"{name} has no rows")
+    values = {}
     year = pd.to_numeric(table["policy_year"], errors="coerce")      # noqa: F821
     for column in rates:
         rate = pd.to_numeric(table[column], errors="coerce")         # noqa: F821
@@ -445,11 +446,11 @@ def lapse_table():
         if bad:
             raise ValueError(f"{name}: {column} must be a number from 0 to 1; it is not on "
                              f"line {bad}")
-        table[column] = rate.astype("float64")
+        values[column] = rate.astype("float64")
     if sorted(year.tolist()) != list(range(1, len(table) + 1)):
         raise ValueError(f"{name}: the policy years must run from 1 without a gap or a "
                          f"repeat")
-    return table.assign(policy_year=year.astype("int64"))
+    return table.assign(policy_year=year.astype("int64"), **values)
 
 
 def surplus_rate_table():
@@ -477,6 +478,7 @@ def surplus_rate_table():
     bad = (table.index[table["scenario_id"].isna()] + 2).tolist()
     if bad:
         raise ValueError(f"{name}: scenario_id must not be blank; it is on line {bad}")
+    values = {}
     year = pd.to_numeric(table["policy_year"], errors="coerce")      # noqa: F821
     for column in rates:
         rate = pd.to_numeric(table[column], errors="coerce")         # noqa: F821
@@ -484,13 +486,13 @@ def surplus_rate_table():
         if bad:
             raise ValueError(f"{name}: {column} must be a number from 0 to 0.2; it is not "
                              f"on line {bad}")
-        table[column] = rate.astype("float64")
+        values[column] = rate.astype("float64")
     for scenario in table["scenario_id"].unique().tolist():
         years = year[table["scenario_id"] == scenario].tolist()
         if sorted(years) != list(range(1, len(years) + 1)):
             raise ValueError(f"{name}: the years of scenario {scenario} must run from 1 "
                              f"without a gap or a repeat")
-    return table.assign(policy_year=year.astype("int64"))
+    return table.assign(policy_year=year.astype("int64"), **values)
 
 
 def cost_table():
@@ -527,14 +529,15 @@ def cost_table():
     bad = table.loc[table["cost_id"].duplicated(), "cost_id"].unique().tolist()
     if bad:
         raise ValueError(f"{name}: cost_id must appear once; it does not at cost_id {bad}")
+    values = {}
     for column, (least, most, rule) in columns.items():
         v = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
         bad = table.loc[~((v >= least) & (v <= most) & (v < float("inf"))),
                         "cost_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at cost_id {bad}")
-        table[column] = v.astype("float64")
-    return table
+        values[column] = v.astype("float64")
+    return table.assign(**values)
 
 
 def freq_loading_table():
@@ -583,6 +586,7 @@ def deckrv_table():
             raise ValueError(f"{name} has no {column} column")
     if not len(table):
         raise ValueError(f"{name} has no rows")
+    values = {}
     year = pd.to_numeric(table["issue_year"], errors="coerce")       # noqa: F821
     for column in ceilings:
         v = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
@@ -590,12 +594,12 @@ def deckrv_table():
         if bad:
             raise ValueError(f"{name}: {column} must be a number from 0 to 1; it is not on "
                              f"line {bad}")
-        table[column] = v.astype("float64")
+        values[column] = v.astype("float64")
     first = year.min()
     if sorted(year.tolist()) != [first + i for i in range(len(table))] or first % 1 != 0:
         raise ValueError(f"{name}: the issue years must be whole numbers that run without "
                          f"a gap or a repeat")
-    return table.assign(issue_year=year.astype("int64")).set_index("issue_year")
+    return table.assign(issue_year=year.astype("int64"), **values).set_index("issue_year")
 
 
 def point_id():

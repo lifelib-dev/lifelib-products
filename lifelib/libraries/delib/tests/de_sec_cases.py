@@ -1719,7 +1719,12 @@ class SecTests:
                                                                  tmp_path):
         """F7: the contract's deepest cold calls run compiled on a thread of 1 MiB, the
         stack Windows gives a host's main thread, and on the main thread, and give modelx's
-        numbers."""
+        numbers.
+
+        And they write nothing on stderr.  A ``Data`` formula that sets a column of the
+        DataFrame it has read does, compiled: pandas takes it for a chained assignment, and
+        prints a ``ChainedAssignmentError`` a column.
+        """
         build = sec_build(cases.sec)
         rows, edits = cases.extremes()
         folder = cases.compiled_inputs(build, tmp_path / "extremes", rows, edits)
@@ -1734,6 +1739,7 @@ class SecTests:
             got = run_compiled(folder.parent, build.package.name,
                                {"refs": {}, "calls": calls}, **kwargs)
             assert got["exit"] == 0, f"{where}: exit {got['exit']}\n{got['stderr']}"
+            assert got["stderr"] == "", got["stderr"]
             assert all(got["compiled"].values()), got["compiled"]
             for key, value in want.items():
                 status, have = got["values"][key][0]
