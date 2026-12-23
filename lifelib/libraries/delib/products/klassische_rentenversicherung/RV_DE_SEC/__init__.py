@@ -103,7 +103,7 @@ Example:
     >>> import modelx as mx
     >>> model = mx.read_model("products/klassische_rentenversicherung/RV_DE_SEC")
     >>> model.Projection[5].result_cf()      # the sixth row: model point 6, in force
-    >>> model.Projection[5].result_pols_annual()
+    >>> model.Projection[5].result_pols()    # its accounts, by policy year
 """
 
 from modelx.serialize.jsonvalues import *
