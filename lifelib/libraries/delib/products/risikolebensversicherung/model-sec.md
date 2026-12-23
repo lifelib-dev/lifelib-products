@@ -51,10 +51,11 @@ years.
 - **`t`, the valuation clock**, counts months from the valuation date. `t = 0` is the
   valuation month for every model point, however old the policy, and `proj_len()` is the
   number of months from the valuation date to the end of the *Versicherungsdauer*.
-- **`duration_mth(t)`, the policy clock**, counts the months the policy has been in force:
-  `duration_mth_init() + t`, with `duration_mth_init()` read from the model point. It is
-  `RLV_DE_S`'s `t`, and the contract runs on it, through `duration(t) = duration_mth(t) //
-  12`, `policy_year(t) = duration(t) + 1` and `age(t) = issue_age() + duration(t)`.
+- **`duration_mth(t)`, the policy clock**, counts policy months from issue:
+  `duration_mth_init() + t`, with `duration_mth_init()` read from the model point, the
+  policy months begun before the valuation date. It is `RLV_DE_S`'s `t`, and the contract
+  runs on it, through `duration(t) = duration_mth(t) // 12`, `policy_year(t) = duration(t) +
+  1` and `age(t) = issue_age() + duration(t)`.
 
 Point 8 is 144 months in force: at `t = 0` it is in policy year 13, at attained age 42, and
 its frame has 216 rows. `RLV_DE_S` runs the same policy from its month 144 to its month 359,
@@ -80,66 +81,90 @@ block = pd.concat(frames).groupby(level="t").sum()
 ## The in-force interface
 
 The model point table is `model_point_table_sec.csv`. It carries `RLV_DE_S`'s columns but
-two, and six of its own. The first two are `basiclife/BasicTerm_SE`'s:
+three, and seven of its own. The first two are `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
 |---|---|---|
 | `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies in force at the valuation date, or the policies issued; not necessarily whole |
-| `duration_mth` | the valuation date | the policy's age in whole months: positive in force, 0 for a policy issued at the valuation date, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
+| `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
-The other four are what a policy in force brings with it, per policy, and are 0 on any
+Month 0 is the policy's first month to begin on the valuation date or after it. A policy
+whose tenth anniversary is the valuation date is 120, and pays its eleventh annual premium
+in month 0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one
+issued two weeks before it is 1, its first premium and its acquisition cost behind it.
+
+The other five are what a policy in force brings with it, per policy, and are 0 on any
 other:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
 | `prem_gross_level_pp_init` | the guaranteed level *Bruttobeitrag* a year, before the *Ratenzahlungszuschlag* | struck at issue on the tariff of that day, and guaranteed for the term (§ 163 VVG apart) |
+| `prem_freq_load_init` | the *Ratenzahlungszuschlag* multiplier of its *Zahlweise*, 1.05 for 5 % | part of the guaranteed premium: a surcharge changed since is new business's |
 | `risk_margin_rate_init` | the tariff's mortality margin as a share of that *Bruttobeitrag*, `(m/(1+m)) A / (G ä)` | fixed with the premium; the declaration returns a part of it |
-| `prem_paid_pp_init` | the annual *Zahlbeitrag* billed in the month before the valuation date, 0 where the paying term was over | billed at the declaration of that day, which today's need not be |
+| `prem_paid_pp_init` | the annual *Zahlbeitrag* of the policy year under way, surcharge included; of the year just ended where the valuation date is an anniversary | billed at the declaration that year opened on, which today's need not be |
 | `lapse_cum_init` | the share of the issued cohort lapses have taken, deaths left out | the lapses of the years behind it |
 
-`RLV_DE_S`'s `duration_y`, in whole years, is replaced by `duration_mth`, and `issue_date`,
-which its frame reported and no cash flow read, is dropped. For a policy in force the
-columns carried over mean what they mean there: `issue_age` is the age at **issue**, and
-`policy_term` and `prem_term` count from issue.
+The four premium columns are asked for while the paying term runs. Once it is over no cash
+flow reads them, and they may be 0. So may the margin where no bill is left to be declared,
+or none participates.
+
+`RLV_DE_S`'s `pols_if_init` is `policy_count` here, its `duration_y`, in whole years, is
+replaced by `duration_mth`, and `issue_date`, which its frame reported and no cash flow
+read, is dropped. For a policy in force the columns carried over mean what they mean there:
+`issue_age` is the age at **issue**, and `policy_term` and `prem_term` count from issue.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, a paying term longer
-than the cover, a policy in force without its premium, an opening state on a policy that is
-not in force. An administration extract needs none of the three columns the generator adds,
-`row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
+than the cover, an opening state on a policy that is not in force, and one that contradicts
+itself. A bill above the premium it is part of is a premium given per instalment, or a
+surcharge given as 0.05; a bill below it needs a margin to come from, and a policy that
+participates; a margin is a share, not a number of per cent. Amounts are compared to 1 %, so
+an extract may round them to the cent. A single life's `issue_age2` and `smoker2` may hold
+anything, a blank included. An administration extract needs none of the three columns the
+generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
 The product sells two premiums, and running in force is where they part.
 
-**The *Bruttobeitrag* is the policy's.** `prem_gross_level_pp()` returns the column on a
-policy in force, and strikes the first-order equivalence on today's References only where a
-policy is issued at the valuation date or after it. So a new *Rechnungszins*, a new
-*Sicherheitszuschlag* or a new *Zillmersatz* reprices new business and moves no premium
-already guaranteed: had the model solved every premium anew, a change of tariff would have
-rewritten the book.
+**The *Bruttobeitrag* is the policy's.** `prem_gross_level_pp()` and `prem_freq_load()`
+return the columns on a policy in force; the first-order equivalence is struck on today's
+References, and the surcharge read from *freq_loading_table.csv*, only where a policy is
+issued at the valuation date or after it. So a new *Rechnungszins*, a new
+*Sicherheitszuschlag* or a new *Ratenzahlungszuschlag* reprices new business and moves no
+premium already guaranteed: had the model solved every premium anew, a change of tariff
+would have rewritten the book.
 
-**The *Zahlbeitrag* is today's.** What the policy is billed is its own *Bruttobeitrag* less
-its own mortality margin times today's declaration, `min(v_max, decl_scale × surplus_share ×
-risk_margin_rate())`: § 153 VVG entitles a policyholder to participate, not to a level. At
-half the declaration point 8's bill rises from 319.32 € to 434.62 € a year, and its
-guarantee stays at 549.91 €.
+**The *Zahlbeitrag* is today's, from the next anniversary.** What the policy is billed is
+its own *Bruttobeitrag* less its own mortality margin times today's declaration,
+`min(v_max, decl_scale × surplus_share × risk_margin_rate())`: § 153 VVG entitles a
+policyholder to participate, not to a level. But a bill is a policy year's. In the year
+under way at the valuation date, where `is_opening_year(t)` holds, it stays what that year
+opened on, `prem_paid_pp_init`. The valuation date is point 8's twelfth anniversary, so half
+the declaration raises its bill from 319.32 € to 434.62 € a year at once; point 18, 100
+months in, pays its old instalment to month 7 and the new one, 426.55 € a year for 312.84 €,
+from month 8. Their guarantees stay at 549.91 € and 540.25 €.
 
 **And its holders remember the last bill.** With the shock lapse on, `shock_lapse_lambda`
-above 0, `RLV_DE_S` compares each month's *Zahlbeitrag* with that of twelve months before.
-In the first twelve months from the valuation date that bill lies before `t = 0` and is
-`prem_paid_pp_init`, so a declaration cut **at** the valuation date is met by lapses for a
-year and no longer, which no projection from issue on one level declaration can show.
-Selective lapsation, `sel_lapse_lambda`, goes on from `lapse_cum_init` in the same way.
+above 0, `RLV_DE_S` compares each policy year's *Zahlbeitrag* with the year's before, and
+raises the lapses of the whole year where it rose. On one level declaration it never does,
+and there the module is inert. Here the first year to open at the valuation date or after it
+is compared with `prem_paid_pp_init`, so a declaration cut since the last anniversary is met
+by lapses for the twelve months of that year, and by none beyond them. The bill before the
+one under way is no part of the opening state: the rest of the year under way lapses at the
+table's rate. Selective lapsation, `sel_lapse_lambda`, goes on from `lapse_cum_init`.
 
 The § 161 window needs no column: each *Nachversicherungsgarantie* tranche's runs three
 years from the policy year that opened it, on the policy clock, so a policy bought in at
-month 66 is still inside the window of an increment granted at month 60.
+month 66 is still inside the window of an increment granted at month 60. Its length,
+`suicide_years`, is the statute's, § 161 VVG's three years, and one Reference for every
+policy.
 
 Three quantities are **not** the policy's own and are said so: `prem_net_level_pp()`,
-`res_pp_at` and `res_zill_pp_at` are struck on today's tariff References on every point.
-They are the first-order diagnostics `RLV_DE_S` publishes beside the cash flows, and enter
-none.
+`res_pp_at` and `res_zill_pp_at` are struck on today's tariff References on every point,
+though the Zillmer balance the last takes off is a share of the policy's own
+*Bruttobeitrag*. They are the first-order diagnostics `RLV_DE_S` publishes beside the cash
+flows, and enter none.
 
 ## The model points
 
@@ -158,7 +183,8 @@ its table, and the tests regenerate it and compare, so no row is typed by hand:
 | 22, 23 | the anchor cell issued 3 months after the valuation date, and the *linear fallend* cell issued 7 months after it |
 
 A restated point opens with what S carries into that month, its count among it, 0.682 of a
-policy at month 126, so from there on it is the same projection.
+policy at month 126, and from there on its premiums, claims and commissions are S's. Its
+expenses are not: they inflate from the valuation date, S's from issue.
 
 ## Counts and timings
 
@@ -178,13 +204,16 @@ zero.
 ## Departures from RLV_DE_S
 
 On a point issued at `t = 0` for one policy the model computes what `RLV_DE_S` computes, in
-every cell the two share, at every argument. What differs, and where:
+every cell the two share, in every month of the frame and every policy year of the cover.
+Past the frame S's rates and sums go on as though the cover did, and here they are 0. What
+differs besides, and where:
 
 | Cell | Here | Why |
 |---|---|---|
 | `proj_len()` | months from the valuation date; refuses a point past its cover, one the contract does not issue, and a Reference that is no number | S counted from issue, and projected whatever it was given |
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
-| `prem_gross_level_pp()`, `risk_margin_rate()` | read from the point in force | above |
+| `prem_gross_level_pp()`, `prem_freq_load()`, `risk_margin_rate()` | read from the point in force | above |
+| `prem_rebate_pp(t)` | in the policy year under way, what leaves that year's bill | above |
 | `shock_lapse_factor(t)`, `lapse_cum(t)` | open on the bill and the lapses before the valuation date | above |
 | `inflation_factor(t)` | on `t` | the valuation clock |
 | `expenses(t)`, `commissions(t)` | acquisition on `pols_new_biz(t)` | S charged it at `t = 0` |
@@ -331,9 +360,11 @@ model to what every `_DE_SEC` model must do.
   behind exact zeros.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy and on a million.
-- **What a policy keeps**: today's tariff moves no premium in force, today's declaration
-  moves every bill, and a cut one shocks lapses for twelve months.
-- **What is refused**, each by its whole message, in modelx and compiled.
+- **What a policy keeps**: today's tariff, its surcharge table among it, moves no premium in
+  force; today's declaration moves every bill at its next anniversary; and a cut one shocks
+  the lapses of the policy year it raises.
+- **What is refused**, each by its whole message, in modelx and compiled; and what is not
+  asked for, because no cash flow of the point reads it.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `RLV_DE_S` generates, and every committed point computes

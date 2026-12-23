@@ -57,14 +57,16 @@ for every model point, however old the policy, period ``t`` runs from time ``t``
 ``t + 1``, and the frame is ``t = 0 .. proj_len() - 1``. Row ``t`` is the same month for
 every point, so the frames of a block line up and sum row by row.
 
-``duration_mth(t)`` counts **policy months**, the months the policy has been in force at
-time ``t``: ``duration_mth_init() + t``, where :func:`duration_mth_init` is read from the
-model point — positive for a policy in force at the valuation date, 0 for one issued at it,
-``-k`` for one issued ``k`` months later. It is :mod:`~.RLV_DE_S`'s ``t``, and everything
-contractual reads it: :func:`duration`, :func:`policy_year` and :func:`age`, and through
-them the *Versicherungssumme* schedule, the *Nachversicherungsgarantie* and its § 161
-windows, the *Beitragszahlungsdauer*, the lapse table and the zero of the final policy year,
-the renewal commission; and the instalment cycle of the *Zahlweise*, which starts at issue.
+``duration_mth(t)`` counts **policy months** from issue: ``duration_mth_init() + t``, where
+:func:`duration_mth_init`, read from the model point, is the policy months begun before the
+valuation date, so that month 0 is the first to begin on it or after it. It is 120 for a
+policy whose tenth anniversary is the valuation date, 121 for one whose tenth anniversary
+was two weeks before it, 0 for one issued on it and ``-k`` for one issued ``k`` months
+later. The clock is :mod:`~.RLV_DE_S`'s ``t``, and everything contractual reads it:
+:func:`duration`, :func:`policy_year` and :func:`age`, and through them the
+*Versicherungssumme* schedule, the *Nachversicherungsgarantie* and its § 161 windows, the
+*Beitragszahlungsdauer*, the lapse table and the zero of the final policy year, the renewal
+commission; and the instalment cycle of the *Zahlweise*, which starts at issue.
 The first-order equivalence and the reserve are annual, on the policy year, and start at
 issue whatever the valuation date.
 
@@ -84,20 +86,24 @@ cover (:func:`is_active`): before issue every count, and so every cash flow, is 
 
 .. rubric:: What a policy in force brings with it
 
-Four amounts a policy in force carries into the valuation date are read from its model
-point, because today's References would give them wrong. :func:`prem_gross_level_pp` is the
+Five amounts a policy in force carries into the valuation date are read from its model
+point, because today's basis would give them wrong. :func:`prem_gross_level_pp` is the
 guaranteed *Bruttobeitrag*: struck at issue on the tariff of that day and unchanged for the
 term, so a new *Rechnungszins* or *Sicherheitszuschlag* prices new business and moves no
-policy in force. :func:`risk_margin_rate` is the mortality margin of that tariff as a share
-of that premium, fixed with it; the declaration returns ``surplus_share`` of it, scaled by
-``decl_scale``, so **today's declaration reaches the policies in force**, as § 153 VVG has
-it. :func:`prem_paid_pp_init` is the *Zahlbeitrag* billed before the valuation date, which
-:func:`shock_lapse_factor` compares the first year's bills with: a declaration cut at the
-valuation date raises them, and the shock lapse answers. And :func:`lapse_cum_init` is what
-lapses have already taken of the issued cohort, which :func:`sel_lapse_factor` reads.
+policy in force; and :func:`prem_freq_load` is the *Ratenzahlungszuschlag* it was written
+with, whatever today's table charges. :func:`risk_margin_rate` is the mortality margin of
+that tariff as a share of that premium, fixed with it; the declaration returns
+``surplus_share`` of it, scaled by ``decl_scale``, so **today's declaration reaches the
+policies in force**, as § 153 VVG has it, each at its next anniversary: a *Zahlbeitrag* is a
+policy year's. :func:`prem_paid_pp_init` is the bill of the year under way at the valuation
+date. It holds to that year's end (:func:`is_opening_year`), and :func:`shock_lapse_factor`
+compares the next year's with it: a declaration cut meanwhile raises that, and the shock
+lapse answers. And :func:`lapse_cum_init` is what lapses have already taken of the issued
+cohort, which :func:`sel_lapse_factor` reads.
 
 :func:`prem_net_level_pp`, :func:`res_pp_at` and :func:`res_zill_pp_at` are diagnostics that
-enter no cash flow, and are struck on today's tariff References on every point.
+enter no cash flow, and are struck on today's tariff References on every point; the Zillmer
+balance the last takes off is a share of the policy's own *Bruttobeitrag*.
 
 .. rubric:: Codes
 
@@ -137,7 +143,7 @@ Notes symbol               Cells                           Meaning
 =========================  ==============================  ==========================
 (none)                     point_id()                      The model point's label
 (none)                     policy_count()                  Policies the point stands for
-(none)                     duration_mth_init()             Policy months completed at
+(none)                     duration_mth_init()             Policy months begun before
                                                            the valuation date
 t                          duration_mth(t)                 The notes' month index
 12 n                       end_mth()                       Policy month cover ends at
@@ -145,6 +151,9 @@ t                          duration_mth(t)                 The notes' month inde
                                                            date to the end of cover
 (none)                     t_entry()                       First month on the books
 (none)                     is_active(t)                    Whether t is inside cover
+(none)                     is_opening_year(t)              Whether t is in the policy
+                                                           year under way at the
+                                                           valuation date
 (none)                     basis_ok()                      Whether the References can
                                                            be run on
 (none)                     duration(t)                     Completed policy years
@@ -188,11 +197,12 @@ Gn                         prem_net_level_pp()             Actuarial Nettopraemi
 (m/(1+m)) A / (G ae)       risk_margin_rate(),             Mortality margin in G, and
                            risk_margin_rate_init()         as fixed at issue
 v_d                        beitragsverrechnung_rate()      Beitragsverrechnungssatz
-phi                        prem_freq_load()                Ratenzahlungszuschlag
+phi                        prem_freq_load(),               Ratenzahlungszuschlag, and
+                           prem_freq_load_init()           as fixed at issue
 G phi                      prem_gross_pp(t)                Bruttobeitrag, annual
 v_d G phi                  prem_rebate_pp(t)               Beitragsverrechnung, annual
-P(t)                       prem_paid_pp(t),                Zahlbeitrag, annual, and as
-                           prem_paid_pp_init()             billed before t = 0
+P(t)                       prem_paid_pp(t),                Zahlbeitrag, annual, and of
+                           prem_paid_pp_init()             the year before t = 0
 (none)                     instalments(), prem_cycle()     Instalments a year, and the
                                                            months between them
 (none)                     prem_due(t)                     Is an instalment due
@@ -401,17 +411,22 @@ def prem_gross_level_pp_init():
     return float(data.prem_gross_level_pp_init()[idx])               # noqa: F821
 
 
+def prem_freq_load_init():
+    """The *Ratenzahlungszuschlag* multiplier a policy in force was written with; 0 on any
+    other."""
+    return float(data.prem_freq_load_init()[idx])                    # noqa: F821
+
+
 def risk_margin_rate_init():
     """The mortality margin in that *Bruttobeitrag*, fixed with it; 0 where not in force."""
     return float(data.risk_margin_rate_init()[idx])                  # noqa: F821
 
 
 def prem_paid_pp_init():
-    """The annual *Zahlbeitrag* the policy was billed at in the month before the valuation
-    date.
+    """The annual *Zahlbeitrag* of the policy year under way at the valuation date.
 
-    ``G phi (1 - v_d)`` at the declaration of that day, 0 where the paying term was over by
-    then, and 0 on a policy not in force.
+    ``G phi (1 - v_d)`` at the declaration that year opened on; of the year just ended where
+    the valuation date is an anniversary; and 0 on a policy not in force.
     """
     return float(data.prem_paid_pp_init()[idx])                      # noqa: F821
 
@@ -565,17 +580,18 @@ def proj_len():
 
 
 def duration_mth_init():
-    """Completed policy months at the valuation date, the ``duration_mth`` column.
+    """The policy months begun before the valuation date, the ``duration_mth`` column.
 
-    The policy's age in months at ``t = 0``: 144 for a policy issued twelve years before the
-    valuation date, 0 for one issued at it, and -3 for one to be issued three months after
-    it, which ``Data`` admits up to ``future_horizon_mth`` months ahead.
+    144 for a policy issued twelve years to the day before the valuation date, whose
+    thirteenth annual premium is month 0's, and 145 for one issued two weeks earlier, which
+    has paid it; 0 for one issued on it; and -3 for one to be issued three months after it,
+    which ``Data`` admits up to ``future_horizon_mth`` months ahead.
     """
     return int(data.duration_mth()[idx])                             # noqa: F821
 
 
 def duration_mth(t):
-    """Completed policy months at the start of month t, the **policy** clock.
+    """Policy months from issue to the start of month t, the **policy** clock.
 
     ``duration_mth_init() + t``.  Negative before issue.  Everything contractual reads this
     clock, through :func:`duration`, :func:`policy_year` and :func:`age`.
@@ -593,13 +609,24 @@ def t_entry():
 
 
 def is_active(t):
-    """Whether month t is inside cover: ``0 <= duration_mth(t) < end_mth()``.
+    """Whether month t is inside cover, on the books: ``t >= t_entry()`` and
+    ``duration_mth(t) < end_mth()``.
 
-    False before issue and from the month cover has ended.  Outside cover every count is
-    zero, and so every cash flow, and no table is read at a policy year or an age the policy
-    does not have.
+    False before issue, from the month cover has ended, and before the valuation date, which
+    is no part of the projection.  Outside cover every count is zero, and so every cash
+    flow, and no table is read at a policy year or an age the policy does not have.
     """
-    return 0 <= duration_mth(t) < end_mth()
+    return t >= t_entry() and duration_mth(t) < end_mth()
+
+
+def is_opening_year(t):
+    """Whether month t is in the policy year already under way at the valuation date.
+
+    ``12 duration(t) < duration_mth_init()`` inside cover: that year began before the
+    valuation date, and what it opened on holds until it ends.  Never on a policy whose
+    anniversary the valuation date is, nor on one issued at it or after.
+    """
+    return is_active(t) and 12 * duration(t) < duration_mth_init()
 
 
 def duration(t):
@@ -860,14 +887,15 @@ def lapse_rate_base(t):
 def shock_lapse_factor(t):
     """M_shock(t): the premium-shock lapse multiplier; 1.0 in the base run.
 
-    ``1 + shock_lapse_lambda max(0, P / P_12 - 1)``, the annual *Zahlbeitrag* of month t
-    against that of twelve months before, and 1.0 through policy year 1, which has no
-    preceding bill, and where that bill was nothing.  Before ``t = 12`` the bill twelve
-    months back was sent before the valuation date and is :func:`prem_paid_pp_init`: a
-    declaration changed at the valuation date is met by the policies in force in their next
-    twelve months.
+    ``1 + shock_lapse_lambda max(0, P / P_12 - 1)``, the annual *Zahlbeitrag* of month t's
+    policy year against that of the year before it, for the whole of the year, and 1.0
+    through policy year 1, which has no preceding bill, and where that bill was nothing.
+    In the first year that opens at the valuation date or after it the preceding bill is
+    :func:`prem_paid_pp_init`.  Until then it is 1.0: the bill before the one under way is
+    no part of the opening state, and the two are taken to be level.
     """
-    if shock_lapse_lambda == 0.0 or duration(t) <= 0:                # noqa: F821
+    if (shock_lapse_lambda == 0.0 or duration(t) <= 0                # noqa: F821
+            or is_opening_year(t)):
         return 1.0
     before = prem_paid_pp(t - 12) if t >= 12 else prem_paid_pp_init()
     if before <= 0.0:
@@ -1025,9 +1053,9 @@ def beitragsverrechnung_rate():
     ``min(v_max, decl_scale surplus_share risk_margin_rate())``: the declaration returns
     ``surplus_share`` of the tariff's mortality margin, the MindZV minimum of 90 % of the
     *Risikoergebnis*, over the paying term.  ``decl_scale`` is the stress lever, and it is
-    **today's**: it reaches a policy in force and one not yet issued alike, as § 153 VVG
-    confers an entitlement to participate and not to a level.  Zero where ``surplus_form``
-    is ``keine``.
+    **today's**: it reaches a policy in force, from its next anniversary, and one not yet
+    issued alike, as § 153 VVG confers an entitlement to participate and not to a level.
+    Zero where ``surplus_form`` is ``keine``.
     """
     if data.has_surplus()[idx] == 0:                                 # noqa: F821
         return 0.0
@@ -1040,7 +1068,12 @@ def beitragsverrechnung_rate():
 
 def prem_freq_load():
     """phi: the *Ratenzahlungszuschlag* multiplier of this policy's *Zahlweise* **[std]**.
+
+    Part of the guaranteed premium: a policy in force keeps its own,
+    :func:`prem_freq_load_init`, and *freq_loading_table.csv* prices new business.
     """
+    if duration_mth_init() > 0:
+        return prem_freq_load_init()
     return float(data.prem_freq_load()[idx])                         # noqa: F821
 
 
@@ -1080,10 +1113,14 @@ def prem_gross_pp(t):
 def prem_rebate_pp(t):
     """The **annual** *Beitragsverrechnung* per in-force policy, ``v_d G phi``.
 
-    Zero where :func:`prem_gross_pp` is.
+    In the policy year under way at the valuation date, what that year opened on: the
+    *Bruttobeitrag* less :func:`prem_paid_pp_init`, and none where the bill, rounded to the
+    cent, is a hair above it.  Zero where :func:`prem_gross_pp` is.
     """
     if not is_active(t) or duration(t) >= prem_term():
         return 0.0
+    if is_opening_year(t):
+        return max(prem_gross_pp(t) - prem_paid_pp_init(), 0.0)
     return beitragsverrechnung_rate() * prem_gross_level_pp() * prem_freq_load()
 
 
@@ -1091,7 +1128,7 @@ def prem_paid_pp(t):
     """P(t): the **annual** *Zahlbeitrag* per in-force policy — what the customer is billed.
 
     ``prem_gross_pp(t) - prem_rebate_pp(t)``.  **Not guaranteed**: a cut declaration raises
-    it toward the *Bruttobeitrag* with no procedure and no remedy.
+    it toward the *Bruttobeitrag* with no procedure and no remedy, at the next anniversary.
     """
     return prem_gross_pp(t) - prem_rebate_pp(t)
 
@@ -1227,7 +1264,7 @@ def pols_new_biz(t):
     ``t = 0`` for a point issued at the valuation date, ``t = k`` for one issued ``k``
     months later.  A point already in force at the valuation date has none.
     """
-    return policy_count() if duration_mth(t) == 0 else 0.0
+    return policy_count() if is_active(t) and duration_mth(t) == 0 else 0.0
 
 
 def pols_death(t):
