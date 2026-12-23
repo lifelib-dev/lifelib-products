@@ -6816,7 +6816,7 @@ def test_the_phase_1_fingerprint_is_reproduced(sec_model):
     model as M17 commits it is frozen below (USLIB-SEC-PLAN.md §5.4): for each point, each
     column of ``result_cf()`` and ``result_pols()``, its sum, its largest absolute value and
     its values at five fixed months, the frame's first and last and the three quartiles
-    between.  Every later version must reproduce it, to 1e-12 relative, floored at 1e-12 of
+    between.  Every later version must reproduce it, to 1e-10 relative, floored at 1e-10 of
     the column's own magnitude (``kr_sec_support.fingerprint_mismatches``), with the same
     points, frames and columns exactly.  ``python tools/gen_sec_fingerprint.py VA_KR_SEC
     --check`` runs the same comparison from the command line.  Until the freeze, the block

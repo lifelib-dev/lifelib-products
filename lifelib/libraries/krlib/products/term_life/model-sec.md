@@ -423,7 +423,7 @@ The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTer
 and modelx reads and runs the same formulas as before (KRLIB-SEC-PLAN.md KR2, M2). Compiling
 changed how each cell reads its inputs and spells its codes, and no number: what its reports
 computed on each committed point was frozen before the change, and they still compute it, to
-1e-12 of each column's largest value (*Tests*, below); and every value the in-force model
+1e-10 of each column's largest value (*Tests*, below); and every value the in-force model
 cached on the committed points and on the full splice grid, 3,994,895 of them, was this
 one's, bit for bit, when the change was made, but the premium of the term under way on the
 78 rows where it is blank, which was NaN and is 0.0 beside a flag that says it is blank, and

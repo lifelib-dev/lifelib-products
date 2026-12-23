@@ -7468,7 +7468,7 @@ def test_the_phase_1_fingerprint_is_reproduced(committed, monkeypatch):
     (KRLIB-SEC-PLAN.md KR2), so before it changes anything the model as M13 commits it is
     frozen below (USLIB-SEC-PLAN.md §5.4): for each point, each column of ``result_cf()``
     and ``result_pols()``, its sum, its largest absolute value and its values at five fixed
-    months.  Every later version must reproduce it, to 1e-12 relative, floored at 1e-12 of
+    months.  Every later version must reproduce it, to 1e-10 relative, floored at 1e-10 of
     the column's own magnitude (``kr_sec_support.fingerprint_mismatches``), with the same
     points, frames and columns exactly.  The comparison reads the committed pass's frames
     (:class:`_Recorded`), so that no point is projected twice and none held swept;

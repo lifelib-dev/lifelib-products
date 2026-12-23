@@ -410,7 +410,7 @@ The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTer
 and modelx reads and runs the same formulas as before (KRLIB-SEC-PLAN.md KR2, M18).
 Compiling changed how each cell reads its inputs and spells its codes, and no number: what
 its reports computed on each committed point was frozen before the change, and they still
-compute it, to 1e-12 of each column's largest value (*Tests*, below); and every value the
+compute it, to 1e-10 of each column's largest value (*Tests*, below); and every value the
 in-force model cached on the committed points and on the full splice grid, 32,999,196
 of them, was this one's, bit for bit, when the change was made, but the annuity and the
 annuitised count carried on the 303 rows where each is blank,
