@@ -2148,7 +2148,8 @@ def test_a_month_past_two_tables_is_refused_for_the_first_read_compiled_too(sec_
     """Point 24, issued 120 months on for forty years, has *Indexjahre* past the forty years
     of both the returns and the Caps.  The month's return is read first, and is what the
     refusal names, compiled as in modelx: a compiled ``min`` does not evaluate two cells in
-    the order they are written."""
+    the order they are written.  And the compiled run prints nothing beside: pandas takes a
+    write into a DataFrame from compiled code for a chained one, and warns."""
     build = sec_build(SEC)
     late = put(24, duration_mth=-120, entry_age=25, ann_start_age=65)
     folder = compiled_case(build, tmp_path / "past",
@@ -2161,7 +2162,7 @@ def test_a_month_past_two_tables_is_refused_for_the_first_read_compiled_too(sec_
         for name, args in calls:
             assert raised(point(model, 24).cells[name], *args) == want, name
     got = run_compiled(folder.parent, build.package.name, {"refs": {}, "calls": {0: calls}})
-    assert got["exit"] == 0, got["stderr"]
+    assert got["exit"] == 0 and not got["stderr"], got["stderr"]
     assert got["values"][0] == [("raised", want)] * len(calls)
 
 
