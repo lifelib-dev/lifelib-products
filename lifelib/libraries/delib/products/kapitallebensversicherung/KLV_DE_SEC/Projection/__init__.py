@@ -107,8 +107,8 @@ guaranteed *Bruttobeitrag* and :func:`prem_freq_load` the *Ratenzahlungszuschlag
 new tariff prices new business and moves no premium already agreed. :func:`unisex_share_1st`
 is the male weight in the first-order death rates, which every reserve is struck on. **The
 reserves run on the contract's own basis**: those three, and the ``rechnungszins``, the
-``rating_factor``, the *Zillmerung* and the *Zillmersatz* the point carries itself, so no
-Reference of today moves a guaranteed value.
+``rating_factor``, the *Zillmerung* and the *Zillmersatz* the point carries itself. So no
+tariff of today moves a guaranteed value.
 
 Four are the surplus standing since the last anniversary, which nothing at the valuation
 date can restate, the declarations behind it being history: the *Überschussguthaben*
@@ -270,8 +270,8 @@ Z(k)                bonus_si_pp(k),                     Bonus sum insured
                     bonus_si_close_pp(t),
                     bonus_si_init()
 (offset)            prem_offset_pp(k)                   Beitragsverrechnung offset
-B phi               prem_charged_pp(k), prem_paid_pp(k)  Annual Zahlbeitrag before the
-                                                        offset, and after it
+B phi               prem_charged_pp(k),                 Annual Zahlbeitrag before the
+                    prem_paid_pp(k)                     offset, and after it
 (none)              prem_due(t),                        Whether an instalment is due,
                     prem_charged_inst_pp(t),            the one charged and the one
                     prem_inst_pp(t)                     collected

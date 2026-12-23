@@ -437,7 +437,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain, risikolebensversicherung]
+        shard: [toolchain, risikolebensversicherung, kapitallebensversicherung]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
@@ -662,7 +662,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [risikolebensversicherung]
+        module: [risikolebensversicherung, kapitallebensversicherung]
         os: [ubuntu-latest, windows-latest, macos-latest]
         grid: [core, full]
         exclude:

@@ -1273,12 +1273,12 @@ def _klv_paid_up_sum(s, d):
     return s.bfz_si_pp() if 0 < 12 * e <= d and s.is_paid_up(e) else 0.0
 
 
-# What KLV_DE_S carries into month d, before any month-d event: the guaranteed Bruttobeitrag,
-# the surcharge on it and the blend of the two sexes' rates it was struck on; the four surplus
-# balances standing since the last anniversary, S's av_sur_pp, bonus_si_pp and term_bonus_pp
-# of the policy year under way and the credit its bills are net of; and the sum of a contract
-# already paid up.  S opens its own in-force point with 6,000 in the account and the last
-# three at 0, and so does that point's twin.
+# What KLV_DE_S carries into month d, before any month-d event: the guaranteed
+# Bruttobeitrag, the surcharge on it and the blend of the two sexes' rates it was struck on;
+# the four surplus balances standing since the last anniversary, S's av_sur_pp, bonus_si_pp
+# and term_bonus_pp of the policy year under way and the credit its bills are net of; and
+# the sum of a contract already paid up.  S opens its own in-force point with 6,000 in the
+# account and the last four at 0, and so does that point's twin.
 _KLV_STATE = {
     "prem_gross_pp_init": lambda s, d: s.prem_gross_pp(),
     "prem_freq_load_init": lambda s, d: s.prem_freq_load(),

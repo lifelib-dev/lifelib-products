@@ -841,10 +841,9 @@ class SecTests:
         departs = cases.twin_departs.get(s_point, {}) if kind == "twin" else {}
         s_frame, frame = s_proj.result_cf(), sec_proj.result_cf()
         for name in departs.keys() & set(frame.columns):
-            months = list(departs[name])
-            frame = frame.assign(**{name: frame[name].where(
-                ~(frame.index + d).isin(months), (s_frame[name].reindex(frame.index + d)
-                                                  .set_axis(frame.index)))})
+            theirs = s_frame[name].reindex(frame.index + d).set_axis(frame.index)
+            apart = (frame.index + d).isin(list(departs[name]))
+            frame = frame.assign(**{name: frame[name].mask(apart, theirs)})
         assert frame_mismatches(s_frame, frame, t_offset=d, atol=cases.frame_atol) == []
         more = {"proj_len"} if d else set()         # S's own frame may run from issue
         if departs:
@@ -1248,7 +1247,7 @@ class SecTests:
         _, file, edit, message = table
         folder = cases.inputs(tmp_path, edits={file: edit})
         with reading(folder, "table") as model:
-            text = first_refusal(model)
+            text = raised(model.Data.model_point_table) or first_refusal(model)
             assert text == f"ValueError: {message}", text
 
     def test_a_point_the_contract_does_not_issue_is_refused(self, cases, tmp_path,
