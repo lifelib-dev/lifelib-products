@@ -1368,7 +1368,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
     build = sec_build(SEC)
     table = CASES.committed()
     for label, values in ((2, {"issue_year": 1950}),
-                          (3, {"issue_year": 2005, "rechnungszins": 0.0275,
+                          (3, {"issue_year": 2008, "rechnungszins": 0.0225,
                                "cost_id": "std_40", "policy_term": 40, "prem_term": 40}),
                           (21, {"surplus_credit_pp_init": 5000.0})):
         table = put(label, **values)(table)
@@ -1383,6 +1383,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         assert point(model, 21).prem_paid_pp(9) == 0.0
         assert point(model, 3).zins_ueberschuss_rate(0) == 0.0
         assert point(model, 3).surplus_base_pp(0) == point(model, 3).res_guar_pp(0) == 0.0
+        assert point(model, 2).res_min_pp(1) == 0.5 * point(model, 2).res_net_pp(1) > 0.0
         assert point(model, 11).bfz_fails() and point(model, 24).is_paid_up(10)
     lines = compiled_mismatches(build, folder, refs=refs, also=_klv_c4_also)
     assert not lines, "\n".join(lines)
