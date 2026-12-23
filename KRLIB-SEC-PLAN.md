@@ -16684,6 +16684,19 @@ the SEC modules, the generators' and fingerprints' checks, the harness check, do
 the scaffolding. A dispatch of the Tests workflow is the owner's to make, and each run made
 is recorded where it falls.
 
+**The first run** (2026-12-23), dispatched by the owner on `d2714a3`, run 51343475437, after
+M10, M12, M16 and M18 had landed and before M14: 203 jobs, 157 passed, 14 failed and 32
+cancelled, every one of these a `macos-latest` job GitHub cancelled before a runner took it.
+Every `cython_kr` leg passed, the six compiled models on ubuntu and Windows, Medical's 1 MiB
+Windows stack (§6.4, *Record — M10*) among them; and krlib's whole suite ran on the 7 GB
+macOS runner on Python 3.11 within its memory (K21). The 14 failures had four causes, each
+settled since: the harness test that took pandas 3.0's misread of a float for granted,
+every `test` leg's one failure (`6fdf7e9`); Pension's `parsed` edge, the same assumption,
+in both its `sec_kr` legs that ran (Pension's C step); Child's and LTC's runner refusals on
+Windows, a piped stderr writing Korean as backslash escapes (`b14b942` and the reworks);
+and Medical's fingerprint on macOS, 2e-12 of a column's largest value, which C2's 1e-12
+refused (`13907a2`). §4's *Decided at the first CI run* gives each rule.
+
 ---
 
 ## 8. Risks
