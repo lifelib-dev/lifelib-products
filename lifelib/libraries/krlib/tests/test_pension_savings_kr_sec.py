@@ -33,14 +33,17 @@ plan's tests (its §5) and the product's own facts:
   §6.8, *Splice months*): the first anniversary, the ladder's steps, the 계약체결비용's
   end, 납입완료, the last surrender month, the 연금개시일, the 보증지급기간's end, the
   납입유예, the loan's draw, the certain period's last instalment and the terminal year's
-  spread.  Twelve variants of S's points, in a copy of S's tables, add every module on the
-  anchor and on three other points, the 해약공제액 at its 별표 14 cap, the certain form with
-  a holiday, the floor scenario on the life form, the female ratchet in the money, the
+  spread.  Fourteen variants of S's points, in a copy of S's tables, add every module on
+  the anchor and on three other points, the 해약공제액 at its 별표 14 cap, the certain form
+  with a holiday, the floor scenario on the life form, the female ratchet in the money, the
   commencement vintage with a 20-year guarantee, the longest life cover from issue age 0,
-  the longest deferral, 0 to 80 with a three-year holiday, and the hybrid path on the
-  certain form.  The commissions ``Pension_KR_S`` ships at 0 are switched on throughout
-  the splice, expense inflation held at 0 in both models, and the female revised vintage
-  made heavier than the issue one, so that the ratchet strikes it.
+  the longest deferral, 0 to 80 with a three-year holiday, the hybrid path on the certain
+  form, a female annuitant from issue age 0, younger than the law's setback, and the
+  ratchet on the certain form; a fifteenth, the every-module point on twelfths that are not
+  exact, is the every-state test's.  The commissions ``Pension_KR_S`` ships at 0 are
+  switched on throughout the splice, expense inflation held at 0 in both models, and the
+  female revised vintage made heavier than the issue one, so that the ratchet strikes it;
+  and a pair of rows on the charges at 0.5 and 0.5 holds the statutory cap at its floor.
 * T3, future new business: a point issued ``k`` months after the valuation date is S's
   projection ``k`` months on, with zeros before issue and no rate evaluated there, its path
   re-based to ``-k``.
@@ -190,7 +193,15 @@ S_POINTS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 # 18, S point 4 on the hybrid path, the certain form;
 # 19 to 21, S points 3, 4 and 5 with every module on, as on variant 10: the loan drawn
 #   inside the premium term of the point with no gap, whose 연금개시일 is 납입완료, and after
-#   the premiums of the two certain forms, each netted with the dividends at its switch.
+#   the premiums of the two certain forms, each netted with the dividends at its switch;
+# 22, S point 2 from issue age 0 to 55 on the ratchet with a 20-year guarantee, a female
+#   annuitant younger than the law's setback, its age's floor at 0 (M19's review, finding
+#   8);
+# 23, S point 4 on the ratchet with the loan, a 0.2% dividend and a one-year 납입유예, the
+#   ratchet on the certain form, which reads the issue table in payment as in deferral;
+# 24, S point 9 with a 기본보험료 of ₩1,000,000 and a 추가납입 of ₩700,000 a year, whose
+#   twelfths are inexact, so that the premiums paid S sums lie off the schedule's product
+#   by its rounding, which the every-state test restates (finding 6).
 #
 # Each variant is (the S point it changes, the columns it changes); the policy_id keeps the
 # generated ids apart.
@@ -211,6 +222,11 @@ VARIANTS = {
                       "div_rate": 0.002, "surr_chg_rate": 0.0867,
                       "addl_prem_pp": addl})
        for point, base, addl in ((19, 3, 3600000), (20, 4, 1200000), (21, 5, 6000000))},
+    22: (2, {"policy_id": "KR-PEN-9022", "issue_age": 0, "defer_gap_y": 35,
+             "annuity_start_age": 55, "guar_term_y": 20, "mort_vintage": "ratchet"}),
+    23: (4, {"policy_id": "KR-PEN-9023", "mort_vintage": "ratchet", "loan_on": 1, "par": 1,
+             "div_rate": 0.002, "holiday_years": 1}),
+    24: (9, {"policy_id": "KR-PEN-9024", "premium_pp": 1000000, "addl_prem_pp": 700000}),
 }
 
 # The female revised vintage's improvement factor in the splice: heavier than the issue
@@ -320,7 +336,10 @@ POINT_MTHS = {
 # money and in payment on it; the 20-year guarantee's end; the longest cover's switch and
 # its last month; the longest deferral's holiday, switch and last month; the hybrid's 3.5%
 # end on the certain form; and on the three other points with every module on, the draw and
-# the switch, the loan and the dividends netted there.
+# the switch, the loan and the dividends netted there; the female annuitant younger than
+# the law's setback, at 1, 12 and its last month below it, 47, and the ratchet decided at
+# its switch, 660; and the ratchet on the certain form at its draw, its switch a holiday
+# deferred and in payment.  Variant 24 is restated by the every-state test alone.
 VARIANT_MTHS = {10: (1, 12, 61, 179, 180, 181, 240, 299, 300, 301),
                 11: (1, 12, 24, 48, 60, 61),
                 12: (95, 96, 120, 239, 264, 443, 444, 445, 683),
@@ -329,10 +348,12 @@ VARIANT_MTHS = {10: (1, 12, 61, 179, 180, 181, 240, 299, 300, 301),
                 15: (300, 301, 539, 540, 541),
                 16: (1, 659, 660, 661, 780, 1451),
                 17: (96, 131, 132, 995, 996, 997, 1451),
-                                18: (30, 59, 60, 61, 420, 421),
+                18: (30, 59, 60, 61, 420, 421),
                 19: (179, 180, 181, 239, 240, 241),
                 20: (180, 181, 419, 420, 421),
-                21: (180, 181, 359, 360, 361)}
+                21: (180, 181, 359, 360, 361),
+                22: (1, 12, 47, 48, 660, 661),
+                23: (180, 200, 431, 432, 433, 600)}
 
 # T3's months: issued one month on, which puts the policy anniversaries a month off the
 # valuation years, and twelve, which puts them back on; and later, more than a year after
@@ -381,6 +402,8 @@ CORE_SPLICES = {
     ("derived", 15, 540): "the commencement vintage at its 20-year guarantee's end",
     ("derived", 16, 660): "the longest cover at its switch",
     ("derived", 17, 996): "the longest deferral at its switch",
+    ("derived", 22, 12): "the law's age at its floor, a female annuitant aged 1",
+    ("derived", 23, 600): "the ratchet on the certain form in payment",
 }
 CORE_FUTURES = {
     (1, 1): "issued a month off the valuation anniversaries",
@@ -946,6 +969,51 @@ def splice_records():
     return {}
 
 
+def _whole_premium_charged(table):
+    """The pricing table with the 계약체결비용 and the 계약관리비용 at 0.5 each, the whole
+    기본보험료 charged, as :data:`TABLE_EDGES` reads them."""
+    return _then(_written("value", 0.5, _key_is("item", "acq_charge_rate")),
+                 _written("value", 0.5, _key_is("item", "maint_charge_rate")))(table)
+
+
+# The rows of S point 8, the 해약공제액's point, that :func:`capped` restates: inside the
+# run-off, where the 해약공제액 its rate gives is above 0.
+CAPPED_MTHS = (12, 30)
+
+
+@pytest.fixture(scope="class")
+def capped(tmp_path_factory):
+    """S and SEC on the splice's tables with the whole 기본보험료 charged, S point 8 alone
+    and its rows at :data:`CAPPED_MTHS`: ``(s, sec, table)``.
+
+    The statutory cap, ``max(0, gross - deduct)``, binds at its floor only where the
+    loading outweighs the premium, which the charges at 0.5 and 0.5 make so, and no splice
+    row reaches it on the splice's tables; so a pair of rows holds it, compared with S as
+    T2 compares a row, as the loan's cap is held, and the reach test reads them beside the
+    core.  Scoped to :class:`TestTheSplice`, both models closed as the class ends.
+    """
+    root = tmp_path_factory.mktemp("capped")
+    edits = {**SPLICE_EDITS, PRICING: _whole_premium_charged}
+    s = mx.read_model(temp_inputs(root / "s", model_path(TWIN),
+                                  model_points=_s_table().loc[[8]], edits=edits),
+                      name=_name("s_floored"))
+    try:
+        spec = dataclasses.replace(SPEC, derived=tuple((8, d) for d in CAPPED_MTHS),
+                                   future=())
+        table, companions = build_sec_table(spec, s)
+        table = table[table["row_kind"] == "derived"]
+        sec = mx.read_model(_sec_inputs(root / "sec", table, {**edits, **companions}),
+                            name=_name("sec_floored"))
+        try:
+            yield s, sec, table
+        finally:
+            _release_all(sec)
+            sec.close()
+    finally:
+        _release_all(s)
+        s.close()
+
+
 # The splice's S points swept so far, as (model name, S point) (_swept).
 _SWEPT = set()
 
@@ -1088,6 +1156,9 @@ AT_VALUATION = {
     "a vintage struck carried": lambda x: (
         x.mort_vintage() == "ratchet" and x.payout_form() == "life_guar"
         and x.duration_mth_init() > x.annuitisation_t()),
+    "the ratchet on the certain form in payment": lambda x: (
+        x.mort_vintage() == "ratchet" and x.payout_form() == "certain"
+        and x.duration_mth_init() > x.annuitisation_t()),
     "a struck vintage other than the issue table": lambda x: (
         x.mort_vintage() == "ratchet" and x.payout_form() == "life_guar"
         and x.duration_mth_init() > x.annuitisation_t()
@@ -1135,6 +1206,10 @@ IN_FRAME = {
         _at_switch(x, t) and x.mort_vintage() == "ratchet"
         and x.payout_form() == "life_guar"
         and x.mort_table_name() == x.mort_table_issue()),
+    "the law's age at its floor": lambda x, t: (
+        x.is_active(t) and x.age(t) < x.mort_anchor(x.mort_table_name(), "age_setback")),
+    "the statutory cap at its floor": lambda x, t: (
+        _in_deferral(x, t) and x.surr_chg_rate() > 0.0 and x.surr_chg_cap_pp() == 0.0),
     "a death in the deferral": lambda x, t: (
         _in_deferral(x, t) and x.pols_death(t) > 0.0),
     "a surrender in the deferral": lambda x, t: (
@@ -1223,6 +1298,29 @@ def _record_of(spliced, records, case):
 
 # ---------------------------------------------------------------------------
 # Helpers of the every-state test, which TestTheSplice holds
+
+
+def _pricing_item(item, value):
+    """An edit of the pricing table writing ``value`` as ``item``."""
+    return lambda t: t.assign(value=t["value"].where(t["item"] != item, value))
+
+
+# The every-state test's sets beside the splice's tables, as (tag, the tables' edits, the S
+# points restated, the side of the 연금개시일 the default run restates them on, what the
+# rows must hold): an annuity charge of 1 on the anchor and the 20-year certain form, an
+# annuity of 0 struck on a 평가액 above 0, in payment; and a 납입유예 from issue on the
+# every-module point, its fund and its dividends below 0, in the deferral.  The full grid
+# restates each at every month of _every_state_months, on both sides.
+EVERY_STATE_SETS = (
+    ("charged", {PRICING: _pricing_item("annuity_charge_rate", 1.0)}, (1, 4),
+     lambda d, n: d > n,
+     lambda rows: ((rows["annuity_amount_pp_init"] == 0.0)
+                   & (rows["annuity_fund_net_pp_init"] > 0.0)).any()),
+    ("suspended", {PRICING: _pricing_item("holiday_start_year", 0)}, (9,),
+     lambda d, n: d <= n,
+     lambda rows: ((rows["av_pp_init"] < 0.0).any()
+                   and (rows["div_acc_pp_init"] < 0.0).any())),
+)
 
 
 def _every_state_months(end, switch, paid, guarantee):
@@ -1464,6 +1562,25 @@ class TestTheSplice:
     # ---------------------------------------------------------------------------
     # T5 -- every state S reaches
 
+    def test_the_statutory_cap_at_its_floor_continues_its_s_projection(self, capped):
+        """The 해약공제액's statutory cap at its floor, 0, continues S (T2; M19's review,
+        finding 8).
+
+        On the charges at 0.5 and 0.5 the 표준해약공제액's loading outweighs the premium,
+        ``gross - deduct`` is below 0 and the cap is its floor, 0, which holds the
+        해약공제액 at 0 where the run-off of its rate is above 0, so that the surrender
+        value is the fund.  S point 8 restated at 12 and at 30 (:func:`capped`) each
+        continue S in every cell, as T2 compares a row, the cap 0 in both models.
+        """
+        s, sec, table = capped
+        for point_id, month in zip(table["point_id"], table["source_mth"]):
+            p, q = _point(sec, point_id), _point(s, 8)
+            assert _compare(q, p, month, SPLICE_EXEMPT) == [], month
+            assert p.surr_chg_cap_pp() == 0.0 == q.surr_chg_cap_pp()
+            assert p.surr_chg_pp(0) == 0.0 < p.surr_chg_rate()
+            assert p.cv_pp(0) == p.av_pp(0)
+            del p, q
+
     def test_every_state_s_reaches_is_accepted_in_force(self, spliced, tmp_path):
         """Every state ``Pension_KR_S`` reaches is a valid opening state (T5).
 
@@ -1473,8 +1590,15 @@ class TestTheSplice:
         accept every row: no rule refuses a state S reaches, and the 연금개시일 and the
         guarantee's end, where the rules of a contract in payment turn, are read either
         side.  The rows hold the states the rules are about: a fund, a loan and dividends
-        carried, a survival to the switch, an annuity and a 평가액 carried, and a vintage
-        struck.
+        carried, a survival to the switch, an annuity and a 평가액 carried, a vintage
+        struck, and premiums paid that S sums off the schedule's product, variant 24's
+        twelfths being inexact.  And beside the splice's tables, the sets that take S to
+        the states the rules turn on (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+        M18*; M19's review, finding 6; :data:`EVERY_STATE_SETS`), each restated the same
+        way, by default on the side of the 연금개시일 its state lies on, and each holding
+        its state: an annuity charge of 1, which strikes an annuity of 0 on a 평가액 above
+        0, and a 납입유예 from issue, ``holiday_start_year`` 0, which takes the fund and the
+        dividends below 0.
         """
         s = spliced[0]
         reached = _states(s)
@@ -1491,6 +1615,25 @@ class TestTheSplice:
         assert set(derived["mort_table_struck"].dropna()) == {"annuitant_issue",
                                                               "annuitant_revised"}
         assert (derived["cum_prem_pp_init"] > 0.0).all()
+        inexact = derived[derived["premium_pp"] == 1000000.0]
+        months = inexact["duration_mth"].clip(upper=12 * inexact["premium_term_y"])
+        schedule = (inexact["premium_pp"] + inexact["addl_prem_pp"]) / 12.0 * months
+        assert (inexact["cum_prem_pp_init"] != schedule).any()
+        for tag, edits, points, side, holds in EVERY_STATE_SETS:
+            edits = {**SPLICE_EDITS, **edits}
+            other = mx.read_model(temp_inputs(tmp_path / tag / "s", model_path(TWIN),
+                                              model_points=_s_table().loc[list(points)],
+                                              edits=edits), name=_name(f"s_{tag}"))
+            try:
+                states = [(p, d) for p, d in _states(other)
+                          if SEC_FULL or side(d, N_SWITCH[p])]
+                folder, rows = _restated(tmp_path / tag / "sec", other, states, edits)
+                refused = _refused_in_force(folder)
+                assert not refused, f"{tag}: {len(refused)} refused, first: {refused[:5]}"
+                assert holds(rows[rows["row_kind"] == "derived"]), tag
+            finally:
+                _release_all(other)
+                other.close()
 
     # ---------------------------------------------------------------------------
     # Outside cover, on the committed points and the splice's future rows
@@ -1563,15 +1706,17 @@ class TestTheSplice:
     # ---------------------------------------------------------------------------
     # The core's reach
 
-    def test_the_core_grid_reaches_every_branch(self, spliced, splice_records):
+    def test_the_core_grid_reaches_every_branch(self, spliced, splice_records, capped):
         """The default run's rows reach what the full grid reaches (KR6).
 
         Of the table's columns, each case is described by what it is: the contract's
         boundaries and each code, each kind of valuation month, and each of the product's
         events at ``t = 0``; and in the model's own values (:data:`AT_VALUATION`,
         :data:`IN_FRAME`), every opening-state column in use, every branch and both sides
-        of every ``min`` and ``max``.  The core must reach each; and on the full grid,
-        whatever the rest of the grid reaches the core reaches too.
+        of every ``min`` and ``max``.  The core must reach each, but the statutory cap's
+        floor, which no row on the splice's tables reaches and the pair of rows
+        :func:`capped` holds, read beside the core; and on the full grid, whatever the rest
+        of the grid reaches the core reaches too.
         """
         s_table = _s_table_with_variants()
 
@@ -1636,6 +1781,9 @@ class TestTheSplice:
         reached = set()
         for case in sorted(CORE_GRID):
             reached |= _record_of(spliced, splice_records, case)["branches"]
+        sec_capped, capped_rows = capped[1], capped[2]
+        for point_id in capped_rows["point_id"]:
+            reached |= _branches(_point(sec_capped, point_id))
         missing = [what for what in (*AT_VALUATION, *IN_FRAME) if what not in reached]
         assert not missing, f"no core row reaches: {missing}"
         if SEC_FULL:
@@ -2131,7 +2279,7 @@ D200 = _label(_C, "derived", 9, 200)        # its loan and dividends carried
 D325 = _label(_C, "derived", 9, 325)        # in payment on the ratchet
 F13 = _label(_C, "future", 8, -13)          # the hybrid point issued 13 months on
 C30 = _label(_C, "derived", 6, 30)          # the 5년납 certain form in its deferral
-R61 = _label(_C, "derived", 6, 61)          # in payment, its pyeonggaaek at the 100.1% floor
+R61 = _label(_C, "derived", 6, 61)          # in payment, its pyeonggaaek at its floor
 del _C
 
 _FIRST_PAST_1 = math.nextafter(1.0, 2.0)
@@ -2174,6 +2322,12 @@ def _held_at_most(edge):
 _SHIPPED_PRICING = pd.read_csv(model_path(SEC).parent / PRICING, index_col="item")["value"]
 _FUND_RATIO = float(_SHIPPED_PRICING["min_fund_ratio"])
 _CHARGE = float(_SHIPPED_PRICING["annuity_charge_rate"])
+
+
+# A 기본보험료 on the 20년납 anchor whose premiums paid, ``P / 12 x 240``, a table holds as
+# itself and whose 100.1% floor of them it does not, the default parser reading the floor's
+# text an ulp below it (the edges test).
+_FLOORED_PREMIUM = 6293000.0
 
 
 def _strike_most(net, certain):
@@ -2222,8 +2376,8 @@ _PAID_BOUNDS = ("{{file}}: cum_prem_pp_init must lie between the premiums of the
 _DEFERRED_SURVIVAL = ("{{file}}: lives_if_init must be above 0 on a contract in force at "
                       "or before its yeongeum gaesiil, on a jongsin yeongeum-hyeong point, "
                       "whose count is divided by the survival to the yeongeum gaesiil, and "
-                      "on any point counting contracts, a survival of 0 holding none; it is "
-                      "not at point_id {points}")
+                      "on any point counting contracts, a survival of 0 holding none; it "
+                      "is not at point_id {points}")
 _FUND_FLOOR = ("{{file}}: annuity_fund_net_pp_init must be at least min_fund_ratio, 1.001, "
                "times cum_prem_pp_init, to 1e-12, on a contract valued after its yeongeum "
                "gaesiil whose floor applies, min_fund_on 1, with no loan and no dividend, "
@@ -2303,8 +2457,11 @@ MALFORMED = [
      _whole("payout_term_y", f"[{T4}]")),
     ("an infinite guarantee", _set("guar_term_y", [T1], math.inf),
      _whole("guar_term_y", f"[{T1}]")),
-    ("a holiday at 2**53", _set("holiday_years", [T9], 2.0 ** 53),
-     f"{{file}}: holiday_years must be below 2**53 in size; it is not at point_id [{T9}]"),
+    *[(f"{c} at 2**53", _set(c, [p], 2.0 ** 53),
+       f"{{file}}: {c} must be below 2**53 in size; it is not at point_id [{p}]")
+      for c, p in (("issue_age", T1), ("premium_term_y", T1), ("defer_gap_y", T1),
+                   ("annuity_start_age", T1), ("payout_term_y", T4), ("guar_term_y", T1),
+                   ("holiday_years", T9))],
     # 9, the annuity start age is the sum
     ("an annuity start age not the sum", _set("annuity_start_age", [T1], 66),
      f"{{file}}: annuity_start_age must be issue_age + premium_term_y + defer_gap_y; it is "
@@ -2349,9 +2506,9 @@ MALFORMED = [
        _number_zero_or_more("div_rate", f"[{T9}]"))
       for name, value in (("blank", math.nan), ("-1", -1.0),
                           ("one float below 0", _FIRST_BELOW_0))],
-    ("a dividend on a mubaedang point", _set("div_rate", [T1], 0.002),
-     f"{{file}}: div_rate must be 0 on a mubaedang point, par 0; it is not at point_id "
-     f"[{T1}]"),
+    *[(f"a dividend of {name} on a mubaedang point", _set("div_rate", [T1], value),
+       f"{{file}}: div_rate must be 0 on a mubaedang point, par 0; it is not at point_id "
+       f"[{T1}]") for name, value in (("0.002", 0.002), ("one float", _held_above(0.0)))],
     # 13, the holiday
     ("a holiday past its maximum", _set("holiday_years", [T9], 4),
      f"{{file}}: holiday_years must be at most holiday_max_years, 3; it is not at point_id "
@@ -2363,9 +2520,10 @@ MALFORMED = [
     *[(f"a survival of {name}", _set("lives_if_init", [D12], value), _lives(f"[{D12}]"))
       for name, value in (("1.5", 1.5), ("one float past 1", _FIRST_PAST_1),
                           ("one float below 0", _FIRST_BELOW_0), ("blank", math.nan))],
-    ("a survival below 1 on new business", _set("lives_if_init", [T1], 0.99),
-     f"{{file}}: lives_if_init must be 1 on a contract not yet in force; it is not at "
-     f"point_id [{T1}]"),
+    *[(f"a survival of {name} on new business", _set("lives_if_init", [T1], value),
+       f"{{file}}: lives_if_init must be 1 on a contract not yet in force; it is not at "
+       f"point_id [{T1}]") for name, value in (("0.99", 0.99),
+                                              ("one float below 1", _held_below(1.0)))],
     ("a survival of 0 in the deferral", _set("lives_if_init", [D12], 0.0),
      _DEFERRED_SURVIVAL.format(points=f"[{D12}]")),
     ("a survival of 0 on the certain form counting contracts",
@@ -2505,7 +2663,58 @@ MALFORMED = [
        f"on a commencement or ratchet point and mort_table_struck where set, must be a "
        f"table of {MORT} and {ANCHOR} for the point's sex; it is not at point_id [{p}]")
       for c, p in (("mort_table_issue", T1),)],
-    # the rules' order: each row breaks two rules and is named by the first
+    # the rules' order: each row breaks two rules and is named by the first, one in each
+    # stretch of the list (JPLIB-SEC-PLAN.md §4, *Decided at the review of M17*); rules
+    # 22 to 24 read the tables as well, and ZERO_DIVISORS holds their stretches
+    ("a missing column and a point_id twice",
+     _then(_drop("premium_pp"), lambda t: t.rename(index={D12: D240})),
+     "{file} has no premium_pp column"),
+    ("a point_id twice and a count", _then(lambda t: t.rename(index={D12: D240}),
+                                           _set("policy_count", [T1], -1.0)),
+     f"{{file}}: point_id [{D240}] appears more than once"),
+    ("a duration not whole and past the horizon", _set("duration_mth", [F13], -121.5),
+     f"{{file}}: duration_mth must be a whole number of months; it is not at point_id "
+     f"[{F13}]"),
+    ("past the horizon and a flag", _then(_set("duration_mth", [F13], -121),
+                                          _set("loan_on", [F13], 2)),
+     f"{{file}}: duration_mth must be -120 or more, a contract issued at most 120 months "
+     f"after the valuation date; it is not at point_id [{F13}]"),
+    ("a sex and an issue age", _then(_set("sex", [T1], "X"), _set("issue_age", [T1], 40.5)),
+     f"{{file}}: sex must be M or F; it is not at point_id [{T1}]"),
+    ("a premium term neither the sum nor on the menu", _set("premium_term_y", [T1], 7),
+     f"{{file}}: annuity_start_age must be issue_age + premium_term_y + defer_gap_y; it is "
+     f"not at point_id [{T1}]"),
+    ("a premium term off the menu and a premium",
+     _then(_set("premium_term_y", [T1], 7), _set("defer_gap_y", [T1], 18),
+           _set("premium_pp", [T1], 0.0)),
+     f"{{file}}: premium_term_y must be 5, 10, 15 or 20 years, or the whole deferral, "
+     f"jeongi nap, defer_gap_y 0, of 5 years or more; it is not at point_id [{T1}]"),
+    ("a dividend on a mubaedang point and a holiday",
+     _then(_set("div_rate", [T1], 0.002), _set("holiday_years", [T1], 4)),
+     f"{{file}}: div_rate must be 0 on a mubaedang point, par 0; it is not at point_id "
+     f"[{T1}]"),
+    ("a holiday and a survival", _then(_set("holiday_years", [T9], 4),
+                                       _set("lives_if_init", [T9], 1.5)),
+     f"{{file}}: holiday_years must be at most holiday_max_years, 3; it is not at point_id "
+     f"[{T9}]"),
+    ("a blank fund and a loan", _then(_set("av_pp_init", [D200], math.nan),
+                                      _set("loan_pp_init", [D200], -1.0)),
+     f"{{file}}: av_pp_init must be a finite number on a contract in force at or before "
+     f"its yeongeum gaesiil; it is not at point_id [{D200}]"),
+    ("a loan and blank dividends", _then(_set("loan_pp_init", [D200], -1.0),
+                                         _set("div_acc_pp_init", [D200], math.nan)),
+     f"{{file}}: loan_pp_init must be a number, 0 or more, on a loan point valued after "
+     f"the draw and at or before its yeongeum gaesiil; it is not at point_id [{D200}]"),
+    ("blank dividends and an annuity", _then(_set("div_acc_pp_init", [D200], math.nan),
+                                             _set("annuity_amount_pp_init", [D200], 1.0)),
+     f"{{file}}: div_acc_pp_init must be a finite number on a baedang point in force at or "
+     f"before its yeongeum gaesiil; it is not at point_id [{D200}]"),
+    ("a blank survival to the switch and a blank vintage struck",
+     _then(_set("surv_to_payout_init", [D325], math.nan),
+           _set("mort_table_struck", [D325], math.nan)),
+     f"{{file}}: surv_to_payout_init must be a number above 0, at most 1 and at least "
+     f"lives_if_init on a jongsin yeongeum-hyeong point valued inside its bojeung jigeup "
+     f"gigan; it is not at point_id [{D325}]"),
     ("a count and a duration", _then(_set("policy_count", [D12], -1.0),
                                      _set("duration_mth", [D12], 12.5)),
      f"{{file}}: policy_count must be a number, zero or more; it is not at point_id "
@@ -2769,6 +2978,12 @@ NOT_ISSUED = [
      {"omega_age_max": 119}, {}, T1,
      f"point_id {T1}: the yeongeum gaesi nai, 81, is outside annuity_start_age_min to "
      f"annuity_start_age_max, 55 to 80", None),
+    ("both terminal ages above omega_age_max on the commencement vintage", None, {},
+     {ANCHOR: _then(_omega_of("annuitant_issue", "M", 121),
+                    _omega_of("annuitant_revised", "M", 121))},
+     _label(_committed(), "twin", 7, 0),
+     f"point_id {_label(_committed(), 'twin', 7, 0)}: the terminal age of annuitant_issue, "
+     f"121, is above omega_age_max, 120", None),
     ("a terminal age and a guarantee past it", None, {"omega_age_max": 82},
      {ANCHOR: _low_omega(83)}, T3,
      f"point_id {T3}: the terminal age of annuitant_issue, 83, is above omega_age_max, 82",
@@ -2888,14 +3103,16 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
     a loan of 0 after the draw, and dividends of 0 where none is declared; a loan at its
     cap and a cent; an annuity and its 평가액 of 0, on the every-module point past its
     guarantee, whose loan nets against its fund; a 평가액 at its 100.1% floor, which the
-    floor point in payment holds exactly, and an annuity at the most its 평가액 strikes on
-    either form, on the certain form's last instalment and the anchor's last months; a
-    survival to the switch equal to the survival, and of 1; a survival of 0 on the
+    floor point in payment holds exactly, and one written at its floor that the default
+    parser reads back an ulp below it, which the floor's 1e-12 of slack admits, on the
+    anchor past its guarantee paying ₩6,293,000 a year; and an annuity at the most its 평가액
+    strikes on either form, on the certain form's last instalment and the anchor's last
+    months; a survival to the switch equal to the survival, and of 1; a survival of 0 on the
     확정기간연금형 in payment, whose instalments outlive the annuitant, and in its deferral
     counting no contract; a survival one float above 0 on the anchor in its deferral; the
     추가납입 at its 200% cap and the contribution at its ceiling; and the 납입유예 at its
-    three years.  And each bound and menu term of the contract projects: an
-    issue age of 0 with a 연금개시나이 of 55, a 연금개시나이 of 80, the 15년납, the one term of
+    three years.  And each bound and menu term of the contract projects: an issue age of 0
+    with a 연금개시나이 of 55, a 연금개시나이 of 80, the 15년납, the one term of
     the menu no committed point holds, and the 전기납 of 8 years, off the menu of 5, 10, 15
     and 20 the other premium terms keep, with a one-year 납입유예 from the model-wide year
     8, the latest the rule admits.  The default run reads the interface's edges, each on the
@@ -2919,6 +3136,7 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
     floored = _label(committed, "derived", 6, 61)
     unborn = _label(committed, "derived", 6, 30)
     faint = _label(committed, "derived", 1, 125)
+    parsed = _label(committed, "derived", 1, 420)
 
     def edit(table):
         table = _set("policy_count", [last], 0.0)(table)
@@ -2945,6 +3163,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
             _set("annuity_amount_pp_init", [last], strikes[last]),
             _set("policy_count", [unborn], 0.0), _set("lives_if_init", [unborn], 0.0),
             _set("lives_if_init", [faint], math.nextafter(0.0, 1.0)),
+            _set("premium_pp", [parsed], _FLOORED_PREMIUM),
+            _set("cum_prem_pp_init", [parsed], _FLOORED_PREMIUM / 12.0 * 240),
+            _set("annuity_fund_net_pp_init", [parsed],
+                 _FUND_RATIO * (_FLOORED_PREMIUM / 12.0 * 240)),
             _set("addl_prem_pp", [T3], 7200000.0), _set("addl_prem_pp", [T5], 6000000.0),
             _set("holiday_years", [T4], 3),
             _set("issue_age", [T1], 0), _set("defer_gap_y", [T1], 35),
@@ -2992,6 +3214,10 @@ def test_the_edges_of_the_in_force_interface_are_accepted(tmp_path, grid):
         assert p.proj_len() > 0 and (df == 0.0).all().all()
         p = _point(model, faint)
         assert p.lives_if(0) == math.nextafter(0.0, 1.0) and p.pols_if(0) > 0.0
+        p = _point(model, parsed)
+        floor = _FUND_RATIO * p.cum_prem_pp(0)
+        assert floor == _FUND_RATIO * (_FLOORED_PREMIUM / 12.0 * 240)
+        assert floor * (1.0 - 1e-12) <= p.annuity_fund_net_pp() < floor
         for point in (early, first, holiday, draw, drawn, capped, nil, level, female,
                       certain):
             p = _point(model, point)
@@ -3277,7 +3503,15 @@ UNREADABLE = [
            "a number, 0 or more", 11),
           ("draw share below 0", "loan_draw_frac", -0.5, "a number from 0 to 1", 21),
           ("draw year at a half", "loan_draw_year", 15.5, _YEARS, 22),
-          ("holiday start of 2**53", "holiday_start_year", 2.0 ** 53, _YEARS, 23))],
+          ("holiday start of 2**53", "holiday_start_year", 2.0 ** 53, _YEARS, 23),
+          ("run-off of 2**53", "surr_chg_years", 2.0 ** 53,
+           "a whole number, 2 or more, below 2**53", 15),
+          ("level period of 2**53", "surr_chg_cap_level_years", 2.0 ** 53,
+           "a whole number, 1 or more, below 2**53", 19),
+          ("charge period of 2**53", "acq_charge_years", 2.0 ** 53, _YEARS, 7),
+          ("term cap of 2**53", "surr_chg_cap_term_cap", 2.0 ** 53, _YEARS, 18),
+          ("draw year of 2**53", "loan_draw_year", 2.0 ** 53, _YEARS, 22),
+          ("holiday maximum of 2**53", "holiday_max_years", 2.0 ** 53, _YEARS, 24))],
     ("charges a float past the premium", PRICING,
      _then(_written("value", 0.5, _key_is("item", "acq_charge_rate")),
            _written("value", _PAST_1 - 0.5, _key_is("item", "maint_charge_rate"))),
@@ -3308,7 +3542,10 @@ UNREADABLE = [
           ("a credit rate one float past 1", "credit_rate_low_income", _PAST_1,
            "a number from 0 to 1", 2),
           ("a negative ceiling", "contribution_ceiling", -1.0, "a number, 0 or more", 6),
-          ("a minimum age at a half", "min_annuity_age", 55.5, _YEARS, 13))],
+          ("a minimum age at a half", "min_annuity_age", 55.5, _YEARS, 13),
+          ("a minimum age of 2**53", "min_annuity_age", 2.0 ** 53, _YEARS, 13),
+          ("a minimum account of 2**53", "min_account_years", 2.0 ** 53, _YEARS, 14),
+          ("a limit base of 2**53", "limit_denominator_base", 2.0 ** 53, _YEARS, 15))],
 ]
 
 # The default run reads each table with a fault of each kind its cell refuses, a column
@@ -3326,6 +3563,7 @@ UNREADABLE_CORE = frozenset({
     "a month of 60.5", "a path's month twice", "a declared rate of -1",
     "a ladder year at a half", "a ladder without its year 0", "a floor of -1",
     "a pricing item missing", "a quarterly premium", "a level period of 0",
+    "a run-off of 2**53", "a level period of 2**53", "a minimum age of 2**53",
     "charges a float past the premium", "an expense item twice",
     "an acquisition expense one float below 0", "a tax item missing",
     "a credit rate one float past 1"})
@@ -3448,8 +3686,12 @@ def _struck_at_nil(table):
     return table.assign(annuity_amount_pp_init=struck.where(struck.isna(), 0.0))
 
 
+def _issue_rate_at(age, rate):
+    return _written("mort_rate", rate, _mort("annuitant_issue", "M", age))
+
+
 def _issue_rate_at_50(rate):
-    return _written("mort_rate", rate, _mort("annuitant_issue", "M", 50))
+    return _issue_rate_at(50, rate)
 
 
 def _switch_of(c):
@@ -3461,13 +3703,19 @@ def _deferred(c):
     return c["duration_mth"] <= _switch_of(c)
 
 
-def _reading_50(c):
-    """The male 종신연금형 points on the issue vintage whose deferral reads age 50."""
-    n = _switch_of(c)
-    first = c["issue_age"] + c["duration_mth"].clip(lower=0) // 12
-    return ((c["payout_form"] == "life_guar") & (c["mort_vintage"] == "issue")
-            & (c["sex"] == "M") & _deferred(c) & (first <= 50)
-            & (50 < c["issue_age"] + n // 12))
+def _reading(age):
+    """The male 종신연금형 points on the issue vintage whose deferral reads ``age``, from
+    the attained age at the valuation date to the one before the 연금나이."""
+    def reads(c):
+        n = _switch_of(c)
+        first = c["issue_age"] + c["duration_mth"].clip(lower=0) // 12
+        return ((c["payout_form"] == "life_guar") & (c["mort_vintage"] == "issue")
+                & (c["sex"] == "M") & _deferred(c) & (first <= age)
+                & (age < c["issue_age"] + n // 12))
+    return reads
+
+
+_reading_50 = _reading(50)
 
 
 def _certain_deferred(c):
@@ -3484,13 +3732,14 @@ def _life_to_the_last_power(c):
 
 
 _SURVIVAL_TO_0 = (f"{TABLE}: mort_be_factor, {_MORT_FACTOR}, times the rate of the table a "
-                  f"jongsin yeongeum-hyeong point's deferral reads must be below 1 at every "
-                  f"age it reads, the survival to the yeongeum gaesiil, which its count is "
-                  f"divided by from there, falling to 0 otherwise; it is not at point_id ")
+                  f"jongsin yeongeum-hyeong point's deferral reads must be below 1 at "
+                  f"every age it reads, the survival to the yeongeum gaesiil, which its "
+                  f"count is divided by from there, falling to 0 otherwise; it is not at "
+                  f"point_id ")
 _CERTAIN_TO_0 = (f"{TABLE}: the credited rate at the yeongeum gaesiil, the greater of the "
-                 f"decl_path_id's gongsi iyul and the guar_ladder's floor there, must leave "
-                 f"the hwakjeong gigan yeongeum-hyeong factor's d^(12), which it divides by, "
-                 f"above 0 where the rate is above 0; it does not at point_id ")
+                 f"decl_path_id's gongsi iyul and the guar_ladder's floor there, must "
+                 f"leave the hwakjeong gigan yeongeum-hyeong factor's d^(12), which it "
+                 f"divides by, above 0 where the rate is above 0; it does not at point_id ")
 _LIFE_TO_0 = (f"{TABLE}: the credited rate at the yeongeum gaesiil, the greater of the "
               f"decl_path_id's gongsi iyul and the guar_ladder's floor there, must leave "
               f"(1 + i) ** j, which the jongsin yeongeum-hyeong factor divides by, above 0 "
@@ -3500,7 +3749,8 @@ _LIFE_TO_0 = (f"{TABLE}: the credited rate at the yeongeum gaesiil, the greater 
 # Each zero divisor the tables decide, as (case, the tables' edits, an edit of the model
 # point table or None, the committed points it names, the message up to them, the point a
 # projection meets it on): a male issue rate of 1 at 50 and the first one past the edge,
-# where mort_be_factor times it is 1; every path at a rate above 0 that leaves d^(12) at
+# where mort_be_factor times it is 1, and a rate of 1 at 64, the last age the deferral
+# reads; every path at a rate above 0 that leaves d^(12) at
 # 0, the ladder at 0; every path and the ladder one float above -1, and at the first rate
 # past the life edge, which the points to the last power alone fail; and rows holding the
 # order, each breaking two and named by the first: the joins before the survival, the
@@ -3512,6 +3762,8 @@ ZERO_DIVISORS = [
      _reading_50, _SURVIVAL_TO_0, 1),
     ("a mortality rate a float past the factor's edge before the switch",
      {MORT: _issue_rate_at_50(_MORT_PAST)}, None, _reading_50, _SURVIVAL_TO_0, 1),
+    ("a mortality rate of 1 at the last age the deferral reads",
+     {MORT: _issue_rate_at(64, 1.0)}, None, _reading(64), _SURVIVAL_TO_0, 1),
     ("a credited rate leaving the certain factor's d^(12) at 0",
      {PATHS: _all_paths(_CERTAIN_PAST), LADDERS: _all_ladders(0.0)}, None,
      _certain_deferred, _CERTAIN_TO_0, 4),
@@ -3535,6 +3787,7 @@ ZERO_DIVISORS = [
 ]
 ZERO_DIVISORS_CORE = frozenset({"a mortality rate a float past the factor's edge before "
                                 "the switch",
+                                "a mortality rate of 1 at the last age the deferral reads",
                                 "a credited rate leaving the certain factor's d^(12) at 0",
                                 "a credited rate a float past the life factor's edge"})
 assert ZERO_DIVISORS_CORE <= {c[0] for c in ZERO_DIVISORS}
@@ -3593,7 +3846,8 @@ def test_a_survival_the_projection_takes_to_0_by_the_switch_raises_s_own_words(t
     committed = _committed()
     nine = _label(committed, "twin", 9, 0)
     folders = (
-        _sec_inputs(tmp_path / "sec", committed.loc[[nine]], {MORT: _issue_rate_at_50(1.0)}),
+        _sec_inputs(tmp_path / "sec", committed.loc[[nine]],
+                    {MORT: _issue_rate_at_50(1.0)}),
         temp_inputs(tmp_path / "s", model_path(TWIN), model_points=_s_table().loc[[9]],
                     edits={MORT: _issue_rate_at_50(1.0)}))
     for folder, point in zip(folders, (nine, 9)):
@@ -3614,20 +3868,21 @@ def test_a_survival_the_projection_takes_to_0_by_the_switch_raises_s_own_words(t
 # that reads it, the point that projects on it, the checks the edit fails by design): each
 # refused one float past the edge (:data:`UNREADABLE`, :data:`ZERO_DIVISORS`); a case
 # editing two files gives a tuple of each.  A rate moved off the [std] law fails
-# check_mort_law, which re-derives it, and nothing else.  The male issue rate at 60 of 0
-# is read by the anchor from its 연금개시 on; the rate at 50, in the anchor's deferral, at
-# the largest at which mort_be_factor times it is below 1, which leaves its annuitant's
-# survival above 0 at the switch; the credited rate at the switch at its two factors'
-# edges, every path and ladder at it: the smallest above 0 at which the certain factor's
-# d^(12) is above 0, on point 4, and the smallest above -1 at which every life factor's
-# last power is above 0, on the anchor; the female rate of 1 at 70, inside
-# point 2's guarantee; a lapse rate of 1 in the first policy year; the charges taking the
-# whole 기본보험료; a declared rate one float above -1; the draw of the whole 해약환급금 on
-# the every-module point; a run-off of two years and a level period of one on the hybrid
-# point, whose 해약공제액 they shape; a tax item no formula reads, blank; the ladder's floor
-# and a loan rate one float above -1, on the floor scenario's point and the every-module
-# one; the 계약체결비용 over 0 years; and an annuity charge of 1, the whole annuity, every
-# annuity in payment at 0, as Pension_KR_S strikes it there.
+# check_mort_law, which re-derives it, and nothing else.  The male issue rate at 60 of 0 is
+# read by the anchor from its 연금개시 on; the rate at 50, in the anchor's deferral, at the
+# largest at which mort_be_factor times it is below 1, which leaves its annuitant's survival
+# above 0 at the switch, and the rate of 1 at the 연금개시나이, 65, which the deferral does not
+# read, the guarantee holding the count through it; the credited rate at the switch at its
+# two factors' edges, every path and ladder at it: the smallest above 0 at which the certain
+# factor's d^(12) is above 0, on point 4, and 0, at which it divides by nothing, and the
+# smallest above -1 at which every life factor's last power is above 0, on the anchor; the
+# female rate of 1 at 70, inside point 2's guarantee; a lapse rate of 1 in the first policy
+# year; the charges taking the whole 기본보험료; a declared rate one float above -1; the draw of
+# the whole 해약환급금 on the every-module point; a run-off of two years and a level period of
+# one on the hybrid point, whose 해약공제액 they shape; a tax item no formula reads, blank; the
+# ladder's floor and a loan rate one float above -1, on the floor scenario's point and the
+# every-module one; the 계약체결비용 over 0 years; and an annuity charge of 1, the whole annuity,
+# every annuity in payment at 0, as Pension_KR_S strikes it there.
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT,
      _written("mort_rate", 0.0, _mort("annuitant_issue", "M", 60)), "mort_rates", 1,
@@ -3635,8 +3890,13 @@ TABLE_EDGES = [
     ("a mortality rate at the factor's edge before the switch", MORT,
      _written("mort_rate", _MORT_EDGE, _mort("annuitant_issue", "M", 50)),
      "model_point_table", 1, {"check_mort_law"}),
+    ("a mortality rate of 1 at the yeongeum gaesi nai", MORT,
+     _written("mort_rate", 1.0, _mort("annuitant_issue", "M", 65)), "model_point_table",
+     1, {"check_mort_law"}),
     ("the certain factor's divisor at its edge", (PATHS, LADDERS),
      (_all_paths(_CERTAIN_EDGE), _all_ladders(0.0)), "model_point_table", 4, set()),
+    ("a credited rate of 0 at the switch", (PATHS, LADDERS),
+     (_all_paths(0.0), _all_ladders(0.0)), "model_point_table", 4, set()),
     ("the life factor's powers at their edge", (PATHS, LADDERS),
      (_all_paths(_LIFE_EDGE), _all_ladders(_LIFE_EDGE)), "model_point_table", 1, set()),
     ("a mortality rate of 1 inside the guarantee", MORT,
@@ -3663,6 +3923,8 @@ TABLE_EDGES = [
     ("a tax item no formula reads, blank", TAX,
      _written("value", math.nan, _key_is("item", "credit_rate_high_income")), "tax_values",
      1, set()),
+    ("a guarantee ending at the terminal age", ANCHOR, _low_omega(84), "mort_anchors", 3,
+     set()),
     ("a ladder's floor one float above -1", LADDERS,
      _written("min_guar_rate", math.nextafter(-1.0, 0.0), _key_is("from_year", 0)),
      "guar_ladders", 6, set()),
@@ -3677,12 +3939,17 @@ TABLE_EDGES = [
      "pricing_values", 1, set()),
 ]
 
-# The default run reads three edges, a probability at 0 and at 1, the latter where it ends
-# the survival before the switch, and a share at 1, and the full grid every case of
-# TABLE_EDGES.
+# The default run reads the edges a refusal of its own turns on: a probability at 0, at
+# the factor's edge in the deferral and at 1 at the 연금개시나이, which the deferral does
+# not read; a share at 1; a guarantee ending at the terminal age, the frame's last month;
+# and a credited rate of 0 at the certain form's switch, at which its factor divides by
+# nothing; and the full grid every case of TABLE_EDGES.
 TABLE_EDGES_CORE = frozenset({"a mortality rate of 0",
                               "a mortality rate at the factor's edge before the switch",
-                              "a draw of the whole haeyak hwangeupgeum"})
+                              "a mortality rate of 1 at the yeongeum gaesi nai",
+                              "a credited rate of 0 at the switch",
+                              "a draw of the whole haeyak hwangeupgeum",
+                              "a guarantee ending at the terminal age"})
 assert TABLE_EDGES_CORE <= {c[0] for c in TABLE_EDGES}
 
 
@@ -3809,6 +4076,30 @@ def _nan_of_table_age(table, x):
     return float("nan")
 
 
+def _nan_surr_chg_years(item):
+    """NaN for ``surr_chg_years``, the 해약공제액's run-off, and the table's value for every
+    other item, in place of ``pricing_basis``."""
+    if item == "surr_chg_years":
+        return float("nan")
+    return float(data.pricing_values().loc[item, "value"])          # noqa: F821
+
+
+def _nan_age_setback(table, item):
+    """NaN for the law's ``age_setback``, and the anchor table's value for every other
+    item, in place of ``mort_anchor``."""
+    if item == "age_setback":
+        return float("nan")
+    return float(data.mort_anchors().loc[(table, sex(), item), "value"])  # noqa: F821
+
+
+def _nan_credit_cap(item):
+    """NaN for the 세액공제's ``credit_cap``, and the tax table's value for every other
+    item, in place of ``tax_basis``."""
+    if item == "credit_cap":
+        return float("nan")
+    return float(data.tax_values().loc[item, "value"])               # noqa: F821
+
+
 def _nan_after_the_draw(t):
     """A 해약환급금 of ₩100,000,000 to the loan's draw, policy month 180, and NaN after it,
     in place of ``cv_pp`` on a twin, whose ``t`` is its policy month: the loan drawn on a
@@ -3827,10 +4118,15 @@ def _nan_after_the_draw(t):
 # at the 연금개시일; the surrender value, as the loan's cap, NaN from the month after a draw
 # made on a number; the 100.1% floor, against the fund; the dividends, in the 평가액's
 # floor; the survival in the factor's guarantee; the survival in the payout count's max and
-# in the run-off's floor; and the contribution under the 세액공제's cap.  A bound written
-# first, or a comparison that skipped the NaN, would turn each NaN into the bound: a blank
-# fund read as a surrender value of 0, a blank rate as the floor, a blank survival as the
-# guarantee.
+# in the run-off's floor; and the contribution under the 세액공제's cap.  And each floor and
+# cap of a value written value first gets a NaN of its own (JPLIB-SEC-PLAN.md §4, *Decided
+# at the review of M5*): the 해약공제액's run-off, ``max(0, r)``, through a NaN
+# ``surr_chg_years``; the statutory cap's floor, ``max(0, gross - deduct)``, through a NaN
+# ``avg_decl_rate``; the law's age, ``max(0, x - setback)``, through a NaN
+# ``age_setback``; and the 세액공제's cap itself, through a NaN ``credit_cap``.  A bound
+# written first, or a comparison that skipped the NaN, would turn each NaN into the bound: a
+# blank fund read as a surrender value of 0, a blank rate as the floor, a blank survival as
+# the guarantee.
 NAN_BOUNDS = [
     ("the credited rate's, max(decl_rate, floor)", "decl_rate", _nan_of_t, 1,
      [("credit_rate", (0,)), ("av_pp", (1,)), ("annuity_due_factor", ()),
@@ -3860,6 +4156,13 @@ NAN_BOUNDS = [
       ("check_pols_roll_fwd_resid", (421,))]),
     ("the 세액공제's cap, min(contribution, cap)", "addl_prem_pp", _nan_value, 1,
      [("tax_credit_pp", (0,))]),
+    ("the 해약공제액's run-off, max(0, r)", "pricing_basis", _nan_surr_chg_years, 8,
+     [("surr_chg_pp", (0,)), ("cv_pp", (0,))]),
+    ("the statutory cap's floor, max(0, gross - deduct)", "avg_decl_rate", _nan_value, 8,
+     [("surr_chg_cap_pp", ()), ("surr_chg_pp", (0,))]),
+    ("the law's age, max(0, x - setback)", "mort_anchor", _nan_age_setback, 1,
+     [("check_mort_law_resid", (0,))]),
+    ("the 세액공제's cap itself", "tax_basis", _nan_credit_cap, 1, [("tax_credit_pp", (0,))]),
 ]
 
 
@@ -4377,16 +4680,22 @@ def _refused_without(file, committed, cases):
     A case holds one where its message is that the file has no such column, the file
     named by ``{file}`` or by its own name, whatever the message says after it; its edit,
     applied to the ``committed`` file, must take out that column and no other; and no
-    column is held twice.
+    column is held twice.  A row of the rules' order that takes a column out beside a
+    second fault holds none: its edit changes more than the column.
     """
     refused = []
     for case, edit, message in cases:
         found = re.fullmatch(r"(?:\{file\}|" + re.escape(file) + r") has no (\w+) column"
                              r"(?:, .*)?", message)
         if found is not None:
-            gone = set(_columns(committed)) - set(_columns(edit(committed.copy())))
+            edited = edit(committed.copy())
+            gone = set(_columns(committed)) - set(_columns(edited))
             assert gone == {found.group(1)}, (case, gone)
-            refused.append(found.group(1))
+            alone = (committed.reset_index(drop=True)
+                     if found.group(1) in committed.index.names
+                     else committed.drop(columns=found.group(1)))
+            if edited.equals(alone):
+                refused.append(found.group(1))
     assert len(refused) == len(set(refused)), refused
     return refused
 
