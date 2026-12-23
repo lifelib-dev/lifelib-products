@@ -30,8 +30,9 @@
 # part, beside a month and a claim year: UNPAID = 0, PAID = 1, ALL = 3: 4.
 #
 # The claims are held by onset and claim year and summed by month and claim year, so their
-# caches grow with the term.  By month and claim duration, as BU_DE_S lists them, one cache
-# would be 746 by 626, 3.7 MB a point, and the model needs six.
+# caches grow with the term.  By month and claim duration, as BU_DE_S lists them, they would
+# grow with its square: 746 by 626, 3.7 MB, for the lives of one point and as much for their
+# BU-Renten, and both again in the pricing run.
 {"spaces": {"Projection": {"cells_param_size": {
     "t": 746, ("t", "timing"): (746, 12), ("t", "kind"): (746, 12), ("t", "k"): (746, 12),
     ("t", "cy", "part"): (746, 12, 4),

@@ -750,9 +750,9 @@ def age(t):
 
     ``entry_age() + duration_mth(t) // 12``, so it steps at the **policy anniversary**
     rather than at a birthday the model does not carry **[std]**.  Every rate lookup in
-    the model is keyed by this age.  ``entry_age()`` before issue.
+    the model is keyed by this age, and none is made for a month outside cover.
     """
-    return entry_age() + max(duration_mth(t), 0) // 12
+    return entry_age() + duration_mth(t) // 12
 
 
 def age_first(s):
@@ -1729,8 +1729,10 @@ def pols_death_dis(t):
     """Deaths out of the disabled ledger at the end of month t.
 
     At disabled-lives mortality, which is select on claim duration: twelve times the
-    active rate in the first claim year, 4.8 times it ultimately.
+    active rate in the first claim year, 4.8 times it ultimately.  Zero outside cover.
     """
+    if not is_active(t):
+        return 0.0
     x = age(t)
     total = 0.0
     for cy in range(1, 12):
@@ -1746,8 +1748,10 @@ def pols_recovery(t):
     benefit the same way, through the same *Nachpruefung*, with the same run-off, and no
     public data separates them.  Taken from the survivors of the month's deaths.  **These
     lives do not rejoin** :func:`pols_actv` **here**: they enter run-off slot 1 and return
-    three months later as :func:`pols_reactivation`.
+    three months later as :func:`pols_reactivation`.  Zero outside cover.
     """
+    if not is_active(t):
+        return 0.0
     x = age(t)
     total = 0.0
     for cy in range(1, 12):
@@ -1763,8 +1767,10 @@ def runoff_value_in(t):
     What enters run-off slot 1 as a value.  Carried as an amount rather than recomputed
     from a count because the claims terminating in one month are on different *BU-Renten*
     — they incepted in different months and have crossed different numbers of onset
-    anniversaries.
+    anniversaries.  Zero outside cover.
     """
+    if not is_active(t):
+        return 0.0
     x = age(t)
     total = 0.0
     for cy in range(1, 12):

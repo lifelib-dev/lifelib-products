@@ -630,23 +630,31 @@ cumulative payments continue from the months already paid, which the policy cloc
 
 **Chassis.** Monthly, multi-state: active, disabled by claim duration, and three run-off
 months after a recovery; each cohort's annuity rises on its own anniversary. S rolls the
-cohorts as two lists a month, one of lives and one of their annuities. A first-order chain
-of the same form prices the contract at issue.
+cohorts as two lists a month, one of lives and one of lives times their annuity. A
+first-order chain of the same form prices the contract at issue.
 
-**Opening state.** The guaranteed premium, S's own `gross_prem_ann`, above 0 in force.
-Shares of the policies in force: active, in a column; disabled at each claim duration, and
-in each run-off month, in a companion with the annuity each cohort is paid. They replace
-`status` and `claim_duration_init`, which could say one state of one policy.
+**Opening state.** The guaranteed premium, S's own `gross_prem_ann`, above 0 in force, and
+`freq_load_init`, its *Ratenzahlungszuschlag*, both while an instalment is still to come.
+Shares of the policies in force: active, `pols_actv_init`; in claim at each claim duration,
+`inforce_claims_sec.csv`; and in each run-off month, `inforce_runoff_sec.csv`, the two with
+the annuity each cohort is paid. They sum to 1, and replace `status` and
+`claim_duration_init`, which could say one state of one policy.
 
-**Clocks.** All the contract's: S has no expense inflation and no path.
+**Clocks.** All the contract's: S has no expense inflation and no path, and its month 0 is
+the valuation date already.
 
-**Crux.** The cohort lists become cells of `(t, z)`, and the first-order ones of `(s, z)`,
-`s` the policy month: the largest caches in the library and the slowest to run in modelx, to
-be measured before the tests are written. `karenz_months`, `benefit_end_age` before
-`cover_end_age` and the *Wiedereingliederungshilfe* act on the cohorts. S's
-`max_claim_dur()` and lists' lengths give way to the contract's bounds.
+**Crux.** The cohort lists. As cells of `(t, z)` they would grow with the square of the term,
+on both bases. A claim is held instead by two numbers that do not change from month to
+month, its onset and its claim year. The rates are select on the claim year, so the twelve
+onsets in one claim year share each month's survival, and a month's claims are eleven sums
+of twelve. From the eleventh claim year, the ultimate, on, two claims twelve months apart
+differ in nothing, so they are counted together: exactly, not nearly. That fixes the claim
+years at the table's eleven, and a *Karenzzeit* at 120 months at most. No cell of the
+first-order chain is read in force.
 
 **Precedents.** `IP_UK_SEC`, whose companion holds claim cohorts; `LTC_JP_SEC`.
+
+@@RECORD@@
 
 ### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
 

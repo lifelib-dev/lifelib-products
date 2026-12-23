@@ -43,9 +43,9 @@ def _sizes(proj, data):
 
 
 def _extremes():
-    """The longest frames the contract allows, from entry at 15 to an *Endalter* of 67, on a
-    level contract and on an escalating one with a *Karenzzeit* of ten years: issued at the
-    valuation date, 120 months after it, and in force with its cover's last month to run."""
+    """The longest frames the contract allows, from entry at 15 to an *Endalter* of 67: a
+    level contract issued at the valuation date, and an escalating one, with a *Karenzzeit*
+    of ten years and an *AU-Klausel* that costs something, issued 120 months after it."""
     table = CASES.committed()
     level = table.loc[[1]].assign(entry_age=15)
     steep = table.loc[[4]].assign(entry_age=15, karenz_months=120, au_klausel=True,
@@ -155,6 +155,9 @@ CASES = Cases(
          f"{FILE}: benefit_end_age must be cover_end_age or less; it is not at point_id "
          "[9]"),
         ("in force without its premium", put(14, gross_prem_ann=0.0),
+         f"{FILE}: gross_prem_ann must be above 0 {DUE}; it is not at point_id [14]"),
+        ("the last instalment due in month 0, and no premium",
+         put(14, duration_mth=492, gross_prem_ann=0.0),
          f"{FILE}: gross_prem_ann must be above 0 {DUE}; it is not at point_id [14]"),
         ("in force without its surcharge", put(14, freq_load_init=0.0),
          f"{FILE}: freq_load_init must be 1 or more {DUE}; it is not at point_id [14]"),
@@ -315,7 +318,7 @@ CASES = Cases(
     unread=(
         ("a Beitragsdynamik on a level premium", 7, {}, {"beitragsdyn_rate": None}),
         ("the uplift of a clause not elected", 7, {}, {"au_uplift": None}),
-        ("a premium with no instalment left", 14, {"duration_mth": 500},
+        ("a premium with no instalment left", 14, {"duration_mth": 493},
          {"gross_prem_ann": None, "freq_load_init": None}),
     ),
     sizes=_sizes,
@@ -618,6 +621,24 @@ def test_a_rente_no_payment_reads_is_not_asked_for(tmp_path):
                 assert point(now, 18).result_cf().equals(point(was, 18).result_cf())
 
 
+def test_a_rente_may_be_rounded_and_is_held_to_its_contract(tmp_path):
+    """What a claim is paid passes to 1 per cent either way, so that an extract may round
+    it, and is refused past that: here point 7's 1,800, and the run-off of point 15, from
+    its insured 2,000 to the 2,343.32 its oldest claim was paid."""
+    for file, line, column, low, high in ((CLAIMS, 2, PAID, 1800.0, 1800.0),
+                                          (RUNOFF, 5, STILL_PAID, 2000.0,
+                                           2000.0 * 1.02 ** 8)):
+        for value, passes in ((0.992 * low, True), (0.988 * low, False),
+                              (1.008 * high, True), (1.012 * high, False)):
+            edits = {file: _cell("rente_pay_pp_init", value, line)}
+            with reading(CASES.inputs(tmp_path / f"{file}{value}", edits=edits),
+                         "rounded") as model:
+                text = raised(model.Data.inforce_claims if file == CLAIMS
+                              else model.Data.inforce_runoff)
+                assert text == (None if passes else
+                                f"ValueError: {file}: {column} on line [{line}]"), value
+
+
 def test_a_run_off_is_no_longer_than_runoff_months(tmp_path):
     """``proj_len()`` refuses policies in a month of the run-off the contract does not have,
     and a Reference that is no count of months; new business, which brings none, runs on
@@ -743,3 +764,8 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         assert rates == [1.0] * 5, rates
     lines = compiled_mismatches(build, folder, refs=CERTAIN_REFS, also=_bu_c4_also)
     assert not lines, "\n".join(lines)
+
+
+# BEGIN generated fingerprint: BU_DE_SEC -- tools/gen_sec_fingerprint.py
+FINGERPRINT = {}
+# END generated fingerprint: BU_DE_SEC
