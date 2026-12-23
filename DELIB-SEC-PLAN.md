@@ -545,18 +545,24 @@ anniversary the policyholder elects *Index* or *sichere Verzinsung*, the declare
 the option budget, the cap or quote fixes the pay-off, twelve monthly index returns decide
 the credit, and the credit is locked in.
 
-**Opening state.** S's `av_pp_init`, `guar_locked_init` and `prem_paid_init`. New: the
-account on the minimum basis, which S opens at the account. For an index year under way: the
-base the pay-off is written on, the elected share, the declared surplus, the cap or quote,
-and what the year's months have already given, the capped sum or the compounded growth.
+**Opening state.** S's `av_pp_init`, `guar_locked_init` and `prem_paid_init`. New:
+`av_min_pp_init`, the account on the minimum basis, which S opens at the account; and
+`freq_load_init`, the *Ratenzahlungszuschlag* of the premium. For an *Indexjahr* under way:
+`index_base_pp_init`, the base the pay-off is written on; `surplus_rate_init`, the declared
+surplus; `index_cap_init` and `index_quote_init`; and what the year's months have already
+given, `index_sum_init`, the capped sum, and `index_return_year_init`, the compounded growth.
+The elected share needs no column: S's election is a path by policy year, the policyholder's
+own, and holds the year under way.
 
-**Clocks.** The index's monthly returns run on `t`. The cap, quote, surplus and election a
-year starts on are read at the valuation year it starts in; those of the year under way are
-the policy's own columns.
+**Clocks.** The index's monthly returns run on `t`, one path for every policy. The cap,
+quote and surplus an *Indexjahr* starts on are read at the valuation year it starts in;
+those of the year under way are the policy's own columns. The election and the lapse table
+stay on the policy clock. Expense inflation runs on `t`.
 
 **Crux.** The year under way. Its credit is formed from the months behind the valuation
 date, in the columns, and those ahead, on the path. The month-by-month path of a restated
-row shifts exactly, so the splice shifts it.
+row shifts exactly, so the splice shifts it. The declared surplus has no scenario key, so
+the splice leaves it level, and a test of its own moves one that is not, a row at a time.
 
 **Precedents.** `FIA_US_SEC`, `IUL_US_SEC`, `RILA_US_SEC`.
 

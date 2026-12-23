@@ -390,4 +390,32 @@ SPEED-TABLE-PENDING
 `tests/test_model_conventions_de.py` and `tests/test_compiled_conventions_de.py` hold the
 model to what every `_DE_SEC` model must do.
 
-TESTS-LIST-PENDING
+- **The twin identity**: on the eleven new-business twins every cell of `Index_DE_S`'s
+  agrees at every argument its reports evaluate, so the worked example of
+  [`technical-notes.md`](technical-notes.md) holds here with no number restated.
+- **The splice**: S's points, and three variants of them that share the surplus between the
+  arms under a Quote, buy a *Leibrente* with an *Einmalbeitrag* and let a full guarantee
+  bind, are restated in force at forty-two chosen months, first and last months and
+  anniversaries among them, and continue the S projection in every cell, on index paths,
+  Caps and Quotes moved to meet; with the acquisition charge at its cap and the five-year
+  floor binding, and expense inflation off, whose clocks part. And every eleventh month of
+  every S point, or every month on the full grid, opens on S's.
+- **The *Indexjahr* under way**: what is behind it is zero, what is to come is S's, and its
+  months ahead are S's one by one. The opening columns of four rows are worked out from the
+  input files and the tariff, with no model read.
+- **Future new business**: issued `k` months on, a point is the S projection `k` months on,
+  behind exact zeros.
+- **The clocks**: today's Cap, Quote and surplus reach a policy at its next anniversary, and
+  are those of the year its *Indexjahr* begins in; every policy reads one month of the index
+  at one `t`; the election stays with the policy year; and a declaration that changes each
+  year splices as a level one does.
+- **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
+  policy; the checks close on no policy and on a million.
+- **What a policy keeps**: today's *Ratenzahlungszuschlag* moves no premium in force, and a
+  single premium is billed once.
+- **What is refused**, each by its whole message, in modelx and compiled; and what is not
+  asked for, because no cash flow of the point reads it.
+- **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
+  its runner.
+- **The committed table** is what `Index_DE_S` generates, and every committed point computes
+  what it computed when it was frozen.
