@@ -467,6 +467,12 @@ the model one at a time, twelve before the review and eleven after it, twenty-tw
 The other changes no number: without its test for `is_opening_year(t)`, `shock_lapse_factor`
 compares the bill under way with itself, and is 1.0 all the same.
 
+What the reviews of the other products found was looked for here as well. A
+`rating_factor`, a *Rechnungszins* and three multiples given in per cent passed, and are
+refused; and the page now says how a contract changed since its issue is entered, what
+widening the contract's bounds takes, and what the bill is of a policy whose anniversary is
+less than a month ahead.
+
 ### 6.2 KLV_DE_SEC — Kapitallebensversicherung (M3, M4)
 
 **Chassis.** `k` is the policy year from issue. The first-order reserve and the present

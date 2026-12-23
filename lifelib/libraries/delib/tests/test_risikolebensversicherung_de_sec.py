@@ -112,7 +112,7 @@ CASES = Cases(
         "prem_term": (WHOLE_YEARS, (0,)),
         "lives": ("1 or 2", (0, 3, 1.5)),
         "issue_age2": ("a whole number of years, 0 or more", (-1,)),
-        "rating_factor": ("a number above 0", (0.0, -1.0)),
+        "rating_factor": ("a number above 0, at most 10", (0.0, -1.0, 150.0)),
         "prem_gross_level_pp_init": (NUMBER, (-1.0,)),
         "prem_freq_load_init": ("a number from 0 to below 2", (-0.1, 2.0, 105.0)),
         "risk_margin_rate_init": ("a number from 0 to below 1", (-0.1, 1.0, 46.59)),

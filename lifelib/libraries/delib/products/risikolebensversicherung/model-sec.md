@@ -89,9 +89,10 @@ three, and seven of its own. The first two are `basiclife/BasicTerm_SE`'s:
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
-whose tenth anniversary is the valuation date is 120, and pays its eleventh annual premium
-in month 0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one
-issued two weeks before it is 1, its first premium and its acquisition cost behind it.
+whose tenth anniversary is the valuation date, or falls less than a month after it, is 120,
+and pays its eleventh annual premium in month 0; one whose tenth anniversary was two weeks
+before it is 121, and has paid it; one issued two weeks before it is 1, its first premium
+and its acquisition cost behind it.
 
 The other five are what a policy in force brings with it, per policy, and are 0 on any
 other:
@@ -101,7 +102,7 @@ other:
 | `prem_gross_level_pp_init` | the guaranteed level *Bruttobeitrag* a year, before the *Ratenzahlungszuschlag* | struck at issue on the tariff of that day, and guaranteed for the term (§ 163 VVG apart) |
 | `prem_freq_load_init` | the *Ratenzahlungszuschlag* multiplier of its *Zahlweise*, 1.05 for 5 % | part of the guaranteed premium: a surcharge changed since is new business's |
 | `risk_margin_rate_init` | the tariff's mortality margin as a share of that *Bruttobeitrag*, `(m/(1+m)) A / (G ä)` | fixed with the premium; the declaration returns a part of it |
-| `prem_paid_pp_init` | the annual *Zahlbeitrag* of the policy year under way, surcharge included; of the year just ended where the valuation date is an anniversary | billed at the declaration that year opened on, which today's need not be |
+| `prem_paid_pp_init` | the annual *Zahlbeitrag* of the policy year under way, surcharge included; where `duration_mth` is a multiple of 12, of the year month 0 has behind it | billed at the declaration that year opened on, which today's need not be |
 | `lapse_cum_init` | the share of the issued cohort lapses have taken, deaths left out | the lapses of the years behind it |
 
 The four premium columns are asked for while the paying term runs. Once it is over no cash
@@ -113,13 +114,29 @@ replaced by `duration_mth`, and `issue_date`, which its frame reported and no ca
 read, is dropped. For a policy in force the columns carried over mean what they mean there:
 `issue_age` is the age at **issue**, and `policy_term` and `prem_term` count from issue.
 
+**A contract changed since its issue** is entered as it stands, in one row, because its
+premium, its margin and its bill are its own columns. `sum_assured` is what the two sum
+schedules are measured on, so where cover was changed it is the sum insured now, divided by
+their factors for the policy year under way. An increase made outside *nvg_schedule.csv* has
+no § 161 window of its own: in its first three years give it a row of its own, issued when it
+was made. The first-order diagnostics below are those of a contract that had these terms from
+issue, and enter no cash flow.
+
+**The contracts it takes** are those of three References: `issue_age_min`, 18,
+`policy_term_max`, 40 years, and `end_age_max`, 75. An older book may hold others. A lower
+`issue_age_min` asks for the younger ages in *mort_table.csv*, which starts at 18, and
+nothing else. A longer term or a later end asks for the rows of the tables it reaches, and,
+for the compiled model, whose caches the two size, for new sizes in `spec_sec.py` and a new
+build.
+
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, a paying term longer
 than the cover, an opening state on a policy that is not in force, and one that contradicts
 itself. A bill above the premium it is part of is a premium given per instalment, or a
 surcharge given as 0.05; a bill below it needs a margin to come from, and a policy that
-participates; a margin is a share, not a number of per cent. Amounts are compared to 1 %, so
-an extract may round them to the cent. A single life's `issue_age2` and `smoker2` may hold
+participates; a margin is a share, not a number of per cent, and `rating_factor` a multiple
+of at most 10, so 150 for one and a half is refused. Amounts are compared to 1 %, so an
+extract may round them to the cent. A single life's `issue_age2` and `smoker2` may hold
 anything, a blank included. An administration extract needs none of the three columns the
 generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
 
@@ -318,7 +335,7 @@ mort_table.csv has no rate at age 61`; a point past its cover, `point_id 8: dura
 is at or past the end of cover, policy month 360`; one the contract does not issue,
 `point_id 14: policy_term 41 is above policy_term_max, 40`; a tariff no premium can be
 struck on; and a Reference that is no number, or lies outside its domain, `rechnungszins
-must be a number from 0 to 1, not nan`. An argument past a cache raises `IndexError` in the
+must be a number from 0 to 0.1, not nan`. An argument past a cache raises `IndexError` in the
 compiled model alone.
 
 ### Speed

@@ -67,8 +67,8 @@ risk_margin_rate_init         The mortality margin of the tariff it was written 
                               a share of that *Bruttobeitrag*, which the declaration
                               returns a part of
 prem_paid_pp_init             The annual *Zahlbeitrag*, surcharge included, of the
-                              policy year under way, or of the one just ended where
-                              the valuation date is an anniversary
+                              policy year under way; where ``duration_mth`` is a
+                              multiple of 12, of the one month 0 closes behind it
 lapse_cum_init                The share of the issued cohort lapses have taken, deaths
                               left out
 ============================  =====================================================
@@ -218,7 +218,7 @@ def model_point_table():
         ("prem_term", 1.0, big, True, "a whole number of years, 1 or more"),
         ("lives", 1.0, 2.0, True, "1 or 2"),
         ("issue_age2", 0.0, big, True, "a whole number of years, 0 or more"),
-        ("rating_factor", above_0, inf, False, "a number above 0"),
+        ("rating_factor", above_0, 10.0, False, "a number above 0, at most 10"),
         (state[0], 0.0, inf, False, "a number, 0 or more"),
         (state[1], 0.0, 2.0 - 2.0 ** -52, False, "a number from 0 to below 2"),
         (state[2], 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),

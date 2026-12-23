@@ -448,27 +448,27 @@ def basis_ok():
     projected: :func:`proj_len` reads this first, and every report and check reads
     :func:`proj_len` first.  A NaN would otherwise read as a window that is never open or as
     a switch that is on, an infinity as certain death at a cap, and a rate past 1 would give
-    :func:`mort_rate_mth` and :func:`lapse_rate_mth` no real value.
+    :func:`mort_rate_mth` and :func:`lapse_rate_mth` no real value.  The *Rechnungszins* and
+    the multiples have a bound no tariff reaches, so that one given in per cent is refused.
     """
-    if not (rechnungszins >= 0.0 and rechnungszins <= 1.0):          # noqa: F821
-        raise ValueError(f"rechnungszins must be a number from 0 to 1, not "
+    if not (rechnungszins >= 0.0 and rechnungszins <= 0.1):          # noqa: F821
+        raise ValueError(f"rechnungszins must be a number from 0 to 0.1, not "
                          f"{float(rechnungszins)}")                  # noqa: F821
     if not (sicherheitszuschlag_m >= 0.0                             # noqa: F821
-            and sicherheitszuschlag_m - sicherheitszuschlag_m == 0.0):  # noqa: F821
-        raise ValueError(f"sicherheitszuschlag_m must be a number, 0 or more, not "
+            and sicherheitszuschlag_m <= 10.0):                      # noqa: F821
+        raise ValueError(f"sicherheitszuschlag_m must be a number from 0 to 10, not "
                          f"{float(sicherheitszuschlag_m)}")          # noqa: F821
     if not (sex_mix_male >= 0.0 and sex_mix_male <= 1.0):            # noqa: F821
         raise ValueError(f"sex_mix_male must be a number from 0 to 1, not "
                          f"{float(sex_mix_male)}")                   # noqa: F821
-    if not (mort_be_factor >= 0.0                                    # noqa: F821
-            and mort_be_factor - mort_be_factor == 0.0):             # noqa: F821
-        raise ValueError(f"mort_be_factor must be a number, 0 or more, not "
+    if not (mort_be_factor >= 0.0 and mort_be_factor <= 10.0):       # noqa: F821
+        raise ValueError(f"mort_be_factor must be a number from 0 to 10, not "
                          f"{float(mort_be_factor)}")                 # noqa: F821
     if not (surplus_share >= 0.0 and surplus_share <= 1.0):          # noqa: F821
         raise ValueError(f"surplus_share must be a number from 0 to 1, not "
                          f"{float(surplus_share)}")                  # noqa: F821
-    if not (decl_scale >= 0.0 and decl_scale - decl_scale == 0.0):   # noqa: F821
-        raise ValueError(f"decl_scale must be a number, 0 or more, not "
+    if not (decl_scale >= 0.0 and decl_scale <= 10.0):               # noqa: F821
+        raise ValueError(f"decl_scale must be a number from 0 to 10, not "
                          f"{float(decl_scale)}")                     # noqa: F821
     if not (v_max >= 0.0 and v_max <= 1.0):                          # noqa: F821
         raise ValueError(f"v_max must be a number from 0 to 1, not "
