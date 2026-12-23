@@ -1258,6 +1258,12 @@ TWIN_FLOORS = {
     # -- FRV_DE_SEC (§6.4)
     # -- Index_DE_SEC (§6.5)
     # -- Basis_DE_SEC (§6.6)
+    # Five residuals: of the ledgers, which S runs as two recursions and SEC as shares of
+    # one count; of the fund, from year to year and at its conversion; of the annuity's
+    # uplift; and of the three kinds of claim against their total.
+    "Basis_DE_SEC": {"check_pols_roll_fwd_resid": 1e-9, "check_av_roll_fwd_resid": 1e-9,
+                     "check_conversion_resid": 1e-9, "check_annuity_roll_fwd_resid": 1e-9,
+                     "check_no_capital_resid": 1e-9},
     # -- Riester_DE_SEC (§6.7)
     # -- Sofort_DE_SEC (§6.8)
     # -- BU_DE_SEC (§6.9)

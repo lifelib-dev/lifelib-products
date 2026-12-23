@@ -132,6 +132,8 @@ MODELS = {
     "Index_DE_S": ("products/indexpolice/Index_DE_S", MONTHLY),
     # Geförderte Altersvorsorge (Schicht 1 und Schicht 2)
     "Basis_DE_S": ("products/basisrente/Basis_DE_S", MONTHLY),
+    "Basis_DE_SEC": ("products/basisrente/Basis_DE_SEC", MONTHLY | {
+        "twin": "Basis_DE_S", "stage": "EC", "param": "idx", "reporting": ()}),
     "Riester_DE_S": ("products/riester_rente/Riester_DE_S", MONTHLY),
     # Rentenbezug
     "Sofort_DE_S": ("products/sofortrente/Sofort_DE_S", MONTHLY),
@@ -165,6 +167,10 @@ INPUT_FILES = {
         "occupation_table.csv"},
     "Basis_DE_S": {
         "behaviour_table.csv", "charge_table.csv", "model_point_table.csv",
+        "mort_table.csv", "option_table.csv", "rentenfaktor_table.csv",
+        "surplus_table.csv"},
+    "Basis_DE_SEC": {
+        "behaviour_table.csv", "charge_table.csv", "model_point_table_sec.csv",
         "mort_table.csv", "option_table.csv", "rentenfaktor_table.csv",
         "surplus_table.csv"},
     "FRV_DE_S": {
