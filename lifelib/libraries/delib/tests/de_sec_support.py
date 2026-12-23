@@ -1371,6 +1371,88 @@ def _frv_c4_also(proj):
 # ---- Index_DE_SEC (DELIB-SEC-PLAN.md §6.5) ----
 
 
+def _index_account(cell):
+    """The extractor of an account of ``Index_DE_S``, ``cell`` with its within-year reads
+    ``cell_at``: at an anniversary the balance the year opens on, and part-way through a
+    policy year the balance after that year's premium and charges, which the rest of the
+    year is measured on."""
+    def at(s, d):
+        if d % 12 == 0:
+            return s.cells[cell](d // 12)
+        return s.cells[cell + "_at"](d // 12, "AFT_CHARGE")
+    return at
+
+
+def _index_under_way(extract):
+    """``extract(s, k, m)`` of the *Indexjahr* ``k`` under way at month d, ``m`` of its
+    months behind; and 0.0 at an anniversary, when none is under way."""
+    return lambda s, d: extract(s, d // 12, d % 12) if d % 12 else 0.0
+
+
+def _index_growth(s, k, m):
+    """The index's growth over the first ``m`` months of *Indexjahr* ``k``, compounded and
+    uncapped."""
+    return math.prod(1.0 + s.index_return(k, j) for j in range(1, m + 1)) - 1.0
+
+
+# What Index_DE_S carries into month d, before any month-d event: the account and its § 169
+# Abs. 3 shadow; the credits locked in and the premiums paid; the surcharge its premium was
+# written with and the acquisition charge struck on it, whole; and of the Indexjahr under
+# way, whose premium is behind and whose credit is ahead, what it fixed when it began, the
+# base, the declared surplus, the Cap and the Quote, and what its months behind have given,
+# the capped returns' sum and the index's growth.  Both payoff designs' columns are carried
+# on either, because S reports both.  S opens the shadow of its own in-force points at the
+# account, and so do those points' twins.
+_INDEX_STATE = {
+    "av_pp_init": _index_account("av_pp"),
+    "av_min_pp_init": _index_account("av_min_pp"),
+    "guar_locked_init": lambda s, d: s.credit_cum_pp(d // 12),
+    "prem_paid_init": lambda s, d: s.prem_paid_pp((d + 11) // 12),
+    "freq_load_init": lambda s, d: s.freq_load(),
+    "acq_charge_pp_init":
+        lambda s, d: min(s.acq_cost_rate, s.zill_cap_rate) * s.prem_sum(),
+    "index_base_pp_init": _index_under_way(lambda s, k, m: s.index_base_pp(k)),
+    "surplus_rate_init": _index_under_way(lambda s, k, m: s.surplus_rate(k)),
+    "index_cap_init": _index_under_way(lambda s, k, m: s.index_cap(k)),
+    "index_quote_init": _index_under_way(lambda s, k, m: s.index_quote(k)),
+    "index_sum_init": _index_under_way(
+        lambda s, k, m: sum(s.index_return_capped(k, j) for j in range(1, m + 1))),
+    "index_return_year_init": _index_under_way(_index_growth),
+}
+
+_INDEX_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DEATH", "AFT_LAPSE"),
+                "claims": ("DEATH", "LAPSE", "MATURITY", "ALL")}
+
+_INDEX_ACCOUNT = ("BEF_PREM", "AFT_PREM", "AFT_CHARGE", "AFT_GUAR", "AFT_CREDIT")
+
+
+def _index_args(name, args):
+    """``Index_DE_S``'s arguments as ``Index_DE_SEC`` takes them.
+
+    S inflates ``exp_maint_pp`` by the policy year ``k`` and SEC by the month ``t``, so S's
+    year is its first month, ``12 * k``, which the comparison then moves to the valuation
+    clock.  ``claims``'s total is :func:`_total_is_all`'s.
+    """
+    if name == "exp_maint_pp":
+        return (12 * args[0],)
+    return _total_is_all(name, args)
+
+
+def _index_c4_also(proj):
+    """What C4 compares of an ``Index_DE_SEC`` point beyond its full sweep: the count and
+    the claims at every code, in every month; and in every policy year from the one under
+    way, the two accounts at each of their instants, per policy and, of the first, on the
+    policies in force, and the index's months that are not behind the valuation date."""
+    _every_code(proj, _INDEX_CODED)
+    for k in range(proj.k_start(), proj.proj_len_y()):
+        for timing in _INDEX_ACCOUNT:
+            for cell in ("av_pp_at", "av_at", "av_min_pp_at"):
+                proj.cells[cell](k, _code_of(proj, timing))
+        for m in range(1, 13):
+            if 12 * k + m - 1 >= proj.duration_mth_init():
+                proj.index_return_capped(k, m)
+
+
 # ---- Basis_DE_SEC (DELIB-SEC-PLAN.md §6.6) ----
 
 
@@ -1689,6 +1771,26 @@ SEC_SPECS: dict[str, SecSpec] = {
         c4_also=_frv_c4_also,
     ),
     # -- Index_DE_SEC (§6.5)
+    # Derived rows: the anchor at its first anniversary, and part-way through an Indexjahr
+    # its Cap pays; the Quote design part-way through two Indexjahre, one below zero and one
+    # above; a monthly payer in its first policy year, whose base is 0; a single premium
+    # long paid; the flat path, whose guarantee binds; a year of the sichere Verzinsung;
+    # half of each arm in the last month before Rentenbeginn; and S's own in-force point
+    # later on, its premiums over.
+    "Index_DE_SEC": SecSpec(
+        twin="Index_DE_S",
+        column_map={"dur_init": None},
+        duration_of=lambda row: 12 * row["dur_init"],
+        derived=((1, 12), (1, 101), (2, 125), (3, 41), (4, 3), (7, 30), (9, 100),
+                 (10, 185), (12, 443), (13, 150)),
+        future=((1, 3), (4, 7)),
+        state=_INDEX_STATE,
+        twin_state=_in_force_only(_INDEX_STATE),
+        # dur_init and t_start are duration_mth_init's: a frame opens at t = 0.
+        exempt=frozenset({"dur_init", "t_start"}),
+        twin_arg_map=_index_args,
+        c4_also=_index_c4_also,
+    ),
     # Derived rows: the anchor midway through a policy year, with paying policies and
     # paid-up ones, and at Rentenbeginn, where month 0 converts the fund; a monthly payer at
     # its first anniversary; the survivor's rider midway through a year of the

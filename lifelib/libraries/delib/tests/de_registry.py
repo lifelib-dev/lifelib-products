@@ -138,6 +138,10 @@ MODELS = {
         "reporting": ("policy_id", "sex", "prem_form", "db_form", "charge_id",
                       "scenario_id", "rentenfaktor_id")}),
     "Index_DE_S": ("products/indexpolice/Index_DE_S", MONTHLY),
+    "Index_DE_SEC": ("products/indexpolice/Index_DE_SEC", MONTHLY | {
+        "twin": "Index_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "prem_form", "prem_freq", "payoff_form",
+                      "index_id", "elect_id", "ann_option")}),
     # Geförderte Altersvorsorge (Schicht 1 und Schicht 2)
     "Basis_DE_S": ("products/basisrente/Basis_DE_S", MONTHLY),
     "Basis_DE_SEC": ("products/basisrente/Basis_DE_SEC", MONTHLY | {
@@ -208,6 +212,10 @@ INPUT_FILES = {
     "Index_DE_S": {
         "election_table.csv", "freq_load_table.csv", "index_param_table.csv",
         "index_return_table.csv", "lapse_table.csv", "model_point_table.csv",
+        "mort_table.csv", "surplus_rate_table.csv"},
+    "Index_DE_SEC": {
+        "election_table.csv", "freq_load_table.csv", "index_param_table.csv",
+        "index_return_table.csv", "lapse_table.csv", "model_point_table_sec.csv",
         "mort_table.csv", "surplus_rate_table.csv"},
     "KLV_DE_S": {
         "cost_table.csv", "deckrv_table.csv", "freq_loading_table.csv",

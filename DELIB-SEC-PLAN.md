@@ -723,20 +723,74 @@ anniversary the policyholder elects *Index* or *sichere Verzinsung*, the declare
 the option budget, the cap or quote fixes the pay-off, twelve monthly index returns decide
 the credit, and the credit is locked in.
 
-**Opening state.** S's `av_pp_init`, `guar_locked_init` and `prem_paid_init`. New: the
-account on the minimum basis, which S opens at the account. For an index year under way: the
-base the pay-off is written on, the elected share, the declared surplus, the cap or quote,
-and what the year's months have already given, the capped sum or the compounded growth.
+**Opening state.** S's `av_pp_init`, `guar_locked_init` and `prem_paid_init`. New:
+`av_min_pp_init`, the account on the minimum basis, which S opens at the account;
+`freq_load_init`, the *Ratenzahlungszuschlag* of the premium; and `acq_charge_pp_init`, the
+acquisition charge struck at issue. For an *Indexjahr* under way: `index_base_pp_init`, the
+base the pay-off is written on; `surplus_rate_init`, the declared surplus; `index_cap_init`
+and `index_quote_init`; and what the year's months have already given, `index_sum_init`, the
+capped sum, and `index_return_year_init`, the compounded growth. The elected share needs no
+column: S's election is a path by policy year, the policyholder's own, and holds the year
+under way.
 
-**Clocks.** The index's monthly returns run on `t`. The cap, quote, surplus and election a
-year starts on are read at the valuation year it starts in; those of the year under way are
-the policy's own columns.
+**Clocks.** The index's monthly returns run on `t`, one path for every policy. The cap,
+quote and surplus an *Indexjahr* starts on are read at the valuation year it starts in;
+those of the year under way are the policy's own columns. The election and the lapse table
+stay on the policy clock. Expense inflation runs on `t`.
 
 **Crux.** The year under way. Its credit is formed from the months behind the valuation
 date, in the columns, and those ahead, on the path. The month-by-month path of a restated
-row shifts exactly, so the splice shifts it.
+row shifts exactly, so the splice shifts it. The declared surplus has no scenario key, so
+the splice leaves it level, and a test of its own moves one that is not, a row at a time.
 
 **Precedents.** `FIA_US_SEC`, `IUL_US_SEC`, `RILA_US_SEC`.
+
+**Record — M9 and M10.** `c81bb54`. Twenty-five points: thirteen twins, ten restated in
+force, two issued later. Bit for bit with modelx compiled, on the committed points, the
+splice grid, the contract's longest frames and where the caps bind. The module: 210 tests in
+its default run and 8 compile tests, and 27 more on the full grid. Of sixty-four faults put
+into the model one at a time, sixty-three failed a test; the other, `Data`'s leeway for a
+rounded balance or premium, had none, and has one now.
+
+Checked besides, outside the suite: eighty-four random contracts, restated in force in 251
+rows and issued later in 28, continue S; a month loop written from the contract, with no
+cell of either model, gives the cash flows of 460 random points to 1e-12, every path,
+declaration, election and rate changing by year; and compiled equals modelx on twelve
+invented sets of tables.
+
+What the build settled:
+
+- a contract is given as it stands: its acquisition charge is the one struck at issue, and
+  its *Beitragssumme* what it has paid and what is still to fall due, so that one whose
+  premium was cut, raised or waived, topped up or made paid-up can be stated;
+- the bounds of what is issued, a *Rentenbeginn* from 62 on among them, are new business's
+  alone; the forty years of *Aufschub* are asked of every point, as the caches are sized
+  from them, and the page says what a longer contract takes: the Reference, a row of two
+  tables for each policy year past the fortieth, and a rebuild to compile;
+- no net premium is there to hold an amount to, as the premium is given. So the account is
+  held to what was paid and credited, the premium to come to those paid, and the acquisition
+  charge to that premium, each with room for what a contract may have been through. The
+  account is held to no least amount: a contract cut early may have almost none. What a true
+  contract might hold passes, right or wrong, and the page names it;
+- the balances are those month 0 opens on, and `duration_mth` decides which: a policy less
+  than a month before an anniversary is given after the close of its year, at a multiple of
+  12 months, or before it, at one month fewer, and the model closes the year; one less than
+  a month before its *Rentenbeginn* at its last month alone. The columns hold a year's
+  premium whole, the instalments still to be paid with it;
+- the charges on the premium and the account, `zill_years`, the *Stornoabzug* and the
+  *Rentenfaktor* stay References, one tariff for every point, as in S, so a book written on
+  two tariffs runs as two;
+- `index_budget_ratio()` covers the policy years left, the one under way whole;
+- `check_index_credit_resid(k)` bounds the year under way by what its months behind have
+  given and a Cap for each month ahead: twelve Caps would fail an extract's rounding;
+- the shipped paths and declarations hold forty years from the valuation date, so a policy
+  issued years after it with a long *Aufschubdauer* is refused by name.
+
+**S bills a single premium again.** Its `prem_base_pp`, `prem_charge_acq_pp` and
+`prem_charge_acq_min_pp` take an *Einmalbeitrag* in the year `k_start()`, which on a point
+in force is a second time: point 7 at its second anniversary pays its 50,000 € again in
+month 24, is charged 1,250 € on it, and is guaranteed 90,000 € for one premium of 50,000 €.
+No shipped point is one. SEC bills it in the first policy year alone.
 
 ### 6.6 Basis_DE_SEC — Basisrente (M11, M12)
 

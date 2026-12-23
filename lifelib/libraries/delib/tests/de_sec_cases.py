@@ -1243,7 +1243,7 @@ class SecTests:
         _, edit, message = malformed
         folder = cases.inputs(tmp_path, edit(cases.committed()))
         with reading(folder, "malformed") as model:
-            text = raised(model.Data.model_point_table) or first_refusal(model)
+            text = first_refusal(model)
             assert text == f"ValueError: {message}", text
 
     def test_a_table_a_projection_cannot_run_on_is_refused(self, cases, tmp_path, table):
@@ -1253,7 +1253,7 @@ class SecTests:
         _, file, edit, message = table
         folder = cases.inputs(tmp_path, edits={file: edit})
         with reading(folder, "table") as model:
-            text = raised(model.Data.model_point_table) or first_refusal(model)
+            text = first_refusal(model)
             assert text == f"ValueError: {message}", text
 
     def test_a_point_the_contract_does_not_issue_is_refused(self, cases, tmp_path,

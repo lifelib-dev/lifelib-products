@@ -1272,6 +1272,8 @@ TWIN_FLOORS = {
     # -- RV_DE_SEC (§6.3)
     # -- FRV_DE_SEC (§6.4)
     # -- Index_DE_SEC (§6.5)
+    # The residual of the account's roll-forward, which sums each year's exits.
+    "Index_DE_SEC": {"check_av_roll_fwd_resid": 1e-9},
     # -- Basis_DE_SEC (§6.6)
     # Five residuals: of the ledgers, which S runs as two recursions and SEC as shares of
     # one count; of the fund, from year to year and at its conversion; of the annuity's
