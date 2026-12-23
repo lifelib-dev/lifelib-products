@@ -9,17 +9,17 @@
 point, so row ``t`` of one point's frame is the same month as row ``t`` of any other's, and
 a block is the frames summed row by row.  Points are named by their ``point_id``.  The
 runner takes ``Projection``'s key from the model: the label where ``Projection`` takes
-``point_id``, as an SEC model does before it compiles, as this one does at its stage
+``point_id``, as an SEC model does before it compiles, as this one did at its stage
 ``"E"``, and the position where it takes ``idx``, as a model does from its C step, as
-basiclife's BasicTerm_SC is indexed, and as every compiled model is.
+this one does from its own (KRLIB-SEC-PLAN.md, M8), as basiclife's BasicTerm_SC is
+indexed, and as every compiled model is.
 
 ``--cython`` runs the compiled model instead of modelx, and prints the same lines.  It is
 ``Child_KR_SEC_nomx_cy`` beside the model, which the library's ``build_sec_cy.py``, at its
 root, builds there the first time, and again whenever it is not built for this interpreter
 or the model, ``sample_sec.py``, ``spec_sec.py`` or the tool is newer than it.  The model
-compiles from its C step on (KRLIB-SEC-PLAN.md KR2), which brings ``sample_sec.py`` and
-``spec_sec.py``; until then the tool refuses the build, saying the model has no
-``sample_sec.py``, and the runner stops there.  The build is never committed, and
+compiles from its C step on (KRLIB-SEC-PLAN.md KR2, M8), which brought ``sample_sec.py``
+and ``spec_sec.py``.  The build is never committed, and
 ``.gitignore`` covers everything it leaves.  The tool goes wherever the library goes, into
 lifelib and into a ``lifelib.create()`` copy, so the runner builds wherever the library is;
 a product directory taken out of its library has no tool above it, and there ``--cython``

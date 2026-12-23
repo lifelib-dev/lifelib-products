@@ -1429,7 +1429,13 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # to S's to 1e-12 and to the twin's own terms added as sum() adds them from Python 3.12,
 # written out in the test, which rest on no sum.  Its claims total, S's sum() of at most
 # two non-zero kinds, is their one rounded addition whether sum() compensates or not, held
-# to S's bits on any Python.
+# to S's bits on any Python.  Child's come with its C step (M8): the guard's own test; the
+# claims' total, its eleven kinds' codes, each kind 0 or more, the total against its
+# month's own kinds and the row where its order shows resting on no sum; and the benefit
+# cost on the row where its order shows, and the benefit cost, the risk premium and the two
+# residuals on the anchor's twin, each against its own terms added as sum() adds them from
+# Python 3.12, written out in the test, and a plain sum parting from one, resting on no
+# sum.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},
@@ -1440,6 +1446,8 @@ HELD_BEFORE_THE_GUARD = {
     "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5},
     "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
+    "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
+              "test_the_sums_are_s_sums_bit_for_bit": 5},
 }
 
 

@@ -8,9 +8,13 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -38,6 +42,8 @@ Cells Descriptions
 
 .. autofunction:: cv_form
 
+.. autofunction:: cv_form_code
+
 .. autofunction:: cv_floor_ratio
 
 .. autofunction:: waiver_child
@@ -47,6 +53,8 @@ Cells Descriptions
 .. autofunction:: payer_age
 
 .. autofunction:: payer_sex
+
+.. autofunction:: payer_sex_code
 
 .. autofunction:: sum_assured
 
@@ -63,6 +71,8 @@ Cells Descriptions
 .. autofunction:: prem_discount_mths
 
 .. autofunction:: lapse_basis
+
+.. autofunction:: lapse_basis_code
 
 .. autofunction:: mort_be_factor
 
@@ -123,6 +133,8 @@ Cells Descriptions
 .. autofunction:: mort_rate_mth
 
 .. autofunction:: mort_rate_payer
+
+.. autofunction:: ref_mort_rate
 
 .. autofunction:: lapse_param
 
@@ -193,6 +205,10 @@ Cells Descriptions
 .. autofunction:: refund_build
 
 .. autofunction:: refund_taper
+
+.. autofunction:: refund_build_at
+
+.. autofunction:: refund_taper_at
 
 .. autofunction:: refund_ratio
 

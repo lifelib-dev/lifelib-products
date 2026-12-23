@@ -1624,10 +1624,13 @@ def twin_model(name, tmp_path_factory):
 # survival, its loan and its dividends make S's steps on S's operands in S's order, one
 # cell a month, and its count's recursion S's products in S's order, the payout count S's
 # closed form on the count at the 연금개시일.  And Child_KR_SEC's, its twelve residuals
-# among them: its sums, over the claims' eleven kinds, the seven benefits of the first
-# year's risk premium and the exits of the whole frame, are S's own sum() over the same
-# terms in the same order, the exits' opening count the twin's 0.0 plus its count issued,
-# S's 1.0; and its two strands, one cell a month, form S's products in S's order.
+# among them: its sums, over the claims' eleven kinds, the seven benefits, the first year's
+# benefit cost of the risk premium, the exits of the whole frame and the gate's seven kinds,
+# written out since its C step (M8) as sum()'s loop from Python 3.12, are S's own sum()
+# over the same terms in the same order where sum() compensates, the exits' opening count
+# the twin's 0.0 plus its count issued, S's 1.0; and its two strands, one cell a month,
+# form S's products in S's order.  Where sum() adds left to right, on Python 3.11, two of
+# its residuals part (CHILD_FLOORS_3_11, below).
 TWIN_FLOORS = {}
 # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
 # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
@@ -1737,6 +1740,38 @@ if not SUM_COMPENSATES:
                                     "check_canc_dur_ledger_resid": 1e-11,
                                     "check_net_cf_resid": cancer_money_floor}
 # test_cancer_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
+
+
+def child_exit_floor(proj):
+    """The floor of Child_KR_SEC's exit identity's residual: a tenth of the tolerance of
+    ``check_exit_total`` on the twin, ``roll_fwd_tol``, 1e-10, times its frame's months and
+    its policies on the books (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*)."""
+    return 1e-11 * proj.proj_len() * max(proj.pols_on_books(), 1.0)
+
+
+def child_money_floor(proj):
+    """The floor of Child_KR_SEC's cash flow statement's residual, in money: a tenth of
+    ``check_net_cf``'s tolerance on the twin, ``val_tol``, 1e-7, times its 상해후유장해 sum
+    assured and its policies on the books (KRLIB-SEC-PLAN.md §4, *Decided at the review of
+    M15*)."""
+    return 1e-8 * max(proj.sum_assured(proj.SA_DISABILITY), 1.0) * max(
+        proj.pols_on_books(), 1.0)
+
+
+# Child_KR_S's sums part from Child_KR_SEC's compensated loops there (KRLIB-SEC-PLAN.md,
+# M8), the claims' total, the benefit cost and the exits by an ulp, which T1's 1e-9 compares
+# as equal; and two residuals that read them, each a rounding about zero: the exit
+# identity's, on 8 of the ten twins, by at most 1.2e-15, and the cash flow statement's,
+# whose net_cf reads the total, in 2,648 of their months, by at most 1.5e-11 won (measured
+# at M8).  Each is floored at a tenth of its check's tolerance on the twin,
+# child_exit_floor and child_money_floor, 8.4e-9 and 0.2 won at the least on the ten
+# twins, each millions of times above its parting; wherever sum() compensates they are held
+# to the bit, and test_child_kr_sec.py holds the sums themselves by float.hex.
+CHILD_FLOORS_3_11 = {"check_exit_total_resid": child_exit_floor,
+                     "check_net_cf_resid": child_money_floor}
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Child_KR_SEC"] = dict(CHILD_FLOORS_3_11)
+# test_child_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -2013,6 +2048,41 @@ def test_cancer_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "Cancer_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("Cancer_KR_SEC") == CANCER_FLOORS_3_11, TWIN_FLOORS
+
+
+def test_child_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Child_KR_SEC``'s two residuals exactly where ``sum()`` adds
+    floats left to right, as on Python 3.11, and nowhere else, each at a tenth of its
+    check's tolerance on the twin.
+
+    Where ``sum()`` compensates, from Python 3.12, the twins are ``Child_KR_S``'s bit for
+    bit and T1 holds every cell with no floor.  Where it does not, the exit identity's and
+    the cash flow statement's residuals take :data:`CHILD_FLOORS_3_11`, no more cells and
+    no other floor: the exit identity's 1e-11 of the frame's months and its lives,
+    ``roll_fwd_tol`` a tenth, 1.2e-8 on the anchor's twin of 1,201 months, and the
+    statement's 1e-8 of the 상해후유장해 sum assured and its lives, ``val_tol`` a tenth,
+    1.0 won on the anchor's twin of 100,000,000 won (KRLIB-SEC-PLAN.md §4, *Decided at the
+    review of M15*).  T1 itself fails only where the condition is inverted and on Python
+    3.11, which one leg of CI runs; this holds the scope and the floors on every Python.
+    """
+    class Twin:
+        SA_DISABILITY = 0
+
+        def sum_assured(self, cover):
+            assert cover == 0
+            return 100_000_000.0
+
+        def pols_on_books(self):
+            return 1.0
+
+        def proj_len(self):
+            return 1201
+    assert child_exit_floor(Twin()) == 1e-11 * 1201
+    assert child_money_floor(Twin()) == 1e-8 * 100_000_000.0
+    if SUM_COMPENSATES:
+        assert "Child_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Child_KR_SEC") == CHILD_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family

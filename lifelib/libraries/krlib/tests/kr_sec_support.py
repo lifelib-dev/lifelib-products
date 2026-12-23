@@ -2411,27 +2411,86 @@ _CHILD_STATE = {
 _CHILD_CAP = {"surr_chg_cap_pp_init": lambda s, d: s.surr_chg_cap_pp()}
 
 # Child_KR_SEC's cells of a code: each strand's count and the total at the four timings,
-# the claims at the eleven kinds, the seven benefits per policy and the four ledgers.  No
-# report reads the count at BEF_LAPSE or AFT_DECR, nor either strand's at any timing but
-# BEF_DECR; the reports reach every kind of claim, and net_cf the total, which S and this
-# model at stage "E" spell claims(t), its kind None, and which the C step makes a code of
-# its own, ALL; and the benefits and ledgers are read only where a claim of theirs is, in
-# cover after the birth.
+# the claims at the eleven kinds and their total, the seven benefits per policy, the
+# incidence at each of the incidence table's eleven causes and its monthly probability at
+# the nine that are probabilities, the four ledgers, and whether each of the eleven covers
+# is open.  No report reads the count at BEF_LAPSE or AFT_DECR, nor either strand's at any
+# timing but BEF_DECR; the reports reach every kind of claim, and net_cf the total, which
+# S and this model at stage "E" spell claims(t), its kind None, and which the C step made a
+# code of its own, ALL (M8); and the benefits, the incidence, the ledgers and the covers
+# are read only where a claim of theirs is, in cover after the birth.  The causes and the
+# covers are the C step's codes, INC_ and SA_ before the name in capitals, which S and the
+# model at stage "E" spell in lower case; the monthly probability refuses the two day
+# counts, INC_HOSP_ACC and INC_HOSP_DIS, from the C step (M8).
 _CHILD_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                 "pols_pay_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                 "pols_waived_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                 "claims": ("DISABILITY", "DIAGNOSIS", "SURGERY", "HOSPITAL", "EVENT",
-                           "LIABILITY", "NEONATAL", "DEATH", "LAPSE", "MATURITY", "VOID"),
+                           "LIABILITY", "NEONATAL", "DEATH", "LAPSE", "MATURITY", "VOID",
+                           "ALL"),
                 "benefit_pp": ("DISABILITY", "DIAGNOSIS", "SURGERY", "HOSPITAL", "EVENT",
                                "LIABILITY", "NEONATAL"),
-                "frac_open": ("cancer", "minor_cancer", "cerebral", "cardiac")}
+                "inc_rate": ("INC_DISABILITY", "INC_DISEASE_DISAB", "INC_CANCER",
+                             "INC_MINOR_CANCER", "INC_CEREBRAL", "INC_CARDIAC",
+                             "INC_FRACTURE", "INC_BURN", "INC_LIABILITY", "INC_HOSP_ACC",
+                             "INC_HOSP_DIS"),
+                "inc_rate_mth": ("INC_DISABILITY", "INC_DISEASE_DISAB", "INC_CANCER",
+                                 "INC_MINOR_CANCER", "INC_CEREBRAL", "INC_CARDIAC",
+                                 "INC_FRACTURE", "INC_BURN", "INC_LIABILITY"),
+                "frac_open": ("INC_CANCER", "INC_MINOR_CANCER", "INC_CEREBRAL",
+                              "INC_CARDIAC"),
+                "cover_open": ("SA_DISABILITY", "SA_DISEASE_DISAB", "SA_CANCER",
+                               "SA_MINOR_CANCER", "SA_CEREBRAL", "SA_CARDIAC",
+                               "SA_SURGERY", "SA_FRACTURE", "SA_BURN", "SA_LIABILITY",
+                               "SA_NEONATAL")}
+
+# The cells Child_KR_S keys by a cause's name, the incidence table's, and those it keys by
+# a cover's, a sa_ column's, which Child_KR_SEC keys by the cause's or the cover's code
+# from its C step (M8): INC_ and SA_ before the name in capitals, two families, since a
+# cause and a cover share names with each other and with the claims' kinds, disability and
+# liability among them, each numbered in its own table's order.
+_CHILD_CAUSE_CELLS = ("inc_rate", "inc_rate_mth", "frac_open")
+_CHILD_COVER_CELLS = ("cover_open",)
+
+
+def _child_args(name, args):
+    """``Child_KR_S``'s keys as ``Child_KR_SEC`` takes them at stage ``"EC"`` (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  S spells a
+    cause and a cover in lower case, ``inc_rate_mth(t, "cancer")``,
+    ``cover_open(t, "cancer")`` and ``sum_assured("liability")``, and the module's two terms
+    too, ``neonatal_cost_pp("birth")``; ``codes`` maps all-capital names alone, so each is
+    mapped to its code's name, a cause's text in capitals after ``INC_``, a cover's after
+    ``SA_`` and a term's in capitals, ``"INC_CANCER"``, ``"SA_LIABILITY"`` and
+    ``"BIRTH"``.  S names a sex by its letter, ``mort_rate_at_age(x, "M")``, and SEC by its
+    code, 0 for M and 1 for F, as ``Data.sex_code`` numbers it, a code no Reference names.
+    The engine cells, S's cells of a text kept for a reader, ``inc_pivots`` and
+    ``inc_rate_at`` among them, take S's text as S does.  Every other key, and every other
+    cell's arguments, pass as they are, SEC's own codes among them, where a comparison of
+    two SEC models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name in _CHILD_CAUSE_CELLS and len(args) == 2 and isinstance(args[1], str):
+        return (args[0], "INC_" + args[1].upper())
+    if name in _CHILD_COVER_CELLS and len(args) == 2 and isinstance(args[1], str):
+        return (args[0], "SA_" + args[1].upper())
+    if name == "sum_assured" and len(args) == 1 and isinstance(args[0], str):
+        return ("SA_" + args[0].upper(),)
+    if name == "neonatal_cost_pp" and len(args) == 1 and isinstance(args[0], str):
+        return (args[0].upper(),)
+    if name == "mort_rate_at_age" and len(args) == 2 and isinstance(args[1], str):
+        return (args[0], ("M", "F").index(args[1]))
+    return args
 
 
 def _child_c4_also(proj):
     """What C4 compares of a ``Child_KR_SEC`` point beyond its full sweep: every cell of
     :data:`_CHILD_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``,
-    each strand's count and the total at ``AFT_DECR``, the seven benefits and the four
-    ledgers among them."""
+    each strand's count and the total at ``AFT_DECR``, the seven benefits, the incidence,
+    the four ledgers and the covers among them."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _CHILD_CODED.items():
             for name in names:
@@ -3234,18 +3293,22 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     valuation clock they would discount from the valuation date, read a future row's
     #     premium term short and fail on a row in force past 납입완료.  Child_KR_S's own tests
     #     keep their goldens.
-    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed; the
-    # C step makes them int codes, the total claims(t, None) a code of its own, ALL, and the
-    # text parameters of the incidence and the covers codes of their own, and gives the
-    # spec its twin_arg_map then.  C4's also, _child_c4_also, asks each strand's count and
-    # the total at every timing, the claims and the benefits at every kind and the four
-    # ledgers.
+    # At stage "E" S's timings and kinds were SEC's strings, and no twin_arg_map was needed.
+    # The C step (M8) made them int codes, the total claims(t, None) a code of its own, ALL,
+    # and S's text keys of the incidence, the covers, the module's two terms and a sex codes
+    # of their own, and gave the spec its twin_arg_map, _child_args, which maps S's keys
+    # onto them.  C4's also, _child_c4_also, asks each strand's count and the total at every
+    # timing, the claims and the benefits at every kind, the incidence and its monthly
+    # probability at every cause each takes, the four ledgers and every cover.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.7, *C*):
-    #   t 0..1,442: 태아 or 0 to term_age_max, 110, a frame of 1,321 rows, issued
+    # The C step sized its caches from the contract (spec_sec.py, KRLIB-SEC-PLAN.md §6.7,
+    # *C*):
+    #   t 0..1,442: 태아 or 0 to the 만기 ladder's top, 110, a frame of 1,321 rows, issued
     #     future_horizon_mth, 120 months, after the valuation date, and the roll-forward's
     #     t + 1 there;
-    #   the policy month u 0..1,320; the mortality age 0..120 and the incidence age 0..100.
+    #   the policy month u 0..1,320; the mortality age 0..120, the clamp's, every life's;
+    #   the insured's 만나이 at the incidence 0..110, which the array holds to 0..100 as it
+    #   reads; and the child's waiver's 만나이 0..109.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a term age
     # above term_age_max, a birth month past birth_month_max and a 계약자 outside
     # payer_age_min to payer_age_max, each naming the point, and Data a term, a 납입기간
@@ -3262,6 +3325,7 @@ SEC_SPECS: dict[str, SecSpec] = {
                           "equiv_premium_mth_pp", "check_equiv_premium_resid",
                           "check_equiv_premium"}),
         derived_refs={(8, 24): {"surr_chg_cap_months": 100.0}},
+        twin_arg_map=_child_args,
         c4_also=_child_c4_also,
     ),
 }

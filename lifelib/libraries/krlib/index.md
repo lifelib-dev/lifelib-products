@@ -168,8 +168,8 @@ acceleration fixed, as history. `Child_KR_SEC` is the tenth: it runs in force fr
 premium a waiver has stopped, on the child's trigger or the 계약자's (*gyeyakja*,
 policyholder's), a second count beside the paying one, the four 최초 1회한 (*choecho 1hoehan*,
 once only) diagnosis ledgers and the 표준해약공제액 (*pyojun haeyak gongjeaek*, statutory
-surrender-charge cap) fixed at issue, as history. The other products take their in-force
-models after them.
+surrender-charge cap) fixed at issue, as history, and it compiles. The other products take
+their in-force models after them.
 
 **보장성 — protection**
 
