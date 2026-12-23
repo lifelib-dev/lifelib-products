@@ -1327,23 +1327,23 @@ def _every_state_months(end, switch, paid, guarantee):
     """The S months a point whose S frame runs to ``end`` is restated at.
 
     By default the edges of its windows (USLIB-SEC-PLAN.md §5.2, T5): every month of the
-    first policy year and the first anniversary; each anniversary of the deferral and the
-    month before it, on which the policy year, the attained age, the ladder, the lapse band
-    and the charges turn; the months either side of 납입완료, ``paid``, the 계약체결비용's
-    end at 84 and the loan's draw at 180; the 연금개시일 and the months either side of it,
-    ``switch``, between which ``Data``'s rules of a contract in payment turn; the
-    guarantee's end and either side, ``guarantee``, where the rule of the survival to the
-    switch turns; and the last 13 months of the frame.  With ``KRLIB_SEC_FULL=1``, every
-    month of the deferral and of the payout's first year besides, and every anniversary of
-    the payout and the month before it.  Each after the twin's month, 0, and before
-    ``end``.
+    first policy year and the first anniversary; the months either side of 납입완료,
+    ``paid``, the 계약체결비용's end at 84 and the loan's draw at 180; the 연금개시일 and the
+    months either side of it, ``switch``, between which ``Data``'s rules of a contract in
+    payment turn; the guarantee's end and either side, ``guarantee``, where the rule of the
+    survival to the switch turns; and the last 13 months of the frame.  With
+    ``KRLIB_SEC_FULL=1``, every month of the deferral and of the payout's first year
+    besides, and every anniversary of the frame and the month before it, on which the
+    policy year, the attained age, the ladder, the lapse band and the charges turn, which
+    the default run leaves to the full grid so that it stays near KR6's five minutes
+    (KRLIB-SEC-PLAN.md §6.8, *Record — M19*, *Departures* 24).  Each after the twin's
+    month, 0, and before ``end``.
     """
-    last = end if SEC_FULL else switch + 13
-    months = {*range(1, 14), *range(end - 13, end),
-              *(m for a in range(12, last, 12) for m in (a - 1, a))}
+    months = {*range(1, 14), *range(end - 13, end)}
     for edge in (paid, 84, 180, switch, guarantee):
         months |= {edge - 1, edge, edge + 1}
     if SEC_FULL:
+        months |= {m for a in range(12, end, 12) for m in (a - 1, a)}
         months |= set(range(1, min(switch + 13, end)))
     return sorted(m for m in months if 0 < m < end)
 
@@ -2128,6 +2128,16 @@ CANCELLING = frozenset({"net_cf"})
 # The commissions on, and inflation at 0, so that every counted cell is non-zero somewhere.
 LINES_ON = {EXPENSE: _commissions_on}
 
+# The default run scales the every-module point in its deferral alone, its premiums, deaths
+# and surrenders, its loan and dividends carried and its annuity to come, so that the run
+# stays near KR6's five minutes (KRLIB-SEC-PLAN.md §6.8, *Record — M19*, *Departures* 24):
+# the full grid scales the other committed points, the anchor in its deferral, the two
+# forms in payment and the future row among them.  Three counted cells are 0 in its frame,
+# which opens after its issue and its loan's draw and ends on the 종신연금형, which matures
+# no contract: the full grid's points move them.
+SCALED_CORE = (CORE_POINTS[1],)
+SCALED_CORE_ZERO = frozenset({"pols_new_biz", "policy_loans", "pols_maturity"})
+
 
 def _scaled(table, factor):
     """The table with each point's count multiplied by ``factor``."""
@@ -2140,11 +2150,15 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
     2.5, and moves no per-policy value (T4).
 
     The commissions are on, which ``Pension_KR_S`` ships at 0, so that every counted cell is
-    non-zero on some core point.  On each point of the grid every counted cell at every
-    argument it cached, and the counts of ``result_pols`` and the whole of ``result_cf``,
-    are 2.5 times the shipped point's to 1e-12 relative, ``net_cf`` to the magnitude of its
-    flows, the residuals at their floors scaled by the count; ``result_pols``' per-policy
-    columns and ``result_tax`` are the shipped point's exactly, and so is every other cell.
+    non-zero on some point.  On each point of the grid, by default the every-module point
+    in its deferral (:data:`SCALED_CORE`) and on the full grid the other committed points,
+    every counted cell at every argument it cached, and the counts of ``result_pols`` and
+    the whole of ``result_cf``, are 2.5 times the shipped point's to 1e-12 relative,
+    ``net_cf`` to the magnitude of its flows, the residuals at their floors scaled by the
+    count; ``result_pols``' per-policy columns and ``result_tax`` are the shipped point's
+    exactly, and so is every other cell.  Every counted cell is non-zero on some point of
+    the full grid, and on the default's point every one but the three its frame holds at 0
+    (:data:`SCALED_CORE_ZERO`).
     """
     table = _committed()
     base = mx.read_model(_sec_inputs(tmp_path / "base", table, LINES_ON),
@@ -2157,7 +2171,7 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
     try:
         for key, scaled_key, label in zip(point_keys(base), point_keys(scaled),
                                           table.index):
-            if not _on_grid(grid, label):
+            if not _on_grid(grid, label, SCALED_CORE):
                 continue
             one, many = projection(base, key), projection(scaled, scaled_key)
             sweep(one)
@@ -2215,7 +2229,9 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
             model.close()
     want = set(counted) - RESIDUALS
     if grid == "core":
-        assert want <= nonzero, f"0 on every core point: {sorted(want - nonzero)}"
+        want -= SCALED_CORE_ZERO
+        assert not SCALED_CORE_ZERO & nonzero, sorted(SCALED_CORE_ZERO & nonzero)
+    assert want <= nonzero, f"0 on every point: {sorted(want - nonzero)}"
 
 
 MANY = 1e6
