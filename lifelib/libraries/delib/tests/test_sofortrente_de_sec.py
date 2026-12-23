@@ -155,9 +155,11 @@ CASES = Cases(
            f"{FILE}: {column} must be 0 on a policy not in force, duration_mth 0 or less; "
            "it is not at point_id [4]")
           for column in ("annuity_surp_pp_init", "lives_if_init_1", "lives_if_init_2")),
-        ("a surplus annuity before Rentenbeginn", put(20, annuity_surp_pp_init=34.0),
-         f"{FILE}: annuity_surp_pp_init must be 0 where the Rentenbezug has not begun "
-         "before the valuation date; it is not at point_id [20]"),
+        *((case, put(20, duration_mth=mth, annuity_surp_pp_init=34.0),
+           f"{FILE}: annuity_surp_pp_init must be 0 where the Rentenbezug has not begun "
+           "before the valuation date; it is not at point_id [20]")
+          for case, mth in (("a surplus annuity before Rentenbeginn", 30),
+                            ("a surplus annuity on the day of Rentenbeginn", 60))),
         ("a surplus annuity without surplus", put(15, surplus_form="none"),
          f"{FILE}: annuity_surp_pp_init must be 0 where surplus_form is none; it is not at "
          "point_id [15]"),
@@ -277,6 +279,17 @@ CASES = Cases(
 )
 
 
+@pytest.fixture(autouse=True)
+def splice_released(request):
+    """Release the splice's rows after each test that read them.  A row compared whole
+    holds some 45 MB, the full grid has seventy-seven, and no test reads another's."""
+    rows = (request.getfixturevalue("spliced").sec.Projection
+            if "spliced" in request.fixturenames else None)
+    yield
+    if rows is not None:
+        rows.clear_items()
+
+
 class TestSec(SecTests):
     """The tests every delib SEC model takes, on :data:`CASES`."""
 
@@ -394,12 +407,18 @@ def test_a_grant_reaches_the_first_instalment_of_a_contract_in_arrears(edited):
 
 def test_a_scale_that_takes_a_grant_back_fails_the_ratchet(edited):
     """A growth below 0 lowers an annuity in payment, which the *Bonusrente* mechanic does
-    not allow: the check says so in force, at an anniversary on the date, as at issue."""
-    model = edited(edits=_scale(surplus_growth=-0.1))
+    not allow: the check says so in force as at issue.
+
+    Point 16 at policy month 660, its last anniversary, takes the step in month 0 and no
+    other, so that only the annuity it was paid before the valuation date can show it.
+    """
+    model = edited(put(16, duration_mth=660), edits=_scale(surplus_growth=-0.1))
     for label in (1, 15, 16):
         p = point(model, label)
         assert not p.check_annuity_roll_fwd(), label
-        assert all(abs(p.check_annuity_roll_fwd_resid(t)) < 1e-9 for t in range(24))
+        assert all(abs(p.check_annuity_roll_fwd_resid(t)) < 1e-9 for t in range(12))
+    assert p.annuity_pp(0) < p.annuity_pp_init() + p.annuity_surp_pp_init()
+    assert {p.annuity_pp(t) for t in range(p.proj_len())} == {p.annuity_pp(0)}
 
 
 # ---------------------------------------------------------------------------

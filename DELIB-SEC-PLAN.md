@@ -611,18 +611,24 @@ point still saving against history for one in payout.
 with a guarantee period or a refund of the unpaid capital; surplus as a level, rising or
 combined annuity.
 
-**Opening state.** S's `annuity_pp_init`, the guaranteed annuity, above 0 in force. New:
-each life's survival at the valuation date, since a contract in its guarantee period pays
-with neither alive; the surplus annuity in payment.
+**Opening state.** `annuity_pp_init`, S's own column: the guaranteed annuity, above 0 in
+force. `annuity_surp_pp_init`, the surplus annuity as it stands in the policy month under
+way; it is granted at *Rentenbeginn*, so a contract that waits in arrears for its first
+instalment has one. `lives_if_init_1` and `lives_if_init_2`, each life's survival, since a
+contract in its guarantee period pays with neither alive.
 
-**Clocks.** Cohort mortality and `entry_year`'s surplus scale are the policy's calendar.
-Expenses inflate on `t`.
+**Clocks.** Everything is the contract's but expense inflation: the *Aufschubzeit*, the
+payment months, the guarantee, the ages, and the years cohort mortality is read in. The
+surplus scale is keyed by its form alone, so it is today's: its growth reaches an annuity in
+payment at the next anniversary, and its opening share only a contract whose *Rentenbezug*
+has not begun.
 
 **Crux.** S's flows are contracts sold times probabilities, and its `pols_if` counts those
-with an obligation left, a closing count (`SPIA_US_SEC`, `PA_UK_SEC`): the registry's
-`closing_pols_if` with its reason, or a count that opens the month. The tariff solves its
-annuity by bisection over lists: a loop, at issue alone. `surv_pct` and the refund's
-cumulative payments continue from the months already paid, which the policy clock gives.
+with an obligation left. So death is in the lives, the count that weights a row is never
+decremented, and `pols_if` keeps S's meaning under the registry's `closing_pols_if`, as in
+`SPIA_US_SEC` and `PA_UK_SEC`. The tariff solves its annuity by bisection over a list: a
+loop, at issue alone. The guarantee, a survivor's share and the instalments the refund is
+net of follow from the policy clock in closed form, and need no column.
 
 **Precedents.** `SPIA_US_SEC`, `PA_UK_SEC`, `DIA_US_SEC`.
 
