@@ -136,6 +136,8 @@ Cells Descriptions
 
 .. autofunction:: ci_reduced_share
 
+.. autofunction:: ci_reduced_share_at
+
 .. autofunction:: lapse_rate_base
 
 .. autofunction:: lapse_rate_ult

@@ -89,10 +89,14 @@ new business in its issue month. Each recursion is based at :func:`t_entry`, the
 month on the books, and nothing is counted before issue: there every count, and so every
 cash flow, is zero. :mod:`~.CI_KR_S`'s three timings are kept, ``"BEF_DECR"``,
 ``"BEF_LAPSE"`` and ``"AFT_DECR"``, and ``"BEF_NB"`` is the one running in force adds. The
-terminal year's uniform spread ends at a rate of 1 in the last month of cover, so the count
-carried into ``t = proj_len()``, the month after the frame, is 0.0, as
-:mod:`~.CI_KR_S`'s ``pols_if(proj_len())`` is; every flow and every other count is zero
-there too (:func:`is_active`).
+terminal year's uniform spread ends at a rate of 1 in the last month of cover, pre-CI and
+post-CI alike, and CI cover ends a year or more before cover does, :func:`proj_len`
+refusing a point where it does not (M5's review, finding 2): no acceleration is paid in
+the terminal year, so the frame's last month carries no life out, pre-CI or post-CI, and
+the counts at ``t = proj_len()``, the month after the frame, are 0.0, as
+:mod:`~.CI_KR_S`'s ``pols_if(proj_len())`` and ``pols_if_ci(proj_len())`` are, the pre-CI
+count by the guard of cover as well; every flow and every other count is zero there too
+(:func:`is_active`).
 
 .. rubric:: The opening state
 
