@@ -385,17 +385,21 @@ CASES = Cases(
     # Leistungsdynamik, a refund and a premium term that is over; new business, and one
     # issued later.
     sampled=(13, 12, 17, 20, 21, 22, 24),
+    # All but the last on point 21, 480 months in at 85.
     unread=(
-        ("the premium terms of a paid-up policy", 17, {},
+        ("the premium terms of a contract made beitragsfrei", 21, {"prem_end_age": 85},
          {"premium_mth": None, "cum_prem_max_pp_init": None, "stornoabzug_rate": None,
           "rating_factor": None}),
-        ("the premium of a refund that is paid up", 22, {}, {"premium_mth": None}),
-        ("an Einmalbeitrag paid long ago", 19, {}, {"premium_mth": None}),
-        # Quarterly to 70, and in month 178 of 180: the last instalment fell due in 177.
-        ("the premium of a policy inside its last quarter", 16,
-         {"duration_mth": 178, "prem_end_age": 70}, {"premium_mth": None}),
-        ("the loading of a premium struck at issue", 12, {}, {"rating_factor": None}),
-        ("the loading of a premium the point gives", 10, {}, {"rating_factor": None}),
+        ("the premium of a refund that is paid up", 21,
+         {"prem_end_age": 85, "beitragsrueckgewaehr": True}, {"premium_mth": None}),
+        ("an Einmalbeitrag paid long ago", 21, {"prem_mode": "single"},
+         {"premium_mth": None}),
+        # In month 478 of 480: the last instalment fell due in 477.
+        ("the premium of a policy in its last quarter", 21,
+         {"duration_mth": 478, "prem_end_age": 85, "prem_mode": "quarterly"},
+         {"premium_mth": None}),
+        ("the loading of a premium the point gives", 13,
+         {"age_at_entry": 75, "premium_mth": 300.0}, {"rating_factor": None}),
     ),
     sizes=_sizes,
     extremes=_extremes,
