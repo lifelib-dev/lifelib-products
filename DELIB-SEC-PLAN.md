@@ -987,6 +987,54 @@ kinds of error that a builder's own tests do not see. Nine were here:
 The tolerances of the checks were right as built, and a test now holds each check False on
 faults of its own, on a million policies.
 
+**Review.** The model was then reviewed by a reader who had not built it. Its numbers held:
+a second projection, written from the notes, agrees with it to 1e-12 on 1,120 random
+contracts in force, each with a past on another basis, and on 400 issued later, and nothing
+agreed at issue moves with new business's inputs. What was wrong lay in what the model took
+and refused, and in what the page left unsaid:
+
+- an `ann_freq` other than 12 multiplied every annuity, as in S, for an instalment falls due
+  every month whatever the year's annuity is divided by: at 1, on factors for a year, point
+  14 drew 7,707.97 € a month for 642.33 €. The docstring had `check_conversion` catch it,
+  which has the same Reference on both sides. Any other than 12 is refused;
+- a monthly instalment passed for the year's *Beitrag*, `beitragssumme_pp_init` being
+  bounded from below alone: point 16 with 250 € for 3,000 € bore 787.54 € of *Zillmerung*
+  out of 270.38 €. The sum is held to between a tenth of the contributions to come and ten
+  times them, and the page says how a contract outside that is given, whose *Beitrag* was
+  cut by more than nine tenths;
+- a *Rentengarantiezeit* of ten years given in months passed in force, and point 18 paid its
+  survivors 97,498.57 € for 804.88 €. One that outruns the mortality table is refused;
+- a policy that had stopped in its first year was refused, and its table with it. § 165 VVG
+  lets it stop at the end of a *Versicherungsperiode*, a month where the *Beitrag* is
+  calculated by the month. It is taken, and held to a calculation by hand;
+- a paid *Einmalbeitrag* given as *beitragsfrei* was never charged what was left of its
+  *Zillmerung*. A share on one is refused before *Rentenbeginn*;
+- and the page did not say how an immediate annuity in payment is given, that the rows of a
+  table share one valuation date, that the acquisition cost is not inflated, from what a
+  policy year `y` counts, or what the compiled model makes of an int Reference given a
+  fraction.
+
+The record above was written before the module had run whole on its last change, and five
+splice cases failed then, two of them in the default run. Where every policy of a point is
+*beitragsfrei*, `av_pp()` opened at 0, and S rolls on the account no policy has: a report
+parted from S's, and no cash flow. It opens on what its column holds.
+
+Each is mended in the model or on the page, and what the model does is held by a test. The
+module now runs 192 tests by default, 9 compile tests, and 43 more on the full grid. The
+projection written from the notes gave a hundred more contracts policies that stop at the
+end of any month, fifteen of them in their first year, and the model agrees with it to
+1e-14. Forty-four more faults were put in, thirty of them in what the siblings' reviews had
+changed and fourteen in what has changed since. Two passed at first, an account read of a
+point that has no such policy and the BUZ's share of a *Beitrag* nobody pays, which show in
+no cash flow. Each has a case now, and every one of the faults fails a test.
+
+**What SEC repeats from S.** SEC computes what S computes (§8), two odd results among it:
+
+- an account below 0 at *Rentenbeginn* is struck as an annuity below 0, with every check
+  True: point 10 on a *Beitrag* of 30 € a year draws −4.95 € a month;
+- the survivor's annuity takes 7 % off the *Rentenfaktor*, and nothing is paid for it on a
+  death after *Rentenbeginn*.
+
 ### 6.7 Riester_DE_SEC — Riester-Rente (M13, M14)
 
 **Chassis.** Annual, in S on the projection year `k`. The *Mindesteigenbeitrag* follows last
