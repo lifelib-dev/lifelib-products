@@ -5,17 +5,19 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 :data:`CASES`: what this product issues and refuses, which months of which S points the
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: the declaration and the expenses on the valuation clock, and when the
-first reaches a policy; what the contract keeps of the tariff it was written on, its reserve
-compared with one formed here, and what of today reaches it; the parts a changed contract is
-stated in; the paid-up sum already bought; the one flow in which the twin of S's in-force
-point parts from S; the caps, the floors and the checks; five things S does that a reader
-would not expect; and C4, the compiled model against modelx, on the splice grid, at the
-contract's extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.2).
+first reaches a policy; an anniversary, or the *Ablauf*, less than a month ahead; what the
+contract keeps of the tariff it was written on, its reserve compared with one formed here,
+and what of today reaches it; the parts a changed contract is stated in; the paid-up sum
+already bought; the one flow in which the twin of S's in-force point parts from S; the caps,
+the floors and the checks; five things S does that a reader would not expect; and C4, the
+compiled model against modelx, on the splice grid, at the contract's extremes and where the
+caps bind (DELIB-SEC-PLAN.md §5, §6.2).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
 the registry.
 """
+import dataclasses
 import math
 
 import pandas as pd
@@ -24,8 +26,8 @@ import pytest
 from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     Cases, SecTests, cases, close, point, put, raised, reading, s_model, sec_model, spliced)
-from de_sec_support import (_klv_c4_also, compiled_case, compiled_mismatches,
-                            frame_mismatches, temp_inputs)
+from de_sec_support import (SEC_SPECS, _klv_c4_also, build_sec_table, compiled_case,
+                            compiled_mismatches, frame_mismatches, temp_inputs)
 
 SEC, S = "KLV_DE_SEC", "KLV_DE_S"
 FILE = "model_point_table_sec.csv"
@@ -539,6 +541,87 @@ def test_expenses_inflate_from_the_valuation_date_for_every_policy_alike(s_model
         s.inflation_factor(k) for k in range(25)]
     s, p = projection(s_model, 10), point(sec_model, 10)
     assert s.expenses_pp(168) == pytest.approx(1.018 ** 14 * p.expenses_pp(0), rel=1e-13)
+
+
+# ---------------------------------------------------------------------------
+# An anniversary, or the Ablauf, less than a month ahead
+
+
+def _in_force(s_model, pairs):
+    """S's points in force at the months of ``pairs``, as the generator restates them,
+    numbered from 1."""
+    spec = dataclasses.replace(SEC_SPECS[SEC], derived=tuple(pairs), future=())
+    table, _ = build_sec_table(spec, s_model)
+    rows = table.loc[table["row_kind"] == "derived"].drop(columns="point_id")
+    return rows.set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id"))
+
+
+def test_an_anniversary_less_than_a_month_ahead_is_in_the_opening_balances(tmp_path,
+                                                                           s_model):
+    """Two weeks before its tenth anniversary a policy has begun 120 months, and month 0 is
+    that anniversary's.  The year that closes with it is no month of the model, so the
+    columns hold its interest and its credit.
+
+    They are what the model itself makes of the policy given one month fewer, on the
+    balances of the anniversary before: month 0 closes the year, and from month 1 on the
+    flows are those of the policy given with 120.  That is held on each
+    *Überschussverwendung* and each *Zahlweise*, and where the election falls on that day;
+    and a monthly payer alone is billed again for the month under way.  Given with 120
+    months and the balances before the close, the policy loses the year's credit: point 1
+    is paid 573.33 € less at the *Ablauf*.
+    """
+    pairs = ((1, 120), (8, 96), (9, 108), (11, 120), (4, 36), (6, 60), (7, 24))
+    n = len(pairs)
+    ahead = _in_force(s_model, pairs)
+    before = _in_force(s_model, [(label, d - 1) for label, d in pairs])
+    unclosed = ahead.assign(**{column: before[column] for column in STATE[3:7]})
+    folder = CASES.inputs(tmp_path, pd.concat([ahead, before, unclosed]).set_axis(
+        pd.RangeIndex(1, 1 + 3 * n, name="point_id")), {"cost_table.csv": _level_costs})
+    with reading(folder, "closing") as model:
+        for i, (label, d) in enumerate(pairs, 1):
+            p, early, short = (point(model, i + j * n) for j in range(3))
+            k, last = d // 12, p.proj_len() - 1
+            assert (p.k_start(), early.k_start(), early.is_anniv(0)) == (k, k - 1, True)
+            closed = (early.av_sur_pp(k), early.bonus_si_pp(k), early.term_bonus_pp(k),
+                      early.surplus_credit_pp(k - 1) if label == 9 else 0.0,
+                      early.bfz_si_pp())
+            held = ahead.loc[i, list(STATE[3:])].astype(float).tolist()
+            assert held == pytest.approx(closed, rel=1e-12), label
+            assert frame_mismatches(early.result_cf(), p.result_cf(), t_offset=1) == []
+            assert (early.premiums(0) > 0.0) == (label == 4), label
+            lost = p.benefit_maturity_pp(last) - short.benefit_maturity_pp(last)
+            assert lost > 0.0, label
+            if label == 1:
+                assert lost == pytest.approx(573.33, abs=0.005)
+
+
+def test_a_contract_whose_ablauf_is_less_than_a_month_ahead_is_in_its_last_month(tmp_path,
+                                                                                 s_model):
+    """It has begun every month of its cover, which is refused, and is given one month
+    fewer: month 0 closes its last year and pays it out, as S's last month does.
+
+    One that has paid monthly to the end owes no bill in that month.  Given as an annual
+    payer it has none, and is paid the same.
+    """
+    row = _in_force(s_model, [(4, 299)])
+    rows = [row, row.assign(prem_freq="annual", prem_freq_load_init=1.0),
+            row.assign(duration_mth=300)]
+    folder = CASES.inputs(tmp_path, pd.concat(rows).set_axis(
+        pd.RangeIndex(1, 4, name="point_id")))
+    paid = ["claims_death", "claims_maturity", "claims_lapse"]
+    theirs = projection(s_model, 4).result_cf().loc[299]
+    with reading(folder, "last") as model:
+        monthly, annual = (point(model, label).result_cf() for label in (1, 2))
+        for flows in (monthly, annual):
+            assert flows.index.tolist() == [0]
+            assert flows.loc[0, paid].tolist() == pytest.approx(theirs[paid].tolist(),
+                                                                rel=1e-12)
+        assert monthly.at[0, "premiums"] == pytest.approx(theirs["premiums"], rel=1e-12)
+        assert monthly.at[0, "premiums"] > 0.0
+        assert annual.at[0, "premiums"] == annual.at[0, "commissions"] == 0.0
+        assert raised(point(model, 3).result_cf) == (
+            "ValueError: point_id 3: duration_mth 300 is at or past the end of cover, "
+            "policy month 300")
 
 
 # ---------------------------------------------------------------------------

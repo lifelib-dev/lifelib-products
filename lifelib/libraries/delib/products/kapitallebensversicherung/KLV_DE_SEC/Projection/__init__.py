@@ -74,9 +74,10 @@ and the § 169 value, the paid-up purchase, the surplus credited and its balance
 *Beitrag*. ``duration(t)`` is the policy year of month t, :func:`k_start` the one under way
 at the valuation date, and ``anniv_mth(k)`` the month that closes policy year k. The
 interest, the credit, the § 169 value and the *Beitragsfreistellung* of an anniversary fall
-at the end of the year it closes. So a policy valued on its anniversary has them behind it
-and that anniversary's premium in month 0, and one valued inside a policy year still has
-that year's to come.
+at the end of the year it closes. So a policy that has begun a multiple of 12 months has
+them behind it, and that anniversary's premium in month 0, whether the anniversary is the
+valuation date or lies less than a month ahead; and one inside a policy year still has that
+year's to come.
 
 Two inputs read the valuation clock instead. Expense inflation, :func:`inflation_factor`, is
 ``(1 + expense_infl) ** (t // 12)``, so that the maintenance expense is in valuation-date
@@ -116,10 +117,11 @@ They are struck as though the sum, the premium and the terms of the point had st
 issue. ``products/kapitallebensversicherung/model-sec.md`` says how a contract is stated
 whose terms have changed.
 
-Four are the surplus standing since the last anniversary, which nothing at the valuation
-date can restate, the declarations behind it being history: the *Überschussguthaben*
-:func:`av_sur_pp`, the *Bonussumme* :func:`bonus_si_pp`, the *Schlussüberschussanteil*
-:func:`term_bonus_pp`, and the last credit itself, :func:`surplus_credit_pp`, which under
+Four are the surplus as the policy's opening anniversary left it, number :func:`k_start`, on
+which the policy year under way in month 0 opens. Nothing at the valuation date can restate
+it, the declarations behind it being history: the *Überschussguthaben* :func:`av_sur_pp`,
+the *Bonussumme* :func:`bonus_si_pp`, the *Schlussüberschussanteil* :func:`term_bonus_pp`,
+and that anniversary's credit itself, :func:`surplus_credit_pp`, which under
 *Beitragsverrechnung* the bills of the policy year under way are net of. What that year
 fixed when it began holds until it ends, and **today's declaration reaches a policy in force
 at its next anniversary**, as § 153 VVG confers an entitlement to participate and not to a
@@ -262,7 +264,7 @@ s(k), a(k)          term_rate(k), ans_rate(k)           Schlussüberschussanteil
                                                         Ansammlungszinssatz
 (base)              surplus_base_pp(k)                  Deckungskapital at allocation
 C(k)                surplus_credit_pp(k),               Surplus allocated for year k,
-                    surplus_credit_pp_init()            and at the last anniversary
+                    surplus_credit_pp_init()            and at the opening anniversary
 S(k)                term_bonus_pp(k),                   Accrued
                     term_bonus_close_pp(t),             Schlussüberschussanteil
                     term_bonus_pp_init()
@@ -575,25 +577,26 @@ def unisex_share_1st_init():
 
 
 def av_sur_pp_init():
-    """The *Überschussguthaben* per policy at the valuation date, in euros.
+    """The *Überschussguthaben* per policy that month 0 opens on, in euros.
 
-    After the last anniversary's interest and credit; 0 on a policy not in force.  It is
-    **not** part of the *Deckungsrückstellung*: § 341f HGB forms that provision *excluding
-    verzinslich angesammelte Überschussanteile*, and the separation is the reason this
-    balance is a cell of its own rather than part of :func:`res_pp`.
+    After the interest and the credit of the opening anniversary, number :func:`k_start`,
+    be it behind the valuation date or less than a month ahead; 0 on a policy not in force.
+    It is **not** part of the *Deckungsrückstellung*: § 341f HGB forms that provision
+    *excluding verzinslich angesammelte Überschussanteile*, and the separation is the reason
+    this balance is a cell of its own rather than part of :func:`res_pp`.
     """
     return float(data.av_sur_pp_init()[idx])                         # noqa: F821
 
 
 def bonus_si_init():
-    """The bonus sum insured already bought at the valuation date, in euros; 0 on a policy
-    not in force."""
+    """The bonus sum insured bought up to the opening anniversary and at it, in euros; 0 on
+    a policy not in force."""
     return float(data.bonus_si_init()[idx])                          # noqa: F821
 
 
 def term_bonus_pp_init():
-    """The *Schlussüberschussanteil* accrued at the valuation date, in euros; 0 on a policy
-    not in force.
+    """The *Schlussüberschussanteil* accrued up to the opening anniversary and at it, in
+    euros; 0 on a policy not in force.
 
     ``KLV_DE_S`` opens its in-force point at 0.
     """
@@ -601,17 +604,19 @@ def term_bonus_pp_init():
 
 
 def surplus_credit_pp_init():
-    """The surplus credited at the last anniversary, in euros; 0 on a policy not in force.
+    """The surplus credited at the opening anniversary, in euros; 0 on a policy not in
+    force.
 
-    ``C(k_start() - 1)``, which under *Beitragsverrechnung* the bills of the policy year
-    under way are net of.  ``KLV_DE_S`` bills its in-force point's first year without it.
+    ``C(k_start() - 1)``, the whole of it, which under *Beitragsverrechnung* the bills of
+    the policy year under way are net of.  ``KLV_DE_S`` bills its in-force point's first
+    year without it.
     """
     return float(data.surplus_credit_pp_init()[idx])                 # noqa: F821
 
 
 def bfz_si_pp_init():
-    """The *beitragsfreie Versicherungssumme* of a contract already paid up, in euros; 0 on
-    any other."""
+    """The *beitragsfreie Versicherungssumme* of a contract paid up at the opening
+    anniversary or before, in euros; 0 on any other."""
     return float(data.bfz_si_pp_init()[idx])                         # noqa: F821
 
 
@@ -683,8 +688,9 @@ def proj_len():
     It refuses, raising ``ValueError``, a Reference the formulas cannot run on
     (:func:`basis_ok`) and, naming the point:
 
-    * one whose cover ended at or before the valuation date, which an in-force extract
-      should not carry;
+    * one every month of whose cover has begun: it ended at or before the valuation date,
+      which an in-force extract should not carry, or it ends less than a month after it, and
+      is given one month fewer, its last;
     * one the contract does not issue: a *Versicherungsdauer* above ``policy_term_max``, 40
       years, or an *Eintrittsalter* below ``issue_age_min``, 25, or above ``issue_age_max``,
       60 (``product-spec.md``).
@@ -713,10 +719,11 @@ def proj_len():
 def duration_mth_init():
     """The policy months begun before the valuation date, the ``duration_mth`` column.
 
-    168 for a policy issued fourteen years to the day before the valuation date, whose
-    fifteenth annual premium is month 0's, and 169 for one issued two weeks earlier, which
-    has paid it; 0 for one issued on it; and -3 for one to be issued three months after it,
-    which ``Data`` admits up to ``future_horizon_mth`` months ahead.
+    168 for a policy whose fourteenth anniversary is the valuation date, or two weeks after
+    it, and whose fifteenth annual premium is month 0's; 169 for one whose fourteenth
+    anniversary was two weeks before, which has paid it; 0 for one issued on the date; and
+    -3 for one to be issued three months after it, which ``Data`` admits up to
+    ``future_horizon_mth`` months ahead.
     """
     return int(data.duration_mth()[idx])                             # noqa: F821
 
@@ -1569,8 +1576,8 @@ def surplus_credit_pp(k):
     """C(k): the surplus allocated to the contract for policy year k, per policy.
 
     ``zins_ueberschuss_rate(k) * surplus_base_pp(k)`` from the policy year under way at the
-    valuation date on.  For the year before it, the credit made at the last anniversary, it
-    is the opening column :func:`surplus_credit_pp_init`, and zero for an earlier one.
+    valuation date on.  For the year before it, whose credit the opening anniversary made,
+    it is the opening column :func:`surplus_credit_pp_init`, and zero for an earlier one.
 
     What it is applied *to* is decided by the *Überschussverwendung*, not here: this cell is
     the amount declared, and the three systems differ in what they do with it.
@@ -1698,9 +1705,9 @@ def prem_offset_pp(k):
     ``min(surplus_credit_pp(k - 1), prem_charged_pp(k))`` under ``beitragsverrechnung`` and
     zero otherwise: **last** year's declared surplus reduces **this** year's premium, capped
     at the premium so that a larger surplus never becomes a payment to the policyholder.  In
-    the policy year under way at the valuation date the credit is the one made at the last
-    anniversary, :func:`surplus_credit_pp_init`, so the bills of that year stand as they
-    were struck when it began.  The first policy year has no year before it.
+    the policy year under way at the valuation date the credit is the one made at the
+    opening anniversary, :func:`surplus_credit_pp_init`, so the bills of that year stand as
+    they were struck when it began.  The first policy year has no year before it.
 
     **A credit that finds no bill is paid nowhere**, as in ``KLV_DE_S``: what exceeds the
     year's premium, every credit once the premiums are over, and the credit of the last

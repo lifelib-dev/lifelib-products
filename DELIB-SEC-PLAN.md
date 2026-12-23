@@ -524,8 +524,8 @@ projection, written from the notes and the page and not from the model, gives th
 of 120 random points to 5e-16 of the sum insured. 88 of them are in force, on premiums,
 surcharges, blends and balances that are not today's, which S cannot open on.
 
-**The seven kinds.** The reviews of FRV and Sofort found errors of seven kinds that a
-builder's own tests do not see, and this model was held against each. Four were here:
+**The nine kinds.** The reviews of FRV, Sofort and RV found errors of nine kinds that a
+builder's own tests do not see, and this model was held against each. Five were here:
 
 - § 169's floor was given to a contract of any year, as S gives it. It goes by `issue_year`
   now;
@@ -536,12 +536,19 @@ builder's own tests do not see, and this model was held against each. Four were 
   was projected. The bounds are now 0.1, 0.2 and 10;
 - the page left out of what reaches a policy in force that its reserves read
   `mort_table.csv` and the `alpha_rate` of its row. It lists every Reference and every
-  column now, and a test holds the list to be whole.
+  column now, and a test holds the list to be whole;
+- the page had the balances be the last anniversary's. A policy whose next anniversary is
+  less than a month ahead has begun a multiple of 12 months, and no month makes that
+  anniversary's credit, so they are those of anniversary `duration_mth // 12`. The page also
+  says what an extract gives that has them before the close, and how a contract is given
+  whose *Ablauf* is less than a month ahead.
 
 The page also says how to state a contract whose sum, premium or terms have changed since
 issue, as its parts, since the *Beitragssumme* and the net premium are formed from the
-point's present ones. No share here counts an exit twice. And the tolerances were right: a
-test now fails each check at a million contracts on a fault of a euro on one.
+point's present ones. No share here counts an exit twice. No column holds a premium paid, so
+a payer by instalment is asked for the whole of the last credit, whatever its bills have
+used of it, and for nothing else of its own. And the tolerances were right: a test now fails
+each check at a million contracts on a fault of a euro on one.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 

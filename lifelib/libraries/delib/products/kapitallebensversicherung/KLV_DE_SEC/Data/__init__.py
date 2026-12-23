@@ -56,14 +56,15 @@ first is the policies the point stands for: on a policy in force those still in 
 valuation date, not those once concluded. The second is the policy months **begun before
 the valuation date**: 1 for a policy issued two weeks before it, whose first premium and
 acquisition cost are behind it; 120 for one whose tenth anniversary is the valuation date,
-that anniversary's premium being month 0's; 121 for one whose tenth anniversary was two
-weeks before, whose next annual premium falls at ``t = 11``; 0 for a policy issued on the
-valuation date; and ``-k`` for one issued ``k`` months after it, at most
-``future_horizon_mth`` months, 120 as shipped. It replaces ``KLV_DE_S``'s ``duration_init``,
-a number of whole policy years.
+or two weeks after it, that anniversary's premium being month 0's; 121 for one whose tenth
+anniversary was two weeks before, whose next annual premium falls at ``t = 11``; 0 for a
+policy issued on the valuation date; and ``-k`` for one issued ``k`` months after it, at
+most ``future_horizon_mth`` months, 120 as shipped. It replaces ``KLV_DE_S``'s
+``duration_init``, a number of whole policy years.
 
 Eight more columns hold what a policy in force, ``duration_mth`` above 0, brings with it,
-per policy:
+per policy. The balances among them are those of its **opening anniversary**, number
+``duration_mth // 12``, the one on which the policy year under way in month 0 opens:
 
 ==========================  =======================================================
 Column                      What a policy in force carries into the valuation date
@@ -78,28 +79,36 @@ unisex_share_1st_init       The male weight of the first-order death rates its
                             contract of the sex-distinct tariffs written before
                             21 December 2012
 av_sur_pp_init              The *Überschussguthaben* of the *verzinsliche
-                            Ansammlung*, after the last anniversary's interest and
-                            credit
-bonus_si_init               The *beitragsfreie Bonussumme* bought up to and at the
-                            last anniversary
-term_bonus_pp_init          The *Schlussüberschussanteil* credited up to and at the
-                            last anniversary
-surplus_credit_pp_init      The surplus credited at the last anniversary, which
-                            under *Beitragsverrechnung* the bills of the policy year
-                            under way are net of
+                            Ansammlung*, after the interest and the credit of the
+                            opening anniversary
+bonus_si_init               The *beitragsfreie Bonussumme* bought up to that
+                            anniversary and at it
+term_bonus_pp_init          The *Schlussüberschussanteil* credited up to that
+                            anniversary and at it
+surplus_credit_pp_init      The surplus credited at that anniversary, the whole of
+                            it, which under *Beitragsverrechnung* the bills of the
+                            policy year under way are net of
 bfz_si_pp_init              The *beitragsfreie Versicherungssumme* of a contract
-                            already paid up
+                            paid up at that anniversary or before
 ==========================  =======================================================
 
 ``av_sur_pp_init`` and ``bonus_si_init`` are ``KLV_DE_S``'s columns.
 
+**What the balances hold goes by the months begun, not by the date.** Inside a policy year
+the opening anniversary is the policy's last one. For a multiple of 12 months it is the one
+month 0 opens on, which is the valuation date or lies less than a month ahead; the year that
+closes with it is no month of the projection, so its interest and its credit are in the
+columns, though the insurer may still have to make them. ``model-sec.md`` says what an
+extract gives that has the balances before that close, and how a contract is given whose
+*Ablauf* is less than a month ahead.
+
 **A column is asked for where a cash flow reads it**: the first two while the premiums run,
 to the end of the *Beitragszahlungsdauer* or of ``bfz_year``; ``surplus_credit_pp_init``
 where *Beitragsverrechnung* takes it off a bill still to come in the policy year under way;
-``bfz_si_pp_init`` past ``bfz_year``; and the other four on every policy in force. Elsewhere
-on a policy in force a column may be blank, or hold what the administration system holds: no
-cash flow reads it, and it is handed on as the table gives it, 0 for a blank. On a policy
-not in force all eight are 0 or blank.
+``bfz_si_pp_init`` from the anniversary ``bfz_year`` on; and the other four on every policy
+in force. Elsewhere on a policy in force a column may be blank, or hold what the
+administration system holds: no cash flow reads it, and it is handed on as the table gives
+it, 0 for a blank. On a policy not in force all eight are 0 or blank.
 
 **What an extract must hold.** The reserves of a policy in force run on the contract's own
 basis, and the point carries it: ``rechnungszins``, ``zillmer_on``, ``rating_factor``, the
@@ -780,8 +789,8 @@ def term_bonus_pp_init():
 
 
 def surplus_credit_pp_init():
-    """The surplus credited to a policy in force at its last anniversary: float64 [point]; 0
-    on any other.
+    """The surplus credited to a policy in force at its opening anniversary: float64
+    [point]; 0 on any other.
 
     What the bills of the policy year under way are net of under *Beitragsverrechnung*, the
     one *Überschussverwendung* that reads it.

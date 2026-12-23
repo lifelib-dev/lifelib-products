@@ -106,31 +106,58 @@ two, and eight of its own. The first two of the ten below are `basiclife/BasicTe
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
 whose tenth anniversary is the valuation date is 120, and pays its eleventh annual premium
-in month 0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one
-issued two weeks before it is 1, its first premium and its acquisition cost behind it.
+in month 0. So is one whose tenth anniversary is two weeks ahead: month 0 is that
+anniversary's. One whose tenth anniversary was two weeks before is 121, and has paid that
+premium; one issued two weeks before is 1, its first premium and its acquisition cost behind
+it.
 
 The other eight are what a policy in force brings with it, per policy, and are 0 or blank on
-any other. `av_sur_pp_init` and `bonus_si_init` are `KLV_DE_S`'s:
+any other. `av_sur_pp_init` and `bonus_si_init` are `KLV_DE_S`'s. The balances among them
+are those of the policy's **opening anniversary**, number `duration_mth // 12`, the one on
+which its policy year under way in month 0 opens:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
 | `prem_gross_pp_init` | the guaranteed *Bruttobeitrag* a year, before the *Ratenzahlungszuschlag* | struck at issue on the tariff of that day, and guaranteed for the term |
 | `prem_freq_load_init` | the *Ratenzahlungszuschlag* multiplier agreed for its *Zahlweise*, 1.05 for 5 %, and 1 where nothing is paid in instalments | part of the guaranteed premium: a surcharge changed since is new business's |
 | `unisex_share_1st_init` | the male weight of the first-order death rates its tariff was struck on: 0.5 as shipped, and 1 for a man or 0 for a woman on a sex-distinct tariff, as written before 21 December 2012 | every reserve is struck on those rates, and the blend is the tariff's |
-| `av_sur_pp_init` | the *Überschussguthaben*, the last anniversary's interest and credit included | the declarations of the years behind it |
-| `bonus_si_init` | the *beitragsfreie Bonussumme* bought so far | the same |
-| `term_bonus_pp_init` | the *Schlussüberschussanteil* credited so far | the same |
-| `surplus_credit_pp_init` | the surplus credited at the last anniversary, which under *Beitragsverrechnung* the bills of the policy year under way are net of | the declaration of that anniversary |
-| `bfz_si_pp_init` | the *beitragsfreie Versicherungssumme* of a contract already paid up | bought with the § 169 value of that day, and tested then |
+| `av_sur_pp_init` | the *Überschussguthaben*, after the interest and the credit of the opening anniversary | the declarations of the years behind it |
+| `bonus_si_init` | the *beitragsfreie Bonussumme* bought up to that anniversary and at it | the same |
+| `term_bonus_pp_init` | the *Schlussüberschussanteil* credited up to that anniversary and at it | the same |
+| `surplus_credit_pp_init` | the surplus credited at that anniversary, which under *Beitragsverrechnung* the bills of the policy year under way are net of: the whole of it, whatever the bills already paid have used | the declaration of that anniversary |
+| `bfz_si_pp_init` | the *beitragsfreie Versicherungssumme* of a contract paid up at that anniversary or before | bought with the § 169 value of that day, and tested then |
 
 A column is asked for where a cash flow reads it: the first two while the premiums run, to
 the end of the *Beitragszahlungsdauer* or of `bfz_year`; `surplus_credit_pp_init` where
 *Beitragsverrechnung* takes it off a bill still to come in the policy year under way;
-`bfz_si_pp_init` past `bfz_year`; and the other four on every policy in force. Elsewhere it
-may be blank, or hold what the administration system holds, and is handed on as it stands, 0
-for a blank alone. **The balances of a policy valued between two anniversaries are the last
-anniversary's**: the contract credits once a year, so nothing accrues that a column would
-have to bring.
+`bfz_si_pp_init` from the anniversary `bfz_year` on; and the other four on every policy in
+force. Elsewhere it may be blank, or hold what the administration system holds, and is
+handed on as it stands, 0 for a blank alone. No column holds a premium paid: the bills still
+to come in the policy year under way are billed in their months, whatever the *Zahlweise*.
+
+**What the balances hold goes by `duration_mth`, not by the date.** The contract credits
+once a year, as a policy year closes. For a policy inside a policy year the opening
+anniversary is its last one, and nothing has accrued since that a column would have to
+bring; in the first year it is the issue, and the balances are 0. Where `duration_mth` is a
+multiple of 12, it is the anniversary month 0 opens on: the valuation date, or a day less
+than a month ahead. The year that closes with it is no month of the model, so the columns
+hold its interest and its credit, though the insurer may still have to make them, and
+`bfz_si_pp_init` the sum of a contract whose `bfz_year` is that anniversary. On the balances
+of its ninth anniversary the anchor cell at its tenth would be paid 573.33 € less at the
+*Ablauf*.
+
+An extract that has the balances before that close gives one month fewer, `12k − 1`. Month 0
+is then the month under way, and closes the year itself, at the declaration of the first
+valuation year. It bills a monthly payer, and no other, for that month a second time, so a
+monthly payer's balances are brought forward instead, and the model does it: `av_sur_pp(k)`,
+`bonus_si_pp(k)`, `term_bonus_pp(k)`, `surplus_credit_pp(k − 1)` and, where the election
+falls on that day, `bfz_si_pp()`, of the point at `12k − 1`, are what its columns hold at
+`12k`.
+
+A contract whose *Ablauf* is less than a month ahead has begun every month of its cover,
+which is refused as past it. It too is given one month fewer, and month 0 pays it out. If it
+has paid monthly to the end, it owes no bill in that month: it is given as an annual payer,
+whose `prem_freq_load_init` is 1.
 
 `KLV_DE_S`'s `pols_if_init` is `policy_count` here, and its `duration_init`, in whole years,
 is replaced by `duration_mth`. For a policy in force the columns carried over mean what they
@@ -269,7 +296,9 @@ policy at month 126, and from there on its premiums, claims and commissions are 
 shipped declarations being level. Its expenses are not, nor are point 10's: they inflate
 from the valuation date, S's from issue. Point 10 opens with the 6,000 € of
 *Überschussguthaben* `KLV_DE_S` gives it, and with no *Schlussüberschussanteil*, which that
-model has no column for.
+model has no column for. A restated point also keeps S's `issue_year`, 2026, so the points
+of this table share no one valuation date. The model reads that year for the rules the
+contract was written under, and dates nothing by it.
 
 ## Counts and timings
 
@@ -288,8 +317,8 @@ cash flow is an exact zero.
 
 A policy year closes at the end of month `anniv_mth(k)`, with the year's interest, its
 credit and, in the election year, the paid-up purchase; a claim of that month is paid the
-balances after the credit. So a policy valued on its anniversary has them behind it and that
-anniversary's premium in month 0.
+balances after the credit. So a policy that has begun a multiple of 12 months has them
+behind it, and that anniversary's premium in month 0.
 
 ## Departures from KLV_DE_S
 
@@ -482,6 +511,9 @@ model to what every `_DE_SEC` model must do.
 - **The valuation clock**: two policies credited in one month are credited one rate,
   whatever their ages, today's reaches a policy at its next anniversary, and a month's
   maintenance costs the same on every policy.
+- **The opening anniversary**: a contract given with the balances after a close less than a
+  month ahead, and one given a month fewer with those before it, are one contract; and one
+  whose *Ablauf* is less than a month ahead is paid out in month 0.
 - **What a contract keeps**: today's tariff moves no premium and no reserve in force; the
   surrender value of a policy in force is the one a recursion outside the model forms on the
   contract's own basis, on men's rates, women's or the blend, and before 2008; what of today
