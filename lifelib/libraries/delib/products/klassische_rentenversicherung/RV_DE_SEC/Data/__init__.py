@@ -61,7 +61,7 @@ valuation date; and ``-k`` for one issued ``k`` months after it, at most
 ``future_horizon_mth`` months, 120 as shipped. They replace ``RV_DE_S``'s ``pols_if_init``
 and ``duration_init``, a number of whole policy years.
 
-Ten more columns hold what a policy in force, ``duration_mth`` above 0, brings with it.
+Eleven more columns hold what a policy in force, ``duration_mth`` above 0, brings with it.
 Every one is measured at the valuation date, before anything that falls in month 0, and all
 but the last are per policy:
 
@@ -79,6 +79,8 @@ alpha_amort_pp_init            The part of the acquisition charge the premiums h
 spread_diff_pp_init            The *Deckungskapital* of § 169 Abs. 3 VVG, its
                                acquisition charge spread over five years, less
                                ``av_pp_init``
+alpha_total_pp_init            The whole acquisition charge, as struck when the
+                               contract was written
 freq_load_init                 The *Ratenzahlungszuschlag* multiplier its premium
                                was written with, 1.05 for 5 per cent
 annuity_guar_mth_pp_init       The guaranteed annuity in payment, a month, struck at
@@ -97,13 +99,16 @@ credit, which close it. So inside a policy year the first, third, fourth and fif
 hold the balance after that year's premium and charges and before its interest; and where
 the valuation date is an anniversary, the balance before them, which are then month 0's.
 
-**A column is asked for where a cash flow reads it**, and elsewhere on a policy in force it
-may be left blank or hold what the administration system holds:
+**A column is asked for where a cash flow reads it.** Elsewhere on a policy in force it may
+be left blank or hold what the administration system holds, short of what contradicts the
+state the policy is in, which :func:`model_point_table` refuses:
 
-- the premium, ``prem_gross_pp`` with ``dynamik_rate`` and ``freq_load_init`` or
-  ``premium_single_pp``, while a premium is still to come, or a policy year whose § 169
-  spread is still to be charged; and ``prem_term_y``, but on a policy paid up since;
-- ``alpha_amort_pp_init`` while a premium is still to come;
+- the premium, ``prem_gross_pp`` with ``dynamik_rate`` and ``freq_load_init``, while one is
+  still to come; and ``prem_term_y``, but on a single premium, whose ``premium_single_pp``
+  is not asked for either, and on a policy paid up since;
+- ``alpha_total_pp_init``, on a charge set that has an acquisition charge, while a premium
+  is still to come or a policy year whose § 169 spread is still to be charged; and
+  ``alpha_amort_pp_init`` while a premium is;
 - ``prem_cum_pp_init`` in the *Aufschubzeit* on the two death-benefit forms that return the
   premiums;
 - the other accounts, and the terms of the contract that end with it, in the *Aufschubzeit*;
@@ -112,14 +117,15 @@ may be left blank or hold what the administration system holds:
   a system that grows, from the second payout year on;
 - ``pols_annuity_init`` in the *Rentengarantiezeit*.
 
-On a policy not in force all ten are 0 or blank.
+On a policy not in force all eleven are 0 or blank.
 
 **What an extract must hold.** ``prem_gross_pp`` is the premium of the *first* policy year,
 before the *Ratenzahlungszuschlag*: the *Dynamik* raises it by ``dynamik_rate`` each year
-from issue, so a policy whose holder declined a step, or whose steps were not equal, needs
-the first-year premium and the rate that give the premiums still to come. ``charge_id`` is
-the contract's own: its row of *charge_table.csv* is the tariff it was written on, so a new
-tariff takes a new ``charge_id`` and an existing row is never edited. The one
+from issue, so a policy whose holder declined a step, or whose premium was changed, needs
+the first-year premium and the rate that give the premiums still to come. Its acquisition
+charge is not struck on them again: that is ``alpha_total_pp_init``. ``charge_id`` is the
+contract's own: its rows of *charge_table.csv* are the tariff it was written on, so a new
+tariff takes a new ``charge_id`` and an existing one is never edited. The one
 *mort_table.csv* is the first-order table of every policy, so a book written on two of them
 runs as two. ``issue_year`` is the calendar year the policy was issued in, and policy year
 ``k`` reads the declared rate and the mortality trend of ``issue_year + k``.
@@ -187,6 +193,7 @@ av_sur_pp_init()                 float64  [point]              its column
 prem_cum_pp_init()               float64  [point]              its column
 alpha_amort_pp_init()            float64  [point]              its column
 spread_diff_pp_init()            float64  [point]              its column
+alpha_total_pp_init()            float64  [point]              its column
 freq_load_init()                 float64  [point]              its column
 annuity_guar_mth_pp_init()       float64  [point]              its column
 annuity_sur_level_mth_pp_init()  float64  [point]              its column
@@ -256,7 +263,7 @@ def input_dir():
 def model_point_table():
     """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  Twelve columns are the in-force interface (the Space
+    Indexed by ``point_id``.  Thirteen columns are the in-force interface (the Space
     docstring); the rest are ``RV_DE_S``'s, and ``row_kind``, ``source_policy_id`` and
     ``source_mth``, which record where the generator took each shipped row from and which no
     formula reads.
@@ -269,21 +276,26 @@ def model_point_table():
     3. every number a cash flow of its point reads is one its column can hold, whole where
        it is a count of months or years, below ``2**53`` in size, and finite;
     4. no ``point_id`` appears twice;
-    5. a policy not in force brings none of the ten columns of an opening state;
+    5. a policy not in force brings none of the eleven columns of an opening state;
     6. ``pup_year`` is 0, or a policy year from the second to the last of the
        *Aufschubzeit*;
     7. a policy in force before its *Rentenbeginn* has a *Deckungskapital*, which is not 0,
        no *Ansammlungsguthaben* before its first anniversary, which is the first to credit
        any, and no annuity;
-    8. a ``volldynamisch`` annuity has no level part, a ``konstant`` one no growing part,
+    8. the premiums of a policy in force have met no more than its acquisition charge, with
+       1 % of leeway for amounts rounded to the cent, and on a charge set without one there
+       is none;
+    9. a ``volldynamisch`` annuity has no level part, a ``konstant`` one no growing part,
        and none has grown in its first payout year;
-    9. the annuities of a *Rentengarantiezeit* are no fewer than the policies in force, and
-       as many at the *Rentenbeginn*; and where no guarantee runs there is no such count.
+    10. the annuities of a *Rentengarantiezeit* are no fewer than the policies in force, and
+        as many at the *Rentenbeginn*; and where no guarantee runs there is no such count.
 
     Whether a premium is still to come, or a § 169 spread still to be charged, is read from
     the point's own terms and from :func:`charge_table`.  A cell no cash flow of its point
-    reads is returned as given where its column can hold it, and as 0 where it is blank or
-    anything else.
+    reads is returned as it is given, in its column's range or out of it, and as 0 where it
+    is blank or no number its column can hold: a text, an infinity, a fraction among whole
+    numbers.  A rule that wants a 0 there reads the cell itself, and a blank alone passes
+    for one.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -292,7 +304,7 @@ def model_point_table():
                          f"more, not {float(horizon)}")
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
     accounts = ("av_pp_init", "av_sur_pp_init", "spread_diff_pp_init", "prem_cum_pp_init",
-                "alpha_amort_pp_init", "freq_load_init")
+                "alpha_amort_pp_init", "alpha_total_pp_init", "freq_load_init")
     annuity = ("annuity_guar_mth_pp_init", "annuity_sur_level_mth_pp_init",
                "annuity_sur_dyn_mth_pp_init", "pols_annuity_init")
     terms = ("point_id", "policy_count", "duration_mth", "issue_age", "issue_year",
@@ -320,8 +332,9 @@ def model_point_table():
     last = last.where(last < n, n)
     last = last.where((pup <= 0) | (last < pup - 1), pup - 1)
     due = waiting & (year < last)
-    priced = due | (waiting & (alpha > 0) & (year < spread_years) & (year < n))
-    settled = (pup > 0) & (year >= pup - 1) & ~priced
+    met = held & due & (alpha > 0)
+    charged = held & (due | (waiting & (year < spread_years) & (year < n)))
+    settled = (pup > 0) & (year >= pup - 1)
     refund = table["death_benefit_form"] != "deckungskapital"
     level = in_payment & (table["payout_system"] != "volldynamisch") & (months % 12 > 0)
     grows = in_payment & (table["payout_system"] != "konstant") & (months > 12 * (n + 1))
@@ -339,21 +352,22 @@ def model_point_table():
         ("prem_term_y", 1.0, big, True, waiting & ~single & ~settled,
          "a whole number of years, 1 or more"),
         ("int_rate_guar", 0.0, 0.1, False, waiting, "a number from 0 to 0.1"),
-        ("annuity_rate_guar", 0.0, inf, False, waiting, "a number, 0 or more"),
+        ("annuity_rate_guar", above_0, inf, False, waiting, "a number above 0"),
         ("guar_capital_pp", 0.0, inf, False, waiting, "a number, 0 or more"),
         ("db_incl_surplus", 0.0, 1.0, True, waiting, "0 or 1"),
         ("kapitalwahl_rate", 0.0, 1.0, False, waiting, "a number from 0 to 1"),
-        ("prem_gross_pp", above_0, inf, False, priced & ~single, "a number above 0"),
-        ("dynamik_rate", 0.0, 0.2, False, priced & ~single, "a number from 0 to 0.2"),
-        ("premium_single_pp", above_0, inf, False, priced & single, "a number above 0"),
-        ("freq_load_init", 0.5, 1.5, False, held & priced & ~single,
+        ("prem_gross_pp", above_0, inf, False, due & ~single, "a number above 0"),
+        ("dynamik_rate", 0.0, 0.2, False, due & ~single, "a number from 0 to 0.2"),
+        ("premium_single_pp", above_0, inf, False, due & single, "a number above 0"),
+        ("freq_load_init", 0.5, 1.5, False, held & due & ~single,
          "a number from 0.5 to 1.5"),
         ("av_pp_init", -inf, inf, False, held & waiting, "a number"),
         ("av_sur_pp_init", -inf, inf, False, held & waiting, "a number"),
         ("spread_diff_pp_init", -inf, inf, False, held & waiting, "a number"),
         ("prem_cum_pp_init", above_0, inf, False, held & waiting & refund,
          "a number above 0"),
-        ("alpha_amort_pp_init", above_0, inf, False, held & due & (alpha > 0),
+        ("alpha_amort_pp_init", above_0, inf, False, met, "a number above 0"),
+        ("alpha_total_pp_init", above_0, inf, False, charged & (alpha > 0),
          "a number above 0"),
         ("annuity_guar_mth_pp_init", above_0, inf, False, in_payment, "a number above 0"),
         ("annuity_sur_level_mth_pp_init", 0.0, inf, False, level, "a number, 0 or more"),
@@ -370,36 +384,42 @@ def model_point_table():
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
                              f"{bad}")
-        values[column] = v.where(ok, 0)
+        held_as = (v.abs() <= big) & (v % 1 == 0) if whole else v.abs() < inf
+        values[column] = v.where(held_as, 0)
     repeated = table.loc[values["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     values["prem_term_y"] = values["prem_term_y"].where(~single, 1)
     count, annuities = values["policy_count"], values["pols_annuity_init"]
+    absent = {column: table[column].isna() | (given[column] == 0)
+              for column in (*accounts, *annuity)}
     rules = [
-        (held | table[column].isna() | (given[column] == 0),
+        (held | absent[column],
          f"{column} must be 0 on a policy not in force, duration_mth 0 or less")
         for column in (*accounts, *annuity)]
     rules += [
         (~waiting | (pup == 0) | ((pup >= 2) & (pup <= n)),
          "pup_year must be 0, or a policy year from 2 to aufschub_y"),
-        (~(held & waiting) | (values["av_pp_init"] != 0),
+        (~(held & waiting) | ~absent["av_pp_init"],
          "av_pp_init must be other than 0 on a policy in force before its Rentenbeginn"),
-        (~(held & waiting) | (months >= 12) | (values["av_sur_pp_init"] == 0),
-         "av_sur_pp_init must be 0 before the first anniversary, duration_mth 12")]
+        (~(held & waiting) | (months >= 12) | absent["av_sur_pp_init"],
+         "av_sur_pp_init must be 0 before the first anniversary, duration_mth 12"),
+        (~met | (values["alpha_amort_pp_init"] <= 1.01 * values["alpha_total_pp_init"]),
+         "alpha_amort_pp_init must be alpha_total_pp_init or less"),
+        (~charged | (alpha != 0) | absent["alpha_total_pp_init"],
+         "alpha_total_pp_init must be 0 where the charge set has no acquisition charge")]
     rules += [
-        (~waiting | (values[column] == 0),
+        (~waiting | absent[column],
          f"{column} must be 0 before the Rentenbeginn, duration_mth 12 * aufschub_y")
         for column in annuity[:3]]
     rules += [
         (~in_payment | (table["payout_system"] != "volldynamisch")
-         | (values["annuity_sur_level_mth_pp_init"] == 0),
+         | absent["annuity_sur_level_mth_pp_init"],
          "annuity_sur_level_mth_pp_init must be 0 where payout_system is volldynamisch"),
         (~in_payment | (table["payout_system"] != "konstant")
-         | (values["annuity_sur_dyn_mth_pp_init"] == 0),
+         | absent["annuity_sur_dyn_mth_pp_init"],
          "annuity_sur_dyn_mth_pp_init must be 0 where payout_system is konstant"),
-        (~in_payment | (months > 12 * (n + 1))
-         | (values["annuity_sur_dyn_mth_pp_init"] == 0),
+        (~in_payment | (months > 12 * (n + 1)) | absent["annuity_sur_dyn_mth_pp_init"],
          "annuity_sur_dyn_mth_pp_init must be 0 through the first payout year, "
          "duration_mth 12 * (aufschub_y + 1) or less"),
         (~guaranteed | (annuities >= count * (1.0 - 1e-9)),
@@ -407,7 +427,7 @@ def model_point_table():
         (~guaranteed | (months > 12 * n) | (annuities <= count * (1.0 + 1e-9)),
          "pols_annuity_init must be policy_count at the Rentenbeginn, duration_mth 12 * "
          "aufschub_y"),
-        (guaranteed | (annuities == 0),
+        (guaranteed | absent["pols_annuity_init"],
          "pols_annuity_init must be 0 where no Rentengarantiezeit runs")]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
@@ -531,8 +551,10 @@ def charge_table():
     in the file's order.  A **charge** moves money inside the contract and is no cash flow;
     the insurer's own expenses are in :func:`param_table`.  Refused, naming the lines or the
     charge set: a missing column, a blank id, an item given twice or left out, and a value
-    outside its range: the five rates and the *Stornoabzug* from 0 to 1, the years of the
-    § 169 spread whole, 1 or more, the least paid-up annuity 0 or more.
+    outside its range: the shares of the premiums and the *Stornoabzug* from 0 to 1; the
+    yearly shares of the *Deckungskapital* from 0 to 0.1, which one given in per cent is
+    not; the years of the § 169 spread whole, 1 or more; the least paid-up annuity 0 or
+    more.
     ``annuity_admin_rate``, which ships and is not applied, is not read.
     """
     name = charge_file                                               # noqa: F821
@@ -549,8 +571,8 @@ def charge_table():
              ("alpha_spread_years", 1.0, 2.0 ** 53 - 1, True,
               "a whole number of years, 1 or more"),
              ("beta_rate", 0.0, 1.0, False, "a number from 0 to 1"),
-             ("gamma_rate", 0.0, 1.0, False, "a number from 0 to 1"),
-             ("gamma_pup_rate", 0.0, 1.0, False, "a number from 0 to 1"),
+             ("gamma_rate", 0.0, 0.1, False, "a number from 0 to 0.1"),
+             ("gamma_pup_rate", 0.0, 0.1, False, "a number from 0 to 0.1"),
              ("stornoabzug_rate", 0.0, 1.0, False, "a number from 0 to 1"),
              ("min_annuity_mth", 0.0, float("inf"), False, "a number, 0 or more"))
     out = {}
@@ -625,7 +647,8 @@ def param_table():
     ``RV_DE_S``'s file, entirely **[std]**: the four expenses and their inflation, the
     mortality loading and base year, the terminal age, the *Bewertungsreserven* rate, the
     three parameters of the *Überschussrente* and the tolerance of the checks.  Refused, by
-    name: a missing column, an item given twice or left out, and a value outside its range.
+    name: a missing column, an item given twice or left out, and a value outside its range,
+    which a rate or the mortality loading given in per cent is.
     """
     name = param_file                                                # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -639,12 +662,12 @@ def param_table():
              ("expense_annuity_pp", 0.0, inf, False, "a number, 0 or more"),
              ("expense_claim_pp", 0.0, inf, False, "a number, 0 or more"),
              ("expense_infl", -1.0, 1.0, False, "a number from -1 to 1"),
-             ("mort_be_factor", 0.0, inf, False, "a number, 0 or more"),
+             ("mort_be_factor", 0.0, 10.0, False, "a number from 0 to 10"),
              ("mort_base_year", 1900.0, 2200.0, True, "a whole number from 1900 to 2200"),
              ("omega_age", 1.0, 2.0 ** 53 - 1, True, "a whole number, 1 or more"),
              ("val_reserve_rate", 0.0, 1.0, False, "a number from 0 to 1"),
              ("sur_ann_rate", 0.0, 1.0, False, "a number from 0 to 1"),
-             ("sur_ann_growth", 0.0, 1.0, False, "a number from 0 to 1"),
+             ("sur_ann_growth", 0.0, 0.2, False, "a number from 0 to 0.2"),
              ("sur_ann_theta", 0.0, 1.0, False, "a number from 0 to 1"),
              ("roll_fwd_tol", 0.0, 1.0, False, "a number from 0 to 1"))
     for item, least, most, whole, rule in items:
@@ -872,6 +895,15 @@ def spread_diff_pp_init():
     Measured as :func:`av_pp_init` is; 0 on any other.
     """
     return model_point_table()["spread_diff_pp_init"].to_numpy(dtype="float64")
+
+
+def alpha_total_pp_init():
+    """The whole acquisition charge a policy in force was written with: float64 [point].
+
+    Struck on the *Beitragssumme* as the contract then stood, whatever has become of its
+    premium since; 0 on any other.
+    """
+    return model_point_table()["alpha_total_pp_init"].to_numpy(dtype="float64")
 
 
 def freq_load_init():

@@ -106,8 +106,9 @@ charges of that year are behind it: the columns hold the balances after them,
 value and its death benefit follow as in any other. Where the valuation date is an
 anniversary the columns hold the balances before them, and they are month 0's.
 
-**The premium.** :func:`freq_load` is the *Ratenzahlungszuschlag* the premium was written
-with, whatever today's table charges.
+**What it was written on.** :func:`freq_load` is the *Ratenzahlungszuschlag* the premium was
+written with, whatever today's table charges, and :func:`alpha_total_pp` the acquisition
+charge struck at issue, whatever has become of the premium since.
 
 **A Beitragsfreistellung behind the valuation date** is history. The account was reset to
 the § 165 value then, and the policy was not cashed out, or it would not be in force; so
@@ -125,9 +126,12 @@ declared anew each year and can fall. The **growing part**,
 :func:`annuity_sur_dyn_mth_pp`, is never taken back: from each anniversary the guaranteed
 annuity and the growth granted so far rise together, by today's rate.
 
-**Today's basis** reaches a policy in force through the declared rates, the *aktueller
-Rentenfaktor* at a conversion still ahead, the surplus scale of the annuity from the next
-anniversary, the expenses and the best-estimate rates.
+**Today's basis** reaches a policy in force through the first-order mortality of the years
+ahead, which its *Risikobeitrag* is struck on, and which, loaded, is its best-estimate
+mortality to the terminal age; through the declared rates, the surrender rates and the
+expenses but that of acquisition; at a conversion still ahead through the *aktueller
+Rentenfaktor* and the *Bewertungsreserven* rate; and in payment through the surplus scale,
+from the next anniversary on. The charges are the contract's own, by its ``charge_id``.
 
 .. rubric:: Codes
 
@@ -241,7 +245,8 @@ P_sched(k)                  prem_pp_sched(k)                  The premium as wri
 phi                         freq_load(), freq_load_init()     Ratenzahlungszuschlag, and
                                                               as fixed at issue
 (sum of P_sched)            beitragssumme_pp()                Zillmer base
-alpha_total                 alpha_total_pp()                  Total acquisition charge
+alpha_total                 alpha_total_pp(),                 Total acquisition charge,
+                            alpha_total_pp_init()             and as struck at issue
 alpha(k)                    charge_acq_pp(k)                  Zillmered acquisition
                                                               charge
 (sum of alpha)              alpha_cum_pp(k),                  The part of it met, and at
@@ -470,6 +475,12 @@ def spread_diff_pp_init():
     """The § 169 Abs. 3 account less the *Deckungskapital*, per policy, at the instant
     :func:`av_pp_init` is measured at; 0 where not in force."""
     return float(data.spread_diff_pp_init()[idx])                    # noqa: F821
+
+
+def alpha_total_pp_init():
+    """The whole acquisition charge a policy in force was written with, per policy; 0 on any
+    other."""
+    return float(data.alpha_total_pp_init()[idx])                    # noqa: F821
 
 
 def freq_load_init():
@@ -750,8 +761,9 @@ def beitragssumme_pp():
 
     ``P_sched(u)`` over ``u = 0 .. min(prem_term_y, aufschub_y) - 1``, the frequency loading
     inside it.  The § 4 DeckRV base the acquisition charge is struck on, fixed at inception:
-    a later *Beitragsfreistellung* does not shrink it.  Not needed, and meaningless where
-    the premium was left blank, once no premium and no § 169 spread is to come.
+    a later *Beitragsfreistellung* does not shrink it.  No cell reads it on a policy in
+    force, whose premium may have been changed since: its charge is
+    :func:`alpha_total_pp_init`.
     """
     total = 0.0
     for u in range(min(prem_term_y(), aufschub_y())):
@@ -760,12 +772,15 @@ def beitragssumme_pp():
 
 
 def alpha_total_pp():
-    """The total acquisition charge: ``alpha_rate x beitragssumme_pp()``.
+    """The total acquisition charge: ``alpha_rate x beitragssumme_pp()``, struck at issue.
 
     The *Höchstzillmersatz* is 25 ‰ of the *Beitragssumme* for contracts concluded from
     1 January 2015 and 40 ‰ before, the rate at conclusion applying for the whole term: it
-    comes from the contract's own ``charge_id``.
+    comes from the contract's own ``charge_id``.  A policy in force keeps the charge it was
+    written with, :func:`alpha_total_pp_init`.
     """
+    if duration_mth_init() > 0:
+        return alpha_total_pp_init()
     c = data.charge_no()[idx]                                        # noqa: F821
     return float(data.alpha_rate()[c]) * beitragssumme_pp()          # noqa: F821
 

@@ -68,8 +68,8 @@ year ``issue_year + k``, which is the contract's own calendar. Expense inflation
 on ``t``, so the administration cost is in valuation-date euros.
 
 What a policy in force brings with it is read from its model point: its two accounts, the
-premiums paid, the acquisition charge met and the § 169 difference; the
-*Ratenzahlungszuschlag* its premium was written with; and, once the annuity is in payment,
+premiums paid, the acquisition charge met and the § 169 difference; the acquisition charge
+and the *Ratenzahlungszuschlag* it was written with; and, once the annuity is in payment,
 the guaranteed annuity struck at the *Rentenbeginn*, the *Überschussrente* granted beside it
 in its two parts, and the number of annuities the *Rentengarantiezeit* pays. Today's
 *Rentenfaktor* converts the policies still waiting and moves no annuity already struck;

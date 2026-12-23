@@ -501,12 +501,13 @@ the count annuitized.
 
 **Opening state.** S's `av_pp_init`, `av_sur_pp_init`, `prem_cum_pp_init` and
 `alpha_amort_pp_init`. New: `spread_diff_pp_init`, the § 169 account less the
-*Deckungskapital*, which S opens at 0; `freq_load_init`, the *Ratenzahlungszuschlag* agreed;
-`annuity_guar_mth_pp_init`, the annuity struck at the *Rentenbeginn*;
-`annuity_sur_level_mth_pp_init` and `annuity_sur_dyn_mth_pp_init`, the level and the growing
-part of the *Überschussrente* as last paid; and `pols_annuity_init`, the annuities a running
-*Rentengarantiezeit* pays, a count of its own. A *Beitragsfreistellung* in the past needs
-none: the account was reset then, and the policy was not cashed out.
+*Deckungskapital*, which S opens at 0; `alpha_total_pp_init`, the acquisition charge struck
+at issue, which a premium changed since does not give; `freq_load_init`, the
+*Ratenzahlungszuschlag* agreed; `annuity_guar_mth_pp_init`, the annuity struck at the
+*Rentenbeginn*; `annuity_sur_level_mth_pp_init` and `annuity_sur_dyn_mth_pp_init`, the level
+and the growing part of the *Überschussrente* as last paid; and `pols_annuity_init`, the
+annuities a running *Rentengarantiezeit* pays, a count of its own. A *Beitragsfreistellung*
+in the past needs none: the account was reset then, and the policy was not cashed out.
 
 **Clocks.** `decl_rate` is keyed by calendar year, `issue_year + k`, and mortality improves
 by it: the contract's own calendar, which stays. Expenses inflate on `t`. Today's surplus
@@ -535,7 +536,9 @@ that rise by 5 %. On an *Aufschubzeit* under five years the § 169 charge runs o
 `pup_year` of 1 reads the policy year before issue, and one of `aufschub_y + 1` breaks
 `check_av_roll_fwd()`: SEC refuses both. `check_decrement_closure()` passes a projection
 that ends with annuitants alive, on an `omega_age` below the death table's last or a
-`mort_be_factor` below 1: SEC's fails it.
+`mort_be_factor` below 1: SEC's fails it. The § 169 floor is given to every contract, point
+6 of 2005 among them, though it is the rule of those concluded from 2008 on; there it moves
+nothing, and an older contract states its own minimum in `spread_diff_pp_init`.
 
 **Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`, `MYGA_US_SEC`.
 

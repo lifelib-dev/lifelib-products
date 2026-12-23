@@ -1306,6 +1306,7 @@ _RV_STATE = {
     "prem_cum_pp_init": lambda s, d: s.prem_cum_pp(-(-d // 12)),
     "alpha_amort_pp_init": lambda s, d: s.alpha_cum_pp(-(-d // 12)),
     "spread_diff_pp_init": _rv_spread_diff,
+    "alpha_total_pp_init": lambda s, d: s.alpha_total_pp(),
     "freq_load_init": lambda s, d: s.freq_load(),
     "annuity_guar_mth_pp_init": lambda s, d: _rv_annuity(s, d)[0],
     "annuity_sur_level_mth_pp_init": lambda s, d: _rv_annuity(s, d)[1],

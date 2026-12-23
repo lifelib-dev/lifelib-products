@@ -93,7 +93,7 @@ block = pd.concat(frames).groupby(level="t").sum()
 ## The in-force interface
 
 The model point table is `model_point_table_sec.csv`. It carries `RV_DE_S`'s columns but
-two, and eight of its own. The first two of the twelve below are
+two, and nine of its own. The first two of the thirteen below are
 `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
@@ -107,7 +107,7 @@ in month 0; one whose tenth anniversary was two weeks before it is 121, has paid
 pays its next at `t = 11`; one issued two weeks before it is 1, its first premium and its
 acquisition cost behind it.
 
-The other ten are what a policy in force brings with it, and are 0 or blank on any other.
+The other eleven are what a policy in force brings with it, and are 0 or blank on any other.
 All but the last are per policy, and the first four are `RV_DE_S`'s:
 
 | Column | What it is | Why today's basis cannot give it |
@@ -117,6 +117,7 @@ All but the last are per policy, and the first four are `RV_DE_S`'s:
 | `prem_cum_pp_init` | the premiums paid, which the *Beitragsrückgewähr* returns | the premiums as they were, a *Dynamik* step declined among them |
 | `alpha_amort_pp_init` | the part of the acquisition charge those premiums have met | the same |
 | `spread_diff_pp_init` | the § 169 Abs. 3 account, its acquisition charge spread over five years, less `av_pp_init` | the charges of the years behind it and the interest on them |
+| `alpha_total_pp_init` | the whole acquisition charge | struck at issue on the premiums as they were then to come |
 | `freq_load_init` | the *Ratenzahlungszuschlag* multiplier the premium was written with, 1.05 for 5 % | part of the premium agreed: a surcharge changed since is new business's |
 | `annuity_guar_mth_pp_init` | the guaranteed annuity in payment, a month | struck at the *Rentenbeginn*, on the capital and the *Rentenfaktor* of that day |
 | `annuity_sur_level_mth_pp_init` | the level part of the *Überschussrente* beside it, a month, as last paid | declared for the policy year under way |
@@ -135,11 +136,14 @@ third, and its next premium falls at `t = 6`. The § 169 spread is measured at t
 instant as `av_pp_init`.
 
 **A column is asked for where a cash flow reads it.** Elsewhere on a policy in force it may
-be blank, or hold what the administration system holds:
+be blank, or hold what the administration system holds, short of what contradicts the state
+the policy is in (below):
 
-- `freq_load_init`, `prem_gross_pp` and `dynamik_rate`, or on an *Einmalbeitrag*
-  `premium_single_pp`, while a premium is still to come or a year of the § 169 spread still
-  to be charged; and `alpha_amort_pp_init` while a premium is still to come;
+- `freq_load_init`, `prem_gross_pp`, `dynamik_rate` and `alpha_amort_pp_init` while a
+  premium is still to come. The *Einmalbeitrag* of a policy in force is behind it, and
+  `premium_single_pp` is not asked for;
+- `alpha_total_pp_init` while a premium is still to come or a year of the § 169 spread still
+  to be charged;
 - `prem_cum_pp_init` in the *Aufschubzeit*, where the death benefit returns the premiums;
 - the other three accounts in the *Aufschubzeit*, with every term of the contract that ends
   there, `kapitalwahl_rate` and the *Rentenfaktoren* among them;
@@ -167,29 +171,40 @@ mean there: `issue_age` is the age at **issue**, and `aufschub_y`, `prem_term_y`
   whose steps were unequal, needs the pair that gives the premiums still to come. Where the
   next one, of policy year `k`, is `P` with its surcharge, and rises by `r` a year from
   there, that is `r` and `prem_gross_pp = P / freq_load_init / (1 + r) ** k`; where the
-  *Dynamik* has ended, `r` is 0. The acquisition charge and its § 169 spread are struck on
-  the sum of the premiums so stated, so a policy that has met its charge in full brings an
-  `alpha_amort_pp_init` of `alpha_total_pp()` or more.
-- **Its own charge set.** A row of `charge_table.csv` is a tariff's: the *Zillmersatz*, the
-  charges, the *Stornoabzug* and the *Mindestversicherungsleistung* agreed. A new tariff
-  takes a new `charge_id`, and a set some policy was written on is never edited.
+  *Dynamik* has ended, `r` is 0. The acquisition charge does not follow the premium so
+  stated: it is `alpha_total_pp_init`, and what of it is still to be met that less
+  `alpha_amort_pp_init`.
+- **Its own charge set.** The rows of `charge_table.csv` under one `charge_id` are a
+  tariff's: the *Zillmersatz*, the charges, the *Stornoabzug* and the
+  *Mindestversicherungsleistung* agreed. A new tariff takes a new `charge_id`, and a set
+  some policy was written on is never edited.
+- **Its own least surrender value.** The five-year spread of § 169 Abs. 3 VVG is the rule of
+  contracts concluded from 2008 on, and the model, like `RV_DE_S`, keeps that account for
+  every contract. One concluded before has another minimum, and states it in the same
+  column: `spread_diff_pp_init` is that minimum less `av_pp_init`, below 0 where it is the
+  lower. Point 6, of 2005, carries `RV_DE_S`'s 0, and is paid the tariff value in every
+  year.
 - **One first-order table.** `mort_table.csv` is the tariff table of every point. A book
   written on two runs as two models.
+- **One surrender table.** `lapse_table.csv` steps up in the twelfth policy year, for the
+  tax rule of contracts concluded from 2005 on, and every contract reads it. A block
+  concluded earlier, which `product-spec.md` says surrenders next to never and `RV_DE_S`
+  leaves out, needs a table of its own and runs as its own model.
 - **Its `issue_year`**, from which the calendar above is counted.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, an opening state on a
 policy that is not in force, an election outside the *Aufschubzeit*, and a state that
-contradicts itself. An *Ansammlungsguthaben* before the first anniversary, an annuity before
-the *Rentenbeginn*, a level part on a `volldynamisch` annuity, growth on a `konstant` one or
-in the first payout year, and a guarantee that pays fewer annuities than there are
-annuitants are each refused. So is a *Deckungskapital* of exactly 0 before the
-*Rentenbeginn*, which is what an extract holds that leaves the account out: where the
-charges have taken the whole of the first premiums, the account is given with its sign. A
-rate given in per cent, `dynamik_rate` 5, is refused by its range, and so is a surcharge
-without its 1 or in per cent, `freq_load_init` 0.05 or 105. The table needs none of the
-three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
-formula reads.
+contradicts itself. An *Ansammlungsguthaben* before the first anniversary, premiums that
+have met more of the acquisition charge than there is, an annuity before the *Rentenbeginn*,
+a level part on a `volldynamisch` annuity, growth on a `konstant` one or in the first payout
+year, and a guarantee that pays fewer annuities than there are annuitants are each refused.
+So is a *Deckungskapital* of exactly 0 before the *Rentenbeginn*, which is what an extract
+holds that leaves the account out: where the charges have taken the whole of the first
+premiums, the account is given with its sign. A rate given in per cent, `dynamik_rate` 5, is
+refused by its range, and so is a surcharge without its 1 or in per cent, `freq_load_init`
+0.05 or 105. The table needs none of the three columns the generator adds, `row_kind`,
+`source_policy_id` and `source_mth`, which no formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -198,6 +213,11 @@ and reads *freq_load_table.csv* only where a policy is issued at the valuation d
 it. A surcharge of 6 % for monthly payers in place of 5 % raises point 3's premium from
 1,890.00 € to 1,908.00 € and leaves point 15's, the same contract thirty months in, at
 1,890.00 €.
+
+**The acquisition charge is not struck again.** `alpha_total_pp()` too returns the column.
+Halve the premium of point 15 from its next anniversary, and its § 169 account is still
+charged 255.15 € in each of the two years left to it, a fifth of the 1,275.75 € the contract
+was written with. New business on half the premium, point 3's contract, is charged half.
 
 **The accounts stand, and earn from there on.** The *Rechnungszins* is the point's, and the
 declared rate that of the calendar year each policy year began in. The two accounts of
@@ -240,9 +260,20 @@ Point 23, `volldynamisch` and valued on an anniversary, was last paid 309.96 €
 force and pays 0.293737 annuities, the dead's among them, until the guarantee ends at
 policy month 384, `t = 89`; from there on it pays its survivors.
 
-What of today reaches every policy: the declared rates to come, the *aktueller Rentenfaktor*
-at a *Rentenbeginn* still ahead, the *Bewertungsreserven* rate there, the surplus scale from
-the next anniversary, the expenses, and the best-estimate death and surrender rates.
+**Table by table, this is what of today reaches a policy in force:**
+
+| Table | What of it reaches a policy in force |
+|---|---|
+| `mort_table.csv` | the first-order death rates of the years ahead, which its *Risikobeitrag* is struck on, and which `mort_be_factor` raises to its best-estimate deaths |
+| `decl_rate_table.csv` | in the *Aufschubzeit*, the declared rates from the policy year under way on |
+| `rentenfaktor_table.csv` | the *aktueller Rentenfaktor* at a *Rentenbeginn* still ahead, where it beats the guaranteed one |
+| `charge_table.csv` | in the *Aufschubzeit*, its own charge set, but for the *Zillmersatz*, whose charge it brings |
+| `lapse_table.csv` | in the *Aufschubzeit*, the surrender rates ahead |
+| `freq_load_table.csv` | nothing |
+| `param_table.csv` | the maintenance, annuity and settlement expenses and their inflation, `mort_be_factor` and the base year of the mortality trend, the terminal age, the *Bewertungsreserven* rate at a *Rentenbeginn* still ahead, and the surplus scale of the annuity, from the next anniversary where it is in payment; the acquisition expense is new business's, and the tolerance the checks' |
+
+The References hold no assumption: they are the file names, the codes, and the bounds of
+what the model takes.
 
 ## The model points
 
@@ -302,7 +333,7 @@ age. What differs besides, and where:
 | `proj_len()` | months from the valuation date; refuses a point at or past the terminal age, one the contract does not issue, and a terminal age the caches do not reach | S counted from issue, and projected whatever it was given |
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
 | `prem_pp(k)`, the charges of year `k` | 0 in the policy year under way at the valuation date | they are in the opening columns |
-| `freq_load()`, `spread_diff_pp(k)` | open on the point's column; S read the first from the table and opened the second on 0 | above |
+| `freq_load()`, `alpha_total_pp()`, `spread_diff_pp(k)` | on a policy in force the point's column, which the third opens on; S read the first from the table, struck the second on the premiums and opened the third on 0 | above |
 | `pup_value_pp()`, `pup_cashout()`, `pup_uplift(k)` | formed where the paid-up year lies ahead, `pup_ahead()`, and 0 or False behind it | above |
 | `capital_gross_pp()`, `val_reserve_pp()`, `capital_conv_pp()`, `pols_surv_rb()` | 0 on an annuity in payment, `in_payment()` | above |
 | `annuity_guar_mth_pp()`, `annuity_sur_mth_pp(k)`, `pols_annuity(t)` | open on the columns on an annuity in payment, the second as the sum of its two parts | above |
@@ -464,12 +495,14 @@ model to what every `_DE_SEC` model must do.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times the two counts is 2.5 times every flow and moves nothing per
-  policy; the checks close on no policy and on a million; and a guarantee whose annuitant
-  has died is paid to its end.
+  policy; the checks close on no policy and on a million, and on one policy and on a million
+  each is False on a fault of a cent a policy or of one policy in 100,000; and a guarantee
+  whose annuitant has died is paid to its end.
 - **What a policy keeps**: a granted *Überschussrente* that is not today's scale's, in the
   three systems; today's *Rentenfaktoren* and surcharges, which move no annuity in payment
-  and no premium in force; a declaration, which waits for the next anniversary; and a
-  conversion, which is not tested again.
+  and no premium in force; the acquisition charge of a contract whose premium was cut since;
+  a declaration, which waits for the next anniversary; and a conversion, which is not tested
+  again.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not
   asked for, because no cash flow of the point reads it.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
