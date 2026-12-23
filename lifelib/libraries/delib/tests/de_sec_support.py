@@ -1427,10 +1427,12 @@ def _bu_held(s, d):
 
 # What BU_DE_S carries into month d, before any month-d event, per policy in force there:
 # the level Bruttobeitrag before the Risikozuschlag, and the Ratenzahlungszuschlag on it,
-# both struck at issue; and the share of the policies that is active.
+# both struck at issue; the Zahlbeitrag's share of it in the policy year under way, which is
+# S's in every year; and the share of the policies that is active.
 _BU_STATE = {
     "gross_prem_ann": lambda s, d: s.prem_gross_level_pp() / s.risk_factor(),
     "freq_load_init": lambda s, d: s.freq_load(),
+    "beitragsverrechnung_init": lambda s, d: s.beitragsverrechnung(),
     "pols_actv_init": lambda s, d: s.pols_actv(d) / s.pols_if(d),
 }
 

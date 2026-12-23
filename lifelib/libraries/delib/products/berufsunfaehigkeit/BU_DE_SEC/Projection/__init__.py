@@ -105,11 +105,15 @@ it is read from the inputs. :func:`gross_prem_ann` is its guaranteed *Bruttobeit
 at issue on the basis of that day: a new *Rechnungszins*, a new first-order load or a new
 table reprices new business and moves no premium already guaranteed, and no cell of the
 first-order run is read for a policy in force. :func:`freq_load` is the
-*Ratenzahlungszuschlag* it was written with. :func:`beitragsverrechnung`, the declaration,
-is the point's own column on every point. Both that premium and :func:`bu_rente_mth` are
+*Ratenzahlungszuschlag* it was written with. Both that premium and :func:`bu_rente_mth` are
 given before the increases of the *Beitragsdynamik*, which :func:`dyn_factor` counts from
-issue. What is to come a policy in force meets as a new one does, at today's rates and
-costs.
+issue.
+
+What of that premium is billed is a declaration, and holds for a policy year:
+:func:`prem_zahl_ratio` is :func:`beitragsverrechnung_init` to the end of the year under way
+at the valuation date (:func:`is_opening_year`) and :func:`beitragsverrechnung`, today's,
+from the next anniversary on. What is to come besides a policy in force meets as a new one
+does, at today's rates and costs.
 
 The rest is where its policies are. A group of policies part-way through their term is not
 all active: some are in claim, since different months and on different *BU-Renten*, and some
@@ -182,6 +186,9 @@ n                          proj_len()                        Months from the val
                                                              date to the end of cover
 (none)                     t_entry()                         First month on the books
 (none)                     is_active(t)                      Whether t is inside cover
+(none)                     is_opening_year(t)                Whether t is in the policy
+                                                             year under way at the
+                                                             valuation date
 (none)                     basis_ok()                        Whether the References can
                                                              be run on
 y(t)                       policy_year(t)                    Policy year containing t
@@ -197,7 +204,9 @@ K                          karenz_months()                   Karenzzeit, months
 g_L                        leistungsdyn_rate()               Leistungsdynamik p.a.
 g_B                        beitragsdyn_rate()                Beitragsdynamik p.a.
 (1 + g_B)^(y-1)            dyn_factor(t)                     Beitragsdynamik factor at t
-theta                      beitragsverrechnung()             Zahlbeitrag / Bruttobeitrag
+theta                      prem_zahl_ratio(t),               Zahlbeitrag / Bruttobeitrag,
+                           beitragsverrechnung(),            today's, and as the policy
+                           beitragsverrechnung_init()        year under way opened on it
 rho                        risk_factor()                     Risikozuschlag on the premium
 phi                        freq_load(), freq_load_init()     Ratenzahlungszuschlag, and as
                                                              fixed at issue
@@ -466,7 +475,7 @@ def freq_load():
 
     1.00 annual, 1.02 half-yearly, 1.03 quarterly, 1.05 monthly, by today's table.  It loads
     the *Bruttobeitrag* and the *Beitragsverrechnung* **together**, so
-    :func:`beitragsverrechnung` stays exactly the ratio the tariff quotes and the loading
+    :func:`prem_zahl_ratio` stays exactly the ratio the tariff quotes and the loading
     is invisible in the *Brutto* / *Zahl* split.  On a policy in force it is
     :func:`freq_load_init`, the one its premium was guaranteed with, whatever today's table
     charges.
@@ -496,11 +505,13 @@ def gross_prem_ann():
 
 
 def beitragsverrechnung():
-    """theta: the *Zahlbeitrag* / *Bruttobeitrag* ratio, held constant **[std]**.
+    """theta: the *Zahlbeitrag* / *Bruttobeitrag* ratio declared today, held constant
+    **[std]**.
 
-    Today's declaration, on a policy in force as on a new one, for a policy in force has its
-    share of today's surplus.  0.70 on almost every shipped model point, against a recalled
-    market range of 0.50 - 0.80.  This is the *Beitragsverrechnung*: the
+    A policy in force has its share of today's surplus as a new one has, from its next
+    anniversary on: a declaration holds for a policy year, and the one under way keeps
+    :func:`beitragsverrechnung_init`.  0.70 on almost every shipped model point, against a
+    recalled market range of 0.50 - 0.80.  This is the *Beitragsverrechnung*: the
     anticipated *Ueberschuss* credited against the premium in advance under § 153 VVG
     through § 176, with the MindZV risk-result minimum allocation behind it.  Holding it
     constant is the model's single largest discretionary assumption; the insurer may reduce
@@ -508,6 +519,15 @@ def beitragsverrechnung():
     collected premium moves by more than 40 % either way.
     """
     return float(data.beitragsverrechnung()[idx])                    # noqa: F821
+
+
+def beitragsverrechnung_init():
+    """The *Zahlbeitrag* / *Bruttobeitrag* ratio the policy year under way at the valuation
+    date is billed at; 0 on a policy not in force.
+
+    The declaration that year opened on, whatever has been declared since.
+    """
+    return float(data.beitragsverrechnung_init()[idx])               # noqa: F821
 
 
 def risk_factor():
@@ -738,6 +758,16 @@ def is_active(t):
     flow, and every rate and amount of a month.
     """
     return t >= t_entry() and duration_mth(t) < end_mth()
+
+
+def is_opening_year(t):
+    """Whether month t is in the policy year already under way at the valuation date.
+
+    ``12 (policy_year(t) - 1) < duration_mth_init()`` inside cover: that year began before
+    the valuation date, and what it opened on holds until it ends.  Never on a policy whose
+    anniversary the valuation date is, nor on one issued at it or after.
+    """
+    return is_active(t) and 12 * (policy_year(t) - 1) < duration_mth_init()
 
 
 def policy_year(t):
@@ -1095,7 +1125,7 @@ def prem_gross_level_pp():
     leave none that would pay for the cover.
 
     This is the *Bruttobeitrag*: the contractually guaranteed **maximum**.  What is
-    actually charged is :func:`prem_zahl_pp`, ``beitragsverrechnung()`` times it.
+    actually charged is :func:`prem_zahl_pp`, the share of it :func:`prem_zahl_ratio` gives.
     """
     if duration_mth_init() > 0 or gross_prem_ann() > 0.0:
         return risk_factor() * gross_prem_ann()
@@ -1144,16 +1174,28 @@ def prem_gross_pp(t):
             * prem_mode_months() / 12.0)
 
 
+def prem_zahl_ratio(t):
+    """theta(t): the *Zahlbeitrag* / *Bruttobeitrag* ratio month t is billed at.
+
+    :func:`beitragsverrechnung_init` in the policy year under way at the valuation date
+    (:func:`is_opening_year`), whose bills were declared when it opened, and
+    :func:`beitragsverrechnung`, today's, in every other.
+    """
+    if is_opening_year(t):
+        return beitragsverrechnung_init()
+    return beitragsverrechnung()
+
+
 def prem_zahl_pp(t):
     """P_z(t): the *Zahlbeitrag* instalment actually billed at month t, per policy.
 
-    ``beitragsverrechnung() x prem_gross_pp(t)`` — the *Bruttobeitrag* less the
+    ``prem_zahl_ratio(t) x prem_gross_pp(t)`` — the *Bruttobeitrag* less the
     *Beitragsverrechnung*.  This is the number a *Produktinformationsblatt* prints beside
     the *Bruttobeitrag*, and the one the policyholder pays; the gap between them is the
     anticipated *Ueberschuss* credited in advance, and it can be withdrawn as far as the
     *Bruttobeitrag* and no further.
     """
-    return beitragsverrechnung() * prem_gross_pp(t)
+    return prem_zahl_ratio(t) * prem_gross_pp(t)
 
 
 def surplus_credit_pp(t):
@@ -1163,7 +1205,7 @@ def surplus_credit_pp(t):
     *Ueberschussbeteiligung* is a visible line of the cash flow statement.  A model
     carrying only the *Zahlbeitrag* silently assumes this credit is permanent.
     """
-    return (1.0 - beitragsverrechnung()) * prem_gross_pp(t)
+    return (1.0 - prem_zahl_ratio(t)) * prem_gross_pp(t)
 
 
 # ==========================================================================
@@ -2247,7 +2289,7 @@ def check_prem_split_resid(t):
     recover the cash collected from the frame without knowing the ratio.  It also fixes
     the *Ratenzahlungszuschlag*'s place: ``freq_load`` scales the *Bruttobeitrag* and the
     *Beitragsverrechnung* together, so it cancels out of this identity and
-    ``beitragsverrechnung`` stays exactly the ratio the tariff quotes.
+    ``prem_zahl_ratio(t)`` stays exactly the ratio the tariff quotes.
     """
     return premiums(t) - surplus_credit(t) - prem_zahl_pp(t) * pols_prem(t)
 
