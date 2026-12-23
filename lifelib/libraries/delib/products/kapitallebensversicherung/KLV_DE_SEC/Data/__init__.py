@@ -105,8 +105,9 @@ premium and the share above, and, through ``cost_id``, the *Zillmersatz* of its 
 new tariff takes a new ``cost_id`` in *cost_table.csv*, and the loadings of an existing row
 are never edited: a row's ``alpha_rate`` belongs to every policy written on it, while its
 expenses and commission are today's assumptions. The one *mort_table.csv* is the first-order
-table of every policy, and the one *Stornoabzug* scale the deduction agreed with every
-policy, so a book written on two of either runs as two.
+table of every policy, the one *Stornoabzug* scale the deduction agreed with every policy,
+and ``Projection``'s ``bfz_min_si`` the *Mindestversicherungsleistung* agreed for every
+election still ahead, so a book written on two of any of them runs as two.
 
 .. rubric:: What is checked
 

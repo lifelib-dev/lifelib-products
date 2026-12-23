@@ -146,9 +146,11 @@ model has that basis from the point:
   tariff. The rows are a register of tariffs. A new tariff takes a new `cost_id`, and the
   three loadings of a row some policy was written on are never edited. The six columns
   beside them, the expenses and the commission, are today's assumptions for every policy;
-- the one first-order table of `mort_table.csv`. A book written on two tables runs as two
-  models, and so does one on which two *Stornoabzug* scales were agreed, `lapse_table.csv`
-  holding one.
+- the one first-order table of `mort_table.csv`.
+
+A book written on two tables runs as two models. So does one on which two *Stornoabzug*
+scales were agreed, or two minimum sums for an election still ahead: `lapse_table.csv` holds
+one scale, and `bfz_min_si` is one sum.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, a paying term or an
