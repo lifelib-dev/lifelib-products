@@ -13,6 +13,7 @@ T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
 the registry.
 """
+import gc
 import math
 
 import pandas as pd
@@ -282,7 +283,7 @@ CASES = Cases(
 @pytest.fixture(autouse=True)
 def splice_released(request):
     """Release the splice's rows after each test that read them.  A row compared whole
-    holds some 45 MB, the full grid has seventy-seven, and no test reads another's."""
+    holds some 45 MB, the splice has seventy-seven, and no test reads another's."""
     rows = (request.getfixturevalue("spliced").sec.Projection
             if "spliced" in request.fixturenames else None)
     yield
@@ -732,10 +733,18 @@ def test_the_compiled_model_refuses_the_same_codes(sec_build, tmp_path):
 @pytest.mark.cython
 def test_the_compiled_model_computes_modelx_s_numbers_on_the_splice_grid(
         spliced, sec_build, tmp_path):
-    """C4 on every row of the splice, its References set: every value, bit for bit."""
-    build = sec_build(SEC)
-    folder = spliced.compiled(build, tmp_path / "splice")
-    lines = compiled_mismatches(build, folder, refs=dict(CASES.refs), also=_sofort_c4_also)
+    """C4 on every row of the splice, its References set: every value, bit for bit.
+
+    A dozen rows at a time, since a comparison holds each of its rows to its end, some
+    60 MB apiece, and the splice has seventy-seven.
+    """
+    build, table, lines = sec_build(SEC), spliced.table, []
+    for i in range(0, len(table), 12):
+        folder = compiled_case(build, tmp_path / f"splice{i}", edits=spliced.edits,
+                               model_points=table.iloc[i:i + 12])
+        lines += compiled_mismatches(build, folder, refs=dict(CASES.refs),
+                                     also=_sofort_c4_also)
+        gc.collect()
     assert not lines, "\n".join(lines)
 
 
