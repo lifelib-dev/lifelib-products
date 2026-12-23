@@ -147,9 +147,9 @@ The shares of a policy in force must sum to 1, within 5e-11. No annuity is in
 payment before the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than the
 contract's or older than the policy; a *Wartezeit* still running is no contradiction, for
 one is usually waived for an accident. The escalated units are no less than the lives, and
-no more than the lives raised by the *Leistungsdynamik* since the first annuity can have
-begun; so units given in euros are refused. They are compared to 1 %, so an extract may
-round them.
+no more than the lives raised by the *Leistungsdynamik* once for each year begun since the
+first annuity can have begun; so units given in euros are refused. They are compared to
+1 %, so an extract may round them.
 
 What no cash flow of a point reads is not asked of it: it may be blank, and a number there
 is handed on as it is given. Such are `premium_mth` where no instalment is left to fall due;
@@ -194,7 +194,9 @@ contract whose *Beitrag* has changed.
 beginning, so a group's annuities have risen by as many amounts as they have beginnings.
 `Pflege_DE_S` carries them in one ledger, the escalated units, and `esc_pg1_init` to
 `esc_pg5_init` open it. Point 21 is 480 months in: its lives at *Pflegegrad* 5 are 5.4 % of
-the group and are paid as 6.3 %.
+the group and are paid as 6.3 %. Both models spread a year's rise over its twelve months,
+where a contract makes it in one step. The units are those month 0 is paid on, so a step due
+by then is in them.
 
 **A life in the *Karenzzeit* keeps the months it has served.** One in month `z` of a
 *Karenzzeit* of `K` at the valuation date is paid from month `K + 1 − z` on, and pays its

@@ -228,9 +228,9 @@ def model_point_table():
     8. a policy in force pays no annuity before its first *Karenzzeit* can have ended.  Its
        *Wartezeit* is not held against it, for one is usually waived for an accident;
     9. the escalated units of a grade are its share where there is no *Leistungsdynamik*,
-       and no less than it on any point; and no more than that share raised every month
-       since the first annuity can have begun, ``karenz_months + 1`` months after issue.
-       1 per cent more passes, as a rounded number must.
+       and no less than it on any point; and no more than that share raised once for each
+       year begun since the first annuity can have begun, ``karenz_months + 1`` months
+       after issue.  1 per cent more passes, as a rounded number must.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -307,7 +307,7 @@ def model_point_table():
                       f"less"))
     for g in grades:
         share, units = values[f"pols_pg{g}_init"], values[f"esc_pg{g}_init"]
-        most = share * rise ** ((mth - wait - 1).clip(lower=0) / 12)
+        most = share * rise ** ((mth - wait - 1).clip(lower=0) // 12 + 1)
         rules += [
             ((share == 0) | (mth > wait),
              f"pols_pg{g}_init must be 0 on a policy that is not older than its "
@@ -317,8 +317,8 @@ def model_point_table():
              f"less than it anywhere"),
             (units <= 1.01 * most + 1e-11,
              f"esc_pg{g}_init must be no more than pols_pg{g}_init raised by "
-             f"leistungsdynamik since the first annuity can have begun, karenz_months + 1 "
-             f"months after issue")]
+             f"leistungsdynamik once for each year begun since the first annuity can have "
+             f"begun, karenz_months + 1 months after issue")]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
