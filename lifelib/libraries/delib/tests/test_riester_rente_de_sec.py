@@ -19,7 +19,7 @@ import math
 import pandas as pd
 import pytest
 
-from de_registry import model_path, point_keys, projection
+from de_registry import model_path, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     Cases, SecTests, cases, close, point, put, raised, reading, s_model, sec_model, spliced)
 from de_sec_support import (
@@ -216,7 +216,7 @@ FULL = frozenset({
     (13, 1), (13, 13), (101, 36), (101, 47), (101, 49), (101, 190), (102, 12), (102, 60),
     (102, 240), (103, 1), (103, 100), (104, 23), (104, 25), (104, 400), (105, 11),
     (105, 13),
-    (2, -12), (2, -119), (102, -24), (104, -40), (105, -1)})
+    (2, -12), (2, -119), (101, -1), (102, -24), (104, -40)})
 
 CASES = _Cases(
     sec=SEC,
@@ -234,8 +234,9 @@ CASES = _Cases(
     # payer paid up while the acquisition charge runs, whose contract is commuted; a level
     # contribution with an unsubsidised one and a rider beside it, paid up in its tenth
     # year, on the low scenario, with a short Rentengarantiezeit; half the minimum in
-    # quarterly instalments, on a pure lifelong annuity; and a contract of two years.  And
-    # a rider on S's own monthly payer, in force.
+    # quarterly instalments, on a pure lifelong annuity and on a Beitragssumme these
+    # contributions never reach, whose charges keep both accounts below 0 for two years; and
+    # a contract of two years.  And a rider on S's own monthly payer, in force.
     variants={101: (2, {"policy_id": "DE-RIE-V101", "prem_freq": "monthly", "bfs_year": 4,
                         "teilkapital_share": 0.2}),
               102: (2, {"policy_id": "DE-RIE-V102", "contrib_form": "fixed",
@@ -243,7 +244,8 @@ CASES = _Cases(
                         "rider_prem_pp": 700.0, "bfs_year": 10, "scenario_id": "low",
                         "prem_freq": "half_yearly", "rentengarantie_years": 2}),
               103: (2, {"policy_id": "DE-RIE-V103", "contrib_ratio": 0.5,
-                        "prem_freq": "quarterly", "income_id": "grow2_60k",
+                        "beitragssumme": 150000.0, "prem_freq": "quarterly",
+                        "income_id": "grow2_60k",
                         "zulage_id": "k2_mixed", "rentengarantie_years": 0,
                         "teilkapital_share": 0.0}),
               104: (2, {"policy_id": "DE-RIE-V104", "issue_age": 60,
@@ -254,7 +256,7 @@ CASES = _Cases(
              (4, 80), (4, 83), (4, 84), (5, 71), (6, 170), (6, 516), (6, 520), (7, 13),
              (8, 330), (9, 5), (10, 24), (10, 36), (10, 150), (11, 83), (12, 205), (13, 11),
              (101, 31), (101, 48), (101, 53), (102, 119), (102, 120), (102, 131),
-             (102, 262), (103, 77), (103, 243), (104, 12), (105, 100),
+             (102, 262), (103, 5), (103, 24), (103, 77), (103, 243), (104, 12), (105, 100),
              *sorted(case for case in FULL if case[1] > 0)),
     futures=((2, 3), (2, 15), (101, 7), (102, 13), (103, 120), (104, 25),
              *sorted((p, -d) for p, d in FULL if d < 0)),
@@ -310,7 +312,7 @@ CASES = _Cases(
         "rentenfaktor_guar": (AMOUNT, (-1.0,)),
         "income_init": (AMOUNT, (-1.0,)),
         "dk_pp_init": ("a number", ()),
-        "surplus_pp_init": (AMOUNT, (-1.0,)),
+        "surplus_pp_init": ("a number", ()),
         "guar_pp_init": ("a number above 0", (0.0, -1.0)),
         "zulage_init_pp": (AMOUNT, (-1.0,)),
         "prem_freq_load_init": ("a number from 0.5 to 1.5", (0.0, 0.03, 3.0, 103.0)),
@@ -331,9 +333,6 @@ CASES = _Cases(
         *((f"{column} before the Rentenbeginn", put(20, **{column: 0.6}),
            f"{FILE}: {column} must be 0 {NOT_PAST}; it is not at point_id [20]")
           for column in ANNUITY_COLUMNS),
-        ("two accounts below 0 together", put(1, dk_pp_init=-150.49),
-         f"{FILE}: dk_pp_init and surplus_pp_init must be 0 or more together; it is not at "
-         "point_id [1]"),
         ("a saver in force without an account", put(3, dk_pp_init=0.0),
          f"{FILE}: dk_pp_init must be other than 0 on a policy in force whose "
          "contributions are still to come; it is not at point_id [3]"),
@@ -492,6 +491,444 @@ class TestSec(SecTests):
 
 
 # ---------------------------------------------------------------------------
+# The valuation date inside a policy year
+
+
+def _path(key, name, **columns):
+    """An edit of a path table that adds the path ``name``, each column's list its years
+    from 0."""
+    def edit(table):
+        rows = pd.DataFrame({key: name, "t": range(len(next(iter(columns.values())))),
+                             **columns})
+        return pd.concat([table, rows], ignore_index=True)
+    return edit
+
+
+def test_the_lags_and_the_paths_run_from_the_valuation_date(tmp_path):
+    """The two lags of the *Zulage* across a valuation date, in figures worked by hand.
+
+    One contract, paying half its minimum, in force 17 months, in force 24, and issued 3 and
+    14 months later.  It earned 30,000 in the year before the valuation date, and earns
+    40,000, 50,000 and 60,000 in the three after it, in which it has no child, one and two,
+    born before 2008; and 1 %, 2 % and 3 % are declared.
+
+    The first contribution is struck on the 30,000: ``0.5 x (1,200 - 175) = 512.50``; the
+    second on the 40,000 and the entitlement of a year later, ``0.5 x (1,600 - 360) =
+    620``; the next ``0.5 x (2,000 - 545) = 727.50`` and, at the ceiling, ``0.5 x (2,100 -
+    730) = 685``.  Each earns half its year's entitlement, credited a policy year later.
+    What is credited on the first anniversary is the *Zulage* in flight, whatever the first
+    contribution earns.  A contract issued 14 months on begins in the second year, and reads
+    the 40,000 of the first.
+    """
+    rows = pd.concat([CASES.committed().loc[[14]]] * 4).assign(
+        duration_mth=[17, 24, -3, -14], contrib_ratio=0.5, prem_freq="annual",
+        income_id="steps", zulage_id="steps", scenario_id="steps", income_init=30000.0)
+    rows = rows.set_axis(pd.RangeIndex(1, 5, name="point_id"))
+    for label in (1, 2):
+        rows = put(label, zulage_init_pp=123.45, prem_freq_load_init=1.04)(rows)
+    for label in (3, 4):
+        rows = put(label, **dict.fromkeys((*ACCOUNT_COLUMNS, *TOTALS), 0.0))(rows)
+    years = range(60)
+    edits = {INCOME: _path("income_id", "steps", income=[40000.0 + 10000.0 * t
+                                                         for t in years]),
+             ZULAGE: _path("zulage_id", "steps", unmittelbar=[1.0] * 60,
+                           n_kinder_pre2008=[float(t) for t in years],
+                           n_kinder_post2008=[0.0] * 60, bonus=[0.0] * 60),
+             RATES: _path("scenario_id", "steps", decl_rate=[0.01 + 0.01 * min(t, 9)
+                                                             for t in years])}
+    own = (512.5, 620.0, 727.5, 685.0)
+    earned = (87.5, 180.0, 272.5)
+    cases_here = {1: (7, 2, own, (123.45, *earned), 1.04, (0.02, 0.03, 0.04)),
+                  2: (0, 2, own, (123.45, *earned), 1.04, (0.01, 0.02, 0.03)),
+                  3: (3, 0, own, (0.0, *earned), 1.0, (0.02, 0.03, 0.04)),
+                  4: (14, 0, own[1:], (0.0, *earned[1:]), 1.0, (0.03, 0.04, 0.05))}
+    with reading(CASES.inputs(tmp_path, rows, edits), "steps") as model:
+        for label, (first, y0, paid, zulagen, load, declared) in cases_here.items():
+            p = point(model, label)
+            assert (p.y_next(), p.t_year(y0)) == (y0, first)
+            for n, (due, zulage) in enumerate(zip(paid, zulagen)):
+                t = first + 12 * n
+                assert p.premiums(t) == pytest.approx(due * load * p.pols_if(t), rel=1e-14)
+                assert p.zulagen(t) == pytest.approx(zulage * p.pols_if(t), rel=1e-14)
+                assert p.premiums(t + 1) == p.zulagen(t + 1) == 0.0
+            for n, rate in enumerate(declared):
+                assert p.decl_rate(y0 + n) == pytest.approx(rate, rel=1e-14), (label, n)
+        p = point(model, 1)
+        assert all(p.premiums(t) == p.zulagen(t) == 0.0 for t in range(7))
+        assert (p.y_start(), p.decl_rate(1)) == (1, 0.01)
+        assert p.int_credited_pp(1) == pytest.approx(
+            0.01 * (p.dk_pp_init() + p.surplus_pp_init()), rel=1e-14)
+
+
+def test_the_policy_year_under_way_is_s_s_from_there_on(spliced):
+    """In the policy year under way each cell the splice leaves, :attr:`Cases.year_exempt`,
+    is 0 where its event is past, and otherwise S's once that year's opening events are.
+
+    The balances are S's after its contributions and charges, whose interest is S's whole;
+    the guarantee is S's of the year after; and the two aggregates weigh the policies in
+    force at the valuation date.  The *Zulage* in flight is the one S's year has earned.
+    """
+    seen = 0
+    for key, label in enumerate(spliced.table.index):
+        p, d = projection(spliced.sec, key), int(spliced.table.at[label, "source_mth"])
+        y = p.y_start()
+        if p.y_next() == y:
+            continue
+        s, k = spliced.s_point(spliced.ids[spliced.table.at[label, "source_policy_id"]]), (
+            d // 12)
+        kept, count = not p.is_converted(), p.pols_if(0)
+        account = s.dk_pp(k) + s.prem_to_av_pp(k) if kept else 0.0
+        total = account + (s.surplus_acct_pp(k) if kept else 0.0)
+        after = s.av_total_pp(k + 1) if kept else 0.0
+        interest = s.int_credited_pp(k) if kept else 0.0
+        want = {**dict.fromkeys(
+            ("income_ref", "zulage_entitlement_pp", "mindesteigenbeitrag_pp",
+             "eigenbeitrag_pp", "eigenbeitrag_paid_pp", "zulage_granted_pp", "zulage_pp",
+             "contrib_total_pp", "acq_charge_pp", "admin_charge_pp", "prem_to_av_pp",
+             "guar_carve_out_pp"), 0.0),
+                "dk_pp": account, "av_total_pp": total, "guar_pp": s.guar_pp(k + 1),
+                "garantieluecke_pp": max(s.guar_pp(k + 1) - total, 0.0),
+                "int_credited": interest * count,
+                "av_total_at": (total * count, total * count, after * count)}
+        assert set(want) == CASES.year_exempt
+        for name, value in want.items():
+            if name == "av_total_at":
+                got = [p.av_total_at(y, at) for at in (p.BEF_PREM, p.AFT_PREM, p.AFT_INT)]
+                assert all(map(close, got, value)), (label, name, got, value)
+                continue
+            assert close(p.cells[name](y), value), (label, name, p.cells[name](y), value)
+        if kept:
+            assert close(p.zulage_init_pp(), s.zulage_granted_pp(k)), label
+        seen += 1
+    assert seen >= 20
+
+
+def test_where_the_frame_opens_moves_with_it(spliced):
+    """The three cells the splice leaves because the two frames open at two dates: the
+    *Rentenbeginn* is as many months nearer as the row is older, a *Beitragsfreistellung* is
+    a policy year here and a projection year in S, and the calendar is that of the valuation
+    date, whichever it is."""
+    paid_up = 0
+    for key, label in enumerate(spliced.table.index):
+        p, row = projection(spliced.sec, key), spliced.table.loc[label]
+        s = spliced.s_point(spliced.ids[row["source_policy_id"]])
+        d, before = row["source_mth"], row["duration_mth"] - row["source_mth"]
+        assert p.t_conv() == s.t_conv() - d, label
+        assert before == 12 * s.duration_init(), label
+        if s.bfs_year() < 0:
+            assert p.bfs_year() == -1, label
+        else:
+            paid_up += 1
+            assert p.bfs_year() == s.bfs_year() + s.duration_init(), label
+        assert [p.calendar_year(t) for t in (0, 11, 12, 500)] == [2027, 2027, 2028, 2068]
+    assert paid_up >= 8
+
+
+def test_s_s_points_in_force_are_its_points_here():
+    """Every point of S's, on the tables as they ship, is its twin here, in every cell and
+    in both annual reports, whose rows are numbered from issue here and from the valuation
+    date in S: where the expenses do not inflate.
+
+    T1 compares the one point S issues at the valuation date.  The splice levels the
+    annuitants' improvement, and this does not.  Where the expenses do inflate, S's
+    maintenance is as many years ahead as the policy is old, and nothing else differs.
+    """
+    level = {"expense_infl": 0.0}
+    with (reading(model_path(CASES.twin), "level", level) as theirs,
+          reading(model_path(SEC), "level", level) as mine):
+        for label in theirs.Data.model_point_table().index:
+            s, p = projection(theirs, label), point(mine, label)
+            years = s.duration_init()
+            assert p.duration_mth_init() == 12 * years
+            assert frame_mismatches(s.result_cf(), p.result_cf()) == [], label
+            more = CASES.annual | {"policy_id"}
+            assert CASES.twin_faults(s, p, 0, more) == [], label
+            for name in sorted(CASES.annual):
+                want, got = s.cells[name](), p.cells[name]()
+                assert list(got.index) == [k + years for k in want.index], (label, name)
+                assert list(got.columns) == list(want.columns)
+                pd.testing.assert_frame_equal(
+                    got.set_axis(want.index), want, check_dtype=False, rtol=1e-10,
+                    atol=1e-10)
+            for name in ("dk_pp_init", "surplus_pp_init", "guar_pp_init", "zulage_init_pp",
+                         "income_init", "income_id", "zulage_id", "scenario_id", "t_conv"):
+                assert p.cells[name]() == s.cells[name](), (label, name)
+            del s, p, theirs.Projection[label]
+            mine.Projection.clear_all()
+    with (reading(model_path(CASES.twin), "inflated") as theirs,
+          reading(model_path(SEC), "inflated") as mine):
+        for label in (1, 3):
+            s, p = projection(theirs, label), point(mine, label)
+            years = s.duration_init()
+            want, got = s.result_cf(), p.result_cf()
+            flows = ["expenses", "net_cf", "liability_cf"]
+            assert frame_mismatches(want.drop(columns=flows), got.drop(columns=flows)) == []
+            for t in (0, 11, 12, s.t_conv() - 1, s.t_conv(), s.t_conv() + 500):
+                ahead = (1.02 ** (t // 12 + years) - 1.02 ** (t // 12)) * (
+                    30.0 / 12.0 * got["pols_if"].iloc[t] * (t < s.t_conv()))
+                assert want["expenses"].iloc[t] - got["expenses"].iloc[t] == pytest.approx(
+                    ahead, rel=1e-9, abs=1e-12), (label, t)
+                assert (ahead > 0.0) == (t < s.t_conv())
+
+
+def test_the_columns_of_a_year_under_way_hold_its_contributions(sec_model):
+    """Point 14 is five months old: its first contribution, that year's charges and the
+    guarantee they built are in its columns, in figures worked by hand.
+
+    ``4 % x 42,000 - 475 = 1,205`` was paid, 168 of acquisition charge and ``4 % x 1,205 +
+    12 = 60.20`` of administration charge were taken, and 475 of *Zulage* are earned.  The
+    next contribution falls due in month 7, when the *Zulage* is credited; and a death
+    before then is paid the account with the whole year's interest, 2.3 %.
+    """
+    p = point(sec_model, 14)
+    assert (p.y_start(), p.y_next(), p.t_year(1)) == (0, 1, 7)
+    assert p.dk_pp(0) == 976.8 and p.surplus_acct_pp(0) == 0.0 and p.guar_pp(0) == 1205.0
+    assert p.contrib_total_pp(0) == p.acq_charge_pp(0) == p.admin_charge_pp(0) == 0.0
+    assert [t for t in range(24) if p.premiums(t) > 0.0] == [7, 19]
+    assert p.premiums(7) == pytest.approx(1205.0 * p.pols_if(7), rel=1e-14)
+    assert p.zulagen(7) == pytest.approx(475.0 * p.pols_if(7), rel=1e-14)
+    assert p.db_pp(0) == pytest.approx(1.023 * 976.8, rel=1e-14)
+    assert p.dk_pp(1) == pytest.approx(1.0025 * 976.8, rel=1e-14)
+    assert p.surplus_acct_pp(1) == pytest.approx(0.0205 * 976.8, rel=1e-14)
+    assert p.guar_pp(2) == pytest.approx(2 * 1205.0 + 475.0, rel=1e-14)
+
+
+# ---------------------------------------------------------------------------
+# What of today reaches a policy in force
+
+
+def test_the_annuitants_mortality_improves_to_the_calendar_year(sec_model):
+    """The annuitants' rates and the annuity factor on the tables as they ship, worked from
+    the file: the age steps on the policy anniversary, and the year the rate is improved to
+    on the anniversary of the valuation date.
+
+    The splice levels the improvement, because S, whose points all stand on an anniversary,
+    steps both at once.  Point 21 is ten months into a policy year, so its age steps in
+    month 2 and its calendar in month 12.
+    """
+    table = pd.read_csv(CASES.folder / ANNUITANTS, index_col="age")
+    def rate(x, j):
+        if x >= 110:
+            return 1.0
+        return table.at[x, "qx_base"] * (1.0 - table.at[x, "improvement"]) ** j
+    for label in (14, 21, 23, 25):
+        p = point(sec_model, label)
+        begins = max(p.t_conv(), 0)
+        for t in range(begins, p.proj_len()):
+            x, j = 47 + (p.duration_mth_init() + t) // 12, t // 12
+            x = x if label != 23 else x - 24
+            assert p.mort_rate(t) == pytest.approx(min(1.15 * rate(x, j), 1.0), rel=1e-12)
+        if p.is_converted():
+            assert p.ann_factor() == 0.0
+            continue
+        alive, factor, j = 1.0, 0.0, p.t_conv() // 12
+        for k in range(44):
+            factor += alive * 1.01 ** -k
+            alive *= 1.0 - rate(67 + k, j + k)
+        assert p.ann_factor() == pytest.approx(factor - 11.0 / 24.0, rel=1e-12), label
+    p = point(sec_model, 21)
+    assert [p.age(t) for t in (0, 1, 2, 12, 13, 14)] == [70, 70, 71, 71, 71, 72]
+    assert len({p.mort_rate(t) for t in range(2)}) == 1
+    assert p.mort_rate(1) < p.mort_rate(2) == p.mort_rate(11) > p.mort_rate(12)
+
+
+def test_today_s_payout_basis_strikes_a_conversion_ahead_and_none_behind(tmp_path):
+    """The *Rentenfaktor*, the additions at the *Rentenbeginn*, the cap on the
+    *Teilkapital*, the commutation test and the annuitants' table are today's: each moves
+    the annuity a saver will draw and no flow of his before it, and no annuity in payment,
+    however small it is.
+
+    Point 14 is given no guaranteed *Rentenfaktor*, so that today's strikes its annuity.
+    """
+    table = put(14, rentenfaktor_guar=0.0)(CASES.committed())
+    lighter = {ANNUITANTS: lambda t: t.assign(qx_base=0.8 * t["qx_base"])}
+    today = [{"annuity_rechnungszins": 0.02}, {"rentenfaktor_margin": 0.1},
+             {"woolhouse": 0.4}, {"slueb_rate": 0.05}, {"bewres_rate": 0.05},
+             {"teilkapital_cap": 0.1}, {"kleinbetrag_threshold_mth": 1000.0}, lighter]
+    paid = (21, 22, 23)
+    with reading(CASES.inputs(tmp_path / "was", table), "was") as was:
+        saver = point(was, 14)
+        begins, before = saver.t_conv(), saver.result_cf()
+        for i, change in enumerate(today):
+            refs = {} if change is lighter else change
+            folder = CASES.inputs(tmp_path / str(i), table,
+                                  change if change is lighter else None)
+            with reading(folder, "today", refs) as now:
+                for label in paid:
+                    p, q = point(was, label), point(now, label)
+                    assert q.annuity_month_pp() == p.annuity_month_pp() > 0.0
+                    assert not q.is_kleinbetrag() and q.teilkapital_pp() == 0.0
+                    assert q.result_cf().equals(p.result_cf()) is bool(refs), label
+                q = point(now, 14)
+                assert q.annuity_month_pp() != saver.annuity_month_pp(), change
+                assert q.result_cf().iloc[:begins].equals(before.iloc[:begins]), change
+                assert q.is_kleinbetrag() is ("kleinbetrag_threshold_mth" in refs)
+                assert (q.claims(begins, q.COMMUTATION) > 0.0) is q.is_kleinbetrag()
+
+
+def test_a_new_surcharge_moves_no_cash_flow_of_a_policy_in_force(tmp_path, sec_model):
+    """*freq_loading.csv* prices new business: a policy in force keeps the multiplier it was
+    written with, in every flow."""
+    dearer = {FREQ: lambda t: t.assign(load=t["load"] + 0.1)}
+    with reading(CASES.inputs(tmp_path, edits=dearer), "dearer") as model:
+        for label in CASES.sampled:
+            now, was = (point(m, label).result_cf() for m in (model, sec_model))
+            assert now.equals(was) is (point(sec_model, label).duration_mth_init() > 0)
+
+
+def test_the_guarantee_is_paid_on_where_the_annuitant_has_died(tmp_path):
+    """An extract holds annuities whose annuitant is dead and whose *Rentengarantiezeit*
+    runs on: no policy in force, and an annuity to pay until it ends, ten years after the
+    *Rentenbeginn* at policy month 240: month 74 of point 21's frame."""
+    rows = put(21, policy_count=0.0, pols_conv_init=1.0)(CASES.committed().loc[[21]])
+    with reading(CASES.inputs(tmp_path, rows), "dead") as model:
+        p = point(model, 21)
+        df = p.result_cf()
+        assert (df["pols_if"] == 0.0).all()
+        assert (df["pols_annuity_pay"] == [1.0] * 74 + [0.0] * (len(df) - 74)).all()
+        assert (df["claims_annuity"].iloc[:74] == p.annuity_month_pp_init()).all()
+        assert (df["expenses"].iloc[:74] == 2.0).all()
+        assert (df.iloc[74:] == 0.0).all().all()
+        assert all(p.cells[name]() is True for name in p.cells
+                   if name.startswith("check_") and not name.endswith("_resid"))
+
+
+# ---------------------------------------------------------------------------
+# The reports
+
+
+def test_the_annual_reports_open_on_the_year_under_way(sec_model):
+    """The rows of both reports by year are the policy years in the projection: the first
+    row of a policy in force is the year under way and holds the rest of it, a policy issued
+    later begins with its own first year, and the twelve flows add up to the frame's."""
+    first = {14: (0, 7), 15: (3, 7), 17: (4, 8), 21: (23, 2), 25: (0, 27), 1: (3, 12)}
+    for label, (year, end) in first.items():
+        p = point(sec_model, label)
+        cash, by_year, accounts = p.result_cf(), p.result_cf_annual(), p.result_acct()
+        begins = p.t_entry()
+        years = list(range(year, 111 - p.issue_age()))
+        assert list(by_year.index) == list(accounts.index) == years, label
+        for y, (a, b) in ((year, (begins, end)), (year + 1, (end, end + 12)),
+                          (year + 5, (end + 48, end + 60))):
+            assert by_year.at[y, "pols_if"] == cash["pols_if"].iloc[a], (label, y)
+            assert by_year.at[y, "pols_annuity_pay"] == cash["pols_annuity_pay"].iloc[a]
+            for name in by_year.columns[2:]:
+                assert by_year.at[y, name] == pytest.approx(
+                    cash[name].iloc[a:b].sum(), rel=1e-12, abs=1e-12), (label, y, name)
+            assert accounts.at[y, "mort_rate"] == p.mort_rate(a), (label, y)
+            assert accounts.at[y, "age"] == p.age(a) == p.issue_age() + y
+            assert accounts.at[y, "contract_year"] == p.contract_year(a) == y + 1
+        assert by_year.iloc[:, 2:].sum().to_numpy() == pytest.approx(
+            cash.iloc[:, 2:].sum().to_numpy(), rel=1e-12, abs=1e-9)
+        under_way = accounts.loc[year]
+        if p.y_next() > year:
+            assert under_way["dk_pp"] == p.dk_pp_init(), label
+            assert under_way["zulage_pp"] == under_way["prem_to_av_pp"] == 0.0
+
+
+def test_the_statement_s_residual_is_that_of_the_report_s_row(sec_model):
+    """``check_net_cf_resid`` is formed from cells, where ``Riester_DE_S`` reads
+    ``result_cf``'s row: the two agree on every row."""
+    outgo = ["claims_death", "claims_lapse", "claims_transfer", "claims_lumpsum",
+             "claims_commutation", "claims_annuity", "expenses", "commissions"]
+    for label in (2, 14, 19, 21):
+        p = point(sec_model, label)
+        df = p.result_cf()
+        resid = df["net_cf"] - (df["premiums"] + df["zulagen"] - df[outgo].sum(axis=1))
+        cells = [p.check_net_cf_resid(t) for t in df.index]
+        assert abs(resid - cells).max() < 1e-9, label
+        assert (df["liability_cf"] == -df["net_cf"]).all()
+
+
+# ---------------------------------------------------------------------------
+# The caps, and the two References that are no number of the tariff
+
+
+def _caps():
+    """Points, tables and References on which every cap of the model binds.
+
+    A paid-up contract a month before its *Rentenbeginn*, whose guarantee of 20,000 buys
+    60.00 a month, which is the commutation threshold, beside one of a cent more and one
+    that elects half its capital; a rider above the cap of its carve-out and one at it; a
+    saver who pays half as much again as the minimum; an account below the charge on a
+    transfer; a contract year every saver surrenders in, one they all transfer in and an age
+    they all die at; a *Rentenbeginn* at 62 on a table improved backwards to certain death;
+    and a current *Rentenfaktor* above the guaranteed one.
+    """
+    table = CASES.committed()
+    def row(label, **values):
+        return table.loc[[label]].assign(**values)
+    ending = dict(bfs_year=5, zulage_init_pp=0.0, dk_pp_init=1000.0, surplus_pp_init=0.0,
+                  teilkapital_share=0.0, guar_pp_init=20000.0, rentenfaktor_guar=30.0)
+    rows = pd.concat([
+        row(18, **ending), row(18, **{**ending, "guar_pp_init": 20000.01}),
+        row(18, **{**ending, "guar_pp_init": 40000.0, "teilkapital_share": 0.5}),
+        row(15), row(15, rider_prem_pp=200.0), row(14, contrib_ratio=1.5), row(16), row(1),
+        row(13), row(11), row(22), row(18, rentenfaktor_guar=20.0)])
+    edits = {MORT: lambda t: t.assign(qx=t["qx"].where(t["age"] != 64, 0.6)),
+             ANNUITANTS: lambda t: t.assign(
+                 qx_base=t["qx_base"].where(t["age"] != 108, 0.9),
+                 improvement=t["improvement"].where(t["age"] < 100, -0.2).where(
+                     t["age"] != 108, 0.0)),
+             LAPSE: lambda t: t.assign(
+                 lapse_rate=t["lapse_rate"].where(t["duration"] != 25, 1.0),
+                 transfer_rate=t["transfer_rate"].where(t["duration"] != 14, 1.0))}
+    refs = {"kleinbetrag_threshold_mth": 60.0, "transfer_charge": 4000.0,
+            "mort_be_factor": 2.0}
+    return (rows.set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id")), edits, refs)
+
+
+def test_where_the_caps_bind_every_check_still_holds(tmp_path):
+    """On :func:`_caps`: each cap is met, at the figure worked by hand, and no identity
+    breaks on it."""
+    rows, edits, refs = _caps()
+    with reading(CASES.inputs(tmp_path, rows, edits), "caps", refs) as model:
+        p = {label: point(model, label) for label in rows.index}
+        assert p[1].is_kleinbetrag() and p[1].commutation_pp() == 20000.0
+        assert p[1].garantieluecke_conv_pp() == pytest.approx(
+            20000.0 - p[1].account_conv_pp()) and p[1].account_conv_pp() < 2000.0
+        assert not p[2].is_kleinbetrag()
+        assert p[2].annuity_month_pp() == pytest.approx(60.00003, rel=1e-14)
+        assert p[3].teilkapital_pp() == pytest.approx(12000.0, rel=1e-14)
+        assert p[3].annuity_month_pp() == pytest.approx(2.8 * 30.0, rel=1e-14)
+        assert p[4].guar_carve_out_pp(4) == pytest.approx(240.0, rel=1e-14)
+        assert p[5].guar_carve_out_pp(4) == pytest.approx(200.0, rel=1e-14)
+        assert p[6].eigenbeitrag_pp(1) == pytest.approx(1807.5, rel=1e-14)
+        assert p[6].zulage_granted_pp(1) == p[6].zulage_entitlement_pp(1) == 475.0
+        assert 0.0 < p[6].db_pp(0) < 4000.0 and p[6].transfer_value_pp(0) == 0.0
+        assert p[6].exit_charge_pp(0) == pytest.approx(p[6].db_pp(0) * (
+            p[6].pols_transfer(0) + 0.02 * p[6].pols_lapse(0)), rel=1e-14)
+        for label, leaves, end in ((7, "pols_lapse", 12 * 25 - 209 - 1),
+                                   (8, "pols_transfer", 12 * 14 - 36 - 1),
+                                   (10, "pols_death", 12 * 8 - 36 - 1)):
+            q = p[label]
+            assert q.pols_if(end) > 0.5 and q.pols_if(end + 1) == 0.0, label
+            assert q.cells[leaves](end - 1) == 0.0 < q.cells[leaves](end), label
+        assert p[10].mort_rate(end) == 1.0
+        assert p[9].annuity_mort_rate(105, 45) == 1.0 > p[9].annuity_mort_rate(99, 39)
+        old = 12 * (108 - 60) - 12
+        assert p[9].annuity_mort_rate(108, 47) == 0.9 and p[9].mort_rate(old) == 1.0
+        assert p[12].rentenfaktor_applied() == p[12].rentenfaktor_curr() > 20.0
+        for label, q in p.items():
+            failed = [name for name in q.cells if name.startswith("check_")
+                      and not name.endswith("_resid") and q.cells[name]() is not True]
+            assert not failed, (label, failed)
+
+
+def test_a_reference_that_is_no_term_of_the_tariff_is_refused_by_name():
+    """The *Zulage* in flight is one year's, so a lag of two years would credit a *Zulage*
+    no column holds; and a charge is spread over whole contract years."""
+    for ref, value, text in (
+            ("zulage_lag", 2, "zulage_lag must be 1, not 2"),
+            ("zulage_lag", 0, "zulage_lag must be 1, not 0"),
+            ("acq_charge_years", 2.5,
+             "acq_charge_years must be a whole number of years, not 2.5")):
+        with reading(model_path(SEC), "tariff", {ref: value}) as model:
+            for label in (2, 21):
+                assert raised(point(model, label).result_cf) == f"ValueError: {text}"
+
+
+# ---------------------------------------------------------------------------
 # C4: the compiled model against modelx
 
 
@@ -514,6 +951,17 @@ def test_the_compiled_model_computes_modelx_s_numbers_at_the_contract_s_extremes
     rows, edits = _extremes()
     folder = compiled_case(build, tmp_path / "extremes", model_points=rows, edits=edits)
     lines = compiled_mismatches(build, folder, also=_riester_c4_also)
+    assert not lines, "\n".join(lines)
+
+
+@pytest.mark.cython
+def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
+        sec_build, tmp_path):
+    """C4 with every cap bound (:func:`_caps`)."""
+    build = sec_build(SEC)
+    rows, edits, refs = _caps()
+    folder = compiled_case(build, tmp_path / "caps", model_points=rows, edits=edits)
+    lines = compiled_mismatches(build, folder, refs=refs, also=_riester_c4_also)
     assert not lines, "\n".join(lines)
 
 

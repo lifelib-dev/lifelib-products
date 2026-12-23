@@ -1386,8 +1386,8 @@ SEC_SPECS: dict[str, SecSpec] = {
                                       if s.bfs_year() >= 0 else -1)},
         # S's projection years, which SEC counts from issue: duration_mth has taken the
         # place of duration_init, y_conv of k_conv, y_end of proj_len_y and duration of
-        # proj_year; duration_y is the policy year itself, and calendar_year_y is
-        # calendar_year, which no cell of a year reads.
+        # proj_year; duration_y is the policy year itself; and calendar_year_y has no
+        # counterpart, a policy year lying in two years of the calendar.
         exempt=frozenset({"duration_init", "k_conv", "proj_len_y", "proj_year",
                           "duration_y", "calendar_year_y"}),
         twin_arg_map=_riester_arg_map,

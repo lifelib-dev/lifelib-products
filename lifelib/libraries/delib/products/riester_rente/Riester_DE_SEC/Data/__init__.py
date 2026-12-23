@@ -88,9 +88,11 @@ The first five are ``Riester_DE_S``'s columns. **The accounts are the policy yea
 policy year opens with the contributions, the *Zulage* and the charges, and closes with the
 interest. So where the valuation date is an anniversary, ``dk_pp_init`` and
 ``guar_pp_init`` are the balances before that day's contributions, which are month 0's; and
-inside a policy year, the balances after them. ``zulage_init_pp`` is the *Zulage* that day
-credits, or the one the year under way has earned; and ``income_init`` the earnings of the
-year before that day, or before the next anniversary.
+inside a policy year, the balances after them. The two accounts are given with their sign:
+in the first years of a contract whose charges exceed its contributions the
+*Deckungskapital* stands below 0. ``zulage_init_pp`` is the *Zulage* that day credits, or
+the one the year under way has earned; and ``income_init`` the earnings of the year before
+that day, or before the next anniversary.
 
 **A column is asked for where a cash flow reads it** (:func:`still_ahead`), and elsewhere it
 may be left blank or hold what the administration system holds:
@@ -317,9 +319,9 @@ def model_point_table():
     5. ``rentenbeginn_age`` is above ``issue_age``;
     6. a policy not in force brings none of the opening columns but ``income_init``;
     7. a policy in force before its *Rentenbeginn* brings no annuity and no count of those
-       paid one; two accounts that are 0 or more together, the first of them other than 0
-       while contributions are still to come; and no *Überschussguthaben* before its first
-       anniversary, which is the first to credit any;
+       paid one; a *Deckungskapital* other than 0 while contributions are still to come,
+       because 0 is what an extract holds that leaves the account out; and no
+       *Überschussguthaben* before its first anniversary, which is the first to credit any;
     8. the policies a running *Rentengarantiezeit* pays are no fewer than those in force.  A
        count within 1 per cent passes, as one rounded in the extract must.
 
@@ -372,7 +374,7 @@ def model_point_table():
         ("rentenfaktor_guar", 0.0, inf, False, ahead["conversion"], amount),
         ("income_init", 0.0, inf, False, due & (mth > -12), amount),
         ("dk_pp_init", -inf, inf, False, kept, "a number"),
-        ("surplus_pp_init", 0.0, inf, False, kept, amount),
+        ("surplus_pp_init", -inf, inf, False, kept, "a number"),
         ("guar_pp_init", above_0, inf, False, kept, "a number above 0"),
         ("zulage_init_pp", 0.0, inf, False, kept, amount),
         ("prem_freq_load_init", 0.5, 1.5, False, held & due, "a number from 0.5 to 1.5"),
@@ -394,7 +396,6 @@ def model_point_table():
     repeated = table.loc[values["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
-    account, surplus = values["dk_pp_init"], values["surplus_pp_init"]
     rules = [(values["rentenbeginn_age"] > values["issue_age"],
               "rentenbeginn_age must be above issue_age")]
     rules += [
@@ -407,12 +408,10 @@ def model_point_table():
          f"12 * (rentenbeginn_age - issue_age) or less")
         for column in annuity]
     rules += [
-        (~kept | (account + surplus >= 0),
-         "dk_pp_init and surplus_pp_init must be 0 or more together"),
-        (~(kept & due) | (account != 0),
+        (~(kept & due) | (values["dk_pp_init"] != 0),
          "dk_pp_init must be other than 0 on a policy in force whose contributions are "
          "still to come"),
-        (~kept | (mth >= 12) | (surplus == 0),
+        (~kept | (mth >= 12) | (values["surplus_pp_init"] == 0),
          "surplus_pp_init must be 0 before the first anniversary, duration_mth 12"),
         (~ahead["guaranteed"]
          | (values["pols_conv_init"] >= 0.99 * values["policy_count"]),
