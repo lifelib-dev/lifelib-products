@@ -245,13 +245,20 @@ CASES = Cases(
         ("a shadow no spread explains", put(8, av_min_pp_init=58_601.0),
          f"{FILE}: av_min_pp_init must be at most av_pp_init and a twentieth of the "
          "Beitragssumme; it is not at point_id [8]"),
-        ("more premiums than have fallen due", put(15, prem_paid_init=24_000.0),
-         f"{FILE}: prem_paid_init and the premiums still to fall due must be at most the "
-         "Beitragssumme, prem_gross_pp times prem_term_y; it is not at point_id [15]"),
+        *((f"{case} counted as paid", put(label, prem_paid_init=paid),
+           f"{FILE}: prem_paid_init and the premiums still to fall due must be at most the "
+           f"Beitragssumme, prem_gross_pp times prem_term_y; it is not at point_id "
+           f"[{label}]")
+          for case, label, paid in (("the premium of the next year", 15, 24_000.0),
+                                    ("the premium due at t = 0", 8, 54_000.0))),
+        ("no surcharge for a last premium due at t = 0",
+         put(23, duration_mth=132, prem_paid_init=33_000.0, freq_load_init=None),
+         f"{FILE}: freq_load_init must be a number from 1 to 2 while a premium is still to "
+         "fall due; it is not at point_id [23]"),
         ("a base the account does not hold", put(15, index_base_pp_init=23_051.0),
          f"{FILE}: index_base_pp_init must be at most av_pp_init, which holds it; it is "
          "not at point_id [15]"),
-        ("capped months that sum past their Cap", put(15, index_sum_init=0.1501),
+        ("capped months that sum past their Cap", put(15, index_sum_init=0.152),
          f"{FILE}: index_sum_init must be at most index_cap_init for each month of the "
          "Indexjahr behind the valuation date; it is not at point_id [15]"),
         *((f"{column} on new business", put(3, **{column: 0.5}),
@@ -396,6 +403,8 @@ CASES = Cases(
     unread=(
         ("a surcharge on a single premium paid", 19, {}, _blank("freq_load_init")),
         ("a surcharge past the paying term", 23, {}, _blank("freq_load_init")),
+        ("a surcharge once the last premium is paid", 23, {"duration_mth": 133},
+         _blank("freq_load_init")),
         ("an Indexjahr at an anniversary", 14, {}, _blank(*YEAR)),
         ("an Indexjahr in the first policy year", 18, {}, _blank(*YEAR)),
         ("the Quote of a Cap policy", 15, {},
@@ -516,9 +525,10 @@ def test_the_index_months_are_s_s_and_those_behind_are_refused(spliced):
                     case, k, m)
 
 
-def test_the_budget_ratio_is_of_the_policy_years_left(spliced):
+def test_the_budget_ratio_is_of_the_policy_years_left(spliced, tmp_path):
     """``index_budget_ratio`` divides the credits of the projection's policy years by their
-    budgets, the one under way whole; S's by the whole contract's."""
+    budgets, the one under way whole; S's by the whole contract's.  A point that leaves the
+    surplus of that year unsaid leaves the year out, its credit too."""
     parted = 0
     for case, s, p, d in _restated(spliced, futures=True):
         years = range(p.k_start(), p.proj_len_y())
@@ -532,6 +542,13 @@ def test_the_budget_ratio_is_of_the_policy_years_left(spliced):
         twin = spliced.row("twin", s_point, None)[0]
         assert close(twin.index_budget_ratio(),
                      spliced.s_point(s_point).index_budget_ratio()), label
+    table = put(15, surplus_rate_init=None)(CASES.committed())
+    with reading(CASES.inputs(tmp_path, table), "unsaid") as model:
+        p = point(model, 15)
+        credit = sum(p.index_credit_pp(k) for k in range(9, 27))
+        budget = sum(p.opt_budget_pp(k) for k in range(9, 27))
+        assert p.index_credit_pp(8) > 0.0 == p.opt_budget_pp(8)
+        assert p.index_budget_ratio() == pytest.approx(credit / budget, rel=1e-12)
 
 
 @pytest.mark.parametrize("label", (15, 16, 17, 19))
@@ -575,13 +592,39 @@ def test_an_opening_state_is_what_the_files_give(label):
         assert row[column] == pytest.approx(value, rel=1e-12, abs=1e-15), column
 
 
+def test_no_check_fails_on_what_a_point_may_leave_unsaid(tmp_path):
+    """``Cases.unread`` again, for the checks: what no cash flow reads fails none of them.
+
+    Nor does a sum of capped returns left beside a blank Cap on an *Indexjahr* that credits
+    nothing, point 21's under the *sichere Verzinsung* and point 18's with its base of zero.
+    """
+    committed = CASES.committed()
+    stale = {"index_cap_init": None, "index_sum_init": 0.3}
+    states = [(label, {**given, **unsaid}) for _, label, given, unsaid in CASES.unread]
+    rows = [put(label, **values)(committed.loc[[label]])
+            for label, values in (*states, (21, stale), (18, stale))]
+    table = pd.concat(rows).set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id"))
+    with reading(CASES.inputs(tmp_path, table), "unsaid") as model:
+        for label in table.index:
+            p = point(model, label)
+            checks = [name for name in p.cells
+                      if name.startswith("check_") and not name.endswith("_resid")]
+            assert len(checks) == 6
+            assert [name for name in checks if not p.cells[name]()] == [], label
+
+
 def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     """Every restated row runs with its amounts in cents and its rates to six decimals: the
-    relations ``Data`` asks for leave a rounded amount room."""
+    relations ``Data`` asks for leave a rounded number room.  So does an *Indexjahr* whose
+    five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %."""
     table = CASES.committed()
     amounts = [*ACCOUNT[:4], "index_base_pp_init"]
     rounded = table.assign(**{c: table[c].round(2) for c in amounts},
                            **{c: table[c].round(6) for c in YEAR[1:]})
+    met = put(15, index_cap_init=0.032155, index_sum_init=0.1608)(table)
+    with reading(CASES.inputs(tmp_path / "met", met), "met") as model:
+        p = point(model, 15)
+        assert p.index_sum(8) > 0.16 and p.check_index_credit()
     with (reading(model_path(SEC), "whole") as whole,
           reading(CASES.inputs(tmp_path, rounded), "cents") as cents):
         for label in table.index[table["row_kind"] == "derived"]:

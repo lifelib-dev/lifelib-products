@@ -1149,13 +1149,16 @@ def index_budget_ratio():
     calibration.
 
     On a policy in force it covers the years from :func:`k_start` on, the *Indexjahr* under
-    way whole, its budget and its credit both.  Returns 0.0 where nothing is elected to the
-    index arm.
+    way whole, its budget and its credit both; and neither where the point leaves
+    :func:`surplus_rate_init` unsaid, which no cash flow of a policy wholly in the index arm
+    reads.  Returns 0.0 where nothing is elected to the index arm.
     """
     proj_len()
     budget = 0.0
     credits = 0.0
     for k in range(k_start(), proj_len_y()):
+        if is_opening_year_y(k) and surplus_rate_init() == 0.0:
+            continue
         budget += opt_budget_pp(k)
         credits += index_credit_pp(k)
     if budget <= 0.0:
@@ -1902,8 +1905,12 @@ def check_index_credit_resid(k):
     ``0 <= rho(k) <= 12 C(k)`` in the Cap design and ``0 <= rho(k) <= q(k) max(Y(k), 0)`` in
     the *Partizipationsquote* design: the sum of the two one-sided breaches, negative where
     either bound is broken.  In the *Indexjahr* under way at the valuation date the bounds
-    are on the whole of it, the months behind that date with those ahead.
+    are on the whole of it, the months behind that date with those ahead; and one that can
+    credit nothing, its base zero or its surplus all in the safe arm, has none, because its
+    point need not say what its Cap or its Quote was.
     """
+    if is_opening_year_y(k) and elect_index(k) * index_base_pp(k) == 0.0:
+        return 0.0
     if data.is_quote()[idx] == 1:                                    # noqa: F821
         upper = index_quote(k) * max(index_return_year(k), 0.0)
     else:
@@ -1982,10 +1989,10 @@ def result_index():
     The first row of a policy valued part-way through a policy year is that whole
     *Indexjahr*, on the policies in force at the valuation date.  Its ``av_pp`` and ``av``
     are the balance the projection opens on, after the year's premium and charges, and its
-    ``guar_cap_pp`` holds that premium.  Its ``index_cap``, ``index_sum`` and
-    ``index_return_year`` stand on the model point's opening columns.  A point may leave
-    blank those its own payoff does not read, and in that row what is struck on a blank says
-    nothing.
+    ``guar_cap_pp`` holds that premium.  Its ``index_cap``, ``index_sum``,
+    ``index_return_year`` and ``opt_budget_pp`` stand on the model point's opening columns.
+    A point may leave blank those no cash flow of its own reads, and in that row what is
+    struck on a blank says nothing.
     """
     proj_len()
     ks = list(range(k_start(), proj_len_y()))

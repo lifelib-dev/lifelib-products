@@ -158,9 +158,9 @@ fault: a column missing, a number that is not one its column can hold, a paying 
 runs past *Rentenbeginn*, an opening state on a policy that is not in force, and one that
 contradicts itself. The account holds every credit, so the ledger is no more than the
 account; the premiums paid and those to come are no more than the *Beitragssumme*; no month
-adds more than its Cap to the sum. Amounts are compared to 1 %, so an extract may round them
-to the cent. It needs none of the three columns the generator adds, `row_kind`,
-`source_policy_id` and `source_mth`, which no formula reads.
+adds more than its Cap to the sum. Numbers are compared to 1 %, so an extract may round them.
+It needs none of the three columns the generator adds, `row_kind`, `source_policy_id` and
+`source_mth`, which no formula reads.
 
 ## The *Indexjahr* under way
 
@@ -196,7 +196,8 @@ book written on two tariffs runs as two.
 
 **The budget ratio.** `index_budget_ratio()` divides the credits of a projection by its
 option budgets. On a policy in force it covers the policy years from `k_start()` on, the
-*Indexjahr* under way whole, its budget with its credit: the years before are the ledger's.
+*Indexjahr* under way whole, its budget with its credit; or neither of the two, where the
+point leaves `surplus_rate_init` blank, as a policy wholly in the index arm may.
 
 ## The model points
 

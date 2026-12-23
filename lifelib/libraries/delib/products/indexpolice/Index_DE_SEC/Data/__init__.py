@@ -245,8 +245,8 @@ def model_point_table():
        shadow account is above it by a twentieth of the *Beitragssumme* at the most, more
        than any spread of the acquisition cost makes; the premiums paid and those still to
        fall due are no more than the *Beitragssumme*; and capped months sum to no more than
-       the Cap for each.  An amount within 1 per cent passes, as one rounded to the cent
-       must.
+       the Cap for each.  A number within 1 per cent passes, as one rounded to the cent, or
+       to a few decimals, must.
 
     An opening column no cash flow of its point reads is returned as given where its rule
     admits it, and as 0 where it is blank or anything else.
@@ -357,7 +357,7 @@ def model_point_table():
         (~later | (0.95 * values["index_base_pp_init"] <= account),
          "index_base_pp_init must be at most av_pp_init, which holds it"),
         (~by_cap | (values["index_sum_init"]
-                    <= behind * values["index_cap_init"] + 1e-9),
+                    <= 1.01 * behind * values["index_cap_init"]),
          "index_sum_init must be at most index_cap_init for each month of the Indexjahr "
          "behind the valuation date"),
     ]
