@@ -3,9 +3,10 @@
 **Status:** Accepted, 2026-12-01, with §9's thirteen decisions confirmed as recommended;
 drafted the same day. Phase 0 (M0) is done, 2026-12-15, its gate met by the Tests
 workflow's run 72 (§3, *Record — M0*), and so is M1, TD in force, 2026-12-21, by run 76
-(§6.1, *Record — M1*). Like USLIB-SEC-PLAN.md and UKLIB-SEC-PLAN.md, this document is both
-the specification and the record: each milestone records what it actually did, including
-where the implementation departed from the plan.
+(§6.1, *Record — M1*). M2, TD compiled, is built and reviewed, 2026-12-23, its gate met on
+this machine and waiting for CI's gcc (§6.1, *Record — M2*). Like USLIB-SEC-PLAN.md and
+UKLIB-SEC-PLAN.md, this document is both the specification and the record: each milestone
+records what it actually did, including where the implementation departed from the plan.
 
 Every number in it was measured in this repository, under modelx 0.33.0 and pandas 3.0.0 on
 the local Windows machine, or is quoted from USLIB-SEC-PLAN.md or UKLIB-SEC-PLAN.md, and
@@ -798,6 +799,11 @@ product a fix stage are uklib's §4 list, unchanged: the clocks; no policy month
   twin's loan or guarantee is restated to match.
 - **Totals and sums** (H7). Neumaier's loop wherever three kinds or more can be non-zero,
   held to S by `float.hex`, the guarded tests joining the 3.11 step.
+- **What TD's C step settled** (M2). An array of ages starts at its table's first age, not
+  at 0 as §6's *C* lists have it: a key in a file sizes no array. From its C step on,
+  `net_cf` refuses a flow that is not a finite number, naming the point, the month and the
+  flows. And `Data` asks for no column that a label alone reads: the label raises when it is
+  asked.
 
 ---
 
@@ -1104,6 +1110,122 @@ time sums to 33 h, and the longest wait for a runner was 1 h 36 min (K6).
   and no coverage; the splice's tables, References and variants each need a branch that is
   lost with them; and a rule on an amount allows for the rounding of every amount summed
   into it, not of the columns alone.
+
+#### Record — M2, built and reviewed 2026-12-23
+
+Built in two commits, as uklib's M2 was: the C step (`0ad52ed`) and its docs with C6
+(`a04ce5d`), the review's rework folded into both. One agent built it, injecting 56 faults,
+all caught but one, a cell left out of the sample, which only a build showed. A second
+reviewed it, with a comparator of its own and 78 faults more. No number had moved: of
+8,802,826 values on nine cases, 772 rows, none parted from M1's model by type or bits, nor
+of 8,020,462 between modelx and the compiled model. What it found:
+- *A table refused that `TD_FR_S` takes.* `Data` asked for `policy_id` and `issue_date`,
+  which their labels alone read. JPLIB-SEC-PLAN.md §4 leaves such a column as S has it, so
+  the table projects without it and the label alone raises.
+- *Decodes held in sorted order alone.* The tests' second card and second schedule stood
+  after the shipped one, in the file and in the alphabet, so a decode that sorted its keys
+  passed, and would give a policy another card's rates.
+- *The tables' last accepted values,* tried by nothing: a rate of 1 or a factor of 0 could
+  be refused, or five instalments a year let through, which bills 120 % of the cotisation.
+- *The runner's two refusals,* of a failed build and of a package that is not compiled: with
+  either gone it prints an older model's numbers, or modelx's, and says nothing.
+- *What the compiled model refuses.* The page said all that modelx refuses. A fraction is
+  cut to a whole number as it is passed, and a Reference takes its C type (below).
+
+Its minors were eight: a computed cell free to build a text; one return type a cell, held
+for the cells without a parameter alone; the cell missing from the sample; four vectors
+reading the payment modes ahead of their check; a stack measured more finely than Windows
+can; the page's table of sizes; two stale comments; and 17 s of the costliest test spent
+reading a pandas Series.
+
+Twenty of its 78 faults had passed the default set. The rework's tests catch them there, and
+39 of 40 new ones, the other on the full grid. The reviewer verified it: 8,573,121 values
+unmoved, and 42 faults more, of which fourteen passed. The refusals of a table were tried
+far from their edge, a rate at 1.56 and not at the next float past 1; a vector could read a
+key column ahead of its table's check; and a failed build was tried with the exit code 1
+alone. Its patch, folded in, closes all three.
+
+**What exists now.**
+- *`TD_FR_SEC` at stage `"EC"`,* compiled under modelx-cython and checked against modelx.
+  - `Projection` holds 111 cells, keyed by `idx`: stage E's 106 and `point_id`,
+    `is_constante`, `has_level_premium`, `premium_rate_code` and `benefit_schedule_code`. 98
+    compile to a `bint`, a `long long` or a `double`, and 13 only report.
+  - The timings are `BEF_NB` 0 to `AFT_DECR` 3; the kinds `DEATH` 0, `PTIA` 1 and `LAPSE` 2,
+    and the total `ALL` 3, added left to right, the lapse kind being 0.0 in every month.
+  - `Data` holds 46: the seven readers, and 39 int64 or float64 vectors, arrays, extents and
+    counts. A compiled `Projection` ItemSpace is 556,752 bytes.
+- *Beside the model:* `sample_sec.py`, whose second instance traces the switches that ship
+  off; `spec_sec.py`, `t` 805, the 2-D caches 805 × 4 and `y` 57, each held to its
+  derivation from the contract; `run_sec.py --cython` and `--build`; and *The compiled
+  model* in `model-sec.md`.
+- *Tests.* The module's 107 functions run 608 cases by default and 932 on the full grid, and
+  12 compiled, with which the conventions' three make the `temporaire_deces` shard's 15.
+- *Three tests join the conventions,* over every model at stage `"EC"` and without a
+  compiler: each computed cell returns one Python type over C4's sweep of the committed
+  points; none builds a text but to raise; and the sample, run on the export, gives every
+  cell a value.
+- *Shared files:* the registry and the spec; `cython_fr`'s shard; the 3.11 step, with the
+  module's three tests of a sum's bits and the test of their guard; and `_compile_test`,
+  gone.
+
+**Departures and precisions.**
+- *An array of ages starts at the table's first age, a card's own,* not at 0 as the C list
+  above has it: a file's key sizes no array (JPLIB-SEC-PLAN.md §4). NaN still pads a shorter
+  card or schedule and year 0. Later products' lists that pad ages from 0 are read so.
+- *The sizes are 805, 57 and `[805][4]`,* not 806, 58 and `[806][4]`: the last month's
+  residuals read month 804, and no cell asks for policy year 57.
+- *`prem_pp_prev_init` keeps its NaN,* with no flag: `Data` holds it present exactly where a
+  formula reads it.
+- *`net_cf` refuses a flow that is not a finite number,* naming the point, the month and the
+  flows, where S reports an infinity and no check reads it. Every later product does the
+  same from its C step on (§4).
+- *Zero divisors and powers.* The year before's cotisation and the tariff's annuity can each
+  be 0 on inputs `Data` accepts, and raise Python's words in both engines. Three powers past
+  the largest float, the drift, the discount and the inflation, take uslib's M22 form.
+- *Where the engines part,* on the page and held by a compiled test: an argument outside a
+  cache raises compiled alone; a fraction is cut to a whole number, `net_cf(1.5)` to
+  `net_cf(1)` and `Projection[1.5]` to the second point; and a Reference takes its C type,
+  an int bound of 57.5 becoming 57, a `float32` rate read in double, a claim up to 6 parts
+  in 10,000 apart, and a `pathlib.Path` refused. No finished library's page says the second.
+- *Five labels are declared `object`,* since a key column of numbers would raise compiled.
+- *Python 3.11.* Three of the module's tests hold a sum's bits, or what is made of one, and
+  skip them there. Two are M1's, found by running the whole module under a left-folded
+  `sum`. jplib's test of the shared step now admits frlib's node ids, as uklib's came to
+  admit jplib's (ruling 10): the one change to another library's files.
+- *Two of M1's tests gave way,* one to the conventions' own check of what a computed cell
+  may build, the other to its form without the total's exception.
+
+**Speed and stack** (C6; `model-sec.md` has the runs). Compiled, 0.220 ms a point on
+`net_cf` and 0.543 on `result_cf`, 11.6 and 5.5 times the export and 295 and 125 times
+modelx, on this machine's Core i7-12700KF. The deepest cold call, 697 cells at 684 months,
+runs on 256 KiB of stack under MSVC and not on 192, Windows reserving by 64.
+
+**Measured for K6 and K2.** On this machine, with another run beside it: the module's core
+282 s (608 passed), against V6's five minutes, peaking at 2,444 MiB; its full grid 495 s and
+2,514 MiB; and the shard 216 s at the core's size. The three tests in the conventions add 12
+s for TD. Tried on the other libraries' 28 finished models, the test of types takes 15 s a
+model and 38 s at most and the sample's 4 s and 8 s, so nine products at stage `"EC"` would
+add about three minutes to every leg of the `test` job.
+
+**The gate,** at `a04ce5d`, on this machine: T1 to T6 with the full grid; the conventions
+and the harness's tests, 383 passed; TD's shard, C1 to C5, 15 passed; the rest of frlib's
+suite with the toolchain's compile, 776; the other libraries' compiled conventions, which
+read the workflow, 262; the fingerprint reproduced, unedited; and `doccheck.py`, 589 pages
+and no warning; all green. The milestone stays open until `cython_fr` has run TD's shard
+under gcc.
+
+**Carried into the later products.**
+- *The sample calls every cell,* `Data`'s readers among them, or the sample's test names it.
+- *A cell no monthly cell asks for* has no value in C4's sweep, which then compares nothing
+  of it, and the test of types fails: the spec's `c4_also` calls it. Six of the eight later
+  products hold such cells in S: ADE, Obsèques, Dep, Euro, UC and PER.
+- *The forms of the tests:* the second key first in every table a test extends; each rule
+  tried at the last value it accepts and at the next one past it; the runner's refusals,
+  with the exit codes 1, 2 and −9; a `Data` cell asked first on a table with a text in every
+  column of numbers, its keys among them; and the whole module run once under a left-folded
+  `sum`.
+- *The proof that nothing moved,* two trees compared by type and bits over the committed
+  points and the splice grid, would serve every C step as a tool under `tools/`.
 
 ### 6.2 Assurance emprunteur — `ADE_FR_SEC` (E: M, C: M)
 
