@@ -1242,7 +1242,18 @@ def twin_model(name, tmp_path_factory):
 # count below 1e-9, and uslib's twins held counts in force down to 1e-13.  A product that
 # needs a floor enters the cell here with its floor and the reason its two models round
 # apart.
-TWIN_FLOORS = {}
+#
+# delib's have one reason.  A compiled cell adds in a loop, left to right, where S calls
+# sum(), which from Python 3.12 carries the rounding of each addition to the next, so an
+# amount built on a sum may part from S's in its last bit (DELIB-SEC-PLAN.md §5).  1e-9
+# relative absorbs that everywhere but in a cell that is itself a rounding about zero: a
+# residual of an identity, or a reserve where the equivalence makes it zero.  The entries
+# below are those cells and no others.
+TWIN_FLOORS = {
+    # The two residuals, and the first-order reserve at issue.
+    "RLV_DE_SEC": {"check_prem_split_resid": 1e-9, "check_res_roll_fwd_resid": 1e-9,
+                   "res_pp_at": 1e-9},
+}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there an S model's sums round
 # apart from its SEC model's loops, which write sum() out as it adds from Python 3.12, in

@@ -1164,8 +1164,110 @@ class SecSpec:
 # (DELIB-SEC-PLAN.md G3).
 
 
+def _code_of(proj, label):
+    """The argument that selects timing or kind ``label`` on ``proj``: the model's int
+    Reference of that name where it has one, as at stage ``"EC"``, else the string, as at
+    ``"E"``."""
+    value = proj.refs.get(label) if label in proj.refs else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else label
+
+
+def _every_code(proj, coded):
+    """Ask every cell of ``coded``, ``{cell: codes}``, at every code it takes, in every
+    month ``t = 0 .. proj_len()``.
+
+    What a model's ``c4_also`` does: C4's full sweep evaluates every cell of ``t`` alone at
+    every month of the frame and the month after it, but reaches a cell of a code only at
+    the codes some swept cell asks of it.
+    """
+    for t in range(proj.proj_len() + 1):
+        for cell, labels in coded.items():
+            for label in labels:
+                proj.cells[cell](t, _code_of(proj, label))
+
+
+def _in_force_only(state):
+    """``state``'s extractors for the twins: S's own opening state on a point S has in
+    force, and 0.0, which carries nothing, on one it issues."""
+    def at(extract):
+        return lambda s, d: extract(s, d) if d > 0 else 0.0
+    return {column: at(extract) for column, extract in state.items()}
+
+
+def _total_is_all(name, args):
+    """S's ``claims`` keys as a delib SEC model takes them (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total:
+    SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which :func:`codes` then turns
+    into the int, as it turns S's kinds and timings.  Every other key, and every other
+    cell's arguments, pass as they are.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    return args
+
+
+# ---- RLV_DE_SEC (DELIB-SEC-PLAN.md §6.1) ----
+
+
+def _rlv_risk_margin(s, d):
+    """``(m/(1+m)) A / (G ae)`` of ``RLV_DE_S``: its tariff's mortality margin as a share of
+    its *Bruttobeitrag*, both struck at issue and so the same at every ``d``."""
+    m = s.sicherheitszuschlag_m
+    return (m / (1.0 + m) * s.tariff_claims_pv()
+            / (s.prem_gross_level_pp() * s.tariff_annuity()))
+
+
+# What RLV_DE_S carries into month d, before any month-d event: the guaranteed Bruttobeitrag
+# and the margin in it, struck at issue; the annual Zahlbeitrag of month d - 1, the bill the
+# shock lapse compares the next with; and the share of the cohort lapses have taken.  S opens
+# its own in-force point with nothing lapsed, and so does that point's twin.
+_RLV_STATE = {
+    "prem_gross_level_pp_init": lambda s, d: s.prem_gross_level_pp(),
+    "risk_margin_rate_init": _rlv_risk_margin,
+    "prem_paid_pp_init": lambda s, d: s.prem_paid_pp(d - 1),
+    "lapse_cum_init": lambda s, d: s.lapse_cum(d),
+}
+
+_RLV_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+              "claims": ("DEATH", "LAPSE", "MATURITY", "ALL")}
+
+
+def _rlv_c4_also(proj):
+    """What C4 compares of an ``RLV_DE_SEC`` point beyond its full sweep: the count and the
+    claims at every code, in every month, and the two reserves at both timings, after every
+    policy year from issue to expiry."""
+    _every_code(proj, _RLV_CODED)
+    for y in range(proj.policy_term() + 1):
+        for timing in ("BEF_PREM", "AFT_PREM"):
+            for cell in ("res_pp_at", "res_zill_pp_at"):
+                proj.cells[cell](y, _code_of(proj, timing))
+
+
 # Per product, how its SEC table is generated from its S twin (D8).
-SEC_SPECS: dict[str, SecSpec] = {}
+SEC_SPECS: dict[str, SecSpec] = {
+    # Derived rows: the anchor at its first anniversary, where its renewal commission starts,
+    # and midway through a policy year, between two annual instalments; the other sex in its
+    # last month of cover; a monthly payer on a falling sum; a paying term with one
+    # instalment left; an increment inside its own § 161 window; and two lives in the last
+    # year of the base cover's.
+    "RLV_DE_SEC": SecSpec(
+        twin="RLV_DE_S",
+        column_map={"duration_y": None, "issue_date": None},
+        duration_of=lambda row: 12 * row["duration_y"],
+        derived=((1, 12), (1, 126), (2, 299), (4, 100), (6, 135), (9, 66), (10, 29)),
+        future=((1, 3), (4, 7)),
+        state=_RLV_STATE,
+        twin_state=_in_force_only(_RLV_STATE),
+        # duration_y and issue_date are duration_mth's; proj_start is 0 in every frame;
+        # proj_len_y is policy_term; and result_pols has pols_new_biz beside S's columns,
+        # each of which is a cell T1 compares.
+        exempt=frozenset({"duration_y", "issue_date", "proj_start", "proj_len_y",
+                          "result_pols"}),
+        twin_arg_map=_total_is_all,
+        c4_also=_rlv_c4_also,
+    ),
+}
 
 
 # <<< product specs

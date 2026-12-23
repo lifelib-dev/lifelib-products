@@ -63,6 +63,11 @@ import pytest
 
 from de_registry import LIB, ANNUAL, MONTHLY, MODELS, model_path  # noqa: F401
 
+# The tests every SEC model takes are written in a module of their own, whose name pytest
+# does not collect: registered here, before any test module imports it, so that a failing
+# assert there shows the values it compared.
+pytest.register_assert_rewrite("de_sec_cases")
+
 # This suite's directory, whose compile tests alone pytest_collection_modifyitems shards.
 HERE = pathlib.Path(__file__).resolve().parent
 

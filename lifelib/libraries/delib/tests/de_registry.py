@@ -137,6 +137,11 @@ MODELS = {
     "Sofort_DE_S": ("products/sofortrente/Sofort_DE_S", MONTHLY),
     # Biometrie
     "RLV_DE_S": ("products/risikolebensversicherung/RLV_DE_S", MONTHLY),
+    "RLV_DE_SEC": ("products/risikolebensversicherung/RLV_DE_SEC", MONTHLY | {
+        "twin": "RLV_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "smoker", "premium_form", "prem_freq",
+                      "benefit_schedule_id", "nvg_schedule_id", "surplus_form", "smoker2",
+                      "mort_table_id")}),
     "BU_DE_S": ("products/berufsunfaehigkeit/BU_DE_S", MONTHLY),
     "Pflege_DE_S": ("products/pflegerentenversicherung/Pflege_DE_S", MONTHLY),
 }
@@ -180,6 +185,9 @@ INPUT_FILES = {
     "RLV_DE_S": {
         "benefit_schedule.csv", "freq_loading_table.csv", "lapse_table.csv",
         "model_point_table.csv", "mort_table.csv", "nvg_schedule.csv"},
+    "RLV_DE_SEC": {
+        "benefit_schedule.csv", "freq_loading_table.csv", "lapse_table.csv",
+        "model_point_table_sec.csv", "mort_table.csv", "nvg_schedule.csv"},
     "RV_DE_S": {
         "charge_table.csv", "decl_rate_table.csv", "freq_load_table.csv",
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv", "param_table.csv",

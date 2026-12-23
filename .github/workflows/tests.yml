@@ -437,7 +437,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [toolchain]
+        shard: [toolchain, risikolebensversicherung]
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.13']
     env:
@@ -644,3 +644,57 @@ jobs:
       run: >-
         pytest -q --durations=10
         lifelib/libraries/jplib/tests/test_${{ matrix.module }}_jp_sec.py
+
+  sec_de:
+    # delib's `_DE_SEC` test modules, one to a leg, as the `sec_jp` job runs jplib's
+    # (DELIB-SEC-PLAN.md G7). Each module runs a core of its splice grid by default, and
+    # the rest of the grid, marked `sec_full`, skips unless DELIB_SEC_FULL is 1. The core
+    # runs on Windows and macOS, the full grid, which holds the core, on Linux; one Python,
+    # as in the `sec_us` job. A product's E step adds its module to the list.
+    name: SEC delib ${{ matrix.module }} (${{ matrix.grid }}) on ${{ matrix.os }}
+    # On a pull request, where `changes` selects delib; on any other event, always.
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.delib == 'true'
+    runs-on: ${{ matrix.os }}
+    # Measured locally, RLV_DE_SEC's module takes about a minute and a half over its core.
+    # The hour is the `sec_us` job's, and fails a hung leg long before the six-hour default.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [risikolebensversicherung]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        grid: [core, full]
+        exclude:
+          - {os: ubuntu-latest, grid: core}
+          - {os: windows-latest, grid: full}
+          - {os: macos-latest, grid: full}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python 3.13
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+        cache: 'pip'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: Install docutils for the docstring parse tests
+      # As in the `sec_us` job: the full-grid legs install docutils and set
+      # DELIB_REQUIRE_DOCUTILS below, under which a skipped `docutils` test fails.
+      if: matrix.grid == 'full'
+      run: pip install docutils
+
+    - name: Run the module with pytest
+      env:
+        DELIB_SEC_FULL: ${{ matrix.grid == 'full' && '1' || '' }}
+        DELIB_REQUIRE_DOCUTILS: ${{ matrix.grid == 'full' && '1' || '' }}
+      run: >-
+        pytest -q --durations=10
+        lifelib/libraries/delib/tests/test_${{ matrix.module }}_de_sec.py
