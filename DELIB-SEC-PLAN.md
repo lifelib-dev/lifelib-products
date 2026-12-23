@@ -536,7 +536,20 @@ that ends with annuitants alive, on an `omega_age` below the death table's last 
 
 **Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`, `MYGA_US_SEC`.
 
-RECORD-PENDING
+**Record — M5 and M6.** `59efa62`. Twenty-five points: fourteen twins, nine restated in
+force, two issued later. Eleven of the twelve new-business twins are S's to the last bit in
+every cell but the checks' residuals; the twelfth, the *Dynamik* cell, is within 1e-13,
+because S sums its unequal premiums compensated. Bit for bit with modelx compiled, on the
+committed points, the splice grid, the contract's longest frames and where the caps bind.
+The module: 197 tests in its default run and 33 more on the full grid, and 8 compile tests,
+one of which has nothing to compare, because no Reference moves a projection.
+
+A projection written from the notes alone, on nine sets of invented tables, reproduces 408
+random points, two thirds of them in force, to 7e-12. Of fifty-three faults put into the
+model and its reader one at a time, fifty-two failed a test: ten opening columns ignored,
+five clocks, the year's charges taken again mid-year, the surplus rule in payment and its
+readers among them. The other asked a policy inside its last paying year for a premium no
+cash flow reads; a case was added, and it now fails one too.
 
 ### 6.4 FRV_DE_SEC — Fondsgebundene Rentenversicherung (M7, M8)
 

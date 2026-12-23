@@ -460,7 +460,8 @@ model to what every `_DE_SEC` model must do.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros.
 - **The count**: 2.5 times the two counts is 2.5 times every flow and moves nothing per
-  policy; the checks close on no policy and on a million.
+  policy; the checks close on no policy and on a million; and a guarantee whose annuitant
+  has died is paid to its end.
 - **What a policy keeps**: a granted *Überschussrente* that is not today's scale's, in the
   three systems; today's *Rentenfaktoren* and surcharges, which move no annuity in payment
   and no premium in force; a declaration, which waits for the next anniversary; and a
