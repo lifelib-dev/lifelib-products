@@ -464,7 +464,8 @@ def stornoabzug_rate():
 
 
 def policy_count():
-    """The number of policies the model point stands for.
+    """The number of policies the model point stands for: in force, those still there at the
+    valuation date; on any other point, those issued.
 
     Every count, and so every cash flow, is proportional to it; no rate and no per-policy
     amount depends on it.

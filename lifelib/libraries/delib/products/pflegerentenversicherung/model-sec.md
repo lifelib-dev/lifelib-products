@@ -140,10 +140,10 @@ columns carried over mean what they mean there: `age_at_entry` is the age at **i
 `Data` checks each file as it is read, over the whole of it at once, and names every point,
 or every line, at fault: a column missing, a number that is not one its column can hold, a
 key given twice, an opening state on a policy that is not in force, and one that contradicts
-itself. The bounds of a rate and of a multiple are wide, and there to stop one given in per
-cent. A policy in force has a *Beitrag* above 0 where an instalment is still to fall due,
-and has paid premiums above 0 where a *Rückkaufswert* or a refund is struck on them. The
-shares of a policy in force must sum to 1, within 5e-11. No annuity is in
+itself. The bounds of a rate and of a multiple are wide: they stop most of those given in
+per cent. A policy in force has a *Beitrag* above 0 where an instalment is still to fall
+due, and has paid premiums above 0 where a *Rückkaufswert* or a refund is struck on them.
+The shares of a policy in force must sum to 1, within 5e-11. No annuity is in
 payment before the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than the
 contract's or older than the policy; a *Wartezeit* still running is no contradiction, for
 one is usually waived for an accident. The escalated units are no less than the lives, and
@@ -202,13 +202,27 @@ the group and are paid as 6.3 %.
 **The *Rückkaufswert* scale is the same for every policy.** A German contract states its
 *Rückkaufswerte*, so a policy in force has the scale of its own tariff generation. Neither
 model can tell two scales apart: `surrender_table.csv` holds one, by policy year, and an
-edit of it reaches the policies in force too.
+edit of it reaches the policies in force too. So a block of several generations is run a
+generation at a time, each on its own scale.
 
-**Today's assumptions project everyone.** The mortality, incidence, in-care and lapse tables
-and the costs are best estimates of what is to come, on a policy in force as on a new one.
-All but the lapse table load the tariff besides; on a policy in force that use is behind it,
-so a new `admin_prem_pct` moves its expenses and not its premium. `acq_permille` reaches new
-business alone.
+**Today's assumptions project everyone.** What is to come is projected on today's best
+estimates, on a policy in force as on a new one. These are all that reach it:
+
+- `mort_table.csv`, `incidence_table.csv` and `care_table.csv`, whole, and `lapse_table.csv`
+  while the premium term runs;
+- of `basis_table.csv`, the terminal age, `omega_age`, and the damping of the recoveries by
+  age, `rec_age_ref` and `rec_age_decay`;
+- of `expense_table.csv`, `admin_mth_pp`, `admin_prem_pct`, `claim_expense_pp` and
+  `expense_infl`;
+- and two tables that hold contract terms, `surrender_table.csv`, as above, and
+  `benefit_scale_table.csv`, in the schedule that the contract's own `staffel_id` names.
+
+Most of them load the tariff besides; on a policy in force that use is behind it, so a new
+`admin_prem_pct` moves its expenses and not its premium. The rest prices new business alone:
+`acq_permille`, `rechnungszins`, `unisex_mix_male`, `inc_cap`, `beitragssumme_cap_age` and
+the five first-order margins. `roll_fwd_tol` is the tolerance of the checks, and the
+References of the two Spaces bound what is accepted, or name a file or a code; neither moves
+a cash flow.
 
 ## The model points
 
@@ -424,7 +438,7 @@ model to what every `_DE_SEC` model must do.
   *Leistungsdynamik* and a refund, and after a *Wartezeit* of five years, are restated in
   force at chosen months, first and last months, the ends of the *Wartezeit* and of the
   premium terms among them, and continue the S projection in every cell, with expense
-  inflation off, whose clocks part. And every STRIDE-PENDING month of every S point, or
+  inflation off, whose clocks part. And every eleventh month of every S point, or
   every month on the full grid, opens on S's.
 - **Future new business**: issued `k` months on, a point is the S projection `k` months on,
   behind exact zeros, and is charged the premium of one issued today.

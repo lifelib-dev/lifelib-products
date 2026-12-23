@@ -97,8 +97,8 @@ fails raises ``ValueError``, naming the file and every point, line or key at fau
 missing column, a repeated key, a value that is not a number or lies outside its range, a
 table whose ages, years or grades leave a gap, an opening state that contradicts itself or
 its own contract. ``Pflege_DE_S`` met most of these only when a projection reached them, and
-read some without a word. The bounds of a rate and of a multiple are wide, and there to stop
-one given in per cent. What no cash flow of a point reads is not asked of it: it may be
+read some without a word. The bounds of a rate and of a multiple are wide: they stop most of
+those given in per cent. What no cash flow of a point reads is not asked of it: it may be
 blank, and a number there is handed on as it is given. Such is a guaranteed premium with no
 instalment left to fall due, a *Stornoabzug* where no lapse is left, a *Risikozuschlag*
 where the premium is given. Whether a point is still in cover at the valuation date, and

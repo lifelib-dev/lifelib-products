@@ -742,6 +742,63 @@ def test_no_policy_in_force_consults_the_tariff():
             assert not ran, (label, ran)
 
 
+def test_what_of_today_reaches_a_policy_in_force_is_what_the_page_lists(tmp_path):
+    """Each column or item of the assumption files that reaches a policy in force, moved
+    alone, moves its cash flows; the others, moved at once, move none; and the page names
+    all of them, the five margins as such.
+
+    The policy is point 20's group in its last forty months, with a refund: it pays, lapses,
+    dies and is paid.
+    """
+    def rate(column, factor):
+        return lambda t: t.assign(**{column: t[column].where(t[column] == 1.0,
+                                                             factor * t[column])})
+
+    home = model_path(SEC).parent
+    given = [*pd.read_csv(home / "expense_table.csv")["item"],
+             *pd.read_csv(home / "basis_table.csv")["param"]]
+    reaches = {
+        "mort_rate": {"mort_table.csv": rate("mort_rate", 0.9)},
+        "inc_rate": {"incidence_table.csv": rate("inc_rate", 0.9)},
+        "entry_share": {"care_table.csv": lambda t: t.assign(
+            entry_share=t["entry_share"].tolist()[::-1])},
+        **{column: {"care_table.csv": rate(column, 0.9)}
+           for column in ("det_rate", "rec_rate", "mort_mult")},
+        "lapse_rate": {"lapse_table.csv": rate("lapse_rate", 0.9)},
+        "rkw_prem_ratio": {"surrender_table.csv": rate("rkw_prem_ratio", 0.9)},
+        "benefit_pct": {"benefit_scale_table.csv": rate("benefit_pct", 0.9)},
+        "omega_age": {"basis_table.csv": _item("param", omega_age=109),
+                      "mort_table.csv": _rate("mort_rate", 1.0, 108)},
+        "rec_age_ref": {"basis_table.csv": _item("param", rec_age_ref=90.0)},
+        "rec_age_decay": {"basis_table.csv": _item("param", rec_age_decay=0.05)},
+        **{item: {"expense_table.csv": _item("item", **{item: value})} for item, value in
+           (("admin_mth_pp", 3.0), ("admin_prem_pct", 0.05), ("claim_expense_pp", 2.0),
+            ("expense_infl", 0.03))}}
+    priced = {"acq_permille": 10.0, "rechnungszins": 0.02, "unisex_mix_male": 0.4,
+              "inc_cap": 0.4, "beitragssumme_cap_age": 80, "inc_margin": 1.5,
+              "det_margin": 1.5, "rec_margin": 0.5, "care_mort_margin": 0.5,
+              "act_mort_margin": 0.5}
+    assert set(given) - set(reaches) == {*priced, "roll_fwd_tol"}
+    row = put(20, duration_mth=680, beitragsrueckgewaehr=True)(CASES.committed()).loc[[20]]
+
+    def flows(label, edits):
+        with reading(CASES.inputs(tmp_path / label, row, edits=edits), "today") as model:
+            return point(model, 20).result_cf()
+
+    shipped = flows("shipped", {})
+    for name, edits in reaches.items():
+        assert not flows(name, edits).equals(shipped), name
+    assert flows("priced", {
+        "expense_table.csv": _item("item", **priced),
+        "basis_table.csv": _item("param", **priced)}).equals(shipped)
+    page = (home / "model-sec.md").read_text(encoding="utf-8")
+    said = page.partition("**Today's assumptions project everyone.**")[2]
+    said = said.partition("\n## ")[0]
+    files = {file for edits in reaches.values() for file in edits}
+    items = {item for item in given if not item.endswith("_margin")}
+    assert [name for name in sorted(files | items) if f"`{name}`" not in said] == []
+
+
 def test_each_number_of_s_s_tuples_has_a_cell_of_its_own(s_model, sec_model):
     """``Pflege_DE_S`` returns a month's first-order transitions as a tuple, which no
     compiled cell can: the cells that replace them are its elements, in every month."""
