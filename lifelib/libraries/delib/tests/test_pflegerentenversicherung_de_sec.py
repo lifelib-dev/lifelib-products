@@ -16,10 +16,10 @@ T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
 the registry.
 
-The default run takes six to eight minutes, past the five of G6.  In modelx a point takes a
-second or two, for its annuities run by Pflegegrad and the lives inside its Karenzzeit by
-the month as well.  Half of the run is S's own sweeps and four of the tests every product
-takes, each of which projects most of the points of a table.
+The default run is longer than the five minutes of G6.  In modelx a point takes a second or
+two, for its annuities run by Pflegegrad and the lives inside its Karenzzeit by the month as
+well.  Half of the run is S's own sweeps and four of the tests every product takes, each of
+which projects most of the points of a table.
 """
 import gc
 import math
