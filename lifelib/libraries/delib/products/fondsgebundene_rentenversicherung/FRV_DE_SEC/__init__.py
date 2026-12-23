@@ -66,8 +66,10 @@ and expense inflation run on ``t``: the market's next year is the same for every
 block, and the maintenance expense is in valuation-date euros.
 
 What a policy in force brings with it is read from its model point: the price of a unit, the
-units it holds and the premiums it has paid. Its commission and its issue expense are spent,
-and of the acquisition charge it pays the instalments its own calendar has left.
+units it holds and the premiums it has paid; and two terms of its contract, the instalment
+of the acquisition charge struck at issue and the year of life its tax step waits for. Its
+commission and its issue expense are spent, and of the acquisition charge it pays the
+instalments its own calendar has left.
 
 **What is sourced and what is not.** The contractual mechanics are common ground in German
 practice, as :mod:`~.FRV_DE_S` cites them, and **the levels are almost entirely

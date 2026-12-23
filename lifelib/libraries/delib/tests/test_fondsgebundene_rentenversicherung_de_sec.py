@@ -114,7 +114,8 @@ def _cell(column, value, line=2):
         t.index != line - 2, value)})
 
 
-NUMBER, MONTHS = "a number, 0 or more", "a whole number of months, 0 or more"
+NUMBER, ABOVE_0 = "a number, 0 or more", "a number above 0"
+MONTHS = "a whole number of months, 0 or more"
 YEARS = "a whole number of years, 0 or more"
 RATE = "a number from 0 to 1"
 
@@ -128,8 +129,8 @@ CASES = Cases(
     # Branches S's own points leave: a paid-up fund the Risikobeitrag empties, in month 115;
     # one the Stueckkosten empty, in month 89; a paying term shorter than five years, billed
     # by the quarter, under a glide; a single premium with a Zuzahlung and a Teilentnahme of
-    # all it holds; and a path that changes every year, under a Beitragsdynamik billed by
-    # the half-year.
+    # all it holds; a path that changes every year, under a Beitragsdynamik billed by the
+    # half-year; and a last policy year the tax step of a contract of 2005 to 2011 falls in.
     variants={101: (7, {"policy_id": "DE-FRV-V101", "entry_age": 50, "prem_pp": 60.0,
                         "prem_term_y": 17, "pup_month": 26, "charge_id": "std_high",
                         "sum_assured": 15000.0}),
@@ -143,10 +144,13 @@ CASES = Cases(
                         "charge_id": "std_high", "topup_month": 30, "topup_amount": 5000.0,
                         "wd_month": 50, "wd_amount": 1e6}),
               105: (10, {"policy_id": "DE-FRV-V105", "prem_pp": 900.0,
-                         "prem_mode_months": 6, "scenario_id": MOVING})},
+                         "prem_mode_months": 6, "scenario_id": MOVING}),
+              106: (4, {"policy_id": "DE-FRV-V106", "annuity_age": 61,
+                        "prem_term_y": 16})},
     splices=((1, 1), (1, 59), (1, 306), (2, 61), (3, 31), (4, 100), (5, 49), (6, 97),
              (7, 119), (7, 120), (8, 181), (9, 120), (9, 241), (10, 77), (12, 12), (12, 23),
              (13, 335), (101, 116), (102, 89), (103, 47), (104, 50), (105, 132),
+             (106, 190), (106, 191),
              # the full grid's
              (1, 60), (1, 300), (2, 1), (2, 203), (3, 57), (3, 443), (4, 263), (5, 11),
              (5, 48), (6, 200), (7, 1), (7, 150), (8, 180), (8, 239), (9, 121), (9, 240),
@@ -180,8 +184,13 @@ CASES = Cases(
         "stornoabzug", "withdrawals", "claims", "av_releases", "death_strain", "expenses",
         "commissions", "net_cf", "liability_cf"}),
     valuation_clock=("expense_maint_pp", "scenario_year"),
-    held=(("expense_issue", 500.0, (("expense_acq_pp", (0,)),)),
-          ("comm_acq_rate", 0.04, (("comm_acq_pp", (0,)),))),
+    # Each cell is one a policy in force has a number in: point 14 gives up an instalment in
+    # months 0 and 8, point 17 its last in month 8, and all of them cost money in month 0.
+    held=(("charge_table.csv", lambda t: t.assign(alpha_rate=0.8 * t["alpha_rate"]),
+           (("charge_acq_pp", (0,)), ("charge_acq_pp", (8,)), ("prem_to_av_pp", (8,)),
+            ("net_cf", (0,)))),
+          ("expense_issue", 500.0, (("expenses", (0,)), ("net_cf", (0,)))),
+          ("comm_acq_rate", 0.04, (("commissions", (0,)), ("net_cf", (0,))))),
     past="Rentenbeginn",
     text_columns=("ablauf_flag", "kapitalwahl"),
     # One of each state: issued, by the month, by the year with a Stornoabzug, and with both
@@ -197,21 +206,26 @@ CASES = Cases(
         "prem_term_y": ("a whole number of years, 1 or more", (0,)),
         "pup_month": (MONTHS, (-1,)),
         "prem_mode_months": ("1, 3, 6 or 12", (0, 2, 4, 24)),
-        "prem_pp": (NUMBER, (-1.0,)),
+        "prem_pp": (ABOVE_0, (0.0, -1.0)),
         "dynamik_rate": ("a number from 0 to below 1", (-0.01, 1.0, 3.0)),
-        "db_pct": ("a number from 0 to 10", (-0.1, 110.0)),
-        "sum_assured": (NUMBER, (-1.0,)),
+        "db_pct": ("a number from 1 to 2", (0.0, 0.999, 2.001, 110.0)),
+        "sum_assured": (ABOVE_0, (0.0, -1.0)),
         "topup_month": (MONTHS, (-1,)),
         "topup_amount": (NUMBER, (-1.0,)),
         "wd_month": (MONTHS, (-1,)),
         "wd_amount": (NUMBER, (-1.0,)),
-        "unit_price_init": ("a number above 0", (0.0, -1.0)),
+        "unit_price_init": (ABOVE_0, (0.0, -1.0)),
         "units_init": (NUMBER, (-1.0,)),
         "cum_prem_init": (NUMBER, (-1.0,)),
+        "charge_acq_pp_init": (NUMBER, (-1.0,)),
+        "lapse_tax_age_init": ("62, 60 or 0", (61, 65, 12, -1, 60.5)),
     },
     read_on={"prem_term_y": (1, 4), "pup_month": (1, 4), "prem_mode_months": (1, 4),
              "dynamik_rate": (1, 4), "db_pct": (4, 12), "sum_assured": (7, 18),
-             "topup_amount": (9, 23), "wd_amount": (9, 20)},
+             "topup_amount": (9, 23), "wd_amount": (9, 20),
+             "charge_acq_pp_init": (14, 17), "lapse_tax_age_init": (14, 18)},
+    # A quarter less of 62 is no age the law has had.
+    moves={"lapse_tax_age_init": (14, 60)},
     malformed=(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
@@ -224,7 +238,10 @@ CASES = Cases(
         *((f"{column} on new business", put(3, **{column: 0.5}),
            f"{FILE}: {column} must be 0 on a policy not in force, duration_mth 0 or less; "
            "it is not at point_id [3]")
-          for column in ("units_init", "cum_prem_init")),
+          for column in ("units_init", "cum_prem_init", "charge_acq_pp_init")),
+        ("an older law on new business", put(3, lapse_tax_age_init=60),
+         f"{FILE}: lapse_tax_age_init must be 62 or 0 on a policy not in force, "
+         "duration_mth 0 or less; it is not at point_id [3]"),
         ("a premium form that is neither", put(5, prem_form="flexibel"),
          f"{FILE}: prem_form must be laufend or einmal; it is not at point_id [5]"),
         ("a death benefit of no shape", put(5, db_form="keine"),
@@ -277,16 +294,30 @@ CASES = Cases(
          f"charge_table.csv: beta_rate must be {RATE}; it is not on line [2]"),
         ("a tariff twice", "charge_table.csv", lambda t: pd.concat([t, t.head(1)]),
          "charge_table.csv: charge_id ['std_gross'] appears more than once"),
-        ("a spread shorter than a quarter", "charge_table.csv",
-         _cell("alpha_spread_months", 2),
-         "point_id 3: an acquisition charge spread over 2 months has no instalment on a "
-         "premium paid every 3 months"),
+        ("a spread shorter than a year", "charge_table.csv",
+         _cell("alpha_spread_months", 6, 4),
+         "point_id 5: an acquisition charge spread over 6 months has no instalment on a "
+         "premium paid every 12 months"),
+        ("a spread of a year on an annual premium", "charge_table.csv",
+         _cell("alpha_spread_months", 12, 4),
+         "point_id 5: a Beitrag of 3000.0 does not cover the charges taken from it, 3150.0 "
+         "for acquisition and 300.0 for administration"),
+        ("a spread of two months", "charge_table.csv", _cell("alpha_spread_months", 2),
+         "point_id 1: a Beitrag of 200.0 does not cover the charges taken from it, 900.0 "
+         "for acquisition and 8.0 for administration"),
+        ("an Einmalbeitrag that goes in its charges", "charge_table.csv",
+         _cell("zuzahlung_charge_rate", 0.97),
+         "point_id 2: a Beitrag of 50000.0 does not cover the charges taken from it, "
+         "48500.0 for acquisition and 2000.0 for administration"),
         ("paths without a column", PATHS, lambda t: t.drop(columns="ter_ann"),
          f"{PATHS} has no ter_ann column"),
         ("a blank path id", PATHS, _cell("scenario_id", None),
          f"{PATHS}: scenario_id must not be blank; it is on line [2]"),
-        ("a return of -100 per cent", PATHS, _cell("gross_return_ann", -1.0, 3),
-         f"{PATHS}: gross_return_ann must be a number above -1; it is not on line [3]"),
+        *((case, PATHS, _cell("gross_return_ann", value, 3),
+           f"{PATHS}: gross_return_ann must be a number above -1 and at most 1; it is not "
+           "on line [3]")
+          for case, value in (("a return of -100 per cent", -1.0),
+                              ("a return in per cent", 5.0))),
         ("a TER in per cent", PATHS, _cell("ter_ann", 45.0, 3),
          f"{PATHS}: ter_ann must be {RATE}; it is not on line [3]"),
         ("a year of returns missing", PATHS, lambda t: t.drop(index=3),
@@ -307,17 +338,35 @@ CASES = Cases(
          "duration_mth 444 is at or past Rentenbeginn, policy month 444"),
         ("a single premium with no Aufschubzeit", 2, {"annuity_age": 50},
          "duration_mth 0 is at or past Rentenbeginn, policy month 0"),
+        ("in force on a premium its instalment uses up", 14, {"prem_pp": 31.0},
+         "a Beitrag of 31.0 does not cover the charges taken from it, 30.0 for acquisition "
+         "and 1.24 for administration"),
+        ("in force on an instalment past its next premium", 17,
+         {"charge_acq_pp_init": 2700.5},
+         "a Beitrag of 3000.0 does not cover the charges taken from it, 2700.5 for "
+         "acquisition and 300.0 for administration"),
     ),
     unread=(
         ("a premium once the paying term is over", 22, {},
          {"prem_pp": None, "prem_mode_months": None, "dynamik_rate": None,
-          "pup_month": None}),
+          "pup_month": None, "charge_acq_pp_init": None}),
         ("a premium on a paid-up policy", 18, {},
-         {"prem_pp": None, "prem_mode_months": 0, "dynamik_rate": "n/a"}),
+         {"prem_pp": None, "prem_mode_months": 0, "dynamik_rate": "n/a",
+          "charge_acq_pp_init": "n/a"}),
         ("a premium with no bill left", 16, {}, {"prem_pp": None, "dynamik_rate": None}),
         ("a single premium long paid", 15, {},
          {"prem_pp": None, "prem_mode_months": None, "prem_term_y": None,
-          "dynamik_rate": None, "pup_month": None}),
+          "dynamik_rate": None, "pup_month": None, "charge_acq_pp_init": None}),
+        ("an instalment it has paid the last of", 6, {}, {"charge_acq_pp_init": 5000.0}),
+        ("no instalment where the last is paid", 21, {}, {"charge_acq_pp_init": None}),
+        ("no instalment where the next premium is past the window", 17,
+         {"duration_mth": 49}, {"charge_acq_pp_init": None}),
+        ("no instalment where no premium is left", 22, {}, {"charge_acq_pp_init": None}),
+        ("an age for a tax step behind it", 19, {}, {"lapse_tax_age_init": 65}),
+        ("no age for a tax step past its cover", 22, {}, {"lapse_tax_age_init": None}),
+        ("the terms of a contract not yet concluded", 1, {},
+         {"charge_acq_pp_init": None, "lapse_tax_age_init": None}),
+        ("no age before its issue", 23, {}, {"lapse_tax_age_init": 0}),
         ("the terms of instalments on a single premium", 2, {},
          {"prem_mode_months": None, "prem_term_y": 99, "dynamik_rate": -1.0,
           "pup_month": 12}),
@@ -356,9 +405,10 @@ class TestSec(SecTests):
 
 
 def _account(row, months):
-    """The unit price, the units, the premiums paid and the policies left of the S contract
-    ``row`` after ``months`` months: the account ``technical-notes.md`` states, kept from
-    issue in euros, from the input tables and no cell of either model."""
+    """The unit price, the units, the premiums paid, the acquisition instalment still to be
+    paid and the policies left of the S contract ``row`` after ``months`` months: the
+    account ``technical-notes.md`` states, kept from issue in euros, from the input tables
+    and no cell of either model."""
     def table(file, *keys):
         return pd.read_csv(CASES.folder / file).set_index(list(keys))
     rate = table("charge_table.csv", "charge_id").loc[row["charge_id"]]
@@ -396,25 +446,27 @@ def _account(row, months):
         step = 2.5 if year == max(13, 62 - row["entry_age"] + 1) else 1.0
         lives *= 1.0 - 0.75 * qx[x] / 12
         lives *= (1.0 - min(step * lapse[year], 0.4)) ** (1 / 12)
-    return price, fund / price, paid, lives
+    owed = instalment if any(months <= t < spread for t in bills) else 0.0
+    return price, fund / price, paid, owed, lives
 
 
 def test_a_restated_row_opens_on_what_the_contract_leaves():
     """What the nine restated rows open with is what an account of each contract, kept
     outside both models, comes to at its month: the price of a unit before the month's
     return, the units after the last month's charges, the premiums paid before the month's
-    own, and the count.
+    own, the instalment of the acquisition charge where one is still to pay, and the count.
 
-    The generator reads all four off ``FRV_DE_S``, and the splice compares this model with
+    The generator reads all five off ``FRV_DE_S``, and the splice compares this model with
     ``FRV_DE_S`` again.  A column both took for another instant than the page gives it, or
     an amount both had wrong, would pass there.
     """
     contracts = pd.read_csv(CASES.folder / "model_point_table.csv").set_index("policy_id")
     table = CASES.committed()
     rows = table[table["row_kind"] == "derived"]
-    assert len(rows) == 9
+    assert len(rows) == 9 and (rows["charge_acq_pp_init"] > 0.0).sum() == 2
     for label, row in rows.iterrows():
-        opened = row[["unit_price_init", "units_init", "cum_prem_init", "policy_count"]]
+        opened = row[["unit_price_init", "units_init", "cum_prem_init",
+                      "charge_acq_pp_init", "policy_count"]]
         assert list(opened) == pytest.approx(_account(
             contracts.loc[row["source_policy_id"]], row["source_mth"]), rel=1e-12), label
 
@@ -427,7 +479,8 @@ ASKED = {"prem_term_y": "prem_term_y", "pup_month": "pup_month",
          "prem_mode_months": "prem_mode_months", "prem_pp": "prem_pp_base",
          "dynamik_rate": "dynamik_rate", "db_pct": "db_pct", "sum_assured": "sum_assured",
          "topup_amount": "topup_amount", "wd_amount": "wd_amount",
-         "cum_prem_init": "cum_prem_init"}
+         "cum_prem_init": "cum_prem_init", "charge_acq_pp_init": "charge_acq_pp_init",
+         "lapse_tax_age_init": "lapse_tax_age_init"}
 
 
 def test_a_column_is_asked_for_exactly_where_a_cash_flow_reads_it(spliced, tmp_path):
@@ -437,8 +490,10 @@ def test_a_column_is_asked_for_exactly_where_a_cash_flow_reads_it(spliced, tmp_p
     What a cash flow reads is what ``result_cf()`` has evaluated on a fresh read, so the
     rule ``Data`` states of each column is held to the formulas and not to itself, on the
     rows of the splice: at, before and past the end of a paying term, a
-    *Beitragsfreistellung*, a *Zuzahlung* and a *Teilentnahme*.  A policy not in force is
-    asked for its 0 premiums paid whatever its benefit, as every opening column is.
+    *Beitragsfreistellung*, a *Zuzahlung*, a *Teilentnahme*, the last acquisition instalment
+    and each policy year the tax step can fall in.  A policy not in force is asked for its 0
+    premiums paid whatever its benefit, as it is for its 0 units, and for neither term of a
+    contract already concluded.
     """
     table = spliced.table
     if not SEC_FULL:
@@ -459,7 +514,7 @@ def test_a_column_is_asked_for_exactly_where_a_cash_flow_reads_it(spliced, tmp_p
         for column in ASKED:
             table.assign(**{column: None}).to_csv(folder.parent / "blank.csv")
             model.Data.model_point_file = "blank.csv"
-            text = raised(model.Data.model_point_table)
+            text = raised(model.Data.model_point_table) or ""
             assert text.startswith(f"ValueError: blank.csv: {column} must be "), text
             assert text.endswith(f"it is not at point_id {read[column]}"), text
     blank = table.astype(object)
@@ -490,6 +545,18 @@ def test_the_premiums_paid_are_asked_for_where_the_dynamic_lapse_reads_them(
             "ValueError: point_id 22: cum_prem_init must be above 0 on a policy in force "
             "where lapse_dyn_beta is, not nan")
         assert raised(point(model, 12).result_cf) is None
+
+
+def test_each_bound_itself_is_admitted(tmp_path):
+    """A death benefit of the *Fondsguthaben* once and twice over, and a year the fund
+    doubles in, are the last their rules admit."""
+    table = put(4, db_pct=1.0)(put(12, db_pct=2.0)(CASES.committed()))
+    folder = CASES.inputs(tmp_path, table, {PATHS: _cell("gross_return_ann", 1.0, 3)})
+    with reading(folder, "bounds") as model:
+        assert point(model, 4).nar_pp(0) == 0.0
+        p = point(model, 12)
+        assert p.nar_pp(0) == p.av_pp_at(0, p.AFT_WD) > 0.0
+        assert point(model, 1).fund_return_gross_ann(12) == 1.0
 
 
 def test_what_no_cash_flow_reads_is_refused_by_the_cell_that_reads_it(tmp_path):
@@ -555,7 +622,7 @@ def test_a_policy_is_billed_on_its_own_calendar(tmp_path):
     again at its valuation date.
     """
     table = CASES.committed()
-    held = {"units_init": 25.0, "cum_prem_init": 3000.0}
+    held = {"units_init": 25.0, "cum_prem_init": 3000.0, "charge_acq_pp_init": 630.0}
     for months, first in ((0, 0), (1, 11), (120, 0), (121, 11), (-3, 3)):
         row = put(5, duration_mth=months, **(held if months > 0 else {}))(table)
         with reading(CASES.inputs(tmp_path / str(months), row), "billed") as model:
@@ -605,6 +672,80 @@ def test_the_acquisition_charge_goes_on_where_it_stood(sec_model):
         assert p.cum_charge_acq_pp(p.proj_len() - 1) == 0.0, label
 
 
+def test_a_premium_changed_since_issue_leaves_the_instalment_as_struck(tmp_path):
+    """``prem_pp`` gives the premiums still to come, at the level of policy year 1, and
+    ``charge_acq_pp_init`` what each of them gives up, struck on the premiums of the day the
+    contract was concluded.
+
+    Point 14, its 200 EUR a month cut to 100, states 100 and gives up 30 EUR a month as
+    before; had it a *Beitragsdynamik* of 3 per cent and declined its first step, it would
+    state 200 / 1.03, pay 200 on, and 206 a year later.  Point 21, whose last two steps were
+    declined, states what it pays in its seventh policy year over 1.03 ** 6, and pays 3 per
+    cent more from its next anniversary, in month 7.
+    """
+    table = CASES.committed()
+    for i, (label, dynamik, pays, base, step, owed) in enumerate((
+            (14, 0.0, 100.0, 100.0, 12, 48), (14, 0.03, 200.0, 200.0 / 1.03, 12, 48),
+            (21, 0.03, 168.83, 168.83 / 1.03 ** 6, 7, 0))):
+        row = put(label, prem_pp=base, dynamik_rate=dynamik)(table)
+        with reading(CASES.inputs(tmp_path / str(i), row), "changed") as model:
+            p = point(model, label)
+            for t, bill in ((0, pays), (step - 1, pays), (step, pays * (1.0 + dynamik))):
+                assert p.prem_pp(t) == pytest.approx(bill, rel=1e-14), (label, t)
+            taken = [p.charge_acq_pp(t) for t in range(60)]
+            assert taken == [30.0] * owed + [0.0] * (60 - owed), label
+            assert p.check_acq_charge() and p.check_prem_split()
+
+
+def test_a_premium_may_go_whole_in_its_charges_and_no_further(tmp_path):
+    """An instalment of the acquisition charge and the *beitragsbezogene* charge may take a
+    premium whole, and not a cent more, on a policy issued as on one in force.
+
+    ``FRV_DE_S`` computes on past that: the *Anlagebeitrag* is negative and comes back
+    through the *Stueckkosten*.  Of a policy in force the first bill still to come is
+    looked at, which on point 17 is eight months away.
+    """
+    table = CASES.committed()
+    whole = [(1, 0, table, {"charge_table.csv": _cell("alpha_rate", rate)})
+             for rate in (0.16, 0.16001)]
+    whole += [(label, t, put(label, charge_acq_pp_init=most + more)(table), None)
+              for label, t, most in ((14, 0, 192.0), (17, 8, 2700.0))
+              for more in (0.0, 0.01)]
+    for i, (label, t, rows, edits) in enumerate(whole):
+        with reading(CASES.inputs(tmp_path / str(i), rows, edits), "whole") as model:
+            p = point(model, label)
+            text = raised(p.result_cf)
+            if i % 2:
+                assert text.startswith(f"ValueError: point_id {label}: a Beitrag of "), text
+                assert " does not cover the charges taken from it, " in text
+            else:
+                assert text is None and p.prem_pp(t) > 0.0
+                assert p.prem_to_av_pp(t) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_the_tax_step_waits_for_the_age_of_the_contract_s_own_law(tmp_path):
+    """Half the gain is taxable once twelve years have run and an age is attained: 62 on a
+    contract concluded from 2012 on, 60 on one of 2005 to 2011, and an older one is not
+    under that law.  A policy in force says which, and one that is not has 62.
+
+    Point 18, entered at 40, attains 60 in policy months 240 to 251 and 62 in 264 to 275;
+    with no age to attain its step is the thirteenth policy year, 144 to 155, half over at
+    its month 150 and gone at month 216.
+    """
+    for months in (150, 216):
+        for age, first in ((62, 264), (60, 240), (0, 144)):
+            row = put(18, duration_mth=months, lapse_tax_age_init=age)(CASES.committed())
+            folder = CASES.inputs(tmp_path / f"{months}_{age}", row)
+            with reading(folder, "law") as model:
+                p = point(model, 18)
+                step = {months + t: p.lapse_rate(t) / p.lapse_rate_base(t)
+                        for t in range(p.proj_len()) if p.lapse_tax_step(t) != 1.0}
+                assert list(step) == list(range(max(first, months), first + 12)), age
+                assert all(up == pytest.approx(2.5, rel=1e-14) for up in step.values())
+                assert p.lapse_tax_age() == age
+                assert point(model, 1).lapse_tax_age() == 62
+
+
 def test_the_acquisition_ledger_is_s_s_from_the_valuation_date_on(spliced):
     """The splice leaves ``cum_charge_acq_pp``, which counts from the valuation date where
     S's counts from issue: on every row it is what S's has gained since S's month ``d``, and
@@ -624,13 +765,15 @@ def test_the_acquisition_ledger_is_s_s_from_the_valuation_date_on(spliced):
 # The market's calendar
 
 
-def test_the_market_s_next_year_is_every_policy_s(sec_model):
+def test_the_market_s_next_year_is_every_policy_s(sec_model, tmp_path):
     """A return path starts at the valuation date, whatever the policy's age.
 
     Points 12 and 22 are one contract on the stressed path, issued now and thirty months in
     force.  Both lose a fifth of the unit price in the twelve months after the valuation
     date and earn 5 per cent a year after them; ``FRV_DE_S`` gives the fall to the
-    contract's own first year, which point 22 has behind it.
+    contract's own first year, which point 22 has behind it.  The shipped paths end with
+    year 50, which point 5's 42 years reach when they begin 96 months on, and pass when
+    they begin a month later: that point is refused.
     """
     new, held = point(sec_model, 12), point(sec_model, 22)
     for p in (new, held):
@@ -639,6 +782,13 @@ def test_the_market_s_next_year_is_every_policy_s(sec_model):
             [-0.2045, -0.2045, 0.0455], abs=1e-15)
         assert p.unit_price(11) == pytest.approx(0.7955 * p.unit_price_open(0), rel=1e-14)
     assert held.unit_price_open(0) == pytest.approx(85.0405851, rel=1e-8)
+    for months, last in ((96, 599), (97, 600)):
+        row = put(5, duration_mth=-months)(CASES.committed())
+        with reading(CASES.inputs(tmp_path / str(months), row), "late") as model:
+            p = point(model, 5)
+            assert p.proj_len() - 1 == last
+            assert raised(p.scenario_year, last) == (None if months == 96 else (
+                f"ValueError: point_id 5: {PATHS} has no return for year 51"))
 
 
 def test_expenses_are_in_valuation_date_euros(sec_model):
@@ -660,7 +810,9 @@ def test_the_two_ways_to_a_month_s_closing_fund_agree_to_the_last_bit(spliced):
     ``av_pp_at`` tells the same month instant by instant: the closing balance over the
     closing price is the units carried on, bit for bit.  ``av_at`` is each balance times the
     count that weights the month."""
-    for label in (*spliced.table.index[:18], 109, 117, 124, 126):
+    twins = spliced.table.index[spliced.table["row_kind"] == "twin"]
+    for label in (*twins, *(spliced.label("derived", *row) for row in (
+            (2, 61), (9, 120), (102, 89), (104, 50)))):
         p = point(spliced.sec, label)
         for t in range(p.t_entry(), p.proj_len()):
             assert p.units_pp(t + 1) == p.av_pp_at(t, p.BEF_DECR) / p.unit_price(t)
@@ -676,7 +828,8 @@ def test_a_fund_its_charges_use_up_stays_in_force(spliced):
     Variant 101 loses its last units to the *Risikobeitrag*, in month 115; 102 to the
     *Stueckkosten*, in month 89; and 104 to a *Teilentnahme* of more than it holds, in month
     50.  A policy that opens with no units, 101 restated at month 116, goes on so; it has no
-    yield, and gives the end of the bracket it is sought in.
+    yield, and gives the top of the bracket it is sought in, as 102, which gets nothing for
+    what it pays, gives the bottom.
     """
     charges = ("charge_admin_fund", "charge_policy_fee", "charge_risk", "stornoabzug")
     for variant, t, taken, asked in (
@@ -693,6 +846,7 @@ def test_a_fund_its_charges_use_up_stays_in_force(spliced):
         assert after["claims_death"].equals(after["death_strain"].rename("claims_death"))
         assert bool((after["death_strain"] > 0.0).all()) is (variant != 102)
         assert p.check_net_cf() and p.check_units_roll_fwd() and p.check_benefit_funding()
+    assert spliced.row("twin", 102, None)[0].irr_ann() == pytest.approx(-0.99, rel=1e-15)
     p, _ = spliced.row("derived", 101, 116)
     assert p.duration_mth_init() == 116 and p.units_init() == 0.0 < p.death_strain(0)
     assert p.irr_ann() == 5.0
@@ -757,7 +911,7 @@ def test_the_checks_close_on_a_contract_of_any_size(tmp_path):
     size, whose roundings are too, closes every check."""
     table = CASES.committed()
     money = ["prem_pp", "sum_assured", "topup_amount", "wd_amount", "units_init",
-             "cum_prem_init"]
+             "cum_prem_init", "charge_acq_pp_init"]
     table = table.assign(**{column: 1e6 * table[column] for column in money})
     with reading(CASES.inputs(tmp_path, table), "large") as model:
         for key in point_keys(model):
@@ -769,15 +923,58 @@ def test_the_checks_close_on_a_contract_of_any_size(tmp_path):
             del p, model.Projection[key]
 
 
+# A fault each check is for: the point it is looked for on, the cell that has it, and what
+# the cell's formula says, less or other than it should.
+FAULTS = {
+    "check_net_cf": (12, "net_cf", " - commissions(t)", ""),
+    "check_prem_split": (12, "prem_to_av_pp", " - charge_admin_prem_pp(t)", ""),
+    "check_units_roll_fwd": (12, "units_pp", "(av - charge_risk_pp(t - 1))", "av"),
+    "check_av_roll_fwd": (12, "av_pp_at", "av_pp_at(t, AFT_WD) - charge_risk_pp(t)",
+                          "av_pp_at(t, AFT_WD)"),
+    "check_benefit_funding": (12, "av_releases", "pols_death(t) + ", ""),
+    "check_pols_roll_fwd": (12, "pols_lapse", "AFT_DEATH", "BEF_DECR"),
+    "check_acq_charge": (14, "charge_acq_pp", "reg = acq_instalment_pp()",
+                         "reg = charge_acq_total() / acq_instalments()"),
+}
+
+
+def test_each_check_sees_its_fault_on_a_million_contracts(tmp_path):
+    """Each of the seven checks holds of one contract and of a million, and fails on both
+    for a fault of the kind it is for.
+
+    A residual per contract, of the units, the fund or the acquisition ledger, is held to
+    the amounts of a contract, and one of the block to the block's.  A tolerance that grew
+    with ``policy_count`` on the first kind would pass, at a million, the *Risikobeitrag* of
+    a benefit 1 per cent above the fund, a hundred-thousandth of it, left in the fund, or an
+    instalment rebuilt from a premium of 200.01 EUR where it was struck on 200.
+    """
+    table = CASES.committed()
+    points = table.loc[[12]].assign(db_pct=1.01), table.loc[[14]].assign(prem_pp=200.01)
+    rows = pd.concat([row.assign(policy_count=count) for count in (1.0, 1e6)
+                      for row in points])
+    rows = rows.set_axis(pd.RangeIndex(1, 5, name="point_id"))
+    with reading(CASES.inputs(tmp_path, rows), "faults") as model:
+        assert set(FAULTS) == {name for name in model.Projection.cells
+                               if name.startswith("check_") and not name.endswith("_resid")}
+        for name, (label, cell, was, now) in FAULTS.items():
+            cells, places = model.Projection.cells[cell], (1, 3) if label == 12 else (2, 4)
+            shipped = cells.formula.source
+            assert shipped.count(was) == 1, name
+            for formula, holds in ((shipped, True), (shipped.replace(was, now), False)):
+                cells.formula = formula
+                for place in places:
+                    assert point(model, place).cells[name]() is holds, (name, place)
+            cells.formula = shipped
+
+
 # ---------------------------------------------------------------------------
 # The yield of a policy in force
 
 
 def test_the_yield_of_a_policy_in_force_is_of_the_months_it_has_left(spliced):
     """``irr_ann`` is the rate at which the fund held at the valuation date and the money
-    still to come in grow to what the policy withdraws and the fund at *Rentenbeginn*;
-    ``gross_return_ref`` the path's geometric mean over the same months; and
-    ``reduction_in_yield`` the one less the other.
+    still to come in grow to what the policy withdraws and the fund at *Rentenbeginn*, and
+    ``gross_return_ref`` the path's geometric mean over the same months.
 
     Counted here flow by flow, each at its own power of the rate, on S points restated in
     force: at a first anniversary, on a single premium, between a *Zuzahlung* and a
@@ -796,11 +993,35 @@ def test_the_yield_of_a_policy_in_force_is_of_the_months_it_has_left(spliced):
         logs = [math.log1p(p.fund_return_gross_ann(t)) for t in range(n)]
         assert p.gross_return_ref() == pytest.approx(math.expm1(math.fsum(logs) / n),
                                                      rel=1e-11), case
-        assert p.reduction_in_yield() == p.gross_return_ref() - rate
     issued, _ = spliced.row("twin", 1, 0)
     late, _ = spliced.row("derived", 1, 59)
     assert issued.reduction_in_yield() == pytest.approx(0.013407, abs=1e-6)
     assert late.reduction_in_yield() == pytest.approx(0.010384, abs=1e-6)
+
+
+def test_the_reduction_in_yield_is_what_charges_cost_on_a_level_path_alone(tmp_path):
+    """With every charge, the TER and the death rates at 0 nothing is taken from the
+    policyholder's money, and on a level path the reduction in yield is 0, whatever is paid
+    in or withdrawn and when, on a policy issued and on one in force.
+
+    Off a level path it is not: the reference weighs every month alike, the yield each by
+    the money in it.  Point 12 pays in over the year its path falls and the year after, and
+    point 8's fund is at its largest in the months of its glide.
+    """
+    charges = ("alpha_rate", "beta_rate", "gamma_rate_ann", "policy_fee_mth",
+               "zuzahlung_charge_rate", "stornoabzug_rate")
+    table = CASES.committed().assign(charge_acq_pp_init=0.0)
+    folder = CASES.inputs(tmp_path, table, {
+        "charge_table.csv": lambda t: t.assign(**dict.fromkeys(charges, 0.0)),
+        "mort_table.csv": lambda t: t.assign(qx_tariff=0.0),
+        PATHS: lambda t: t.assign(ter_ann=0.0)})
+    with reading(folder, "free") as model:
+        for label in (2, 4, 14, 18, 20):
+            assert point(model, label).reduction_in_yield() == pytest.approx(
+                0.0, abs=1e-12), label
+        for label, cost in ((12, -0.016730), (8, 0.002879)):
+            assert point(model, label).reduction_in_yield() == pytest.approx(
+                cost, abs=1e-6), label
 
 
 # ---------------------------------------------------------------------------
@@ -833,8 +1054,8 @@ def test_the_compiled_model_computes_modelx_s_numbers_at_the_contract_s_extremes
 def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         sec_build, tmp_path):
     """C4 with every cap bound, deaths certain and lapses at their cap, on a glide that is
-    no whole number of months, and with every cell blank that no cash flow of the point
-    reads."""
+    no whole number of months, on contracts of each of the three laws, and with every cell
+    blank that no cash flow of the point reads."""
     build = sec_build(SEC)
     table = CASES.committed().loc[[1, 6, 8, 12, 15, 18, 20, 22]].astype(object)
     paid = ["prem_pp", "prem_mode_months", "dynamik_rate"]
@@ -842,6 +1063,8 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
     table.loc[15, ["prem_term_y", "pup_month"]] = None
     table.loc[[1, 6, 8, 12, 15, 20, 22], "sum_assured"] = None
     table.loc[20, "topup_amount"] = None
+    table["charge_acq_pp_init"] = None
+    table["lapse_tax_age_init"] = [None, 60, None, None, 0, 0, 62, None]
     folder = compiled_case(build, tmp_path / "caps", model_points=table)
     refs = {"mort_be_factor": 2000.0, "lapse_dyn_beta": 50.0, "lapse_cap": 0.35,
             "glide_months": 36.5, "expense_infl": -0.5}
@@ -849,6 +1072,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         points = [projection(model, key) for key in point_keys(model)]
         assert {p.mort_rate_mth(p.proj_len() - 1) for p in points} == {1.0}
         assert point(model, 6).lapse_rate(0) == 0.35
+        assert point(model, 18).lapse_tax_step(0) == 2.5
         assert not point(model, 8).fund_return_gross_ann(239 - 36) == 0.05
     lines = compiled_mismatches(build, folder, refs=refs, also=_frv_c4_also)
     assert not lines, "\n".join(lines)

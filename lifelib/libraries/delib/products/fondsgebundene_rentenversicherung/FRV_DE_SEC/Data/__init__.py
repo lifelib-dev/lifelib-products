@@ -55,18 +55,29 @@ A policy issued on that date is 0; one issued two weeks before it is 1, its firs
 and its acquisition cost behind it; one whose tenth anniversary it is, 120, that
 anniversary's premium still to come; and one whose tenth anniversary was two weeks before
 it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
-``future_horizon_mth``, 120 as shipped. Three more, ``FRV_DE_S``'s own, are the state of
-the contract at the valuation date, per policy, before any event of month 0; the last two
-are 0 on a policy not in force:
+``future_horizon_mth``, 120 as shipped. Five more are what a policy in force brings with it,
+per policy, before any event of month 0. The first three are ``FRV_DE_S``'s own; the other
+two are terms of the contract that today's inputs cannot give back:
 
-================  ==================================================================
-Column            What a policy in force carries into the valuation date
-================  ==================================================================
-unit_price_init   The *Anteilspreis* then; on a policy not in force, at its issue
-units_init        The *Anteileinheiten* it holds; 0 once charges have used up its fund
-cum_prem_init     The gross premiums paid, any *Zuzahlung* among them: the base of the
-                  *Beitragsrückgewähr*
-================  ==================================================================
+==================  ================================================================
+Column              What a policy in force carries into month 0
+==================  ================================================================
+unit_price_init     The *Anteilspreis* month 0 opens at; on a policy not in force, the
+                    price at its issue
+units_init          The *Anteileinheiten* that open month 0; 0 once charges have used
+                    up its fund
+cum_prem_init       The gross premiums paid, any *Zuzahlung* among them: the base of
+                    the *Beitragsrückgewähr*
+charge_acq_pp_init  What each premium still inside the window of the acquisition charge
+                    gives up to it, as struck at issue; 0 where its tariff takes none
+lapse_tax_age_init  The year of life the tax law asks it to have completed: 62; 60 for a
+                    contract of 2005 to 2011; 0, none, for an older one
+==================  ================================================================
+
+A policy valued inside a policy month brings its units net of the charges the end of that
+month still takes. On a policy not in force ``units_init`` and ``cum_prem_init`` are 0,
+``charge_acq_pp_init`` is 0 or blank, and ``lapse_tax_age_init`` is 62, today's law, for
+which 0 or a blank stands too.
 
 .. rubric:: What a point need not state
 
@@ -88,6 +99,11 @@ topup_amount        Those whose *Zuzahlung* is still to come
 wd_amount           Those whose *Teilentnahme* is still to come
 cum_prem_init       ``prem_return``; where ``lapse_dyn_beta`` is on, every policy in
                     force, which ``Projection.proj_len`` checks
+charge_acq_pp_init  ``laufend`` in force, with an instalment of the acquisition charge
+                    still to pay
+lapse_tax_age_init  In force, before its last month, with a policy year under way or to
+                    come that can be the tax step's: the 13th, or a later one at an
+                    attained age of 60 or 62
 ==================  ================================================================
 
 ``sex``, ``rentenfaktor_id`` and ``kapitalwahl`` are read by no cash flow of any point. What
@@ -100,8 +116,9 @@ fails raises ``ValueError``, naming the file and every point, line or key at fau
 missing column, a repeated key, a value that is not a number or lies outside its range, a
 scenario whose years leave a gap. ``FRV_DE_S`` met most of these only when a projection
 reached them, and read some without a word. Whether a point is still before *Rentenbeginn*
-at the valuation date, and whether its ages are ones the contract admits, are rules of the
-product rather than of the table, and ``Projection.proj_len`` checks them.
+at the valuation date, whether its ages are ones the contract admits, and whether its
+*Beitrag* covers the charges taken from it, are rules of the product rather than of the
+table, and ``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -144,6 +161,8 @@ kapitalwahl()               int64    [point]             ``kapitalwahl``: 1, 0 o
 unit_price_init()           float64  [point]             its column
 units_init()                float64  [point]             its column
 cum_prem_init()             float64  [point]             its column
+charge_acq_pp_init()        float64  [point]             its column
+lapse_tax_age_init()        int64    [point]             its column
 charge_no()                 int64    [point]             ``charge_id``, numbered
 alpha_rate()                float64  [tariff]            *charge_table.csv*
 alpha_spread_months()       int64    [tariff]            *charge_table.csv*
@@ -202,11 +221,13 @@ def input_dir():
 def model_point_table():
     """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  Five columns are the in-force interface (the Space docstring);
-    the rest are ``FRV_DE_S``'s, but its ``duration_init_m`` and ``pols_if_init``, which
-    ``duration_mth`` and ``policy_count`` replace, and ``row_kind``, ``source_policy_id``
-    and ``source_mth``, which record where the generator took each shipped row from and
-    which no formula reads.  A cell a point need not state is NaN where it holds no number.
+    Indexed by ``point_id``.  Seven columns are the in-force interface (the Space
+    docstring); the rest are ``FRV_DE_S``'s, but its ``duration_init_m`` and
+    ``pols_if_init``, which ``duration_mth`` and ``policy_count`` replace, and ``row_kind``,
+    ``source_policy_id`` and ``source_mth``, which record where the generator took each
+    shipped row from and which no formula reads.  A cell a point need not state is NaN where
+    it holds no number.  Whether a policy still owes an instalment of its acquisition charge
+    turns on the months its tariff spreads it over, so :func:`charge_table` is read too.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -219,7 +240,8 @@ def model_point_table():
     5. ``prem_term_y`` is at most the *Aufschubzeit*, ``annuity_age`` less ``entry_age``;
     6. a policy in force, ``duration_mth`` above 0, whose death benefit returns the premiums
        has paid some, ``cum_prem_init`` above 0;
-    7. a policy not in force brings no units and no premiums paid.
+    7. a policy not in force brings no units, no premiums paid and no instalment struck, and
+       its ``lapse_tax_age_init`` is 62, or 0 as every other is.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -229,7 +251,7 @@ def model_point_table():
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
     above_0, big, inf = 5e-324, 2.0 ** 53 - 1, float("inf")
     amount, years = "a number, 0 or more", "a whole number of years, 0 or more"
-    months = "a whole number of months, 0 or more"
+    months, above = "a whole number of months, 0 or more", "a number above 0"
     numbers = (
         ("point_id", -big, big, True, "a whole number"),
         ("policy_count", 0.0, inf, False, amount),
@@ -240,18 +262,21 @@ def model_point_table():
         ("prem_term_y", 1.0, big, True, "a whole number of years, 1 or more"),
         ("pup_month", 0.0, big, True, months),
         ("prem_mode_months", 1.0, 12.0, True, "1, 3, 6 or 12"),
-        ("prem_pp", 0.0, inf, False, amount),
+        ("prem_pp", above_0, inf, False, above),
         ("dynamik_rate", 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),
-        ("db_pct", 0.0, 10.0, False, "a number from 0 to 10"),
-        ("sum_assured", 0.0, inf, False, amount),
+        ("db_pct", 1.0, 2.0, False, "a number from 1 to 2"),
+        ("sum_assured", above_0, inf, False, above),
         ("topup_month", 0.0, big, True, months),
         ("topup_amount", 0.0, inf, False, amount),
         ("wd_month", 0.0, big, True, months),
         ("wd_amount", 0.0, inf, False, amount),
-        ("unit_price_init", above_0, inf, False, "a number above 0"),
+        ("unit_price_init", above_0, inf, False, above),
         ("units_init", 0.0, inf, False, amount),
         ("cum_prem_init", 0.0, inf, False, amount),
+        ("charge_acq_pp_init", 0.0, inf, False, amount),
+        ("lapse_tax_age_init", 0.0, 62.0, True, "62, 60 or 0"),
     )
+    listed = {"prem_mode_months": (1, 3, 6, 12), "lapse_tax_age_init": (62, 60, 0)}
     labels = ("policy_id", "sex", "prem_form", "db_form", "charge_id", "scenario_id",
               "rentenfaktor_id", "ablauf_flag", "kapitalwahl")
     for column in [rule[0] for rule in numbers] + list(labels):
@@ -263,9 +288,15 @@ def model_point_table():
     end, term, pup = (12 * (v["annuity_age"] - v["entry_age"]), 12 * v["prem_term_y"],
                       v["pup_month"])
     stop = term.where(~((pup > 0) & (pup < term)), pup)     # the month the premiums stop in
-    paying = ~einmal & (mth < stop)
+    paying, held = ~einmal & (mth < stop), mth > 0
     first = mth.clip(lower=0)
-    bill = paying & (first + (-first) % v["prem_mode_months"] < stop)
+    due = first + (-first) % v["prem_mode_months"]          # the month of the next bill
+    bill = paying & (due < stop)
+    charges = charge_table()
+    spread = table["charge_id"].map(dict(zip(charges["charge_id"],
+                                             charges["alpha_spread_months"])))
+    steps = [(y >= 13) & (mth < 12 * y) & (12 * (y - 1) < end)
+             for y in (13, 61 - v["entry_age"], 63 - v["entry_age"])]
     read = {
         "prem_term_y": ~einmal,
         "pup_month": ~einmal & (mth < term),
@@ -274,7 +305,9 @@ def model_point_table():
         "dynamik_rate": bill,
         "db_pct": form == "pct_fund",
         "sum_assured": form == "sum_assured",
-        "cum_prem_init": (mth <= 0) | (form == "prem_return"),
+        "cum_prem_init": ~held | (form == "prem_return"),
+        "charge_acq_pp_init": held & bill & (due < spread),
+        "lapse_tax_age_init": held & (mth < end - 1) & (steps[0] | steps[1] | steps[2]),
     }
     for event, sum_paid in (("topup_month", "topup_amount"), ("wd_month", "wd_amount")):
         read[sum_paid] = (v[event] > 0) & (v[event] >= mth) & (v[event] < end)
@@ -282,8 +315,8 @@ def model_point_table():
         x = v[column]
         number = (x.abs() <= big) & (x % 1 == 0) if whole else x.abs() < inf
         ok = number & (x >= least) & (x <= most)
-        if column == "prem_mode_months":
-            ok = x.isin((1, 3, 6, 12))
+        if column in listed:
+            ok = x.isin(listed[column])
         bad = table.loc[~ok & read.get(column, True), "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
@@ -292,16 +325,16 @@ def model_point_table():
     repeated = table.loc[v["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
-    held = mth > 0
     rules = [(einmal | (term <= end), "prem_term_y must be at most annuity_age less "
                                       "entry_age"),
              (~held | (form != "prem_return") | (v["cum_prem_init"] > 0),
               "cum_prem_init must be above 0 on a policy in force whose db_form is "
               "prem_return")]
-    for column in ("units_init", "cum_prem_init"):
-        rules.append((held | (v[column] == 0),
-                      f"{column} must be 0 on a policy not in force, duration_mth 0 or "
-                      f"less"))
+    for column, none in (("units_init", (0,)), ("cum_prem_init", (0,)),
+                         ("charge_acq_pp_init", (0,)), ("lapse_tax_age_init", (62, 0))):
+        rules.append((held | table[column].isna() | v[column].isin(none),
+                      f"{column} must be {' or '.join(map(str, none))} on a policy not in "
+                      f"force, duration_mth 0 or less"))
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
@@ -421,8 +454,9 @@ def fund_scenario_table():
     scenario and nothing here may be compared with one.
 
     Refused, naming the lines or the scenario: a missing column, a blank id, a return that
-    is not a number above -1, a TER that is not a number from 0 to 1, and a scenario whose
-    years do not run from 1 without a gap or a repeat.
+    is not a number above -1 and at most 1, as one given in per cent is not, a TER that is
+    not a number from 0 to 1, and a scenario whose years do not run from 1 without a gap or
+    a repeat.
     """
     name = fund_scenario_file                                        # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -434,8 +468,8 @@ def fund_scenario_table():
     ter = pd.to_numeric(table["ter_ann"], errors="coerce")           # noqa: F821
     for ok, rule in (
             (table["scenario_id"].notna(), "scenario_id must not be blank; it is"),
-            ((gross > -1) & (gross < float("inf")),
-             "gross_return_ann must be a number above -1; it is not"),
+            ((gross > -1) & (gross <= 1),
+             "gross_return_ann must be a number above -1 and at most 1; it is not"),
             ((ter >= 0) & (ter <= 1), "ter_ann must be a number from 0 to 1; it is not")):
         bad = (table.index[~ok] + 2).tolist()
         if bad:
@@ -647,14 +681,14 @@ def kapitalwahl():
 def unit_price_init():
     """The *Anteilspreis* every point opens at: float64 [point].
 
-    At the valuation date on a policy in force, at issue on any other.
+    That of month 0 on a policy in force, that of its issue on any other.
     """
     return model_point_table()["unit_price_init"].to_numpy(dtype="float64")
 
 
 def units_init():
-    """The *Anteileinheiten* held at the valuation date: float64 [point]; 0 on a policy not
-    in force."""
+    """The *Anteileinheiten* that open month 0: float64 [point]; 0 on a policy not in
+    force."""
     return model_point_table()["units_init"].to_numpy(dtype="float64")
 
 
@@ -662,6 +696,26 @@ def cum_prem_init():
     """The gross premiums paid before the valuation date: float64 [point]; 0 on a policy
     not in force."""
     return model_point_table()["cum_prem_init"].to_numpy(dtype="float64")
+
+
+def charge_acq_pp_init():
+    """The instalment of the acquisition charge struck at issue, which each premium inside
+    its window gives up: float64 [point].
+
+    Read on a policy in force with an instalment still to pay, and NaN where its cell is
+    blank.
+    """
+    return model_point_table()["charge_acq_pp_init"].to_numpy(dtype="float64")
+
+
+def lapse_tax_age_init():
+    """The year of life the tax law asks every policy in force to have completed, 62, 60 or
+    0 for none: int64 [point].
+
+    Read on a policy in force where a policy year can still be the tax step's; 0 where its
+    cell is blank.
+    """
+    return model_point_table()["lapse_tax_age_init"].fillna(0).to_numpy(dtype="int64")
 
 
 # ----------------------------------------  the charge scales

@@ -527,11 +527,13 @@ history.
 spread over sixty months, fund charges, the risk charge on the sum at risk, a minimum death
 benefit.
 
-**Opening state.** S's own three: `unit_price_init`, `units_init` and `cum_prem_init`. The
-acquisition charge already taken, which this note first asked for and S opens at 0, needs no
-column: the instalments still due follow from the policy month, and no cash flow reads the
-past ones. `cum_charge_acq_pp` counts from the valuation date, as S's does on its own point
-in force.
+**Opening state.** S's own three: `unit_price_init`, `units_init` and `cum_prem_init`. And
+two terms the contract was concluded on: `charge_acq_pp_init`, the instalment of the
+acquisition charge struck at issue, and `lapse_tax_age_init`, the age the tax step waits
+for, 62, 60 or 0 by the year the contract dates from. The acquisition charge already taken,
+which this note first asked for and S opens at 0, needs no column: the instalments still due
+follow from the policy month, and no cash flow reads the past ones. `cum_charge_acq_pp`
+counts from the valuation date, as S's does on its own point in force.
 
 **Clocks.** `fund_scenario_table` is keyed by policy year and is a market path: `t // 12 +
 1`. The glide path runs by the cover left; the premium cycle, the paid-up month, the top-up,
@@ -555,26 +557,68 @@ its own shows it on the shipped paths.
 
 **Precedents.** `VUL_US_SEC`, `VA_US_SEC`, `ULB_UK_SEC`.
 
-**Record — M7 and M8.** Twenty-four points: thirteen twins, nine restated in force, two
-issued later. Bit for bit with modelx compiled, on the committed points, the splice grid,
-the contract's longest frames and where the caps bind. On the twelve new-business twins
-every cell is S's to the last bit but `irr_ann` and `reduction_in_yield`, which agree to
-1e-14. What the nine open with is also, to 1e-14, what an account of each contract kept
-outside both models comes to (§8, *A shared oracle*). The module: 143 tests in its default
-run and 8 compile tests, and 37 more on the full grid. Of the thirty-seven faults put into
-the model one at a time, thirty-six fail a test. The other changes no number: it strikes the
-acquisition commission on the count in force, and in the issue month, the only one that has
-the commission, that count is the policies issued.
+**Record — M7 and M8.** `92ed327`. Twenty-four points: thirteen twins, nine restated in
+force, two issued later. Bit for bit with modelx compiled, on the committed points, the
+splice grid, the contract's longest frames and where the caps bind. On the twelve
+new-business twins every cell is S's to the last bit but `irr_ann` and `reduction_in_yield`,
+which agree to 1e-14. What the nine open with is also, to 1e-14, what an account of each
+contract kept outside both models comes to (§8, *A shared oracle*). The module: 143 tests in
+its default run and 8 compile tests, and 37 more on the full grid. Of the thirty-seven
+faults put into the model one at a time, thirty-six fail a test. The other changes no
+number: it strikes the acquisition commission on the count in force, and in the issue month,
+the only one that has the commission, that count is the policies issued.
+
+**Review.** The model was then reviewed by a reader who had not built it. Every number it
+had been tested for held: a second projection, written from the notes, agrees with it on the
+24 points and on 54 invented contracts, and the instalments owed are right on 1,544
+contracts, in every mode of payment. What the tests could not see was wrong, because S's
+past is today's basis, because S computes where a contract cannot be, or because a test
+could not fail:
+
+- the acquisition instalment was struck on today's premium, so a contract whose premium was
+  cut, or whose *Dynamik* was declined, could not be stated: now `charge_acq_pp_init`;
+- the tax step waited for 62 on every contract, where one of 2005 to 2011 has 60 and an
+  older one no age: now `lapse_tax_age_init`;
+- an instalment larger than its premium ran, and so did a death benefit of nothing and a
+  return given in per cent: each is refused by name;
+- the page gave point 15 a wrong reduction in yield and half the reason for it, left
+  `comm_renew_rate`, `glide_months` and `mmkt_return_ann` out of what of today reaches a
+  policy in force, and did not say which instant the units are of, that a path must last as
+  long as the frame, or what `reduction_in_yield` and the dynamic lapse are (below);
+- and three assertions held nothing: one set a cell against its own formula, one compared
+  zeros, and one met its refusal only after a point that should have been refused before it;
+  nor would any test have seen a tolerance on one contract's residual that grew with the
+  block.
+
+Each is mended, and what is the model's is held by a test. The module now runs 160 tests by
+default, 8 compile tests, and 37 more on the full grid. Of the seventy-four faults put into
+the model one at a time, thirty-seven before the review and thirty-seven after it,
+seventy-three fail a test. The other is the one above.
 
 **What S does where no shipped point goes.** Opened in force, S takes an *Einmalbeitrag* a
 second time, and starts the premium cycle again at the valuation date: point 5 opened at
 month 40 is billed there and at month 52, where its bills fall at 48 and 60. It divides by
 zero on an acquisition charge spread over less than one payment period, and past a monthly
-death rate of 1 its count goes below none. SEC bills on the policy's calendar, refuses the
-spread by name and caps the rate. One thing it repeats: `acq_instalments` counts whole
-periods, and an instalment falls due in every billing month of the window, so a spread that
-is no multiple of the period takes more than the charge, on point 5 with one of thirty
-months 4,725 € for 3,150 €, and `check_acq_charge`, which counts the same way, passes.
+death rate of 1 its count goes below none. An acquisition instalment larger than its
+premium runs: with a spread of twelve months point 5 gives up 3,150 € and 300 € of
+*beitragsbezogene* charge out of 3,000 €, buys a negative number of units, and has the
+shortfall back through the *Stückkosten*, which are capped at the fund, with every check
+holding. SEC bills on the policy's calendar, refuses the spread and the instalment by name,
+and caps the rate.
+
+Three things it repeats, because S defines them so:
+
+- `acq_instalments` counts whole periods, and an instalment falls due in every billing month
+  of the window, so a spread that is no multiple of the period takes more than the charge,
+  on point 5 with one of thirty months 4,725 € for 3,150 €, and `check_acq_charge`, which
+  counts the same way, passes;
+- `reduction_in_yield` is a time-weighted return less a money-weighted yield, so it is the
+  cost of the charges on a level path alone: with every charge, the TER and the death rates
+  at 0 it is −1.67 per cent a year on point 12, whose path moves, and +0.29 on point 8,
+  which glides; and without a fund it is an end of the bracket the yield is sought in;
+- `lapse_dyn_add` sets the fund before the month's money against premiums that include it,
+  so with the dynamic lapse on, every new policy opens at the base rate plus the whole
+  `lapse_dyn_beta`.
 
 ### 6.5 Index_DE_SEC — Indexpolice (M9, M10)
 

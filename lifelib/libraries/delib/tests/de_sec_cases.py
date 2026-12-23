@@ -134,9 +134,11 @@ def raised(call, *args):
 
 
 def first_refusal(model):
-    """What the first point in table order that cannot be projected raises, or ``None``."""
-    return next(filter(None, (raised(projection(model, key).result_cf)
-                              for key in point_keys(model))), None)
+    """What reading the model point table raises, or else the first point in table order
+    that cannot be projected, or ``None``."""
+    return raised(model.Data.model_point_table) or next(
+        filter(None, (raised(projection(model, key).result_cf)
+                      for key in point_keys(model))), None)
 
 
 def cached_args(cells):
