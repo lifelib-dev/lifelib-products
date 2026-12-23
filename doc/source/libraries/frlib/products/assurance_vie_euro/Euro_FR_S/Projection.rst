@@ -120,6 +120,8 @@ Cells Descriptions
 
 .. autofunction:: ts_raw
 
+.. autofunction:: ts_guar
+
 .. autofunction:: ts_net
 
 .. autofunction:: insurer_topup_pp

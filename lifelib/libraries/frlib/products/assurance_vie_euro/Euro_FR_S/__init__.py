@@ -20,7 +20,7 @@ of the Code des assurances prescribes — 85% of the `compte financier`, plus th
 of that balance must reach policyholders. What the insurer chooses is only *when*: what
 it does not credit this year is carried to the PPB, and what it carried in an earlier
 year it may credit now. The credited rate `taux servi` is therefore the statutory floor
-moved up or down by the PPB lever, floored again by the `taux minimum garanti`, and
+moved up or down by the PPB lever, floored again by the rate the contract guarantees, and
 never by an assumption typed into a table.
 
 **The eight-year clock is a deadline, not an average.** A dotation carried to the PPB in
@@ -33,10 +33,11 @@ vintage.
 
 **The `effet cliquet` is asserted, not assumed.** Credited `participation aux bénéfices`
 is definitively acquired and cannot be called back, so ``check_cliquet()`` asserts that
-the credited interest is never negative and that the cumulative-PB ledger never falls.
-What the ratchet does *not* say is that the account never falls: under the `garantie
-nette` the `frais de gestion sur encours` keeps biting in a nil-PB year, and both
-statements are true at once.
+no year credits a negative PB and that the cumulative-PB ledger never falls. What the
+ratchet does *not* say is that the account never falls: under the `garantie nette` the
+`frais de gestion sur encours` keeps biting in a nil-PB year, the `taux servi`, which is
+net of it, is then negative, and both statements are true at once. Under the `garantie
+brute` the account stands still and the insurer pays the charge.
 
 **Spaces.** The model contains two:
 

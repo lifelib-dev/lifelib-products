@@ -514,12 +514,12 @@ column there.
 
 No committed point comes near it: the least base any of them has in a year on the books is
 EUR 5,597.00, the new-business point's in its first. So the twins are `Euro_FR_S`'s points
-bit for bit as shipped. The splice runs with the threshold at 0, `Euro_FR_S`'s rule. Three
+bit for bit as shipped. The splice runs with the threshold at 0, `Euro_FR_S`'s rule. Four
 of its points are emptied inside the frame, and a row in force is compared with `Euro_FR_S`
 up to the close that finds its account empty: from there on the numbers follow a rounding,
 and a reader that hands the opening balance on a unit in the last place off, as pandas 3.0
 does with some, changes it. One amount before that close is such a rounding too, and is left
-out as well: on two of the three points, what the last instalment of the year before leaves
+out as well: on two of the four points, what the last instalment of the year before leaves
 of an account it takes whole, an instant before that year's interest is credited. A contract
 issued after the valuation date opens on the amounts typed into the table, and is
 `Euro_FR_S`'s past that close too. Past it a contract in force is held, at the shipped
@@ -532,7 +532,7 @@ a year in which a vintage falls due, whose release is then credited whole.
 
 ## Departures from Euro_FR_S
 
-Of `Euro_FR_S`'s 110 cells 48 have a formula of their own here, and 62 are its text.
+Of `Euro_FR_S`'s 111 cells 48 have a formula of their own here, and 63 are its text.
 Thirteen cells are new, and none is gone.
 
 | Cells | `Euro_FR_S` | `Euro_FR_SEC` | Why |
@@ -547,8 +547,9 @@ Thirteen cells are new, and none is gone.
 | `ppb_vintages_init` | the column, refused below 1 | the column, which `Data` checks | It splits the PPB of a contract not yet in force |
 | `pols_if_init`; `policy_count`, `pols_new_biz`, new | the column | `policy_count()` in force, 0 for any other | New business joins the count in its issue month |
 | `pols_if`, `pols_if_at` | a recursion through `"AFT_DECR"` and `"BEF_LAPSE"`, three cells a month | `"BEF_DECR"`; `"BEF_NB"` added, one cell a month | The count algebra of `BasicTerm_SE` |
-| `pm_avg_pp`, `prem_gross_pp`, `withdrawals_pp`, `expenses_pp`, `ppb_forced_pp`, `ts_net`, `r_fin`, `ref_rate` | every year | the same, and 0 in a year not on the books | The statements of a year before issue; those that read them alone need no guard of their own |
+| `pm_avg_pp`, `prem_gross_pp`, `withdrawals_pp`, `expenses_pp`, `ppb_forced_pp`, `ts_guar`, `r_fin`, `ref_rate` | every year | the same, and 0 in a year not on the books | The statements of a year before issue; those that read them alone need no guard of their own |
 | `ts_stat`, `ts_raw`; `pb_unalloc_pp`, new | a rate on any base above 0 | a rate on a base above `depletion_threshold`, and 0 at or below it; what the year then allots to nobody | An emptied account is 0 or a rounding of it (above) |
+| `ts_guar` | the charge comes off the TMG on any base above 0, on the `garantie nette` | on a base above `depletion_threshold`; at or below it the TMG, as on the `garantie brute` | The same |
 | `pb_cum_pp`, `check_cliquet_resid`; `check_pb_allocation_resid` | the year's participation, whoever takes it | less `pb_unalloc_pp(y)`; with it, as an amount of the year | The same |
 | `mort_rate`, `lapse_rate_base`, `lapse_dyn_add`, `db_pp`, `cv_pp` | every month | the same, and 0 in a month not on the books, before a table is read | No age or policy year before issue |
 | `lapse_rate_base` | the table's largest key | `Data.lapse_last_year()` | The table is checked before it is read |
@@ -568,11 +569,14 @@ Thirteen cells are new, and none is gone.
 | `result_pb` | `ppb_pp(y + 1)` | the same, and 0 in a year not on the books | The year before issue would show the PPB the contract opens with |
 | `result_pols`, new | — | the counts, the rates and the balances by month | After `basiclife/BasicTerm_SE`'s `result_pols()` |
 
-Of the crediting rule, two formulas alone answer otherwise than `Euro_FR_S`'s in a year on
-the books, `ts_stat` and `ts_raw`, and only on a base of half a cent or less. The two
-accounts, the allocation, the dotation, the release and its FIFO draw and the target are
-`Euro_FR_S`'s text, and the guarantee, `max(tmg_rate(), ts_raw(y))`, is too; so are the
-reads of a balance at `12 y`, a valuation month in both models.
+Of the crediting rule, three formulas alone answer otherwise than `Euro_FR_S`'s in a year on
+the books, `ts_stat`, `ts_raw` and `ts_guar`, and only on a base of half a cent or less. The
+two accounts, the allocation, the dotation, the release and its FIFO draw and the target are
+`Euro_FR_S`'s text, and the rate served, `max(ts_guar(y), ts_raw(y))`, is too; so are the
+reads of a balance at `12 y`, a valuation month in both models. So a year whose PB does not
+cover the charge is `Euro_FR_S`'s as well ([`model.md`](model.md)): the account of a
+`garantie nette` bears what is left of it, as far as it goes, and the insurer that of a
+`garantie brute`.
 
 **The two caps keep `Euro_FR_S`'s text.** `mort_rate` is `min(q, 1.0)`, whose NaN stays NaN;
 `lapse_rate` is `min(lapse_cap, …)`, bound first, which would read one as the cap, and no
@@ -612,16 +616,17 @@ whose engine would carry the infinity in silence, decides what to refuse. The su
   force at years 1 to 9, 16, 20, 30, 35, 36 and 39, about its tax step, its three dotations,
   each forced release, the start of its withdrawals and the end of its PPB, and point 10 at
   45, its floor below 0, continues the S projection in every cell and in its three reports.
-  A core of 22 of the 214 splice cases and 6 of the 9 future ones runs by default, and the
+  A core of 23 of the 223 splice cases and 6 of the 9 future ones runs by default, and the
   full grid with `FRLIB_SEC_FULL=1`; a test asserts that the core reaches every branch,
   opening column, vintage age and side of every `min` and `max` the full grid does.
   Inflation is 0 in both models, and what is shipped too low to bind binds: a mortality
   factor of 1.25, a dynamic surrender slope of 60, paths and a lapse table that step every
   year. `depletion_threshold` is 0 here, `Euro_FR_S`'s rule, and a row in force whose
-  account runs out is compared up to the close that finds it empty (above). Four variants of
+  account runs out is compared up to the close that finds it empty (above). Five variants of
   S's points, in a copy of S's table that is never committed, reach what S's own cannot: a
   guaranteed rate of 2% the insurer has to top up, a withdrawal capped at the balance, new
-  business that draws, and an account the fixed charge outweighs.
+  business that draws, an account the fixed charge outweighs, and one on the `garantie
+  nette` that bears its management charge until its withdrawals leave less than that.
 - **The comparison itself.** Every cell is compared to 1e-9 relative with no absolute floor,
   but the checks' residuals, whose value is 0, and the eight cells an emptied PPB leaves its
   dust in, a few 1e-13 of either sign, which are held to 2e-11: a test shows that both sides
@@ -639,8 +644,9 @@ whose engine would carry the infinity in silence, decides what to refuse. The su
   reach under today's, and the cell it opens holds it; and the product, written out month by
   month in the test alone, with every year closed at the assumptions of then and every one
   from the valuation date at today's, agrees with the model on points in force when each
-  Reference, each table and each term of the contract is changed in turn, when all are, and
-  when four terms are that empty the account, years before the frame ends.
+  Reference, each table and each term of the contract is changed in turn, when all are, when
+  the paths earn nothing and leave most of the charge to the account or to the insurer, and
+  when four terms are changed that empty the account, years before the frame ends.
 - **How it computes**: on every row of the splice's grid no cell is called at a negative
   month or year but the vintages carried before the valuation date, none on the books reads
   a month or a year before issue, none reads beyond `t + 1` but the dynamic term, and none

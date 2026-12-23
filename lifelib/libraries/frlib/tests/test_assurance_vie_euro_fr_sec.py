@@ -29,9 +29,10 @@ the rest of the plan's tests (its §5) and the product's own facts:
   from where S's numbers follow the sign of a rounding.  The years straddle the product's
   events: the surrender table's step at eight years, the dotations, each forced release, the
   start of the withdrawals, a PPB spent, the dynamic surrenders, an account nearly drawn out
-  and a floor below 0.  Four variants of S's points, in a copy of S's table, add a
+  and a floor below 0.  Five variants of S's points, in a copy of S's table, add a
   guaranteed rate the insurer tops up, a withdrawal the balance caps, new business that
-  draws, and an account its charge outweighs.  T2 and T3 set ``depletion_threshold`` to 0,
+  draws, an account its fixed charge outweighs, and one on the `garantie nette` that bears
+  its management charge as far as it goes.  T2 and T3 set ``depletion_threshold`` to 0,
   at which an emptied account is credited by S's rule; the twins, the mid-year rows and the
   committed ones are compared at the half a cent the model ships.  The comparison itself is
   held: it sees an error that an absolute floor would pass, balances read a unit in the last
@@ -180,7 +181,7 @@ S_YEARS = 85
 YEARS = 40              # SEC's frame, proj_years, and FRAME its months
 FRAME = 12 * YEARS
 
-# Four more S points, in the splice's copy of S's table and never in the committed one,
+# Five more S points, in the splice's copy of S's table and never in the committed one,
 # each one of S's points changed so as to reach what S's own points cannot:
 #
 # 12, S point 7, on the low path, with a guaranteed rate of 2 % and a PPB of 12,000: a rate
@@ -193,7 +194,10 @@ FRAME = 12 * YEARS
 #   vintages are fewer than eight;
 # 15, S point 10 issued at the valuation date with 1,000 on the low path: an account the
 #   fixed charge outweighs, whose compte technique loses every year, whose allocation is
-#   nothing, and which its withdrawals empty in year 35.
+#   nothing, and which its withdrawals empty in year 35;
+# 16, S point 10 on the garantie nette with 987.50 on the low path, drawing 100 a year: an
+#   account that bears its management charge once its PPB is spent, until in year 9 the
+#   withdrawals leave less than the charge, which takes that and empties it.
 #
 # Each variant is (the S point it changes, the columns it changes); the policy_id keeps
 # the generated ids apart.
@@ -204,6 +208,8 @@ VARIANTS = {
              "prem_charge_rate": 0.02, "tmg_rate": 0.005, "ppb_vintages_init": 4}),
     15: (10, {"policy_id": "FR-AVE-9015", "duration_init": 0, "av_pp_init": 1000.0,
               "ppb_pp_init": 40.0, "wd_pp": 30.0, "scenario_id": "low"}),
+    16: (10, {"policy_id": "FR-AVE-9016", "guarantee_form": "net", "av_pp_init": 987.5,
+              "ppb_pp_init": 40.0, "wd_pp": 100.0, "scenario_id": "low"}),
 }
 NEW_BUSINESS = (9, 14, 15)      # the S points issued at S's valuation date, which T3 moves
 
@@ -216,7 +222,7 @@ NEW_BUSINESS = (9, 14, 15)      # the S points issued at S's valuation date, whi
 # (_compared_to).  A year before that close, on points 10 and 13, the last instalment
 # already takes all there is, for an instant: the year's interest is credited the same day
 # (_shared).
-EMPTIED = {10: 68, 13: 7, 15: 35}
+EMPTIED = {10: 68, 13: 7, 15: 35, 16: 10}
 SPENT = 1e-9
 
 
@@ -269,6 +275,7 @@ CORE_SPLICES = {
     ("derived", 13, 72): "a withdrawal capped in the first year, the account then empty",
     ("derived", 14, 12): "an entry charge, the withdrawals starting at t = 0",
     ("derived", 15, 84): "a small account its fixed charge outweighs, without a PPB",
+    ("derived", 16, 60): "one that bears its management charge, and at the last a part",
 }
 CORE_FUTURES = {
     (9, 12): "issued a year on",
@@ -381,8 +388,8 @@ KEYED_BY_YEAR = ("ref_rate", "inflation_factor")
 DECLARED = frozenset({
     "fin_acct_pp", "tech_acct_pp", "insurer_tech_share_pp", "pb_acct_pp", "pb_min_pp",
     "ts_stat", "pb_target_pp", "ppb_dotation_pp", "ppb_discr_rel_pp", "ppb_forced_pp",
-    "ppb_release_pp", "pb_credited_pp", "ts_raw", "ts_net", "insurer_topup_pp",
-    "int_credited_pp", "soc_levy_pp"})
+    "ppb_release_pp", "pb_credited_pp", "ts_raw", "ts_guar", "ts_net",
+    "insurer_topup_pp", "int_credited_pp", "soc_levy_pp"})
 WITHIN_YEAR = frozenset({("lapse_dyn_add", "ts_net")})
 
 # The cells a row's opening state fills at t = 0: the count, the account, the floor, the two
@@ -1092,10 +1099,10 @@ def _drawn(x, y, whole):
 # balance, and the events that fall in month 0 or its year.  Later in the frame, both sides
 # of each min and max the full grid reaches: the release the target asks for and the one the
 # eight years force, the vintages they draw on, the two limbs of the insurer's share, the
-# guaranteed rate, the withdrawal's cap, the surrender rate's, and the caps on the mortality
-# rate and its age.  And what the splice's own paths and variants are there for, each of
-# which the splice could lose without a word.  An amount counts from CENT up, above the dust
-# an emptied PPB or account leaves.
+# guaranteed rate and the charge that comes off it, the withdrawal's cap, the surrender
+# rate's, and the caps on the mortality rate and its age.  And what the splice's own paths
+# and variants are there for, each of which the splice could lose without a word.  An amount
+# counts from CENT up, above the dust an emptied PPB or account leaves.
 CENT = 1e-6
 AT_VALUATION = {
     "a floor below the account": lambda x: x.guar_floor_pp_init() < x.av_pp_init(),
@@ -1153,9 +1160,14 @@ IN_FRAME = {
     "a guaranteed rate the insurer tops up": lambda x, y: (
         x.tmg_rate() > 0.0 and x.insurer_topup_pp(y) > CENT),
     "a charge the insurer bears": lambda x, y: (
-        x.tmg_rate() == 0.0 and x.insurer_topup_pp(y) > CENT),
+        x.guarantee_form() == "gross" and x.tmg_rate() == 0.0
+        and x.insurer_topup_pp(y) > CENT),
+    "a charge the account bears": lambda x, y: (
+        x.int_credited_pp(y) < -CENT and x.insurer_topup_pp(y) < CENT),
+    "a charge the account bears in part": lambda x, y: (
+        x.int_credited_pp(y) < -CENT and x.insurer_topup_pp(y) > CENT),
     "a guaranteed rate the allocation meets": lambda x, y: (
-        x.tmg_rate() > 0.0 and x.ts_raw(y) > x.tmg_rate()),
+        x.tmg_rate() > 0.0 and x.ts_raw(y) > x.ts_guar(y)),
     "a year that credits nothing": lambda x, y: (
         x.pm_avg_pp(y) > CENT and x.ts_net(y) == 0.0),
     "a withdrawal capped": lambda x, y: CENT < x.withdrawals_pp(y) < x.wd_prog_pp(),
@@ -1247,9 +1259,9 @@ def test_an_in_force_point_continues_its_s_projection(spliced, splice_records, k
     cells, which keep :data:`DUST` (:func:`_compare`).  An S cell this model lacked would
     fail it.
 
-    Points 10, 13 and 15 draw their account out inside the frame of some row, and such a row
-    is compared up to the close that finds it empty (:data:`EMPTIED`).  What SEC makes of an
-    emptied account is
+    Points 10, 13, 15 and 16 draw their account out inside the frame of some row, and such a
+    row is compared up to the close that finds it empty (:data:`EMPTIED`).  What SEC makes
+    of an emptied account is
     :func:`test_a_cent_on_the_opening_account_moves_an_emptied_contract_by_cents`'s.
 
     The row is then recorded for the rules test and released (:func:`_settle`).
@@ -1422,7 +1434,7 @@ def test_a_state_read_a_unit_off_parts_no_row_from_s(spliced):
     residual of a fund is a rounding of its total, which on the 250 policies of point 11 is
     past the 1e-9 one policy is held to (:func:`_compare`).  Here every amount a row opens
     with that a reader could give so is moved to the next float, all up and then all down
-    (:func:`_move_a_unit`), on every row this run makes of those four points.  Each is S's
+    (:func:`_move_a_unit`), on every row this run makes of those five points.  Each is S's
     as far as it is compared.  Before the close one instalment of point 10's is left out and
     one of point 13's, and nothing else; and what is left out is not S's to 1e-9, at a close
     and at an instalment alike, or it need not be.  Point 15, issued a year on, opens on the
@@ -1458,7 +1470,8 @@ def test_a_state_read_a_unit_off_parts_no_row_from_s(spliced):
 
     for s_point, month, until, instalments in (
             (10, 420, (815, 68), UNCOMPARED[10]), (13, 12, (83, 7), UNCOMPARED[13]),
-            (15, 84, (419, 35), set()), (15, -12, (FRAME - 12, YEARS - 1), set())):
+            (15, 84, (419, 35), set()), (15, -12, (FRAME - 12, YEARS - 1), set()),
+            (16, 60, (119, 10), set())):
         s_proj = s.point(s_point)
         assert _compared_to(s_proj, month, FRAME) == until, (s_point, month)
         moved = _shared(s_proj, month, FRAME)
@@ -2231,8 +2244,9 @@ EXTREMES = {
 # Two whose amounts pass the largest float: an account in the frame's last month, and a fund
 # of ten billion policies as it opens.
 OVERFLOWING = {
-    111: (("derived", 1, 96), {"scenario_id": "late", "av_pp_init": 1.5e308,
-                               "ts_target": 0.3, "prem_gross_pp": 0.0, "wd_pp": 0.0}, {}),
+    111: (("derived", 1, 96), {"scenario_id": "late", "guarantee_form": "gross",
+                               "av_pp_init": 1.5e308, "ts_target": 0.3,
+                               "prem_gross_pp": 0.0, "wd_pp": 0.0}, {}),
     112: (("derived", 1, 96), {"av_pp_init": 1e300, "policy_count": 1e10}, {}),
 }
 
@@ -3634,7 +3648,7 @@ def every_state(spliced, tmp_path_factory):
     """Every state of :func:`_states`, restated in force by the generator beside the twins,
     as ``{(inputs, held): (folder, rows, the References, the states)}``.
 
-    Out of S's eleven points as shipped, and out of the splice's four variants on its own
+    Out of S's eleven points as shipped, and out of the splice's five variants on its own
     inputs, whose guaranteed rate, emptied account and late withdrawals reach states no
     shipped point does; and each as a system billing to the cent holds it
     (:func:`_as_billed`) and, with ``FRLIB_SEC_FULL=1``, exactly.
@@ -3945,11 +3959,15 @@ CHANGED_TABLES = {
     "mortality": (MORT, lambda t: t.assign(mort_rate=t["mort_rate"] * 0.7)),
     "surrenders": (LAPSE, lambda t: t.assign(lapse_rate_base=t["lapse_rate_base"] * 0.6)),
     "asset returns": (PATHS, lambda t: t.assign(r_fin=t["r_fin"] + 0.004)),
-    "market rates": (PATHS, lambda t: t.assign(ref_rate=t["ref_rate"] + 0.006))}
+    "market rates": (PATHS, lambda t: t.assign(ref_rate=t["ref_rate"] + 0.006)),
+    "no return": (PATHS, lambda t: t.assign(r_fin=0.0))}
 CHANGED_TERMS = {
     "prem_gross_pp": 3000.0, "prem_charge_rate": 0.01, "wd_pp": 4200.0, "wd_start_year": 4,
     "fee_rate": 0.007, "tmg_rate": 0.015, "ts_target": 0.027, "soc_levy_rate": 0.186,
     "guarantee_form": "gross"}
+# Two terms that empty every account in its fifth year, by when none has a PPB to cover the
+# charge of a path that earns nothing: the withdrawals leave nothing for it to take.
+DRAWN_LATE = {"wd_pp": 1e6, "wd_start_year": 4}
 # Four terms at once that empty the account of all but the high path's row inside the short
 # frame, on a target so low that its PPB has releases to give up long after, and a
 # guaranteed rate below that target, which is what an emptied contract is served: the months
@@ -4032,9 +4050,13 @@ def _written_out(pt, before, today, d, years, terms=None):
         ppb[y] = given
         # The rate served, its interest and the levy on it.  No rate is struck on a base at
         # or below the threshold, and what is allotted beyond its charge reaches nobody.
+        # The contract guarantees the TMG, less the charge on the garantie nette, as far as
+        # the year's movements leave an account to charge.
         struck = base > a["depletion_threshold"]
-        reached = allotted if struck else charge
-        rate = max((allotted - charge) / base if struck else 0.0, pt.tmg_rate)
+        reached, guaranteed = allotted if struck else charge, pt.tmg_rate
+        if struck and pt.guarantee_form == "net":
+            guaranteed = max(guaranteed - pt.fee_rate, -(account + paid - drawn) / base)
+        rate = max((allotted - charge) / base if struck else 0.0, guaranteed)
         interest = rate * base
         levy = pt.soc_levy_rate * max(interest, 0.0)
         # The year's two rates of leaving, on a contract whose years are the calendar's.
@@ -4083,6 +4105,7 @@ def _written_out(pt, before, today, d, years, terms=None):
 # for one contract.
 COUNT_FLOWS = ("pols_if", "premiums", "withdrawals", "claims_death", "claims_lapse",
                "expenses", "int_credited", "soc_levy", "liability_cf")
+NO_AMOUNT = ("pols_if", "r_fin", "ts_net")      # the columns written out that are not euros
 
 
 def _parts(written, reports, count):
@@ -4090,11 +4113,14 @@ def _parts(written, reports, count):
     three ``reports``, with where it is: ``(gap, (report, t or y, column))``.
 
     A gap is relative to the model's value, or to a cent where that is less, so that the
-    dust of an emptied PPB or account, and a technical result that nets to nothing, are held
-    to a ten-billionth of a cent.
+    dust of an emptied PPB, and a technical result that nets to nothing, are held to 1e-11
+    of a euro.  What rounding leaves of an emptied account is a few units in the last place
+    of what it held, more than that on one of 100,000, and the two sides need not round
+    alike.  So an amount is held no closer than 1e-14 of the largest account its contract
+    has had, which on that one is :data:`SPENT`.
     """
     months, years = written
-    worst = (0.0, None)
+    worst, largest = (0.0, None), reports["result_pb"]["av_pp"].abs().max()
     for name, frame, mine in (("result_cf", reports["result_cf"], months),
                               ("result_pb", reports["result_pb"], years),
                               ("result_pols", reports["result_pols"], months)):
@@ -4102,7 +4128,8 @@ def _parts(written, reports, count):
         assert len(columns) >= 6 and list(mine.index) == list(frame.index), name
         for c in columns:
             by = count if c in COUNT_FLOWS else 1.0
-            gap = (by * mine[c] - frame[c]).abs() / frame[c].abs().clip(lower=0.01)
+            least = 0.01 if c in NO_AMOUNT else max(0.01, by * 1e-5 * largest)
+            gap = (by * mine[c] - frame[c]).abs() / frame[c].abs().clip(lower=least)
             if not gap.max() <= worst[0]:
                 worst = gap.max(), (name, int(gap.idxmax()), c)
     return worst
@@ -4126,7 +4153,10 @@ def test_an_assumption_changed_at_the_valuation_date_reaches_back_over_no_month(
     shipped inflation of 1.5 %: so a fact of the past that the opening state did not carry,
     or that a formula rebuilt, shows wherever some number reads it, whether or not
     FRLIB-SEC-PLAN.md §6.5 lists it.  The rate last declared is one the notes ask about: no
-    row carries it, and none needs it.  Last, four terms are changed at once that empty the
+    row carries it, and none needs it.  On paths that earn nothing, what the PB leaves of
+    the charge falls on the account under the `garantie nette` and on the insurer under the
+    `garantie brute`, and on the insurer under both where the withdrawals leave no account
+    to bear it (:data:`DRAWN_LATE`).  Last, four terms are changed at once that empty the
     account (:data:`DRAWN_OUT`), and the model must agree in the years past that close too,
     which T2 leaves out of every row in force.
 
@@ -4179,7 +4209,10 @@ def test_an_assumption_changed_at_the_valuation_date_reaches_back_over_no_month(
         changes.update({ref: ({ref: v}, (), {}) for ref, v in CHANGED_REFS.items()})
         changes.update({what: ({}, (what,), {}) for what in CHANGED_TABLES})
         changes.update({term: ({}, (), {term: v}) for term, v in CHANGED_TERMS.items()})
-        changes["everything"] = CHANGED_REFS, tuple(CHANGED_TABLES), CHANGED_TERMS
+        # Every table but "no return", which would undo "asset returns".
+        changes["everything"] = CHANGED_REFS, tuple(
+            what for what in CHANGED_TABLES if what != "no return"), CHANGED_TERMS
+        changes["no return, drawn"] = {}, ("no return",), DRAWN_LATE
         changes["a drawdown"] = {}, (), DRAWN_OUT
         file_refs = {MORT: "mort_table_file", LAPSE: "lapse_table_file",
                      PATHS: "fin_rate_file", TABLE: "model_point_file"}
@@ -4213,6 +4246,9 @@ def test_an_assumption_changed_at_the_valuation_date_reaches_back_over_no_month(
                 if not gap < 1e-9:
                     found.append(f"{what} changed, point {s_point} at {d}: {gap:.2e} apart "
                                  f"at (report, line, column) {where}")
+            if what == "no return":
+                lowest = {p: reports[p, d]["result_pb"]["ts_net"].min() for p, d in cases}
+                assert lowest[1] < 0.0 == lowest[10], lowest
             if what == "nothing":
                 kept = reports
             elif all(reports[case][r].equals(kept[case][r])
@@ -4545,9 +4581,13 @@ BROKEN = [
     ("a floor short between two Decembers", "guar_floor_pp", "return prev",
      "return prev + (1e6 if t % 12 == 6 else -1e6 if t % 12 == 7 else 0.0)",
      {"check_guar_floor"}, _EVERY),
-    ("interest taken back", "int_credited_pp", "return ts_net(y) * pm_avg_pp(y)",
+    ("participation taken back", "pb_credited_pp",
+     "return pb_min_pp(y) - ppb_dotation_pp(y) + ppb_release_pp(y)",
      "return -1.0 if is_active_year(y) else 0.0",
      {"check_cliquet", "check_pb_allocation"}, _EVERY),
+    ("a charge taken ten times over", "int_credited_pp", "return ts_net(y) * pm_avg_pp(y)",
+     "return 10.0 * ts_guar(y) * pm_avg_pp(y)",
+     {"check_cliquet", "check_pb_allocation", "check_guar_floor"}, _EVERY),
     ("a ratchet that slips at the first close alone", "pb_cum_pp",
      "return pb_cum_pp(t - 1) + step",
      "return pb_cum_pp(t - 1) + step - (1.0 if t == t_entry() + 12 else 0.0)",
@@ -4619,22 +4659,57 @@ def test_the_floor_check_sets_aside_the_opening_shortfall_and_no_more(tmp_path):
         _close(model)
 
 
-def test_a_rate_below_the_guaranteed_one_fails_the_ratchet_check(tmp_path):
-    """The ratchet's check says when a year is credited less than the TMG.
+@pytest.mark.parametrize("form, rate", [("net", 0.03 - 0.006), ("gross", 0.03)])
+def test_a_rate_below_the_guaranteed_one_fails_the_ratchet_check(tmp_path, form, rate):
+    """The ratchet's check says when a year is credited less than the contract guarantees.
 
     No committed point has a guaranteed rate, so none of :data:`BROKEN_ROWS` could show it.
-    The anchor cell with one of 3 %, above its target, is topped up to it each year; and
-    with the floor on its rate taken out it is credited the target alone, with no top-up.
-    The year's allocation then closes on the lower rate, and the ratchet's check is what
-    refuses it.
+    The anchor cell with one of 3 % is topped up each year to what its guarantee makes of
+    it, 3 % less the charge on the `garantie nette` and 3 % on the `garantie brute`, each
+    above its target; and with the floor on its rate taken out it is credited the target
+    alone, with no top-up.  The year's allocation then closes on the lower rate, and the
+    ratchet's check is what refuses it.
     """
-    model = _read_edited(tmp_path, _set("tmg_rate", [1], 0.03))
+    model = _read_edited(tmp_path, _then(_set("tmg_rate", [1], 0.03),
+                                         _set("guarantee_form", [1], form)))
     try:
         p = _point(model, 1)
-        assert _checks(p) == [] and p.ts_net(0) == 0.03 > p.ts_raw(0)
-        _break(model, "ts_net", "return max(tmg_rate(), ts_raw(y))",
+        assert _checks(p) == [] and p.ts_net(0) == rate > p.ts_raw(0)
+        _break(model, "ts_net", "return max(ts_guar(y), ts_raw(y))",
                "return max(0.0, ts_raw(y))")
         assert _checks(_point(model, 1)) == ["check_cliquet"]
+    finally:
+        _close(model)
+
+
+def test_a_charge_passed_on_to_a_garantie_brute_contract_fails_two_checks(tmp_path):
+    """The ratchet's check and the floor's say so, on a path that returns nothing.
+
+    Two contracts at their capital floor, alike but for the guarantee.  Under the
+    `garantie nette` the account and its floor fall by the same charge, and under the
+    `garantie brute` neither does, the insurer paying it: every check holds on both.  With
+    the guarantee taken out of the rate the first is credited what it was, and the second,
+    which then bears its charge, is under its floor by it at the first close.
+    """
+    flat = {"scenario_id": "nil", "av_pp_init": 1000.0, "guar_floor_pp_init": 1000.0,
+            "soc_levy_cum_pp_init": 0.0, "pb_cum_pp_init": 0.0, "ppb_pp_init": 0.0,
+            "prem_gross_pp": 0.0, "wd_pp": 0.0}
+    table, held = _with_rows({label: (("derived", 1, 96), {**flat, "guarantee_form": form},
+                                      _ALL_8)
+                              for label, form in ((31, "net"), (32, "gross"))})
+    model = mx.read_model(_sec_inputs(tmp_path, table, {
+        VINTAGES: held, PATHS: _extreme_paths}), name=_name("passed_on"))
+    try:
+        _set_refs(model, {"proj_years": NAN_YEARS})
+        closes = {31: 994.0, 32: 1000.0}
+        for label, close in closes.items():
+            p = _point(model, label)
+            assert _checks(p) == [] and p.av_pp(12) == pytest.approx(close, abs=1e-9)
+        _break(model, "ts_net", "return max(ts_guar(y), ts_raw(y))", "return ts_raw(y)")
+        for label, failed in ((31, []), (32, ["check_cliquet", "check_guar_floor"])):
+            p = _point(model, label)
+            assert _checks(p) == failed, label
+            assert p.av_pp(12) == pytest.approx(994.0, abs=1e-9)
     finally:
         _close(model)
 

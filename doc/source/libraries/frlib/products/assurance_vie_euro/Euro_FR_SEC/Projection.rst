@@ -142,6 +142,8 @@ Cells Descriptions
 
 .. autofunction:: pb_unalloc_pp
 
+.. autofunction:: ts_guar
+
 .. autofunction:: ts_net
 
 .. autofunction:: insurer_topup_pp

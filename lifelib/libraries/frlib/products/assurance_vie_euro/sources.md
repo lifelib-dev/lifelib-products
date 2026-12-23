@@ -22,7 +22,7 @@ HTTP 404 and **R18** returned an empty body, and both are listed below with
 - Publisher / doc type: Generali Vie (insurer), Boursorama–BoursoBank (souscripteur of the group contract); `notice d'information valant conditions générales`, 75 pp.
 - URL: https://s.brsimg.com/content/pdf/banque/cg/cg-brsvie.pdf
 - Retrieved: YES (PDF downloaded, full text extracted).
-- Used for: group-contract wrapper; daily compound valuation and PB credited at 31 December value date; PB definitively acquired and itself revalued; absence of contractual PB; `prorata temporis` PB allocation; 0.75% max management charge on the PM including the year's PB; nil entry and arbitrage charges; TMG announced at the start of the year and applied pro rata on in-year `dénouement`; minimum payments and partial surrenders; surrender order across supports; `avance` and beneficiary-acceptance blocks; two-month settlement; art. L136-7 social levies; the tax annexe.
+- Used for: group-contract wrapper; daily compound valuation and PB credited at 31 December value date; PB definitively acquired and itself revalued; absence of contractual PB; `prorata temporis` PB allocation; 0.75% max management charge on the PM including the year's PB; nil entry and arbitrage charges; the eight-year minimum surrender-value table, whose euro-fund column falls by the management charge (5 000 × 0.9925ⁿ); TMG announced at the start of the year, which floors the PB rate before that charge is taken, and applied pro rata on in-year `dénouement`; minimum payments and partial surrenders; surrender order across supports; `avance` and beneficiary-acceptance blocks; two-month settlement; art. L136-7 social levies; the tax annexe.
 
 (frlib-assurance_vie_euro-s2)=
 
@@ -46,7 +46,7 @@ HTTP 404 and **R18** returned an empty body, and both are listed below with
 - Publisher / doc type: Suravenir, group contract subscribed by the association SEREP; `notice d'information`, 20 pp.
 - URL: https://www.epargnissimo.fr/assets/files/docutheque/croissance-avenir/adhesion-et-gestion-du-contrat/notice.pdf
 - Retrieved: YES (PDF downloaded, full text extracted).
-- Used for: the gross/net guarantee contrast inside a single notice (Suravenir Rendement gross, Rendement 2 and Opportunités 2 net); the **contractual 90% PB rate** with the profit account written out in full, including the debit line for management charges at a 0.60% maximum and the carry of the whole positive balance to a shared PPB; the pre-2016 A331 numbering still used by insurers; optional death cover.
+- Used for: the gross/net guarantee contrast inside a single notice (Suravenir Rendement gross, Rendement 2 and Opportunités 2 net), and in its eight-year table of guaranteed minimum values, flat at 1 000 on the first and falling by the charge on the others (1 000 × 0.994ⁿ and 1 000 × 0.97ⁿ); the **contractual 90% PB rate** with the profit account written out in full, including the debit line for management charges at a 0.60% maximum and the carry of the whole positive balance to a shared PPB; the pre-2016 A331 numbering still used by insurers; optional death cover.
 
 (frlib-assurance_vie_euro-s5)=
 
@@ -86,7 +86,7 @@ HTTP 404 and **R18** returned an empty body, and both are listed below with
 - Publisher / doc type: co-insurers Aviva Vie and Aviva Épargne Retraite, contract subscribed by the association Afer; `notice d'information`, ~56 pp. plus annexes.
 - URL: https://www.afer.fr/content/uploads/2022/02/60121-1021-notice-contrat-collectif-assurance-vie-multisupport-afer.pdf
 - Retrieved: YES (PDF downloaded, full text extracted). Pre-rebranding vintage.
-- Used for: the operative **`effet de cliquet`** wording and the glossary definition; the **100%** contractual PB on the ring-fenced Fonds Garanti, distributed after any PPB dotation or release; the PPB's stated smoothing purpose and its joint governance; the gross-style guarantee (premiums net of entry charges); 0.5% entry and 0.475% management charge levied after the PB allocation; the 0.055% death-floor charge; the 0.1% cap on the fund's asset-management charge; association fee; 30-day renunciation.
+- Used for: the operative **`effet de cliquet`** wording and the glossary definition; the **100%** contractual PB on the ring-fenced Fonds Garanti, distributed after any PPB dotation or release; the PPB's stated smoothing purpose and its joint governance; the gross-style guarantee (premiums net of entry charges), and the ten-year minimum surrender-value table that stands at 5 000 under it; 0.5% entry and 0.475% management charge levied after the PB allocation; the 0.055% death-floor charge; the 0.1% cap on the fund's asset-management charge; association fee; 30-day renunciation.
 
 (frlib-assurance_vie_euro-s10)=
 

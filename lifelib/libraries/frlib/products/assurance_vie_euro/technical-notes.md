@@ -166,6 +166,7 @@ of experience.
 | Capital guarantee | `versements` net of entry charges, **less** the annual management charges, measured before social and tax levies | [S3] [S5] [S6] [S7]; measurement [S1] [S2] [S3] |
 | `Effet cliquet` | credited PB is definitively acquired and cannot be called back | [S1] [S9] |
 | `Taux minimum garanti` | 0.00% p.a. | **[std]**, product-spec (7) |
+| Floor under the `taux servi` | the TMG **less** the `frais de gestion` on the `garantie nette`; the TMG itself on the `garantie brute` | net [S1] [S2] [S3] [S4]; gross [S4] [S9] |
 | Statutory PB floor | 85% of the `compte financier` balance, plus the `compte technique` balance less the greater of 10% of its credit balance and 4.5% of annual premiums | [R5, art. A132-11](#frlib-assurance_vie_euro-r5) [R6] [R14, fn 12](#frlib-assurance_vie_euro-r14) [REG-R15] |
 | Statutory minimum benefit | that credit balance less interest already credited to mathematical provisions | [R5, art. A132-12](#frlib-assurance_vie_euro-r5) [REG-R15] |
 | PPB release horizon | eight financial years following the year of the dotation | [R5, art. A132-16](#frlib-assurance_vie_euro-r5) [R6] [S2] [REG-R16] |
@@ -178,7 +179,7 @@ of experience.
 | Input | Value | Basis |
 |---|---|---|
 | Target `taux servi` `ts_target` | 2.30% p.a. net, level | **[std]**, product-spec (9); market context [R14] |
-| Crediting rule | credit `ts_target` where the PPB allows, never below `tmg_rate`, and always allocate the year's statutory minimum PB in full — credited or carried to the PPB; forced releases override the target upward | **[std]** (i) |
+| Crediting rule | credit `ts_target` where the PPB allows, never below `ts_guar`, and always allocate the year's statutory minimum PB in full — credited or carried to the PPB; forced releases override the target upward | **[std]** (i) |
 | PPB dotation policy | the excess of the statutory minimum PB over the target, carried to a new vintage | **[std]** (i) |
 | PPB release order | FIFO, oldest vintage first | **[std]** (ii) |
 | PPB earns no separate return | the return on PPB assets enters the `compte financier` instead, per the A132-14 basis of average technical provisions | [REG-R15]; convention **[std]** (iii) |
@@ -407,7 +408,11 @@ ppb_discr_rel_pp(y) = min( max(0, pb_target_pp(y) − pb_min_pp(y)), ppb_pp(y) )
 ppb_forced_pp(y)    = Σ_v { ppb_vintage_pp(y, v) : v + 8 ≤ y }
 ppb_release_pp(y)   = max( ppb_discr_rel_pp(y), ppb_forced_pp(y) )
 pb_credited_pp(y)   = pb_min_pp(y) − ppb_dotation_pp(y) + ppb_release_pp(y)
-ts_net(y)           = max( tmg_rate,
+ts_guar(y)          = tmg_rate                               if guarantee_form = "gross"
+                      max( tmg_rate − fee_rate,              if guarantee_form = "net"
+                           −left(y) / pm_avg_pp(y) )
+   with left(y)     = av_pp(12y) + prem_to_av_pp(y) − withdrawals_pp(y)
+ts_net(y)           = max( ts_guar(y),
                            ( pb_credited_pp(y) − fee_pp(y) ) / pm_avg_pp(y) )
 int_credited_pp(y)  = ts_net(y) · pm_avg_pp(y)
 int_credited_mth_pp(t) = int_credited_pp(y) if is_anniv(t) else 0
@@ -422,11 +427,25 @@ Read it as three levers on one rate. The **statutory floor** `ts_stat(y)` is wha
 year's result alone obliges the insurer to credit. The **PPB** moves the credited rate
 above or below that floor: a dotation parks this year's excess, a release spends an
 earlier year's. The **TMG** is a hard floor under the result, and because it guarantees
-technical interest *plus* PB together [R3] [REG-R18] it is a floor on `ts_net`, not a
+technical interest *plus* PB together [R3] [REG-R18] it is a floor on the rate, not a
 separate credit stacked on top — with `tmg_rate = 0` it never binds here, but a positive
 TMG binds through the PPB, forcing a release the insurer did not choose. A dotation and a
 forced release can coexist in one year — this year's excess goes in while an eight-year-old
 vintage comes out — and both appear in the worked example's first three rows.
+
+**Which side of the charge that floor stands on is what the two guarantees differ in**, and
+`ts_guar(y)` is where the model says so. On the `garantie nette` the TMG floors the PB rate
+and the charge then comes off it [S1]: at a nil TMG a year whose PB does not cover the
+charge credits a negative `ts_net`, and a year with no PB at all takes the account down by
+exactly `fee_pp(y)`, as the minimum surrender values published for that case fall [S1] [S2]
+[S3] [S4]. On the `garantie brute` the floor stands after the charge: the published values
+stand still [S4] [S9], and the insurer pays what the PB does not cover,
+`insurer_topup_pp(y) = (ts_net(y) − ts_raw(y)) · pm_avg_pp(y)`, `ts_raw` being the second
+term of `ts_net`'s `max`. The charge takes no more than the account holds **[std]**: it is
+struck on the average balance, so in a year whose `rachats partiels` all but empty the
+account it can exceed what is left at 31 December, `left(y)`; the second term of `ts_guar`
+stops it there, and the insurer bears the rest. No shipped model point has a year that
+reaches its floor: the PB of every one covers its charge.
 
 ### The PPB and its eight-year clock
 
@@ -486,26 +505,27 @@ guar_floor_pp(t+1) = guar_floor_pp(t) + prem_to_av_mth_pp(t) − withdrawals_mth
 
 check_guar_floor():  av_pp(t) + soc_levy_cum_pp(t) ≥ guar_floor_pp(t)   for all months t
 check_cliquet():     pb_cum_pp(12(y+1)) = pb_cum_pp(12y) + max(pb_credited_pp(y), 0)
-                     and pb_credited_pp(y) ≥ 0 and ts_net(y) ≥ tmg_rate  for all years y
+                     and pb_credited_pp(y) ≥ 0 and ts_net(y) ≥ ts_guar(y)  for all years y
 ```
 
 The floor recursion is the `guarantee_form = "net"` form [S3] [S5] [S6] [S7]; the
 `"gross"` variant drops the charge term [S4] [S8] [S9]. The instalments move the floor
 every month, but the charge term steps **once a year, at the anniversary**, which is what
-"less the **annual** management charges" says [S6]. `check_guar_floor()` now runs at every
-one of the 480 months rather than at forty year-ends, which is a stronger statement: the
-floor steps down at the anniversary while the account only catches up at the same date, so
-the tightest month of each year is now looked at. For an in-force cell the
-premium history before the valuation date is not carried in the model point, so the floor
-is seeded at `guar_floor_pp(0) = av_pp_init` **[std]** — deliberately conservative, since
-the true floor on a five-year-old contract sits below its account value by the interest
-already credited. It is tested on the account
-value **before** cumulative social levies, because the published minimum surrender-value
-tables are stated before social and tax levies [S1] [S2] [S3]. The `effet cliquet` is a
-separate and weaker invariant, and conflating the two is a pitfall: what is ratcheted is
-**credited PB**, not the balance. On a `garantie nette` contract the balance can fall in a
-year that would need `ts_net(t) < 0` to cover the charge — the charge keeps biting, the
-ratchet does not undo it, and both statements are true at once [S6] [S9].
+"less the **annual** management charges" says [S6]. `check_guar_floor()` runs at every one
+of the 480 months rather than at forty year-ends. The floor takes every instalment and
+withdrawal the account does, so the gap between the two moves at the anniversary alone, by
+the year's interest plus the charge on the net form and by the interest on the gross, and
+`ts_guar(y)` keeps it from narrowing: a year without PB leaves it where it was, however many
+there are. For an in-force cell the premium history before the valuation date is not
+carried in the model point, so the floor is seeded at `guar_floor_pp(0) = av_pp_init`
+**[std]** — deliberately conservative, since the true floor on a five-year-old contract sits
+below its account value by the interest already credited. It is tested on the account value
+**before** cumulative social levies, because the published minimum surrender-value tables
+are stated before social and tax levies [S1] [S2] [S3]. The `effet cliquet` is a separate
+and weaker invariant, and conflating the two is a pitfall: what is ratcheted is **credited
+PB**, not the balance. On a `garantie nette` contract the balance falls in a year whose PB
+does not cover the charge, `ts_net(y) < 0` — the charge keeps biting, the ratchet does not
+undo it, and both statements are true at once [S6] [S9].
 
 ### Decrements, claims and cash flow outputs
 
@@ -555,8 +575,9 @@ test.
 
 1. **Deducting the management charge twice.** `ts_net(y)` is already net of the `frais de
    gestion sur encours` [R14]; applying `av × (1 + ts_net) × (1 − c)` costs the
-   policyholder 0.60% a year that was already taken. Test: with `ts_net = 0` one year's
-   movement equals exactly `−c · pm_avg_pp(y)`. The same error in another dress is
+   policyholder 0.60% a year that was already taken. Test: in a year without PB on the
+   `garantie nette`, at a nil TMG, the movement is exactly `−c · pm_avg_pp(y)`, the charge
+   taken once. The same error in another dress is
    deducting the fund's own 0.24% + 0.03% internal costs [S5], which a rate quoted net of
    contract charges already covers.
 2. **Crediting on the closing balance instead of the `pro rata temporis` base.** The PB is
@@ -591,7 +612,7 @@ test.
 7. **Letting the PPB go negative, or losing part of the year's statutory minimum.** A
    dotation year credits *less* than `ts_stat(y)` and that is legal — the balance goes to
    the PPB, not to the insurer — so the invariant is an allocation identity, not a rate
-   inequality. Test: `ppb_pp(y) ≥ 0`, `ts_net(y) ≥ tmg_rate`, and
+   inequality. Test: `ppb_pp(y) ≥ 0`, `ts_net(y) ≥ ts_guar(y)`, and
    `pb_credited_pp(y) + ppb_dotation_pp(y) − ppb_release_pp(y) == pb_min_pp(y)` for all
    `y`. `ts_net(y) ≥ ts_stat(y)` happens to hold on every row of the worked example,
    because the forced release always exceeds the dotation; it is not the invariant, and a
@@ -607,7 +628,11 @@ test.
 10. **Testing the `effet cliquet` as "the account never falls".** Under the `garantie
     nette` the balance falls by the management charge in a zero-PB year, and the tables
     published for exactly that case [S2] [S3] prove it. Ratchet `pb_cum_pp`, not
-    `av_pp(t)`. Relatedly, compare the guarantee floor to
+    `av_pp(t)`. The same error in another dress is flooring `ts_net(y)` at the TMG on either
+    form: the insurer then pays the charge of every `garantie nette` year the PB does not
+    cover, and after eight without any the account stands at 1 000.00 where the published
+    value is 952.99 [S3]. Test: over years without PB the account reproduces the published
+    values of both forms. Relatedly, compare the guarantee floor to
     `av_pp(t) + soc_levy_cum_pp(t)` at every month, because the published minimum surrender values are
     stated before social and tax levies [S1] [S2] [S3].
 11. **Adding a death-benefit uplift.** The death capital is the `épargne acquise` and

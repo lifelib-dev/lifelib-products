@@ -1876,6 +1876,18 @@ are folded in, and the sixteen, put back one at a time, were each caught.
   and the insurer pays. The SEC model keeps the formula, as its twins must, and its pages
   say what it computes. No shipped point has such a year. S's pages are left as they were
   (§9 item 7), and which of the two is meant is the owner's to say.
+
+  *Settled by the owner, 2026-12-23:* the pages are right, and the formula changed in both
+  models. The minimum surrender values the notices print decide it: those of the *garantie
+  nette* fall by the charge ([S1] to [S4]), those of the *garantie brute* stand still ([S4],
+  [S9]). A new cell, `ts_guar(y)`, is the least rate the contract allows: the TMG on the
+  *brute*, the TMG less the charge on the *nette*, and never so low that the charge takes
+  more than the account holds [std], or a contract drawn out in such a year would close
+  below 0. Every shipped number of both models is what it was, bit for bit, the fingerprint
+  among them. `Projection` holds 124 cells, S's 111 and 13 new: 63 of S's text, 48
+  rewritten. T2 has a fifth variant, a small account on the *nette* that bears its charge
+  until its withdrawals leave less than that, and runs 23 of 223 cases by default. The
+  module holds 73 functions, 789 cases, 578 by default, and its full grid passes.
 - *A cent can still move an emptied contract* by more than cents, at this threshold as at
   any: the one that takes the base over it in a year in which a vintage falls due. The page
   says so.
@@ -2554,7 +2566,8 @@ libraries, and where an item adopts their answer it says so.
      pages say they are made, which moves no shipped number.
 
    The other S defects (H10) are fixed in the SEC models only. *Recommended*, as uklib's
-   §9 item 6.
+   §9 item 6. One more was fixed in S as well, by the owner's ruling of 2026-12-23: the
+   floor under `Euro_FR_S`'s *taux servi* on the *garantie nette* (§6.5's record).
 8. **PER's transfer indemnity window** (H10, §6.8). Fix `PER_FR_S` to charge the 1 %
    through five years from the first versement, as L. 224-6 sets, in a commit of its own
    in M0, with its notes and tests: eight points' transfer claims fall by 1.66 to 3.19, the
