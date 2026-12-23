@@ -49,35 +49,44 @@ freq_loading_file         freq_loading_table()          freq_loading_table.csv
 .. rubric:: The in-force interface
 
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``: the
-policies the point stands for, and the policy months completed at the valuation date,
-negative for a policy issued after it, at most ``future_horizon_mth`` months, 120 as
-shipped. Four more hold what a policy in force brings with it, per policy, and are 0 on any
-other:
+policies the point stands for, and the policy months **begun before the valuation date**.
+A policy issued on that date is 0; one issued two weeks before it is 1, its first premium
+behind it; one whose tenth anniversary it is, 120, and one whose tenth anniversary was two
+weeks before it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
+``future_horizon_mth``, 120 as shipped. Five more hold what a policy in force brings with
+it, per policy, and are 0 on any other:
 
 ============================  =====================================================
 Column                        What a policy in force carries into the valuation date
 ============================  =====================================================
 prem_gross_level_pp_init      The guaranteed level *Bruttobeitrag* a year, struck at
                               issue, before the *Ratenzahlungszuschlag*
+prem_freq_load_init           The *Ratenzahlungszuschlag* multiplier it was written
+                              with, 1.05 for 5 per cent
 risk_margin_rate_init         The mortality margin of the tariff it was written on, as
                               a share of that *Bruttobeitrag*, which the declaration
                               returns a part of
-prem_paid_pp_init             The annual *Zahlbeitrag* it was billed at in the month
-                              before the valuation date, 0 where its paying term was
-                              over
+prem_paid_pp_init             The annual *Zahlbeitrag*, surcharge included, of the
+                              policy year under way, or of the one just ended where
+                              the valuation date is an anniversary
 lapse_cum_init                The share of the issued cohort lapses have taken, deaths
                               left out
 ============================  =====================================================
+
+The premium columns are asked for while the paying term runs, and read by nothing once it is
+over.
 
 .. rubric:: What is checked
 
 Each reader checks the file it reads, over the whole of it at once, and the first rule that
 fails raises ``ValueError``, naming the file and every point, line or key at fault: a
 missing column, a repeated key, a value that is not a number or lies outside its range, a
-schedule whose policy years leave a gap. ``RLV_DE_S`` met most of these only when a
-projection reached them, and read some without a word. Whether a point is still in cover at
-the valuation date, and whether the contract issues it, are rules of the product rather than
-of the table, and ``Projection.proj_len`` checks them.
+schedule whose policy years leave a gap, an opening state that contradicts itself.
+``RLV_DE_S`` met most of these only when a projection reached them, and read some without a
+word. The second life's columns are asked of a point of two lives alone, and may hold
+anything on any other. Whether a point is still in cover at the valuation date, and whether
+the contract issues it, are rules of the product rather than of the table, and
+``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -114,6 +123,7 @@ has_surplus()               int64    [point]             ``surplus_form``, 1 or 
 instalments()               int64    [point]             ``prem_freq``, joined
 prem_freq_load()            float64  [point]             ``prem_freq``, joined
 prem_gross_level_pp_init()  float64  [point]             its column
+prem_freq_load_init()       float64  [point]             its column
 risk_margin_rate_init()     float64  [point]             its column
 prem_paid_pp_init()         float64  [point]             its column
 lapse_cum_init()            float64  [point]             its column
@@ -166,8 +176,8 @@ def input_dir():
 def model_point_table():
     """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  Six columns are the in-force interface (the Space docstring);
-    the rest are ``RLV_DE_S``'s, but ``duration_y`` and ``issue_date``, which
+    Indexed by ``point_id``.  Seven columns are the in-force interface (the Space
+    docstring); the rest are ``RLV_DE_S``'s, but ``duration_y`` and ``issue_date``, which
     ``duration_mth`` replaces, and ``row_kind``, ``source_policy_id`` and ``source_mth``,
     which record where the generator took each shipped row from and which no formula reads.
 
@@ -177,11 +187,16 @@ def model_point_table():
     1. ``future_horizon_mth`` is a whole number of months, 0 or more;
     2. every column a formula reads is present;
     3. every number is one its column can hold, whole where it is a count of months, years
-       or lives, below ``2**53`` in size, and finite;
+       or lives, below ``2**53`` in size, and finite; ``issue_age2`` on a point of two lives
+       alone;
     4. no ``point_id`` appears twice;
     5. ``prem_term`` is at most ``policy_term``;
-    6. a policy in force, ``duration_mth`` above 0, brings a guaranteed *Bruttobeitrag*
-       above 0, and any other brings none of the four columns of an opening state.
+    6. a policy in force, ``duration_mth`` above 0, whose paying term runs brings a premium
+       and its surcharge, both above 0; a bill above 0 and no more than the two make, and no
+       less where ``surplus_form`` is ``keine``; and, where a bill below them is to be
+       declared anew at a later anniversary, a mortality margin above 0.  An amount within
+       1 per cent passes, as one rounded to the cent must;
+    7. a policy not in force brings none of the five columns of an opening state.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -190,8 +205,8 @@ def model_point_table():
                          f"more, not {float(horizon)}")
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
     above_0, big, inf = 5e-324, 2.0 ** 53 - 1, float("inf")
-    state = ("prem_gross_level_pp_init", "risk_margin_rate_init", "prem_paid_pp_init",
-             "lapse_cum_init")
+    state = ("prem_gross_level_pp_init", "prem_freq_load_init", "risk_margin_rate_init",
+             "prem_paid_pp_init", "lapse_cum_init")
     numbers = (
         ("point_id", -big, big, True, "a whole number"),
         ("policy_count", 0.0, inf, False, "a number, 0 or more"),
@@ -205,9 +220,10 @@ def model_point_table():
         ("issue_age2", 0.0, big, True, "a whole number of years, 0 or more"),
         ("rating_factor", above_0, inf, False, "a number above 0"),
         (state[0], 0.0, inf, False, "a number, 0 or more"),
-        (state[1], 0.0, inf, False, "a number, 0 or more"),
-        (state[2], 0.0, inf, False, "a number, 0 or more"),
-        (state[3], 0.0, 1.0, False, "a number from 0 to 1"),
+        (state[1], 0.0, 2.0 - 2.0 ** -52, False, "a number from 0 to below 2"),
+        (state[2], 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),
+        (state[3], 0.0, inf, False, "a number, 0 or more"),
+        (state[4], 0.0, 1.0 - 2.0 ** -53, False, "a number from 0 to below 1"),
     )
     labels = ("policy_id", "sex", "smoker", "premium_form", "prem_freq",
               "benefit_schedule_id", "nvg_schedule_id", "surplus_form", "smoker2",
@@ -221,6 +237,8 @@ def model_point_table():
         ok = (v >= least) & (v <= most) & (v < inf)
         if whole:
             ok = ok & (v % 1 == 0)
+        if column == "issue_age2":
+            ok = ok | (values["lives"] == 1)
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
@@ -229,11 +247,25 @@ def model_point_table():
     repeated = table.loc[values["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
-    held = values["duration_mth"] > 0
-    rules = [(values["prem_term"] <= values["policy_term"],
-              "prem_term must be policy_term or less"),
-             (~held | (values[state[0]] > 0),
-              f"{state[0]} must be above 0 on a policy in force")]
+    mth, years = values["duration_mth"], values["prem_term"]
+    level, load, margin, paid = (values[column] for column in state[:4])
+    held, full = mth > 0, level * load
+    paying, renews = held & (mth < 12 * years), held & (mth <= 12 * (years - 1))
+    rules = [
+        (years <= values["policy_term"], "prem_term must be policy_term or less"),
+        (~paying | (level > 0),
+         f"{state[0]} must be above 0 on a policy in force whose paying term runs"),
+        (~paying | (load > 0),
+         f"{state[1]} must be above 0 on a policy in force whose paying term runs"),
+        (~paying | ((paid > 0) & (paid <= 1.01 * full)),
+         f"{state[3]} must be above 0 and at most the guaranteed premium, {state[0]} "
+         f"times {state[1]}, on a policy in force whose paying term runs"),
+        (~paying | (table["surplus_form"] != "keine") | (paid >= 0.99 * full),
+         f"{state[3]} must be the guaranteed premium, {state[0]} times {state[1]}, where "
+         f"surplus_form is keine"),
+        (~renews | (margin > 0) | (paid >= 0.99 * full),
+         f"{state[2]} must be above 0 where {state[3]} is below the guaranteed premium and "
+         f"the paying term runs past the next anniversary")]
     for column in state:
         rules.append((held | (values[column] == 0),
                       f"{column} must be 0 on a policy not in force, duration_mth 0 or "
@@ -415,7 +447,8 @@ def policy_count():
 
 
 def duration_mth():
-    """The ``duration_mth`` of every model point, in whole months: int64 [point]."""
+    """The ``duration_mth`` of every model point, the policy months begun before the
+    valuation date: int64 [point]."""
     return model_point_table()["duration_mth"].to_numpy(dtype="int64")
 
 
@@ -425,9 +458,11 @@ def issue_age():
 
 
 def issue_age2():
-    """The *Eintrittsalter* of every point's second life, 0 for a single life: int64
-    [point]."""
-    return model_point_table()["issue_age2"].to_numpy(dtype="int64")
+    """The *Eintrittsalter* of every point's second life, 0 for a single life, whose column
+    may hold anything: int64 [point]."""
+    table = model_point_table()
+    age = pd.to_numeric(table["issue_age2"], errors="coerce")        # noqa: F821
+    return age.where(table["lives"] == 2, 0).to_numpy(dtype="int64")
 
 
 def sex_code():
@@ -461,18 +496,16 @@ def smoker_code():
 def smoker2_code():
     """Every point's ``smoker2``, N 0 and R 1, and 0 for a single life: int64 [point].
 
-    ``-`` is a single life's, which no formula reads.  Any other text, and ``-`` on a point
-    of two lives, is refused, naming every point that carries it.
+    A point of two lives that carries any other is refused by name; a single life's may
+    hold anything, ``-`` in the shipped table.
     """
     table = model_point_table()
-    codes = {"N": 0, "R": 1, "-": 0}
-    single = table["lives"] == 1
-    bad = table.index[~(table["smoker2"].isin(("N", "R"))
-                        | (single & (table["smoker2"] == "-")))].tolist()
+    codes, two = {"N": 0, "R": 1}, table["lives"] == 2
+    bad = table.index[two & ~table["smoker2"].isin(list(codes))].tolist()
     if bad:
-        raise ValueError(f"{model_point_file}: smoker2 must be N or R, or - on a single "
-                         f"life; it is not at point_id {bad}")
-    return table["smoker2"].map(codes).to_numpy(dtype="int64")
+        raise ValueError(f"{model_point_file}: smoker2 must be N or R on a point of two "
+                         f"lives; it is not at point_id {bad}")
+    return table["smoker2"].map(codes).where(two, 0).to_numpy(dtype="int64")
 
 
 def lives():
@@ -566,6 +599,14 @@ def prem_gross_level_pp_init():
     return model_point_table()["prem_gross_level_pp_init"].to_numpy(dtype="float64")
 
 
+def prem_freq_load_init():
+    """The *Ratenzahlungszuschlag* multiplier of a policy in force: float64 [point].
+
+    The one its premium was guaranteed with, whatever today's table charges; 0 on any other.
+    """
+    return model_point_table()["prem_freq_load_init"].to_numpy(dtype="float64")
+
+
 def risk_margin_rate_init():
     """The tariff's mortality margin as a share of that premium, in force: float64 [point].
 
@@ -575,10 +616,10 @@ def risk_margin_rate_init():
 
 
 def prem_paid_pp_init():
-    """The annual *Zahlbeitrag* billed in the month before the valuation date: float64
-    [point].
+    """The annual *Zahlbeitrag* of the policy year under way: float64 [point].
 
-    0 where the paying term was over by then, and on a policy not in force.
+    Of the one just ended where the valuation date is an anniversary; surcharge included,
+    and 0 on a policy not in force.
     """
     return model_point_table()["prem_paid_pp_init"].to_numpy(dtype="float64")
 
