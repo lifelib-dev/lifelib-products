@@ -219,7 +219,7 @@ CASES = Cases(
              "av_pp_init": (14, 18), "av_sur_pp_init": (6, 19),
              "spread_diff_pp_init": (15, 20), "prem_cum_pp_init": (6, 18),
              "alpha_amort_pp_init": (14, 15), "annuity_guar_mth_pp_init": (21, 22),
-             "annuity_sur_level_mth_pp_init": (21, 23),
+             "annuity_sur_level_mth_pp_init": (21, 22),
              "annuity_sur_dyn_mth_pp_init": (21, 23), "pols_annuity_init": (21, 22)},
     malformed=(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
@@ -408,11 +408,14 @@ CASES = Cases(
         ("a paying term on a single premium", 19, {},
          _blank("prem_term_y", *(c for c in PREMIUM if c != "premium_single_pp"))),
         ("a Zahlweise in force", 6, {}, _blank("prem_freq")),
-        ("the Aufschubzeit of an annuity on its anniversary", 22, {},
+        ("the Aufschubzeit and the surplus of a level annuity on its anniversary", 22,
+         {"duration_mth": 372},
          _blank(*DEFERMENT, *ACCOUNTS, *PREMIUM, "annuity_sur_level_mth_pp_init",
                 "annuity_sur_dyn_mth_pp_init")),
-        ("the Aufschubzeit and the guarantee of an annuity past both", 23, {},
-         _blank(*DEFERMENT, *ACCOUNTS, *PREMIUM, "pols_annuity_init")),
+        ("the level part of a growing annuity inside a policy year", 23,
+         {"duration_mth": 425},
+         _blank(*DEFERMENT, *ACCOUNTS, *PREMIUM, "annuity_sur_level_mth_pp_init",
+                "pols_annuity_init")),
         ("the growth of a first payout year", 21,
          {"duration_mth": 270, "annuity_sur_dyn_mth_pp_init": 0.0},
          _blank("annuity_sur_dyn_mth_pp_init")),
@@ -530,8 +533,9 @@ def test_an_annuity_in_payment_keeps_what_it_was_granted(tmp_path):
     Point 21 is 295 months old, seven into its policy year: it draws the level part of
     20.00 and the growth of 5.00 it is given to month 4, and from month 5 the level part of
     today, 12.00, and the growth it had, grown with the guaranteed annuity by 0.75 %.  Point
-    23, 425 months old, grows by 1.5 % from month 7.  For point 22 the valuation date is an
-    anniversary, so month 0 is already today's 24.00, whatever it was paid last.
+    22, 378 months old, draws its 30.00 to month 5 and today's 24.00 from month 6.  For
+    point 23 the valuation date is an anniversary, so its 40.00 has grown by 1.5 % in month
+    0; seven months earlier the same annuity grows in month 7.
     """
     table = put(21, annuity_guar_mth_pp_init=200.0, annuity_sur_level_mth_pp_init=20.0,
                 annuity_sur_dyn_mth_pp_init=5.0)(CASES.committed())
@@ -539,11 +543,11 @@ def test_an_annuity_in_payment_keeps_what_it_was_granted(tmp_path):
                 annuity_sur_level_mth_pp_init=30.0)(table)
     table = put(23, annuity_guar_mth_pp_init=200.0,
                 annuity_sur_dyn_mth_pp_init=40.0)(table)
-    on_anniversary = put(23, duration_mth=420)(table)
+    earlier = put(23, duration_mth=425)(table)
     steps = {21: ((0, 225.0), (4, 225.0), (5, 218.5375), (16, 218.5375),
                   (17, 220.08653125)),
-             22: ((0, 224.0), (12, 224.0), (599, 224.0)),
-             23: ((0, 240.0), (6, 240.0), (7, 243.6), (18, 243.6), (19, 247.254))}
+             22: ((0, 230.0), (5, 230.0), (6, 224.0), (593, 224.0)),
+             23: ((0, 243.6), (11, 243.6), (12, 247.254))}
     with reading(CASES.inputs(tmp_path / "in", table), "granted") as model:
         for label, amounts in steps.items():
             p = point(model, label)
@@ -553,10 +557,10 @@ def test_an_annuity_in_payment_keeps_what_it_was_granted(tmp_path):
         p = point(model, 21)
         assert p.annuity_sur_level_mth_pp(25) == pytest.approx(12.0, rel=1e-14)
         assert p.annuity_sur_dyn_mth_pp(25) == pytest.approx(6.5375, rel=1e-14)
-    with reading(CASES.inputs(tmp_path / "on", on_anniversary), "granted") as model:
+    with reading(CASES.inputs(tmp_path / "earlier", earlier), "granted") as model:
         p = point(model, 23)
-        assert [p.annuity_pp(t) for t in (0, 11, 12)] == pytest.approx(
-            [243.6, 243.6, 247.254], rel=1e-14)
+        assert [p.annuity_pp(t) for t in (0, 6, 7, 18, 19)] == pytest.approx(
+            [240.0, 240.0, 243.6, 243.6, 247.254], rel=1e-14)
 
 
 def test_the_guarantee_is_paid_on_where_the_annuitant_has_died(tmp_path):
@@ -599,7 +603,7 @@ def test_today_s_payout_basis_reaches_a_policy_where_it_still_can(tmp_path, sec_
     scale = {"param_table.csv": lambda t: _item("sur_ann_growth", 0.0)(
         _item("sur_ann_rate", 0.0)(t))}
     with reading(CASES.inputs(tmp_path / "s", edits=scale), "scale") as model:
-        for label, first in ((21, 5), (22, 0), (23, 7)):
+        for label, first in ((21, 5), (22, 6), (23, 0)):
             now, was = point(model, label), point(sec_model, label)
             row = CASES.committed().loc[label]
             for t in range(30):

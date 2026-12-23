@@ -107,9 +107,9 @@ may be left blank or hold what the administration system holds:
 - ``prem_cum_pp_init`` in the *Aufschubzeit* on the two death-benefit forms that return the
   premiums;
 - the other accounts, and the terms of the contract that end with it, in the *Aufschubzeit*;
-- the annuity's columns once it is in payment: the level part inside a policy year alone,
-  since an anniversary declares it anew, and the growing part from the second payout year on
-  a system that grows;
+- the annuity's columns once it is in payment: the level part on a system that has one, and
+  inside a policy year alone, since an anniversary declares it anew; and the growing part on
+  a system that grows, from the second payout year on;
 - ``pols_annuity_init`` in the *Rentengarantiezeit*.
 
 On a policy not in force all ten are 0 or blank.
@@ -323,6 +323,7 @@ def model_point_table():
     priced = due | (waiting & (alpha > 0) & (year < spread_years) & (year < n))
     settled = (pup > 0) & (year >= pup - 1) & ~priced
     refund = table["death_benefit_form"] != "deckungskapital"
+    level = in_payment & (table["payout_system"] != "volldynamisch") & (months % 12 > 0)
     grows = in_payment & (table["payout_system"] != "konstant") & (months > 12 * (n + 1))
     above_0, big, inf = 5e-324, 2.0 ** 53 - 1, float("inf")
     numbers = (
@@ -355,8 +356,7 @@ def model_point_table():
         ("alpha_amort_pp_init", above_0, inf, False, held & due & (alpha > 0),
          "a number above 0"),
         ("annuity_guar_mth_pp_init", above_0, inf, False, in_payment, "a number above 0"),
-        ("annuity_sur_level_mth_pp_init", 0.0, inf, False, in_payment & (months % 12 > 0),
-         "a number, 0 or more"),
+        ("annuity_sur_level_mth_pp_init", 0.0, inf, False, level, "a number, 0 or more"),
         ("annuity_sur_dyn_mth_pp_init", 0.0, inf, False, grows, "a number, 0 or more"),
         ("pols_annuity_init", 0.0, inf, False, guaranteed, "a number, 0 or more"),
     )

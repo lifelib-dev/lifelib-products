@@ -1381,13 +1381,13 @@ SEC_SPECS: dict[str, SecSpec] = {
     # Beitragsfreistellung and the same one two years after it; a single premium inside its
     # second policy year; and one in its last month, whose Rentenbeginn is still ahead.  In
     # payment: a growing surplus with a level part, inside its Rentengarantiezeit; a level
-    # surplus on an anniversary inside one; and a growing one past its own.
+    # surplus, inside one too; and a growing one past its own, on an anniversary.
     "RV_DE_SEC": SecSpec(
         twin="RV_DE_S",
         column_map={"duration_init": None},
         duration_of=lambda row: 12 * row["duration_init"],
         derived=((3, 30), (12, 101), (7, 100), (7, 150), (2, 17), (1, 203), (4, 295),
-                 (3, 372), (10, 425)),
+                 (3, 378), (10, 432)),
         future=((2, 5), (12, 13)),
         state=_RV_STATE,
         twin_state=_in_force_only(_RV_STATE),

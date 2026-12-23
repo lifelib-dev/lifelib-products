@@ -143,8 +143,8 @@ be blank, or hold what the administration system holds:
 - the other three accounts in the *Aufschubzeit*, with every term of the contract that ends
   there, `kapitalwahl_rate` and the *Rentenfaktoren* among them;
 - `annuity_guar_mth_pp_init` once the annuity is in payment; the level part inside a policy
-  year, because an anniversary declares it anew; and the growing part from the second payout
-  year on, in a system that grows;
+  year, in a system that has one, because an anniversary declares it anew; and the growing
+  part from the second payout year on, in a system that grows;
 - `pols_annuity_init` in the *Rentengarantiezeit*. An annuity whose annuitant has died in it
   is a point with a `policy_count` of 0, and is paid to its end.
 
@@ -210,7 +210,7 @@ same contract eight months before the event, and its paid-up value, 30,303.91 �
 projection's own.
 
 **A *Rentenbeginn* behind the valuation date is not struck again.** Points 15 and 22 are one
-contract, thirty months in and four years into payment. Factors a tenth higher than today's
+contract, thirty months in and 54 months into payment. Factors a tenth higher than today's
 table raise the guaranteed annuity point 15 will draw from 216.79 € to 238.47 € a month, and
 leave the 216.79 € point 22 draws. `capital_conv_pp()`, the *Bewertungsreserven* and
 `pols_surv_rb()` are 0 where the conversion is behind.
@@ -226,12 +226,12 @@ anniversary, so there are two:
   anniversary the guaranteed annuity and the growth granted so far rise together, by
   today's rate.
 
-Halve the scale, `sur_ann_rate` to 6 % and `sur_ann_growth` to 0.75 %. Point 22, `konstant`
-and valued on an anniversary, draws 229.80 € for 242.80 € from month 0. Point 23,
-`volldynamisch`, draws 309.96 € to month 6 on either scale, and 312.28 € for 314.60 € from
-month 7. Point 21, `teildynamisch`, draws 216.85 € to month 4; from month 5 its level part
-falls from 12.10 € to 6.05 € and its growing part rises from 3.04 € to 3.80 € where it would
-have risen to 4.57 €.
+Halve the scale, `sur_ann_rate` to 6 % and `sur_ann_growth` to 0.75 %. Point 21,
+`teildynamisch`, draws 216.85 € to month 4 on either; from month 5 its level part falls from
+12.10 € to 6.05 € and its growing part rises from 3.04 € to 3.80 €, where it would have
+risen to 4.57 €. Point 22, `konstant`, draws 242.80 € to month 5 and 229.80 € after it.
+Point 23, `volldynamisch` and valued on an anniversary, was last paid 309.96 €, and draws
+312.28 € for 314.60 € from month 0.
 
 **The *Rentengarantiezeit* pays the annuities begun.** Point 21 has 0.290771 of a policy in
 force and pays 0.293737 annuities, the dead's among them, until the guarantee ends at
@@ -255,8 +255,8 @@ table, and the tests regenerate it and compare, so no row is typed by hand:
 | 19 | the *Einmalbeitrag* cell, 17 months in |
 | 20 | the anchor cell in the last month of its *Aufschubzeit* |
 | 21 | the *teildynamisch* cell in payment, inside a policy year and inside its *Rentengarantiezeit* |
-| 22 | the contract of point 15 in payment, `konstant`, on its thirty-first anniversary, inside its guarantee |
-| 23 | the *volldynamisch* cell in payment, past its guarantee |
+| 22 | the contract of point 15 in payment, `konstant`, inside a policy year and inside its *Rentengarantiezeit* |
+| 23 | the *volldynamisch* cell in payment, past its guarantee, on its thirty-sixth anniversary |
 | 24, 25 | the *Einmalbeitrag* cell issued 5 months after the valuation date, and the *Dynamik* cell issued 13 months after it |
 
 A restated point opens with what S carries into that month, its count among it, 0.871 of a
