@@ -21,12 +21,12 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M12-cancer-C` | `Cancer_KR_SEC`'s C step: `notes/records/M12.md`, once written |
 | `M14-ltc-C` | `LTC_KR_SEC`'s C step: `notes/records/M14.md`, once written |
 | `M20-pension-C` | `Pension_KR_SEC`'s C step: `notes/records/M20.md`, once written |
 
 The reviews under way write to `notes/reviews/M5.md` (CI's E step), `notes/reviews/M7.md`
-(Child's E step) and `notes/reviews/M16.md` (Immediate's C step).
+(Child's E step), `notes/reviews/M16.md` (Immediate's C step) and `notes/reviews/M10.md`
+(Medical's C step).
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.

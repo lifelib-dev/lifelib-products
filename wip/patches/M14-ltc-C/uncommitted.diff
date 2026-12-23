@@ -1,23 +1,22 @@
 diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
-index 73b0512..4d88c35 100644
+index 2633e15..d52e4f8 100644
 --- a/.github/workflows/tests.yml
 +++ b/.github/workflows/tests.yml
-@@ -445,7 +445,8 @@ jobs:
-     # here, and test_compiled_conventions_kr.py, in the `test` job, fails until the list
+@@ -448,7 +448,7 @@ jobs:
      # is exactly krlib's registry's: term life's, Term_KR_SEC's, first (M2), immediate
      # annuity's, Immediate_KR_SEC's (M16), indemnity medical's, Medical_KR_SEC's (M10),
--    # variable annuity's, VA_KR_SEC's (M18), and whole life's, WholeLife_KR_SEC's (M4).
-+    # variable annuity's, VA_KR_SEC's (M18), whole life's, WholeLife_KR_SEC's (M4), and
-+    # long-term care's, LTC_KR_SEC's (M14).
+     # variable annuity's, VA_KR_SEC's (M18), whole life's, WholeLife_KR_SEC's (M4), and
+-    # cancer's, Cancer_KR_SEC's (M12).
++    # cancer's, Cancer_KR_SEC's (M12), and long-term care's, LTC_KR_SEC's (M14).
      name: Compile krlib ${{ matrix.shard }} on ${{ matrix.os }}
      # On a pull request, where `changes` selects krlib; on any other event, always.
      needs: changes
-@@ -456,7 +457,7 @@ jobs:
+@@ -459,7 +459,7 @@ jobs:
        fail-fast: false
        matrix:
          shard: [toolchain, term_life, immediate_annuity, indemnity_medical,
--                variable_annuity, whole_life]
-+                variable_annuity, whole_life, long_term_care]
+-                variable_annuity, whole_life, cancer]
++                variable_annuity, whole_life, cancer, long_term_care]
          os: [ubuntu-latest, windows-latest]
          python-version: ['3.13']
      env:
@@ -205,7 +204,7 @@ index 16b24a3..9e6a1c5 100644
  
  .. autofunction:: av_pp
 diff --git a/lifelib/libraries/krlib/index.md b/lifelib/libraries/krlib/index.md
-index 7c00134..5e81b21 100644
+index 5121254..d11efbb 100644
 --- a/lifelib/libraries/krlib/index.md
 +++ b/lifelib/libraries/krlib/index.md
 @@ -153,7 +153,7 @@ and in care, the rider's ledger of the 치매진단급여금 (*chimae jindan geu
@@ -1083,7 +1082,7 @@ index aa5c592..ee5c9fd 100644
 +
 +math = ("Module", "math")
 diff --git a/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py b/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py
-index 43b714d..a422288 100644
+index 43b714d..414e9c4 100644
 --- a/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py
 +++ b/lifelib/libraries/krlib/products/long_term_care/LTC_KR_SEC/Projection/__init__.py
 @@ -5,22 +5,46 @@
@@ -2052,11 +2051,12 @@ index 43b714d..a422288 100644
              f"the frame, whose last row, the 만기 instant, is policy month "
              f"{end_mth() - 1}")
 -    held = data.ann_cohorts_count()[point_id]                        # noqa: F821
-+    held = data.ann_cohorts_count()[idx]                             # noqa: F821
-     if held != ann_window():
+-    if held != ann_window():
++    cohorts = data.ann_cohorts_count()[idx]                          # noqa: F821
++    if cohorts != ann_window():
          raise ValueError(
 -            f"point_id {point_id}: ann_cohorts_sec.csv holds {held} cohorts, where the "
-+            f"point_id {point_id()}: ann_cohorts_sec.csv holds {held} cohorts, where the "
++            f"point_id {point_id()}: ann_cohorts_sec.csv holds {cohorts} cohorts, where the "
              f"point holds one for each z from 1 to {ann_window()}: min(annuity_max_mths - "
              f"1, duration_mth - wait_mths) on a point in force with the annuity, and none "
              f"on any other")
@@ -2658,7 +2658,7 @@ index 43b714d..a422288 100644
      0 from the window's end and outside cover.
      """
      if not in_cover(t) or duration_mth(t) >= wait_mths():
-@@ -1962,17 +2328,26 @@ def pols_entry_dem(t):
+@@ -1962,17 +2328,28 @@ def pols_entry_dem(t):
  # ===== Cells: the 간병연금 =====
  
  
@@ -2678,15 +2678,17 @@ index 43b714d..a422288 100644
 +    of cumulative products, as in :mod:`~.LTC_KR_S`, whose ``care_surv(s, t)`` it is at ``s
 +    = t - k``.  Keyed by the month and the months survived where :mod:`~.LTC_KR_S` keys it by
 +    the entry month and the month (USLIB-SEC-PLAN.md R15), so that its cache is one C
-+    array, by ``t`` and by ``k`` from 0 to 108, ``12 (instalments_max - 1)``, the most
-+    months a survival is read over: a cohort's test is at most 108 months past its
++    array, by ``t`` and by ``k`` from 0 to 108, ``12 (instalments_max // 12 - 1)``, the
++    most months a survival is read over: a cohort's test is at most 108 months past its
 +    진단확정일, and a cohort carried in is read at most 107 months past the valuation
 +    instant.  The product is :mod:`~.LTC_KR_S`'s, factor for factor and in its order:
 +    ``care_surv(t - 1, k - 1)``, :mod:`~.LTC_KR_S`'s ``care_surv(s, t - 1)``, times the
 +    month's factor; and 1 at ``k`` 0 or less, where :mod:`~.LTC_KR_S`'s is 1 at ``t <= s``.
 +    Both months are on the valuation clock.  A cohort carried in is carried from the
 +    valuation instant, ``t - k = t_entry()``, its survival before it being in its opening
-+    counts.
++    counts.  Every formula asks it at ``t - k`` the row's first month on the books or
++    later; asked at more months survived than ``t``, it recurses to a month below 0, which
++    modelx computes and the compiled cache does not hold, raising ``IndexError``.
 +    """
 +    if k <= 0:
          return 1.0
@@ -2695,7 +2697,7 @@ index 43b714d..a422288 100644
  
  
  def red_factor(t):
-@@ -1994,15 +2369,18 @@ def ann_amount_at(s):
+@@ -1994,15 +2371,18 @@ def ann_amount_at(s):
  
      The blend of ``annuity_high()`` at 1등급 and ``annuity_low()`` at every other grade
      inside the gate, weighted by the **age-specific** grade shares at ``max(age(s),
@@ -2719,7 +2721,7 @@ index 43b714d..a422288 100644
      blended = (s_g1 * annuity_high() + (s_gb - s_g1) * annuity_low()) / s_gb
      return blended * red_factor(s)
  
-@@ -2017,8 +2395,11 @@ def ann_carried(t, z):
+@@ -2017,8 +2397,11 @@ def ann_carried(t, z):
      12 floor(u / 12)``: where that test fell before the valuation instant, ``a < z``, the
      paid count again, and where it fell at or after it, its live count carried from the
      instant on the valuation date's care mortality, ``ann_live_init(z) x
@@ -2733,7 +2735,7 @@ index 43b714d..a422288 100644
      """
      if not annuity_on() or not in_cover(t) or z < 1 or z > ann_window():
          return 0.0
-@@ -2030,7 +2411,7 @@ def ann_carried(t, z):
+@@ -2030,7 +2413,7 @@ def ann_carried(t, z):
      a = 12 * (u // 12)
      if a < z:
          return ann_paid_init(z)
@@ -2742,7 +2744,7 @@ index 43b714d..a422288 100644
  
  
  def ann_count(t):
-@@ -2063,7 +2444,7 @@ def ann_count(t):
+@@ -2063,7 +2446,7 @@ def ann_count(t):
          if u < annuity_guar_mths():
              w = 1.0
          else:
@@ -2751,7 +2753,7 @@ index 43b714d..a422288 100644
          total += pols_entry_care(s) * w
      return total
  
-@@ -2088,7 +2469,7 @@ def ann_pay(t):
+@@ -2088,7 +2471,7 @@ def ann_pay(t):
          if u < annuity_guar_mths():
              w = 1.0
          else:
@@ -2760,7 +2762,7 @@ index 43b714d..a422288 100644
          total += ann_amount_at(s) * pols_entry_care(s) * w
      return total
  
-@@ -2099,7 +2480,7 @@ def ann_tests(t):
+@@ -2099,7 +2482,7 @@ def ann_tests(t):
      One per surviving claimant on each anniversary of the 진단확정일 after the first, up to
      the cap: an **administrative event**, on which the claim-handling expense is charged.
      A cohort carried in is tested on its live count carried from the valuation instant,
@@ -2769,7 +2771,7 @@ index 43b714d..a422288 100644
      them.  0 in the issue month, before which no cohort is a year old, and outside cover.
      """
      if not annuity_on() or not in_cover(t) or duration_mth(t) <= 0:
-@@ -2110,9 +2491,9 @@ def ann_tests(t):
+@@ -2110,9 +2493,9 @@ def ann_tests(t):
          if s < t_entry():
              z = t_entry() - s
              if z <= ann_window():
@@ -2781,7 +2783,7 @@ index 43b714d..a422288 100644
      return total
  
  
-@@ -2158,6 +2539,12 @@ def av_ratio_at(fraction):
+@@ -2158,6 +2541,12 @@ def av_ratio_at(fraction):
      third of the way on, 1.010 two thirds, and **0.000** at maturity [S2], the published
      해약환급금 미지급형 환급률 progression doubled.  The one file both models read: it has no
      per-vintage rows to carry (KRLIB-SEC-PLAN.md §6.6, *Decided* 4).
@@ -2794,7 +2796,7 @@ index 43b714d..a422288 100644
      """
      tbl = data.av_anchors()                                          # noqa: F821
      xs = sorted(float(v) for v in tbl.index)
-@@ -2173,15 +2560,45 @@ def av_ratio_at(fraction):
+@@ -2173,15 +2562,45 @@ def av_ratio_at(fraction):
      raise ValueError("fraction out of range")
  
  
@@ -2842,7 +2844,7 @@ index 43b714d..a422288 100644
  
  
  def av_pp(t):
-@@ -2190,9 +2607,9 @@ def av_pp(t):
+@@ -2190,9 +2609,9 @@ def av_pp(t):
      Two branches meeting at 납입완료, on the policy clock ``m = duration_mth(t)``: up to it,
      the net premium accumulated at the point's 예정이율, ``net_prem_ratio() x P x
      prem_accum_factor(m)``; after it, the sourced run-off, ``av_ratio_at((m - n_P) /
@@ -2855,7 +2857,7 @@ index 43b714d..a422288 100644
      """
      if not is_active(t):
          return 0.0
-@@ -2200,8 +2617,7 @@ def av_pp(t):
+@@ -2200,8 +2619,7 @@ def av_pp(t):
      m = duration_mth(t)
      if m <= n:
          return net_prem_ratio() * premium_mth_pp() * prem_accum_factor(m)
@@ -2865,7 +2867,7 @@ index 43b714d..a422288 100644
  
  
  def surr_chg_pp(t):
-@@ -2235,17 +2651,18 @@ def cv_pp(t):
+@@ -2235,17 +2653,18 @@ def cv_pp(t):
          the statutory form, ``max(AV(t) - 해약공제액, 0)`` from year 1, its ``max`` value
          first as :mod:`~.LTC_KR_S` has it [REG-R19 제7-66조제1항].
  
@@ -2888,7 +2890,7 @@ index 43b714d..a422288 100644
          return 0.5 * a if m < n else a
      return max(a - surr_chg_pp(t), 0.0)
  
-@@ -2264,57 +2681,65 @@ def premiums(t):
+@@ -2264,57 +2683,65 @@ def premiums(t):
      return premium_mth_pp() * pols_act(t)
  
  
@@ -2979,7 +2981,7 @@ index 43b714d..a422288 100644
          return cum_prem_pp(t + 1) * pols_void(t)
      return 0.0
  
-@@ -2328,8 +2753,19 @@ def inflation_factor(t):
+@@ -2328,8 +2755,19 @@ def inflation_factor(t):
      date (D7).  :mod:`~.LTC_KR_S`'s text, which inflated from issue on its own clock; on a
      point issued at ``t = 0`` the two are the same.  2.0% a year, the Bank of Korea's
      inflation target **[std]**.
@@ -3000,7 +3002,7 @@ index 43b714d..a422288 100644
  
  
  def expenses(t):
-@@ -2387,7 +2823,7 @@ def net_cf(t):
+@@ -2387,7 +2825,7 @@ def net_cf(t):
      the 해약환급금 on lapse, the premiums returned on a voided cover, acquisition and
      maintenance expense, the claim-handling expense and commission; 0 outside cover.
      """
@@ -3009,7 +3011,7 @@ index 43b714d..a422288 100644
              - commissions(t))
  
  
-@@ -2397,12 +2833,12 @@ def net_cf(t):
+@@ -2397,12 +2835,12 @@ def net_cf(t):
  def check_pols_roll_fwd_resid(t):
      """The in-force roll-forward residual in month t; zero everywhere.
  
@@ -3025,7 +3027,7 @@ index 43b714d..a422288 100644
  
  
  def check_pols_roll_fwd():
-@@ -2466,11 +2902,11 @@ def check_ann_ledger_resid(t):
+@@ -2466,11 +2904,11 @@ def check_ann_ledger_resid(t):
                  if u < annuity_guar_mths() or a < z:
                      built += ann_paid_init(z)
                  else:
@@ -3039,7 +3041,7 @@ index 43b714d..a422288 100644
      return ann_count(t) - built
  
  
-@@ -2490,7 +2926,8 @@ def check_av_continuity_resid(t):
+@@ -2490,7 +2928,8 @@ def check_av_continuity_resid(t):
      elsewhere by construction.
  
      ``net_prem_ratio() x P x prem_accum_factor(n_P) - av_ratio_at(0) x P x n_P`` in the
@@ -3049,7 +3051,7 @@ index 43b714d..a422288 100644
      :func:`net_prem_ratio` is that quotient: it guards the derivation, and fires only where
      납입완료 falls in the frame (KRLIB-SEC-PLAN.md §6.6, *S's own defects met*, 5).
      """
-@@ -2498,7 +2935,7 @@ def check_av_continuity_resid(t):
+@@ -2498,7 +2937,7 @@ def check_av_continuity_resid(t):
      if duration_mth(t) != n:
          return 0.0
      return (net_prem_ratio() * premium_mth_pp() * prem_accum_factor(n)
@@ -3058,7 +3060,7 @@ index 43b714d..a422288 100644
  
  
  def check_av_continuity():
-@@ -2516,10 +2953,11 @@ def check_cv_form_resid(t):
+@@ -2516,10 +2955,11 @@ def check_cv_form_resid(t):
      **exactly nil** for the whole 납입기간, on the policy clock.  :mod:`~.LTC_KR_S`'s two
      ``min`` calls, which keep a NaN as they stand: a NaN in the value is a NaN in the first
      slack too, and one in the account in the first slack alone, and each ``min`` holds the
@@ -3072,7 +3074,7 @@ index 43b714d..a422288 100644
          slack = min(slack, -abs(cv_pp(t)))
      return slack
  
-@@ -2540,10 +2978,10 @@ def check_net_cf_resid(t):
+@@ -2540,10 +2980,10 @@ def check_net_cf_resid(t):
      - commissions``, which are exactly the columns of :func:`result_cf`.
      """
      return net_cf(t) - (premiums(t)
@@ -3087,7 +3089,7 @@ index 43b714d..a422288 100644
                          - expenses(t) - claim_expenses(t) - commissions(t))
  
  
-@@ -2582,13 +3020,13 @@ def result_cf():
+@@ -2582,13 +3022,13 @@ def result_cf():
              "pols_light": [pols_light(t) for t in ts],
              "pols_care": [pols_care(t) for t in ts],
              "premiums": [premiums(t) for t in ts],
@@ -3108,7 +3110,7 @@ index 43b714d..a422288 100644
              "expenses": [expenses(t) for t in ts],
              "claim_expenses": [claim_expenses(t) for t in ts],
              "commissions": [commissions(t) for t in ts],
-@@ -2638,7 +3076,31 @@ def result_pols():
+@@ -2638,7 +3078,31 @@ def result_pols():
  
  data = ("Interface", ("..", "Data"), "auto")
  
@@ -3180,7 +3182,7 @@ index 5276e30..3f10fe4 100644
  
  from modelx.serialize.jsonvalues import *
 diff --git a/lifelib/libraries/krlib/products/long_term_care/model-sec.md b/lifelib/libraries/krlib/products/long_term_care/model-sec.md
-index 026e5bc..5008886 100644
+index 026e5bc..5fad064 100644
 --- a/lifelib/libraries/krlib/products/long_term_care/model-sec.md
 +++ b/lifelib/libraries/krlib/products/long_term_care/model-sec.md
 @@ -6,11 +6,10 @@ there, in any month from issue to the 만기 (*man-gi*, the end of cover), and p
@@ -3291,7 +3293,7 @@ index 026e5bc..5008886 100644
  
  - `BEF_NB`, the count carried in from month `t − 1`, before month `t`'s new business;
  - `BEF_DECR`, `pols_if(t)`, the count that weights row `t`, the three compartments;
-@@ -291,6 +302,383 @@ Kept, and recorded: the rider's ledger runs on the dementia mortality alone, as
+@@ -291,6 +302,387 @@ Kept, and recorded: the rider's ledger runs on the dementia mortality alone, as
  `LTC_KR_S`'s does, not on the compartments' decrements, so on a heavy lapse table it would
  pass the count, and its `min` holds it there (KRLIB-SEC-PLAN.md §6.6, *Decided* 6).
  
@@ -3355,16 +3357,17 @@ index 026e5bc..5008886 100644
 +computes with it. Set every Reference on a model just imported, before anything is
 +computed, where modelx would recompute; a test holds the compiled model to this.
 +
-+A build takes about four minutes with gcc, ⟪B⟫ here beside other agents' work at a 1-minute
-+load of 3 to 4, and needs modelx-cython, which needs a C compiler, so the models do not
-+require it: `pip install modelx-cython`, or `pip install -r requirements-cython.txt` in the
-+source repository, which pins the release the compile tests run. `run_sec.py --cython`
-+builds in place when it finds no build, or one older than the model, the sample, the spec
-+or the tool, and `--build DIR` runs a build made with `--out DIR`. Nothing a build writes is
-+committed. All of it derives from committed files, and an extension module is built for
-+one operating system, processor and Python (`_mx_classes.cpython-313-x86_64-linux-gnu.so`
-+here); in place, `.gitignore` covers all of it. The tool is the library's own, so lifelib
-+and a `lifelib.create()` copy build as the source repository does.
++A build takes about four minutes with gcc, 244 s and 266 s here beside other agents' work at
++a 1-minute load of 2 to 4, and needs modelx-cython, which needs a C compiler, so the models
++do not require it: `pip install modelx-cython`, or `pip install -r requirements-cython.txt`
++in the source repository, which pins the release the compile tests run.
++`run_sec.py --cython` builds in place when it finds no build, or one older than the model, the sample,
++the spec or the tool, and `--build DIR` runs a build made with `--out DIR`. Nothing a build
++writes is committed. All of it derives from committed files, and an extension module is
++built for one operating system, processor and Python
++(`_mx_classes.cpython-313-x86_64-linux-gnu.so` here); in place, `.gitignore` covers all of
++it. The tool is the library's own, so lifelib and a `lifelib.create()` copy build as the
++source repository does.
 +
 +### What compiling changed, and why
 +
@@ -3491,7 +3494,7 @@ index 026e5bc..5008886 100644
 +  `object` in `spec_sec.py`; each other label validates its column, as `LTC_KR_S`'s does,
 +  and compiles to `str`. The six checks compile to C, each a `bint`.
 +
-+The `Data` docstring lists its 56 vectors, arrays, extents and parameters, each with the
++The `Data` docstring lists its 58 vectors, arrays, extents and parameters, each with the
 +column or file it comes from. The sixteen readers stay Python, returning DataFrames and a
 +path, and no `Projection` cell but `model_point()`, the label accessors and the engine
 +cells reads them. Every other cell of `Projection`, 151 of its 166, returns a C `bint`,
@@ -3612,9 +3615,9 @@ index 026e5bc..5008886 100644
 +unless the program is linked for more, and again on the main thread, which is where
 +`run_sec.py --cython` runs. MSVC's frames may be larger than gcc's, and the `cython_kr` CI
 +job, which runs the test on Windows too, is the check on them. The export recurses in
-+Python instead: the deepest cold call there, ⟪the head⟫ at the frame's closing time, needs
-+a recursion limit of ⟪NEED⟫, and the reports and checks, which run in ascending `t`, need
-+⟪ASC⟫, so `sample_sec.py` sets ⟪LIMIT⟫.
++Python instead: the deepest cold call there, the statement's residual in the last month
++of cover, needs a recursion limit of 1,717, and the reports and checks, which run in
++ascending `t`, need 128, so `sample_sec.py` sets 7,000.
 +
 +### What it refuses
 +
@@ -3663,11 +3666,14 @@ index 026e5bc..5008886 100644
 +which it computes; `ann_carried(119, z)`, `ann_carried(t, 120)` and the cohorts' readers
 +at 120, which it answers with 0 outside the window; every cell of the age-keyed basis at
 +101, which it computes, and `mort_rate_at_age(-1)`, which it refuses below the table; and
-+`prem_accum_factor(841)` and `av_ratio_m(841)`, which it computes. So does the cell inside
-+its cache that reads past another's: the count's roll-forward residual in the `t` cache's
-+last month, 962, which reads the count at 963 and which modelx answers with 0; every other
-+cell that reads `t + 1`, the count after the decrements and the void's refund, answers 0
-+outside cover first. An `idx` past the last row is refused in both, with an `IndexError` at
++`prem_accum_factor(841)` and `av_ratio_m(841)`, which it computes. So does each cell inside
++its cache that reads past one: the count's roll-forward residual in the `t` cache's last
++month, 962, which reads the count at 963 and which modelx answers with 0, every other cell
++that reads `t + 1`, the count after the decrements and the void's refund, answering 0
++outside cover first; and a cohort's survival at more months survived than its month,
++`care_surv(0, 1)` or `care_surv(107, 108)`, which recurses to a month below 0 and which
++modelx computes, where every formula asks it at no more than the months since the row's
++first month on the books. An `idx` past the last row is refused in both, with an `IndexError` at
 +the first read of a vector, and `Projection[-1]` reads every vector at its last element in
 +both, so it is the table's last point, under that point's own `point_id()`; the compiled
 +refusal test holds both against modelx.
@@ -3675,7 +3681,7 @@ index 026e5bc..5008886 100644
  ## Tests
  
  `tests/test_long_term_care_kr_sec.py` holds the plan's tests (KRLIB-SEC-PLAN.md §5) and the
-@@ -306,3 +694,39 @@ read, not recomputed; regeneration; and the Phase 1 fingerprint. By default it r
+@@ -306,3 +698,39 @@ read, not recomputed; regeneration; and the Phase 1 fingerprint. By default it r
  of the splice grid, which a test holds to reach every branch the full grid reaches; with
  `KRLIB_SEC_FULL=1` it runs the rest. `tests/test_model_conventions_kr.py` holds the twins to
  `LTC_KR_S` cell by cell.
@@ -3757,10 +3763,10 @@ index c3e21d7..4690a2e 100644
  cells at a time.  Deleting the ItemSpace is not enough, because it sits in reference
 diff --git a/lifelib/libraries/krlib/products/long_term_care/sample_sec.py b/lifelib/libraries/krlib/products/long_term_care/sample_sec.py
 new file mode 100644
-index 0000000..5f249ba
+index 0000000..27df3c4
 --- /dev/null
 +++ b/lifelib/libraries/krlib/products/long_term_care/sample_sec.py
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,127 @@
 +"""mx2cy's sample run for LTC_KR_SEC: the calls that type every cell.
 +
 +mx2cy compiles the model's export, and it types each cell from the values this run passes
@@ -3811,9 +3817,23 @@ index 0000000..5f249ba
 +import inspect
 +import sys
 +
-+# The export does not raise the recursion limit as modelx does (F7).  Measured at M14 (to
-+# be filled in from the bisection).
-+sys.setrecursionlimit(8_000)
++# The export does not raise the recursion limit as modelx does (F7), and its chains recurse
++# in Python, a cell a month.  The deepest call the contract allows is in the last month of
++# cover of the longest frame, issued at 30, the youngest age the contract issues, and run
++# to the 100세만기, 840 months, now or 120 months on, every module on: the statement's
++# residual there, check_net_cf_resid(proj_len() - 2), whose count's chain runs one cell a
++# month back to t_entry() through the three compartments' shares, called cold, needs a
++# limit of 1,717 in the export; net_cf there 1,715; the claims, their total, the care
++# state's deaths and the count after the decrements 1,713; the 간병연금's count 1,711.
++# Every cell the last month, the 만기 instant and the month after it read, at every code
++# and every whole year survived, was called cold on a fresh ItemSpace, its depth measured
++# by a profile hook, and each within fourteen of the deepest bisected in a child of its
++# own, one at a time (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).  The reports
++# and checks below, which run in ascending t, need 128 from a script's top level (measured
++# at M14).  So the build itself needs 128, and the rest is margin for an edit that calls a
++# cell cold.  The limit is four times the first, rounded up to the thousand, 7,000, which a
++# test holds to this comment.
++sys.setrecursionlimit(7_000)
 +
 +from LTC_KR_SEC_nomx import mx_model  # noqa: E402
 +
@@ -3974,22 +3994,22 @@ index 0000000..136a084
 +        ("t", "k"): (964, 109), ("t", "z"): (119, 120), "z": 120, "x": 101, "m": 841},
 +    "cells": {"policy_id": {"return_type": "object"}}}}}
 diff --git a/lifelib/libraries/krlib/tests/kr_registry.py b/lifelib/libraries/krlib/tests/kr_registry.py
-index ff5957e..f9d285d 100644
+index 1bf8c7a..559d240 100644
 --- a/lifelib/libraries/krlib/tests/kr_registry.py
 +++ b/lifelib/libraries/krlib/tests/kr_registry.py
 @@ -149,8 +149,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
  # second, at M15, moved to "EC" at M16, Medical_KR_SEC the third, at M9, moved to "EC" at
  # M10, WholeLife_KR_SEC the fourth, at M3, moved to "EC" at M4, VA_KR_SEC the fifth, at
- # M17, moved to "EC" at M18, Cancer_KR_SEC the sixth, at M11, LTC_KR_SEC the seventh, at
--# M13, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC
--# the tenth, at M7.
-+# M13, moved to "EC" at M14, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth, at
-+# M5, and Child_KR_SEC the tenth, at M7.
+ # M17, moved to "EC" at M18, Cancer_KR_SEC the sixth, at M11, moved to "EC" at M12,
+-# LTC_KR_SEC the seventh, at M13, Pension_KR_SEC the eighth, at M19, CI_KR_SEC the ninth,
+-# at M5, and Child_KR_SEC the tenth, at M7.
++# LTC_KR_SEC the seventh, at M13, moved to "EC" at M14, Pension_KR_SEC the eighth, at
++# M19, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at M7.
  MODELS = {
      # 보장성 — protection
      "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
-@@ -178,7 +178,21 @@ MODELS = {
-                       MONTHLY | MAN | {"twin": "Cancer_KR_S", "stage": "E"}),
+@@ -180,7 +180,21 @@ MODELS = {
+                                                      "waiver_trigger", "cv_form")}),
      "LTC_KR_S": ("products/long_term_care/LTC_KR_S", MONTHLY | MAN),
      "LTC_KR_SEC": ("products/long_term_care/LTC_KR_SEC",
 -                   MONTHLY | MAN | {"twin": "LTC_KR_S", "stage": "E"}),
@@ -4012,10 +4032,10 @@ index ff5957e..f9d285d 100644
      "Child_KR_SEC": ("products/child/Child_KR_SEC",
                       MONTHLY | BOHEOM | {"twin": "Child_KR_S", "stage": "E"}),
 diff --git a/lifelib/libraries/krlib/tests/kr_sec_support.py b/lifelib/libraries/krlib/tests/kr_sec_support.py
-index 68335ce..46c6572 100644
+index 203523a..89a72a9 100644
 --- a/lifelib/libraries/krlib/tests/kr_sec_support.py
 +++ b/lifelib/libraries/krlib/tests/kr_sec_support.py
-@@ -2066,13 +2066,52 @@ def _ltc_cohorts(s_model, table):
+@@ -2106,13 +2106,52 @@ def _ltc_cohorts(s_model, table):
      return pd.DataFrame(rows, columns=list(_LTC_COHORTS))
  
  
@@ -4073,7 +4093,7 @@ index 68335ce..46c6572 100644
  
  
  def _ltc_c4_also(proj):
-@@ -2846,18 +2885,28 @@ SEC_SPECS: dict[str, SecSpec] = {
+@@ -2896,18 +2935,28 @@ SEC_SPECS: dict[str, SecSpec] = {
      #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
      #     cell T1 compares at every month, and test_long_term_care_kr_sec.py compares the
      #     report itself with S's, on every column both hold.
@@ -4112,7 +4132,7 @@ index 68335ce..46c6572 100644
      # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a term age
      # above term_age_max, a cap off whole years or past instalments_max and a guarantee off
      # whole years or past the cap, each naming the point, and Data a term at or below the
-@@ -2872,6 +2921,7 @@ SEC_SPECS: dict[str, SecSpec] = {
+@@ -2922,6 +2971,7 @@ SEC_SPECS: dict[str, SecSpec] = {
          twin_state={**_LTC_BASIS, **_LTC_STATE},
          exempt=frozenset({"result_pols"}),
          companions={"ann_cohorts_sec.csv": _ltc_cohorts},
@@ -4121,48 +4141,10 @@ index 68335ce..46c6572 100644
      ),
      # Pension's state is nine columns per policy (_PENSION_STATE above): on every row in
 diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-index 2993d8d..93424da 100644
+index 7627077..3d18a18 100644
 --- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-@@ -508,6 +508,37 @@ def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
-     assert not found, f"{name}: {len(found)} faults, first:\n  " + "\n  ".join(found[:20])
- 
- 
-+# The models whose committed points C4 compares a chunk of rows at a time, by name: how many
-+# rows a chunk holds.  compiled_mismatches keeps every value of every row of its case, in
-+# the parent and in the child, until it compares them, and LTC_KR_SEC's 28 committed points,
-+# their cohorts' survivals keyed by the month and the months survived, peaked at 5,597 MiB
-+# in one case, past the 4.5 GiB a heavy run is held to, where its module's own C4_CHUNK of
-+# ten rows peaks at about 2 GB (KRLIB-SEC-PLAN.md §6.6, *Record — M14*).  Each chunk reads
-+# its rows of each companion keyed by point_id, every cell as the committed file writes it,
-+# and the whole of any other companion.
-+C4_CHUNKS = {"LTC_KR_SEC": 10}
-+
-+
-+def _committed_chunks(name, size):
-+    """The committed table of ``name`` in chunks of ``size`` rows, each with the rows of each
-+    companion keyed by ``point_id`` that its points hold: ``[(table, {file: rows})]``, every
-+    cell as the files write it, so that a chunk reads the very numbers the committed
-+    points read."""
-+    spec = SEC_SPECS[name]
-+    folder = model_path(name).parent
-+    table = pd.read_csv(folder / spec.model_point_file, dtype=str)
-+    files = {file: pd.read_csv(folder / file, dtype=str) for file in spec.companions}
-+    chunks = []
-+    for start in range(0, len(table), size):
-+        rows = table.iloc[start:start + size].reset_index(drop=True)
-+        labels = set(rows["point_id"])
-+        edits = {file: (frame[frame["point_id"].isin(labels)].reset_index(drop=True)
-+                        if "point_id" in frame else frame)
-+                 for file, frame in files.items()}
-+        chunks.append((rows, edits))
-+    return chunks
-+
-+
- @compiles
- def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_path):
-     """C4 on the committed points: compiled, every cell is modelx's, at every argument.
-@@ -524,11 +555,20 @@ def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_p
+@@ -553,7 +553,9 @@ def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_p
      (``kr_sec_support.exact_here``); a bool or an int must keep its kind, a raise must
      meet the same raise, and every ``Data`` array must be identical
      (``kr_sec_support.compiled_mismatches``).  The branches the committed points miss are
@@ -4172,43 +4154,20 @@ index 2993d8d..93424da 100644
 +    (:func:`_committed_chunks`).
      """
      build = sec_build(name)
--    folder = compiled_case(build, tmp_path / "committed")
--    found = compiled_mismatches(build, folder, also=spec_c4_also(name))
-+    if name not in C4_CHUNKS:
-+        folder = compiled_case(build, tmp_path / "committed")
-+        found = compiled_mismatches(build, folder, also=spec_c4_also(name))
-+    else:
-+        found = []
-+        for i, (rows, edits) in enumerate(_committed_chunks(name, C4_CHUNKS[name])):
-+            folder = compiled_case(build, tmp_path / f"committed{i}", model_points=rows,
-+                                   edits=edits)
-+            found += compiled_mismatches(build, folder, also=spec_c4_also(name))
-     assert not found, f"{name}: {len(found)} mismatches, first:\n  " + "\n  ".join(found)
- 
- 
-@@ -557,7 +597,8 @@ def test_c4_on_the_committed_points_passes_the_spec_s_also(name, monkeypatch, tm
-     test_the_compiled_model_computes_what_modelx_computes(
-         name, lambda model: types.SimpleNamespace(name=model), tmp_path)
-     assert SEC_SPECS[name].c4_also is not None, f"{name}'s spec gives C4 no also"
--    assert handed == [(name, {"also": SEC_SPECS[name].c4_also})], handed
-+    chunks = (len(_committed_chunks(name, C4_CHUNKS[name])) if name in C4_CHUNKS else 1)
-+    assert handed == [(name, {"also": SEC_SPECS[name].c4_also})] * chunks, handed
- 
- 
- # C4's comparison, and the harness whose functions a module may reach it through, each held
-@@ -1375,7 +1416,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
- # any Python.  WholeLife's come with its C step (M4): the guard's own test; and the claims'
- # total, its only sum, written out as sum() adds from Python 3.12, whose codes, the kinds
- # counted, each 0 or more, the total against its row's own kinds and the point where a
--# plain sum parts from it rest on no sum.
-+# plain sum parts from it rest on no sum.  LTC's C step (M14) pins none: LTC_KR_S takes no
-+# sum, its claims total a chain of + and its cohort loops adding one term at a time, each
-+# held to S's order on any Python.
+     found = []
+@@ -1419,7 +1421,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
+ # own test; and the four sums, the claims' total, the risk premium's seven kinds and the
+ # two diagnosed states' six buckets, written out as sum() adds from Python 3.12, whose
+ # kinds counted and sums against their months' own terms, added as sum() adds them in the
+-# test itself, and the rows where each sum's order shows, rest on no sum.
++# test itself, and the rows where each sum's order shows, rest on no sum.  LTC's C step
++# (M14) pins none: LTC_KR_S takes no sum, its claims total a chain of + and its cohort
++# loops adding one term at a time, each held to S's order on any Python.
  HELD_BEFORE_THE_GUARD = {
      "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                    "test_the_sums_are_s_sums_bit_for_bit": 3},
 diff --git a/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py b/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
-index 1f338da..1d36dc3 100644
+index 1f338da..2dcbff2 100644
 --- a/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
 +++ b/lifelib/libraries/krlib/tests/test_long_term_care_kr_sec.py
 @@ -2,11 +2,11 @@
@@ -4696,7 +4655,7 @@ index 1f338da..1d36dc3 100644
 +    if min(x, 120) > data.mort_age_last():                           # noqa: F821
 +        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at age "  # noqa: F821
 +                         f"{min(x, 120)}")
-+    return data.mort_table_array()[sex_code(), int(min(x, 120)) - first]  # noqa: F821
++    return float(data.mort_table_array()[sex_code(), int(min(x, 120)) - first])  # noqa: F821
  
  
  def _nan_care_slope_at_77(x):
@@ -4719,7 +4678,7 @@ index 1f338da..1d36dc3 100644
 -    factor = dem_param("dem_factor_m" if sex() == "M" else "dem_factor_f")  # noqa: F821
 +    ceil = data.dem_ceil()                                           # noqa: F821
 +    beta = data.dem_beta()                                           # noqa: F821
-+    factor = data.dem_factor()[sex_code()]                           # noqa: F821
++    factor = float(data.dem_factor()[sex_code()])                    # noqa: F821
      p = dem_prev_at(x) / factor                                      # noqa: F821
      return factor * beta * p * (1.0 - p / ceil)
  
@@ -4747,7 +4706,7 @@ index 1f338da..1d36dc3 100644
 +    if min(x, 120) > data.mort_age_last():                           # noqa: F821
 +        raise ValueError(f"point_id {point_id()}: mort_table.csv has no rate at age "  # noqa: F821
 +                         f"{min(x, 120)}")
-+    return data.mort_table_array()[sex_code(), int(min(x, 120)) - first]  # noqa: F821
++    return float(data.mort_table_array()[sex_code(), int(min(x, 120)) - first])  # noqa: F821
  
  
  def _force_from_the_table(x):
@@ -4756,12 +4715,123 @@ index 1f338da..1d36dc3 100644
      ``dem_inc_rate_at`` alone, and not its ``mu_h`` too."""
 -    q = float(data.mort_table().loc[(sex(), min(x, 120)), "mort_rate"])  # noqa: F821
 -    return -math.log(1.0 - min(q, 0.999999))                         # noqa: F821
-+    q = data.mort_table_array()[sex_code(), x - data.mort_age_first()]  # noqa: F821
++    q = float(data.mort_table_array()[sex_code(), x - data.mort_age_first()])  # noqa: F821
 +    return -float(math.log(1.0 - min(q, 0.999999)))                  # noqa: F821
  
  
  _RIDER_ROW = ("derived", 5, 420)
-@@ -5328,7 +5506,7 @@ ALONE_POINT = 8
+@@ -4779,10 +4957,11 @@ def test_a_check_fails_a_residual_that_is_not_a_number(committed, check, resid):
+     try:
+         for formula in (_nan_on_the_books, _nan_in_the_last_month):
+             model.Projection.cells[resid].formula = formula
+-            for key in point_keys(model):
++            labels = model.Data.model_point_table().index
++            for key, label in zip(point_keys(model), labels):
+                 p = projection(model, key)
+                 months = list(range(p.proj_len()))
+-                assert committed[key]["checks"][check] is True, key
++                assert committed[label]["checks"][check] is True, label
+                 month = p.t_entry() if formula is _nan_on_the_books else months[-1]
+                 where = (key, formula.__name__, month)
+                 assert month in months, where
+@@ -4824,10 +5003,10 @@ def _roll_faults(p):
+     """Where SEC point ``p``'s count fails to roll forward, a line a fault (T4).
+ 
+     At every ``t`` of the frame the count weighting month ``t``, ``pols_if_at(t,
+-    "BEF_DECR")``, less the count carried into ``t + 1``, ``pols_if_at(t + 1, "BEF_NB")``,
+-    is the month's deaths, lapses, voids and maturities, to 1e-12 of the larger of the count
++    BEF_DECR)``, less the count carried into ``t + 1``, ``pols_if_at(t + 1, BEF_NB)``, is
++    the month's deaths, lapses, voids and maturities, to 1e-12 of the larger of the count
+     and 1; and the count carried is exactly the end-of-month count, ``pols_if_at(t,
+-    "AFT_DECR")``.  The count carried into ``t = proj_len()`` is 0.0, the survivors of the
++    AFT_DECR)``.  The count carried into ``t = proj_len()`` is 0.0, the survivors of the
+     frame's last row, the 만기 instant, having matured there; and ``result_pols()`` sets the
+     same movement out row by row, in :data:`RESULT_POLS`'s columns, row 0 opening from
+     ``pols_if_init()``, its deaths and lapses beside the void and the maturity, which S's
+@@ -4869,6 +5048,37 @@ def _compared(table, label):
+     return label in CORE_POINTS or SEC_FULL
+ 
+ 
++def _representation(p, parameterless):
++    """What the C step's representation tests read of a committed point the pass has swept,
++    from its own cells: ``{"claims": [(t, kinds, total)], "loops": [(t, cell, got, want,
++    back)], "types": {cell: type name}}``.
++
++    The seven kinds and their total, ``ALL``, in every month of the frame and the month
++    after it; each cohort loop of :data:`LOOPS` in every month of the frame on a point with
++    the annuity, its value, its terms chained in ``LTC_KR_S``'s order and in the reverse
++    (:func:`_loop_terms`), the ledger check's as ``ann_count`` less its rebuild; and the
++    type of each parameterless cell of ``parameterless``, the reporting cells apart.  Read
++    after the sweep, so every value is one the point has cached, or a month outside cover.
++    """
++    kinds = [_code(p, kind) for kind in KINDS]
++    total = _code(p, "ALL")
++    claims = [(t, tuple(p.claims(t, kind) for kind in kinds), p.claims(t, total))
++              for t in range(p.proj_len() + 1)]
++    loops = []
++    if p.annuity_on():
++        for t in range(p.proj_len()):
++            for cell in LOOPS:
++                terms = _loop_terms(p, cell, t)
++                if cell == "check_ann_ledger_resid":
++                    want = p.ann_count(t) - _chained(terms)
++                    back = p.ann_count(t) - _chained(terms[::-1])
++                else:
++                    want, back = _chained(terms), _chained(terms[::-1])
++                loops.append((t, cell, p.cells[cell](t), want, back))
++    types = {name: type(p.cells[name]()).__name__ for name in parameterless}
++    return {"claims": claims, "loops": loops, "types": types}
++
++
+ @pytest.fixture(scope="module")
+ def committed(sec_model):
+     """Each committed point swept once, cold, and released; what the tests read of it.
+@@ -4877,15 +5087,19 @@ def committed(sec_model):
+     the keys it leaves in ``duration_mth`` kept (D3).  Then every committed point is swept
+     (:func:`kr_sec_support.sweep`: ``result_cf``, the other reports and the checks) under a
+     recursion limit lowered to :data:`CALL_DEPTH`, whatever that raises kept rather than
+-    raised (R2); the counts at every timing are evaluated over the frame, its roll-forward
+-    is read (:func:`_roll_faults`), and on the rows :func:`_compared` names, the point is
+-    compared with its S point from its month on (:func:`_continues_s`), S's point swept
+-    once for all its rows and released after them.  The points are taken grouped by S
+-    point, each released once read.  Returns a :class:`_Pass`.
++    raised (R2); the counts at every timing are evaluated over the frame, what the C
++    step's representation tests read of it is taken (:func:`_representation`), its
++    roll-forward is read (:func:`_roll_faults`), and on the rows :func:`_compared` names,
++    the point is compared with its S point from its month on (:func:`_continues_s`), S's
++    point swept once for all its rows and released after them.  The points are taken
++    grouped by S point, each released once read.  Returns a :class:`_Pass`.
+     """
+     model = sec_model
+     table = model.Data.model_point_table()
+     record = _Pass()
++    reporting = reporting_cells(SEC, model.Projection)
++    parameterless = sorted(name for name, cell in model.Projection.cells.items()
++                           if not cell.parameters and name not in reporting)
+     first = _row(model, "twin", 1, 0)
+     record.cold = {"duration_mth(500)": first.duration_mth(500),
+                    "keys": list(first.cells["duration_mth"].keys()), "deep": []}
+@@ -4912,6 +5126,7 @@ def committed(sec_model):
+             _sweep_s(p)
+             entry["frames"] = {name: p.cells[name]() for name in ("result_cf",
+                                                                   "result_pols")}
++            entry["representation"] = _representation(p, parameterless)
+             entry["roll"] = _roll_faults(p)
+             entry["vs_s"] = None
+             if _compared(table, label):
+@@ -5304,8 +5519,9 @@ def test_the_contract_s_months_run_on_the_policy_clock(sec_model):
+     early = _point(sec_model, _label(table, "derived", 9, 3))
+     assert [early.pols_void(t) > 0.0 for t in (0, 1, 2, 3)] == [True, True, True, False]
+     assert [early.pols_entry_care(t) > 0.0 for t in (2, 3)] == [False, True]
+-    assert early.claims(2, "VOID") == early.cum_prem_pp(3) * early.pols_void(2) > 0.0
+-    assert early.claims(3, "VOID") == 0.0
++    void = _code(early, "VOID")
++    assert early.claims(2, void) == early.cum_prem_pp(3) * early.pols_void(2) > 0.0
++    assert early.claims(3, void) == 0.0
+     shrunk = 1.0 - (1.0 - early.red_fraction) * early.disease_share
+     assert [early.red_factor(t) for t in (20, 21)] == [shrunk, 1.0]
+     assert early.premiums(236) > 0.0 and early.premiums(237) == 0.0
+@@ -5328,7 +5544,7 @@ ALONE_POINT = 8
  
  @pytest.mark.parametrize("grid", GRIDS)
  def test_the_claims_total_is_s_sum_in_s_order(sec_model, grid):
@@ -4770,7 +4840,7 @@ index 1f338da..1d36dc3 100644
      the seven kinds, bit for bit (JPLIB-SEC-PLAN.md §4, *Decided at the review of M12*).
  
      A float sum depends on its order, so the total is held to S's, by ``float.hex``, on a
-@@ -5351,7 +5529,7 @@ def test_the_claims_total_is_s_sum_in_s_order(sec_model, grid):
+@@ -5351,7 +5567,7 @@ def test_the_claims_total_is_s_sum_in_s_order(sec_model, grid):
                  ordered = parts[0]
                  for part in parts[1:]:
                      ordered = ordered + part
@@ -4779,7 +4849,39 @@ index 1f338da..1d36dc3 100644
                  if not (got.hex() == ordered.hex() == float(sp.claims(t, None)).hex()
                          and twin.net_cf(t).hex() == float(sp.net_cf(t)).hex()):
                      bits.append(f"point {point}, t = {t}: {got!r}, S "
-@@ -5802,15 +5980,19 @@ exec(compile(source, where, "exec"), {"__name__": "__main__", "__file__": where}
+@@ -5504,7 +5720,7 @@ class TestHistory:
+                             pay += p.ann_amount_init(z) * p.ann_carried(t, z)
+                         continue
+                     w = (1.0 if u < p.annuity_guar_mths()
+-                         else p.care_surv(s, s + 12 * (u // 12)))
++                         else p.care_surv(s + 12 * (u // 12), 12 * (u // 12)))
+                     pay += p.ann_amount_at(s) * p.pols_entry_care(s) * w
+                 assert p.ann_pay(t) == pay == p.claims(t, _code(p, "ANNUITY")), (label, t)
+                 tested = 0.0
+@@ -5513,9 +5729,9 @@ class TestHistory:
+                     if s < p.t_entry():
+                         z = p.t_entry() - s
+                         if z <= window:
+-                            tested += p.ann_live_init(z) * p.care_surv(p.t_entry(), t)
++                            tested += p.ann_live_init(z) * p.care_surv(t, t - p.t_entry())
+                         continue
+-                    tested += p.pols_entry_care(s) * p.care_surv(s, t)
++                    tested += p.pols_entry_care(s) * p.care_surv(t, t - s)
+                 assert p.ann_tests(t) == tested, (label, t)
+             held = 0.0
+             for z in range(1, window + 1):
+@@ -5540,8 +5756,8 @@ class TestHistory:
+             elif u < p.annuity_guar_mths() or 12 * (u // 12) < z:
+                 want = p.ann_paid_init(z)
+             else:
+-                want = p.ann_live_init(z) * p.care_surv(p.t_entry(),
+-                                                        p.t_entry() + 12 * (u // 12) - z)
++                a = 12 * (u // 12)
++                want = p.ann_live_init(z) * p.care_surv(p.t_entry() + a - z, a - z)
+             assert p.ann_carried(t, z) == want, (label, z, t)
+ 
+     def test_the_basis_fixed_at_issue_is_the_point_s_and_continues_its_s_point(
+@@ -5802,15 +6018,19 @@ exec(compile(source, where, "exec"), {"__name__": "__main__", "__file__": where}
  
  
  def test_run_sec_says_a_product_outside_a_library_cannot_build(tmp_path):
@@ -4806,7 +4908,7 @@ index 1f338da..1d36dc3 100644
      """
      runner = model_path(SEC).parent / "run_sec.py"
      copy = _sec_inputs(tmp_path / "copy", _committed()).parent / "run_sec.py"
-@@ -5822,13 +6004,6 @@ def test_run_sec_says_a_product_outside_a_library_cannot_build(tmp_path):
+@@ -5822,13 +6042,6 @@ def test_run_sec_says_a_product_outside_a_library_cannot_build(tmp_path):
          stderr = done.stderr.decode(errors="replace")
          assert done.returncode != 0 and done.stdout == b"", stderr
          assert "is in no library that carries one, so it cannot build" in stderr, stderr
@@ -4820,7 +4922,7 @@ index 1f338da..1d36dc3 100644
  
  
  def _docs(model):
-@@ -5987,6 +6162,1268 @@ def test_the_committed_sec_inputs_are_what_s_generates():
+@@ -5987,6 +6200,1234 @@ def test_the_committed_sec_inputs_are_what_s_generates():
      assert check_generated(SEC) == []
  
  
@@ -4849,7 +4951,7 @@ index 1f338da..1d36dc3 100644
 +    return total
 +
 +
-+def test_the_all_total_is_its_kinds_in_s_order_on_every_committed_row(sec_model):
++def test_the_all_total_is_its_kinds_in_s_order_on_every_committed_row(committed):
 +    """``claims(t, ALL)`` is its row's seven kinds added in ``LTC_KR_S``'s order, bit for
 +    bit, on every committed row, in every month of its frame and the month after it.
 +
@@ -4858,35 +4960,27 @@ index 1f338da..1d36dc3 100644
 +    ``sum``, and up to five are non-zero together (KRLIB-SEC-PLAN.md §6.6, *C*, *Sums*):
 +    so the total here is that chain, in that order, which is one IEEE addition at a time
 +    on every Python.  On every committed point, the twins, the rows in force with their
-+    cohorts and the rows issued later, the kinds non-zero together in a month are counted,
-+    the maturity being 0.0 in every month by the product's design, and three, four and
-+    five together must each occur, so that the count is no vacuous one; and the total is
++    cohorts and the rows issued later, as the committed pass read them
++    (:func:`_representation`), the kinds non-zero together in a month are counted, the
++    maturity being 0.0 in every month by the product's design, and three, four and five
++    together must each occur, so that the count is no vacuous one; and the total is
 +    compared by ``float.hex`` with the row's own seven kinds chained in S's order, and in
 +    some month the same kinds chained in the reverse order must part from it, so that a
 +    total chained in another order fails here.  :func:`test_the_claims_total_is_s_sum_in_s_order`
-+    holds the total to S's on the twins.
++    holds the total to S's on the twins, and the compiled model's C4 on the committed
++    points holds the compiled chain to this one.
 +    """
-+    total = _code(sec_model.Projection, "ALL")
-+    kinds = [_code(sec_model.Projection, kind) for kind in KINDS]
-+    assert kinds == list(range(7)) and total == 7, (kinds, total)
 +    found, counts, apart = [], {n: 0 for n in range(8)}, 0
-+    try:
-+        for key, label in zip(point_keys(sec_model), sec_model.Data.model_point_table().index):
-+            p = projection(sec_model, key)
-+            for t in range(p.proj_len() + 1):
-+                values = [p.claims(t, kind) for kind in kinds]
-+                counts[sum(v != 0.0 for v in values)] += 1
-+                if values[6] != 0.0:
-+                    found.append(f"point {label}, t = {t}: the maturity is {values[6]!r}")
-+                in_order = _chained(values)
-+                if p.claims(t, total).hex() != float(in_order).hex():
-+                    found.append(f"point {label}, t = {t}: {p.claims(t, total)!r}, the "
-+                                 f"kinds chained in S's order {in_order!r}")
-+                apart += float(_chained(values[::-1])).hex() != float(in_order).hex()
-+            del p
-+            _release(sec_model, key)
-+    finally:
-+        _release_all(sec_model)
++    for label in _committed().index:
++        for t, values, total in committed[label]["representation"]["claims"]:
++            counts[sum(v != 0.0 for v in values)] += 1
++            if values[6] != 0.0:
++                found.append(f"point {label}, t = {t}: the maturity is {values[6]!r}")
++            in_order = _chained(values)
++            if float(total).hex() != float(in_order).hex():
++                found.append(f"point {label}, t = {t}: {total!r}, the kinds chained in "
++                             f"S's order {in_order!r}")
++            apart += float(_chained(values[::-1])).hex() != float(in_order).hex()
 +    assert counts[6] == counts[7] == 0 and all(counts[n] > 0 for n in (3, 4, 5)), counts
 +    assert apart > 0, "the kinds chained in reverse part from S's order in no month"
 +    assert not found, found[:10]
@@ -5014,7 +5108,7 @@ index 1f338da..1d36dc3 100644
 +LOOPS = ("ann_count", "ann_pay", "ann_tests", "check_ann_ledger_resid")
 +
 +
-+def test_the_cohort_loops_add_in_s_order(sec_model):
++def test_the_cohort_loops_add_in_s_order(committed):
 +    """The four cohort loops are ``LTC_KR_S``'s, term for term and in its order, bit for
 +    bit (KRLIB-SEC-PLAN.md §6.6, *C*, *Sums*).
 +
@@ -5023,36 +5117,20 @@ index 1f338da..1d36dc3 100644
 +    a loop that took the companion's cohorts first, or ran its months the other way,
 +    computes the same total to a rounding, which T1, T2 and the checks, each to a
 +    tolerance, cannot see.  So on every committed point that pays the annuity, the twins
-+    and the rows in force with their cohorts carried in, in every month of the frame, each
-+    loop is compared by ``float.hex`` with its terms chained in S's order
-+    (:func:`_loop_terms`), each term read from the point's own cells, the ledger check as
-+    ``ann_count`` less its rebuild; and in some month of each loop the same terms chained
-+    in the reverse order must part from it, so that a loop in another order fails here.
++    and the rows in force with their cohorts carried in, in every month of the frame, as
++    the committed pass read them (:func:`_representation`), each loop is compared by
++    ``float.hex`` with its terms chained in S's order (:func:`_loop_terms`), each term
++    read from the point's own cells, the ledger check as ``ann_count`` less its rebuild;
++    and in some month of each loop the same terms chained in the reverse order must part
++    from it, so that a loop in another order fails here.
 +    """
 +    found, apart = [], {cell: 0 for cell in LOOPS}
-+    try:
-+        for key, label in zip(point_keys(sec_model), sec_model.Data.model_point_table().index):
-+            p = projection(sec_model, key)
-+            if not p.annuity_on():
-+                continue
-+            for t in range(p.proj_len()):
-+                for cell in LOOPS:
-+                    terms = _loop_terms(p, cell, t)
-+                    if cell == "check_ann_ledger_resid":
-+                        want = (p.ann_count(t) - _chained(terms) if terms
-+                                else p.ann_count(t) - 0.0)
-+                        back = p.ann_count(t) - _chained(terms[::-1])
-+                    else:
-+                        want, back = _chained(terms), _chained(terms[::-1])
-+                    got = p.cells[cell](t)
-+                    if float(got).hex() != float(want).hex():
-+                        found.append(f"point {label}: {cell}({t}) is {got!r}, its terms "
-+                                     f"in S's order {want!r}")
-+                    apart[cell] += float(back).hex() != float(want).hex()
-+            del p
-+            _release(sec_model, key)
-+    finally:
-+        _release_all(sec_model)
++    for label in _committed().index:
++        for t, cell, got, want, back in committed[label]["representation"]["loops"]:
++            if float(got).hex() != float(want).hex():
++                found.append(f"point {label}: {cell}({t}) is {got!r}, its terms in S's "
++                             f"order {want!r}")
++            apart[cell] += float(back).hex() != float(want).hex()
 +    assert all(apart.values()), apart
 +    assert not found, found[:10]
 +
@@ -5589,36 +5667,26 @@ index 1f338da..1d36dc3 100644
 +    assert not found, found
 +
 +
-+def test_every_parameterless_cell_returns_a_python_number(sec_model):
++def test_every_parameterless_cell_returns_a_python_number(committed):
 +    """Every parameterless cell but the reporting ones returns a Python int, float or bool.
 +
 +    R11: a ``Projection`` cell that reads a ``Data`` vector converts the element, ``int()``,
 +    ``float()`` or ``bool()``, so that modelx returns a Python number, as the compiled cell
 +    does, and not a numpy scalar, whose arithmetic and printing differ, and which C4
 +    compares as a kind of its own.  A conversion left out moves no number and still
-+    compiles, so it is asserted here: on every committed point, each parameterless cell
-+    outside :func:`kr_sec_support.reporting_cells` returns exactly an ``int``, a ``float``
-+    or a ``bool``.  Those that read an element of a ``Data`` array without a conversion of
-+    their own, ``sub65_gradient``, are held too.
++    compiles, so it is asserted here: on every committed point, as the committed pass read
++    it (:func:`_representation`), each parameterless cell outside
++    :func:`kr_sec_support.reporting_cells` returns exactly an ``int``, a ``float`` or a
++    ``bool``.
 +    """
-+    space = sec_model.Projection
-+    reporting = reporting_cells(SEC, space)
-+    names = sorted(name for name, cell in space.cells.items()
-+                   if not cell.parameters and name not in reporting)
++    names = set(committed[1]["representation"]["types"])
 +    assert {"point_id", "sex_code", "grade_code", "cv_form_code", "is_level_lapse",
 +            "issue_age", "term_age", "duration_mth_init", "policy_count", "annuity_on",
 +            "dementia_rider", "prem_int_rate", "surr_chg_years", "sub65_gradient",
-+            "net_prem_ratio", "ann_window", "ann_held_init"} <= set(names)
-+    found = []
-+    try:
-+        for key in point_keys(sec_model):
-+            proj = projection(sec_model, key)
-+            found += [f"{key}: {name} {type(value).__name__}" for name in names
-+                      if type(value := proj.cells[name]()) not in (int, float, bool)]
-+            del proj
-+            _release(sec_model, key)
-+    finally:
-+        _release_all(sec_model)
++            "net_prem_ratio", "ann_window", "ann_held_init"} <= names, names
++    found = [f"{label}: {name} {kind}" for label in _committed().index
++             for name, kind in committed[label]["representation"]["types"].items()
++             if kind not in ("int", "float", "bool")]
 +    assert not found, found
 +
 +
@@ -6089,7 +6157,7 @@ index 1f338da..1d36dc3 100644
  # ---------------------------------------------------------------------------
  # C2 -- the Phase 1 fingerprint
  
-@@ -8744,3 +10181,1209 @@ FINGERPRINT = {
+@@ -8744,3 +10185,1219 @@ FINGERPRINT = {
      },
  }
  # END generated fingerprint: LTC_KR_SEC
@@ -6252,11 +6320,14 @@ index 1f338da..1d36dc3 100644
 +
 +
 +# What the extremes reach in modelx, cache by cache, each the largest key a row caches:
-+# (the cache, the cell read, the position of the key, the largest key).
++# (the cache, the cell read, the position of the key, the largest key).  The cohorts are
++# read to z 119 by their amount and paid lives, which the instalments of the year under way
++# read, their live lives to 108 by the tests alone; and the policy month to 840 by the
++# account's run-off, its accumulation only over the 납입기간.
 +EXTREME_REACH = (("t", "pols_if_at", 0, 962), ("k", "care_surv", 1, 108),
 +                 ("t of (t, z)", "ann_carried", 0, 118), ("z of (t, z)", "ann_carried", 1, 119),
-+                 ("z", "ann_live_init", 0, 119), ("x", "prev_rate_at", 0, 100),
-+                 ("m", "prem_accum_factor", 0, 840))
++                 ("z", "ann_amount_init", 0, 119), ("x", "prev_rate_at", 0, 100),
++                 ("m", "av_ratio_m", 0, 840))
 +
 +
 +@pytest.mark.cython
@@ -6413,9 +6484,8 @@ index 1f338da..1d36dc3 100644
 +
 +
 +@pytest.mark.cython
-+@pytest.mark.parametrize("grid", GRIDS)
 +def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_build,
-+                                                                         tmp_path, grid):
++                                                                         tmp_path):
 +    """C4 on keys written as floats: the compiled model reads 60.0 as 60, as modelx does.
 +
 +    The committed table with its labels written ``1.0`` to ``28.0`` and its whole numbers
@@ -6428,11 +6498,13 @@ index 1f338da..1d36dc3 100644
 +    every point, and the compiled model must agree everywhere, every ``Data`` array
 +    included, in dtype and shape: by default on :data:`KEYED_POINTS`, the oldest point at
 +    84 and the 180-day point issued 13 months on, and with the full grid on every point,
-+    :data:`C4_CHUNK` rows at a time, each chunk with its cohorts.
++    :data:`C4_CHUNK` rows at a time, each chunk with its cohorts.  The grid is chosen
++    inside the test, which carries no ``sec_full`` mark, since a skipped compile test
++    fails the cython_kr job.
 +    """
 +    build = sec_build(SEC)
 +    rows = _committed()
-+    if grid == "core":
++    if not SEC_FULL:
 +        rows = rows.loc[list(KEYED_POINTS)]
 +    as_written = mx.read_model(_sec_inputs(tmp_path / "ints", rows,
 +                                           cohorts=_cohorts_for(rows)),
@@ -6655,7 +6727,11 @@ index 1f338da..1d36dc3 100644
 +# cache that reads past another's (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*;
 +# M2's review, finding 7): the roll-forward residual at 962, the t cache's last month,
 +# which reads the count at 963, past it; every other cell that reads t + 1, the count after
-+# the decrements and the void's refund, answers 0.0 outside cover first.  modelx answers a
++# the decrements and the void's refund, answers 0.0 outside cover first; and a cohort's
++# survival at more months survived than its month, care_surv(0, 1) and care_surv(107, 108),
++# which recurses to a month below 0, where every formula asks it at no more than the months
++# since the row's first on the books (WholeLife's C step: every cell called compiled at its
++# cache's last arguments, which found them).  modelx answers a
 +# month outside cover with zero, refuses a code it does not take, computes a survival, a
 +# cohort's 0.0 outside its window, a rate, a share or a ratio at any age or month, and
 +# refuses an age below the mortality table's first.
@@ -6672,6 +6748,7 @@ index 1f338da..1d36dc3 100644
 +    ("claims", (963, 0), ("ok", 0.0)), ("claims", (-1, 0), ("ok", 0.0)),
 +    ("care_surv", (964, 1), None), ("care_surv", (200, 109), None),
 +    ("care_surv", (-1, 1), None), ("care_surv", (200, -1), None),
++    ("care_surv", (0, 1), None), ("care_surv", (107, 108), None),
 +    ("ann_carried", (119, 1), ("ok", 0.0)), ("ann_carried", (0, 120), ("ok", 0.0)),
 +    ("ann_carried", (-1, 1), ("ok", 0.0)), ("ann_carried", (0, -1), ("ok", 0.0)),
 +    *[(cell, (z,), ("ok", 0.0)) for cell in COHORT_COLUMNS for z in (120, -1)],
@@ -6946,8 +7023,9 @@ index 1f338da..1d36dc3 100644
 +    it would carry an infinity on.
 +
 +    And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): every
-+    cache at either end, and the roll-forward residual in the ``t`` cache's last month,
-+    which reads the month after, past it, each raising ``IndexError`` compiled, beside what
++    cache at either end, the roll-forward residual in the ``t`` cache's last month, which
++    reads the month after, past it, and a cohort's survival at more months survived than its
++    month, which recurses below month 0, each raising ``IndexError`` compiled, beside what
 +    modelx does; and ``term_age_max`` raised to 101 (:data:`RAISED_BOUND`), which modelx
 +    projects and the compiled model refuses with ``IndexError`` as the frame reads the age
 +    101.  And ``Projection``'s ``idx`` at the table's edges (:data:`IDX_EDGES`): one past the
