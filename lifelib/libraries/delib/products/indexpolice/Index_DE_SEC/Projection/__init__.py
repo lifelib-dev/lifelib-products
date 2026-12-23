@@ -98,13 +98,15 @@ in force as it begins, or at the valuation date where it had begun before.
 
 .. rubric:: What a policy in force brings with it
 
-Eleven amounts a policy in force carries into the valuation date are read from its model
+Twelve amounts a policy in force carries into the valuation date are read from its model
 point, because today's basis would give them wrong. Four are balances: the account
 (:func:`av_pp_init`), its § 169 Abs. 3 shadow (:func:`av_min_pp_init`), the
 *Höchststandsicherung* ledger (:func:`guar_locked_init`) and the premiums paid
-(:func:`prem_paid_init`), on which the guarantee at *Rentenbeginn* stands. The fifth is the
-*Ratenzahlungszuschlag* its premium was guaranteed with (:func:`freq_load_init`), whatever
-today's table charges.
+(:func:`prem_paid_init`), on which the guarantee at *Rentenbeginn* stands. Two were struck
+at issue: the *Ratenzahlungszuschlag* its premium was guaranteed with
+(:func:`freq_load_init`), whatever today's table charges, and its acquisition charge
+(:func:`acq_charge_pp_init`), whatever its premium has become since. The *Beitragssumme*
+needs none: it is the premiums paid and those still to fall due (:func:`prem_sum`).
 
 The other six are of the *Indexjahr* a policy is part-way through
 (:func:`is_opening_year_y`). Its premium, the charges on it and the charge on the account
@@ -116,9 +118,13 @@ index, those behind the valuation date from :func:`index_sum_init` or
 :func:`index_return_year_init` and the rest from the path. **What is declared today reaches
 a policy at its next anniversary.**
 
-The charges on the premium and the account, the *Stornoabzug* and the guaranteed
-*Rentenfaktor* are the tariff's, and the model holds one tariff: a new value of one of them
-moves every point, in force or not.
+Nor does the rest of today's basis reach every policy alike. The index, the *Wahlrecht*, the
+two decrement tables, the *Stornoabzug* and the maintenance expense count from the valuation
+date on, in the policy year under way too. The charges on the premium and the account, and
+the number of premiums the acquisition charge is spread over, reach a policy at its next
+anniversary; they are the tariff's, and the model holds one, so a new value moves every
+point. *freq_load_table.csv*, ``acq_cost_rate``, ``zill_cap_rate``, ``acq_expense_rate`` and
+the bounds of what is issued, all but ``proj_len_y_max``, are new business's alone.
 
 .. rubric:: Codes
 
@@ -173,6 +179,8 @@ n = ann_start - entry      proj_len_y()                    Policy years to Rente
                                                            be run on
 k0                         k_start()                       Policy year the projection
                                                            opens in
+(none)                     years_begun()                   Policy years begun before
+                                                           the valuation date
 (none)                     is_opening_year_y(k)            Whether k was under way at
                                                            the valuation date
 12 k                       t_year(k)                       First month of k in the
@@ -206,6 +214,8 @@ P_b(k)                     prem_base_pp(k)                 Annual-mode premium d
 P(k)                       prem_gross_pp(k)                Premium actually collected
 (none)                     prem_due(t)                     Whether P falls due in t
 BS                         prem_sum()                      Beitragssumme
+(none)                     acq_charge_pp(),                Acquisition charge, the
+                           acq_charge_pp_init()            whole, and as fixed at issue
 alpha(k)                   prem_charge_acq_pp(k)           Acquisition charge, tariff
 alpha_5(k)                 prem_charge_acq_min_pp(k)       The same over five years
 beta P(k)                  prem_charge_adm_pp(k)           Charge on the premium
@@ -469,6 +479,12 @@ def freq_load_init():
     return float(data.freq_load_init()[idx])                         # noqa: F821
 
 
+def acq_charge_pp_init():
+    """The acquisition charge a policy in force was written with, the whole of it; 0 on any
+    other."""
+    return float(data.acq_charge_pp_init()[idx])                     # noqa: F821
+
+
 def index_base_pp_init():
     """The base of the *Indexjahr* under way, the balance it opened with; 0 where none is.
 
@@ -595,10 +611,15 @@ def proj_len():
 
     * one whose *Rentenbeginn* fell at or before the valuation date, which an in-force
       extract should not carry;
-    * one the contract does not issue: an *Eintrittsalter* outside ``entry_age_min``, 25,
-      and ``entry_age_max``, 55; a *Rentenbeginn* outside ``ann_start_age_min``, 62, and
-      ``ann_start_age_max``, 70; an *Aufschubdauer* outside ``proj_len_y_min``, 12, and
-      ``proj_len_y_max``, 40 (``product-spec.md``).
+    * one issued from the valuation date on that the contract does not issue: an
+      *Eintrittsalter* outside ``entry_age_min``, 25, and ``entry_age_max``, 55; a
+      *Rentenbeginn* outside ``ann_start_age_min``, 62, and ``ann_start_age_max``, 70; an
+      *Aufschubdauer* below ``proj_len_y_min``, 12 (``product-spec.md``).  A policy in force
+      was issued on the terms of its own day, and a contract of before 2012 may begin its
+      *Rente* at 60;
+    * one with an *Aufschubdauer* above ``proj_len_y_max``, 40, in force or not;
+    * one in force whose :func:`acq_charge_pp_init` is nothing while a premium that bears
+      part of the charge is still to fall due, on a tariff that has such a charge.
 
     ``proj_len_y_max`` and ``Data.future_horizon_mth`` are what the compiled model's caches
     are sized from (``spec_sec.py``).  Raising either needs the spec's sizes raised and the
@@ -609,21 +630,29 @@ def proj_len():
     if n <= 0:
         raise ValueError(f"point_id {point_id()}: duration_mth {duration_mth_init()} is at "
                          f"or past Rentenbeginn, policy month {end_mth()}")
-    if entry_age() < entry_age_min:                                  # noqa: F821
-        raise ValueError(f"point_id {point_id()}: entry_age {entry_age()} is below "
-                         f"entry_age_min, {entry_age_min}")          # noqa: F821
-    if entry_age() > entry_age_max:                                  # noqa: F821
-        raise ValueError(f"point_id {point_id()}: entry_age {entry_age()} is above "
-                         f"entry_age_max, {entry_age_max}")          # noqa: F821
-    if ann_start_age() < ann_start_age_min:                          # noqa: F821
-        raise ValueError(f"point_id {point_id()}: ann_start_age {ann_start_age()} is below "
-                         f"ann_start_age_min, {ann_start_age_min}")  # noqa: F821
-    if ann_start_age() > ann_start_age_max:                          # noqa: F821
-        raise ValueError(f"point_id {point_id()}: ann_start_age {ann_start_age()} is above "
-                         f"ann_start_age_max, {ann_start_age_max}")  # noqa: F821
-    if proj_len_y() < proj_len_y_min:                                # noqa: F821
-        raise ValueError(f"point_id {point_id()}: an Aufschubdauer of {proj_len_y()} years "
-                         f"is below proj_len_y_min, {proj_len_y_min}")  # noqa: F821
+    if duration_mth_init() <= 0:
+        if entry_age() < entry_age_min:                              # noqa: F821
+            raise ValueError(f"point_id {point_id()}: entry_age {entry_age()} is below "
+                             f"entry_age_min, {entry_age_min}")      # noqa: F821
+        if entry_age() > entry_age_max:                              # noqa: F821
+            raise ValueError(f"point_id {point_id()}: entry_age {entry_age()} is above "
+                             f"entry_age_max, {entry_age_max}")      # noqa: F821
+        if ann_start_age() < ann_start_age_min:                      # noqa: F821
+            raise ValueError(f"point_id {point_id()}: ann_start_age {ann_start_age()} is "
+                             f"below ann_start_age_min, {ann_start_age_min}")  # noqa: F821
+        if ann_start_age() > ann_start_age_max:                      # noqa: F821
+            raise ValueError(f"point_id {point_id()}: ann_start_age {ann_start_age()} is "
+                             f"above ann_start_age_max, {ann_start_age_max}")  # noqa: F821
+        if proj_len_y() < proj_len_y_min:                            # noqa: F821
+            raise ValueError(f"point_id {point_id()}: an Aufschubdauer of {proj_len_y()} "
+                             f"years is below proj_len_y_min, "
+                             f"{proj_len_y_min}")                    # noqa: F821
+    elif not acq_charge_pp_init() > 0.0:
+        bearing = min(max(zill_years, 5.0), float(prem_term_y()))    # noqa: F821
+        if (float(years_begun()) < bearing
+                and min(acq_cost_rate, zill_cap_rate) > 0.0):        # noqa: F821
+            raise ValueError(f"point_id {point_id()}: acq_charge_pp_init must be above 0 "
+                             f"while a premium that bears the charge is still to fall due")
     if proj_len_y() > proj_len_y_max:                                # noqa: F821
         raise ValueError(f"point_id {point_id()}: an Aufschubdauer of {proj_len_y()} years "
                          f"is above proj_len_y_max, {proj_len_y_max}")  # noqa: F821
@@ -679,6 +708,16 @@ def k_start():
     defined from here: what came before it is in the opening state.
     """
     return max(duration_mth_init(), 0) // 12
+
+
+def years_begun():
+    """The policy years begun before the valuation date, whose premiums are behind it.
+
+    ``duration_mth_init()`` in years, a part of one counted whole: 8 at 96 months, 9 at 97,
+    and 0 on a policy not in force.  Policy year ``years_begun()`` is the first to begin in
+    the projection.
+    """
+    return (max(duration_mth_init(), 0) + 11) // 12
 
 
 def is_opening_year_y(k):
@@ -764,12 +803,19 @@ def age(t):
 def prem_sum():
     """``BS``: the *Beitragssumme*, on the **annual-mode** premium.
 
-    ``prem_gross_pp x prem_term_y``, the premiums payable over the whole contract, counted
-    from issue; a single premium is its own sum.  The *Ratenzahlungszuschlag* does **not**
-    enter it: a surcharge for paying in instalments is not more insurance bought, so it may
-    not inflate the acquisition charge or the floor on the death benefit.
+    The premiums payable over the whole contract, ``prem_gross_pp x prem_term_y``; a single
+    premium is its own sum.  A policy in force may have had its premium changed since issue,
+    or a *Zuzahlung* taken in, so there it is what has been paid, :func:`prem_paid_init`,
+    and the premiums still to fall due.
+
+    The *Ratenzahlungszuschlag* does **not** enter it: a surcharge for paying in instalments
+    is not more insurance bought, so it may not inflate the acquisition charge or the floor
+    on the death benefit.
     """
-    return float(data.prem_gross_pp()[idx]) * prem_term_y()          # noqa: F821
+    ahead = prem_term_y() - years_begun()
+    if ahead <= 0:
+        return prem_paid_init()
+    return prem_paid_init() + float(data.prem_gross_pp()[idx]) * ahead  # noqa: F821
 
 
 def freq_load():
@@ -806,23 +852,35 @@ def prem_gross_pp(k):
     return prem_base_pp(k) * freq_load()
 
 
-def prem_charge_acq_pp(k):
-    """``alpha(k)``: the acquisition charge deducted from the premium of policy year k.
+def acq_charge_pp():
+    """The acquisition charge of the contract, the whole of it, per policy.
 
     ``min(acq_cost_rate, zill_cap_rate) x BS``, 2.5 % of the *Beitragssumme* at the DeckRV
-    *Höchstzillmersatz* of 25 per mille, spread evenly over the first ``zill_years``
-    premiums, or all of them where there are fewer.  Zero in the policy year under way at
-    the valuation date, whose premium has borne it.
+    *Höchstzillmersatz* of 25 per mille.  It is struck once, at issue, on the premium and
+    the tariff of that day: one in force keeps its own, :func:`acq_charge_pp_init`, however
+    its premium or the tariff has changed since.
 
     A **charge**, a deduction from the policyholder's account.  The insurer's own
     acquisition **expense** is :func:`exp_acq_pp`, which falls in one lump at issue.
+    """
+    if duration_mth_init() > 0:
+        return acq_charge_pp_init()
+    return min(acq_cost_rate, zill_cap_rate) * prem_sum()            # noqa: F821
+
+
+def prem_charge_acq_pp(k):
+    """``alpha(k)``: the acquisition charge deducted from the premium of policy year k.
+
+    :func:`acq_charge_pp` spread evenly over the first ``zill_years`` premiums, or all of
+    them where there are fewer.  Zero in the policy year under way at the valuation date,
+    whose premium has borne it.
     """
     if k < k_start() or is_opening_year_y(k):
         return 0.0
     spread = min(zill_years, float(prem_term_y()))                   # noqa: F821
     if k >= spread:
         return 0.0
-    return min(acq_cost_rate, zill_cap_rate) * prem_sum() / spread   # noqa: F821
+    return acq_charge_pp() / spread
 
 
 def prem_charge_acq_min_pp(k):
@@ -838,7 +896,7 @@ def prem_charge_acq_min_pp(k):
     spread = min(5.0, float(prem_term_y()))
     if k >= spread:
         return 0.0
-    return min(acq_cost_rate, zill_cap_rate) * prem_sum() / spread   # noqa: F821
+    return acq_charge_pp() / spread
 
 
 def prem_charge_adm_pp(k):

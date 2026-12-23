@@ -57,16 +57,17 @@ freq_load_file         freq_load_table()           freq_load_table.csv
 
 .. rubric:: The in-force interface
 
-``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``: the
-policies the point stands for, and the policy months **begun before the valuation date**.
-A policy issued on that date is 0; one issued two weeks before it is 1, its first premium
-behind it; one whose tenth anniversary it is, 120, and that anniversary's premium is month
-0's; one whose tenth anniversary was two weeks before it, 121, and its next premium falls at
-``t = 11``. A policy issued ``k`` months after it is ``-k``, ``k`` at most
+``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``. The
+first is the policies the point stands for: those still in force at the valuation date, or
+those issued on it or after. The second is the policy months **begun before the valuation
+date**. A policy issued on that date is 0; one issued two weeks before it is 1, its first
+premium behind it; one whose tenth anniversary it is, 120, and that anniversary's premium is
+month 0's; one whose tenth anniversary was two weeks before it, 121, and its next premium
+falls at ``t = 11``. A policy issued ``k`` months after it is ``-k``, ``k`` at most
 ``future_horizon_mth``, 120 as shipped.
 
-Eleven more hold what a policy in force brings with it, per policy, and are 0 or blank on
-any other. Five are the policy's in whatever month of its policy year it is:
+Twelve more hold what a policy in force brings with it, per policy, and are 0 or blank on
+any other. Six are the policy's in whatever month of its policy year it is:
 
 ======================  ===============================================================
 Column                  What a policy in force carries into the valuation date
@@ -81,6 +82,8 @@ prem_paid_init          The annual-mode premiums fallen due before the valuation
                         that of the policy year under way among them
 freq_load_init          The *Ratenzahlungszuschlag* multiplier the policy was written
                         with, 1.05 for 5 per cent
+acq_charge_pp_init      The acquisition charge struck at issue, the whole of it, which the
+                        first premiums bear in equal parts
 ======================  ===============================================================
 
 Six describe the *Indexjahr* a policy is part-way through. What it runs on was fixed when it
@@ -106,26 +109,37 @@ number of whole policy years.
 policy year after the first, whose base is 0: the base always, the declared rate where some
 of the surplus is left to the *sichere Verzinsung*, the Cap and the sum where the Cap pays
 the rest, the Quote and the growth where the Quote does. ``av_min_pp_init`` is read until
-the final policy year, in which nobody surrenders, ``freq_load_init`` until the last premium
-has fallen due, ``prem_paid_init`` where the policy has a *Garantieniveau*, and the other
-two on every policy in force. Elsewhere on a policy in force a column may be blank, or hold
-what the administration system holds: no cash flow reads it, and
-``Projection.result_index``, which prints the amounts of both designs, shows a blank as 0.
+the final policy year, in which nobody surrenders; ``freq_load_init``, and ``prem_gross_pp``
+itself, until the last premium has fallen due; ``acq_charge_pp_init`` until the fifth has,
+or the last of fewer; ``prem_paid_init`` where the policy has a *Garantieniveau* or a floor
+under its death benefit; and the other two on every policy in force. Elsewhere on a policy
+in force a column may be blank, or hold what the administration system holds: no cash flow
+reads it, and it is handed on as given, a blank as 0, to ``Projection.result_index``, which
+prints the amounts of both designs.
 
-**What an extract must hold.** The charges on the premium and on the account, the
-*Stornoabzug* and the guaranteed *Rentenfaktor* are References of ``Projection``, the one
-tariff of every point, as in :mod:`~.Index_DE_S`. A book written on two tariffs runs as two.
+**A contract may have changed since issue**, and is given as it stands. ``prem_gross_pp`` is
+the premium still to fall due, and ``prem_paid_init`` what has been paid, at the premiums
+there were, a *Zuzahlung* among them; the *Beitragssumme* is the two together
+(``Projection.prem_sum``). ``prem_term_y`` is the number of premiums counted from issue, so
+a policy made paid-up has as many as it has paid. The acquisition charge stays what it was
+struck at.
+
+**What is not the policy's own.** The charges on the premium and on the account, the number
+of premiums the acquisition charge is spread over, the *Stornoabzug* and the *Rentenfaktor*
+are References of ``Projection``, the one tariff of every point, as in
+:mod:`~.Index_DE_S`. A book written on two tariffs runs as two.
 
 .. rubric:: What is checked
 
 Each reader checks the file it reads, over the whole of it at once, and the first rule that
 fails raises ``ValueError``, naming the file and every point, line or key at fault: a
 missing column, a repeated key, a value that is not a number or lies outside its range, a
-path whose years leave a gap, an opening state that contradicts itself. ``Index_DE_S`` met
-most of these only when a projection reached them, and read some without a word. Whether a
-point is still before its *Rentenbeginn* at the valuation date, and whether the contract
-issues it, are rules of the product rather than of the table, and ``Projection.proj_len``
-checks them.
+rate given in per cent among them, a path whose years leave a gap, an opening state that
+contradicts itself. ``Index_DE_S`` met most of these only when a projection reached them,
+and read some without a word. Whether a point is still before its *Rentenbeginn* at the
+valuation date, whether the contract issues it, and whether a policy in force lacks an
+acquisition charge its tariff has, are rules of the product rather than of the table, and
+``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -159,6 +173,7 @@ av_min_pp_init()            float64  [point]           its column
 guar_locked_init()          float64  [point]           its column
 prem_paid_init()            float64  [point]           its column
 freq_load_init()            float64  [point]           its column
+acq_charge_pp_init()        float64  [point]           its column
 index_base_pp_init()        float64  [point]           its column
 surplus_rate_init()         float64  [point]           its column
 index_cap_init()            float64  [point]           its column
@@ -223,7 +238,7 @@ def input_dir():
 def model_point_table():
     """The model point table, read from *model_point_table_sec.csv* and checked.
 
-    Indexed by ``point_id``.  Thirteen columns are the in-force interface (the Space
+    Indexed by ``point_id``.  Fourteen columns are the in-force interface (the Space
     docstring); the rest are ``Index_DE_S``'s, but ``dur_init``, which ``duration_mth``
     replaces, and ``row_kind``, ``source_policy_id`` and ``source_mth``, which record where
     the generator took each shipped row from and which no formula reads.
@@ -236,21 +251,21 @@ def model_point_table():
     3. every number is one its column can hold, whole where it is a count of months or
        years, below ``2**53`` in size, and finite;
     4. no ``point_id`` appears twice;
-    5. each opening column holds a number its rule admits on every policy in force whose
-       cash flows read it;
-    6. a policy not in force brings none of them, and one in its first policy year no base
-       and no credit;
+    5. the premium, and each opening column, holds a number its rule admits on every policy
+       whose cash flows read it, and a number or nothing on any other;
+    6. a policy not in force brings no opening state, and one in its first policy year no
+       base and no credit;
     7. ``prem_term_y`` is at most the years to *Rentenbeginn*;
     8. what a policy brings can be true together.  Its account holds every credit of its
        ledger, and the base of its *Indexjahr*, less a charge of 5 per cent at the most; its
-       shadow account is above it by a twentieth of the *Beitragssumme* at the most, more
-       than any spread of the acquisition cost makes; the premiums paid and those still to
-       fall due are no more than the *Beitragssumme*; and capped months sum to no more than
-       the Cap for each.  A number within 1 per cent passes, as one rounded to the cent, or
-       to a few decimals, must.
+       shadow account is at most half as much again as the account and the acquisition
+       charge together, more than any spread of that charge makes; no premium bears more of
+       that charge than it brings; and capped months sum to no more than the Cap for each.
+       A number within 1 per cent passes, as one rounded to the cent, or to a few decimals,
+       must.
 
-    An opening column no cash flow of its point reads is returned as given where its rule
-    admits it, and as 0 where it is blank or anything else.
+    The premium, or an opening column, that no cash flow of its point reads is returned as
+    given, and as 0 where it is blank.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -266,19 +281,20 @@ def model_point_table():
          f"a whole number of months, {-int(horizon)} or more"),
         ("entry_age", 0.0, big, True, "a whole number of years, 0 or more"),
         ("ann_start_age", 0.0, big, True, "a whole number of years, 0 or more"),
-        ("prem_gross_pp", above_0, inf, False, "a number above 0"),
         ("prem_term_y", 1.0, big, True, "a whole number of years, 1 or more"),
         ("guar_level", 0.0, 1.0, False, "a number from 0 to 1"),
-        ("guar_rate", 0.0, 1.0, False, "a number from 0 to 1"),
+        ("guar_rate", 0.0, 0.1, False, "a number from 0 to 0.1"),
         ("death_min_rate", 0.0, 2.0, False, "a number from 0 to 2"),
         ("surr_charge_on", 0.0, 1.0, True, "0 or 1"),
     )
     state = ("av_pp_init", "av_min_pp_init", "guar_locked_init", "prem_paid_init",
-             "freq_load_init", "index_base_pp_init", "surplus_rate_init", "index_cap_init",
-             "index_quote_init", "index_sum_init", "index_return_year_init")
+             "freq_load_init", "acq_charge_pp_init", "index_base_pp_init",
+             "surplus_rate_init", "index_cap_init", "index_quote_init", "index_sum_init",
+             "index_return_year_init")
+    amounts = ("prem_gross_pp", *state)
     labels = ("policy_id", "sex", "prem_form", "prem_freq", "payoff_form", "index_id",
               "elect_id", "ann_option")
-    for column in [rule[0] for rule in numbers] + list(state) + list(labels):
+    for column in [rule[0] for rule in numbers] + list(amounts) + list(labels):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
     values = {}
@@ -296,11 +312,13 @@ def model_point_table():
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
 
-    mth, prem, term = (values[c] for c in ("duration_mth", "prem_gross_pp", "prem_term_y"))
+    mth, term = values["duration_mth"], values["prem_term_y"]
     years = values["ann_start_age"] - values["entry_age"]
-    held, behind = mth > 0, mth % 12
+    held, behind, fallen = mth > 0, mth % 12, -(-mth // 12)
     later = held & (mth > 12) & (behind > 0)
-    floored, promised = held & (mth < 12 * (years - 1)), held & (values["guar_level"] > 0)
+    due, bears = fallen < term, held & (fallen < term.clip(upper=5))
+    floored = held & (mth < 12 * (years - 1))
+    promised = held & ((values["guar_level"] > 0) | (values["death_min_rate"] > 0))
     elections = election_table()
     shares = dict(zip(zip(elections["elect_id"], elections["t"]), elections["w"]))
     share = pd.Series(                                               # noqa: F821
@@ -309,54 +327,62 @@ def model_point_table():
     quote = table["payoff_form"] == "quote"
     by_cap, by_quote = later & ~quote & ~(share <= 0), later & quote & ~(share <= 0)
     opening = (
+        (amounts[0], above_0, inf, due,
+         "a number above 0 while a premium is still to fall due"),
         (state[0], above_0, inf, held, "a number above 0 on a policy in force"),
         (state[1], above_0, inf, floored,
          "a number above 0 on a policy in force before its final policy year"),
         (state[2], 0.0, inf, held, "a number, 0 or more, on a policy in force"),
         (state[3], above_0, inf, promised,
-         "a number above 0 on a policy in force with a guar_level"),
-        (state[4], 1.0, 2.0, held & (mth <= 12 * (term - 1)),
+         "a number above 0 on a policy in force with a guar_level or a death_min_rate"),
+        (state[4], 1.0, 2.0, held & due,
          "a number from 1 to 2 while a premium is still to fall due"),
-        (state[5], above_0, inf, later,
+        (state[5], 0.0, inf, bears,
+         "a number, 0 or more, while one of the first five premiums is still to fall due"),
+        (state[6], above_0, inf, later,
          "a number above 0 part-way through a policy year after the first"),
-        (state[6], 0.0, 1.0, later & ~(share >= 1),
-         "a number from 0 to 1 part-way through a policy year with a sichere Verzinsung"),
-        (state[7], above_0, 1.0, by_cap,
+        (state[7], 0.0, 0.2, later & ~(share >= 1),
+         "a number from 0 to 0.2 part-way through a policy year with a sichere Verzinsung"),
+        (state[8], above_0, 1.0, by_cap,
          "a number above 0 and at most 1 part-way through an Indexjahr its Cap pays"),
-        (state[8], above_0, 10.0, by_quote,
+        (state[9], above_0, 10.0, by_quote,
          "a number above 0 and at most 10 part-way through an Indexjahr its Quote pays"),
-        (state[9], -1.0, 1.0, by_cap,
+        (state[10], -1.0, 1.0, by_cap,
          "a number from -1 to 1 part-way through an Indexjahr its Cap pays"),
-        (state[10], -1.0, 1.0, by_quote,
+        (state[11], -1.0, 1.0, by_quote,
          "a number from -1 to 1 part-way through an Indexjahr its Quote pays"),
     )
     nothing = {}
     for column, least, most, read, rule in opening:
         v = pd.to_numeric(table[column], errors="coerce")            # noqa: F821
+        blank = table[column].isna()
         ok = (v >= least) & (v <= most) & (v < inf)
-        bad = table.loc[read & ~ok, "point_id"].tolist()
-        if bad:
-            raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
-                             f"{bad}")
-        nothing[column] = table[column].isna() | (v == 0)
-        values[column] = v.where(ok, 0.0).astype("float64")
+        for wrong, must in ((read & ~ok, rule),
+                            (~(v.abs() < inf) & ~blank, "a number, or blank")):
+            bad = table.loc[wrong, "point_id"].tolist()
+            if bad:
+                raise ValueError(f"{name}: {column} must be {must}; it is not at point_id "
+                                 f"{bad}")
+        nothing[column] = blank | (v == 0)
+        values[column] = v.where(~blank, 0.0).astype("float64")
     rules = [(held | nothing[column],
               f"{column} must be 0 on a policy not in force, duration_mth 0 or less")
              for column in state]
     rules += [(~held | (mth >= 12) | nothing[column],
                f"{column} must be 0 in the first policy year")
               for column in ("guar_locked_init", "index_base_pp_init")]
-    account, total = 1.01 * values["av_pp_init"], 1.01 * prem * term
-    ahead = prem * (term + (-mth // 12)).clip(lower=0)
+    account = 1.01 * values["av_pp_init"]
+    charge = values["acq_charge_pp_init"].where(bears, 0.0)
     rules += [
         (term <= years, "prem_term_y must be at most ann_start_age less entry_age"),
         (~held | (values["guar_locked_init"] <= account),
          "guar_locked_init must be at most av_pp_init, which holds every credit"),
-        (~floored | (values["av_min_pp_init"] <= account + 0.05 * prem * term),
-         "av_min_pp_init must be at most av_pp_init and a twentieth of the Beitragssumme"),
-        (~promised | (values["prem_paid_init"] + ahead <= total),
-         "prem_paid_init and the premiums still to fall due must be at most the "
-         "Beitragssumme, prem_gross_pp times prem_term_y"),
+        (~floored | (values["av_min_pp_init"] <= 1.5 * (values["av_pp_init"] + charge)),
+         "av_min_pp_init must be at most half as much again as av_pp_init and "
+         "acq_charge_pp_init together"),
+        (~bears | (charge <= 1.01 * term.clip(upper=5) * values["prem_gross_pp"]),
+         "acq_charge_pp_init must be at most prem_gross_pp for each of the first five "
+         "premiums"),
         (~later | (0.95 * values["index_base_pp_init"] <= account),
          "index_base_pp_init must be at most av_pp_init, which holds it"),
         (~by_cap | (values["index_sum_init"]
@@ -368,7 +394,7 @@ def model_point_table():
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {rule}; it is not at point_id {bad}")
-    return table.assign(**{column: values[column] for column in state}).set_index(
+    return table.assign(**{column: values[column] for column in amounts}).set_index(
         "point_id")
 
 
@@ -459,8 +485,8 @@ def surplus_rate_table():
     ``Index_DE_S``'s file, **[std]**: the rate that is the option budget.  **Its years count
     from the valuation date here**, as the Caps' do: two policies whose *Indexjahre* begin
     in the same twelve months are granted one declaration, whatever their ages.  Refused,
-    naming the lines: a missing column, a rate that is not a number from 0 to 1, and years
-    that do not run from 0 without a gap or a repeat.
+    naming the lines: a missing column, a rate that is not a number from 0 to 0.2, as one
+    given in per cent is not, and years that do not run from 0 without a gap or a repeat.
     """
     name = surplus_rate_file                                         # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -471,10 +497,10 @@ def surplus_rate_table():
         raise ValueError(f"{name} has no rows")
     year = pd.to_numeric(table["t"], errors="coerce")                # noqa: F821
     rate = pd.to_numeric(table["surplus_rate"], errors="coerce")     # noqa: F821
-    bad = (table.index[~((rate >= 0) & (rate <= 1))] + 2).tolist()
+    bad = (table.index[~((rate >= 0) & (rate <= 0.2))] + 2).tolist()
     if bad:
-        raise ValueError(f"{name}: surplus_rate must be a number from 0 to 1; it is not on "
-                         f"line {bad}")
+        raise ValueError(f"{name}: surplus_rate must be a number from 0 to 0.2; it is not "
+                         f"on line {bad}")
     if sorted(year.tolist()) != list(range(len(table))):
         raise ValueError(f"{name}: the years t must run from 0 without a gap or a repeat")
     return table.assign(t=year.astype("int64"), surplus_rate=rate.astype("float64"))
@@ -648,8 +674,8 @@ def sex_code():
 
 
 def prem_gross_pp():
-    """The annual-mode premium of every model point, or its single premium: float64
-    [point]."""
+    """The annual-mode premium of every model point, as it still falls due, or its single
+    premium: float64 [point]."""
     return model_point_table()["prem_gross_pp"].to_numpy(dtype="float64")
 
 
@@ -721,6 +747,12 @@ def freq_load_init():
     """The *Ratenzahlungszuschlag* multiplier a policy in force was written with: float64
     [point]; 0 on any other."""
     return model_point_table()["freq_load_init"].to_numpy(dtype="float64")
+
+
+def acq_charge_pp_init():
+    """The acquisition charge a policy in force was written with, the whole of it: float64
+    [point]; 0 on any other."""
+    return model_point_table()["acq_charge_pp_init"].to_numpy(dtype="float64")
 
 
 def index_base_pp_init():

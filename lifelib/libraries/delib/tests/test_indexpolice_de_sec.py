@@ -124,8 +124,10 @@ BY_CAP = "part-way through an Indexjahr its Cap pays"
 BY_QUOTE = "part-way through an Indexjahr its Quote pays"
 YEARS_0, YEARS_1 = ("a whole number of years, 0 or more",
                     "a whole number of years, 1 or more")
+DUE = "while a premium is still to fall due"
+BEARS = "while one of the first five premiums is still to fall due"
 ACCOUNT = ("av_pp_init", "av_min_pp_init", "guar_locked_init", "prem_paid_init",
-           "freq_load_init")
+           "acq_charge_pp_init", "freq_load_init")
 YEAR = ("index_base_pp_init", "surplus_rate_init", "index_cap_init", "index_quote_init",
         "index_sum_init", "index_return_year_init")
 
@@ -148,26 +150,33 @@ CASES = Cases(
     # Branches S's own points leave: a paying term shorter than either spread, half of each
     # arm under the Quote, and a death benefit its floor sets for years; a single premium
     # part-way to the sichere Verzinsung, taken as an annuity; and a guarantee that binds
-    # under a Stornoabzug, on a policy issued at the shortest Aufschubdauer.
+    # under a Stornoabzug, on a policy issued at the shortest Aufschubdauer.  And two that
+    # S has in force and today's bounds would not issue: one from 22 to a Rente at 60, one
+    # from 62 to 72.
     variants={101: (4, {"policy_id": "IDX-V00101", "payoff_form": "quote",
                         "index_id": "houseidx_vol5", "elect_id": "half_half",
                         "prem_term_y": 2, "death_min_rate": 1.25, "surr_charge_on": 0}),
               102: (7, {"policy_id": "IDX-V00102", "elect_id": "switch_at_15",
                         "entry_age": 45, "ann_option": "annuity"}),
               103: (6, {"policy_id": "IDX-V00103", "ann_start_age": 62, "prem_term_y": 12,
-                        "guar_level": 1.0, "elect_id": "always_safe", "guar_rate": 0.0})},
+                        "guar_level": 1.0, "elect_id": "always_safe", "guar_rate": 0.0}),
+              104: (8, {"policy_id": "IDX-V00104", "entry_age": 22, "ann_start_age": 60}),
+              105: (13, {"policy_id": "IDX-V00105", "entry_age": 62, "ann_start_age": 72,
+                         "prem_term_y": 10})},
     splices=((1, 1), (1, 11), (1, 101), (2, 34), (3, 41), (4, 12), (5, 100), (6, 13),
              (7, 30), (8, 100), (9, 71), (9, 143), (10, 185), (12, 443), (13, 150),
-             (101, 7), (101, 25), (102, 185), (103, 71),
+             (101, 7), (101, 25), (102, 185), (103, 71), (105, 65),
              # the full grid's
              (1, 12), (1, 13), (1, 59), (2, 125), (2, 323), (3, 12), (4, 3), (4, 383),
              (5, 263), (6, 179), (7, 1), (7, 12), (7, 143), (8, 323), (9, 60), (10, 179),
-             (10, 180), (11, 17), (12, 6), (13, 71), (101, 24), (102, 180), (103, 143)),
+             (10, 180), (11, 17), (12, 6), (13, 71), (101, 24), (102, 180), (103, 143),
+             (104, 449)),
     futures=((1, 1), (4, 120), (3, 13), (7, 5), (12, 24), (101, 40)),
     full=frozenset({(1, 12), (1, 13), (1, 59), (2, 125), (2, 323), (3, 12), (4, 3),
                     (4, 383), (5, 263), (6, 179), (7, 1), (7, 12), (7, 143), (8, 323),
                     (9, 60), (10, 179), (10, 180), (11, 17), (12, 6), (13, 71), (101, 24),
-                    (102, 180), (103, 143), (7, -5), (12, -24), (101, -40)}),
+                    (102, 180), (103, 143), (104, 449), (7, -5), (12, -24),
+                    (101, -40)}),
     coded={"pols_if_at": ("BEF_DECR", "AFT_DEATH", "AFT_LAPSE"),
            "claims": ("DEATH", "LAPSE", "MATURITY")},
     # A restated row has an index path of its own (_own_paths); it opens on S's state at its
@@ -201,39 +210,43 @@ CASES = Cases(
     valuation_clock=("inflation_factor",),
     held=((FREQ, lambda t: t.assign(freq_load=t["freq_load"] + 0.01),
            ("freq_load", ("prem_gross_pp", (0,)), ("premiums", (0,)))),
-          ("acq_expense_rate", 0.03, (("exp_acq_pp", (0,)), ("expenses", (0,))))),
+          ("acq_expense_rate", 0.03, (("exp_acq_pp", (0,)), ("expenses", (0,)))),
+          *((rate, 0.02, ("acq_charge_pp", ("prem_charge_acq_pp", (1,)),
+                          ("prem_charge_acq_min_pp", (1,))))
+            for rate in ("acq_cost_rate", "zill_cap_rate"))),
     columns={
         "policy_count": ("a number, 0 or more", (-0.5,)),
         "duration_mth": ("a whole number of months, -120 or more", (-121,)),
         "entry_age": (YEARS_0, (-1,)),
         "ann_start_age": (YEARS_0, (-1,)),
-        "prem_gross_pp": ("a number above 0", (0.0, -1.0)),
+        "prem_gross_pp": (f"a number above 0 {DUE}", (0.0, -1.0)),
         "prem_term_y": (YEARS_1, (0,)),
         "guar_level": ("a number from 0 to 1", (-0.1, 1.1, 90.0)),
-        "guar_rate": ("a number from 0 to 1", (-0.1, 1.1, 2.75)),
+        "guar_rate": ("a number from 0 to 0.1", (-0.01, 0.11, 1.0, 2.75)),
         "death_min_rate": ("a number from 0 to 2", (-0.1, 2.1, 50.0)),
         "surr_charge_on": ("0 or 1", (-1, 2, 0.5)),
         "av_pp_init": (f"a number above 0 {IN_FORCE}", (0.0, -1.0)),
         "av_min_pp_init": (f"a number above 0 {IN_FORCE} before its final policy year",
                            (0.0, -1.0)),
         "guar_locked_init": (f"a number, 0 or more, {IN_FORCE}", (-1.0,)),
-        "prem_paid_init": (f"a number above 0 {IN_FORCE} with a guar_level", (0.0, -1.0)),
-        "freq_load_init": ("a number from 1 to 2 while a premium is still to fall due",
-                           (0.0, 0.05, 2.1, 105.0)),
+        "prem_paid_init": (f"a number above 0 {IN_FORCE} with a guar_level or a "
+                           "death_min_rate", (0.0, -1.0)),
+        "acq_charge_pp_init": (f"a number, 0 or more, {BEARS}", (-1.0,)),
+        "freq_load_init": (f"a number from 1 to 2 {DUE}", (0.0, 0.05, 2.1, 105.0)),
         "index_base_pp_init": (f"a number above 0 {LATER}", (0.0, -1.0)),
         "surplus_rate_init": (
-            "a number from 0 to 1 part-way through a policy year with a sichere Verzinsung",
-            (-0.1, 1.1, 2.5)),
+            "a number from 0 to 0.2 part-way through a policy year with a sichere "
+            "Verzinsung", (-0.01, 0.21, 1.0, 2.5)),
         "index_cap_init": (f"a number above 0 and at most 1 {BY_CAP}", (0.0, 1.1, 3.0)),
         "index_quote_init": (f"a number above 0 and at most 10 {BY_QUOTE}",
                              (0.0, 10.1, 60.0)),
         "index_sum_init": (f"a number from -1 to 1 {BY_CAP}", (-1.1, 1.1, 5.85)),
         "index_return_year_init": (f"a number from -1 to 1 {BY_QUOTE}", (-1.1, 1.1, 7.57)),
     },
-    read_on={**dict.fromkeys(ACCOUNT, (8, 13)), "index_base_pp_init": (15, 16),
-             "surplus_rate_init": (21, 22), "index_cap_init": (15, 20),
-             "index_quote_init": (16, 17), "index_sum_init": (15, 20),
-             "index_return_year_init": (16, 17)},
+    read_on={**dict.fromkeys(ACCOUNT, (8, 13)), "acq_charge_pp_init": (13, 14),
+             "index_base_pp_init": (15, 16), "surplus_rate_init": (21, 22),
+             "index_cap_init": (15, 20), "index_quote_init": (16, 17),
+             "index_sum_init": (15, 20), "index_return_year_init": (16, 17)},
     malformed=(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
@@ -243,19 +256,34 @@ CASES = Cases(
         ("credits the account does not hold", put(8, guar_locked_init=50_501.0),
          f"{FILE}: guar_locked_init must be at most av_pp_init, which holds every credit; "
          "it is not at point_id [8]"),
-        ("a shadow no spread explains", put(8, av_min_pp_init=58_601.0),
-         f"{FILE}: av_min_pp_init must be at most av_pp_init and a twentieth of the "
-         "Beitragssumme; it is not at point_id [8]"),
-        *((f"{case} counted as paid", put(label, prem_paid_init=paid),
-           f"{FILE}: prem_paid_init and the premiums still to fall due must be at most the "
-           f"Beitragssumme, prem_gross_pp times prem_term_y; it is not at point_id "
-           f"[{label}]")
-          for case, label, paid in (("the premium of the next year", 15, 24_000.0),
-                                    ("the premium due at t = 0", 8, 54_000.0))),
+        *((f"a shadow no spread explains, point {label}",
+           put(label, av_min_pp_init=shadow),
+           f"{FILE}: av_min_pp_init must be at most half as much again as av_pp_init and "
+           f"acq_charge_pp_init together; it is not at point_id [{label}]")
+          for label, shadow in ((8, 75_001.0), (13, 15_751.0))),
+        *((f"a charge above its {n} premiums",
+           put(14, prem_term_y=term, acq_charge_pp_init=charge),
+           f"{FILE}: acq_charge_pp_init must be at most prem_gross_pp for each of the "
+           "first five premiums; it is not at point_id [14]")
+          for n, term, charge in (("five", 27, 12_121.0), ("two", 2, 4_849.0))),
         ("no surcharge for a last premium due at t = 0",
          put(23, duration_mth=132, prem_paid_init=33_000.0, freq_load_init=None),
-         f"{FILE}: freq_load_init must be a number from 1 to 2 while a premium is still to "
-         "fall due; it is not at point_id [23]"),
+         f"{FILE}: freq_load_init must be a number from 1 to 2 {DUE}; it is not at "
+         "point_id [23]"),
+        ("no premium where the last is due at t = 0",
+         put(23, duration_mth=132, prem_paid_init=33_000.0, prem_gross_pp=None),
+         f"{FILE}: prem_gross_pp must be a number above 0 {DUE}; it is not at point_id "
+         "[23]"),
+        ("no premiums paid under a death benefit's floor alone",
+         put(8, guar_level=0.0, prem_paid_init=None),
+         f"{FILE}: prem_paid_init must be a number above 0 {IN_FORCE} with a guar_level or "
+         "a death_min_rate; it is not at point_id [8]"),
+        *((f"{case} where nothing is read", put(label, **{column: value}),
+           f"{FILE}: {column} must be a number, or blank; it is not at point_id [{label}]")
+          for case, label, column, value in (
+              ("a text", 15, "index_quote_init", "none"),
+              ("an infinity", 23, "prem_gross_pp", math.inf),
+              ("a text on new business", 3, "av_pp_init", "-"))),
         ("no shadow in the last month a surrender is paid",
          put(22, duration_mth=431, av_min_pp_init=None),
          f"{FILE}: av_min_pp_init must be a number above 0 {IN_FORCE} before its final "
@@ -327,8 +355,8 @@ CASES = Cases(
         ("a declaration without its column", SURPLUS,
          lambda t: t.drop(columns="surplus_rate"), f"{SURPLUS} has no surplus_rate column"),
         ("no declaration at all", SURPLUS, lambda t: t.iloc[:0], f"{SURPLUS} has no rows"),
-        ("a declaration in per cent", SURPLUS, _cell("surplus_rate", 2.5, 4),
-         f"{SURPLUS}: surplus_rate must be a number from 0 to 1; it is not on line [4]"),
+        ("a declaration in per cent", SURPLUS, _cell("surplus_rate", 1.0, 4),
+         f"{SURPLUS}: surplus_rate must be a number from 0 to 0.2; it is not on line [4]"),
         ("a year of the declaration missing", SURPLUS, lambda t: t.drop(index=3),
          f"{SURPLUS}: the years t must run from 0 without a gap or a repeat"),
         ("a declaration that stops at year 20", SURPLUS, lambda t: t.head(20),
@@ -391,8 +419,14 @@ CASES = Cases(
          "an Aufschubdauer of 11 years is below proj_len_y_min, 12"),
         ("an Aufschubdauer of forty-one", 7, {"entry_age": 25, "ann_start_age": 66},
          "an Aufschubdauer of 41 years is above proj_len_y_max, 40"),
+        ("the same on a policy in force", 8, {"entry_age": 25, "ann_start_age": 66},
+         "an Aufschubdauer of 41 years is above proj_len_y_max, 40"),
         ("in force past its Rentenbeginn", 8, {"duration_mth": 324},
          "duration_mth 324 is at or past Rentenbeginn, policy month 324"),
+        *((f"an acquisition charge of nothing, {case}", label, {"acq_charge_pp_init": 0.0},
+           "acq_charge_pp_init must be above 0 while a premium that bears the charge is "
+           "still to fall due")
+          for case, label in (("four premiums to go", 14), ("one to go", 13))),
     ),
     # At an anniversary and part-way; the Cap, the Quote, both arms and the safe one; the
     # first policy year; a premium that is over; and one issued later.
@@ -406,10 +440,15 @@ CASES = Cases(
            "freq_load_init": (8, 1.1), "surplus_rate_init": (21, 0.02),
            "index_quote_init": (16, 0.45), "index_return_year_init": (16, 0.05)},
     unread=(
-        ("a surcharge on a single premium paid", 19, {}, _blank("freq_load_init")),
-        ("a surcharge past the paying term", 23, {}, _blank("freq_load_init")),
-        ("a surcharge once the last premium is paid", 23, {"duration_mth": 133},
-         _blank("freq_load_init")),
+        ("what a single premium was, once paid", 19, {},
+         _blank("prem_gross_pp", "freq_load_init", "acq_charge_pp_init")),
+        ("a premium past the paying term", 23, {},
+         _blank("prem_gross_pp", "freq_load_init", "acq_charge_pp_init")),
+        ("a premium once the last is paid", 23, {"duration_mth": 133},
+         _blank("prem_gross_pp", "freq_load_init")),
+        ("an acquisition charge once the fifth premium has fallen due", 17,
+         {"duration_mth": 49}, _blank("acq_charge_pp_init")),
+        ("a charge of nothing after it", 8, {}, {"acq_charge_pp_init": 0.0}),
         ("an Indexjahr at an anniversary", 14, {}, _blank(*YEAR)),
         ("an Indexjahr in the first policy year", 18, {}, _blank(*YEAR)),
         ("the Quote of a Cap policy", 15, {},
@@ -417,11 +456,11 @@ CASES = Cases(
         ("the Cap of a Quote policy", 16, {},
          _blank("surplus_rate_init", "index_cap_init", "index_sum_init")),
         ("either under the sichere Verzinsung", 21, {}, _blank(*YEAR[2:])),
-        ("a text where nothing is read", 15, {}, {"index_quote_init": "n/a"}),
-        ("premiums paid without a guarantee", 8, {"guar_level": 0.0},
-         _blank("prem_paid_init")),
-        ("more than the Beitragssumme paid without one", 8, {"guar_level": 0.0},
-         {"prem_paid_init": 100_000.0}),
+        ("rates in per cent where nothing is read", 15, {},
+         {"surplus_rate_init": 2.5, "index_quote_init": 60.0,
+          "index_return_year_init": 0.9826}),
+        ("premiums paid without a guarantee or a floor", 8,
+         {"guar_level": 0.0, "death_min_rate": 0.0}, _blank("prem_paid_init")),
         ("a shadow in the final policy year", 22, {}, _blank("av_min_pp_init")),
         ("one no spread explains in that year", 22, {}, {"av_min_pp_init": 200_000.0}),
         ("a shadow as the final policy year opens", 22,
@@ -594,7 +633,8 @@ def test_an_opening_state_is_what_the_files_give(label):
             account = account * (1.0 + row["guar_rate"]) + rate * base
     months, (cap, quote) = returns.iloc[k0, :behind], declared.iloc[k0]
     want = {"av_pp_init": account, "av_min_pp_init": account, "guar_locked_init": ledger,
-            "prem_paid_init": paid, "freq_load_init": 1.0, "index_base_pp_init": base,
+            "prem_paid_init": paid, "freq_load_init": 1.0,
+            "acq_charge_pp_init": 0.025 * premium * term, "index_base_pp_init": base,
             "surplus_rate_init": 0.025, "index_cap_init": cap, "index_quote_init": quote,
             "index_sum_init": sum(min(r, cap) for r in months),
             "index_return_year_init": math.prod(1.0 + r for r in months) - 1.0}
@@ -627,7 +667,8 @@ def test_no_check_fails_on_what_a_point_may_leave_unsaid(tmp_path):
 def test_each_check_sees_the_fault_it_is_for(tmp_path):
     """A residual that is zero whatever the model does says nothing: with one formula at
     fault, the check that guards it is False, on new business and on point 15, part-way
-    through an *Indexjahr*.
+    through an *Indexjahr*, and on either standing for a million policies: a residual per
+    policy keeps its tolerance, and one of the block has its own grow with the count.
 
     The faults: the capital at *Rentenbeginn* left out of the cash flow, and out of the
     count; the year's credit given to the lives that left in it too; a surplus both spent
@@ -636,6 +677,9 @@ def test_each_check_sees_the_fault_it_is_for(tmp_path):
     seven months point 15's *Indexjahr* still has are each 17 points past their Cap.
     """
     wild = {RETURNS: lambda t: t.assign(**dict.fromkeys(MONTHS, 0.2 - 0.3 * (t["t"] % 2)))}
+    million = CASES.committed().loc[[1, 15]].assign(policy_count=1e6)
+    table = pd.concat([CASES.committed(), million.rename(index={1: 101, 15: 115})])
+    labels = (1, 15, 101, 115)
     faults = {
         "check_net_cf": ("net_cf", "lambda t: premiums(t) - claims(t, DEATH) - "
                                    "claims(t, LAPSE) - expenses(t)"),
@@ -646,17 +690,17 @@ def test_each_check_sees_the_fault_it_is_for(tmp_path):
                                 "lambda k: surplus_rate(k) * index_base_pp(k)"),
         "check_lock_in": ("index_credit_rate", "lambda k: index_sum(k)"),
         "check_index_credit": ("index_return_capped_mth", "lambda t: index_return_mth(t)")}
-    with reading(CASES.inputs(tmp_path, edits=wild), "faults") as model:
+    with reading(CASES.inputs(tmp_path, table, wild), "faults") as model:
         for check, (cell, fault) in faults.items():
             cells = model.Projection.cells[cell]
             shipped = cells.formula.source
-            assert all(point(model, label).cells[check]() for label in (1, 15)), check
+            assert all(point(model, label).cells[check]() for label in labels), check
             cells.formula = fault
-            for label in (1, 15):
+            for label in labels:
                 assert point(model, label).cells[check]() is False, (check, label)
             if check == "check_index_credit":
-                assert point(model, 15).check_index_credit_resid(8) == pytest.approx(
-                    -7 * 0.17)
+                assert [point(model, label).check_index_credit_resid(8)
+                        for label in (15, 115)] == pytest.approx([-7 * 0.17] * 2)
             cells.formula = shipped
 
 
@@ -664,10 +708,11 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     """Every restated row runs with its amounts in cents and its rates to six decimals: the
     relations ``Data`` asks for leave a rounded number room.  So does an *Indexjahr* whose
     five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %; and no
-    check fails on it where the seven months ahead meet that Cap too.  So do nine premiums
-    of 1,234.565 given as 11,111.09, and credits given a cent above the account."""
+    check fails on it where the seven months ahead meet that Cap too.  So do credits given a
+    cent above the account, and an acquisition charge a cent above the premiums that bear
+    it."""
     table = CASES.committed()
-    amounts = [*ACCOUNT[:4], "index_base_pp_init"]
+    amounts = [*ACCOUNT[:5], "index_base_pp_init"]
     rounded = table.assign(**{c: table[c].round(2) for c in amounts},
                            **{c: table[c].round(6) for c in YEAR[1:]})
     met = put(15, index_cap_init=0.032155, index_sum_init=0.1608)(table)
@@ -677,8 +722,8 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
         assert p.index_sum(8) == pytest.approx(0.1608 + 7 * 0.032155, rel=1e-12)
         assert p.check_index_credit()
     for case, label, up in (
-            ("premiums", 15, {"prem_gross_pp": 1_234.565, "prem_paid_init": 11_111.09}),
-            ("credits", 8, {"guar_locked_init": 50_000.01})):
+            ("credits", 8, {"guar_locked_init": 50_000.01}),
+            ("charge", 14, {"acq_charge_pp_init": 12_000.01})):
         with reading(CASES.inputs(tmp_path / case, put(label, **up)(table)), case) as model:
             assert raised(model.Data.model_point_table) is None, case
     with (reading(model_path(SEC), "whole") as whole,
@@ -689,8 +734,191 @@ def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
             assert frame_mismatches(was.result_cf(), p.result_cf(), rtol=1e-4) == [], label
 
 
+def test_a_value_no_cash_flow_reads_is_handed_on_as_given(tmp_path):
+    """A number no cash flow reads is not replaced, whatever it is: the report shows what
+    the extract holds, and a check that reads it reads that.  A blank alone is 0.
+
+    Point 15, under a Cap and wholly in the index arm, gives its declared surplus and its
+    Quote in per cent, and its first row shows an option budget of 2.5 times the base; point
+    22, in its final policy year, a shadow of twice its account, and is shown a surrender
+    value on it that nobody is paid; and point 23, past its paying term, a premium of -1.
+    """
+    odd = put(15, surplus_rate_init=2.5, index_quote_init=60.0)(CASES.committed())
+    odd = put(22, av_min_pp_init=200_000.0)(put(23, prem_gross_pp=-1.0)(odd))
+    blank = put(15, surplus_rate_init=None, index_quote_init=None)(CASES.committed())
+    blank = put(22, av_min_pp_init=None)(put(23, prem_gross_pp=None)(blank))
+    base, account = 19_407.244973881945, 96_460.65899834302
+    for case, table, given in (("odd", odd, (2.5, 60.0, 200_000.0, -1.0)),
+                               ("blank", blank, (0.0, 0.0, 0.0, 0.0))):
+        with reading(CASES.inputs(tmp_path / case, table), case) as model:
+            capped, last = point(model, 15), point(model, 22)
+            assert (capped.surplus_rate_init(), capped.index_quote_init(),
+                    last.av_min_pp_init(), model.Data.prem_gross_pp()[22]) == given
+            assert capped.result_index()["opt_budget_pp"].iloc[0] == pytest.approx(
+                given[0] * base, rel=1e-12)
+            assert last.result_index()["cv_pp"].iloc[0] == pytest.approx(
+                0.98 * max(account, given[2]) * 1.01, rel=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# A contract that has changed since issue, or is of another day
+
+
+def test_a_contract_changed_since_issue_is_projected_as_it_stands(tmp_path):
+    """What was paid is paid, what is still to come falls due at today's premium, the
+    *Beitragssumme* is the two together, and the acquisition charge stays what it was struck
+    at.  Each number is worked by hand.
+
+    Point 14 has paid one premium of 2,400 of 27, and 324 of its charge of 1,620.  Its
+    premium is cut to 1,200, or raised to 4,800: 26 premiums at the new one are to come, and
+    the next four bear 324 each, where today's premium would give 162 or 648.  Made paid-up,
+    it has one premium and bears no more.  Point 8 has paid six premiums of its eight, two
+    having been waived.  And point 19 has paid 10,000 into its *Einmalbeitrag* of 50,000.
+    """
+    changed = (
+        # (point, {column: value}), Beitragssumme, the premium of the next policy year, the
+        # acquisition charge on it, and what of it reaches the account
+        ((14, {"prem_gross_pp": 1_200.0}), 33_600.0, 1_200.0, 324.0, 840.0),
+        ((14, {"prem_gross_pp": 4_800.0}), 127_200.0, 4_800.0, 324.0, 4_332.0),
+        ((14, {"prem_term_y": 1, **_blank("prem_gross_pp", "freq_load_init",
+                                          "acq_charge_pp_init")}), 2_400.0, 0.0, 0.0, 0.0),
+        ((8, {"prem_paid_init": 36_000.0}), 150_000.0, 6_000.0, 0.0, 5_820.0),
+        ((19, {"prem_paid_init": 60_000.0, "av_pp_init": 59_675.9,
+               "av_min_pp_init": 59_675.9}), 60_000.0, 0.0, 0.0, 0.0))
+    for i, ((label, given), total, premium, charge, invested) in enumerate(changed):
+        folder = CASES.inputs(tmp_path / str(i), put(label, **given)(CASES.committed()))
+        with reading(folder, "changed") as model:
+            p = point(model, label)
+            k, n = p.years_begun(), p.proj_len_y()
+            assert p.prem_sum() == total == p.prem_paid_pp(n), i
+            assert p.prem_gross_pp(k) == premium, i
+            assert p.prem_charge_acq_pp(k) == p.prem_charge_acq_min_pp(k) == charge, i
+            assert p.prem_to_av_pp(k) == pytest.approx(invested, rel=1e-12), i
+            assert p.guar_floor_pp(n) == pytest.approx(0.9 * total, rel=1e-12), i
+            assert p.db_pp(k) == max(p.av_pp_at(k, p.AFT_GUAR), 0.5 * total), i
+            bears = range(k, 5) if charge else ()
+            assert [p.prem_charge_acq_pp(y) for y in range(k, n)] == [
+                charge if y in bears else 0.0 for y in range(k, n)], i
+
+
+def test_the_acquisition_charge_is_the_contract_s_whatever_today_s_tariff(tmp_path):
+    """The charge struck at issue is borne by the first ``zill_years`` premiums, and is
+    asked for while one of them is still to fall due: ``Data`` asks until the fifth has,
+    and ``proj_len`` on a tariff that takes more.
+
+    Point 17, moved to 77 months, may leave it blank on the shipped tariff.  On one of eight
+    premiums its eighth is still to come, and bears an eighth.  And on a tariff that charges
+    new business nothing, point 14 goes on bearing its 324, or nothing where it says so.
+    """
+    table = put(17, duration_mth=77)(CASES.committed())
+    unsaid = CASES.inputs(tmp_path / "unsaid", put(17, acq_charge_pp_init=None)(table))
+    refusal = ("ValueError: point_id 17: acq_charge_pp_init must be above 0 while a "
+               "premium that bears the charge is still to fall due")
+    for refs, want in ({}, None), ({"zill_years": 7.0}, None), ({"zill_years": 8.0},
+                                                               refusal):
+        with reading(unsaid, "spread", refs) as model:
+            assert raised(point(model, 17).result_cf) == want, refs
+    with reading(CASES.inputs(tmp_path / "said", table), "said",
+                 {"zill_years": 8.0}) as model:
+        p = point(model, 17)
+        assert [p.prem_charge_acq_pp(k) for k in (6, 7, 8)] == [0.0, 202.5, 0.0]
+        assert p.prem_charge_acq_min_pp(7) == 0.0
+    none = CASES.inputs(tmp_path / "none", put(14, acq_charge_pp_init=0.0)(table))
+    for folder, charge in ((model_path(SEC), 324.0), (none, 0.0)):
+        with reading(folder, "free", {"acq_cost_rate": 0.0}) as model:
+            assert point(model, 14).prem_charge_acq_pp(1) == charge
+            assert point(model, 1).prem_charge_acq_pp(0) == 0.0
+
+
 # ---------------------------------------------------------------------------
 # What is declared for a date, and what is the policyholder's own
+
+
+def test_what_of_today_reaches_a_policy_in_force_and_when(tmp_path):
+    """Every table and every Reference of today's basis, by the first policy year of a
+    policy in force that a new value moves: the page's own list, held whole.
+
+    Point 17 is five months into its fourth policy year, with its fifth premium, the last to
+    bear the acquisition charge, still to come; point 14 is at its first anniversary, so
+    what reaches a policy at its next one reaches it in month 0.  What moves neither moves
+    or refuses the new business of points 1 and 4.  A Reference the model gains belongs in
+    this list, and on the page.
+    """
+    def by(column, factor):
+        return lambda t: t.assign(**{column: t[column] * factor})
+    today = {
+        "in the policy year under way": {
+            RETURNS: lambda t: t.assign(m02=-0.05), ELECTION: by("w", 0.5),
+            MORT: by("qx", 1.1), LAPSE: by("lapse_rate", 0.5), "storno_rate": 0.03,
+            "exp_fixed_pp": 40.0},
+        "in month 12": {"exp_infl": 0.02},
+        "from its next anniversary": {
+            PARAMS: lambda t: t.assign(cap=t["cap"] / 2, quote=t["quote"] / 2),
+            SURPLUS: by("surplus_rate", 0.5), "exp_prem_rate": 0.04, "exp_av_rate": 0.003,
+            "zill_years": 6.0},
+        "never": {
+            FREQ: lambda t: t.assign(freq_load=t["freq_load"] + 0.01),
+            "acq_cost_rate": 0.02, "zill_cap_rate": 0.02, "acq_expense_rate": 0.03,
+            "entry_age_min": 45, "entry_age_max": 30, "ann_start_age_min": 68,
+            "ann_start_age_max": 66, "proj_len_y_min": 35},
+        "in a report alone": {"rentenfaktor_guar": 30.0, "rentenfaktor_curr": 30.0}}
+    reports = ("result_index", "result_cf_annual", "result_cf")
+
+    def first_moved(p, base):
+        """The first policy year, 0-based, whose row of the annual state or cash flow
+        moves, and the first month whose cash flow does; None where none does."""
+        for name in reports:
+            assert p.cells[name]().index.equals(base[name].index)
+        moved = [(p.cells[name]() != base[name]).any(axis=1) for name in reports]
+        year = (moved[0] | moved[1]).to_numpy().nonzero()[0]
+        month = moved[2].to_numpy().nonzero()[0]
+        return (int(year[0]) if len(year) else None, int(month[0]) if len(month) else None)
+
+    with reading(model_path(SEC), "today") as model:
+        base = {label: {name: point(model, label).cells[name]() for name in reports}
+                for label in (1, 4, 14, 17)}
+        annuity = {label: point(model, label).ann_monthly_pp() for label in (14, 17)}
+        numbers = {name for space in (model.Projection, model.Data)
+                   for name, value in space.refs.items()
+                   if isinstance(value, (int, float, str)) and not name.startswith("_")}
+    codes = {"idx", "BEF_NB", "BEF_DECR", "AFT_DEATH", "AFT_LAPSE", "DEATH", "LAPSE",
+             "MATURITY", "ALL", "BEF_PREM", "AFT_PREM", "AFT_CHARGE", "AFT_GUAR",
+             "AFT_CREDIT"}
+    files = {name for name in numbers if name.endswith("_file")}
+    assert len(files) == 8 and sum(name.endswith(".csv") for when in today.values()
+                                   for name in when) == 7
+    # What limits the frame, or a check's tolerance, is no part of the basis.
+    assert {name for when in today.values() for name in when if name[-4:] != ".csv"} == (
+        numbers - codes - files - {"proj_len_y_max", "future_horizon_mth", "roll_fwd_tol"})
+    for when, inputs in today.items():
+        for i, (name, value) in enumerate(inputs.items()):
+            folder, refs = model_path(SEC), {name: value}
+            if name.endswith(".csv"):
+                folder, refs = CASES.inputs(tmp_path / f"{when}{i}", edits=refs), None
+            with reading(folder, "changed", refs) as model:
+                for label, under_way in ((14, 0), (17, 1)):
+                    p = point(model, label)
+                    year, month = first_moved(p, base[label])
+                    if when == "in month 12":
+                        assert month == 12, (name, label)
+                    elif when in ("never", "in a report alone"):
+                        assert year is month is None, (name, label, year, month)
+                        assert (p.ann_monthly_pp() == annuity[label]) is (when == "never")
+                    else:
+                        want = under_way if when == "from its next anniversary" else 0
+                        assert year == want, (name, label, year)
+                if when == "never":
+                    assert any(
+                        raised(point(model, label).result_cf) is not None
+                        or first_moved(point(model, label), base[label])[0] == 0
+                        for label in (1, 4)), name
+    page = (CASES.folder / "model-sec.md").read_text(encoding="utf-8")
+    rows = {cells[1].strip(): cells[2] for line in page.splitlines()
+            if len(cells := line.split("|")) == 4}
+    for when, inputs in today.items():
+        for name in inputs:
+            assert [w for w in today if f"*{name}*" in rows[w] or f"`{name}`" in rows[w]
+                    ] == [when], name
 
 
 def test_what_is_declared_today_reaches_a_policy_at_its_next_anniversary(tmp_path):
