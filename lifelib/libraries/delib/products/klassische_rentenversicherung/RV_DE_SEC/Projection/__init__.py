@@ -1063,7 +1063,8 @@ def bonus_credited_pp(k):
     ``bonus_rate(k) x av_pp_at(k, AFT_PREM) + decl_rate(k) x av_sur_pp(k)``: the interest
     surplus on the *Deckungskapital*'s post-premium base, plus the **full declared rate** on
     the side account's own balance **[std]**.  The guarantee and the surplus together
-    deliver the declared *laufende Verzinsung* and never more.
+    deliver the declared *laufende Verzinsung* on the *Deckungskapital*, and the guarantee
+    alone delivers more where it is the higher, as model point 6's is.
     """
     if k >= aufschub_y():
         return 0.0
@@ -1135,8 +1136,9 @@ def spread_diff_pp_at(k, timing):
     forward at the *Rechnungszins*.  ``BEF_PREM`` and ``AFT_PREM`` are the opening
     difference.
 
-    Large in the first five years, the difference **never returns to zero**, because the
-    spread account earns interest on what has not yet been deducted.
+    Large in the first five years, the difference **never returns to zero** at a
+    *Rechnungszins* above 0, because the spread account earns interest on what has not yet
+    been deducted.
     """
     if timing == BEF_PREM or timing == AFT_PREM:                     # noqa: F821
         return spread_diff_pp(k)
