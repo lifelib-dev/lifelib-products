@@ -391,15 +391,18 @@ def test_the_tariff_of_the_diagnostics_is_today_s_on_every_point(sec_model, s_mo
 def test_each_cap_binds_past_its_bound_and_not_at_it(tmp_path):
     """Mortality and lapse are capped at 1, and the declared rate at ``v_max``.
 
-    ``mort_be_factor`` is set to the reciprocal of point 13's last rate, where the product
-    rounds to 1 or below it, and to twice that; the bill of the year just ended is made a
-    ten-thousandth of today's; and the declaration a hundredfold.  Past the first cap every
-    policy dies in the month, and the checks close.
+    Point 13 is made a smoker's and rated tenfold, and ``mort_be_factor`` set to the
+    reciprocal of its last rate, where the product rounds to 1 or below it, and to half as
+    much again; the bill of the year just ended is made a ten-thousandth of today's; and the
+    declaration tenfold.  Past the first cap every policy dies in the month, and the checks
+    close.
     """
-    with reading(model_path(SEC), "rate") as model:
+    row = put(13, smoker="R", rating_factor=10.0)(CASES.committed())
+    rated = CASES.inputs(tmp_path / "rated", row)
+    with reading(rated, "rate") as model:
         q = point(model, 13).mort_rate(48)
-    for factor, dead in ((1.0 / q, None), (2.0 / q, True)):
-        with reading(model_path(SEC), "cap", {"mort_be_factor": factor}) as model:
+    for factor, dead in ((1.0 / q, None), (1.5 / q, True)):
+        with reading(rated, "cap", {"mort_be_factor": factor}) as model:
             p = point(model, 13)
             assert p.mort_rate(48) <= 1.0 and p.mort_rate(48) == pytest.approx(1.0)
             if dead:
@@ -413,7 +416,7 @@ def test_each_cap_binds_past_its_bound_and_not_at_it(tmp_path):
         assert p.lapse_rate(0) == p.lapse_rate_mth(0) == 1.0
         assert p.pols_lapse(0) == pytest.approx(1.0 - p.pols_death(0), rel=1e-15)
         assert p.pols_if(1) == pytest.approx(0.0, abs=1e-15) and p.check_pols_roll_fwd()
-    with reading(model_path(SEC), "declared", {"decl_scale": 100.0}) as model:
+    with reading(model_path(SEC), "declared", {"decl_scale": 10.0}) as model:
         for label in (1, 8):
             p = point(model, label)
             assert p.beitragsverrechnung_rate() == 0.95
@@ -425,7 +428,7 @@ def test_each_cap_binds_past_its_bound_and_not_at_it(tmp_path):
      "degenerate premium equivalence: loadings exceed the annuity"),
     ({"gamma_rate": 0.0}, {"benefit_schedule.csv": lambda t: t.assign(benefit_factor=0.0)},
      "the Bruttobeitrag is 0.0, not above 0"),
-    ({"sicherheitszuschlag_m": 1e6}, None,
+    ({"sicherheitszuschlag_m": 1.0}, {"mort_table.csv": lambda t: t.assign(mort_rate=0.5)},
      "the first-order death rate of policy year 1, "),
 ], ids=("loadings past the annuity", "no benefit", "certain death"))
 def test_a_tariff_no_premium_can_be_struck_on_is_refused_on_new_business(
@@ -474,9 +477,11 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
     nothing and a declaration past ``v_max``, on points of each kind."""
     build = sec_build(SEC)
     table = put(8, prem_paid_pp_init=0.05)(CASES.committed()).loc[[1, 8, 13, 15, 20, 22]]
-    folder = compiled_case(build, tmp_path / "caps", model_points=table)
-    refs = {"mort_be_factor": 150.0, "shock_lapse_lambda": 1.0, "sel_lapse_lambda": 2.0,
-            "decl_scale": 100.0}
+    folder = compiled_case(build, tmp_path / "caps", model_points=table, edits={
+        "mort_table.csv": lambda t: t.assign(
+            mort_rate=(15.0 * t["mort_rate"]).clip(upper=1.0))})
+    refs = {"mort_be_factor": 10.0, "shock_lapse_lambda": 1.0, "sel_lapse_lambda": 2.0,
+            "decl_scale": 10.0}
     with reading(folder, "caps", refs) as model:
         rates = [p.mort_rate(t) for p in (projection(model, k) for k in point_keys(model))
                  for t in range(p.proj_len())]
