@@ -569,7 +569,7 @@ the splice leaves it level, and a test of its own moves one that is not, a row a
 
 **Record — M9 and M10.** `f6da1dc`. Twenty-five points: thirteen twins, ten restated in
 force, two issued later. Bit for bit with modelx compiled, on the committed points, the
-splice grid, the contract's longest frames and where the caps bind. The module: 200 tests in
+splice grid, the contract's longest frames and where the caps bind. The module: 209 tests in
 its default run and 8 compile tests, and 27 more on the full grid. Of sixty-four faults put
 into the model one at a time, sixty-three failed a test; the other, `Data`'s leeway for a
 rounded balance or premium, had none, and has one now.
@@ -587,7 +587,12 @@ What the build settled:
   premium was cut, raised or waived, topped up or made paid-up can be stated;
 - the bounds of what is issued, a *Rentenbeginn* from 62 on among them, are new business's
   alone; the forty years of *Aufschub* are asked of every point, as the caches are sized
-  from them;
+  from them, and the page says what a longer contract takes: the Reference, seven rows of
+  two tables for one of forty-seven years, and a rebuild to compile;
+- no net premium is there to hold an amount to, as the premium is given. So the account is
+  held to what was paid and credited, the premium to come to those paid, and the acquisition
+  charge to that premium, each with room for what a contract may have been through. The
+  account is held to no least amount: a contract cut early may have almost none;
 - the balances are those month 0 opens on, and `duration_mth` decides which: a policy less
   than a month before an anniversary is given after the close of its year, at a multiple of
   12 months, or before it, at one month fewer, and the model closes the year; one less than

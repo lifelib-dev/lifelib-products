@@ -193,27 +193,28 @@ premiums from issue.
 fault: a column missing, a number that is not one its column can hold, a paying term that
 runs past *Rentenbeginn*, an opening state on a policy that is not in force, and one that
 contradicts itself. The account holds every credit, so the ledger is no more than the
-account; the acquisition charge is no more than the first five premiums, where those paid
-are asked for; no month adds more than its Cap to the sum. Numbers are compared to 1 %, so
-an extract may round them. An account of 0 or below is refused as one the extract left out:
-on this tariff every policy in force has one. The table needs none of the three columns the
-generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
+account, and it holds the base of the *Indexjahr* but for that year's charges; the
+acquisition charge is no more than the first five premiums, where those paid are asked for;
+no month adds more than its Cap to the sum. Numbers are compared to 1 %, so an extract may
+round them. An account of 0 or below is refused as one the extract left out: on this tariff
+every policy in force has one. The table needs none of the three columns the generator adds,
+`row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
 
 An amount far from what it must agree with is refused too. Where the premiums paid are asked
 for, the account is no more than half as much again as they and the ledger with their
 interest, so the three instalments point 18 has paid, 630 €, are refused for its 2,400 €;
-and the premium to come is no more than ten times a year's average of them, so the premiums
-of the whole term are refused for one year's. An acquisition charge above 0 is no less than
-a thousandth of that premium, so a rate is refused for the amount.
+and the premium to come is no more than ten times a year's average of them, so the whole
+term's premiums, of more than ten years, are refused for one year's. An acquisition charge
+above 0 is no less than a thousandth of that premium, so a rate is refused for the amount.
 
 A rate is a decimal, and one given in per cent is refused where it lies past what the rate
 can be: a *Rechnungszins* above 0.1, a declared surplus above 0.2, a Cap or a return above
 1, a Quote above 10.
 
 What a true contract might hold passes, right or wrong. A Cap of 0.9 % given as 0.9 caps
-nothing. One monthly instalment for `prem_gross_pp` is a contract cut to a twelfth. And the
-*Beitragssumme* of the whole term for `prem_paid_init` is a contract topped up by the
-premiums still to come, which the guarantee then holds twice.
+nothing. One monthly instalment given for `prem_gross_pp` reads as a contract cut to a
+twelfth. The *Beitragssumme* of the whole term given for `prem_paid_init` reads as one
+topped up by the premiums still to come, and the guarantee holds those twice.
 
 ### A contract that has changed, or is of another day
 
@@ -221,10 +222,10 @@ A contract is given as it stands at the valuation date, on the terms it was writ
 
 - **Its premium was changed**: raised, cut, or made paid-up in part. `prem_gross_pp` is
   today's, what falls due from now on, and `prem_paid_init` what was paid, at the premiums
-  there were. The *Beitragssumme*, which a
-  death benefit's floor stands on, is the two together: point 14, cut from 2,400 € to
-  1,200 € after its first premium, has 2,400 + 26 × 1,200 = 33,600 €. Its acquisition charge
-  stays the 1,620 € struck at issue, and its next four premiums bear 324 € each.
+  there were. The *Beitragssumme*, which a death benefit's floor stands on, is the two
+  together: point 14, cut from 2,400 € to 1,200 € after its first premium, has 2,400 +
+  26 × 1,200 = 33,600 €. Its acquisition charge stays the 1,620 € struck at issue, and its
+  next four premiums bear 324 € each.
 - **It was made paid-up**: `prem_term_y` is the number of premiums it paid.
 - **It was topped up**, or a premium was waived: `prem_paid_init` and the accounts hold what
   was paid.
@@ -236,19 +237,19 @@ A contract is given as it stands at the valuation date, on the terms it was writ
   *Rechnungszins*, its *Garantieniveau* and the floor under its death benefit, which § 20
   EStG asks for since April 2009, are columns of its own. A contract whose terms have no
   § 169 Abs. 3 VVG floor gives its `av_pp_init` as its `av_min_pp_init`.
-- **It was raised on terms of their own**, as each step of a *Dynamik* may be: a
-  *Garantieniveau* or a *Rechnungszins* for the new premiums, and an acquisition charge
-  spread over five years from the step. `Index_DE_S` models none, and there is no column for
-  them. Such a step can be a row of its own, its months counted from the step, its premium,
-  accounts and charge its own. The row then lapses and elects by its own policy years, has
-  its guarantee struck apart, and brings a second maintenance expense.
+- **It was raised on other terms**, as each step of a *Dynamik* may be: a *Garantieniveau*
+  or a *Rechnungszins* of the new premiums' own, and an acquisition charge spread over five
+  years from the step. `Index_DE_S` models none, and there is no column for them. Such a
+  step can be a row of its own, its months counted from the step, its premium, accounts and
+  charge its own. That row lapses and elects by its own policy years, has its guarantee
+  struck apart, and brings a second maintenance expense.
 
 An older book also holds longer terms and younger lives than what is issued today. These are
 the bounds, and what a wider one takes:
 
 | Bound | Asked of | A wider one takes |
 |---|---|---|
-| `proj_len_y_max`, an *Aufschubdauer* of 40 years | every point, in force or not | the Reference; a row of *lapse_table.csv*, and of *election_table.csv* for each election, for each policy year past the fortieth; to compile, the sizes of `spec_sec.py` and a rebuild |
+| `proj_len_y_max`, an *Aufschubdauer* of 40 years | every point, in force or not | the Reference; for each policy year past the fortieth, a row of *lapse_table.csv* and one of the point's election in *election_table.csv*; to compile, the sizes of `spec_sec.py` and a rebuild |
 | the ages of *mort_table.csv*, 20 to 100 | every point, from its age on the valuation date to its *Rentenbeginn* | rows, for both sexes |
 | the forty years from the valuation date that *index_return_table.csv*, *index_param_table.csv* and *surplus_rate_table.csv* hold | every point, to its *Rentenbeginn* | rows |
 | `Data.future_horizon_mth`, 120 months | a policy issued later | the Reference; to compile, the sizes and a rebuild |
