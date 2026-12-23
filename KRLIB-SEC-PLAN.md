@@ -9254,9 +9254,13 @@ checked here before the gate):
    the whole splice grid under `KRLIB_SEC_FULL=1`.
 2. The compiled conventions' C4 takes the committed points `C4_POINTS`, ten, at a time,
    for every EC model, Cancer's thirty swept whole holding 5.2 GiB. The builder ran it in
-   chunks on WholeLife's and Cancer's builds; the coordinator runs it on the four other EC
+   chunks on WholeLife's and Cancer's builds; the coordinator ran it on the four other EC
    models' (Term's, Immediate's, Medical's, VA's), each on its own build, on a copy of the
-   landed tree, and its result follows below.
+   landed tree (`868bfc6`), one shard at a time in `heavy.sh`'s slots
+   (`KRLIB_REQUIRE_CYTHON=1`, each model's `KRLIB_CYTHON_SHARD`, `-k` the compiled
+   comparison): each passed, its build included, Term's in 147 s at a peak of 718 MiB,
+   Immediate's in 115 s at 709 MiB, Medical's in 136 s at 921 MiB and VA's in 234 s at
+   1,677 MiB, at loads of 2.0 to 5.8.
 3. The incidence and the three tier shares' arrays span the two grids' ages, as E's rows
    did, not §6.5's ten-year refusal; no number moved.
 4. The survival's cache is widened to the inner width 11, not buckets 7 to 10 of the
