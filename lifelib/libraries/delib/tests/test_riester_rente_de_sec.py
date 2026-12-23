@@ -4,11 +4,11 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 :data:`CASES`: what this product issues and refuses, which months of which S points the
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: the *Zulage* on its way across a valuation date, the inputs on the
-valuation clock, the policy year under way, the conversion that is today's until the
-*Rentenbeginn* and history after it, the *Rentengarantiezeit* that outlives its annuitants,
-the running totals no cash flow reads, the reports by year and the caps; and C4, the
-compiled model against modelx, on the splice grid, at the contract's extremes and where the
-caps bind (DELIB-SEC-PLAN.md §5, §6.7).
+valuation clock, the policy year under way, the month before an anniversary, the conversion
+that is today's until the *Rentenbeginn* and history after it, the *Rentengarantiezeit* that
+outlives its annuitants, the running totals no cash flow reads, the reports by year and the
+caps; and C4, the compiled model against modelx, on the splice grid, at the contract's
+extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.7).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
@@ -731,6 +731,77 @@ def test_the_columns_of_a_year_under_way_hold_its_contributions(sec_model):
     assert p.dk_pp(1) == pytest.approx(1.0025 * 976.8, rel=1e-14)
     assert p.surplus_acct_pp(1) == pytest.approx(0.0205 * 976.8, rel=1e-14)
     assert p.guar_pp(2) == pytest.approx(2 * 1205.0 + 475.0, rel=1e-14)
+
+
+def _before_the_close(rows, declared):
+    """``rows``, whose month 0 opens a policy year, given one month fewer: the interest of
+    the year before, at the rate ``declared``, is taken back out of the two accounts."""
+    dk = rows["dk_pp_init"] / (1.0 + rows["rechnungszins"])
+    total = (rows["dk_pp_init"] + rows["surplus_pp_init"]) / (1.0 + declared)
+    return rows.assign(duration_mth=rows["duration_mth"] - 1, dk_pp_init=dk,
+                       surplus_pp_init=(total - dk).where(rows["duration_mth"] > 12, 0.0))
+
+
+def test_less_than_a_month_before_an_anniversary_month_0_is_the_anniversary(tmp_path):
+    """Two weeks before an anniversary a multiple of 12 months has begun, as on it: month 0
+    is the anniversary's, and the accounts hold the interest of the year before, which on
+    the valuation date is still to be made and which no month makes.
+
+    The same policy given one month fewer, with the balances before the close, is credited
+    that interest in month 0, and is the same contract from month 1 on, in every cash flow:
+    the contract of point 14, whose first year earns 22.4664 on 976.80; points 1 and 9,
+    three years in force, the second with a rider; point 3, nine years, paying monthly;
+    point 1 paid up; and point 20, less than a month before its *Rentenbeginn*, whose
+    annuity is struck in month 0, or in month 1, and is in no column yet.  A multiple of 12
+    with the balances before the close loses the interest for good.
+    """
+    table = CASES.committed()
+    first = put(14, duration_mth=12, dk_pp_init=979.242, surplus_pp_init=20.0244)(table)
+    due = pd.concat([first.loc[[14]], table.loc[[1, 9, 3]],
+                     put(1, bfs_year=2)(table).loc[[1]], table.loc[[20]]])
+    fewer = _before_the_close(due, 0.023)
+    assert fewer["dk_pp_init"].iloc[0] == pytest.approx(976.80, rel=1e-14)
+    n, lost = len(due), fewer.assign(duration_mth=due["duration_mth"])
+    rows = pd.concat([due, fewer, lost]).set_axis(
+        pd.RangeIndex(1, 3 * n + 1, name="point_id"))
+    level = {ANNUITANTS: lambda t: t.assign(improvement=0.0)}
+    with reading(CASES.inputs(tmp_path, rows, level), "anniversary",
+                 {"expense_infl": 0.0}) as model:
+        for label in range(1, n + 1):
+            p, q, short = (point(model, label + n * k) for k in range(3))
+            y = p.duration_mth_init() // 12
+            assert (p.y_start(), p.y_next(), p.t_year(y)) == (y, y, 0), label
+            assert (q.y_start(), q.y_next(), q.t_year(y)) == (y - 1, y, 1), label
+            interest = q.int_credited_pp(y - 1)
+            assert interest == pytest.approx(0.023 * q.av_total_pp(y - 1), rel=1e-14)
+            assert p.int_credited_pp(y - 1) == short.int_credited_pp(y - 1) == 0.0
+            assert close(p.av_total_pp(y), q.av_total_pp(y - 1) + interest, 1e-13), label
+            assert close(p.av_total_pp(y), short.av_total_pp(y) + interest, 1e-13), label
+            stay = q.pols_if(1) / q.pols_if(0)
+            assert frame_mismatches(q.result_cf() / stay, p.result_cf(), t_offset=1) == []
+            assert p.t_conv() == q.t_conv() - 1
+            paid = [m.annuity_month_pp() + m.commutation_pp() for m in (p, q, short)]
+            assert close(*paid[:2], 1e-13) and paid[2] < paid[0] * (1.0 - 1e-4), label
+            if label == 1:
+                assert interest == pytest.approx(22.4664, rel=1e-14)
+        assert (p.t_conv(), p.annuity_month_pp_init()) == (0, 0.0)
+        assert p.claims(0, p.ANNUITY) > 0.0 == q.claims(0, q.ANNUITY)
+
+
+def test_a_monthly_payer_s_year_is_collected_once_as_it_opens(s_model, sec_model):
+    """Point 16 pays monthly and is five months into its eighteenth year.  Its account holds
+    that year's 1,793.39 whole, seven instalments of which are still due and in no month:
+    the next premium is the whole of the nineteenth year's, its surcharge with it."""
+    s, p = projection(s_model, 3), point(sec_model, 16)
+    assert (p.prem_freq(), p.duration_mth_init(), p.y_next()) == ("monthly", 209, 18)
+    year, zulage = s.eigenbeitrag_pp(8), 175.0
+    assert [round(year, 2), round(7 * year / 12, 2)] == [1793.39, 1046.14]
+    assert p.dk_pp_init() == pytest.approx(
+        s.dk_pp(8) + 0.96 * (year + zulage) - 12.0, rel=1e-11)
+    collected = [t for t in range(p.proj_len()) if p.premiums(t)]
+    assert collected == list(range(7, p.t_conv(), 12))
+    assert p.premiums(7) == pytest.approx(
+        1.03 * p.eigenbeitrag_pp(18) * p.pols_if(7), rel=1e-14)
 
 
 # ---------------------------------------------------------------------------

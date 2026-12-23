@@ -56,13 +56,14 @@ policies the point stands for, and the policy months **begun before the valuatio
 The first counts the policies in force at that date, none that has ended by then; past the
 *Rentenbeginn* those are the policies whose annuitant is alive. By the second a policy
 issued on that date is 0; one issued two weeks before it is 1, its first contribution behind
-it; one whose tenth anniversary it is, 120, and one whose tenth anniversary was two weeks
-before it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
-``future_horizon_mth``, 120 as shipped. It replaces ``Riester_DE_S``'s ``duration_init``, a
-number of whole years.
+it; one whose tenth anniversary it is, 120, and so is one whose tenth anniversary is two
+weeks after it, because month 0 is the first to begin on that date or after it; and one
+whose tenth anniversary was two weeks before it, 121. A policy issued ``k`` months after it
+is ``-k``, ``k`` at most ``future_horizon_mth``, 120 as shipped. It replaces
+``Riester_DE_S``'s ``duration_init``, a number of whole years.
 
-Eleven more columns hold what a policy brings into the valuation date. They are measured at
-that date before anything that falls in month 0, and all but the last are per policy:
+Eleven more columns hold what a policy brings into the projection. They are measured as
+month 0 opens, before anything that falls in it, and all but the last are per policy:
 
 =========================  ========================================================
 Column                     What a policy in force carries into the valuation date
@@ -87,15 +88,32 @@ pols_conv_init             The policies a running *Rentengarantiezeit* pays, all
                            A count of its own, like ``policy_count``
 =========================  ========================================================
 
-The first five are ``Riester_DE_S``'s columns. **The accounts are the policy year's.** A
-policy year opens with the contributions, the *Zulage* and the charges, and closes with the
-interest. So where the valuation date is an anniversary, ``dk_pp_init`` and
-``guar_pp_init`` are the balances before that day's contributions, which are month 0's; and
-inside a policy year, the balances after them. The two accounts are given with their sign:
-in the first years of a contract whose charges exceed its contributions the
-*Deckungskapital* stands below 0. ``zulage_init_pp`` is the *Zulage* that day credits, or
-the one the year under way has earned; and ``income_init`` the earnings of the year before
-that day, or before the next anniversary.
+The first five are ``Riester_DE_S``'s columns. **What the accounts hold goes by**
+``duration_mth`` **and not by the date.** A policy year opens with the contributions, the
+*Zulage* and the charges, and closes with the interest:
+
+- On a multiple of 12 month 0 opens a policy year, and ``dk_pp_init``, ``surplus_pp_init``
+  and ``guar_pp_init`` are the balances that year opens on: the interest and the surplus of
+  the year before are in them, and nothing that falls in month 0 is. So it is with a policy
+  on its anniversary, and with one whose anniversary is less than a month ahead. On the
+  valuation date the interest of the second is still to be made, and no month of the
+  projection makes it: its balances are brought forward to the anniversary.
+- On any other number a policy year is under way, and they are the balances after its
+  contributions and charges and before its interest.
+
+A policy less than a month before its anniversary can also be given one month fewer, with
+the balances before the year's interest. Month 0 then credits it, and month 1 opens the next
+year. The same holds at the *Rentenbeginn*: less than a month before it the annuity is not
+struck, and its two columns are 0.
+
+A year's contributions are taken whole as the year opens. So the columns of a policy with a
+year under way hold them whole, however many of the year's instalments are paid: those still
+due are in the account, and in no month.
+
+The two accounts are given with their sign: in the first years of a contract whose charges
+exceed its contributions the *Deckungskapital* stands below 0. ``zulage_init_pp`` is the
+*Zulage* the last contribution year begun before month 0 has earned; and ``income_init``
+the earnings of the year before the first contribution to come.
 
 **A column is asked for where a cash flow reads it** (:func:`model_point_rows`), and
 elsewhere it may be left blank or hold what the administration system holds:

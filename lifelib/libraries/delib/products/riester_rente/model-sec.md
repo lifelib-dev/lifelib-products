@@ -51,8 +51,8 @@ does: `Projection[20]` is point 21, and its `point_id()` says so. `result_cf()` 
 `Riester_DE_S`'s fourteen columns with one row per month from the valuation date, `t = 0 …
 proj_len() − 1`; `result_cf_annual()` sums it into policy years; and `result_acct()` is the
 annual state behind it, the subsidy, the charges, the two accounts and the guarantee. Both
-reports by year open on the policy year under way at the valuation date, whose row holds
-the rest of that year.
+reports by year open on the policy year month 0 falls in, whose row holds what is left of
+it.
 
 ## Two clocks
 
@@ -67,9 +67,8 @@ the rest of that year.
 
 What the contract does once a year takes **`y`**, the 0-based policy year from issue: the
 contribution, the *Zulage*, the charges, the interest, both accounts, the
-*Beitragsgarantie*. `y_start()` is the policy year under way at the valuation date, or the
-one that opens on it. `y_next()` is the first to open on that date or after it, whose
-contributions are the first to come.
+*Beitragsgarantie*. `y_start()` is the policy year month 0 falls in. `y_next()` is the
+first to open in month 0 or after it, whose contributions are the first to come.
 
 `Riester_DE_S` counts months from the valuation date too, and years, its `k`, from there as
 well: `y` is `k` plus the whole years a policy has been in force. One clock serves it
@@ -116,16 +115,18 @@ but two, and eight of its own. The first two of the thirteen below are
 | Column | Measured at | Meaning |
 |---|---|---|
 | `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies in force at the valuation date, none that has ended by then, and past the *Rentenbeginn* those whose annuitant is alive; or the policies issued. Not necessarily whole |
-| `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
+| `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it or less than a month after it, `−k` for one issued `k` months after it, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
 whose tenth anniversary is the valuation date is 120, and pays its eleventh year's
-contribution in month 0; one whose tenth anniversary was two weeks before it is 121, has
-paid it, and pays its next at `t = 11`; one issued two weeks before it is 1, its first
-contribution and its acquisition cost behind it.
+contribution in month 0. So is one whose tenth anniversary is two weeks after it. One whose
+tenth anniversary was two weeks before it is 121, has paid that contribution, and pays its
+next at `t = 11`; one issued two weeks before it is 1, its first contribution and its
+acquisition cost behind it.
 
-The other eleven are what a policy in force brings with it, per policy but for the count,
-and are 0 on any other, `income_init` aside. The first five are `Riester_DE_S`'s:
+The other eleven are what a policy in force brings with it as month 0 opens, before anything
+that falls in it. They are per policy but for the count, and 0 on any other, `income_init`
+aside. The first five are `Riester_DE_S`'s:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
@@ -143,15 +144,46 @@ and are 0 on any other, `income_init` aside. The first five are `Riester_DE_S`'s
 The last three open the totals a contract keeps for its tax statement and for the
 *Rückzahlungsbetrag*. They are diagnostics, and enter no cash flow.
 
-**What an account column holds depends on the day.** Everything annual on this contract
-falls when a policy year opens, but the interest, which closes it. So for a policy valued
-**inside** a policy year the contributions of that year are paid and its charges are taken,
-and the columns hold the balances after them and before the year's interest;
-`zulage_init_pp` is what the year under way has earned. For one valued **on** an anniversary
-they hold the balances before that day's contributions, which are month 0's, and
-`zulage_init_pp` is credited that day. Point 14, five months old, has paid 1,205.00 € and
-borne 228.20 € of charges: `dk_pp_init` is 976.80 € and `guar_pp_init` 1,205.00 €, and the
-475.00 € of `zulage_init_pp` are credited at `t = 7`, with its second contribution.
+**What an account column holds goes by `duration_mth`, and not by the date.** Everything
+annual on this contract falls when a policy year opens, but the interest, which closes it.
+
+- **On a multiple of 12** month 0 opens a policy year, and the columns hold the balances
+  that year opens on. The interest and the surplus of the year before are in them; the
+  contributions, the *Zulage* and the charges of month 0 are not. `zulage_init_pp` is what
+  the year before has earned, and is credited in month 0. That is a policy on its
+  anniversary, and also one whose anniversary is less than a month ahead. On the valuation
+  date the interest of the second is still to be made, and no month of the projection makes
+  it: its balances are brought forward to the anniversary.
+- **On any other number** a policy year is under way. Its contributions are paid and its
+  charges are taken, and the columns hold the balances after them and before the year's
+  interest. `zulage_init_pp` is what that year has earned. Point 14, five months old, has
+  paid 1,205.00 € and borne 228.20 € of charges: `dk_pp_init` is 976.80 € and `guar_pp_init`
+  1,205.00 €, and the 475.00 € of `zulage_init_pp` are credited at `t = 7`, with its second
+  contribution.
+
+An extract that has the balances before the close can give a policy in the last month of its
+policy year one month fewer, `12k − 1`. Month 0 then credits the year's interest, at the
+first rate of the declared path, and month 1 opens the next year; no contribution is taken
+twice. Two weeks before its first anniversary the contract of point 14 is 12, with 979.24 €
+in `dk_pp_init` and 20.02 € in `surplus_pp_init`, or it is 11, with 976.80 € and 0. Given as
+12 with 976.80 € and 0, it lacks the year's 22.47 € for good.
+
+The same holds at the *Rentenbeginn*. A policy on it, or less than a month before it, has
+not been converted yet: its last *Zulage*, its conversion and its first instalment are month
+0's, and it has no annuity to give. Point 20 is such a policy. Point 18 is 119 months old
+and reaches its own at 120: it brings the balances before the close of its last year, and is
+converted in month 1.
+
+**A saver who pays by instalment is taken to have paid the year.** The contributions of a
+policy year are taken whole in the month it opens, the surcharge with them, as in
+`Riester_DE_S`. So the columns of a policy with a year under way hold them whole, however
+many of the instalments are paid: in the account after all the year's charges, in the
+guarantee, and in the *Zulage* they earn. The instalments still due are in the account and
+in no month of `premiums`. An account that holds only those paid is too low by the others,
+less the charges on them. Point 16 pays monthly and is five months into its eighteenth year.
+Its 29,766.62 € of *Deckungskapital* hold that year's 1,793.39 €, of which seven
+instalments, 1,046.14 €, are still due. The next premium the model collects is the
+nineteenth year's, at `t = 7`.
 
 **A column is asked for where a cash flow reads it.** Elsewhere it may be blank, or hold
 what the administration system holds:
@@ -169,11 +201,8 @@ what the administration system holds:
 - `annuity_month_pp_init` once it is, and `pols_conv_init` in the *Rentengarantiezeit*;
 - the three running totals nowhere: a blank opens them at 0.
 
-A number nothing asks for is handed on as it is given, in its column's range or not; a blank
-or a text as 0, and as −1 in `bfs_year`.
-
-A policy valued on its *Rentenbeginn* has not been converted yet: its last *Zulage*, its
-conversion and its first instalment are month 0's.
+A number nothing asks for is handed on as it is given, in its column's range or not;
+anything else, a blank among it, as 0, and in `bfs_year` as −1.
 
 `Riester_DE_S`'s `pols_if_init` is `policy_count` here, and its `duration_init`, in whole
 years, is replaced by `duration_mth`. Its `bfs_year` counted from the valuation date and
@@ -193,9 +222,9 @@ there, and `issue_age` is the age at **issue**.
   200 times the charge of a year. From the sixth year on there is none, so the charge on an
   increase made since cannot be stated.
 - **What the year of its conclusion decided.** The *Rechnungszins* and the guaranteed
-  *Rentenfaktor*, which is by sex on a contract of before 2006, are its columns. So is the
-  *Rentenbeginn*, which is at 62 or later, or at 60 or later on a contract of before 2012.
-  The model asks for no year of conclusion, and checks none of the three against it. A
+  *Rentenfaktor*, which may be by sex on a contract of before 2006, are its columns. So is
+  the *Rentenbeginn*, which is at 62 or later, or at 60 or later on a contract of before
+  2012. The model asks for no year of conclusion, and checks none of the three against it. A
   contract that guarantees no *Rentenfaktor* is given 1, and today's strikes its annuity.
 - **One tariff.** The charges, the *Stornoabzug*, the charge on a transfer and the caps are
   References of `Projection`, one value for every point, as in `Riester_DE_S`. A book
@@ -231,7 +260,7 @@ or after it. Whatever is charged for monthly payment today, point 16 pays the 3 
 tariff.
 
 **The accounts stand, and earn from there on.** The *Rechnungszins* is the point's. The
-declared rate is today's, from the credit that closes the policy year under way.
+declared rate is today's, from the next credit on.
 
 **A *Rentenbeginn* ahead is struck today, and one behind is not struck again.** Points 1 and
 21 are one contract, three years old and almost twenty-four. Let the margin in today's
@@ -251,7 +280,8 @@ What of today reaches a policy, table by table and Reference by Reference:
 
 | On a policy | What moves it |
 |---|---|
-| with contributions to come | the earnings and the *Zulage* drivers, on their paths; the three amounts and the bonus of §§ 84 and 85 EStG, the 4 % and the *Sockelbeitrag* of § 86 and the ceiling of § 10a; the renewal commission; and the administration charge on what is credited, until the last *Zulage* is |
+| with contributions to come | the earnings and the *Zulage* drivers, on their paths; the three amounts and the bonus of §§ 84 and 85 EStG, the 4 % and the *Sockelbeitrag* of § 86 and the ceiling of § 10a |
+| with a contribution or a *Zulage* to be credited | the administration charge on it, and the renewal commission |
 | before its *Rentenbeginn*, paid up or not | the declared rates; the acquisition charge, to the fifth contract year; the fixed administration charge; the cap on what a rider takes out of the guarantee; the rates of death, surrender and transfer, and the best-estimate factor of the first; the *Stornoabzug* and the charge on a transfer; the maintenance expense and its inflation |
 | the same, at the *Rentenbeginn* | the *Schlussüberschuss* and the *Bewertungsreserven*, the cap on the *Teilkapital*, the threshold of the *Kleinbetragsrente*, and today's *Rentenfaktor*: its interest, its margin and its correction for instalments |
 | that is to be paid an annuity, or is paid one | the annuitants' mortality and its improvement, with the base year and the valuation year it counts from, and their best-estimate factor; the expense of a year of payment |
@@ -495,10 +525,14 @@ model to what every `_DE_SEC` model must do.
   behind exact zeros.
 - **The two lags**, the paths and the calendar across a valuation date inside a policy year,
   in figures worked by hand; and the policy year under way, cell by cell.
+- **The month before an anniversary**: a policy given at the anniversary, its balances
+  brought forward, and the same given one month fewer, with those before the close, are one
+  contract a month apart, saving, paid up and at its *Rentenbeginn*. And a monthly payer's
+  year is collected once, as it opens.
 - **The count**: 2.5 times the two counts is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy and on a million.
-- **The checks**: each is False on a fault of its own kind, a cent of one policy or a euro
-  of the block, for one policy and for a million.
+- **The checks**: each is False on a small fault of its own kind, for one policy and for a
+  million.
 - **What a policy keeps**: today's payout basis and surcharges, which move no annuity in
   payment and no contribution in force; and a guarantee paid on where no annuitant lives.
 - **What of today reaches a policy**: every number of the tariff and the basis, a Reference

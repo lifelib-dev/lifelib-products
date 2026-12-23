@@ -60,11 +60,12 @@ every point, so the frames of a block line up and sum row by row.
 ``duration_mth(t)`` counts **policy months** from issue: ``duration_mth_init() + t``, where
 :func:`duration_mth_init`, read from the model point, is the policy months begun before the
 valuation date, so that month 0 is the first to begin on it or after it. It is 120 for a
-policy whose tenth anniversary is the valuation date, 121 for one whose tenth anniversary
-was two weeks before it, 0 for one issued on it and ``-k`` for one issued ``k`` months
-later. The contract runs on this clock: the contribution year, the charges and the five
-years of the acquisition charge, the *Beitragsfreistellung*, the credit of interest, the
-lapse table, the attained age, the *Rentenbeginn* and the *Rentengarantiezeit*.
+policy whose tenth anniversary is the valuation date or two weeks after it, 121 for one
+whose tenth anniversary was two weeks before it, 0 for one issued on it and ``-k`` for one
+issued ``k`` months later. The contract runs on this clock: the contribution year, the
+charges and the five years of the acquisition charge, the *Beitragsfreistellung*, the credit
+of interest, the lapse table, the attained age, the *Rentenbeginn* and the
+*Rentengarantiezeit*.
 
 **Almost everything the contract does it does once a policy year, and the argument of a cell
 says so.** The contribution, the *Zulage*, the two charges, the interest, both balances, the
@@ -77,9 +78,9 @@ that date.
 
 A policy year opens with the contributions, the *Zulage* earned by the year before and the
 charges, and closes with the interest. :func:`y_start` is the policy year the projection
-opens in, whose interest is the first it credits. :func:`y_next` is the first to begin at
-the valuation date or after it, whose contributions are the first it collects: the next one
-where the valuation date falls inside a policy year, whose opening events are history then.
+opens in, whose interest is the first it credits. :func:`y_next` is the first to begin in
+the projection, whose contributions are the first it collects: the same year where month 0
+opens it, and the next one where a year is under way, whose opening events are history.
 :func:`t_year` is a policy year's first month in the projection, and :func:`y_conv` the
 policy year that opens with the *Rentenbeginn*.
 
@@ -539,17 +540,20 @@ def pols_if_init():
 
 
 def dk_pp_init():
-    """D(0): the *Deckungskapital* per policy in force at the valuation date, in euros.
+    """D(0): the *Deckungskapital* per policy in force at the valuation date, in euros, as
+    month 0 opens.
 
-    Before that day's contributions where it is an anniversary, and after the year's where
-    it falls inside a policy year; 0 on a policy not in force.
+    Where :func:`duration_mth_init` is a multiple of 12, the balance the policy year opens
+    on, with the interest of the year before and without the contributions of month 0; on
+    any other number, the balance after the contributions and charges of the year under way
+    and before its interest.  0 on a policy not in force.
     """
     return float(data.dk_pp_init()[idx])                             # noqa: F821
 
 
 def surplus_pp_init():
-    """U(0): the *Überschussguthaben* per policy in force at the valuation date, in euros;
-    0 on a policy not in force."""
+    """U(0): the *Überschussguthaben* per policy in force at the valuation date, in euros,
+    as month 0 opens, like :func:`dk_pp_init`; 0 on a policy not in force."""
     return float(data.surplus_pp_init()[idx])                        # noqa: F821
 
 
@@ -557,10 +561,10 @@ def guar_pp_init():
     """G(0): the *Beitragsgarantie* per policy in force at the valuation date.
 
     The *Altersvorsorgebeiträge* credited so far, the saver's own and the Zulagen actually
-    credited, less what a rider carved out: like :func:`dk_pp_init`, before that day's
-    contributions on an anniversary and after the year's inside a policy year.  On the
-    anchor it is **above** the account, the normal state of a charged contract in its early
-    durations.  0 on a policy not in force.
+    credited, less what a rider carved out, as month 0 opens: without the contributions of
+    month 0 where it opens a policy year, and with those of the year under way otherwise.
+    On the anchor it is **above** the account, the normal state of a charged contract in its
+    early durations.  0 on a policy not in force.
     """
     return float(data.guar_pp_init()[idx])                           # noqa: F821
 
@@ -569,11 +573,11 @@ def zulage_init_pp():
     """The *Zulage* in flight at the valuation date, credited at the first policy
     anniversary on it or after it.
 
-    The one the last contribution year has earned, which the ZfA pays in arrear: where the
-    valuation date is an anniversary, the year just ended, credited in month 0; inside a
-    policy year, the year under way.  On model point 6 it carries the once-in-a-lifetime
-    200 € *Berufseinsteiger-Bonus* alongside the *Grundzulage*.  0 on a policy not in force,
-    which has no contribution year behind it.
+    The one the last contribution year begun before month 0 has earned, which the ZfA pays
+    in arrear.  Where month 0 opens a policy year, that is the year before it, and the
+    credit is month 0's; otherwise it is the year under way.  On model point 6 it carries
+    the once-in-a-lifetime 200 € *Berufseinsteiger-Bonus* alongside the *Grundzulage*.  0 on
+    a policy not in force, which has no contribution year behind it.
     """
     return float(data.zulage_init_pp()[idx])                         # noqa: F821
 
@@ -824,10 +828,11 @@ def proj_len():
 def duration_mth_init():
     """The policy months begun before the valuation date, the ``duration_mth`` column.
 
-    36 for a policy issued three years to the day before the valuation date, whose fourth
-    year's contribution is month 0's, and 37 for one issued two weeks earlier, which has
-    paid it; 0 for one issued on it; and -3 for one to be issued three months after it,
-    which ``Data`` admits up to ``future_horizon_mth`` months ahead.
+    36 for a policy issued three years before the valuation date, to the day or two weeks
+    short of it, whose fourth year's contribution is month 0's; 37 for one issued three
+    years and two weeks before it, which has paid that; 0 for one issued on it; and -3 for
+    one to be issued three months after it, which ``Data`` admits up to
+    ``future_horizon_mth`` months ahead.
     """
     return int(data.duration_mth()[idx])                             # noqa: F821
 
@@ -917,10 +922,10 @@ def prem_due(t):
 def y_start():
     """The policy year the projection opens in: ``max(duration_mth_init(), 0) // 12``.
 
-    0 for a policy not in force.  For one in force it is the year under way, or the one that
-    begins on the valuation date where that is an anniversary.  Its interest is the first
-    the projection credits; what earlier years did is in the opening state, and the cells of
-    a year are 0 there.
+    0 for a policy not in force.  For one in force it is the year under way, or the one
+    month 0 opens where :func:`duration_mth_init` is a multiple of 12.  Its interest is the
+    first the projection credits; what earlier years did is in the opening state, and the
+    cells of a year are 0 there.
     """
     return max(duration_mth_init(), 0) // 12
 
@@ -928,9 +933,9 @@ def y_start():
 def y_next():
     """The first policy year to **begin** in the projection.
 
-    :func:`y_start`, or the year after it where the valuation date falls inside a policy
-    year: that year's contributions, Zulage and charges are history, which the opening
-    balances hold, and those of the next are the first to come.
+    :func:`y_start` where month 0 opens it, and otherwise the year after it: the
+    contributions, the Zulage and the charges of the year under way are history, which the
+    opening balances hold, and those of the next are the first to come.
     """
     return (max(duration_mth_init(), 0) + 11) // 12
 
@@ -986,8 +991,8 @@ def is_converted():
     """Whether the *Rentenbeginn* lies before the valuation date.
 
     Its conversion is history then: the annuity it bought and the policies it was struck on
-    are read from the model point.  A policy whose *Rentenbeginn* **is** the valuation date
-    converts in month 0, and is not.
+    are read from the model point.  A policy whose *Rentenbeginn* **is** the valuation date,
+    or is less than a month after it, converts in month 0, and is not.
     """
     return duration_mth_init() > conv_mth()
 

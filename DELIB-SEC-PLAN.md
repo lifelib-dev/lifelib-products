@@ -590,20 +590,64 @@ commuted, the rest converts at the better of two factors, and the annuity is pai
 through the *Rentengarantiezeit*.
 
 **Opening state.** S's `dk_pp_init`, `surplus_pp_init`, `guar_pp_init`, `zulage_init_pp` and
-`income_init`. New: the *Zulagen* credited to date and the two tax pools, which S opens at
-0; the *Zulage* of the contribution year under way, in flight; in payout, the annuity struck
-at conversion and the annuities running on in the guarantee.
+`income_init`, the two accounts with their sign. The *Zulage* in flight is one column for
+every date: the one the last contribution year has earned, credited at the first policy
+anniversary at or after the valuation date. New: `prem_freq_load_init`; the *Zulagen*
+credited to date and the two tax pools, which S opens at 0 and no cash flow reads; in
+payout, `annuity_month_pp_init`, the annuity struck at conversion, and `pols_conv_init`, the
+policies a running guarantee pays, a count of its own.
 
 **Clocks.** `income_schedule`, `zulage_schedule` and `surplus_scenario` are keyed by
-projection year: on the valuation clock, a year's event at the valuation year it falls in.
-The annuity factor's mortality improves from `valuation_year`: today's. Expenses inflate by
-S's `duration(t)`: on `t`. `bfs_year` counts S's projection years, a date of the policy:
-restated on the policy clock.
+projection year: on the valuation clock, the first two at the year a contribution year
+begins in, the third at the year of the credit. The annuitants' mortality improves from
+`valuation_year`: today's, on `t // 12`. Expenses inflate by S's `duration(t)`: on `t`.
+`bfs_year` counts S's projection years, a date of the policy: restated on the policy clock.
 
 **Crux.** The *Zulage* lag across a mid-year date, and conversion on today's basis for a
 point still saving against history for one in payout.
 
 **Precedents.** `Annuity_JP_SEC`, `MYGA_US_SEC`.
+
+**Record — M13 and M14.** `61b340d`. Twenty-five points: thirteen twins, ten restated in
+force, two issued later. S opens twelve of its thirteen points in force, each on an
+anniversary, and their twins are S's in every cell but the maintenance expense, which S
+inflates from issue. Bit for bit with modelx compiled, on the committed points, the splice
+grid, the contract's longest frames and where the caps bind. A projection written from the
+technical notes alone reproduces 454 random contracts, 387 of them in force, to 1e-14 of
+each column's largest flow. The module: 194 tests in its default run and 8 compile tests,
+and 56 more on the full grid.
+
+Eighty-eight faults were put into the model one at a time, and each fails a test. Three did
+not at first, and each had its test then: a guarantee whose count was asked for a year too
+short a time, so that a blank would have paid nobody; the 1 % two rounded counts may lie
+apart, taken away; and a *Grundzulage* drawn whatever the schedule says, because no shipped
+path ends it or grants the bonus.
+
+Held against the errors the reviews of Sofort and FRV found, the model had four of them, and
+has a test for each. A contribution ratio of 100 was taken, with a hundred times the
+contributions, and so were a contribution of 0 and a *Beitragssumme* of 0 while either is
+read. An annuity below 0 on a policy still saving passed, because the rule read the 0 that
+had replaced it. What the checks allow grew with the count on residuals of one policy, and
+was measured on a guarantee an annuity in payment is not asked for. And the page left out
+part of what today's basis moves: a test moves every number of it, one at a time.
+
+The review of RV added two, and the page and `Data` had both. They told a policy by the date
+what its accounts hold. Two weeks before an anniversary that meant the balances before the
+year's interest, beside a `duration_mth` on which no month credits it. They go by
+`duration_mth` now, and a test holds the policy given at the anniversary and the one given a
+month fewer to one contract. And neither said that a monthly payer's account holds the year
+whole, the instalments still due among it. The formulas were right in both.
+
+The product is closed to new business from the valuation date on. Points 2, 24 and 25, which
+stand for what is written then, show the mechanics.
+
+**What S does that SEC repeats.** The final bonus is struck on the guarantee, which a
+rider's carve-out has lowered: 261.90 € on point 9, where 2 % of what was credited is
+343.50 €. The carve-out goes on after a *Beitragsfreistellung*. An account below 0 is
+credited and paid like any other, and a rate declared below the *Rechnungszins* takes back
+surplus already credited. The last three touch no shipped point. A *Kleinbetragsrente* is
+commuted up to 1 % of the *Bezugsgröße*, where the statute has 1.5 %, and tested after the
+*Teilkapital*. That test commutes too many contracts; S's docstring and notes say too few.
 
 ### 6.8 Sofort_DE_SEC — Sofortrente (M15, M16)
 
