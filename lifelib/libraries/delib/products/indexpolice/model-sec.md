@@ -142,11 +142,12 @@ The other six are of the *Indexjahr* it is part-way through:
 A column is asked for where a cash flow reads it. The six are read part-way through a policy
 year after the first, whose base is zero: the base always, the declared rate where some of
 the surplus is left to the *sichere Verzinsung*, the Cap and the sum where a Cap pays the
-rest, the Quote and the growth where a Quote does. `freq_load_init` is read until the last
-premium has fallen due, and `prem_paid_init` where the policy has a *Garantieniveau*.
-Elsewhere a column may be blank, or hold what the administration system holds. The row of
-`result_index()` for the year under way prints the terms of both designs, and what is struck
-on a blank says nothing there.
+rest, the Quote and the growth where a Quote does. `av_min_pp_init` is read until the final
+policy year, in which nobody surrenders, `freq_load_init` until the last premium has fallen
+due, and `prem_paid_init` where the policy has a *Garantieniveau*. Elsewhere a column may be
+blank, or hold what the administration system holds. The row of `result_index()` for the
+year under way prints the terms of both designs, and what is struck on a blank says nothing
+there.
 
 `Index_DE_S`'s `pols_if_init` is `policy_count` here, and its `dur_init`, in whole policy
 years, is replaced by `duration_mth`. For a policy in force the columns carried over mean
@@ -275,6 +276,7 @@ in every cell the two share, in every month of the frame and every policy year t
 | `claims(t, ALL)` | S's `claims(t)`, the three kinds together | a compiled cell takes no default of `None` |
 | `mort_rate(t)`, `lapse_rate_base(t)`, `index_return_mth(t)` | 0 outside the *Aufschubphase* | a month before issue or past *Rentenbeginn* has no rate |
 | `check_av_roll_fwd()`, `check_pols_roll_fwd()` | within a tolerance for each policy the point stands for | a point may stand for a million |
+| `check_index_credit_resid(k)` | in the year under way, bounds the credit by the point's `index_sum_init` and a Cap for each month ahead | the months behind are the extract's, and may be rounded |
 
 S's `dur_init()` and `t_start()` have no counterpart: the first is a column this table does
 not carry, and the frame always starts at 0.

@@ -214,7 +214,8 @@ CASES = Cases(
         "death_min_rate": ("a number from 0 to 2", (-0.1, 2.1, 50.0)),
         "surr_charge_on": ("0 or 1", (-1, 2, 0.5)),
         "av_pp_init": (f"a number above 0 {IN_FORCE}", (0.0, -1.0)),
-        "av_min_pp_init": (f"a number above 0 {IN_FORCE}", (0.0, -1.0)),
+        "av_min_pp_init": (f"a number above 0 {IN_FORCE} before its final policy year",
+                           (0.0, -1.0)),
         "guar_locked_init": (f"a number, 0 or more, {IN_FORCE}", (-1.0,)),
         "prem_paid_init": (f"a number above 0 {IN_FORCE} with a guar_level", (0.0, -1.0)),
         "freq_load_init": ("a number from 1 to 2 while a premium is still to fall due",
@@ -255,6 +256,10 @@ CASES = Cases(
          put(23, duration_mth=132, prem_paid_init=33_000.0, freq_load_init=None),
          f"{FILE}: freq_load_init must be a number from 1 to 2 while a premium is still to "
          "fall due; it is not at point_id [23]"),
+        ("no shadow in the last month a surrender is paid",
+         put(22, duration_mth=431, av_min_pp_init=None),
+         f"{FILE}: av_min_pp_init must be a number above 0 {IN_FORCE} before its final "
+         "policy year; it is not at point_id [22]"),
         ("a base the account does not hold", put(15, index_base_pp_init=23_051.0),
          f"{FILE}: index_base_pp_init must be at most av_pp_init, which holds it; it is "
          "not at point_id [15]"),
@@ -415,6 +420,12 @@ CASES = Cases(
         ("a text where nothing is read", 15, {}, {"index_quote_init": "n/a"}),
         ("premiums paid without a guarantee", 8, {"guar_level": 0.0},
          _blank("prem_paid_init")),
+        ("more than the Beitragssumme paid without one", 8, {"guar_level": 0.0},
+         {"prem_paid_init": 100_000.0}),
+        ("a shadow in the final policy year", 22, {}, _blank("av_min_pp_init")),
+        ("one no spread explains in that year", 22, {}, {"av_min_pp_init": 200_000.0}),
+        ("a shadow as the final policy year opens", 22,
+         {"duration_mth": 432, "prem_paid_init": 64_800.0}, _blank("av_min_pp_init")),
         ("an opening state on new business", 1, {}, _blank(*ACCOUNT, *YEAR)),
         ("an opening state before issue", 24, {}, _blank(*ACCOUNT, *YEAR)),
         ("a Zahlweise today's tariff has not", 8, {}, {"prem_freq": "weekly"}),
@@ -616,15 +627,18 @@ def test_no_check_fails_on_what_a_point_may_leave_unsaid(tmp_path):
 def test_an_extract_s_amounts_may_be_rounded_to_the_cent(tmp_path):
     """Every restated row runs with its amounts in cents and its rates to six decimals: the
     relations ``Data`` asks for leave a rounded number room.  So does an *Indexjahr* whose
-    five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %."""
+    five months all met a Cap of 3.2155 %, their sum of 16.0775 % given as 16.08 %; and no
+    check fails on it where the seven months ahead meet that Cap too."""
     table = CASES.committed()
     amounts = [*ACCOUNT[:4], "index_base_pp_init"]
     rounded = table.assign(**{c: table[c].round(2) for c in amounts},
                            **{c: table[c].round(6) for c in YEAR[1:]})
     met = put(15, index_cap_init=0.032155, index_sum_init=0.1608)(table)
-    with reading(CASES.inputs(tmp_path / "met", met), "met") as model:
+    rise = {RETURNS: lambda t: t.assign(**dict.fromkeys(MONTHS, 0.2))}
+    with reading(CASES.inputs(tmp_path / "met", met, edits=rise), "met") as model:
         p = point(model, 15)
-        assert p.index_sum(8) > 0.16 and p.check_index_credit()
+        assert p.index_sum(8) == pytest.approx(0.1608 + 7 * 0.032155, rel=1e-12)
+        assert p.check_index_credit()
     with (reading(model_path(SEC), "whole") as whole,
           reading(CASES.inputs(tmp_path, rounded), "cents") as cents):
         for label in table.index[table["row_kind"] == "derived"]:

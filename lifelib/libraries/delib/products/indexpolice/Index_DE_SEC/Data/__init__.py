@@ -105,10 +105,11 @@ number of whole policy years.
 **A column is asked for where a cash flow reads it.** The six are read part-way through a
 policy year after the first, whose base is 0: the base always, the declared rate where some
 of the surplus is left to the *sichere Verzinsung*, the Cap and the sum where the Cap pays
-the rest, the Quote and the growth where the Quote does. ``freq_load_init`` is read until
-the last premium has fallen due, ``prem_paid_init`` where the policy has a *Garantieniveau*,
-and the other three on every policy in force. Elsewhere on a policy in force a column may be
-blank, or hold what the administration system holds: no cash flow reads it, and
+the rest, the Quote and the growth where the Quote does. ``av_min_pp_init`` is read until
+the final policy year, in which nobody surrenders, ``freq_load_init`` until the last premium
+has fallen due, ``prem_paid_init`` where the policy has a *Garantieniveau*, and the other
+two on every policy in force. Elsewhere on a policy in force a column may be blank, or hold
+what the administration system holds: no cash flow reads it, and
 ``Projection.result_index``, which prints the amounts of both designs, shows a blank as 0.
 
 **What an extract must hold.** The charges on the premium and on the account, the
@@ -296,8 +297,10 @@ def model_point_table():
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
 
     mth, prem, term = (values[c] for c in ("duration_mth", "prem_gross_pp", "prem_term_y"))
+    years = values["ann_start_age"] - values["entry_age"]
     held, behind = mth > 0, mth % 12
     later = held & (mth > 12) & (behind > 0)
+    floored, promised = held & (mth < 12 * (years - 1)), held & (values["guar_level"] > 0)
     elections = election_table()
     shares = dict(zip(zip(elections["elect_id"], elections["t"]), elections["w"]))
     share = pd.Series(                                               # noqa: F821
@@ -307,9 +310,10 @@ def model_point_table():
     by_cap, by_quote = later & ~quote & ~(share <= 0), later & quote & ~(share <= 0)
     opening = (
         (state[0], above_0, inf, held, "a number above 0 on a policy in force"),
-        (state[1], above_0, inf, held, "a number above 0 on a policy in force"),
+        (state[1], above_0, inf, floored,
+         "a number above 0 on a policy in force before its final policy year"),
         (state[2], 0.0, inf, held, "a number, 0 or more, on a policy in force"),
-        (state[3], above_0, inf, held & (values["guar_level"] > 0),
+        (state[3], above_0, inf, promised,
          "a number above 0 on a policy in force with a guar_level"),
         (state[4], 1.0, 2.0, held & (mth <= 12 * (term - 1)),
          "a number from 1 to 2 while a premium is still to fall due"),
@@ -345,13 +349,12 @@ def model_point_table():
     account, total = 1.01 * values["av_pp_init"], 1.01 * prem * term
     ahead = prem * (term + (-mth // 12)).clip(lower=0)
     rules += [
-        (term <= values["ann_start_age"] - values["entry_age"],
-         "prem_term_y must be at most ann_start_age less entry_age"),
+        (term <= years, "prem_term_y must be at most ann_start_age less entry_age"),
         (~held | (values["guar_locked_init"] <= account),
          "guar_locked_init must be at most av_pp_init, which holds every credit"),
-        (~held | (values["av_min_pp_init"] <= account + 0.05 * prem * term),
+        (~floored | (values["av_min_pp_init"] <= account + 0.05 * prem * term),
          "av_min_pp_init must be at most av_pp_init and a twentieth of the Beitragssumme"),
-        (~held | (values["prem_paid_init"] + ahead <= total),
+        (~promised | (values["prem_paid_init"] + ahead <= total),
          "prem_paid_init and the premiums still to fall due must be at most the "
          "Beitragssumme, prem_gross_pp times prem_term_y"),
         (~later | (0.95 * values["index_base_pp_init"] <= account),

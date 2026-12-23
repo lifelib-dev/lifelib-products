@@ -1904,17 +1904,14 @@ def check_index_credit_resid(k):
 
     ``0 <= rho(k) <= 12 C(k)`` in the Cap design and ``0 <= rho(k) <= q(k) max(Y(k), 0)`` in
     the *Partizipationsquote* design: the sum of the two one-sided breaches, negative where
-    either bound is broken.  In the *Indexjahr* under way at the valuation date the bounds
-    are on the whole of it, the months behind that date with those ahead; and one that can
-    credit nothing, its base zero or its surplus all in the safe arm, has none, because its
-    point need not say what its Cap or its Quote was.
+    either bound is broken.  In the *Indexjahr* under way at the valuation date the Cap
+    bounds the months ahead, and the months behind have given :func:`index_sum_init`.
     """
-    if is_opening_year_y(k) and elect_index(k) * index_base_pp(k) == 0.0:
-        return 0.0
     if data.is_quote()[idx] == 1:                                    # noqa: F821
         upper = index_quote(k) * max(index_return_year(k), 0.0)
     else:
-        upper = 12.0 * index_cap(k)
+        behind = index_sum_init() if is_opening_year_y(k) else 0.0
+        upper = max(behind + (t_year(k + 1) - t_year(k)) * index_cap(k), 0.0)
     rate = index_credit_rate(k)
     return min(rate, 0.0) + min(upper - rate, 0.0)
 
@@ -1990,9 +1987,9 @@ def result_index():
     *Indexjahr*, on the policies in force at the valuation date.  Its ``av_pp`` and ``av``
     are the balance the projection opens on, after the year's premium and charges, and its
     ``guar_cap_pp`` holds that premium.  Its ``index_cap``, ``index_sum``,
-    ``index_return_year`` and ``opt_budget_pp`` stand on the model point's opening columns.
-    A point may leave blank those no cash flow of its own reads, and in that row what is
-    struck on a blank says nothing.
+    ``index_return_year``, ``opt_budget_pp`` and ``cv_pp`` stand on the model point's
+    opening columns.  A point may leave blank those no cash flow of its own reads, and in
+    that row what is struck on a blank says nothing.
     """
     proj_len()
     ks = list(range(k_start(), proj_len_y()))
