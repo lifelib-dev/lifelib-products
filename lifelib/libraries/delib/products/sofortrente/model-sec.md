@@ -73,8 +73,10 @@ Mortality improvement needs no valuation date. A life attains age `x` in the yea
 keep the years of the points they were taken from, so at their common `t = 0` they stand at
 different calendar dates; the contracts of a real block share one.
 
-Expense inflation alone runs on `t`, so the charges are in valuation-date euros for every
-point alike; `Sofort_DE_S` inflates them from *Vertragsbeginn*. Because row `t` is the same
+Expense inflation alone runs on `t`. It inflates the maintenance and the payment run, whose
+two References are therefore in valuation-date euros for every point alike; `Sofort_DE_S`
+inflates them from *Vertragsbeginn*. The acquisition cost is not inflated, of a contract
+concluded in ten years no more than of one concluded today. Because row `t` is the same
 month for every point, the frames of a block line up and sum row by row, which is what
 `run_sec.py --block` prints:
 
@@ -93,7 +95,7 @@ are `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
 |---|---|---|
-| `policy_count` | the valuation date for a point in force; the issue month for any other | the contracts on the books, or the contracts concluded; not necessarily whole. A contract whose annuitant has died is one while its guarantee or its survivor's annuity runs |
+| `policy_count` | the valuation date for a point in force; the issue month for any other | the contracts that still owe something, or the contracts concluded; not necessarily whole. A contract whose annuitant has died owes something while its guarantee or its survivor's annuity runs. Where a life's survival is a share, below, a point in force also counts contracts concluded |
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a contract concluded on it, `−k` for one concluded `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the contract's first month to begin on the valuation date or after it. A contract
@@ -106,12 +108,27 @@ The other four are what a contract in force brings with it, per contract:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
-| `annuity_pp_init` | the *garantierte Rente* per instalment, above 0. It is `Sofort_DE_S`'s own column: on a contract not in force, 0 has today's tariff strike the annuity, and a value above 0 is a quoted one | struck at *Vertragsbeginn* on the tariff of that day, and guaranteed for life (§ 163 VVG apart) |
-| `annuity_surp_pp_init` | the *Überschussrente* per instalment as it stands in the policy month under way at the valuation date, an instalment paid of it or not | granted at *Rentenbeginn* and raised since on the scales of those years, which today's need not be |
-| `lives_if_init_1` | the probability that the annuitant is alive at the valuation date: 1 or 0 from an insurer's records, a share where the point stands for a cohort | a fact by then, where a survival rolled forward from *Vertragsbeginn* is an estimate |
+| `annuity_pp_init` | the *garantierte Rente* per instalment, above 0: the annuitant's in full, whoever is alive. It is `Sofort_DE_S`'s own column: on a contract not in force, 0 has today's tariff strike the annuity, and a value above 0 is a quoted one | struck at *Vertragsbeginn* on the tariff of that day, and guaranteed for life (§ 163 VVG apart) |
+| `annuity_surp_pp_init` | the *Überschussrente* per instalment, the annuitant's in full too, as it stands in the last policy month begun before the valuation date, an instalment paid of it or not | granted at *Rentenbeginn* and raised since on the scales of those years, which today's need not be |
+| `lives_if_init_1` | the probability that the annuitant is alive at the valuation date: 1 or 0 from an insurer's records, a share of the contracts concluded where the point stands for a cohort | a fact by then, where a survival rolled forward from *Vertragsbeginn* is an estimate |
 | `lives_if_init_2` | the same of the second life | the same |
 
 The last three are 0 on a contract not in force.
+
+**The deaths are in the shares or in the count, never in both.** With each life given as 1
+or 0, `policy_count` is the contracts that still owe something at the valuation date. With a
+share, it is the contracts as concluded, those ended since among them, because their deaths
+are in the share.
+
+The model multiplies the shares of two lives as independent, which they are not among
+contracts that are still running. So a group on two lives is entered as one row for each
+state of its lives. Of 100 contracts like point 18's, let 40 have both lives alive, 20 the
+annuitant alone and 40 the second life alone. As three rows they are paid 30,128 € in month
+0. As one row of 100 with the shares 0.6 and 0.8 they would be paid 28,406 €, eight of them
+taken for ended.
+
+**A survivor is paid `surv_pct` of the two annuities.** An extract that holds the 60 % in
+payment is divided by 0.6 before it is entered, or the survivor is paid 36 %.
 
 What nothing reads is not asked for, and may be blank:
 
@@ -119,17 +136,18 @@ What nothing reads is not asked for, and may be blank:
 |---|---|
 | `surv_age`, `surv_birth_year`, `surv_sex`, `lives_if_init_2` | a contract with a second life, `surv_pct` above 0 |
 | `single_prem` | a contract not in force, which pays it, and one with a refund, which is measured from it |
-| `tariff_int_rate`, `entry_year` | a contract whose annuity today's tariff strikes |
+| `tariff_int_rate`, `entry_year` | a contract whose annuity today's tariff strikes. Where another gives them, the year must be one and agree with the years of birth, and `check_tariff_int_rate()` holds the rate to the cap of that year |
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing; a number that is not one its column can hold, such as a share or an
 interest rate in per cent; an opening state on a contract that is not in force; a contract
 in force without its annuity; a surplus annuity before *Rentenbeginn*, or on a contract
-without surplus; and a contract whose last life died in its *Aufschubzeit*, which that death
-ended. A surplus annuity of 0 is accepted in payment, since a contract written at a high
-*Rechnungszins* may have been granted none. An administration extract needs none of the
-three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
-formula reads.
+without surplus; a contract whose last life died in its *Aufschubzeit*, which that death
+ended; and a life whose year of birth is more than a year off `entry_year` less its age at
+entry, whose mortality would be another generation's. A surplus annuity of 0 is accepted in
+payment, since a contract written at a high *Rechnungszins* may have been granted none. An
+administration extract needs none of the three columns the generator adds, `row_kind`,
+`source_policy_id` and `source_mth`, which no formula reads.
 
 ## What a contract in force keeps, and what of today reaches it
 
@@ -143,17 +161,20 @@ was concluded in.
 
 **The *Überschussrente* granted is the contract's; what is declared next is today's.** A
 surplus annuity is promised for one policy year at a time. So `annuity_surp_pp(t)` pays
-`annuity_surp_pp_init` to the end of the policy year under way at the valuation date, and
-steps it at each later anniversary, one that falls on the date among them, by today's
-`surplus_growth`. Point 15, thirty months in, is paid the 37.00 € it was granted to month 5
-and 37.37 € from month 6, its third anniversary; at a growth of 3 % in place of 1 % it is
-paid 38.11 € there, and nothing before moves. The valuation date is point 16's tenth
-anniversary, so its 39.66 € become 40.06 € in month 0. A grant that today's scale would not
-have given is carried on as it is.
+`annuity_surp_pp_init` until the next policy anniversary, and steps it there and at each one
+after by today's `surplus_growth`. Point 15, thirty months in, is paid the 37.00 € it was
+granted to month 5 and 37.37 € from month 6, its third anniversary; at a growth of 3 % in
+place of 1 % it is paid 38.11 € there, and nothing before moves. A grant that today's scale
+would not have given is carried on as it is.
+
+Where `duration_mth` is a multiple of 12, month 0 is an anniversary's, on the valuation date
+or less than a month after it. The column is then the annuity before that step, and month 0
+takes the step: point 16, 120 months in, brings 39.66 € and is paid 40.06 € in month 0.
 
 The opening share of the scale, `surplus_init_pct`, is granted once, at *Rentenbeginn*.
-Today's reaches new business and a contract still in its *Aufschubzeit*, and no other: one
-paid in arrears and waiting for its first instalment has its grant already.
+Today's reaches new business and a contract whose *Rentenbeginn* is month 0's or a later
+one, and no other: one paid in arrears and waiting for its first instalment has its grant
+already.
 
 **The lives are the contract's.** Survival opens on the two columns and rolls forward from
 there. Death takes a life and never the count, so a contract in its *Rentengarantiezeit*
@@ -168,7 +189,18 @@ and the payment months are the contract's, so `cum_annuity_guar_pp(t)` opens on 
 times `instalments_paid_pm(k)`, the instalments fallen due by policy month `k`. The
 *Kapitalrückgewähr* is net of the guaranteed instalments alone, and follows: point 17 has
 been paid 333, its refund is 189.18 € once month 0's is paid, and nothing from month 1 on.
-The *Rentengarantiezeit* is a window of policy months, and follows too.
+The *Rentengarantiezeit* is a window of policy months, and follows too. Only § 163 VVG can
+change the annuity. Where it did, a contract with a refund is entered with `single_prem` as
+the refund it still owes plus the annuity as it now stands times the instalments already
+fallen due.
+
+**The rest is today's, from month 0 on.** The second-order mortality, with its improvement
+and `mort_base_year`, and the cost of keeping a contract and of paying an instalment, with
+its inflation, reach every contract; and its frame runs to `omega_age`, or to the end of a
+longer guarantee. Beside these and the surplus scale no input moves a contract in force: the
+first-order rates, `mix_male` and the two loadings strike new annuities alone, the
+acquisition cost falls on new contracts alone, and the *Höchstrechnungszins* history is read
+by a check alone.
 
 Three quantities are **not** the contract's own and are said so: `annuity_factor()`,
 `annuity_pp_derived()` and `refund_pv()` are today's tariff on every point. On a contract in
@@ -210,7 +242,9 @@ survival, `lives_if(t, life)`, and every amount per contract is weighted by it, 
 `pols_if(t)` is another measure, and keeps `Sofort_DE_S`'s meaning: the contracts on which a
 payment obligation remains, all of them while the guarantee runs or the annuitant lives. It
 carries the maintenance expense. It falls as the lives die, so it is not the count before
-decrements that `pols_if(t)` is on the library's other models.
+decrements that `pols_if(t)` is on the library's other models. The guarantee runs from the
+month of its first instalment, so a contract paid yearly in arrears whose annuitant has died
+counts for nothing until that month.
 
 A point in force opens with its `policy_count` and has no new business. One concluded at or
 after the valuation date opens with none, and its `policy_count` arrives in its issue month
@@ -232,15 +266,25 @@ besides, and where:
 | `annuity_guar_pp(t)`, `annuity_surp_pp(t)`, `lives_if(t, life)`, `cum_annuity_guar_pp(t)` | open on what the contract in force brings | above |
 | `infl_factor(t)` | on `t` | the valuation clock |
 | `premiums(t)`, `expenses(t)` | the *Einmalbeitrag* and the acquisition cost on `pols_new_biz(t)` | S took them at `t = 0` |
-| `annuity_pp_derived()` | refuses a tariff on which no instalment is ever paid, naming the point | S divided by zero |
+| `annuity_pp_derived()` | refuses, naming the point, a tariff on which no instalment is ever paid, and one on which the loadings and the refund leave nothing of the *Einmalbeitrag* | S divided by zero on the first, and struck an annuity of 0 on the second |
 | `max_tariff_int_rate()` | infinity on a given annuity whose year the file has no band for | no tariff of this model struck it; S raised |
 | `check_annuity_roll_fwd()` | asks month 0 for no less than the annuity paid before the valuation date | the ratchet of a contract in force |
-| `check_refund_run_off()` | counts the instalments from *Vertragsbeginn*, and accepts a refund they had exhausted by the valuation date | S failed such a contract |
+| `check_refund_run_off()` | counts the instalments from *Vertragsbeginn*, and accepts a refund they had exhausted by the valuation date, and one they do not exhaust before the frame ends | S failed both |
+| the tolerance of a `check_*()` | `roll_fwd_tol` of the flows the check compares in the month, or of an amount or a probability of one contract | S's is of the *Einmalbeitrag* times the number of contracts: nothing to hold a flow to where a row in force leaves the premium blank, and on a large count enough to pass a wrong instalment |
 | `mort_rate_gen(x, table_sex, life, basis)` | takes the life where S takes its year of birth | a cache is sized by its arguments, and a point has two lives at most |
 | `annuity_payments(t, ALL)`, `claims(t, ALL)` | S's `annuity_payments(t)` and `claims(t)`, the two kinds together | a compiled cell takes no default of `None` |
 | `is_payment_pm`, `instalments_paid_pm`, `certain_floor_pm`, `mort_rate_tariff_y`, `mort_rate_tariff_mth_y`, `tariff_death_pv` | the cell of a policy month or a policy year that the tariff reads, behind S's cell of `t` or beside it | S passed a policy month to a cell of `t`, which on this clock is another month |
 
 S's `t_start()` has no counterpart: the frame always starts at 0.
+
+**A guarantee behind an *Aufschubzeit* is paid for annuitants who never reached it.** S pays
+an instalment of the *Rentengarantiezeit* whoever is alive, so the beneficiaries of an
+annuitant who died before *Rentenbeginn* are paid the whole guarantee, and the tariff
+charges for it. This model computes what S computes. `Data` still refuses a contract in
+force whose last life died in its *Aufschubzeit*, since such a death pays the refund, where
+one was bought, and ends the contract. No shipped point has both an *Aufschubzeit* and a
+guarantee. Point 6 with ten years of guarantee in place of its refund pays 6,184 € of
+guarantee claims, 2,513 € of them for annuitants dead by *Rentenbeginn*.
 
 ## The compiled model
 
@@ -335,9 +379,12 @@ by its label: every rule of *The in-force interface* above; a file with a missin
 rate that is no rate, a series of ages with a gap; a contract past its end, `point_id 15:
 duration_mth 672 is at or past the end of the contract, policy month 672`; a life the
 mortality table does not reach, `point_id 1: entry_age 121 is not below omega_age, 121`; a
-tariff no annuity can be struck on; and a Reference that is no number, or lies outside its
-domain, `mix_male must be a number from 0 to 1, not nan`. An argument past a cache raises
-`IndexError` in the compiled model alone.
+tariff no annuity can be struck on, `point_id 3: the loadings and the refund leave nothing
+of the Einmalbeitrag on the tariff basis, so no annuity can be struck`; and a Reference that
+is no number, or lies outside its domain, `mix_male must be a number from 0 to 1, not nan`.
+An argument past a cache raises `IndexError` in the compiled model alone. An int Reference
+given a fraction, `omega_age` 121.5, raises in modelx, and on the compiled model is cut to
+121 as it is set, before any formula sees it.
 
 ### Speed
 
@@ -370,12 +417,14 @@ model to what every `_DE_SEC` model must do.
 - **Future new business**: concluded `k` months on, a point is the S projection `k` months
   on, behind exact zeros.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
-  contract; the checks close on no contract and on a million.
+  contract. The checks close on no contract, and on a million whose premium is left blank;
+  and each is False on a million for the fault it is there to find.
 - **What a contract keeps**: today's tariff moves no annuity in force; a grant today's scale
   would not have given is paid to the anniversary, then steps by today's growth.
 - **Its lives and its past**: a guarantee runs on with the annuitant dead, a survivor is
-  paid from the valuation date, an instalment due before it is not paid again, and the
-  refund is net of every one that was.
+  paid from the valuation date, a group on two lives is a row for each state of them, an
+  instalment due before the date is not paid again, and the refund is net of every one that
+  was.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not
   asked for, because no cash flow of the point reads it.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and

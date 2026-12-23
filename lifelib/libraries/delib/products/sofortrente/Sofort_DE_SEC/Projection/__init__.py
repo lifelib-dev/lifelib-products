@@ -78,15 +78,19 @@ mortality surface is read on is the policy's too: a life attains age ``x`` in th
 ``birth_year(life) + x``, whatever the valuation date.
 
 One input reads the valuation clock instead: expense inflation, :func:`infl_factor`,
-``(1 + expense_infl) ** (t // 12)``, so that the charges are in valuation-date euros for
-every point alike. :mod:`~.Sofort_DE_S` inflates them from *Vertragsbeginn*. On a point
-issued at ``t = 0`` the two are the same, and there every cell the two models share agrees
-in every month of the frame.
+``(1 + expense_infl) ** (t // 12)``. It inflates the maintenance and the payment run, whose
+two References are therefore in valuation-date euros for every point alike;
+:mod:`~.Sofort_DE_S` inflates them from *Vertragsbeginn*. The acquisition cost is not
+inflated, of a contract issued later as of any other. On a point issued at ``t = 0`` the two
+clocks are the same, and there every cell the two models share agrees in every month of the
+frame.
 
 .. rubric:: Counts
 
 The count on the books is the number of contracts the point stands for,
-:func:`policy_count`, from *Vertragsbeginn* to the end of the frame. Death decrements each
+:func:`policy_count`, in every month of the frame. In force, with its lives given as 1 or 0,
+those are the contracts that still owe something at the valuation date; with shares, the
+contracts as concluded, whose deaths by then are in the shares. Death decrements each
 life's survival, :func:`lives_if`, and never the count: a contract inside its
 *Rentengarantiezeit* pays with nobody alive, and the two lives of a *Hinterbliebenenrente*
 are independent, so their two probabilities are the whole survival state, and every cash
@@ -107,7 +111,8 @@ The registry marks the model ``closing_pols_if`` for that reason.
 .. rubric:: What a contract in force brings with it
 
 Four quantities a contract in force carries into the valuation date are read from its model
-point, because today's References would give them wrong.
+point, because today's References would give them wrong. The two annuities are the
+annuitant's instalment in full, whoever is alive: a survivor is paid :func:`surv_pct` of it.
 
 :func:`annuity_pp_init` is the *garantierte Rente*, :mod:`~.Sofort_DE_S`'s own column:
 struck at *Vertragsbeginn* on the tariff of that day and unchanged for life, so a new
@@ -115,23 +120,32 @@ struck at *Vertragsbeginn* on the tariff of that day and unchanged for life, so 
 and moves no contract in force. ``Data`` refuses a contract in force without one, where
 :mod:`~.Sofort_DE_S` would strike it on today's basis.
 
-:func:`annuity_surp_pp_init` is the *Überschussrente* as it stands in the policy month under
-way at the valuation date. What has been granted is not taken back, it holds for the rest of
-the policy year whatever today's scale says, and what is declared next is today's:
-:func:`annuity_surp_pp` carries the amount and steps it at each policy anniversary from the
-valuation date on, one that falls on the date among them, by today's ``surplus_growth``. The
-opening share, ``surplus_init_pct``, is granted once, at *Rentenbeginn*, so today's reaches
-a contract whose *Rentenbezug* has not begun and no other: one paid in arrears and still
-waiting for its first instalment has its grant already.
+:func:`annuity_surp_pp_init` is the *Überschussrente* as it stands in the last policy month
+begun before the valuation date. What has been granted is not taken back, it holds for the
+rest of the policy year whatever today's scale says, and what is declared next is today's:
+:func:`annuity_surp_pp` carries the amount and steps it at each policy anniversary from
+month 0 on by today's ``surplus_growth``. Month 0 is an anniversary's where ``duration_mth``
+is a multiple of 12, on the valuation date or less than a month after it, and the column is
+then the annuity before that step. The opening share, ``surplus_init_pct``, is granted once,
+at *Rentenbeginn*, so today's reaches a contract whose *Rentenbezug* has not begun and no
+other: one paid in arrears and still waiting for its first instalment has its grant already.
 
 :func:`lives_if_init` is each life's survival. A record says 1 or 0; a point restated from
-:mod:`~.Sofort_DE_S` carries a share. Both may be 0 while the *Rentengarantiezeit* runs, and
-after it such a contract projects zeros, as :mod:`~.Sofort_DE_S`'s own tail does.
+:mod:`~.Sofort_DE_S` carries a share of the contracts concluded. Two shares are multiplied
+as independent, so a group of running contracts on two lives is one row for each state of
+their lives. Both may be 0 while the *Rentengarantiezeit* runs, and after it such a contract
+projects zeros, as :mod:`~.Sofort_DE_S`'s own tail does.
 
 The instalments already paid need no column. The guaranteed annuity has never changed and
 the instalment calendar is the contract's, so :func:`cum_annuity_guar_pp` opens on the
 annuity times the instalments fallen due, and :func:`refund_pp` and the
-*Rentengarantiezeit* follow from the policy clock.
+*Rentengarantiezeit* follow from the policy clock. Where § 163 VVG did change the annuity of
+a contract with a refund, ``single_prem`` is entered as what the contract still owes of it
+plus the annuity as it now stands times the instalments already fallen due.
+
+The rest of the basis is today's on every contract, from month 0 on: the second-order
+mortality with its improvement, and the cost of keeping a contract and of paying an
+instalment, with its inflation.
 
 :func:`annuity_factor`, :func:`annuity_pp_derived` and :func:`refund_pv` are the tariff's
 cells. On a contract in force they say what its *Einmalbeitrag* would buy at its own
@@ -431,11 +445,11 @@ def surplus_form():
 def policy_count():
     """The number of contracts the model point stands for, its ``policy_count`` column.
 
-    A point in force at the valuation date counts the contracts on the books then, whether
-    or not their lives are alive, which :func:`lives_if_init` says; any other point counts
-    the contracts it issues.  Either way the count enters the projection once: as
-    :func:`pols_if_init` for the first, as :func:`pols_new_biz` in the issue month for the
-    second.
+    A point in force at the valuation date counts the contracts that still owe something,
+    where :func:`lives_if_init` says 1 or 0 of each life, and the contracts as concluded,
+    those ended since among them, where it is a share; any other point counts the contracts
+    it issues.  Either way the count enters the projection once: as :func:`pols_if_init` for
+    the first, as :func:`pols_new_biz` in the issue month for the second.
     """
     return float(data.policy_count()[idx])                           # noqa: F821
 
@@ -454,19 +468,22 @@ def annuity_pp_init():
     """The *garantierte Rente* per instalment the model point is given.
 
     What a contract in force was written at, on a tariff this model does not reproduce, and
-    never 0 there.  On any other, 0 has :func:`annuity_pp_derived` strike it, and a value
-    above 0 is a quoted annuity, taken as given, as in ``Sofort_DE_S``.
+    never 0 there: the annuitant's instalment in full, also where a survivor is paid
+    :func:`surv_pct` of it.  On any other, 0 has :func:`annuity_pp_derived` strike it, and a
+    value above 0 is a quoted annuity, taken as given, as in ``Sofort_DE_S``.
     """
     return float(data.annuity_pp_init()[idx])                        # noqa: F821
 
 
 def annuity_surp_pp_init():
-    """The *Überschussrente* per instalment in the policy month under way at the valuation
-    date.
+    """The *Überschussrente* per instalment in the last policy month begun before the
+    valuation date.
 
     What was granted at *Rentenbeginn* and the declarations since have come to, whether an
-    instalment has been paid of it or not.  0 where the *Rentenbezug* has not begun by then,
-    which ``Data`` checks, and on a contract not in force.
+    instalment has been paid of it or not: the annuitant's in full, as
+    :func:`annuity_pp_init` is, and before the step of an anniversary in month 0.  0 where
+    the *Rentenbezug* had not begun by then, which ``Data`` checks, and on a contract not in
+    force.
     """
     return float(data.annuity_surp_pp_init()[idx])                   # noqa: F821
 
@@ -476,8 +493,9 @@ def lives_if_init(life):
 
     The ``lives_if_init_1`` or ``lives_if_init_2`` column, before any month-0 death.  1 or 0
     where an insurer's record says which, so a contract may carry one life already dead, or
-    both; a share on a point restated from ``Sofort_DE_S``.  0 on a contract not in force,
-    whose lives :func:`lives_if` opens at 1 in the issue month.
+    both; a share of the contracts concluded on a point that stands for a cohort, as one
+    restated from ``Sofort_DE_S`` does.  0 on a contract not in force, whose lives
+    :func:`lives_if` opens at 1 in the issue month.
     """
     if life == 1:
         return float(data.lives_if_init_1()[idx])                    # noqa: F821
@@ -968,23 +986,31 @@ def annuity_pp_derived():
 
     increases in ``R`` on ``(0, R_max]``, and bisection on that interval, to ``solve_tol``
     in at most ``solve_max_iter`` steps, converges where ``g(0) < SP_net``, that is on a
-    *Rechnungszins* high enough to earn the refund's cost.  Below it there is no root, the
-    bisection runs down to 0, as ``Sofort_DE_S``'s does, and :func:`check_equivalence` is
-    False.
+    *Rechnungszins* high enough to earn the refund's cost.
 
     Refused, naming the point: a tariff on which no instalment is ever paid, such as an
-    *Aufschubzeit* past every survivor, where ``Sofort_DE_S`` divides by zero.
+    *Aufschubzeit* past every survivor, where ``Sofort_DE_S`` divides by zero; and one on
+    which the loadings and the refund of the whole *Einmalbeitrag* leave nothing to pay an
+    annuity from, ``g(0) >= SP_net``, where ``Sofort_DE_S`` strikes one of 0.
     """
     a = annuity_factor()
     if not a > 0.0:
         raise ValueError(f"point_id {point_id()}: no instalment is ever paid on the tariff "
                          f"basis, so no annuity can be struck")
     load = 1.0 + expense_load_beta                                   # noqa: F821
-    r_max = net_single_prem() / (a * load)
-    if not has_refund():
-        return r_max
     sp = single_prem()
     target = net_single_prem()
+    refund = 0.0
+    if has_refund():
+        for k in range(end_mth()):
+            refund += tariff_death_pv(k) * sp
+    if not refund < target:
+        raise ValueError(f"point_id {point_id()}: the loadings and the refund leave "
+                         f"nothing of the Einmalbeitrag on the tariff basis, so no annuity "
+                         f"can be struck")
+    r_max = target / (a * load)
+    if not has_refund():
+        return r_max
     lo = 0.0
     hi = r_max
     for step in range(solve_max_iter):                               # noqa: F821
@@ -1066,9 +1092,9 @@ def annuity_surp_pp(t):
     and steps by today's ``1 + psi`` at each **policy anniversary** after it, never monthly.
 
     A contract whose *Rentenbezug* began before the valuation date is past that opening: it
-    carries what it was granted, :func:`annuity_surp_pp_init`, to the end of the policy year
-    under way, and steps it by ``1 + psi`` at each anniversary from the valuation date on,
-    one that falls on the date among them.  So today's scale reaches it through its growth
+    carries what it was granted, :func:`annuity_surp_pp_init`, to its next anniversary, and
+    steps it by ``1 + psi`` there and at each one after, month 0's among them where
+    ``duration_mth`` is a multiple of 12.  So today's scale reaches it through its growth
     alone, and a contract that was granted nothing, 0, stays at nothing.
 
     An **insurer-discretionary current** quantity and never a guaranteed cash flow.
@@ -1285,10 +1311,11 @@ def infl_factor(t):
     """The expense inflation factor in month t, ``(1 + expense_infl) ** (t // 12)``
     **[std]**.
 
-    On the **valuation** clock: ``t`` counts months from the valuation date, so the charges
-    are in valuation-date euros whatever the contract's age, and every point of a block
-    inflates alike, stepping each year after the valuation date.  ``Sofort_DE_S`` inflates
-    from *Vertragsbeginn*; on a point issued at ``t = 0`` the two are the same.
+    On the **valuation** clock: ``t`` counts months from the valuation date, and every point
+    of a block inflates alike, stepping each year after it.  The maintenance and the payment
+    run are inflated by it, and so are in valuation-date euros whatever the contract's age;
+    the acquisition cost is not.  ``Sofort_DE_S`` inflates from *Vertragsbeginn*; on a point
+    issued at ``t = 0`` the two are the same.
     """
     return (1.0 + expense_infl) ** (t // 12)                         # noqa: F821
 
@@ -1303,9 +1330,10 @@ def expenses(t):
       + 1{payment month} expense_pay_pp infl_factor(t) pols_if_at(t, BEF_DECR)
             payment_factor(t)
 
-    Acquisition falls on the contracts issued in the month, and on a contract in force it is
-    sunk.  The per-instalment term is weighted by :func:`payment_factor` rather than by
-    :func:`pols_if`: a survivor's annuity is a second payment run, and inside the guarantee
+    Acquisition falls on the contracts issued in the month, uninflated, and on a contract in
+    force it is sunk.  The per-instalment term is weighted by :func:`payment_factor` rather
+    than by :func:`pols_if`: a survivor's annuity is a second payment run, which costs
+    :func:`surv_pct` of ``expense_pay_pp``, as in ``Sofort_DE_S``, and inside the guarantee
     the beneficiary's instalment costs the same to pay as the annuitant's.
     """
     e = pols_new_biz(t) * (expense_acq_rate * single_prem()          # noqa: F821
@@ -1360,13 +1388,14 @@ def check_net_cf_resid(t):
 def check_net_cf():
     """True when the cash flow statement reconciles in every projected month.
 
-    Within ``roll_fwd_tol`` of the *Einmalbeitrag*, for each contract the point stands for;
+    Within ``roll_fwd_tol`` of the flows of the month, premium, instalments, claims and
+    expenses together, or of one euro where they come to less;
     :func:`check_net_cf_resid` gives the signed residual of the month that failed.
     """
-    n = proj_len()
-    tol = roll_fwd_tol * max(single_prem() * policy_count(), 1.0)    # noqa: F821
-    for t in range(n):
-        if not abs(check_net_cf_resid(t)) <= tol:
+    for t in range(proj_len()):
+        flows = (premiums(t) + annuity_payments(t, ALL) + claims(t, ALL)  # noqa: F821
+                 + expenses(t))
+        if not abs(check_net_cf_resid(t)) <= roll_fwd_tol * max(flows, 1.0):  # noqa: F821
             return False
     return True
 
@@ -1390,18 +1419,19 @@ def check_lives_roll_fwd():
     The second identity is the one that is more than a telescope of the first: the deaths of
     the whole frame and the survivors at its end add up to :func:`lives_if` at
     :func:`t_entry`, the survival the contract opened with.  Death is the only decrement in
-    this product, so this is the whole closure.
+    this product, so this is the whole closure.  Both are of one contract's probabilities,
+    and hold within ``roll_fwd_tol`` whatever the count.
     """
     n = proj_len()
-    tol = roll_fwd_tol * max(policy_count(), 1.0)                    # noqa: F821
     for t in range(n):
-        if not abs(check_lives_roll_fwd_resid(t)) <= tol:
+        if not abs(check_lives_roll_fwd_resid(t)) <= roll_fwd_tol:   # noqa: F821
             return False
     for life in range(1, 3):
         deaths = 0.0
         for t in range(n):
             deaths += lives_death(t, life)
-        if not abs(deaths + lives_if(n, life) - lives_if(t_entry(), life)) <= tol:
+        closure = deaths + lives_if(n, life) - lives_if(t_entry(), life)
+        if not abs(closure) <= roll_fwd_tol:                         # noqa: F821
             return False
     return True
 
@@ -1411,8 +1441,8 @@ def check_annuity_roll_fwd_resid(t):
 
     ``annuity_surp_pp(t)`` less the *Überschussrente* of the month before, stepped by ``1 +
     psi`` where month t opens a policy year and by nothing where it does not, once an
-    instalment has fallen due.  In month 0 the month before is the policy month under way at
-    the valuation date, whose *Überschussrente* is :func:`annuity_surp_pp_init`.
+    instalment has fallen due.  In month 0 the month before is the last begun before the
+    valuation date, whose *Überschussrente* is :func:`annuity_surp_pp_init`.
     """
     if not is_active(t) or duration_mth(t) <= first_pay_mth():
         return 0.0
@@ -1427,18 +1457,17 @@ def check_annuity_roll_fwd():
     The second half is the *Bonusrente* mechanic stated arithmetically: ``annuity_pp(t) >=
     annuity_pp(t - 1)`` in every month, and in month 0 the annuity is no lower than the last
     one the contract was paid before the valuation date.  A surplus scale that takes a grant
-    back fails here, in force as at issue.
+    back fails here, in force as at issue.  Both are of one contract's instalment, and hold
+    within ``roll_fwd_tol`` of it, or of one euro, whatever the count.
     """
-    n = proj_len()
-    tol = roll_fwd_tol * max(single_prem() * policy_count(), 1.0)    # noqa: F821
-    for t in range(n):
+    for t in range(proj_len()):
+        tol = roll_fwd_tol * max(annuity_pp(t), 1.0)                 # noqa: F821
         if not abs(check_annuity_roll_fwd_resid(t)) <= tol:
             return False
-    if duration_mth_init() > first_pay_mth():
-        if not annuity_pp(0) >= annuity_pp_init() + annuity_surp_pp_init() - tol:
-            return False
-    for t in range(t_entry() + 1, n):
-        if not annuity_pp(t) >= annuity_pp(t - 1) - tol:
+        if t == 0 and duration_mth_init() > first_pay_mth():
+            if not annuity_pp(0) >= annuity_pp_init() + annuity_surp_pp_init() - tol:
+                return False
+        if t > t_entry() and not annuity_pp(t) >= annuity_pp(t - 1) - tol:
             return False
     return True
 
@@ -1460,12 +1489,14 @@ def check_refund_run_off():
     """True when the refund runs off one instalment at a time and reaches zero on schedule.
 
     Where no refund was bought, ``refund_pp(t)`` is identically zero.  Where one was: the
-    recursion holds, the benefit never rises, it has reached zero by the end of the frame,
-    and, independently of the recursion, it reaches zero at the instalment by which the
-    guaranteed annuity has repaid the *Einmalbeitrag*, counted from *Vertragsbeginn*, and
-    not one instalment earlier.  The last is what catches a refund measured against the
-    *total* annuity, and, on a contract in force, an opening that lost count of the
-    instalments behind it.
+    recursion holds, the benefit never rises, and, independently of the recursion, it
+    reaches zero at the instalment by which the guaranteed annuity has repaid the
+    *Einmalbeitrag*, counted from *Vertragsbeginn*, and not one instalment earlier.  The
+    last is what catches a refund measured against the *total* annuity, and, on a contract
+    in force, an opening that lost count of the instalments behind it.  An annuity too small
+    to repay the *Einmalbeitrag* within the frame still owes a refund after its last
+    instalment.  Each is of one contract's refund, and holds within ``roll_fwd_tol`` of its
+    guaranteed instalment, or of one euro, whatever the count.
     """
     n = proj_len()
     if not has_refund():
@@ -1473,25 +1504,22 @@ def check_refund_run_off():
             if not refund_pp(t) == 0.0:
                 return False
         return True
-    tol = roll_fwd_tol * max(single_prem() * policy_count(), 1.0)    # noqa: F821
+    r = annuity_guar_pp(t_entry())
+    tol = roll_fwd_tol * max(r, 1.0)                                 # noqa: F821
     for t in range(n):
         if not abs(check_refund_run_off_resid(t)) <= tol:
             return False
     for t in range(t_entry() + 1, n):
         if not refund_pp(t) <= refund_pp(t - 1) + tol:
             return False
-    if not refund_pp(n - 1) <= tol:
-        return False
-    r = annuity_guar_pp(t_entry())
     k = first_pay_mth()
     paid = 1
     while k < end_mth() and paid * r < single_prem() - tol:
         k += pay_period_mths()
         paid += 1
-    if k >= end_mth():
-        return True
-    if not refund_pp(max(k - duration_mth_init(), t_entry())) <= tol:
-        return False
+    if k < end_mth():
+        if not refund_pp(max(k - duration_mth_init(), t_entry())) <= tol:
+            return False
     k -= pay_period_mths()
     if k >= first_pay_mth() and k - duration_mth_init() >= t_entry():
         if not refund_pp(k - duration_mth_init()) > tol:
@@ -1516,10 +1544,11 @@ def check_payment_factor_resid(t):
 
 def check_payment_factor():
     """True when the instalment splits exactly into its three legs in every projected
-    month."""
-    n = proj_len()
-    tol = roll_fwd_tol * max(single_prem() * policy_count(), 1.0)    # noqa: F821
-    for t in range(n):
+    month: within ``roll_fwd_tol`` of what the three pay in it, or of one euro where they
+    pay less."""
+    for t in range(proj_len()):
+        paid = annuity_payments(t, ALL) + claims(t, GUARANTEE)       # noqa: F821
+        tol = roll_fwd_tol * max(paid, 1.0)                          # noqa: F821
         if not abs(check_payment_factor_resid(t)) <= tol:
             return False
     return True
@@ -1538,14 +1567,13 @@ def check_guarantee_certain_resid(t):
 
 
 def check_guarantee_certain():
-    """True when every instalment left inside the *Rentengarantiezeit* is certain.
+    """True when every instalment left inside the *Rentengarantiezeit* is certain, within
+    ``roll_fwd_tol`` of one.
 
     Vacuously true where there is no guarantee, or none left at the valuation date.
     """
-    n = proj_len()
-    tol = roll_fwd_tol * max(policy_count(), 1.0)                    # noqa: F821
-    for t in range(n):
-        if not abs(check_guarantee_certain_resid(t)) <= tol:
+    for t in range(proj_len()):
+        if not abs(check_guarantee_certain_resid(t)) <= roll_fwd_tol:  # noqa: F821
             return False
     return True
 

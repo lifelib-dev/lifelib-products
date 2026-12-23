@@ -49,7 +49,8 @@ hoechstrechnungszins_file  hoechstrechnungszins_table()  hoechstrechnungszins_ta
 .. rubric:: The in-force interface
 
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``.
-``policy_count`` is the contracts the point stands for. ``duration_mth`` is the number of
+``policy_count`` is the contracts the point stands for; which of them a point in force
+counts goes with the survival of their lives, below. ``duration_mth`` is the number of
 **policy months begun before the valuation date**. What falls at the start of a policy month
 begun by then is behind the contract, the *Einmalbeitrag* and the acquisition cost with the
 first and an instalment with each month one is due in, and is not paid again; month 0 holds
@@ -64,27 +65,45 @@ Four more hold what a contract in force brings with it, per contract:
 ========================  ==========================================================
 Column                    What a contract in force carries into the valuation date
 ========================  ==========================================================
-annuity_pp_init           The *garantierte Rente* per instalment, as the contract was
-                          written, never 0. ``Sofort_DE_S``'s own column: on a
-                          contract not in force, 0 has today's tariff strike the
-                          annuity, and a value above 0 is a quoted one
-annuity_surp_pp_init      The *Überschussrente* per instalment as it stands in the
-                          policy month under way at the valuation date: what was
-                          granted at *Rentenbeginn* and the increases declared since,
-                          an instalment paid of it or not. 0 where the *Rentenbezug*
-                          has not begun by then
-lives_if_init_1           The probability that the annuitant is alive at the valuation
-                          date: 1 or 0 where an insurer's records say which, a share
-                          where the point stands for a cohort
+annuity_pp_init           The *garantierte Rente* per instalment, as the contract
+                          was written, never 0: the annuitant's in full, whoever is
+                          alive. ``Sofort_DE_S``'s own column: on a contract not in
+                          force, 0 has today's tariff strike the annuity, and a
+                          value above 0 is a quoted one
+annuity_surp_pp_init      The *Überschussrente* per instalment, the annuitant's in
+                          full too, as it stands in the last policy month begun
+                          before the valuation date: what was granted at
+                          *Rentenbeginn* and the increases declared since, an
+                          instalment paid of it or not. 0 where the *Rentenbezug*
+                          had not begun by then
+lives_if_init_1           The probability that the annuitant is alive at the
+                          valuation date: 1 or 0 where an insurer's records say
+                          which, a share of the contracts concluded where the point
+                          stands for a cohort
 lives_if_init_2           The same of the second life
 ========================  ==========================================================
 
 The last three are 0 on a contract not in force.
 
+The projection pays a survivor ``surv_pct`` of the two instalments. A record that holds the
+reduced annuity a survivor is drawing is divided by ``surv_pct`` before it is entered, or it
+is reduced twice.
+
+**The deaths are in the shares or in the count, never in both.** With each life given as 1
+or 0, ``policy_count`` is the contracts that still owe something. With shares it is the
+contracts as concluded, those ended since among them. The two shares of a contract on two
+lives are multiplied as independent, which they are not among the contracts still running:
+such a group is entered as one row for each state of its lives, both alive, the annuitant
+alone, the second life alone.
+
 .. rubric:: What a row may leave blank
 
 A number is asked for where the row's projection, or the tariff that strikes its annuity,
-reads it. Elsewhere it is not checked, a blank passes, and the readers hold 0 for it:
+reads it. Elsewhere it is not checked, a blank passes, and the readers hold 0 for it. Two
+are read wherever a row gives them, though no cash flow asks for them, and are 0 only where
+they are blank. An ``entry_year`` must be a year, and the years of birth must agree with it.
+A ``tariff_int_rate`` is handed on as it stands, and ``Projection.check_tariff_int_rate``
+holds it to the cap of that year.
 
 =================================  =================================================
 Columns                            Asked for on
@@ -199,8 +218,10 @@ def model_point_table():
     of which ``annuity_pp_init`` is ``Sofort_DE_S``'s own; the rest are ``Sofort_DE_S``'s,
     but ``duration_mth_init``, which ``duration_mth`` replaces, and ``row_kind``,
     ``source_policy_id`` and ``source_mth``, which record where the generator took each
-    shipped row from and which no formula reads.  A number the row may leave blank, and
-    does, is 0 here.
+    shipped row from and which no formula reads.  A number the row need not give is 0 here
+    where it is blank or is none its column can hold; an ``entry_year`` and a
+    ``tariff_int_rate``, which a check reads wherever they are given, are 0 where they are
+    blank alone.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -210,7 +231,8 @@ def model_point_table():
     3. every number is one its column can hold, on every row that must give it: whole where
        it is a count of months, years or instalments, below ``2**53`` in size, and finite.
        A *Rechnungszins* is at most 0.2, above every one there has been and below each of
-       them in per cent, so that ``1`` written for one per cent is refused;
+       them in per cent, so that ``1`` written for one per cent is refused.  An
+       ``entry_year`` is a year on every row that gives one;
     4. no ``point_id`` appears twice;
     5. ``payment_freq`` is 1, 2, 4 or 12;
     6. a contract in force, ``duration_mth`` above 0, brings a guaranteed annuity above 0,
@@ -218,7 +240,10 @@ def model_point_table():
     7. a contract whose *Rentenbezug* has not begun before the valuation date, and one
        whose ``surplus_form`` is ``none``, bring no surplus annuity;
     8. a contract in force whose *Rentenbezug* has not begun has a life alive, the
-       annuitant or a second life: the death of the last one ended it, its refund paid.
+       annuitant or a second life: the death of the last one ended it, its refund paid;
+    9. where the row gives an ``entry_year``, ``birth_year`` is it less ``entry_age``, to
+       within a year, and ``surv_birth_year`` it less ``surv_age``: a life of another cohort
+       reads another generation's mortality.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -230,6 +255,7 @@ def model_point_table():
     state = ("annuity_surp_pp_init", "lives_if_init_1", "lives_if_init_2")
     paid = " on a policy not in force and on one with a refund"
     struck = " on a policy whose annuity the tariff strikes"
+    stated = ", or blank where the annuity is given"
     joint = " on a policy with a second life"
     numbers = (
         ("point_id", -big, big, True, "a whole number", ""),
@@ -240,7 +266,7 @@ def model_point_table():
         ("surv_pct", 0.0, 1.0, False, "a number from 0 to 1", ""),
         ("single_prem", above_0, inf, False, "a number above 0", paid),
         ("entry_age", 0.0, big, True, "a whole number of years, 0 or more", ""),
-        ("entry_year", 1800.0, 2200.0, True, "a whole number from 1800 to 2200", struck),
+        ("entry_year", 1800.0, 2200.0, True, "a whole number from 1800 to 2200", stated),
         ("birth_year", 1800.0, 2200.0, True, "a whole number from 1800 to 2200", ""),
         ("defer_years", 0.0, big, True, "a whole number of years, 0 or more", ""),
         ("guar_years", 0.0, big, True, "a whole number of years, 0 or more", ""),
@@ -268,11 +294,13 @@ def model_point_table():
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}{where}; it is not at "
                              f"point_id {bad}")
-        values[column] = v.where(ok, 0).astype("int64" if whole else "float64")
+        given = table[column].notna() if column == "tariff_int_rate" else ok
+        values[column] = v.where(given, 0).astype("int64" if whole else "float64")
         if column == "surv_pct":
             held = values["duration_mth"] > 0
             read[paid] = ~held | (table["refund_form"] == "full")
             read[struck] = ~held & (values["annuity_pp_init"] == 0)
+            read[stated] = read[struck] | table["entry_year"].notna()
             read[joint] = values["surv_pct"] > 0
     repeated = table.loc[values["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
@@ -298,6 +326,12 @@ def model_point_table():
               (~held | begun | alive,
                f"{state[1]} must be above 0 where the Rentenbezug has not begun before "
                f"the valuation date and no second life is alive")]
+    dated = values["entry_year"] > 0
+    for years, born, there in (("entry_age", "birth_year", dated),
+                               ("surv_age", "surv_birth_year", dated & read[joint])):
+        off = values["entry_year"] - values[years] - values[born]
+        rules.append((~there | (off.abs() <= 1),
+                      f"{born} must be entry_year less {years}, to within a year"))
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
@@ -590,7 +624,7 @@ def is_arrears():
 
 def tariff_int_rate():
     """The *Rechnungszins* of every model point's own tariff: float64 [point]; 0 where the
-    annuity is given and the rate left blank."""
+    annuity is given and the rate left blank, and otherwise as the table gives it."""
     return model_point_table()["tariff_int_rate"].to_numpy(dtype="float64")
 
 
@@ -649,24 +683,29 @@ def max_tariff_int_rate():
 def annuity_pp_init():
     """The *garantierte Rente* per instalment a model point is given: float64 [point].
 
-    What a contract in force was written at.  On any other, 0 where today's tariff strikes
-    it, and a quoted annuity otherwise.
+    What a contract in force was written at, the annuitant's instalment in full, whoever is
+    alive.  On any other, 0 where today's tariff strikes it, and a quoted annuity otherwise.
     """
     return model_point_table()["annuity_pp_init"].to_numpy(dtype="float64")
 
 
 def annuity_surp_pp_init():
-    """The *Überschussrente* per instalment in the policy month under way at the valuation
-    date: float64 [point].
+    """The *Überschussrente* per instalment in the last policy month begun before the
+    valuation date: float64 [point].
 
-    0 where the *Rentenbezug* has not begun by then, and on a contract not in force.
+    The annuitant's in full, whoever is alive.  0 where the *Rentenbezug* had not begun by
+    then, and on a contract not in force.
     """
     return model_point_table()["annuity_surp_pp_init"].to_numpy(dtype="float64")
 
 
 def lives_if_init_1():
     """The probability that the annuitant is alive at the valuation date: float64 [point];
-    0 on a contract not in force, whose lives are all alive when it is issued."""
+    0 on a contract not in force, whose lives are all alive when it is issued.
+
+    1 or 0 of contracts that still owe something, or the share alive of contracts as they
+    were concluded (the Space docstring).
+    """
     return model_point_table()["lives_if_init_1"].to_numpy(dtype="float64")
 
 
