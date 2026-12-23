@@ -725,23 +725,65 @@ model one at a time, and each fails a test.
 
 **Chassis.** Monthly, multi-state: active, disabled by claim duration, and three run-off
 months after a recovery; each cohort's annuity rises on its own anniversary. S rolls the
-cohorts as two lists a month, one of lives and one of their annuities. A first-order chain
-of the same form prices the contract at issue.
+cohorts as two lists a month, one of lives and one of lives times their annuity. A
+first-order chain of the same form prices the contract at issue.
 
-**Opening state.** The guaranteed premium, S's own `gross_prem_ann`, above 0 in force.
-Shares of the policies in force: active, in a column; disabled at each claim duration, and
-in each run-off month, in a companion with the annuity each cohort is paid. They replace
-`status` and `claim_duration_init`, which could say one state of one policy.
+**Opening state.** The guaranteed premium, S's own `gross_prem_ann`, above 0 in force, and
+`freq_load_init`, its *Ratenzahlungszuschlag*, both while an instalment is still to come.
+Shares of the policies in force: active, `pols_actv_init`; in claim at each claim duration,
+`inforce_claims_sec.csv`; and in each run-off month, `inforce_runoff_sec.csv`, the two with
+the annuity each cohort is paid. They sum to 1, and replace `status` and
+`claim_duration_init`, which could say one state of one policy.
 
-**Clocks.** All the contract's: S has no expense inflation and no path.
+**Clocks.** All the contract's: S has no expense inflation and no path, and its month 0 is
+the valuation date already.
 
-**Crux.** The cohort lists become cells of `(t, z)`, and the first-order ones of `(s, z)`,
-`s` the policy month: the largest caches in the library and the slowest to run in modelx, to
-be measured before the tests are written. `karenz_months`, `benefit_end_age` before
-`cover_end_age` and the *Wiedereingliederungshilfe* act on the cohorts. S's
-`max_claim_dur()` and lists' lengths give way to the contract's bounds.
+**Crux.** The cohort lists. As cells of `(t, z)` they would grow with the square of the
+term, on both bases. A claim is held instead by two numbers that do not change from month to
+month, its onset and its claim year. The rates are select on the claim year, so the twelve
+onsets in one claim year share each month's survival, and a month's claims are eleven sums
+of twelve. From the eleventh claim year, the ultimate, on, two claims twelve months apart
+differ in nothing, so they are counted together: exactly, not nearly. That fixes the claim
+years at the table's eleven, and a *Karenzzeit* at 120 months at most. No cell of the
+first-order chain is read in force.
 
 **Precedents.** `IP_UK_SEC`, whose companion holds claim cohorts; `LTC_JP_SEC`.
+
+**Record — M17 and M18.** `618e737`. Twenty-four points: thirteen twins, two of them in
+force; nine restated in force; two issued later. Bit for bit with modelx compiled, on the
+committed points, the splice grid, the contract's longest frames and where the caps bind. A
+simulation by month and claim duration, written from `technical-notes.md` alone, gives the
+cash flows of a hundred and eight random contracts to 3e-13, seventy-two of them in force
+with up to forty claims, each on an amount of its own. The module: 182 tests in its default
+run and 8 compile tests, and 31 more on the full grid. Of 67 faults put into the model one
+at a time, it sees 64. The other three move no number and no verdict: claims past the
+ultimate year counted at another month of it, which all have the same rates; and two checks'
+tolerances that do not grow with the count, whose rounding stays below them even on a
+million contracts.
+
+What the building showed:
+
+- *A point is large in modelx.* The anchor is 80,000 values and 570,000 reads of one by
+  another, and takes 1.7 s where S's two lists take 0.3. Half of that was Python's cyclic
+  collector, passing over objects that were all still in use. `run_sec.py` and the tests now
+  make fewer passes, and the module takes half the time.
+- *A companion must survive a copy.* The models' reader misreads some decimals of sixteen
+  digits or more by a bit, and the tests' writer cannot always undo it, so an extract cut
+  from the committed files did not hold what they do. The companions are written to thirteen
+  digits, which every parser reads alike.
+- *S pays the run-off of claims it never paid.* A claim that ends inside the *Karenzzeit*
+  enters the three months of § 174 VVG as one in payment does: 1.8 % of the *BU-Renten* of
+  point 13, whose *Karenzzeit* is twelve months. SEC keeps S's number.
+- *A contract's past is not what its columns would make of it.* The claims' relation, meant
+  to catch an amount per year, also refused a claim that surplus had raised, and one struck
+  under larger increases than those to come. It now asks for what must hold and no more, and
+  the page says how to give a contract that was concluded before 2008, or has changed since
+  issue: by its amounts of month 0, which is the next anniversary's month where that is less
+  than a month ahead, so that today's would lose an increase. Multiples and the
+  *Rechnungszins* are bounded against figures in per cent. A premium nothing asks for is
+  handed on as it is given, where an impossible one had become 0. And the page's list of
+  what of today reaches a policy in force, which had left out four inputs, is held by a test
+  that moves each Reference and each table column alone.
 
 ### 6.10 Pflege_DE_SEC — Pflegerentenversicherung (M19, M20)
 
