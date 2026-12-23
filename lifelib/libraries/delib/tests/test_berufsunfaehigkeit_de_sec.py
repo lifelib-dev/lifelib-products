@@ -26,7 +26,8 @@ from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     SEC_FULL, Cases, SecTests, cases, close, point, put, raised, reading, s_model,
     sec_model, spliced)
 from de_sec_support import (
-    _bu_c4_also, compiled_case, compiled_mismatches, frame_mismatches, full_sweep, sweep)
+    _bu_c4_also, compiled_case, compiled_mismatches, frame_mismatches, full_sweep,
+    run_compiled, sweep)
 
 SEC = "BU_DE_SEC"
 FILE = "model_point_table_sec.csv"
@@ -66,15 +67,11 @@ def _cell(column, value, line=2):
 
 NUMBER, WHOLE_YEARS = "a number, 0 or more", "a whole number of years, 1 or more"
 DUE = "on a policy in force with an instalment still to come"
-PAID = ("rente_pay_pp_init must be at least the point's bu_rente_mth, raised by its "
-        "leistungsdyn_rate at each anniversary of the onset, or on a dynamik point above "
-        "0; it is not")
-A_MONTH = ("rente_pay_pp_init must be at most three times the insured BU-Rente of month 0, "
-           "so raised; it is not")
-STILL_PAID = ("rente_pay_pp_init must be at least the point's bu_rente_mth, or on a "
-              "dynamik point above 0; it is not")
-STILL_A_MONTH = ("rente_pay_pp_init must be at most three times the insured BU-Rente of "
-                 "month 0, raised as its oldest claim's; it is not")
+OF_ITS_CLAIM = ("rente_pay_pp_init must be from a sixth of to six times the monthly "
+                "BU-Rente the point's terms give a claim of that z; it is not")
+OF_ITS_RUNOFF = ("rente_pay_pp_init must be from a sixth of to six times the monthly "
+                 "BU-Rente the point's terms can give a claim that ended at that k; it is "
+                 "not")
 SHARES = (f"{FILE}: pols_actv_init and the shares of {CLAIMS} and {RUNOFF} must sum to 1 "
           "on a policy in force; they do not at point_id ")
 
@@ -147,13 +144,19 @@ CASES = Cases(
         "wiedereingliederung_months": ("a whole number of months from 0 to 120",
                                        (-1, 121, 9000)),
         "freq_load_init": ("a number from 0 to below 2", (-0.1, 2.0, 105.0)),
+        "beitragsverrechnung_init": ("a number from 0 to 1", (-0.1, 1.01, 70.0)),
         "pols_actv_init": ("a number from 0 to 1", (-0.1, 1.01, 99.1)),
     },
     # A level premium has no Beitragsdynamik, and a point without the AU-Klausel no uplift.
-    read_on={"beitragsdyn_rate": (4, 14), "au_uplift": (10, 19)},
-    # A quarter less of either is not a state: a surcharge is 1 or more, and the shares sum
-    # to 1, within 1e-10.  The mixed group below says what the active share does.
-    moves={"freq_load_init": (6, 1.05), "pols_actv_init": (6, 1.0 - 5e-11)},
+    # The premium's columns are asked of a policy in force while a bill reads them: point 14
+    # has them to come, and 7 and 15 have one before their next anniversary.
+    read_on={"beitragsdyn_rate": (4, 14), "au_uplift": (10, 19), "risk_factor": (4, 14),
+             "beitragsverrechnung": (4, 14), "beitragsverrechnung_init": (7, 15)},
+    # A quarter less of two of them is not a state: a surcharge is 1 or more, and the shares
+    # sum to 1, within 1e-10.  The mixed group below says what the active share does.  Of
+    # the points whose year under way has a bill to come, 7 has nobody left to pay it.
+    moves={"freq_load_init": (6, 1.05), "pols_actv_init": (6, 1.0 - 5e-11),
+           "beitragsverrechnung_init": (15, 0.6)},
     malformed=(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
@@ -174,6 +177,16 @@ CASES = Cases(
         ("a surcharge on new business", put(3, freq_load_init=1.05),
          f"{FILE}: freq_load_init must be 0 on a policy not in force, duration_mth 0 or "
          "less; it is not at point_id [3]"),
+        ("in force without its year's ratio", put(7, beitragsverrechnung_init=0.0),
+         f"{FILE}: beitragsverrechnung_init must be above 0 {DUE} in the policy year under "
+         "way; it is not at point_id [7]"),
+        ("the year's last instalment due in month 0, and no ratio",
+         put(15, duration_mth=105, beitragsverrechnung_init=0.0),
+         f"{FILE}: beitragsverrechnung_init must be above 0 {DUE} in the policy year under "
+         "way; it is not at point_id [15]"),
+        ("a year under way on new business", put(3, beitragsverrechnung_init=0.7),
+         f"{FILE}: beitragsverrechnung_init must be 0 on a policy not in force, "
+         "duration_mth 0 or less; it is not at point_id [3]"),
         ("a share on new business", put(3, pols_actv_init=1.0),
          f"{FILE}: pols_actv_init must be 0 on a policy not in force, duration_mth 0 or "
          "less; it is not at point_id [3]"),
@@ -214,16 +227,16 @@ CASES = Cases(
         ("a share above 1", CLAIMS, _cell("pols_dis_init", 100.0),
          f"{CLAIMS}: pols_dis_init must be a number from 0 to 1; it is not on line [2]"),
         ("a claim without a Rente", CLAIMS, _cell("rente_pay_pp_init", 0.0),
-         f"{CLAIMS}: {PAID} on line [2]"),
-        ("a claim without a Rente on a contract with increases", CLAIMS,
-         _cell("rente_pay_pp_init", 0.0, 3), f"{CLAIMS}: {PAID} on line [3]"),
+         f"{CLAIMS}: {OF_ITS_CLAIM} on line [2]"),
+        ("a claim with a blank one", CLAIMS, _cell("rente_pay_pp_init", None, 3),
+         f"{CLAIMS}: {OF_ITS_CLAIM} on line [3]"),
         ("a Rente a year", CLAIMS, _cell("rente_pay_pp_init", 21600.0),
-         f"{CLAIMS}: {A_MONTH} on line [2]"),
-        ("a Rente a year on a contract with increases", CLAIMS,
-         _cell("rente_pay_pp_init", 12 * 1462.79, 127), f"{CLAIMS}: {A_MONTH} on line "
-         "[127]"),
+         f"{CLAIMS}: {OF_ITS_CLAIM} on line [2]"),
+        ("a twelfth of one, on a contract with increases", CLAIMS,
+         _cell("rente_pay_pp_init", 1462.79 / 12, 127), f"{CLAIMS}: {OF_ITS_CLAIM} on "
+         "line [127]"),
         ("an endless Rente", CLAIMS, _cell("rente_pay_pp_init", math.inf, 3),
-         f"{CLAIMS}: {A_MONTH} on line [3]"),
+         f"{CLAIMS}: {OF_ITS_CLAIM} on line [3]"),
         ("a run-off without its share", RUNOFF,
          lambda t: t.drop(columns="pols_runoff_init"),
          f"{RUNOFF} has no pols_runoff_init column"),
@@ -244,12 +257,12 @@ CASES = Cases(
          "on line [2]"),
         ("a share below 0", RUNOFF, _cell("pols_runoff_init", -0.1),
          f"{RUNOFF}: pols_runoff_init must be a number from 0 to 1; it is not on line [2]"),
-        ("a run-off below the insured Rente", RUNOFF, _cell("rente_pay_pp_init", 1900.0, 5),
-         f"{RUNOFF}: {STILL_PAID} on line [5]"),
-        ("a run-off without a Rente on a contract with increases", RUNOFF,
-         _cell("rente_pay_pp_init", 0.0), f"{RUNOFF}: {STILL_PAID} on line [2]"),
+        ("a run-off without a Rente", RUNOFF, _cell("rente_pay_pp_init", 0.0),
+         f"{RUNOFF}: {OF_ITS_RUNOFF} on line [2]"),
         ("a run-off a year", RUNOFF, _cell("rente_pay_pp_init", 24000.0, 5),
-         f"{RUNOFF}: {STILL_A_MONTH} on line [5]"),
+         f"{RUNOFF}: {OF_ITS_RUNOFF} on line [5]"),
+        ("a twelfth of a run-off", RUNOFF, _cell("rente_pay_pp_init", 2000.0 / 12, 5),
+         f"{RUNOFF}: {OF_ITS_RUNOFF} on line [5]"),
         ("inception without its rate", "inception_table.csv",
          lambda t: t.drop(columns="inc_rate"),
          "inception_table.csv has no inc_rate column"),
@@ -333,6 +346,10 @@ CASES = Cases(
          "cover_end_age 68 is above cover_end_age_max, 67"),
         ("in force past its cover", 17, {"duration_mth": 120},
          "duration_mth 120 is at or past the end of cover, policy month 120"),
+        ("past it by months, and without its ratios", 17,
+         {"duration_mth": 125, "beitragsverrechnung_init": None,
+          "beitragsverrechnung": None},
+         "duration_mth 125 is at or past the end of cover, policy month 120"),
     ),
     # New business, a claim alone, every state at once, a last month, benefits over before
     # cover, a Karenzzeit of twelve months, and a policy issued later.
@@ -342,10 +359,15 @@ CASES = Cases(
         ("the uplift of a clause not elected", 7, {}, {"au_uplift": None}),
         ("a premium with no instalment left", 14, {"duration_mth": 493},
          {"gross_prem_ann": None, "freq_load_init": None, "risk_factor": None,
-          "beitragsverrechnung": None}),
+          "beitragsverrechnung_init": None, "beitragsverrechnung": None}),
         ("one no contract has, with no instalment left", 14, {"duration_mth": 493},
          {"gross_prem_ann": -1.0, "freq_load_init": 105.0, "risk_factor": 0.0,
-          "beitragsverrechnung": 70.0}),
+          "beitragsverrechnung_init": 70.0, "beitragsverrechnung": 70.0}),
+        ("the ratio of a year whose instalments are paid", 15, {"duration_mth": 106},
+         {"beitragsverrechnung_init": None}),
+        ("one no contract has, on an anniversary", 20, {},
+         {"beitragsverrechnung_init": -1.0}),
+        ("a new ratio in the last policy year", 17, {}, {"beitragsverrechnung": None}),
     ),
     sizes=_sizes,
     extremes=_extremes,
@@ -691,6 +713,34 @@ def test_a_mixed_group_is_the_sum_of_its_parts(tmp_path):
             assert frame_mismatches(total, frames[1], rtol=1e-9, atol=1e-12) == []
 
 
+def test_a_declared_ratio_is_billed_from_the_next_anniversary(tmp_path):
+    """A *Beitragsverrechnung* is declared for a policy year.  The one under way keeps the
+    ratio it opened on, and today's bills the years after it.
+
+    Point 20's contract, 18 months in force, pays 144.97 a month at 0.70, and 124.26 at the
+    0.60 declared since, from month 6, its second anniversary.  On that anniversary, 24
+    months in, it pays 124.26 at once; and paid quarterly, 22 months in, it has no bill left
+    of the old year.  Neither is asked what that one was billed at.
+    """
+    today = {"beitragsverrechnung": 0.60, "pols_actv_init": 1.0}
+    asked, not_asked = ({"beitragsverrechnung_init": ratio} for ratio in (0.70, None))
+    quarterly = {"prem_mode": "quarterly", "freq_load_init": 1.03}
+    table, edits = _in_force([(20, today | {"duration_mth": 18} | asked),
+                              (20, today | {"duration_mth": 24} | not_asked),
+                              (20, today | {"duration_mth": 22} | not_asked | quarterly)])
+    with reading(CASES.inputs(tmp_path, table, edits), "declared") as model:
+        for label, bills in ((1, [144.97] * 6 + [124.26] * 6), (2, [124.26] * 12),
+                             (3, [0.0, 0.0, 365.67] * 4)):
+            p = point(model, label)
+            assert [p.is_opening_year(t) for t in range(12)] == [
+                t < -p.duration_mth_init() % 12 for t in range(12)]
+            assert [p.prem_zahl_pp(t) for t in range(12)] == pytest.approx(bills, abs=5e-3)
+            assert [p.premiums(t) - p.surplus_credit(t) for t in range(12)] == (
+                pytest.approx([bill * p.pols_prem(t) for t, bill in enumerate(bills)],
+                              abs=5e-3))
+        assert point(model, 1).check_prem_split() is True
+
+
 def _nothing_ends():
     """The input files without a claim, a death, a recovery or a lapse to come: what is
     left of a claim is its contract."""
@@ -708,14 +758,20 @@ def test_an_open_claim_is_paid_as_its_contract_says(tmp_path):
     on the first anniversary of its onset, and every twelfth month after, whatever the
     policy's own anniversary, and pays to the end of the *Leistungsdauer*: at an
     *Endalter* of 60 for benefits, to month 99, while the claim is held to the end of cover.
-    Under a *Karenzzeit* of 24 months it is first paid in month 16, its twenty-fifth, and
-    pays premium until then.
+
+    Under a *Karenzzeit* it is given as what it is on, not as what it will first be paid,
+    and pays premium until then.  Under one of 24 months that is in month 16, its
+    twenty-fifth; under one of 12 in month 4, its thirteenth, and 1,836 a month, for the
+    anniversary inside the *Karenzzeit* has raised it.
     """
     table, edits = _in_force(
-        [(7, {}), (7, {"benefit_end_age": 60}), (7, {"karenz_months": 24})],
-        claims=[(label, 9, 1.0, 1800.0) for label in (1, 2, 3)])
+        [(7, {}), (7, {"benefit_end_age": 60}), (7, {"karenz_months": 24}),
+         (7, {"karenz_months": 12})],
+        claims=[(label, 9, 1.0, 1800.0) for label in (1, 2, 3, 4)])
     with reading(CASES.inputs(tmp_path, table, edits | _nothing_ends()), "claim") as model:
-        for label, first, end in ((1, 0, 184), (2, 0, 100), (3, 16, 184)):
+        paid = [point(model, 4).claims(t, model.Projection.BU_RENTE) for t in range(5)]
+        assert paid == [0.0] * 4 + [pytest.approx(1836.0, rel=1e-14)]
+        for label, first, end in ((1, 0, 184), (2, 0, 100), (3, 16, 184), (4, 4, 184)):
             p = point(model, label)
             df = p.result_cf()
             assert len(df) == 184 and (df["pols_dis"] == 1.0).all()
@@ -751,9 +807,9 @@ def test_a_contract_changed_since_issue_is_given_by_what_it_is_in_month_0(
     Point 14's has the right to increases of 3 per cent, and by month 0 has had ten of 5: it
     insures 1,200 raised ten times by 5, for a premium raised with it, and both are given
     divided by the ten increases of 3 that ``dyn_factor`` counts.  One contract in ten has a
-    claim that began after ``raises`` of the ten, on less than ten years of 3 per cent would
-    have made it, and that surplus has raised once by 4 per cent besides.  From month 0 on,
-    with nothing to end anything, all of it is a closed form.
+    claim that began after ``raises`` of the ten, and that surplus has raised once by 4 per
+    cent besides.  From month 0 on, with nothing to end anything, all of it is a closed
+    form.
 
     120 months are also those of a policy whose tenth anniversary is still a week or two
     ahead, and 109 those of a claim whose ninth is.  Month 0 opens on both, so the tenth
@@ -766,7 +822,6 @@ def test_a_contract_changed_since_issue_is_given_by_what_it_is_in_month_0(
         [(14, {"duration_mth": mth, "pols_actv_init": 0.9, "policy_count": 10.0,
                "gross_prem_ann": prem / 1.03 ** 10, "bu_rente_mth": rente / 1.03 ** 10})],
         claims=[(1, z, 0.1, claim)])
-    assert claim < 0.99 * rente / 1.03 ** 10 * 1.02 ** 9
     folder = CASES.inputs(tmp_path, table, edits | _nothing_ends())
     with reading(folder, "changed") as model:
         p = point(model, 1)
@@ -787,7 +842,7 @@ def test_what_nothing_asks_for_is_handed_on_as_it_is_given(tmp_path):
     whatever came to read them would show it; a blank, and what is no finite number, is
     0."""
     given = {"gross_prem_ann": -5.0, "freq_load_init": 105.0, "risk_factor": 0.0,
-             "beitragsverrechnung": 70.0}
+             "beitragsverrechnung_init": 60.0, "beitragsverrechnung": 70.0}
     table = CASES.committed().loc[[14, 14, 18]].set_axis(
         pd.RangeIndex(1, 4, name="point_id"))
     table = put(3, wiedereingliederung_months=0)(put(1, duration_mth=493, **given)(
@@ -824,38 +879,64 @@ def test_a_rente_no_payment_reads_is_not_asked_for(tmp_path):
         with reading(given, case) as was, reading(blanked, case) as now:
             text = raised(point(now, 18).result_cf)
             if months:
-                assert text == f"ValueError: {RUNOFF}: {STILL_PAID} on line [2, 3, 4]", text
+                assert text == f"ValueError: {RUNOFF}: {OF_ITS_RUNOFF} on line [2, 3, 4]", (
+                    text)
             else:
                 assert text is None
                 assert point(now, 18).result_cf().equals(point(was, 18).result_cf())
 
 
-def test_a_rente_may_be_rounded_and_is_held_to_its_contract(tmp_path):
-    """What a claim is paid passes from 1 per cent below what its contract makes of the
-    insured amount, for an extract may round it, to three times that, for surplus may have
-    raised it besides; and is refused past either.
+@pytest.mark.parametrize("file, base, mth, key, least, most", [
+    (CLAIMS, 7, 200, 9, 1800.0, 1800.0),
+    (CLAIMS, 7, 200, 13, 1800.0 * 1.02, 1800.0 * 1.02),
+    (CLAIMS, 14, 126, 6, 1200.0 * 1.03 ** 10, 1200.0 * 1.03 ** 10),
+    (CLAIMS, 14, 126, 7, 1200.0 * 1.03 ** 9, 1200.0 * 1.03 ** 9),
+    (CLAIMS, 14, 126, 126, 1200.0 * 1.02 ** 10, 1200.0 * 1.02 ** 10),
+    (RUNOFF, 15, 100, 3, 2000.0, 2000.0 * 1.02 ** 8),
+    (RUNOFF, 14, 126, 5, 1200.0 * 1.02 ** 10, 1200.0 * 1.03 ** 10),
+    (RUNOFF, 14, 126, 6, 1200.0 * 1.02 ** 9, 1200.0 * 1.03 ** 9)],
+    ids=lambda value: value.split("_")[1] if isinstance(value, str) else f"{value:.6g}")
+def test_a_rente_is_held_to_what_its_contract_gives(tmp_path, file, base, mth, key, least,
+                                                    most):
+    """What a claim is on passes from a sixth of to six times what the point's own terms
+    make of it, and is refused past either.
 
-    Point 7's claim is on 1,800, and point 15's run-off on its insured 2,000 at least, which
-    its oldest claim's eight increases of 2 per cent may have raised.  On point 14, whose
-    insured amount has grown by ten of 3 to 1,612.70, a claim or a run-off may be on any
-    amount below it.
+    They are the *BU-Rente* insured when it began, which on point 14 has ten increases of 3
+    per cent behind it by month 120, raised by 2 at each anniversary of the onset.  A
+    run-off's row does not say when its claim began.  It is held to what they make of one
+    that began at issue and of one that began just before it ended: to a sixth of the
+    smaller, and to six times the larger.
     """
-    grown = 1200.0 * 1.03 ** 10
-    for file, line, least, most, low, high in (
-            (CLAIMS, 2, PAID, A_MONTH, 0.99 * 1800.0, 3 * 1800.0),
-            (CLAIMS, 127, PAID, A_MONTH, 0.0, 3 * grown * 1.02 ** 10),
-            (RUNOFF, 5, STILL_PAID, STILL_A_MONTH, 0.99 * 2000.0,
-             3 * 2000.0 * 1.02 ** 8),
-            (RUNOFF, 2, STILL_PAID, STILL_A_MONTH, 0.0, 3 * grown * 1.02 ** 10)):
-        for value, says in ((low + 1e-6, None), (low - 1e-6, least), (high - 1e-6, None),
-                            (high + 1e-6, most)):
-            edits = {file: _cell("rente_pay_pp_init", value, line)}
-            with reading(CASES.inputs(tmp_path / f"{file}{line}{value}", edits=edits),
-                         "rounded") as model:
-                text = raised(model.Data.inforce_claims if file == CLAIMS
-                              else model.Data.inforce_runoff)
-                assert text == (says and f"ValueError: {file}: {says} on line [{line}]"), (
-                    file, line, value)
+    rows = [(label, key, 1.0, rente) for label, rente in enumerate(
+        (least * (1 - 1e-9) / 6, least * (1 + 1e-9) / 6, 6 * most * (1 - 1e-9),
+         6 * most * (1 + 1e-9)), start=1)]
+    table, edits = _in_force(
+        [(base, {"duration_mth": mth, "pols_actv_init": 0.0})] * 4,
+        **{"claims" if file == CLAIMS else "runoff": rows})
+    with reading(CASES.inputs(tmp_path, table, edits), "held") as model:
+        read, says = ((model.Data.inforce_claims, OF_ITS_CLAIM) if file == CLAIMS
+                      else (model.Data.inforce_runoff, OF_ITS_RUNOFF))
+        assert raised(read) == f"ValueError: {file}: {says} on line [2, 5]"
+
+
+def test_a_true_claim_is_not_refused_for_what_its_row_would_make_of_it(tmp_path):
+    """A claim's *BU-Rente* need not be what its row's terms give, and is paid as given.
+
+    A contract may count the anniversaries of its *Leistungsdynamik* from the first payment:
+    after a *Karenzzeit* of six months a claim in its fourteenth month, on 2,000, is one
+    raise behind its onset's.  A row may stand for contracts of several sizes: two of 1,000
+    and 2,000, and the claim, once raised, on the smaller; or many of 1,000 on average, and
+    the claim on one of 3,200.
+    """
+    table, edits = _in_force(
+        [(15, {"policy_count": count, "pols_actv_init": 1.0 - 1.0 / count,
+               "bu_rente_mth": insured})
+         for count, insured in ((1.0, 2000.0), (2.0, 1500.0), (10.0, 1000.0))],
+        claims=[(1, 14, 1.0, 2000.0), (2, 14, 0.5, 1020.0), (3, 14, 0.1, 3200.0)])
+    with reading(CASES.inputs(tmp_path, table, edits), "true") as model:
+        paid = [point(model, label).claims(0, model.Projection.BU_RENTE)
+                for label in (1, 2, 3)]
+        assert paid == pytest.approx([2000.0, 1020.0, 3200.0], rel=1e-14)
 
 
 def test_a_run_off_is_no_longer_than_runoff_months(tmp_path):
@@ -945,6 +1026,26 @@ def test_each_rate_is_capped_at_certainty(tmp_path):
 
 # ---------------------------------------------------------------------------
 # C4: the compiled model against modelx
+
+
+@pytest.mark.cython
+def test_an_int_reference_given_a_fraction_is_cut_compiled(sec_build, tmp_path):
+    """``runoff_months`` or ``future_horizon_mth`` 2.5 is refused in modelx.  A compiled int
+    Reference is a C integer, and holds 2 from the moment it is set: a run-off of two
+    months, whose third point 14 has policies in, and a horizon points 23 and 24, issued
+    three and seven months on, are past."""
+    build, calls = sec_build(SEC), {13: [("proj_len", ())]}
+    folder = CASES.compiled_inputs(build, tmp_path / "whole", CASES.committed())
+    for ref, says in (
+            ("runoff_months", f"point_id 14: {RUNOFF} has policies in month 3 of a run-off "
+                              "of runoff_months, 2"),
+            ("Data.future_horizon_mth", f"{FILE}: duration_mth must be a whole number of "
+                                        "months, -2 or more; it is not at point_id [23, "
+                                        "24]")):
+        got = run_compiled(folder.parent, build.package.name,
+                           {"refs": {ref: 2.5}, "calls": calls})
+        assert got["exit"] == 0, got["stderr"]
+        assert got["values"][13] == [("raised", f"ValueError: {says}")], ref
 
 
 @pytest.mark.cython

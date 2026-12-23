@@ -88,7 +88,7 @@ block = pd.concat(frames).groupby(level="t").sum()
 ## The in-force interface
 
 The model point table is `model_point_table_sec.csv`. It carries `BU_DE_S`'s columns but
-four, and four of its own. The first two are `basiclife/BasicTerm_SE`'s:
+four, and five of its own. The first two are `basiclife/BasicTerm_SE`'s:
 
 | Column | Measured at | Meaning |
 |---|---|---|
@@ -103,13 +103,14 @@ whose tenth anniversary is two weeks ahead is 120 too: month 0 is that anniversa
 and what the table and its companions hold is what the policy has then, the increases of
 that day included.
 
-Three columns hold what a policy in force brings with it. The first is one `BU_DE_S` has
+Four columns hold what a policy in force brings with it. The first is one `BU_DE_S` has
 already, put to a second use:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
 | `gross_prem_ann` | the guaranteed annual *Bruttobeitrag* as struck at issue, before the *Risikozuschlag*, the *Ratenzahlungszuschlag* and the increases of the *Beitragsdynamik*; on a policy not in force `BU_DE_S`'s column, 0 or a premium that overrides the tariff's | struck on the first-order basis of that day, and guaranteed for the term |
 | `freq_load_init` | the *Ratenzahlungszuschlag* multiplier of its payment frequency, 1.05 for 5 %; 0 on any other | part of the guaranteed premium: a surcharge changed since is new business's |
+| `beitragsverrechnung_init` | the ratio of *Zahlbeitrag* to *Bruttobeitrag* the policy year under way is billed at; 0 on any other | declared when that year opened, and held to its end: today's, `beitragsverrechnung`, bills the years after it |
 | `pols_actv_init` | the share of the point's policies in force that is *aktiv*; 0 on any other | what the claims of the years behind it have left |
 
 The rest of the policies in force are in claim, or in the three months a claim is still paid
@@ -121,18 +122,34 @@ either state in which the point holds any:
 | `inforce_claims_sec.csv` | `z`, the policy months since the onset: 1 for a claim that began in the last one before month 0 | `pols_dis_init` | `rente_pay_pp_init` |
 | `inforce_runoff_sec.csv` | `k`, the policy months since the claim ended: 1 for one that ended in the last one before month 0 | `pols_runoff_init` | `rente_pay_pp_init` |
 
-`rente_pay_pp_init` is the monthly *BU-Rente* each is paid in month 0, or will be paid once
-its *Karenzzeit* is over; where month 0 is an anniversary of the onset, it is raised
-already. The shares of a point are of one count, its policies in force, so with
-`pols_actv_init` they sum to 1, and `policy_count` alone scales them. A single policy whose
-state is known is a share of 1: point 7 has an active share of 0 and one claim, in its ninth
-month, on 1,800 € a month.
+`rente_pay_pp_init` is the monthly *BU-Rente* each is on in month 0, whether it is paid yet
+or not. An anniversary of the onset raises it: one that falls on month 0 has done so
+already, and one still ahead will, inside the *Karenzzeit* as after it. So a claim in its
+ninth month, on 1,800 € a month under a *Karenzzeit* of twelve and a *Leistungsdynamik* of
+2 %, is entered at 1,800 €, and its first payment, in month 4, is 1,836 €.
+
+The shares of a point are of one count, its policies in force, so with `pols_actv_init` they
+sum to 1, and `policy_count` alone scales them. A single policy whose state is known is a
+share of 1: point 7 has an active share of 0 and one claim, in its ninth month, on 1,800 € a
+month.
 
 They replace `BU_DE_S`'s `status` and `claim_duration_init`, which put the whole of a point
-in one state. Its `pols_if_init` is `policy_count` here, and its `duration_init_months`
-`duration_mth`. For a policy in force the columns carried over mean what they mean there:
-`entry_age` is the age at **issue**, and `bu_rente_mth` the *BU-Rente* agreed at issue,
-which `dyn_factor(t)` raises, with the premium, to the policy year of a `dynamik` point.
+in one state; `z` is `claim_duration_init` + 1. Its `pols_if_init` is `policy_count` here,
+and its `duration_init_months` `duration_mth`. For a policy in force the columns carried
+over mean what they mean there: `entry_age` is the age at **issue**, and `bu_rente_mth` the
+*BU-Rente* agreed at issue, which `dyn_factor(t)` raises, with the premium, to the policy
+year of a `dynamik` point.
+
+**The opening claims are those in payment, or to be paid once a *Karenzzeit* is over.** The
+projection pays what falls due from month 0 on, and nothing of the time before it. A claim
+reported and not yet decided is owed that too once it is accepted: the *BU-Rente* since its
+onset, and a refund of the premiums paid since. On point 7's claim these would be 14,400 €
+and 1,318.56 €. They belong to the reserve for such claims, beside the projection. Enter the
+claim itself by the share of it expected to be accepted, and leave the rest active. A claim
+that has begun and is not yet reported is still *aktiv* in an extract: move the share
+expected of those from `pols_actv_init` to `inforce_claims_sec.csv`. And a benefit in
+payment under the *AU-Klausel* is no claim of this kind: it is paid for 24 to 36 months of a
+contract's term at most, and the model has no state for it.
 
 **A contract that has changed since issue** is given by what it is in month 0. By then
 `dyn_factor` has raised `bu_rente_mth` and `gross_prem_ann` by
@@ -151,33 +168,46 @@ say, and not over § 174's three months; and as some later conditions give longe
 law, the same holds for them. `runoff_months` is one Reference for the whole table, so run
 such contracts in a table of their own, with `runoff_months` set to theirs, 1 to 11. And it
 participates in the surplus as its conditions say, not by § 153, which reaches this product
-through § 176: `beitragsverrechnung` takes its ratio as it takes any other. What the law of
-its day gave a contract's tariff, the *Rechnungszins*, the charge for acquisition and,
-before 21 December 2012, a price by sex, is in its `gross_prem_ann`.
+through § 176: the two columns of the *Beitragsverrechnung* take its ratios as they take any
+other. What the law of its day gave a contract's tariff, the *Rechnungszins*, the charge for
+acquisition and, before 21 December 2012, a price by sex, is in its `gross_prem_ann`.
+
+**Cover that ends before the benefits do** is something neither model has, though contracts
+that insure to 60 and pay to 67 are common `[unverified]`. A `benefit_end_age` above
+`cover_end_age` is refused; `BU_DE_S` takes it, and ends the benefits with the cover without
+a word. The nearest entry is a row of the claims in payment alone, `pols_actv_init` 0, with
+`cover_end_age` at the *Leistungsendalter*. It pays them as the contract does, and is wrong
+about a life that recovers, which it covers and bills again to that age. The lives still
+active have no such entry. With both ages at the end of cover their claims stop there, and
+with both at the *Leistungsendalter* they are covered and billed until then.
 
 `Data` checks each file as it is read, over the whole of it at once, and names every point,
 or every line, at fault: a column missing, a number that is not one its column can hold, a
 key given twice, an opening state on a policy that is not in force, and one that contradicts
 itself. The shares of a policy in force must sum to 1, within 1e-10, and no claim is older
 than its policy. `risk_factor` and `au_uplift` are multiples from 1 to 10, so that neither a
-surcharge of 25 % given as 0.25 nor one given as 125 passes, and `beitragsverrechnung` is
-above 0.
+surcharge of 25 % given as 0.25 nor one given as 125 passes, and the ratios of the
+*Beitragsverrechnung* are above 0 and at most 1. A monthly premium given as `gross_prem_ann`
+passes: no bound can tell it from the annual one of a smaller cover.
 
-A claim on a `level` point is on `bu_rente_mth` at least, raised at each anniversary of its
-onset. 1 % less passes, for an extract may round it, and anything below that is refused, as
-an amount given before its increases may be. On a `dynamik` point it may be on less, for
-less may have been insured when it began. On either it may be on more than the contract
-gives it, where surplus has raised it besides, as a *Bonusrente* does, but on no more than
-three times the insured amount so raised, so an amount given per year is refused. From the
-valuation date on it rises by the *Leistungsdynamik* alone, for the product's surplus goes
-into the premium. The amount of a run-off is held likewise, to the claim it was: at least
-`bu_rente_mth` on a `level` point, and at most three times what the oldest claim the policy
-can have had was on.
+What a claim is on is held to what its row's own terms give it: the *BU-Rente* insured when
+it began, raised at each anniversary of its onset. From a sixth of that to six times it
+passes, so an amount given per year against a `bu_rente_mth` per month is refused, and the
+reverse. In between it is taken as given, for a true one need not be the row's own. A row
+may stand for contracts of several sizes; a contract may count the anniversaries of its
+*Leistungsdynamik* from the first payment, and not from the onset; and surplus may have
+raised a claim besides, as a *Bonusrente* does. From the valuation date on it rises by the
+*Leistungsdynamik* alone, on the anniversaries of its onset, for the product's surplus goes
+into the premium. The row of a run-off does not say when its claim began. So its amount is
+held to what the terms give one that began at issue and one that began just before it ended:
+from a sixth of the smaller to six times the larger.
 
 Some columns are not asked of a point none of whose cash flows reads them, and may be blank
-on it: `gross_prem_ann`, `freq_load_init`, `risk_factor` and `beitragsverrechnung` once the
-last instalment is behind the policy, `rente_pay_pp_init` past the *Leistungsendalter* on a
-contract without a *Wiedereingliederungshilfe*, `beitragsdyn_rate` on a `level` premium and
+on it: `gross_prem_ann`, `freq_load_init` and `risk_factor` once the last instalment is
+behind the policy; `beitragsverrechnung_init` where none falls due before the next
+anniversary, as on an anniversary itself or on an annual premium; `beitragsverrechnung` once
+the last policy year is under way; `rente_pay_pp_init` past the *Leistungsendalter* on a
+contract without a *Wiedereingliederungshilfe*; `beitragsdyn_rate` on a `level` premium; and
 `au_uplift` without the *AU-Klausel*. An administration extract needs none of the three
 columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
 formula reads.
@@ -192,11 +222,15 @@ no report and no check of a policy in force evaluates a cell of that run. So a n
 *Rechnungszins*, a new first-order load or a new *Ratenzahlungszuschlag* reprices new
 business and moves no premium already guaranteed.
 
-**The *Zahlbeitrag* is today's.** What is billed is `beitragsverrechnung()` times the
-*Bruttobeitrag*. § 153 VVG, through § 176, entitles a policyholder to participate, not to a
-level, and the insurer may reduce the credit as far as the *Bruttobeitrag* and no further.
-The model holds one ratio for the whole projection, the point's own column, so a point in
-force is given today's.
+**The *Zahlbeitrag* is today's, from the next anniversary.** What is billed is a share of
+the *Bruttobeitrag*, `prem_zahl_ratio(t)`. § 153 VVG, through § 176, entitles a policyholder
+to participate, not to a level, and the insurer may reduce the credit as far as the
+*Bruttobeitrag* and no further. It declares the share for a policy year. So in the year
+under way at the valuation date, where `is_opening_year(t)` holds, the share stays what that
+year opened on, `beitragsverrechnung_init`; from the next anniversary it is today's,
+`beitragsverrechnung`, for the rest of the projection. Take point 20's contract eighteen
+months in, its second year opened at 0.70, and 0.60 declared since: it is billed 144.97 € a
+month to month 5, and 124.26 € from month 6.
 
 **A claim keeps the *BU-Rente* it is paid.** It came into payment on the amount insured when
 it began, and rises by the *Leistungsdynamik* on each anniversary of its onset, so a group's
@@ -218,6 +252,7 @@ charge its own tariff made. File by file and Reference by Reference:
 | *freq_loading_table.csv* | the months between two instalments | those, and the *Ratenzahlungszuschlag* |
 | `rechnungszins`, `inc_load_first`, `recov_load_first`, `mort_dis_load_first`, `mort_actv_load_first` | nothing | the premium |
 | `acq_rate` | nothing | the premium, and the acquisition charge |
+| `beitragsverrechnung`, a point's own column | the *Zahlbeitrag*, from the next anniversary | the *Zahlbeitrag* |
 
 `roll_fwd_tol`, `entry_age_min`, `cover_end_age_max` and `Data.future_horizon_mth` move no
 number: they are the checks' tolerance and what the model takes.
@@ -307,6 +342,7 @@ ledgers still hold the survivors, and here they are 0. What differs besides, and
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
 | `pols_actv(t)`, `pols_runoff_slot(t, k)`, `runoff_val(t, k)` | open on the shares of the policies in force | S opened a point all active, or all in one claim |
 | `prem_gross_level_pp()`, `freq_load()` | the policy's own in force | above |
+| `prem_zahl_pp(t)`, `surplus_credit_pp(t)` | at `prem_zahl_ratio(t)`: in the policy year under way what it opened on, then today's ratio | S has one ratio for every year |
 | `prem_gross_level_pp()` | refuses a tariff whose loadings take the whole premium, naming the point | S struck a premium below 0, or divided by zero |
 | `expenses(t)` | acquisition on `pols_new_biz(t)` | S charged it at `t = 0` of a point of duration 0 |
 | `inc_rate(t)`, `mort_rate_dis_mth_year` and the first-order rates | capped at 1 | past 1 the monthly rate has no real value; no shipped point comes near |
@@ -330,6 +366,19 @@ Nor have the views S gives of them by claim duration, which none of its cash flo
 `recov_rate_mth`, `recov_rate_first` and `recov_rate_first_mth`. `recov_rate(z)` stays, for
 `result_states()` publishes it. `status`, `claim_duration_init` and `duration_init_months`
 are columns this table does not carry.
+
+**Two of `BU_DE_S`'s conventions on the *Karenzzeit* are kept, though the conditions its
+notes cite say otherwise.** A claim that ends inside it was never paid, and nothing falls
+due on it; here it still brings the three months of the run-off and the
+*Wiedereingliederungshilfe*. And a claim inside it is billed its premium, where the
+*Beitragsbefreiung* starts in the month after the onset. Over the whole frame, undiscounted,
+that comes to:
+
+| | Point 5, *Karenzzeit* of 6 months | Point 13, of 12 months |
+|---|---|---|
+| *BU-Rente* paid in the run-off of claims never in payment | 195.92 € of 29,669.56 € | 236.99 € of 12,959.18 € |
+| *Wiedereingliederungshilfe* paid to them | 388.65 € of 1,192.43 € | 469.14 € of 765.16 € |
+| *Zahlbeitrag* billed inside the *Karenzzeit* | 247.08 € of 38,164.59 € | 157.96 € of 17,651.42 € |
 
 The shipped numbers agree to about 1e-13 rather than to the last bit, because the claims are
 summed in another order here, in plain loops, and `sum()` in S has been a compensated sum
@@ -407,7 +456,10 @@ state, `entry_age_min` 15, `cover_end_age_max` 67 and `Data.future_horizon_mth` 
 | `x`, and `x` with `cy` | 68, and 68 by 12 | attained age 66 |
 
 `proj_len()` refuses a point outside those bounds in modelx as compiled, so no report runs
-past a cache. Raise a bound, and the sizes must be derived again and the model rebuilt.
+past a cache. The two ages are those of new business, and an older book may pass them. To
+widen one, set the Reference, derive the sizes again and rebuild the model; and give the
+tables the ages it adds, for an age below a table's first row, 18, or past its last, 66 in
+*inception_table.csv* and 70 in *mortality_table.csv*, is read at that row.
 
 ### What a compiled run needs
 
@@ -431,7 +483,10 @@ contract does not issue, `point_id 4: entry_age 14 is below entry_age_min, 15`; 
 policies in a month past `runoff_months`; a tariff no premium can be struck on, naming the
 two loadings that take all of it; and a Reference that is no number, or lies outside its
 domain, as a rate given in per cent does, `rechnungszins must be a number from 0 to 0.2, not
-1.0`. An argument past a cache raises `IndexError` in the compiled model alone.
+1.0`. An argument past a cache raises `IndexError` in the compiled model alone. An int
+Reference given a fraction, `runoff_months` 2.5, is refused in modelx, and on the compiled
+model is cut to 2 as it is set, before any formula sees it, and `Data.future_horizon_mth` in
+the same way.
 
 ### Speed
 
@@ -463,16 +518,19 @@ model to what every `_DE_SEC` model must do.
   lists by claim duration.
 - **The opening state**, against numbers formed outside S: a mixed group is the sum of its
   parts; with nothing left to end them, a claim and a run-off open at the valuation date are
-  paid what their contract says, month by month; and so is a contract whose past increases
-  were not the ones its columns name, on an anniversary and between two.
+  paid what their contract says, month by month, a claim inside its *Karenzzeit* from its
+  first payment; and so is a contract whose past increases were not the ones its columns
+  name, on an anniversary and between two.
 - **The count**: 2.5 times `policy_count` is 2.5 times every flow and moves nothing per
   policy; the checks close on no policy and on a million, and on a million each is false of
   the error it is there for.
 - **What a policy keeps**: today's tariff, its surcharge table among it, moves no premium in
-  force, and no cell of the pricing run is evaluated there. Every Reference and every table
-  column, moved alone, reaches a policy in force where the table above says it does.
-- **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it, and is handed on as it is given.
+  force, and no cell of the pricing run is evaluated there. A ratio declared since the last
+  anniversary is billed from the next one on. Every Reference and every table column, moved
+  alone, reaches a policy in force where the table above says it does.
+- **What is refused**, each by its whole message, in modelx and compiled; what is not asked
+  for, because no cash flow of the point reads it, and is handed on as it is given; and
+  claims whose *BU-Rente* is true and not their row's own, which are taken.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table and its companions** are what `BU_DE_S` generates, and every
