@@ -1,7 +1,10 @@
 # delib SEC models — the plan, and its record
 
-**Status:** in progress. M0, the shared files, and M1 and M2, `RLV_DE_SEC`, are done; the
-other nine products follow (§7).
+**Status:** paused 2026-12-23. M0 to M20 are done: all ten models run in force and compile,
+each with its tests, its page and its runner, and each was reviewed by a reader who had not
+built it (§6). What nine of the reviews found is mended or on the page; what Pflege's found
+is not yet (§6.10). M21, the close, is begun: §7, *Where the work was paused*, says what is
+left. The Tests workflow has not run on this branch.
 
 **Goal.** Beside each of delib's ten `<Name>_DE_S` models, a `<Name>_DE_SEC` that adds two
 things and changes nothing else:
@@ -1374,6 +1377,40 @@ of itself past the frame, counted by nothing, while every check passes. SEC has 
 the first, refuses the second and third by name, and counts the last. No shipped number of
 S's is wrong.
 
+**Review, not yet acted on.** The reader found no wrong number in the projection: one of the
+reader's own agrees with modelx on 93 points to 1e-9, and with the compiled model on 660
+random policies in force to 1e-14. What is wrong lies on the page, in the input checks and
+in the runner, worst first:
+
+1. the page does not say what `prem_end_age` does to an *Einmalbeitrag*: it ends the lapses.
+   Point 19 at 61 pays 17,093.21 € of annuities and no surrender, and at its own 110,
+   14,041.57 € and 1,542.41 €;
+2. `run_sec.py --block` adds the head counts of twelve months: year 1 shows `pols_act`
+   212.12, `pols_care` 14.39 and `pols_prem` 201.95, for 16.81, 1.27 and 15.95. Every
+   `pols_` column is to be read at the year's first month, as BU's runner reads it;
+3. a `rating_factor` below 1 is taken, so a *Zuschlag* of 50 % given as 0.5 passes: point 13
+   then draws 11,742.95 € of premiums for 35,228.84 €. It is to be refused;
+4. the units of a grade that pays nothing escalate too, as S's notes have it and its product
+   spec does not, and the page says an annuity rises from its own beginning. For a life ten
+   years at *Pflegegrad* 1 with 2 %, units of 1.0, as the column asks, give 10,413.01 €, and
+   the generator's 1.02 ** 10 give 12,570.35 €. The page is to say what to enter;
+5. blanks the page allows are refused: `prem_mode` on a paid-up contract, and
+   `wartezeit_months` once the *Wartezeit* is over;
+6. a contract made *beitragsfrei* in its first policy year cannot be given, for its attained
+   age is its entry age, and `prem_end_age` may not equal it;
+7. the page's 140 MB a point is too low: 164 MB on point 1, and 293 MB on point 25;
+8. the tariff's costs are in the valuation date's euros, and the page and two docstrings
+   have them in the issue month's: point 1 issued 120 months on costs 2.32 € of
+   administration in its first month, and its tariff has 2.00 €;
+9. the docstring of `cum_prem_max_pp_init` counts policy months begun, and the column holds
+   the instalments fallen due: 156 months' premium for point 18 at month 150.
+
+Two suspicions were left unmeasured: with a refund, the tenth of the active lives that
+outlives the last month draws neither refund nor annuity, which the page says; and a
+*Dynamik* limited to ten years needs a row of its own once it has ended, which the page does
+not. The reader had not compared S with SEC on invented new business, nor read the test
+module past its line 1,200.
+
 ---
 
 ## 7. Order, gates and the close
@@ -1403,6 +1440,49 @@ the speed table; `README.md` names them beside the other libraries';
 `tools/gen_scaffolding.py` writes the pages and the docs build runs without a warning; every
 suite of delib's, the harness check and the sister libraries' suites that read a changed
 file pass on the final tree.
+
+**What landed.** Each product was built on a branch of its own and merged once its builder's
+checks and the coordinator's were green; what its review found came after, as commits of its
+own.
+
+| Milestones | What | Landed | After its review |
+|---|---|---|---|
+| M0 | the shared files | `cd03ff7`, `9fd81bf`, `6dcca2b` | `b94e334`, `c837d2f`, `25d1e06`, `e790612`, `6ee273f` |
+| M1, M2 | `RLV_DE_SEC` | `3fce85e` | `0301595`, `17c5d78`, `65e07e5` |
+| M3, M4 | `KLV_DE_SEC` | `2c3bfbf` | the same merge; `e4ed8f1` |
+| M5, M6 | `RV_DE_SEC` | `f5af938` | the same merge |
+| M7, M8 | `FRV_DE_SEC` | `32e3a52` | `69c5ce6`, `6c7e679` |
+| M9, M10 | `Index_DE_SEC` | `c72e154` | `c4b8c94`, `7f4471b` |
+| M11, M12 | `Basis_DE_SEC` | `3e0d870` | `c8503f4`, `43d3fc4`, `8c01e0e` |
+| M13, M14 | `Riester_DE_SEC` | `d0fad27` | `ff80585` |
+| M15, M16 | `Sofort_DE_SEC` | `753dc89` to `a581e7e` | `4379b55` |
+| M17, M18 | `BU_DE_SEC` | `a1accad` | `4d7d2d6`, `46d8a1c` |
+| M19, M20 | `Pflege_DE_SEC` | `89a7111` | open |
+
+**Where the work was paused, 2026-12-23.** The library's index and `README.md` name the ten
+models, and `tools/gen_scaffolding.py` has written their pages. Left, in the order to take
+it:
+
+1. *Pflege's review*: its nine findings (§6.10).
+2. *The speeds* (C6): `tools/bench_sec_cy.py` for all ten, one at a time, on a machine with
+   nothing else running. `SPEED-TABLE-PENDING` marks the place on nine pages. RLV's table
+   was taken before its review changed the model, and is due again. The table of the ten
+   then goes into `index.md`, at the end of *The in-force models*.
+3. *The full grid* of each product (`DELIB_SEC_FULL=1`), which has not been run since the
+   reviews changed FRV, RV, Index, Basis, Riester and BU; and BU's 29 faults that have not
+   been put in (§6.9).
+4. *The whole of delib's suite* on the final tree, on 3.11 and 3.14 beside 3.13, with the
+   sister libraries' suites that read a changed file, and the docs build after the last page
+   is written. It built 625 pages without a warning with the ten models in it, at `43d3fc4`.
+5. *The Tests workflow*, which starts on a pull request, on a push to main or by hand. Its
+   `test` job runs every library in one process and is stopped at 90 minutes. main's legs
+   have taken 36 to 63 of them, and those of krlib's branch, which adds ten such models as
+   this one does, 65 to 76. delib's part has not been measured whole; with both branches in,
+   the limit is likely to be reached, and wants raising or the job splitting.
+6. *The merge*. `claude/frlib-sec-models-3b4948` and krlib's `claude/dreamy-newton-23mpnk`
+   add their library to the same shared files: the four tools' tables of libraries,
+   `build_sec_cy.py`, `tools/select_libraries.py` and the workflow. Whichever lands second
+   meets conflicts there, each side adding its own library's lines.
 
 ---
 

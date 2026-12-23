@@ -1282,8 +1282,10 @@ def _respellings(model, path, product_dir):
         assert rewritten or path.stat().st_mtime_ns == stamp
         return drift
 
-    spelled = f"{count:.16e}"
-    assert spelled != row[at] and float(spelled) == count
+    # The writer spells a count by its repr or with 17 digits, as this platform's pandas reads
+    # them back, so what is spelled otherwise here is whichever of the two it did not write.
+    spelled = next(text for text in (f"{count:.16e}", repr(count)) if text != row[at])
+    assert float(spelled) == count
     assert committed(with_count(spelled)) == []
     assert committed(with_count(repr(math.nextafter(count, 2.0)))) == []
     moved = repr(count * (1 + 1e-9))
