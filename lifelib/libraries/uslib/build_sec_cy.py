@@ -177,6 +177,7 @@ import importlib.util
 import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -282,10 +283,16 @@ def _script(given, default, role):
 
 
 def _remove(path):
-    """Delete a previous build's folder, explaining the one failure that is not a bug."""
+    """Delete a previous build's folder, explaining the one failure that is not a bug.
+
+    Its folders are made writable first: OneDrive marks every folder under it read-only, a
+    build's among them, and Windows refuses to remove a folder so marked.
+    """
     if not path.exists():
         return
     try:
+        for folder, _, _ in os.walk(path):
+            os.chmod(folder, os.stat(folder).st_mode | stat.S_IWUSR)
         shutil.rmtree(path)
     except OSError as err:
         raise BuildError(

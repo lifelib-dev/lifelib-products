@@ -81,8 +81,9 @@ UKLIB-SEC-PLAN.md and JPLIB-SEC-PLAN.md adopt:
 * Compiling: :func:`cython_missing` names what a machine lacks, and :func:`require_cython`
   skips, or fails under ``JPLIB_REQUIRE_CYTHON=1``; :class:`SecBuilds` builds a model
   once and keeps a failed build's error for every asker; a case that :func:`compiled_case`
-  copies from read-only folders can be deleted; C3's readers find every kind of fault in
-  written declarations, a reporting label typed as text among them, a written
+  copies from read-only folders can be deleted, and the build tool replaces a build whose
+  folders are read-only; C3's readers find every kind of fault in written declarations, a
+  reporting label typed as text among them, a written
   spec and written C; C5's static check finds every construct it forbids in a synthetic
   model, a negative literal index among them, and passes the ones it allows; the sample
   check finds an engine cell no call reaches; C4's comparison keeps a value's kind and
@@ -1611,6 +1612,43 @@ def test_a_case_copied_from_read_only_folders_can_be_deleted(monkeypatch, tmp_pa
     finally:
         for folder in marked:
             folder.chmod(0o755)
+
+
+def test_a_build_replaces_one_whose_folders_are_read_only(monkeypatch, tmp_path):
+    """The build tool deletes a previous build whose folders are read-only, as OneDrive
+    marks every folder of a library under it.
+
+    Windows refuses to remove a folder so marked, and POSIX what one holds, so
+    ``run_sec.py --cython``, which builds in place again once a source is newer than the
+    build, would stop there.  Here the build stops at its first step, the export, by which
+    the previous one is gone, so the test needs no modelx-cython and no compiler.
+    """
+    import jp_sec_support
+    monkeypatch.setattr(jp_sec_support, "cython_missing", lambda: None)
+    tool = jp_sec_support.require_cython()
+    model = tmp_path / TOY
+    previous = [tmp_path / f"{TOY}_nomx", tmp_path / f"{TOY}_nomx_cy"]
+    marked = [*previous, *(package / "__pycache__" for package in previous)]
+    for folder in marked:
+        folder.mkdir()
+        (folder / "__init__.py").write_text("", encoding="utf-8")
+
+    def stop(step, *args, **kwargs):
+        raise tool.BuildError(f"stopped at {step}")
+
+    monkeypatch.setattr(tool, "settle",
+                        lambda *given: (tmp_path, model, tmp_path, None, None))
+    monkeypatch.setattr(tool, "_run", stop)
+    try:
+        for folder in marked:
+            folder.chmod(0o555)
+        with pytest.raises(tool.BuildError, match=f"stopped at exporting {TOY}"):
+            tool.build(tmp_path)
+        assert [folder.name for folder in previous if folder.exists()] == []
+    finally:
+        for folder in marked:
+            if folder.exists():
+                folder.chmod(0o755)
 
 
 # A compiled model's declarations, as mx2cy writes them: Data, then Projection.  Of the
