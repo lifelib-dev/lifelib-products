@@ -144,13 +144,13 @@ key given twice, an opening state on a policy that is not in force, and one that
 itself. The bounds of a rate and of a multiple are wide: they stop most of those given in
 per cent. A policy in force has a *Beitrag* above 0 where an instalment is still to fall
 due, and has paid premiums above 0 where a *Rückkaufswert* or a refund is struck on them.
-The shares of a policy in force must sum to 1, within 5e-11. No annuity is in
-payment before the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than the
-contract's or older than the policy; a *Wartezeit* still running is no contradiction, for
-one is usually waived for an accident. The escalated units are no less than the lives, and
-no more than the lives raised by the *Leistungsdynamik* once for each year begun since the
-first annuity can have begun; so units given in euros are refused. They are compared to
-1 %, so an extract may round them.
+The shares of a policy in force must sum to 1, within 5e-11. No annuity is in payment before
+the first *Karenzzeit* can have ended, and no *Karenzzeit* is longer than the contract's or
+older than the policy; a *Wartezeit* still running is no contradiction, for one is usually
+waived for an accident. The escalated units are no less than the lives, and no more than the
+lives raised by the *Leistungsdynamik* once for each year begun since the first annuity can
+have begun; so units given in euros are refused. They are compared to 1 %, so an extract may
+round them.
 
 What is wrong but inside its range is taken as it stands. The model has no basis of the
 contract's own to strike its premium on, and today's tariff is no measure of an old one, so
@@ -170,11 +170,12 @@ administration extract needs none of the three columns the generator adds, `row_
 
 A contract that has changed since issue is stated as it stands, in one row: `rente_mth`,
 `premium_mth`, `prem_mode` and `prem_end_age` are its terms at the valuation date, and
-`cum_prem_max_pp_init` is what it has in fact paid, whatever a *Beitragsdynamik*, a cut of
-the *Pflegerente* or another *Zahlweise* made of its *Beitrag* meanwhile. An increase goes
-in with the rest, and its *Rückkaufswert* is struck on the contract's policy year; a row of
-its own would bear the costs of a second policy. A contract made *beitragsfrei* has the
-*Pflegerente* it was left with, and its age at the valuation date as its `prem_end_age`.
+`cum_prem_max_pp_init` is the sum of its *Beiträge* as they were, before a
+*Beitragsdynamik*, a cut of the *Pflegerente* or another *Zahlweise* changed them and after.
+An increase goes in with the rest, and its *Rückkaufswert* is struck on the contract's
+policy year; a row of its own would bear the costs of a second policy. A contract made
+*beitragsfrei* has the *Pflegerente* it was left with, and its age at the valuation date as
+its `prem_end_age`.
 
 The entry ages are bounded for what is issued. A policy in force that an older tariff wrote
 on a younger or an older life runs like any other, once the life has reached 18. These are
