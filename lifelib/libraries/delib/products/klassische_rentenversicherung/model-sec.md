@@ -127,8 +127,9 @@ All but the last are per policy, and the first four are `RV_DE_S`'s:
 falls when a policy year opens, but the interest and the surplus credit, which close it. So
 for a policy valued **inside** a policy year the premium of that year is paid and its
 charges are taken, and the columns hold the balances after them and before the year's
-interest. For one valued **on** an anniversary they hold the balances before them, and the
-premium and the charges are month 0's. Point 15, thirty months in, has paid three annual
+interest. For one valued **on** an anniversary the interest and the surplus credit of the
+year just ended are in the columns, and the premium and the charges of the one that opens
+are not: they are month 0's. Point 15, thirty months in, has paid three annual
 premiums of 1,890.00 €: `prem_cum_pp_init` is 5,670.00 €, `av_pp_init`, 4,184.89 €, stands
 after the third, and its next premium falls at `t = 6`. The § 169 spread is measured at the
 same instant as `av_pp_init`.
@@ -308,16 +309,21 @@ age. What differs besides, and where:
 | `mort_rate_guar_y(k)`, `mort_rate_y(k)`, `lapse_rate_y(k)`, `pols_if_y(k)` | the cell of a policy year behind S's cell of a month | S passed the policy month `12 k` to a monthly cell, which on this clock is another month |
 | `mort_rate_at_age(x)`, `improve_rate(x)`, `annuity_rate_curr()` | refuse an age the table does not give, naming the point | S raised without a name |
 | `claims(t, ALL)` | S's `claims(t)`, the three kinds together | a compiled cell takes no default of `None` |
-| `check_decrement_closure()` | closes on `pols_exit_cum(t)`, a running sum, and asks besides that nobody is left at the terminal age | S summed the exits anew in every month, and passes a terminal age below the death table's last, where annuitants are left alive |
+| `check_decrement_closure()` | closes on `pols_exit_cum(t)`, a running sum, and asks besides that nobody is left at the terminal age | S summed the exits anew in every month, and passes a frame that ends with annuitants alive, on an `omega_age` below the death table's last or a `mort_be_factor` below 1 |
 | `check_net_cf_resid(t)` | formed from the cells | S read a row of its report, which a compiled cell cannot |
 
 S's `t_start()` has no counterpart: the frame always starts at 0.
 
-**Three things S does are kept**, or refused, and a user of either model should know them:
+**What S does is kept**, or refused, and a user of either model should know it. No shipped
+point meets any of this:
 
 - An account below 0 is credited like any other. The *Rechnungszins* and the interest
   surplus on it are negative, so the *Ansammlungsguthaben* may open its second year below 0.
-  No shipped point has one; a *Zillmersatz* of 40 ‰ on forty-five premiums does.
+  A *Zillmersatz* of 40 ‰ on forty-five premiums does it.
+- The surrender value is the larger of two amounts and has no floor of 0. Both are below 0
+  where the *Dynamik* swells the *Beitragssumme* enough: on that *Zillmersatz* and forty
+  premiums that begin at 1,500.00 € and rise by 5 % a year, `cv_pp(0)` is −9.69 €, and a
+  surrender pays the insurer.
 - On an *Aufschubzeit* under five years the § 169 charge runs on past the *Rentenbeginn*,
   and `cv_floor_pp(k)` is negative in those years. No surrender is paid there, so no cash
   flow reads it.

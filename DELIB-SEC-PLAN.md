@@ -495,25 +495,48 @@ the splice.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 
-**Chassis.** The account, its surplus account and the *Zillmer* spread roll by policy year
-`k`; after the *Aufschubzeit* the annuity is paid by month, and in the *Rentengarantiezeit*
-on the count annuitized.
+**Chassis.** The account, its surplus account and the § 169 spread roll by policy year `k`;
+after the *Aufschubzeit* the annuity is paid by month, and in the *Rentengarantiezeit* on
+the count annuitized.
 
 **Opening state.** S's `av_pp_init`, `av_sur_pp_init`, `prem_cum_pp_init` and
-`alpha_amort_pp_init`. New: the *Zillmer* spread balance, which S opens at 0; the guaranteed
-annuity in payment, struck at conversion; the annuities running on in the guarantee period,
-a count of its own; and a policy paid up in the past, whose cash-out was decided then.
+`alpha_amort_pp_init`. New: `spread_diff_pp_init`, the § 169 account less the
+*Deckungskapital*, which S opens at 0; `freq_load_init`, the *Ratenzahlungszuschlag* agreed;
+`annuity_guar_mth_pp_init`, the annuity struck at the *Rentenbeginn*;
+`annuity_sur_level_mth_pp_init` and `annuity_sur_dyn_mth_pp_init`, the level and the growing
+part of the *Überschussrente* as last paid; and `pols_annuity_init`, the annuities a running
+*Rentengarantiezeit* pays, a count of its own. A *Beitragsfreistellung* in the past needs
+none: the account was reset then, and the policy was not cashed out.
 
 **Clocks.** `decl_rate` is keyed by calendar year, `issue_year + k`, and mortality improves
-by it: the contract's own calendar, which stays. Expenses inflate on `t`.
+by it: the contract's own calendar, which stays. Expenses inflate on `t`. Today's surplus
+scale reaches an annuity in payment at its next anniversary.
 
-**Crux.** The account mid-year holds the year's premium, `AFT_PREM`. All parameters lie in
-`param_table.csv` and `charge_table.csv`, so there is no float Reference: the readers refuse
-what `basis_ok()` would. `annuity_due_factor()` loops over months and reads mortality by
-policy year. The conversion's *Kapitalwahl* and commutation, on a point past them, are
-history.
+**Crux.** The account mid-year holds the year's premium, `AFT_PREM`, and on an anniversary
+not. A *Überschussrente* in payment is the policy's for what has been granted and today's
+for what is declared next: the level part is declared anew each year and can fall, the
+growing part is never taken back, and the *teildynamische Rente* has one of each, which one
+column could not tell apart. All parameters lie in `param_table.csv` and `charge_table.csv`,
+so there is no float Reference: the readers refuse what `basis_ok()` would. A paid-up
+conversion and a *Rentenbeginn* behind the valuation date are history, and `pup_ahead()` and
+`in_payment()` keep the projection from forming them again. `annuity_due_factor()` reads
+mortality by policy year. S's `check_decrement_closure` sums every exit so far in every
+month, nine tenths of the memory of a sweep of these frames: here a running sum, and the
+splice takes the pair out of its copy of S.
+
+**S's own.** None of this moves a shipped number. The interest surplus is credited on a
+*Deckungskapital* below 0 too, so the *Ansammlungsguthaben* can open its second year below
+0. The surrender value has no floor of 0, and is −9.69 € in the first year on 40 ‰ and forty
+premiums that rise by 5 %. On an *Aufschubzeit* under five years the § 169 charge runs on
+past the *Rentenbeginn*, where no surrender reads it. SEC computes the same in all three. A
+`pup_year` of 1 reads the policy year before issue, and one of `aufschub_y + 1` breaks
+`check_av_roll_fwd()`: SEC refuses both. `check_decrement_closure()` passes a projection
+that ends with annuitants alive, on an `omega_age` below the death table's last or a
+`mort_be_factor` below 1: SEC's fails it.
 
 **Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`, `MYGA_US_SEC`.
+
+RECORD-PENDING
 
 ### 6.4 FRV_DE_SEC — Fondsgebundene Rentenversicherung (M7, M8)
 

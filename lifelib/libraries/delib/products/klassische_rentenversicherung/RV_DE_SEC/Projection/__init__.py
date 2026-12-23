@@ -2092,8 +2092,9 @@ def check_decrement_closure():
     """True when exits and survivors account for the whole cohort in every projected month,
     and none is left at the terminal age.
 
-    The last is what a terminal age below the death table's last fails: the projection would
-    end with annuitants alive and drop the rest of their annuity.
+    The last fails a projection whose final death rate is not 1, on a terminal age below the
+    death table's last or a best-estimate loading below 1: it would end with annuitants
+    alive and drop the rest of their annuity.
     """
     n = proj_len()
     tol = roll_fwd_tol() * max(policy_count(), 1.0)
