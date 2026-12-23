@@ -969,9 +969,24 @@ def proj_len():
       on which :mod:`~.WholeLife_KR_S` charges premiums for life and never reaches its
       cliff; a loan drawn, or a 감액 made, past cover, which :mod:`~.WholeLife_KR_S`
       projects as none;
-    * on a loan point, a ``loan_limit`` outside 0 to 1, a share of the value; on a bonus
-      point, a ``lapse_bonus_spike`` outside 0 to 1, a rate added to the year's: each a
-      domain chosen, a probability's or a share's range;
+    * on a loan point, a ``loan_limit`` outside 0 to 1, a share of the value, a domain
+      chosen, a share's range;
+    * on a 금리확정형 loan point valued past its draw, a balance carried in,
+      :func:`loan_pp_init`, above a won where the draw lent nothing, the payable value at
+      the draw's month-end, ``12 (loan_year() - 1)``, being 0 at every account within
+      ``check_pol_val_prosp``'s tolerance, ``12 val_tol max(SA, 1)``, of the prospective
+      value there, :func:`prosp_val_pp`: that value stands for the account at the draw,
+      history no column carries, as the last rule below holds the account carried to it,
+      and the payable value rises with the account, so it is read at the tolerance's top.
+      Under any cap and any history of the loan rate a draw off a value of 0 lends
+      nothing (JPLIB-SEC-PLAN.md §4, *Settled by WholeLife's E step*; M4's review,
+      finding 2, after M5's, finding 1, as CI's rework holds it).  The most a draw could
+      have lent is not held: the elected share of the value accrued at the loan rate,
+      which is not fixed at issue, its history in the balance alone (K14), and no ceiling
+      on that history is sourced; nor is any 금리연동형 point's balance held, the account at
+      its draw being history no prospective value gives;
+    * on a bonus point, a ``lapse_bonus_spike`` outside 0 to 1, a rate added to the
+      year's, a domain chosen, a probability's range;
     * a 부활 pipeline in ``reinstate_pipeline_sec.csv`` that does not hold exactly one lag
       for each of the point's last ``min(12, duration_mth)`` policy months on a
       reinstatement point in force, lags 1 to that, and none on any other point: the
@@ -1129,6 +1144,17 @@ def proj_len():
         if not (loan_limit >= 0.0 and loan_limit <= 1.0):            # noqa: F821
             raise ValueError(f"point_id {point_id()}: loan_limit must be a number from 0 "
                              f"to 1, not {float(loan_limit)}")       # noqa: F821
+    draw = 12 * (loan_year() - 1)
+    if (loan_util() > 0.0 and loan_year() > 0 and duration_mth_init() > draw
+            and not is_linked()):
+        tol = max(12.0 * val_tol * max(sum_assured(), 1.0), 0.0)     # noqa: F821
+        value = (cv_mult(draw) * max((prosp_val_pp(draw) + tol) * sa_factor(draw)
+                                     - surr_chg_pp(draw), 0.0) + bonus_pp(draw))
+        if not value > 0.0 and not loan_pp_init() <= 1.0:
+            raise ValueError(
+                f"point_id {point_id()}: loan_pp_init, {loan_pp_init():.2f}, is carried "
+                f"from the draw at policy month-end {draw}, which lent nothing, the "
+                f"payable value there being 0")
     if bonus_rate() > 0.0:
         if not (lapse_bonus_spike >= 0.0 and lapse_bonus_spike <= 1.0):  # noqa: F821
             raise ValueError(f"point_id {point_id()}: lapse_bonus_spike must be a number "
@@ -1259,7 +1285,11 @@ def loan_pp_init():
     ``Data`` holds it a number, 0 or more, and 0 on a point not yet in force, on a point
     with no loan or whose draw falls at or after the valuation month, which is then month
     0's event or a later one, and on a 무해지 point whose draw fell inside 납입기간, there
-    having been no value to lend against.
+    having been no value to lend against; and :func:`proj_len` holds a 금리확정형 point's
+    to a won where its draw lent nothing, the payable value at the draw's month-end being
+    0 (M4's review, finding 2).  The most a draw could have lent is held on no point, the
+    loan rate of the months the balance ran being history, and a 금리연동형 point's account
+    at its draw too.
     """
     return float(data.loan_pp_init()[idx])                           # noqa: F821
 

@@ -35,23 +35,30 @@ holds, and each compiles to ``str``; none needs a trace on anything but text.
 import sys
 
 # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
-# contract allows is in the last month of the longest cover, a 전기납 point issued at 15 and
-# covered to the terminal age, 115, 1,212 months, now or 120 months on, every module on:
-# the decrement sum's running total of exits there, pols_exit_cum, called cold, runs its
-# chain one cell a month back to the point's first month and needs a limit of 2,472 in the
-# export; the running total of the 부활 2,470; the count at AFT_DECR and the claims' total
-# 2,457 and 2,459, the roll-forward's residual in the last month and at proj_len(), which
-# C4's full sweep calls, and the cash flow residual 2,455 to 2,457, net_cf 2,453, the
-# count's own head 2,449, the paying and the waived strands 2,447, the decrement sum's
-# residual 2,441; and on the policy clock, the loan at the last month-end but one 2,451 and
-# its roll-forward's residual 2,453, the account and its two residuals 2,439.  Every cell
-# the last month or the closing month-end reads that opens a chain was bisected, cold, in a
-# process of its own, one at a time (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).
-# The reports, checks and cells below, which run in ascending t, need 236 from a script's
-# top level, the loan twins' draw at policy month 108 reading the account back to issue
-# before any column has (measured at M4).  So the build itself needs 236, and the rest is
-# margin for an edit that calls a cell cold.  The limit is four times the first, 9,888,
-# rounded up to the thousand, 10,000, which a test holds to this comment.
+# contract allows is at the frame's closing time on the longest cover, a 전기납 point issued
+# at 15 and covered to the terminal age, 115, 1,212 months, now or 120 months on, every
+# module on: the decrement sum's running total of exits at t = proj_len(), pols_exit_cum,
+# which C4's full sweep evaluates, called cold, runs its chain one cell a month back to the
+# point's first month and needs a limit of 2,474 in the export; in the last month it, and
+# the running total of the 부활 at the closing time, 2,472, the 부활's in the last month
+# 2,470; the lapses' claims in the last month and the cash flow residual at the closing
+# time 2,461; the surrenders, the claims' total and net_cf 2,459; the count at AFT_DECR,
+# the count's and the loan's roll-forward residuals and the expenses 2,457; the count
+# 2,455; the loan 2,453; the two strands 2,449; the payable value 2,445; the decrement
+# sum's residual 2,443; and the account and its prospective residual 2,439.  Every cell
+# of t at the last month and the closing time, of a code at every code, of d at the last
+# two month-ends, of u at the last month and of y at the issue age, 138 calls a row, was
+# bisected, cold, in a process of its own, one at a time (JPLIB-SEC-PLAN.md §4, *Decided
+# at the review of M18*; M4's review, finding 5, which found the closing time's 2,474 past
+# the last month's 2,472).  A point in force past its loan's draw reads the payable value
+# there in proj_len(), at the foot of its count's chains through the pipeline's reader,
+# on a shorter frame: the longest cover restated at month 13, its loan drawn at 12, needs
+# 2,448.  The reports, checks and cells below, which run in ascending t, need 236 from a
+# script's top level, the loan twins' draw at policy month 108 reading the account back to
+# issue before any column has (measured at M4, and again at its rework).  So the build
+# itself needs 236, and the rest is margin for an edit that calls a cell cold.  The limit
+# is four times the first, 9,896, rounded up to the thousand, 10,000, which a test holds to
+# this comment.
 sys.setrecursionlimit(10_000)
 
 from WholeLife_KR_SEC_nomx import mx_model  # noqa: E402

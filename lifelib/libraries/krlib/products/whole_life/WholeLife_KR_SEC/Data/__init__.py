@@ -289,7 +289,10 @@ def model_point_table():
         (``loan_util`` or ``loan_year`` 0); at or before the draw month, ``duration_mth``
         at most ``12 (loan_year - 1)``, where the draw is month 0's event or a later one;
         and on a 무해지 point, ``cv_floor_ratio`` 0, whose draw fell inside 납입기간, or on
-        a 전기납 one, there having been no value to lend against;
+        a 전기납 one, there having been no value to lend against; ``Projection.proj_len``
+        holds a 금리확정형 point's to a won where its draw lent nothing, the payable value
+        at the draw's month-end being 0, and no point's to the most its draw could have
+        lent, the loan rate of the months since being history;
     19. ``pol_val_init`` is a finite number, of either sign, as :mod:`~.WholeLife_KR_S`
         reaches a negative 금리연동형 account by design; ``Projection.proj_len`` holds a
         금리확정형 point's to its prospective value.
