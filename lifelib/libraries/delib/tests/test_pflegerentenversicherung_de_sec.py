@@ -376,6 +376,8 @@ CASES = Cases(
          "age_at_entry 17 is below age_at_entry_min, 18"),
         ("a life past 75", 13, {"age_at_entry": 76},
          "age_at_entry 76 is above age_at_entry_max, 75"),
+        ("in force on a life not yet 18", 15, {"age_at_entry": 7},
+         "attained age 17 at the valuation date is below age_at_entry_min, 18"),
         ("a Karenzzeit past a year", 7, {"karenz_months": 13},
          "karenz_months 13 is above karenz_months_max, 12"),
         ("in force past its cover", 12, {"duration_mth": 660},
@@ -675,13 +677,15 @@ def test_a_number_no_cash_flow_reads_is_handed_on_as_it_is_given(tmp_path):
     assert frames[0].equals(frames[1])
 
 
-def test_a_life_that_entered_past_today_s_highest_age_is_in_force_all_the_same(tmp_path):
-    """``age_at_entry_max`` bounds what is issued: a policy in force that an older tariff
-    wrote on a life of 80 runs to the end of its cover, and its checks close."""
-    row = put(12, age_at_entry=80, duration_mth=100)(CASES.committed()).loc[[12]]
-    with reading(CASES.inputs(tmp_path, row), "older") as model:
+@pytest.mark.parametrize("entry, mth", ((80, 100), (8, 120)), ids=("at 80", "at 8"))
+def test_a_life_no_tariff_of_today_would_take_is_in_force_all_the_same(tmp_path, entry, mth):
+    """The entry ages bound what is issued: a policy in force that an older tariff wrote on
+    a life of 80, or on one of 8 who is 18 now, runs to the end of its cover, and its checks
+    close."""
+    row = put(12, age_at_entry=entry, duration_mth=mth)(CASES.committed()).loc[[12]]
+    with reading(CASES.inputs(tmp_path, row), "entry") as model:
         p = point(model, 12)
-        assert p.proj_len() == 12 * (110 - 80) - 100
+        assert p.proj_len() == 12 * (110 - entry) - mth
         assert all(value is True for name, value in sweep(p).items()
                    if name.startswith("check_"))
 

@@ -69,10 +69,10 @@ premium_mth           The guaranteed *Beitrag* as it stands at the valuation dat
                       month's, whatever the payment mode, or the whole
                       *Einmalbeitrag*.  On a policy not in force the column is
                       ``Pflege_DE_S``'s: 0, or a premium that overrides the tariff's
-cum_prem_max_pp_init  The *Beiträge* paid before the valuation date, per policy, on
-                      which the *Rückkaufswert* and the *Beitragsrückgewähr* are
-                      struck: today's *Beitrag* need not be the one they were paid
-                      at.  0 on any other
+cum_prem_max_pp_init  The *Beiträge* paid before the valuation date, per policy, a
+                      waived one counted as paid, on which the *Rückkaufswert* and
+                      the *Beitragsrückgewähr* are struck: today's *Beitrag* need not
+                      be the one they were paid at.  0 on any other
 pols_act_init         The share of the point's policies in force that is active,
                       needing no care; 0 on any other
 pols_pg1_init         And so to ``pols_pg5_init``: the share receiving the annuity at

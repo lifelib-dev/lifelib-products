@@ -5,12 +5,12 @@
 # t = proj_len(), which the roll-forward reads and C4's full sweep evaluates every monthly
 # cell at; plus one because the index starts at 0; and one of headroom.  mx2cy keys a size
 # by a cell's parameter names, so every cell taking t alone shares one.  The contract is
-# four References: Projection.proj_len refuses a point entered below age_at_entry_min, 18, a
-# basis whose terminal age is above omega_age_max, 110, and a Karenzzeit above
-# karenz_months_max, 12 months; and Data refuses a point issued more than
-# future_horizon_mth, 120 months, after the valuation date.  So no point a report projects
-# outruns these sizes, and a change to any of the four needs them recomputed here and the
-# model rebuilt.
+# four References: Projection.proj_len refuses a point issued on a life below
+# age_at_entry_min, 18, or in force on one that has not reached it, a basis whose terminal
+# age is above omega_age_max, 110, and a Karenzzeit above karenz_months_max, 12 months; and
+# Data refuses a point issued more than future_horizon_mth, 120 months, after the valuation
+# date.  So no point a report projects outruns these sizes, and a change to any of the four
+# needs them recomputed here and the model rebuilt.
 #
 # t, months from the valuation date.  The longest cover is 12 * (110 - 18) = 1,104 months,
 # and the longest frame is that cover issued 120 months on: 1,224 months, t = 0 .. 1223, and

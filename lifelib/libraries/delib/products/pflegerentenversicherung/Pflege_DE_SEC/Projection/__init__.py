@@ -417,9 +417,9 @@ def premium_mth():
 def cum_prem_max_pp_init():
     """The *Beiträge* paid before the valuation date, per policy; 0 on a point not in force.
 
-    Those of the policy months begun before it, each at the *Beitrag* of its day, so that a
-    contract whose premium has changed since issue has the *Rückkaufswert* and the
-    *Beitragsrückgewähr* of what it has paid.
+    Those of the policy months begun before it, each at the *Beitrag* of its day, a waived
+    one counted as paid.  So a contract whose premium has changed since issue has the
+    *Rückkaufswert* and the *Beitragsrückgewähr* of what it has paid.
     """
     return float(data.cum_prem_max_pp_init()[idx])                   # noqa: F821
 
@@ -635,9 +635,10 @@ def proj_len():
     Raised here, since every report and check calls it first, are the points the contract
     does not issue or the projection cannot hold, by the point's label:
 
-    * an ``age_at_entry`` below ``age_at_entry_min``, 18, or, on a policy not yet in force,
-      above ``age_at_entry_max``, 75, the widest entry ages found for the product: an older
-      tariff may have taken a life later;
+    * a policy issued at the valuation date or later on a life below ``age_at_entry_min``,
+      18, or above ``age_at_entry_max``, 75, the widest entry ages found for the product.
+      An older tariff may have taken a life earlier or later: a policy in force is refused
+      only where its life has not reached ``age_at_entry_min`` at the valuation date;
     * a *Karenzzeit* above ``karenz_months_max``, 12: a year, twice the longest found;
     * a terminal age above ``omega_age_max``, 110;
     * a point whose cover is over at the valuation date, which an in-force extract produces
@@ -651,12 +652,15 @@ def proj_len():
     if omega_age() > omega_age_max:                                  # noqa: F821
         raise ValueError(f"point_id {point_id()}: omega_age {omega_age()} is above "
                          f"omega_age_max, {omega_age_max}")          # noqa: F821
-    if age_at_entry() < age_at_entry_min:                            # noqa: F821
+    if duration_mth_init() <= 0 and age_at_entry() < age_at_entry_min:  # noqa: F821
         raise ValueError(f"point_id {point_id()}: age_at_entry {age_at_entry()} is below "
                          f"age_at_entry_min, {age_at_entry_min}")    # noqa: F821
     if duration_mth_init() <= 0 and age_at_entry() > age_at_entry_max:  # noqa: F821
         raise ValueError(f"point_id {point_id()}: age_at_entry {age_at_entry()} is above "
                          f"age_at_entry_max, {age_at_entry_max}")    # noqa: F821
+    if duration_mth_init() > 0 and age(0) < age_at_entry_min:        # noqa: F821
+        raise ValueError(f"point_id {point_id()}: attained age {age(0)} at the valuation "
+                         f"date is below age_at_entry_min, {age_at_entry_min}")  # noqa: F821
     if karenz_months() > karenz_months_max:                          # noqa: F821
         raise ValueError(f"point_id {point_id()}: karenz_months {karenz_months()} is above "
                          f"karenz_months_max, {karenz_months_max}")  # noqa: F821

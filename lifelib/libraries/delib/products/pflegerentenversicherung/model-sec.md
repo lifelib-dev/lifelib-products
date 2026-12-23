@@ -110,7 +110,7 @@ already, put to a second use:
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
 | `premium_mth` | the guaranteed *Beitrag* as it stands at the valuation date, *Risikozuschlag* included: a month's, whatever the *Zahlweise*, or the whole *Einmalbeitrag*; on a policy not in force `Pflege_DE_S`'s column, 0 or a premium that overrides the tariff's | struck on the first-order basis of its day |
-| `cum_prem_max_pp_init` | the *Beiträge* paid before the valuation date, per policy, on which the *Rückkaufswert* and the *Beitragsrückgewähr* are struck; 0 on any other | the *Beitrag* may have been another when they were paid |
+| `cum_prem_max_pp_init` | the *Beiträge* paid before the valuation date, per policy, a waived one counted as paid, on which the *Rückkaufswert* and the *Beitragsrückgewähr* are struck; 0 on any other | the *Beitrag* may have been another when they were paid |
 | `pols_act_init` | the share of the point's policies in force that is active, needing no care; 0 on any other | what the years behind them have left |
 | `pols_pg1_init`, `pols_pg2_init`, `pols_pg3_init`, `pols_pg4_init`, `pols_pg5_init` | the share at each *Pflegegrad* whose *Karenzzeit* is served: it draws the annuity where the *Leistungsstaffel* pays one; 0 on any other | the same |
 | `esc_pg1_init`, `esc_pg2_init`, `esc_pg3_init`, `esc_pg4_init`, `esc_pg5_init` | those lives again, each counted as many times over as the *Leistungsdynamik* has raised its annuity: the share itself without one; 0 on any other | each annuity rises from its own beginning |
@@ -151,6 +151,12 @@ no more than the lives raised by the *Leistungsdynamik* once for each year begun
 first annuity can have begun; so units given in euros are refused. They are compared to
 1 %, so an extract may round them.
 
+What is wrong but inside its range is taken as it stands. The model has no basis of the
+contract's own to strike its premium on, and today's tariff is no measure of an old one, so
+a quarter's *Beitrag* given for a month's passes. Where the *Beitrag* has never changed the
+two columns check each other: `cum_prem_max_pp_init` is `premium_mth` times the months its
+instalments have covered, on point 16, quarterly and 100 months in, 102 times.
+
 What no cash flow of a point reads is not asked of it: it may be blank, and a number there
 is handed on as it is given. Such are `premium_mth` where no instalment is left to fall due;
 `stornoabzug_rate` once the premium term is over, for no lapse is left;
@@ -161,15 +167,27 @@ administration extract needs none of the three columns the generator adds, `row_
 
 ### A contract that has changed, or is older
 
-A contract that has changed since issue is stated as it stands: `rente_mth`, `premium_mth`,
-`prem_mode` and `prem_end_age` are its terms at the valuation date, and
+A contract that has changed since issue is stated as it stands, in one row: `rente_mth`,
+`premium_mth`, `prem_mode` and `prem_end_age` are its terms at the valuation date, and
 `cum_prem_max_pp_init` is what it has in fact paid, whatever a *Beitragsdynamik*, a cut of
-the *Pflegerente* or another *Zahlweise* made of its *Beitrag* meanwhile. One made
-*beitragsfrei* has the *Pflegerente* it was left with, and its age at the valuation date as
-its `prem_end_age`.
+the *Pflegerente* or another *Zahlweise* made of its *Beitrag* meanwhile. An increase goes
+in with the rest, and its *Rückkaufswert* is struck on the contract's policy year; a row of
+its own would bear the costs of a second policy. A contract made *beitragsfrei* has the
+*Pflegerente* it was left with, and its age at the valuation date as its `prem_end_age`.
 
 The entry ages are bounded for what is issued. A policy in force that an older tariff wrote
-on a life above `age_at_entry_max`, 75, runs like any other.
+on a younger or an older life runs like any other, once the life has reached 18. These are
+the bounds on a contract, each a Reference, with what it takes to widen one. A rate is a row
+of `mort_table.csv` and of `incidence_table.csv`, and a size is one of `spec_sec.py`'s,
+which only the compiled model needs, rebuilt.
+
+| Bound | Holds | To widen it |
+|---|---|---|
+| `age_at_entry_min`, 18 | the entry age of what is issued, and the age a policy in force has reached | rates for the younger ages, and the sizes by `t`, `s` and `y` |
+| `age_at_entry_max`, 75 | the entry age of what is issued | nothing more |
+| `omega_age_max`, 110 | `omega_age` in *basis_table.csv* | rates to the new age, and the sizes by `t`, `s`, `y` and `x` |
+| `karenz_months_max`, 12 | the *Karenzzeit*, twice the longest found | the sizes by `z` |
+| `Data.future_horizon_mth`, 120 | the months from the valuation date to an issue after it | the sizes by `t` |
 
 A contract of before 2017 that still pays by the three *Pflegestufen* is neither model's.
 They became the five *Pflegegrade* on 1 January 2017, and no *Pflegegrad* says which
@@ -391,7 +409,8 @@ state, `age_at_entry_min` 18, `omega_age_max` 110, `karenz_months_max` 12 and
 | `g`, and `g` with `z` | 6, by 13 | as beside `t` |
 
 `proj_len()` refuses a point outside those bounds in modelx as compiled, so no report runs
-past a cache. Raise a bound, and the sizes must be derived again and the model rebuilt.
+past a cache. Widen one of the four, and the sizes must be derived again and the model
+rebuilt.
 
 ### What a compiled run needs
 
