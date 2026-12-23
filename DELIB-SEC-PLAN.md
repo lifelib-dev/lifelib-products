@@ -581,12 +581,22 @@ the tests could not see was wrong, or was not said:
   premiums paid;
 - and two things S does were not listed, the last two of *S's own* that SEC repeats.
 
-Each is mended in the model or on its page, and held by a test. The module now runs 215
-tests by default, 8 compile tests, and 33 more on the full grid. Forty more faults were put
-in, one at a time, and thirty-seven failed a test at once. The other three let the tolerance
-of a check grow with the policies. The test had put the fault that check is for into every
-policy year, those among them whose flows are 0 and whose tolerance is at its least; it now
-puts it into one year alone, and the three fail too.
+Each is mended in the model or on its page, and held by a test. So are three points from the
+review of `KLV_DE_SEC` that hold here too. A contract changed since its issue is one row, as
+it now stands, and an increase on terms of its own a second one: a table on the page. The
+three bounds say what widening each takes. And a year's premium is held to the charge struck
+at issue, the one number of the contract it can be compared with: it is refused where the
+charge is less than a tenth of the one it would be written with, or more than ten times it,
+so a monthly instalment and the premiums of a whole term are. Half a year's premium passes,
+because it looks like a premium halved since.
+
+The module now runs 218 tests by default, 8 compile tests, and 33 more on the full grid.
+Forty-six more faults were put in, one at a time, and forty-two failed a test at once. Three
+let the tolerance of a check grow with the policies. The test had put the fault that check
+is for into every policy year, those among them whose flows are 0 and whose tolerance is at
+its least; it now puts it into one year alone, and the three fail too. The last counted the
+years of a paying term written past the *Rentenbeginn* in the charge a premium is held to; a
+case was added, and it fails too.
 
 ### 6.4 FRV_DE_SEC — Fondsgebundene Rentenversicherung (M7, M8)
 

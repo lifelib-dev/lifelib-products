@@ -26,7 +26,7 @@ import pytest
 from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     Cases, SecTests, Spliced, cases, close, point, put, raised, reading, s_model, sec_model)
-from de_sec_support import _rv_c4_also, compiled_case, compiled_mismatches
+from de_sec_support import _rv_c4_also, compiled_case, compiled_mismatches, temp_inputs
 
 SEC = "RV_DE_SEC"
 FILE = "model_point_table_sec.csv"
@@ -100,6 +100,8 @@ DEFERMENT = ("pup_year", "prem_term_y", "int_rate_guar", "annuity_rate_guar",
 NUMBER, ABOVE_0 = "a number, 0 or more", "a number above 0"
 YEARS = "a whole number of years, 0 or more"
 SOME_YEARS = "a whole number of years, 1 or more"
+A_YEAR_S = ("alpha_total_pp_init must be from a tenth to ten times the acquisition charge "
+            "of prem_gross_pp, a year's premium")
 TENTH_PAID = "prem_cum_pp_init must be a tenth of a year's premium or more"
 TENTH_MET = ("alpha_amort_pp_init must be a tenth or more of a year's premium, or of "
              "alpha_total_pp_init where that is less")
@@ -256,6 +258,10 @@ CASES = Cases(
          put(15, alpha_amort_pp_init=1290.0),
          f"{FILE}: alpha_amort_pp_init must be alpha_total_pp_init or less; it is not at "
          "point_id [15]"),
+        *((f"{what} for a year's premium", put(15, prem_gross_pp=amount),
+           f"{FILE}: {A_YEAR_S}; it is not at point_id [15]")
+          for what, amount in (("a monthly instalment", 150.0),
+                               ("the premiums of the whole term", 27 * 1800.0))),
         ("a rate for the acquisition charge met", put(15, alpha_amort_pp_init=0.025),
          f"{FILE}: {TENTH_MET}; it is not at point_id [15]"),
         ("a monthly instalment for the premiums paid", put(15, prem_cum_pp_init=157.5),
@@ -872,20 +878,33 @@ def test_the_columns_count_a_year_s_premium_whole(tmp_path, sec_model):
 
 
 def test_an_opening_account_is_refused_where_it_cannot_be_and_nowhere_else(tmp_path):
-    """The two tenths of the reader, and its 0, from both sides.
+    """The bounds of the reader, and its 0, from both sides.
 
     Point 15 pays 1,890.00 € a year and was written with a charge of 1,275.75 €.  Premiums
     paid of 189.00 € pass, since the premium may have been raised since, and so do 127.58 €
-    of the charge met, or 189.00 € where the charge is more than a year's premium.  A § 169
-    difference of 0 passes where the policy was paid up since, or the last year of the
-    spread has begun, and not where the *Beitragsfreistellung* is still ahead, though no
-    premium is, nor on a single premium, whose accounts are as far apart.
+    of the charge met, or 189.00 € where the charge is more than a year's premium.  Its
+    charge is that of a premium of 1,800.00 € for 27 years, so 180.00 € and 18,000.00 € are
+    the ends of what its premium may be now; and with a *Dynamik* of 5 % ahead the lower one
+    is 88.90 €, that of a charge struck on the rising sum, and the upper one the same.  A
+    paying term written past the *Rentenbeginn* counts to it.  A § 169 difference of 0
+    passes where the policy was paid up since, or the last year of the spread has begun, and
+    not where the *Beitragsfreistellung* is still ahead, though no premium is, nor on a
+    single premium, whose accounts are as far apart.
     """
     table, path = CASES.committed(), tmp_path / "table.csv"
     apart = {"spread_diff_pp_init": 0.0}
     with reading(model_path(SEC), "opening") as model:
         file = os.path.relpath(path, model.Data.input_dir())
         for label, values, refused in (
+                (15, {"prem_gross_pp": 180.1}, None),
+                (15, {"prem_gross_pp": 179.9}, A_YEAR_S),
+                (15, {"prem_gross_pp": 17990.0}, None),
+                (15, {"prem_gross_pp": 18010.0}, A_YEAR_S),
+                (15, {"prem_gross_pp": 88.95, "dynamik_rate": 0.05}, None),
+                (15, {"prem_gross_pp": 88.85, "dynamik_rate": 0.05}, A_YEAR_S),
+                (15, {"prem_gross_pp": 17990.0, "dynamik_rate": 0.05}, None),
+                (15, {"prem_gross_pp": 18010.0, "dynamik_rate": 0.05}, A_YEAR_S),
+                (15, {"prem_term_y": 271}, None),
                 (15, {"prem_cum_pp_init": 189.0}, None),
                 (15, {"prem_cum_pp_init": 188.9}, TENTH_PAID),
                 (15, {"alpha_amort_pp_init": 127.58}, None),
@@ -1099,6 +1118,52 @@ def test_the_terminal_age_is_the_table_s_last_and_no_higher(tmp_path):
             failed = [name for name in p.cells if name.startswith("check_")
                       and not name.endswith("_resid") and p.cells[name]() is not True]
             assert failed == ["check_decrement_closure"]
+
+
+def test_a_bound_is_widened_by_its_reference_and_the_rows_it_needs(tmp_path):
+    """What the three bounds refuse, the model computes once they are set wider.
+
+    Point 1's contract is written on a child of 10, to the same *Rentenbeginn* at 67.  On a
+    *mort_table.csv* that begins at age 10 it is ``RV_DE_S``'s from its issue, and from its
+    ninth policy year on, when the child is 18, on the shipped table too.  A terminal age of
+    122 needs the rate at 121, and runs a year longer; and a policy issued 240 months after
+    the valuation date needs the horizon alone.
+    """
+    child = {"issue_age": 10, "aufschub_y": 57, "prem_term_y": 57}
+    young = {"mort_table.csv": lambda t: pd.concat(
+        [t[t["age"] == 18].assign(age=age) for age in range(10, 18)] + [t])}
+    clocked = ["expenses", "liability_cf", "net_cf"]
+    points = pd.read_csv(model_path(CASES.twin).parent / "model_point_table.csv",
+                         index_col="point_id")
+    folder = temp_inputs(tmp_path / "s", model_path(CASES.twin),
+                         model_points=points.loc[[1]].assign(**child), edits=young)
+    with reading(folder, "child") as s:
+        was = projection(s, 1)
+        issued = CASES.committed().loc[[1]].assign(**child)
+        for name, rows, edits in (("issue", issued, young),
+                                  ("held", _in_force_at(was, [96, 100], **child), None)):
+            with reading(CASES.inputs(tmp_path / name, rows, edits), "child",
+                         {"issue_age_min": 10}) as model:
+                for label in rows.index:
+                    month = rows.at[label, "duration_mth"]
+                    have = point(model, label).result_cf().drop(columns=clocked)
+                    want = was.result_cf().drop(columns=clocked).iloc[month:]
+                    pd.testing.assert_frame_equal(have, want.set_axis(have.index),
+                                                  rtol=1e-12)
+    older = {"param_table.csv": _item("omega_age", 122.0),
+             "mort_table.csv": lambda t: pd.concat(
+                 [t.assign(q_base=t["q_base"].where(t["age"] < 120, 0.6)),
+                  t[t["age"] == 120].assign(age=121)])}
+    with reading(CASES.inputs(tmp_path / "older", edits=older), "older",
+                 {"omega_age_max": 122}) as model:
+        p = point(model, 1)
+        assert p.proj_len() == 12 * 72 and p.pols_if(12 * 71) > 0.0 == p.pols_if(12 * 72)
+        assert p.check_decrement_closure() is True
+    late = put(1, duration_mth=-240)(CASES.committed())
+    with reading(CASES.inputs(tmp_path / "late", late), "late",
+                 {"Data.future_horizon_mth": 240}) as model:
+        p = point(model, 1)
+        assert p.proj_len() == 240 + 12 * 71 and p.premiums(239) == 0.0 < p.premiums(240)
 
 
 def test_each_item_is_read_by_the_code_of_its_name(sec_model):

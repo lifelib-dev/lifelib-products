@@ -215,6 +215,18 @@ mean there: `issue_age` is the age at **issue**, and `aufschub_y`, `prem_term_y`
   commutations are the point's, `kapitalwahl_rate`.
 - **Its `issue_year`**, from which the calendar above is counted.
 
+**A contract changed since its issue is one row, as it now stands.** Its accounts are given
+and nothing behind the valuation date is struck again, so the row need not say what it was:
+
+| What has changed | The row |
+|---|---|
+| a *Dynamik* step declined, or the *Dynamik* ended | the premiums still to come, as above |
+| the premium reduced | the premium now paid, the accounts and the charge as they are: what of the charge is outstanding is taken from the premiums to come. A premium cut to under a tenth is refused (below), and the contract is two rows, which share the accounts and the charge: the part paid up, with a `pup_year`, and the part still paid for |
+| a part surrendered | what is left of the premium, the accounts, the charge and `guar_capital_pp` |
+| *beitragsfrei* inside a policy year | `pup_year` is that policy year. No instalment of it is still due, so the columns hold the premiums paid |
+| the *Zahlweise*, the *Rentenbeginn*, the *Rentengarantiezeit*, the *Überschussrente* | as they now are, and `annuity_rate_guar` for the age at the present *Rentenbeginn* |
+| an increase on an anniversary, with a *Rechnungszins*, a *Rentenfaktor* or an acquisition charge of its own | a second row, which counts its `duration_mth` from that day: the premium it added, the accounts it has built, and the age, the years left and the `issue_year` of that day. The two rows bear the expenses of two policies, count as two, and leave each at the rates of its own policy years |
+
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, an opening state on a
 policy that is not in force, an election outside the *Aufschubzeit*, and a state that
@@ -224,7 +236,7 @@ a level part on a `volldynamisch` annuity, growth on a `konstant` one or in the 
 year, a guarantee that pays fewer annuities than there are annuitants, and a count of
 annuities where no guarantee runs are each refused.
 
-So are the opening accounts that cannot be:
+So is an opening state that cannot be:
 
 - a *Deckungskapital* of exactly 0 before the *Rentenbeginn*, which is what an extract holds
   that leaves the account out. Where the charges have taken the whole of the first premiums,
@@ -232,16 +244,37 @@ So are the opening accounts that cannot be:
 - a § 169 difference of exactly 0 while a year of the spread is still to be charged, which
   puts the floor of the years to come below the *Deckungskapital*. Only a
   *Beitragsfreistellung* makes the two accounts one;
+- on a policy that still pays, a premium its acquisition charge says is no year's: the
+  charge is less than a tenth of the one the premium would be written with over its paying
+  term, or more than ten times that one with the *Dynamik* in it. The premiums of a term
+  over ten years, given for one year's, are refused so, and a monthly instalment. Half a
+  year's premium is not, because it looks like a premium halved since;
 - on a policy that still pays, premiums paid, where the death benefit returns them, of less
   than a tenth of a year's premium, and an acquisition charge met of less than that, or than
-  a tenth of the whole charge where that is less. A monthly instalment for the year's
-  premium is refused so, and a rate for the amount. It is a tenth and no more, because the
-  premium may have been raised since.
+  a tenth of the whole charge where that is less. One instalment for the premiums paid is
+  refused so, and a rate for the amount. It is a tenth and no more, because the premium may
+  have been raised since.
 
 A rate given in per cent, `dynamik_rate` 5, is refused by its range, and so is a surcharge
 without its 1 or in per cent, `freq_load_init` 0.05 or 105. The table needs none of the
 three columns the generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no
 formula reads.
+
+**Three bounds say which contracts the model takes.** `proj_len()` refuses a point outside
+the first two, and `Data` one outside the third. In modelx a bound is a Reference, and to
+widen it is to set it; the caches of the compiled model have a fixed length, so there it
+takes the sizes of `spec_sec.py` and a rebuild too:
+
+| Bound | Ships at | What widening it takes besides |
+|---|---|---|
+| `issue_age_min` | 18, the youngest entry of `product-spec.md` and the first age of `mort_table.csv`. A book may hold contracts written on children | rows of `mort_table.csv` for the ages under 18 a projection still passes through, none where every insured is 18 by the valuation date; the size of `k`, and of `t` where a frame is longer |
+| `omega_age_max` | 121, the age after the last of `mort_table.csv` | `omega_age` in `param_table.csv`, and the rows of `mort_table.csv` below it; the sizes of `t`, `k` and `x` |
+| `Data.future_horizon_mth` | 120, how far ahead a policy may be issued | the size of `t` |
+
+The *Aufschubzeit* and the paying term have no bound of their own: the *Rentenbeginn* must
+fall before `omega_age`, and one still ahead at an age `rentenfaktor_table.csv` gives, 60 to
+75 as shipped. `lapse_table.csv` ends at policy year 40, whose rate stands for every later
+one.
 
 ## What a policy in force keeps, and what of today reaches it
 
@@ -553,9 +586,10 @@ model to what every `_DE_SEC` model must do.
   a contract whose *Dynamik* has ended, which surrenders and converts for what the premium
   it now pays gives; a declaration, which waits for the next anniversary; and a conversion,
   which is not tested again.
-- **What is refused**, each by its whole message, in modelx and compiled, and an opening
-  account on either side of the least it can be; and what is not asked for, because no cash
-  flow of the point reads it.
+- **What is refused**, each by its whole message, in modelx and compiled, and a premium and
+  an opening account on either side of what they can be; what is not asked for, because no
+  cash flow of the point reads it; and the three bounds, each widened as the table above
+  says: a contract written on a child of 10 is then `RV_DE_S`'s.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `RV_DE_S` generates, and every committed point computes

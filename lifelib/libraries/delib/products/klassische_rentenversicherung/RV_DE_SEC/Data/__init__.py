@@ -300,17 +300,21 @@ def model_point_table():
     8. the premiums of a policy in force have met no more than its acquisition charge, with
        1 % of leeway for amounts rounded to the cent, and on a charge set without one there
        is none;
-    9. on a policy that still pays, the premiums paid, where its death benefit returns them,
-       are a tenth of a year's premium or more, and so is the part of the acquisition charge
-       they have met, or a tenth of the whole charge where that is less.  A monthly
-       instalment for a year's premium is not, nor is a rate for an amount; a tenth and no
-       more, because the premium may have been raised since;
-    10. while a policy year of the § 169 spread of an acquisition charge is still to be
+    9. on a policy that still pays, the acquisition charge is a tenth or more of the one the
+       premium as stated would be written with over the paying term, and at most ten times
+       that one with the *Dynamik* in it.  The premiums of a whole term over ten years, for
+       one year's, fail the first, and a monthly instalment the second; ten times and no
+       closer, because the premium may have been raised since, or cut;
+    10. on a policy that still pays, the premiums paid, where its death benefit returns
+        them, are a tenth of a year's premium or more, and so is the part of the acquisition
+        charge they have met, or a tenth of the whole charge where that is less.  An
+        instalment for the premiums paid is not, nor is a rate for an amount;
+    11. while a policy year of the § 169 spread of an acquisition charge is still to be
         charged, ``spread_diff_pp_init`` is not 0, but on a policy paid up since, whose two
         accounts became one then;
-    11. a ``volldynamisch`` annuity has no level part, a ``konstant`` one no growing part,
+    12. a ``volldynamisch`` annuity has no level part, a ``konstant`` one no growing part,
         and none has grown in its first payout year;
-    12. the annuities of a *Rentengarantiezeit* are no fewer than the policies in force, and
+    13. the annuities of a *Rentengarantiezeit* are no fewer than the policies in force, and
         as many at the *Rentenbeginn*; and where no guarantee runs there is no such count.
 
     Whether a premium is still to come, or a § 169 spread still to be charged, is read from
@@ -419,6 +423,10 @@ def model_point_table():
     yearly = values["prem_gross_pp"] * values["freq_load_init"]
     met_first = yearly.where(yearly < values["alpha_total_pp_init"],
                              values["alpha_total_pp_init"])
+    level_sum = values["prem_term_y"].where(values["prem_term_y"] < n, n)
+    rate = values["dynamik_rate"].where(values["dynamik_rate"] > 0, 1.0)
+    rising_sum = (((1.0 + rate) ** level_sum - 1.0) / rate).where(
+        values["dynamik_rate"] > 0, level_sum)
     absent = {column: table[column].isna() | (given[column] == 0)
               for column in (*accounts, *annuity)}
     rules = [
@@ -436,6 +444,10 @@ def model_point_table():
          "alpha_amort_pp_init must be alpha_total_pp_init or less"),
         (~charged | (alpha != 0) | absent["alpha_total_pp_init"],
          "alpha_total_pp_init must be 0 where the charge set has no acquisition charge"),
+        (~met | ((values["alpha_total_pp_init"] >= 0.1 * alpha * yearly * level_sum)
+                 & (values["alpha_total_pp_init"] <= 10.0 * alpha * yearly * rising_sum)),
+         "alpha_total_pp_init must be from a tenth to ten times the acquisition charge of "
+         "prem_gross_pp, a year's premium"),
         (~(held & due & refund) | (values["prem_cum_pp_init"] >= 0.1 * yearly),
          "prem_cum_pp_init must be a tenth of a year's premium or more"),
         (~met | (values["alpha_amort_pp_init"] >= 0.1 * met_first),
