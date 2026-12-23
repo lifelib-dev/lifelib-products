@@ -56,11 +56,12 @@ basis_file                basis_table()                 basis_table.csv
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``: the
 policies the point stands for, and the policy months **begun before the valuation date**.
 A policy issued on that date is 0; one issued two weeks before it is 1, its first premium
-behind it; one whose tenth anniversary it is, 120, and one whose tenth anniversary was two
-weeks before it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
-``future_horizon_mth``, 120 as shipped. ``policy_count`` is the policies still there at the
-valuation date, not those once concluded: the dead and the surrendered have left it, and no
-column counts them. Thirteen more columns hold what a policy in force brings with it:
+behind it; one whose tenth anniversary it is, or is two weeks ahead, 120, and one whose
+tenth anniversary was two weeks before it, 121. A policy issued ``k`` months after it is
+``-k``, ``k`` at most ``future_horizon_mth``, 120 as shipped. ``policy_count`` is the
+policies still there at the valuation date, not those once concluded: the dead and the
+surrendered have left it, and no column counts them. Thirteen more columns hold what a
+policy in force brings with it:
 
 ====================  ================================================================
 Column                What a policy in force carries into the valuation date

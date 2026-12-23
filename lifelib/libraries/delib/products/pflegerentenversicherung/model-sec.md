@@ -100,9 +100,10 @@ three, and fourteen of its own. The first two are `basiclife/BasicTerm_SE`'s:
 | `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
 
 Month 0 is the policy's first month to begin on the valuation date or after it. A policy
-whose tenth anniversary is the valuation date is 120, and pays its eleventh annual premium
-in month 0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one
-issued two weeks before it is 1, its first premium and its acquisition cost behind it.
+whose tenth anniversary is the valuation date, or is two weeks ahead, is 120, and pays its
+eleventh annual premium in month 0; one whose tenth anniversary was two weeks before it is
+121, and has paid it; one issued two weeks before it is 1, its first premium and its
+acquisition cost behind it.
 
 The rest is what a policy in force brings with it. The first column is one `Pflege_DE_S` has
 already, put to a second use:
