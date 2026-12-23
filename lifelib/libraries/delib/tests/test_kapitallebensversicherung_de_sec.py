@@ -865,7 +865,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_at_the_contract_s_extremes
 @pytest.mark.cython
 def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         sec_build, tmp_path):
-    """C4 with every cap, floor and table's end met: death certain past sixty, a credit
+    """C4 with every cap, floor and table's end met: death certain from 57 on, a credit
     above the bill, a declaration below the guarantee, a first reserve below 0, a minimum
     sum that fails one election and finds another behind it, tables that end after twelve
     years and after three, an issue year before the first ceiling, and each share paid
@@ -881,7 +881,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         build, tmp_path / "caps", model_points=table.loc[[1, 2, 3, 8, 11, 15, 21, 24, 25]],
         edits={"cost_table.csv": _level_costs, "lapse_table.csv": lambda t: t.head(12),
                RATES: lambda t: _uneven(t)[lambda rates: rates["policy_year"] <= 3]})
-    refs = {"mort_be_factor": 100.0, "suicide_share": 1.0, "bfz_min_si": 21_500.0,
+    refs = {"mort_be_factor": 150.0, "suicide_share": 1.0, "bfz_min_si": 21_500.0,
             "term_surr_share": 1.0, "bwr_rate": 1.0}
     with reading(folder, "caps", refs) as model:
         assert point(model, 1).mort_rate(299) == 1.0

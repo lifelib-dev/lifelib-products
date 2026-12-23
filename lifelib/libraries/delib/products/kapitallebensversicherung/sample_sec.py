@@ -6,9 +6,10 @@ and the typing guard fails on it (DELIB-SEC-PLAN.md §4, C3).  So the run calls 
 ``Projection`` cell at least once, on every point of the committed table.  The three
 reports and the ten checks reach all but the cells called by name below: the reporting
 cells ``model_point`` and the label accessors, which only a reader asks for; ``point_id``,
-which only a refusal names; and the *Überschussguthaben* of the whole point, ``av_sur``,
-which S publishes beside the cash flows and neither model reads.  The run also asks the
-counts, the claims, the reserve and the two balances at every code, which C4 compares.
+which only a refusal names; ``issue_year``, which ``Data`` has joined to the ceilings that
+read it; and the *Überschussguthaben* of the whole point, ``av_sur``, which S publishes
+beside the cash flows and neither model reads.  The run also asks the counts, the claims,
+the reserve and the two balances at every code, which C4 compares.
 
 The run takes the committed points alone, and they leave branches untaken: the caps on
 mortality, the premium offset and the interest surplus, a reserve below zero where the
@@ -56,7 +57,7 @@ for idx in range(len(mx_model.Data.model_point_table())):
     p.check_res_roll_fwd(), p.check_surplus_roll_fwd()
     p.check_surr_floor(), p.check_surr_nonneg()
     p.check_equivalence(), p.check_rechnungszins_cap(), p.check_zillmer_cap()
-    p.model_point(), p.point_id()
+    p.model_point(), p.point_id(), p.issue_year()
     for label in LABELS:
         getattr(p, label)()
     for t in range(p.proj_len() + 1):
