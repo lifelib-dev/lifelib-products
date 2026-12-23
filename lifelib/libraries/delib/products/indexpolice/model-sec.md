@@ -219,8 +219,10 @@ A contract is given as it stands at the valuation date, on the terms it was writ
   business alone. One of them is a *Rentenbeginn* from 62 on, the age § 20 EStG ties its
   relief to for contracts concluded from 2012 on; for an older one it is 60. Only the
   *Aufschubdauer* of at most forty years is asked of every point, because the compiled
-  caches are sized from it. A contract whose terms have no § 169 Abs. 3 VVG floor gives its
-  `av_pp_init` as its `av_min_pp_init`.
+  caches are sized from it. Its *Rechnungszins*, its *Garantieniveau* and the floor under
+  its death benefit, which § 20 EStG asks for since April 2009, are columns of its own. A
+  contract whose terms have no § 169 Abs. 3 VVG floor gives its `av_pp_init` as its
+  `av_min_pp_init`.
 - **What has no column** is what `Index_DE_S` does not model: a second *Garantieniveau* or
   *Rechnungszins* for later premiums, as each step of a *Dynamik* may bring, and the
   acquisition charge of that step, spread over five years of its own.
