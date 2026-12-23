@@ -682,6 +682,30 @@ exits make up its count only with those who reach the terminal age, `pols_maturi
 **Precedents.** `LTC_JP_SEC`, `CI_UK_SEC`, and `BU_DE_SEC` for the shares. The companion
 holds one count a month and no amount, for a life in the *Karenzzeit* draws nothing yet.
 
+**Record — M19 and M20.** `55a2733`. Twenty-five points: fourteen twins, nine restated in
+force, two issued later. Bit for bit with modelx compiled, on the committed points, the
+splice grid, the contract's longest frames, one of them a cover from birth, where the caps
+bind, and 48 invented points on invented tables. A projection written from the notes alone
+reproduces the eleven committed points in force and 24 invented groups, in states and on
+premiums S cannot open on, to 5e-15 of a column's largest value. The module: 188 tests in
+its default run and 8 compile tests, and 36 more on the full grid. The default run is past
+G6's five minutes, as its docstring says. Fifty-six faults were put into the model and its
+reader one at a time, and each fails a test; for one, units a tenth above what the
+*Leistungsdynamik* can have made of them, the test was added.
+
+The reviews of its siblings then changed this model too. The premiums paid have a column; a
+life that an older tariff took before 18 or past 75 is accepted in force; rates and
+multiples have bounds; and a number no cash flow reads is handed on, not set to 0.
+
+**S's own.** S takes every instalment since issue at today's *Beitrag*, so on a contract
+whose *Beitrag* has changed its *Rückkaufswert* and its refund are wrong. Where the loadings
+and the refund take the whole premium it strikes one below 0, −24,793.63 € on point 13 at an
+`admin_prem_pct` of 0.97, and `check_prem_equiv` passes. On a first-order recovery rate of 1
+it stops with the logarithm's own error. And a group opened in its last month leaves a tenth
+of itself past the frame, counted by nothing, while every check passes. SEC has a column for
+the first, refuses the second and third by name, and counts the last. No shipped number of
+S's is wrong.
+
 ---
 
 ## 7. Order, gates and the close
