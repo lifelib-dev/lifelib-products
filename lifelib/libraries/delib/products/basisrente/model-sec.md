@@ -71,7 +71,7 @@ date: it is on the books from `t_entry() = 3`, rows 0 to 2 are zeros, and its fr
 
 | Read on the policy clock | Read on the valuation clock |
 |---|---|
-| the *Beitrag*, its *Dynamik* and the *Zuzahlung* plan, the five years of the *Zillmerung*, the behaviour table, *Rentenbeginn* (`ret_mth()`), the end of the *Rentengarantiezeit* (`gtd_end_mth()`), the attained age, and the calendar year of the generational mortality, `conclusion_year` and the policy years since | the unit costs, `inflation_factor(t) = 1.015 ^ (t // 12)`; the declared rate and the *Überschussrente* uplift, of the valuation year a policy year **ends** in, `decl_year(y)` |
+| the *Beitrag*, its *Dynamik* and the *Zuzahlung* plan, the five years of the *Zillmerung*, the behaviour table, *Rentenbeginn* (`ret_mth()`), the end of the *Rentengarantiezeit* (`gtd_end_mth()`), the attained age, and the calendar year of the generational mortality, `conclusion_year` and the policy years since | the unit costs but the acquisition expense, `inflation_factor(t) = 1.015 ^ (t // 12)`; the declared rate and the *Überschussrente* uplift, of the valuation year a policy year **ends** in, `decl_year(y)` |
 
 A policy year is credited its interest at its end, so the year under way at the valuation
 date takes today's declaration, and so does the first year of a policy issued on it. Because
@@ -107,7 +107,7 @@ this model's own; `av_pp_init` and `ann_pp_init` are `Basis_DE_S`'s:
 
 | Column | What it is | Why today's basis cannot give it |
 |---|---|---|
-| `pols_paidup_init` | the share of `policy_count` that is *beitragsfrei*, from 0 to 1; 0 or 1 for a single policy | the *Beitragsfreistellungen* of the years behind it |
+| `pols_paidup_init` | the share of `policy_count` that is *beitragsfrei*, from 0 to 1; 0 or 1 for a single policy, and 0 on an *Einmalbeitrag* | the *Beitragsfreistellungen* of the years behind it |
 | `av_pp_init` | the *Deckungskapital* of a policy that still pays | the contributions, charges and interest of the years behind it |
 | `av_pu_pp_init` | the *Deckungskapital* of a *beitragsfreie* policy, the average of the block | what each brought when it stopped paying, and the *Stückkosten* and interest since |
 | `ann_pp_init` | the annual annuity in payment | struck at *Rentenbeginn* on the fund and the *Rentenfaktor* of that day, and uplifted since |
@@ -157,26 +157,39 @@ what it holds instead reaches no cash flow:
 `Basis_DE_S`'s `pols_if_init` is `policy_count` here; its `duration_init`, in whole years,
 is replaced by `duration_mth`; and its `paidup_at_init`, 0 or 1, by the share. For a policy
 in force the columns carried over mean what they mean there: `entry_age` is the age at
-**conclusion**, `conclusion_year` the year of it, and `zuzahlung_end_dur` counts from issue.
+**conclusion**, `conclusion_year` the year of it, and `zuzahlung_end_dur` counts policy
+years from issue.
 
 **What the extract must hold for the projection to be the contract's:**
 
 - **The *Beitrag* of the first policy year.** `prem_base_pp` is a year's *Beitrag* before
-  the surcharge as it stood in policy year 1, and `prem_dyn_rate` raises it on every
+  the surcharge as it stood in the first policy year, and `prem_dyn_rate` raises it on every
   anniversary. A policy that has declined an increase needs the pair that gives the
-  contributions still to come: where the next one, of policy year `y`, is `P` with its
-  surcharge, and grows by `r` a year from there, that is `r` and `prem_base_pp = P /
-  prem_freq_load_init / (1 + r) ** y`. Point 16, declining its first increase, pays 3,150 €
-  again in month 0, and has `prem_base_pp` 2,912.62. Its *Zillmerung* runs on the
-  `beitragssumme_pp_init` it was struck on, 787.54 € a year, whatever it has declined.
+  contributions still to come: where the next one is `P` with its surcharge, falls due `y`
+  whole years after the issue and grows by `r` a year from there, that is `r` and
+  `prem_base_pp = P / prem_freq_load_init / (1 + r) ** y`. Point 16, declining its first
+  increase, pays 3,150 € again in month 0, one year after its issue, and has `prem_base_pp`
+  2,912.62. Its *Zillmerung* runs on the `beitragssumme_pp_init` it was struck on, 787.54 €
+  a year, whatever it has declined.
+- **Who pays, and who is *beitragsfrei*.** A policy may have stopped in its first year:
+  § 165 VVG lets it at the end of the *Versicherungsperiode*, which is a month where the
+  *Beitrag* is calculated by the month (§ 12 VVG). An *Einmalbeitrag* that has been paid is
+  not stopped. Its policy counts among those that pay, with a share of 0 and its account in
+  `av_pp_init`: the instalments of its *Zillmerung* still to come are struck from that
+  account, and a *beitragsfreie* policy bears none.
 - **The guaranteed *Rentenfaktor* before its options.** The model multiplies
   `rentenfaktor_gtd` by `rf_option_factor_init`. A policy document that prints the factor
-  already reduced gives the column divided by it, or the options are paid for twice.
+  already reduced gives the column divided by it, or the options are paid for twice. One
+  that quotes a year's annuity gives a twelfth of it, as every `rf_curr` is a month's.
 - **Its own tariff.** A row of `charge_table.csv` is a tariff's: a new tariff takes a new
   `tariff_id`, and a row some policy was written on keeps its charges. Its `unit_cost_pp` is
   what the first valuation year is charged, and `expense_infl` raises it from there.
 - **One spread of the *Zillmerung*.** `zill_spread_y`, five years, is one Reference for
   every policy. A book written on two runs as two models.
+- **One valuation date.** `conclusion_year` and `duration_mth` say it twice, the year of the
+  contract and the policy months since. The costs and the declared path start from it on
+  every row alike, and the mortality improves from `conclusion_year`, so the rows of a table
+  must share it. Nothing here checks that they do.
 
 What changed with the year of conclusion, the *Höchstrechnungszins*, the *Höchstzillmersatz*
 and the earliest *Rentenbeginn*, 60 before 2012 and 62 since, is the point's own in
@@ -193,6 +206,11 @@ and none of it is rebuilt, so one point does, but for an increase on terms of it
 | a *Beitragsfreistellung*, or its end | a policy *beitragsfrei* today has a share of 1 and `av_pu_pp_init`; one that pays again, a share of 0 and `av_pp_init` |
 | the *Zahlweise*, the *Rentenbeginn* or an option | what is agreed now: `prem_freq_load_init`; `ret_age`, and the `rentenfaktor_gtd` of that age; `guarantee_period_y`, `surv_annuity_rate` and `rf_option_factor_init` |
 
+A *Beitrag* cut by more than nine tenths while the *Zillmerung* runs leaves a sum more than
+ten times the contributions to come, and `proj_len()` refuses it, as below. It is given on a
+`tariff_id` of its own, with ten times the `zill_rate` and a tenth of the sum, which charge
+the same instalment; one raised more than tenfold, the other way round.
+
 The flows are in proportion to the contributions and the accounts, so the points of one
 contract pay together what it pays, with two things to mind. Each bears a policy's
 *Stückkosten* and costs, so all but one take a `tariff_id` whose `unit_cost_pp`,
@@ -201,29 +219,32 @@ and goes *beitragsfrei* at the rates of its own policy years.
 
 `Data.model_point_table()` checks the whole table as it is read, and names every point at
 fault: a column missing, a number that is not one its column can hold, an opening state on a
-policy that is not in force, a *Beitragsfreistellung* before the first anniversary, an
-annuity before *Rentenbeginn*, and a continuation where no *Rentengarantiezeit* runs. A
-share, a surcharge, an option factor, a *Rechnungszins* or a *Dynamik* given in per cent is
-refused by its range, and so is a declared rate or a reserve charge in the tables: even
-0.25 %, the least *Höchstrechnungszins* there has been, is above the 0.1 a `gtd_rate` may
-be. The table needs none of the three columns the generator adds, `row_kind`,
+policy that is not in force, a share of *beitragsfreie* policies on an *Einmalbeitrag*
+before *Rentenbeginn*, an annuity up to it, and a continuation where no *Rentengarantiezeit*
+runs. A share, a surcharge, an option factor, a *Rechnungszins* or a *Dynamik* given in per
+cent is refused by its range, and so is a declared rate or a reserve charge in the tables:
+even 0.25 %, the least *Höchstrechnungszins* there has been, is above the 0.1 a `gtd_rate`
+may be. The table needs none of the three columns the generator adds, `row_kind`,
 `source_policy_id` and `source_mth`, which no formula reads.
 
-**An amount can pass its range and not be the contract's.** Two have a number of the model's
-own to be held against, and are refused where they are far from it:
+**An amount can pass its range and not be the contract's.** Three have a number of the
+model's own to be held against, and are refused where they are far from it:
 
 - a guaranteed *Rentenfaktor* below a third of today's for the same age, or above three
   times it: one quoted on 1,000 €, or a year's annuity;
+- a `guarantee_period_y` that runs past the last age of the mortality table: ten years given
+  as 120 months;
 - while the *Zillmerung* runs, a `beitragssumme_pp_init` below a tenth of `prem_base_pp`
-  over the years to *Rentenbeginn*: on a contract of more than ten years, one year's
-  *Beitrag* given for the sum of them, or their sum for a year's.
+  over the years to *Rentenbeginn*, or above ten times it with its *Dynamik*. Below it, on a
+  contract of more than ten years, one year's *Beitrag* is given for the sum of them, or
+  their sum for a year's; above it, a monthly instalment for a year's *Beitrag*.
 
 The others are taken as they are. `prem_base_pp` and `zuzahlung_pp` are a year's amounts,
 whatever the *Zahlweise*, and `ann_pp_init` is twelve instalments; the accounts and the
 *Beitragssumme* are one policy's and not the block's.
 
 **The bounds are those of new business, and an older book may lie outside them.** A refusal
-names the bound or the table it comes from, and each can be widened:
+names the bound or the table it comes from. All but the last can be widened:
 
 | Bound | It leaves out | Widening it takes |
 |---|---|---|
@@ -232,6 +253,7 @@ names the bound or the table it comes from, and each can be widened:
 | `Data.future_horizon_mth`, 120 | a policy issued later | the Reference; and for the compiled model as many months more in `spec_sec.py`, and a rebuild |
 | the ages of *mort_table.csv*, 20 to 121 | a life below 20 in its first month here | rows |
 | the ages of *rentenfaktor_table.csv*, 60 to 75 | another `ret_age`, on a policy that has still to convert | rows |
+| a `ret_age` above `entry_age` | an immediate annuity, drawn from the month of its issue | in payment it is given as concluded a year earlier: a year less in `entry_age` and `conclusion_year` and 12 months more in `duration_mth` leave its ages, its calendar years and its instalments where they are |
 
 A policy that entered at 16 and is 26 today takes the first alone. No term is too long, for
 *behaviour_table.csv* and *surplus_table.csv* go on with their last row; and a policy in
@@ -285,13 +307,14 @@ policy in force:
   of its account too.
 - **It rewrites its contract**, so a change for new business needs a row, or a model, of its
   own: the charges of its tariff's row, `zill_rate`, `alpha_zuz_rate`, `beta_prem`,
-  `gamma_av` and `unit_cost_pp`; and, one for every policy, `zill_spread_y` and what a
-  *Rentenfaktor* is quoted on, `rf_unit` and `ann_freq`.
+  `gamma_av` and `unit_cost_pp`; and, one for every policy, `zill_spread_y` and the capital
+  a *Rentenfaktor* is quoted on, `rf_unit`.
 - **It does not reach it**, being new business's alone: `acq_expense_pp`, `comm_init_rate`
   and every `factor` of *option_table.csv*.
 
 `entry_age_min`, `omega_age_max`, `future_horizon_mth` and `roll_fwd_tol` bound what the
-model takes and how close its checks close, and move no flow.
+model takes and how close its checks close, and move no flow. `ann_freq` is 12, the
+instalments of a year, and no other is taken.
 
 ## The model points
 
@@ -313,7 +336,8 @@ its table, and the tests regenerate it and compare, so no row is typed by hand:
 A restated point opens with what S carries into that month, its count among it, 0.979 of a
 policy at month 125. From there on its counts and its contributions are S's. Its fund is
 not, nor the annuity it buys: the *Stückkosten* inflate, and the declared path starts, at
-the valuation date, where S's started at issue.
+the valuation date, where S's started at issue. A restated point also keeps S's
+`conclusion_year`, 2026, so the points of this table share no one valuation date.
 
 ## Counts and timings
 
@@ -327,8 +351,9 @@ the valuation date, where S's started at issue.
 A point in force opens with its `policy_count` and has no new business. One issued at or
 after the valuation date opens with none, and its `policy_count` arrives in its issue month
 as `pols_new_biz(t)`, which alone bears the acquisition cost and the *Abschlussprovision*:
-on a policy in force both are sunk. Before issue every count and every cash flow is an exact
-zero.
+on a policy in force both are sunk. The acquisition cost is not inflated, however late the
+issue, as in `basiclife/BasicTerm_SE`. Before issue every count and every cash flow is an
+exact zero.
 
 Deaths take the paying and the *beitragsfreie* policies at one rate, so the two ledgers are
 shares of one count: `pols_paidup_share(y)` moves once a policy year, by the year's
@@ -343,7 +368,7 @@ commission, the second row below. What differs besides, and where:
 
 | Cell | Here | Why |
 |---|---|---|
-| `proj_len()` | months from the valuation date; refuses a point at or past the end of the mortality table, one the contract does not issue, a table the caches do not reach, and a Reference that is no number | S projected whatever it was given |
+| `proj_len()` | months from the valuation date; refuses a point at or past the end of the mortality table, or guaranteed beyond it, one the contract does not issue, a table the caches do not reach, and a Reference that is no number | S projected whatever it was given |
 | `commissions(t)` | the renewal commission on month 0's *Beitrag* of a policy in force is paid | S pays it from its month 1, which spares the first policy year, and with it that *Beitrag* |
 | `pols_gtd(t)`, `gtd_end_mth()` | on an annuity in payment the guarantee runs from *Rentenbeginn* and opens on `pols_gtd_init` | S counts it from the valuation date, with no continuation running; none of its points in payment has one |
 | `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
@@ -359,6 +384,7 @@ commission, the second row below. What differs besides, and where:
 | `claims(t, ALL)` | S's `claims(t)`, the three kinds together | a compiled cell takes no default of `None` |
 | `check_net_cf_resid(t)` | formed from the cells | S reads a row of its report |
 | `zill_spread_y` | a whole number of years, or refused | S would strike a part of a year as a whole instalment |
+| `ann_freq` | 12, or refused | S divides the year's annuity by it and pays the instalment every month all the same: at 1 it pays point 8 the 7,200 € of a year in every month |
 
 S's `duration_y(k)` and `mort_rate_at_age(x, y)` have no counterpart, and `ret_mth()` and
 `gtd_end_mth()` stand for its `ret_t()` and `gtd_end_t()`, on the policy clock.
@@ -455,10 +481,13 @@ still reads, `point_id 20: beitragssumme_pp_init must be a number above 0 while 
 Zillmerung runs`, or with one far from its contributions; an age the mortality table does
 not give, `point_id 2: mort_table.csv has no rate at age 35`; a point past the table,
 `point_id 22: duration_mth 864 is at or past the end of the mortality table, policy month
-864`; one the contract does not issue, `point_id 1: entry_age 17 is below entry_age_min,
-18`; and a Reference that is no number, or lies outside its domain, `mort_be_factor must be
-a number, 0 or more, not nan`.
-An argument past a cache raises `IndexError` in the compiled model alone.
+864`, or guaranteed beyond it, `point_id 18: guarantee_period_y 120 runs past the last age
+of mort_table.csv, 121`; one the contract does not issue, `point_id 1: entry_age 17 is below
+entry_age_min, 18`; and a Reference that is no number, or lies outside its domain,
+`mort_be_factor must be a number, 0 or more, not nan`. An argument past a cache raises
+`IndexError` in the compiled model alone. An int Reference given a fraction,
+`future_horizon_mth` 2.5, raises in modelx, and on the compiled model is cut to 2 as it is
+set, before any formula sees it.
 
 ### Speed
 
@@ -486,7 +515,10 @@ model to what every `_DE_SEC` model must do.
   today's, and a *Zillmerung* struck on more than the contributions to come, the cash flows
   from the valuation date on are that projection's too. A policy whose anniversary is still
   ahead, or whose *Rentenbeginn* is, brings the year before it closed, or gives one month
-  fewer and has it closed. The points of one contract pay together what it pays.
+  fewer and has it closed. One stopped in its first year is held to a calculation by hand.
+- **A contract stated in another way** pays what it pays: as two points, on a tariff of its
+  own where its *Beitrag* was cut below a tenth, or, an immediate annuity, as concluded a
+  year earlier.
 - **The splice**: S's points, and five variants of them, with both options on an account in
   force, *Zuzahlungen* on an *Einmalbeitrag* with the rider, a paid-up policy with both, a
   *Rentenbeginn* inside the *Zillmerung* and a policy valued inside it, are restated in

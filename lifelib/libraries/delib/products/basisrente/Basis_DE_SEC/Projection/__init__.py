@@ -112,7 +112,8 @@ Eight columns hold what a policy in force carries into month 0.
 
 - :func:`pols_paidup_init` is the share of the point's policies that is *beitragsfrei*.
   :mod:`~.Basis_DE_S`'s ``paidup_at_init`` is its 0 or its 1; a block some years old holds
-  both.
+  both. An *Einmalbeitrag* that has been paid is no *Beitragsfreistellung*: its policy
+  counts among those that pay, and bears what is left of its *Zillmerung*.
 - :func:`av_pp_init` and :func:`av_pu_pp_init` are the *Deckungskapital* of a paying policy
   and of a paid-up one at the start of month 0. Where that opens a policy year,
   ``duration_mth`` a multiple of 12, it is the balance with the whole interest of the year
@@ -141,8 +142,9 @@ best-estimate mortality, the chance that a death leaves an eligible survivor, th
 running expenses and renewal commission, and the inflation of every unit cost. The option
 factors, the acquisition expense and the *Abschlussprovision* reach new business alone. The
 charges on its account are its own tariff's; and the years a *Zillmerung* runs,
-``zill_spread_y``, and what a *Rentenfaktor* is quoted on, ``rf_unit`` and ``ann_freq``, are
-one for every policy.
+``zill_spread_y``, and the capital a *Rentenfaktor* is quoted on, ``rf_unit``, are one for
+every policy. ``ann_freq`` is 12 and nothing else: every annuity is paid by the month
+(:func:`basis_ok`).
 
 .. rubric:: Codes
 
@@ -499,8 +501,9 @@ def pols_if_init():
 def pols_paidup_init():
     """The share of the policies in force that is *beitragsfrei* at the start of month 0.
 
-    From 0 to 1; 0 on a policy not in force, and past *Rentenbeginn*, where nobody pays any
-    more and the share weights nothing, 0 unless the table gives one.
+    From 0 to 1; 0 on a policy not in force, and before *Rentenbeginn* on an
+    *Einmalbeitrag*, which has no *Beitrag* left to stop.  Past *Rentenbeginn*, where nobody
+    pays any more and the share weights nothing, 0 unless the table gives one.
     """
     return float(data.pols_paidup_init()[idx])                       # noqa: F821
 
@@ -569,6 +572,9 @@ def basis_ok():
     :func:`proj_len` first.  A NaN would otherwise read as a window that is never open or as
     certain death at a cap, and a share past 1 would pay more survivors than there are
     deaths.
+
+    ``ann_freq`` is taken at 12 alone.  An instalment is the year's annuity over it, and
+    falls due every month whatever it is: at 1 the annuity would be paid twelve times over.
     """
     if not (mort_be_factor >= 0.0                                    # noqa: F821
             and mort_be_factor - mort_be_factor == 0.0):             # noqa: F821
@@ -590,8 +596,11 @@ def basis_ok():
     if not (rf_unit >= 1.0 and rf_unit - rf_unit == 0.0):            # noqa: F821
         raise ValueError(f"rf_unit must be a number, 1 or more, not "
                          f"{float(rf_unit)}")                        # noqa: F821
-    if not (ann_freq >= 1.0 and ann_freq - ann_freq == 0.0):         # noqa: F821
-        raise ValueError(f"ann_freq must be a number, 1 or more, not "
+    if not ann_freq - ann_freq == 0.0:                               # noqa: F821
+        raise ValueError(f"ann_freq must be a number, not "
+                         f"{float(ann_freq)}")                       # noqa: F821
+    if ann_freq != 12.0:                                             # noqa: F821
+        raise ValueError(f"ann_freq must be 12, the instalments of a year, not "
                          f"{float(ann_freq)}")                       # noqa: F821
     if not (roll_fwd_tol >= 0.0 and roll_fwd_tol <= 1.0):            # noqa: F821
         raise ValueError(f"roll_fwd_tol must be a number from 0 to 1, not "
@@ -648,11 +657,16 @@ def proj_len():
       carry;
     * one the contract does not issue: an *Eintrittsalter* below ``entry_age_min``, 18, or a
       *Rentenbeginn* past the table's last age;
+    * a *Rentengarantiezeit* that runs past that age, as one of ten years given in months
+      does;
     * a policy in force with an instalment of its *Zillmerung* to come and no
-      :func:`beitragssumme_pp_init`, or one below a tenth of its *Beitrag* over the years to
-      *Rentenbeginn*, as the *Beitrag* of a single year is in the place of the sum.  A tenth
-      and no more, for the *Beitrag* may have been raised since.  ``Data`` cannot tell: how
-      long the *Zillmerung* runs is a Reference here.
+      :func:`beitragssumme_pp_init`, or one far from its *Beitrag* over the years to
+      *Rentenbeginn*.  Below a tenth of it a year's *Beitrag* stands for the sum; above ten
+      times it, with its *Dynamik*, a monthly instalment stands for the year's *Beitrag*.
+      Nothing nearer is refused, for the *Beitrag* may have been raised or cut since, and
+      the sum struck with the *Dynamik* or without; one raised or cut further is given on a
+      tariff of its own, as ``model-sec.md`` says.  ``Data`` cannot tell: how long the
+      *Zillmerung* runs is a Reference here.
 
     The two bounds and ``Data.future_horizon_mth`` are the contract the compiled model's
     caches are sized from (``spec_sec.py``).  Lowering ``entry_age_min`` or raising
@@ -673,16 +687,24 @@ def proj_len():
     if ret_age() > omega_age():
         raise ValueError(f"point_id {point_id()}: ret_age {ret_age()} is above the last "
                          f"age of mort_table.csv, {omega_age()}")
+    if gtd_end_mth() >= end_mth():
+        raise ValueError(f"point_id {point_id()}: guarantee_period_y "
+                         f"{guarantee_period_y()} runs past the last age of "
+                         f"mort_table.csv, {omega_age()}")
     if duration_mth_init() > 0 and alpha_amort_ahead():
         s = beitragssumme_pp_init()
         if not (s > 0.0 and s - s == 0.0):
             raise ValueError(f"point_id {point_id()}: beitragssumme_pp_init must be a "
                              f"number above 0 while the Zillmerung runs")
-        base = float(data.prem_base_pp()[idx])                       # noqa: F821
-        if data.is_single()[idx] == 0 and s < 0.1 * ret_y() * base:  # noqa: F821
-            raise ValueError(f"point_id {point_id()}: beitragssumme_pp_init must be a "
-                             f"tenth or more of prem_base_pp over the years to "
-                             f"Rentenbeginn")
+        if data.is_single()[idx] == 0:                               # noqa: F821
+            base = float(data.prem_base_pp()[idx])                   # noqa: F821
+            rising = 0.0
+            for u in range(ret_y()):
+                rising += base * (1.0 + prem_dyn_rate()) ** u
+            if s < 0.1 * ret_y() * base or s > 10.0 * rising:
+                raise ValueError(f"point_id {point_id()}: beitragssumme_pp_init must be "
+                                 f"from a tenth to ten times prem_base_pp over the years "
+                                 f"to Rentenbeginn")
     return n
 
 
@@ -1856,11 +1878,11 @@ def claims(t, kind):
 def expenses(t):
     """E(t): the insurer's own expense outgo in month t, fund level.
 
-    The acquisition expense of the policies issued in the month, then a **twelfth** of the
-    annual maintenance expense per policy in force in the *Aufschubphase* and a twelfth of
-    the annual annuity administration per annuitant **and per *Rentengarantiezeit*
-    continuation** in the *Rentenphase*, both inflating at ``expense_infl`` from the
-    valuation date.
+    The acquisition expense of the policies issued in the month, not inflated however late
+    that is, as in ``basiclife.BasicTerm_SE``; then a **twelfth** of the annual maintenance
+    expense per policy in force in the *Aufschubphase* and a twelfth of the annual annuity
+    administration per annuitant **and per *Rentengarantiezeit* continuation** in the
+    *Rentenphase*, both inflating at ``expense_infl`` from the valuation date.
 
     **The commission is not in here.**  It is a separate line of the notes' cash flow
     statement and a separate column of :func:`result_cf`, and :func:`net_cf` subtracts each
@@ -2044,10 +2066,13 @@ def check_conversion_resid(y):
         ann_pp(T) x pols_if(t_year(T)) x rf_unit / (rentenfaktor_applied() x ann_freq)
         - fund_at_conv()
 
-    so it catches a factor applied per policy instead of per fund, an ``ann_freq`` of 1
-    where the annuity is monthly, and a ``rf_unit`` of 1 000 instead of 10 000.  Zero at
-    every other ``y``: the fund converts **exactly once**, and there is no second
-    conversion, no partial commutation and no re-quotation.
+    so it catches a fund a policy that is not its share of the block's, and an annuity
+    struck by another factor, on another unit or for another number of instalments than
+    :func:`rentenfaktor_applied`, ``rf_unit`` and ``ann_freq`` say.  A Reference that is
+    itself wrong stands on both sides and passes: :func:`basis_ok` refuses an ``ann_freq``
+    other than 12, and an ``rf_unit`` is taken as given.  Zero at every other ``y``: the
+    fund converts **exactly once**, and there is no second conversion, no partial
+    commutation and no re-quotation.
 
     Zero for a policy in payment at the valuation date, whose conversion is behind it.
     """
