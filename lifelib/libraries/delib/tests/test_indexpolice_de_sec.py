@@ -4,10 +4,11 @@ The tests every delib SEC model takes are :class:`de_sec_cases.SecTests`'s, run 
 :data:`CASES`: what this product issues and refuses, which months of which S points the
 splice restates in force, and which cells count policies.  Below them are the tests only
 this product needs: the policy year under way, whose premium is behind and whose credits are
-ahead; what of today's declaration reaches a policy, and when; the index path every policy
-shares and the election each keeps; the floor under the surrender value, the guarantee and
-the caps; and C4, the compiled model against modelx, on the splice grid, at the contract's
-extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.5).
+ahead, and the one that closes in month 0; a contract that has changed since issue; what of
+today's basis reaches a policy, and when; the index path every policy shares and the
+election each keeps; the floor under the surrender value, the guarantee and the caps; and
+C4, the compiled model against modelx, on the splice grid, at the contract's extremes and
+where the caps bind (DELIB-SEC-PLAN.md §5, §6.5).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
@@ -461,6 +462,9 @@ CASES = Cases(
           "index_return_year_init": 0.9826}),
         ("premiums paid without a guarantee or a floor", 8,
          {"guar_level": 0.0, "death_min_rate": 0.0}, _blank("prem_paid_init")),
+        ("the same where the charge is more than today's five premiums", 14,
+         {"guar_level": 0.0, "death_min_rate": 0.0, "prem_gross_pp": 300.0},
+         _blank("prem_paid_init")),
         ("a shadow in the final policy year", 22, {}, _blank("av_min_pp_init")),
         ("one no spread explains in that year", 22, {}, {"av_min_pp_init": 200_000.0}),
         ("a shadow as the final policy year opens", 22,

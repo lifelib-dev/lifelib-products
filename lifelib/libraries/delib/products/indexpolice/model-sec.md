@@ -193,10 +193,11 @@ premiums from issue.
 fault: a column missing, a number that is not one its column can hold, a paying term that
 runs past *Rentenbeginn*, an opening state on a policy that is not in force, and one that
 contradicts itself. The account holds every credit, so the ledger is no more than the
-account; the acquisition charge is no more than the first five premiums; no month adds more
-than its Cap to the sum. Numbers are compared to 1 %, so an extract may round them. It needs
-none of the three columns the generator adds, `row_kind`, `source_policy_id` and
-`source_mth`, which no formula reads.
+account; the acquisition charge is no more than the first five premiums, where those paid
+are asked for; no month adds more than its Cap to the sum. Numbers are compared to 1 %, so
+an extract may round them. An account of 0 or below is refused as one the extract left out:
+on this tariff every policy in force has one. The table needs none of the three columns the
+generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
 
 A rate is a decimal, and one given in per cent is refused where it lies past what the rate
 can be: a *Rechnungszins* above 0.1, a declared surplus above 0.2, a Cap or a return above

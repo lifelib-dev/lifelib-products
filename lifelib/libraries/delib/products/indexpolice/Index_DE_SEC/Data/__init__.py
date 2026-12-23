@@ -275,10 +275,11 @@ def model_point_table():
     8. what a policy brings can be true together.  Its account holds every credit of its
        ledger, and the base of its *Indexjahr*, less a charge of 5 per cent at the most; its
        shadow account is at most half as much again as the account and the acquisition
-       charge together, more than any spread of that charge makes; that charge is no more
-       than the first five premiums, those paid and those still to fall due; and capped
-       months sum to no more than the Cap for each.  A number within 1 per cent passes, as
-       one rounded to the cent, or to a few decimals, must.
+       charge together, more than any spread of that charge makes; that charge, where the
+       premiums paid are asked for, is no more than the first five premiums, those paid and
+       those still to fall due; and capped months sum to no more than the Cap for each.  A
+       number within 1 per cent passes, as one rounded to the cent, or to a few decimals,
+       must.
 
     The premium, or an opening column, that no cash flow of its point reads is returned as
     given, and as 0 where it is blank.
@@ -387,10 +388,10 @@ def model_point_table():
     rules += [(~held | (mth >= 12) | nothing[column],
                f"{column} must be 0 in the first policy year")
               for column in ("guar_locked_init", "index_base_pp_init")]
-    account, premium = 1.01 * values["av_pp_init"], values["prem_gross_pp"]
+    account = 1.01 * values["av_pp_init"]
     charge = values["acq_charge_pp_init"].where(bears, 0.0)
-    five = (values["prem_paid_init"].clip(lower=fallen * premium)
-            + (term.clip(upper=5) - fallen) * premium)
+    five = (values["prem_paid_init"]
+            + (term.clip(upper=5) - fallen) * values["prem_gross_pp"])
     rules += [
         (term <= years, "prem_term_y must be at most ann_start_age less entry_age"),
         (~held | (values["guar_locked_init"] <= account),
@@ -398,7 +399,7 @@ def model_point_table():
         (~floored | (values["av_min_pp_init"] <= 1.5 * (values["av_pp_init"] + charge)),
          "av_min_pp_init must be at most half as much again as av_pp_init and "
          "acq_charge_pp_init together"),
-        (~bears | (charge <= 1.01 * five),
+        (~(bears & promised) | (charge <= 1.01 * five),
          "acq_charge_pp_init must be at most the first five premiums, those paid and those "
          "still to fall due"),
         (~later | (0.95 * values["index_base_pp_init"] <= account),
