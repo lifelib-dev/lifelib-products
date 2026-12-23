@@ -274,22 +274,32 @@ def model_point_table():
     6. a policy not in force brings no opening state, and one in its first policy year no
        base and no credit;
     7. ``prem_term_y`` is at most the years to *Rentenbeginn*;
-    8. what a policy brings can be true together.  Its account holds every credit of its
-       ledger, and the base of its *Indexjahr*, less a charge of 5 per cent at the most; its
-       shadow account is at most half as much again as the account and the acquisition
-       charge together, more than any spread of that charge makes; that charge, where the
-       premiums paid are asked for, is no more than the first five premiums, those paid and
-       those still to fall due; and capped months sum to no more than the Cap for each.  A
-       number within 1 per cent passes, as one rounded to the cent, or to a few decimals,
+    8. what a policy brings can be true together:
+
+       * its account holds every credit of its ledger;
+       * it holds the base of the *Indexjahr*, less that year's charges: 5 per cent at the
+         most, and in the years that bear the acquisition charge a part of that, which a
+         premium since cut may not cover;
+       * the shadow account is at most half as much again as the account and the acquisition
+         charge together, more than any spread of that charge makes;
+       * that charge is no more than the first five premiums, those paid and those still to
+         fall due, where the premiums paid are asked for;
+       * capped months sum to no more than the Cap for each.
+
+       A number within 1 per cent passes, as one rounded to the cent, or to a few decimals,
        must;
-    9. no amount is far from what it must agree with.  Where the premiums paid are asked
-       for, the account is at most half as much again as they and the ledger together, with
-       interest at ``guar_rate`` for the policy years closed, and the premium to come at
-       most ten times a year's average of them; and an acquisition charge is 0, or a
-       thousandth of that premium or more.  The instalments paid so far for the premiums of
-       whole years are not, nor the premiums of the whole term for one year's, nor a rate
-       for an amount.  The room is for what a contract may have been through, a withdrawal
-       or a raise.
+    9. no amount is far from what it must agree with, with room for what a contract may have
+       been through, a raise or a withdrawal:
+
+       * the account is at most half as much again as the premiums paid and the ledger
+         together, with interest at ``guar_rate`` for the policy years closed: the
+         instalments paid so far do not pass for the premiums of whole years;
+       * the premium to come is at most ten times a year's average of those paid: the
+         premiums of the whole term do not pass for one year's;
+       * an acquisition charge is 0, or a thousandth of that premium or more: a rate does
+         not pass for the amount.
+
+       The first two are asked where the premiums paid are.
 
     The premium, or an opening column, that no cash flow of its point reads is returned as
     given, and as 0 where it is blank.
@@ -344,6 +354,7 @@ def model_point_table():
     held, behind, fallen = mth > 0, mth % 12, -(-mth // 12)
     later = held & (mth > 12) & (behind > 0)
     due, bears = fallen < term, held & (fallen < term.clip(upper=5))
+    bore_last = later & (mth // 12 < term.clip(upper=5)) & ~bears
     floored = held & (mth < 12 * (years - 1))
     promised = held & ((values["guar_level"] > 0) | (values["death_min_rate"] > 0))
     elections = election_table()
@@ -413,7 +424,7 @@ def model_point_table():
         (~(bears & promised) | (charge <= 1.01 * five),
          "acq_charge_pp_init must be at most the first five premiums, those paid and those "
          "still to fall due"),
-        (~later | (0.95 * values["index_base_pp_init"] <= account),
+        (~later | bore_last | (0.95 * values["index_base_pp_init"] <= account + charge),
          "index_base_pp_init must be at most av_pp_init, which holds it"),
         (~by_cap | (values["index_sum_init"]
                     <= 1.01 * behind * values["index_cap_init"]),

@@ -889,7 +889,18 @@ def test_a_contract_changed_since_issue_is_projected_as_it_stands(tmp_path):
     the most ``Data`` takes for a true one.  Made paid-up, it has one premium and bears no
     more.  Point 8 has paid six premiums of its eight, two having been waived, and has the
     smaller account.  And point 19 has paid 10,000 into its *Einmalbeitrag* of 50,000.
+
+    Point 17's premium was cut to 120 after the first.  Its account then falls in each year
+    that bears the charge, part-way through the fourth and the fifth to about a seventh
+    below the base that year opened with.
     """
+    cut = [((17, {"duration_mth": mth, "prem_gross_pp": 120.0, "prem_paid_init": paid,
+                  "guar_locked_init": 0.0, "index_base_pp_init": base,
+                  "av_pp_init": account, "av_min_pp_init": account,
+                  "acq_charge_pp_init": whole}), 5_520.0, 120.0, charge, 116.4 - charge)
+           for mth, paid, base, account, whole, charge in (
+               (41, 2_760.0, 1_629.41, 1_418.26, 1_620.0, 324.0),
+               (53, 2_880.0, 1_432.44, 1_221.78, None, 0.0))]
     changed = (
         # (point, {column: value}), Beitragssumme, the premium of the next policy year, the
         # acquisition charge on it, and what of it reaches the account
@@ -902,7 +913,7 @@ def test_a_contract_changed_since_issue_is_projected_as_it_stands(tmp_path):
         ((8, {"prem_paid_init": 36_000.0, "av_pp_init": 38_000.0,
               "av_min_pp_init": 38_000.0}), 150_000.0, 6_000.0, 0.0, 5_820.0),
         ((19, {"prem_paid_init": 60_000.0, "av_pp_init": 59_675.9,
-               "av_min_pp_init": 59_675.9}), 60_000.0, 0.0, 0.0, 0.0))
+               "av_min_pp_init": 59_675.9}), 60_000.0, 0.0, 0.0, 0.0), *cut)
     for i, ((label, given), total, premium, charge, invested) in enumerate(changed):
         folder = CASES.inputs(tmp_path / str(i), put(label, **given)(CASES.committed()))
         with reading(folder, "changed") as model:
