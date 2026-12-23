@@ -9495,8 +9495,9 @@ passed and 4 skipped in 306 s, peak 5,145 MiB.
 - *Landed* (`dff74dd`, `f46307d`, `7517951`) by fast-forward; the coordinator's checks on the
   tip: `gen_sec_points.py --check` current and `check_sec_harness.py` exit 0.
   `gen_sec_fingerprint.py --check` reproduced on `2a62cf2`, whose LTC files, test module,
-  conftest, `tools/` and shared harness functions the landed tree holds byte for byte; its
-  run on the landed tree waits in heavy.sh's line, and its result follows below.
+  conftest, `tools/` and shared harness functions the landed tree holds byte for byte; run
+  again on the landed tree once heavy.sh's line reached it, "LTC_KR_SEC reproduces its
+  fingerprint".
 - *Decided*, on the rework's two questions, each as it recommended: the default run, 437 to
   498 s of CPU at a load near 6 with the review's 52 holds added, stands as a recorded
   departure; and finding 2's refusals check the contract's ages on every point, as the
