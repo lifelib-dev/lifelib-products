@@ -5,10 +5,11 @@ it and gets back: a cell it never calls compiles as a Python object, with a dict
 and the typing guard fails on it (DELIB-SEC-PLAN.md §4, C3).  So the run calls every
 ``Projection`` cell at least once, on every point of the committed table.  The three
 reports and the six checks reach all but the cells called by name below: the reporting
-cells ``model_point`` and the label accessors, which only a reader asks for; ``point_id``,
-which only a refusal names; the calendar year and the three running totals of a policy
-year, which no cash flow reads; and the annual annuity.  The run also asks the counts, the
-claims and the two account values at every code, which C4 compares.
+cells ``model_point`` and the label accessors, and the *Garantielücke* at the
+*Rentenbeginn*, which only a reader asks for; ``point_id``, which only a refusal names; and
+the calendar year and the three running totals of a policy year, which no cash flow reads.
+The run also asks the counts, the claims and the two account values at every code, which C4
+compares.
 
 The run takes the committed points alone, and they leave branches untaken: the caps on
 mortality and on the biometric carve-out, a certain exit, a transfer charge above the
@@ -55,7 +56,7 @@ for idx in range(len(mx_model.Data.model_point_table())):
     p.result_acct()
     p.check_net_cf(), p.check_av_roll_fwd(), p.check_guar_roll_fwd()
     p.check_pols_roll_fwd(), p.check_conversion(), p.check_zulage_lag()
-    p.model_point(), p.point_id()
+    p.model_point(), p.point_id(), p.garantieluecke_conv_pp()
     for label in LABELS:
         getattr(p, label)()
     for t in range(p.proj_len() + 1):
@@ -65,7 +66,6 @@ for idx in range(len(mx_model.Data.model_point_table())):
         p.claims(t, projection.ALL)
     for y in range(p.y_start(), p.y_end() + 1):
         p.zulage_cum_pp(y), p.pool_gefoerdert_pp(y), p.pool_ungefoerdert_pp(y)
-        p.annuity_pp(y)
         for timing in (projection.BEF_PREM, projection.AFT_PREM, projection.AFT_INT):
             p.av_total_pp_at(y, timing), p.av_total_at(y, timing)
 
