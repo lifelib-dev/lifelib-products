@@ -6,8 +6,9 @@ splice restates in force, and which cells count contracts.  Below them are the t
 this product needs: the *Überschussrente* a contract has been granted and what today's scale
 adds to it; the lives, one or both of which may be dead while a contract pays; the
 instalments and the refund already behind it; the *Höchstrechnungszins* of its vintage; the
-tariff, struck to S's last bit; and C4, the compiled model against modelx, on the splice
-grid, at the contract's extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.8).
+tariff, struck to S's last bit; its checks, each on the fault it is for, on a million
+contracts; and C4, the compiled model against modelx, on the splice grid, at the contract's
+extremes and where the caps bind (DELIB-SEC-PLAN.md §5, §6.8).
 
 T1 on the committed points, the frame and count conventions, C3 and C5 are
 ``test_model_conventions_de.py``'s and ``test_compiled_conventions_de.py``'s, which run over
@@ -23,7 +24,8 @@ from de_registry import model_path, point_keys, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
     Cases, SecTests, cached_args, cases, close, point, put, raised, reading, s_model,
     sec_model, spliced)
-from de_sec_support import _sofort_c4_also, compiled_case, compiled_mismatches, run_compiled
+from de_sec_support import (
+    _sofort_c4_also, compiled_case, compiled_mismatches, run_compiled, sweep)
 
 SEC = "Sofort_DE_SEC"
 FILE = "model_point_table_sec.csv"
@@ -59,6 +61,16 @@ def _cell(column, value, line=2):
         t.index != line - 2, value)})
 
 
+def _each(column, values):
+    """An edit of the model point table that writes ``values``, keyed by point, into
+    ``column``."""
+    def edit(table):
+        for label, value in values.items():
+            table = put(label, **{column: value})(table)
+        return table
+    return edit
+
+
 def _first_order(column, factor):
     """An edit of a table of rates that multiplies its first-order rows, the tariff's."""
     return lambda t: t.assign(**{column: t[column].where(
@@ -68,8 +80,11 @@ def _first_order(column, factor):
 NUMBER, YEARS = "a number, 0 or more", "a whole number of years, 0 or more"
 SHARE, CALENDAR = "a number from 0 to 1", "a whole number from 1800 to 2200"
 STRUCK = " on a policy whose annuity the tariff strikes"
+DATED = CALENDAR + ", or blank where the annuity is given"
 JOINT = " on a policy with a second life"
 SECOND_LIFE = ("surv_age", "surv_birth_year", "surv_sex", "lives_if_init_2")
+NOTHING_LEFT = ("the loadings and the refund leave nothing of the Einmalbeitrag on the "
+                "tariff basis, so no annuity can be struck")
 GUAR, SURP = ("annuity_guar_pp", (0,)), ("annuity_surp_pp", (0,))
 
 CASES = Cases(
@@ -132,7 +147,7 @@ CASES = Cases(
         "single_prem": ("a number above 0 on a policy not in force and on one with a "
                         "refund", (0.0, -1.0)),
         "entry_age": (YEARS, (-1,)),
-        "entry_year": (CALENDAR + STRUCK, (1799, 2201)),
+        "entry_year": (DATED, (1799, 2201)),
         "birth_year": (CALENDAR, (1799, 2201)),
         "defer_years": (YEARS, (-1,)),
         "guar_years": (YEARS, (-1,)),
@@ -171,7 +186,27 @@ CASES = Cases(
           for case, second in (
               ("a single life dead before Rentenbeginn", {"lives_if_init_2": 1.0}),
               ("two lives dead before Rentenbeginn", {
-                  "surv_pct": 0.6, "surv_age": 60, "surv_birth_year": 1965}))),
+                  "surv_pct": 0.6, "surv_age": 60, "surv_birth_year": 1965}),
+              # S pays a guarantee for a life that died before it began; in force that
+              # death has ended the contract all the same (DELIB-SEC-PLAN.md §6.8).
+              ("a life dead before the guarantee it bought", {
+                  "refund_form": "none", "guar_years": 10}))),
+        # A year either way is a birthday; two are another generation.
+        ("an annuitant of another generation",
+         _each("birth_year", {1: 1958, 2: 1959, 3: 1961, 7: 1962, 15: 1958, 16: 1959,
+                              17: 1961, 21: 1962}),
+         f"{FILE}: birth_year must be entry_year less entry_age, to within a year; it is "
+         "not at point_id [1, 7, 15, 21]"),
+        ("a year of entry that is none, on rows that may leave it blank",
+         _each("entry_year", {15: 202, 16: "2O16", 17: 2010.5}),
+         f"{FILE}: entry_year must be {DATED}; it is not at point_id [15, 16, 17]"),
+        ("a second life of another generation",
+         _each("surv_birth_year", {4: 1961, 5: 1954, 18: 1964, 19: 1957}),
+         f"{FILE}: surv_birth_year must be entry_year less surv_age, to within a year; it "
+         "is not at point_id [4, 19]"),
+        ("a refund that leaves nothing for an annuity",
+         put(3, tariff_int_rate=0.0025, entry_age=85, birth_year=1940),
+         f"point_id 3: {NOTHING_LEFT}"),
         ("in force with a refund of nothing", put(17, single_prem=None),
          f"{FILE}: single_prem must be a number above 0 on a policy not in force and on "
          "one with a refund; it is not at point_id [17]"),
@@ -240,9 +275,9 @@ CASES = Cases(
          "not at surplus_form ['teildynamisch']"),
     ),
     not_issued=(
-        ("an annuitant past the table", 1, {"entry_age": 121},
+        ("an annuitant past the table", 1, {"entry_age": 121, "birth_year": 1904},
          "entry_age 121 is not below omega_age, 121"),
-        ("a second life past the table", 4, {"surv_age": 121},
+        ("a second life past the table", 4, {"surv_age": 121, "surv_birth_year": 1904},
          "surv_age 121 is not below omega_age, 121"),
         ("a guarantee past every life", 1, {"guar_years": 122},
          "the Aufschubzeit and the guarantee run to policy month 1464, past the longest "
@@ -273,7 +308,7 @@ CASES = Cases(
         ("the tariff of an annuity in force with a refund", 17, {},
          {"tariff_int_rate": 1.75, "entry_year": None}),
         ("the tariff of a quoted annuity", 2, {"annuity_pp_init": 380.0},
-         {"tariff_int_rate": None, "entry_year": 1985}),
+         {"tariff_int_rate": None, "entry_year": None}),
     ),
     checked={"check_refund_run_off": 3},
     past="the end of the contract",
@@ -406,14 +441,16 @@ def test_a_grant_reaches_the_first_instalment_of_a_contract_in_arrears(edited):
         assert p.check_annuity_roll_fwd()
 
 
-def test_a_scale_that_takes_a_grant_back_fails_the_ratchet(edited):
+@pytest.mark.parametrize("count", (1.0, 1e6), ids=("one", "a-million"))
+def test_a_scale_that_takes_a_grant_back_fails_the_ratchet(edited, count):
     """A growth below 0 lowers an annuity in payment, which the *Bonusrente* mechanic does
-    not allow: the check says so in force as at issue.
+    not allow: the check says so in force as at issue, and of a million contracts as of one.
 
     Point 16 at policy month 660, its last anniversary, takes the step in month 0 and no
     other, so that only the annuity it was paid before the valuation date can show it.
     """
-    model = edited(put(16, duration_mth=660), edits=_scale(surplus_growth=-0.1))
+    model = edited(lambda table: put(16, duration_mth=660)(table).assign(
+        policy_count=count), edits=_scale(surplus_growth=-0.1))
     for label in (1, 15, 16):
         p = point(model, label)
         assert not p.check_annuity_roll_fwd(), label
@@ -432,6 +469,10 @@ def test_a_guarantee_runs_on_with_the_annuitant_dead(edited):
     Point 15, thirty months into a ten-year guarantee, its annuitant dead at the valuation
     date: the beneficiaries are paid ninety instalments, nothing goes to a living payee, and
     from policy month 120 the contract owes nothing and costs nothing.
+
+    The guarantee's months run from the first instalment's, as in S.  Paid once a year in
+    arrears and valued five months in, the same contract counts for nothing until ``t = 7``,
+    though its guarantee is owed, and in full from there.
     """
     p = point(edited(put(15, lives_if_init_1=0.0)), 15)
     n = p.proj_len()
@@ -443,14 +484,19 @@ def test_a_guarantee_runs_on_with_the_annuitant_dead(edited):
         [5.0 + 1.5, (5.0 + 1.5) * 1.015 ** 7], rel=1e-14)
     assert p.expenses(90) == 0.0
     assert p.check_payment_factor() and p.check_guarantee_certain() and p.check_net_cf()
+    q = point(edited(put(15, lives_if_init_1=0.0, duration_mth=5, payment_freq=1,
+                         payment_timing="arrears")), 15)
+    assert [q.pols_if(t) for t in (0, 6, 7, 126, 127)] == [0.0, 0.0, 1.0, 1.0, 0.0]
+    assert q.expenses(6) == 0.0 and q.claims(7, q.GUARANTEE) == q.annuity_pp(7) > 0.0
 
 
 def test_a_survivor_is_paid_from_the_valuation_date_on(edited):
     """The *Hinterbliebenenrente* in payment: the annuitant dead, the second life alive.
 
-    Point 18 pays 60 % of the instalment to the second life for as long as it lives.  With
-    the annuitant alive and the second life dead it is a single life's annuity, and with
-    both dead it owes nothing: a frame of zeros, not a refusal.
+    Point 18 pays 60 % of the instalment to the second life for as long as it lives, and
+    the payment run costs 60 % of what a whole one costs, as in S.  With the annuitant alive
+    and the second life dead it is a single life's annuity, and with both dead it owes
+    nothing: a frame of zeros, not a refusal.
     """
     row = CASES.committed().loc[18]
     whole = row["annuity_pp_init"] + row["annuity_surp_pp_init"] * 1.01
@@ -461,6 +507,7 @@ def test_a_survivor_is_paid_from_the_valuation_date_on(edited):
         assert sum(kinds) == pytest.approx(want, rel=1e-14), (first, second)
         assert (kinds[1] > 0.0) == (first == 0.0 and second == 1.0)
         assert p.pols_if(0) == float(first + second > 0.0)
+        assert p.expenses(0) == pytest.approx(5.0 * p.pols_if(0) + 1.5 * want / whole)
         assert p.lives_if(1, 2) == second * (1.0 - p.mort_rate_mth(0, 2))
         if first + second == 0.0:
             assert (p.result_cf() == 0.0).all().all()
@@ -479,6 +526,46 @@ def test_a_survivor_of_the_aufschubzeit_is_paid_from_rentenbeginn(edited):
         0.6 * p.annuity_guar_pp(30) * p.lives_if(30, 2), rel=1e-14)
     assert p.claims(0, p.REFUND) == 0.0 and p.pols_if(0) == 1.0
     assert p.check_net_cf() and p.check_payment_factor()
+
+
+def test_a_group_on_two_lives_is_a_row_for_each_state_of_its_lives(edited):
+    """The deaths of a group are in its shares or in its count, and the shares of two lives
+    are multiplied as independent.
+
+    Of 100 contracts like point 18's that still owe something, 40 have both lives alive, 20
+    the annuitant alone and 40 the second life alone: three rows, paid 84 whole instalments
+    in month 0.  One row of 100 with the shares 0.6 and 0.8 is another group, 100 contracts
+    concluded, eight of them ended, and is paid 79.2.
+    """
+    states = ((40.0, 1.0, 1.0), (20.0, 1.0, 0.0), (40.0, 0.0, 1.0), (100.0, 0.6, 0.8))
+    rows = [CASES.committed().loc[[18]].assign(
+        policy_count=count, lives_if_init_1=first, lives_if_init_2=second)
+        for count, first, second in states]
+    model = edited(lambda _: pd.concat(rows).set_axis(
+        pd.RangeIndex(1, 5, name="point_id")))
+    points = [point(model, label) for label in range(1, 5)]
+    paid = [p.annuity_payments(0, p.ALL) for p in points]
+    whole = points[0].annuity_pp(0)
+    assert sum(paid[:3]) == pytest.approx(84.0 * whole, rel=1e-14)
+    assert paid[3] == pytest.approx(79.2 * whole, rel=1e-14)
+    assert (round(sum(paid[:3])), round(paid[3])) == (30128, 28406)
+    assert [p.pols_if(0) for p in points] == pytest.approx([40.0, 20.0, 40.0, 92.0])
+
+
+def test_a_guarantee_behind_an_aufschubzeit_is_paid_as_s_pays_it(edited):
+    """An instalment of the guarantee is paid whoever is alive, for an annuitant who died in
+    the *Aufschubzeit* too: S's result, which the splice holds on variant 101.
+
+    No shipped point has both.  Point 6 with ten years of guarantee in place of its refund
+    pays 6,184 of guarantee claims, 2,513 of them for annuitants dead by *Rentenbeginn*.
+    """
+    p = point(edited(put(6, guar_years=10, refund_form="none")), 6)
+    paid = [p.claims(t, p.GUARANTEE) for t in range(p.proj_len())]
+    assert [t for t, claim in enumerate(paid) if claim > 0.0] == list(range(60, 180))
+    dead = 1.0 - p.lives_if(60, 1)
+    assert paid[60] == pytest.approx(dead * p.annuity_pp(60), rel=1e-14)
+    never = dead * sum(p.annuity_pp(t) for t in range(60, 180))
+    assert (round(sum(paid)), round(never)) == (6184, 2513)
 
 
 # ---------------------------------------------------------------------------
@@ -537,6 +624,41 @@ def test_the_instalments_already_paid_follow_from_the_calendar(sec_model, s_mode
     assert q.check_refund_run_off() and q.check_net_cf()
 
 
+def test_a_changed_annuity_is_entered_by_the_refund_still_owed(edited):
+    """The guaranteed annuity is the one the contract was written at, § 163 VVG apart.
+    Where that changed it, the refund runs off from what is owed if ``single_prem`` is that
+    plus the annuity as it now stands times the instalments behind the contract.
+
+    Point 17's contract 200 months in, paid its own annuity for 150 of them and 250 since.
+    """
+    owed = 100000.0 - 150 * CASES.committed().loc[17, "annuity_pp_init"] - 50 * 250.0
+    p = point(edited(put(17, duration_mth=200, annuity_pp_init=250.0,
+                         single_prem=owed + 200 * 250.0)), 17)
+    last = math.ceil(owed / 250.0) - 1
+    assert p.refund_pp(0) == pytest.approx(owed - 250.0, rel=1e-12)
+    assert p.refund_pp(last - 1) > 0.0 and p.refund_pp(last) == 0.0
+    assert p.check_refund_run_off() and p.check_net_cf()
+
+
+def test_a_refund_the_frame_does_not_exhaust_is_no_fault(edited):
+    """An annuity too small to repay the *Einmalbeitrag* before the contract's frame ends
+    still owes a refund after its last instalment, and its check closes.
+
+    At 0.25 %, the cap of 2022 to 2024, a life of 76 is struck an annuity whose refund takes
+    637 instalments to run off, and its frame has 540: concluded now, and two years in.
+    """
+    low = {"tariff_int_rate": 0.0025, "entry_age": 76, "birth_year": 1949}
+    issued = point(edited(put(3, **low)), 3)
+    annuity = issued.annuity_guar_pp(0)
+    held = point(edited(put(17, **low, duration_mth=24, lives_if_init_1=1.0,
+                            annuity_pp_init=annuity)), 17)
+    assert (math.ceil(100000.0 / annuity), issued.proj_len()) == (637, 540)
+    for p in (issued, held):
+        last = p.proj_len() - 1
+        assert p.refund_pp(last) == pytest.approx(100000.0 - 540 * annuity, rel=1e-12)
+        assert p.check_refund_run_off() and p.check_net_cf() and p.check_equivalence()
+
+
 # ---------------------------------------------------------------------------
 # The vintage of a contract
 
@@ -554,7 +676,7 @@ def test_a_contract_is_held_to_the_cap_of_its_own_vintage(edited, sec_model):
         p = point(sec_model, label)
         assert p.max_tariff_int_rate() == cap and p.check_tariff_int_rate()
     def edit(table):
-        table = put(10, entry_year=1985, tariff_int_rate=0.03)(table)
+        table = put(10, entry_year=1985, birth_year=1920, tariff_int_rate=0.03)(table)
         table = put(15, entry_year=None, tariff_int_rate=None)(table)
         return put(1, tariff_int_rate=0.0101)(table)
     model = edited(edit)
@@ -563,12 +685,32 @@ def test_a_contract_is_held_to_the_cap_of_its_own_vintage(edited, sec_model):
         assert p.max_tariff_int_rate() == math.inf and p.check_tariff_int_rate()
     assert not point(model, 1).check_tariff_int_rate()
     for label, year in ((1, 1986), (24, 2150)):
-        model = edited(put(label, entry_year=year), edits={
+        model = edited(put(label, entry_year=year, birth_year=year - 65), edits={
             "hoechstrechnungszins_table.csv": _cell("year_to", 2100, 11)})
         assert raised(point(model, 1).check_tariff_int_rate) == (
             "ValueError: hoechstrechnungszins_table.csv has no band for the entry_year of "
             f"point_id [{label}]")
         assert point(model, 1).result_cf()["premiums"].iloc[0] == 100000.0
+
+
+def test_a_rate_is_held_to_its_cap_wherever_a_row_gives_it(edited):
+    """No cash flow asks a contract in force for its *Rechnungszins*, and one that is given
+    is not made 0 for being no rate: 1.75, written for 1.75 %, is above the cap as 0.09 is,
+    and a text is within none.  Only a blank has nothing to hold."""
+    rates = {10: 0.0175, 15: None, 16: 0.0101, 18: 0.09, 19: 1.75, 21: "1,75 %", 22: 0.01}
+    model = edited(_each("tariff_int_rate", rates))
+    assert {label: point(model, label).check_tariff_int_rate() for label in rates} == {
+        10: True, 15: True, 16: False, 18: False, 19: False, 21: False, 22: True}
+    assert [point(model, label).tariff_int_rate() for label in (15, 19)] == [0.0, 1.75]
+    assert all(point(model, label).check_net_cf() for label in rates)
+
+
+def test_a_row_without_its_year_of_entry_is_taken_at_its_year_of_birth(edited):
+    """The year a contract in force was concluded in is not asked for, and without it there
+    is nothing for the year of birth to contradict."""
+    p = point(edited(put(16, entry_year=None, birth_year=1950)), 16)
+    assert (p.entry_year(), p.birth_year(1), p.age(0, 1)) == (0, 1950, 75)
+    assert p.check_net_cf() and p.check_lives_roll_fwd()
 
 
 @pytest.mark.parametrize("edit, message", (
@@ -663,6 +805,31 @@ def test_an_annuity_cannot_be_struck_on_no_instalment(edited):
         assert q.check_equivalence() and q.check_annuity_roll_fwd()
 
 
+def test_an_annuity_is_not_struck_where_the_refund_leaves_nothing(edited):
+    """The loadings and the refund of the whole *Einmalbeitrag* can cost all of it: at a
+    *Rechnungszins* of 0.25 % an annuitant of 85 is left nothing, and S strikes an annuity
+    of 0.
+
+    Refused by name, by the cash flows too, whose first instalment falls due in month 0.  A
+    life of 80 is left something, and its equivalence holds.  A loading that takes the
+    premium whole leaves nothing without a refund; and an annuity that is given is not
+    struck.
+    """
+    def old(age, **values):
+        return put(3, tariff_int_rate=0.0025, entry_age=age, birth_year=2025 - age,
+                   **values)
+    p = point(edited(old(85)), 3)
+    for cell in ("result_cf", "result_pols", "check_equivalence", "refund_pv"):
+        assert raised(p.cells[cell]) == f"ValueError: point_id 3: {NOTHING_LEFT}", cell
+    q = point(edited(old(80)), 3)
+    assert q.annuity_guar_pp(0) > 1.0 and q.check_equivalence()
+    whole = edited(refs={"expense_load_alpha": 1.0})
+    assert raised(point(whole, 2).result_cf) == f"ValueError: point_id 2: {NOTHING_LEFT}"
+    for given in ({}, {"duration_mth": 7, "lives_if_init_1": 1.0}):
+        r = point(edited(old(85, annuity_pp_init=300.0, **given)), 3)
+        assert r.result_cf()["annuity_payments"].iloc[0] > 0.0 and r.check_equivalence()
+
+
 LATE = {"mort_base_year": 2200.0}
 IMPROVED = {"improvement_table.csv": lambda t: t.assign(
     improve_rate=t["improve_rate"].clip(lower=0.02))}
@@ -683,6 +850,122 @@ def test_mortality_is_capped_at_1(edited):
         assert max(raw) > 2.0 and capped == [min(q, 1.0) for q in raw]
         assert min(capped) < 1.0
         assert p.check_lives_roll_fwd() and p.check_payment_factor() and p.check_net_cf()
+
+
+# ---------------------------------------------------------------------------
+# The expenses
+
+
+def test_inflation_reaches_the_maintenance_and_the_payment_run_alone(edited):
+    """A contract concluded three years on costs today's euros to acquire, and inflated ones
+    to keep and to pay from its first month on."""
+    p = point(edited(put(24, duration_mth=-36)), 24)
+    assert p.expenses(36) == pytest.approx(
+        0.02 * 100000.0 + 200.0 + (60.0 / 12.0 + 1.5) * 1.015 ** 3, rel=1e-14)
+    assert p.expenses(48) == pytest.approx(
+        (60.0 / 12.0 + 1.5) * 1.015 ** 4 * p.lives_if(48, 1), rel=1e-14)
+
+
+# ---------------------------------------------------------------------------
+# The checks, on a million contracts
+
+
+def test_the_checks_close_on_a_million_contracts_without_their_premium(edited):
+    """The *Einmalbeitrag* of a contract in force may be blank where it has no refund, and
+    is then no scale to hold a flow to: every check of every point in force closes on a
+    million contracts without it."""
+    def edit(table):
+        table = table[table["duration_mth"] > 0].assign(policy_count=1e6)
+        return table.assign(single_prem=table["single_prem"].where(
+            table["refund_form"] == "full"))
+    model = edited(edit)
+    assert (model.Data.single_prem() == 0.0).sum() == 8
+    for key in point_keys(model):
+        p = projection(model, key)
+        failed = [name for name, value in sweep(p).items()
+                  if name.startswith("check_") and value is not True]
+        assert not failed, (p.point_id(), failed)
+
+
+_ON_TOP = ("annuity_payments", "\n            * (1.0 - certain_floor(t))", "")
+_NET_OF_ALL = ("refund_pp", "- cum_annuity_guar_pp(t), 0.0)",
+               "- 1.1 * cum_annuity_guar_pp(t), 0.0)")
+_PAID = "instalments_paid_pm(duration_mth(t))"
+_FAULTS = (
+    # The statement leaves out the refund; a survivor is paid beside the beneficiaries.
+    ("check_net_cf", 17, "liability_cf", "claims(t, ALL) + expenses(t)  #",
+     "claims(t, GUARANTEE) + expenses(t)  #"),
+    ("check_net_cf", 19, *_ON_TOP),
+    # The same survivor; the beneficiaries are paid beside a living annuitant.
+    ("check_payment_factor", 19, *_ON_TOP),
+    ("check_payment_factor", 15, "claims", "* (1.0 - lives_if(t, 1))", "* 1.0"),
+    # A guaranteed instalment is decremented for survival.
+    ("check_guarantee_certain", 16, "payment_factor", "max(la, g)", "la"),
+    # A life dies at the rate of the month after; its deaths are counted a month late.
+    ("check_lives_roll_fwd", 18, "lives_if", "mort_rate_mth(t - 1, life)",
+     "mort_rate_mth(t, life)"),
+    ("check_lives_roll_fwd", 18, "lives_death",
+     "lives_if(t, life) - lives_if(t + 1, life)",
+     "lives_if(t + 1, life) - lives_if(t + 2, life)"),
+    # The Ueberschussrente never steps.
+    ("check_annuity_roll_fwd", 15, "annuity_surp_pp",
+     "duration(t) - (duration_mth_init() - 1) // 12", "0"),
+    # The refund is net of the surplus too, where it is exhausted and where the frame ends
+    # before it is; it opens an instalment short, and one over.
+    ("check_refund_run_off", 3, *_NET_OF_ALL), ("check_refund_run_off", 24, *_NET_OF_ALL),
+    ("check_refund_run_off", 17, "cum_annuity_guar_pp", _PAID, f"({_PAID} - 1)"),
+    ("check_refund_run_off", 17, "cum_annuity_guar_pp", _PAID, f"({_PAID} + 1)"),
+    # The tariff forgets its running loading, without a refund and with one.
+    ("check_equivalence", 1, "annuity_pp_derived", "1.0 + expense_load_beta", "1.0"),
+    ("check_equivalence", 3, "annuity_pp_derived", "1.0 + expense_load_beta", "1.0"),
+)
+"""``(check, point, cell, right, wrong)``: a fault each check is for, as the text of one
+formula."""
+
+
+def test_a_check_is_false_on_its_fault_for_a_million_contracts(edited):
+    """A flow is held to the flows of its month and what is per contract to one contract's,
+    so a million contracts hide no fault that one of them shows.
+
+    Each fault of :data:`_FAULTS` is written into the formula of its cell, on a model read
+    for the test.  Point 16 stands in the last three months of its guarantee, its annuitant
+    alive, where the instalments are short by less than a hundredth of one; and the frame of
+    point 24 ends before its refund, so that no date by which it is exhausted can be missed.
+    The cap and the exclusivity compare what a table says, and have tests of their own.
+    """
+    def edit(table):
+        table = put(16, duration_mth=117, lives_if_init_1=1.0)(table)
+        table = put(24, tariff_int_rate=0.0025, entry_age=76, birth_year=1949)(table)
+        return table.assign(policy_count=1e6)
+    model = edited(edit)
+    for check, label, name, right, wrong in _FAULTS:
+        assert point(model, label).cells[check]() is True, (check, label)
+        cells = model.Projection.cells[name]
+        shipped = cells.formula.source
+        assert shipped.count(right) == 1, (name, right)
+        cells.formula = shipped.replace(right, wrong)
+        assert point(model, label).cells[check]() is False, (check, name, wrong)
+        cells.formula = shipped
+    assert {check for check, *_ in _FAULTS} == {
+        name for name in model.Projection.cells
+        if name.startswith("check_") and not name.endswith("_resid")
+    } - {"check_tariff_int_rate", "check_death_option_xor"}
+
+
+def test_a_refund_beside_another_death_benefit_fails_the_exclusivity(edited):
+    """The refund's equivalence is written against a plain annuity, so it stands beside
+    neither a *Rentengarantiezeit* nor a second life, on a contract issued now, in force or
+    issued later.  Those two may stand together, as point 5's do."""
+    two = {"surv_pct": 0.6, "surv_age": 60, "surv_birth_year": 1965}
+    def edit(table):
+        table = put(3, guar_years=10)(put(17, guar_years=30)(table))
+        table = put(20, lives_if_init_2=1.0, **two)(put(24, **two)(table))
+        return table.assign(policy_count=1e6)
+    model = edited(edit)
+    got = {label: point(model, label).check_death_option_xor()
+           for label in (1, 3, 4, 5, 6, 17, 18, 20, 24)}
+    assert got == {1: True, 3: False, 4: True, 5: True, 6: True, 17: False, 18: True,
+                   20: False, 24: False}
 
 
 # ---------------------------------------------------------------------------
@@ -724,6 +1007,20 @@ def test_the_compiled_model_refuses_the_same_codes(sec_build, tmp_path):
     got = run_compiled(folder.parent, build.package.name, {"refs": {}, "calls": {0: calls}})
     assert got["exit"] == 0, got["stderr"]
     assert got["values"][0] == [("raised", f"ValueError: {m}") for *_, m in _REFUSED]
+
+
+@pytest.mark.cython
+def test_an_int_reference_given_a_fraction_is_cut_compiled(sec_build, tmp_path):
+    """``omega_age`` 121.5 raises in modelx.  A compiled int Reference is a C integer, and
+    holds 121 from the moment it is set."""
+    build, refs = sec_build(SEC), {"omega_age": 121.5}
+    folder = compiled_case(build, tmp_path / "whole", model_points=CASES.committed())
+    with reading(folder, "whole", refs) as model:
+        assert raised(point(model, 1).result_cf).startswith("TypeError: ")
+    got = run_compiled(folder.parent, build.package.name, {
+        "refs": refs, "calls": {0: [("proj_len", ())]}})
+    assert got["exit"] == 0, got["stderr"]
+    assert got["values"][0] == [("ok", 672)]
 
 
 # ---------------------------------------------------------------------------
@@ -771,7 +1068,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
     for label, values in ((15, {"lives_if_init_1": 0.0, "single_prem": None,
                                 "tariff_int_rate": None, "entry_year": None}),
                           (17, {"annuity_pp_init": 400.0, **dict.fromkeys(SECOND_LIFE)}),
-                          (18, {"lives_if_init_1": 0.0})):
+                          (18, {"lives_if_init_1": 0.0, "tariff_int_rate": 1.75})):
         table = put(label, **values)(table)
     folder = compiled_case(build, tmp_path / "caps", model_points=table,
                            edits=_scale(surplus_growth=-0.1) | IMPROVED)
@@ -782,6 +1079,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
             assert p.mort_rate(p.t_entry() + 300, 1) == 1.0, p.point_id()
         assert point(model, 17).refund_pp(0) == 0.0
         assert not point(model, 1).check_annuity_roll_fwd()
+        assert not point(model, 18).check_tariff_int_rate()
     lines = compiled_mismatches(build, folder, refs=refs, also=_sofort_c4_also)
     assert not lines, "\n".join(lines)
 

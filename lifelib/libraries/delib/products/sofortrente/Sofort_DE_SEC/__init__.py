@@ -60,14 +60,15 @@ events month ``t`` holds, ``duration_mth_init() + t`` from the model point's
 ``duration_mth``, the policy months begun before the valuation date; and the contract runs
 on it: the *Aufschubzeit*, the instalment calendar, the *Rentengarantiezeit*, the
 instalments already paid, the anniversaries the *Überschussrente* steps at, and the attained
-ages that key the mortality surface. Expense inflation alone runs on ``t``, so the charges
-are in valuation-date euros.
+ages that key the mortality surface. Expense inflation alone runs on ``t``, and inflates the
+maintenance and the payment run from the valuation date.
 
 What a contract in force brings with it is read from its model point: the *garantierte
 Rente* it was written at, the *Überschussrente* it has been granted, and the survival of
-each of its lives. Today's References strike the annuity of new business and set the surplus
-declared from the next policy anniversary on; they move no annuity already written or
-granted.
+each of its lives. Today's tariff strikes the annuity of new business alone, and today's
+scale sets the surplus declared from the next policy anniversary on: neither moves an
+annuity already written or granted. The second-order mortality and the expenses are today's
+on every contract.
 
 **What is sourced and what is not.** The mechanics are sourced, as :mod:`~.Sofort_DE_S`
 cites them, and **every level is a standardization**: no annuity rate, charge, surplus
