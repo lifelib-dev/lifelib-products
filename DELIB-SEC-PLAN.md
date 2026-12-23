@@ -596,25 +596,108 @@ others as the model does, and agrees with it on the rest.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 
-**Chassis.** The account, its surplus account and the *Zillmer* spread roll by policy year
-`k`; after the *Aufschubzeit* the annuity is paid by month, and in the *Rentengarantiezeit*
-on the count annuitized.
+**Chassis.** The account, its surplus account and the § 169 spread roll by policy year `k`;
+after the *Aufschubzeit* the annuity is paid by month, and in the *Rentengarantiezeit* on
+the count annuitized.
 
 **Opening state.** S's `av_pp_init`, `av_sur_pp_init`, `prem_cum_pp_init` and
-`alpha_amort_pp_init`. New: the *Zillmer* spread balance, which S opens at 0; the guaranteed
-annuity in payment, struck at conversion; the annuities running on in the guarantee period,
-a count of its own; and a policy paid up in the past, whose cash-out was decided then.
+`alpha_amort_pp_init`. New: `spread_diff_pp_init`, the § 169 account less the
+*Deckungskapital*, which S opens at 0; `alpha_total_pp_init`, the acquisition charge struck
+at issue, which a premium changed since does not give; `freq_load_init`, the
+*Ratenzahlungszuschlag* agreed; `annuity_guar_mth_pp_init`, the annuity struck at the
+*Rentenbeginn*; `annuity_sur_level_mth_pp_init` and `annuity_sur_dyn_mth_pp_init`, the level
+and the growing part of the *Überschussrente* as last paid; and `pols_annuity_init`, the
+annuities a running *Rentengarantiezeit* pays, a count of its own. A *Beitragsfreistellung*
+in the past needs none: the account was reset then, and the policy was not cashed out.
 
 **Clocks.** `decl_rate` is keyed by calendar year, `issue_year + k`, and mortality improves
-by it: the contract's own calendar, which stays. Expenses inflate on `t`.
+by it: the contract's own calendar, which stays. Expenses inflate on `t`. Today's surplus
+scale reaches an annuity in payment at its next anniversary.
 
-**Crux.** The account mid-year holds the year's premium, `AFT_PREM`. All parameters lie in
-`param_table.csv` and `charge_table.csv`, so there is no float Reference: the readers refuse
-what `basis_ok()` would. `annuity_due_factor()` loops over months and reads mortality by
-policy year. The conversion's *Kapitalwahl* and commutation, on a point past them, are
-history.
+**Crux.** Where `duration_mth` is no multiple of 12 the account holds the year's premium,
+`AFT_PREM`; at a multiple, which the last weeks of a policy year are too, it holds what the
+next year opens on. A *Überschussrente* in payment is the policy's for what has been granted
+and today's for what is declared next: the level part is declared anew each year and can
+fall, the growing part is never taken back, and the *teildynamische Rente* has one of each,
+which one column could not tell apart. All parameters lie in `param_table.csv` and
+`charge_table.csv`, so there is no float Reference: the readers refuse what `basis_ok()`
+would. A paid-up conversion and a *Rentenbeginn* behind the valuation date are history, and
+`pup_ahead()` and `in_payment()` keep the projection from forming them again.
+`annuity_due_factor()` reads mortality by policy year. S's `check_decrement_closure` sums
+every exit so far in every month, nine tenths of the memory of a sweep of these frames: here
+a running sum, and the splice takes the pair out of its copy of S.
+
+**S's own.** The *Deckungskapital* has no floor of 0, nor has a death benefit that is the
+account, and a shipped cell meets it. The charges take more than the first premium of point
+12, the *Dynamik* cell: its account is −3.98 € at the end of the first year, the interest
+surplus on it −0.06 € and its death benefit −4.05 €, so the death claims of the first twelve
+months are negative, by 0.004 € in all. The rest moves no shipped number. The surrender
+value has no floor of 0 either, and is −9.69 € in the first year on 40 ‰ and forty premiums
+that rise by 5 %. On an *Aufschubzeit* under five years the § 169 charge runs on past the
+*Rentenbeginn*, where no surrender reads it. After a *Beitragsfreistellung* inside those
+years it runs on too, on two accounts that are one by then, and takes the floor below the
+*Deckungskapital*: point 7's contract at 30,000 € a year, paid up from its third year and on
+the `low` declaration, is worth 51,524.49 € at the end of that year, on a *Deckungskapital*
+of 52,046.26 €. And `guar_capital_pp` is not reduced by a *Beitragsfreistellung*: with
+60,000 € guaranteed, point 17 converts that sum from accounts of 43,761.39 €. SEC computes
+the same in all five. A `pup_year` of 1 reads the policy year before issue, and one of
+`aufschub_y + 1` breaks `check_av_roll_fwd()`: SEC refuses both. `check_decrement_closure()`
+passes a projection that ends with annuitants alive, on an `omega_age` below the death
+table's last or a `mort_be_factor` below 1: SEC's fails it. The § 169 floor is given to
+every contract, point 6 of 2005 among them, though it is the rule of those concluded from
+2008 on; there it moves nothing, and an older contract states its own minimum in
+`spread_diff_pp_init`.
 
 **Precedents.** `Annuity_JP_SEC`, `DIA_US_SEC`, `MYGA_US_SEC`.
+
+**Record — M5 and M6.** `59efa62`. Twenty-five points: fourteen twins, nine restated in
+force, two issued later. Eleven of the twelve new-business twins are S's to the last bit in
+every cell but the checks' residuals; the twelfth, the *Dynamik* cell, is within 1e-13,
+because S sums its unequal premiums compensated. Bit for bit with modelx compiled, on the
+committed points, the splice grid, the contract's longest frames and where the caps bind.
+The module: 197 tests in its default run and 33 more on the full grid, and 8 compile tests,
+one of which has nothing to compare, because no Reference moves a projection.
+
+A projection written from the notes alone, on nine sets of invented tables, reproduces 408
+random points, two thirds of them in force, to 7e-12. Of fifty-three faults put into the
+model and its reader one at a time, fifty-two failed a test: ten opening columns ignored,
+five clocks, the year's charges taken again mid-year, the surplus rule in payment and its
+readers among them. The other asked a policy inside its last paying year for a premium no
+cash flow reads; a case was added, and it now fails one too.
+
+**Review.** The model was then reviewed by a reader who had not built it. The arithmetic in
+force held: a second projection written from the notes agrees with it on points 15 to 25 and
+on thirty-eight random points to 1e-11, and compiled equals modelx on seventy-eight. What
+the tests could not see was wrong, or was not said:
+
+- the acquisition charge of a policy in force was struck again on the premium it pays today,
+  so a contract changed since was charged the § 169 spread of another: now
+  `alpha_total_pp_init`;
+- the page went by the date where the model goes by `duration_mth`. The two part in the last
+  weeks of a policy year, and an extract made then lost that year's interest and surplus
+  credit;
+- nothing said that the accounts of a payer by instalments hold the year's premium whole;
+- impossible opening states ran: a guaranteed *Rentenfaktor* of 0, a § 169 difference of 0
+  while the charge is spread, a rate for the part of the charge met, one instalment for the
+  premiums paid;
+- and two things S does were not listed, the last two of *S's own* that SEC repeats.
+
+Each is mended in the model or on its page, and held by a test. So are three points from the
+review of `KLV_DE_SEC` that hold here too. A contract changed since its issue is one row, as
+it now stands, and an increase on terms of its own a second one: a table on the page. The
+three bounds say what widening each takes. And a year's premium is held to the charge struck
+at issue, the one number of the contract it can be compared with: it is refused where the
+charge is less than a tenth of the one it would be written with, or more than ten times it,
+so a monthly instalment and the premiums of a whole term are. Half a year's premium passes,
+because it looks like a premium halved since.
+
+The module now runs 218 tests by default, 8 compile tests, and 33 more on the full grid.
+Forty-six more faults were put in, one at a time, and forty-two failed a test at once. Three
+let the tolerance of a check grow with the policies. The test had put the fault that check
+is for into every policy year, those among them whose flows are 0 and whose tolerance is at
+its least; it now puts it into one year alone, and the three fail too. The last counted the
+years of a paying term written past the *Rentenbeginn* in the charge a premium is held to; a
+case was added, and it fails too.
 
 ### 6.4 FRV_DE_SEC — Fondsgebundene Rentenversicherung (M7, M8)
 

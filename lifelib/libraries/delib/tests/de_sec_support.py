@@ -1330,6 +1330,79 @@ def _klv_c4_also(proj):
 # ---- RV_DE_SEC (DELIB-SEC-PLAN.md §6.3) ----
 
 
+def _rv_spread_diff(s, d):
+    """What the § 169 account is ahead of the policy's own as month d opens: with the year's
+    acquisition charge and its spread in it where d falls inside a policy year, before both
+    on an anniversary; and 0 on an annuity in payment."""
+    k = d // 12
+    if k >= int(s.model_point()["aufschub_y"]) or d % 12 == 0:
+        return s.spread_diff_pp(k)
+    return s.spread_diff_pp(k) + s.charge_acq_pp(k) - s.charge_acq_spread_pp(k)
+
+
+def _rv_annuity(s, d):
+    """The monthly annuity of ``RV_DE_S`` in month d - 1, the last one paid before month d:
+    the guaranteed one, and the level and the growing part of the surplus annuity.
+
+    In the first year of payment none of the surplus has grown, so what S pays then is the
+    level part, and what it pays later beyond that has.  At the *Rentenbeginn* itself no
+    annuity has been paid, and the surplus is still to be declared: 0 and 0.
+    """
+    n = int(s.model_point()["aufschub_y"])
+    if d < 12 * n:
+        return 0.0, 0.0, 0.0
+    if d == 12 * n:
+        return s.annuity_guar_mth_pp(), 0.0, 0.0
+    level = s.annuity_sur_mth_pp(n)
+    return s.annuity_guar_mth_pp(), level, s.annuity_sur_mth_pp((d - 1) // 12) - level
+
+
+def _rv_annuities(s, d):
+    """The annuities ``RV_DE_S`` pays in month d where a *Rentengarantiezeit* runs, which
+    are more than the lives, and 0 where none does."""
+    mp = s.model_point()
+    start = 12 * int(mp["aufschub_y"])
+    guaranteed = start <= d < start + 12 * int(mp["rgz_years"])
+    return s.pols_annuity(d) if guaranteed else 0.0
+
+
+# What RV_DE_S carries into month d, before any month-d event.  Its product is annual, and
+# a policy year's premium and charges are taken as it opens: where d falls inside a year the
+# accounts hold them, S's AFT_PREM and its totals of the year after, and on an anniversary
+# they do not.  S opens its own two in-force points with a § 169 account equal to the
+# policy's, and so do those points' twins.
+_RV_STATE = {
+    "av_pp_init": lambda s, d: (s.av_pp_at(d // 12, "AFT_PREM") if d % 12
+                                else s.av_pp(d // 12)),
+    "av_sur_pp_init": lambda s, d: s.av_sur_pp(d // 12),
+    "prem_cum_pp_init": lambda s, d: s.prem_cum_pp(-(-d // 12)),
+    "alpha_amort_pp_init": lambda s, d: s.alpha_cum_pp(-(-d // 12)),
+    "spread_diff_pp_init": _rv_spread_diff,
+    "alpha_total_pp_init": lambda s, d: s.alpha_total_pp(),
+    "freq_load_init": lambda s, d: s.freq_load(),
+    "annuity_guar_mth_pp_init": lambda s, d: _rv_annuity(s, d)[0],
+    "annuity_sur_level_mth_pp_init": lambda s, d: _rv_annuity(s, d)[1],
+    "annuity_sur_dyn_mth_pp_init": lambda s, d: _rv_annuity(s, d)[2],
+    "pols_annuity_init": _rv_annuities,
+}
+
+_RV_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
+             "claims": ("DEATH", "LAPSE", "COMMUTATION", "ALL")}
+
+
+def _rv_c4_also(proj):
+    """What C4 compares of an ``RV_DE_SEC`` point beyond its full sweep: the count and the
+    claims at every code, in every month; and in every policy year from the one under way,
+    the policy's account, its surplus and its § 169 account at every timing, per policy and
+    on the policies in force."""
+    _every_code(proj, _RV_CODED)
+    for k in range(proj.k_start(), proj.proj_len_y()):
+        for cell in ("av_pp_at", "av_sur_pp_at", "spread_diff_pp_at", "av_spread_pp_at",
+                     "av_at", "av_sur_at"):
+            for timing in ("BEF_PREM", "AFT_PREM", "AFT_INT"):
+                proj.cells[cell](k, _code_of(proj, timing))
+
+
 # ---- FRV_DE_SEC (DELIB-SEC-PLAN.md §6.4) ----
 
 
@@ -1746,7 +1819,27 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_arg_map=_klv_args,
         c4_also=_klv_c4_also,
     ),
-    # -- RV_DE_SEC (§6.3)
+    # Derived rows, one in each state a policy in force can be in.  In the Aufschubzeit: a
+    # monthly payer inside its third policy year, whose acquisition cost is still being
+    # spread; a Dynamik inside a policy year; one policy eight months before its
+    # Beitragsfreistellung and the same one 42 months after it; a single premium inside its
+    # second policy year; and one in its last month, whose Rentenbeginn is still ahead.  In
+    # payment: a growing surplus with a level part, inside its Rentengarantiezeit; a level
+    # surplus, inside one too; and a growing one past its own, on an anniversary.
+    "RV_DE_SEC": SecSpec(
+        twin="RV_DE_S",
+        column_map={"duration_init": None},
+        duration_of=lambda row: 12 * row["duration_init"],
+        derived=((3, 30), (12, 101), (7, 100), (7, 150), (2, 17), (1, 203), (4, 295),
+                 (3, 378), (10, 432)),
+        future=((2, 5), (12, 13)),
+        state=_RV_STATE,
+        twin_state=_in_force_only(_RV_STATE),
+        # t_start is 0 in every frame.
+        exempt=frozenset({"t_start"}),
+        twin_arg_map=_total_is_all,
+        c4_also=_rv_c4_also,
+    ),
     # Derived rows: the anchor at its first anniversary, its acquisition charge still
     # running; a single premium five years on; two years' half-yearly bills in its last
     # month; an annual payer between two bills, on the tariff that carries a Stornoabzug; a

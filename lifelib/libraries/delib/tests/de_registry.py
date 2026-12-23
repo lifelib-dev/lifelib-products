@@ -132,6 +132,8 @@ MODELS = {
         "reporting": ("policy_id", "sex", "smoker", "prem_freq", "unterjaehrig_form",
                       "cost_id", "surplus_use", "scenario_id")}),
     "RV_DE_S": ("products/klassische_rentenversicherung/RV_DE_S", MONTHLY),
+    "RV_DE_SEC": ("products/klassische_rentenversicherung/RV_DE_SEC", MONTHLY | {
+        "twin": "RV_DE_S", "stage": "EC", "param": "idx", "reporting": ()}),
     "FRV_DE_S": ("products/fondsgebundene_rentenversicherung/FRV_DE_S", MONTHLY),
     "FRV_DE_SEC": ("products/fondsgebundene_rentenversicherung/FRV_DE_SEC", MONTHLY | {
         "twin": "FRV_DE_S", "stage": "EC", "param": "idx",
@@ -239,6 +241,10 @@ INPUT_FILES = {
         "charge_table.csv", "decl_rate_table.csv", "freq_load_table.csv",
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv", "param_table.csv",
         "rentenfaktor_table.csv"},
+    "RV_DE_SEC": {
+        "charge_table.csv", "decl_rate_table.csv", "freq_load_table.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table.csv",
+        "param_table.csv", "rentenfaktor_table.csv"},
     "Riester_DE_S": {
         "annuity_mort_table.csv", "freq_loading.csv", "income_schedule.csv",
         "lapse_table.csv", "model_point_table.csv", "mort_table_accum.csv",

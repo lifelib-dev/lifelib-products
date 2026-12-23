@@ -1270,6 +1270,12 @@ TWIN_FLOORS = {
                    "res_net_pp": 1e-9, "res_pp": 1e-9, "res_zill_pp": 1e-9,
                    "result_surplus": 1e-9},
     # -- RV_DE_SEC (§6.3)
+    # The statement's residual, which S takes from one frame's own row and so finds 0 by the
+    # same additions; the exits, which S sums afresh in each month; and the surplus
+    # account's on the Dynamik cell, whose Beitragssumme of unequal premiums S sums
+    # compensated, which moves its accounts by a last bit.
+    "RV_DE_SEC": {"check_net_cf_resid": 1e-9, "check_decrement_closure_resid": 1e-9,
+                  "check_av_sur_roll_fwd_resid": 1e-9},
     # -- FRV_DE_SEC (§6.4)
     # -- Index_DE_SEC (§6.5)
     # The residual of the account's roll-forward, which sums each year's exits.
