@@ -568,6 +568,23 @@ def test_a_companion_without_a_row_is_a_group_without_a_life_in_its_karenzzeit(t
         assert p.check_states() and p.check_pols_roll_fwd()
 
 
+def test_the_units_are_held_to_what_the_dynamik_can_have_raised(tmp_path):
+    """The most a life can draw is an annuity begun as early as its contract allows, in
+    policy month ``karenz_months + 1``, and raised ever since: units within 1 % of that are
+    taken for rounded, and any beyond it are refused."""
+    table = CASES.committed().loc[[20, 21]].assign(leistungsdynamik=0.02)
+    most = pd.Series({20: 1.02 ** ((400 - 7) / 12), 21: 1.02 ** ((480 - 1) / 12)})
+    for factor, refused in ((1.009, False), (1.011, True)):
+        rows = table.assign(**{f"esc_pg{g}_init": factor * most * table[f"pols_pg{g}_init"]
+                               for g in GRADES})
+        with reading(CASES.inputs(tmp_path / str(factor), rows), "units") as model:
+            assert raised(model.Data.model_point_table) == (
+                f"ValueError: {FILE}: esc_pg1_init must be no more than pols_pg1_init "
+                "raised by leistungsdynamik since the first annuity can have begun, "
+                "karenz_months + 1 months after issue; it is not at point_id [20, 21]"
+                if refused else None), factor
+
+
 def test_the_dead_and_the_lapsed_are_counted_from_the_valuation_date(spliced):
     """The two counts of exits open at 0 on a policy in force, whose dead and lapsed are no
     part of ``policy_count``: S's since the valuation date, S's at ``d + t`` less S's at
