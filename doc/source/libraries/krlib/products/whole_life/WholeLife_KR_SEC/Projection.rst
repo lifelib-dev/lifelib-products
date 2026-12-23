@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
@@ -30,6 +34,8 @@ Cells Descriptions
 
 .. autofunction:: int_basis
 
+.. autofunction:: is_linked
+
 .. autofunction:: decl_rate
 
 .. autofunction:: prem_int_rate
@@ -39,6 +45,8 @@ Cells Descriptions
 .. autofunction:: acc_int_rate
 
 .. autofunction:: lapse_basis
+
+.. autofunction:: lapse_basis_code
 
 .. autofunction:: mort_be_factor
 
@@ -117,6 +125,8 @@ Cells Descriptions
 .. autofunction:: epv_death
 
 .. autofunction:: annuity_due
+
+.. autofunction:: annuity_due_20yr
 
 .. autofunction:: epv_death_mth
 

@@ -1620,12 +1620,15 @@ def twin_model(name, tmp_path_factory):
 TWIN_FLOORS = {}
 # WholeLife_KR_SEC's twins are WholeLife_KR_S's floats in every cell on any Python, each to
 # the bit, but one: its two strands' recursions, one cell a month, and its value loops form
-# S's products in S's order, and its claims' total is S's own sum() over the same three
-# kinds.  The one is check_decrement_sum_resid.  WholeLife_KR_S re-adds every exit and every
-# 부활 from issue at every month with sum(), which modelx holds in memory as the square of
-# the frame's months, 318 MiB a point; the SEC model carries the two totals as running
-# totals, pols_exit_cum and pols_reinstate_cum, one cell a month, each month's terms added
-# to the total before it, left to right (KRLIB-SEC-PLAN.md §6.2, *Decided* 6's
+# S's products in S's order, and its claims' total, sum()'s loop over the same three kinds
+# written out since its C step (M4), is S's sum() to the bit where sum() compensates, and
+# on Python 3.11, where S's sum() adds left to right, parts from it only in a month all
+# three kinds are paid and a plain sum parts, a 감액 month, which on the ten twins none is
+# (measured at M4).  The one is check_decrement_sum_resid.  WholeLife_KR_S re-adds every
+# exit and every 부활 from issue at every month with sum(), which modelx holds in memory as
+# the square of the frame's months, 318 MiB a point; the SEC model carries the two totals as
+# running totals, pols_exit_cum and pols_reinstate_cum, one cell a month, each month's
+# terms added to the total before it, left to right (KRLIB-SEC-PLAN.md §6.2, *Decided* 6's
 # alternative).  That is sum()'s float where it adds left to right, on Python 3.11, where
 # the residual is held to the bit; where it compensates, from 3.12, the residual, a
 # rounding about zero, parts from S's in its last bits, by at most 2.0e-15 over the 8,700

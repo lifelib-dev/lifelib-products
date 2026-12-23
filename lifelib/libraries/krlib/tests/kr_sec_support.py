@@ -1547,15 +1547,35 @@ def _whole_life_pipeline(s_model, table):
     return pd.DataFrame(rows, columns=list(_WHOLE_LIFE_PIPELINE))
 
 
-# WholeLife_KR_SEC's cells of a code: the count's four timings and the claims' three kinds.
-# No formula reads the count at AFT_DECR but the 감액's month, nor BEF_NB but the
-# roll-forward, nor any timing outside cover; the reports reach every kind, and net_cf the
-# total, which S and this model at stage "E" spell claims(t), its kind None, and which the
-# C step makes a code of its own.  And the premiums paid, a loop over the policy months
-# from issue at every month-end of the frame, d_base() to end_mth(), which the reports read
-# at the month-ends closing each month alone.
+# WholeLife_KR_SEC's cells of a code: the count's four timings and the claims' three kinds
+# and their total.  No formula reads the count at AFT_DECR but the 감액's month, nor any
+# timing outside cover; the reports reach every kind, and net_cf the total, ALL, which S,
+# and this model at stage "E", spell claims(t), its kind None, and which the C step made a
+# code of its own (M4).  And the premiums paid, a loop over the policy months from issue
+# at every month-end of the frame, d_base() to end_mth(), which the reports read at the
+# month-ends closing each month alone.
 _WHOLE_LIFE_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-                     "claims": ("DEATH", "LAPSE", "REDUCTION")}
+                     "claims": ("DEATH", "LAPSE", "REDUCTION", "ALL")}
+
+
+def _whole_life_twin_args(name, args):
+    """``WholeLife_KR_S``'s keys as ``WholeLife_KR_SEC`` takes them at stage ``"EC"`` (R12,
+    R15).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``, which
+    :func:`codes` then turns into the int, as it turns S's kinds and timings.  S's
+    ``annuity_due_mth(u, n)`` and ``annuity_due_acc_mth(u, n)``, asked along the one band
+    ``u + n = 12m``, or at ``n = 0`` past it, are SEC's cells of the month alone, their term
+    formed from it, so ``(u, n)`` is ``(u,)``.  Every other key, and every other cell's
+    arguments, pass as they are, SEC's own codes among them, where a comparison of two SEC
+    models passes it SEC's keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name in ("annuity_due_mth", "annuity_due_acc_mth") and len(args) == 2:
+        return (args[0],)
+    return args
 
 
 def _whole_life_c4_also(proj):
@@ -2579,26 +2599,39 @@ SEC_SPECS: dict[str, SecSpec] = {
     #
     # T1 holds on WholeLife at any count: S charges acquisition and the initial commission
     # on the count at t = 0, which on a point issued then is the count issued, as SEC
-    # charges them on pols_new_biz.  It skips one S cell besides the default three:
+    # charges them on pols_new_biz.  It skips two S cells besides the default three:
     #   result_pols: SEC's gains pols_new_biz, the count D5 puts there, so the frame has a
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_whole_life_kr_sec.py compares the
     #     report itself with S's, on every column both hold.
+    #   annuity_due: S's a-due(y, n), which S asks along two bands, n = m from the issue
+    #     age, y + n = x + m, which its 연납순보험료 reads, and n = 20 from it, y + n = x + 20,
+    #     which its 20년납 연납순보험료 reads, the two coinciding only at m = 20.  From the C
+    #     step (M4) SEC holds each band as a cell of the age (R15), annuity_due(y) and
+    #     annuity_due_20yr(y), and an arg map, which sees no point, cannot route one S
+    #     cell's keys to two SEC cells by the point's band.  T1 compares prem_net_level_pp
+    #     and prem_net_20yr_pp, which read them, and test_whole_life_kr_sec.py holds each
+    #     SEC cell to S's annuity_due at every key of its band, by float.hex.
     # S's three References of the basis, prem_int_rate, min_guar_rate and loan_spread, are
     # cells of SEC's, which T1 does not see, S holding no cell of those names; every cell
-    # that reads them T1 compares.  At stage "E" S's timings and kinds are SEC's strings,
-    # so no twin_arg_map is needed; the C step makes them int codes, the total claims(t,
-    # None) a code of its own, ALL, annuity_due(y, n) two cells of the age, one a band,
-    # and annuity_due_mth and annuity_due_acc_mth keyed by u alone, and gives the spec its
-    # twin_arg_map then.  C4's also, _whole_life_c4_also, asks the count at every timing,
-    # the claims at every kind and the premiums paid at every month-end.
+    # that reads them T1 compares.  At stage "EC" (M4), S's timings and kinds are SEC's int
+    # codes, BEF_NB to AFT_DECR and DEATH to REDUCTION, which codes maps, and S's
+    # claims(t, None) keys, the kind=None total its net_cf caches, are SEC's code ALL; S's
+    # annuity_due_mth(u, n) and annuity_due_acc_mth(u, n), asked along one band each, are
+    # SEC's cells of u alone: the spec's twin_arg_map, _whole_life_twin_args, maps None to
+    # "ALL" and (u, n) to (u,), and codes maps the strings.  S's label accessors stay S's,
+    # called by reporting and T1 alone: sex(), int_basis() and lapse_basis() each return
+    # the column of its own name.  Every other S cell is SEC's, at S's arguments.  C4's
+    # also, _whole_life_c4_also, asks the count at every timing, the claims at every kind
+    # and their total, and the premiums paid at every month-end.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.2, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..1,333: a 1,212-month cover from issue_age_min, 15, to omega_age_max, 115,
     #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
     #     and the roll-forward's t + 1 there;
-    #   d and u 0..1,212, the policy month-end and month; y 0..116, the attained age,
-    #     epv_death(omega + 1); and lag 0..12, the pipeline.
+    #   d and u 0..1,212, the policy month-end and month; y 0..115, the attained age, to
+    #     the terminal age, the EPV loops reading no age past it; and lag 0..12, the
+    #     pipeline.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a sum assured
     # outside sum_assured_min to sum_assured_max and a table whose terminal age passes
     # omega_age_max, each naming the point, and Data a payment term or a unit of cover off
@@ -2611,8 +2644,9 @@ SEC_SPECS: dict[str, SecSpec] = {
         future=((10, 13),),
         state={"policy_count": _whole_life_paying, **_WHOLE_LIFE_STATE},
         twin_state={**_WHOLE_LIFE_BASIS, **_WHOLE_LIFE_STATE},
-        exempt=frozenset({"result_pols"}),
+        exempt=frozenset({"result_pols", "annuity_due"}),
         companions={"reinstate_pipeline_sec.csv": _whole_life_pipeline},
+        twin_arg_map=_whole_life_twin_args,
         c4_also=_whole_life_c4_also,
     ),
     # VA's state is a fund value for each fund the S model's fund table holds, a column

@@ -138,7 +138,7 @@ the rated claim of a year just closed, as history, and it compiles. `WholeLife_K
 runs in force, carrying the policies whose premium is waived, the 보험계약대출 (*boheom
 gyeyak daechul*, policy loan) balance and the 계약자적립액 as history, the basis each
 contract was priced on, and the lapses of its last twelve months, which the 부활 may bring
-back. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 보험기간
+back, and it compiles. `VA_KR_SEC` is the fifth: it runs in force through its 연금개시 전 보험기간
 (*yeongeum gaesi jeon boheom gigan*, deferral), carrying the value of each 특별계정 fund,
 the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid) that strike both guarantees
 and the 중도인출 (*jungdo inchul*, withdrawals) to date, and in payment the 연금 연액
