@@ -69,9 +69,10 @@ What a policy in force brings with it is read from its model point: its account,
 the five-year spread of the acquisition cost, its ledger of credits and the premiums paid,
 each as month 0 opens on it; and the *Ratenzahlungszuschlag* and the acquisition charge it
 was written with. A policy valued part-way through a policy year brings the terms of the
-*Indexjahr* under way too, its base, its declared surplus and its Cap or Quote, and what its
-months behind the valuation date have given. That year's credit is then struck on all twelve
-months, and what is declared today reaches the policy at its next anniversary.
+*Indexjahr* under way too, its base, its election, its declared surplus and its Cap or
+Quote, and what its months behind month 0 have given. That year's credit is then struck on
+all twelve months, and what is elected or declared today reaches the policy at its next
+anniversary.
 
 **What is sourced and what is not.** The mechanics are cited to the statutes that govern
 them, as :mod:`~.Index_DE_S` cites them, and **no level is sourced at all**: every Cap,

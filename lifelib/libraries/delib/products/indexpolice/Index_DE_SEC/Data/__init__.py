@@ -122,9 +122,9 @@ and the seven are not read. At any other number the year's premium and charges a
 accounts, and its interest and credits are not: the model makes them as the year ends. An
 extract that has the balances from before the close gives one month fewer, 119 for 120, and
 the seven with eleven months behind; the model then closes the year in month 0. The two do
-not mix: at a multiple of 12 ``index_base_pp_init`` must be 0 or blank, for a base beside
-the balances from before the close is that of a year no month would close. A policy less
-than a month before its *Rentenbeginn* is given in the second way alone.
+not mix: at a multiple of 12 ``index_base_pp_init`` must be 0 or blank, as a base there is
+that of a year no month would close. A policy less than a month before its *Rentenbeginn* is
+given in the second way alone.
 
 **A year's premium is taken whole as the year opens,** whatever the *Zahlweise*, as in
 :mod:`~.Index_DE_S`. The instalments of the year under way that are still to be paid are in
@@ -148,8 +148,10 @@ the premium still to fall due, and ``prem_paid_init`` what has been paid, at the
 there were, a *Zuzahlung* among them; the *Beitragssumme* is the two together
 (``Projection.prem_sum``). ``prem_term_y`` is the number of premiums counted from issue, so
 a policy made paid-up has as many as it has paid. The acquisition charge stays what it was
-struck at. Where part was withdrawn, the accounts, the base, the ledger and
-``prem_paid_init`` are what that left.
+struck at; but the premiums that bear it bear equal parts of the column, so where the paying
+term was cut to fewer than five years it is the instalment still charged times their number.
+Where part was withdrawn, the accounts, the base, the ledger and ``prem_paid_init`` are what
+that left.
 
 **What is not the policy's own.** The charges on the premium and on the account, the number
 of premiums the acquisition charge is spread over, the *Stornoabzug* and the *Rentenfaktor*

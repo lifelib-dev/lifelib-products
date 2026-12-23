@@ -159,8 +159,7 @@ the date.
   the accounts and the ledger, even where they are still to be made on the valuation date,
   because no month of the projection makes them. The premium of the year that opens is not.
   None of the seven columns of an *Indexjahr* is read, and `index_base_pp_init` must be 0 or
-  blank: a base beside the balances from before the close is that of a year no month would
-  close, and is refused.
+  blank: a base there is that of a year no month would close, and is refused.
 - **Any other number**: month 0 falls inside a policy year. That year's premium and charges
   are in the accounts. Its interest and its credits are not: the model makes them as the
   year ends.
