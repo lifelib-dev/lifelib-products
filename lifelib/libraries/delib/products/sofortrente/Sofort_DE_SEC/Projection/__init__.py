@@ -139,10 +139,11 @@ cells. On a contract in force they say what its *Einmalbeitrag* would buy at its
 
 .. rubric:: Codes
 
-What :mod:`~.Sofort_DE_S` spells as text, a timing, a kind, a sex or a basis, is here an int
-Reference named as the text it replaces, so that every cell takes and returns C numbers. A
-call site reads as it did, less the quotes: ``claims(t, REFUND)``. The four kinds have four
-codes, so that :func:`claims` refuses a kind of :func:`annuity_payments`, and the other way.
+What :mod:`~.Sofort_DE_S` spells as text, a timing, a kind, a sex or a basis, is an int
+here, a Reference named as the text it replaces, so that every cell takes and returns C
+numbers. A call site reads as it did, less the quotes: ``claims(t, REFUND)``. The four kinds
+have four codes, so that :func:`claims` refuses a kind of :func:`annuity_payments`, and the
+other way.
 
 ==========  =====  =================================================================
 Reference   Value  Meaning
@@ -256,7 +257,7 @@ net_cf(t)        net_cf(t)                          The same stream, income posi
 :func:`net_cf` is **income positive** — the *Einmalbeitrag* in; instalments, death benefits
 and expenses out — the library-wide sign, and :func:`liability_cf` publishes the same stream
 outgo-positive, the orientation a valuation layer consumes. A contract in force has no
-*Einmalbeitrag* in its frame, so its ``net_cf`` is outgo in every month.
+*Einmalbeitrag* in its frame, so its ``net_cf`` is never above 0.
 """
 
 from modelx.serialize.jsonvalues import *

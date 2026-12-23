@@ -216,7 +216,9 @@ def model_point_table():
     6. a contract in force, ``duration_mth`` above 0, brings a guaranteed annuity above 0,
        and any other brings none of the three columns of an opening state;
     7. a contract whose *Rentenbezug* has not begun before the valuation date, and one
-       whose ``surplus_form`` is ``none``, bring no surplus annuity.
+       whose ``surplus_form`` is ``none``, bring no surplus annuity;
+    8. a contract in force whose *Rentenbezug* has not begun has a life alive, the
+       annuitant or a second life: the death of the last one ended it, its refund paid.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -286,11 +288,16 @@ def model_point_table():
         rules.append((ok, f"{column} must be 0 on a policy not in force, duration_mth 0 "
                           f"or less"))
     granted = values[state[0]] > 0
-    rules += [(~granted | (values["duration_mth"] > 12 * values["defer_years"]),
+    begun = values["duration_mth"] > 12 * values["defer_years"]
+    alive = (values[state[1]] > 0) | (read[joint] & (values[state[2]] > 0))
+    rules += [(~granted | begun,
                f"{state[0]} must be 0 where the Rentenbezug has not begun before the "
                f"valuation date"),
               (~granted | (table["surplus_form"] != "none"),
-               f"{state[0]} must be 0 where surplus_form is none")]
+               f"{state[0]} must be 0 where surplus_form is none"),
+              (~held | begun | alive,
+               f"{state[1]} must be above 0 where the Rentenbezug has not begun before "
+               f"the valuation date and no second life is alive")]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
         if bad:
