@@ -275,10 +275,12 @@ CASES = Cases(
          put(23, duration_mth=132, prem_paid_init=33_000.0, prem_gross_pp=None),
          f"{FILE}: prem_gross_pp must be a number above 0 {DUE}; it is not at point_id "
          "[23]"),
-        ("no premiums paid under a death benefit's floor alone",
-         put(8, guar_level=0.0, prem_paid_init=None),
-         f"{FILE}: prem_paid_init must be a number above 0 {IN_FORCE} with a guar_level or "
-         "a death_min_rate; it is not at point_id [8]"),
+        *((f"no premiums paid under {promise} alone",
+           put(8, **{other: 0.0}, prem_paid_init=None),
+           f"{FILE}: prem_paid_init must be a number above 0 {IN_FORCE} with a guar_level "
+           "or a death_min_rate; it is not at point_id [8]")
+          for promise, other in (("a death benefit's floor", "guar_level"),
+                                 ("a Garantieniveau", "death_min_rate"))),
         *((f"{case} where nothing is read", put(label, **{column: value}),
            f"{FILE}: {column} must be a number, or blank; it is not at point_id [{label}]")
           for case, label, column, value in (
@@ -411,6 +413,8 @@ CASES = Cases(
         ("a life under 25", 7, {"entry_age": 24},
          "entry_age 24 is below entry_age_min, 25"),
         ("a life past 55", 7, {"entry_age": 56},
+         "entry_age 56 is above entry_age_max, 55"),
+        ("a life past 55, issued later", 24, {"entry_age": 56, "prem_term_y": 5},
          "entry_age 56 is above entry_age_max, 55"),
         ("a Rentenbeginn before 62", 7, {"ann_start_age": 61},
          "ann_start_age 61 is below ann_start_age_min, 62"),

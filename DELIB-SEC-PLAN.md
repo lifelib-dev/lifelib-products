@@ -569,7 +569,7 @@ the splice leaves it level, and a test of its own moves one that is not, a row a
 
 **Record — M9 and M10.** `f6da1dc`. Twenty-five points: thirteen twins, ten restated in
 force, two issued later. Bit for bit with modelx compiled, on the committed points, the
-splice grid, the contract's longest frames and where the caps bind. The module: 198 tests in
+splice grid, the contract's longest frames and where the caps bind. The module: 200 tests in
 its default run and 8 compile tests, and 27 more on the full grid. Of sixty-four faults put
 into the model one at a time, sixty-three failed a test; the other, `Data`'s leeway for a
 rounded balance or premium, had none, and has one now.
