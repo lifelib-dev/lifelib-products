@@ -255,6 +255,14 @@ CASES = Cases(
            f"{FILE}: bfz_si_pp_init must be 0 on a policy whose bfz_year is 0 or lies "
            f"ahead; it is not at point_id [{label}]")
           for case, label in (("without an election", 15), ("before its election", 25))),
+        *((f"no last credit with {case}",
+           put(21, duration_mth=months, prem_freq=freq, prem_freq_load_init=load,
+               surplus_credit_pp_init=None),
+           f"{FILE}: surplus_credit_pp_init must be {NUMBER}, where beitragsverrechnung "
+           "takes it off a bill to come; it is not at point_id [21]")
+          for case, months, freq, load in (
+              ("a monthly bill of the year to come", 119, "monthly", 1.05),
+              ("the year's last quarterly bill due", 117, "quarterly", 1.03))),
         ("a paid-up sum above the one it replaces", put(24, bfz_si_pp_init=50_501.0),
          f"{FILE}: bfz_si_pp_init must be sum_assured or less; it is not at point_id [24]"),
         *((f"{column} on new business", put(3, **{column: 0.5}),
@@ -378,6 +386,9 @@ CASES = Cases(
         ("no last credit where it went into an account", 20, {},
          {"surplus_credit_pp_init": None}),
         ("the last credit once the year's bill is paid", 21, {"duration_mth": 113},
+         {"surplus_credit_pp_init": None}),
+        ("the last credit once the year's last quarterly bill is paid", 21,
+         {"duration_mth": 118, "prem_freq": "quarterly", "prem_freq_load_init": 1.03},
          {"surplus_credit_pp_init": None}),
         ("the paid-up sum of a contract no one holds", 25,
          {"duration_mth": 40, "policy_count": 0.0}, {"bfz_si_pp_init": None}),
