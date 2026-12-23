@@ -24,8 +24,8 @@ import pytest
 
 from de_registry import model_path, projection
 from de_sec_cases import (  # noqa: F401 -- the fixtures are used by name
-    SEC_FULL, Cases, SecTests, Spliced, cases, close, point, put, raised, reading, run_sec,
-    s_model, sec_model, spliced)
+    SEC_FULL, Cases, SecTests, Spliced, cases, close, first_refusal, point, put, raised,
+    reading, run_sec, s_model, sec_model, spliced)
 from de_sec_support import (
     _index_c4_also, compiled_case, compiled_mismatches, frame_mismatches, run_compiled)
 
@@ -324,7 +324,7 @@ CASES = Cases(
          "not at point_id [15]"),
         ("capped months that sum past their Cap", put(15, index_sum_init=0.152),
          f"{FILE}: index_sum_init must be at most index_cap_init for each month of the "
-         "Indexjahr behind the valuation date; it is not at point_id [15]"),
+         "Indexjahr behind month 0; it is not at point_id [15]"),
         *((f"{column} on new business", put(3, **{column: 0.5}),
            f"{FILE}: {column} must be 0 on a policy not in force, duration_mth 0 or less; "
            "it is not at point_id [3]")
@@ -606,8 +606,8 @@ def test_the_account_in_force_is_the_account_per_policy_on_its_own_count(spliced
 
 def test_the_index_months_are_s_s_and_those_behind_are_refused(spliced):
     """By policy year and month of the *Indexjahr*, the index and the capped index are S's
-    from the valuation date to *Rentenbeginn*; and a month behind it, which the path does
-    not hold, is refused by name rather than read from the path's own first year."""
+    from month 0 to *Rentenbeginn*; and a month behind it, which the path does not hold, is
+    refused by name rather than read from the path's own first year."""
     for case, s, p, d in _restated(spliced, futures=True):
         label = p.point_id()
         for k in range(p.k_start(), p.proj_len_y()):
@@ -616,7 +616,7 @@ def test_the_index_months_are_s_s_and_those_behind_are_refused(spliced):
                     for cell in (p.index_return, p.index_return_capped):
                         assert raised(cell, k, m) == (
                             f"ValueError: point_id {label}: month {m} of Indexjahr {k} is "
-                            "behind the valuation date"), (case, k, m)
+                            "behind month 0"), (case, k, m)
                     continue
                 assert p.index_return(k, m) == s.index_return(k, m), (case, k, m)
                 assert p.index_return_capped(k, m) == s.index_return_capped(k, m), (
@@ -2158,3 +2158,30 @@ def test_a_month_past_two_tables_is_refused_for_the_first_read_compiled_too(sec_
     got = run_compiled(folder.parent, build.package.name, {"refs": {}, "calls": {0: calls}})
     assert got["exit"] == 0, got["stderr"]
     assert got["values"][0] == [("raised", want)] * len(calls)
+
+
+@pytest.mark.cython
+def test_an_int_reference_given_a_fraction_is_cut_on_the_compiled_model(sec_build,
+                                                                        tmp_path):
+    """``Data.future_horizon_mth`` 90.5, which modelx refuses, is 90 there; and
+    ``entry_age_min`` 25.5, which modelx compares as given, is 25."""
+    build = sec_build(SEC)
+    issued = put(1, entry_age=25, ann_start_age=65)(CASES.committed())
+    folder = compiled_case(build, tmp_path / "cut", model_points=put(
+        24, duration_mth=-90)(issued).loc[[1, 24]])
+    calls = {0: [("proj_len", ())], 1: [("t_entry", ())]}
+    asked = "future_horizon_mth must be a whole number of months, 0 or more, not 90.5"
+    for refs, want in (({"Data.future_horizon_mth": 90.5}, f"ValueError: {asked}"),
+                       ({"entry_age_min": 25.5}, "ValueError: point_id 1: entry_age 25 is "
+                                                 "below entry_age_min, 25.5")):
+        with reading(folder, "cut", refs) as model:
+            assert first_refusal(model) == want
+        got = run_compiled(folder.parent, build.package.name,
+                           {"refs": refs, "calls": calls})
+        assert got["exit"] == 0, got["stderr"]
+        assert got["values"] == {0: [("ok", 480)], 1: [("ok", 90)]}, refs
+    got = run_compiled(folder.parent, build.package.name, {
+        "refs": {"Data.future_horizon_mth": 89.5}, "calls": {0: calls[0]}})
+    assert got["values"][0] == [("raised", f"ValueError: {FILE}: duration_mth must be a "
+                                 "whole number of months, -89 or more; it is not at "
+                                 "point_id [24]")]

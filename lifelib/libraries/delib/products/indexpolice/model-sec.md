@@ -404,7 +404,7 @@ in every cell the two share, in every month of the frame and every policy year t
 | `index_base_pp(k)`, `elect_index(k)`, `surplus_rate(k)`, `index_cap(k)`, `index_quote(k)` | read from the point in the year under way; the last three at `val_year(k)` in every other | above |
 | `index_sum(k)`, `index_return_year(k)` | go on from the point's in the year under way | above |
 | `index_return_mth(t)` | month `t` of the path from the valuation date | above |
-| `index_return(k, m)`, `index_return_capped(k, m)` | refuse a month behind the valuation date | the path begins there |
+| `index_return(k, m)`, `index_return_capped(k, m)` | refuse a month behind month 0 | the path begins there |
 | `index_budget_ratio()` | over the policy years of the projection | above |
 | `exp_maint_pp(t)`, `inflation_factor(t)` | on `t`; S's `exp_maint_pp` takes the policy year | the valuation clock |
 | `claims(t, ALL)` | S's `claims(t)`, the three kinds together | a compiled cell takes no default of `None` |
@@ -509,9 +509,10 @@ one the contract does not issue, `point_id 7: an Aufschubdauer of 41 years is ab
 proj_len_y_max, 40`; a policy in force that says it bears no acquisition charge where it
 does; and a Reference that is no number, or lies outside its domain,
 `exp_prem_rate must be a number from 0 to 1, not nan`. An argument past a cache raises
-`IndexError` in the compiled model alone. An int Reference given a fraction,
-`Data.future_horizon_mth` 90.5, raises in modelx, and on the compiled model is cut to 90 as
-it is set, before any formula sees it.
+`IndexError` in the compiled model alone. An int Reference given a fraction is cut to a
+whole number on the compiled model as it is set, before any formula sees it:
+`Data.future_horizon_mth` 90.5, which modelx refuses, is 90 there, and `entry_age_min` 25.5,
+which modelx compares as given, is 25.
 
 ### Speed
 

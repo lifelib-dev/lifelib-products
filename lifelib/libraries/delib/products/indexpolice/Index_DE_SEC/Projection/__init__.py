@@ -1083,14 +1083,13 @@ def index_return_mth(t):
 def index_return(k, m):
     """``r(k, m)``: the index return of month m of *Indexjahr* k, m from 1 to 12.
 
-    :func:`index_return_mth` by policy year.  A month behind the valuation date is refused,
-    naming the point: the path begins there, and what the index did before is in the opening
-    state.
+    :func:`index_return_mth` by policy year.  A month behind month 0 is refused, naming the
+    point: the path begins there, and what the index did before is in the opening state.
     """
     t = 12 * k + m - 1 - duration_mth_init()
     if t < 0:
-        raise ValueError(f"point_id {point_id()}: month {m} of Indexjahr {k} is behind the "
-                         f"valuation date")
+        raise ValueError(f"point_id {point_id()}: month {m} of Indexjahr {k} is behind "
+                         f"month 0")
     return index_return_mth(t)
 
 
@@ -1151,7 +1150,7 @@ def index_return_capped_mth(t):
 def index_return_capped(k, m):
     """``min(r(k, m), C(k))``: the same for month m of *Indexjahr* k, m from 1 to 12.
 
-    Refused, as :func:`index_return` is, for a month behind the valuation date.
+    Refused, as :func:`index_return` is, for a month behind month 0.
     """
     r = index_return(k, m)
     c = index_cap(k)
@@ -1162,8 +1161,8 @@ def index_sum(k):
     """``S(k)``: the **sum** of the twelve capped monthly returns of *Indexjahr* k.
 
     Summed, not compounded: that is the contract's formula, and the two differ at every
-    duration.  In the *Indexjahr* under way at the valuation date the months behind it are
-    :func:`index_sum_init`, and those ahead are the path's.
+    duration.  In the *Indexjahr* under way at the valuation date the months behind month 0
+    are :func:`index_sum_init`, and the rest are the path's.
     """
     total = index_sum_init() if is_opening_year_y(k) else 0.0
     for t in range(t_year(k), t_year(k + 1)):
@@ -1174,10 +1173,9 @@ def index_sum(k):
 def index_return_year(k):
     """``Y(k)``: the compounded **raw** index return of *Indexjahr* k, ``prod(1 + r) - 1``.
 
-    The uncapped, unfloored movement of the index itself, the months behind the valuation
-    date :func:`index_return_year_init`'s.  It drives the *Partizipationsquote* design and
-    is otherwise a diagnostic: a year may end above zero here and credit nothing under the
-    Cap.
+    The uncapped, unfloored movement of the index itself, the months behind month 0
+    :func:`index_return_year_init`'s.  It drives the *Partizipationsquote* design and is
+    otherwise a diagnostic: a year may end above zero here and credit nothing under the Cap.
     """
     growth = 1.0 + index_return_year_init() if is_opening_year_y(k) else 1.0
     for t in range(t_year(k), t_year(k + 1)):

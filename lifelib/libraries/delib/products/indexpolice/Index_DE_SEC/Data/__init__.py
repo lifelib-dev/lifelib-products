@@ -446,7 +446,7 @@ def model_point_table():
         (~by_cap | (values["index_sum_init"]
                     <= 1.01 * behind * values["index_cap_init"]),
          "index_sum_init must be at most index_cap_init for each month of the Indexjahr "
-         "behind the valuation date"),
+         "behind month 0"),
         (~promised | (values["av_pp_init"] <= 1.5 * grown),
          "av_pp_init must be at most half as much again as prem_paid_init and "
          "guar_locked_init together, with interest at guar_rate"),
@@ -853,8 +853,8 @@ def index_quote_init():
 
 
 def index_sum_init():
-    """The capped returns of its months behind the valuation date, summed: float64 [point];
-    0 where no *Indexjahr* is under way."""
+    """The capped returns of its months behind month 0, summed: float64 [point]; 0 where no
+    *Indexjahr* is under way."""
     return model_point_table()["index_sum_init"].to_numpy(dtype="float64")
 
 
