@@ -3026,9 +3026,12 @@ def _run_sec(script, *args, check=True):
     """Run ``script``, a ``run_sec.py``, with ``args``; its output, checked ASCII.
 
     With ``check=False`` the finished process is returned instead, whatever its exit code,
-    for a test that expects the runner to fail.
+    for a test that expects the runner to fail.  The runner writes UTF-8 on every platform,
+    as the harness's own runs do: a pipe on Windows takes the ANSI code page otherwise, which
+    writes a refusal's Korean as backslash escapes no message test finds.
     """
     done = subprocess.run([sys.executable, str(script), *args], capture_output=True,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                           timeout=300)
     if not check:
         return done
