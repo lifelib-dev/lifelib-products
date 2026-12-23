@@ -1261,6 +1261,30 @@ def _rlv_c4_also(proj):
 # ---- FRV_DE_SEC (DELIB-SEC-PLAN.md §6.4) ----
 
 
+# What FRV_DE_S carries into month d, before any month-d event: the price of a unit and the
+# units held after the charges of month d - 1, and the gross premiums paid to the end of
+# that month, which the Beitragsrueckgewaehr returns.  All three are S's own columns, so its
+# table gives them on a twin.  The acquisition charge withheld by then is no column: no cash
+# flow reads it.
+_FRV_STATE = {
+    "unit_price_init": lambda s, d: s.unit_price_open(d),
+    "units_init": lambda s, d: s.units_pp(d),
+    "cum_prem_init": lambda s, d: s.cum_prem_pp(d - 1),
+}
+
+_FRV_FUND_TIMINGS = ("BEF_CHARGE", "AFT_CHARGE", "AFT_WD", "BEF_DECR")
+
+_FRV_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_DEATH", "AFT_DECR"),
+              "av_pp_at": _FRV_FUND_TIMINGS, "av_at": _FRV_FUND_TIMINGS,
+              "claims": ("DEATH", "LAPSE", "MATURITY", "ALL")}
+
+
+def _frv_c4_also(proj):
+    """What C4 compares of an ``FRV_DE_SEC`` point beyond its full sweep: the count, the
+    two balances of the fund and the claims at every code, in every month."""
+    _every_code(proj, _FRV_CODED)
+
+
 # ---- Index_DE_SEC (DELIB-SEC-PLAN.md §6.5) ----
 
 
@@ -1368,7 +1392,27 @@ SEC_SPECS: dict[str, SecSpec] = {
     ),
     # -- KLV_DE_SEC (§6.2)
     # -- RV_DE_SEC (§6.3)
-    # -- FRV_DE_SEC (§6.4)
+    # Derived rows: the anchor at its first anniversary, its acquisition charge still
+    # running; a single premium five years on; two years' half-yearly bills in its last
+    # month; an annual payer between two bills, on the tariff that carries a Stornoabzug; a
+    # paid-up contract that decays under a fixed death benefit; a glide under way; a
+    # contract between its Zuzahlung and its Teilentnahme; a premium that has grown six
+    # times; and one whose premiums are over, on the stress path.  Issued later: a contract
+    # with both events before it, and a single premium.
+    "FRV_DE_SEC": SecSpec(
+        twin="FRV_DE_S",
+        column_map={"duration_init_m": None},
+        duration_of=lambda row: row["duration_init_m"],
+        derived=((1, 12), (2, 60), (4, 263), (5, 40), (7, 150), (8, 200), (9, 130),
+                 (10, 77), (12, 30)),
+        future=((9, 3), (2, 14)),
+        state=_FRV_STATE,
+        # duration_init_m is duration_mth's; proj_start is 0 in every frame, and t_entry
+        # the first month on the books; and charge_row is a Series, whose numbers each have
+        # a cell of their own.
+        exempt=frozenset({"duration_init_m", "proj_start", "charge_row"}),
+        c4_also=_frv_c4_also,
+    ),
     # -- Index_DE_SEC (§6.5)
     # -- Basis_DE_SEC (§6.6)
     # -- Riester_DE_SEC (§6.7)

@@ -521,22 +521,54 @@ history.
 spread over sixty months, fund charges, the risk charge on the sum at risk, a minimum death
 benefit.
 
-**Opening state.** S's `units_init`, `unit_price_init` and `cum_prem_init`. New: the
-acquisition charge already taken, which S opens at 0.
+**Opening state.** S's own three: `unit_price_init`, `units_init` and `cum_prem_init`. The
+acquisition charge already taken, which this note first asked for and S opens at 0, needs no
+column: the instalments still due follow from the policy month, and no cash flow reads the
+past ones. `cum_charge_acq_pp` counts from the valuation date, as S's does on its own point
+in force.
 
-**Clocks.** `fund_scenario_table` is keyed by policy year and is a market path: `t // 12`.
-The glide path runs by the cover left, the premium cycle, the paid-up month, the top-up and
-the withdrawal by policy month. S's `expense_maint_pp` inflates by `(1 + i) ** (t / 12)`: on
-`t`.
+**Clocks.** `fund_scenario_table` is keyed by policy year and is a market path: `t // 12 +
+1`. The glide path runs by the cover left; the premium cycle, the paid-up month, the top-up,
+the withdrawal and the sixty months of the acquisition charge by policy month. S's
+`expense_maint_pp` inflates by `(1 + i) ** (t / 12)`: on `t`.
 
-**Crux.** The account's chain runs several cells a month in S; SEC's must run one, or the
-stack of the longest frame be measured and the cells merged. An annual return path shifted
-mid-year is not an annual path, so the splice runs on level paths, and a test on
-anniversaries shows the shift. The dynamic lapse ships off and is on in the splice.
-`irr_ann`, `gross_return_ref` and the *Effektivkosten* are report diagnostics S computes
-over the whole contract with lists: loops, on the policy clock.
+**Crux.** The account's chain runs five cells a month in S. Here `units_pp(t)` takes the
+month before's charges off itself, in S's order and to its last bit, and `av_pp_at` reads
+the month's balances from the units that open it, so the chain is one cell a month. The
+dynamic lapse ships off and is on in the splice. `gross_return_ref`, `irr_ann` and
+`reduction_in_yield` are S's report diagnostics, built from lists there and loops here: over
+the whole contract on a policy issued at the valuation date or later, and over the months
+left on one in force, whose fund enters as an inflow, as S has it on point 6.
+
+**The splice on a path that moves.** A path read on the valuation clock gives a restated row
+other years than S's. Rather than level the paths, `Cases.sec_inputs` gives each such row a
+path of its own, S's begun at the policy year the row opens in. It is S's to the month where
+the row opens on an anniversary, or the path is level from there on, and the splice restates
+rows on moving paths nowhere else. So the splice holds the market's clock too, and a test of
+its own shows it on the shipped paths.
 
 **Precedents.** `VUL_US_SEC`, `VA_US_SEC`, `ULB_UK_SEC`.
+
+**Record — M7 and M8.** Twenty-four points: thirteen twins, nine restated in force, two
+issued later. Bit for bit with modelx compiled, on the committed points, the splice grid,
+the contract's longest frames and where the caps bind. On the twelve new-business twins
+every cell is S's to the last bit but `irr_ann` and `reduction_in_yield`, which agree to
+1e-14. What the nine open with is also, to 1e-14, what an account of each contract kept
+outside both models comes to (§8, *A shared oracle*). The module: 143 tests in its default
+run and 8 compile tests, and 37 more on the full grid. Of the thirty-seven faults put into
+the model one at a time, thirty-six fail a test. The other changes no number: it strikes the
+acquisition commission on the count in force, and in the issue month, the only one that has
+the commission, that count is the policies issued.
+
+**What S does where no shipped point goes.** Opened in force, S takes an *Einmalbeitrag* a
+second time, and starts the premium cycle again at the valuation date: point 5 opened at
+month 40 is billed there and at month 52, where its bills fall at 48 and 60. It divides by
+zero on an acquisition charge spread over less than one payment period, and past a monthly
+death rate of 1 its count goes below none. SEC bills on the policy's calendar, refuses the
+spread by name and caps the rate. One thing it repeats: `acq_instalments` counts whole
+periods, and an instalment falls due in every billing month of the window, so a spread that
+is no multiple of the period takes more than the charge, on point 5 with one of thirty
+months 4,725 € for 3,150 €, and `check_acq_charge`, which counts the same way, passes.
 
 ### 6.5 Index_DE_SEC — Indexpolice (M9, M10)
 
