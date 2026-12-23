@@ -632,6 +632,19 @@ net of follow from the policy clock in closed form, and need no column.
 
 **Precedents.** `SPIA_US_SEC`, `PA_UK_SEC`, `DIA_US_SEC`.
 
+**Record — M15 and M16.** `3a27a3f`. Twenty-five points: fourteen twins, nine restated in
+force, two issued later. The thirteen twins not in force equal S to the last bit, the
+tariff's bisection included. Bit for bit with modelx compiled, on the committed points, the
+splice grid, the contract's longest frames and where the caps bind. A projection written
+from the technical notes alone reproduces 358 random contracts on random tables, 222 of them
+in force, to 5e-14 of the contract's largest flow. The module: 148 tests in its default run
+and 9 compile tests, and 31 more on the full grid. Thirty-eight faults were put into the
+model one at a time, and each fails a test.
+
+**S's defect.** The `volldynamisch` scale opens at 0, and S raises that 0 by 2 % a year. So
+`annuity_surp_pp` is 0 in every month of points 6 and 12, where the scale's own text has the
+*Überschussrente* rising with each declaration. SEC computes what S computes (§8).
+
 ### 6.9 BU_DE_SEC — Berufsunfähigkeit (M17, M18)
 
 **Chassis.** Monthly, multi-state: active, disabled by claim duration, and three run-off
