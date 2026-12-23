@@ -647,7 +647,7 @@ def test_a_new_surcharge_moves_no_cash_flow_of_a_policy_in_force(tmp_path, sec_m
 def test_a_conversion_behind_the_valuation_date_is_not_tested_again(tmp_path):
     """§ 165 VVG tests the *Mindestversicherungsleistung* when a contract is made premium
     free: a higher minimum of today cashes out point 17, eight months before it, whole at
-    the end of that policy year, and not point 18, four years after."""
+    the end of that policy year, and not point 18, 42 months after it."""
     dear = {"charge_table.csv": _item("min_annuity_mth", 1000.0, "zillmer_25")}
     with reading(CASES.inputs(tmp_path, edits=dear), "minimum") as model:
         p = point(model, 17)

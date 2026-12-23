@@ -524,11 +524,14 @@ mortality by policy year. S's `check_decrement_closure` sums every exit so far i
 month, nine tenths of the memory of a sweep of these frames: here a running sum, and the
 splice takes the pair out of its copy of S.
 
-**S's own.** None of this moves a shipped number. The interest surplus is credited on a
-*Deckungskapital* below 0 too, so the *Ansammlungsguthaben* can open its second year below
-0. The surrender value has no floor of 0, and is −9.69 € in the first year on 40 ‰ and forty
-premiums that rise by 5 %. On an *Aufschubzeit* under five years the § 169 charge runs on
-past the *Rentenbeginn*, where no surrender reads it. SEC computes the same in all three. A
+**S's own.** The *Deckungskapital* has no floor of 0, nor has a death benefit that is the
+account, and a shipped cell meets it. The charges take more than the first premium of point
+12, the *Dynamik* cell: its account is −3.98 € at the end of the first year, the interest
+surplus on it −0.06 € and its death benefit −4.05 €, so the death claims of the first twelve
+months are negative, by 0.004 € in all. The rest moves no shipped number. The surrender
+value has no floor of 0 either, and is −9.69 € in the first year on 40 ‰ and forty premiums
+that rise by 5 %. On an *Aufschubzeit* under five years the § 169 charge runs on past the
+*Rentenbeginn*, where no surrender reads it. SEC computes the same in all three. A
 `pup_year` of 1 reads the policy year before issue, and one of `aufschub_y + 1` breaks
 `check_av_roll_fwd()`: SEC refuses both. `check_decrement_closure()` passes a projection
 that ends with annuitants alive, on an `omega_age` below the death table's last or a

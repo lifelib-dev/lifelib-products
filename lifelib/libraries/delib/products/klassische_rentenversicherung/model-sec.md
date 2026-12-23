@@ -316,16 +316,20 @@ age. What differs besides, and where:
 
 S's `t_start()` has no counterpart: the frame always starts at 0.
 
-**What S does is kept**, or refused, and a user of either model should know it. No shipped
-point meets any of this:
+**What S does is kept**, or refused, and a user of either model should know it. Points 12
+and 25, the *Dynamik* cell, meet the first of these in their first policy year; no shipped
+point meets any other:
 
-- An account below 0 is credited like any other. The *Rechnungszins* and the interest
-  surplus on it are negative, so the *Ansammlungsguthaben* may open its second year below 0.
-  A *Zillmersatz* of 40 ‰ on forty-five premiums does it.
+- An account below 0 is treated like any other. The charges take 1,503.95 € from point 12's
+  first premium of 1,500.00 €, so its *Deckungskapital* is −3.98 € at the end of the year.
+  The *Rechnungszins* and the interest surplus on it are negative, and the
+  *Ansammlungsguthaben* opens the second year at −0.06 €. The death benefit of this cell is
+  the two together, −4.05 €, so `claims_death` is below 0 in the first twelve months, by
+  0.004 € in all. Its surrenders are paid the § 169 floor, 1,162.72 €.
 - The surrender value is the larger of two amounts and has no floor of 0. Both are below 0
-  where the *Dynamik* swells the *Beitragssumme* enough: on that *Zillmersatz* and forty
-  premiums that begin at 1,500.00 € and rise by 5 % a year, `cv_pp(0)` is −9.69 €, and a
-  surrender pays the insurer.
+  where the *Dynamik* swells the *Beitragssumme* enough: on a *Zillmersatz* of 40 ‰ and
+  forty premiums that begin at 1,500.00 € and rise by 5 % a year, `cv_pp(0)` is −9.69 €, and
+  a surrender pays the insurer.
 - On an *Aufschubzeit* under five years the § 169 charge runs on past the *Rentenbeginn*,
   and `cv_floor_pp(k)` is negative in those years. No surrender is paid there, so no cash
   flow reads it.

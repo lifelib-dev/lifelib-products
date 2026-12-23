@@ -1349,6 +1349,10 @@ def db_pp(k):
     **Zero after the Rentenbeginn.**  *Beitragsrückgewähr in der Rentenbezugsphase* was not
     established by any source in this product's corpus, so it is not asserted; what a death
     then leaves is the *Rentengarantiezeit*, :func:`pols_annuity`.
+
+    **No floor of 0**, as in ``RV_DE_S``.  Where the charges take more than the first
+    premium the account ends the year below 0, and a benefit that is the account with it:
+    model point 12's in its first policy year.
     """
     if k >= aufschub_y():
         return 0.0
