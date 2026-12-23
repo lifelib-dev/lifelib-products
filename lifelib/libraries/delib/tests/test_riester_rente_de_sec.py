@@ -90,9 +90,14 @@ def _uneven_income(table):
 
 
 def _uneven_zulage(table):
-    """Children who come and go on every path, for the same reason."""
+    """Entitlements of which every driver comes and goes on every path, for the same reason.
+    No shipped path ends the *Grundzulage* or grants the bonus."""
+    t = table["t"]
     return table.assign(
-        n_kinder_pre2008=table["n_kinder_pre2008"] + (2 * table["t"]) % 3)
+        unmittelbar=(t % 5 != 3).astype(int),
+        n_kinder_pre2008=table["n_kinder_pre2008"] + (2 * t) % 3,
+        n_kinder_post2008=table["n_kinder_post2008"] + (t % 4 == 1),
+        bonus=(t % 6 == 2).astype(int))
 
 
 def _uneven_rates(table):
@@ -163,25 +168,31 @@ def _own_paths(table):
 
 # What converts the account is history on a policy past its Rentenbeginn, and 0 there: the
 # annuity it bought is a column.  And its accounts are gone, where S, inside the policy year
-# the annuity began in, still holds those of the year's first day.
+# the annuity began in, still holds those of the year's first day.  A contract commuted
+# there has ended: nobody is left on the row, and S alone still holds how many reached the
+# Rentenbeginn, that the annuity was too small, and what each was paid.
 CONVERSION = frozenset({
     "slueb_pp", "bewres_pp", "account_conv_pp", "capital_conv_pp", "garantieluecke_conv_pp",
     "ann_factor", "rentenfaktor_curr", "rentenfaktor_applied", "teilkapital_pp",
     "annuity_capital_pp"})
+COMMUTATION = frozenset({"pols_conv", "is_kleinbetrag", "commutation_pp"})
 ACCOUNTS = frozenset({"surplus_acct_pp", "av_total_pp_at"})
 
 
 class _Cases(Cases):
-    """:class:`Cases`, leaving S's conversion on the rows past it and there alone, and the
-    account a policy year opened with on the rows that opened it before the valuation
-    date."""
+    """:class:`Cases`, leaving S's conversion on the rows past it and there alone, its
+    commutation on those of a contract it has commuted, and the account a policy year opened
+    with on the rows that opened it before the valuation date."""
 
     def arg_map(self, s_proj, sec_proj, offset):
         """:meth:`Cases.arg_map`, but for those cells."""
         mapped, past = super().arg_map(s_proj, sec_proj, offset), sec_proj.is_converted()
         begun = sec_proj.y_next() > sec_proj.y_start()
+        history = frozenset()
+        if past:
+            history = CONVERSION | (COMMUTATION if s_proj.is_kleinbetrag() else frozenset())
         def args_here(name, args):
-            if past and name in CONVERSION:
+            if name in history:
                 return None
             args = mapped(name, args)
             if args is not None and name in ACCOUNTS and begun:
@@ -488,6 +499,18 @@ CASES = _Cases(
 )
 
 
+@pytest.fixture(autouse=True)
+def release_the_rows_a_test_has_compared(request):
+    """Drop this model's rows of the splice once a test is done with them.
+
+    The full grid compares more than a hundred, of up to 1,044 months.  S's points, which
+    the rows share, stay.
+    """
+    yield
+    if "spliced" in request.fixturenames:
+        request.getfixturevalue("spliced").sec.Projection.clear_items()
+
+
 class TestSec(SecTests):
     """The tests every delib SEC model takes, on :data:`CASES`."""
 
@@ -602,6 +625,7 @@ def test_the_policy_year_under_way_is_s_s_from_there_on(spliced):
         if kept:
             assert close(p.zulage_init_pp(), s.zulage_granted_pp(k)), label
         seen += 1
+        del p, spliced.sec.Projection[key]
     assert seen >= 20
 
 
@@ -623,6 +647,7 @@ def test_where_the_frame_opens_moves_with_it(spliced):
             paid_up += 1
             assert p.bfs_year() == s.bfs_year() + s.duration_init(), label
         assert [p.calendar_year(t) for t in (0, 11, 12, 500)] == [2027, 2027, 2028, 2068]
+        del p, spliced.sec.Projection[key]
     assert paid_up >= 8
 
 
@@ -795,6 +820,64 @@ def test_the_guarantee_is_paid_on_where_the_annuitant_has_died(tmp_path):
                    if name.startswith("check_") and not name.endswith("_resid"))
 
 
+def test_a_column_is_asked_for_to_the_last_month_it_is_read_in(tmp_path):
+    """Each limit ``Data.model_point_rows`` draws, on either side of it: in the last month a
+    column is read a blank is refused by name, and in the month after it runs, and gives
+    the flows the column's value gives.
+
+    The last contribution falls due a year before the *Rentenbeginn*, or before the
+    *Beitragsfreistellung*; the last interest is credited in the month before the
+    *Rentenbeginn*; the accounts are converted on it; a guarantee of ten years pays its last
+    instalment 119 months after it; and a policy issued within a year of the valuation date
+    pays its first contribution on the earnings of the year before.
+    """
+    table = CASES.committed()
+    limits = (("contrib_ratio", 18, 108, 109), ("contrib_ratio", 17, 36, 37),
+              ("rider_prem_pp", 18, 108, 109), ("rechnungszins", 18, 119, 120),
+              ("scenario_id", 18, 119, 120), ("dk_pp_init", 18, 120, 121),
+              ("pols_conv_init", 21, 359, 360), ("income_init", 24, -11, -12))
+    def row(label, month):
+        paid = dict(annuity_month_pp_init=50.0, pols_conv_init=1.0) if month == 121 else {}
+        return table.loc[[label]].assign(duration_mth=month, **paid)
+    for column, label, read, _ in limits:
+        rows = row(label, read).assign(**{column: None})
+        with reading(CASES.inputs(tmp_path / f"{column}{read}", rows), "read") as model:
+            text = f"{RATES} has no path for the scenario_id of point_id [{label}]"
+            if column in CASES.columns:
+                text = (f"{FILE}: {column} must be {CASES.columns[column][0]}; it is not "
+                        f"at point_id [{label}]")
+            found = raised(lambda: point(model, label).result_cf())
+            assert found == f"ValueError: {text}", (column, read)
+    after = [(column, row(label, month)) for column, label, _, month in limits]
+    given, blank = (
+        pd.concat(rows).set_axis(pd.RangeIndex(1, 1 + len(rows), name="point_id"))
+        for rows in ([r for _, r in after],
+                     [r.assign(**{column: None}) for column, r in after]))
+    with (reading(CASES.inputs(tmp_path / "given", given), "given") as full,
+          reading(CASES.inputs(tmp_path / "blank", blank), "blank") as bare):
+        for label, limit in enumerate(limits, 1):
+            assert point(bare, label).result_cf().equals(point(full, label).result_cf()), (
+                limit)
+
+
+def test_two_counts_an_extract_has_rounded_apart_are_taken(tmp_path):
+    """The policies a running guarantee pays may be 1 % fewer than those in force, and are
+    paid as given; any fewer, and the point is refused by name."""
+    def rows(paid):
+        return put(21, policy_count=100.0, pols_conv_init=paid)(CASES.committed().loc[[21]])
+    with reading(CASES.inputs(tmp_path / "rounded", rows(99.0)), "rounded") as model:
+        p = point(model, 21)
+        assert (p.pols_if(0), p.pols_annuity_pay(0), p.pols_annuity_pay(73)) == (
+            100.0, 99.0, 99.0)
+        assert p.pols_annuity_pay(74) == p.pols_if(74) < 99.0
+        assert all(p.cells[name]() is True for name in p.cells
+                   if name.startswith("check_") and not name.endswith("_resid"))
+    with reading(CASES.inputs(tmp_path / "short", rows(98.99)), "short") as model:
+        assert raised(point, model, 21) == (
+            f"ValueError: {FILE}: pols_conv_init must be policy_count or more in the "
+            "Rentengarantiezeit; it is not at point_id [21]")
+
+
 # ---------------------------------------------------------------------------
 # The reports
 
@@ -937,11 +1020,16 @@ def test_a_reference_that_is_no_term_of_the_tariff_is_refused_by_name():
 @pytest.mark.cython
 def test_the_compiled_model_computes_modelx_s_numbers_on_the_splice_grid(
         spliced, sec_build, tmp_path):
-    """C4 on every row of the splice, its References set: every value, bit for bit."""
+    """C4 on every row of the splice, its References set: every value, bit for bit.  Twenty
+    rows at a time, because modelx holds all it computes on every row of the table."""
     build = sec_build(SEC)
-    folder = spliced.compiled(build, tmp_path / "splice")
-    lines = compiled_mismatches(build, folder, refs=dict(CASES.refs), also=_riester_c4_also)
-    assert not lines, "\n".join(lines)
+    for first in range(0, len(spliced.table), 20):
+        folder = compiled_case(build, tmp_path / f"splice{first}",
+                               model_points=spliced.table.iloc[first:first + 20],
+                               edits=spliced.edits)
+        lines = compiled_mismatches(build, folder, refs=dict(CASES.refs),
+                                    also=_riester_c4_also)
+        assert not lines, "\n".join(lines)
 
 
 @pytest.mark.cython

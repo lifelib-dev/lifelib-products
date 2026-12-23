@@ -1024,7 +1024,7 @@ def val_year(y):
 
     The row of *zulage_schedule.csv* its contribution year reads, and one more than the row
     of *income_schedule.csv*.  0 for the first policy year to begin in the projection,
-    except on a policy issued more than a year after the valuation date.
+    except on a policy issued a year or more after the valuation date.
     """
     return (12 * y - duration_mth_init()) // 12
 

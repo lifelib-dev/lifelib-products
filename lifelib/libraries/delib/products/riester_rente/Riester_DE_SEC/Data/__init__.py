@@ -94,8 +94,8 @@ in the first years of a contract whose charges exceed its contributions the
 the one the year under way has earned; and ``income_init`` the earnings of the year before
 that day, or before the next anniversary.
 
-**A column is asked for where a cash flow reads it** (:func:`still_ahead`), and elsewhere it
-may be left blank or hold what the administration system holds:
+**A column is asked for where a cash flow reads it** (:func:`model_point_rows`), and
+elsewhere it may be left blank or hold what the administration system holds:
 
 - the contribution's terms, ``contrib_form`` with ``contrib_ratio`` or
   ``contrib_fixed_pp``, ``contrib_extra_pp``, the paths ``income_id`` and ``zulage_id``, and

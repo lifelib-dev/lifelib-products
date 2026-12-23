@@ -461,7 +461,7 @@ model to what every `_DE_SEC` model must do.
 - **What a policy keeps**: today's payout basis and surcharges, which move no annuity in
   payment and no contribution in force; and a guarantee paid on where no annuitant lives.
 - **What is refused**, each by its whole message, in modelx and compiled; and what is not
-  asked for, because no cash flow of the point reads it.
+  asked for, because no cash flow of the point reads it, from which month on.
 - **The compiled model** against modelx, bit for bit, as above; its stack, its caches and
   its runner.
 - **The committed table** is what `Riester_DE_S` generates, and every committed point
