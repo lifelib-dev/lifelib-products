@@ -1255,6 +1255,78 @@ def _rlv_c4_also(proj):
 # ---- KLV_DE_SEC (DELIB-SEC-PLAN.md §6.2) ----
 
 
+def _klv_last_credit(s, d):
+    """The surplus ``KLV_DE_S`` credited at the last anniversary before month d, which the
+    bills of the policy year under way are net of: ``C(k - 1)`` under *Beitragsverrechnung*,
+    and 0 under the two systems that have added it to an account, and in the first policy
+    year, which has no credit behind it."""
+    if s.surplus_use() != "beitragsverrechnung" or d < 12:
+        return 0.0
+    return s.surplus_credit_pp(d // 12 - 1)
+
+
+def _klv_paid_up_sum(s, d):
+    """The *beitragsfreie Versicherungssumme* of ``KLV_DE_S``'s contract where it was made
+    paid-up at or before month d, and 0 where it was not: its election lies ahead, there is
+    none, or it failed the minimum test and the contract was surrendered."""
+    e = s.bfz_year()
+    return s.bfz_si_pp() if 0 < 12 * e <= d and s.is_paid_up(e) else 0.0
+
+
+# What KLV_DE_S carries into month d, before any month-d event: the guaranteed
+# Bruttobeitrag, the surcharge on it and the blend of the two sexes' rates it was struck on;
+# the four surplus balances standing since the last anniversary, S's av_sur_pp, bonus_si_pp
+# and term_bonus_pp of the policy year under way and the credit its bills are net of; and
+# the sum of a contract already paid up.  S opens its own in-force point with 6,000 in the
+# account and the last four at 0, and so does that point's twin.
+_KLV_STATE = {
+    "prem_gross_pp_init": lambda s, d: s.prem_gross_pp(),
+    "prem_freq_load_init": lambda s, d: s.prem_freq_load(),
+    "unisex_share_1st_init": lambda s, d: s.unisex_share,
+    "av_sur_pp_init": lambda s, d: s.av_sur_pp(d // 12),
+    "bonus_si_init": lambda s, d: s.bonus_si_pp(d // 12),
+    "term_bonus_pp_init": lambda s, d: s.term_bonus_pp(d // 12),
+    "surplus_credit_pp_init": _klv_last_credit,
+    "bfz_si_pp_init": _klv_paid_up_sum,
+}
+
+_KLV_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "AFT_MORT", "AFT_LAPSE"),
+              "claims": ("DEATH", "MATURITY", "LAPSE", "ALL")}
+
+_KLV_ACCOUNT = ("BEF_INT", "AFT_INT", "AFT_CREDIT")
+
+
+def _klv_args(name, args):
+    """``KLV_DE_S``'s arguments as ``KLV_DE_SEC`` takes them.
+
+    S inflates by the policy year ``k`` and SEC by the month ``t``, so S's year is its first
+    month, ``12 * k``, which the comparison then moves to the valuation clock.  S reads the
+    § 169 value at issue as ``res_guar_pp(-1)``, a year SEC has no cell for:
+    ``res_guar_close_pp``, the one reader of it, is compared.  ``claims``'s total is
+    :func:`_total_is_all`'s.
+    """
+    if name == "inflation_factor":
+        return (12 * args[0],)
+    if name == "res_guar_pp" and args[0] < 0:
+        return None
+    return _total_is_all(name, args)
+
+
+def _klv_c4_also(proj):
+    """What C4 compares of a ``KLV_DE_SEC`` point beyond its full sweep: the count and the
+    claims at every code, in every month; and in every policy year from the one under way,
+    the reserve and the surplus account at each of their timings, the account per policy and
+    on the policies in force."""
+    _every_code(proj, _KLV_CODED)
+    coded = {"res_pp_at": ("BEF_PREM", "AFT_PREM", "AFT_INT"),
+             "av_sur_pp_at": _KLV_ACCOUNT, "av_sur_at": _KLV_ACCOUNT}
+    for k in range(proj.k_start(), proj.policy_term()):
+        proj.av_sur(k)
+        for cell, labels in coded.items():
+            for label in labels:
+                proj.cells[cell](k, _code_of(proj, label))
+
+
 # ---- RV_DE_SEC (DELIB-SEC-PLAN.md §6.3) ----
 
 
@@ -1570,7 +1642,28 @@ SEC_SPECS: dict[str, SecSpec] = {
         twin_arg_map=_total_is_all,
         c4_also=_rlv_c4_also,
     ),
-    # -- KLV_DE_SEC (§6.2)
+    # Derived rows: the anchor midway through a policy year; the single premium on an
+    # anniversary, long past its one payment; a shorter paying term on the day it ends; a
+    # monthly payer inside the § 161 window; the other sex in its last month of cover; the
+    # Bonussystem midway through a year; Beitragsverrechnung on an anniversary, whose bill
+    # is net of the credit just made, and on the one that opens its last policy year; a
+    # contract paid up that day, and one paid up five months before; and one whose election
+    # lies six months ahead and fails.
+    "KLV_DE_SEC": SecSpec(
+        twin="KLV_DE_S",
+        column_map={"duration_init": None},
+        duration_of=lambda row: 12 * row["duration_init"],
+        derived=((1, 126), (2, 60), (3, 180), (4, 30), (7, 299), (8, 90), (9, 108),
+                 (9, 288), (11, 120), (11, 125), (12, 30)),
+        future=((1, 3), (5, 7)),
+        state=_KLV_STATE,
+        twin_state=_in_force_only(_KLV_STATE),
+        # duration_init is duration_mth's; t_start is 0 in every frame; and proj_len_y is
+        # policy_term.
+        exempt=frozenset({"duration_init", "t_start", "proj_len_y"}),
+        twin_arg_map=_klv_args,
+        c4_also=_klv_c4_also,
+    ),
     # -- RV_DE_SEC (§6.3)
     # Derived rows: the anchor at its first anniversary, its acquisition charge still
     # running; a single premium five years on; two years' half-yearly bills in its last

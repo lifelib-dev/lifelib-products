@@ -412,7 +412,7 @@ rounding of a sum about zero, and rounds anew on a restated row.
 | § | Model | S's clock | In force in S | Chassis | E | C | Crux |
 |---|---|---|---|---|---|---|---|
 | 6.1 | RLV | from issue | point 8 | monthly, level premium | M1 | M2 | the guaranteed premium against today's declaration |
-| 6.2 | KLV | from issue | 10, 12, 14 | annual reserve, monthly flows | M3 | M4 | surplus history; the declaration on the valuation clock |
+| 6.2 | KLV | from issue | 10 | annual reserve, monthly flows | M3 | M4 | surplus history; the declaration on the valuation clock |
 | 6.3 | RV | from issue | 6, 14 | annual account, monthly payout | M5 | M6 | mid-year account; annuities in payment and in guarantee |
 | 6.4 | FRV | from issue | 6 | monthly account | M7 | M8 | units and charges; the fund path; a deep monthly chain |
 | 6.5 | Index | from issue | 8, 13 | annual account, monthly index | M9 | M10 | the index year under way |
@@ -479,25 +479,120 @@ less than a month ahead.
 values are closed loops by policy year; the surplus account, the bonus sum and the terminal
 bonus roll by policy year; premiums, claims and the count run by month.
 
-**Opening state.** The guaranteed premium, struck at issue on the point's `rechnungszins`
-and `cost_id`, both of which the point carries. S's `av_sur_pp_init` and `bonus_si_init`.
-New: the terminal bonus accrued, which S opens at 0; the surplus credited at the last
-anniversary, which *Beitragsverrechnung* takes off the bills of the year under way and S
-opens at 0; and the *beitragsfreie* sum of a policy already paid up, whose minimum test was
-decided at the conversion.
+**Opening state.** Three values fixed at issue: `prem_gross_pp_init`, the guaranteed
+*Bruttobeitrag*; `prem_freq_load_init`, the surcharge on it; and `unisex_share_1st_init`,
+the male weight of the first-order rates the tariff was struck on. Four the declarations
+have made since: S's `av_sur_pp_init` and `bonus_si_init`; `term_bonus_pp_init`, the
+terminal bonus accrued; and `surplus_credit_pp_init`, the credit of the last anniversary,
+which *Beitragsverrechnung* takes off the bills of the year under way. And `bfz_si_pp_init`,
+the *beitragsfreie* sum of a policy already paid up, whose minimum test was decided at the
+conversion. S opens the last three at 0 on its in-force point, and so does that point's
+twin.
 
 **Clocks.** `surplus_rate_table` is keyed by scenario and policy year: on the valuation
-clock, at the credit's month. `deckrv_table`'s ceilings are the issue year's.
-`inflation_factor(k)` is S's by policy year and SEC's on `t`.
+clock, at the credit's month. `deckrv_table`'s ceilings are the issue year's, and so is the
+floor under the surrender value: § 169 Abs. 3 VVG's from 2008 on, and half the net reserve
+before, which the library's reference R36 asks for and S, whose oldest contract is of 2012,
+does not do. `inflation_factor(k)` is S's by policy year and SEC's on `t`.
 
-**Crux.** The surplus accounts are constant within a year, so mid-year needs no column
-beyond those. S pays no renewal commission in the first projected year of a point it opens
-in force, since its test is on `k_start()`: SEC pays it, the in-force twins leave
-`commissions` and the cash flows to a test that states the difference. Premium freeze
-(`bfz_year`), the surrender floor, the shock and gap lapses that ship off are switched on in
-the splice.
+**Crux.** The reserves of a policy in force are struck on the basis of its own premium. The
+point carries that basis, its `rechnungszins`, `rating_factor`, `zillmer_on` and, through
+`cost_id`, its *Zillmersatz*; but the blend of the sexes is a Reference in S, today's
+tariff, and a contract written before 21 December 2012 has none. So it is a column, as in
+`Endowment_JP_SEC`. The net premium needs none: it follows from the basis. The surplus
+accounts are constant within a year, so mid-year needs no column beyond those. S pays no
+renewal commission in the first projected year of a point it opens in force, since its test
+is on `k_start()`: SEC pays it, and the twin leaves `commissions` and the cash flows of that
+month to a test that states the difference (`Cases.twin_departs`).
+
+**S's own, for the owner to decide.** First, a surrender under the *Bonussystem* forfeits
+the *Bonussumme*: § 169 Abs. 7 VVG owes the surplus already allotted beside the
+*Rückkaufswert*, and `surr_value_pp` pays nothing for it. S's point 8 is surrendered for
+37,870.06 € at the end of its twentieth year, and 6,860.32 € are lost beside them; of all
+its surrenders, weighted by their rates, the model pays 7,967.46 € and loses 1,046.39 €. No
+*Rückkaufswert* is held to the death benefit, as Abs. 2 has it: point 14 is surrendered for
+20,279.67 € when a death pays 18,000 €. Under *Beitragsverrechnung* a credit that finds no
+bill is paid nowhere, the excess over a premium, all of them after the last one, and the
+last policy year's: 850.00 € of point 9. `beta_shock`, `lapse_gap_a` and `ref_rate` are
+declared and described, and no cell of S reads them, so neither lapse loading moves
+anything. A `bfz_year` equal to `policy_term` whose election fails counts the cohort out
+twice in the last month, as a surrender and at the *Ablauf*. SEC computes the same in all
+five, and says so on its page. A `bfz_year` past `policy_term` divides by zero in S, and is
+refused in SEC.
 
 **Precedents.** `Endowment_JP_SEC`, `WholeLife_US_SEC`, `WP_UK_SEC`.
+
+**Record — M3 and M4.** Twenty-seven points: fourteen twins, eleven restated in force, two
+issued later. Bit for bit with modelx compiled, on the committed points, the splice grid,
+the contract's longest frames and where the caps bind. The module: 196 tests in its default
+run and 8 compile tests, and 35 more on the full grid. Seventy-two faults were put into the
+model one at a time. Sixty-nine failed a test. The other three were the last credit asked
+for on anniversaries alone, a text refused where nothing reads it, and a tolerance of the
+cash flow that does not grow with the count. Each now fails one added for it.
+
+Beyond the tests, thirty random S points in 203 rows, issued at the valuation date, restated
+in force and issued later, are S's cell by cell and compile bit for bit. And a second
+projection, written from the notes and the page and not from the model, gives the cash flows
+of 270 random points to 2e-15 of the sum insured. 190 of them are in force, on premiums,
+surcharges, blends and balances that are not today's, which S cannot open on, and 150 of any
+year of conclusion from 1995 on.
+
+**The nine kinds.** The reviews of FRV, Sofort and RV found errors of nine kinds that a
+builder's own tests do not see, and this model was held against each. Five were here:
+
+- § 169's floor was given to a contract of any year, as S gives it. It goes by `issue_year`
+  now;
+- an opening value no flow reads was replaced by 0 where it was out of range, so that a
+  check which reads it passed. It is handed on as given, and a premium below 0 is refused,
+  since the reserves read it when no bill does;
+- a guarantee of 0.25, a declared rate of 0.9 or a `rating_factor` of 150, each in per cent,
+  was projected. The bounds are now 0.1, 0.2 and 10;
+- the page left out of what reaches a policy in force that its reserves read
+  `mort_table.csv` and the `alpha_rate` of its row. It lists every Reference and every
+  column now, and a test holds the list to be whole;
+- the page had the balances be the last anniversary's. A policy whose next anniversary is
+  less than a month ahead has begun a multiple of 12 months, and no month makes that
+  anniversary's credit, so they are those of anniversary `duration_mth // 12`. The page also
+  says what an extract gives that has them before the close, and how a contract is given
+  whose *Ablauf* is less than a month ahead.
+
+The page also says how to state a contract whose sum, premium or terms have changed since
+issue, as its parts, since the *Beitragssumme* and the net premium are formed from the
+point's present ones. No share here counts an exit twice. No column holds a premium paid, so
+a payer by instalment is asked for the whole of the last credit, whatever its bills have
+used of it, and for nothing else of its own. And the tolerances were right: a test now fails
+each check on a fault of a euro on a contract, at one contract, a million and a thousand
+million.
+
+**Review.** The model was also reviewed by a reader who had not built it, as it stood before
+that check. The projection held: twenty-five random policies reopened at 114 later months on
+their own state, and sixty random rows projected apart from the model, agree to 1e-15;
+compiled equals modelx bit for bit on fifty invented points; and every number on the page is
+the model's. Beside the floor and the ranges above, it found:
+
+- the *Bonussumme* a surrender forfeits, which SEC repeats and the page had among the lesser
+  of S's habits. It comes first there now, and above;
+- half a year's premium taken for a year's, and the whole term's too. `Data` asked no more
+  than that the premiums pay for the smaller of the guaranteed sums, discounted. Now
+  `proj_len()` holds a premium that runs to the net premium of the contract's own basis,
+  which a right one is 6 to 29 % above, and to twice it, in modelx and compiled;
+- a contract with ten increases of 5 %, which one row values at 33,314.89 € for 27,568.63 €.
+  The page says how each change of a contract is entered, an increase as a contract of its
+  own, and what its parts do to the expenses of a policy;
+- an `issue_age_min` of 25, the youngest age the product is issued at, which refused
+  contracts any older book holds. It ships at 18, and the page names the three bounds and
+  says what widening each takes;
+- a page that let any column no flow reads hold what it may, while a paid-up sum is refused
+  on a contract still paying. It names the exceptions;
+- and five checks that could have been void unseen, since the twins compare one residual of
+  0 with another. Each is False on a faulted model, for one contract and for a million.
+
+The module now runs 201 tests by default, 8 compile tests, and 35 more on the full grid.
+Twenty-two more faults were put in, sixteen of them in what is refused and five a check made
+void. One was not seen, a premium compared with its surcharge on it; it now fails a case
+added for it, and each of the others a test. And the second projection, on 224 more random
+points, of lives from 18 on, tells the seventeen premiums that are out of range from the
+others as the model does, and agrees with it on the rest.
 
 ### 6.3 RV_DE_SEC — Klassische Rentenversicherung (M5, M6)
 

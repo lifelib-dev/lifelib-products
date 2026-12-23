@@ -127,6 +127,10 @@ MONTHLY = {"grid": "monthly", "age_basis": "ALB", "discounted": False}
 MODELS = {
     # Kapitalbildende Lebensversicherung und private Rentenversicherung (Schicht 3)
     "KLV_DE_S": ("products/kapitallebensversicherung/KLV_DE_S", MONTHLY),
+    "KLV_DE_SEC": ("products/kapitallebensversicherung/KLV_DE_SEC", MONTHLY | {
+        "twin": "KLV_DE_S", "stage": "EC", "param": "idx",
+        "reporting": ("policy_id", "sex", "smoker", "prem_freq", "unterjaehrig_form",
+                      "cost_id", "surplus_use", "scenario_id")}),
     "RV_DE_S": ("products/klassische_rentenversicherung/RV_DE_S", MONTHLY),
     "FRV_DE_S": ("products/fondsgebundene_rentenversicherung/FRV_DE_S", MONTHLY),
     "FRV_DE_SEC": ("products/fondsgebundene_rentenversicherung/FRV_DE_SEC", MONTHLY | {
@@ -208,6 +212,10 @@ INPUT_FILES = {
     "KLV_DE_S": {
         "cost_table.csv", "deckrv_table.csv", "freq_loading_table.csv",
         "lapse_table.csv", "model_point_table.csv", "mort_table.csv",
+        "surplus_rate_table.csv"},
+    "KLV_DE_SEC": {
+        "cost_table.csv", "deckrv_table.csv", "freq_loading_table.csv",
+        "lapse_table.csv", "model_point_table_sec.csv", "mort_table.csv",
         "surplus_rate_table.csv"},
     "Pflege_DE_S": {
         "basis_table.csv", "benefit_scale_table.csv", "care_table.csv",
