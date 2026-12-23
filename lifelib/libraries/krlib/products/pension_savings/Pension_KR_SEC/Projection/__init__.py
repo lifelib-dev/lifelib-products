@@ -1746,9 +1746,13 @@ def pols_if_at(t, timing):
         연금개시일, :mod:`~.Pension_KR_S`'s closed form on the count at the 연금개시일, read
         at ``max(switch_mth(), t_entry())``: flat until the last certain instalment, or
         ``max(1{guarantee}, L(t) / L_base)`` times it on the 종신연금형, the ``max`` keeping a
-        NaN.  Where the annuitant cannot be alive at the 연금개시일, ``L_base`` 0, a mortality
-        rate of 1 below the 연금개시나이, which the tables admit, the ratio is 0, as every
-        ``L(t)`` from it is, where :mod:`~.Pension_KR_S` divides by zero.  It is 0 before
+        NaN.  ``L_base`` is never 0 where the tables and the point decide it, ``Data``
+        refusing a survival of 0 there and a table that takes it to 0 before the
+        연금개시일 (its rules 14, 20 and 23); where the projection alone decides it, on a
+        ``ratchet`` point whose table the 연금개시일 decides or a survival that underflows,
+        the ratio divides by 0 and raises :mod:`~.Pension_KR_S`'s own
+        ``ZeroDivisionError``, in every payout month as :mod:`~.Pension_KR_S`'s does
+        (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).  It is 0 before
         ``t_entry()`` and from ``t = proj_len()``, as :mod:`~.Pension_KR_S`'s
         ``pols_if(proj_len())`` is.
 
@@ -1779,7 +1783,7 @@ def pols_if_at(t, timing):
             return base if duration_mth(t) < n + 12 * payout_term_y() else 0.0
         guaranteed = 1.0 if duration_mth(t) - n < 12 * guar_term_y() else 0.0
         lives = lives_if_base()
-        ratio = lives_if(t) / lives if lives != 0.0 else 0.0 * lives_if(t)
+        ratio = lives_if(t) / lives
         if not ratio == ratio:
             return base * ratio
         return base * max(guaranteed, ratio)

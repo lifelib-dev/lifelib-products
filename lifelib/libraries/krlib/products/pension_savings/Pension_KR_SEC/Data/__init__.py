@@ -191,7 +191,14 @@ def model_point_table():
     14. ``lives_if_init`` is a number from 0 to 1 on every point, exactly 1 on a point not
         yet in force, and above 0 on a 종신연금형 point valued past its 보증지급기간,
         ``duration_mth >= n + 12 g``, whose count the survival is divided by there: an
-        annuitant dead past the guarantee owes nothing;
+        annuitant dead past the guarantee owes nothing; and above 0 on a contract in force
+        at or before its 연금개시일, ``0 < duration_mth <= n``, on a 종신연금형 point, whose
+        count :mod:`~.Pension_KR_S` divides by the survival to the 연금개시일 in every month
+        from it (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*), and on any point
+        counting contracts, a survival of 0 holding none in :mod:`~.Pension_KR_S`, whose
+        count through the deferral is the survival times the surrenders' survival: only a
+        확정기간연금형 point counting none may carry a survival of 0 there, which its
+        instalments do not divide by;
     15. ``cum_prem_pp_init`` is a number, 0 or more, on a contract in force,
         ``duration_mth`` above 0, and blank on one not yet in force; and it lies, to 1e-12
         of itself, between the premiums of the months a 납입유예 cannot have suspended,
@@ -216,7 +223,19 @@ def model_point_table():
         annuity is 0 where its 평가액 is 0, the 연금연액 being struck from the 평가액 by a
         factor (:mod:`~.Pension_KR_S`'s ``F_net / adue x (1 - c)``); an annuity of 0 on a
         평가액 above 0 is history S reaches, under an annuity charge of 1 or a credited rate
-        at the switch near -1, whose factor overflows;
+        at the switch near -1, whose factor overflows.  The 평가액 is at least
+        ``min_fund_ratio`` times ``cum_prem_pp_init``, less 1e-12 of it, on a point whose
+        100.1% floor applies, ``min_fund_on`` 1, and that carries no loan and no dividend,
+        ``loan_on`` 0 and ``par`` 0: :mod:`~.Pension_KR_S` strikes it there as the fund at
+        its floor, ``max(av, min_fund_ratio x cum_prem)``, and no premium moves the
+        premiums paid after the 연금개시일; on a 배당 or a loan point no such bound holds,
+        a 납입유예's charges taking the dividends below 0 and the loan netting against the
+        fund.  And the annuity is at most what its 평가액 can strike, ``12 (1 - c)`` times
+        it on a 확정기간연금형 point and ``24/13 (1 - c)`` times it on a 종신연금형 point,
+        ``c`` the ``annuity_charge_rate``, to 1e-12 of it: the certain factor is at least
+        a twelfth, its first instalment's term, and the life factor at least 13/24, its
+        first year less the ``(f - 1) / (2f)`` correction, each met only as the credited
+        rate at the switch grows without bound;
     20. ``surv_to_payout_init`` is a number above 0 and at most 1, and at least
         ``lives_if_init``, survival only falling, on a 종신연금형 point valued after its
         연금개시일 inside its 보증지급기간, ``n < duration_mth < n + 12 g``, and blank on
@@ -230,7 +249,27 @@ def model_point_table():
         ``annuitant_revised`` on a ``commencement`` or ``ratchet`` point and
         ``mort_table_struck`` where set, a table :func:`mort_anchors` holds for its sex.
         So reading the table reads the lapse, path, ladder, mortality and anchor tables,
-        each checked, and the pricing and tax tables, which rules 11, 13 and 17 read.
+        each checked, and the pricing and tax tables, which rules 11, 13, 17, 19, 23 and 24
+        read;
+    23. on a 종신연금형 point valued at or before its 연금개시일, on the ``issue`` vintage
+        or the ``commencement`` one, ``mort_be_factor`` times the rate of the table its
+        deferral reads, ``mort_table_issue`` or ``annuitant_revised``, is below 1 at every
+        age the deferral reads, from the attained age at the valuation date to the one
+        before ``annuity_age_eff()``: at 1 or more the survival falls to 0 by the
+        연금개시일, which :mod:`~.Pension_KR_S` divides every payout month's count by,
+        raising its unnamed ``ZeroDivisionError`` (JPLIB-SEC-PLAN.md §4, *Decided at the
+        review of M18*).  On a ``ratchet`` point the projection decides the table at the
+        연금개시일, and on a survival that underflows there the projection alone decides
+        it, so each keeps :mod:`~.Pension_KR_S`'s own words, raised by
+        ``Projection.pols_if_at``;
+    24. on a point valued at or before its 연금개시일, the credited rate there, the
+        greater of its path's 공시이율 at month ``n - duration_mth`` and its ladder's
+        floor at policy year ``n / 12``, leaves each annuity factor's divisor above 0, as
+        :mod:`~.Pension_KR_S` divides by it naming nothing: on a 확정기간연금형 point a rate
+        above 0 at which ``d^(12) = f (1 - (1 - i / (1 + i)) ** (1 / f))`` rounds to 0,
+        and on a 종신연금형 point one at which ``(1 + i) ** j`` underflows to 0 by the
+        table's terminal age, ``j`` to ``omega - annuity_age_eff()``, on each table the
+        factor reads, both on a ``ratchet`` point, are refused.
     """
     name = model_point_file                                          # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -394,6 +433,13 @@ def model_point_table():
         raise ValueError(f"{name}: lives_if_init must be above 0 on a jongsin "
                          f"yeongeum-hyeong point valued past its bojeung jigeup gigan, "
                          f"whose count it divides; it is not at point_id {bad}")
+    bad = table.index[deferral & (life | (count > 0)) & ~(lives > 0)].tolist()
+    if bad:
+        raise ValueError(f"{name}: lives_if_init must be above 0 on a contract in force at "
+                         f"or before its yeongeum gaesiil, on a jongsin yeongeum-hyeong "
+                         f"point, whose count is divided by the survival to the yeongeum "
+                         f"gaesiil, and on any point counting contracts, a survival of 0 "
+                         f"holding none; it is not at point_id {bad}")
     paid = pd.to_numeric(table["cum_prem_pp_init"], errors="coerce")  # noqa: F821
     bad = table.index[in_force & ~((paid >= 0) & (paid < float("inf")))].tolist()
     if bad:
@@ -473,6 +519,26 @@ def model_point_table():
         raise ValueError(f"{name}: annuity_amount_pp_init must be 0 where "
                          f"annuity_fund_net_pp_init is 0, the yeongeon-aek being struck "
                          f"from the pyeonggaaek; it is not at point_id {bad}")
+    floor_on = pd.to_numeric(table["min_fund_on"], errors="coerce") == 1  # noqa: F821
+    ratio = float(pricing.loc["min_fund_ratio", "value"])
+    bad = table.index[payout & floor_on & ~loan_on & ~par
+                      & (net < ratio * paid * (1.0 - 1e-12))].tolist()
+    if bad:
+        raise ValueError(f"{name}: annuity_fund_net_pp_init must be at least "
+                         f"min_fund_ratio, {ratio}, times cum_prem_pp_init, to 1e-12, on a "
+                         f"contract valued after its yeongeum gaesiil whose floor applies, "
+                         f"min_fund_on 1, with no loan and no dividend, loan_on 0 and par "
+                         f"0; it is not at point_id {bad}")
+    charge = float(pricing.loc["annuity_charge_rate", "value"])
+    scale = certain.map({True: 12.0, False: 24.0 / 13.0})
+    bad = table.index[payout & (amount > net * (scale * (1.0 - charge))
+                                * (1.0 + 1e-12))].tolist()
+    if bad:
+        raise ValueError(f"{name}: annuity_amount_pp_init must be at most what its "
+                         f"annuity_fund_net_pp_init can strike, 12 times it on a hwakjeong "
+                         f"gigan yeongeum-hyeong point and 24/13 times it on a jongsin "
+                         f"yeongeum-hyeong point, less the annuity_charge_rate, {charge}, "
+                         f"to 1e-12; it is not at point_id {bad}")
     guaranteed = life & payout & (months < n + 12 * g)
     surv = pd.to_numeric(table["surv_to_payout_init"], errors="coerce")  # noqa: F821
     bad = table.index[guaranteed & ~((surv > 0) & (surv <= 1)
@@ -536,6 +602,71 @@ def model_point_table():
                          f"mort_table_struck where set, must be a table of "
                          f"{mort_table_file} and {mort_anchor_file} for the point's sex; "
                          f"it is not at point_id {bad}")             # noqa: F821
+    # the zero divisors the tables and the point decide, which Pension_KR_S raises unnamed
+    factor = float(pricing.loc["mort_be_factor", "value"])
+    rates = {key: float(v) for key, v in mort_rates()["mort_rate"].items()}
+    omegas = {(t, s): int(v) for (t, s, item), v in mort_anchors()["value"].items()
+              if item == "omega_age"}
+    vintage = table["mort_vintage"]
+    deferred = months <= n
+    bad = []
+    for label in table.index[life & deferred & (vintage != "ratchet")]:
+        tbl = (table.at[label, "mort_table_issue"] if vintage[label] == "issue"
+               else "annuitant_revised")
+        sex = table.at[label, "sex"]
+        start = int(x[label]) + max(int(months[label]), 0) // 12
+        stop = min(int(x[label]) + int(n[label]) // 12, omegas[(tbl, sex)])
+        if any(factor * rates[(tbl, sex, age)] >= 1.0 for age in range(start, stop)
+               if (tbl, sex, age) in rates):
+            bad.append(label)
+    if bad:
+        raise ValueError(f"{name}: mort_be_factor, {factor}, times the rate of the table "
+                         f"a jongsin yeongeum-hyeong point's deferral reads must be below "
+                         f"1 at every age it reads, the survival to the yeongeum gaesiil, "
+                         f"which its count is divided by from there, falling to 0 "
+                         f"otherwise; it is not at point_id {bad}")
+    path_of, ladder_of = {}, {}
+    for (path, month), rate in decl_paths()["decl_rate"].items():
+        path_of.setdefault(path, []).append((month, float(rate)))
+    for (ladder, year), rate in guar_ladders()["min_guar_rate"].items():
+        ladder_of.setdefault(ladder, []).append((year, float(rate)))
+    f = int(float(pricing.loc["annuity_freq", "value"]))
+    certain_bad, life_bad = [], []
+    for label in table.index[deferred]:
+        at = int(n[label]) - int(months[label])
+        held = [(month, rate) for month, rate in path_of[table.at[label, "decl_path_id"]]
+                if month <= at]
+        if not held:
+            continue
+        year = int(n[label]) // 12
+        floor = max((y, rate) for y, rate in ladder_of[table.at[label, "guar_ladder"]]
+                    if y <= year)[1]
+        i = max(max(held)[1], floor)
+        if certain[label]:
+            if i > 0.0 and f * (1.0 - (1.0 - i / (1.0 + i)) ** (1.0 / f)) == 0.0:
+                certain_bad.append(label)
+            continue
+        x0 = int(x[label]) + int(n[label]) // 12
+        sex = table.at[label, "sex"]
+        read = {"issue": [table.at[label, "mort_table_issue"]],
+                "commencement": ["annuitant_revised"],
+                "ratchet": [table.at[label, "mort_table_issue"], "annuitant_revised"]}
+        if any(omegas[(tbl, sex)] >= x0 and (1.0 + i) ** (omegas[(tbl, sex)] - x0) == 0.0
+               for tbl in read[vintage[label]]):
+            life_bad.append(label)
+    if certain_bad:
+        raise ValueError(f"{name}: the credited rate at the yeongeum gaesiil, the greater "
+                         f"of the decl_path_id's gongsi iyul and the guar_ladder's floor "
+                         f"there, must leave the hwakjeong gigan yeongeum-hyeong factor's "
+                         f"d^(12), which it divides by, above 0 where the rate is above 0; "
+                         f"it does not at point_id {certain_bad}")
+    if life_bad:
+        raise ValueError(f"{name}: the credited rate at the yeongeum gaesiil, the greater "
+                         f"of the decl_path_id's gongsi iyul and the guar_ladder's floor "
+                         f"there, must leave (1 + i) ** j, which the jongsin "
+                         f"yeongeum-hyeong factor divides by, above 0 at every year j to "
+                         f"the terminal age of each table it reads; it does not at "
+                         f"point_id {life_bad}")
     return table
 
 

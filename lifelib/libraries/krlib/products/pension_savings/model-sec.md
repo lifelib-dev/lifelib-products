@@ -148,13 +148,13 @@ no month already run (UKLIB-SEC-PLAN.md K14):
 | `decl_path_id` | a path of `decl_rate_table_sec.csv` | from the valuation date | the 공시이율 path the point is credited on, keyed by the month from the valuation date: `Pension_KR_S`'s scenario itself on a twin, and re-based to a restated row's month, `base-M84`, or a future row's, `hybrid-F13`, each copy keeping the scenario's `provenance` (KRLIB-SEC-PLAN.md §6.8, *Decided* 1; KR5) |
 | `guar_ladder` | a ladder of `guar_rate_table_sec.csv` | issue | the 최저보증이율 ladder the contract was sold under, keyed by the policy year; `Pension_KR_S`'s ladder, `modal`, on every generated row (§6.8, *Decided* 2) |
 | `mort_table_issue` | a table of `mort_table.csv` | issue | the 연금사망률 (*yeongeum samangnyul*, annuitant mortality) filed at 가입 (*gaip*, issue), which the `issue` vintage strikes on and the deferral is decremented on; `annuitant_issue` on every generated row (§6.8, *Decided* 2) |
-| `lives_if_init` | a probability from 0 to 1 | the start of month 0 | the annuitant's survival from issue, which the published survival rolls on from and, past the 보증지급기간, the payout count divides by; 1 on a contract not yet in force |
+| `lives_if_init` | a probability from 0 to 1 | the start of month 0 | the annuitant's survival from issue, which the published survival rolls on from and, past the 보증지급기간, the payout count divides by; 1 on a contract not yet in force; above 0 on a contract in force at or before its 연금개시일 on a 종신연금형 point, whose count is divided by the survival to the 연금개시일, and on any point counting contracts, a survival of 0 holding none |
 | `cum_prem_pp_init` | won per contract, 0 or more | the start of month 0 | the premiums paid to date, which the 100.1% floor reads at the 연금개시일, between those of the months a 납입유예 cannot have suspended and those of every month since issue within the premium term, to 1e-12 of itself, history where the model-wide year of the 납입유예 has moved since; blank on a contract not yet in force |
 | `av_pp_init` | won per contract | the start of month 0, before month 0's premium | the 계약자적립액, a finite number, below 0 where a 납입유예's charges have run it down; on a contract in force at or before its 연금개시일, and blank on every other point |
 | `loan_pp_init` | won per contract, 0 or more | the start of month 0 | the 보험계약대출 outstanding, on a loan point valued after the draw and at or before its 연금개시일, at most the 해약환급금 (*haeyak hwangeupgeum*, surrender value) and a cent; blank on every other point, a point valued in the draw month drawing in month 0 |
 | `div_acc_pp_init` | won per contract | the start of month 0 | the 계약자배당 accumulated, on a 배당 (*baedang*, participating) point in force at or before its 연금개시일, 0 where its `div_rate` is 0 and on a point in force one month, whose fund opened at nil; blank on every other point (§6.8, *Decided* 4) |
-| `annuity_amount_pp_init` | won a year per contract, 0 or more | the 연금개시일 | the 연금연액 (*yeongeum yeonaek*, annual annuity) struck at the 연금개시일, on the 연금사망률 and the 공시이율 then, which a contract in payment keeps through a table revision, 0 where the 평가액 it was struck from is 0; on a contract valued after its 연금개시일, and blank on every other point, whose annuity is struck in the projection at the valuation date's tables |
-| `annuity_fund_net_pp_init` | won per contract, 0 or more | the 연금개시일 | the 평가액 (*pyeonggaaek*, the fund the annuity was bought with), the fund at its 100.1% floor plus the dividends less the loan, which the 연금수령한도 reads in every payment year; on a contract valued after its 연금개시일, and blank on every other point |
+| `annuity_amount_pp_init` | won a year per contract, 0 or more | the 연금개시일 | the 연금연액 (*yeongeum yeonaek*, annual annuity) struck at the 연금개시일, on the 연금사망률 and the 공시이율 then, which a contract in payment keeps through a table revision, 0 where the 평가액 it was struck from is 0, and at most what that 평가액 strikes, `12 (1 − c)` times it on a 확정기간연금형 point and `24/13 (1 − c)` on a 종신연금형 point, `c` the annuity charge, to 1e-12; on a contract valued after its 연금개시일, and blank on every other point, whose annuity is struck in the projection at the valuation date's tables |
+| `annuity_fund_net_pp_init` | won per contract, 0 or more | the 연금개시일 | the 평가액 (*pyeonggaaek*, the fund the annuity was bought with), the fund at its 100.1% floor plus the dividends less the loan, which the 연금수령한도 reads in every payment year, at least `min_fund_ratio` times the premiums paid, to 1e-12, on a point whose floor applies and that carries no loan and no dividend, and held to no floor on a 배당 or loan point, a 납입유예's charges taking the dividends below 0 and the loan netting against the fund; on a contract valued after its 연금개시일, and blank on every other point |
 | `surv_to_payout_init` | a probability above 0, at most 1, at least `lives_if_init` | the 연금개시일 | the annuitant's survival from issue to the 연금개시일, which the count past the 보증지급기간 divides by; on a 종신연금형 point valued inside its 보증지급기간, and blank on every other point |
 | `mort_table_struck` | `mort_table_issue` or `annuitant_revised` | the 연금개시일 | the vintage the ratchet struck the 연금연액 on, of the two it strikes between, which runs the payout's decrement too; on a `ratchet` 종신연금형 point valued after its 연금개시일, and blank on every other point |
 
@@ -200,9 +200,17 @@ or starting past its 납입기간; each opening-state column outside its range o
 that hold it, or present on a point that does not, as the table above says, the states
 `Pension_KR_S` brings no point to among them (premiums paid outside what the schedule can
 have paid, dividends where none is declared or a month after issue, an annuity struck from a
-nil 평가액, a vintage struck the ratchet does not strike between); and a lapse basis, a path, a ladder or an annuitant table the tables do not
-hold. Each assumption table
-is checked before a value of it is read: every table but the expense table as the model
+nil 평가액 or above what its 평가액 strikes, a 평가액 below its 100.1% floor, a survival of 0
+in the deferral on the 종신연금형 or with contracts counted, a vintage struck the ratchet does
+not strike between); a lapse basis, a path, a ladder or an annuitant table the tables do not
+hold; and the zero divisors the tables and a point decide, on which `Pension_KR_S` raises an
+unnamed `ZeroDivisionError` (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*): on a
+종신연금형 point on the issue or commencement vintage valued at or before its 연금개시일,
+`mort_be_factor` times a rate its deferral reads at 1 or more, which takes the survival to
+the 연금개시일, the payout count's divisor, to 0; and on a point valued at or before its
+연금개시일, a credited rate there at which the certain factor's `d^(12)` or a power
+`(1 + i) ** j` of the life factor rounds to 0. Each assumption table is checked before a
+value of it is read: every table but the expense table as the model
 point table is read, and the expense table at the first expense; a key that is not whole,
 gapped or repeated, a code it does not know, a ladder without its year 0, a frequency other
 than 12 (§6.8, *Decided* 8), a terminal age the rates fall short of or a law outside its
@@ -337,9 +345,12 @@ at every `t` of every frame, and the count carried into `t + 1` is exactly the
 end-of-month count, `pols_if_at(t, AFT_DECR)`. The carried count is not `pols_if(t + 1)`,
 which holds the next month's new business on a point issued then. Inside the 보증지급기간 no
 death is counted, every contract owed its instalments; past it the deaths are the count's
-own run-off, `pols_if(t) − pols_if_at(t + 1, BEF_NB)`. Where the annuitant cannot be alive at
-the 연금개시일, a mortality rate of 1 below the 연금개시나이, which the tables admit, the
-survival's ratio is 0, where `Pension_KR_S` divides by zero.
+own run-off, `pols_if(t) − pols_if_at(t + 1, BEF_NB)`. The survival to the 연금개시일, which
+the 종신연금형's count divides by in every payout month, is never 0 where the tables and the
+point decide it, `Data` refusing a survival of 0 there and a table that takes it to 0 before
+the 연금개시일; where the projection alone decides it, on a `ratchet` point whose table the
+연금개시일 decides or a survival that underflows, the count divides by 0 and raises
+`Pension_KR_S`'s own `ZeroDivisionError`, as `Pension_KR_S` does.
 
 The frame is `is_active(t)`, `0 ≤ duration_mth(t) < end_mth()`, `Pension_KR_S`'s own frame
 from issue on the policy clock. Outside the frame, before issue and from the frame's end on,
@@ -415,8 +426,10 @@ lacked would fail it.
 in part, a blank rate lost through a bound-first floor or the credited rate's `max`, `int()`
 cutting a column that is not whole, a frequency other than 12 priced at it and paid
 monthly all the same, a run-off of one year dividing by zero, a survival of 0 at the
-연금개시일 dividing by zero, and unscaled tolerances that fail from a million contracts. Here
-each is refused or does not arise.
+연금개시일 and an annuity factor's divisor of 0 dividing by zero, naming nothing, and
+unscaled tolerances that fail from a million contracts. Here each is refused by name or does
+not arise, but a survival to the 연금개시일 the projection alone takes to 0, which raises
+`Pension_KR_S`'s own words, as it does there.
 
 ## Tests
 
