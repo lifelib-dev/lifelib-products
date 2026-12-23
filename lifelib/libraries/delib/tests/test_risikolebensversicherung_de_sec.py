@@ -54,6 +54,10 @@ def _cell(column, value, line=2):
 
 
 NUMBER, WHOLE_YEARS = "a number, 0 or more", "a whole number of years, 1 or more"
+STATE = ("prem_gross_level_pp_init", "prem_freq_load_init", "risk_margin_rate_init",
+         "prem_paid_pp_init", "lapse_cum_init")
+PAYING = "on a policy in force whose paying term runs"
+FULL = "the guaranteed premium, prem_gross_level_pp_init times prem_freq_load_init"
 
 CASES = Cases(
     sec=SEC,
@@ -95,7 +99,10 @@ CASES = Cases(
                                            "beitragsverrechnung_rate")),
           ("gamma_rate", 0.001, ("prem_gross_level_pp",)),
           ("zillmer_rate", 0.01, ("prem_gross_level_pp",)),
-          ("sex_mix_male", 1.0, ("prem_gross_level_pp",))),
+          ("sex_mix_male", 1.0, ("prem_gross_level_pp",)),
+          ("freq_loading_table.csv",
+           lambda t: t.assign(prem_freq_load=t["prem_freq_load"] + 0.01),
+           ("prem_freq_load", ("prem_gross_pp", (0,)), ("prem_gross_inst_pp", (0,))))),
     columns={
         "policy_count": (NUMBER, (-0.5,)),
         "duration_mth": ("a whole number of months, -120 or more", (-121,)),
@@ -107,29 +114,49 @@ CASES = Cases(
         "issue_age2": ("a whole number of years, 0 or more", (-1,)),
         "rating_factor": ("a number above 0", (0.0, -1.0)),
         "prem_gross_level_pp_init": (NUMBER, (-1.0,)),
-        "risk_margin_rate_init": (NUMBER, (-0.1,)),
+        "prem_freq_load_init": ("a number from 0 to below 2", (-0.1, 2.0, 105.0)),
+        "risk_margin_rate_init": ("a number from 0 to below 1", (-0.1, 1.0, 46.59)),
         "prem_paid_pp_init": (NUMBER, (-1.0,)),
-        "lapse_cum_init": ("a number from 0 to 1", (-0.1, 1.5)),
+        "lapse_cum_init": ("a number from 0 to below 1", (-0.1, 1.0, 31.06)),
     },
+    read_on={"issue_age2": (10, 21)},
     malformed=(
         ("a point_id that is no whole number", lambda t: t.rename(index={3: 3.5}),
          f"{FILE}: point_id must be a whole number; it is not at point_id [3.5]"),
         ("a paying term past the cover", put(1, prem_term=26),
          f"{FILE}: prem_term must be policy_term or less; it is not at point_id [1]"),
         ("in force without its premium", put(8, prem_gross_level_pp_init=0.0),
-         f"{FILE}: prem_gross_level_pp_init must be above 0 on a policy in force; it is "
+         f"{FILE}: prem_gross_level_pp_init must be above 0 {PAYING}; it is not at "
+         "point_id [8]"),
+        ("in force without its surcharge", put(18, prem_freq_load_init=0.0),
+         f"{FILE}: prem_freq_load_init must be above 0 {PAYING}; it is not at point_id "
+         "[18]"),
+        ("in force without its bill", put(8, prem_paid_pp_init=0.0),
+         f"{FILE}: prem_paid_pp_init must be above 0 and at most {FULL}, {PAYING}; it is "
          "not at point_id [8]"),
+        ("a premium given per instalment", put(18, prem_gross_level_pp_init=42.88),
+         f"{FILE}: prem_paid_pp_init must be above 0 and at most {FULL}, {PAYING}; it is "
+         "not at point_id [18]"),
+        ("a surcharge given without its 1", put(18, prem_freq_load_init=0.05),
+         f"{FILE}: prem_paid_pp_init must be above 0 and at most {FULL}, {PAYING}; it is "
+         "not at point_id [18]"),
+        ("a rebate on a policy without surplus", put(8, surplus_form="keine"),
+         f"{FILE}: prem_paid_pp_init must be {FULL}, where surplus_form is keine; it is "
+         "not at point_id [8]"),
+        ("a rebate and no margin", put(18, risk_margin_rate_init=0.0),
+         f"{FILE}: risk_margin_rate_init must be above 0 where prem_paid_pp_init is below "
+         "the guaranteed premium and the paying term runs past the next anniversary; it is "
+         "not at point_id [18]"),
         *((f"{column} on new business", put(3, **{column: 0.5}),
            f"{FILE}: {column} must be 0 on a policy not in force, duration_mth 0 or less; "
            "it is not at point_id [3]")
-          for column in ("prem_gross_level_pp_init", "risk_margin_rate_init",
-                         "prem_paid_pp_init", "lapse_cum_init")),
+          for column in STATE),
         ("a sex that is neither", put(5, sex="D"),
          f"{FILE}: sex must be M or F; it is not at point_id [5]"),
         ("a blank smoker status", put(5, smoker=None),
          f"{FILE}: smoker must be N or R; it is not at point_id [5]"),
         ("a second life of no status", put(10, smoker2="-"),
-         f"{FILE}: smoker2 must be N or R, or - on a single life; it is not at point_id "
+         f"{FILE}: smoker2 must be N or R on a point of two lives; it is not at point_id "
          "[10]"),
         ("a premium form that is neither", put(5, premium_form="flexibel"),
          f"{FILE}: premium_form must be laufend or einmal; it is not at point_id [5]"),
@@ -235,6 +262,19 @@ CASES = Cases(
         ("in force past its cover", 8, {"duration_mth": 360},
          "duration_mth 360 is at or past the end of cover, policy month 360"),
     ),
+    # Point 21 is of two lives, so that its reader meets a single life's blank columns.
+    sampled=(1, 8, 15, 21, 22),
+    unread=(
+        ("a second life on a single one", 8, {}, {"issue_age2": None, "smoker2": None}),
+        ("a premium once the paying term is over", 19,
+         {"duration_mth": 150, "prem_paid_pp_init": 0.0},
+         {"prem_gross_level_pp_init": 0.0, "prem_freq_load_init": 0.0,
+          "risk_margin_rate_init": 0.0}),
+        ("a margin with no bill left to declare", 19, {}, {"risk_margin_rate_init": 0.0}),
+        ("a margin without surplus", 18,
+         {"surplus_form": "keine", "prem_paid_pp_init": 1.05 * 514.5244497293801},
+         {"risk_margin_rate_init": 0.0}),
+    ),
     sizes=_sizes,
     extremes=_extremes,
     stale=("expense_infl", 0.5, "expenses", [13]),
@@ -249,50 +289,69 @@ class TestSec(SecTests):
 # What a policy in force keeps, and what of today reaches it
 
 
-def test_today_s_declaration_reaches_a_policy_in_force(sec_model):
-    """The *Zahlbeitrag* of point 8 is its own guaranteed premium less today's rebate.
+def test_today_s_declaration_reaches_a_policy_at_its_next_anniversary():
+    """The *Zahlbeitrag* is a policy year's: the year under way is billed as it opened, and
+    from the next anniversary the bill is the policy's own guaranteed premium less today's
+    rebate.
 
-    G and the margin are the row's, the rebate ``decl_scale`` × 90 % of that margin: at
-    half the declaration the bill rises, the guarantee does not, and at none the bill is the
-    guarantee.
+    G, its surcharge and the margin are the row's, the rebate ``decl_scale`` × 90 % of that
+    margin.  The valuation date is point 8's twelfth anniversary, so its bill is today's
+    from month 0; points 16 and 18, 126 and 100 months in, pay the old one to months 5 and
+    7; and point 19 pays its last to month 8, when its paying term ends.  Whatever is
+    declared, the guarantee stays.
     """
-    row = CASES.committed().loc[8]
-    g, margin = row["prem_gross_level_pp_init"], row["risk_margin_rate_init"]
-    assert (g, margin) == (pytest.approx(549.9138829710478), pytest.approx(0.46591077851))
+    rows = CASES.committed()
+    assert tuple(rows.loc[8, list(STATE[:4])]) == pytest.approx(
+        (549.9138829710478, 1.0, 0.46591077851, 319.324158173064), rel=1e-10)
     for scale in (1.0, 0.5, 0.0):
         with reading(model_path(SEC), "declared", {"decl_scale": scale}) as model:
-            p = point(model, 8)
-            assert p.prem_gross_pp(0) == g
-            assert p.prem_paid_pp(0) == pytest.approx(g * (1.0 - scale * 0.9 * margin),
-                                                      rel=1e-14)
-    assert point(sec_model, 8).prem_paid_pp(0) == pytest.approx(row["prem_paid_pp_init"])
+            for label, first in ((8, 0), (16, 6), (18, 8), (19, 9)):
+                level, load, margin, paid = rows.loc[label, list(STATE[:4])]
+                p = point(model, label)
+                assert p.is_opening_year(0) is (first > 0)
+                for t in range(first + 13):
+                    due = t < first or label != 19
+                    want = paid if t < first else due * level * load * (
+                        1.0 - scale * 0.9 * margin)
+                    assert p.prem_gross_pp(t) == due * level * load, (label, t)
+                    assert p.prem_paid_pp(t) == pytest.approx(want, rel=1e-14), (label, t)
 
 
-def test_a_cut_declaration_shocks_the_lapses_of_its_first_twelve_months(tmp_path):
-    """A declaration cut to nothing at the valuation date raises the bill of every policy in
-    force, and with the shock lapse on they lapse the more for twelve months, no longer.
+def test_a_cut_declaration_shocks_the_lapses_of_the_policy_year_it_raises(tmp_path):
+    """A declaration cut to nothing raises the bill of every policy in force at its next
+    anniversary, and with the shock lapse on they lapse the more in the policy year that
+    opens there: in all twelve months of it, and in no other.
 
-    Point 8's bill goes from 319.32 to its guaranteed 549.91, 1.7221 times: the lapse rate
-    of its first twelve months is the table's by that ratio at a loading of 1, and from the
-    thirteenth the bill twelve months back is today's.  A policy in its first policy year
-    has no bill to compare until its first anniversary; one issued now has none before
-    today's.
+    Point 8, at its anniversary, is shocked at once: its bill goes from 319.32 to its
+    guaranteed 549.91, 1.7221 times, and the lapse rate is the table's by that ratio at a
+    loading of 1.  Point 16 is shocked from month 6, and a policy in its first policy year,
+    five months in, from its first anniversary; one issued now has no bill before today's.
     """
     young = put(15, duration_mth=5)(CASES.committed())
     refs = {"decl_scale": 0.0, "shock_lapse_lambda": 1.0}
     with reading(CASES.inputs(tmp_path, young), "shock", refs) as model:
         ratio = 549.9138829710478 / 319.32415817306435
-        for label, shocked in ((8, range(12)), (15, range(7, 12)), (1, ())):
+        for label, first in ((8, 0), (16, 6), (15, 7), (1, None)):
             p = point(model, label)
             for t in range(30):
                 want = 1.0
-                if t in shocked:
+                if first is not None and first <= t < first + 12:
                     row = CASES.committed().loc[label]
                     want = row["prem_gross_level_pp_init"] / row["prem_paid_pp_init"]
                 assert p.shock_lapse_factor(t) == pytest.approx(want, rel=1e-14), (label, t)
                 assert p.lapse_rate(t) == pytest.approx(
                     p.lapse_rate_base(t) * want, rel=1e-14), (label, t)
         assert point(model, 8).shock_lapse_factor(0) == pytest.approx(ratio, rel=1e-14)
+
+
+def test_a_bill_rounded_to_the_cent_above_its_guarantee_is_the_guarantee(tmp_path):
+    """An extract's amounts are cents: a bill without a rebate may come out a hair above the
+    premium it equals, and nothing is then netted off."""
+    table = put(16, surplus_form="keine", prem_paid_pp_init=1275.42)(CASES.committed())
+    with reading(CASES.inputs(tmp_path, table), "cents") as model:
+        p = point(model, 16)
+        assert p.prem_rebate_pp(0) == 0.0 and p.prem_paid_pp(0) == p.prem_gross_pp(0)
+        assert p.check_prem_split() and p.check_net_cf()
 
 
 def test_each_tranche_s_suicide_window_goes_on_where_it_stood(sec_model):
@@ -333,7 +392,7 @@ def test_each_cap_binds_past_its_bound_and_not_at_it(tmp_path):
     """Mortality and lapse are capped at 1, and the declared rate at ``v_max``.
 
     ``mort_be_factor`` is set to the reciprocal of point 13's last rate, where the product
-    rounds to 1 or below it, and to twice that; the bill before the valuation date is made a
+    rounds to 1 or below it, and to twice that; the bill of the year just ended is made a
     ten-thousandth of today's; and the declaration a hundredfold.  Past the first cap every
     policy dies in the month, and the checks close.
     """
@@ -411,7 +470,7 @@ def test_the_compiled_model_computes_modelx_s_numbers_at_the_contract_s_extremes
 @pytest.mark.cython
 def test_the_compiled_model_computes_modelx_s_numbers_where_the_caps_bind(
         sec_build, tmp_path):
-    """C4 with every cap bound: deaths certain, a bill before the valuation date next to
+    """C4 with every cap bound: deaths certain, a bill of the year just ended next to
     nothing and a declaration past ``v_max``, on points of each kind."""
     build = sec_build(SEC)
     table = put(8, prem_paid_pp_init=0.05)(CASES.committed()).loc[[1, 8, 13, 15, 20, 22]]
