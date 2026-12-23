@@ -1,6 +1,6 @@
 # Work in progress on krlib's SEC models (a snapshot)
 
-This branch is `claude/dreamy-newton-23mpnk` at `2272cd0` plus this `wip/` folder, refreshed
+This branch is `claude/dreamy-newton-23mpnk` at `b7c1c7d` plus this `wip/` folder, refreshed
 as the work moves: a snapshot, taken so that unfinished work survives the loss of the machine it was built on. It
 is not for merging. The finished, gated work is on `claude/dreamy-newton-23mpnk` itself, and
 `KRLIB-SEC-PLAN.md` there is the spec and the record.
@@ -20,13 +20,12 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M7-child-E` | `Child_KR_SEC`'s E step: `notes/records/M7.md` |
-| `M4-wholelife-C` | `WholeLife_KR_SEC`'s C step: `notes/records/M4.md` |
-| `M18-va-C` | `VA_KR_SEC`'s C step: `notes/records/M18.md`, once written |
 | `M12-cancer-C` | `Cancer_KR_SEC`'s C step: `notes/records/M12.md`, once written |
-| `M13-ltc-rework` | `LTC_KR_SEC`'s E step's review rework: `notes/reviews/M13.md` |
+| `M14-ltc-C` | `LTC_KR_SEC`'s C step: `notes/records/M14.md`, once written |
+| `M20-pension-C` | `Pension_KR_SEC`'s C step: `notes/records/M20.md`, once written |
 
-The review under way writes to `notes/reviews/M19.md`.
+The reviews under way write to `notes/reviews/M5.md` (CI's E step), `notes/reviews/M7.md`
+(Child's E step) and `notes/reviews/M16.md` (Immediate's C step).
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.
