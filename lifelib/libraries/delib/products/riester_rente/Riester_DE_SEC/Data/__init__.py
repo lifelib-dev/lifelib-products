@@ -238,12 +238,35 @@ def input_dir():
 
 
 def model_point_rows():
-    """The rows of *model_point_table_sec.csv* as the file holds them.
+    """The rows of *model_point_table_sec.csv* as the file holds them, and beside them what
+    each point still has ahead of it at the valuation date.
 
     Read here once.  A missing column is refused by its name; what the rows hold is for
     :func:`model_point_table` to check.  ``row_kind``, ``source_policy_id`` and
     ``source_mth``, which record where the generator took each shipped row from, are read
     by no formula, so a table of your own needs none of them.
+
+    Five columns of bools are added, for five things a point may have ahead:
+
+    ``conversion_ahead``
+        the *Rentenbeginn*, which may fall on the valuation date itself;
+
+    ``interest_ahead``
+        a credit of interest, which every policy year before the *Rentenbeginn* closes with;
+
+    ``contrib_year_ahead``
+        the first day of a policy year before the *Rentenbeginn*;
+
+    ``contribution_ahead``
+        a contribution of the saver on such a day, which a paid-up contract no longer has;
+
+    ``guaranteed_ahead``
+        an instalment of the annuity inside the *Rentengarantiezeit*, the *Rentenbeginn*
+        being past.
+
+    These decide which columns a point is asked for: :func:`model_point_table` checks a
+    number, and the cells that decode a text its text, on the points whose cash flows read
+    it and on no other.
     """
     name = model_point_file                                          # noqa: F821
     table = pd.read_csv(input_dir() / name)                          # noqa: F821
@@ -259,34 +282,6 @@ def model_point_rows():
                    "annuity_month_pp_init", "pols_conv_init"):
         if column not in table.columns:
             raise ValueError(f"{name} has no {column} column")
-    return table
-
-
-def still_ahead():
-    """What every point still has ahead of it at the valuation date: a table of bools, a
-    row a point and a column a thing.
-
-    ``conversion``
-        the *Rentenbeginn*, which may fall on the valuation date itself;
-
-    ``interest``
-        a credit of interest, which every policy year before the *Rentenbeginn* closes with;
-
-    ``contrib_year``
-        the first day of a policy year before the *Rentenbeginn*;
-
-    ``contribution``
-        a contribution of the saver on such a day, which a paid-up contract no longer has;
-
-    ``guaranteed``
-        an instalment of the annuity inside the *Rentengarantiezeit*, the *Rentenbeginn*
-        being past.
-
-    These decide which columns a point is asked for: :func:`model_point_table` checks a
-    number, and the cells that decode a text its text, on the points whose cash flows read
-    it and on no other.
-    """
-    table = model_point_rows()
     mth, age, start, stop, years = (
         pd.to_numeric(table[column], errors="coerce")                # noqa: F821
         for column in ("duration_mth", "issue_age", "rentenbeginn_age", "bfs_year",
@@ -294,12 +289,12 @@ def still_ahead():
     saving = start - age
     first = -(-mth.clip(lower=0) // 12)
     ages, opens = saving > 0, (saving > 0) & (first < saving)
-    return pd.DataFrame({                                            # noqa: F821
-        "conversion": ages & (mth <= 12 * saving),
-        "interest": ages & (mth < 12 * saving),
-        "contrib_year": opens,
-        "contribution": opens & ((stop < 0) | (first < stop)),
-        "guaranteed": ages & (mth > 12 * saving) & (mth < 12 * (saving + years))})
+    return table.assign(
+        conversion_ahead=ages & (mth <= 12 * saving),
+        interest_ahead=ages & (mth < 12 * saving),
+        contrib_year_ahead=opens,
+        contribution_ahead=opens & ((stop < 0) | (first < stop)),
+        guaranteed_ahead=ages & (mth > 12 * saving) & (mth < 12 * (saving + years)))
 
 
 def model_point_table():
@@ -314,11 +309,12 @@ def model_point_table():
 
     1. ``future_horizon_mth`` is a whole number of months, 0 or more;
     2. every column a formula reads is present;
-    3. every number a cash flow of its point reads (:func:`still_ahead`) is one its column
-       can hold, whole where it is a count of months or years, below ``2**53`` in size, and
-       finite;
+    3. every number a cash flow of its point reads (:func:`model_point_rows`) is one its
+       column can hold, whole where it is a count of months or years, below ``2**53`` in
+       size, and finite;
     4. no ``point_id`` appears twice;
-    5. ``rentenbeginn_age`` is above ``issue_age``, and ``bfs_year`` is not 0;
+    5. ``rentenbeginn_age`` is above ``issue_age``, and ``bfs_year`` is not 0 while a
+       contribution year is still to come;
     6. a policy not in force brings none of the opening columns but ``income_init``;
     7. a policy in force before its *Rentenbeginn* brings no annuity and no count of those
        paid one; a *Deckungskapital* other than 0 while contributions are still to come,
@@ -337,7 +333,8 @@ def model_point_table():
     if not (horizon >= 0 and horizon < float("inf") and horizon % 1 == 0):
         raise ValueError(f"future_horizon_mth must be a whole number of months, 0 or "
                          f"more, not {float(horizon)}")
-    table, ahead = model_point_rows(), still_ahead()
+    rows = model_point_rows()
+    table = rows.drop(columns=[c for c in rows.columns if c.endswith("_ahead")])
     accounts = ("dk_pp_init", "surplus_pp_init", "guar_pp_init", "zulage_init_pp",
                 "prem_freq_load_init")
     totals = ("zulage_cum_pp_init", "pool_gefoerdert_pp_init", "pool_ungefoerdert_pp_init")
@@ -350,10 +347,10 @@ def model_point_table():
              for column in (*terms, *accounts, *totals, *annuity)}
     every = pd.Series(True, index=table.index)                       # noqa: F821
     mth, fixed = given["duration_mth"], table["contrib_form"] == "fixed"
-    held, due = mth > 0, ahead["contribution"]
-    kept = held & ahead["conversion"]
-    paid = held & ~ahead["conversion"] & (
-        (given["policy_count"] > 0) | (ahead["guaranteed"] & (given["pols_conv_init"] > 0)))
+    held, due, converts = mth > 0, rows["contribution_ahead"], rows["conversion_ahead"]
+    kept, guaranteed = held & converts, rows["guaranteed_ahead"]
+    paid = held & ~converts & (
+        (given["policy_count"] > 0) | (guaranteed & (given["pols_conv_init"] > 0)))
     above_0, big, inf = 5e-324, 2.0 ** 53 - 1, float("inf")
     amount, years = "a number, 0 or more", "a whole number of years, 0 or more"
     numbers = (
@@ -364,16 +361,17 @@ def model_point_table():
         ("issue_age", 0.0, big, True, every, years),
         ("rentenbeginn_age", 0.0, big, True, every, years),
         ("rentengarantie_years", 0.0, big, True, every, years),
-        ("bfs_year", -1.0, big, True, ahead["contrib_year"], "a whole number, -1 or more"),
-        ("rechnungszins", 0.0, 0.1, False, ahead["interest"], "a number from 0 to 0.1"),
-        ("beitragssumme", 0.0, inf, False, ahead["conversion"], amount),
+        ("bfs_year", -1.0, big, True, rows["contrib_year_ahead"],
+         "a whole number, -1 or more"),
+        ("rechnungszins", 0.0, 0.1, False, rows["interest_ahead"],
+         "a number from 0 to 0.1"),
+        ("beitragssumme", 0.0, inf, False, converts, amount),
         ("contrib_fixed_pp", 0.0, inf, False, due & fixed, amount),
         ("contrib_ratio", 0.0, inf, False, due & ~fixed, amount),
         ("contrib_extra_pp", 0.0, inf, False, due, amount),
-        ("rider_prem_pp", 0.0, inf, False, ahead["contrib_year"], amount),
-        ("teilkapital_share", 0.0, 1.0, False, ahead["conversion"],
-         "a number from 0 to 1"),
-        ("rentenfaktor_guar", 0.0, inf, False, ahead["conversion"], amount),
+        ("rider_prem_pp", 0.0, inf, False, rows["contrib_year_ahead"], amount),
+        ("teilkapital_share", 0.0, 1.0, False, converts, "a number from 0 to 1"),
+        ("rentenfaktor_guar", 0.0, inf, False, converts, amount),
         ("income_init", 0.0, inf, False, due & (mth > -12), amount),
         ("dk_pp_init", -inf, inf, False, kept, "a number"),
         ("surplus_pp_init", -inf, inf, False, kept, "a number"),
@@ -383,7 +381,7 @@ def model_point_table():
         *((column, 0.0, inf, False, held & table[column].notna(), amount)
           for column in totals),
         ("annuity_month_pp_init", above_0, inf, False, paid, "a number above 0"),
-        ("pols_conv_init", 0.0, inf, False, ahead["guaranteed"], amount))
+        ("pols_conv_init", 0.0, inf, False, guaranteed, amount))
     values = {}
     for column, least, most, whole, read, rule in numbers:
         v = given[column]
@@ -400,7 +398,7 @@ def model_point_table():
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
     rules = [(values["rentenbeginn_age"] > values["issue_age"],
               "rentenbeginn_age must be above issue_age"),
-             (~ahead["contrib_year"] | (values["bfs_year"] != 0),
+             (~rows["contrib_year_ahead"] | (values["bfs_year"] != 0),
               "bfs_year must be -1 for never, or the first policy year without a "
               "contribution, 1 or more")]
     rules += [
@@ -418,8 +416,7 @@ def model_point_table():
          "still to come"),
         (~kept | (mth >= 12) | (values["surplus_pp_init"] == 0),
          "surplus_pp_init must be 0 before the first anniversary, duration_mth 12"),
-        (~ahead["guaranteed"]
-         | (values["pols_conv_init"] >= 0.99 * values["policy_count"]),
+        (~guaranteed | (values["pols_conv_init"] >= 0.99 * values["policy_count"]),
          "pols_conv_init must be policy_count or more in the Rentengarantiezeit")]
     for ok, rule in rules:
         bad = table.loc[~ok, "point_id"].tolist()
@@ -739,7 +736,8 @@ def is_fixed():
     only points whose cash flows read it; on the others it is 0.
     """
     name = model_point_file                                          # noqa: F821
-    table, read = model_point_table(), still_ahead()["contribution"].to_numpy()
+    table = model_point_table()
+    read = model_point_rows()["contribution_ahead"].to_numpy()
     bad = table.index[read & ~table["contrib_form"].isin(("mindest", "fixed"))].tolist()
     if bad:
         raise ValueError(f"{name}: contrib_form must be mindest or fixed; it is not at "
@@ -788,7 +786,8 @@ def prem_freq_load():
     """
     name = freq_loading_file                                         # noqa: F821
     table, load = model_point_table(), freq_loading()["load"]
-    read = still_ahead()["contribution"].to_numpy() & (table["duration_mth"] <= 0)
+    read = (model_point_rows()["contribution_ahead"].to_numpy()
+            & (table["duration_mth"] <= 0))
     bad = table.index[read & ~table["prem_freq"].isin(load.index)].tolist()
     if bad:
         raise ValueError(f"{name} has no row for the prem_freq of point_id {bad}")
@@ -863,7 +862,8 @@ def income_no():
     to come that carries it; on the others, whose cash flows read no earnings, it is -1.
     """
     name = income_file                                               # noqa: F821
-    table, read = model_point_table(), still_ahead()["contribution"].to_numpy()
+    table = model_point_table()
+    read = model_point_rows()["contribution_ahead"].to_numpy()
     ids = income_schedule().index.get_level_values("income_id").unique().tolist()
     bad = table.index[read & ~table["income_id"].isin(ids)].tolist()
     if bad:
@@ -877,13 +877,9 @@ def income_array():
 
     The years past a path's :func:`income_last_year` hold NaN, which no formula reads.
     """
-    table = income_schedule().reset_index()
-    ids = table["income_id"].unique().tolist()
-    numbers = {ids[i]: i for i in range(len(ids))}
-    out = np.full((len(ids), int(table["t"].max()) + 1), np.nan)     # noqa: F821
-    out[table["income_id"].map(numbers).to_numpy(dtype="int64"),
-        table["t"].to_numpy(dtype="int64")] = table["income"].to_numpy(dtype="float64")
-    return out
+    path = income_schedule()["income"]
+    ids = path.index.get_level_values("income_id").unique()
+    return path.unstack("t").reindex(ids).to_numpy(dtype="float64")
 
 
 def income_last_year():
@@ -900,22 +896,14 @@ def zulage_no():
     to come that carries it; on the others, whose cash flows read no entitlement, it is -1.
     """
     name = zulage_file                                               # noqa: F821
-    table, read = model_point_table(), still_ahead()["contribution"].to_numpy()
+    table = model_point_table()
+    read = model_point_rows()["contribution_ahead"].to_numpy()
     ids = zulage_schedule().index.get_level_values("zulage_id").unique().tolist()
     bad = table.index[read & ~table["zulage_id"].isin(ids)].tolist()
     if bad:
         raise ValueError(f"{name} has no path for the zulage_id of point_id {bad}")
     numbers = {ids[i]: i for i in range(len(ids))}
     return table["zulage_id"].map(numbers).fillna(-1).to_numpy(dtype="int64")
-
-
-def zulage_driver_table():
-    """The four drivers of *zulage_schedule.csv* with the number of their path beside them:
-    ``path``, ``t`` and a column a driver, which the four arrays below are laid out from."""
-    table = zulage_schedule().reset_index()
-    ids = table["zulage_id"].unique().tolist()
-    numbers = {ids[i]: i for i in range(len(ids))}
-    return table.assign(path=table["zulage_id"].map(numbers).astype("int64"))
 
 
 def zulage_unmittelbar_array():
@@ -925,39 +913,31 @@ def zulage_unmittelbar_array():
     The years past a path's :func:`zulage_last_year` hold NaN, which no formula reads, here
     as in the next three arrays.
     """
-    table = zulage_driver_table()
-    path, year = (table[key].to_numpy(dtype="int64") for key in ("path", "t"))
-    out = np.full((path.max() + 1, year.max() + 1), np.nan)          # noqa: F821
-    out[path, year] = table["unmittelbar"].to_numpy(dtype="float64")
-    return out
+    path = zulage_schedule()["unmittelbar"]
+    ids = path.index.get_level_values("zulage_id").unique()
+    return path.unstack("t").reindex(ids).to_numpy(dtype="float64")
 
 
 def kinder_pre2008_array():
     """The children at the 185 € *Kinderzulage*, by path and year: float64 [path, year]."""
-    table = zulage_driver_table()
-    path, year = (table[key].to_numpy(dtype="int64") for key in ("path", "t"))
-    out = np.full((path.max() + 1, year.max() + 1), np.nan)          # noqa: F821
-    out[path, year] = table["n_kinder_pre2008"].to_numpy(dtype="float64")
-    return out
+    path = zulage_schedule()["n_kinder_pre2008"]
+    ids = path.index.get_level_values("zulage_id").unique()
+    return path.unstack("t").reindex(ids).to_numpy(dtype="float64")
 
 
 def kinder_post2008_array():
     """The children at the 300 € *Kinderzulage*, by path and year: float64 [path, year]."""
-    table = zulage_driver_table()
-    path, year = (table[key].to_numpy(dtype="int64") for key in ("path", "t"))
-    out = np.full((path.max() + 1, year.max() + 1), np.nan)          # noqa: F821
-    out[path, year] = table["n_kinder_post2008"].to_numpy(dtype="float64")
-    return out
+    path = zulage_schedule()["n_kinder_post2008"]
+    ids = path.index.get_level_values("zulage_id").unique()
+    return path.unstack("t").reindex(ids).to_numpy(dtype="float64")
 
 
 def zulage_bonus_array():
     """Whether the *Berufseinsteiger-Bonus* is drawn, by path and year: float64 [path,
     year]."""
-    table = zulage_driver_table()
-    path, year = (table[key].to_numpy(dtype="int64") for key in ("path", "t"))
-    out = np.full((path.max() + 1, year.max() + 1), np.nan)          # noqa: F821
-    out[path, year] = table["bonus"].to_numpy(dtype="float64")
-    return out
+    path = zulage_schedule()["bonus"]
+    ids = path.index.get_level_values("zulage_id").unique()
+    return path.unstack("t").reindex(ids).to_numpy(dtype="float64")
 
 
 def zulage_last_year():
@@ -975,7 +955,7 @@ def scenario_no():
     is -1.
     """
     name = surplus_file                                              # noqa: F821
-    table, read = model_point_table(), still_ahead()["interest"].to_numpy()
+    table, read = model_point_table(), model_point_rows()["interest_ahead"].to_numpy()
     ids = surplus_scenario().index.get_level_values("scenario_id").unique().tolist()
     bad = table.index[read & ~table["scenario_id"].isin(ids)].tolist()
     if bad:
@@ -989,13 +969,9 @@ def decl_rate_array():
 
     The years past a path's :func:`decl_last_year` hold NaN, which no formula reads.
     """
-    table = surplus_scenario().reset_index()
-    ids = table["scenario_id"].unique().tolist()
-    numbers = {ids[i]: i for i in range(len(ids))}
-    out = np.full((len(ids), int(table["t"].max()) + 1), np.nan)     # noqa: F821
-    out[table["scenario_id"].map(numbers).to_numpy(dtype="int64"),
-        table["t"].to_numpy(dtype="int64")] = table["decl_rate"].to_numpy(dtype="float64")
-    return out
+    path = surplus_scenario()["decl_rate"]
+    ids = path.index.get_level_values("scenario_id").unique()
+    return path.unstack("t").reindex(ids).to_numpy(dtype="float64")
 
 
 def decl_last_year():
