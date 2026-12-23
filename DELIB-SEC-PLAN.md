@@ -579,8 +579,9 @@ could not fail:
   cut, or whose *Dynamik* was declined, could not be stated: now `charge_acq_pp_init`;
 - the tax step waited for 62 on every contract, where one of 2005 to 2011 has 60 and an
   older one no age: now `lapse_tax_age_init`;
-- an instalment larger than its premium ran, and so did a death benefit of nothing and a
-  return given in per cent: each is refused by name;
+- an instalment larger than its premium ran, and so did one of 0 on a tariff that takes the
+  charge, a death benefit of nothing and a return given in per cent: each is refused by
+  name;
 - the page gave point 15 a wrong reduction in yield and half the reason for it, left
   `comm_renew_rate`, `glide_months` and `mmkt_return_ann` out of what of today reaches a
   policy in force, and did not say which instant the units are of, that a path must last as
@@ -590,7 +591,7 @@ could not fail:
   nor would any test have seen a tolerance on one contract's residual that grew with the
   block.
 
-Each is mended, and what is the model's is held by a test. The module now runs 160 tests by
+Each is mended, and what is the model's is held by a test. The module now runs 162 tests by
 default, 8 compile tests, and 37 more on the full grid. Of the seventy-four faults put into
 the model one at a time, thirty-seven before the review and thirty-seven after it,
 seventy-three fail a test. The other is the one above.

@@ -183,9 +183,11 @@ column is.
 fault: a column missing; a number that is not one its column can hold, a rate or a multiple
 given in per cent and a premium or a guaranteed sum of 0 among them; a paying term longer
 than the *Aufschubzeit*; units, premiums paid, an instalment struck or an older tax law on a
-policy that is not in force; and a policy in force whose death benefit returns premiums it
-is said not to have paid. An administration extract needs none of the three columns the
-generator adds, `row_kind`, `source_policy_id` and `source_mth`, which no formula reads.
+policy that is not in force; a policy in force whose death benefit returns premiums it is
+said not to have paid; and one that has still to pay an instalment of the acquisition charge
+and states 0, unless the `alpha_rate` of its `charge_id` is 0. An administration extract
+needs none of the three columns the generator adds, `row_kind`, `source_policy_id` and
+`source_mth`, which no formula reads.
 
 ## What a policy in force keeps, and what of today reaches it
 

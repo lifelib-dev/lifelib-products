@@ -235,6 +235,10 @@ CASES = Cases(
         ("in force without the premiums its benefit returns", put(14, cum_prem_init=0.0),
          f"{FILE}: cum_prem_init must be above 0 on a policy in force whose db_form is "
          "prem_return; it is not at point_id [14]"),
+        ("no instalment on a tariff that takes the charge", put(17, charge_acq_pp_init=0.0),
+         f"{FILE}: charge_acq_pp_init must be above 0 on a policy in force with an "
+         "instalment still to pay, where the alpha_rate of its charge_id is above 0; it is "
+         "not at point_id [17]"),
         *((f"{column} on new business", put(3, **{column: 0.5}),
            f"{FILE}: {column} must be 0 on a policy not in force, duration_mth 0 or less; "
            "it is not at point_id [3]")
@@ -670,6 +674,17 @@ def test_the_acquisition_charge_goes_on_where_it_stood(sec_model):
     for label in (15, 18, 22):
         p = point(sec_model, label)
         assert p.cum_charge_acq_pp(p.proj_len() - 1) == 0.0, label
+
+
+def test_a_nettotarif_has_no_instalment_to_state(tmp_path):
+    """An instalment of 0 is right where the tariff takes no acquisition charge, and only
+    there: point 14 on the *Nettotarif*, a year in force, states 0 and gives up none.  On
+    its own tariff it is refused, as ``CASES.malformed`` has it for point 17."""
+    row = put(14, charge_id="std_netto", charge_acq_pp_init=0.0)(CASES.committed())
+    with reading(CASES.inputs(tmp_path, row), "netto") as model:
+        p = point(model, 14)
+        assert not p.result_cf()["charge_acq"].any() and p.check_acq_charge()
+        assert p.prem_to_av_pp(0) == pytest.approx(0.99 * 200.0, rel=1e-14)
 
 
 def test_a_premium_changed_since_issue_leaves_the_instalment_as_struck(tmp_path):

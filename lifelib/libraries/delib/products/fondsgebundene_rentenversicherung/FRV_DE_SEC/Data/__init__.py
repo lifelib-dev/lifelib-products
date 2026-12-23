@@ -227,7 +227,8 @@ def model_point_table():
     ``source_policy_id`` and ``source_mth``, which record where the generator took each
     shipped row from and which no formula reads.  A cell a point need not state is NaN where
     it holds no number.  Whether a policy still owes an instalment of its acquisition charge
-    turns on the months its tariff spreads it over, so :func:`charge_table` is read too.
+    turns on its tariff, which takes the charge or not and spreads it over some months, so
+    :func:`charge_table` is read too.
 
     The checks run over the whole table at once, in this order, and the first that fails
     raises ``ValueError``, naming the column or every point it fails on:
@@ -240,7 +241,9 @@ def model_point_table():
     5. ``prem_term_y`` is at most the *Aufschubzeit*, ``annuity_age`` less ``entry_age``;
     6. a policy in force, ``duration_mth`` above 0, whose death benefit returns the premiums
        has paid some, ``cum_prem_init`` above 0;
-    7. a policy not in force brings no units, no premiums paid and no instalment struck, and
+    7. a policy in force with an instalment of its acquisition charge still to pay states
+       one above 0, ``charge_acq_pp_init``, unless its tariff has an ``alpha_rate`` of 0;
+    8. a policy not in force brings no units, no premiums paid and no instalment struck, and
        its ``lapse_tax_age_init`` is 62, or 0 as every other is.
     """
     name = model_point_file                                          # noqa: F821
@@ -293,8 +296,9 @@ def model_point_table():
     due = first + (-first) % v["prem_mode_months"]          # the month of the next bill
     bill = paying & (due < stop)
     charges = charge_table()
-    spread = table["charge_id"].map(dict(zip(charges["charge_id"],
-                                             charges["alpha_spread_months"])))
+    spread, alpha = (
+        table["charge_id"].map(dict(zip(charges["charge_id"], charges[column])))
+        for column in ("alpha_spread_months", "alpha_rate"))
     steps = [(y >= 13) & (mth < 12 * y) & (12 * (y - 1) < end)
              for y in (13, 61 - v["entry_age"], 63 - v["entry_age"])]
     read = {
@@ -329,7 +333,10 @@ def model_point_table():
                                       "entry_age"),
              (~held | (form != "prem_return") | (v["cum_prem_init"] > 0),
               "cum_prem_init must be above 0 on a policy in force whose db_form is "
-              "prem_return")]
+              "prem_return"),
+             (~(read["charge_acq_pp_init"] & (alpha > 0)) | (v["charge_acq_pp_init"] > 0),
+              "charge_acq_pp_init must be above 0 on a policy in force with an instalment "
+              "still to pay, where the alpha_rate of its charge_id is above 0")]
     for column, none in (("units_init", (0,)), ("cum_prem_init", (0,)),
                          ("charge_acq_pp_init", (0,)), ("lapse_tax_age_init", (62, 0))):
         rules.append((held | table[column].isna() | v[column].isin(none),
