@@ -86,23 +86,29 @@ plan's tests (its §5) and the product's own facts:
   reader held by value, a declared rate or a mortality table changed at the valuation date
   reaching back over no month already run (UKLIB-SEC-PLAN.md K14); the count entering
   once, where ``Immediate_KR_S`` squares it; the ``max`` written value first and a NaN that
-  reaches one; each check failing a residual or a state that is not a number; the values
+  reaches one; each check failing a residual or a state that is not a number, the cash
+  flow residual's own guard read at either end of its range; the values
   outside cover; the block; an in-force extract; the runner; the docstrings; the shared
   input tables; and what the default grid reaches.
 * The C step's representation, in modelx: the two sums S takes with ``sum``, the life
   annuity's factor and the inception identity's present value, are S's bits, written out
   as ``sum`` compensates from Python 3.12: Python 3.11's ``sum`` adds left to right, and
   there S's sums part from these, so their bits skip, naming 3.11, and the rest is held;
-  the factor summed to an infinity is S's infinity, the loop's finite guard holding; each
-  charge, rate and band vector is the file's on tables whose shapes and bases differ in
-  every value, and the twins S's there;
-  each decode is S's reading of its text, on every value a column can hold; the mortality
+  the factor summed to an infinity is S's infinity, and so is the inception identity's
+  present value on a crediting basis that steps from 0% to a rate near -1, each loop's
+  finite guard holding; each charge, rate and band vector is the file's on tables whose
+  shapes and bases differ in every value and whose crediting lines are out of their
+  sorted order, a third basis among them, a basis's declared rate its first line's, and
+  the twins S's there, their crediting rates and life factors by their bits; each decode
+  is S's reading of its text, on every value a column can hold; the mortality
   array is held from the table's first age, its reader refusing an age outside it at both
   ends, and the crediting table's bands are scanned as S scans them, a basis the table
   lacks and a year past its bands refused by name; each ``Data`` vector is the int64 or
   float64 its docstring states, of the shape and from the source it states, and each code
-  the value the *Codes* table states; each parameterless cell returns a Python number; the
-  spec's sizes and the sample's recursion limit are what their comments derive; the runner
+  the value the *Codes* table states; each parameterless cell returns a Python number, and
+  the life factor raises S's own refusal off the life shape; the residuals' floors are
+  what their comment derives, the fund's from its largest parting; the spec's sizes and
+  the sample's recursion limit are what their comments derive; the runner
   rebuilds exactly when a source is newer; what the vectors cannot hold, or a cell cannot
   take, is refused; and a power past the largest float raises Python's own error, and one
   from a base that is not finite returns what S's returns.
@@ -112,8 +118,9 @@ plan's tests (its §5) and the product's own facts:
 * Compiled, the tests marked ``cython``, after the fingerprint: C4 on the splice grid, at
   the contract's extremes, on a crediting basis of 0%, which takes the certain annuity's
   and the retention's rate-0 branches, on a point counting no contract, on keys written
-  as floats, at a life factor summed to an infinity and on tables that move every vector,
-  each with the model's ``also``, every code no swept cell reads, which a test
+  as floats, at a life factor and an inception identity summed to an infinity and on
+  tables that move every vector, each with the model's ``also``, every code no swept cell
+  reads, which a test
   holds to the codes each cell takes in modelx, row by row; the mortality array from the
   table's first age; the refusals, message for message, each naming its point's label on
   an extract; the deepest cold call of each chain on a 1 MiB stack; a Reference set late;
@@ -430,15 +437,16 @@ FUTURE_EXEMPT = TWIN_EXEMPT_DEFAULT | SPEC.exempt | {"proj_len"}
 # this module makes under KRLIB_SEC_FULL=1 measures (M16): the fund's, 5.38e-14 of the
 # premium, S's own rounding of 5.4e-6 won at month 791 of variant 14, the female life from
 # 45, against this model's 0.0 at its opening, and 1.3e-5 won the largest in won, 8.9e-15
-# of S point 5's ₩1.5bn, at 360; the count's and the payment weight's, 1.1e-16, a hundred
+# of S point 5's ₩1.5bn, at 360; the count's and the payment weight's, 1.1e-16, ninety
 # thousand times inside their floors; and the survival's, the cash flow statement's and the
 # inception identity's S's to the bit wherever compared.  So the fund's two conditions
 # part: a tenth of its check's tolerance, 1e-13 of the premium, lies less than ten times
-# above its largest parting, 5.38e-14, and its floor is ten times that parting, 6e-13 of
-# the premium, which lies below the check's tolerance, 1e-12 (§4 as refined at d1ee7aa:
-# where the two conditions part, the floor is ten times the largest parting, below the
-# check's tolerance; PARTED_FLOORS).  The tolerances are the shipped References'
-# (test_each_residual_floor_sits_inside_its_checks_tolerance).
+# above its largest parting, 5.38e-14, and its floor is ten times that parting rounded up
+# to one significant figure, 6e-13 of the premium, which lies below the check's
+# tolerance, 1e-12 (§4 as refined at d1ee7aa: where the two conditions part, the floor is
+# ten times the largest parting, below the check's tolerance; PARTED_FLOORS).  The
+# tolerances are the shipped References', and the floors' test reads the parting and the
+# figure here (test_each_residual_floor_sits_inside_its_checks_tolerance).
 RESIDUAL_TOLERANCES = {"check_pols_roll_fwd_resid": "roll_fwd_tol",
                        "check_lives_roll_fwd_resid": "roll_fwd_tol",
                        "check_payment_factor_resid": "roll_fwd_tol",
@@ -2326,6 +2334,19 @@ def test_scaling_the_count_scales_every_flow_and_no_per_contract_value(tmp_path,
         assert want <= nonzero, f"0 on every core point: {sorted(want - nonzero)}"
 
 
+def _comment_above(name):
+    """The comment right above this module's assignment of ``name``, its lines joined into
+    one line."""
+    lines = pathlib.Path(__file__).read_text(encoding="utf-8").splitlines()
+    at = next(i for i, line in enumerate(lines) if line.startswith(f"{name} = "))
+    block = []
+    for line in reversed(lines[:at]):
+        if not line.startswith("#"):
+            break
+        block.insert(0, line.lstrip("# "))
+    return " ".join(block)
+
+
 def _stub_residual():
     """A residual's formula, in place of its own, of no month: the Reference
     ``residual_stub``, read in the Space's namespace."""
@@ -2348,9 +2369,13 @@ def test_each_residual_floor_sits_inside_its_checks_tolerance(sec_model, tmp_pat
     floor of :data:`RESIDUAL_FLOORS` a tenth of its own, so that a residual parting from
     S's by less than its check's bool can see is still compared; a floor at or above the
     tolerance would compare nothing the bool does not.  The fund's roll-forward parts from
-    S's by up to 5.38e-14 of the premium on the full grid, so its floor is
-    :data:`PARTED_FLOORS`' 6e-13, ten times that rounded up, which must lie above a tenth
-    of its tolerance and below the tolerance itself.  On a point of one contract, every
+    S's by up to 5.38e-14 of the premium on the full grid, the largest parting the comment
+    on :data:`RESIDUAL_TOLERANCES` states, which this reads from it, as the sample's test
+    reads its comment's need: a tenth of the fund's tolerance lies less than ten times
+    above it, so its floor, :data:`PARTED_FLOORS`' 6e-13 and the figure the comment
+    states, is ten times the parting rounded up to one significant figure, as the comment
+    says, and lies below the tolerance.  A floor anywhere else between a tenth of the
+    tolerance and the tolerance fails here.  On a point of one contract, every
     row a comparison with S reads, each residual's floor is that figure, times the single
     premium for a residual in money (:func:`_residual_floor`).  And each check is read at
     the edge of its own tolerance on the twin of S point 5, at 1.5bn and 2.5 contracts,
@@ -2363,9 +2388,18 @@ def test_each_residual_floor_sits_inside_its_checks_tolerance(sec_model, tmp_pat
     assert (proj.roll_fwd_tol, proj.val_tol) == (1e-10, 1e-12)
     for ref, floor in RESIDUAL_FLOORS.items():
         assert floor == pytest.approx(getattr(proj, ref) / 10.0, rel=1e-15), ref
-    for name, floor in PARTED_FLOORS.items():
-        tolerance = getattr(proj, RESIDUAL_TOLERANCES[name])
-        assert tolerance / 10.0 < floor < tolerance, (name, floor)
+    comment = _comment_above("RESIDUAL_TOLERANCES")
+    parted = re.search(r"the fund's, ([\d.]+e-\d+) of the premium", comment)
+    figure = re.search(r"ten times that parting rounded up to one significant figure, "
+                       r"([\d.]+e-\d+) of the premium", comment)
+    assert parted and figure, comment
+    parting = float(parted.group(1))
+    tolerance = getattr(proj, RESIDUAL_TOLERANCES["check_av_roll_fwd_resid"])
+    assert parting == 5.38e-14 and tolerance / 10.0 < 10.0 * parting, (parting, tolerance)
+    exponent = math.floor(math.log10(10.0 * parting))
+    ten = float(f"{math.ceil(round(10.0 * parting / 10.0 ** exponent, 9))}e{exponent}")
+    assert PARTED_FLOORS == {"check_av_roll_fwd_resid": ten}, (PARTED_FLOORS, ten)
+    assert float(figure.group(1)) == ten < tolerance, (figure.group(1), ten, tolerance)
     p = _row(sec_model, "twin", 5, 0)
     assert p.policy_count() == 1.0 and p.prem_pp() == 1.5e9
     want = {name: PARTED_FLOORS.get(name, RESIDUAL_FLOORS[ref])
@@ -3665,6 +3699,45 @@ def _nan_at_the_closing_time(t):
     return float("nan") if t == proj_len() else 0.0                  # noqa: F821
 
 
+def _nan_net_cf_at_the_first_month(t):
+    """``net_cf``'s own formula, but NaN at ``t = 0``: a cell the cash flow residual
+    reads, in place of its own formula, read in the Space's namespace."""
+    if t == 0:
+        return float("nan")
+    return (premiums(t)                                              # noqa: F821
+            - annuity_payments(t)                                    # noqa: F821
+            - claims(t, DEATH)                                       # noqa: F821
+            - claims(t, LAPSE)                                       # noqa: F821
+            - claims(t, MATURITY)                                    # noqa: F821
+            - commissions(t)                                         # noqa: F821
+            - expenses(t))                                           # noqa: F821
+
+
+def _nan_net_cf_in_the_frame_s_last_month(t):
+    """``net_cf``'s own formula, but NaN in the frame's last month, ``proj_len() - 1``."""
+    if t == proj_len() - 1:                                          # noqa: F821
+        return float("nan")
+    return (premiums(t)                                              # noqa: F821
+            - annuity_payments(t)                                    # noqa: F821
+            - claims(t, DEATH)                                       # noqa: F821
+            - claims(t, LAPSE)                                       # noqa: F821
+            - claims(t, MATURITY)                                    # noqa: F821
+            - commissions(t)                                         # noqa: F821
+            - expenses(t))                                           # noqa: F821
+
+
+# The checks whose residual answers a month of its range by a guard of its own, as (check,
+# the cell the test replaces in place of the residual, its formula NaN at the range's
+# first index, and at its last): the cash flow residual returns 0.0 at and past
+# proj_len(), where result_cf() has no row, so that its own formula, its guard among it,
+# must be what the check reads at the range's last index (M16's review, finding 6); and
+# it is S's to the bit in every month, so that no comparison with S sees its guard moved
+# a month.  So net_cf, which the residual subtracts, is replaced by its own formula but NaN
+# at one month, the residual's formula left as it is.
+REPLACED_FOR = {"check_net_cf": ("net_cf", _nan_net_cf_at_the_first_month,
+                                 _nan_net_cf_in_the_frame_s_last_month)}
+
+
 @pytest.mark.parametrize("check, resid, extra", CHECKS, ids=[c[0] for c in CHECKS])
 def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, extra):
     """Each check returns False where its residual is NaN at one index of its range,
@@ -3681,20 +3754,36 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, 
     that index and at no other of the range, and the check is the bool False each time,
     where with its own formula it is True.  A check that asked whether any residual was
     past its tolerance, ``not abs(r) > tol``, would pass NaN, and a loop that stopped a
-    month short, or started one late, would pass the month it skips.
+    month short, or started one late, would pass the month it skips.  Where a residual
+    answers a month by a guard of its own, the cash flow residual's, a cell it reads is
+    replaced instead, by its own formula but NaN at that index (:data:`REPLACED_FOR`),
+    every other month of it asserted the shipped value bit for bit, so that the
+    residual's own formula is what the check reads at either end of its range, and a guard
+    that answered the frame's last month with 0.0 fails here; each point then projects
+    in full, so this reads the default run's core rows (:data:`CORE_POINTS`), every
+    shape, in payment, new and future, among them.
     """
     last = _nan_at_the_closing_time if extra else _nan_in_the_frame_s_last_month
+    formulas = ((resid, _nan_at_the_first_month), (resid, last))
+    keys = point_keys(sec_model)
+    if check in REPLACED_FOR:
+        cell, first, final = REPLACED_FOR[check]
+        formulas = ((cell, first), (cell, final))
+        keys = [_key(sec_model, label) for label in CORE_POINTS]
     model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
     try:
-        for formula in (_nan_at_the_first_month, last):
-            model.Projection.cells[resid].formula = formula
-            for key in point_keys(model):
+        for at_first, (cell, formula) in zip((True, False), formulas):
+            model.Projection.cells[cell].formula = formula
+            for key in keys:
                 p, shipped = projection(model, key), projection(sec_model, key)
                 args = _check_args(p, extra)
-                index = args[0] if formula is _nan_at_the_first_month else args[-1]
+                index = args[0] if at_first else args[-1]
                 where = (key, formula.__name__, index)
                 assert math.isnan(p.cells[resid](*index)), where
                 assert sum(math.isnan(p.cells[resid](*a)) for a in args) == 1, where
+                if cell != resid:
+                    assert all(p.cells[cell](*a) == shipped.cells[cell](*a)
+                               for a in args if a != index), where
                 assert shipped.cells[check]() is True, where
                 assert p.cells[check]() is False, where
                 del p, shipped
@@ -5440,8 +5529,12 @@ def test_every_parameterless_cell_returns_a_python_number(sec_model):
     compares as a kind of its own.  A conversion left out moves no number and still
     compiles, so it is asserted here: on every committed point, each parameterless cell
     outside :func:`kr_sec_support.reporting_cells` returns exactly an ``int``, a ``float``
-    or a ``bool``, but ``annuity_factor`` off the life shape, which raises
-    ``Immediate_KR_S``'s own message (:data:`ADMITTED_RAISES`).
+    or a ``bool``, but ``annuity_factor`` off the life shape.  That one does what
+    ``Immediate_KR_S``'s does on the S point the row was made from, and must: it raises
+    S's own message off the life shape (:data:`ADMITTED_RAISES`), compared with S's
+    outcome, and returns a float on every life point, so that the factor computed off its
+    shape, which C4's full sweep asks on every row and no formula reads there, fails here
+    (M16's review, finding 8).
     """
     space = sec_model.Projection
     reporting = reporting_cells(SEC, space)
@@ -5450,20 +5543,46 @@ def test_every_parameterless_cell_returns_a_python_number(sec_model):
     assert {"point_id", "shape_code", "is_life", "is_inheritance", "is_certain",
             "sex_code", "is_as_ordered", "basis_code", "age_at_entry", "annuity_term",
             "prem_pp", "duration_mth_init", "policy_count", "lives_if_init",
-            "surr_if_init", "av_pp_init", "annuity_pp_init", "decl_rate"} <= set(names)
-    found = []
-    for key in point_keys(sec_model):
+            "surr_if_init", "av_pp_init", "annuity_pp_init", "decl_rate",
+            "annuity_factor"} <= set(names)
+    s_points = _s_table()
+    s = mx.read_model(model_path(TWIN), name=_name("factor_s"))
+    try:
+        s_factor = {}
+        for point_id, policy in s_points["policy_id"].items():
+            outcome = _did(_point(s, point_id).annuity_factor)
+            s_factor[policy] = (outcome if outcome[0] == "raised"
+                                else ("ok", type(outcome[1]).__name__))
+    finally:
+        _release_all(s)
+        s.close()
+    raised = {text for kind, text in s_factor.values() if kind == "raised"}
+    assert raised == {ADMITTED_RAISES[("annuity_factor", ())]}, s_factor
+    assert ("ok", "float") in s_factor.values(), s_factor
+    table = sec_model.Data.model_point_table()
+    found, shapes = [], set()
+    for key, label in zip(point_keys(sec_model), table.index):
         proj = projection(sec_model, key)
         for name in names:
+            if name == "annuity_factor":
+                outcome = _did(proj.annuity_factor)
+                if outcome[0] == "ok":
+                    outcome = ("ok", type(outcome[1]).__name__)
+                want = s_factor[table.at[label, "source_policy_id"]]
+                shapes.add((proj.shape(), outcome[0]))
+                if outcome != want:
+                    found.append(f"{key}: {name} {outcome}, S {want}")
+                continue
             try:
                 value = proj.cells[name]()
-            except Exception as err:            # the admitted raise, and no other
-                if ADMITTED_RAISES.get((name, ())) != _raised(err):
-                    found.append(f"{key}: {name} raised {_raised(err)}")
+            except Exception as err:            # no raise but the factor's
+                found.append(f"{key}: {name} raised {_raised(err)}")
                 continue
             if type(value) not in (int, float, bool):
                 found.append(f"{key}: {name} {type(value).__name__}")
     assert not found, found
+    assert shapes == {("life", "ok"), ("inheritance", "raised"), ("certain", "raised")}, (
+        shapes)
 
 
 def _references(space):
@@ -5514,15 +5633,16 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     menus write, 30 years, which is asserted.  The two 2-D caches of ``t`` share one inner
     width, the kinds' 3, the wider, since gcc refuses two widths of one outer size and
     MSVC, which builds the Windows leg, accepts them (UKLIB-SEC-PLAN.md §6.3, *Record --
-    M8*); and the codes are dense from 0, ints, as the caches index them.  A change to a
-    bound, a menu or a size is derived again in the comment and here.  And each cell
-    takes the parameters the comment sizes it by, read from the model's source: ``k`` the
-    pricing's four cells, ``y`` the floor's and the crediting rate's three, ``x`` the
-    mortality table's reader, ``(t, timing)`` and ``(t, kind)`` the count and the claims,
-    ``(m, i)`` the two engine cells, which the spec sizes not, and ``t`` every other cell
-    with a parameter, so that a cell renamed off its cache is held here as well as by C3
-    on a build.  The one return type the spec gives is the raw key's, ``crediting_basis``,
-    ``object``.
+    M8*), and take ``t``'s outer size, one row past their own largest argument, 912,
+    which the compiled refusal test reads (:data:`CODES_IN_CACHE`); and the codes are
+    dense from 0, ints, as the caches index them.  A change to a bound, a menu or a size
+    is derived again in the comment and here.  And each cell takes the parameters the
+    comment sizes it by, read from the model's source: ``k`` the pricing's four cells,
+    ``y`` the floor's and the crediting rate's three, ``x`` the mortality table's reader,
+    ``(t, timing)`` and ``(t, kind)`` the count and the claims, ``(m, i)`` the two engine
+    cells, which the spec sizes not, and ``t`` every other cell with a parameter, so that
+    a cell renamed off its cache is held here as well as by C3 on a build.  The one return
+    type the spec gives is the raw key's, ``crediting_basis``, ``object``.
     """
     source, comment = _comment("spec_sec.py")
     for formula in ("12 * (omega_age_max - issue_age_min + 1) + future_horizon_mth + 2",
@@ -5748,16 +5868,29 @@ def _rates_at(rate):
 # annuity's (1 + j)^(-360) past it; one of 1e31 a year, which takes the 10-year
 # inheritance shape's accumulation (1 + j)^120 past it, in its retention; and one of 1e7 a
 # year, which takes the life fund's closed form (1 + j0)^(t - e) past it at t = 611, in
-# its roll-forward's residual, which no report reads, so its check is the report.
-# Python's float power raises OverflowError past the largest float, where C's pow gives an
-# infinity, so each cell calls Python's own power where its is infinite from a finite base,
-# and raises the platform's message in both engines (USLIB-SEC-PLAN.md, *Record -- M22*).
+# its roll-forward's residual, which no report reads, so its check is the report.  These
+# are the cases' rates, past where each power starts to overflow: on the longest frames,
+# 66 years for the life shape and 30 for the others, about 2.1e-5 above -1 a year for the
+# life annuity's discount, 5.3e-11 above -1 for the certain annuity's, 1.9e10 a year for
+# the accumulation and 4.7e4 a year for the life fund's closed form.  Python's float power
+# raises OverflowError past the largest float, where C's pow gives an infinity, so each
+# cell calls Python's own power where its is infinite from a finite base, and raises the
+# platform's message in both engines (USLIB-SEC-PLAN.md, *Record -- M22*).
 # KRLIB-SEC-PLAN.md §6.10's C list names the accumulation and the fund's closed form; the
 # annuity factor's and the certain annuity's discount reach it on inputs the crediting
 # table accepts, which the C step found (M16).  The certain and inheritance branches of the
-# fund's residual raise at the same power the chain meets first, in its annuity.  The
-# fund's check reads its residual until the first that fails, which at 1e7 a year comes
-# before the power past the largest float: there the check returns False, in both models.
+# fund's residual take M22's form too, and a point in payment reaches them first: its
+# fund's check asks the residual at t = 1 before any annuity is struck, and the residual
+# reads the opening fund and raises the power itself, of the months left, as the certain
+# shape's 30-year term in payment at month 10 does at -0.99999999999 a year, and the
+# inheritance shape's 10-year term in payment at month 10 at 1e35 a year (M16's review,
+# finding 7).  Without M22's form there, the residual would go on to read
+# av_pp(1), and through it annuity_pp(0) or retention_pp(0), whose power of the same base
+# is in M22's form, and raise the same OverflowError one call later, compiled as in
+# modelx; so neither branch needs a case of its own here, and INFINITE_BASES holds each
+# from a base that is not finite.  The fund's check reads its residual until the first that
+# fails, which at 1e7 a year comes before the power past the largest float: there the
+# check returns False, in both models.
 OVERFLOWS = [
     ("the life annuity's discount past the largest float", -0.9999999, 1,
      "annuity_factor", (), "result_cf"),
@@ -5830,15 +5963,20 @@ def _nan_rate_year(y):
 # arguments, the cell replaced in S and its formula, the cell replaced here and its
 # formula): an infinite rate, whose base's power is an infinity, in the inheritance shape's
 # retention and in the life fund's closed form in its residual; and a rate of NaN, whose
-# base's power is NaN, in the certain annuity's discount and in the life annuity's factor.
-# Python's power of a base that is not finite raises nothing, so a cell must return what
-# Python's arithmetic gives, and not raise: M22's finite-base half (JPLIB-SEC-PLAN.md §4,
-# *Decided at the reviews of M10, M4 and Term's pool*), without which each would raise the
-# float Python's power returns, which is no exception, a TypeError.  Each is compared with
-# S's value where S's formula meets the same power: on a twin, but for the fund's closed
-# form, which is read on the anchor in payment 14 months, so that its level annuity is the
-# strike it carries, where S's, and a twin's, divides by the annuity factor of the same
-# infinite rate, 0, and raises ZeroDivisionError first; there the residual is NaN.
+# base's power is NaN, in the certain annuity's discount, in the life annuity's factor,
+# and in the fund residual's certain and inheritance branches, the certain annuity's
+# discount of the months left and of one fewer, and the accumulation over the months left
+# (M16's review, finding 4).  Each of the seven powers in M22's form has a case.  Python's
+# power of a base that is not finite raises nothing, so a cell must return what Python's
+# arithmetic gives, NaN in every case here, and not raise: M22's finite-base half
+# (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*), without
+# which each would raise the float Python's power returns, which is no exception, a
+# TypeError.  Each is compared with S's value where S's formula meets the same power: on a
+# twin, but for the fund's closed form, which is read on the anchor in payment 14 months,
+# so that its level annuity is the strike it carries, where S's, and a twin's, divides by
+# the annuity factor of the same infinite rate, 0, and raises ZeroDivisionError first;
+# there the residual is NaN.  An infinite rate on the certain shape divides by zero first
+# in both models, so its branches take NaN.
 INFINITE_BASES = [
     ("the retention's accumulation from an infinite base", ("twin", 6, 0), "retention_pp",
      (1,), ("crediting_rate_mth", _infinite_rate), ("crediting_rate_mth", _infinite_rate)),
@@ -5849,6 +5987,12 @@ INFINITE_BASES = [
      ("crediting_rate_mth", _nan_rate_month)),
     ("the life annuity's factor from a base of NaN", ("twin", 1, 0), "annuity_factor", (),
      ("crediting_rate_mth", _nan_rate_month), ("crediting_rate_mth_py", _nan_rate_year)),
+    ("the fund residual's certain discounts from a base of NaN", ("twin", 9, 0),
+     "check_av_roll_fwd_resid", (2,), ("crediting_rate_mth", _nan_rate_month),
+     ("crediting_rate_mth", _nan_rate_month)),
+    ("the fund residual's accumulation from a base of NaN", ("twin", 6, 0),
+     "check_av_roll_fwd_resid", (2,), ("crediting_rate_mth", _nan_rate_month),
+     ("crediting_rate_mth", _nan_rate_month)),
 ]
 
 
@@ -5861,9 +6005,9 @@ def test_a_power_from_a_base_not_finite_returns_what_s_returns(case, row, cell, 
 
     No accepted input gives such a base, so the monthly crediting rate is replaced, by an
     infinity or by NaN, in both models, each read afresh, and the cell's value on the row
-    is S's on its S point, by ``repr``, an infinity or NaN as S's power and arithmetic give
-    them, where without M22's finite-base half the cell would raise; on the fund's closed
-    form, read on a contract in payment, the residual is NaN.
+    is S's on its S point, by ``repr``, NaN as S's power and arithmetic give it, where
+    without M22's finite-base half the cell would raise; on the fund's closed form, read
+    on a contract in payment, the residual is NaN.
     """
     s = mx.read_model(model_path(TWIN), name=_name("infinite_s"))
     sec = mx.read_model(model_path(SEC), name=_name("infinite"))
@@ -5880,10 +6024,7 @@ def test_a_power_from_a_base_not_finite_returns_what_s_returns(case, row, cell, 
                 values.append(("ok", repr(proj.cells[cell](*args))))
             except Exception as err:            # the outcome compared
                 values.append(("raised", _raised(err)))
-        assert all(value == values[0] for value in values), values
-        assert values[0][0] == "ok" and values[0][1] in ("inf", "-inf", "nan"), values
-        if s_formula is None:
-            assert values == [("ok", "nan")], values
+        assert values == [("ok", "nan")] * (2 if s_formula is not None else 1), values
     finally:
         for model in (sec, s):
             _release_all(model)
@@ -5925,21 +6066,26 @@ def _unguarded(terms):
     return total
 
 
-def _infinite_factor_twin(tmp_path):
-    """S on its table with :data:`INFINITE_FACTOR_ROW` alone, and SEC on its twin, each on
-    the crediting table at :data:`INFINITE_FACTOR_RATE`: ``(s, sec, the twin's table)``,
-    the models for the caller to release and close."""
-    base, changes = INFINITE_FACTOR_ROW
-    edits = {CREDIT: _rates_at(INFINITE_FACTOR_RATE)}
+def _twin_of(tmp_path, row, edits, tag):
+    """S on its table with ``row`` alone, ``(S point, the columns it changes)``, and SEC on
+    its twin, each on the inputs ``edits`` changes: ``(s, sec, the twin's table)``, the
+    models for the caller to release and close."""
+    base, changes = row
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
                                   model_points=_s_table().loc[[base]].assign(**changes),
-                                  edits=edits), name=_name("infinite_factor_s"))
+                                  edits=edits), name=_name(f"{tag}_s"))
     spec = dataclasses.replace(SPEC, derived=(), future=())
     twins, companions = build_sec_table(spec, s)
     assert companions == {}
-    sec = mx.read_model(_sec_inputs(tmp_path / "sec", twins, edits),
-                        name=_name("infinite_factor"))
+    sec = mx.read_model(_sec_inputs(tmp_path / "sec", twins, edits), name=_name(tag))
     return s, sec, twins
+
+
+def _infinite_factor_twin(tmp_path):
+    """S on its table with :data:`INFINITE_FACTOR_ROW` alone, and SEC on its twin, each on
+    the crediting table at :data:`INFINITE_FACTOR_RATE` (:func:`_twin_of`)."""
+    return _twin_of(tmp_path, INFINITE_FACTOR_ROW,
+                    {CREDIT: _rates_at(INFINITE_FACTOR_RATE)}, "infinite_factor")
 
 
 def test_an_infinite_life_factor_is_s_infinity(tmp_path):
@@ -5977,27 +6123,134 @@ def test_an_infinite_life_factor_is_s_infinity(tmp_path):
             model.close()
 
 
-# A charge table whose three shapes differ in every rate, and a crediting table whose two
-# bases differ in every band, its ends and its floor: the shipped charge table gives five of
-# its seven rates to every shape and its other two to the inheritance and certain shapes
+# A crediting basis on which the inception identity's present value sums to an infinity
+# where the life factor does not (M16's review, finding 2): the floor-only basis rewritten
+# to credit 0%, its floor, in policy years 1 to 5 and STEPPING_RATE a year after, its
+# declared rate STEPPING_RATE on both lines, which Data and Immediate_KR_S accept, read on
+# S point 4 with a guarantee as long as its 792-month frame (STEPPING_ROW), so that every
+# pricing weight is 1.  The factor, struck at policy year 1's 0%, is 792.0, finite; the
+# discount from inception follows the crediting path, and past year 5 grows by about 2.77
+# a month, so that the identity's terms, the annuity times its weight times that
+# discount, pass the largest float from policy month 748, and the discount itself from
+# 758, a product that raises nothing.  The sum is an infinity and its carried error NaN,
+# which CPython's sum leaves out as not finite (JPLIB-SEC-PLAN.md §4, *Decided at the
+# review of M8*).
+STEPPING_RATE = -0.999995
+STEPPING_ROW = (4, {"annuity_term": 66, "crediting_basis": "min_guar"})
+
+
+def _stepping(table):
+    """The crediting table with the floor-only basis's lines replaced by two, written last:
+    0% from policy year 1 to 5, its floor, and :data:`STEPPING_RATE` after, its declared
+    rate :data:`STEPPING_RATE` on both."""
+    at = table.index[table["basis_id"] == "min_guar"].tolist()
+    first = table.loc[[at[0]]].copy()
+    first[["dur_from", "dur_to", "decl_rate", "min_guar_rate"]] = [0, 5, STEPPING_RATE, 0.0]
+    later = first.copy()
+    later[["dur_from", "dur_to", "min_guar_rate"]] = [5, 999, STEPPING_RATE]
+    return pd.concat([table.drop(index=at), first, later], ignore_index=True)
+
+
+def test_an_infinite_present_value_at_inception_is_s_infinity(tmp_path):
+    """The inception identity's present value, summed to an infinity, is
+    ``Immediate_KR_S``'s infinity, and its compensation's finite guard is what keeps it
+    one.
+
+    On :data:`STEPPING_ROW` on the stepping basis :func:`_stepping` writes, which the
+    crediting table accepts: the life factor is S's, 792.0, finite; the identity's terms
+    are S's by ``repr``, finite to policy month 747 and an infinity from 748 on, no power
+    among them; S's ``check_annuity_basis_resid()`` is an infinity, and so is this
+    model's on the twin, by ``repr``; and the terms added with the carried error put back
+    whatever it is give NaN (:func:`_unguarded`), so a loop without the guard would part
+    from S here and nowhere the committed points reach.  The check is False in both, and
+    ``result_cf()`` is S's, by ``repr`` of every column.
+    """
+    s, sec, twins = _twin_of(tmp_path, STEPPING_ROW, {CREDIT: _stepping}, "stepping")
+    try:
+        sp = _point(s, STEPPING_ROW[0])
+        p = projection(sec, point_keys(sec)[0])
+        assert p.end_mth() == 792 and p.annuity_term() == 66
+        assert p.crediting_basis() == "min_guar" and p.duration_mth_init() == 0
+        assert repr(sp.annuity_factor()) == repr(p.annuity_factor()) == "792.0"
+        terms = _basis_terms(p)
+        assert [repr(x) for x in _basis_terms(sp)] == [repr(x) for x in terms]
+        assert all(math.isfinite(x) for x in terms[:748])
+        assert all(x == math.inf for x in terms[748:]) and len(terms) == 792
+        assert repr(sp.check_annuity_basis_resid()) == repr(
+            p.check_annuity_basis_resid()) == "inf"
+        assert math.isnan(_unguarded(terms))
+        assert sp.check_annuity_basis() is False and p.check_annuity_basis() is False
+        want, got = sp.result_cf(), p.result_cf()
+        assert list(got.columns) == list(want.columns)
+        assert all(want[c].map(repr).tolist() == got[c].map(repr).tolist()
+                   for c in want.columns)
+        del sp, p
+    finally:
+        for model in (sec, s):
+            _release_all(model)
+            model.close()
+
+
+# A charge table whose three shapes differ in every rate, and a crediting table whose bases
+# differ in every band, its ends and its floor: the shipped charge table gives five of its
+# seven rates to every shape and its other two to the inheritance and certain shapes
 # alike, and the shipped crediting table gives both bases the same bands and floors, so
 # that a vector filled in another shape's or basis's order reads the shipped tables as
 # they are (Term's C step's review, finding 5: an array is held on inputs that move it).
-# The life shape keeps no 위험보험료 and no 사망보험금, as shipped.
+# The life shape keeps no 위험보험료 and no 사망보험금, as shipped.  And the crediting table
+# is written out of every order a reading of it could lean on, as Data accepts it and
+# Immediate_KR_S reads it alike (M16's review, finding 1; JPLIB-SEC-PLAN.md §4, *Decided at
+# the reviews of M10, M4 and Term's pool*: a table Data accepts out of order is read out
+# of order): the bases' lines out of their sorted order and interleaved, so that bases
+# numbered by their first appearance number every basis otherwise; a third basis,
+# a_basis, sorted first and written last, its floor above its declared rate in its first
+# band; each basis's bands out of dur_from's order; and the representative basis's later
+# lines declaring 2e-13 and 4e-13 above its first, which Data's and S's test of the
+# rate's uniformity, to 12 decimal places, accepts, so that a declared rate read from a
+# line other than the basis's first, its last or its band from 0, parts from S's in its
+# last bits.
 CHARGES_APART = {"life": (0.021, 0.012, 0.0, 0.019, 0.014, 0.007, 0.0),
                  "inheritance": (0.022, 0.013, 0.0147, 0.02, 0.015, 0.008, 0.1),
                  "certain": (0.024, 0.015, 0.0152, 0.022, 0.017, 0.009, 0.12)}
 CHARGE_COLUMNS = ("acq_charge_rate", "admin_charge_rate", "risk_prem_rate", "comm_rate",
                   "acq_expense_rate", "annuity_charge_rate", "db_rate")
-BANDS_APART = [("decl_2017", 0, 3, 0.025, 0.015), ("decl_2017", 3, 12, 0.025, 0.011),
-               ("decl_2017", 12, 999, 0.025, 0.006), ("min_guar", 0, 7, 0.0, 0.013),
-               ("min_guar", 7, 999, 0.0, 0.009)]
+BANDS_APART = [("decl_2017", 12, 999, 0.0275, 0.006), ("min_guar", 7, 999, 0.0, 0.009),
+               ("decl_2017", 0, 3, 0.0275000000002, 0.015), ("min_guar", 0, 7, 0.0, 0.013),
+               ("decl_2017", 3, 12, 0.0275000000004, 0.011),
+               ("a_basis", 8, 999, 0.031, 0.005), ("a_basis", 0, 2, 0.031, 0.034),
+               ("a_basis", 2, 8, 0.031, 0.021)]
+
+# The points S's table and its variants leave off a basis, each one of S's points changed
+# in its columns alone, as VARIANTS are: each shape on a_basis, and the life shape on the
+# floor-only basis, so that every shape is read on every basis of BANDS_APART; the life
+# shape's from S point 5, female 80, whose frame, 372 months, is the shortest of the life
+# points'.
+APART_VARIANTS = {
+    21: (5, {"policy_id": "IA-009021", "crediting_basis": "a_basis"}),
+    22: (6, {"policy_id": "IA-009022", "crediting_basis": "a_basis"}),
+    23: (9, {"policy_id": "IA-009023", "crediting_basis": "a_basis"}),
+    24: (5, {"policy_id": "IA-009024", "crediting_basis": "min_guar"}),
+}
+
+# One twin of each shape on each basis S's table and its variants ship, which the default
+# run compares in every cell: the life shape on the representative basis, from female 80,
+# S point 5, its frame the shortest of the life points'; the inheritance shape on each
+# basis, S points 6 and 8; and the certain shape on each, S point 9 and variant 11.  The
+# full grid compares every other twin, the anchor and APART_VARIANTS among them; the
+# default run holds those by their bits (_bits_apart).
+APART_TWINS = (5, 6, 8, 9, 11)
 
 
-# One twin of each shape on each crediting basis S's table and its variants hold: the
-# anchor, the life shape on the representative basis; the inheritance shape on each basis,
-# S points 6 and 8; and the certain shape on each, S point 9 and variant 11.
-APART_TWINS = (1, 6, 8, 9, 11)
+def _apart_s_table():
+    """S's table with the :data:`VARIANTS` and the :data:`APART_VARIANTS` appended, each
+    under its own point_id."""
+    table = _s_table_with_variants()
+    rows = []
+    for point_id, (base, changes) in APART_VARIANTS.items():
+        row = table.loc[[base]].assign(**changes)
+        row.index = pd.Index([point_id], name="point_id")
+        rows.append(row)
+    return pd.concat([table, *rows])
 
 
 def _charges_apart(table):
@@ -6010,34 +6263,71 @@ def _charges_apart(table):
 
 
 def _bands_apart(table):
-    """The crediting table with :data:`BANDS_APART`'s bands, each line's provenance its
-    basis's first line's."""
+    """The crediting table with :data:`BANDS_APART`'s lines, in its order, each line's
+    provenance its basis's first line's, or the table's first line's for a_basis, which
+    the shipped table lacks."""
     lines = []
     for basis, start, end, declared, floor in BANDS_APART:
-        line = table[table["basis_id"] == basis].iloc[[0]].copy()
-        line[["dur_from", "dur_to", "decl_rate", "min_guar_rate"]] = [start, end, declared,
-                                                                      floor]
+        shipped = table[table["basis_id"] == basis]
+        line = (shipped if len(shipped) else table).iloc[[0]].copy()
+        line[["basis_id", "dur_from", "dur_to", "decl_rate", "min_guar_rate"]] = [
+            basis, start, end, declared, floor]
         lines.append(line)
     return pd.concat(lines, ignore_index=True)
 
 
-def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path):
+def _bits_apart(sp, p):
+    """Where twin ``p`` parts from S point ``sp`` by ``float.hex`` in what the crediting
+    table gives it: the declared rate; the crediting rate and the monthly crediting rate of
+    each policy year of the frame, S's at the year's first policy month; and on the life
+    shape each term of the annuity factor, and the factor against S's terms added as
+    ``sum`` adds them from Python 3.12, written out in this module, so on any Python
+    (:func:`_compensated`).  The mismatch lines."""
+    pairs = [("decl_rate()", p.decl_rate(), sp.decl_rate())]
+    for y in range(1, p.end_mth() // 12 + 1):
+        t = 12 * (y - 1)
+        pairs += [(f"crediting_rate_py({y})", p.crediting_rate_py(y), sp.crediting_rate(t)),
+                  (f"crediting_rate_mth_py({y})", p.crediting_rate_mth_py(y),
+                   sp.crediting_rate_mth(t))]
+    if sp.shape() == "life":
+        terms = _annuity_terms(sp)
+        pairs += [(f"the factor's term {k}", x, w)
+                  for k, (x, w) in enumerate(zip(_annuity_terms(p), terms))]
+        pairs.append(("annuity_factor()", p.annuity_factor(), float(_compensated(terms))))
+    return [f"{name} {mine!r}, S {want!r}" for name, mine, want in pairs
+            if float(mine).hex() != float(want).hex()]
+
+
+@pytest.mark.parametrize("grid", GRIDS)
+def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path, grid):
     """Each charge, rate and band vector is the file's, element by element, on tables whose
-    shapes and bases differ in every value, and the twins are ``Immediate_KR_S``'s there.
+    shapes and bases differ in every value and whose crediting lines are out of every
+    order, and the twins are ``Immediate_KR_S``'s there.
 
     On the charge table of :data:`CHARGES_APART` and the crediting table of
-    :data:`BANDS_APART`, each charge vector holds its shape's rate at the shape's code,
-    ``decl_rate`` each basis's declared rate at its number, and the band vectors the file's
-    lines in order, each line's basis at its number; and on S's table with its variants,
-    the twin of one point of each shape on each basis it is shipped on
-    (:data:`APART_TWINS`) is S's point in every cell T1 compares, to 1e-9 relative, its
-    residuals at their floors (:func:`_compare`), the floors of each year and the charges
-    of each shape among them.  So a vector filled in another shape's or basis's order,
-    which the shipped tables cannot tell, fails here.
+    :data:`BANDS_APART`, three bases written out of their sorted order, a basis's bands
+    out of ``dur_from``'s and a basis's later lines declaring other rates than its first
+    inside the 12 decimal places Data's and S's test reads: each charge vector holds its
+    shape's rate at the shape's code; ``basis_code`` each point's basis by its place among
+    the bases in sorted order, which numbers every basis otherwise than its first
+    appearance; ``decl_rate`` each basis's declared rate, its first line's in the file, at
+    that number; and the band vectors the file's lines in the file's order, each line's
+    basis at its number.  On S's table with its variants and :data:`APART_VARIANTS`, every
+    shape on every basis among them, every twin's declared rate, its crediting rate and
+    its monthly crediting rate in every policy year of its frame are S's by ``float.hex``,
+    and on a life twin every term of its annuity factor and the factor, on any Python
+    (:func:`_bits_apart`); and each twin of :data:`APART_TWINS` by default, one of each
+    shape on each basis S's table and its variants ship, and every other on the full grid,
+    is S's point in every cell T1 compares, to 1e-9 relative, its residuals at their
+    floors (:func:`_compare`), the floors of each year and the charges of each shape among
+    them.  So a vector filled in another shape's or basis's order,
+    bases numbered by their first appearance, a declared rate read from another of a
+    basis's lines, or bands checked in the file's order, none of which the shipped tables
+    can tell, fails here.
     """
     edits = {CHARGE: _charges_apart, CREDIT: _bands_apart}
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
-                                  model_points=_s_table_with_variants(), edits=edits),
+                                  model_points=_apart_s_table(), edits=edits),
                       name=_name("apart_s"))
     try:
         spec = dataclasses.replace(SPEC, derived=(), future=())
@@ -6052,28 +6342,40 @@ def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path):
                     want = CHARGES_APART[shape][CHARGE_COLUMNS.index(column)]
                     assert held[code] == want, (column, shape)
             bases = sorted({line[0] for line in BANDS_APART})
-            assert data.decl_rate().tolist() == [
-                next(d for b, _, _, d, _ in BANDS_APART if b == basis) for basis in bases]
+            written = list(dict.fromkeys(line[0] for line in BANDS_APART))
+            assert all(written.index(b) != bases.index(b) for b in bases), written
+            table = data.model_point_table()
+            assert data.basis_code().tolist() == [
+                bases.index(b) for b in table["crediting_basis"]]
+            assert [float(r).hex() for r in data.decl_rate().tolist()] == [
+                float(next(d for b, _, _, d, _ in BANDS_APART if b == basis)).hex()
+                for basis in bases]
             assert data.band_count() == len(BANDS_APART)
             assert [(bases[b], f, t, g) for b, f, t, g in zip(
                 data.band_basis().tolist(), data.band_from().tolist(),
                 data.band_to().tolist(), data.band_floor().tolist())] == [
                 (basis, start, end, floor) for basis, start, end, _, floor in BANDS_APART]
-            found, shapes = [], set()
-            for key, label in zip(point_keys(sec), data.model_point_table().index):
-                if label not in APART_TWINS:
-                    continue
+            found, shapes, compared = [], set(), set()
+            for key, label in zip(point_keys(sec), table.index):
                 sp, p = _point(s, label), projection(sec, key)
-                sweep(sp)
-                shapes.add((p.shape(), p.crediting_basis()))
-                found += [f"twin {label}: {line}"
-                          for line in _compare(sp, p, 0, FUTURE_EXEMPT)]
+                if grid == "core":
+                    found += [f"twin {label}: {line}" for line in _bits_apart(sp, p)]
+                    shapes.add((p.shape(), p.crediting_basis()))
+                if _on_grid(grid, label, APART_TWINS):
+                    sweep(sp)
+                    compared.add((p.shape(), p.crediting_basis()))
+                    found += [f"twin {label}: {line}"
+                              for line in _compare(sp, p, 0, FUTURE_EXEMPT)]
                 del sp, p
                 _release(sec, key)
+                _release(s, _key(s, label))
             assert not found, found[:10]
-            assert {("life", "decl_2017"), ("inheritance", "decl_2017"),
-                    ("inheritance", "min_guar"), ("certain", "decl_2017"),
-                    ("certain", "min_guar")} <= shapes, shapes
+            if grid == "core":
+                assert shapes == {(shape, basis) for basis in bases
+                                  for shape in ("life", "inheritance", "certain")}, shapes
+                assert compared == {("life", "decl_2017"), ("inheritance", "decl_2017"),
+                                    ("inheritance", "min_guar"), ("certain", "decl_2017"),
+                                    ("certain", "min_guar")}, compared
         finally:
             _release_all(sec)
             sec.close()
@@ -8261,19 +8563,45 @@ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_factor(
 
 
 @pytest.mark.cython
+def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_present_value(
+        sec_build, tmp_path):
+    """C4 where the inception identity's present value sums to an infinity: the compiled
+    loop's finite guard.
+
+    The twin of :data:`STEPPING_ROW`, read on the stepping basis :func:`_stepping` writes,
+    where the identity's terms pass the largest float from policy month 748 and its
+    carried error is NaN, which the loop leaves out, the life factor finite: modelx
+    sweeps the row fully, and the compiled model must agree everywhere, the identity's
+    infinity and its check's False among them, identically on x86-64.
+    """
+    build = sec_build(SEC)
+    s, sec, twins = _twin_of(tmp_path / "rows", STEPPING_ROW, {CREDIT: _stepping},
+                             "stepping_compiled")
+    for model in (sec, s):
+        _release_all(model)
+        model.close()
+    folder = compiled_case(build, tmp_path / "stepping", model_points=twins,
+                           edits={CREDIT: _stepping})
+    found = compiled_mismatches(build, folder, also=_immediate_c4_also)
+    assert not found, _mismatch_lines(found)
+
+
+@pytest.mark.cython
 def test_the_compiled_model_computes_what_modelx_computes_on_tables_that_move_every_vector(
         sec_build, tmp_path):
     """C4 on the charge and crediting tables whose shapes and bases differ in every value
-    (:data:`CHARGES_APART`, :data:`BANDS_APART`): the twins of S's points and of the
-    variants, every shape on both bases among them.  modelx sweeps every row fully, and the
-    compiled model must agree everywhere, every ``Data`` vector included, in dtype and
-    values, so that a compiled vector filled in another shape's or basis's order fails
-    here, as the modelx test holds modelx's to the files and to S.
+    and whose crediting lines are out of every order (:data:`CHARGES_APART`,
+    :data:`BANDS_APART`): the twins of S's points, of the variants and of
+    :data:`APART_VARIANTS`, every shape on every basis among them.  modelx sweeps every row
+    fully, and the compiled model must agree everywhere, every ``Data`` vector included, in
+    dtype and values, so that a compiled vector filled in another shape's or basis's order,
+    or read from another of a basis's lines, fails here, as the modelx test holds modelx's
+    to the files and to S.
     """
     build = sec_build(SEC)
     edits = {CHARGE: _charges_apart, CREDIT: _bands_apart}
     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
-                                  model_points=_s_table_with_variants(), edits=edits),
+                                  model_points=_apart_s_table(), edits=edits),
                       name=_name("apart_compiled_s"))
     try:
         spec = dataclasses.replace(SPEC, derived=(), future=())
@@ -8430,7 +8758,10 @@ def _held_compiled(refs):
 # engines, as (call, arguments), on the anchor's twin: the timing 2, inside the width the
 # kinds' 3 gives every cache of t and a code, which pols_if_at refuses, ValueError("invalid
 # timing"), in the frame's first month and in the cache's last.  Every kind inside its
-# cache is a code claims takes.
+# cache is a code claims takes.  The cache's last row, 913, lies one past the largest t
+# any formula or C4 passes the two 2-D caches, proj_len(), 912 at most: spec_sec.py gives
+# them t's outer size, one row past their own largest argument (M16's review, finding 5),
+# and this case alone reads that row.
 CODES_IN_CACHE = [("pols_if_at", (0, 2)), ("pols_if_at", (913, 2))]
 
 # Projection's idx past the extract's last row, 29, and -1, beside the last row, 28, as
