@@ -73,7 +73,7 @@ the whole *Indexjahr*, the ledger, the guaranteed capital and the three benefits
 happens in a month takes ``t``: the count, the decrements, the claims, the expenses and
 every column of :func:`result_cf`. :func:`duration` is the policy year of month ``t``;
 :func:`k_start` is the policy year the projection opens in, :func:`t_year` the first month
-of a policy year in the projection, and :func:`is_opening_year` says whether a policy year
+of a policy year in the projection, and :func:`is_opening_year_y` says whether a policy year
 had begun before the valuation date.
 
 Four inputs read the valuation clock instead. The index is a market path: month ``t`` of the
@@ -106,14 +106,15 @@ point, because today's basis would give them wrong. Four are balances: the accou
 *Ratenzahlungszuschlag* its premium was guaranteed with (:func:`freq_load_init`), whatever
 today's table charges.
 
-The other six are of the *Indexjahr* a policy is part-way through (:func:`is_opening_year`).
-Its premium, the charges on it and the charge on the account fell due when it began, and are
-behind the valuation date: the opening accounts hold them, and in that year these cells are
-zero. Its interest and its credits fall at its end, and are made for the whole of it: the
-interest on the opening account; the credits on the base, the declared surplus and the Cap
-or the Quote it began with, and on all twelve months of the index, those behind the
-valuation date from :func:`index_sum_init` or :func:`index_return_year_init` and the rest
-from the path. **What is declared today reaches a policy at its next anniversary.**
+The other six are of the *Indexjahr* a policy is part-way through
+(:func:`is_opening_year_y`). Its premium, the charges on it and the charge on the account
+fell due when it began, and are behind the valuation date: the opening accounts hold them,
+and in that year these cells are zero. Its interest and its credits fall at its end, and are
+made for the whole of it: the interest on the opening account; the credits on the base, the
+declared surplus and the Cap or the Quote it began with, and on all twelve months of the
+index, those behind the valuation date from :func:`index_sum_init` or
+:func:`index_return_year_init` and the rest from the path. **What is declared today reaches
+a policy at its next anniversary.**
 
 The charges on the premium and the account, the *Stornoabzug* and the guaranteed
 *Rentenfaktor* are the tariff's, and the model holds one tariff: a new value of one of them
@@ -172,7 +173,7 @@ n = ann_start - entry      proj_len_y()                    Policy years to Rente
                                                            be run on
 k0                         k_start()                       Policy year the projection
                                                            opens in
-(none)                     is_opening_year(k)              Whether k was under way at
+(none)                     is_opening_year_y(k)            Whether k was under way at
                                                            the valuation date
 12 k                       t_year(k)                       First month of k in the
                                                            projection
@@ -680,7 +681,7 @@ def k_start():
     return max(duration_mth_init(), 0) // 12
 
 
-def is_opening_year(k):
+def is_opening_year_y(k):
     """Whether policy year k had begun before the valuation date and ends after it.
 
     ``12 k < duration_mth_init() < 12 (k + 1)``.  Its opening events, the premium, the
@@ -791,7 +792,7 @@ def prem_base_pp(k):
     fewer than the projection's; a single premium is a paying term of one.  Zero in the
     policy year under way at the valuation date, whose premium is behind it.
     """
-    if k < k_start() or is_opening_year(k) or k >= prem_term_y():
+    if k < k_start() or is_opening_year_y(k) or k >= prem_term_y():
         return 0.0
     return float(data.prem_gross_pp()[idx])                          # noqa: F821
 
@@ -816,7 +817,7 @@ def prem_charge_acq_pp(k):
     A **charge**, a deduction from the policyholder's account.  The insurer's own
     acquisition **expense** is :func:`exp_acq_pp`, which falls in one lump at issue.
     """
-    if k < k_start() or is_opening_year(k):
+    if k < k_start() or is_opening_year_y(k):
         return 0.0
     spread = min(zill_years, float(prem_term_y()))                   # noqa: F821
     if k >= spread:
@@ -832,7 +833,7 @@ def prem_charge_acq_min_pp(k):
     tariff parameter.  At ``zill_years = 5`` the two coincide and the floor never binds;
     at 1 it does.  A single premium is taken once, and bears the whole charge on either.
     """
-    if k < k_start() or is_opening_year(k):
+    if k < k_start() or is_opening_year_y(k):
         return 0.0
     spread = min(5.0, float(prem_term_y()))
     if k >= spread:
@@ -911,7 +912,7 @@ def surplus_rate(k):
     policy year under way at the valuation date keeps what was declared for it,
     :func:`surplus_rate_init`.  A year the table does not give is refused, naming the point.
     """
-    if is_opening_year(k):
+    if is_opening_year_y(k):
         return surplus_rate_init()
     y = val_year(k)
     if y < 0 or y > data.surplus_last_year():                        # noqa: F821
@@ -945,7 +946,7 @@ def index_base_pp(k):
     history, :func:`index_base_pp_init`.  Whether a carrier's base is the whole
     *Deckungskapital* was not established: it is **[std]**, and rescales every credit.
     """
-    if is_opening_year(k):
+    if is_opening_year_y(k):
         return index_base_pp_init()
     return av_pp(k)
 
@@ -1027,7 +1028,7 @@ def index_cap(k):
     which the twelve-month capped payoff costs the option budget.  See
     :func:`index_budget_ratio`.
     """
-    if is_opening_year(k):
+    if is_opening_year_y(k):
         return index_cap_init()
     i = data.index_no()[idx]                                         # noqa: F821
     y = val_year(k)
@@ -1043,7 +1044,7 @@ def index_quote(k):
     60 % on the equity path and 100 % on the house path **[std]**.  Read as the Cap is: the
     *Indexjahr* under way keeps its own, :func:`index_quote_init`.
     """
-    if is_opening_year(k):
+    if is_opening_year_y(k):
         return index_quote_init()
     i = data.index_no()[idx]                                         # noqa: F821
     y = val_year(k)
@@ -1081,7 +1082,7 @@ def index_sum(k):
     duration.  In the *Indexjahr* under way at the valuation date the months behind it are
     :func:`index_sum_init`, and those ahead are the path's.
     """
-    total = index_sum_init() if is_opening_year(k) else 0.0
+    total = index_sum_init() if is_opening_year_y(k) else 0.0
     for t in range(t_year(k), t_year(k + 1)):
         total += index_return_capped_mth(t)
     return total
@@ -1095,7 +1096,7 @@ def index_return_year(k):
     is otherwise a diagnostic: a year may end above zero here and credit nothing under the
     Cap.
     """
-    growth = 1.0 + index_return_year_init() if is_opening_year(k) else 1.0
+    growth = 1.0 + index_return_year_init() if is_opening_year_y(k) else 1.0
     for t in range(t_year(k), t_year(k + 1)):
         growth = growth * (1.0 + index_return_mth(t))
     return growth - 1.0
@@ -1151,6 +1152,7 @@ def index_budget_ratio():
     way whole, its budget and its credit both.  Returns 0.0 where nothing is elected to the
     index arm.
     """
+    proj_len()
     budget = 0.0
     credits = 0.0
     for k in range(k_start(), proj_len_y()):
@@ -1232,7 +1234,7 @@ def av_charge_pp(k):
     valuation date, which has borne it.  A **charge**, not an expense: it is not in
     ``net_cf``.
     """
-    if is_opening_year(k):
+    if is_opening_year_y(k):
         return 0.0
     return exp_av_rate * av_pp_at(k, AFT_PREM)                       # noqa: F821
 
@@ -1324,7 +1326,7 @@ def av_min_pp_at(k, timing):
         return (av_min_pp(k) + prem_gross_pp(k) - prem_charge_acq_min_pp(k)
                 - prem_charge_adm_pp(k))
     elif timing == AFT_CHARGE:                                       # noqa: F821
-        if is_opening_year(k):
+        if is_opening_year_y(k):
             return av_min_pp_at(k, AFT_PREM)                         # noqa: F821
         return av_min_pp_at(k, AFT_PREM) * (1.0 - exp_av_rate)       # noqa: F821
     elif timing == AFT_GUAR:                                         # noqa: F821
@@ -1980,9 +1982,10 @@ def result_index():
     The first row of a policy valued part-way through a policy year is that whole
     *Indexjahr*, on the policies in force at the valuation date.  Its ``av_pp`` and ``av``
     are the balance the projection opens on, after the year's premium and charges, and its
-    ``guar_cap_pp`` holds that premium.  Its ``index_sum`` and ``index_return_year`` hold
-    the months behind the valuation date as the model point gives them: a point that leaves
-    blank what its own payoff does not read has only the months ahead there.
+    ``guar_cap_pp`` holds that premium.  Its ``index_cap``, ``index_sum`` and
+    ``index_return_year`` stand on the model point's opening columns.  A point may leave
+    blank those its own payoff does not read, and in that row what is struck on a blank says
+    nothing.
     """
     proj_len()
     ks = list(range(k_start(), proj_len_y()))

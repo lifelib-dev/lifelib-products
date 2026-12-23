@@ -1,0 +1,393 @@
+# In-Force Implementation Notes
+
+**Status:** Draft, 2026-12-23. `Index_DE_SEC` is [`Index_DE_S`](model.md) taught to project
+from a valuation date. Besides policies issued at that date, it takes policies already in
+force there and policies to be written in the ten years after it, as lifelib's
+`basiclife/BasicTerm_SE` extends `basiclife/BasicTerm_S`. The product is the one
+[`product-spec.md`](product-spec.md) specifies and
+[`technical-notes.md`](technical-notes.md) models; this page says what running in force
+changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E` for in
+force, as in `BasicTerm_SE`, and `C` for the compiled form, as in `basiclife/BasicTerm_SC`.
+
+> **This is a mechanics demonstration, not a pricing or reserving result.** The model is
+> `Index_DE_S` on another time axis, and it reads `Index_DE_S`'s assumption tables in place,
+> every assumption unchanged: the contractual mechanics are sourced, and every Cap, Quote,
+> declared surplus, charge, decrement and index path is a **[std]** standardization. Replace
+> them with company data before drawing any conclusion from the numbers.
+
+## Run it
+
+```bash
+python products/indexpolice/run_sec.py             # point 1, issued at t = 0
+python products/indexpolice/run_sec.py 8           # point 8, in force
+python products/indexpolice/run_sec.py 15          # point 15, part-way through an Indexjahr
+python products/indexpolice/run_sec.py --block     # every model point, summed
+python products/indexpolice/run_sec.py 15 --cython # on the compiled model
+```
+
+`--cython` runs the compiled model and prints the same lines. The runner builds it beside
+the model with the library's own `build_sec_cy.py` the first time, in about a minute, and
+again whenever the model, `sample_sec.py`, `spec_sec.py` or the tool is newer than the
+build, and says so on stderr. Nothing the build leaves is committed, and `.gitignore`
+covers it.
+
+Three lines to the same thing for point 8, from this directory:
+
+```python
+import modelx as mx
+model = mx.read_model("Index_DE_SEC")
+model.Projection[7].result_cf()      # point 8, the table's eighth row
+```
+
+`Projection` takes `idx`, the position of a point in the table, as `basiclife/BasicTerm_SC`
+does: `Projection[7]` is point 8, and its `point_id()` says so. `result_cf()` has
+`Index_DE_S`'s eight columns with one row per month from the valuation date, `t = 0 …
+proj_len() − 1`; `result_cf_annual()` sums it into policy years; and `result_index()` is the
+annual state behind both, one row per policy year from the one under way.
+
+## Two clocks
+
+- **`t`, the valuation clock**, counts months from the valuation date. `t = 0` is the
+  valuation month for every model point, however old the policy, and `proj_len()` is the
+  number of months from the valuation date to *Rentenbeginn*.
+- **`duration_mth(t)`, the policy clock**, counts policy months from issue:
+  `duration_mth_init() + t`, with `duration_mth_init()` read from the model point, the
+  policy months begun before the valuation date. It is `Index_DE_S`'s `t`, and the contract
+  runs on it.
+
+What the contract does once a year takes the 0-based policy year `k`, counted from issue as
+in `Index_DE_S`: the premium and its charges, the account, the whole *Indexjahr*, the
+ledger, the guarantee and the three benefits. `duration(t)` is the policy year of a month,
+`k_start()` the policy year the projection opens in, and `t_year(k)` the first month of a
+policy year in the projection.
+
+Point 8 is 96 months in force: at `t = 0` it opens policy year 9, `k = 8`, at attained age
+48, and its frame has 228 rows. `Index_DE_S` runs the same policy from its month 96 to its
+month 323, in rows labelled so. Point 24 is the anchor cell issued three months after the
+valuation date: it is on the books from `t_entry() = 3`, rows 0 to 2 are zeros, and its
+frame has 327.
+
+| Read on the policy clock | Read on the valuation clock |
+|---|---|
+| the premium and its paying term, the charges, the *Indexjahr* and its twelve months, the *Wahlrecht*, the lapse table and the zero of the final policy year, the attained age | the monthly index returns; the Cap, the Quote and the *Überschussanteilsatz*; expense inflation, `inflation_factor(t) = 1.015 ^ (t // 12)` |
+
+`Index_DE_S` reads all of the second column from issue. Here each is what it is in the world:
+
+- **The index is one path for every policy.** Month `t` of the projection is month `t` of
+  *index_return_table.csv*, row `t // 12` and column `t % 12 + 1`, whatever month of its own
+  *Indexjahr* a policy is in. Two policies whose anniversaries lie half a year apart meet
+  the same crash, one early in its *Indexjahr* and one late.
+- **A declaration is made for a date.** An *Indexjahr* takes the Cap, the Quote and the
+  surplus of the year from the valuation date it begins in, `val_year(k) = (12 k −
+  duration_mth_init()) // 12`: point 15, 101 months in, opens its next in month 7, on the
+  tables' year 0.
+- **Expenses are in valuation-date euros**, for every point alike.
+
+The *Wahlrecht* is the policyholder's own path and stays on the policy clock:
+`switch_at_15` leaves the index after fifteen policy years, whenever the valuation date
+falls. So the year under way needs no column for it.
+
+Because row `t` is the same month for every point, the frames of a block line up and sum row
+by row, which is what `run_sec.py --block` prints:
+
+```python
+import pandas as pd
+frames = [model.Projection[i].result_cf()
+          for i in range(len(model.Data.model_point_table()))]
+block = pd.concat(frames).groupby(level="t").sum()
+```
+
+The shipped paths hold forty years. `Index_DE_S` needs no more, its longest contract being
+one of forty from issue. Here a policy issued years after the valuation date with a long
+*Aufschubdauer* reaches past them, and is refused by name until the files are extended.
+
+## The in-force interface
+
+The model point table is `model_point_table_sec.csv`. It carries `Index_DE_S`'s columns but
+two, and ten of its own. The first two are `basiclife/BasicTerm_SE`'s:
+
+| Column | Measured at | Meaning |
+|---|---|---|
+| `policy_count` | the start of month 0 for a point in force, before any event of the month; the issue month for any other | the policies in force at the valuation date, or the policies issued; not necessarily whole |
+| `duration_mth` | the valuation date | the policy months **begun before** it: positive in force, 0 for a policy issued on it, `−k` for one issued `k` months later, `k` at most `Data.future_horizon_mth`, 120 |
+
+Month 0 is the policy's first month to begin on the valuation date or after it. A policy
+whose tenth anniversary is the valuation date is 120, and pays its eleventh premium in month
+0; one whose tenth anniversary was two weeks before it is 121, and has paid it; one issued
+two weeks before it is 1, its first premium and its acquisition expense behind it.
+
+Eleven columns are what a policy in force brings with it, per policy, and are 0 on any
+other. Five are its own in whatever month of its policy year it is, three of them
+`Index_DE_S`'s:
+
+| Column | What it is | Why today's basis cannot give it |
+|---|---|---|
+| `av_pp_init` | the *Deckungskapital*: at an anniversary the balance before that year's premium; part-way through a policy year the balance after its premium, the charges on it and the charge on the account, and before its interest | the premiums, the charges and the credits of the years behind it |
+| `av_min_pp_init` | the same balance with the acquisition cost spread over five years, § 169 Abs. 3 VVG, which floors the surrender value | the same. `Index_DE_S` has no column for it, and opens it at the account |
+| `guar_locked_init` | the *Höchststandsicherung* ledger, every credit made so far | the *Indexjahre* behind it |
+| `prem_paid_init` | the annual-mode premiums fallen due before the valuation date, that of the policy year under way among them | the *Beitragsgarantie* stands on what was paid |
+| `freq_load_init` | the *Ratenzahlungszuschlag* multiplier of its *Zahlweise*, 1.05 for 5 % | part of the premium it was written at: a surcharge changed since is new business's |
+
+The other six are of the *Indexjahr* it is part-way through:
+
+| Column | What it is | Why today's basis cannot give it |
+|---|---|---|
+| `index_base_pp_init` | the capital the *Indexjahr* participates on, the balance it opened with | `av_pp_init` has that year's premium in it |
+| `surplus_rate_init` | the *Überschussanteilsatz* declared for it, its option budget | declared before it began, and spent |
+| `index_cap_init` | its monthly Cap | fixed before it began, and binding for its length |
+| `index_quote_init` | its *Partizipationsquote* | the same |
+| `index_sum_init` | the sum of its months behind the valuation date, each capped above and not floored below | the path begins at the valuation date |
+| `index_return_year_init` | the index's growth over the same months, compounded and uncapped | the same |
+
+A column is asked for where a cash flow reads it. The six are read part-way through a policy
+year after the first, whose base is zero: the base always, the declared rate where some of
+the surplus is left to the *sichere Verzinsung*, the Cap and the sum where a Cap pays the
+rest, the Quote and the growth where a Quote does. `freq_load_init` is read until the last
+premium has fallen due, and `prem_paid_init` where the policy has a *Garantieniveau*.
+Elsewhere a column may be blank, or hold what the administration system holds. The row of
+`result_index()` for the year under way prints the terms of both designs, and what is struck
+on a blank says nothing there.
+
+`Index_DE_S`'s `pols_if_init` is `policy_count` here, and its `dur_init`, in whole policy
+years, is replaced by `duration_mth`. For a policy in force the columns carried over mean
+what they mean there: `entry_age` is the age at **issue**, and `prem_term_y` and the
+*Beitragssumme* count from issue.
+
+`Data.model_point_table()` checks the whole table as it is read, and names every point at
+fault: a column missing, a number that is not one its column can hold, a paying term that
+runs past *Rentenbeginn*, an opening state on a policy that is not in force, and one that
+contradicts itself. The account holds every credit, so the ledger is no more than the
+account; the premiums paid and those to come are no more than the *Beitragssumme*; no month
+adds more than its Cap to the sum. Amounts are compared to 1 %, so an extract may round them
+to the cent. It needs none of the three columns the generator adds, `row_kind`,
+`source_policy_id` and `source_mth`, which no formula reads.
+
+## The *Indexjahr* under way
+
+A policy may be valued in any month of its *Indexjahr*, and the product credits nothing
+before that year ends. The year is then in three parts.
+
+- **Behind the valuation date**: the premium, the charges on it and the charge on the
+  account, which fell due as the year began. The opening accounts hold them, and in that
+  year `prem_base_pp(k)`, the charges and `av_charge_pp(k)` are zero. `is_opening_year_y(k)`
+  says which year that is.
+- **Fixed when it began, and kept to its end**: the base, the declared surplus, and the Cap
+  or the Quote. What is declared today reaches a policy at its next anniversary.
+- **Still to come**: the year's interest, whole; its credits, whole, given to the survivors
+  at its end; and the months of the index ahead. The sum of the capped returns goes on from
+  `index_sum_init()`, and the compounded growth from `index_return_year_init()`.
+
+Point 15 is the anchor cell 101 months in, five months into its ninth *Indexjahr*. Those
+five months, each capped at 3.00 %, sum to −0.40 %, and the path's first seven add 6.95 %.
+So the year closes at 6.55 % on a base of 19,407.24 €, and credits 1,271.17 € at the end of
+month 6. Halve today's Caps, and that credit stays: the tenth *Indexjahr*, which opens in
+month 7, is the first at 1.50 %. The first cash flow to move is month 19's. An exit is paid
+the balance before its year's credits, so the tenth year's credit is first paid out in the
+eleventh.
+
+The *Ratenzahlungszuschlag* is the policy's own for as long as it pays. Raise today's by two
+points, and a new monthly policy, point 4, pays 2,568 € a year instead of 2,520 €, while
+point 18, three months in force on the same terms, goes on paying 2,520 €.
+
+**What is not the policy's own.** The charges on the premium and the account, the
+*Stornoabzug*, `zill_years` and the guaranteed *Rentenfaktor* are References, the one tariff
+of every point, as in `Index_DE_S`. A new value moves policies in force with the rest, so a
+book written on two tariffs runs as two.
+
+**The budget ratio.** `index_budget_ratio()` divides the credits of a projection by its
+option budgets. On a policy in force it covers the policy years from `k_start()` on, the
+*Indexjahr* under way whole, its budget with its credit: the years before are the ledger's.
+
+## The model points
+
+`model_point_table_sec.csv` is generated by `tools/gen_sec_points.py` from `Index_DE_S` and
+its table, and the tests regenerate it and compare, so no row is typed by hand:
+
+| Points | What they are |
+|---|---|
+| 1–13 | the twins of `Index_DE_S`'s thirteen points: eleven issued at the valuation date, and points 8 and 13, which `Index_DE_S` already opens at their eighth and fourth anniversaries |
+| 14, 15 | the anchor cell at its first anniversary, and 101 months in |
+| 16, 17 | the *Partizipationsquote* on the equity path, 125 months in, and on the house path, 41 |
+| 18 | the monthly mode three months in, inside a first *Indexjahr*, whose base is zero |
+| 19 | the *Einmalbeitrag*, 30 months in |
+| 20 | the flat path, 100 months in, on which nothing is ever credited and the guarantee binds |
+| 21 | the election that switches after fifteen policy years, in its sixteenth |
+| 22 | the longest contract, thirty-seven years, in the last month before *Rentenbeginn* |
+| 23 | the abbreviated paying term, twelve years, in the thirteenth policy year |
+| 24, 25 | the anchor cell issued 3 months after the valuation date, and the monthly mode issued 7 months after it |
+
+A restated point opens with what S carries into that month, its count among it, 0.732 of a
+policy at month 101. From there on it leaves S's projection: S goes on along its path from
+that month, and here the path begins at the valuation date. The tests move the path to meet,
+and then the two agree.
+
+For the same reason point 8 does not meet Examples A and B of
+[`technical-notes.md`](technical-notes.md) in its first two years, as it does in
+`Index_DE_S`: those are years 8 and 9 of the path. Its first *Indexjahr* here is the path's
+first, and credits 12.04 %, 6,020.00 €, instead of 8.90 % and 4,450.00 €.
+
+## Counts and timings
+
+| Instant | `pols_if_at(t, …)` | |
+|---|---|---|
+| the month opens | `BEF_NB` | what month `t − 1` carried in; at `t = 0`, `pols_if_init()` |
+| new business joins | `BEF_DECR` | plus `pols_new_biz(t)`: this is `pols_if(t)`, which weights the row, its premium and its maintenance |
+| deaths have left | `AFT_DEATH` | what surrenders are taken from |
+| the month closes | `AFT_LAPSE` | after both; in the last month of a policy year, the survivors the credits are given to, and in the last month of all, the maturities |
+
+A point in force opens with its `policy_count` and has no new business. One issued at or
+after the valuation date opens with none, and its `policy_count` arrives in its issue month
+as `pols_new_biz(t)`. The acquisition expense falls in that month alone: on a policy in
+force it is sunk. Before issue every count and every cash flow is an exact zero.
+
+What a policy year moves at fund level is struck on `pols_if_y(k)`, the policies in force as
+it begins, or at the valuation date where it had begun before.
+
+| Instant of policy year `k` | `av_pp_at(k, …)` | In the year under way at the valuation date |
+|---|---|---|
+| it opens | `BEF_PREM` | `av_pp_init()` |
+| the premium is in, net of its charges | `AFT_PREM` | `av_pp_init()` |
+| the charge on the account is taken | `AFT_CHARGE` | `av_pp_init()`, the balance at this instant |
+| the interest is credited; what a death or a surrender is paid on | `AFT_GUAR` | the opening balance and the year's interest |
+| the two credits are made | `AFT_CREDIT` | and its credits |
+
+## Departures from Index_DE_S
+
+On a point issued at `t = 0` for one policy the model computes what `Index_DE_S` computes,
+in every cell the two share, in every month of the frame and every policy year to
+*Rentenbeginn*. Past the frame S's rates go on as though the contract did, and here they are
+0. What differs besides, and where:
+
+| Cell | Here | Why |
+|---|---|---|
+| `proj_len()` | months from the valuation date; refuses a point past *Rentenbeginn*, one the contract does not issue, and a Reference that is no number | S counted from issue, and projected whatever it was given |
+| `pols_if_init()` | the count in force at the valuation date, 0 for new business | `BasicTerm_SE`'s meaning |
+| `freq_load()` | read from the point in force | above |
+| `prem_base_pp(k)`, `prem_charge_acq_pp(k)`, `prem_charge_acq_min_pp(k)`, `av_charge_pp(k)` | 0 in the year under way; an *Einmalbeitrag* and its charge in the first policy year alone | they are behind the valuation date. S bills a single premium in the first year of its frame, which on a policy in force would be a second time |
+| `av_pp(k)`, `av_min_pp(k)`, `prem_paid_pp(k)` | in the year under way, after its premium and charges; `av_min_pp(k)` on its own column | the balance before them is history |
+| `index_base_pp(k)`, `surplus_rate(k)`, `index_cap(k)`, `index_quote(k)` | read from the point in the year under way; the last three at `val_year(k)` in every other | above |
+| `index_sum(k)`, `index_return_year(k)` | go on from the point's in the year under way | above |
+| `index_return_mth(t)` | month `t` of the path from the valuation date | above |
+| `index_return(k, m)`, `index_return_capped(k, m)` | refuse a month behind the valuation date | the path begins there |
+| `index_budget_ratio()` | over the policy years of the projection | above |
+| `exp_maint_pp(t)`, `inflation_factor(t)` | on `t`; S's `exp_maint_pp` takes the policy year | the valuation clock |
+| `claims(t, ALL)` | S's `claims(t)`, the three kinds together | a compiled cell takes no default of `None` |
+| `mort_rate(t)`, `lapse_rate_base(t)`, `index_return_mth(t)` | 0 outside the *Aufschubphase* | a month before issue or past *Rentenbeginn* has no rate |
+| `check_av_roll_fwd()`, `check_pols_roll_fwd()` | within a tolerance for each policy the point stands for | a point may stand for a million |
+
+S's `dur_init()` and `t_start()` have no counterpart: the first is a column this table does
+not carry, and the frame always starts at 0.
+
+The shipped numbers agree to the bit, but the residual of the account's roll-forward, which
+sums each year's exits. The sums are plain loops here and `sum()` in S, which Python 3.12
+made a compensated sum.
+
+## The compiled model
+
+The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTerm_SC` does,
+and modelx reads and runs the same formulas. Cell by cell, at every argument a full sweep
+evaluates, the compiled model computes what modelx computes, bit for bit: on the committed
+points, on every row of the splice, at the contract's longest frames and where the caps
+bind. The compile tests hold it so on x86-64, and to 1e-12 relative elsewhere.
+
+### Building it
+
+The library carries the tool at its root, so a model builds wherever the library is: in the
+source repository, in lifelib or in a `lifelib.create()` copy. From the library's folder:
+
+```bash
+python build_sec_cy.py indexpolice                    # in place
+python build_sec_cy.py indexpolice --out /tmp/index   # elsewhere, with the CSVs
+```
+
+It exports the model to `Index_DE_SEC_nomx/`, which runs without modelx, then compiles that
+into `Index_DE_SEC_nomx_cy/`, whose spaces are C extension types. It needs
+`pip install modelx-cython` and a C compiler, and takes about a minute. The result imports
+as a package from the directory that holds it, and reads the CSVs beside it:
+
+```
+>>> from Index_DE_SEC_nomx_cy import mx_model as model
+>>> model.Projection[7].result_cf()               # point 8, compiled
+```
+
+**Compiled, no cache is ever cleared.** An ItemSpace takes the References when it is made
+and keeps what it computes until it is deleted, so set every Reference on a model just
+imported, before anything is computed, where modelx would recompute.
+
+### What compiling changed, and why
+
+- **Inputs are vectors.** No projection cell reads a DataFrame. `Data` hands each point's
+  attributes over as int64 or float64 vectors read at `idx`, and each table as an array
+  indexed by the integers that key it: the number of an index path and the month from the
+  valuation date, the number of an election and the policy year, the sex and the attained
+  age. One cell reads each table, and refuses an age, a year or a month outside it.
+- **Text is decoded in `Data`.** Sex, *Zahlweise*, premium form, payoff form, the
+  *Kapitalwahlrecht* and the two path ids become the numbers they select, and a text that
+  selects nothing is refused there, naming every point that carries it.
+- **Timings and kinds are int References** named as the strings they replace:
+  `claims(t, DEATH)`, `av_pp_at(k, AFT_GUAR)`.
+- **Sums are loops** and every branch of a cell returns one type, so every cell a projection
+  runs is a C `double`, `long long` or `bint`. The reports, `model_point()` and the eight
+  label accessors stay Python: only a reader calls them.
+
+### The sample and the spec
+
+`sample_sec.py` is the run mx2cy types each cell from. It calls every cell on every
+committed point, and the labels once more on a copy whose labels are blank, so that they
+compile to Python objects and return a blank as modelx does.
+
+`spec_sec.py` sizes each cell's C-array cache from the contract the model's own References
+state, `proj_len_y_max` 40 and `Data.future_horizon_mth` 120:
+
+| Parameters | Size | The largest argument |
+|---|---|---|
+| `t` | 602 | the month after the longest frame: forty years of *Aufschub* issued 120 months on |
+| `t`, `timing` and `t`, `kind` | 602 by 4 | the four codes of each |
+| `k` | 42 | policy year 40's end, *Rentenbeginn* |
+| `k`, `m` and `k`, `timing` | 42 by 13 | month 12 of an *Indexjahr*; the account's five instants share the size |
+
+`proj_len()` refuses a point outside those bounds in modelx as compiled, so no report runs
+past a cache. Raise a bound, and the sizes must be derived again and the model rebuilt.
+
+### What a compiled run needs
+
+**The release.** A compiled ItemSpace is one C struct that holds every cell's cache, and
+`del model.Projection[idx]` frees nothing by itself: an ItemSpace sits in reference cycles
+only Python's cyclic collector frees. `run_sec.py --block` therefore collects after each
+release, and a test holds that no point outlives its turn.
+
+**Stack, not recursion limit.** A compiled chain of cells runs on the C stack. The deepest
+call the contract allows, a cold `net_cf` in the last month of the longest frame, runs one
+cell a month back to `t_entry()`, and a test runs it on a thread of 1 MiB, the stack Windows
+gives a program's main thread.
+
+### What it refuses
+
+The compiled model refuses what modelx refuses, with the same message, which names the point
+by its label: every rule of the table above; a file with a missing column, a rate that is no
+rate, a path with a gap; a month, a year or an age a table does not give, `point_id 1:
+index_return_table.csv has no return of its index at month t = 240`; a point past
+*Rentenbeginn*, `point_id 8: duration_mth 324 is at or past Rentenbeginn, policy month 324`;
+one the contract does not issue, `point_id 7: an Aufschubdauer of 41 years is above
+proj_len_y_max, 40`; and a Reference that is no number, or lies outside its domain,
+`exp_prem_rate must be a number from 0 to 1, not nan`. An argument past a cache raises
+`IndexError` in the compiled model alone.
+
+### Speed
+
+`python tools/bench_sec_cy.py delib/indexpolice` times one block run on three engines:
+modelx, the export and the compiled model. Each runs the committed table repeated, in a
+process of its own, projecting and releasing a point at a time as `run_sec.py --block` does.
+`net_cf` is `net_cf(t)` summed over the frame, the projection alone, as
+`basiclife/BasicTerm_SC` is timed on its `pv_net_cf()`; `result_cf` is the report, which
+builds a DataFrame for each point.
+
+SPEED-TABLE-PENDING
+
+## Tests
+
+`tests/test_indexpolice_de_sec.py` holds what this page says, and
+`tests/test_model_conventions_de.py` and `tests/test_compiled_conventions_de.py` hold the
+model to what every `_DE_SEC` model must do.
+
+TESTS-LIST-PENDING

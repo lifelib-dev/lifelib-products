@@ -452,8 +452,8 @@ def test_the_policy_year_under_way_is_s_s_from_there_on(spliced):
     found, years = [], 0
     for case, s, p, d in _restated(spliced):
         k = d // 12
-        assert p.k_start() == k and p.is_opening_year(k) is (d % 12 > 0), case
-        assert not any(p.is_opening_year(y) for y in (k - 1, k + 1)), case
+        assert p.k_start() == k and p.is_opening_year_y(k) is (d % 12 > 0), case
+        assert not any(p.is_opening_year_y(y) for y in (k - 1, k + 1)), case
         if d % 12 == 0:
             continue
         years += 1
@@ -611,7 +611,7 @@ def test_what_is_declared_today_reaches_a_policy_at_its_next_anniversary(tmp_pat
         for label in (8, 14, 15, 16, 21):
             was, now = point(old, label), point(new, label)
             k0 = was.k_start()
-            begun = was.is_opening_year(k0)
+            begun = was.is_opening_year_y(k0)
             assert begun is (label > 14), label
             for k in range(k0, k0 + 4):
                 kept = begun and k == k0
