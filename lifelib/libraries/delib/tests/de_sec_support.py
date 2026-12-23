@@ -1258,17 +1258,6 @@ def _rlv_c4_also(proj):
 # ---- RV_DE_SEC (DELIB-SEC-PLAN.md §6.3) ----
 
 
-def _rv_freq_load(s, d):
-    """The *Ratenzahlungszuschlag* of ``RV_DE_S`` where a formula still reads it: a premium
-    is due in or after month d, or a year of the § 169 spread of the acquisition cost, which
-    is a share of the premiums, begins in or after it; and 0 where neither does, or the
-    premium is a single one."""
-    mp = s.model_point()
-    ahead = range(-(-d // 12), int(mp["aufschub_y"]))
-    read = any(s.prem_pp(k) or s.charge_acq_spread_pp(k) for k in ahead)
-    return s.freq_load() if read and mp["premium_form"] == "laufend" else 0.0
-
-
 def _rv_spread_diff(s, d):
     """What the § 169 account is ahead of the policy's own as month d opens: with the year's
     acquisition charge and its spread in it where d falls inside a policy year, before both
@@ -1311,12 +1300,13 @@ def _rv_annuities(s, d):
 # they do not.  S opens its own two in-force points with a § 169 account equal to the
 # policy's, and so do those points' twins.
 _RV_STATE = {
-    "av_pp_init": lambda s, d: s.av_pp_at(d // 12, "AFT_PREM" if d % 12 else "BEF_PREM"),
+    "av_pp_init": lambda s, d: (s.av_pp_at(d // 12, "AFT_PREM") if d % 12
+                                else s.av_pp(d // 12)),
     "av_sur_pp_init": lambda s, d: s.av_sur_pp(d // 12),
     "prem_cum_pp_init": lambda s, d: s.prem_cum_pp(-(-d // 12)),
     "alpha_amort_pp_init": lambda s, d: s.alpha_cum_pp(-(-d // 12)),
     "spread_diff_pp_init": _rv_spread_diff,
-    "freq_load_init": _rv_freq_load,
+    "freq_load_init": lambda s, d: s.freq_load(),
     "annuity_guar_mth_pp_init": lambda s, d: _rv_annuity(s, d)[0],
     "annuity_sur_level_mth_pp_init": lambda s, d: _rv_annuity(s, d)[1],
     "annuity_sur_dyn_mth_pp_init": lambda s, d: _rv_annuity(s, d)[2],
