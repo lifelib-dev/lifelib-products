@@ -208,6 +208,7 @@ YEARS = "a whole number of years, 0 or more"
 NOT_IN_FORCE = "on a policy not in force, duration_mth 0 or less"
 NOT_PAST = ("on a policy whose Rentenbeginn is not past, duration_mth 12 * "
             "(rentenbeginn_age - issue_age) or less")
+NO_SUM = "beitragssumme must be a number above 0 until the last acquisition charge is taken"
 ACCOUNT_COLUMNS = ("dk_pp_init", "surplus_pp_init", "guar_pp_init", "zulage_init_pp",
                    "prem_freq_load_init")
 TOTALS = ("zulage_cum_pp_init", "pool_gefoerdert_pp_init", "pool_ungefoerdert_pp_init")
@@ -314,13 +315,15 @@ CASES = _Cases(
         "rentengarantie_years": (YEARS, (-1,)),
         "bfs_year": ("a whole number, -1 or more", (-2,)),
         "rechnungszins": ("a number from 0 to 0.1", (-0.001, 0.25)),
-        "beitragssumme": (AMOUNT, (-1.0,)),
+        "beitragssumme": ("a number above 0", (0.0, -1.0)),
         "contrib_fixed_pp": (AMOUNT, (-1.0,)),
-        "contrib_ratio": (AMOUNT, (-0.5,)),
+        "contrib_ratio": ("a number from 0 to 10", (-0.5, 50.0, 100.0)),
         "contrib_extra_pp": (AMOUNT, (-1.0,)),
         "rider_prem_pp": (AMOUNT, (-1.0,)),
         "teilkapital_share": ("a number from 0 to 1", (-0.1, 30.0)),
-        "rentenfaktor_guar": (AMOUNT, (-1.0,)),
+        "rentenfaktor_guar": (
+            "a number, 1 or more, in euros a month for 10 000 euros of capital",
+            (0.0, 0.0029, 0.29)),
         "income_init": (AMOUNT, (-1.0,)),
         "dk_pp_init": ("a number", ()),
         "surplus_pp_init": ("a number", ()),
@@ -330,7 +333,8 @@ CASES = _Cases(
         "annuity_month_pp_init": ("a number above 0", (0.0, -1.0)),
         "pols_conv_init": (AMOUNT, (-0.5,)),
     },
-    read_on={"contrib_fixed_pp": (5, 8), **dict.fromkeys(ACCOUNT_COLUMNS, (4, 14)),
+    read_on={"contrib_fixed_pp": (5, 8), "beitragssumme": (2, 24),
+             **dict.fromkeys(ACCOUNT_COLUMNS, (4, 14)),
              "annuity_month_pp_init": (21, 22), "pols_conv_init": (21, 23)},
     text_columns=TOTALS,                # numbers a blank is no fault in
     malformed=(
@@ -344,9 +348,15 @@ CASES = _Cases(
         *((f"{column} on new business", put(2, **{column: 0.6}),
            f"{FILE}: {column} must be 0 {NOT_IN_FORCE}; it is not at point_id [2]")
           for column in (*ACCOUNT_COLUMNS, *TOTALS, *ANNUITY_COLUMNS)),
-        *((f"{column} before the Rentenbeginn", put(20, **{column: 0.6}),
+        *((f"{column} of {value!r} before the Rentenbeginn", put(20, **{column: value}),
            f"{FILE}: {column} must be 0 {NOT_PAST}; it is not at point_id [20]")
-          for column in ANNUITY_COLUMNS),
+          for column in ANNUITY_COLUMNS for value in (0.6, -5.0, "x1")),
+        *((f"no contribution on the {form} form", put(label, **{column: 0.0}),
+           f"{FILE}: contrib_ratio, or contrib_fixed_pp on the fixed form, must be above "
+           "0 on a policy with contributions still to come and a contrib_extra_pp of 0; it "
+           f"is not at point_id [{label}]")
+          for form, label, column in (("mindest", 1, "contrib_ratio"),
+                                      ("fixed", 5, "contrib_fixed_pp"))),
         ("a saver in force without an account", put(3, dk_pp_init=0.0),
          f"{FILE}: dk_pp_init must be other than 0 on a policy in force whose "
          "contributions are still to come; it is not at point_id [3]"),
@@ -455,6 +465,8 @@ CASES = _Cases(
         ("a Rentengarantiezeit past the table", 2, {"rentengarantie_years": 45},
          "the Rentengarantiezeit ends at age 112, after the mortality table, omega_age "
          "110"),
+        *((f"a charge to come on a Beitragssumme of {value}", 1, {"beitragssumme": value},
+           NO_SUM) for value in (0.0, None)),
         ("in force past the table", 22, {"duration_mth": 768},
          "duration_mth 768 is at or past the end of the mortality table, policy month 768"),
     ),
@@ -473,6 +485,7 @@ CASES = _Cases(
         ("a stated amount on the statutory minimum", 1, {}, _blank("contrib_fixed_pp")),
         ("a share of the minimum on a stated amount", 5, {}, _blank("contrib_ratio")),
         ("a payment frequency today's table lacks", 3, {}, {"prem_freq": "weekly"}),
+        ("the Beitragssumme once its charge is taken", 16, {}, _blank("beitragssumme")),
         ("the terms of a contribution on a contract paid up", 17, {},
          {**_blank("contrib_form", "contrib_fixed_pp", "contrib_ratio", "contrib_extra_pp",
                    "income_id", "income_init", "prem_freq", "prem_freq_load_init"),
@@ -765,9 +778,10 @@ def test_today_s_payout_basis_strikes_a_conversion_ahead_and_none_behind(tmp_pat
     the annuity a saver will draw and no flow of his before it, and no annuity in payment,
     however small it is.
 
-    Point 14 is given no guaranteed *Rentenfaktor*, so that today's strikes its annuity.
+    Point 14 guarantees no *Rentenfaktor*, which is stated as 1, so that today's strikes its
+    annuity.
     """
-    table = put(14, rentenfaktor_guar=0.0)(CASES.committed())
+    table = put(14, rentenfaktor_guar=1.0)(CASES.committed())
     lighter = {ANNUITANTS: lambda t: t.assign(qx_base=0.8 * t["qx_base"])}
     today = [{"annuity_rechnungszins": 0.02}, {"rentenfaktor_margin": 0.1},
              {"woolhouse": 0.4}, {"slueb_rate": 0.05}, {"bewres_rate": 0.05},
@@ -793,9 +807,98 @@ def test_today_s_payout_basis_strikes_a_conversion_ahead_and_none_behind(tmp_pat
                 assert (q.claims(begins, q.COMMUTATION) > 0.0) is q.is_kleinbetrag()
 
 
+# What an input of today moves: a saver's cash flows, those of a contract paid up for years,
+# and those of an annuity in payment.  None of them, the last: new business alone.
+WHILE_PAYING = {
+    "grundzulage", "kinderzulage_pre2008", "kinderzulage_post2008",
+    "berufseinsteiger_bonus", "mindest_rate", "foerder_ceiling", "sockelbeitrag", "income",
+    "unmittelbar", "n_kinder_pre2008", "n_kinder_post2008", "bonus", "acq_charge_rate",
+    "acq_charge_years", "admin_charge_prem_rate", "comm_rate_renew"}
+BEFORE_THE_RENTENBEGINN = {
+    "admin_charge_fixed", "decl_rate", "qx", "mort_be_factor", "lapse_rate",
+    "transfer_rate", "stornoabzug_rate", "transfer_charge", "expense_maint", "expense_infl",
+    "guar_carve_out_cap", "slueb_rate", "bewres_rate", "teilkapital_cap",
+    "kleinbetrag_threshold_mth", "rentenfaktor_margin", "annuity_rechnungszins",
+    "woolhouse"}
+TO_THE_END = {"valuation_year", "annuity_base_year", "qx_base", "improvement",
+              "annuity_mort_be_factor", "expense_annuity", "expense_claim", "omega_age"}
+NEW_BUSINESS = {"load", "expense_acq", "expense_acq_rate", "comm_rate_init"}
+
+
+def test_what_of_today_reaches_a_policy_in_force(tmp_path):
+    """Every number of the tariff and of the basis, each Reference and each column of a
+    table, moved by itself: it reaches the policies the page says, and no other.
+
+    A saver of 17 months who pays for a rider, on accounts whose annuity is past the
+    commutation threshold and is struck by today's *Rentenfaktor*; the same contract paid up
+    after its fifth year, its last *Zulage* credited and its last charge taken; its annuity,
+    seven months in payment; and the contract as new business.
+    """
+    files = {"mort_accum_file": (MORT, ["qx"]),
+             "annuity_mort_file": (ANNUITANTS, ["qx_base", "improvement"]),
+             "lapse_file": (LAPSE, ["lapse_rate", "transfer_rate"]),
+             "zulage_file": (ZULAGE, ["unmittelbar", "n_kinder_pre2008",
+                                      "n_kinder_post2008", "bonus"]),
+             "income_file": (INCOME, ["income"]), "surplus_file": (RATES, ["decl_rate"]),
+             "freq_loading_file": (FREQ, ["load"])}
+    def other(column, values):
+        if column in ("unmittelbar", "bonus"):
+            return 1 - values
+        if column in ("n_kinder_pre2008", "n_kinder_post2008"):
+            return values + 1
+        if column in ("income", "load"):
+            return 1.02 * values
+        return (1.1 * values).clip(upper=1.0)
+    moved = {"acq_charge_years": 4.0, "valuation_year": 2032.0, "annuity_base_year": 2022.0,
+             "foerder_ceiling": 1000.0, "sockelbeitrag": 3000.0, "teilkapital_cap": 0.2,
+             "guar_carve_out_cap": 0.1, "kleinbetrag_threshold_mth": 1000.0,
+             "woolhouse": 0.3, "rentenfaktor_margin": 0.2, "omega_age": 67}
+    terms = dict(
+        issue_age=57, rentenbeginn_age=62, rentengarantie_years=2, contrib_form="mindest",
+        contrib_ratio=1.0, contrib_fixed_pp=0.0, rider_prem_pp=400.0, zulage_id="k2_mixed",
+        prem_freq="monthly", rentenfaktor_guar=1.0, surplus_pp_init=500.0,
+        dk_pp_init=40000.0, guar_pp_init=30000.0, zulage_init_pp=475.0,
+        prem_freq_load_init=1.03)
+    none = dict.fromkeys((*ACCOUNT_COLUMNS, *TOTALS), 0.0)
+    states = {1: dict(duration_mth=0, **none), 2: dict(duration_mth=17),
+              3: dict(issue_age=55, duration_mth=65, bfs_year=5, zulage_init_pp=0.0),
+              4: dict(duration_mth=67, annuity_month_pp_init=80.0, pols_conv_init=1.0)}
+    rows = pd.concat([CASES.committed().loc[[1]].assign(**{**terms, **values})
+                      for values in states.values()]).set_axis(
+                          pd.Index(list(states), name="point_id"))
+    folder = CASES.inputs(tmp_path, rows, {ZULAGE: _uneven_zulage})
+    reached = {}
+    with reading(folder, "today", {"omega_age": 66}) as model:
+        def flows(*labels):
+            return {label: point(model, label).result_cf() for label in labels}
+        base = flows(*states)
+        changes = [(name, model.Projection, name, moved.get(name, 1.5 * value))
+                   for name, value in model.Projection.refs.items()
+                   if name in moved or isinstance(value, float) and name != "roll_fwd_tol"]
+        for ref, (file, columns) in files.items():
+            table = pd.read_csv(folder.parent / file)
+            for column in columns:
+                table.assign(**{column: other(column, table[column])}).to_csv(
+                    folder.parent / f"{column}.csv", index=False)
+                changes.append((column, model.Data, ref, f"{column}.csv"))
+        for name, space, ref, value in changes:
+            shipped = getattr(space, ref)
+            setattr(space, ref, value)
+            now = flows(*states)
+            reached[name] = {label for label in states
+                             if not now[label].equals(base[label])}
+            setattr(space, ref, shipped)
+    want = {**dict.fromkeys(WHILE_PAYING, {1, 2}),
+            **dict.fromkeys(BEFORE_THE_RENTENBEGINN, {1, 2, 3}),
+            **dict.fromkeys(TO_THE_END, {1, 2, 3, 4}), **dict.fromkeys(NEW_BUSINESS, {1})}
+    assert set(reached) == set(want)
+    wrong = {name: labels for name, labels in reached.items() if labels != want[name]}
+    assert not wrong, wrong
+
+
 def test_a_new_surcharge_moves_no_cash_flow_of_a_policy_in_force(tmp_path, sec_model):
-    """*freq_loading.csv* prices new business: a policy in force keeps the multiplier it was
-    written with, in every flow."""
+    """*freq_loading.csv* prices new business: a policy in force keeps its own tariff's
+    multiplier, in every flow."""
     dearer = {FREQ: lambda t: t.assign(load=t["load"] + 0.1)}
     with reading(CASES.inputs(tmp_path, edits=dearer), "dearer") as model:
         for label in CASES.sampled:
@@ -828,22 +931,27 @@ def test_a_column_is_asked_for_to_the_last_month_it_is_read_in(tmp_path):
     The last contribution falls due a year before the *Rentenbeginn*, or before the
     *Beitragsfreistellung*; the last interest is credited in the month before the
     *Rentenbeginn*; the accounts are converted on it; a guarantee of ten years pays its last
-    instalment 119 months after it; and a policy issued within a year of the valuation date
-    pays its first contribution on the earnings of the year before.
+    instalment 119 months after it; a policy issued within a year of the valuation date pays
+    its first contribution on the earnings of the year before; and the last fifth of the
+    acquisition charge is taken on the fourth anniversary, or on a *Rentenbeginn* before it.
     """
     table = CASES.committed()
     limits = (("contrib_ratio", 18, 108, 109), ("contrib_ratio", 17, 36, 37),
               ("rider_prem_pp", 18, 108, 109), ("rechnungszins", 18, 119, 120),
               ("scenario_id", 18, 119, 120), ("dk_pp_init", 18, 120, 121),
-              ("pols_conv_init", 21, 359, 360), ("income_init", 24, -11, -12))
+              ("pols_conv_init", 21, 359, 360), ("income_init", 24, -11, -12),
+              ("beitragssumme", 18, 48, 49), ("beitragssumme", 13, 24, 25))
     def row(label, month):
-        paid = dict(annuity_month_pp_init=50.0, pols_conv_init=1.0) if month == 121 else {}
+        past = month in (25, 121)
+        paid = dict(annuity_month_pp_init=50.0, pols_conv_init=1.0) if past else {}
         return table.loc[[label]].assign(duration_mth=month, **paid)
     for column, label, read, _ in limits:
         rows = row(label, read).assign(**{column: None})
         with reading(CASES.inputs(tmp_path / f"{column}{read}", rows), "read") as model:
             text = f"{RATES} has no path for the scenario_id of point_id [{label}]"
-            if column in CASES.columns:
+            if column == "beitragssumme":
+                text = f"point_id {label}: {NO_SUM}"
+            elif column in CASES.columns:
                 text = (f"{FILE}: {column} must be {CASES.columns[column][0]}; it is not "
                         f"at point_id [{label}]")
             found = raised(lambda: point(model, label).result_cf())
@@ -858,6 +966,33 @@ def test_a_column_is_asked_for_to_the_last_month_it_is_read_in(tmp_path):
         for label, limit in enumerate(limits, 1):
             assert point(bare, label).result_cf().equals(point(full, label).result_cf()), (
                 limit)
+
+
+def test_a_number_nothing_reads_is_handed_on_as_it_is_given(tmp_path):
+    """What a point is not asked for comes back as the file holds it, in its column's range
+    or not, so that nothing that reads it takes a 0 for it; a blank, a text and an infinity
+    as 0, and ``bfs_year`` as -1.  None of it moves a flow of its point."""
+    given = {17: {"contrib_ratio": -3.0, "contrib_extra_pp": -1.0, "income_init": -7.0,
+                  "beitragssumme": -1.0, "contrib_fixed_pp": None},
+             21: {"bfs_year": 2.5, "rechnungszins": 0.25, "dk_pp_init": "x1"},
+             22: {"guar_pp_init": 9.99e14, "rechnungszins": 0.25, "teilkapital_share": 30.0,
+                  "rentenfaktor_guar": 0.29, "bfs_year": -7, "pols_conv_init": -2.0,
+                  "surplus_pp_init": "inf", "beitragssumme": None}}
+    table = committed = CASES.committed().loc[list(given)]
+    for label, values in given.items():
+        table = put(label, **values)(table)
+    with (reading(CASES.inputs(tmp_path / "was", committed), "was") as was,
+          reading(CASES.inputs(tmp_path / "odd", table), "odd") as now):
+        read = now.Data.model_point_table()
+        for label, values in given.items():
+            for column, value in values.items():
+                if column == "bfs_year":
+                    want = -1 if value == 2.5 else value
+                else:
+                    want = value if isinstance(value, float) else 0.0
+                assert read.at[label, column] == want, (label, column)
+            assert point(now, label).result_cf().equals(point(was, label).result_cf())
+        assert point(now, 22).guar_pp(50) == 9.99e14
 
 
 def test_two_counts_an_extract_has_rounded_apart_are_taken(tmp_path):
@@ -923,6 +1058,54 @@ def test_the_statement_s_residual_is_that_of_the_report_s_row(sec_model):
         cells = [p.check_net_cf_resid(t) for t in df.index]
         assert abs(resid - cells).max() < 1e-9, label
         assert (df["liability_cf"] == -df["net_cf"]).all()
+
+
+def test_each_check_fails_the_fault_it_is_for_in_a_block_of_a_million(tmp_path):
+    """A small fault of a check's own kind turns it False on one policy and on a million:
+    what a check allows grows with the count where its residual does, and nowhere else.
+
+    The saver and the annuity are points 1 and 21, the annuity's guarantee, which nothing
+    asks for, a filler of an administration system that no check may take a measure from.
+    """
+    savers, annuities = (1, 2), (3, 4)
+    faults = (
+        ("check_net_cf", "net_cf", "(premiums(t) + zulagen(t)",
+         "(1.0 + premiums(t) + zulagen(t)", (*savers, *annuities)),
+        ("check_av_roll_fwd", "int_credited_pp", "return int_guar_pp(y) + ",
+         "return 0.01 + int_guar_pp(y) + ", savers),
+        ("check_av_roll_fwd", "av_total_pp", "return dk_pp(y)",
+         "return 0.01 * (y > y_conv()) + dk_pp(y)", (*savers, *annuities)),
+        ("check_guar_roll_fwd", "guar_pp", "return (guar_pp(y - 1) + ",
+         "return (0.01 + guar_pp(y - 1) + ", savers),
+        ("check_pols_roll_fwd", "pols_if_at", "return (n - n * q ",
+         "return (n - 0.999 * n * q ", (*savers, *annuities)),
+        ("check_conversion", "annuity_capital_pp", "return capital_conv_pp() - ",
+         "return 0.01 + capital_conv_pp() - ", savers),
+        ("check_zulage_lag", "zulage_pp", "return zulage_granted_pp(y - zulage_lag)",
+         "return 0.01 + zulage_granted_pp(y - zulage_lag)", savers),
+        ("check_zulage_lag", "zulage_pp", "or y > y_conv():\n        return 0.0",
+         "or y > y_conv():\n        return 0.01", (*savers, *annuities)))
+    table = CASES.committed()
+    rows = pd.concat([
+        table.loc[[label]].assign(
+            guar_pp_init=9.99e14 if label == 21 else table.at[label, "guar_pp_init"],
+            **{column: count * table.at[label, column] for column in CASES.count_columns})
+        for label in (1, 21) for count in (1.0, 1e6)])
+    rows = rows.set_axis(pd.RangeIndex(1, 5, name="point_id"))
+    with reading(CASES.inputs(tmp_path, rows), "block", {"omega_age": 80}) as model:
+        space = model.Projection
+        assert {name for name, *_ in faults} == {
+            name for name in space.cells
+            if name.startswith("check_") and not name.endswith("_resid")}
+        for check, name, right, wrong, labels in faults:
+            cells = space.cells[name]
+            shipped = cells.formula.source
+            assert shipped.count(right) == 1, (name, right)
+            assert all(point(model, i).cells[check]() is True for i in rows.index), check
+            cells.formula = shipped.replace(right, wrong)
+            for label in labels:
+                assert point(model, label).cells[check]() is False, (check, name, label)
+            cells.formula = shipped
 
 
 # ---------------------------------------------------------------------------

@@ -53,11 +53,13 @@ freq_loading_file         freq_loading()                freq_loading.csv
 
 ``policy_count`` and ``duration_mth`` are the two columns of ``basiclife.BasicTerm_SE``: the
 policies the point stands for, and the policy months **begun before the valuation date**.
-A policy issued on that date is 0; one issued two weeks before it is 1, its first
-contribution behind it; one whose tenth anniversary it is, 120, and one whose tenth
-anniversary was two weeks before it, 121. A policy issued ``k`` months after it is ``-k``,
-``k`` at most ``future_horizon_mth``, 120 as shipped. It replaces ``Riester_DE_S``'s
-``duration_init``, a number of whole years.
+The first counts the policies in force at that date, none that has ended by then; past the
+*Rentenbeginn* those are the policies whose annuitant is alive. By the second a policy
+issued on that date is 0; one issued two weeks before it is 1, its first contribution behind
+it; one whose tenth anniversary it is, 120, and one whose tenth anniversary was two weeks
+before it, 121. A policy issued ``k`` months after it is ``-k``, ``k`` at most
+``future_horizon_mth``, 120 as shipped. It replaces ``Riester_DE_S``'s ``duration_init``, a
+number of whole years.
 
 Eleven more columns hold what a policy brings into the valuation date. They are measured at
 that date before anything that falls in month 0, and all but the last are per policy:
@@ -76,12 +78,13 @@ zulage_cum_pp_init         The *Zulagen* credited so far
 pool_gefoerdert_pp_init    The subsidised contributions credited so far, the
                            *Zulagen* among them
 pool_ungefoerdert_pp_init  The unsubsidised ones
-prem_freq_load_init        The *Ratenzuschlag* multiplier the contract was written
-                           with, 1.03 for 3 per cent
+prem_freq_load_init        The *Ratenzuschlag* multiplier the contract pays, by its
+                           own tariff, 1.03 for 3 per cent
 annuity_month_pp_init      The monthly annuity in payment
-pols_conv_init             The policies that reached the *Rentenbeginn*, which a
-                           running *Rentengarantiezeit* pays, the annuitant alive or
-                           not: a count of its own, like ``policy_count``
+pols_conv_init             The policies a running *Rentengarantiezeit* pays, all that
+                           reached the *Rentenbeginn*: those of ``policy_count`` and
+                           those whose annuitant has died since, whom it leaves out.
+                           A count of its own, like ``policy_count``
 =========================  ========================================================
 
 The first five are ``Riester_DE_S``'s columns. **The accounts are the policy year's.** A
@@ -103,19 +106,26 @@ elsewhere it may be left blank or hold what the administration system holds:
   ``bfs_year`` and ``rider_prem_pp`` while a contribution year is, paid up or not;
 - ``income_init`` where the first of those contributions falls due within a year of the
   valuation date, on a policy not in force too;
+- ``beitragssumme`` on a policy not in force, and on one in force until the last
+  acquisition charge is taken, which ``Projection.proj_len`` asks;
 - ``rechnungszins`` and ``scenario_id`` while interest is still to be credited;
-- the accounts, the guarantee and the *Zulage* in flight, with ``beitragssumme``,
-  ``teilkapital_share`` and ``rentenfaktor_guar``, until the *Rentenbeginn* is past;
+- the accounts, the guarantee and the *Zulage* in flight, with ``teilkapital_share`` and
+  ``rentenfaktor_guar``, until the *Rentenbeginn* is past;
 - ``annuity_month_pp_init`` once it is, and ``pols_conv_init`` in the
   *Rentengarantiezeit*;
 - and the three running totals nowhere: they open diagnostics, and are 0 where blank.
 
 On a policy not in force all of these but ``income_init`` are 0 or blank.
 
-**What an extract must hold.** ``bfs_year`` is the 0-based policy year contributions stop
-from, -1 for a contract that is never paid up: 4 stops them on the fourth anniversary.
-``Riester_DE_S`` counts it from the valuation date. 0 would be a contract that never paid
-one, and is refused, because an extract may hold it for a contract that is not paid up.
+**What an extract must hold.** The contract as it stands at the valuation date, whatever it
+was at issue: the contribution, the rider, the *Ratenzuschlag* and the *Rentenbeginn* are
+read for what is to come. ``beitragssumme`` alone looks back, to the sum the acquisition
+charge was struck on. ``rentenfaktor_guar`` is the contract's own, never 0: one that
+guarantees none is given 1, and today's strikes its annuity. ``bfs_year`` is the 0-based
+policy year contributions stop from, -1 for a contract that is never paid up: 4 stops them
+on the fourth anniversary. ``Riester_DE_S`` counts it from the valuation date. 0 would be a
+contract that never paid one, and is refused, because an extract may hold it for a contract
+that is not paid up.
 
 The years ``t`` of *income_schedule.csv*, *zulage_schedule.csv* and *surplus_scenario.csv*
 are those after the valuation date for every point, so a path is what the saver earns, or
@@ -132,8 +142,9 @@ missing column, a repeated key, a value that is not a number or lies outside its
 rate given in per cent among them, a run of ages or years with a gap, an opening state that
 contradicts itself. ``Riester_DE_S`` met most of these only when a projection reached them,
 and read some without a word. Whether a point is still short of the terminal age at the
-valuation date, and whether the contract issues it, are rules of the product rather than of
-the table, and ``Projection.proj_len`` checks them.
+valuation date, whether the contract issues it, and whether one in force still bears an
+acquisition charge are rules of the product rather than of the table, and
+``Projection.proj_len`` checks them.
 
 .. rubric:: The vectors
 
@@ -313,8 +324,9 @@ def model_point_table():
        column can hold, whole where it is a count of months or years, below ``2**53`` in
        size, and finite;
     4. no ``point_id`` appears twice;
-    5. ``rentenbeginn_age`` is above ``issue_age``, and ``bfs_year`` is not 0 while a
-       contribution year is still to come;
+    5. ``rentenbeginn_age`` is above ``issue_age``; ``bfs_year`` is not 0 while a
+       contribution year is still to come; and a policy with a contribution still to come
+       has one above 0;
     6. a policy not in force brings none of the opening columns but ``income_init``;
     7. a policy in force before its *Rentenbeginn* brings no annuity and no count of those
        paid one; a *Deckungskapital* other than 0 while contributions are still to come,
@@ -323,10 +335,10 @@ def model_point_table():
     8. the policies a running *Rentengarantiezeit* pays are no fewer than those in force.  A
        count within 1 per cent passes, as one rounded in the extract must.
 
-    ``beitragssumme`` is asked for until the *Rentenbeginn*, because the years its charge is
-    spread over are a Reference of ``Projection``, which nothing here reads.  A cell no cash
-    flow of its point reads is returned as given where its column can hold it; where it is
-    blank or anything else, as 0, and ``bfs_year`` as -1.
+    ``beitragssumme`` is asked for here on a policy not in force.  The years one in force
+    bears its charge for are a Reference of ``Projection``, whose ``proj_len`` asks for it.
+    A number no cash flow of its point reads is returned as given, in its column's range or
+    not; a blank, a text or an infinity as 0, and ``bfs_year`` as -1.
     """
     name = model_point_file                                          # noqa: F821
     horizon = future_horizon_mth                                     # noqa: F821
@@ -365,13 +377,14 @@ def model_point_table():
          "a whole number, -1 or more"),
         ("rechnungszins", 0.0, 0.1, False, rows["interest_ahead"],
          "a number from 0 to 0.1"),
-        ("beitragssumme", 0.0, inf, False, converts, amount),
+        ("beitragssumme", above_0, inf, False, mth <= 0, "a number above 0"),
         ("contrib_fixed_pp", 0.0, inf, False, due & fixed, amount),
-        ("contrib_ratio", 0.0, inf, False, due & ~fixed, amount),
+        ("contrib_ratio", 0.0, 10.0, False, due & ~fixed, "a number from 0 to 10"),
         ("contrib_extra_pp", 0.0, inf, False, due, amount),
         ("rider_prem_pp", 0.0, inf, False, rows["contrib_year_ahead"], amount),
         ("teilkapital_share", 0.0, 1.0, False, converts, "a number from 0 to 1"),
-        ("rentenfaktor_guar", 0.0, inf, False, converts, amount),
+        ("rentenfaktor_guar", 1.0, inf, False, converts,
+         "a number, 1 or more, in euros a month for 10 000 euros of capital"),
         ("income_init", 0.0, inf, False, due & (mth > -12), amount),
         ("dk_pp_init", -inf, inf, False, kept, "a number"),
         ("surplus_pp_init", -inf, inf, False, kept, "a number"),
@@ -386,27 +399,32 @@ def model_point_table():
     for column, least, most, whole, read, rule in numbers:
         v = given[column]
         ok = (v >= least) & (v <= most) & (v.abs() < inf)
+        number = v.abs() < inf
         if whole:
-            ok = ok & (v % 1 == 0)
+            ok, number = ok & (v % 1 == 0), (v.abs() <= big) & (v % 1 == 0)
         bad = table.loc[read & ~ok, "point_id"].tolist()
         if bad:
             raise ValueError(f"{name}: {column} must be {rule}; it is not at point_id "
                              f"{bad}")
-        values[column] = v.where(ok, -1 if column == "bfs_year" else 0)
+        values[column] = v.where(number, -1 if column == "bfs_year" else 0)
     repeated = table.loc[values["point_id"].duplicated(), "point_id"].unique().tolist()
     if repeated:
         raise ValueError(f"{name}: point_id {repeated} appears more than once")
+    own = values["contrib_ratio"].where(~fixed, values["contrib_fixed_pp"])
     rules = [(values["rentenbeginn_age"] > values["issue_age"],
               "rentenbeginn_age must be above issue_age"),
              (~rows["contrib_year_ahead"] | (values["bfs_year"] != 0),
               "bfs_year must be -1 for never, or the first policy year without a "
-              "contribution, 1 or more")]
+              "contribution, 1 or more"),
+             (~due | (own > 0) | (values["contrib_extra_pp"] > 0),
+              "contrib_ratio, or contrib_fixed_pp on the fixed form, must be above 0 on a "
+              "policy with contributions still to come and a contrib_extra_pp of 0")]
     rules += [
         (held | table[column].isna() | (given[column] == 0),
          f"{column} must be 0 on a policy not in force, duration_mth 0 or less")
         for column in (*accounts, *totals, *annuity)]
     rules += [
-        (~kept | (values[column] == 0),
+        (~kept | table[column].isna() | (given[column] == 0),
          f"{column} must be 0 on a policy whose Rentenbeginn is not past, duration_mth "
          f"12 * (rentenbeginn_age - issue_age) or less")
         for column in annuity]
@@ -836,8 +854,7 @@ def pool_ungefoerdert_pp_init():
 
 
 def prem_freq_load_init():
-    """The *Ratenzuschlag* multiplier every policy in force was written with: float64
-    [point]."""
+    """The *Ratenzuschlag* multiplier every policy in force pays: float64 [point]."""
     return model_point_table()["prem_freq_load_init"].to_numpy(dtype="float64")
 
 

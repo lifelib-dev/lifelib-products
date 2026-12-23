@@ -67,10 +67,10 @@ date.
 
 What a policy in force brings with it is read from its model point: its two account
 balances, the contributions guaranteed so far, the *Zulage* the last contribution year has
-earned, which is paid a year in arrear, the *Ratenzuschlag* it was written with, and past
-its *Rentenbeginn* the monthly annuity fixed there with the count of the policies converted
-with it, which a running *Rentengarantiezeit* pays. Today's basis converts a policy that is
-still saving, and moves no annuity in payment.
+earned, which is paid a year in arrear, the *Ratenzuschlag* of its own tariff, and past its
+*Rentenbeginn* the monthly annuity fixed there with the count of the policies converted with
+it, which a running *Rentengarantiezeit* pays. Today's basis converts a policy that is still
+saving, and moves no annuity in payment.
 
 **What is sourced and what is not.** The statutory mechanics are cited, as
 :mod:`~.Riester_DE_S` cites them, and **no carrier-specific parameter was established for
@@ -86,7 +86,9 @@ Points 1 to 13 are the twins of :mod:`~.Riester_DE_S`'s thirteen points, twelve 
 a policy anniversary and one, point 2, issued at the valuation date; points 14 to 23 are S
 points restated in force at a later month, one of each state a policy can be in, each opened
 with the state S carries into that month; and points 24 and 25 are point 2 issued three and
-fifteen months after the valuation date.
+fifteen months after the valuation date. The product is closed to new business from 1
+January 2027, the valuation date as shipped: points 2, 24 and 25 show the mechanics, and a
+book holds no such policy.
 
 **Verification.** On the new-business twin every cell this model shares with
 :mod:`~.Riester_DE_S` agrees with it at every argument the S model evaluates in its sweep.

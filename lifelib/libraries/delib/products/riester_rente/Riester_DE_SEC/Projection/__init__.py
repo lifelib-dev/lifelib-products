@@ -111,8 +111,8 @@ would give them wrong. Three are balances: the *Deckungskapital* (:func:`dk_pp_i
 earned, which the *Zulagenstelle* pays a year in arrear (:func:`zulage_init_pp`); it was
 granted on the law, the earnings and the contribution of that year. :func:`income_init` is
 the earnings the first contribution to come is struck on, those of the year before it, which
-a policy to be issued needs too. And :func:`prem_freq_load_init` is the *Ratenzuschlag* the
-contract was written with, whatever today's table charges.
+a policy to be issued needs too. And :func:`prem_freq_load_init` is the *Ratenzuschlag* of
+the contract's own tariff, whatever today's table charges.
 
 A policy past its *Rentenbeginn* brings the monthly annuity it was converted into
 (:func:`annuity_month_pp_init`), which no *Rentenfaktor* of today moves, and the policies
@@ -242,7 +242,7 @@ M(k)                       mindesteigenbeitrag_pp(y)       The Sec. 86 minimum
 E(k)                       eigenbeitrag_pp(y)              Own contribution, before phi
 E(k) phi                   eigenbeitrag_paid_pp(y)         Own contribution, as paid
 phi                        prem_freq_load(),               Ratenzuschlag multiplier, and
-                           prem_freq_load_init()           as fixed at issue
+                           prem_freq_load_init()           that of a policy in force
 (none)                     contrib_extra_pp_y(y)           Unsubsidised contribution
 C(k)                       contrib_total_pp(y)             Total contribution received
 K_a(k)                     acq_charge_pp(y)                Acquisition charge
@@ -397,9 +397,11 @@ def rechnungszins():
 def beitragssumme():
     """The *Beitragssumme* fixed at conclusion, in euros.
 
-    The base of the acquisition charge and of the initial commission, and nothing else.  On
-    the ``mindest`` contribution form it is a contractual figure rather than the sum the
-    projection collects, because the § 86 minimum moves with income.
+    The base of the acquisition charge, and on a policy to be issued of the initial
+    commission and of the acquisition expense.  On the ``mindest`` contribution form it is a
+    contractual figure rather than the sum the projection collects, because the § 86 minimum
+    moves with income.  In force it is read until the last charge is taken, and for that
+    alone, whatever the contribution has become since: :func:`proj_len` asks for it then.
     """
     return float(data.beitragssumme()[idx])                          # noqa: F821
 
@@ -427,7 +429,9 @@ def contrib_ratio():
 
     1.00 pays the minimum in full and draws the full Zulagen.  Below 1.00 the § 86 Kürzung
     reduces the **subsidy** in the same proportion: it is not a lapse, not a premium holiday
-    and not a cliff edge.  Model point 7 sits at 0.50 and draws exactly half.
+    and not a cliff edge.  Model point 7 sits at 0.50 and draws exactly half.  Above 1.00
+    the saver pays more than the minimum and draws no more for it.  At most 10, so that 100
+    for the whole of it is refused.
     """
     return float(data.contrib_ratio()[idx])                          # noqa: F821
 
@@ -505,6 +509,8 @@ def rentenfaktor_guar():
     Struck at inception and contractual thereafter.  It is an **independent contract term**
     rather than a function of the model's own annuity basis, so it and
     :func:`rentenfaktor_curr` can disagree; :func:`rentenfaktor_applied` says which wins.
+    1 or more, so that a factor left out, or given for one euro, is refused; a contract that
+    guarantees none is given 1, and :func:`rentenfaktor_curr` strikes its annuity.
     """
     return float(data.rentenfaktor_guar()[idx])                      # noqa: F821
 
@@ -513,8 +519,10 @@ def policy_count():
     """The number of policies the model point stands for, its ``policy_count`` column.
 
     A point in force at the valuation date counts the policies in force then, before any
-    month-0 event; any other point counts the policies it issues.  Either way the count
-    enters the projection once: as :func:`pols_if_init` for the first, as
+    month-0 event: none that has ended by that date, and past the *Rentenbeginn* the
+    policies whose annuitant is alive, whom :func:`pols_conv_init` counts with the dead of a
+    running *Rentengarantiezeit*.  Any other point counts the policies it issues.  Either
+    way the count enters the projection once: as :func:`pols_if_init` for the first, as
     :func:`pols_new_biz` in the issue month for the second.
     """
     return float(data.policy_count()[idx])                           # noqa: F821
@@ -600,7 +608,8 @@ def pool_ungefoerdert_pp_init():
 
 
 def prem_freq_load_init():
-    """The *Ratenzuschlag* multiplier a policy in force was written with; 0 on any other."""
+    """The *Ratenzuschlag* multiplier a policy in force pays, that of its own tariff for the
+    payment frequency it has now; 0 on any other."""
     return float(data.prem_freq_load_init()[idx])                    # noqa: F821
 
 
@@ -780,7 +789,8 @@ def proj_len():
       carry;
     * one the contract does not issue: an age at issue below ``issue_age_min``, 16;
     * a *Rentenbeginn* past ``omega_age``, or a *Rentengarantiezeit* that outlasts the
-      mortality table, whose last instalments no month would pay.
+      mortality table, whose last instalments no month would pay;
+    * one without a *Beitragssumme* whose acquisition charge is not all taken yet.
 
     ``issue_age_min``, ``omega_age`` and ``Data.future_horizon_mth`` are the contract the
     compiled model's caches are sized from (``spec_sec.py``).  Lowering the first, or
@@ -804,6 +814,10 @@ def proj_len():
         raise ValueError(f"point_id {point_id()}: the Rentengarantiezeit ends at age "
                          f"{rentenbeginn_age() + rentengarantie_years()}, after the "
                          f"mortality table, omega_age {omega_age}")  # noqa: F821
+    if (y_next() <= y_conv() and y_next() < acq_charge_years         # noqa: F821
+            and acq_charge_rate > 0.0 and not beitragssumme() > 0.0):  # noqa: F821
+        raise ValueError(f"point_id {point_id()}: beitragssumme must be a number above 0 "
+                         f"until the last acquisition charge is taken")
     return n
 
 
@@ -1978,13 +1992,13 @@ def is_kleinbetrag():
     """Whether the annuity is small enough to be commuted as a *Kleinbetragsrente*.
 
     The provider may pay the whole capital as an *Abfindung*, without *schädliche
-    Verwendung*, where the monthly annuity would not exceed 1 % of the monthly
-    *Bezugsgröße* of § 18 SGB IV.  Two standardizations sit here and both are stated rather
-    than buried.  The test is applied to the annuity **actually payable after the elected
-    lump sum**, which is the reading that trips *less* often; and the threshold is held
-    **flat in nominal terms**, while the *Bezugsgröße* is reset annually — on a
-    seventeen-year deferral that **understates** the commutation rate, and the direction of
-    the error is said out loud.
+    Verwendung*, where the monthly annuity would not exceed a share of the monthly
+    *Bezugsgröße* of § 18 SGB IV.  Three choices of ``Riester_DE_S``'s are kept, and
+    ``technical-notes.md`` weighs them.  ``kleinbetrag_threshold_mth`` is 1 % of it, where
+    § 93 Abs. 3 EStG says 1.5 %, and is held **flat in nominal terms**, while the
+    *Bezugsgröße* is reset annually: both commute too few contracts.  And the test is
+    applied to the annuity **payable after the elected lump sum**, which commutes one that
+    the lump sum alone brings down to the threshold, as the GDV's model wording does not.
 
     The commutation is **computed, not assumed**: the model tests the annuity it has
     actually produced, so the commutation rate on a book is an output rather than an input.
@@ -2336,14 +2350,15 @@ def check_net_cf_resid(t):
 def check_net_cf():
     """True when the cash flow statement reconciles in every projected **month**.
 
-    Within ``roll_fwd_tol`` of the guarantee, or of a policy past its *Rentenbeginn* the
-    annuity, for each policy the point stands for.
+    Within ``roll_fwd_tol`` of the month's flows together, each without its sign, or of one
+    euro where they come to less: a block of a million policies is held as one policy is.
     """
-    n = proj_len()
-    tol = (roll_fwd_tol * max(guar_pp(y_conv() + 1), annuity_month_pp(), 1.0)  # noqa: F821
-           * max(policy_count(), pols_conv_init(), 1.0))
-    for t in range(n):
-        if not abs(check_net_cf_resid(t)) <= tol:
+    for t in range(proj_len()):
+        flows = (premiums(t) + zulagen(t) + expenses(t) + commissions(t)
+                 + abs(claims(t, DEATH)) + abs(claims(t, LAPSE))     # noqa: F821
+                 + abs(claims(t, TRANSFER)) + abs(claims(t, LUMPSUM))  # noqa: F821
+                 + abs(claims(t, COMMUTATION)) + abs(claims(t, ANNUITY)))  # noqa: F821
+        if not abs(check_net_cf_resid(t)) <= roll_fwd_tol * max(flows, 1.0):  # noqa: F821
             return False
     return True
 
@@ -2386,12 +2401,21 @@ def check_av_roll_fwd_resid(y):
 
 
 def check_av_roll_fwd():
-    """True when the account rolls forward exactly in every projected policy year."""
+    """True when the account rolls forward exactly in every projected policy year.
+
+    Within ``roll_fwd_tol`` of the account as the year opens, after its contributions and as
+    it closes, the three together for all the policies of the point, or of one euro where
+    they come to less.  From the *Rentenbeginn* the residual is the account of one policy,
+    which must be gone: within ``roll_fwd_tol`` of one euro, however many there are.
+    """
     proj_len()
-    tol = (roll_fwd_tol * max(guar_pp(y_conv() + 1), annuity_month_pp(), 1.0)  # noqa: F821
-           * max(policy_count(), pols_conv_init(), 1.0))
     for y in range(y_start(), y_end()):
-        if not abs(check_av_roll_fwd_resid(y)) <= tol:
+        held = 1.0
+        if y < y_conv():
+            held = max(abs(av_total_at(y, BEF_PREM))                 # noqa: F821
+                       + abs(av_total_at(y, AFT_PREM))               # noqa: F821
+                       + abs(av_total_at(y, AFT_INT)), 1.0)          # noqa: F821
+        if not abs(check_av_roll_fwd_resid(y)) <= roll_fwd_tol * held:  # noqa: F821
             return False
     return True
 
@@ -2424,11 +2448,12 @@ def check_guar_roll_fwd():
     Two conditions, because the second is the one a rider premium breaks silently:
     ``guar_carve_out_pp(y)`` must never exceed ``guar_carve_out_cap`` times the total
     contribution including the rider premium, so raising ``rider_prem_pp`` past the cap
-    cannot shrink the guarantee further.  Both are stated per policy **year**.
+    cannot shrink the guarantee further.  Both are stated per policy **year**, of one
+    policy, and hold within ``roll_fwd_tol`` of the guarantee, or of one euro.
     """
     proj_len()
-    tol = roll_fwd_tol * max(guar_pp(y_conv() + 1), 1.0)             # noqa: F821
     for y in range(y_start(), y_end()):
+        tol = roll_fwd_tol * max(abs(guar_pp(y)), abs(guar_pp(y + 1)), 1.0)  # noqa: F821
         if not abs(check_guar_roll_fwd_resid(y)) <= tol:
             return False
         if y >= y_next() and y < y_conv():
@@ -2510,9 +2535,10 @@ def check_conversion_resid(y):
 
 
 def check_conversion():
-    """True when the conversion at *Rentenbeginn* closes on all four identities."""
+    """True when the conversion at *Rentenbeginn* closes on all four identities, those of
+    one policy, within ``roll_fwd_tol`` of its capital or of one euro."""
     proj_len()
-    tol = roll_fwd_tol * max(guar_pp(y_conv() + 1), 1.0)             # noqa: F821
+    tol = roll_fwd_tol * max(abs(capital_conv_pp()), 1.0)            # noqa: F821
     for y in range(y_start(), y_end()):
         if not abs(check_conversion_resid(y)) <= tol:
             return False
@@ -2540,11 +2566,11 @@ def check_zulage_lag_resid(y):
 
 
 def check_zulage_lag():
-    """True when the Zulage is credited one policy year after it is earned, everywhere."""
+    """True when the Zulage is credited one policy year after it is earned, everywhere,
+    within ``roll_fwd_tol`` of one euro a policy."""
     proj_len()
-    tol = roll_fwd_tol * max(guar_pp(y_conv() + 1), 1.0)             # noqa: F821
     for y in range(y_start(), y_end()):
-        if not abs(check_zulage_lag_resid(y)) <= tol:
+        if not abs(check_zulage_lag_resid(y)) <= roll_fwd_tol:       # noqa: F821
             return False
     return True
 
