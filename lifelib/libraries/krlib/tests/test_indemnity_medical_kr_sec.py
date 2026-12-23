@@ -1976,6 +1976,9 @@ def test_the_policy_clock_is_a_closed_form_and_no_recursion_runs_backward(sec_re
 # run to max_cover_age_max, 100, a frame of 1,200 months: a cold net_cf in the last month
 # runs 9 cells beyond its chain, 1,208 deep, the count's head 5, and each base premium's 2,
 # issued now or 120 months on; KRLIB-SEC-PLAN.md §6.4 measured 1,206 on its prototype.
+# With the count's chain read through pols_if (the review of M10, finding 1), net_cf runs
+# 1,208 deep still, the count's head 7 beyond its chain and the maturity, the deepest, 11,
+# 1,210.
 # Term's 16, as for uslib's, uklib's and jplib's Term (USLIB-SEC-PLAN.md D5).  Any chain of
 # two cells a month runs a frame's length beyond.
 CHAIN_OVERHEAD = 16
@@ -1987,11 +1990,13 @@ YOUNGEST, LONGEST_CYCLES = 0, 20.0
 
 # Each chain of the model and the cell that heads it, called cold in the last month of the
 # frame, or its last policy year, each on a read of its own: (cell, the timing it takes, or
-# "year" for a cell of the policy year, or None).  The count, one cell a month, and the two
-# base premiums, one cell a year; and net_cf over them.  Each runs back to t_entry(), or the
-# first year on the books (_chain_base).
-CHAIN_HEADS = (("net_cf", None), ("pols_if_at", "BEF_NB"), ("prem_ge_base", "year"),
-               ("prem_np_base", "year"))
+# "year" for a cell of the policy year, or None).  The count, one cell a month, through
+# pols_if, and the two base premiums, one cell a year; net_cf over them; and the maturity,
+# which reads the count at its month's end, the deepest cold call of all (the review of
+# M10, finding 1).  Each runs back to t_entry(), or the first year on the books
+# (_chain_base).
+CHAIN_HEADS = (("net_cf", None), ("pols_if_at", "BEF_NB"), ("pols_maturity", None),
+               ("prem_ge_base", "year"), ("prem_np_base", "year"))
 
 
 def _chain_args(p, cell, timing):
@@ -2188,9 +2193,9 @@ def _deepest_stack(proj, cell, args):
     return deepest
 
 
-# The cells the chains recurse through, one a chain: the count and the two base premiums.
-# Each must be among those the test below checks.
-CHAIN_CELLS = frozenset({"pols_if_at", "prem_ge_base", "prem_np_base"})
+# The cells the chains recurse through: the count's, pols_if, a call a month, and pols_if_at
+# at its foot, and the two base premiums.  Each must be among those the test below checks.
+CHAIN_CELLS = frozenset({"pols_if", "pols_if_at", "prem_ge_base", "prem_np_base"})
 
 
 # modelx warns as its stack trace starts and stops, which is all the test does with it.
@@ -2243,6 +2248,71 @@ def test_no_cell_a_chain_recurses_through_formats_a_refusal(tmp_path):
                 _release_all(fresh)
                 fresh.close()
     assert CHAIN_CELLS <= checked, sorted(checked)
+    assert not found, found
+
+
+# The most pols_if_at may be held above the count's chain on a cold call's deepest path: the
+# head's own month's steps, one a timing, BEF_NB to AFT_DECR.
+COUNT_STEPS = 6
+
+
+# modelx warns as its stack trace starts and stops, which is all the test does with it.
+@pytest.mark.filterwarnings("ignore:call stack trace:UserWarning")
+def test_the_count_s_chain_runs_through_pols_if(tmp_path):
+    """Called cold, the count's chain runs through ``pols_if``, a call a month, and holds
+    ``pols_if_at`` only above it, in the head's own month, and at its foot (the review of
+    M10, finding 1; KRLIB-SEC-PLAN.md §8, K22).
+
+    ``pols_if`` and ``pols_if_at``'s ``BEF_NB`` branch each read ``pols_if(t - 1)`` first
+    and drop what it returns, so that the chain a cold call opens runs through ``pols_if``,
+    whose C frames are the smaller, and each month's steps through ``pols_if_at`` are taken
+    above it from caches: the same numbers on about two thirds of the C stack, compiled.
+    No number shows either read, and an edit dropping one as dead code would leave every
+    value as it is, the chain running through ``pols_if_at`` again, two cells a month and
+    ``pols_if`` between them, or ``pols_if_at`` alone.  So on a model just read, at the
+    contract's longest cover, issued now and 120 months on (:func:`_longest_rows`), each
+    head of :data:`CHAIN_HEADS` that reads the count, a cell of the month, is called cold
+    in the frame's last month, each on a read of its own, under modelx's stack trace, and
+    of the cells on the stack at its deepest point (:func:`_deepest_stack`): ``pols_if`` is
+    held in one unbroken run, a call a month from the head's month, or the month before
+    it, back to the month after ``t_entry()``; and ``pols_if_at`` nowhere inside that run,
+    at most :data:`COUNT_STEPS` times above it, the head's own month's steps, and at most
+    twice below it, at the chain's foot, the first month after ``t_entry()`` read through
+    its two counts.
+    """
+    rows, frames = _longest_rows()
+    folder = _sec_inputs(tmp_path, rows)
+    found, heads = [], [(cell, timing) for cell, timing in CHAIN_HEADS if timing != "year"]
+    assert {cell for cell, _ in heads} == {"net_cf", "pols_if_at", "pols_maturity"}
+    for label, months, entry in frames:
+        for cell, timing in heads:
+            fresh = mx.read_model(folder, name=_name("through"))
+            try:
+                fresh.Projection.reentry_cycles = LONGEST_CYCLES
+                p = _point(fresh, label)
+                assert p.proj_len() == months and p.t_entry() == entry, label
+                base, args = _chain_base(p, cell, timing)
+                stack, chain = _deepest_stack(p, cell, args), args[0] - base
+                run = [i for i, name in enumerate(stack) if name == "pols_if"]
+                at = [i for i, name in enumerate(stack) if name == "pols_if_at"]
+                where = f"point {label}: {cell}{args}"
+                if not run or run != list(range(run[0], run[0] + len(run))):
+                    found.append(f"{where}: pols_if held {len(run)} times, not in one run, "
+                                 f"pols_if_at at {at[:6]}")
+                elif len(run) < chain - 1:
+                    found.append(f"{where}: pols_if held {len(run)} times, where the chain "
+                                 f"back to the month after t_entry() is {chain - 1} months "
+                                 f"or more")
+                else:
+                    above = [i for i in at if i < run[0]]
+                    below = [i for i in at if i > run[-1]]
+                    if len(above) > COUNT_STEPS or len(below) > 2:
+                        found.append(f"{where}: pols_if_at held {len(above)} times above "
+                                     f"pols_if's run and {len(below)} below it")
+                del p
+            finally:
+                _release_all(fresh)
+                fresh.close()
     assert not found, found
 
 
@@ -2969,9 +3039,12 @@ def _run_sec(script, *args, check=True):
     """Run ``script``, a ``run_sec.py``, with ``args``; its output, checked ASCII.
 
     With ``check=False`` the finished process is returned instead, whatever its exit code,
-    for a test that expects the runner to fail.
+    for a test that expects the runner to fail.  The runner writes UTF-8 on every platform,
+    as the harness's own runs do: a pipe on Windows takes the ANSI code page otherwise,
+    which writes a refusal's Korean as backslash escapes no message test finds.
     """
     done = subprocess.run([sys.executable, str(script), *args], capture_output=True,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                           timeout=300)
     if not check:
         return done
@@ -3083,6 +3156,8 @@ NOT_ISSUED = [
      {"max_cover_age_max": 99.0}, 1, _cover_age(1, 100.0, 99), 120),
     ("a cover age at the issue age, written as an int", None, {"max_cover_age": 65}, 4,
      _no_cover(4, 65.0, 65), 120),
+    ("a cover age past its bound, written as an int", None, {"max_cover_age": 101}, 1,
+     _cover_age(1, 101.0, 100), 120),
     ("no cycle, written as an int", None, {"reentry_cycles": 0}, 1,
      "point_id 1: reentry_cycles must be a whole number, 1 or more, not 0.0", 120),
     ("a negative period, written as an int", None, {"reentry_period": -5}, 1,
@@ -3165,12 +3240,16 @@ def test_a_point_the_contract_does_not_issue_is_refused_by_proj_len(tmp_path, ca
 # order; the relativity's deferral unless a whole number of policy years, 1 or more, a
 # domain chosen; and a cost trend that a point's trend_mult takes to -1 or below, at which
 # that point's cost of care would fall to nothing (§6.4, *Caps*).  A value written as an
-# int, which a compiled model will hold as a float, is refused in the same words.  NaN and
-# the infinities are refused on every point, whether it reads the Reference or not
-# (NONFINITE_DOMAINS).  The readers: "nhi" and "nonhi" the points inside and outside
-# 국민건강보험, which read a 급여 retention of their own; "rider" the points holding the
-# 비급여 rider, which read its room charge; "stressed" the points whose trend_mult, 4.5,
-# takes the cost trend below -1; "all" every point.
+# int, which a compiled model will hold as a float, is refused in the same words: each
+# Reference a refusal prints has a refused case written as an int (JPLIB-SEC-PLAN.md §4,
+# *Settled by IncomeTerm's C step*), a band threshold too where the next one's refusal
+# prints it, and each cost trend at the int -1, which every point's trend_mult, 1.0 or
+# 4.5, takes to -1 or below, its message printing the point's own (_trend_each; the
+# review of M10, finding 3).  NaN and the infinities are refused on every point, whether
+# it reads the Reference or not (NONFINITE_DOMAINS).  The readers: "nhi" and "nonhi" the
+# points inside and outside 국민건강보험, which read a 급여 retention of their own; "rider"
+# the points holding the 비급여 rider, which read its room charge; "stressed" the points
+# whose trend_mult, 4.5, takes the cost trend below -1; "all" every point.
 def _rate(ref, value):
     return f"{ref} must be a number from 0 to 1, not {float(value)}"
 
@@ -3203,6 +3282,12 @@ def _trend(ref, value, mult=4.5):
             f"the cost of care would fall to nothing")
 
 
+def _trend_each(ref, value):
+    """The refusal of the cost trend ``ref`` at ``value`` on each point, as a function of
+    the table and the point's label: the message prints the point's own trend_mult."""
+    return lambda table, label: _trend(ref, value, float(table.at[label, "trend_mult"]))
+
+
 DOMAINS = [
     *_rates("renewal_decline_rate", "all"), *_rates("retain_rate_ge_base", "nhi"),
     *_rates("retain_rate_np_base", "nhi"), *_rates("retain_rate_nonhi", "nonhi"),
@@ -3229,6 +3314,8 @@ DOMAINS = [
       for case, value, outcome in (("the float above 0", math.nextafter(0.0, 1.0),
                                     "accepted"),
                                    ("0", 0.0, "refused"), ("the int -1", -1, "refused"))],
+    ("band_thr_3 at the int 2000000, above band_thr_4", "band_thr_3", 2000000, "all",
+     "refused", "band_thr_4, 1500000.0, must be at or above band_thr_3, 2000000.0"),
     *[(f"band_thr_4 at {case}", "band_thr_4", value, "all", outcome,
        None if outcome == "accepted"
        else f"band_thr_4, {float(value)}, must be at or above band_thr_3, 1000000.0")
@@ -3236,25 +3323,30 @@ DOMAINS = [
                                    ("the float below band_thr_3",
                                     math.nextafter(1000000.0, 0.0), "refused"),
                                    ("the int 0", 0, "refused"))],
+    ("band_thr_4 at the int 3500000, above band_thr_5", "band_thr_4", 3500000, "all",
+     "refused", "band_thr_5, 3000000.0, must be at or above band_thr_4, 3500000.0"),
     *[(f"band_thr_5 at {case}", "band_thr_5", value, "all", outcome,
        None if outcome == "accepted"
        else f"band_thr_5, {float(value)}, must be at or above band_thr_4, 1500000.0")
       for case, value, outcome in (("band_thr_4", 1500000.0, "accepted"),
                                    ("the float below band_thr_4",
-                                    math.nextafter(1500000.0, 0.0), "refused"))],
+                                    math.nextafter(1500000.0, 0.0), "refused"),
+                                   ("the int 1000000", 1000000, "refused"))],
     *[(f"reld_start_year at {case}", "reld_start_year", value, "all", outcome,
        None if outcome == "accepted"
        else f"reld_start_year must be a whole number of policy years, 1 or more, not "
             f"{float(value)}")
       for case, value, outcome in (("1", 1.0, "accepted"), ("the int 2", 2, "accepted"),
-                                   ("0", 0.0, "refused"), ("4.5", 4.5, "refused"),
+                                   ("0", 0.0, "refused"), ("the int 0", 0, "refused"),
+                                   ("4.5", 4.5, "refused"),
                                    ("the float past 4", math.nextafter(4.0, 5.0),
                                     "refused"))],
     # The cost trends against each point's trend_mult: at -0.2 every point's 비급여 cost
     # still grows by a factor above 0, 1 - 0.2 x 4.5 = 0.1 on the stressed cell; at -1 / 4.5
     # the stressed cell's factor is exactly 0 and it alone is refused, and at the float
     # above it, 2.2e-16, read; at -0.25 the stressed cell's falls to -0.125; and the 급여
-    # trend the same at its edge and past it.
+    # trend the same at its edge and past it.  At the int -1 every point is refused, the
+    # unstressed at -1 exactly.
     ("med_trend_np at -0.2", "med_trend_np", -0.2, "all", "accepted", None),
     ("med_trend_np at the float above -1 / 4.5", "med_trend_np",
      math.nextafter(-1.0 / 4.5, 0.0), "stressed", "accepted", None),
@@ -3266,6 +3358,10 @@ DOMAINS = [
      _trend("med_trend_ge", -1.0 / 4.5)),
     ("med_trend_ge at -0.5", "med_trend_ge", -0.5, "stressed", "refused",
      _trend("med_trend_ge", -0.5)),
+    ("med_trend_np at the int -1", "med_trend_np", -1, "all", "refused",
+     _trend_each("med_trend_np", -1)),
+    ("med_trend_ge at the int -1", "med_trend_ge", -1, "all", "refused",
+     _trend_each("med_trend_ge", -1)),
 ]
 
 # The S point whose twin each reader's value is compared on.
@@ -3339,8 +3435,8 @@ def test_a_reference_outside_its_domain_is_refused(case, ref, value, readers, ou
         assert reads and (others or readers == "all")
         if outcome == "refused":
             for label in reads:
-                _refused_exactly(_point(sec, label).result_cf,
-                                 f"point_id {label}: {message}")
+                want = message(table, label) if callable(message) else message
+                _refused_exactly(_point(sec, label).result_cf, f"point_id {label}: {want}")
         else:
             for label in reads:
                 assert _point(sec, label).proj_len() > 0, label
@@ -3834,11 +3930,30 @@ UNREADABLE = [
     ("a band start off a band's edge", UTIL, _written("age_start", 42, _band("M", 40)),
      "util_band_last",
      BANDS + "age_start 42, not a band's edge 0, 5, 10, ..., is on lines [10]; no line "
-     "holds sex M, age_start [40]", 1),
+     "holds sex M, age_start 40", 1),
     ("a band twice", UTIL, _repeated(_band("F", 30)), "util_band_last",
      BANDS + "sex F, age_start 30 repeats on lines [26, 38]", 1),
     ("a band missing", UTIL, _dropped(_band("M", 85)), "util_band_last",
-     BANDS + "no line holds sex M, age_start [85]", 1),
+     BANDS + "no line holds sex M, age_start 85", 1),
+    ("bands missing", UTIL, _dropped(lambda t: (t["sex"] == "F")
+                                     & t["age_start"].isin((20, 25, 30, 50))),
+     "util_band_last",
+     BANDS + "no line holds sex F, age_start 20 to 30; no line holds sex F, age_start 50",
+     1),
+    # A band far past the rest is named at once, each span a sex lacks found from the
+    # bands it holds rather than counted out over the table's extent, which at 10**15
+    # would exhaust memory naming nothing (the review of M10, finding 6); and the last
+    # band's edge below 2**53.
+    ("a band far past the table", UTIL, _written("age_start", 10 ** 15, _band("M", 85)),
+     "util_band_last",
+     f"{UTIL}: each sex must hold the bands 0, 5, 10, ... to 1000000000000000, the "
+     f"table's last, one row a band; no line holds sex M, age_start 85 to "
+     f"999999999999995; no line holds sex F, age_start 90 to 1000000000000000", 1),
+    ("a band just below 2**53", UTIL, _written("age_start", 2 ** 53 - 2, _band("M", 85)),
+     "util_band_last",
+     f"{UTIL}: each sex must hold the bands 0, 5, 10, ... to {2 ** 53 - 2}, the table's "
+     f"last, one row a band; no line holds sex M, age_start 85 to {2 ** 53 - 7}; no line "
+     f"holds sex F, age_start 90 to {2 ** 53 - 2}", 1),
     ("an admission rate one float below 0", UTIL,
      _written("adm_rate", math.nextafter(0.0, -1.0), _band("M", 40)),
      "util_band_last", _util("adm_rate", 10), 1),
@@ -3941,12 +4056,90 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
     negative 본인부담상한액 with every check passing; and a key that is not whole, gapped or
     repeated, as a ``KeyError`` only where a projection reaches it, or as a wrong row.  Here
     the cell the projection asks first refuses each, naming the file, the column and its
-    lines (:data:`UNREADABLE`), and so does a projection of a point that reads the table.
+    lines (:data:`UNREADABLE`), and so does a projection of a point that reads the table,
+    each message whole.
     """
     model = _read_edited(tmp_path, lambda t: t, edits={file: edit})
     try:
-        _refused(model.Data.cells[cell], message)
-        _refused(_point(model, point).result_cf, message)
+        _refused_exactly(model.Data.cells[cell], message)
+        _refused_exactly(_point(model, point).result_cf, message)
+    finally:
+        _release_all(model)
+        model.close()
+
+
+# Each Data tolerance written as the int 0 under a sum off 1 by less than the shipped
+# tolerance, as (case, the Reference, the SEC table's edit or None, the input files' edits
+# or None, the Data cell that refuses it, the message, or a function that makes it): the
+# ge_out stream's first probability 5e-13 above its shipped 0.30, the stream summing to
+# 1 + 5e-13, and point 16's 2단계 share 5e-13 above its shipped 0.252988, its mix summing
+# to 1 + 5e-13, each within the shipped 1e-12 (JPLIB-SEC-PLAN.md §4, *Settled by
+# IncomeTerm's C step*; the review of M10, finding 3).  At 0 a sum off 1 by any amount is
+# refused, and Data sums each stream with sum(), so the severity table's message names each
+# stream this Python's sum() takes off 1 (_sev_sums_at_0).
+_GE_OUT_OFF = _written("prob", 0.30 + 5e-13, _sev("ge_out", 1))
+
+
+def _sev_sums_at_0():
+    """``sev_table``'s refusal at ``sev_prob_tol`` 0 of the severity table of
+    :data:`_GE_OUT_OFF`: each stream, in the codes' order, whose probabilities summed by this
+    Python's ``sum()``, as ``Data`` sums them, are not 1 exactly, with its lines.  The
+    edited ge_out sums to 1 + 5e-13 on any Python, and is named first; on Python 3.11, whose
+    ``sum()`` adds left to right, the shipped np_out, physio and inject sum to 1 - 2**-53
+    and are named after it, where from 3.12 each sums to 1."""
+    table = _GE_OUT_OFF(pd.read_csv(model_path(SEC).parent / SEV))
+    faults = []
+    for stream in S_STREAMS:
+        at = (table["stream"] == stream).to_numpy()
+        total = sum(pd.to_numeric(table["prob"])[at].tolist())
+        if not total == 1.0:
+            faults.append(f"stream {stream} sums to {total!r} on lines "
+                          f"{(table.index[at] + 2).tolist()}")
+    assert faults[0].startswith("stream ge_out sums to 1.000000000000"), faults
+    return (f"{SEV}: each stream's prob must sum to 1 within sev_prob_tol, 0.0; "
+            + "; ".join(faults))
+
+
+TOLERANCES_AT_0 = [
+    ("sev_prob_tol at the int 0", "sev_prob_tol", None, {SEV: _GE_OUT_OFF}, "sev_table",
+     _sev_sums_at_0),
+    ("band_share_tol at the int 0", "band_share_tol",
+     _set("band_share_2_init", [16], 0.252988 + 5e-13), None, "model_point_table",
+     f"{TABLE}: the five band_share_b_init must sum to 1 within band_share_tol, 0.0, on a "
+     f"point in force; they do not at point_id [16]"),
+]
+
+
+@pytest.mark.parametrize("case, ref, edit, edits, cell, message", TOLERANCES_AT_0,
+                         ids=[c[0] for c in TOLERANCES_AT_0])
+def test_a_data_tolerance_written_as_an_int_is_printed_as_a_float(tmp_path, case, ref,
+                                                                  edit, edits, cell,
+                                                                  message):
+    """A ``Data`` tolerance written as the int 0 is refused under a sum off 1, the message
+    printing it as ``float()`` does (JPLIB-SEC-PLAN.md §4, *Settled by IncomeTerm's C
+    step*; the review of M10, finding 3).
+
+    The compiled model holds each tolerance as a C ``double`` and prints ``0.0`` whatever
+    the formula, so a refusal printing the tolerance as set would print ``0`` in modelx
+    alone and pass every case at a float.  So on a copy whose table sums off 1 by 5e-13,
+    within the shipped 1e-12 (:data:`TOLERANCES_AT_0`), the tolerance set to the int 0 is
+    refused by the ``Data`` cell that checks the sum and by the first point's report, at
+    ``idx`` 0, which reads no label first, the message whole; and restored to 1e-12, the
+    same copy reads.  The compiled refusal test compares each case with the compiled
+    model's.
+    """
+    want = message() if callable(message) else message
+    model = _read_edited(tmp_path, edit or (lambda t: t), edits)
+    try:
+        assert getattr(model.Data, ref) == 1e-12
+        setattr(model.Data, ref, 0)
+        _refused_exactly(model.Data.cells[cell], want)
+        _refused_exactly(model.Projection[0].result_cf, want)
+        setattr(model.Data, ref, 1e-12)
+        model.Data.cells[cell]()
+        first = model.Projection[0]
+        assert len(first.result_cf()) == first.proj_len() > 0
+        del first
     finally:
         _release_all(model)
         model.close()
@@ -6137,12 +6330,34 @@ def _overflowing_mean(table):
                         prob=table["prob"].where(~first, 0.40 + 5e-13))
 
 
+def _pool_shape(table):
+    """*claim_shape_table.csv* of two buckets, no claim-free one: shares 0.3 and
+    0.7000000005, summing to 1 + 5e-10 within ``shape_tol``, at claims of 1,000 and 2,000
+    won, which the model reads as multiples of their mean."""
+    return pd.DataFrame({
+        "bucket": [0, 1], "claim_amount": [1000.0, 2000.0], "share": [0.3, 0.7000000005],
+        "provenance": ["[std] a claim-shape table of the test's own making"] * 2,
+    })[list(table.columns)]
+
+
+# The surcharge pool's row: the claim-shape table of _pool_shape, the thresholds at 1, 1
+# and 50,000 won, which put its two buckets in bands 4 and 5 in policy years 2 to 6, and
+# every relativity at the largest float, each a value the frame accepts.  In those years
+# the pool's two terms are finite, about 5.4e307 and 1.3e308, and their sum, S's
+# reld_surcharge, infinite (the review of M10, finding 4).
+POOL_INF_REFS = {"reld_r2": sys.float_info.max, "reld_r3": sys.float_info.max,
+                 "reld_r4": sys.float_info.max, "reld_r5": sys.float_info.max,
+                 "band_thr_3": 1.0, "band_thr_4": 1.0, "band_thr_5": 50000.0}
+
+
 INFINITE = [
     ("the 3대비급여 past the largest float", {"util_mult": 1000.0},
      {SEV: _three_at_1e308}, {"limit_physio": 1e308, "limit_mri": 1e308},
      ("claims", "claims_ann_pp")),
     ("a stream's mean past the largest float", {}, {SEV: _overflowing_mean}, {},
      ("sev_mean",)),
+    ("the surcharge pool past the largest float", {}, {SHAPE: _pool_shape}, POOL_INF_REFS,
+     ("reld_surcharge",)),
 ]
 
 
@@ -6173,8 +6388,8 @@ def _infinite_pair(tmp_path, changes, edits, refs):
 
 def _infinite_rows(sp, p, cells):
     """The values the infinite case compares, as (what, S's, this model's, the terms
-    finite): each month's claims total, each policy year's, and the ge_in stream's
-    mean."""
+    finite): each month's claims total, each policy year's, the ge_in stream's mean, and
+    each policy year's surcharge pool."""
     rows = []
     if "claims" in cells:
         for t in range(sp.proj_len()):
@@ -6192,6 +6407,11 @@ def _infinite_rows(sp, p, cells):
                  for i in range(p.data.sev_count()[code])]
         rows.append(("sev_mean(ge_in)", sp.sev_mean("ge_in"), p.sev_mean(code),
                      all(math.isfinite(x) for x in terms)))
+    if "reld_surcharge" in cells:
+        for y in range(1, sp.policy_year(sp.proj_len() - 1) + 1):
+            terms = [p.band_share(y, b) * p.band_relativity(b) for b in (2, 3, 4, 5)]
+            rows.append((f"pool y = {y}", sp.reld_surcharge(y), p.reld_surcharge(y),
+                         all(math.isfinite(x) for x in terms)))
     return rows
 
 
@@ -6208,10 +6428,12 @@ def test_the_sums_are_s_sums_at_an_infinite_total(tmp_path, case, changes, edits
     compared with S's ``claims(t)`` and ``claims_ann_pp(y)`` in every month and year of the
     frame, by ``float.hex`` and by ``repr`` where either is not a finite number, an
     infinite total in some month and some year asserted, so that the case is the one it
-    names, and to 1e-12 elsewhere, which the totals' bit test holds to the bit; and the
-    ge_in stream's mean with S's, infinite, each of its terms finite.  On any Python: S's
-    ``sum`` gives the infinity whether it adds left to right or compensates.  The compiled
-    section holds the compiled loops on the same rows.
+    names, and to 1e-12 elsewhere, which the totals' bit test holds to the bit; the ge_in
+    stream's mean with S's, infinite, each of its terms finite; and the surcharge pool
+    with S's ``reld_surcharge(y)`` in every policy year, alike, infinite in some year whose
+    four terms are each finite.  On any Python: S's ``sum`` gives the infinity whether it
+    adds left to right or compensates.  The compiled section holds the compiled loops on
+    the same rows.
     """
     s, sec = _infinite_pair(tmp_path, changes, edits, refs)
     try:
@@ -6227,6 +6449,8 @@ def test_the_sums_are_s_sums_at_an_infinite_total(tmp_path, case, changes, edits
         assert not apart, (case, apart[:10])
         if "sev_mean" in cells:
             assert rows[-1][3] and math.isinf(rows[-1][2]), rows[-1]
+        elif "reld_surcharge" in cells:
+            assert any(math.isinf(have) and finite for _, _, have, finite in rows), rows
         else:
             assert infinite == {"t", "y"}, (case, infinite)
         del sp, p
@@ -6288,6 +6512,47 @@ ORDER_POOL_REFS = {"reld_r2": 1.0, "reld_r3": 2.000000108379936,
 ORDER_POOL_YEAR = 4
 
 
+# The claim-shape table and thresholds on which the residuals' sums' order shows, on the
+# twin of S point 1 (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's
+# pool*; the review of M10, finding 8): shares 1, 2^-53, 2^-106 and 2^-106 in the file's
+# order, at claims of 0, 1,000, 2,000 and 3,000 won, and the thresholds at 8e20, 1.3e21
+# and 2e21, which put the last three buckets in bands 2, 3 and 4 in policy years 2 to 5
+# (ORDER_RESID_YEARS), every value accepted and every check True.  The claim-shape
+# residual's sums, and the band shares' sum in each of those years, compensated in S's
+# order, come to 1 and the residual to 0.0; in the reverse, from the last bucket or band 5
+# down, to 1 + 2^-52 and the residual to 2^-52.  S's plain sum, on Python 3.11, gives 0.0
+# there too, so the two hold on any Python.
+_ORDER_SHARES = (1.0, 2.0 ** -53, 2.0 ** -106, 2.0 ** -106)
+ORDER_RESID_REFS = {"band_thr_3": 8e20, "band_thr_4": 1.3e21, "band_thr_5": 2e21}
+ORDER_RESID_YEARS = (2, 3, 4, 5)
+
+
+def _order_shape(table):
+    """*claim_shape_table.csv* of the four buckets of :data:`_ORDER_SHARES`."""
+    return pd.DataFrame({
+        "bucket": [0, 1, 2, 3], "claim_amount": [0.0, 1000.0, 2000.0, 3000.0],
+        "share": list(_ORDER_SHARES),
+        "provenance": ["[std] a claim-shape table of the test's own making"] * 4,
+    })[list(table.columns)]
+
+
+def _reversed_residual(p, y=None):
+    """This model's residual of the claim shape on ``p``, or of the band shares in policy
+    year ``y``, each of its sums compensated (:func:`_compensated`) but taken in the
+    reverse of S's order: from the last bucket back, or from band 5 down."""
+    if y is None:
+        n, mean = p.data.shape_count(), p.shape_mean()
+        shares = [float(p.data.shape_share()[i]) for i in range(n)][::-1]
+        rels = [0.0 if mean <= 0.0 else float(p.data.shape_amount()[i]) / mean
+                for i in range(n)][::-1]
+        s = _compensated(shares)
+        m = _compensated(x * rel for x, rel in zip(shares, rels))
+        neg = _compensated(max(-x, 0.0) for x in shares)
+        return abs(s - 1.0) + abs(m - 1.0) + neg
+    bands = [p.band_share(y, b) for b in (5, 4, 3, 2, 1)]
+    return (_compensated(bands) - 1.0) + _compensated(max(-x, 0.0) for x in bands)
+
+
 def _plain_residuals(sp, y=None):
     """S's residual of the claim shape, or of the band shares in policy year ``y``, its
     sums taken left to right (:func:`_plain`), as Python 3.11's ``sum`` takes them."""
@@ -6319,8 +6584,13 @@ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
     the shapes' residual; on S point 1's twin, on the severity table of
     :func:`_streams_apart`, every stream's mean.  And on the rows whose order shows: the
     mri stream's mean, S's order written out, by ``float.hex``, and the reverse asserted
-    to part from it; and on the twin of S point 1 under :data:`ORDER_POOL_REFS`, every
-    check True, the pool in policy year 4 likewise.
+    to part from it; on the twin of S point 1 under :data:`ORDER_POOL_REFS`, every check
+    True, the pool in policy year 4 likewise; and on the twin of S point 1 on the
+    claim-shape table of :func:`_order_shape` under :data:`ORDER_RESID_REFS`, every check
+    True, the claim shape's residual and the band shares' in each year of
+    :data:`ORDER_RESID_YEARS` S's own, by ``float.hex``, and the same sums taken in the
+    reverse asserted to part from each (:func:`_reversed_residual`), on any Python, and
+    the band shares' residual in every year among the rows.
 
     First, what rests on no ``sum``: each agrees with S's to 1e-12, a residual, a rounding
     about 0, at its floor, a tenth of its check's tolerance (:func:`_residual_floor`), and
@@ -6399,6 +6669,34 @@ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
     finally:
         _release_all(pool)
         pool.close()
+    s = mx.read_model(temp_inputs(tmp_path / "resid_s", model_path(TWIN),
+                                  edits={SHAPE: _order_shape}), name=_name("resid_s"))
+    sec = _read_edited(tmp_path / "resid", lambda t: t, edits={SHAPE: _order_shape})
+    try:
+        for model in (s, sec):
+            for ref, value in ORDER_RESID_REFS.items():
+                setattr(model.Projection, ref, value)
+        sp, p = _point(s, 1), _point(sec, 1)
+        assert all(p.cells[c]() for c in CHECK_CELLS), "a check fails on the order's row"
+        order = [("check_claim_shape_resid", (), p.check_claim_shape_resid(),
+                  sp.check_claim_shape_resid(), _reversed_residual(p))]
+        order += [("check_band_shares_resid", y, p.check_band_shares_resid(y),
+                   sp.check_band_shares_resid(y), _reversed_residual(p, y))
+                  for y in ORDER_RESID_YEARS]
+        parted = [(kind, key, mine.hex(), want.hex(), reverse.hex())
+                  for kind, key, mine, want, reverse in order
+                  if not mine.hex() == want.hex() != reverse.hex()]
+        assert not parted, f"(the residual, S's, in the reverse): {parted}"
+        rows.append(("check_claim_shape_resid", "resid order", (), order[0][2],
+                     order[0][3]))
+        for y in range(1, sp.policy_year(sp.proj_len() - 1) + 1):
+            rows.append(("check_band_shares_resid", "resid order", y,
+                         p.check_band_shares_resid(y), sp.check_band_shares_resid(y)))
+        del sp, p
+    finally:
+        for model in (sec, s):
+            _release_all(model)
+            model.close()
     kinds = {row[0] for row in rows}
     assert kinds == set(plain_apart), kinds
     floors = {kind: RESIDUAL_FLOORS[RESIDUAL_TOLERANCES[kind]]
@@ -7203,6 +7501,14 @@ NOT_HELD = [
     ("a kind no cell takes", None, "claims", (0, 6), "invalid kind"),
     ("a kind no annual cell takes", None, "claims_ann_pp", (1, 6), "invalid kind"),
     ("a stream no cell takes", None, "sev_mean", (8,), "invalid stream"),
+    # The bands no relativity is tabulated for, inside the b cache, which band_relativity
+    # refuses by its own formula in both engines (CODES_IN_CACHE): asked here in modelx
+    # too (JPLIB-SEC-PLAN.md §4, *Decided at the review of the Close's first part*; the
+    # review of M10, finding 5).
+    ("band 0, no relativity tabulated", None, "band_relativity", (0,),
+     "band 1 is solved, not tabulated"),
+    ("band 1, solved, not tabulated", None, "band_relativity", (1,),
+     "band 1 is solved, not tabulated"),
 ]
 
 
@@ -7219,7 +7525,9 @@ def test_what_the_c_step_cannot_hold_or_take_is_refused(tmp_path, case, edit, ce
     first.  A projection that names no point reads no label, and runs.  And a timing, a
     kind or a stream no cell takes is refused by the cell, as ``Medical_KR_S``'s are, by
     ``ValueError`` and its message (:data:`NOT_HELD`), on point 1: compiled, a code past a
-    cache raises ``IndexError`` instead, which the compiled refusal test holds.
+    cache raises ``IndexError`` instead, which the compiled refusal test holds.  And the
+    bands 0 and 1, which ``band_relativity`` refuses inside its cache, as the compiled
+    refusal test asks them (:data:`CODES_IN_CACHE`).
     """
     model = _read_edited(tmp_path, edit or (lambda t: t))
     try:
@@ -9418,7 +9726,8 @@ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
 
     The twin of S point 1 on the inputs of :data:`INFINITE` goes beside the build: the
     3대비급여 past the largest float, which takes the month's and the year's claims totals
-    there, and a severity stream's mean past it, each of its terms finite.  modelx sweeps
+    there, a severity stream's mean past it, each of its terms finite, and the surcharge
+    pool past it, each of its terms finite in some year.  modelx sweeps
     the row fully, the totals in every month and year and the means among it, and the
     compiled model must agree everywhere, so that a compiled loop whose finite guard
     compiled otherwise than modelx runs it parts here (M2's review, finding 3).
@@ -9433,14 +9742,15 @@ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
 # The rows on which an order or a compensation shows, each the twin of S point 1, as (case,
 # the input files' edits, the References): the claims totals' order in a month and in a
 # year (ORDER_MONTH_REFS, ORDER_YEAR_REFS), the surcharge pool's (ORDER_POOL_REFS), the
-# severity means' order and compensation (_streams_apart), and the residuals' sums'
-# compensation (_shares_apart).
+# severity means' order and compensation (_streams_apart), the residuals' sums'
+# compensation (_shares_apart) and their order (_order_shape, ORDER_RESID_REFS).
 ORDER_ROWS = [
     ("the month's claims total", {}, ORDER_MONTH_REFS),
     ("the year's claims total", {}, ORDER_YEAR_REFS),
     ("the surcharge pool", {}, ORDER_POOL_REFS),
     ("the severity means", {SEV: _streams_apart}, {}),
     ("the residuals' sums", {SHAPE: _shares_apart}, {}),
+    ("the residuals' sums' order", {SHAPE: _order_shape}, ORDER_RESID_REFS),
 ]
 
 
@@ -9823,6 +10133,9 @@ def _refusal_cases():
     for case, file, edit, cell, _, point in UNREADABLE:
         cases.append((case, extract(), {file: edit}, {}, [(at(point), "result_cf", ())],
                       (cell,)))
+    for case, ref, edit, edits, cell, _ in TOLERANCES_AT_0:
+        cases.append((case, extract(edit), edits, {f"Data.{ref}": 0},
+                      [(at(1), "result_cf", ())], (cell,)))
     for case, edit, refs, point, _, _ in NOT_ISSUED:
         cases.append((case, extract(edit), None, refs,
                       [(at(point), cell, ()) for cell in ("result_cf", "proj_len")], ()))
@@ -9992,7 +10305,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     later, and under a tolerance by each check of the point in force, the bounds not finite
     or not whole held by :data:`UNHELD` instead; every case of :data:`UNREADABLE`, by a
     projection and by the ``Data`` cell that checks the table, so that a compiled ``Data``
-    cell refuses each value its modelx cell refuses; every case of :data:`NOT_ISSUED`, by
+    cell refuses each value its modelx cell refuses; each ``Data`` tolerance written as the
+    int 0 under a sum off 1 (:data:`TOLERANCES_AT_0`), by point 1's report and the ``Data``
+    cell that checks the sum; every case of :data:`NOT_ISSUED`, by
     ``result_cf`` and ``proj_len``, each bound written as a float or an int among them;
     every value of :data:`DOMAINS` that is refused, by the frame on every point that reads
     it; a point past its cover; an attained age below the mortality table, by a report and
@@ -10132,8 +10447,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
 
 # The cold calls the stack test makes compiled, in a thread whose stack is reserved at each
 # of these sizes in KiB, and then on the main thread.  1 MiB is the size asserted; the
-# others bracket what the calls need, and the test reports the smallest that ran.
-STACK_KIB = (64, 96, 128, 160, 192, 256, 384, 512, 768, 1024, 2048)
+# others bracket what the calls need, and the test reports the smallest that ran.  The
+# deepest, the maturity, ran with gcc on 212 KiB and not on 208 once the count's chain ran
+# through pols_if (the review of M10, finding 1), so 208 and 224 bracket it there, and 288
+# and 320 a compiler whose frames are larger; each a multiple of 16 KiB, a page anywhere.
+STACK_KIB = (64, 96, 128, 160, 192, 208, 224, 256, 288, 320, 384, 512, 768, 1024, 2048)
 
 # How long the stack test waits for each child, in seconds: one runs in a few seconds, more
 # under load.  A bracketing size may kill its child on a stack overflow by design, and
@@ -10146,7 +10464,7 @@ def _every_head_rows():
     """The contract's longest cover, every module on, issued now and 120 months on
     (:func:`_longest_rows`), each copied once for each of :data:`CHAIN_HEADS` under a label
     of its own, so that each head runs cold on an ItemSpace of its own: the count's chain,
-    the two base premiums' and ``net_cf`` over them.  Returns ``(rows, heads)``, each head
+    the two base premiums', and ``net_cf`` and the maturity over them.  Returns ``(rows, heads)``, each head
     ``(label, cell, timing, months, entry)``: the row's label, the head's cell, its timing,
     ``"year"`` for a cell of the policy year or None, and the row's ``proj_len()`` and
     ``t_entry()``."""
@@ -10174,8 +10492,9 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     from the end of the frame back to its base, 1,200 months on the point issued now, as
     many cells deep and at most :data:`CHAIN_OVERHEAD` more in modelx on a model just read
     (:func:`test_every_chain_runs_one_cell_a_month_from_a_cold_start`): the count's,
-    ``net_cf``'s over it, and the two base premiums', a year at a time.  Compiled each runs
-    on the C stack, which the interpreter's recursion limit does not count.  1 MiB is the
+    through ``pols_if`` (:func:`test_the_count_s_chain_runs_through_pols_if`), ``net_cf``'s
+    and the maturity's over it, and the two base premiums', a year at a time.  Compiled
+    each runs on the C stack, which the interpreter's recursion limit does not count.  1 MiB is the
     stack MSVC gives an executable's main thread unless the executable asks for more: a
     host that embeds Python, where python.exe itself asks for 2,000,000 bytes.  A thread
     whose stack is reserved at 1 MiB stands in for it on every platform
