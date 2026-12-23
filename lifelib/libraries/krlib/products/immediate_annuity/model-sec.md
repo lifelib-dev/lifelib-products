@@ -534,9 +534,11 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and uslib's `SPIA_US_SEC`, uklib's
   can push there calls Python's own power where its value is infinite from a finite base,
   and raises the platform's message in both engines, as `Immediate_KR_S` raises it
   (uslib's *Record — M22* form): the life annuity's discount, `v^(k+1)`, the certain
-  annuity's `(1 + j)^(−m)` and the retention's accumulation `(1 + j)^m`, and the fund's
-  closed form `(1 + j0)^n` in its roll-forward residual. From a base that is not finite,
-  the power carries the infinity or the NaN on in both engines, as Python's does.
+  annuity's `(1 + j)^(−m)` and the retention's accumulation `(1 + j)^m`, and in the
+  fund's roll-forward residual its life branch's closed form `(1 + j0)^n` and its certain
+  and inheritance branches' own discounts and accumulation, which a point in payment
+  reaches first (*What it refuses*, below). From a base that is not finite, the power
+  carries the infinity or the NaN on in both engines, as Python's does.
 - **No zero divisor.** A compiled division by a C double raises Cython's
   `ZeroDivisionError: float division`, where Python's says `float division by zero`. No
   input the frame accepts brings a divisor of this model to 0: the monthly crediting
@@ -605,12 +607,13 @@ compiled cache raises `IndexError` for an argument outside it. So each size cove
 largest argument a cell is called with on a point the contract allows, in its frame and
 in the month after it, `t = proj_len()`, which the roll-forward reads and the compile
 tests' full sweep evaluates every monthly cell at; plus one because the index starts at
-0, and no more, which a test holds to the spec's own derivation:
+0, and no more but the two 2-D caches, which take `t`'s outer size, one row past their
+own largest argument; a test holds each size to the spec's own derivation:
 
 | Parameters | Size | The largest argument |
 |---|---|---|
 | `t` | 914 | 913. The longest frame is the life shape from `issue_age_min`, 45, to the limiting age, `omega_age_max`, 110, 66 years; bought 120 months after the valuation date, the furthest ahead `Data.future_horizon_mth` admits as shipped, its frame is 12 × 66 + 120 = 912 months, `t = 0 … 911`, and the month after, 912, whose roll-forward residual reads the obligation at its end, 913 |
-| `t`, `timing`; `t`, `kind` | 914 by 3 | `t` as above, by the two timings, and by the three kinds: every 2-D cache of one outer size shares one inner width, since Cython's unpickle code converts them with one function, and two widths are refused by gcc 14, as uslib's `WholeLife_US_SEC` found (USLIB-SEC-PLAN.md §7.2). So the timing 2, inside the width, is a code `pols_if_at` refuses, in either engine |
+| `t`, `timing`; `t`, `kind` | 914 by 3 | 912, by the two timings and by the three kinds: no formula reads the count by timing or the claims by kind past the frame's closing time, `t = proj_len()`, where the roll-forward and the compile tests' full sweep ask them. The two take `t`'s outer size all the same, one row past that, so that every cache of `t` is one size, derived once, and only the compiled refusal test reads their last row, 913, asking `pols_if_at(913, 2)` there. Every 2-D cache of one outer size shares one inner width, since Cython's unpickle code converts them with one function, and two widths are refused by gcc 14, as uslib's `WholeLife_US_SEC` found (USLIB-SEC-PLAN.md §7.2). So the timing 2, inside the width, is a code `pols_if_at` refuses, in either engine |
 | `k` | 793 | 792: the pricing's policy month from inception, the survival and the discount at the end of the longest frame from inception, 12 × 66 months |
 | `y` | 67 | 66: the policy year, the floor's and the crediting rate's, up to the 66th of the longest frame |
 | `x` | 111 | 110: the attained age, up to the limiting age, `omega_age_max` |
@@ -714,10 +717,17 @@ whole number.
   below the table; a crediting basis the table lacks, from `decl_rate()`, and a policy year
   past a basis's bands, from `min_guar_rate_py(y)`, each naming the point.
 - A power past the largest float, by the cell whose power it is, in Python's words
-  (above). Only an input far outside the product reaches one: a crediting rate within
-  1e-7 of −1 a year over a life frame, or within 1e-11 over a 30-year certain term, a
-  rate of 1e31 a year over a 10-year inheritance term, or of 1e7 over the life fund's
-  closed form; a test reaches each.
+  (above). Only an input far outside the product reaches one. Over the longest frames, 66
+  years on the life shape and 30 on the others, a power passes the largest float from a
+  crediting rate about 2.1e-5 above −1 a year in the life annuity's discount, 5.3e-11
+  above −1 in the certain annuity's, 1.9e10 a year in the inheritance shape's
+  accumulation and 4.7e4 a year in the life fund's closed form. A test reaches each at a
+  rate past that: −0.9999999 a year over the anchor's 612-month frame, −0.99999999999
+  over a 30-year certain term, 1e31 a year over a 10-year inheritance term and 1e7 a year
+  over the anchor's frame. On a point in payment the fund's roll-forward residual meets
+  the certain annuity's or the accumulation's power first, before any annuity is struck:
+  its check asks it at `t = 1`, and it raises there the error the annuity would raise one
+  call later.
 - A timing or a kind no cell takes, by the cell, as `Immediate_KR_S`'s are: `invalid
   timing`, and `unknown claim kind: 3`.
 
@@ -806,45 +816,53 @@ roll-forward.
   instant; and each opening column read by value.
 - The contract's events on the policy clock; the inception identities; a NaN that reaches
   a `max` staying NaN; each check failing a residual or a state that is not a number, the
-  state's other months its own; each residual's floor in a comparison a tenth of its
-  check's tolerance, the fund's ten times its largest parting, 6e-13 of the premium, where
-  a tenth lies less than ten times above it, each check read at the edge of its own; the values outside the frame;
-  the block; an in-force extract without the generator's columns; the runner; the
-  docstrings; and what the default run's core of the splice grid reaches.
-- **The C step's representation**, in modelx, in seconds: the two sums, the life
-  annuity's factor and the inception identity's present value, are `Immediate_KR_S`'s by
-  their bits on every twin, each bit test skipped on Python 3.11, whose `sum` adds left
-  to right, and the factor summed to an infinity is S's infinity, its loop's finite guard
-  holding; every value each text column can hold decodes as `Immediate_KR_S` reads it,
-  the sex's row of the mortality array holding S's rates at every age; each reader refuses
-  a key outside its table at both ends on an extract labelled otherwise than by position;
-  the mortality array is held from the table's first age, so that on a table moved whole
-  by `2**40` it is the shipped array and the first point is refused by name; each charge,
-  rate and band vector is the file's on tables whose shapes and bases differ in every
-  value, and the twins `Immediate_KR_S`'s there; each `Data` vector is the int64 or
-  float64, of the shape and from the column or file, the `Data` docstring's table states, each code the value the `Projection` docstring's *Codes*
-  states, and each parameterless cell returns a Python number; `spec_sec.py`'s sizes, and
+  state's other months its own, and the cash flow residual's own guard read in the frame's
+  first and last months; each residual's floor in a comparison a tenth of its check's
+  tolerance, the fund's ten times its largest parting rounded up to one figure, 6e-13 of
+  the premium, where a tenth lies less than ten times above it, the parting and the figure
+  read from the comment that records them, each check read at the edge of its own; the
+  values outside the frame; the block; an in-force extract without the generator's
+  columns; the runner; the docstrings; and what the default run's core of the splice grid
+  reaches.
+- **The C step's representation**, in modelx, in seconds: the two sums, the life annuity's
+  factor and the inception identity's present value, are `Immediate_KR_S`'s by their bits
+  on every twin, each bit test skipped on Python 3.11, whose `sum` adds left to right, and
+  the factor summed to an infinity is S's infinity, and so is the inception identity's
+  present value on a crediting basis that steps from 0% to a rate near −1, each loop's
+  finite guard holding; every value each text column can hold decodes as `Immediate_KR_S`
+  reads it, the sex's row of the mortality array holding S's rates at every age; each
+  reader refuses a key outside its table at both ends on an extract labelled otherwise
+  than by position; the mortality array is held from the table's first age, so that on a
+  table moved whole by `2**40` it is the shipped array and the first point is refused by
+  name; each charge, rate and band vector is the file's on tables whose shapes and bases
+  differ in every value and whose crediting lines are out of their sorted order, a third
+  basis among them, a basis's declared rate its first line's, and the twins
+  `Immediate_KR_S`'s there, their crediting rates and life factors by their bits; each
+  `Data` vector is the int64 or float64, of the shape and from the column or file, the
+  `Data` docstring's table states, each code the value the `Projection` docstring's
+  *Codes* states, and each parameterless cell returns a Python number, the life factor
+  raising `Immediate_KR_S`'s own refusal off the life shape; `spec_sec.py`'s sizes, and
   each cell's parameters they size it by, and `sample_sec.py`'s recursion limit are what
   their comments derive; the runner rebuilds in place exactly when a source is newer than
-  its build; a label the vectors cannot hold and a code no cell takes are refused; and each
-  power past the largest float raises what `Immediate_KR_S` raises, and a power from a base
-  that is not finite returns what it returns.
+  its build; a label the vectors cannot hold and a code no cell takes are refused; and
+  each power past the largest float raises what `Immediate_KR_S` raises, and a power from
+  a base that is not finite returns what it returns.
 - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
   every cell computes what modelx computes, at every argument a full sweep evaluates and
   every code, on the committed points, on the splice grid, at the contract's longest
   frames and its oldest attained age, on a crediting basis of 0%, on points counting no
-  contract, on keys written as floats, at a life factor summed to an infinity and on
-  tables that move every vector, bit for bit on x86-64; `Data`'s mortality array,
-  on a table moved whole by `2**40`, is modelx's, the shipped array; it refuses what
-  modelx refuses, message for message, every refusal of the in-force suite among them,
-  each naming its point's label on an extract labelled otherwise than by position, and
-  raises `IndexError` past its caches and past the table's last row; an int Reference set
-  to NaN raises `ValueError`, and one set to an infinity `OverflowError`, as it is set,
-  naming nothing, and a bound set to a value that is not whole is truncated; the deepest
-  cold call of every chain at the longest frame runs on a stack of 1 MiB and on the main
-  thread; a Reference set late clears no cache; and `run_sec.py --cython` prints what
-  modelx prints. A test with no compiler holds every C4 comparison's `also` to the codes
-  each cell takes in modelx, row by row.
+  contract, on keys written as floats, at a life factor and an inception identity summed
+  to an infinity and on tables that move every vector, bit for bit on x86-64; `Data`'s
+  mortality array, on a table moved whole by `2**40`, is modelx's, the shipped array; it
+  refuses what modelx refuses, message for message, every refusal of the in-force suite
+  among them, each naming its point's label on an extract labelled otherwise than by
+  position, and raises `IndexError` past its caches and past the table's last row; an int
+  Reference set to NaN raises `ValueError`, and one set to an infinity `OverflowError`, as
+  it is set, naming nothing, and a bound set to a value that is not whole is truncated;
+  the deepest cold call of every chain at the longest frame runs on a stack of 1 MiB and
+  on the main thread; a Reference set late clears no cache; and `run_sec.py --cython`
+  prints what modelx prints. A test with no compiler holds every C4 comparison's `also` to
+  the codes each cell takes in modelx, row by row.
 
 The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
 model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
