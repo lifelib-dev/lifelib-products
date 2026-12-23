@@ -693,8 +693,8 @@ jobs:
     # full grid, Pension_KR_SEC's about eight over its core and thirty over its full
     # grid, CI_KR_SEC's about fifteen over its core and sixty-seven over its full grid, its
     # S model's post-CI cohorts holding the square of each frame, and Child_KR_SEC's about
-    # sixteen over its core and an hour and three-quarters over its full grid, 976 rows of
-    # frames up to 1,441 months. Two and a half hours hold Cancer's full leg, which the
+    # eighteen over its core and nearly two hours over its full grid, 976 rows of frames up
+    # to 1,441 months. Two and a half hours hold Cancer's full leg, which the
     # `sec_us` job's hour would cut off, and CI's and Child's, and still fail a hung leg
     # long before the six-hour default.
     timeout-minutes: 150

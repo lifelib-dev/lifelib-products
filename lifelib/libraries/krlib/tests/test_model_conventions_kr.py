@@ -1046,12 +1046,12 @@ def test_pols_if_is_the_start_of_period_count(name, model):
 # Nor has CI_KR_SEC: CI_KR_S has no entry to carry over, and test_ci_insurance_kr_sec.py
 # holds its two states, the pre-CI and the post-CI, the waived count within the first, its
 # cohorts and its loan against the roll-forwards on every point, the opening count, share,
-# cohorts and balance among them.  Nor has Child_KR_SEC:
-# Child_KR_S has no entry, and test_child_kr_sec.py holds its two strands against the
-# roll-forward on every committed point, the voids and the maturity among the exits, its
-# opening state, the waived strand, each ledger and the cap fixed at issue, read by value
-# and in each of its readers, and every committed row against Child_KR_S from its month
-# on.
+# cohorts and balance among them.
+# Nor has Child_KR_SEC: Child_KR_S has no entry, and test_child_kr_sec.py holds its two
+# strands against the roll-forward on every committed point, the voids and the maturity
+# among the exits, its opening state, the waived strand, each ledger and the cap fixed at
+# issue, read by value and in each of its readers, and every committed row against
+# Child_KR_S from its month on.
 EXTRA_POINT_ASSERTIONS = {}
 
 
@@ -1300,10 +1300,10 @@ ROW_KINDS = {"twin", "derived", "future"}
 # Nor is CI_KR_SEC's: BEF_DECR too, the pre-CI and the post-CI policies carried in and the
 # month's new business, as CI_KR_S's pols_if opens the month; an acceleration moves a
 # policy from the one state to the other within the count, and no decrement of the month
-# has left it.  Nor is
-# Child_KR_SEC's: its ``pols_if`` is the paying and the waived strands carried in, with the
-# month's new business on the paying one, BEF_DECR, the count that weights row t, as
-# Child_KR_S's is.
+# has left it.
+# Nor is Child_KR_SEC's: its ``pols_if`` is the paying and the waived strands carried in,
+# with the month's new business on the paying one, BEF_DECR, the count that weights row t,
+# as Child_KR_S's is.
 #
 # uslib's other flag of the kind, ``survival_pols_if``, marks a model whose ``pols_if`` is
 # weighted by survival, and no krlib model is registered with it, so kr_registry has no
@@ -1770,8 +1770,8 @@ if not SUM_COMPENSATES:
 # on the 확정기간연금형: no frame turns on the account either, which a 납입유예 may run below
 # 0, and CI_KR_SEC's at its end_mth(), CI_KR_S's frame from issue to the end of the table's
 # terminal year, whatever its cohorts hold: the post-CI policies die by the same terminal
-# age as the pre-CI ones, and Child_KR_SEC's at its
-# end_mth(), Child_KR_S's frame from issue, the terminal 계약해당일 its last row.
+# age as the pre-CI ones, and Child_KR_SEC's at its end_mth(), Child_KR_S's frame from
+# issue, the terminal 계약해당일 its last row.
 TWIN_FRAME_ENDS = {}
 
 

@@ -185,27 +185,34 @@ tables, as on a point issued then.
 
 `Data.model_point_table` refuses a table any formula could not read, as it is read, naming
 the file, the column and every point at fault; a point the contract does not issue, issued
-below 계약나이 0, off the 만기 ladder, 10 to 110세, or the 납입기간 menu, 10 to 30 years and no longer
-than the cover, a 태아 point not issued at 계약나이 0 or born at its 계약일, and a 면책기간 below 보험나이 15
-or on a 태아 point (KRLIB-SEC-PLAN.md §6.7, *Decided* 8); and a state `Child_KR_S` never
-brings a point to: the issue values on a point not yet in force, the cap blank there and
-required on a point in force, a waived strand before any waiver of the point can fire, and a
-ledger drained before the birth. `Projection.proj_len` refuses a point outside the issue
-ages 0 to 30, past the 110세만기, born past six months, or, where the 계약자's waiver is attached,
-with a 계약자 outside the ages 20 to 47; a point past its frame; a rate a factor would carry
-past 1 at an age its cover reads, where `Child_KR_S`'s monthly rate would be complex; and a
-Reference outside its domain, naming the point: `issue_age_min` below 0 among them, a domain
-chosen, below which a frame would outrun the contract's longest cover, and `inflation_rate`
-below −1, where the expense inflation `(1 + r) ** (t / 12)` has no real value and Python's
-power is complex in every month that is not a multiple of twelve, which no check would
-catch. Each assumption table is checked before a value of it is read: a rate past 1 or, on
-the incidence and the log-linear lapse, at or below 0, a key repeated or not whole, and a
-table short of an age the clamp reads, naming the lines.
+below 계약나이 0, off the 만기 ladder, 10 to 110세, or the 납입기간 menu, 10, 15, 20, 25 or 30 years
+and no longer than the cover, a 태아 point not issued at 계약나이 0 or born at its 계약일, and a 면책기간
+below 보험나이 15 or on a 태아 point (KRLIB-SEC-PLAN.md §6.7, *Decided* 8); and a state
+`Child_KR_S` never brings a point to: the issue values on a point not yet in force, the cap
+blank there and required on a point in force, a waived strand before any waiver of the point
+can fire, and a ledger drained before the birth. `Projection.proj_len` refuses a point
+outside the issue ages 0 to 30, past the 110세만기, born past six months, or, where the 계약자's
+waiver is attached, with a 계약자 outside the ages 20 to 47; a point past its frame; a rate a
+factor would carry past 1 at an age its cover reads, where `Child_KR_S`'s monthly rate would
+be complex; and a Reference outside its domain, naming the point: `issue_age_min` below 0
+among them, a domain chosen, below which a frame would outrun the contract's longest cover,
+and `inflation_rate` below −1, where the expense inflation `(1 + r) ** (t / 12)` has no real
+value and Python's power is complex in every month that is not a multiple of twelve, which
+no check would catch. Each assumption table is checked before a value of it is read: a rate
+past 1 or, on the incidence and the log-linear lapse, at or below 0, a key repeated or not
+whole, and a table short of an age the clamp reads, naming the lines.
 
-The model reads every column of `model_point_table_sec.csv` but the four that record where
-the generator took each shipped row from: `row_kind`, `source_policy_id`, `source_mth` and
-`source_refs`. Two more are read only on some points: `payer_age` and `payer_sex` where the
-계약자's waiver is attached, `premium_foetal_mth` and `sa_neonatal` on a 태아 point. An
+`Data` reads every column of `model_point_table_sec.csv` but the four that record where the
+generator took each shipped row from: `row_kind`, `source_policy_id`, `source_mth` and
+`source_refs`. The projection, its reports and its checks, reads `policy_id` nowhere, a
+label, and these on some points alone: `payer_age` and `payer_sex` where the 계약자's waiver
+is attached; `birth_month` and `premium_foetal_mth` on a 태아 point, and `sa_neonatal` there
+when it is valued before its module's cover ends, `birth_month + 12`; `reduction_mths` on
+a point that is not 태아; `cv_floor_ratio` on the 미지급형 and graded forms;
+`prem_discount_rate` on a point valued inside its 2026 discount's window;
+`surr_chg_cap_pp_init` on a point in force; and `waiting_mths`, `prem_discount_mths`,
+`hosp_daily` and every `sa_*` column but `sa_disability` and `sa_neonatal` on every point
+with a month of cover, not on a frame of one row at its terminal 계약해당일. An
 administration extract without the generator's four reads and projects the same numbers;
 `run_sec.py` reads `policy_id`, and the generator's columns where the table carries them, to
 say where a point came from.
@@ -333,13 +340,21 @@ facts: the splice, each S point and eight variants restated in force at months t
 the product's events and continuing S's projection in every cell, and again where the cap's
 formula limb binds; future new business, S's projection `k` months on; the recursions' rules
 and the chains one cell a month at the longest cover; the count algebra on the committed
-points, both strands scaled together, a wholly waived point and ten billion policies; the
-malformed tables, the contract's points and menus, each Reference's domain and each refusal
-in its order, each range read at its edge and refused one float past it, and every int
-column's `2**53` bound; each floor and cap keeping a NaN and each check failing one; the
-state read, not recomputed, each column by value and in each of its readers; regeneration;
-and the Phase 1 fingerprint. By default it runs a core of the splice grid, which a test
-holds to reach every branch the full grid reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
+points, both strands scaled together, a wholly waived point, and ten billion policies with a
+wholly waived row beside them; each check's tolerance either side of its edge, on the
+anchor's twin and, for the three a count enters, on a point whose strands part; the
+malformed tables and the assumption tables, the rules' order held by a row in each stretch
+of `Data`'s list and of each table checker's and inside the rules that read several columns;
+the contract's points and menus; each Reference's domain, each edge accepted and the value
+past it refused, and `proj_len`'s refusals in their order; each rate bound read at its edge
+and refused one float past it, and the child's waiver at both ends of its window; every int
+column's `2**53` bound; each floor and cap a NaN can reach keeping it, each by a NaN of its
+own, the three that no NaN of their own reaches named, and each check failing one; each
+value no point refuses failing a check or changing no number on the points the test reads,
+three by default and five on the full grid; the state read, not recomputed, each column by
+value and in each of its readers; regeneration; and the Phase 1 fingerprint. By default it
+runs a core of the splice grid, which a test holds to reach every branch the full grid
+reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
 `tests/test_model_conventions_kr.py` holds the twins to `Child_KR_S` cell by cell.
 
 <!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
