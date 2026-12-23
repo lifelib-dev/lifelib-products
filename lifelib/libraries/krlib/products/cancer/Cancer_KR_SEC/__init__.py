@@ -16,10 +16,11 @@ years after it. The product is the one ``products/cancer/product-spec.md`` speci
 a four-tier diagnosis benefit with inpatient, surgery and anti-cancer treatment modules
 attached, the premium waived from the first invasive diagnosis and the 계약자적립액
 (*gyeyakja jeongnipaek*, the policyholder's account) payable on death;
-``products/cancer/model-sec.md`` says what running in force changes. ``SEC`` adds
-lifelib's letters to ``S``: ``E`` for in force, as in ``BasicTerm_SE``, and ``C`` for the
-compiled form, as in ``basiclife.BasicTerm_SC``, which this model takes at its C step
-(KRLIB-SEC-PLAN.md KR2); at this stage it runs in modelx alone.
+``products/cancer/model-sec.md`` says what running in force changes, and how the model
+compiles. ``SEC`` adds lifelib's letters to ``S``: ``E`` for in force, as in
+``BasicTerm_SE``, and ``C`` for the compiled form, as in ``basiclife.BasicTerm_SC``: the
+same formulas compile under modelx-cython, from ``sample_sec.py`` and ``spec_sec.py``
+beside the model (KRLIB-SEC-PLAN.md KR2, M12).
 
 **Two clocks.** ``t`` counts months from the valuation date, the same month for every
 model point, so the frames of a block line up and sum row by row; ``duration_mth(t)``
@@ -55,9 +56,10 @@ output.
     so each file is read **once per model**, and it checks each as it reads it.
 
 :mod:`~.Cancer_KR_SEC.Projection`
-    The by-policy projection, parameterized by ``point_id``: ``Projection[1]`` is an
-    ItemSpace projecting model point 1. It reaches the input tables through its ``data``
-    Reference, which resolves to the single :mod:`~.Cancer_KR_SEC.Data` Space.
+    The by-policy projection, parameterized by ``idx``, the position of a model point in
+    the table: ``Projection[15]`` is an ItemSpace projecting model point 16, the table's
+    sixteenth row, and its ``point_id()`` is 16. It reaches the input tables through its
+    ``data`` Reference, which resolves to the single :mod:`~.Cancer_KR_SEC.Data` Space.
 
 Input data is **external**: CSVs in the model folder's parent directory, read at run time
 rather than stored inside the model. The model folder itself holds no data, so the model
@@ -70,7 +72,7 @@ Example:
 
     >>> import modelx as mx
     >>> model = mx.read_model("products/cancer/Cancer_KR_SEC")
-    >>> model.Projection[16].result_cf()     # the anchor cell in force 240 months
+    >>> model.Projection[15].result_cf()     # point 16, the anchor cell in force 240 months
 """
 
 from modelx.serialize.jsonvalues import *

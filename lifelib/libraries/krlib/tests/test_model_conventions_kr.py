@@ -1595,9 +1595,13 @@ def twin_model(name, tmp_path_factory):
 # Where sum() adds left to right, on Python 3.11, S's sums part from these on a set of three
 # funds or more, and every set of S's twins holds two funds and one 채권형, over which a
 # compensated sum is the plain one: so VA_KR_SEC takes no floor.  And
-# Cancer_KR_SEC's, its ten residuals among them: its sums, over the claims' ten kinds, the
-# six buckets and the care years, are S's own sum() over the same terms in the same order;
-# its shares, one cell a month, form S's products in S's order, each count policy_count()
+# Cancer_KR_SEC's, its ten residuals among them: its sums, the claims' total over its ten
+# kinds, the risk premium's seven and each diagnosed state's six buckets, are S's sum()
+# written out as it adds floats from Python 3.12 over the same terms in the same order (the
+# C step, M12; at stage "E" they were S's own sum()), where sum() compensates; the cash
+# flow statement's residual adds the report's ten kinds left to right, as S's sum() adds
+# the report's numpy floats on any Python, and the care years' hazard is S's loop; its
+# shares, one cell a month, form S's products in S's order, each count policy_count()
 # times its share, which at a twin's count of 1.0 is the share itself; and its select
 # buckets, read from the month before directly, hold the values S's exposures held, the
 # products and sums S formed, in S's order.  And LTC_KR_SEC's, its six residuals among
@@ -1698,6 +1702,34 @@ if not SUM_COMPENSATES:
     TWIN_FLOORS["Immediate_KR_SEC"] = {"check_annuity_basis_resid": immediate_money_floor,
                                        "check_av_roll_fwd_resid": immediate_money_floor}
 # test_immediate_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
+
+
+def cancer_money_floor(proj):
+    """The floor of Cancer_KR_SEC's cash flow statement's residual, in money: a tenth of
+    ``check_net_cf``'s tolerance on the twin, ``roll_fwd_tol``, 1e-10, times its sum
+    assured and its policies (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*)."""
+    return 1e-11 * max(proj.sum_assured(), 1.0) * max(proj.policy_count(), 1.0)
+
+
+# Cancer_KR_S's four sums part from Cancer_KR_SEC's compensated loops there too
+# (KRLIB-SEC-PLAN.md, M12): the claims' total, the risk premium's seven kinds and each
+# diagnosed state's six buckets, by an ulp, which T1's 1e-9 compares as equal; and four
+# residuals that read them, each a rounding about zero: the count's roll-forward on 334 of
+# the ten twins' months and arguments, by at most 1.1e-16; the diagnosed count's, on 1,140,
+# by at most 2.8e-17; the duration ledger's, on 224, by at most 3.5e-18; and the cash flow
+# statement's, whose net_cf reads the total, on 1,808, by at most 5.8e-11 won.  Each is
+# floored at a tenth of its check's tolerance, roll_fwd_tol times the policies, 1e-10 on a
+# twin, and the statement's times its sum assured too, cancer_money_floor, 3.0e-4 won on
+# the anchor's twin: a floor at or above a check's tolerance compares nothing the check's
+# bool does not (§4, *Decided at the review of M15*, extended at the review of M9), and
+# each sits 5 million times above its parting.  Wherever sum() compensates they are held
+# to the bit, and test_cancer_kr_sec.py holds the sums themselves by float.hex.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["Cancer_KR_SEC"] = {"check_pols_roll_fwd_resid": 1e-11,
+                                    "check_cancer_roll_fwd_resid": 1e-11,
+                                    "check_canc_dur_ledger_resid": 1e-11,
+                                    "check_net_cf_resid": cancer_money_floor}
+# test_cancer_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -1940,6 +1972,40 @@ def test_immediate_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "Immediate_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("Immediate_KR_SEC") == IMMEDIATE_FLOORS_3_11, TWIN_FLOORS
+
+
+CANCER_FLOORS_3_11 = {"check_pols_roll_fwd_resid": 1e-11,
+                      "check_cancer_roll_fwd_resid": 1e-11,
+                      "check_canc_dur_ledger_resid": 1e-11,
+                      "check_net_cf_resid": cancer_money_floor}
+
+
+def test_cancer_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``Cancer_KR_SEC``'s four residuals exactly where ``sum()``
+    adds floats left to right, as on Python 3.11, and nowhere else, each at a tenth of its
+    check's tolerance on the twin.
+
+    Where ``sum()`` compensates, from Python 3.12, the twins are ``Cancer_KR_S``'s bit for
+    bit and T1 holds every cell with no floor, as Term's are held.  Where it does not, the
+    four residuals take :data:`CANCER_FLOORS_3_11`, no more cells and no other floor: the
+    three of counts 1e-11, a tenth of their checks' ``roll_fwd_tol``, 1e-10, on a twin
+    counting 1, and the cash flow statement's 1e-11 of the twin's sum assured, which on the
+    anchor's twin of 30,000,000 won is 3e-4 won, a tenth of ``check_net_cf``'s tolerance
+    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*).  T1 itself fails only where
+    the condition is inverted and on Python 3.11, which one leg of CI runs; this holds the
+    scope and the floor on every Python.
+    """
+    class Twin:
+        def sum_assured(self):
+            return 30_000_000.0
+
+        def policy_count(self):
+            return 1.0
+    assert cancer_money_floor(Twin()) == 1e-11 * 30_000_000.0
+    if SUM_COMPENSATES:
+        assert "Cancer_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("Cancer_KR_SEC") == CANCER_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family

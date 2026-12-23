@@ -8,9 +8,13 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: policy_id
 
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: issue_age
 
@@ -21,6 +25,8 @@ Cells Descriptions
 .. autofunction:: premium_mth_pp
 
 .. autofunction:: chassis
+
+.. autofunction:: is_gaengsin
 
 .. autofunction:: pay_term
 
@@ -40,7 +46,11 @@ Cells Descriptions
 
 .. autofunction:: waiver_trigger
 
+.. autofunction:: is_diag_waiver
+
 .. autofunction:: cv_form
+
+.. autofunction:: is_pyojun
 
 .. autofunction:: policy_count
 
@@ -97,6 +107,8 @@ Cells Descriptions
 .. autofunction:: mort_rate_mth
 
 .. autofunction:: excess_hazard
+
+.. autofunction:: excess_surv_mth
 
 .. autofunction:: mort_rate_waived_mth
 
@@ -213,6 +225,16 @@ Cells Descriptions
 .. autofunction:: similar_used
 
 .. autofunction:: treat_avail
+
+.. autofunction:: hosp_adm_yr
+
+.. autofunction:: hosp_days_adm
+
+.. autofunction:: surg_open_yr
+
+.. autofunction:: surg_closed_yr
+
+.. autofunction:: treat_hazard_yr
 
 .. autofunction:: treat_cum_pp
 

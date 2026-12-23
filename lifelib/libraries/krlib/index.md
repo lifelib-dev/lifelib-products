@@ -148,7 +148,7 @@ diagnosed cohorts of the last five select years by the months since their diagno
 companion `diag_cohorts_sec.csv`, each diagnosed state's ultimate, the 유사암 (*yusaam*,
 cancer-like) benefit unused, the 계약자적립액 and, on the 갱신형, the repricing its renewals
 have given,
-as history. `LTC_KR_SEC` is the seventh: it carries the three compartments, healthy, light
+as history, and it compiles. `LTC_KR_SEC` is the seventh: it carries the three compartments, healthy, light
 and in care, the rider's ledger of the 치매진단급여금 (*chimae jindan geubyeogeum*, dementia
 benefit) paid, the 간병연금 (*ganbyeong yeongeum*, care annuity) cohorts in payment by the
 months since their certification, in a companion `ann_cohorts_sec.csv`, each with its lives

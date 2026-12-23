@@ -1940,26 +1940,66 @@ def _cancer_cohorts(s_model, table):
     return pd.DataFrame(rows, columns=list(_CANCER_COHORTS))
 
 
-# Cancer_KR_SEC's cells of a code: the count's four timings, the claims' ten kinds and the
-# seven the account's 위험보험료 reads per policy.  No formula reads the count at AFT_DECR
-# outside the frame or at BEF_LAPSE in the month after it; the reports reach every kind,
-# and net_cf the total, which S and this model at stage "E" spell claims(t), its kind None,
-# and which the C step makes a code of its own.
+# Cancer_KR_SEC's cells of a code: the count's four timings, the claims' ten kinds and
+# their total, and the seven the account's 위험보험료 reads per policy.  No formula reads the
+# count at a timing; the reports reach every kind, and net_cf the total, ALL, which S, and
+# this model at stage "E", spell claims(t), its kind None, and which the C step made a code
+# of its own (M12).
 _CANCER_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
                  "claims": ("DIAG_GEN", "DIAG_HIGH", "DIAG_MINOR", "DIAG_SIMILAR", "HOSP",
-                            "SURGERY", "TREAT", "DEATH", "LAPSE", "MATURITY"),
+                            "SURGERY", "TREAT", "DEATH", "LAPSE", "MATURITY", "ALL"),
                  "claims_frac": ("DIAG_GEN", "DIAG_HIGH", "DIAG_MINOR", "DIAG_SIMILAR",
                                  "HOSP", "SURGERY", "TREAT")}
+
+# The cells of Cancer_KR_SEC's that no swept cell reaches, beyond its codes': the counts of
+# the graduations out of the buckets that graduate, 1 to 5, a month at a time, whose shares
+# the buckets read instead; the excess hazard of each diagnosed state at each bucket, whose
+# month's survival the diagnosed mortality reads instead; and the 면책기간 of the two tiers
+# no formula asks, 고액암 and 특정소액암.
+_CANCER_GRADUATIONS = ("waived_grad", "minor_grad")
+_CANCER_TIERS = ("HIGH", "GENERAL", "MINOR", "SIMILAR")
+
+
+def _cancer_args(name, args):
+    """``Cancer_KR_S``'s keys as ``Cancer_KR_SEC`` takes them at stage ``"EC"`` (R9, R12).
+
+    S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for the total,
+    which its ``net_cf`` does: SEC's code ``ALL``, so ``None`` is mapped to ``"ALL"``,
+    which :func:`codes` then turns into the int, as it turns S's kinds and timings.  S
+    spells two families in lower case, a tier, ``excess_hazard("general", k)``,
+    ``benefit_ratio("high")`` and ``tier_wait_months("similar")``, and a tier share's
+    column, ``tier_share("minor_share", t)``; ``codes`` maps all-capital names alone, so
+    each is mapped to its code's name, the text in capitals, ``"GENERAL"`` and
+    ``"MINOR_SHARE"``.  Every other key, and every other cell's arguments, pass as they
+    are, SEC's own codes among them, where a comparison of two SEC models passes it SEC's
+    keys.
+    """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if (name in ("excess_hazard", "benefit_ratio", "tier_wait_months", "tier_share")
+            and args and isinstance(args[0], str)):
+        return (args[0].upper(),) + tuple(args[1:])
+    return args
 
 
 def _cancer_c4_also(proj):
     """What C4 compares of a ``Cancer_KR_SEC`` point beyond its full sweep: every cell of
     :data:`_CANCER_CODED` at every code it takes, in every month ``t = 0 ..
-    proj_len()``, the count at ``AFT_DECR`` among them."""
+    proj_len()``, the count at ``AFT_DECR`` among them; the counts graduating out of each
+    bucket that graduates, in every month; each diagnosed state's excess hazard at each
+    bucket; and each tier's 면책기간."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _CANCER_CODED.items():
             for name in names:
                 proj.cells[cell](t, _code_of(proj, name))
+        for cell in _CANCER_GRADUATIONS:
+            for k in range(1, 6):
+                proj.cells[cell](t, k)
+    for name in ("GENERAL", "MINOR"):
+        for k in range(1, 7):
+            proj.cells["excess_hazard"](_code_of(proj, name), k)
+    for name in _CANCER_TIERS:
+        proj.cells["tier_wait_months"](_code_of(proj, name))
 
 
 def _ltc_share(cell):
@@ -2772,19 +2812,28 @@ SEC_SPECS: dict[str, SecSpec] = {
     #     column S's lacks and cannot agree as a whole.  Each column it shares with S is a
     #     cell T1 compares at every month, and test_cancer_kr_sec.py compares the report
     #     itself with S's, on every column both hold.
-    # At stage "E" S's timings and kinds are SEC's strings, so no twin_arg_map is needed;
-    # the C step makes them int codes, the total claims(t, None) a code of its own, ALL,
-    # and the two lower-case families, the tier of excess_hazard, benefit_ratio and
-    # tier_wait_months and the column of tier_share, codes of their own too, and gives the
-    # spec its twin_arg_map then.  C4's also, _cancer_c4_also, asks the count at every
-    # timing, the claims at every kind and claims_frac at the seven it takes.
+    # At stage EC (M12), S's timings and kinds are SEC's int codes, BEF_NB to AFT_DECR and
+    # DIAG_GEN to MATURITY, which codes maps, and S's claims(t, None) keys, the kind=None
+    # total its net_cf caches, are SEC's code ALL; S's two lower-case families, the tier of
+    # excess_hazard, benefit_ratio and tier_wait_months, "high" to "similar", and the column
+    # of tier_share, "minor_share" to "similar_share", are SEC's codes HIGH to SIMILAR and
+    # MINOR_SHARE to SIMILAR_SHARE: the spec's twin_arg_map, _cancer_args, maps None to
+    # "ALL" and each lower-case name to its code's, and codes maps them and the rest.  S's
+    # label accessors stay S's, called by reporting and T1 alone: policy_id(), sex(),
+    # chassis(), waiver_trigger() and cv_form() each return the column of its own name.
+    # Every other S cell is SEC's, at S's arguments.  C4's also, _cancer_c4_also, asks the
+    # count at every timing, the claims at every kind and their total and claims_frac at the
+    # seven it takes, the graduations' counts at each bucket that graduates, the excess
+    # hazard at each diagnosed state and bucket, and each tier's 면책기간.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.5, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..1142: the 100세 계약해당일 from issue_age_min, 15, a frame of 1,021 months,
     #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
-    #     and the roll-forward's t + 1 there;
-    #   k 1..6, the select buckets, the ultimate the sixth; lag 1..60, the companion;
-    #   attained ages 15 to 100, the mortality table held to them.
+    #     and the roll-forwards' t + 1 there;
+    #   k 1..6, the select buckets, the ultimate the sixth, beside t in the buckets' cells
+    #     and the tier in the survival's, and alone in the care table's; lag 1..60, the
+    #     companion; the tier 0..3 and the tier share 0..2, codes;
+    #   attained ages 15 to 100, the mortality table held to them, read by no cache.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, an expiry
     # above expiry_age_max and a mortality table that does not hold every age between,
     # each naming the point, and Data a 보험기간, a 납입기간, a 면책기간 or a 감액기간 off the
@@ -2800,6 +2849,7 @@ SEC_SPECS: dict[str, SecSpec] = {
         exempt=frozenset({"result_pols"}),
         companions={"diag_cohorts_sec.csv": _cancer_cohorts},
         derived_refs={(3, 245): {"renew_reprice_rate": 0.05}},
+        twin_arg_map=_cancer_args,
         c4_also=_cancer_c4_also,
     ),
     # LTC's state is four shares (_LTC_STATE above), the three compartments and the rider's

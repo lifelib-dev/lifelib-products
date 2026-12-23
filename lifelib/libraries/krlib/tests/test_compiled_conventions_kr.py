@@ -508,12 +508,41 @@ def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
     assert not found, f"{name}: {len(found)} faults, first:\n  " + "\n  ".join(found[:20])
 
 
+# How many committed points C4 compares at once.  compiled_mismatches sweeps every point of
+# its case in one modelx read and holds every value of every point, in the parent and in the
+# child, until it compares them: Cancer_KR_SEC's thirty committed points, swept whole, hold
+# 5.2 GiB, past a shard's memory (KRLIB-SEC-PLAN.md §6.5, *Record — M12*).  So the points
+# go beside the build ten at a time, each companion with them, a chunk's rows of it alone,
+# and each chunk is compared, and removed, before the next.
+C4_POINTS = 10
+
+
+def _committed_chunks(name, build, root):
+    """``(first row, model folder)`` for each chunk of :data:`C4_POINTS` committed points
+    of SEC model ``name``, in table order, each beside ``build`` in a directory of its own
+    under ``root`` (``kr_sec_support.compiled_case``), each companion of its spec holding
+    the rows of the chunk's points alone, a companion with no ``point_id`` whole."""
+    spec = SEC_SPECS[name]
+    product = model_path(name).parent
+    table = pd.read_csv(product / spec.model_point_file, index_col="point_id")
+    companions = {file: pd.read_csv(product / file) for file in spec.companions}
+    for start in range(0, len(table), C4_POINTS):
+        chunk = table.iloc[start:start + C4_POINTS]
+        edits = {file: (lambda _, rows=(
+                     frame[frame["point_id"].isin(chunk.index)].reset_index(drop=True)
+                     if "point_id" in frame.columns else frame): rows)
+                 for file, frame in companions.items()}
+        yield start, compiled_case(build, root / f"committed{start}", model_points=chunk,
+                                   edits=edits)
+
+
 @compiles
 def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_path):
     """C4 on the committed points: compiled, every cell is modelx's, at every argument.
 
     The build goes beside a copy of the committed inputs (``kr_sec_support.compiled_case``),
-    where modelx reads them too.  modelx sweeps every point fully, every cell without
+    where modelx reads them too, :data:`C4_POINTS` points at a time
+    (:func:`_committed_chunks`).  modelx sweeps every point fully, every cell without
     parameters, the reports among them, and then every monthly cell at every month of the
     frame and the month after, and with them what the model's spec adds, its ``c4_also``
     (``kr_sec_support.spec_c4_also``): every cell of a code at every code it takes, in
@@ -527,8 +556,10 @@ def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_p
     each product's splice grid's.
     """
     build = sec_build(name)
-    folder = compiled_case(build, tmp_path / "committed")
-    found = compiled_mismatches(build, folder, also=spec_c4_also(name))
+    found = []
+    for start, folder in _committed_chunks(name, build, tmp_path):
+        found += [f"points {start} on: {line}" for line in compiled_mismatches(
+            build, folder, also=spec_c4_also(name))]
     assert not found, f"{name}: {len(found)} mismatches, first:\n  " + "\n  ".join(found)
 
 
@@ -542,22 +573,31 @@ def test_c4_on_the_committed_points_passes_the_spec_s_also(name, monkeypatch, tm
     build, the case and the comparison standing in, which compile and compare nothing,
     and what it hands the comparison is held: the model's spec's ``c4_also``, set on every
     model at stage ``"EC"``, so that the codes no swept cell reads are compared on the
-    committed points as each product module compares them on its own rows.  Needs no
+    committed points as each product module compares them on its own rows, in each chunk
+    of :data:`C4_POINTS` points, and every committed point in one chunk.  Needs no
     compiler.
     """
-    handed = []
+    handed, cases = [], []
 
     def comparison(build, folder, **kwargs):
         handed.append((build.name, kwargs))
         return []
 
+    def case(build, dest, **kwargs):
+        cases.append(list(kwargs["model_points"].index))
+        return dest
+
     module = sys.modules[__name__]
-    monkeypatch.setattr(module, "compiled_case", lambda build, dest, **kwargs: dest)
+    monkeypatch.setattr(module, "compiled_case", case)
     monkeypatch.setattr(module, "compiled_mismatches", comparison)
     test_the_compiled_model_computes_what_modelx_computes(
         name, lambda model: types.SimpleNamespace(name=model), tmp_path)
     assert SEC_SPECS[name].c4_also is not None, f"{name}'s spec gives C4 no also"
-    assert handed == [(name, {"also": SEC_SPECS[name].c4_also})], handed
+    assert handed == [(name, {"also": SEC_SPECS[name].c4_also})] * len(cases), handed
+    table = pd.read_csv(model_path(name).parent / SEC_SPECS[name].model_point_file,
+                        index_col="point_id")
+    assert [label for chunk in cases for label in chunk] == list(table.index), cases
+    assert all(len(chunk) <= C4_POINTS for chunk in cases), cases
 
 
 # C4's comparison, and the harness whose functions a module may reach it through, each held
@@ -1375,7 +1415,11 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # any Python.  WholeLife's come with its C step (M4): the guard's own test; and the claims'
 # total, its only sum, written out as sum() adds from Python 3.12, whose codes, the kinds
 # counted, each 0 or more, the total against its row's own kinds and the point where a
-# plain sum parts from it rest on no sum.
+# plain sum parts from it rest on no sum.  Cancer's come with its C step (M12): the guard's
+# own test; and the four sums, the claims' total, the risk premium's seven kinds and the
+# two diagnosed states' six buckets, written out as sum() adds from Python 3.12, whose
+# kinds counted and sums against their months' own terms, added as sum() adds them in the
+# test itself, and the rows where each sum's order shows, rest on no sum.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},
@@ -1384,6 +1428,7 @@ HELD_BEFORE_THE_GUARD = {
                           "test_the_sums_are_s_sums_bit_for_bit": 6},
     "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
     "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5},
+    "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
 }
 
 
