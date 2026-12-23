@@ -1084,3 +1084,7 @@ UKLIB_SEC_FULL=1 python -m pytest tests/test_income_protection_uk_sec.py -q   # 
 python -m pytest tests/test_model_conventions_uk.py -q -k IP_UK_SEC
 UKLIB_CYTHON_SHARD=income_protection python -m pytest -m cython tests -q     # compiled
 ```
+
+<!-- BEGIN generated citation links -- regenerate with tools/gen_citation_links.py -->
+[std]: #uklib-std
+<!-- END generated citation links -->
