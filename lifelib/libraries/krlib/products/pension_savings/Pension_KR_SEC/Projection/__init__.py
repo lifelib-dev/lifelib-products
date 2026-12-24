@@ -1088,9 +1088,13 @@ def proj_len():
     Every report and check reads this cell first, so no point outside them is projected.
     They are the contract the compiled model's caches are sized from (``spec_sec.py``): a
     frame of at most ``omega_age_max - issue_age_min + 1`` years from issue, 1,452 months,
-    and ``Data.future_horizon_mth``, 120 months; and attained ages to 120.  A refusal prints
-    a Reference as the compiled model holds it, an age as an int, so that the message is
-    the same in both.
+    and ``Data.future_horizon_mth``, 120 months; and attained ages to 120.  A 확정기간연금형
+    frame from issue, ``12 (Y - x + h + k)``, is at most ``annuity_start_age_max +
+    Data.holiday_max_years_max - issue_age_min + 20`` years, 103, inside it: ``Data``
+    refuses a pricing table's ``holiday_max_years`` past ``holiday_max_years_max``, 3, the
+    longest 납입유예 the caches are sized for, as the 연금개시나이 is bounded here.  A refusal
+    prints a Reference as the compiled model holds it, an age as an int, so that the
+    message is the same in both.
     """
     # The References are held alike on every point, before any point's own rule: a value
     # one point would refuse, every point refuses (KRLIB-SEC-PLAN.md §4).

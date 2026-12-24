@@ -348,7 +348,20 @@ count of years or a duration that is not a whole number below ``2**53`` in size,
 :func:`model_point_table` itself, which numpy would otherwise cast to the least int64
 without a word, and whose fraction :mod:`~.Pension_KR_S`'s ``int`` cuts off; and
 ``future_horizon_mth``, the one bound of the table, and ``read_last_mth``, the paths', where
-either is not a whole number of months, which the compiled model's int would cut.
+either is not a whole number of months, which the compiled model's int would cut; and
+``holiday_max_years_max``, 3, the bound of the pricing table's ``holiday_max_years``, where
+it is not a whole number of years, 0 or more, by :func:`pricing_values`.
+
+**The longest 납입유예 is a Reference.** ``holiday_max_years_max``, 3, the product's "up to
+three spells of one year during the premium term" (the pricing item's provenance [S8]),
+bounds the pricing table's ``holiday_max_years``, which :func:`pricing_values` refuses past
+it by file and line: a 납입유예 lengthens a 확정기간연금형 frame from issue,
+``12 (Y - x + h + k)``, and ``spec_sec.py`` sizes every cache from the frames the
+References bound, the certain form's at most ``annuity_start_age_max +
+holiday_max_years_max - issue_age_min + 20`` years from issue, 103 as shipped, inside the
+life form's 121. A longer bound needs the caches derived again (KRLIB-SEC-PLAN.md §4, after
+JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4 and Term's pool*: an input that
+lengthens cover is bounded by a Reference).
 
 .. rubric:: The mortality table is a construction, not a copy
 
@@ -1332,8 +1345,26 @@ def pricing_values():
       run-off dividing by ``surr_chg_years - 1``, which at 1 divides by zero in
       :mod:`~.Pension_KR_S`;
     * ``addl_prem_cap_ratio``, ``min_fund_ratio`` and ``mort_be_factor`` each a number, 0
-      or more.
+      or more;
+    * ``holiday_max_years`` at most ``holiday_max_years_max``, 3, the Reference the caches
+      are sized from (the Space's docstring): a 납입유예 lengthens a 확정기간연금형 frame, and
+      past the bound one could run past every cache ``spec_sec.py`` sizes, where modelx
+      would project it.
+
+    First, before the file is read, the Reference itself: a finite number of years, a
+    whole one, which the compiled model's int would cut, and 0 or more; the refusals print
+    it as the compiled model holds it, an int, so that the message is the same in both.
     """
+    bound = holiday_max_years_max                                    # noqa: F821
+    if not bound - bound == 0.0:
+        raise ValueError(f"holiday_max_years_max must be a finite number of years, not "
+                         f"{float(bound)}")
+    if not bound % 1 == 0:
+        raise ValueError(f"holiday_max_years_max must be a whole number of years, not "
+                         f"{float(bound)}")
+    if bound < 0:
+        raise ValueError(f"holiday_max_years_max must be 0 years or more, not "
+                         f"{int(bound)}")
     name = pricing_table_file                                        # noqa: F821
     lines = pricing_table()
     tests = {"share": lambda v: bool(v >= 0 and v <= 1),
@@ -1392,6 +1423,12 @@ def pricing_values():
         bad = (lines.index[at & ~values.map(test)] + 2).tolist()
         if bad:
             raise ValueError(f"{name}: {item} must be {words}; it is not on line {bad}")
+    at = lines["item"] == "holiday_max_years"
+    bad = (lines.index[at & ~(values <= bound)] + 2).tolist()
+    if bad:
+        raise ValueError(f"{name}: holiday_max_years must be at most holiday_max_years_max, "
+                         f"{int(bound)}, the longest napip yuye the caches are sized for "
+                         f"(spec_sec.py); it is not on line {bad}")
     keyed = lines.assign(value=values).set_index("item")
     charges = (float(keyed.loc["acq_charge_rate", "value"])
                + float(keyed.loc["maint_charge_rate", "value"]))
@@ -2462,6 +2499,8 @@ expense_table_file = "expense_table.csv"
 tax_table_file = "tax_table.csv"
 
 future_horizon_mth = 120
+
+holiday_max_years_max = 3
 
 read_last_mth = 1573
 

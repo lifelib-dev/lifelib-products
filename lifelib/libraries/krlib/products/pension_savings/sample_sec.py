@@ -45,22 +45,25 @@ import sys
 # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
 # contract allows is at the closing time of the longest cover, a jongsin yeongeum-hyeong
 # point issued at 0, its yeongeum gaesiil at 80 after the three-year napip yuye, projected
-# to the terminal age, 120, 1,452 months, now or 120 months on: the survival there,
-# lives_if, called cold, runs its chain one cell a month back to the point's first month
-# and needs a limit of 2,934 in the export; the dividends 2,930 and the premiums paid
-# 2,910, whose chains run the frame's length too; and the claims of a death in the last
-# month 2,036, the count at BEF_LAPSE and the roll-forward's residual there 2,034, the
-# cash flow residual 2,032 and net_cf 2,030, each reading the count's chain over the
-# deferral, 996 months, before the payout's closed form.  Every cell the last month, the
-# closing time, the deferral's last month and the switch read was profiled cold, and each
-# within 120 frames of the deepest, and each head of a chain, bisected, cold, in a process
-# of its own, one at a time (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).  The
-# reports, checks and cells below, which run in ascending t, need 862 from a script's top
-# level, a point valued in its deferral striking its annuity in the first payout month
-# from the fund's chain back to its first month before any column has.  So the build
-# itself needs 862, and the rest is margin for an edit that calls a cell cold.  The limit
-# is four times the first, 11,736, rounded up to the thousand, 12,000, which a test holds
-# to this comment.
+# to the terminal age, 120, 1,452 months, now or 120 months on, on the ratchet vintage:
+# the survival there, lives_if, and the dividends, div_acc_pp, called cold, each run their
+# chain one cell a month back to the point's first month, which reads mort_table_name(),
+# and on a ratchet point valued at or before its yeongeum gaesiil that compares the two
+# vintages' annuity factors at the chain's foot, so that each needs a limit of 2,940 in the
+# export (M20's review, finding 9).  On the issue vintage the survival needs 2,934, the
+# dividends 2,930 and the premiums paid 2,910, whose chains run the frame's length too;
+# and the claims of a death in the last month 2,036, the count at BEF_LAPSE and the
+# roll-forward's residual there 2,034, the cash flow residual 2,032 and net_cf 2,030, each
+# reading the count's chain over the deferral, 996 months, before the payout's closed
+# form.  Every cell the last month, the closing time, the deferral's last month and the
+# switch read was profiled cold, on each vintage, and each within 120 frames of the
+# deepest, and each head of a chain, bisected, cold, in a process of its own, one at a time
+# (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).  The reports, checks and cells
+# below, which run in ascending t, need 862 from a script's top level, a point valued in
+# its deferral striking its annuity in the first payout month from the fund's chain back
+# to its first month before any column has.  So the build itself needs 862, and the rest is
+# margin for an edit that calls a cell cold.  The limit is four times the first, 11,760,
+# rounded up to the thousand, 12,000, which a test holds to this comment.
 sys.setrecursionlimit(12_000)
 
 from Pension_KR_SEC_nomx import mx_model  # noqa: E402

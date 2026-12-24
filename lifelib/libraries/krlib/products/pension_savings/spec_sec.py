@@ -6,17 +6,21 @@
 # sweep evaluates every monthly cell at; plus one because the index starts at 0.  No size
 # has headroom past that: each is held to its derivation by a test.  mx2cy keys a size by a
 # cell's parameter names, so every cell taking t alone shares one, and the two schedules
-# keyed by the policy month share m's.  The contract is four References and one of Data's.
-# Projection.proj_len refuses an issue age below issue_age_min, 0, a yeongeum gaesi nai
-# outside annuity_start_age_min, 55, to annuity_start_age_max, 80, an annuitant table whose
-# terminal age is above omega_age_max, 120, and a bojeung jigeup gigan that runs past it;
-# Data refuses a contract issued more than future_horizon_mth, 120 months, after the
-# valuation date.  So the longest frame from issue is the jongsin yeongeum-hyeong's from
-# issue_age_min to the last month of the terminal age, 12 * (omega_age_max - issue_age_min
-# + 1) = 1,452 months, 121 years; the hwakjeong gigan yeongeum-hyeong's runs to its last
-# instalment at most 80 + 3 - 0 + 20 years from issue, 1,236 months, inside it.  No point a
-# report projects outruns these sizes; a change to one of the four References or to the
-# horizon needs them recomputed here and in Data's read_last_mth, and the model rebuilt.
+# keyed by the policy month share m's.  The contract is four References of Projection's and
+# two of Data's.  Projection.proj_len refuses an issue age below issue_age_min, 0, a
+# yeongeum gaesi nai outside annuity_start_age_min, 55, to annuity_start_age_max, 80, an
+# annuitant table whose terminal age is above omega_age_max, 120, and a bojeung jigeup
+# gigan that runs past it; Data refuses a contract issued more than future_horizon_mth, 120
+# months, after the valuation date, and a pricing table's holiday_max_years, the longest
+# napip yuye, past holiday_max_years_max, 3.  So the longest frame from issue is the jongsin
+# yeongeum-hyeong's from issue_age_min to the last month of the terminal age,
+# 12 * (omega_age_max - issue_age_min + 1) = 1,452 months, 121 years; the hwakjeong gigan
+# yeongeum-hyeong's, 12 * (Y - x + h + k), runs to its last instalment at most
+# annuity_start_age_max + holiday_max_years_max - issue_age_min + 20 years from issue, the
+# longest certain period on Data's menu 20, 80 + 3 - 0 + 20 = 103 years, 1,236 months,
+# inside it, and inside it at every holiday_max_years_max up to 21.  No point a report
+# projects outruns these sizes; a change to one of the six References needs them derived
+# again here and in Data's read_last_mth, and the model rebuilt.
 #
 # t, months from the valuation date.  The longest frame is the longest from issue, 1,452
 # months, issued future_horizon_mth, 120 months, after the valuation date: 1,572 months,
