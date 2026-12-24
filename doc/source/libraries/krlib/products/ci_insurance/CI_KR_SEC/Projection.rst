@@ -8,7 +8,11 @@ Cells Descriptions
 
 .. autofunction:: model_point
 
+.. autofunction:: point_id
+
 .. autofunction:: sex
+
+.. autofunction:: sex_code
 
 .. autofunction:: age_at_entry
 
@@ -40,9 +44,13 @@ Cells Descriptions
 
 .. autofunction:: first_year_scope
 
+.. autofunction:: is_scope_all
+
 .. autofunction:: breast_share
 
 .. autofunction:: lapse_basis
+
+.. autofunction:: is_log_linear
 
 .. autofunction:: mort_be_factor
 
@@ -85,6 +93,10 @@ Cells Descriptions
 .. autofunction:: ci_cohorts_held
 
 .. autofunction:: ci_cohorts_reduced_held
+
+.. autofunction:: ci_cohort_s_init
+
+.. autofunction:: ci_cohort_reduced_init
 
 .. autofunction:: pols_if_ci_init
 
@@ -259,6 +271,10 @@ Cells Descriptions
 .. autofunction:: check_ci_state_roll_fwd_resid
 
 .. autofunction:: check_ci_state_roll_fwd
+
+.. autofunction:: pols_exit_run
+
+.. autofunction:: pols_exit_err
 
 .. autofunction:: pols_exit_cum
 

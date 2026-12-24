@@ -1781,17 +1781,28 @@ def _ci_cohorts(s_model, table):
 
 
 def _ci_labels(name, args):
-    """T1's argument map for ``CI_KR_SEC``: S's signed cohort label to SEC's label and flag.
+    """T1's argument map for ``CI_KR_SEC``: S's signed cohort label to SEC's label and flag,
+    and S's total and causes to SEC's codes' names (R9, R12).
 
     ``CI_KR_S`` keys a post-CI cohort by the policy month-end its acceleration was paid at,
     negative for a first-year 감액 cohort; ``CI_KR_SEC`` by that month-end, positive, and a
-    flag, ``reduced`` (KRLIB-SEC-PLAN.md §6.3, *Decided* 7).  So S's
-    ``accel_benefit_pp(s)`` and ``resid_nominal_pp(s)`` are SEC's ``(abs(s), s < 0)``, and
-    S's ``pols_ci_in(t, s)``, the entrants of month ``t`` into the cohort ``t + 1`` or
+    flag, ``reduced``, ``FULL`` 0 or ``REDUCED`` 1 (KRLIB-SEC-PLAN.md §6.3, *Decided* 7).  So
+    S's ``accel_benefit_pp(s)`` and ``resid_nominal_pp(s)`` are SEC's ``(abs(s), s < 0)``,
+    and S's ``pols_ci_in(t, s)``, the entrants of month ``t`` into the cohort ``t + 1`` or
     ``-(t + 1)``, SEC's ``(t, s < 0)``, the month ``t`` moving to SEC's clock after this; a
     key of S's for any other label, which S answers with 0 and SEC has no argument for, is
-    skipped.  Every other cell's arguments are S's.
+    skipped.  S's ``claims(t, kind=None)`` is cached under ``(t, None)`` where S asks for
+    the total, which its ``net_cf`` does: SEC's code ``ALL`` since the C step (M6), so
+    ``None`` is mapped to ``"ALL"``, which :func:`codes` then turns into the int, as it
+    turns S's kinds and timings.  S spells a cause in lower case, ``ci_rate_at_age(y,
+    "cancer")``, and ``codes`` maps all-capital names alone, so each is mapped to its code's
+    name, the text in capitals, ``"CANCER"``.  Every other cell's arguments are S's, SEC's
+    own codes among them, where a comparison of two SEC models passes it SEC's keys.
     """
+    if name == "claims" and len(args) == 2 and args[1] is None:
+        return (args[0], "ALL")
+    if name == "ci_rate_at_age" and len(args) == 2 and isinstance(args[1], str):
+        return (args[0], args[1].upper())
     if name == "pols_ci_in":
         t, s = args
         if abs(s) != t + 1:
@@ -1803,18 +1814,21 @@ def _ci_labels(name, args):
     return args
 
 
-# CI_KR_SEC's cells of a code: the count's four timings and the claims' five kinds.  No
-# formula reads the count at AFT_DECR, nor BEF_NB but the roll-forward, nor any timing
-# outside cover; the reports reach every kind, and net_cf the total, which S and this model
-# at stage "E" spell claims(t), its kind None, and which the C step makes a code of its own.
+# CI_KR_SEC's cells of a code: the count's four timings, the claims' five kinds and their
+# total, and a month's entrants' two flags.  No formula reads the count at BEF_LAPSE or
+# AFT_DECR, nor BEF_NB but the roll-forward, nor any timing outside cover, nor the entrants
+# outside cover; the reports reach every kind, and net_cf the total, ALL, which S, and this
+# model at stage "E", spell claims(t), its kind None, and which the C step made a code of
+# its own (M6).
 _CI_CODED = {"pols_if_at": ("BEF_NB", "BEF_DECR", "BEF_LAPSE", "AFT_DECR"),
-             "claims": ("CI", "DEATH", "DEATH_CI", "LAPSE", "LAPSE_CI")}
+             "claims": ("CI", "DEATH", "DEATH_CI", "LAPSE", "LAPSE_CI", "ALL"),
+             "pols_ci_in": ("FULL", "REDUCED")}
 
 
 def _ci_c4_also(proj):
     """What C4 compares of a ``CI_KR_SEC`` point beyond its full sweep: every cell of
     :data:`_CI_CODED` at every code it takes, in every month ``t = 0 .. proj_len()``, the
-    count at ``AFT_DECR`` among them."""
+    count at ``AFT_DECR`` and the entrants outside cover among them."""
     for t in range(proj.proj_len() + 1):
         for cell, names in _CI_CODED.items():
             for name in names:
@@ -3209,18 +3223,23 @@ SEC_SPECS: dict[str, SecSpec] = {
     # S's two References of the basis, prem_int_rate and i_loan, are cells of SEC's, which
     # T1 does not see, S holding no cell of those names; every cell that reads them T1
     # compares.  SEC's twin_arg_map, _ci_labels, reads S's signed label as SEC's label and
-    # flag.  At stage "E" S's timings and kinds are SEC's strings; the C step makes them int
-    # codes, the total claims(t, None) a code of its own, ALL, and the causes codes, and
-    # extends the map then.  C4's also, _ci_c4_also, asks the count at every timing and the
-    # claims at every kind.
+    # flag.  At stage EC (M6), S's timings, kinds and causes are SEC's int codes, BEF_NB to
+    # AFT_DECR, CI to LAPSE_CI and CANCER to LTC, the flag FULL or REDUCED, which codes maps,
+    # the causes once _ci_labels has put them in capitals, and S's claims(t, None) keys,
+    # the kind=None total its net_cf caches, are SEC's code ALL, which _ci_labels maps to
+    # "ALL".  S's label accessors stay S's, called by reporting and T1 alone: sex(),
+    # first_year_scope() and lapse_basis() each return the column of its own name.  Every
+    # other S cell is SEC's, at S's arguments.  C4's also, _ci_c4_also, asks the count at
+    # every timing and the claims at every kind and their total.
     #
-    # The C step will size its caches from the contract (KRLIB-SEC-PLAN.md §6.3, *C*):
+    # Phase 2 sizes its caches from the contract (spec_sec.py holds each derivation):
     #   t 0..1,273: a 1,152-month cover from issue_age_min, 15, to omega_age_max, 110,
     #     issued future_horizon_mth, 120 months, after the valuation date, its month after,
     #     and the roll-forward's t + 1 there;
-    #   u and d 0..1,152, the policy month and month-end; s 1..1,032 and the 감액 1..12, a
-    #     cohort's label, CI cover from 15 to the incidence table's last age plus one; y
-    #     15..110, the attained age; and j 1..1,032, a point's carried cohorts.
+    #   u and d 0..1,152, the policy month and month-end; s 1..1,152, a cohort's label,
+    #     which result_val reads to the last month-end, with its flag; y 0..110, the
+    #     attained age, with the cause; and j 1..1,032, a point's carried cohorts, CI cover
+    #     from 15 to ci_cover_end_age, 100, and the twelve 감액 labels.
     # proj_len() refuses an issue age outside issue_age_min to issue_age_max, a sum assured
     # outside sum_assured_min to sum_assured_max and a table whose terminal age passes
     # omega_age_max, each naming the point, and Data a payment term, a 선지급 비율 or a floor

@@ -150,8 +150,8 @@ MAN = {"age_basis": "만나이"}        # age last birthday, the public-statisti
 # M10, WholeLife_KR_SEC the fourth, at M3, moved to "EC" at M4, VA_KR_SEC the fifth, at
 # M17, moved to "EC" at M18, Cancer_KR_SEC the sixth, at M11, moved to "EC" at M12,
 # LTC_KR_SEC the seventh, at M13, moved to "EC" at M14, Pension_KR_SEC the eighth, at
-# M19, moved to "EC" at M20, CI_KR_SEC the ninth, at M5, and Child_KR_SEC the tenth, at
-# M7, moved to "EC" at M8.
+# M19, moved to "EC" at M20, CI_KR_SEC the ninth, at M5, moved to "EC" at M6, and
+# Child_KR_SEC the tenth, at M7, moved to "EC" at M8.
 MODELS = {
     # 보장성 — protection
     "WholeLife_KR_S": ("products/whole_life/WholeLife_KR_S", MONTHLY | BOHEOM),
@@ -168,7 +168,11 @@ MODELS = {
                                                       "contract_boundary")}),
     "CI_KR_S": ("products/ci_insurance/CI_KR_S", MONTHLY | BOHEOM),
     "CI_KR_SEC": ("products/ci_insurance/CI_KR_SEC",
-                  MONTHLY | BOHEOM | {"twin": "CI_KR_S", "stage": "E"}),
+                  MONTHLY | BOHEOM | {"twin": "CI_KR_S", "stage": "EC", "param": "idx",
+                                      "reporting": ("sex", "first_year_scope",
+                                                    "lapse_basis"),
+                                      "python_calls": {
+                                          "lapse_rate": ("math.log", "math.exp")}}),
     # 제3보험 — third insurance (보험업법 제4조제1항제3호)
     "Medical_KR_S": ("products/indemnity_medical/Medical_KR_S", MONTHLY | MAN),
     "Medical_KR_SEC": ("products/indemnity_medical/Medical_KR_SEC",

@@ -163,7 +163,7 @@ bojeung iyul*, guaranteed floor) ladder and issue vintage, and it compiles. `CI_
 in force before and after the claim, carrying beside its pre-CI policies the share of them
 whose premium is waived, the 보험계약대출 balance and the basis each contract was priced on, and,
 in a companion, each post-CI cohort still holding lives, with the nominal residual its
-acceleration fixed, as history. `Child_KR_SEC` is the tenth: it runs in force from the 계약일
+acceleration fixed, as history, and it compiles. `Child_KR_SEC` is the tenth: it runs in force from the 계약일
 (*gyeyagil*, contract date), before the child is born among it, carrying the policies whose
 premium a waiver has stopped, on the child's trigger or the 계약자's (*gyeyakja*,
 policyholder's), a second count beside the paying one, the four 최초 1회한 (*choecho 1hoehan*,

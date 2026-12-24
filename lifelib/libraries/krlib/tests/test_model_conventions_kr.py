@@ -1651,24 +1651,22 @@ TWIN_FLOORS = {}
 # (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as the review of M9 extended it
 # to every residual a check holds).  test_whole_life_kr_sec.py holds the running totals to
 # their left-to-right sums by float.hex, on any Python.
-# CI_KR_SEC's twins are CI_KR_S's floats in every cell on any Python, each to the bit, but
-# the same one, for the same reason: its two states' recursions, one cell a month, form S's
-# products in S's order; its loops over the cohorts add S's terms in S's order, the 감액
-# cohorts and then the full ones, each by its label, a label S forms with no entrants
-# adding 0.0, which no sum moves; and its claims' total is S's own sum() over the same five
-# kinds.  The one is check_decrement_sum_resid: CI_KR_S re-adds every exit from issue at
-# every month with sum(), and the SEC model carries the total as a running total,
-# pols_exit_cum, one cell a month, left to right, as WholeLife_KR_SEC does.  On Python 3.11
-# the residual is S's to the bit at every month of the nine twins, 7,728 months; from
-# 3.12, where sum() compensates, it parts from S's in 5,825 of them by at most 1.4e-15, and
-# is held to 1e-11 too, a tenth of its check's tolerance, roll_fwd_tol times the lives on
-# the books, 1e-10 on every twin, which sits 7,000 times above the parting.
-# test_ci_insurance_kr_sec.py holds the running total to its left-to-right sum by
-# float.hex, on any Python.
+# CI_KR_SEC's twins are CI_KR_S's floats in every cell where sum() compensates, each to the
+# bit, on Python 3.12 and later: its two states' recursions, one cell a month, form S's
+# products in S's order; its loops over the cohorts, the payable residual's and the post-CI
+# deaths' under the loan, add S's terms in S's order, the 감액 cohorts and then the full
+# ones, each by its label, a label S forms with no entrants adding 0.0, which no sum moves;
+# its claims' total adds the five kinds left to right, as S's expression does; and the
+# decrement sum's total, which CI_KR_S re-adds from issue at every month with sum(), is
+# carried one cell a month as sum() carries it, its running sum and its error (pols_exit_run
+# and pols_exit_err).  Each of the three sums is written out since its C step (M6) as
+# sum()'s loop from 3.12, and the decrement sum's was a left-to-right running total at its
+# E step, held here to 1e-11 where sum() compensates; so the floor moved with the C step to
+# where sum() adds left to right.  test_ci_insurance_kr_sec.py holds the sums themselves by
+# float.hex, on any Python, and against S's where sum() compensates.
 SUM_COMPENSATES = sum([0.1] * 10) == 1.0
 if SUM_COMPENSATES:
     TWIN_FLOORS["WholeLife_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
-    TWIN_FLOORS["CI_KR_SEC"] = {"check_decrement_sum_resid": 1e-11}
 
 # Python 3.11's sum() adds left to right, uncompensated, and there Term_KR_S's sums round
 # apart from Term_KR_SEC's loops in their last bits (KRLIB-SEC-PLAN.md, M2): the two
@@ -1772,6 +1770,33 @@ CHILD_FLOORS_3_11 = {"check_exit_total_resid": child_exit_floor,
 if not SUM_COMPENSATES:
     TWIN_FLOORS["Child_KR_SEC"] = dict(CHILD_FLOORS_3_11)
 # test_child_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
+
+
+def ci_money_floor(proj):
+    """The floor of CI_KR_SEC's cash flow statement's residual, in money: a tenth of
+    ``check_net_cf``'s tolerance on the twin, ``val_tol``, 1e-8, times its sum assured and
+    the lives on its books (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*)."""
+    return 1e-9 * max(proj.sum_assured(), 1.0) * max(proj.pols_on_books(), 1.0)
+
+
+# CI_KR_S's three sums part from CI_KR_SEC's compensated loops on Python 3.11 (M6): the
+# payable post-CI residual's loop over the cohorts, on every twin in the months the floor
+# of the account crosses the nominals, and with it the post-CI deaths it weighs, the
+# claims' total, net_cf and the average residual, by at most 2.1e-15 relative, which T1's
+# 1e-9 compares as equal; the post-CI deaths' loop under the loan on twin 7; and the
+# decrement sum's total.  Two residuals that read them, each a rounding about zero, part
+# too: the decrement sum's on all nine twins, in 5,825 of their 7,728 months, by at most
+# 1.4e-15 of a life, and the cash flow statement's on 278 months, by at most 5.8e-11 won.
+# Each is floored at a tenth of its check's tolerance on the twin: roll_fwd_tol times the
+# lives on the books, 1e-10 on a twin, so 1e-11, 7,000 times above its parting; and
+# val_tol times the sum assured and the lives, ci_money_floor, 0.01 won at the least
+# cover, 170 million times above its (KRLIB-SEC-PLAN.md §4, *Decided at the review of
+# M15*, extended at the review of M9).  The post-CI floor's residual, a min() of each limb
+# against 0, parts on no twin.  Wherever sum() compensates every twin is held to the bit.
+if not SUM_COMPENSATES:
+    TWIN_FLOORS["CI_KR_SEC"] = {"check_decrement_sum_resid": 1e-11,
+                                "check_net_cf_resid": ci_money_floor}
+# test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right holds their scope.
 
 # The new-business twins whose SEC frame ends before their S twin's, by design, each keyed
 # by its point_id with the two frames it must have, (SEC's, S's), and by model the cells
@@ -2083,6 +2108,47 @@ def test_child_s_floors_hold_exactly_where_sum_adds_left_to_right():
         assert "Child_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
     else:
         assert TWIN_FLOORS.get("Child_KR_SEC") == CHILD_FLOORS_3_11, TWIN_FLOORS
+
+
+CI_FLOORS_3_11 = {"check_decrement_sum_resid": 1e-11, "check_net_cf_resid": ci_money_floor}
+
+
+def test_ci_s_floors_hold_exactly_where_sum_adds_left_to_right():
+    """``TWIN_FLOORS`` floors ``CI_KR_SEC``'s two residuals exactly where ``sum()`` adds
+    floats left to right, as on Python 3.11, and nowhere else, each at a tenth of its
+    check's tolerance on the twin.
+
+    Where ``sum()`` compensates, from Python 3.12, the twins are ``CI_KR_S``'s bit for bit
+    and T1 holds every cell with no floor, the decrement sum's total among them, which the
+    C step (M6) carries as ``sum()`` carries it: a floor there would hide a residual parted
+    by a loop that no longer sums as ``sum`` does.  Where it does not, the two residuals
+    take :data:`CI_FLOORS_3_11`, no more cells and no other floor: the decrement sum's
+    1e-11, a tenth of its check's ``roll_fwd_tol``, read from the model's source, on a twin
+    counting 1, and the cash flow statement's 1e-9 of the twin's sum assured times the
+    lives on its books, which on the least cover, 10,000,000 won, is 0.01 won, a tenth of
+    ``check_net_cf``'s ``val_tol`` times them (KRLIB-SEC-PLAN.md §4, *Decided at the review
+    of M15*).  T1 itself fails only where the condition is inverted and on Python 3.11,
+    which one leg of CI runs; this holds the scope and the floors on every Python.
+    """
+    source = (model_path("CI_KR_SEC") / "Projection" / "__init__.py").read_text(
+        encoding="utf-8")
+    roll = float(re.search(r"^roll_fwd_tol = (\S+)$", source, re.MULTILINE).group(1))
+    val = float(re.search(r"^val_tol = (\S+)$", source, re.MULTILINE).group(1))
+    assert math.isclose(CI_FLOORS_3_11["check_decrement_sum_resid"] * 10, roll,
+                        rel_tol=1e-12), (roll, CI_FLOORS_3_11)
+
+    class Twin:
+        def sum_assured(self):
+            return 10_000_000.0
+
+        def pols_on_books(self):
+            return 1.0
+    assert math.isclose(ci_money_floor(Twin()) * 10, val * 10_000_000.0, rel_tol=1e-12), (
+        val, ci_money_floor(Twin()))
+    if SUM_COMPENSATES:
+        assert "CI_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+    else:
+        assert TWIN_FLOORS.get("CI_KR_SEC") == CI_FLOORS_3_11, TWIN_FLOORS
 
 
 @sec_family

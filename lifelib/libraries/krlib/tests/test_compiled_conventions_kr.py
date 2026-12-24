@@ -1432,10 +1432,19 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # to S's bits on any Python.  Child's come with its C step (M8): the guard's own test; the
 # claims' total, its eleven kinds' codes, each kind 0 or more, the total against its
 # month's own kinds and the row where its order shows resting on no sum; and the benefit
-# cost on the row where its order shows, and the benefit cost, the risk premium and the two
-# residuals on the anchor's twin, each against its own terms added as sum() adds them from
-# Python 3.12, written out in the test, and a plain sum parting from one, resting on no
-# sum.
+# cost on the row where its order shows, and the benefit cost, the risk premium and the
+# two residuals on the anchor's twin, each against its own terms added as sum() adds them
+# from Python 3.12, written out in the test, and a plain sum parting from one, resting on
+# no sum.  CI's come with its C step (M6): the guard's own test; the claims' total, S's
+# five kinds added left to right, an expression and no sum, whose kinds counted, each 0 or
+# more, the total against its row's own kinds left to right and the row where its order
+# shows rest on no sum; and the three sums S takes with sum() over many terms, the payable
+# post-CI residual's, the post-CI deaths' under the loan and the decrement sum's total,
+# written out as sum() adds from Python 3.12, beside the CI claim's two terms, whose
+# totals against their months' own terms, added as sum() adds them in the test itself, the
+# plain sums parting from them, and the row of the test's making where each loop's order
+# shows rest on no sum.  Each takes S's sums on the twins after the guard alone, the total
+# among them, since S's post-CI deaths, a sum, are one of its kinds.
 HELD_BEFORE_THE_GUARD = {
     "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
                   "test_the_sums_are_s_sums_bit_for_bit": 3},
@@ -1448,6 +1457,8 @@ HELD_BEFORE_THE_GUARD = {
     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
     "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
               "test_the_sums_are_s_sums_bit_for_bit": 5},
+    "ci_insurance": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 7,
+                     "test_the_sums_are_s_sums_bit_for_bit": 12},
 }
 
 
