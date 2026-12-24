@@ -1707,7 +1707,11 @@ def ci_rate_at_age(y, cause):
     the first would read it at a negative index, which numpy and a compiled memoryview both
     read from the other end.  ``cause`` is a code, ``CANCER`` 0 to ``LTC`` 4, where
     :mod:`~.CI_KR_S` takes the cause's name, and any other raises, before the cover's
-    guard, as :mod:`~.CI_KR_S`'s lookup raised at an unknown cause.
+    guard, so that an unknown cause is refused at every age: this model's rule, as an
+    unknown kind or timing is refused outside cover too (KRLIB-SEC-PLAN.md §6.3, *Record
+    — M5*, *Departures* 21), where :mod:`~.CI_KR_S` returns 0.0 above
+    ``ci_cover_end_age`` at any cause and raises only inside cover, its table's
+    ``KeyError``.
     """
     if cause < CANCER or cause > LTC:                                # noqa: F821
         raise ValueError("invalid cause")

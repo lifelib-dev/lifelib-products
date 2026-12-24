@@ -38,20 +38,23 @@ import sys
 # The export does not raise the recursion limit as modelx does (F7).  The deepest call the
 # contract allows is on the longest cover, a 전기납 point issued at 15 and covered to the
 # terminal age, 110, 1,152 months, every module on, its loan drawn at year 1: the loan's
-# roll-forward residual at the last month-end but one, check_loan_roll_fwd_resid, called
-# cold, runs the loan's chain one cell a month-end back to the point's first and, at the
-# draw, reads the value there, the pricing's chain of a cell a policy year standing on the
-# loan's, and needs a limit of 2,505 in the export; the loan itself 2,501.  With the loan
-# drawn at year 30, now or 120 months on: the decrement sum's total, pols_exit_cum, at
-# proj_len() 2,356 and in the last month 2,354, its running sum and error and the post-CI
-# survival 2,354, the roll-forwards' and the cash flow statement's residuals and the
-# claims' total 2,349, net_cf, the count and the nominals' total 2,347, the post-CI count
-# 2,343, the pre-CI count 2,341 and the waived count 2,339.  Every cell the last month or
-# the closing month-end reads that opens a chain was measured called cold, in a process of
-# its own, one at a time, and the deepest bisected (JPLIB-SEC-PLAN.md §4, *Decided at the
-# review of M18*).  The reports, checks and cells below, which run in ascending t, need 210
+# roll-forward residual at the closing month-end, check_loan_roll_fwd_resid(1152), called
+# cold, runs the loan's chain one cell a month-end back to the point's first, reading the
+# loan at the month-end past the frame, and at the draw reads the value there, the
+# pricing's chain of a cell a policy year standing on the loan's, and needs a limit of
+# 2,507 in the export, at the last month-end but one 2,505; the loan itself 2,503 at the
+# closing month-end and 2,501 at the one before.  With the loan drawn at year 30, now or
+# 120 months on: the decrement sum's total, pols_exit_cum, at proj_len() 2,356 and in the
+# last month 2,354, its running sum and error and the post-CI survival 2,354, the
+# roll-forwards' and the cash flow statement's residuals and the claims' total 2,349,
+# net_cf, the count and the nominals' total 2,347, the post-CI count 2,343, the pre-CI
+# count 2,341 and the waived count 2,339.  Every cell the last month or the closing
+# month-end reads, and every cell of a month-end or a policy month at the last two, was
+# measured called cold on all three rows, in a process of its own, one at a time, and the
+# deepest bisected (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*; M6's review,
+# finding 8).  The reports, checks and cells below, which run in ascending t, need 210
 # from a script's top level (measured at M6).  So the build itself needs 210, and the rest
-# is margin for an edit that calls a cell cold.  The limit is four times the first, 10,020,
+# is margin for an edit that calls a cell cold.  The limit is four times the first, 10,028,
 # rounded up to the thousand, 11,000, which a test holds to this comment.
 sys.setrecursionlimit(11_000)
 
