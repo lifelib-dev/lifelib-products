@@ -112,8 +112,8 @@ each; they bind your step. In short:
 - *Term's review* (M2): a cell reached only under a module but swept on every point by C4's
   full sweep is guarded off it; the sample's limit is four times the export's need,
   bisected on every cell the closing time reads (not the chain heads alone), one child at a
-  time; a total is held at an infinite total and, with four kinds or more, in its order
-  (`ORDER_ROW`; a total of three kinds shows no order, M4); every array is held on inputs
+  time; a total is held at an infinite total and in its order, whatever its kinds
+  (`ORDER_ROW`: search rows of your own making for one where the order shows, as JPLIB §4 asks; M4 took a three-kind total to show none, and its review found one, a 감액 month with one kind near 2⁻⁵³ of the total beside a rounding tie); every array is held on inputs
   that move it; each Reference a refusal names has a case written as an int; every
   compiled-only `IndexError` is listed.
 - *The stack, first* (M18, M12): measure the deepest cold call of every chain on the first

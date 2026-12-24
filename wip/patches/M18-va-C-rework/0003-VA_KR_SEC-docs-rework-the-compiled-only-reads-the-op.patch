@@ -1,0 +1,182 @@
+From 6c2113098847d8dab066df53e5ddac7430323228 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 01:39:08 +0000
+Subject: [PATCH 3/3] VA_KR_SEC docs rework: the compiled-only reads, the
+ opening state's edges and the tests
+
+M18's review, findings 1 and 4 to 10. model-sec.md says which payout year's survival
+compiled raises where modelx returns 0, ann_surv(61), the table holding age 120 past the
+x cache, and which modelx refuses, ann_surv(62); that on a point refused for a fund past
+fund_id_max each cell of the fund, called on its own, raises IndexError compiled where
+modelx computes; that a fund of a set no point holds needs no column, read as blank; and
+in The compiled model and Tests what the rework's tests and compiled cases hold.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../products/variable_annuity/model-sec.md    | 103 +++++++++++-------
+ 1 file changed, 64 insertions(+), 39 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/products/variable_annuity/model-sec.md b/lifelib/libraries/krlib/products/variable_annuity/model-sec.md
+index 2e3d73d..31588a8 100644
+--- a/lifelib/libraries/krlib/products/variable_annuity/model-sec.md
++++ b/lifelib/libraries/krlib/products/variable_annuity/model-sec.md
+@@ -147,7 +147,7 @@ so that an assumption changed there reaches back over no month already run
+ |---|---|---|---|
+ | `policy_count` | contracts, not necessarily whole | for a point in force, the valuation date; for any other, its month of issue | the contracts in force at the valuation date, for a point already in force; the contracts issued, for one issued at or after it. Carried, and decremented by the month's deaths, lapses and maturity |
+ | `duration_mth` | whole months | the valuation date | the contract's age in months: positive in force, 0 for a contract issued at the valuation date, `−k` for one to be issued `k` months later, with `k` at most 120 as shipped |
+-| `fund_pp_init_<j>` | won per contract | the start of month 0, before month 0's premium | the value of fund `j` of the point's set, one column for each fund the fund table holds: history, which the de-risking and the funds' own returns move apart from the allocation (KRLIB-SEC-PLAN.md §6.9, *Decided* 9); 0 or more, within a cent, a depletion closing on a rounding of either sign, in the deferral; 0 after the 연금개시, the account having moved to the 일반계정; blank on a contract not yet in force, and in the column of a fund the set does not hold |
++| `fund_pp_init_<j>` | won per contract | the start of month 0, before month 0's premium | the value of fund `j` of the point's set, one column for each fund a point's set holds, a fund of a set no point holds needing none and read as blank: history, which the de-risking and the funds' own returns move apart from the allocation (KRLIB-SEC-PLAN.md §6.9, *Decided* 9); 0 or more, within a cent, a depletion closing on a rounding of either sign, in the deferral; 0 after the 연금개시, the account having moved to the 일반계정; blank on a contract not yet in force, and in the column of a fund the set does not hold |
+ | `prem_paid_pp_init` | won per contract, 0 or more | the start of month 0 | the 이미 납입한 보험료 (*imi nabiphan boheomnyo*, premiums paid), the strike of both guarantees, re-based in proportion by every 중도인출 since issue: at most the premiums paid before the valuation month, and equal to them where none has been withdrawn, each within `1e-12` of them; blank on a contract not yet in force |
+ | `wd_cum_pp_init` | won per contract, 0 or more | the start of month 0 | the 중도인출 taken to date, which the ten-year cumulative limit reads; 0 where the 중도인출 is off, and until a 계약해당일 before the valuation month and the 연금개시 has borne one, the first at `12 max(wd_start_year, 1)`; blank on a contract not yet in force |
+ | `annuity_ann_pp_init` | won a year per contract, 0 or more | the 연금개시 | the 연금 연액 (*yeongeum yeonaek*, annual annuity) struck at the 연금개시, on the 연금사망률 and the 공시이율 then in force, which a contract in payment keeps through a table revision; present on a contract valued after its 연금개시 alone, and blank on every other point, whose annuity, if any, is struck in the projection at the valuation date's tables |
+@@ -421,8 +421,9 @@ Cell by cell, at every argument a full modelx sweep evaluates, the compiled mode
+ what modelx computes, bit for bit, on the committed points, on the points of the splice
+ grid, which take the branches they do not, at the contract's longest covers, on a set of
+ seven funds, on points counting no policy, on keys written as floats, at an account and a
+-claims total past the largest float, where a compensated total parts from a plain one and
+-on tables whose values differ wherever a reader could take one for another. The compile
++claims total past the largest float, where a compensated total parts from a plain one, on
++tables whose values differ wherever a reader could take one for another, on rows opened by
++hand at the edges of the state `Data` accepts and beside a set no point holds. The compile
+ tests hold it so on x86-64, and to 1e-12 relative elsewhere, where no run has shown it
+ yet.
+ 
+@@ -779,9 +780,16 @@ set does not hold, or answers with 0 where the point opens at nil; `fund_id(7)`
+ `risk_prem_rate(120)`, which it computes; and `decl_rate(-1)`, which it refuses below the
+ first band. So do the cells inside their caches that read past another's: the count's
+ roll-forward residual in the `t` cache's last month, 1,381, which reads the count at 1,382
+-and which modelx answers with 0; and the survival past the payout's 61st year on a
+-연금개시 at 60, inside the `k` cache, which reads the 연금사망률 past the `x` cache and
+-which modelx refuses by the first age past the table. An `idx` past the last row is
++and which modelx answers with 0; and the survival over the payout's first 61 and 62 years
++on a 연금개시 at 60, `ann_surv(61)` and `ann_surv(62)`, inside the `k` cache, which read
++the 연금사망률 at 120 and 121, past the `x` cache, which holds ages to 119: modelx returns
++0 for the first, the table holding 120 at a rate of 1, and refuses the second by the
++first age past the table. And on a point whose set holds a fund past `fund_id_max`, which
++`proj_len()` refuses in both engines, each cell of that point that reads the fund, called
++on its own past the frame's check, raises `IndexError` compiled where modelx computes a
++number: the fund's allocation, `fund_alloc(8)`, 0.5 on the anchor's set, and its growth,
++and each sum over the set, the account at each instant and at the month's end, the
++opening account, the month's income and its deduction. An `idx` past the last row is
+ refused in both, with an `IndexError` at the first read of a vector, and `Projection[-1]`
+ reads every vector at its last element in both, so it is the table's last point, under
+ that point's own `point_id()`; the compiled refusal test holds both against modelx.
+@@ -832,14 +840,14 @@ happens before issue.
+   one float past it, or the first float past it pandas' default parser reads back, in the
+   table, in the assumption tables, a set's allocations' sum and the premium's charges'
+   among them, and in the References' domains; each bound of the contract refusing the
+-  value just past it, written as an int and as a float, the message whole, and a twin once
+-  the bound moves past it; each 납입기간 the contract writes projected; an opening state
+-  `VA_KR_S` never reaches refused, a strike above the premiums paid or below them with
+-  nothing withdrawn, and withdrawals to date where none can have fallen, each one float or
+-  one month past its edge; `proj_len()`'s order held by rows each breaking two of its
+-  stretches; each Reference refused alike on every point where a value would be read as
+-  another, a check vacuous or a refusal unformable, and read at the edge of its domain;
+-  and every state `VA_KR_S` reaches accepted in force.
++  value just past it, each Reference a refusal prints written as an int and as a float,
++  the message whole, and a twin once the bound moves past it; each 납입기간 the contract
++  writes projected; an opening state `VA_KR_S` never reaches refused, a strike above the
++  premiums paid or below them with nothing withdrawn, and withdrawals to date where none
++  can have fallen, each one float or one month past its edge; `proj_len()`'s order held by
++  rows each breaking two of its stretches; each Reference refused alike on every point
++  where a value would be read as another, a check vacuous or a refusal unformable, and
++  read at the edge of its domain; and every state `VA_KR_S` reaches accepted in force.
+ - **Regeneration**: the committed table is what the generator makes of `VA_KR_S` today,
+   and points S counts 2 contracts on give counts twice S's at 1 and the state per contract
+   the same.
+@@ -849,17 +857,24 @@ happens before issue.
+   growing it from then on; each opening column read by value by every cell that reads it;
+   and the gross premiums paid summed from issue as S sums them, bit for bit.
+ - The contract's events on the policy clock; a NaN that reaches a floor or a cap staying
+-  NaN; each check failing a residual that is not a number; the values outside the frame;
+-  the block; an in-force extract without the generator's columns; the runner, the
+-  중도인출 point's carried state among its lines; the docstrings; and what the default
+-  run's core of the splice grid reaches.
++  NaN; each check failing a residual that is not a number, at either end of the frame and,
++  through a cell the residual reads, at either end of the deferral its own guard bounds;
++  the values outside the frame; the block; an in-force extract without the generator's
++  columns; the runner, the 중도인출 point's carried state among its lines; the docstrings; and
++  what the default run's core of the splice grid reaches.
+ - **The C step's representation**, in modelx, in seconds: the sums over a set's funds, the
+   account at each instant and at the month's end, the month's income and fees, the 채권형
+   weight and the de-risking, are `VA_KR_S`'s by their bits on a set of three funds and on
+   a set of three 채권형 funds, where a plain total parts from them, each bit test skipped on
+-  Python 3.11, whose `sum` adds left to right, and the account summed to an infinity is
+-  S's infinity, its loop's finite guard holding; the claims total is S's chain of `+`, bit
+-  for bit, at an infinite total too, no more than two kinds paying in a month; every value
++  Python 3.11, whose `sum` adds left to right; on rows opened by hand, each sum is its own
++  terms added as `sum` adds them, on any Python, where their reverse order or a plain sum
++  parts from it; the account, the month's income and its 운용보수 summed to an infinity are
++  S's infinities, and so is an opening account past the largest float, in the deferral and
++  in the 연금개시 month, the annuity struck from it among them, each loop's finite guard
++  holding; each fund of a set written out of its ids' order opens at its own column, and a
++  de-risking into 채권형 at nil splits its amount over them by their count, as `VA_KR_S`
++  splits it, on a set of one 채권형 and of two; the claims total is S's chain of `+`, bit for
++  bit, at an infinite total too, no more than two kinds paying in a month; every value
+   each text column can hold decodes as `VA_KR_S` reads it, the sex's row of each mortality
+   array holding S's rates at every age and each set's funds S's in S's order; each reader
+   refuses a key outside its table at both ends on an extract labelled otherwise than by
+@@ -867,31 +882,41 @@ happens before issue.
+   are held from the table's first age, so that on a table moved whole by `2**40` they are
+   the shipped arrays and the first point is refused by name; each fund, return, band and
+   charge vector is the file's on tables whose values differ wherever a reader could take
+-  one for another, and the twins `VA_KR_S`'s there; each `Data` vector is the int64 or
+-  float64, of the shape and from the column or file, the `Data` docstring's table states,
+-  each code the value the `Projection` docstring's *Codes* states, and each parameterless
+-  cell returns a Python number; `spec_sec.py`'s sizes, and each cell's parameters they size
+-  it by, and `sample_sec.py`'s recursion limit are what their comments derive; the runner
+-  rebuilds in place exactly when a source is newer than its build; a label the vectors
+-  cannot hold and a code no cell takes are refused; and the annuity factor's power past the
+-  largest float raises what `VA_KR_S` raises, and from a base that is not finite returns
+-  what it returns.
++  one for another, the crediting table's bases out of their sorted order and interleaved,
++  with a third basis, and the twins, the anchor restated in force on a set written out of
++  its ids' order and each row's crediting rates at every payout year and 부가보험료 rate, by
++  their bits, `VA_KR_S`'s there; each `Data` vector is the int64 or float64, of the shape
++  and from the column or file, the `Data` docstring's table states, each code the value
++  the `Projection` docstring's *Codes* states, and each parameterless cell returns a
++  Python number; the four quantities struck at the 연금개시 are NaN on every point valued
++  after it, and numbers on every other; a set no point holds needs no column for its
++  funds; each residual's floor is a tenth of its check's tolerance, at least ten times
++  above the partings it was set against; `spec_sec.py`'s sizes, and each cell's parameters
++  they size it by, and `sample_sec.py`'s recursion limit are what their comments derive;
++  the runner rebuilds in place exactly when a source is newer than its build; a label the
++  vectors cannot hold and a code no cell takes are refused; and the annuity factor's power
++  past the largest float raises what `VA_KR_S` raises, and from a base that is not finite
++  returns what it returns.
+ - **The compiled model**, where modelx-cython and a C compiler are installed: compiled,
+   every cell computes what modelx computes, at every argument a full sweep evaluates and
+   every code, on the committed points, on the splice grid, at the contract's longest
+   covers, every cache to its last index, on points counting no policy, on keys written as
+   floats, at an account and a claims total past the largest float, where a compensated
+-  total parts from a plain one and on tables that move every vector, bit for bit on
++  total parts from a plain one, on tables that move every vector, on rows opened at the
++  edges of the state `Data` accepts and beside a set no point holds, bit for bit on
+   x86-64; `Data`'s mortality arrays, on a table moved whole by `2**40`, are modelx's, the
+-  shipped arrays; it refuses what modelx refuses, message for message, every refusal of
++  shipped arrays; the four quantities struck at the 연금개시 are NaN on every committed point
++  valued after it; it refuses what modelx refuses, message for message, every refusal of
+   the in-force suite among them, each naming its point's label on an extract labelled
+-  otherwise than by position, and raises `IndexError` past its caches and past the
+-  table's last row; an int Reference set to NaN raises `ValueError`, and one set to an
+-  infinity `OverflowError`, as it is set, naming nothing, and a bound set to a value that
+-  is not whole is truncated; the deepest cold call of every chain at the longest cover
+-  runs on a stack of 1 MiB and on the main thread; a Reference set late clears no cache;
+-  and `run_sec.py --cython` prints what modelx prints. A test with no compiler holds every
+-  C4 comparison's `also` to the codes each cell takes in modelx, row by row.
++  otherwise than by position, and raises `IndexError` past its caches and past the table's
++  last row, and where a cell inside its cache reads past another's or a point refused for
++  a fund past `fund_id_max` is asked a cell of that fund; an int Reference set to NaN
++  raises `ValueError`, and one set to an infinity `OverflowError`, as it is set, naming
++  nothing, and a bound set to a value that is not whole is truncated; the deepest cold
++  call of every chain at the longest cover runs on a stack of 1 MiB and on the main
++  thread; a Reference set late clears no cache; and `run_sec.py --cython` prints what
++  modelx prints. A test with no compiler holds every C4 comparison's `also` to the codes
++  each cell takes in modelx, row by row.
+ 
+ The default run covers a core of the splice grid; `KRLIB_SEC_FULL=1` runs every case. The
+ model's fingerprint, every committed point's `result_cf()` and `result_pols()` in brief, is
+-- 
+2.43.0
+

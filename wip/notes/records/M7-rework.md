@@ -12,45 +12,46 @@ The build's commits had landed as cherry-picks (`6f67589`, `45dda7a`, `b1f5b28`,
 the coordinator asked; it held LTC's and Pension's reworks and WholeLife's and Cancer's C
 steps since the review. The rework's three commits were built there (`f1340ac`, `9913405`,
 `de09560`); the second was amended for KR6's release (*KR6*), `3497126`, the third replayed
-onto it unchanged, `671362a`. They were rebased, before the final gate, onto `93de93f` (a plan
-note, LTC's C step, touching the registry's LTC entry and comment, the harness's LTC spec,
-the workflow's `cython_kr` matrix and comment, the compiled conventions' comment and
-`index.md`, a fix to `test_sec_support_kr.py`, and the plan's M14 record), without a
-conflict; then the second was amended for one docstring, `_read_back`'s, which said pandas'
-default parser cannot produce every double, true of 3.0 and not of 3.1, which reads each
-exactly (the coordinator's word on CI's pandas 3.1.2: no test asserts that the parser misreads
-a value, and none of this module's does), and the third for Child's times in the `sec_kr`
-job's comment; and the second once more for `_run_sec`, as the coordinator committed it to
-the six modules no agent holds: CI found the module failing on Windows (at `d2714a3`, "SEC
-krlib child (core) on windows-latest", 1 failed, 537 passed), at
-`test_a_point_past_its_frame_is_refused_by_proj_len`, a child's piped stderr taking the
-ANSI code page there and `run_sec.py`'s refusal writing "계약해당일" as backslash escapes;
-the helper now runs the runner with `PYTHONIOENCODING=utf-8`, the env on a line of its own,
-its docstring saying why. Run here with `PYTHONIOENCODING=cp1252` in the environment, which
-the child inherits as on Windows unless the helper overrides it, the test failed without the
-fix (`assert message in done.stderr.decode(errors="replace")`, 4.7 s) and passed with it, the
-runner's four tests beside it (`-k "past_its_frame or run_sec"`: 4 passed, 1 skipped, 308.7
-s, 702 MiB, under the cap). They were rebased once more onto `b14b942` (Immediate's C-step
-rework, its files alone; the plan's M16 review and rework and §4's *Decided at the first CI
-run*, the two rules above; and the runner's UTF-8 in Term's, Immediate's, LTC's, WholeLife's,
-Cancer's and VA's modules), without a conflict, `_run_sec`'s docstring wrapped as theirs, its
-lines as many. Of §4's two new rules: no test of this module rests on how pandas' parser
-reads a float (`_held` writes each edge a test needs as a value the parser in use reads as
-written, and asserts nothing of how it reads another; `_read_back` of the least positive
-float is that float under both); and every child process the module reads, each a
-`run_sec.py` run through `_run_sec`, writes UTF-8. And last onto `13907a2`, the owner's
-decision that krlib's C2 holds a fingerprint to 1e-10 (`kr_sec_support.py`'s
-`FINGERPRINT_RTOL`, entered in `tools/check_sec_harness.py`'s `DIVERGENCES`; §4, *Decided at
-the first CI run*), touching no file of Child's, without a conflict, each patch the same
-(`git patch-id`); and last of all onto `ba5a69b` (the plan's §7 record of the first CI run,
-Medical's C-step rework, its files and its pin in the compiled conventions'
-`HELD_BEFORE_THE_GUARD`, and the plan's M10 record), touching no file of Child's, without a
-conflict, each patch the same again; and onto `72412eb` (Pension's C step: its files, the
-workflow's `cython_kr` matrix and 3.11 step, the registry's comment, the harness's Pension
-spec, the compiled conventions' pins, the conventions' Pension lines and `index.md`), both
-sides of the two shared files this rework touches kept, the hunks apart, `git cherry-pick`
-merging them without a conflict, each patch the same. The hashes as rebased, on
-`72412eb`:
+onto it unchanged, `671362a`.
+
+They were rebased five times before the final gate as the branch moved, each time without a
+conflict and every patch the same but where said below: onto `93de93f` (a plan note; LTC's C
+step, touching the registry's LTC entry and comment, the harness's LTC spec, the workflow's
+`cython_kr` matrix and comment, the compiled conventions' comment and `index.md`; a fix to
+`test_sec_support_kr.py`; the plan's M14 record); onto `b14b942` (Immediate's C-step rework,
+its files alone; the plan's M16 review and rework and §4's *Decided at the first CI run*; and
+the runner's UTF-8 in Term's, Immediate's, LTC's, WholeLife's, Cancer's and VA's modules);
+onto `13907a2` (the owner's decision that krlib's C2 holds a fingerprint to 1e-10,
+`kr_sec_support.py`'s `FINGERPRINT_RTOL`, entered in `tools/check_sec_harness.py`'s
+`DIVERGENCES`); onto `ba5a69b` (the plan's §7 record of the first CI run, Medical's C-step
+rework, its files and its pin in the compiled conventions' `HELD_BEFORE_THE_GUARD`, and the
+plan's M10 record); and onto `72412eb` (Pension's C step: its files, the workflow's
+`cython_kr` matrix and 3.11 step, the registry's comment, the harness's Pension spec, the
+compiled conventions' pins, the conventions' Pension lines and `index.md`), both sides of
+the two shared files this rework touches kept, the hunks apart. Of the five, only `13907a2`
+changed what Child's module reads of a shared file, C2's tolerance, loosened; the others
+added other products' entries to the shared files, which Child's module does not read.
+
+On `93de93f` the second commit was amended for one docstring, `_read_back`'s, which said
+pandas' default parser cannot produce every double, true of 3.0 and not of 3.1, which reads
+each exactly (the coordinator's word on CI's pandas 3.1.2), and the third for Child's times in
+the `sec_kr` job's comment; and the second once more for `_run_sec`, as the coordinator
+committed it to the six modules no agent holds: CI found the module failing on Windows (at
+`d2714a3`, "SEC krlib child (core) on windows-latest", 1 failed, 537 passed), at
+`test_a_point_past_its_frame_is_refused_by_proj_len`, a child's piped stderr taking the ANSI
+code page there and `run_sec.py`'s refusal writing "계약해당일" as backslash escapes; the
+helper now runs the runner with `PYTHONIOENCODING=utf-8`, the env on a line of its own, its
+docstring saying why. Run here with `PYTHONIOENCODING=cp1252` in the environment, which the
+child inherits as on Windows unless the helper overrides it, the test failed without the fix
+(`assert message in done.stderr.decode(errors="replace")`, 4.7 s) and passed with it, the
+runner's tests beside it (`-k "past_its_frame or run_sec"`: 4 passed, 1 skipped, 308.7 s,
+702 MiB, under the cap). On `b14b942`, `_run_sec`'s docstring was rewrapped as the six
+modules' is, its lines as many. Of §4's two rules *Decided at the first CI run*: no test of
+this module rests on how pandas' parser reads a float (`_held` writes each edge a test needs
+as a value the parser in use reads as written, and asserts nothing of how it reads another;
+`_read_back` of the least positive float is that float under both); and every child process
+the module reads, each a `run_sec.py` run through `_run_sec`, writes UTF-8. The hashes as
+rebased, on `72412eb`:
 
 | Finding | Commit |
 |---|---|
@@ -173,7 +174,8 @@ rule 8, an issue age below 0, neither of which any shipped value meets.
 - *Measured*, the full grid: it passes whole on the landed tree, every one of its 1,533
   cases, in two parts, the splice class in one process and the rest in another (the
   review's gate, 1 h 52 min); the record's run of 18 failures was the module edited under the
-  run and C2 not yet frozen. On this rework's final tree, ⟨the full grid's⟩.
+  run and C2 not yet frozen. On this rework's trees it passes whole again, in two parts,
+  1 h 54 min of wall (*The gate*).
 - *Measured*, the gate's default run: its peak, 4,767 MiB, was past KR6's 4.5 GiB, and the
   record said nothing of it: its cause the splice class, its fixture's two S models projected
   whole and the 17 S points T2 swept held to the class's end. The release takes it to 4,321
@@ -260,7 +262,7 @@ On the shared 4-CPU machine, Python 3.13.18, modelx 0.33.0, pandas 3.0.5, each h
 a `heavy.sh` slot of its own, other agents' runs beside it, loads 1.9 to 7.0; timed by
 `scratchpad/bin/timed_cpu.py` (elapsed, the children's CPU, their peak resident memory, the
 1-minute load at start and end); logs in `m7r/final/`, and in `m7r/gate/` for the runs
-before the first rebase. The tip moved three times while the final gate ran, each time by
+before the first rebase. The tip moved four times while the final gate ran, each time by
 files no Child run reads or as said, and each run is given with its tree: the final tree is
 `f299487`; `e95ed3b` is it but for Pension's C step, its files and its entries in the shared
 ones; `b5e3b7d` is `e95ed3b` but for Medical's files, the compiled conventions' Medical pin
@@ -289,25 +291,31 @@ Immediate's files, the six other modules' runner fix, the plan and two lines of 
   `de09560` before the first rebase: the same counts, 2,159.9 s wall, 1,844.8 s of CPU, peak
   1,438 MiB, load 4.2 to 4.7).
 - *The conventions' `Child_KR` cases* (`test_model_conventions_kr.py -k Child_KR`, the big
-  slots), on `b5e3b7d`: 66 passed, 2 skipped, 617 deselected, as in the review
-  (`Child_KR_SEC`'s 37 and 1, `Child_KR_S`'s 29 and 1); 341.7 s, 337.1 s of CPU, peak 5,878
-  MiB, load 3.4 to 3.8 (on `de09560`: the same counts, 309.3 s, 5,790 MiB).
+  slots), on the final tree, the module merged with Pension's lines: 66 passed, 2 skipped,
+  617 deselected, as in the review (`Child_KR_SEC`'s 37 and 1, `Child_KR_S`'s 29 and 1);
+  338.0 s, 314.4 s of CPU, peak 5,789 MiB, load 6.6 to 4.8 (on `b5e3b7d` the same counts,
+  341.7 s, 5,878 MiB; on `de09560`, 309.3 s, 5,790 MiB).
 - *The compiled conventions* (`test_compiled_conventions_kr.py -m "not cython"`, one slot),
-  on the final tree: ⟨⟩; on `b5e3b7d`, before Medical's pin, 84 passed and 21 deselected (the
-  review's 69 and 12, the C steps since adding theirs), the `sec_kr` matrix's job cases among
-  them, 198.8 s, 196.0 s of CPU, peak 4,689 MiB. A first run on `de09560`, outside the slots
+  on the final tree: 89 passed, 24 deselected (the review's 69 and 12, the C steps since
+  adding theirs, Pension's last), the `sec_kr` matrix's job cases among them, the merged
+  workflow's comment read by them; 356.5 s, 233.1 s of CPU, peak 4,689 MiB, load 7.0 to 6.0.
+  On `b5e3b7d`, before Medical's pin and Pension's C step, 84 passed and 21 deselected,
+  198.8 s, 196.0 s of CPU, 4,689 MiB. A first run on `de09560`, outside the slots
   under the cap of 1,900 MiB, was ended by the cap at 1,922 MiB (the review's peaked at
   1,424 MiB) and ran again in a slot, 79 passed and 18 deselected, 4,691 MiB.
-- *The checks*, on `b5e3b7d`: `gen_sec_points.py --check Child_KR_SEC`, "the generated files
-  are current", 23.6 s, 23.4 s of CPU, 1,357 MiB; `gen_sec_fingerprint.py --check
-  Child_KR_SEC`, "Child_KR_SEC reproduces its fingerprint", 96.9 s, 96.7 s of CPU, 4,058
-  MiB, load 3.3 to 3.1, in a slot; `check_sec_harness.py`, exit 0, krlib's copy 149
-  statements compared, 77 and 91 set aside (the review's 85, the C steps since adding their
-  helpers), krlib's `FINGERPRINT_RTOL` its one allowed divergence; `gen_scaffolding.py
-  lifelib/libraries/krlib --dry-run`, 0 files, the rework adding no cell;
-  `gen_citation_links.py lifelib/libraries/krlib --dry-run`, no change, 460 source tags
-  checked. And on the final tree, `doccheck.py`, under the cap of 1,950 MiB: ⟨⟩. The
-  worktree clean after each.
+- *The checks*, on the final tree: `gen_sec_points.py --check Child_KR_SEC`, "the generated
+  files are current", 30.8 s, 30.5 s of CPU, 1,357 MiB; `gen_sec_fingerprint.py --check
+  Child_KR_SEC`, "Child_KR_SEC reproduces its fingerprint", 112.5 s, 94.1 s of CPU, 4,058
+  MiB, load 4.8 to 4.9, in a slot; `check_sec_harness.py`, exit 0, krlib's copy 149 statements compared, 77
+  and 93 set aside (the review's 85, the C steps since adding their helpers), krlib's
+  `FINGERPRINT_RTOL` its one allowed divergence; `gen_scaffolding.py lifelib/libraries/krlib
+  --dry-run`, 0 files, the rework adding no cell; `gen_citation_links.py
+  lifelib/libraries/krlib --dry-run`, no change, 460 source tags checked; `doccheck.py`,
+  under the cap of 1,950 MiB, 625 pages, 0 warnings or errors, 360.9 s, 354.0 s of CPU,
+  1,815 MiB; the worktree clean after each. On `b5e3b7d` the same,
+  `gen_sec_points.py --check` 23.6 s, the fingerprint reproduced in 96.9 s, 96.7 s of CPU,
+  4,058 MiB, load 3.3 to 3.1, the harness's 91 set aside; and `doccheck.py` on `e95ed3b`, 625
+  pages, 0 warnings or errors, 379.8 s, 366.8 s of CPU, 1,808 MiB.
 - *krlib's whole suite*: not run, as the coordinator's word has it: the rework changes two
   shared files, each in a comment alone, `test_model_conventions_kr.py`'s three entries and
   the `sec_kr` job's comment.
@@ -373,3 +381,20 @@ allowed, inside the splice class's fixture and its ordering, is taken in its sec
   some 22 to 28 s, 3% of the run; the cut after it would drop a kind.
   Not taken: every fault of the review's and the rework's is caught by default as the module
   stands, and no cut that keeps every kind brings the run near five minutes at any hour.
+
+*Decisions for the orchestrator*, each with a recommendation:
+
+1. *KR6's second option, in its second form*: the every-state test moved first in the splice
+   class and T2 releasing each S point it is done with, the default run's peak 4,320 MiB
+   against 4,765, its time no longer. Recommend accept: it stays inside the class's fixture
+   and its ordering, as the coordinator allowed, and no case moves out of the default run.
+2. *The default run's time*, *Departures* 16, read against the hour: 910 to 1,051 s of CPU
+   on the final tests, some 13 to 14 minutes at a quiet hour; the next cut that keeps every
+   kind, the held test's three unread rates to one by default, costed at 22 to 28 s and not
+   taken. Recommend accept, as Cancer's sixteen and CI's fifteen minutes were.
+3. *Departures* 17, the held test's points, the core's four and the one-row frame on the full
+   grid, not every committed point (some three quarters of an hour more). Recommend accept,
+   as Cancer's *Departures* 12.
+4. *`Data`'s rule 8 refusing an issue age below 0*, the review's parenthesis taken beside
+   `issue_age_min`'s domain: the column named where an extract carries it, every order row
+   kept. Recommend accept.

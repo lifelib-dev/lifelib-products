@@ -1,0 +1,1306 @@
+From 9b040ce52ec730f19d5327d7761cc288b1e2c989 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 01:39:08 +0000
+Subject: [PATCH 2/3] VA_KR_SEC rework: the tests M18's review found missing
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+M18's review, findings 1 to 10. The unused set: a fund table holding a set no point holds,
+its fund without a column, beside the committed table, Data.fund_pp_init() the shipped
+array and three points in force projecting the shipped result_cf() exactly, compiled too.
+The refusals: NOT_ISSUED gains the ladder's rung written as the int 1, the 추가납입's cap
+at the int 0, the 중도인출's two limits at the ints 2 and -1, issue_age_max at 69.0 and
+annuity_age_min at 61.0, and NONFINITE_DOMAINS each share at an int past its domain, by
+default, each message whole, which the compiled refusal test compares. Rows opened by hand
+at the edges of the state Data accepts, on sets written out of their ids' order: the
+sums test holds the opening account and every sum over the set on them to their own terms
+added as sum() adds them, before the guard, the reverse order parting in the account at
+month 0, later in a deferral and, on tables whose 월공제액 is nil, in the amount
+de-risked, and a plain sum in the opening account; the infinite-total test holds the
+month's income and its 운용보수 to S's infinities, their carried errors NaN, and an opening
+account of two funds of 1e308 in the deferral and at the 연금개시, the annuity struck from
+it an infinity; each fund of those rows opens at its own column, and a de-risking into
+채권형 at nil splits its amount by their count as S does, on a set of one and of two; a
+compiled C4 case reads them all. The moved tables: the crediting table's bases out of
+their sorted order and interleaved with a third basis, a twin on it, the anchor restated
+in force on the 50/50 set written 주식형 first, each row's basis code, its crediting
+readers at every payout year and its 부가보험료 rate by their bits, the compiled C4 case
+with them. The four quantities struck at the 연금개시 NaN on
+each committed point valued after it, numbers on the others, in modelx and compiled.
+COMPILED_ONLY gains ann_surv(61), modelx's 0.0, and a case on the point holding a fund past
+fund_id_max, whose fund's cells raise IndexError compiled where modelx computes. A floors'
+test holds ABSOLUTE_FLOOR and _money_floor to §4's rule and the comment's partings, each
+money floor at the edge of its check in a month. The checks' NaN test replaces db_pp,
+bond_weight and surr_chg_pp by their own formulas but NaN at the deferral's two ends, so
+that each residual's own guard is what its check reads. The compiled conventions pin the
+sums test's five assertions before the guard.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../tests/test_compiled_conventions_kr.py     |   9 +-
+ .../tests/test_variable_annuity_kr_sec.py     | 938 ++++++++++++++++--
+ 2 files changed, 847 insertions(+), 100 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
+index 551cce2..e0a0581 100644
+--- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
+@@ -1413,8 +1413,11 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
+ # instant and at the month's end, the month's income and fees, the 채권형 weight and the
+ # de-risking, on the twins the test reads, each first held to S's to 1e-12 and to the
+ # twin's own terms added as sum() adds them from Python 3.12, written out in the test,
+-# which rest on no sum.  Its claims total is S's chain of +, no sum, held to S's bits on
+-# any Python.  WholeLife's come with its C step (M4): the guard's own test; and the claims'
++# which rest on no sum, and, since M18's review, on the rows opened by hand where a sum's
++# order and the opening account's compensation show, each held to its own terms so added,
++# the terms reversed or added plainly parting from it.  Its claims total is S's chain of
++# +, no sum, held to S's bits on any Python.  WholeLife's come with its C step (M4): the
++# guard's own test; and the claims'
+ # total, its only sum, written out as sum() adds from Python 3.12, whose codes, the kinds
+ # counted, each 0 or more, the total against its row's own kinds and the point where a
+ # plain sum parts from it rest on no sum.  Cancer's come with its C step (M12): the guard's
+@@ -1451,7 +1454,7 @@ HELD_BEFORE_THE_GUARD = {
+     "immediate_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
+     "indemnity_medical": {GUARD_TEST: 1, "test_the_claims_totals_are_s_totals_bit_for_bit": 4,
+                           "test_the_sums_are_s_sums_bit_for_bit": 8},
+-    "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
++    "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 5},
+     "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5},
+     "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
+     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
+diff --git a/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py b/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
+index 907b7e7..8ba1987 100644
+--- a/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_variable_annuity_kr_sec.py
+@@ -7,13 +7,13 @@ at the switch), and represented so that it compiles under modelx-cython (milesto
+ C step, after Term's M2, Immediate's M16 and ``VA_US_SEC``'s), which left the numbers as
+ the E step made them.  It runs on two clocks: ``t`` counts months from the valuation date,
+ the same month for every model point, and ``duration_mth(t)`` counts the months since the
+-계약일, ``duration_mth_init() + t``.  A model point may be a contract already in force at the valuation date, in its
+-연금개시 전 보험기간 (deferral) or in payment after it, one issued at it, or one to be issued
+-after it, as in ``basiclife/BasicTerm_SE``.  Its count is Term's chassis, ``BEF_NB`` carried
+-one cell a month through the month's decrements; and a contract in force opens with the
+-value of each 특별계정 fund, the 이미 납입한 보험료 (premiums paid, the strike of both
+-guarantees) and the 중도인출 to date, and in payment with the 연금 연액 struck at its
+-연금개시 and the count that annuitised, history.
++계약일, ``duration_mth_init() + t``.  A model point may be a contract already in force at
++the valuation date, in its 연금개시 전 보험기간 (deferral) or in payment after it, one
++issued at it, or one to be issued after it, as in ``basiclife/BasicTerm_SE``.  Its count
++is Term's chassis, ``BEF_NB`` carried one cell a month through the month's decrements; and
++a contract in force opens with the value of each 특별계정 fund, the 이미 납입한 보험료
++(premiums paid, the strike of both guarantees) and the 중도인출 to date, and in payment
++with the 연금 연액 struck at its 연금개시 and the count that annuitised, history.
+ 
+ The worked example is not restated here.  On a point issued at the valuation date the two
+ clocks coincide and the model is ``VA_KR_S``, and ``test_model_conventions_kr.py`` asserts
+@@ -79,36 +79,43 @@ and the product's own facts:
+   reaches.
+ * The C step's representation, in modelx: the sums S takes with ``sum`` over a set's
+   funds, the account at each instant and at the month's end, the month's income and fees,
+-  the 채권형 weight and the de-risking, are S's bits, written out as ``sum`` compensates
+-  from Python 3.12: Python 3.11's ``sum`` adds left to right, and there S's sums part from
++  the 채권형 weight and the de-risking, are S's bits, written out as ``sum`` compensates from
++  Python 3.12: Python 3.11's ``sum`` adds left to right, and there S's sums part from
+   these on a set of three funds or more, so their bits skip, naming 3.11, and the rest is
+-  held; the account summed to an infinity is S's infinity, the loop's finite guard
+-  holding; the claims total is S's chain of ``+``, bit for bit and at an infinite total,
+-  its order unable to show, no more than two kinds paying in a month; each decode is S's
+-  reading of its text, on every value a column can hold; each reader refuses a key
+-  outside its table at both ends, the mortality arrays held from the table's first age,
+-  and a set holding a fund past ``fund_id_max`` is refused; each ``Data`` vector is the
+-  int64 or float64 its docstring states, of the shape and from the source it states, and
+-  each code the value the *Codes* table states; each parameterless cell returns a Python
+-  number; the spec's sizes and the sample's recursion limit are what their comments
++  held, the sums of rows opened by hand among it, each its own terms so added where their
++  reverse order or a plain sum parts from it; the account, the month's income and its 운용보수
++  summed to an infinity are S's infinities, and so is an opening account past the largest
++  float, each loop's finite guard holding; each fund of a set written out of its ids'
++  order opens at its own column, and a de-risking into 채권형 at nil splits its amount by
++  their count, as S does; the claims total is S's chain of ``+``, bit for bit and at an
++  infinite total, its order unable to show, no more than two kinds paying in a month; each
++  decode is S's reading of its text, on every value a column can hold; each reader refuses
++  a key outside its table at both ends, the mortality arrays held from the table's first
++  age, and a set holding a fund past ``fund_id_max`` is refused; each ``Data`` vector is
++  the int64 or float64 its docstring states, of the shape and from the source it states,
++  and each code the value the *Codes* table states; each parameterless cell returns a
++  Python number; the spec's sizes and the sample's recursion limit are what their comments
+   derive; the runner rebuilds exactly when a source is newer; what the vectors cannot
+   hold, or a cell cannot take, is refused; a power past the largest float raises Python's
+   own error, and one from a base that is not finite returns what S's returns; and each
+-  fund, return, band and charge vector is the file's on tables that move every value, and
+-  the twins S's there.
++  fund, return, band and charge vector is the file's on tables that move every value, the
++  crediting table's bases out of their sorted order among them, and the twins and a row
++  restated on a set written out of its ids' order S's there, the 부가보험료 rate by its bits.
+ * C2, the fingerprint: every committed point computes what the model computed when its E
+   step ended, frozen at the end of this module, in a commit of its own, before its C step
+   changed anything (USLIB-SEC-PLAN.md §5.4).
+ * Compiled, the tests marked ``cython``, after the fingerprint: C4 on the splice grid, at
+   the contract's extremes, every cache to its last index, on points counting no policy,
+   on keys written as floats, at an account and a claims total past the largest float,
+-  where a compensated total parts from a plain one, and on tables that move every vector,
+-  each with the model's ``also``, every code no swept cell reads, which a test holds to
+-  the codes each cell takes in modelx, row by row; the mortality arrays from the table's
+-  first age; the refusals, message for message, each naming its point's label on an
+-  extract; the deepest cold call of each chain on a 1 MiB stack; a Reference set late;
+-  and the runner.  ``test_compiled_conventions_kr.py`` holds C3, C4 on the committed
+-  points, with the same ``also``, and the release.
++  where a compensated total parts from a plain one, on tables that move every vector, on
++  rows opened at the edges of the opening state and beside a set no point holds, each
++  with the model's ``also``, every code no swept cell reads, which a test holds to the
++  codes each cell takes in modelx, row by row; the mortality arrays from the table's first
++  age; the quantities struck at the 연금개시 NaN after it; the refusals, message for
++  message, each naming its point's label on an extract; the deepest cold call of each
++  chain on a 1 MiB stack; a Reference set late; and the runner.
++  ``test_compiled_conventions_kr.py`` holds C3, C4 on the committed points, with the same
++  ``also``, and the release.
+ 
+ SEC month ``t`` is S month ``t + source_mth`` throughout, the direction in which
+ ``kr_sec_support`` takes its ``t_offset``: ``d`` for a point restated at S month ``d``,
+@@ -2356,6 +2363,45 @@ def test_the_annuitised_count_is_struck_once_and_owed_through_the_guarantee(sec_
+     assert seen == {"struck", "carried", "inside", "after"}, seen
+ 
+ 
++def _struck_after(table):
++    """The labels of ``table``'s rows valued after their 연금개시, ``duration_mth`` past
++    ``12 (annuity_age - age_at_entry)``."""
++    after = table["duration_mth"] > 12 * (table["annuity_age"] - table["age_at_entry"])
++    return table.index[after].tolist()
++
++
++def test_the_quantities_struck_at_the_yeongeum_gaesi_are_nan_on_a_point_valued_after_it(
++        sec_model):
++    """On a point valued after its 연금개시, the four quantities struck there are NaN, and
++    on every other point numbers (KRLIB-SEC-PLAN.md §6.9, *Decided* 4).
++
++    A point valued after its 연금개시 carries the annuity struck there and the count that
++    annuitised, history, and no account or strike to strike anything else from: the
++    account struck, ``av_ann_pp()``, and the GMAB's base, ``gmab_base_pp()``, return
++    ``Data.struck_unknown()``, NaN, and through them the GMAB's payoff,
++    ``gmab_claim_pp()``, and the 연금재원, ``annuity_fund_pp()``, are NaN too, where S's are
++    numbers; no cell reads them after the 연금개시, and T2 leaves them out on such a row
++    (:data:`STRUCK`).  So on every committed point valued after its 연금개시 each of the
++    four must be the float NaN, and on every other point a finite number, so that a NaN
++    made 0.0, which T2 cannot see, fails here (M18's review, finding 7).  The compiled
++    section holds the compiled model to the same.
++    """
++    table = sec_model.Data.model_point_table()
++    after = _struck_after(table)
++    assert len(after) >= 5, after
++    found = []
++    for key, label in zip(point_keys(sec_model), table.index):
++        p = projection(sec_model, key)
++        for name in sorted(STRUCK):
++            value = p.cells[name]()
++            nan = type(value) is float and math.isnan(value)
++            number = type(value) is float and math.isfinite(value)
++            if (label in after and not nan) or (label not in after and not number):
++                found.append(f"point {label}: {name}() = {value!r}")
++        del p
++    assert not found, found[:10]
++
++
+ # What T4 multiplies policy_count by: not a whole number, because a count of contracts need
+ # not be one, so that a flow which read the count as whole contracts would not follow it.
+ COUNT_FACTOR = 2.5
+@@ -3210,8 +3256,9 @@ NOT_ISSUED = [
+     ("a 연금개시나이 above a bound lowered to 79", None, {"annuity_age_max": 79}, 10,
+      _annuity_bounds(10, 80, 45, 79), 600),
+     # Each threshold one float past (JPLIB-SEC-PLAN.md §4, *Settled by Medical's E step*),
+-    # or the first float past it pandas' default parser reads back: 1000000.0000000001
+-    # reads as 1,000,000.
++    # or the first float past it pandas' default parser reads back: 3.0.5's read
++    # 1000000.0000000001 as 1,000,000, where 3.1.2's reads it as written, and the case
++    # asserts what it writes, which either reads exactly.
+     ("a 기본보험료 two floats above 1,000,000, the first the parser reads back",
+      _set("basic_prem_pp", [10], 1000000.0000000002), {}, 10,
+      _premium_bound(10, 1000000.0000000002, 1000000.0), None),
+@@ -3228,9 +3275,13 @@ NOT_ISSUED = [
+     ("a fund set one float below a floor raised a float", None,
+      {"bond_floor_short": math.nextafter(0.8, 1.0)}, 6,
+      _ladder(6, 0.8, 0.8000000000000002, 10), 780),
+-    # A rung at 1, the edge of its domain, read: the ladder refuses a set below it.
++    # A rung at 1, the edge of its domain, read: the ladder refuses a set below it, and
++    # prints the rung as the float a compiled model holds, written as an int too (M18's
++    # review, finding 2).
+     ("a fund set below a floor raised to 1", None, {"bond_floor_long": 1.0}, 1,
+      _ladder(1, 0.5, 1.0, 20), 960),
++    ("a fund set below a floor raised to 1, written as an int", None,
++     {"bond_floor_long": 1}, 1, _ladder(1, 0.5, "1.0", 20), 960),
+     # A fund past fund_id_max, the last id the compiled caches of a fund hold: the anchor's
+     # set, funds 1 and 2, under a bound lowered to 1, written as an int and as a float,
+     # which a message prints as an int either way; read before the ladder, which the set
+@@ -3252,15 +3303,28 @@ NOT_ISSUED = [
+     ("a residual floor below 0 on a 중도인출 point", None, {"wd_min_residual_pp": -1.0}, 9,
+      "point_id 9: wd_min_residual_pp must be a number, 0 or more, not -1.0", 900),
+     # Each age bound written as a float too, which a message prints as an int either way:
+-    # a refusal printing a bound as set would print 36.0 here, and 36 above.  And the
+-    # premium bound written as an int, which a message prints as the float a compiled model
+-    # holds.
++    # a refusal printing a bound as set would print 36.0 here, and 36 above.  And each
++    # Reference a refusal prints as a float, the premium bound, the 추가납입's cap and the
++    # 중도인출's two limits, written as an int, which a message prints as the float a
++    # compiled model holds: a refusal printing one as set would print 0 here, and 0.0
++    # where it is written so (M18's review, finding 3).
+     ("an issue age below a bound raised to 36, written as a float", None,
+      {"issue_age_min": 36.0}, 8, _age_bounds(8, 35, 36, 70), 1020),
++    ("an issue age above a bound lowered to 69, written as a float", None,
++     {"issue_age_max": 69.0}, 10, _age_bounds(10, 70, 15, "69"), 600),
++    ("a 연금개시나이 below a bound raised to 61, written as a float", None,
++     {"annuity_age_min": 61.0}, 1, _annuity_bounds(1, 60, "61", 80), 960),
+     ("a 연금개시나이 above a bound lowered to 79, written as a float", None,
+      {"annuity_age_max": 79.0}, 10, _annuity_bounds(10, 80, 45, 79), 600),
+     ("a 기본보험료 above a bound lowered to 999,999, written as an int", None,
+      {"basic_prem_pp_max": 999999}, 10, _premium_bound(10, 1000000.0, 999999.0), 600),
++    ("a 추가납입 above a cap lowered to 0, written as an int", None,
++     {"addl_prem_cap_ratio": 0}, 8, _addl_cap(8, 1.0, "0.0"), 1020),
++    ("a 50% cap of 2 on a 중도인출 point, written as an int", None, {"wd_max_cv_ratio": 2},
++     9, "point_id 9: wd_max_cv_ratio must be a number from 0 to 1, not 2.0", 900),
++    ("a residual floor of -1 on a 중도인출 point, written as an int", None,
++     {"wd_min_residual_pp": -1}, 9,
++     "point_id 9: wd_min_residual_pp must be a number, 0 or more, not -1.0", 900),
+     ("a 연금개시 at an omega_age lowered to 80, written as a float", None,
+      {"omega_age": 80.0}, 10, _past_omega(10, 80, 80), 600),
+     ("an omega_age above omega_age_max lowered to 119.0", None, {"omega_age_max": 119.0},
+@@ -3391,6 +3455,10 @@ NONFINITE_DOMAINS = [
+     *[(f"{ref} at {value}", ref, value, f"{ref} must be a number from 0 to 1, not "
+        f"{float(value)}")
+       for ref, value in zip(_SHARES, (_PAST_ONE, _BELOW_ZERO, _PAST_ONE, _BELOW_ZERO))],
++    # Each share written as an int past its domain, which the refusal prints as the float
++    # a compiled model holds (M18's review, finding 3).
++    *[(f"{ref} at {value}", ref, value, f"{ref} must be a number from 0 to 1, not {text}")
++      for ref, value, text in zip(_SHARES, (2, -1, 2, -1), ("2.0", "-1.0", "2.0", "-1.0"))],
+ ]
+ 
+ # The default run asks each Reference of NONFINITE_DOMAINS at one value, and the full grid
+@@ -3398,8 +3466,9 @@ NONFINITE_DOMAINS = [
+ # age's maximum at one at which it would refuse every point, so that the References' place
+ # before the contract's bounds is held by default (M17's review, finding 4); each count of
+ # years and each share at a value at which a window or a rung would vanish or never end,
+-# each tolerance at infinity, the value at which it would be vacuous; and the whole numbers
+-# at a half, a count of years below 0 and a share above 1, once each.
++# each tolerance at infinity, the value at which it would be vacuous; the whole numbers
++# at a half, a count of years below 0 and a share above 1, once each; and each share
++# written as an int, so that a refusal printing a share as set fails by default.
+ NONFINITE_CORE = frozenset({
+     "issue_age_min at NaN", "issue_age_max at infinity", "issue_age_max at minus infinity",
+     "annuity_age_min at minus infinity",
+@@ -3413,7 +3482,8 @@ NONFINITE_CORE = frozenset({
+     "wd_min_residual_pp at minus infinity", "roll_fwd_tol at infinity",
+     "val_tol at infinity", "issue_age_min at 15.5", "omega_age at 119.5",
+     "guar_period_years at 9.5", "derisk_lead_years at -1",
+-    "derisk_bond_target at 1.0000000000000002"})
++    "derisk_bond_target at 1.0000000000000002", "derisk_bond_target at 2",
++    "bond_floor_short at -1", "bond_floor_mid at 2", "bond_floor_long at -1"})
+ assert NONFINITE_CORE <= {c[0] for c in NONFINITE_DOMAINS}
+ 
+ 
+@@ -3606,6 +3676,58 @@ def test_the_edges_of_the_in_force_interface_are_accepted(sec_model, tmp_path, g
+         model.close()
+ 
+ 
++# A fund table holding a set no point holds, UNUSED_SET, of the anchor's 채권형 and a fund
++# no shipped set holds, 3, whose column the committed table lacks: rule 20 asks a fund's
++# column only where a point's set holds the fund (M18's review, finding 1).
++UNUSED_SET = "unused"
++UNUSED_EDITS = {FUND: _with_rows([
++    {"fund_set": UNUSED_SET, "fund_id": 1, "asset_class": "bond", "alloc": 0.60,
++     "mgmt_fee": 0.0040, "label": "chaegwonhyeong"},
++    {"fund_set": UNUSED_SET, "fund_id": 3, "asset_class": "equity", "alloc": 0.40,
++     "mgmt_fee": 0.0065, "label": "jusikhyeong"}])}
++
++# The committed rows the unused set's test projects: the anchor in force 84 months, in
++# payment at 300 and the 중도인출 point a month after its first withdrawal, each reading
++# its opening state.
++UNUSED_POINTS = (_label(_committed(), "derived", 1, 84),
++                 _label(_committed(), "derived", 1, 300), DRAWN)
++
++
++def test_a_set_no_point_holds_needs_no_column_for_its_funds(sec_model, tmp_path):
++    """A fund table may hold a set no point holds, whose fund has no column in the model
++    point table, and every point projects as it does without it.
++
++    ``Data.model_point_table()`` asks for a fund's ``fund_pp_init_<j>`` column only where
++    a point's set holds the fund (rule 20), and the in-force model read a fund with no
++    column as blank; so ``Data.fund_pp_init()``, which holds each set's funds by position,
++    reads it as blank too, the 0.0 of a blank read by no formula, at the positions of no
++    point's row (M18's review, finding 1).  On the committed table, which has no column for
++    fund 3, beside a fund table holding :data:`UNUSED_SET`, funds 1 and 3, the table is
++    read, ``Data.fund_pp_init()`` is the shipped model's array, and each point of
++    :data:`UNUSED_POINTS`, in force, projects the shipped model's ``result_cf()`` exactly.
++    The compiled section holds the compiled model on the same tables.
++    """
++    committed = _committed()
++    assert "fund_pp_init_3" not in committed.columns
++    model = mx.read_model(_sec_inputs(tmp_path, committed, UNUSED_EDITS),
++                          name=_name("unused"))
++    try:
++        sets = model.Data.fund_sets().index.get_level_values("fund_set")
++        assert UNUSED_SET in set(sets) and UNUSED_SET not in set(
++            model.Data.model_point_table()["fund_set"])
++        np.testing.assert_array_equal(model.Data.fund_pp_init(),
++                                      sec_model.Data.fund_pp_init())
++        for label in UNUSED_POINTS:
++            p = _point(model, label)
++            assert p.duration_mth_init() > 0, label
++            assert frame_mismatches(_point(sec_model, label).result_cf(), p.result_cf(),
++                                    rtol=0, atol=0) == [], label
++            del p
++    finally:
++        _release_all(model)
++        model.close()
++
++
+ # ---------------------------------------------------------------------------
+ # The assumption tables
+ #
+@@ -4218,6 +4340,76 @@ def _nan_in_the_frame_s_last_month(t):
+     return float("nan") if t == proj_len() - 1 else 0.0              # noqa: F821
+ 
+ 
++def _nan_death_benefit_at_the_deferral_s_ends(t):
++    """``db_pp``'s own formula, but NaN at the deferral's first month, ``t_entry()`` where
++    the point is then in its deferral, and its last, the month before the 연금개시, the ends
++    of the range ``in_deferral`` guards: a cell the GMDB floor's residual reads, in place of
++    its own formula, read in the Space's namespace."""
++    if in_deferral(t) and (t == t_entry()                            # noqa: F821
++                           or duration_mth(t) == t_ann() - 1):       # noqa: F821
++        return float("nan")
++    if not in_deferral(t):                                           # noqa: F821
++        return 0.0
++    a = av_pp(t)                                                     # noqa: F821
++    k = prem_paid_pp(t)                                              # noqa: F821
++    return a if a != a else k if k != k else max(a, k)
++
++
++def _nan_bond_weight_at_the_deferral_s_ends(t):
++    """``bond_weight``'s own formula, but NaN at the deferral's first and last months."""
++    if in_deferral(t) and (t == t_entry()                            # noqa: F821
++                           or duration_mth(t) == t_ann() - 1):       # noqa: F821
++        return float("nan")
++    if not in_deferral(t) or av_pp(t) <= 0.0:                        # noqa: F821
++        return 1.0
++    total = 0.0
++    c = 0.0
++    for pos in range(fund_count()):                                  # noqa: F821
++        j = fund_id(pos)                                             # noqa: F821
++        if fund_is_bond(j):                                          # noqa: F821
++            x = fund_pp(t, j)                                        # noqa: F821
++            u = total + x
++            if abs(total) >= abs(x):
++                c = c + ((total - u) + x)
++            else:
++                c = c + ((x - u) + total)
++            total = u
++    if c != 0.0 and abs(c) <= 1.7976931348623157e308:
++        total = total + c
++    return total / av_pp(t)                                          # noqa: F821
++
++
++def _nan_surrender_charge_at_the_deferral_s_ends(t):
++    """``surr_chg_pp``'s own formula, but NaN at the deferral's first and last months."""
++    if in_deferral(t) and (t == t_entry()                            # noqa: F821
++                           or duration_mth(t) == t_ann() - 1):       # noqa: F821
++        return float("nan")
++    if not in_deferral(t):                                           # noqa: F821
++        return 0.0
++    n = min(pay_term(), surr_chg_years)                              # noqa: F821
++    k = yrs_completed(t)                                             # noqa: F821
++    if k >= n:
++        return 0.0
++    c = data.surr_charge() * prem_ann_pp()                           # noqa: F821
++    cap = surr_chg_cap_pp()                                          # noqa: F821
++    level = c if c != c else cap if cap != cap else min(c, cap)
++    return level * (n - k) / n
++
++
++# The checks whose residual answers the months outside its range by a guard of its own,
++# in_deferral(t), and is 0 in every month the deferral holds, as (check, the cell the test
++# replaces, its own formula but NaN at the deferral's two ends): a guard shortened at
++# either end would answer that month 0.0, which no comparison with S can see, the residual
++# being 0 there to the bit in both models (M18's review, finding 10).  So a cell each
++# residual reads is replaced instead, the residual's own formula, its guard among it, left
++# as it is, as M16's review asked of Immediate's fund residual.
++REPLACED_FOR = {
++    "check_gmdb_floor": ("db_pp", _nan_death_benefit_at_the_deferral_s_ends),
++    "check_bond_floor": ("bond_weight", _nan_bond_weight_at_the_deferral_s_ends),
++    "check_surr_chg_cap": ("surr_chg_pp", _nan_surrender_charge_at_the_deferral_s_ends),
++}
++
++
+ @pytest.mark.parametrize("grid", GRIDS)
+ @pytest.mark.parametrize("check, resid", CHECKS, ids=[c[0] for c in CHECKS])
+ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid, grid):
+@@ -4236,8 +4428,16 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid,
+     would pass NaN, and a loop that stopped a month short, or started one late, would pass
+     the month it skips.  Every check reads its residual over the frame alone, the closing
+     time ``t = proj_len()`` reading nothing (``check_pols_roll_fwd_resid`` reads the count
+-    carried into it).  The default run takes :data:`CORE_POINTS`, and the full grid the
+-    other committed points.
++    carried into it).  And where a residual answers the months outside the deferral by a
++    guard of its own and is 0 in every month inside it, the GMDB floor's, the 채권형
++    floor's and the surrender cap's, a cell it reads is replaced too, by its own formula
++    but NaN at the deferral's first and last months (:data:`REPLACED_FOR`), on every point
++    whose frame holds a deferral: the residual must be NaN at those two months and at no
++    other of the frame, every other month of the cell the shipped value bit for bit, and
++    the check False, so that the residual's own formula, its guard among it, is what the
++    check reads at either end of the deferral, and a guard a month short at either end
++    fails here (M18's review, finding 10).  The default run takes :data:`CORE_POINTS`,
++    and the full grid the other committed points.
+     """
+     model = mx.read_model(model_path(SEC), name=_name("nan_resid"))
+     labels = model.Data.model_point_table().index
+@@ -4260,6 +4460,122 @@ def test_a_check_fails_a_residual_that_is_not_a_number(sec_model, check, resid,
+     finally:
+         _release_all(model)
+         model.close()
++    if check not in REPLACED_FOR:
++        return
++    cell, formula = REPLACED_FOR[check]
++    model = mx.read_model(model_path(SEC), name=_name("nan_cell"))
++    deferring = 0
++    try:
++        model.Projection.cells[cell].formula = formula
++        for key, label in zip(point_keys(model), labels):
++            if not _on_grid(grid, label):
++                continue
++            p, shipped = projection(model, key), projection(sec_model, key)
++            months = list(range(p.proj_len()))
++            ends = [t for t in months if p.in_deferral(t)
++                    and (t == p.t_entry() or p.duration_mth(t) == p.t_ann() - 1)]
++            if ends:
++                deferring += 1
++                where = (key, cell, ends)
++                assert ends[0] == p.t_entry() and len(ends) in (1, 2), where
++                assert [t for t in months if math.isnan(p.cells[resid](t))] == ends, where
++                assert all(p.cells[cell](t) == shipped.cells[cell](t)
++                           for t in months if t not in ends), where
++                assert shipped.cells[check]() is True, where
++                assert p.cells[check]() is False, where
++            del p, shipped
++            _release(model, key)
++        assert deferring > 0, (check, grid)
++    finally:
++        _release_all(model)
++        model.close()
++
++
++def _comment_above(name):
++    """The comment right above this module's assignment of ``name``, its lines joined into
++    one line."""
++    lines = pathlib.Path(__file__).read_text(encoding="utf-8").splitlines()
++    at = next(i for i, line in enumerate(lines) if line.startswith(f"{name} = "))
++    block = []
++    for line in reversed(lines[:at]):
++        if not line.startswith("#"):
++            break
++        block.insert(0, line.lstrip("# "))
++    return " ".join(block)
++
++
++def _stub_residual_in_one_month(t):
++    """A residual's formula, in place of its own: the Reference ``residual_stub`` in month
++    ``stub_month``, another Reference, and 0 in every other, read in the Space's
++    namespace."""
++    return residual_stub if t == stub_month else 0.0                 # noqa: F821
++
++
++def test_each_residual_floor_sits_ten_times_inside_its_checks_tolerance(sec_model):
++    """Each residual's floor in a comparison is a tenth of its check's tolerance, at least
++    ten times above the largest parting the comment states (KRLIB-SEC-PLAN.md §4, *Decided
++    at the review of M15*, and its rule where a check's tolerance scales with a month's own
++    amounts).
++
++    A floor at or above a check's tolerance compares nothing the check's bool does not, so
++    the floors are held here, read against what the comment on
++    :data:`ABSOLUTE_RESIDUALS` derives them from (M18's review, finding 9).  The shipped
++    tolerances are ``roll_fwd_tol`` 1e-10 and ``val_tol`` 1e-8.  The residuals held to an
++    absolute tolerance part by at most 2.8e-17, the figure the comment states, which this
++    reads from it: a tenth of ``roll_fwd_tol`` lies more than ten times above it, so
++    :data:`ABSOLUTE_FLOOR` is that tenth, 1e-11, the figure the comment states, and a
++    thousandth of ``val_tol``.  The money residuals part by at most the fractions of their
++    floors the comment states, each read from it and a tenth or less, so that each floor
++    is ten times or more above its partings; and each floor, :func:`_money_floor`, is a
++    tenth of the tolerance its check holds the residual to in that month: on the anchor in
++    force 84 months, in month 0, where each check's scale is above 1, each residual,
++    replaced by a Reference in that month and 0 in every other
++    (:func:`_stub_residual_in_one_month`), passes its check at 0.99 of ten times its floor
++    and fails at 1.01 of it, so that a floor at another fraction of the tolerance, or a
++    scale the check does not take, fails here.
++    """
++    proj = sec_model.Projection
++    assert (proj.roll_fwd_tol, proj.val_tol) == (1e-10, 1e-08)
++    comment = _comment_above("ABSOLUTE_RESIDUALS")
++    stated = re.search(r"ABSOLUTE_FLOOR, ([\d.]+e-\d+), where they part by at most "
++                       r"([\d.]+e-\d+)", comment)
++    money = (re.search(r"they part by at most ([\d.]+e-\d+) of that floor", comment),
++             re.search(r"the account's by ([\d.]+e-\d+) of theirs", comment))
++    assert stated and all(money), comment
++    parting = float(stated.group(2))
++    assert float(stated.group(1)) == ABSOLUTE_FLOOR and parting == 2.8e-17, stated.groups()
++    assert ABSOLUTE_FLOOR == pytest.approx(proj.roll_fwd_tol / 10.0, rel=1e-15)
++    assert ABSOLUTE_FLOOR <= proj.val_tol / 10.0 and ABSOLUTE_FLOOR >= 10.0 * parting
++    fractions = [float(found.group(1)) for found in money]
++    assert all(0.0 < fraction <= 0.1 for fraction in fractions), fractions
++    model = mx.read_model(model_path(SEC), name=_name("floors"))
++    try:
++        space = model.Projection
++        key = _key(model, CORE_POINTS[0])
++        space.stub_month, space.residual_stub = 0, 0.0
++        found = []
++        for name in sorted(MONEY_RESIDUALS):
++            p = projection(model, key)
++            assert p.in_deferral(0) and MONEY_SCALES[name](p, 0) > 1.0, name
++            floor = _money_floor(p, name, 0)
++            del p
++            cells = space.cells[name]
++            kept = cells.formula
++            cells.formula = _stub_residual_in_one_month
++            try:
++                for factor, passes in ((0.99, True), (1.01, False)):
++                    space.residual_stub = factor * 10.0 * floor
++                    got = projection(model, key).cells[name[:-len("_resid")]]()
++                    if got is not passes:
++                        found.append(f"{name} at {factor} of ten times its floor "
++                                     f"{floor!r}: its check is {got}")
++            finally:
++                cells.formula = kept
++                space.residual_stub = 0.0
++        assert not found, found
++    finally:
++        _release_all(model)
++        model.close()
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -5477,16 +5793,17 @@ def _sum_table():
+     return pd.concat([table, bond])
+ 
+ 
+-def _variant_twins(tmp_path, edits=None, table=None):
++def _variant_twins(tmp_path, edits=None, table=None, derived=()):
+     """S on ``table``, by default :func:`_sum_table`, read from a copy on ``edits``, by
+     default :data:`SUM_EDITS`, and SEC on the twins the generator builds of it, each S
+-    point's issued at the valuation date under its own ``point_id``: ``(s, sec)``, both for
+-    the caller to release and close."""
++    point's issued at the valuation date under its own ``point_id``, and the rows it
++    restates in force at the ``derived`` months, as (S point, month): ``(s, sec)``, both
++    for the caller to release and close."""
+     edits = SUM_EDITS if edits is None else edits
+     table = _sum_table() if table is None else table
+     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=table,
+                                   edits=edits), name=_name("twins_s"))
+-    spec = dataclasses.replace(SPEC, derived=(), future=())
++    spec = dataclasses.replace(SPEC, derived=tuple(derived), future=())
+     twins, companions = build_sec_table(spec, s)
+     assert companions == {}
+     sec = mx.read_model(_sec_inputs(tmp_path / "sec", twins, edits), name=_name("twins"))
+@@ -5561,6 +5878,153 @@ def _summed(x, name, t):
+     return True
+ 
+ 
++# Rows at the edges of the opening state Data accepts, which no row the generator writes
++# reaches (M18's review, findings 4 to 6): the anchor paid up, PAID_UP, its 120 premiums of
++# 300,000 won paid and nothing withdrawn, opened by hand, each accepted by Data and
++# proj_len(), on three sets of the module's own beside the shipped ones, each written out of
++# its ids' order: ORDER_SET, funds 4, 2, 3 and 1, three of them 채권형; THREE_SET, funds 3,
++# 1 and 2, two of them 채권형; and FIVE_SET, funds 2, 5, 4, 3 and 1, four of them 채권형;
++# 60% of the premium to the 채권형 in each, their third, fourth and fifth funds earning their
++# own returns on the base path.  As (label, duration_mth, fund set, the opening value of
++# each fund by id), the rest of the row PAID_UP's:
++# - ORDER_ROW, its funds 2**25, 2**-28, 2**-81 and 2**-81 in ORDER_SET's order, each read
++#   back exactly: S's sum of them, in that order, is 2**25, and in the reverse order the
++#   float after it, so the opening account and the account at BEF_PREM and BEF_DEDUCT in
++#   month 0 show a sum's order (JPLIB-SEC-PLAN.md §4, *Decided at the reviews of M10, M4
++#   and Term's pool*: a compensated sum's order shows on terms such as 1, 2**-53, 2**-106
++#   and 2**-106);
++# - DERISK_ORDER_ROW, on ORDER_SET at the anchor's de-risking at T - 36, policy month 204,
++#   its funds 2**-81, 2**25, 2**-81 and 2**25 in the set's order, where the order shows
++#   again later in its deferral;
++# - PLAIN_ROW, its funds 2**-28, 2**25 and 2**-28 in THREE_SET's order, whose opening
++#   account is S's 2**25 + 2**-27 where a plain sum gives 2**25;
++# - INFINITE_ROW and INFINITE_PAYOUT_ROW, on the anchor's set, both funds 1e308, which rule
++#   20 accepts, so that the opening account sums past the largest float, in the deferral
++#   and in the 연금개시 month itself, where the annuity is struck from it;
++# - NIL_BOND_ROW and NIL_BONDS_ROW, at the de-risking at T - 36, their 채권형 at nil and the
++#   주식형 at 30,000,000 won, on the anchor's set, one 채권형, and on THREE_SET, two, so that
++#   the amount de-risked is split over the set's 채권형 by their count;
++# - DERISK_SUM_ROW, the 미보증형 at the de-risking at T - 36 on FIVE_SET, its 주식형 at 2**25
++#   and its four 채권형 at 2**25, 2**-28, 2**-81 and 2**-81 in the set's order, on tables
++#   whose 월공제액 is nil, the risk rates and the two charges it takes from the account at
++#   0 (NIL_DEDUCTION_EDITS), so that the 채권형 enter the de-risking as they opened: their
++#   total in the set's order is 2**25, and in the reverse order the float after it, which
++#   moves the amount de-risked, 0.8 of the account less that total, by two ulps.
++ORDER_SET, THREE_SET, FIVE_SET = "zz4", "zz3", "zz5"
++OPENING_EDITS = {
++    FUND: _with_rows([
++        {"fund_set": name, "fund_id": j, "asset_class": kind, "alloc": alloc,
++         "mgmt_fee": fee, "label": "chaegwonhyeong" if kind == "bond" else "jusikhyeong"}
++        for name, j, kind, alloc, fee in (
++            (ORDER_SET, 4, "bond", 0.20, 0.0037), (ORDER_SET, 2, "equity", 0.40, 0.0058),
++            (ORDER_SET, 3, "bond", 0.15, 0.0033), (ORDER_SET, 1, "bond", 0.25, 0.0041),
++            (THREE_SET, 3, "bond", 0.30, 0.0035), (THREE_SET, 1, "bond", 0.30, 0.0040),
++            (THREE_SET, 2, "equity", 0.40, 0.0060), (FIVE_SET, 2, "equity", 0.40, 0.0058),
++            (FIVE_SET, 5, "bond", 0.15, 0.0037), (FIVE_SET, 4, "bond", 0.15, 0.0034),
++            (FIVE_SET, 3, "bond", 0.15, 0.0033), (FIVE_SET, 1, "bond", 0.15, 0.0041))]),
++    RETURN: _with_rows([{"scenario_id": "base", "fund_id": j, "gross_return": r}
++                        for j, r in ((3, 0.0177), (4, 0.0311), (5, 0.0263))]),
++}
++
++
++def _nil_deductions(table):
++    """*charge_table.csv* with the two charges the 월공제액 takes from the account, the GMDB
++    charge and the maintenance charge after 납입완료, at 0."""
++    table = table.copy()
++    for line in ("gmdb_charge", "maint_charge_after"):
++        table.loc[table["line"] == line, "value"] = 0.0
++    return table
++
++
++NIL_DEDUCTION_EDITS = {**OPENING_EDITS, CHARGE: _nil_deductions,
++                       RISK: lambda table: table.assign(rate=0.0)}
++_A, _B, _C = 2.0 ** 25, 2.0 ** -28, 2.0 ** -81
++ORDER_ROW, INFINITE_ROW, DERISK_ORDER_ROW = 201, 203, 207
++NIL_BOND_ROW, NIL_BONDS_ROW, INFINITE_PAYOUT_ROW, PLAIN_ROW = 208, 209, 210, 211
++DERISK_SUM_ROW = 212
++OPENING_ROWS = {
++    ORDER_ROW: (120, ORDER_SET, {4: _A, 2: _B, 3: _C, 1: _C}),
++    INFINITE_ROW: (120, "bond50_eq50", {1: 1e308, 2: 1e308}),
++    DERISK_ORDER_ROW: (204, ORDER_SET, {4: _C, 2: _A, 3: _C, 1: _A}),
++    NIL_BOND_ROW: (204, "bond50_eq50", {1: 0.0, 2: 30000000.0}),
++    NIL_BONDS_ROW: (204, THREE_SET, {3: 0.0, 1: 0.0, 2: 30000000.0}),
++    INFINITE_PAYOUT_ROW: (240, "bond50_eq50", {1: 1e308, 2: 1e308}),
++    PLAIN_ROW: (120, THREE_SET, {3: _B, 1: _A, 2: _B}),
++    DERISK_SUM_ROW: (204, FIVE_SET, {2: _A, 5: _A, 4: _B, 3: _C, 1: _C}),
++}
++# The rows read on NIL_DEDUCTION_EDITS' tables, each a 미보증형; every other on
++# OPENING_EDITS'.
++NIL_DEDUCTION_ROWS = (DERISK_SUM_ROW,)
++
++
++def _opening_rows(labels):
++    """The rows of :data:`OPENING_ROWS` labelled ``labels``, each :data:`PAID_UP`'s row
++    opened as it says, a column for each of the five fund ids, blank where the set does not
++    hold the fund, and a 미보증형 where it is one of :data:`NIL_DEDUCTION_ROWS`."""
++    committed = _committed()
++    rows = []
++    for label in labels:
++        d, name, funds = OPENING_ROWS[label]
++        row = committed.loc[[PAID_UP]].assign(
++            duration_mth=d, fund_set=name,
++            **{f"fund_pp_init_{j}": funds.get(j, np.nan) for j in (1, 2, 3, 4, 5)})
++        if label in NIL_DEDUCTION_ROWS:
++            row = row.assign(gmab=0)
++        row.index = pd.Index([label], name="point_id")
++        rows.append(row)
++    return pd.concat(rows)
++
++
++def _opened(tmp_path, labels):
++    """VA_KR_SEC read on the rows of :func:`_opening_rows` labelled ``labels``, on the
++    tables of :data:`NIL_DEDUCTION_EDITS` if they are :data:`NIL_DEDUCTION_ROWS` and of
++    :data:`OPENING_EDITS` if none is."""
++    nil = [label in NIL_DEDUCTION_ROWS for label in labels]
++    assert all(nil) or not any(nil), labels
++    folder = _sec_inputs(tmp_path, _opening_rows(labels),
++                         NIL_DEDUCTION_EDITS if all(nil) else OPENING_EDITS)
++    return mx.read_model(folder, name=_name("opened"))
++
++
++# The rows opened by hand whose sums the bits test reads: where the order of a sum over the
++# set shows, the de-risking's 채권형 total's among them, and where the opening account's
++# compensation shows.
++ORDER_ROWS = (ORDER_ROW, DERISK_ORDER_ROW, PLAIN_ROW, DERISK_SUM_ROW)
++
++
++def _opened_sums(tmp_path):
++    """Each sum of each row of :data:`ORDER_ROWS`, the opening account, ``av_pp_init()``,
++    and each of :data:`SUM_CELLS` in every month it sums, as (row, cell, month or
++    ``None``, its value, and the row's own terms added three ways: as ``sum`` adds them
++    from 3.12, in the set's order, :func:`_compensated`; the same in the reverse order;
++    and plainly, :func:`_plain`)."""
++    def backward(terms):
++        return _compensated(terms[::-1])
++
++    sums = []
++    for i, labels in enumerate((tuple(label for label in ORDER_ROWS
++                                      if label not in NIL_DEDUCTION_ROWS),
++                                NIL_DEDUCTION_ROWS)):
++        model = _opened(tmp_path / f"read{i}", labels)
++        try:
++            for label in labels:
++                p = _point(model, label)
++                terms = [p.fund_pp_init(j) for j in p.fund_ids()]
++                sums.append((label, "av_pp_init", None, p.av_pp_init(),
++                             _compensated(terms), backward(terms), _plain(terms)))
++                for t in range(p.proj_len()):
++                    for name in SUM_CELLS:
++                        if _summed(p, name, t):
++                            sums.append((label, name, t, _sum_value(p, name, t),
++                                         *(_sum_terms(p, name, t, total)[1]
++                                           for total in (_compensated, backward, _plain))))
++                del p
++        finally:
++            _release_all(model)
++            model.close()
++    return sums
++
++
+ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
+     """The sums ``VA_KR_S`` takes with ``sum`` are S's floats to the last bit.
+ 
+@@ -5587,8 +6051,22 @@ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
+     on some twin, so that the comparison can fail (KRLIB-SEC-PLAN.md §6.9, *C*, *Sums*): on
+     variant 15's three funds the account and the month's income and fees, and on
+     :data:`BOND_TWIN`'s three 채권형 the weight and the de-risking.
++
++    And the opening state is an input too: a row in force opens with its funds as written,
++    and their sum's order and compensation show where the twins, which open at 0, cannot
++    (M18's review, finding 4).  So, before the guard, on the rows of :data:`ORDER_ROWS`,
++    opened by hand (:data:`OPENING_ROWS`), the opening account and every sum of
++    :data:`SUM_CELLS` in every month it sums must be the row's own terms added as ``sum``
++    adds them, in the set's order, by ``float.hex``; and the same terms added in the
++    reverse order must part from it in the opening account and the account at
++    ``BEF_PREM`` and ``BEF_DEDUCT`` in month 0 of :data:`ORDER_ROW`, somewhere in
++    :data:`DERISK_ORDER_ROW`'s deferral and in the amount :data:`DERISK_SUM_ROW` de-risks
++    in month 0, and added plainly in :data:`PLAIN_ROW`'s opening account, so that a loop
++    summing in another order, or a sum dropping its compensation, fails here on any
++    Python.
+     """
+     rows, apart_plainly, found = [], dict.fromkeys(SUM_CELLS, 0), []
++    opened = _opened_sums(tmp_path / "opened")
+     s, sec = _variant_twins(tmp_path)
+     try:
+         table = sec.Data.model_point_table()
+@@ -5620,6 +6098,22 @@ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
+                  for name, label, t, mine, _, written in rows
+                  if written is not None and float(mine).hex() != float(written).hex()]
+         assert not found, f"a sum is not its terms added as sum() adds them: {found[:10]}"
++        found = [f"{name}, row {label}, t = {t}: {mine!r}, its terms {written!r}"
++                 for label, name, t, mine, written, _, _ in opened
++                 if float(mine).hex() != float(written).hex()]
++        assert not found, (f"a sum of a row opened by hand is not its terms added as sum() "
++                           f"adds them: {found[:10]}")
++        apart = {(label, name, t, way)
++                 for label, name, t, mine, _, back, flat in opened
++                 for way, other in (("reversed", back), ("plain", flat))
++                 if float(other).hex() != float(mine).hex()}
++        assert {(ORDER_ROW, "av_pp_init", None, "reversed"),
++                (ORDER_ROW, "av_pp_at BEF_PREM", 0, "reversed"),
++                (ORDER_ROW, "av_pp_at BEF_DEDUCT", 0, "reversed"),
++                (PLAIN_ROW, "av_pp_init", None, "plain"),
++                (DERISK_SUM_ROW, "derisk_amount_pp", 0, "reversed")} <= apart and any(
++            (label, way) == (DERISK_ORDER_ROW, "reversed")
++            for label, _, _, way in apart), sorted(apart, key=repr)[:20]
+         _hold_the_sums_bits()
+         found = [f"{name}, point {label}, t = {t}: {mine!r}, S {want!r}"
+                  for name, label, t, mine, want, _ in rows
+@@ -5650,19 +6144,30 @@ def _soaring(table):
+ 
+ 
+ def test_the_account_is_s_total_at_an_infinite_total(tmp_path):
+-    """Where the funds pass the largest float, the account is ``VA_KR_S``'s infinity, its
++    """Where the funds pass the largest float, the account, the month's income and its
++    운용보수 are ``VA_KR_S``'s infinities, and so is an opening account past it, each
+     compensation's finite guard keeping it one.
+ 
+     On S point 1 and its twin on the path of :data:`SOARING`, the account at the end of
+-    each month, ``av_pp(t)``, and at each instant is compared with S's by ``float.hex`` and
+-    by ``repr``, month by month, to the first month whose account is not a finite number,
+-    which must be an infinity, so that the case is the one it names, and the instant that
+-    opens the month after it.  There the terms added with the carried error put back
+-    whatever it is give NaN (:func:`_unguarded`), so a loop without the guard parts from S
+-    here.  On any Python: ``sum`` gives the infinity whether it adds left to right or
+-    compensates.  Past that month the fund cancels units of an infinite account, a share
+-    of infinity over infinity, NaN, and the floors part as their own tests say.  The
+-    compiled section holds the compiled loop on the same row.
++    each month, ``av_pp(t)``, and at each instant, the month's investment income and its
++    운용보수 are compared with S's by ``float.hex`` and by ``repr``, month by month, to the
++    first month whose account is not a finite number, which must be an infinity, so that
++    the case is the one it names, and the instant that opens the month after it.  There the
++    account, the income and the fee are each an infinity, and the terms of each added with
++    the carried error put back whatever it is give NaN (:func:`_unguarded`), so a loop
++    without the guard parts from S there.  On any Python: ``sum`` gives the infinity
++    whether it adds left to right or compensates.  Past that month the fund cancels units
++    of an infinite account, a share of infinity over infinity, NaN, and the floors part as
++    their own tests say.
++
++    And a row may open past the largest float, which no twin can, every twin opening at 0
++    (M18's review, finding 5): :data:`INFINITE_ROW` in its deferral and
++    :data:`INFINITE_PAYOUT_ROW` in its 연금개시 month, each with two funds of 1e308, which
++    rule 20 accepts.  On each the opening account, ``av_pp_init()``, is its terms' ``sum``,
++    an infinity, by ``repr``, where those terms added with the carried error put back give
++    NaN; and on the second the account struck at the 연금개시, ``av_ann_pp()``, the 연금
++    연액 struck from it and the transfer to the 일반계정, ``av_transfer(0)``, are infinities
++    too.  The compiled section holds the compiled loops on the same rows.
+     """
+     table = _s_table().loc[[1]].assign(scenario_id="soaring")
+     s, sec = _variant_twins(tmp_path, edits={RETURN: _soaring}, table=table)
+@@ -5670,7 +6175,8 @@ def test_the_account_is_s_total_at_an_infinite_total(tmp_path):
+         sp, p = _point(s, 1), _point(sec, 1)
+         apart, t = [], 0
+         while True:
+-            for name in ("av_pp", *(f"av_pp_at {i}" for i in INSTANTS)):
++            for name in ("av_pp", *(f"av_pp_at {i}" for i in INSTANTS), "inv_income_pp",
++                         "mgmt_fee_pp"):
+                 want, have = _sum_value(sp, name, t), _sum_value(p, name, t)
+                 if (float(want).hex(), repr(want)) != (float(have).hex(), repr(have)):
+                     apart.append(f"{name}({t}): {have!r}, S {want!r}")
+@@ -5678,8 +6184,10 @@ def test_the_account_is_s_total_at_an_infinite_total(tmp_path):
+                 break
+             t += 1
+         assert t < sp.t_ann() and math.isinf(sp.av_pp(t)), (t, sp.av_pp(t))
+-        terms, _ = _sum_terms(sp, "av_pp", t, _compensated)
+-        assert math.isnan(_unguarded(terms)), terms
++        for name in ("av_pp", "inv_income_pp", "mgmt_fee_pp"):
++            terms, _ = _sum_terms(sp, name, t, _compensated)
++            assert math.isinf(_sum_value(sp, name, t)), (name, t, terms)
++            assert math.isnan(_unguarded(terms)), (name, t, terms)
+         for instant in ("BEF_PREM", "BEF_DEDUCT"):
+             want = sp.av_pp_at(t + 1, instant)
+             have = p.av_pp_at(t + 1, _code(p, instant))
+@@ -5691,6 +6199,87 @@ def test_the_account_is_s_total_at_an_infinite_total(tmp_path):
+         for model in (sec, s):
+             _release_all(model)
+             model.close()
++    model = _opened(tmp_path / "opened", (INFINITE_ROW, INFINITE_PAYOUT_ROW))
++    try:
++        for label in (INFINITE_ROW, INFINITE_PAYOUT_ROW):
++            p = _point(model, label)
++            terms = [p.fund_pp_init(j) for j in p.fund_ids()]
++            assert terms == [1e308, 1e308], (label, terms)
++            assert (repr(p.av_pp_init()), repr(_compensated(terms))) == (
++                "inf", "inf"), label
++            assert math.isnan(_unguarded(terms)), (label, terms)
++            del p
++        p = _point(model, INFINITE_PAYOUT_ROW)
++        assert p.duration_mth_init() == p.t_ann(), p.duration_mth_init()
++        struck = [repr(v) for v in (p.av_ann_pp(), p.annuity_ann_pp(), p.av_transfer(0))]
++        assert struck == ["inf"] * 3, struck
++        del p
++    finally:
++        _release_all(model)
++        model.close()
++
++
++def test_a_row_opened_by_hand_reads_its_own_funds_and_de_risks_into_a_nil_chaegwonhyeong(
++        tmp_path):
++    """Each row opened by hand reads each fund from its own column, on a set written out of
++    its ids' order, and a de-risking into 채권형 holding nothing splits its amount over
++    them by their count, as ``VA_KR_S`` splits it.
++
++    The generator opens every row on a set written in its ids' order, and no row of the
++    grid de-risks into 채권형 at nil (M18's review, finding 6).  On the rows of
++    :data:`OPENING_ROWS`, each fund's opening value, ``fund_pp_init(j)``, must be its own
++    column's, so that an array held by the set's ids in another order than the file's,
++    which the readers scan, fails on :data:`ORDER_SET` and :data:`THREE_SET`.  And on
++    :data:`NIL_BOND_ROW` and :data:`NIL_BONDS_ROW`, at the de-risking at ``T - 36`` in
++    month 0, the 채권형 holding nothing and the 주식형 the account, ``VA_KR_S`` moves the
++    amount de-risked into the 채권형 evenly, ``1 / n`` of it to each of the set's ``n``,
++    which it counts from the set's funds, and out of the 주식형 by its share of what is
++    not 채권형: each fund after the de-risking is compared with that, written out here, by
++    ``float.hex``, on a set of one 채권형 and of two, so that a count of the set's funds
++    other than its 채권형 fails here; and every check is True on both.  The compiled
++    section holds the compiled model on the same rows.
++    """
++    nil = _opened(tmp_path / "nil", NIL_DEDUCTION_ROWS)
++    try:
++        for label in NIL_DEDUCTION_ROWS:
++            d, name, funds = OPENING_ROWS[label]
++            p = _point(nil, label)
++            assert (p.duration_mth_init(), p.fund_set()) == (d, name), label
++            assert {j: p.fund_pp_init(j) for j in p.fund_ids()} == funds, label
++            del p
++    finally:
++        _release_all(nil)
++        nil.close()
++    model = _opened(tmp_path / "opened", tuple(label for label in OPENING_ROWS
++                                               if label not in NIL_DEDUCTION_ROWS))
++    try:
++        for label, (d, name, funds) in OPENING_ROWS.items():
++            if label in NIL_DEDUCTION_ROWS:
++                continue
++            p = _point(model, label)
++            assert (p.duration_mth_init(), p.fund_set()) == (d, name), label
++            assert {j: p.fund_pp_init(j) for j in p.fund_ids()} == funds, label
++            del p
++        for label, count in ((NIL_BOND_ROW, 1), (NIL_BONDS_ROW, 2)):
++            p = _point(model, label)
++            after, derisked = _code(p, "AFT_DEDUCT"), _code(p, "AFT_DERISK")
++            ids = list(p.fund_ids())
++            bonds = [j for j in ids if p.fund_is_bond(j)]
++            assert len(bonds) == count and _derisking(p, 0), (label, bonds)
++            assert all(p.fund_pp_at(0, j, after) == 0.0 for j in bonds), label
++            amount, total = p.derisk_amount_pp(0), p.av_pp_at(0, after)
++            assert 0.0 < amount < total, (label, amount, total)
++            for j in ids:
++                held = p.fund_pp_at(0, j, after)
++                want = (held + amount * (1.0 / len(bonds)) if j in bonds
++                        else held * (1.0 - amount / (total - 0.0)))
++                have = p.fund_pp_at(0, j, derisked)
++                assert have.hex() == want.hex(), (label, j, have, want)
++            assert all(p.cells[check]() for check in CHECK_CELLS), label
++            del p
++    finally:
++        _release_all(model)
++        model.close()
+ 
+ 
+ # The twins the all-total test reads beside the committed points: the anchor, the
+@@ -6698,11 +7287,17 @@ def test_a_power_from_a_base_not_finite_returns_what_s_returns(case, s_point, fo
+ # held on inputs that move it): the shipped fund table gives fund 1 and fund 2 the same fee
+ # in every set, and every set the same funds in the same order; the shipped return table
+ # gives both funds of a path the same return; the crediting table gives both bases the
+-# same bands and floors; and the risk table its last two bands the same rate.  So each
+-# set's funds here are written in an order of their own, the 50/50 set's 주식형 first, each
+-# fund's fee in each set its own; each path's two funds earn apart, and the low path's
+-# lines come 주식형 first; the two bases' bands start and floor apart; and every band of
+-# the risk table holds its own rate.  The two charge lines that ship at 0 are the splice's.
++# same bands and floors, in their sorted order, each basis's lines together; and the risk
++# table its last two bands the same rate.  So each set's funds here are written in an
++# order of their own, the 50/50 set's 주식형 first, each fund's fee in each set its own;
++# each path's two funds earn apart, and the low path's lines come 주식형 first; the
++# crediting table's bases come out of their sorted order, their lines interleaved, with a
++# third basis, a_basis, sorted first and written second, so that the bases numbered by
++# their first appearance are each another's, every band starting, declaring and flooring
++# apart, a_basis's floor above its declared rate from its seventh year (M18's review,
++# finding 6); and every band of the risk table holds its own rate.  The two charge lines
++# that ship at 0 are the splice's, under which the 부가보험료's three charges sum to
++# another float in another order (finding 4).
+ FUNDS_APART = [("bond50_eq50", 2, "equity", 0.50, 0.0061),
+                ("bond50_eq50", 1, "bond", 0.50, 0.0041),
+                ("bond70_eq30", 1, "bond", 0.70, 0.0042),
+@@ -6711,9 +7306,11 @@ FUNDS_APART = [("bond50_eq50", 2, "equity", 0.50, 0.0061),
+                ("bond80_eq20", 2, "equity", 0.20, 0.0063)]
+ RETURNS_APART = [("base", 1, 0.031), ("base", 2, 0.029), ("low", 2, -0.006),
+                  ("low", 1, -0.004), ("high", 1, 0.041), ("high", 2, 0.044)]
+-BANDS_APART = [("decl_2026", 0, 0.025, 0.011), ("decl_2026", 4, 0.025, 0.008),
+-               ("decl_2026", 11, 0.025, 0.0055), ("min_guar", 0, 0.0, 0.012),
+-               ("min_guar", 6, 0.0, 0.0085), ("min_guar", 13, 0.0, 0.0045)]
++BANDS_APART = [("min_guar", 0, 0.0, 0.012), ("a_basis", 0, 0.0291, 0.0137),
++               ("decl_2026", 0, 0.0253, 0.011), ("min_guar", 6, 0.0, 0.0085),
++               ("decl_2026", 4, 0.0247, 0.008), ("a_basis", 7, 0.0291, 0.0313),
++               ("decl_2026", 11, 0.0251, 0.0055), ("min_guar", 13, 0.0, 0.0045),
++               ("a_basis", 15, 0.0291, 0.0061)]
+ RISK_APART = [(15, 0.000041), (30, 0.000056), (40, 0.000081), (50, 0.000096),
+               (60, 0.000111), (70, 0.000125)]
+ 
+@@ -6739,11 +7336,16 @@ APART_EDITS = {
+     RISK: _lines_apart(("age_from", "rate"), RISK_APART),
+ }
+ 
+-# Three twins that between them hold each set, path, basis and sex S's points hold: the
+-# anchor, the 50/50 set on the base path and the declared basis, male; point 7, the 70/30
+-# set, female, moved to the low path; and point 10, the 80/20 set on the floor's basis,
+-# female, moved to the high path.  Each path is accepted on any set.
+-APART_TWINS = {1: {}, 7: {"scenario_id": "low"}, 10: {"scenario_id": "high"}}
++# Four twins that between them hold each set, path, basis and sex the moved tables hold:
++# the anchor, the 50/50 set on the base path and the declared basis, male; point 7, the
++# 70/30 set, female, moved to the low path; point 10, the 80/20 set on the floor's basis,
++# female, moved to the high path; and point 6, the 80/20 set, male, moved to a_basis.
++# Each path is accepted on any set.  And the anchor restated in force at 84, on the 50/50
++# set written 주식형 first, so that its funds open apart, each from its own column, on a
++# set written out of its ids' order (M18's review, finding 6).
++APART_TWINS = {1: {}, 7: {"scenario_id": "low"}, 10: {"scenario_id": "high"},
++               6: {"crediting_basis": "a_basis"}}
++APART_DERIVED = ((1, 84),)
+ 
+ 
+ def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path):
+@@ -6754,18 +7356,28 @@ def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path):
+     On the tables of :data:`APART_EDITS`: each set's funds are held in the file's order
+     with each fund's id, allocation, fee and 채권형 flag at its position; each return line
+     holds its path's number, its fund and its return; each crediting band its basis's
+-    number, its start, its declared rate and its floor, the bases numbered in their sorted
+-    order; and each risk band its start and its rate.  And on S's points, the twins of
+-    three that hold each set, path, basis and sex between them (:data:`APART_TWINS`) are S's
+-    points in every cell T1 compares, to 1e-9 relative, its residuals at their floors
+-    (:func:`_compare`), the
+-    funds, the returns, the fees, the floors of each year and the risk premium of each age
+-    among them.  So a vector filled in another set's, fund's, path's or basis's order, which
+-    the shipped tables cannot tell, fails here.
++    number, its start, its declared rate and its floor, in the file's order, the bases
++    numbered in their sorted order, which the file's order is not; and each risk band its
++    start and its rate.  And on S's points, the twins of four that hold each set, path,
++    basis and sex between them (:data:`APART_TWINS`), each numbering its basis in the
++    bases' sorted order, and the anchor restated in force on a set written out of its ids'
++    order (:data:`APART_DERIVED`) are S's points in every cell T1 and T2 compare, to 1e-9
++    relative, their residuals at their floors (:func:`_compare`), the funds, the returns,
++    the fees, the declared rates and floors of each year and the risk premium of each age
++    among them; each row's declared rate, floor and crediting rate at every payout year of
++    the annuity factor, which no formula reads past the first year and C4's ``also`` asks,
++    are S's by ``float.hex``, so that a scan of the interleaved bands that stops at
++    another basis's line takes an earlier band; and each row's 부가보험료 rate,
++    ``loading_rate()``, is S's chain of its three charges by ``float.hex``, which the
++    charges added in another order are not on these lines.  So a vector filled in another
++    set's, fund's, path's or basis's order, a basis numbered or a band scanned in the
++    file's order, a fund opened by the set's ids in another order than the file's, or the
++    charges chained in another order, which the shipped tables cannot tell, fails here.
+     """
+     table = pd.concat([_s_table().loc[[p]].assign(**changes)
+                        for p, changes in APART_TWINS.items()])
+-    s, sec = _variant_twins(tmp_path, edits=APART_EDITS, table=table)
++    s, sec = _variant_twins(tmp_path, edits=APART_EDITS, table=table,
++                            derived=APART_DERIVED)
+     try:
+         data = sec.Data
+         sets = list(dict.fromkeys(f for f, *_ in FUNDS_APART))
+@@ -6787,15 +7399,38 @@ def test_each_table_vector_is_s_reading_on_tables_that_move_it(tmp_path):
+             BANDS_APART)
+         assert list(zip(data.risk_band_from().tolist(),
+                         data.risk_band_rate().tolist())) == RISK_APART
+-        found, seen = [], set()
+-        for key, label in zip(point_keys(sec), data.model_point_table().index):
+-            sp, p = _point(s, label), projection(sec, key)
++        assert [line[0] for line in BANDS_APART[:3]] != bases, BANDS_APART
++        loading = (data.acq_charge() + data.maint_charge_in()) + data.other_charge()
++        later = (data.other_charge() + data.acq_charge()) + data.maint_charge_in()
++        assert loading.hex() != later.hex(), (loading, later)
++        policies = dict(zip(s.Data.model_point_table()["policy_id"],
++                            s.Data.model_point_table().index))
++        rows = data.model_point_table()
++        found, seen, restated = [], set(), []
++        for key, label in zip(point_keys(sec), rows.index):
++            month = int(rows.at[label, "source_mth"])
++            sp = _point(s, policies[rows.at[label, "source_policy_id"]])
++            p = projection(sec, key)
+             sweep(sp)
+             seen.add((p.fund_set(), p.scenario_id(), p.crediting_basis(), p.sex()))
+-            found += [f"twin {label}: {line}" for line in _compare(sp, p, 0, FUTURE_EXEMPT)]
++            restated += [label] if month else []
++            if p.basis_code() != bases.index(p.crediting_basis()):
++                found.append(f"row {label}: basis_code {p.basis_code()}")
++            if p.loading_rate().hex() != sp.loading_rate().hex():
++                found.append(f"row {label}: loading_rate {p.loading_rate()!r}, S "
++                             f"{sp.loading_rate()!r}")
++            for k in range(int(sp.omega_age) - sp.annuity_age()):
++                for name in YEAR_CELLS:
++                    have, want = p.cells[name](k), sp.cells[name](k)
++                    if have.hex() != float(want).hex():
++                        found.append(f"row {label}: {name}({k}) {have!r}, S {want!r}")
++            found += [f"row {label}: {line}"
++                      for line in _compare(sp, p, month,
++                                           SPLICE_EXEMPT if month else FUTURE_EXEMPT)]
+             del sp, p
+             _release(sec, key)
+         assert not found, found[:10]
++        assert len(restated) == len(APART_DERIVED), restated
+         assert {x[0] for x in seen} == set(sets) and {x[1] for x in seen} == set(paths)
+         assert {x[2] for x in seen} == set(bases) and {x[3] for x in seen} == {"M", "F"}
+     finally:
+@@ -8527,10 +9162,13 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_that_move_ev
+     """C4 on tables whose values differ wherever a reader could take one for another:
+     compiled, every vector is read as modelx reads it.
+ 
+-    The twins of :data:`APART_TWINS`, built by the generator from S on
+-    :data:`APART_EDITS`' tables, go beside the build with those tables, every set, path,
+-    basis and sex among them (:func:`test_each_table_vector_is_s_reading_on_tables_that_
+-    move_it`).  modelx sweeps them fully, and the compiled model must agree everywhere.
++    The twins of :data:`APART_TWINS` and the anchor restated in force at
++    :data:`APART_DERIVED`'s month, built by the generator from S on :data:`APART_EDITS`'
++    tables, go beside the build with those tables, every set, path, basis and sex among
++    them, the crediting table's bases out of their sorted order and interleaved, and a set
++    written out of its ids' order opening in force
++    (:func:`test_each_table_vector_is_s_reading_on_tables_that_move_it`).  modelx sweeps
++    them fully, and the compiled model must agree everywhere.
+     """
+     build = sec_build(SEC)
+     table = pd.concat([_s_table().loc[[p]].assign(**changes)
+@@ -8538,7 +9176,7 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_that_move_ev
+     s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=table,
+                                   edits=APART_EDITS), name=_name("apart_s"))
+     try:
+-        spec = dataclasses.replace(SPEC, derived=(), future=())
++        spec = dataclasses.replace(SPEC, derived=APART_DERIVED, future=())
+         rows, companions = build_sec_table(spec, s)
+         assert companions == {}
+     finally:
+@@ -8549,6 +9187,88 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_that_move_ev
+     assert not found, _mismatch_lines(found)
+ 
+ 
++@pytest.mark.cython
++def test_the_compiled_model_computes_what_modelx_computes_at_the_opening_state_s_edges(
++        sec_build, tmp_path):
++    """C4 on the rows opened by hand: compiled, a sum's order, an opening account's
++    compensation and its infinity, and a de-risking into 채권형 at nil are modelx's.
++
++    The rows of :data:`OPENING_ROWS`, on :data:`OPENING_EDITS`' tables, each opened at an
++    edge of the state ``Data`` accepts that no row the generator writes reaches: funds
++    whose sum shows its order and its compensation, on sets written out of their ids'
++    order, the de-risking's 채권형 total on tables whose 월공제액 is nil among them
++    (:func:`test_the_sums_are_s_sums_bit_for_bit`); funds past the largest float in
++    the deferral and in the 연금개시 month (:func:`test_the_account_is_s_total_at_an_
++    infinite_total`); and the 채권형 at nil at a de-risking, on a set of one 채권형 and of
++    two (:func:`test_a_row_opened_by_hand_reads_its_own_funds_and_de_risks_into_a_nil_
++    chaegwonhyeong`).  modelx sweeps every row fully, and the compiled model must agree
++    everywhere, NaN with NaN (M18's review, findings 4 to 6).
++    """
++    build = sec_build(SEC)
++    for case, labels, edits in (
++            ("opened", tuple(label for label in OPENING_ROWS
++                             if label not in NIL_DEDUCTION_ROWS), OPENING_EDITS),
++            ("nil", NIL_DEDUCTION_ROWS, NIL_DEDUCTION_EDITS)):
++        folder = compiled_case(build, tmp_path / case, model_points=_opening_rows(labels),
++                               edits=edits)
++        found = compiled_mismatches(build, folder, also=_va_c4_also)
++        assert not found, f"{case}: {_mismatch_lines(found)}"
++
++
++@pytest.mark.cython
++def test_the_compiled_model_computes_what_modelx_computes_beside_a_set_no_point_holds(
++        sec_build, tmp_path):
++    """C4 beside a set no point holds: compiled, ``Data.fund_pp_init()`` reads a fund with
++    no column as blank, as modelx does, and every point projects.
++
++    The committed points of :data:`UNUSED_POINTS`, in force, beside a fund table holding
++    :data:`UNUSED_SET`, whose fund 3 has no column in the table
++    (:func:`test_a_set_no_point_holds_needs_no_column_for_its_funds`).  modelx sweeps them
++    fully, and the compiled model must agree everywhere, ``Data``'s arrays included (M18's
++    review, finding 1).
++    """
++    build = sec_build(SEC)
++    rows = _committed().loc[list(UNUSED_POINTS)]
++    assert "fund_pp_init_3" not in rows.columns
++    folder = compiled_case(build, tmp_path / "unused", model_points=rows,
++                           edits=UNUSED_EDITS)
++    found = compiled_mismatches(build, folder, also=_va_c4_also)
++    assert not found, _mismatch_lines(found)
++
++
++@pytest.mark.cython
++def test_the_compiled_model_leaves_the_quantities_struck_at_the_yeongeum_gaesi_nan(
++        sec_build, tmp_path):
++    """Compiled, the four quantities struck at the 연금개시 are NaN on every committed point
++    valued after it, and numbers on every other, as in modelx.
++
++    ``Data.struck_unknown()`` is a ``Data`` scalar the compiled ``Projection`` reads where
++    modelx's read ``float("nan")``, and C4 holds the compiled model to modelx, NaN with NaN,
++    so a NaN made 0.0 in both engines would pass it: each of :data:`STRUCK` is asked of
++    every committed point in a child, and must be the float NaN on the points valued after
++    their 연금개시 and a finite float on the others
++    (:func:`test_the_quantities_struck_at_the_yeongeum_gaesi_are_nan_on_a_point_valued_
++    after_it`; M18's review, finding 7).
++    """
++    build = sec_build(SEC)
++    table = _committed()
++    after = _struck_after(table)
++    folder = compiled_case(build, tmp_path / "struck")
++    got = run_compiled(folder.parent, build.package.name,
++                       {"refs": {}, "calls": {idx: [(name, ()) for name in sorted(STRUCK)]
++                                              for idx in range(len(table))}})
++    assert got["exit"] == 0, got["stderr"]
++    assert all(got["compiled"].values()), got["compiled"]
++    found = []
++    for idx, label in enumerate(table.index):
++        for name, (kind, value) in zip(sorted(STRUCK), got["values"][idx], strict=True):
++            nan = kind == "ok" and type(value) is float and math.isnan(value)
++            number = kind == "ok" and type(value) is float and math.isfinite(value)
++            if (label in after and not nan) or (label not in after and not number):
++                found.append(f"point {label}: {name}() = {(kind, value)!r}")
++    assert len(after) >= 5 and not found, (after, found[:10])
++
++
+ @pytest.mark.cython
+ def test_the_compiled_mortality_array_is_held_from_the_table_s_first_age(sec_build,
+                                                                          tmp_path):
+@@ -8722,11 +9442,13 @@ IDX_EDGES = [(27, "point_id", ()), (27, "result_cf", ()), (-1, "point_id", ()),
+ # the y cache.  And each cell inside its cache that reads past another's (JPLIB-SEC-PLAN.md
+ # §4, *Decided at the review of M18*; Term's C step's review, finding 7): the roll-forward's
+ # residual at 1,381, the t cache's last month, which reads the count at 1,382, past it;
+-# and the survival at year 62 of the anchor's payout, from 60, inside the k cache, which
+-# reads the 연금사망률 at 121, past the x cache.  modelx answers a month outside cover with
+-# zero, the residual there among them, refuses a code, a fund, a position and a year it
+-# does not hold, an age the table does not hold, and computes a rate the tables hold at
+-# any age and year.  None is a number modelx computes.
++# and the survival at years 61 and 62 of the anchor's payout, from 60, inside the k cache,
++# which read the 연금사망률 at 120 and 121, past the x cache, which holds ages to 119:
++# modelx returns 0.0 at year 61, the table holding 120 at a rate of 1, and refuses 121
++# (M18's review, finding 8).  modelx answers a month outside cover with zero, the residual
++# there among them, refuses a code, a fund, a position and a year it does not hold, an age
++# the table does not hold, and computes a rate the tables hold at any age and year.  None
++# is a number modelx computes.
+ _EXTRACT_FIRST = EXTRACT_LABELS[0]
+ COMPILED_ONLY = [
+     ("net_cf", (1382,), ("ok", 0.0)), ("net_cf", (-1,), ("ok", 0.0)),
+@@ -8753,6 +9475,7 @@ COMPILED_ONLY = [
+     ("decl_rate", (-1,), ("raised", f"ValueError: point_id {_EXTRACT_FIRST}: "
+                                     f"crediting_table.csv has no band for its "
+                                     f"crediting_basis at year -1")),
++    ("ann_surv", (61,), ("ok", 0.0)),
+     ("ann_surv", (62,), ("raised", f"ValueError: point_id {_EXTRACT_FIRST}: "
+                                    f"mort_table.csv has no rate at attained age 121")),
+     ("mort_rate_at_age", (120,), None), ("ann_mort_rate_at_age", (120,), None),
+@@ -8760,6 +9483,21 @@ COMPILED_ONLY = [
+     ("comm_rate", (106,), ("ok", 0.0)),
+ ]
+ 
++# And on a point whose set holds a fund past fund_id_max, the far extract's first row
++# (_far, FAR_SET's funds 1 and 8), which proj_len() refuses in both engines alike, the cells
++# of that point called on their own, past the frame's check (JPLIB-SEC-PLAN.md §4,
++# *Decided at the review of M12*: a step names each cell that moves at a setting it
++# refuses): the fund past the j cache, read by its reader of the set and through every sum
++# over the set, raises IndexError compiled where modelx computes, the anchor's twin's
++# allocation of 0.5 to the fund and the account of 273,990 won entering month 0 among them
++# (M18's review, finding 8).  The account's instant is BEF_DEDUCT, 5.
++FAR_CASE = "compiled only, past fund_id_max"
++COMPILED_ONLY_FAR = [
++    ("fund_alloc", (8,), ("ok", 0.5)), ("fund_growth", (8,), None),
++    ("av_pp_at", (0, 5), ("ok", 273990.0)), ("av_pp_init", (), None), ("av_pp", (0,), None),
++    ("inv_income_pp", (0,), None), ("mth_deduct_pp", (0,), None),
++]
++
+ 
+ def _refusal_cases():
+     """Every refusal the compiled model must make as modelx does, as (case, the table, the
+@@ -8976,9 +9714,13 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+     cache, a position either side of the ``pos`` cache, a policy month past the ``m``
+     cache, a payout year either side of the ``k`` cache, an age past the ``x`` cache, a
+     policy year past the ``y`` cache, the roll-forward's residual in the ``t`` cache's last
+-    month, which reads the month after, past it, and the survival in year 62 of the
+-    anchor's payout, which reads an age past the ``x`` cache, each raising ``IndexError``
+-    compiled, beside what modelx does.  And ``Projection``'s ``idx`` at the table's edges
++    month, which reads the month after, past it, and the survival in years 61 and 62 of the
++    anchor's payout, which read ages past the ``x`` cache, the first of which modelx
++    computes, each raising ``IndexError`` compiled, beside what modelx does; and on a
++    point whose set holds a fund past ``fund_id_max``, refused by ``proj_len()`` in both
++    engines, the cells of that point called on their own past the frame's check, which
++    read the fund past the ``j`` cache, each raising ``IndexError`` compiled where modelx
++    computes (:data:`COMPILED_ONLY_FAR`).  And ``Projection``'s ``idx`` at the table's edges
+     (:data:`IDX_EDGES`): one past the last row raises ``IndexError`` in both engines,
+     compared by its type, the words being each engine's own, and ``-1`` is the last row in
+     both, its every outcome the last row's and modelx's, which a build without bounds
+@@ -9002,6 +9744,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+     assert len(extract) == 27
+     cases.append(("compiled only", extract, None, {},
+                   [(0, cell, args) for cell, args, _ in COMPILED_ONLY], ()))
++    cases.append((FAR_CASE, _far(extract), FAR_EDITS, {},
++                  [(0, cell, args) for cell, args, _ in COMPILED_ONLY_FAR], ()))
+     cases.append((IDX_CASE, extract, None, {}, IDX_EDGES, ()))
+     root = tmp_path / "refused"
+     compiled_case(build, root / "base")
+@@ -9032,7 +9776,7 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+     assert done.returncode == 0, done.stderr[-4000:]
+     got = pickle.loads(result.read_bytes())
+     found, refused, edges = [], 0, {}
+-    only = iter(COMPILED_ONLY)
++    only = {"compiled only": iter(COMPILED_ONLY), FAR_CASE: iter(COMPILED_ONLY_FAR)}
+     for (case, *_, calls, data), (files, *_), (want, want_data), (have, have_data) in zip(
+             cases, jobs, wants, got, strict=True):
+         have = [_named(did, files) for did in have]
+@@ -9049,8 +9793,8 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
+                 elif compiled_did != modelx_did:
+                     found.append(f"{where}: compiled {compiled_did}, modelx {modelx_did}")
+                 continue
+-            if case == "compiled only":
+-                _, _, does = next(only)
++            if case in only:
++                _, _, does = next(only[case])
+                 if does is not None and modelx_did != does:
+                     found.append(f"{where}: modelx {modelx_did}, not {does}")
+                 if does is None and (modelx_did[0] != "ok" or type(modelx_did[1]) is not
+-- 
+2.43.0
+

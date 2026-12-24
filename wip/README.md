@@ -21,13 +21,12 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M5-ci-E-rework` | `CI_KR_SEC`'s E-step rework on M5's review: `notes/records/M5-rework.md`, once written |
-| `M7-child-E-rework` | `Child_KR_SEC`'s E-step rework on M7's review: `notes/records/M7-rework.md`, once written |
+| `M4-wholelife-C-rework` | `WholeLife_KR_SEC`'s C-step rework on M4's review: `notes/records/M4-rework.md`, once written |
+| `M18-va-C-rework` | `VA_KR_SEC`'s C-step rework on M18's review: `notes/records/M18-rework.md`, once written |
 
-The reviews under way write to `notes/reviews/M18.md` (VA's C step), `notes/reviews/M4.md`
-(WholeLife's C step), `notes/reviews/M12.md` (Cancer's C step) and `notes/reviews/M14.md`
-(LTC's C step). The prompts of the steps still to start are in `notes/prompts/`:
-`M20-pension-C-review.md`, `M6-ci-C.md` and `M8-child-C.md`.
+The reviews under way write to `notes/reviews/M12.md` (Cancer's C step), `notes/reviews/M14.md`
+(LTC's C step), `notes/reviews/M20.md` (Pension's C step) and `notes/reviews/M8.md` (Child's
+C step). The prompt of the step still to start is in `notes/prompts/`: `M6-ci-C-review.md`.
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.
