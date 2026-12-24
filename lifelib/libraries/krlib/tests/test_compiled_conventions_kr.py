@@ -1439,8 +1439,10 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # Python.  Child's come with its C step (M8): the guard's own test; the
 # claims' total, its eleven kinds' codes, each kind 0 or more, the total against its
 # month's own kinds and the row where its order shows resting on no sum; and the benefit
-# cost on the row where its order shows, and the benefit cost, the risk premium and the
-# two residuals on the anchor's twin, each against its own terms added as sum() adds them
+# cost on the row where its order shows, and, since its review (M8's, finding 2), the
+# risk premium on the row where its order shows, each against its terms in S's order and
+# the terms reversed another sum, and the benefit cost, the risk premium and the two
+# residuals on the anchor's twin, each against its own terms added as sum() adds them
 # from Python 3.12, written out in the test, and a plain sum parting from one, resting on
 # no sum.  CI's come with its C step (M6): the guard's own test; the claims' total, S's
 # five kinds added left to right, an expression and no sum, whose kinds counted, each 0 or
@@ -1464,7 +1466,7 @@ HELD_BEFORE_THE_GUARD = {
     "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 7},
     "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
-              "test_the_sums_are_s_sums_bit_for_bit": 5},
+              "test_the_sums_are_s_sums_bit_for_bit": 8},
     "ci_insurance": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 7,
                      "test_the_sums_are_s_sums_bit_for_bit": 29},
 }

@@ -1766,9 +1766,10 @@ def child_money_floor(proj):
 # identity's, on 8 of the ten twins, by at most 1.2e-15, and the cash flow statement's,
 # whose net_cf reads the total, in 2,648 of their months, by at most 1.5e-11 won (measured
 # at M8).  Each is floored at a tenth of its check's tolerance on the twin,
-# child_exit_floor and child_money_floor, 8.4e-9 and 0.2 won at the least on the ten
-# twins, each millions of times above its parting; wherever sum() compensates they are held
-# to the bit, and test_child_kr_sec.py holds the sums themselves by float.hex.
+# child_exit_floor and child_money_floor, 3.6e-9 and 0.2 won at the least on the ten twins
+# (8.4e-9 on the eight whose residual parts), each millions of times above its parting;
+# wherever sum() compensates they are held to the bit, and test_child_kr_sec.py holds the
+# sums themselves by float.hex.
 CHILD_FLOORS_3_11 = {"check_exit_total_resid": child_exit_floor,
                      "check_net_cf_resid": child_money_floor}
 if not SUM_COMPENSATES:
