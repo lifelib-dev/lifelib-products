@@ -1618,7 +1618,9 @@ def twin_model(name, tmp_path_factory):
 # bits, the cap on two of the nine twins by at most 1.4e-16 relative and the instalments'
 # residual at 9 of their 379 anniversaries in payment by at most 3.2e-16 (measured at
 # M20), which T1's 1e-9 compares as equal, the residual a headroom of the 연금수령한도 and
-# no rounding about zero, so that no floor is needed; the guaranteed instalments'
+# no rounding about zero, so that no floor is needed, on any Python, which
+# test_pension_s_twins_take_no_floor_on_any_python holds (M20's review, finding 7); the
+# guaranteed instalments'
 # total, in a check, and the claims' three kinds are S's own sum(), at most two kinds
 # non-zero in a month; the 종신연금형's factor is S's loop in S's order; its fund, its
 # survival, its loan and its dividends make S's steps on S's operands in S's order, one
@@ -2187,6 +2189,25 @@ def test_whole_life_s_floor_holds_exactly_where_sum_compensates():
         assert TWIN_FLOORS.get("WholeLife_KR_SEC") == WHOLE_LIFE_FLOORS, TWIN_FLOORS
     else:
         assert "WholeLife_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
+
+
+def test_pension_s_twins_take_no_floor_on_any_python():
+    """``TWIN_FLOORS`` holds no floor for ``Pension_KR_SEC``, where ``sum()`` compensates or
+    adds left to right (M20's review, finding 7).
+
+    :data:`SUM_COMPENSATES` must be ``sum()``'s own answer on this interpreter, which
+    ``math.fsum``, rounding once, gives too.  ``Pension_KR_SEC``'s three sums are S's
+    ``sum()`` written out as it adds floats from Python 3.12, its twins S's bits where it
+    compensates, and on Python 3.11, where S's ``sum()`` adds left to right, the cap and the
+    연금수령한도's residual part from S's by at most 1.4e-16 and 3.2e-16 relative, which T1's
+    1e-9 compares as equal, no residual rounding about zero: so the rule (KRLIB-SEC-PLAN.md
+    §4, *Decided at the review of M15*, as refined and extended) asks no floor of it on
+    either Python, and T1 holds its twins at atol 0.  A floor would loosen a comparison and
+    so fail nothing; this holds its absence on every Python, as the scope tests above hold
+    Term's, Immediate's, Cancer's, Child's and CI's floors to their own.
+    """
+    assert SUM_COMPENSATES == (sum([0.1] * 10) == math.fsum([0.1] * 10)), SUM_COMPENSATES
+    assert "Pension_KR_SEC" not in TWIN_FLOORS, TWIN_FLOORS
 
 
 @sec_family

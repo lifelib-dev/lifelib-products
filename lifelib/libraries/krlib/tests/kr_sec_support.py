@@ -3153,7 +3153,10 @@ SEC_SPECS: dict[str, SecSpec] = {
     # proj_len() refuses an issue age below issue_age_min, a 연금개시나이 outside
     # annuity_start_age_min to annuity_start_age_max, a table whose terminal age passes
     # omega_age_max and a guarantee past the terminal age, each naming the point, and Data
-    # a 납입기간, a certain period or a guarantee off the contract's menus.
+    # a 납입기간, a certain period or a guarantee off the contract's menus, and a pricing
+    # table's holiday_max_years past Data.holiday_max_years_max, 3, the longest 납입유예
+    # the caches are sized for, which lengthens the 확정기간연금형's frame (M20's review,
+    # finding 1).
     "Pension_KR_SEC": SecSpec(
         twin="Pension_KR_S",
         column_map={"rate_scenario": "decl_path_id"},

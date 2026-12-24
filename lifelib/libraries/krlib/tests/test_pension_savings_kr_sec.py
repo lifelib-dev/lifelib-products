@@ -488,12 +488,51 @@ FUTURE_EXEMPT = SPLICE_EXEMPT
 # fund's, the surrender value's and the guaranteed instalments' residuals are exact zeros in
 # both models, each computing its two sides with the same operations on the same operands,
 # and are compared with every other cell, at no floor.  Each floor is held in one place, so
-# that a change of the rule is one line here.
+# that a change of the rule is one line here, and a test holds each to the rule and to the
+# partings above (test_each_residual_floor_sits_inside_its_check_s_tolerance).
 ABSOLUTE_RESIDUALS = frozenset({"check_pols_roll_fwd_resid"})
 MONEY_RESIDUALS = frozenset({"check_net_cf_resid"})
 RESIDUALS = ABSOLUTE_RESIDUALS | MONEY_RESIDUALS
 ABSOLUTE_FLOOR = 1e-11
 MONEY_FLOOR = 1e-11
+
+
+def test_each_residual_floor_sits_inside_its_check_s_tolerance():
+    """Each residual's floor is at most a tenth of its check's tolerance and at least ten
+    times the largest parting of the two models' residuals its comment records
+    (KRLIB-SEC-PLAN.md §4, *Decided at the review of M15*, as refined and extended; M20's
+    review, finding 7).
+
+    ``check_net_cf`` holds the money residual to ``roll_fwd_tol`` times ``max(1, P)``
+    times ``max(policy_count(), 1)``, and :data:`MONEY_FLOOR` is a share of the twin's
+    annual premium, which counts one contract; ``check_pols_roll_fwd`` holds the count's to
+    ``roll_fwd_tol`` times ``max(policy_count(), 1)``, and :data:`ABSOLUTE_FLOOR` is
+    absolute: so each floor sits ten times inside ``roll_fwd_tol``, read from the model's
+    source, and ten times above the parting the comment above :data:`RESIDUALS` records,
+    read from it, so that a residual parting from S's by less than its check can see is
+    still compared and no residual the models compute alike is failed.  A floor at or
+    above its tolerance would compare nothing the check's bool does not, and a floor
+    loosens a comparison, failing nothing: only this holds it.
+    """
+    source = (model_path(SEC) / "Projection" / "__init__.py").read_text(encoding="utf-8")
+    tol = float(re.search(r"^roll_fwd_tol = (\S+)$", source, re.MULTILINE).group(1))
+    assert tol == 1e-10, tol
+    module = pathlib.Path(__file__).read_text(encoding="utf-8")
+    block = module[module.index("# The S cells whose exact value is 0"):
+                   module.index("ABSOLUTE_RESIDUALS = frozenset(")]
+    comment = " ".join(line.lstrip("# ") for line in block.splitlines())
+    money = re.search(r"MONEY_FLOOR, ([\d.e-]+) of the annual premium, prem_pp\(\), where "
+                      r"the full grid's [\d,]+ rows part from S by at most ([\d.e-]+) of it",
+                      comment)
+    count = re.search(r"ABSOLUTE_FLOOR, ([\d.e-]+), where the rows part by at most "
+                      r"([\d.e-]+)\.", comment)
+    assert money and count, comment
+    for name, floor, found in (("MONEY_FLOOR", MONEY_FLOOR, money),
+                               ("ABSOLUTE_FLOOR", ABSOLUTE_FLOOR, count)):
+        stated, parting = (float(x) for x in found.groups())
+        assert floor == stated, (name, floor, stated)
+        assert floor * 10.0 <= tol * (1.0 + 1e-12), (name, floor, tol)
+        assert floor >= 10.0 * parting, (name, floor, parting)
 
 # The rates and the reads keyed by an attained age or a policy year, none of which may be
 # evaluated before issue (R1, D4), though each answers 0 there.
@@ -2459,6 +2498,7 @@ D325 = _label(_C, "derived", 9, 325)        # in payment on the ratchet
 F13 = _label(_C, "future", 8, -13)          # the hybrid point issued 13 months on
 C30 = _label(_C, "derived", 6, 30)          # the 5년납 certain form in its deferral
 R61 = _label(_C, "derived", 6, 61)          # in payment, its pyeonggaaek at its floor
+C421 = _label(_C, "derived", 4, 421)        # the 20-year certain form in payment
 del _C
 
 _FIRST_PAST_1 = math.nextafter(1.0, 2.0)
@@ -2493,6 +2533,28 @@ def _held_above(edge):
 def _held_at_most(edge):
     """``edge`` where a table holds it as itself, or the largest float below it held."""
     return edge if _read_back(edge) == edge else _held_below(edge)
+
+
+def _float_edge(holds, lo, hi):
+    """The smallest float in ``(lo, hi]`` at which ``holds``, false at ``lo`` and true at
+    ``hi`` and monotone between, is true."""
+    while True:
+        mid = lo + (hi - lo) / 2
+        if not lo < mid < hi:
+            return hi
+        lo, hi = (lo, mid) if holds(mid) else (mid, hi)
+
+
+def _held_edge(holds, lo, hi):
+    """``(edge, past)``: the smallest float a table holds as itself at which ``holds`` is
+    true, and the largest below it so held at which it is false."""
+    edge = _float_edge(holds, lo, hi)
+    while not (_read_back(edge) == edge and holds(edge)):
+        edge = math.nextafter(edge, math.inf)
+    past = math.nextafter(edge, -math.inf)
+    while not (_read_back(past) == past and not holds(past)):
+        past = math.nextafter(past, -math.inf)
+    return edge, past
 
 
 # The pricing items rule 19 reads, as shipped, and the most annuity a 평가액 strikes there,
@@ -3062,6 +3124,64 @@ def test_the_future_horizon_is_a_reference_that_bounds_future_business(tmp_path)
         model.close()
 
 
+# Data.holiday_max_years_max, as (the bound, the pricing table's holiday_max_years or None
+# for the shipped 3, the outcome): the shipped 3, and 3.0, read as its int; 2, below the
+# shipped table's 3, and 2.0, its other form, each refused printing 2; 3.0 below a table's
+# 4, refused printing 3; and the bound itself refused where it is negative, not finite or
+# not whole, which the compiled model's int would cut.
+HOLIDAY_BOUNDS = [(3, None, None), (3.0, None, None), (2, None, "past"), (2.0, None, "past"),
+                  (3.0, 4, "past"), (-1, None, "negative"), (-1.0, None, "negative"),
+                  *[(value, None, "not finite") for value in (math.nan, math.inf, -math.inf)],
+                  *[(value, None, "not whole") for value in (2.5, -0.5)]]
+
+
+def test_the_longest_napip_yuye_is_a_reference_the_pricing_table_is_held_to(tmp_path):
+    """``Data.holiday_max_years_max`` bounds the pricing table's ``holiday_max_years``, the
+    longest 납입유예, which ``spec_sec.py`` sizes the caches from (M20's review, finding 1).
+
+    A 납입유예 lengthens a 확정기간연금형 frame from issue, ``12 (Y - x + h + k)``, and
+    ``Pension_KR_S`` bounds ``holiday_max_years`` by nothing, so that past the caches the
+    compiled model would raise ``IndexError`` where modelx projects.  3 as shipped, the
+    product's three spells of a year (``pricing_table.csv``'s provenance): the shipped table
+    is read at 3 and at 3.0, a whole float read as its int; a bound below the table's value
+    refuses it by file and line, printing the bound as the compiled model holds it, an int,
+    in both of its forms; and a bound that is negative, not finite or not whole is refused
+    itself (:data:`HOLIDAY_BOUNDS`).  The pricing table's 4 past the shipped bound is
+    :data:`UNREADABLE`'s, and the compiled refusal test runs every case compiled.
+    """
+    model = mx.read_model(_sec_inputs(tmp_path / "shipped", _committed()),
+                          name=_name("holiday_bound"))
+    tables = {}
+    try:
+        assert model.Data.holiday_max_years_max == 3
+        assert type(model.Data.holiday_max_years_max) is int
+        refusals = {
+            "negative": "holiday_max_years_max must be 0 years or more, not {:.0f}",
+            "not finite": "holiday_max_years_max must be a finite number of years, not {}",
+            "not whole": "holiday_max_years_max must be a whole number of years, not {}"}
+        for bound, years, kind in HOLIDAY_BOUNDS:
+            if years is not None and years not in tables:
+                tables[years] = mx.read_model(
+                    _sec_inputs(tmp_path / f"years{years}", _committed(),
+                                {PRICING: _pricing_item("holiday_max_years", years)}),
+                    name=_name("holiday_years"))
+            target = tables[years] if years is not None else model
+            target.Data.holiday_max_years_max = bound
+            if kind is None:
+                assert len(target.Data.pricing_values()) > 0, bound
+                assert len(target.Data.model_point_table()) == len(_committed()), bound
+            elif kind == "past":
+                _refused_exactly(target.Data.pricing_values,
+                                 _HOLIDAY_PAST.format(int(bound)))
+            else:
+                _refused_exactly(target.Data.pricing_values,
+                                 refusals[kind].format(float(bound)))
+            target.Data.holiday_max_years_max = 3
+    finally:
+        for other in (model, *tables.values()):
+            other.close()
+
+
 def _run_sec(script, *args, check=True):
     """Run ``script``, a copy of ``run_sec.py``, with ``args``: its ASCII output, or the
     completed process where ``check`` is false.  The runner writes UTF-8 on every platform,
@@ -3492,13 +3612,42 @@ _PENSION_PP = {"basis": "pension", "segment": "premium_paying"}
 _SAVINGS_PP = {"basis": "savings", "segment": "premium_paying"}
 _YEARS = "a whole number, 0 or more, below 2**53"
 
+
+def _law_overflows(c):
+    """Whether ``c ** 119``, the male issue table's law at the oldest age ``mort_anchors``'
+    rule 6 reads, its setback 0 and its terminal age 120, passes the largest float."""
+    try:
+        return not math.isfinite(c ** 119.0)
+    except OverflowError:
+        return True
+
+
+# The law's domain at its edge (M20's review, finding 6): rule 6 refuses a law whose power
+# c ** y passes the largest float at an age a projection reads, reading the overflow
+# itself, alike in both engines (M20's Departures 19); on the male issue table the oldest
+# power it reads is c ** 119, so the largest law_c a table holds as itself at which it is
+# finite, about 389.38, and the smallest past it, one float on.
+_LAW_PAST, _LAW_EDGE = _held_edge(_law_overflows, 1.0, 1e10)
+_LAW_REFUSED = (f"{ANCHOR}: the law of annuitant_issue M, A + B c**y, yields no rate at "
+                f"age 119, which a projection reads; its parameters are outside the law's "
+                f"domain")
+
+# The bound of the pricing table's holiday_max_years, Data.holiday_max_years_max, 3, its
+# refusal as it prints it.
+_HOLIDAY_PAST = (f"{PRICING}: holiday_max_years must be at most holiday_max_years_max, {{}}, "
+                 f"the longest napip yuye the caches are sized for (spec_sec.py); it is not "
+                 f"on line [24]")
+
 # A table a reader cannot read, or whose value is not a number in its range, as (case, the
 # file, its edit, the Data cell that refuses it, its message, the point a projection meets
 # it on).  Every point reads every table, each Data cell checking its whole table, so a
 # value no point reads is refused too: the revised female rate at 41, and the anchor
 # table's revised items, which no shipped point reads.  Each key read as a whole number is
 # refused at a half (KRLIB-SEC-PLAN.md §4, *Decided at the review of M1*), and each range
-# one float past its edge, which TABLE_EDGES holds read.
+# one float past its edge, which TABLE_EDGES holds read: the law's domain among them, at
+# the law one float past its edge (M20's review, finding 6); and the pricing table's
+# holiday_max_years a year past Data.holiday_max_years_max, 3, the longest 납입유예 the
+# caches are sized for (M20's review, finding 1).
 UNREADABLE = [
     # mort_table.csv
     ("no mort_rate column", MORT, _without("mort_rate"), "mort_rates",
@@ -3584,6 +3733,9 @@ UNREADABLE = [
      _written("value", 1e10, _item_of("annuitant_issue", "M", "law_c")), "mort_anchors",
      f"{ANCHOR}: the law of annuitant_issue M, A + B c**y, yields no rate at age 31, which "
      f"a projection reads; its parameters are outside the law's domain", 1),
+    ("a law one float past its domain's edge", ANCHOR,
+     _written("value", _LAW_PAST, _item_of("annuitant_issue", "M", "law_c")),
+     "mort_anchors", _LAW_REFUSED, 1),
     # lapse_table.csv
     ("no lapse_rate column", LAPSE, _without("lapse_rate"), "lapse_rates",
      f"{LAPSE} has no lapse_rate column", 1),
@@ -3667,6 +3819,9 @@ UNREADABLE = [
     ("a pricing item twice", PRICING, _repeated(_key_is("item", "holiday_max_years")),
      "pricing_values", f"{PRICING}: each item must appear once; one appears twice on line "
      f"[24, 26]", 1),
+    ("a holiday maximum past its bound", PRICING,
+     _written("value", 4, _key_is("item", "holiday_max_years")), "pricing_values",
+     _HOLIDAY_PAST.format(3), 1),
     *[(f"a {name}", PRICING, _written("value", value, _key_is("item", item)),
        "pricing_values", _on_line(PRICING, f"{item} must be {words}", line), 1)
       for name, item, value, words, line in (
@@ -3742,6 +3897,7 @@ UNREADABLE_CORE = frozenset({
     "a mortality rate one float past 1", "an item twice", "an item missing",
     "a terminal age without rates", "a blank law parameter", "a law_c of 0",
     "a terminal age of 119.5", "a terminal age past the rates", "a law outside its domain",
+    "a law one float past its domain's edge", "a holiday maximum past its bound",
     "an unknown segment", "a policy year of 3.5", "a policy year twice",
     "a segment without its year 0", "a lapse rate one float past 1", "a blank path",
     "a month of 60.5", "a path's month twice", "a declared rate of -1",
@@ -3804,28 +3960,6 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
 # 계약체결비용 over 25 years, (1 + avg_decl_rate) ** 24, is above 0.
 
 _MORT_FACTOR = float(_SHIPPED_PRICING["mort_be_factor"])
-
-
-def _float_edge(holds, lo, hi):
-    """The smallest float in ``(lo, hi]`` at which ``holds``, false at ``lo`` and true at
-    ``hi`` and monotone between, is true."""
-    while True:
-        mid = lo + (hi - lo) / 2
-        if not lo < mid < hi:
-            return hi
-        lo, hi = (lo, mid) if holds(mid) else (mid, hi)
-
-
-def _held_edge(holds, lo, hi):
-    """``(edge, past)``: the smallest float a table holds as itself at which ``holds`` is
-    true, and the largest below it so held at which it is false."""
-    edge = _float_edge(holds, lo, hi)
-    while not (_read_back(edge) == edge and holds(edge)):
-        edge = math.nextafter(edge, math.inf)
-    past = math.nextafter(edge, -math.inf)
-    while not (_read_back(past) == past and not holds(past)):
-        past = math.nextafter(past, -math.inf)
-    return edge, past
 
 
 def _d12(i):
@@ -3958,7 +4092,10 @@ _DEDUCTION_TO_0 = (f"{TABLE}: avg_decl_rate, {_DEDUCTION_PAST}, must leave (1 + 
 # order, each breaking two and named by the first: the joins before the survival, the
 # survival before the credited rate, and inside rule 24 the certain factor before the life
 # one, the floor scenario's paths, which only the certain form reads, at a rate leaving
-# d^(12) at 0 and every other path and the ladder one float above -1.
+# d^(12) at 0 and every other path and the ladder one float above -1; and rule 24 before
+# rule 25, the deduction's discount a float past its edge on the anchor's twin made a
+# 25-year 전기납 beside every path and the ladder one float above -1 (M20's review,
+# finding 5).
 ZERO_DIVISORS = [
     ("a mortality rate of 1 before the switch", {MORT: _issue_rate_at_50(1.0)}, None,
      _reading_50, _SURVIVAL_TO_0, 1),
@@ -3989,10 +4126,15 @@ ZERO_DIVISORS = [
     ("the deduction's discount a float past its edge",
      {PRICING: _deduction_at(_DEDUCTION_PAST)}, _WHOLE_TERM, lambda c: c.index == T1,
      _DEDUCTION_TO_0, 1),
+    ("the life factor's powers beside the deduction's discount",
+     {PRICING: _deduction_at(_DEDUCTION_PAST), PATHS: _all_paths(_FIRST_ABOVE_MINUS_1),
+      LADDERS: _all_ladders(_FIRST_ABOVE_MINUS_1)}, _WHOLE_TERM, _life_deferred,
+     _LIFE_TO_0, 1),
 ]
 ZERO_DIVISORS_CORE = frozenset({"a mortality rate a float past the factor's edge before "
                                 "the switch",
                                 "the deduction's discount a float past its edge",
+                                "the life factor's powers beside the deduction's discount",
                                 "a mortality rate of 1 at the last age the deferral reads",
                                 "a credited rate leaving the certain factor's d^(12) at 0",
                                 "a credited rate a float past the life factor's edge"})
@@ -4087,8 +4229,10 @@ def test_a_survival_the_projection_takes_to_0_by_the_switch_raises_s_own_words(t
 # the whole 해약환급금 on the every-module point; a run-off of two years and a level period of
 # one on the hybrid point, whose 해약공제액 they shape; a tax item no formula reads, blank; the
 # ladder's floor and a loan rate one float above -1, on the floor scenario's point and the
-# every-module one; the 계약체결비용 over 0 years; and an annuity charge of 1, the whole annuity,
-# every annuity in payment at 0, as Pension_KR_S strikes it there.
+# every-module one; the 계약체결비용 over 0 years; an annuity charge of 1, the whole annuity,
+# every annuity in payment at 0, as Pension_KR_S strikes it there; and the law at its
+# domain's edge, the largest law_c at which the male issue table's c ** 119 is finite,
+# which the anchor projects on, the law off the file's rates (M20's review, finding 6).
 TABLE_EDGES = [
     ("a mortality rate of 0", MORT,
      _written("mort_rate", 0.0, _mort("annuitant_issue", "M", 60)), "mort_rates", 1,
@@ -4145,6 +4289,9 @@ TABLE_EDGES = [
      "pricing_values", 1, set()),
     ("the deduction's discount at its edge", (PRICING, TABLE),
      (_deduction_at(_DEDUCTION_EDGE), _WHOLE_TERM), "pricing_values", 1, set()),
+    ("the law at its domain's edge", ANCHOR,
+     _written("value", _LAW_EDGE, _item_of("annuitant_issue", "M", "law_c")),
+     "mort_anchors", 1, {"check_mort_law"}),
 ]
 
 # The default run reads the edges a refusal of its own turns on: a probability at 0, at
@@ -4157,7 +4304,8 @@ TABLE_EDGES_CORE = frozenset({"a mortality rate of 0",
                               "a mortality rate of 1 at the yeongeum gaesi nai",
                               "a credited rate of 0 at the switch",
                               "a draw of the whole haeyak hwangeupgeum",
-                              "a guarantee ending at the terminal age"})
+                              "a guarantee ending at the terminal age",
+                              "the law at its domain's edge"})
 assert TABLE_EDGES_CORE <= {c[0] for c in TABLE_EDGES}
 
 
@@ -5956,12 +6104,35 @@ def _sum_table():
 # The twins the bits test reads: S's nine points, on which a plain total parts from sum's
 # in the deduction, on points 3 and 6, and in the instalments, at anniversaries in payment
 # (KRLIB-SEC-PLAN.md §6.8, *C*, *Sums*); and LOADING_TWIN, on which one parts in the
-# loading.  T1 holds S's nine twins at rtol 0 besides.  No order of a sum's terms shows on
-# a row the contract accepts: reversed, each of the three compensated sums gave its own
-# bits on every one of 60,000 draws of the premium, the term, the charges, their years and
-# the 평균공시이율 (M20), and the instalments of a payment year are equal, so the bits hold
-# no order, and none is held.
+# loading.  T1 holds S's nine twins at rtol 0 besides.
 SUM_TWINS = (*S_POINTS, LOADING_TWIN)
+
+# The 주6 deduction's order shows on an accepted row of the test's own making (M20's
+# review, finding 2), as WholeLife's claims total's does on its (M4's review, finding 1):
+# S point 1's twin at a 기본보험료 of ₩2,808,280 a year, on a pricing table whose
+# 평균공시이율 is 3,859,670,642,563,481.5, a rate above -1, which Data accepts, and whose
+# 별표 14 coefficient is 0.0025, every other value shipped.  The deduction is a geometric
+# series over the 계약체결비용's seven years, the acquisition amount over (1 + i) ** s, and
+# at a discount near 2**52 its second and third terms add to an odd multiple of half an
+# ulp of the first, beside a rounding tie, so that the compensated sum in S's order,
+# 0x1.4918666666667p+15, parts from the same terms reversed, 0x1.4918666666668p+15, where
+# the C step's 60,000 draws, the 평균공시이율 at most 2, met neither that rate nor that
+# structure; and the coefficient brings the gross amount within a factor of two of the
+# deduction, so that the cap keeps the last bit, 0x1.1ab1602752545p+15 in S's order and
+# ...544p+15 with the deduction reversed.  The loading's two runs of equal terms showed
+# their order on none of the review's 200,000 draws, and a payment year's instalments
+# are equal.
+ORDER_ROW = 26
+ORDER_PREMIUM = 2808280.0
+ORDER_EDITS = {PRICING: _then(_pricing_item("avg_decl_rate", 3859670642563481.5),
+                              _pricing_item("surr_chg_cap_rate", 0.0025))}
+
+
+def _order_table():
+    """S point 1 at :data:`ORDER_PREMIUM`, under the label :data:`ORDER_ROW`."""
+    row = _s_table().loc[[1]].assign(policy_id="KR-PEN-9026", premium_pp=ORDER_PREMIUM)
+    row.index = pd.Index([ORDER_ROW], name="point_id")
+    return row
 
 # The sums Pension_KR_S takes with sum(), each named for what it totals.
 SUM_NAMES = ("loading", "deduction", "instalments")
@@ -5991,10 +6162,33 @@ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
     plain sum of the same terms on some twin, so that the comparison can fail
     (KRLIB-SEC-PLAN.md §6.8, *C*, *Sums*): the deduction on S's points 3 and 6, the
     instalments at anniversaries in payment, and the loading on :data:`LOADING_TWIN`.
+
+    And the deduction's order, on :data:`ORDER_ROW`, on its own pricing table
+    (:data:`ORDER_EDITS`): first, on any Python, the row is accepted, every check closing,
+    its deduction's terms are S's, its cap is its terms added as ``sum`` adds them from
+    Python 3.12 (:func:`_compensated`), and the same terms reversed give another deduction
+    and another cap, so that the row keeps its power; then, past the guard, the cap is S's
+    by ``float.hex``.  A loop summing the deduction from its last year down, or in any
+    order but S's, parts there.
     """
     rows, apart_plainly = [], dict.fromkeys(SUM_NAMES, 0)
+    order_s, order_sec = _variant_twins(tmp_path / "order", _order_table(), ORDER_EDITS)
     s, sec = _variant_twins(tmp_path, _sum_table())
     try:
+        op, osp = _point(order_sec, ORDER_ROW), _point(order_s, ORDER_ROW)
+        assert all(op.cells[check]() for check in CHECK_CELLS), ORDER_ROW
+        o_loading, o_deduction = _cap_terms(op)
+        assert o_deduction == _cap_terms(osp)[1] and len(o_deduction) == 7, o_deduction
+        forward = _compensated(o_deduction)
+        backward = _compensated(list(reversed(o_deduction)))
+        assert forward.hex() != backward.hex(), (forward.hex(), backward.hex())
+        order_cap = op.surr_chg_cap_pp()
+        written = _cap_value(op, _compensated(o_loading), forward)
+        reversed_cap = _cap_value(op, _compensated(o_loading), backward)
+        assert order_cap.hex() == written.hex() != reversed_cap.hex(), (
+            order_cap.hex(), written.hex(), reversed_cap.hex())
+        order_s_cap = osp.surr_chg_cap_pp()
+        del op, osp
         table = sec.Data.model_point_table()
         for key, label in zip(point_keys(sec), table.index):
             p, sp = projection(sec, key), _point(s, label)
@@ -6032,8 +6226,9 @@ def test_the_sums_are_s_sums_bit_for_bit(tmp_path):
                  if float(mine).hex() != float(want).hex()]
         assert not found, f"{len(found)} sums apart: {found[:10]}"
         assert all(apart_plainly.values()), apart_plainly
+        assert order_cap.hex() == order_s_cap.hex(), (order_cap.hex(), order_s_cap.hex())
     finally:
-        for model in (sec, s):
+        for model in (sec, s, order_sec, order_s):
             _release_all(model)
             model.close()
 
@@ -6083,6 +6278,88 @@ def test_the_cap_is_s_cap_at_an_infinite_total(tmp_path):
             model.close()
 
 
+# The 표준해약공제액's loading past the largest float (M20's review, finding 3): the anchor's
+# twin at a 기본보험료 of 1e308 a year, on a tax table whose contribution_ceiling is the
+# largest float and a pricing table whose two charges take 0.5 of the premium each, the
+# edges TABLE_EDGES reads, every value inside its domain: the loading's monthly terms reach
+# an infinity, the sum with them, and the cap, S's max(0, gross - deduct), is 0.0.
+LOADING_PAST = {TAX: _written("value", sys.float_info.max,
+                              _key_is("item", "contribution_ceiling")),
+                PRICING: _then(_pricing_item("acq_charge_rate", 0.5),
+                               _pricing_item("maint_charge_rate", 0.5))}
+LOADING_PAST_PREMIUM = 1e308
+
+
+def _instalments_past(table):
+    """The model point table with :data:`C421`, the 20-year 확정기간연금형 in payment at 421,
+    paying the largest float a year on a 평가액 of a 11.9th of it, which strikes it (rule
+    19): a payment year's twelve instalments add to an infinity (M20's review, finding
+    3)."""
+    return _then(_set("annuity_amount_pp_init", [C421], sys.float_info.max),
+                 _set("annuity_fund_net_pp_init", [C421], sys.float_info.max / 11.9))(table)
+
+
+def test_the_loading_and_the_instalments_are_s_at_an_infinite_total(tmp_path):
+    """Where the 표준해약공제액's loading or a payment year's instalments pass the largest
+    float, the cap and the limit's residual are ``Pension_KR_S``'s, each compensated sum's
+    finite guard keeping the total an infinity (JPLIB-SEC-PLAN.md §4, *Decided at the
+    review of M8*; M20's review, finding 3).
+
+    On S point 1's twin at :data:`LOADING_PAST_PREMIUM` on :data:`LOADING_PAST`'s tables,
+    the loading's terms reach an infinity, which the terms added with the carried error put
+    back whatever it is turn to NaN (:func:`_unguarded`), so that the case is the one it
+    names: the cap, the 해약공제액 it caps and the cap's residual in the first month are S's,
+    by ``float.hex`` and by ``repr``, the cap 0.0.  And on the committed point
+    :func:`_instalments_past` strikes, at each anniversary of its payment in the frame, the
+    twelve instalments add to an infinity, the unguarded loop to NaN, and the residual,
+    the limit less them, is their terms added as ``sum`` adds them on this interpreter,
+    ``-inf``.  On any Python: ``sum`` gives the infinity whether it adds left to right or
+    compensates.  The compiled section holds the compiled loops on the same rows.
+    """
+    s, sec = _variant_twins(tmp_path / "loading",
+                            _s_table().loc[[1]].assign(premium_pp=LOADING_PAST_PREMIUM),
+                            LOADING_PAST)
+    try:
+        sp, p = _point(s, 1), _point(sec, 1)
+        loading, deduction = _cap_terms(p)
+        assert math.isinf(_compensated(loading)) and math.isnan(_unguarded(loading)), (
+            _compensated(loading), _unguarded(loading))
+        assert math.isnan(_cap_value(p, _unguarded(loading), _compensated(deduction)))
+        apart = []
+        for name, args in (("surr_chg_cap_pp", ()), ("surr_chg_pp", (0,)),
+                           ("check_surr_chg_cap_resid", (0,))):
+            want, have = sp.cells[name](*args), p.cells[name](*args)
+            if (float(want).hex(), repr(want)) != (float(have).hex(), repr(have)):
+                apart.append(f"{name}{args}: {have!r}, S {want!r}")
+        assert p.surr_chg_cap_pp() == 0.0 and not apart, apart
+        del sp, p
+    finally:
+        for model in (sec, s):
+            _release_all(model)
+            model.close()
+    model = _read_edited(tmp_path / "instalments", _instalments_past)
+    try:
+        p = _point(model, C421)
+        months, apart = [], []
+        for t in _limit_months(p):
+            terms = _instalments(p, t)
+            if not math.isinf(_compensated(terms)):
+                continue
+            months.append(t)
+            if not math.isnan(_unguarded(terms)):
+                apart.append(f"t = {t}: unguarded {_unguarded(terms)!r}, not NaN")
+            want = p.annuity_limit_pp(t) - sum(terms)
+            have = p.check_annuity_limit_resid(t)
+            if (float(want).hex(), repr(want)) != (float(have).hex(), repr(have)):
+                apart.append(f"t = {t}: {have!r}, its terms {want!r}")
+        assert months and not apart, (months, apart)
+        assert p.check_annuity_limit_resid(months[0]) == -math.inf, months
+        del p
+    finally:
+        _release_all(model)
+        model.close()
+
+
 # The twins the all-total test reads beside the committed points: the anchor, the
 # 확정기간연금형 point with its maturity, the every-module point, and the variants at the
 # longest cover, with every module on and with the 해약공제액 at its cap, each kind of
@@ -6100,17 +6377,24 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
     are non-zero in a month (KRLIB-SEC-PLAN.md §6.8, *C*, *Sums*): the death and the
     surrender claims in the deferral and the instalment from the 연금개시일, a death in
     payment paying nothing; and the sum of two floats is their one rounded addition,
-    whether ``sum`` compensates or not, in either order.  And the instalment, the first
-    term, is never a negative zero, a literal 0.0 off payment and an amount of 0 or more
-    times a count of 0 or more in it, so no start's sign can show, ``sum``'s int 0 or this
-    chain's ``0.0`` alike: neither the order nor the start is a choice a row could tell.
-    So, in every month of every committed point's frame and the month after it, and of the
-    twins of :data:`ALL_TWINS` (:func:`_variant_twins`): the kinds non-zero together are
-    counted, the annuity never beside the death or the surrender claim and never -0.0,
-    which are asserted, and two in some month, so that the count is no vacuous one; the
-    total is compared by ``float.hex`` with the row's own three kinds added in S's order,
-    written out here; and on every twin with S's ``claims(t)`` itself, by ``float.hex``.
-    T1 compares the totals to 1e-9; this compares their bits, on any Python.
+    whether ``sum`` compensates or not, in either order.  And the death claim, the second
+    term, is never a negative zero, the death benefit at ``t + 1`` a floor at ``0.0``
+    times the month's deaths, a floor at ``0.0`` in payment, so no start's sign can show,
+    ``sum``'s int 0 or this chain's ``0.0`` alike, adding it turning any -0.0 before it to
+    0.0: neither the order nor the start is a choice a row could tell.  The instalment, the
+    first term, is -0.0 on an accepted row, an annuity in payment written -0.0, which
+    ``Data`` reads as a number, 0 or more (M20's review, finding 10), so the premise is the
+    death claim's, not the instalment's.  So, in every month of every committed point's
+    frame and the month after it, and of the twins of :data:`ALL_TWINS`
+    (:func:`_variant_twins`): the kinds non-zero together are counted, the annuity never
+    beside the death or the surrender claim and the death claim never -0.0, which are
+    asserted, and two in some month, so that the count is no vacuous one; the total is
+    compared by ``float.hex`` with the row's own three kinds added in S's order, written
+    out here; and on every twin with S's ``claims(t)`` itself, by ``float.hex``.  And on
+    the committed table with the anchor at 301 and the 20-year certain form at 659 paying
+    an annuity of -0.0 (:func:`_negative_annuities`), the instalment is -0.0 in every month
+    of their frames, the death claim never, and the total 0.0 from either start.  T1
+    compares the totals to 1e-9; this compares their bits, on any Python.
     """
     total = _code(sec_model.Projection, "ALL")
     kinds = [_code(sec_model.Projection, kind) for kind in KINDS]
@@ -6130,9 +6414,9 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
                     if annuity != 0.0 and (death != 0.0 or lapse != 0.0):
                         found.append(f"{model.name} point {label}, t = {t}: the kinds "
                                      f"{(annuity, death, lapse)}")
-                    if math.copysign(1.0, annuity) < 0.0:
-                        found.append(f"{model.name} point {label}, t = {t}: the annuity "
-                                     f"{annuity!r}, a negative zero")
+                    if math.copysign(1.0, death) < 0.0:
+                        found.append(f"{model.name} point {label}, t = {t}: the death "
+                                     f"claim {death!r}, a negative zero")
                     chain = ((0.0 + annuity) + death) + lapse
                     if p.claims(t, total).hex() != chain.hex():
                         found.append(f"{model.name} point {label}, t = {t}: "
@@ -6151,6 +6435,37 @@ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
         for model in (sec, s):
             _release_all(model)
             model.close()
+    model = _read_edited(tmp_path / "negative", _negative_annuities)
+    try:
+        for label in NEGATIVE_ANNUITIES:
+            p = _point(model, label)
+            assert p.proj_len() > 0, label
+            for t in range(p.proj_len() + 1):
+                annuity, death, lapse = (p.claims(t, kind) for kind in kinds)
+                if t < p.proj_len():
+                    assert annuity == 0.0 and math.copysign(1.0, annuity) < 0.0, (
+                        label, t, annuity)
+                assert math.copysign(1.0, death) > 0.0, (label, t, death)
+                for start in (0.0, -0.0):
+                    chain = ((start + annuity) + death) + lapse
+                    assert p.claims(t, total).hex() == chain.hex() == "0x0.0p+0", (
+                        label, t, start)
+            del p
+    finally:
+        _release_all(model)
+        model.close()
+
+
+# The committed points paying an annuity of -0.0 in the all-total test: the anchor in
+# payment at 301 and the 20-year certain form at its last instalment, 659 (M20's review,
+# finding 10).
+NEGATIVE_ANNUITIES = (D301, _label(_committed(), "derived", 4, 659))
+
+
+def _negative_annuities(table):
+    """The model point table with each point of :data:`NEGATIVE_ANNUITIES` paying an
+    annuity of -0.0 a year, which ``Data`` reads as a number, 0 or more."""
+    return _set("annuity_amount_pp_init", list(NEGATIVE_ANNUITIES), -0.0)(table)
 
 
 # The death claim past the largest float: S point 1 and its twin at a count of 1e306, which
@@ -6200,13 +6515,19 @@ def test_the_all_total_is_s_total_at_an_infinite_total(tmp_path):
 # point 6's floor and point 8's hybrid, which the generator turns into paths of their own;
 # each flag on and off; and the numbers Pension_KR_S reads with int, the ages, the terms
 # and the holiday, written as floats, which Data reads by value: a fraction Data refuses
-# (its rules), so the decodes meet none.
+# (its rules), so the decodes meet none.  The savings point comes first: Data numbers a
+# point's basis by its place among the lapse table's bases, sorted, pension then savings,
+# and a table whose first row is on pension, as S's and the committed one are, gives the
+# same numbers as a decode that numbered the bases by their first appearance in the model
+# point table, which this order tells apart, each point's lapse rate then read from the
+# other basis in every month (M20's review, finding 4).
 DECODED = [
+    (5, {"lapse_basis": "savings"}),
     (1, {"sex": "M"}), (2, {"sex": "F"}),
     (1, {"payout_form": "life_guar"}), (4, {"payout_form": "certain"}),
     (1, {"mort_vintage": "issue"}), (7, {"mort_vintage": "commencement"}),
     (9, {"mort_vintage": "ratchet"}),
-    (1, {"lapse_basis": "pension"}), (5, {"lapse_basis": "savings"}),
+    (1, {"lapse_basis": "pension"}),
     (1, {"rate_scenario": "base"}), (6, {"rate_scenario": "floor"}),
     (8, {"rate_scenario": "hybrid"}),
     (1, {"min_fund_on": 0, "loan_on": 1, "par": 1, "div_rate": 0.002}),
@@ -6253,7 +6574,9 @@ def test_every_decode_is_pension_kr_s_own_on_every_value(tmp_path):
     """``Data`` decodes every value a column can hold as ``Pension_KR_S``'s cells read it.
 
     A point of each case of :data:`DECODED` goes into a copy of S's table, and its twin,
-    generated from it, into a copy of SEC's.  On each pair every cell of
+    generated from it, into a copy of SEC's, the first on the ``savings`` basis, so that a
+    basis numbered by its first appearance in the table, not its place among the lapse
+    table's, would part.  On each pair every cell of
     :data:`DECODING_CELLS` agrees exactly, in value and in type, the labels, the flags and
     the numbers S reads with ``int`` among them, written as floats; each decode of
     :data:`DECODES` is S's reading of the text, as an int: the sex's row, M 0 and F 1, the
@@ -6721,7 +7044,11 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     future_horizon_mth + 2``, and ``Data``'s ``read_last_mth``, the paths' last month, to
     the cache's last element, one less; ``m`` to ``12 * (omega_age_max - issue_age_min +
     1)``; ``table`` to the two table codes; and ``(table, x)`` to the two by
-    ``omega_age_max - issue_age_min + 1``.  The caches of ``t`` and a code share one inner
+    ``omega_age_max - issue_age_min + 1``; and the 확정기간연금형's frame, which a 납입유예
+    lengthens, to at most ``annuity_start_age_max + holiday_max_years_max - issue_age_min +
+    20`` years from issue, the longest certain period on ``Data``'s menu 20, inside the
+    life form's, ``Data.holiday_max_years_max`` bounding the pricing table's longest
+    납입유예 (M20's review, finding 1).  The caches of ``t`` and a code share one inner
     width, 7, since gcc refuses two widths of one outer size and MSVC, which builds the
     Windows leg, accepts them (UKLIB-SEC-PLAN.md §6.3, *Record -- M8*); and the codes are
     dense from 0, ints, the timings and the instants one numbering of 7, the kinds and the
@@ -6737,7 +7064,10 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
     for formula in ("12 * (omega_age_max - issue_age_min + 1) + future_horizon_mth + 2",
                     "which is 12 * (omega_age_max - issue_age_min + 1).",
                     "which is omega_age_max - issue_age_min + 1.",
-                    "ANNUITANT_REVISED = 1, the codes, 2."):
+                    "ANNUITANT_REVISED = 1, the codes, 2.",
+                    "annuity_start_age_max + holiday_max_years_max - issue_age_min + 20 "
+                    "years from issue",
+                    "80 + 3 - 0 + 20 = 103 years, 1,236 months"):
         assert formula in comment, formula
     spec = ast.literal_eval(source)["spaces"]["Projection"]
     sizes = spec["cells_param_size"]
@@ -6756,6 +7086,11 @@ def test_the_spec_sizes_each_cache_as_its_comment_derives():
                                               "annuity_start_age_min",
                                               "annuity_start_age_max"))
     months = 12 * (oldest - youngest + 1)
+    assert type(data["holiday_max_years_max"]) is int, data["holiday_max_years_max"]
+    certain = proj["annuity_start_age_max"] + data["holiday_max_years_max"] - youngest + 20
+    assert ((proj["annuity_start_age_max"], data["holiday_max_years_max"], youngest, certain)
+            == (80, 3, 0, 103)), certain
+    assert 12 * certain <= months, (certain, months)
     t = months + data["future_horizon_mth"] + 2
     width = max(len(TIMINGS) + len(INSTANTS), len(KINDS) + 1)
     assert sizes == {"t": t, ("t", "timing"): (t, width), ("t", "kind"): (t, width),
@@ -9918,21 +10253,29 @@ def test_the_compiled_model_reads_keys_written_as_floats_as_modelx_does(sec_buil
 @pytest.mark.cython
 def test_the_compiled_model_computes_what_modelx_computes_past_the_largest_float(
         sec_build, tmp_path):
-    """C4 where a sum and the claims total pass the largest float: compiled, the cap and
-    the claims total are modelx's, the deduction's carried error, NaN, not added back.
+    """C4 where a sum and the claims total pass the largest float: compiled, the cap, the
+    limit's residual and the claims total are modelx's, no sum's carried error, NaN, added
+    back.
 
     The twin of S point 1 on the tables of :data:`DEDUCTION_PAST`, whose 주6 deduction sums
-    to an infinity (:func:`test_the_cap_is_s_cap_at_an_infinite_total`), and the twin of S
-    point 1 at :data:`INFINITE_COUNT`, whose death claim passes it
+    to an infinity (:func:`test_the_cap_is_s_cap_at_an_infinite_total`); the same at
+    :data:`LOADING_PAST_PREMIUM` on :data:`LOADING_PAST`'s tables, whose loading does, and
+    the committed point :func:`_instalments_past` strikes, whose payment years' instalments
+    do (:func:`test_the_loading_and_the_instalments_are_s_at_an_infinite_total`); and the
+    twin of S point 1 at :data:`INFINITE_COUNT`, whose death claim passes it
     (:func:`test_the_all_total_is_s_total_at_an_infinite_total`), go beside the build, each
-    with its own tables.  modelx sweeps each row fully, the cap and the total in every
-    month among it, and the compiled model must agree everywhere, NaN with NaN, so that a
-    compiled loop whose finite guard compiled otherwise than modelx runs it parts here
-    (Term's C step's review, finding 3).
+    with its own tables.  modelx sweeps each row fully, the cap, the residual and the total
+    in every month among it, and the compiled model must agree everywhere, NaN with NaN, so
+    that a compiled loop whose finite guard compiled otherwise than modelx runs it parts
+    here (Term's C step's review, finding 3; M20's review, finding 3).
     """
     build = sec_build(SEC)
-    twin = _committed().loc[[T1]]
+    committed = _committed()
+    twin = committed.loc[[T1]]
     for case, table, edits in (("deduction", twin, DEDUCTION_PAST),
+                               ("loading", twin.assign(premium_pp=LOADING_PAST_PREMIUM),
+                                LOADING_PAST),
+                               ("instalments", _instalments_past(committed).loc[[C421]], {}),
                                ("counted", twin.assign(policy_count=INFINITE_COUNT), {})):
         folder = compiled_case(build, tmp_path / case, model_points=table, edits=edits)
         found = compiled_mismatches(build, folder, also=_pension_c4_also)
@@ -9949,24 +10292,28 @@ def test_the_compiled_model_computes_what_modelx_computes_where_the_compensation
     The twins of S points 3 and 6, whose deductions a plain total parts from, of the anchor,
     whose instalments one parts from in payment, and of :data:`LOADING_TWIN`, whose loading
     one parts from (:func:`test_the_sums_are_s_sums_bit_for_bit`), built by the generator
-    from S, go beside the build.  modelx sweeps them fully, and the compiled model must
-    agree everywhere, so that a compiled loop that added otherwise than modelx's parts
-    here.
+    from S, go beside the build; and, on its own pricing table, :data:`ORDER_ROW`, whose
+    deduction's order shows, the deduction reversed giving another cap.  modelx sweeps
+    them fully, and the compiled model must agree everywhere, so that a compiled loop that
+    added otherwise than modelx's, in another order among them, parts here.
     """
     build = sec_build(SEC)
-    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN),
-                                  model_points=_sum_table().loc[[1, 3, 6, LOADING_TWIN]]),
-                      name=_name("compensated_s"))
-    try:
-        spec = dataclasses.replace(SPEC, derived=(), future=())
-        rows, companions = build_sec_table(spec, s)
-    finally:
-        _release_all(s)
-        s.close()
-    folder = compiled_case(build, tmp_path / "compensated", model_points=rows,
-                           edits=companions)
-    found = compiled_mismatches(build, folder, also=_pension_c4_also)
-    assert not found, _mismatch_lines(found)
+    spec = dataclasses.replace(SPEC, derived=(), future=())
+    for case, table, edits in (("compensated", _sum_table().loc[[1, 3, 6, LOADING_TWIN]],
+                                {}),
+                               ("order", _order_table(), ORDER_EDITS)):
+        s = mx.read_model(temp_inputs(tmp_path / case / "s", model_path(TWIN),
+                                      model_points=table, edits=edits),
+                          name=_name(f"{case}_s"))
+        try:
+            rows, companions = build_sec_table(spec, s)
+        finally:
+            _release_all(s)
+            s.close()
+        folder = compiled_case(build, tmp_path / case / "sec", model_points=rows,
+                               edits={**edits, **companions})
+        found = compiled_mismatches(build, folder, also=_pension_c4_also)
+        assert not found, f"{case}: {_mismatch_lines(found)}"
 
 
 @pytest.mark.cython
@@ -10118,7 +10465,8 @@ def _named(outcome, files):
 # a NaN or an infinity cannot be set at all, which raises as it is set.  The Projection
 # and Data docstrings and model-sec.md say to set each whole; the refusal test holds what
 # the compiled model does with each such value (UNHELD), and compares every other case.
-INT_REFERENCES = (*_BOUNDS, "Data.future_horizon_mth", "Data.read_last_mth")
+INT_REFERENCES = (*_BOUNDS, "Data.future_horizon_mth", "Data.read_last_mth",
+                  "Data.holiday_max_years_max")
 
 
 def _set_reference(model, ref, value):
@@ -10283,6 +10631,14 @@ def _refusal_cases():
             cases.append((f"future_horizon_mth at {horizon!r}", extract(), None,
                           {"Data.future_horizon_mth": horizon},
                           [(at(FUTURE), "result_cf", ())], ("model_point_table",)))
+    for bound, years, kind in HOLIDAY_BOUNDS:
+        refs = {"Data.holiday_max_years_max": bound}
+        if kind is not None and _held_compiled(refs):
+            edits = ({PRICING: _pricing_item("holiday_max_years", years)}
+                     if years is not None else None)
+            cases.append((f"holiday_max_years_max at {bound!r} beside "
+                          f"{years if years is not None else 3}", extract(), edits, refs,
+                          [(at(T1), "result_cf", ())], ("pricing_values",)))
     for last, calls, data in ((59, [(at(F13), "result_cf", ()), (at(F13), "proj_len", ())],
                                ()),
                               (-1, [(0, "result_cf", ())], ("model_point_table",
@@ -10290,6 +10646,26 @@ def _refusal_cases():
         cases.append((f"read_last_mth at {last}", extract(), None,
                       {"Data.read_last_mth": last}, calls, data))
     return cases
+
+
+def _accepted_cases():
+    """The edges the compiled model must accept as modelx does, beside the refusals, in
+    the refusal cases' form: the law at its domain's edge, :data:`TABLE_EDGES`' case, at
+    which both engines read the table and project the anchor's twin, the law's rate at the
+    oldest age the check reads 1.0 and ``check_mort_law`` False, the law off the file's
+    rates (M20's review, finding 6); and ``Data.holiday_max_years_max`` written as the
+    float 3.0, a whole float the compiled int holds as 3, at which the shipped tables are
+    read and the anchor's twin projects."""
+    committed = _committed()
+    extract = committed.rename(index=dict(zip(committed.index, EXTRACT_LABELS)))
+    anchor = list(committed.index).index(T1)
+    calls = [(anchor, "proj_len", ()), (anchor, "check_mort_law", ()),
+             (anchor, "net_cf", (0,)), (anchor, "mort_rate_law", (0, 119)),
+             (anchor, "mort_rate_law", (0, 118))]
+    law = {ANCHOR: _written("value", _LAW_EDGE, _item_of("annuitant_issue", "M", "law_c"))}
+    return [("the law at its domain's edge", extract, law, {}, calls, ()),
+            ("holiday_max_years_max at 3.0", extract, None,
+             {"Data.holiday_max_years_max": 3.0}, calls[:3], ())]
 
 
 # A point a refusal names, as each message writes it: a projection names the row it
@@ -10358,12 +10734,13 @@ def test_every_refusal_naming_a_point_names_its_label_on_an_extract(tmp_path):
 
 # The int References set as the compiled model cannot hold them, as (Reference, value,
 # what the compiled model does as it is set): each bound of NONFINITE_DOMAINS, Data's
-# horizon and the paths' read_last_mth at NaN and at either infinity, which modelx refuses
-# by name on every point and a C long long cannot hold, so that each raises as it is set,
-# before anything computes; and each bound at a value that is not whole, and the horizon at
-# 24.5 and -0.5, which modelx refuses by name and the compiled model truncates toward 0 as
-# it is set, 24.5 to 24 and -0.5 to 0.  The refusal test holds it to every value of an int
-# Reference its cases leave out, and to no other.
+# horizon and the longest 납입유예, holiday_max_years_max, at NaN and at either infinity,
+# which modelx refuses by name and a C long long cannot hold, so that each raises as it is
+# set, before anything computes; and each bound at a value that is not whole, the horizon
+# at 24.5 and -0.5 and the longest 납입유예 at 2.5 and -0.5, which modelx refuses by name
+# and the compiled model truncates toward 0 as it is set, 24.5 to 24 and -0.5 to 0.  The
+# refusal test holds it to every value of an int Reference its cases leave out, and to no
+# other.
 UNHELD = [
     *[(ref, value, ("raised", "ValueError: cannot convert float NaN to integer"
                     if math.isnan(value) else
@@ -10374,6 +10751,12 @@ UNHELD = [
       for ref, half in zip(_BOUNDS, (0.5, 54.5, 80.5, 119.5))],
     ("Data.future_horizon_mth", 24.5, ("ok", 24)),
     ("Data.future_horizon_mth", -0.5, ("ok", 0)),
+    *[("Data.holiday_max_years_max", value,
+       ("raised", "ValueError: cannot convert float NaN to integer" if math.isnan(value)
+        else "OverflowError: cannot convert float infinity to integer"))
+      for value in (math.nan, math.inf, -math.inf)],
+    ("Data.holiday_max_years_max", 2.5, ("ok", 2)),
+    ("Data.holiday_max_years_max", -0.5, ("ok", 0)),
 ]
 
 UNHELD_CHILD = '''\
@@ -10420,8 +10803,10 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     count, the fund and the claims refuse by their own formulas; ``Data``'s
     ``future_horizon_mth`` below the future point, at 0 and below 0 (:data:`HORIZONS`), by
     a projection and by the ``Data`` cell that reads it, a ``Data`` Reference set as a
-    ``Projection`` one is; and ``read_last_mth`` below the hybrid path's move, by the frame
-    that reads it, and below 0, by the table.
+    ``Projection`` one is; ``read_last_mth`` below the hybrid path's move, by the frame
+    that reads it, and below 0, by the table; and ``Data``'s ``holiday_max_years_max``
+    below the pricing table's ``holiday_max_years``, in both of its forms, and negative
+    (:data:`HOLIDAY_BOUNDS`), by a projection and by the reader that holds the table to it.
 
     And each power of :data:`OVERFLOWS` past the largest float: compiled, each calls
     Python's own power where C's gives an infinity, so that it raises the platform's
@@ -10442,7 +10827,13 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     NaN and the infinities, on which it raises as each is set, and a bound or the horizon
     that is not whole, which it truncates, as the Projection and ``Data`` docstrings say:
     every value of an int Reference the cases above leave out, the horizons of
-    :data:`HORIZONS` among them, and no other.
+    :data:`HORIZONS` and the holiday bounds of :data:`HOLIDAY_BOUNDS` among them, and no
+    other.
+
+    And the edges both engines accept (:func:`_accepted_cases`): the law at its domain's
+    edge, the anchor's twin projected and its law's rate read at the oldest age the check
+    reads, and the holiday bound written as a whole float; at each, every call returns in
+    modelx and compiled alike.
 
     The compiled model runs every case in one child, each on a fresh instance of the model
     that reads the case's own copies of the nine files by absolute path
@@ -10457,6 +10848,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     cases.append(("compiled only", extract, None, {},
                   [(0, cell, args) for cell, args, _ in COMPILED_ONLY], ()))
     cases.append((IDX_CASE, extract, None, {}, IDX_EDGES, ()))
+    accepted = _accepted_cases()
+    cases += accepted
+    accepted = {case for case, *_ in accepted}
     root = tmp_path / "refused"
     compiled_case(build, root / "base")
     jobs, wants = [], []
@@ -10497,6 +10891,11 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
         for (idx, cell, args), modelx_did, compiled_did in zip(calls, want, have,
                                                               strict=True):
             where = f"{case}: idx {idx}: {cell}{args}"
+            if case in accepted:
+                if modelx_did[0] != "ok" or compiled_did != modelx_did:
+                    found.append(f"{where}: compiled {compiled_did}, modelx {modelx_did}, "
+                                 f"where both must accept")
+                continue
             if case == IDX_CASE:
                 edges[idx, cell, args] = (modelx_did, compiled_did)
                 if idx == 39:
@@ -10541,7 +10940,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
               for refs in (*({ref: value} for _, ref, value, _ in NONFINITE_DOMAINS),
                            *(refs for _, _, refs, *_ in NOT_ISSUED),
                            *({"Data.future_horizon_mth": horizon}
-                             for horizon, kind in HORIZONS if kind is not None))
+                             for horizon, kind in HORIZONS if kind is not None),
+                           *({"Data.holiday_max_years_max": bound}
+                             for bound, _, kind in HOLIDAY_BOUNDS if kind is not None))
               for ref, value in refs.items() if not _held_compiled({ref: value})}
     assert unheld == {(ref, repr(value)) for ref, value, _ in UNHELD}, unheld
     done = subprocess.run([sys.executable, "-P", "-c", UNHELD_CHILD, str(root / "base"),
@@ -10570,13 +10971,17 @@ BRACKET_TIMEOUT, ASSERTED_TIMEOUT = 120, 300
 # The chain heads the stack test calls cold, each on a row of its own, as (cell, its
 # arguments after t, the month it is called at): at the frame's closing time the
 # dividends, the survival and the premiums paid, whose chains run the frame's length,
-# 1,452 months, which measured 270, 252 and 234 KiB here at the C step (M20), the
-# dividends the deepest of the contract; in the frame's last month the count's head and
-# the claims' total, net_cf and the two residuals over it, which read the count's chain
-# over the deferral, 996 months, before the payout's closed form, 260 and 254 KiB; and the
-# fund, the loan and the dividends at the 연금개시일, which the strike reads, and net_cf
-# there, 192, 178, 192 and 254 KiB (KRLIB-SEC-PLAN.md §6.8, *C*, *The stack*: the survival
-# estimated at 314 to 342 KiB against §8's K22 rule of 320, measured at 252).
+# 1,452 months, which measured 270, 252 and 234 KiB here at the C step (M20) on the issue
+# vintage, and the dividends 276 KiB on the ratchet one, the deepest of the contract, the
+# chain's first month comparing the two vintages' annuity factors at its foot (M20's
+# review, finding 9); in the frame's last month the count's head and the claims' total,
+# net_cf and the two residuals over it, which read the count's chain over the deferral,
+# 996 months, before the payout's closed form, 260 and 254 KiB; and the fund, the loan
+# and the dividends at the 연금개시일, which the strike reads, and net_cf there, 192, 178,
+# 192 and 254 KiB (KRLIB-SEC-PLAN.md §6.8, *C*, *The stack*: the survival estimated at 314
+# to 342 KiB against §8's K22 rule of 320, measured at 252).  Each runs on the longest
+# cover on both vintages a chain's foot reads otherwise, issue and ratchet
+# (:data:`STACK_VINTAGES`).
 STACK_HEADS = (("div_acc_pp", (), "closing"), ("lives_if", (), "closing"),
                ("cum_prem_pp", (), "closing"), ("pols_if_at", ("BEF_NB",), "last"),
                ("claims", ("ALL",), "last"), ("net_cf", (), "last"),
@@ -10584,6 +10989,7 @@ STACK_HEADS = (("div_acc_pp", (), "closing"), ("lives_if", (), "closing"),
                ("check_pols_roll_fwd_resid", (), "last"), ("av_pp", (), "switch"),
                ("loan_pp", (), "switch"), ("div_acc_pp", (), "switch"),
                ("net_cf", (), "switch"))
+STACK_VINTAGES = ("issue", "ratchet")
 
 
 def _stack_month(p, when):
@@ -10596,21 +11002,23 @@ def _stack_rows():
     """The longest cover, and each stack head on a row of its own.
 
     The rows of :func:`_longest_rows`, from issue age 0 to the 연금개시 at 80 with the
-    three-year 납입유예, the loan and the dividends on, now and 120 months on, each copied
-    once for each of :data:`STACK_HEADS` under a label of its own, so that each head runs
-    cold on an ItemSpace of its own.  Returns ``(rows, heads)``, each head ``(label, cell,
-    its arguments after t, when, the row's proj_len(), its t_entry())``.
+    three-year 납입유예, the loan and the dividends on, now and 120 months on, each on each
+    vintage of :data:`STACK_VINTAGES`, the issue table's and the ratchet's, copied once for
+    each of :data:`STACK_HEADS` under a label of its own, so that each head runs cold on an
+    ItemSpace of its own.  Returns ``(rows, heads)``, each head ``(label, cell, its
+    arguments after t, when, the row's proj_len(), its t_entry(), its vintage)``.
     """
     rows, frames = _longest_rows()
     top = int(_committed().index.max()) + 100
     copies, heads = [], []
-    for label, months, entry in frames:
-        for cell, extra, when in STACK_HEADS:
-            top += 1
-            row = rows.loc[[label]]
-            row.index = pd.Index([top], name="point_id")
-            copies.append(row)
-            heads.append((top, cell, extra, when, months, entry))
+    for vintage in STACK_VINTAGES:
+        for label, months, entry in frames:
+            for cell, extra, when in STACK_HEADS:
+                top += 1
+                row = rows.loc[[label]].assign(mort_vintage=vintage)
+                row.index = pd.Index([top], name="point_id")
+                copies.append(row)
+                heads.append((top, cell, extra, when, months, entry, vintage))
     return pd.concat(copies), heads
 
 
@@ -10620,7 +11028,10 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
 
     On the rows of :func:`_stack_rows`: the longest cover, from issue age 0 to the 연금개시
     at 80 with the three-year 납입유예, projected to the terminal age, 1,452 months, the
-    loan and the dividends on, issued now and 120 months on.  Each chain head of
+    loan and the dividends on, issued now and 120 months on, each on the issue vintage and
+    on the ratchet, whose chains' first month compares the two vintages' annuity factors at
+    their foot, the dividends at the closing time there the deepest cold call the contract
+    allows, 276 KiB with gcc (M20's review, finding 9).  Each chain head of
     :data:`STACK_HEADS`, cold, on a row of its own, runs its chain one cell a month back to
     its base, as many cells deep and at most :data:`CHAIN_OVERHEAD` more in modelx on a
     model just read (:func:`test_every_chain_runs_one_cell_a_month_from_a_cold_start`):
@@ -10654,10 +11065,11 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     model = mx.read_model(folder, name=_name("longest"))
     try:
         calls, want = {}, {}
-        for label, cell, extra, when, months, entry in heads:
+        for label, cell, extra, when, months, entry, vintage in heads:
             key = _key(model, label)
             proj = projection(model, key)
             assert (proj.proj_len(), proj.t_entry()) == (months, entry), label
+            assert proj.mort_vintage() == vintage, (label, vintage)
             args = _head_args(proj, _stack_month(proj, when), extra)
             calls[key] = [(cell, args)]
             want[key] = proj.cells[cell](*args)
@@ -10665,7 +11077,10 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     finally:
         _release_all(model)
         model.close()
-    assert {cell for _, cell, *_ in heads} == {cell for cell, *_ in STACK_HEADS}
+    assert set(STACK_VINTAGES) == {"issue", "ratchet"}, STACK_VINTAGES
+    assert ({(cell, when, vintage) for _, cell, _, when, _, _, vintage in heads}
+            == {(cell, when, vintage) for cell, _, when in STACK_HEADS
+                for vintage in STACK_VINTAGES}), heads
     job = {"refs": {}, "calls": calls}
 
     def child(timeout, **where):
