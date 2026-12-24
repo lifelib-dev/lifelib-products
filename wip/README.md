@@ -22,11 +22,9 @@ git apply --index wip/patches/<step>/uncommitted.diff
 | Step | Its state |
 |---|---|
 | `M12-cancer-C-rework` | `Cancer_KR_SEC`'s C-step rework on M12's review: `notes/records/M12-rework.md`, once written; its brief is `notes/prompts/M12-cancer-C-rework-msg.md` |
-| `M8-child-C-rework` | `Child_KR_SEC`'s C-step rework on M8's review: `notes/records/M8-rework.md`, once written; its brief is `notes/prompts/M8-child-C-rework-msg.md` |
 
 Every C step's review is done (`notes/reviews/M2.md` to `notes/reviews/M20.md`, the even
-numbers), and the C-step reworks of Term, WholeLife, CI, Medical, LTC, Immediate, VA and
-Pension have landed.
+numbers), and every C-step rework but Cancer's has landed.
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.

@@ -35,25 +35,29 @@
     0 or 1 in both engines, read as an int through one kept `int` of the double, as LTC's
     rework shipped `sub65_age` (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*), where
     the review's form kept the int and listed its cuts in `UNHELD`.
-- *How each was closed*, in three commits on `3fe6c7c`, the branch's tip, in the form of
-  §6.1's *Review and rework* after *Record — M2*: the model, the tests, the prose. The C
-  step having landed by fast-forward, the clean worktree was brought to `3fe6c7c` (`git
-  merge --ff-only`), which since the C step holds Child's record, CI's C step and its
-  record, and the C reworks of VA, WholeLife, LTC and Pension, each with its plan commit;
-  the rework was made there, and no rebase was needed. The sample needed nothing: no cell
-  was added, and the References' types are read from their values. Every child of the
+- *How each was closed*, in three commits, in the form of §6.1's *Review and rework*
+  after *Record — M2*: the model, the tests, the prose. The C step having landed by
+  fast-forward, the clean worktree was brought to `3fe6c7c`, the branch's tip (`git merge
+  --ff-only`), which since the C step holds Child's record, CI's C step and its record,
+  and the C reworks of VA, WholeLife, LTC and Pension, each with its plan commit; the
+  rework was made there, and rebased onto `50c9fa9`, CI's C-step rework and its record,
+  without a conflict, keeping both sides of the two shared files CI changed, CI's spec
+  comments in `kr_sec_support.py` and CI's pin and comment in
+  `test_compiled_conventions_kr.py` beside Child's (*Gate*). The sample needed nothing: no
+  cell was added, and the References' types are read from their values. Every child of the
   rework's scripts ran isolated (`python -I`), none named after a standard-library module,
   each pytest run with a `--basetemp` of its own under `scratchpad/m8r/bt`, removed after
-  it; no test file was edited while a run of its module was under way.
+  it. No test file was edited while a run of its module was under way but by the rebase,
+  under the splice class's first run of the gate, which was then stopped and run again.
 
   | Finding | Commit |
   |---|---|
-  | 3 and 9: `ref_sex` a float, read through `int(ref_sex)`, the docstrings of the module, `proj_len()`, `ref_mort_rate()` and `inflation_factor()` (1 file, +32 −10) | `1d9d35c` |
-  | 1 to 8: the tests, the guard's pin, the 3.11 floors' comment (3 files, +351 −57) | `ca56c91` |
-  | 1, 2, 3, 7, 8 and 9: the page (1 file, +70 −34) | `d4a0490` |
+  | 3 and 9: `ref_sex` a float, read through `int(ref_sex)`, the docstrings of the module, `proj_len()`, `ref_mort_rate()` and `inflation_factor()` (1 file, +32 −10) | `11dc647` |
+  | 1 to 8: the tests, the guard's pin, the 3.11 floors' comment (3 files, +351 −57) | `14895f3` |
+  | 1, 2, 3, 7, 8 and 9: the page (1 file, +70 −34) | `bd922e0` |
   | 8: the record | this record, *The record corrected* below |
 
-  - *Finding 1* (`ca56c91`, `d4a0490`). `test_the_sums_are_s_sums_at_an_infinite_total`
+  - *Finding 1* (`14895f3`, `bd922e0`). `test_the_sums_are_s_sums_at_an_infinite_total`
     takes the review's three rows (`INFINITE_SUMS`, `_infinite_sum_rows`), each value
     written as the table holds it (`_held`), and S's point at the same columns: S point
     9's twin at an 입원일당 of the largest float and a 상해후유장해 sum assured of 1e308, the
@@ -68,7 +72,7 @@
     U6, U7 and U8 each fail their case, NaN where S's is `inf` (*The rework's faults*). The
     page's *What compiling changed* says that a sum reaches an infinite total wherever an
     amount or a count it adds can be the largest float, and that the four are held there.
-  - *Finding 2* (`ca56c91`, `d4a0490`). The sums test reads the review's row
+  - *Finding 2* (`14895f3`, `bd922e0`). The sums test reads the review's row
     (`RISK_ORDER_POINT`, `RISK_ORDER_COLUMNS`, `_risk_order_row`): S point 7's twin, issued
     at 보험나이 15, its 면책기간 11 months and its 감액 off, every sum assured 0 but the cancer
     one, 19661881450.307903, its 입원일당 3.1373155361193354e-11, each asserted to read back
@@ -86,7 +90,7 @@
     the review's making shows, its terms counts of one magnitude, and the gate's, whose
     terms are 0 before the birth. U3c and the rework's R2b fail the sums test at the row,
     `0x1.8000000000001p+17` where `…000p+17` is due. The page says so.
-  - *Finding 3* (`1d9d35c`, `ca56c91`, `d4a0490`). `ref_sex` ships as 0.0;
+  - *Finding 3* (`11dc647`, `14895f3`, `bd922e0`). `ref_sex` ships as 0.0;
     `ref_mort_rate()` reads `mort_rate_at_age(a, int(ref_sex))`, the one `int` of a double
     the model keeps, a Python int converted back to a C `long long` compiled, once a point,
     the cell being cached, inline in the one cell that reads the sex, where LTC's rework
@@ -106,14 +110,14 @@
     refuses*, say so. I1 now fails the domain test at 0.5, "DID NOT RAISE"; the rework's
     R3a, `ref_sex = 0` again, fails the new test in modelx and the compiled refusal test
     on a build of its own.
-  - *Finding 4* (`ca56c91`). `_zero_to_one`, `comm_init_share`'s cases, gains the int 2,
+  - *Finding 4* (`14895f3`). `_zero_to_one`, `comm_init_share`'s cases, gains the int 2,
     refused, "comm_init_share must be a number from 0 to 1, not 2.0"; P2 fails it, "not 2".
-  - *Finding 5* (`ca56c91`). `DOMAINS` gains `term_age_max` at 121.0, refused, its
+  - *Finding 5* (`14895f3`). `DOMAINS` gains `term_age_max` at 121.0, refused, its
     message ending "not 121"; `NOT_ISSUED` gains "an issue age below a bound raised to 1,
     written as a float" (`issue_age_min` 1.0, point 9) and "a 계약자 below a bound raised to
     34, written as a float" (`payer_age_min` 34.0, point 1), each message whole and each run
     compiled too. P3, P4 and P5 fail them, "121.0", "1.0 to 30" and "34.0 to 47".
-  - *Finding 6* (`ca56c91`). `test_the_insured_s_rate_bound_ends_at_the_last_age_its_cover_reads`
+  - *Finding 6* (`14895f3`). `test_the_insured_s_rate_bound_ends_at_the_last_age_its_cover_reads`
     reads the committed twin of S point 1, the 100세만기 태아 point, male, born in policy
     month 1 (`BORN_FIRST`), as the splice grid's variant 18 is, whose cover reads 만나이 0
     to 99: at the insured's edge over those ages, the largest factor at which every rate of
@@ -122,7 +126,7 @@
     times the factor is past 1, and the point projects, 1,201 months, every number finite
     and every check True; one float past the edge it is refused at 만나이 99, the message
     whole. B3 refuses it at the edge, "… past 1 at 만나이 100" (*Departures*).
-  - *Finding 7* (`ca56c91`, `d4a0490`). `COMPILED_ONLY` gains each cache's key one below
+  - *Finding 7* (`14895f3`, `bd922e0`). `COMPILED_ONLY` gains each cache's key one below
     its first, beside modelx's answer: a code of −1 in each of the nine cells of a code, and
     `sum_assured(-1)`, `neonatal_cost_pp(-1)`, `mort_rate_at_age(40, -1)` and
     `inc_rate_by_age(40, -1)`, each refused in modelx by its own words; and
@@ -133,12 +137,12 @@
     page's paragraph names them. The rework's R7a, the mortality's clamp at 0 dropped,
     which no projection reads, fails the compiled refusal test on a build of its own,
     modelx refusing `mort_rate_at_age(-1, 0)` where 0.0025 is due.
-  - *Finding 8* (`ca56c91`, `d4a0490`, this record). `Data` has 77 cells (*The record
+  - *Finding 8* (`14895f3`, `bd922e0`, this record). `Data` has 77 cells (*The record
     corrected*); the page's table row reads "the nine reporting cells, a Python object or
     `str`; and the seven engine cells, five of them returning a C `double`, …, each with a
     dictionary for its cache"; the 3.11 floors' comment reads "3.6e-9 and 0.2 won at the
     least on the ten twins (8.4e-9 on the eight whose residual parts)".
-  - *Finding 9* (`1d9d35c`, `d4a0490`). `proj_len()`'s and `inflation_factor()`'s
+  - *Finding 9* (`11dc647`, `bd922e0`). `proj_len()`'s and `inflation_factor()`'s
     docstrings and the page's *What it refuses* say that below an inflation of −1, in a
     month that is not a multiple of twelve, `inflation_factor` and `expenses`, asked on
     their own past the frame's refusal, return a complex number in modelx and raise
@@ -149,12 +153,17 @@
   - *No number moved.* `ref_sex` 0.0 reads the same row as 0; the formulas that changed,
     `ref_mort_rate()`'s int, compute the same number, and the rest is tests and prose.
     `gen_sec_points.py --check Child_KR_SEC` is current and `gen_sec_fingerprint.py --check
-    Child_KR_SEC` ⟪…⟫ on the final tree; the module's fingerprint test passes (*Gate*).
+    Child_KR_SEC` reproduces it, on the final tree; the module's fingerprint test, the same
+    comparison at 1e-10, passes in each of its runs (*Gate*).
 - *Departures and precisions.*
   - *The kept `int` inline in `ref_mort_rate()`,* where LTC's rework made a cell of it:
     `ref_sex` is read by one cell, cached once a point, so the int is formed once a point
     either way, and no cell is added, the counts of the page and the record standing (155
-    cells, 139 caching in C); the ItemSpace's size ⟪…⟫.
+    cells, 139 caching in C). On a build of the final tree (`build_sec_cy.py child`,
+    278.8 s, peak 1,452 MiB, one slot), `ref_sex` is `cdef public double`, where the C
+    step's was `long long`, the same eight bytes, and a `Projection` ItemSpace is
+    2,909,928 bytes, as the page says; `ref_mort_rate()` 0.0011 on the first point, the
+    male rate at 40, as before.
   - *The factor of finding 6 at the edge,* 3.5186830104331768, where the review's variant 18
     twin read 3.3722447310230397, a factor inside the same window: the edge is the largest
     factor the ages of cover allow, so that the case holds the bound's last age at both
@@ -204,9 +213,9 @@
     1, a fraction and a value not finite among it, in both engines, the message printing
     the float, and read as an int through one kept `int` (M8's review, finding 3)".
   - *Faults*: after "19 in all, every one caught" add: "M8's review injected 48 more, of
-    which ten passed every test, each a finding of its, and each failing a test since its
-    rework; and U4, the exit identity's months reversed, passes every test, no row of the
-    review's making showing that order".
+    which ten passed every test, each a finding of the review's, each failing a test since
+    the rework; and U4, the exit identity's months reversed, passes every test, no row of
+    the review's making showing that order".
   - *Carried into later products*, the first bullet: for "and the benefit cost's alike, the
     tie's companions the surgery and the hospital benefits" read "the benefit cost's alike,
     the tie's companions the surgery and the hospital benefits; and, since M8's review
@@ -250,9 +259,16 @@
     `0x1.8000000000001p+17` where `…000p+17` is due (2.2 s).
   - *R3a* (finding 3), `ref_sex` shipped as the int 0 again: in modelx, the int References'
     test, `ref_sex` an int read by `ref_mort_rate` beside `proj_len` (49.8 s); and on a
-    build of its own, the compiled refusal test ⟪…⟫.
+    build of its own (`ctree_R3a`, 342.6 s, peak 1,453 MiB, one slot), the compiled
+    refusal test, whose child raised "ValueError: cannot convert float NaN to integer" in
+    `_c_Projection.ref_sex.__set__`, setting `DOMAINS`' NaN on the compiled `long long`,
+    which the test now compares as a refusal.
   - *R7a* (finding 7), the mortality's clamp at 0 dropped, `a = min(x, 120)`, which no
-    projection reads: on a build of its own, the compiled refusal test ⟪…⟫.
+    projection reads: on a build of its own (`ctree_R7a`, 339.8 s, peak 1,450 MiB, one
+    slot), the compiled refusal test, its one mismatch "compiled only: idx 0:
+    mort_rate_at_age(-1, 0): modelx ('raised', 'ValueError: point_id 130: mort_table.csv
+    has no rate at 만나이 -1'), not ('ok', 0.0025)", every other compiled-only call of the
+    rework's `IndexError` compiled beside modelx's answer.
   - *R2a*, also tried for finding 2, the risk premium summed by Kahan's loop for
     Neumaier's: it passes the sums test, the one it was run against, Kahan's loop giving
     S's bits on every row the test reads, the order row among them, where it too rounds the
@@ -263,19 +279,73 @@
 - *Gate*, each heavy run in a `heavy.sh` slot through `timed_cpu.py` (elapsed, CPU, the
   children's peak RSS, the 1-minute load at start and end), detached so that a slot's wait
   outlasts no tool call, each with a `--basetemp` of its own, removed after; logs in
-  `scratchpad/m8r/logs/`; all on the final tree, `d4a0490`:
-  ⟪gate⟫
+  `scratchpad/m8r/logs/`. The branch's tip moved to `50c9fa9`, CI's C-step rework and its
+  record, while the gate's runs queued: the three commits were rebased onto it, without a
+  conflict, CI's lines in `kr_sec_support.py` and `test_compiled_conventions_kr.py`
+  merging beside the rework's (CI's pin 29 after Child's 8), as `1d9d35c` → `11dc647`,
+  `ca56c91` → `14895f3` and `d4a0490` → `bd922e0`. The one run started before it, the
+  splice class's, was stopped by its pid and run again; every run below is on the final
+  tree, `bd922e0`, but the two compiled faults' builds, made from copies of the commits
+  before the rebase, whose Child files are the final tree's byte for byte.
+  - *The `child` shard by default* (`KRLIB_REQUIRE_CYTHON=1 KRLIB_CYTHON_SHARD=child
+    pytest -m cython lifelib/libraries/krlib/tests`), its build included: 15 passed,
+    11,750 deselected, in 871.4 s wall, 879.3 s of CPU, peak 2,623 MiB, load 4.1 to 2.1;
+    the extremes 288.6 s with the build, the splice grid's C4 192.6 s, the conventions'
+    C4 134.0 s, the refusals 84.2 s, every new compiled-only call `IndexError` compiled
+    beside modelx's answer; C4 at the infinite totals, the claims' and the three new rows,
+    15.4 s; at the three order rows 17.7 s; the stack's warning as at the C step, the cold
+    chains on a thread of 320 KiB and not of 256, and on the main thread.
+  - *The shard with `KRLIB_SEC_FULL=1`*, its build included: 15 passed in 1,016.6 s wall,
+    1,028.3 s of CPU, peak 2,620 MiB, load 1.9 to 2.0; the extremes 281.3 s, the splice
+    grid's C4 184.1 s, the floats 130.5 s, the edges 127.6 s; the same stack bracket.
+  - *The module by default* (`pytest test_child_kr_sec.py -m "not cython"`): 623 passed,
+    993 skipped, 12 deselected, the C step's 608 and the rework's 15, in 911.6 s wall,
+    910.2 s of CPU, peak 4,324 MiB, load 2.0 throughout; the committed pass's setup 109.9
+    s, the every-state test's 97.4 s, the history's 80.0 s, the decode test 48.8 s, each
+    of the rework's cases under 6 s. Past KR6's five minutes as M8's *Decided* 1 records,
+    the peak under 4.5 GiB by 284 MiB.
+  - *The module by default under pandas 3.1.2* (`ci/venv_pd31`: pandas 3.1.2, numpy
+    2.5.5): 622 passed, 994 skipped, 12 deselected, in 800.3 s wall, 799.6 s of CPU, peak
+    4,321 MiB, load 2.0 to 2.1, the one skip more the docstring tables' rendering, the venv
+    having no docutils; the risk premium's order row reads back under it as written.
+  - *The module on the full grid* (`KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`), in two
+    parts as the C step ran it, `df -h /` 41 to 43 GB free before each: the splice class,
+    `-k TestTheSplice`, in the big slots, 984 passed, 644 deselected, in 4,836.0 s wall,
+    4,821.8 s of CPU, peak 5,480 MiB, load 3.5 to 2.1 (the review's 5,414.4 s and 5,481
+    MiB); the rest, `-k "not TestTheSplice"`, in one slot, 632 passed, 996 deselected,
+    the C step's 617 and the rework's 15, in 1,450.4 s wall, 1,447.0 s of CPU, peak 1,892
+    MiB, load 1.9 to 2.1, the full scaling case 194.9 s the slowest; 1,616 in all, every
+    case of the module outside the `cython` mark.
+  - *Python 3.11*, the conventions' `Child_KR` cases and the floors' scope tests (`-k
+    "Child_KR or floors_hold_exactly"`, the big slots): 71 passed, 2 skipped (no
+    notes-orientation companion cells), 616 deselected, in 181.1 s, 180.6 s of CPU, peak
+    4,946 MiB, load 2.5 to 3.9, the review's 71.
   - *Python 3.11* (`m2/venv311`, 3.11.18), the 3.11 step's three node ids: 1 passed and 2
-    skipped at the guard, naming 3.11, in 8.1 s, peak 251 MiB, the sums test's eight
+    skipped at the guard, naming 3.11, in 10.4 s, peak 251 MiB, the sums test's eight
     assertions before it, the risk premium's order row's three among them.
-  - *The checks*: `gen_sec_points.py --check Child_KR_SEC` current, 29.8 s, peak 1,357
-    MiB; `check_sec_harness.py` exit 0, krlib's copy 149 statements compared, 77 and 96
-    set aside; the scaffolding's dry run 0 files; `doccheck.py` 625 pages, 0 warnings or
-    errors, 377.5 s, peak 1,803 MiB; `md_lint.py lifelib/libraries/krlib` 0; the pins'
-    scan and the floors' scope tests, 1 and 5 passed. No CSV was touched, so the names
-    search has nothing to read.
-  - *Light runs*, outside the slots: the rework's changed and new tests by `-k`, 83 passed
-    in 89.1 s, peak 420 MiB.
+  - *The checks*, on the final tree: `gen_sec_fingerprint.py --check Child_KR_SEC`
+    "reproduces its fingerprint", 72.7 s, peak 3,993 MiB, in a slot;
+    `gen_sec_points.py --check Child_KR_SEC` current, 32.6 s, peak 1,357 MiB;
+    `check_sec_harness.py` exit 0, krlib's copy 149 statements compared, 77 and 96 set
+    aside; the scaffolding's dry run 0 files; `doccheck.py` 625 pages, 0 warnings or
+    errors, 338.2 s, peak 1,812 MiB; `md_lint.py lifelib/libraries/krlib` 0; the pins'
+    scan and the shard list, 2 passed. Each light check ran before the rebase too, the
+    same. No CSV was touched, so the names search has nothing to read.
+  - *Light runs*, outside the slots, before the rebase: the rework's changed and new tests
+    by `-k`, 83 passed in 89.1 s, peak 420 MiB; the floors' scope tests, 5 passed.
 
 **Decisions asked, with recommendations.**
-⟪decisions⟫
+1. *The gate across the rebase* (*Gate*): the tip moved to `50c9fa9` while the runs
+   queued; the commits were rebased onto it before any run but the splice class's had
+   started, and that one was stopped and run again, so that every run is on the final
+   tree, `bd922e0`, but the two compiled faults' builds, made from copies of the commits
+   before the rebase, whose Child files are the final tree's byte for byte, the rebase
+   changing CI's files and CI's lines alone. Recommended: take them as the gate.
+2. *R2a, Kahan's loop for Neumaier's in the risk premium, passes the sums test*
+   (*The rework's faults*). It changes the loop's algorithm and not its order or its guard,
+   which the rework now holds where each shows; Kahan's loop gives S's bits on every row the
+   module reads, the order row among them, and a row parting the two algorithms is of a
+   kind no rule of §4 asks for. Recommended: no row for it; the loop is S's `sum`'s,
+   written out, as each docstring says, and a review reads it so.
+3. *The plan's record* (*The record corrected*): the passages of §6.7's *Record — M8*
+   listed above are the coordinator's edit, *Decided* standing as it is.
