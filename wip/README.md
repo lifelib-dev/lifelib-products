@@ -21,10 +21,10 @@ git apply --index wip/patches/<step>/uncommitted.diff
 
 | Step | Its state |
 |---|---|
-| `M12-cancer-C-rework` | `Cancer_KR_SEC`'s C-step rework on M12's review: `notes/records/M12-rework.md`, once written; its brief is `notes/prompts/M12-cancer-C-rework-msg.md` |
+| (none) | every step of §7 but the Close has landed; the Close's brief is `notes/CLOSE-BRIEF.md` |
 
 Every C step's review is done (`notes/reviews/M2.md` to `notes/reviews/M20.md`, the even
-numbers), and every C-step rework but Cancer's has landed.
+numbers), and every C-step rework has landed.
 
 Each record's top says how far the step had gone when the snapshot was last refreshed; the
 commit that refreshed it says when.

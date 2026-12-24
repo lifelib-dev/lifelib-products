@@ -28,7 +28,7 @@
     each a finding.
   - Every finding was accepted, each as the review recommends, with the coordinator's
     decisions on 1, 2, 3, 4, 5, 6, 7 and 8 (the brief of this rework).
-- *How each was closed*, in three commits on the branch's tip, `50c9fa9` since the
+- *How each was closed*, in three commits on the branch's tip, `fc75194` since the
   rebases, in the form of §6.1's *Review and rework* after *Record — M2*: the model and
   the sample, the tests, the prose. The worktree was fast-forwarded from `868bfc6` to
   `1692de8` (`git merge --ff-only`), which since the C step holds the C steps of LTC,
@@ -59,16 +59,22 @@
   ones they were and the tip's carried whole (`m12r/rebase2/`): `72998d4`, `53a883d` and
   `c4797c3`, the worktree moved at 16:23, while the one run of mine under way, the full
   grid's other part, read no file the move changed but `kr_sec_support.py`, imported
-  before it, whose change is CI's comments.
+  before it, whose change is CI's comments. Then Child's C-step rework landed, `fc75194`,
+  its shared lines Child's alone, its pin two lines past Cancer's, and the three were
+  rebased onto it the same way, without a conflict, each commit's changed lines the ones
+  they were and the tip's carried whole (`m12r/rebase3/`): `f9d1d07`, `f125254` and
+  `fad8c4d`, the worktree moved at 18:37, no run of mine reading it, the suite run on
+  `c4797c3` just ended and run again on the final tree; the three messages' trailing blank
+  lines, which `commit-tree` keeps, stripped after, the trees the same.
 
   | Finding | Commit |
   |---|---|
-  | 2: each grid's check refuses a far age, each grid's array its own span; the scaffolding's `Data` page (3 files, +131 −72) | `72998d4` |
-  | 1, 2, 3, 4, 5, 7 and 8: the tests, the compiled conventions' chunks and the 3.11 step's pin, the workflow's 3.11 step (3 files, +621 −117) | `53a883d` |
-  | 2, 4, 6, 7 and 8: the page (1 file, +81 −57) | `c4797c3` |
+  | 2: each grid's check refuses a far age, each grid's array its own span; the scaffolding's `Data` page (3 files, +131 −72) | `f9d1d07` |
+  | 1, 2, 3, 4, 5, 7 and 8: the tests, the compiled conventions' chunks and the 3.11 step's pin, the workflow's 3.11 step (3 files, +621 −117) | `f125254` |
+  | 2, 4, 6, 7 and 8: the page (1 file, +81 −57) | `fad8c4d` |
   | 4, 5, 6, 7 and 8: the record | this record, *The record corrected* below |
 
-  - *Finding 1* (`53a883d`). The compiled conventions' C4 on the committed points
+  - *Finding 1* (`f125254`). The compiled conventions' C4 on the committed points
     (`test_compiled_conventions_kr.py`, shared by every EC model) writes each chunk's
     table and companions as the committed files' own records (`_chunk_texts`): the header
     and the records of the chunk's points, as written, in the file's order, a record being
@@ -96,7 +102,7 @@
     and that `_chunk_faults` names a companion record an ulp off. The module's own chunked
     C4, `_chunked_mismatches`, asserts the same of its rows (`_refused_rows`), under the
     comparison's References, beyond the review's fix. Q1b and the rework's R1 fail.
-  - *Finding 2* (`72998d4`, `53a883d`, `c4797c3`). `Data.incidence_grid` and
+  - *Finding 2* (`f9d1d07`, `f125254`, `fad8c4d`). `Data.incidence_grid` and
     `Data.tier_share_grid` refuse, by line, two consecutive ages of a sex more than 20
     years apart, the published grid being ten years apart and the shares' anchors twenty,
     before any array is made, a rule of their own after the duplicates':
@@ -116,14 +122,14 @@
     projecting its 721 months and its incidence and three shares S's on the same table.
     The tests that read the arrays read each at its own clamp (`_at_age`, `_by_age`). The
     page says so. R2, the rule dropped, fails, under `prlimit --as`.
-  - *Finding 3* (`53a883d`). The moved tier table, beside its rows reversed, gives 고액암
+  - *Finding 3* (`f125254`). The moved tier table, beside its rows reversed, gives 고액암
     a benefit ratio of 2.0 and a wait of 1 month (`_tiers_apart`), so that its four ratios
     differ, and its waits but 일반암's and 특정소액암's, which the wait test's table moves
     apart; 일반암's wait, the cohorts' window, stays 3. The moved-tables test asserts the
     four ratios differ, holds `tier_benefit_ratio` and `tier_wait` at each tier's code
     against S's table, the twins on it against S, and the compiled C4 on the moved tables
     reads it. D1 fails.
-  - *Finding 4* (`53a883d`, `c4797c3`).
+  - *Finding 4* (`f125254`, `fad8c4d`).
     `test_the_risk_premium_is_s_sum_at_an_infinite_total` reads the review's row
     (`_risk_infinite_row`): S point 6's committed row restated at 120, taken in force at
     400 instead, at attained age 98, every life healthy, its sixty lags and ultimates 0,
@@ -140,7 +146,7 @@
     `HELD_BEFORE_THE_GUARD` pinned it at 0, no assertion coming before its loop; it skips
     nothing on 3.11, holding the finite months there to 1e-15 and the infinite by their
     bits, and passes there (*Gate*). U2 fails.
-  - *Finding 5* (`53a883d`). Each loading's refused value is held written as an int,
+  - *Finding 5* (`f125254`). Each loading's refused value is held written as an int,
     message whole: the incidence loading at 400, past the invasive path's edge, and at 188,
     the first int past the 유사암 path's edge, 187.05574261129817, on the share table of
     2.0 at 80, where the invasive path at 188 takes a month to 0.5025, and the diagnosed
@@ -149,7 +155,7 @@
     the shipped maintenance loading and `prem_load_maint` at the int 1 beside the shipped
     acquisition loading, in `DOMAINS`. The compiled refusal test runs each compiled, its
     three loading cases now at those ints. M1, M2 and M3 fail.
-  - *Finding 6* (`c4797c3`, this record). The page's *What it refuses* says that a
+  - *Finding 6* (`fad8c4d`, this record). The page's *What it refuses* says that a
     timing's and a kind's refusals are `Cancer_KR_S`'s and a tier's, a share's and a
     bucket's this model's, `Cancer_KR_S` reading a tier's and a share's row by `.loc`, a
     `KeyError`, and computing the treatment benefit still unused at any bucket, as stage
@@ -157,14 +163,14 @@
     with every code a cell takes, and that `treat_avail` is refused outside 1 to 6 where
     `Cancer_KR_S` and stage "E" computed it, 1.0 at 0 and 0.20804518235702046 at 7, which
     no formula reads. The record's *No number moved* is corrected below.
-  - *Finding 7* (`53a883d`, `c4797c3`). The stack test runs S point 5 restated in force at
+  - *Finding 7* (`f125254`, `fad8c4d`). The stack test runs S point 5 restated in force at
     4 by the generator (`_restated_at_4`), inside its 감액기간, its one cohort, lag 1, read
     at its chains' foot, 1,017 months, beside the longest cover's four rows and its 100세
     계약해당일, each head of `STACK_HEADS` on a row of its own, and asserts its rows are
     those (`_stack_rows_faults`) before it runs them; its docstring and the page name the
     row as it is and give the review's 247 KiB, the record's bracket of 246 to 248 standing.
     R3 fails.
-  - *Finding 8* (`53a883d`, `c4797c3`, this record). The core gains S point 3 issued a month
+  - *Finding 8* (`f125254`, `fad8c4d`, this record). The core gains S point 3 issued a month
     on, the 갱신형 point before its first 갱신 (`CORE_FUTURES`), and `IN_FRAME` names the two
     paths it reaches, which only the full grid reached: "the 갱신형 refusal's second
     operand, before the first 갱신" and "the second side of max(duration_mth_init() - 1,
@@ -275,7 +281,7 @@
   0.33.0, modelx-cython 0.1.0, Cython 3.3.2, gcc 13.3, three other agents' runs beside
   each; logs in `m12r/logs/`):
   - *No number moved* (`m12r/probe_grids.py`, the rework's model against the tip's,
-    `1692de8`, each read in modelx, Cancer's files the same at `50c9fa9`): the arrays'
+    `1692de8`, each read in modelx, Cancer's files the same at `fc75194`): the arrays'
     values at every age of the former joint span, 2 by 101 ages and 3 by 2 by 101, all the
     landed arrays' (0 apart); every committed point's `proj_len()` and `result_cf()` the
     landed model's (`DataFrame.equals`, 0 of 30 apart); `gen_sec_points.py Cancer_KR_SEC
@@ -326,55 +332,66 @@
   rework's krlib (`m12r/fault/rework_faults.py`, hard links to the copy but for the file
   it edits, unlinked and written afresh, never the worktree), run on the tests meant for
   it, one at a time, each child under `python -I`, the light ones outside the slots and R3
-  and R4 in one (`results.jsonl`, a log a fault): the review's six missed, now each failing
-  a test meant for it, and the rework's four, one for each of items 1, 2, 7 and 8. The
-  light ones ran on each tree the rework stood on, each caught each time; the times below
-  are the final tree's.
+  and R4 in one (`results.jsonl` and, for R3 and R4, `results_run4.jsonl`, a log a fault,
+  `run4_R3.log` and `run4_R4.log` theirs; the earlier runs' as `run<n>_`): the review's
+  six missed, now each failing a test meant for it, and the rework's four, one for each of
+  items 1, 2, 7 and 8. The light ones ran on each tree the rework stood on, each caught
+  each time, the times below the final tree's; R3 and R4, in a slot each, on `c4797c3`'s,
+  whose Cancer files and harness are the final tree's.
   - *D1*, `tier_benefit_ratio` filling 고액암's and 일반암's ratios from each other's rows:
     the moved-tables test, the vectors against the table of 2.0 and the twins against S
-    (15.4 s).
+    (13.4 s).
   - *U2*, `risk_prem_pp` adding back an error that is not finite: the risk premium's
-    infinite test (1.7 s).
+    infinite test (1.3 s).
   - *M1*, the diagnosed lapse loading's edge printing `lapse_canc_factor` as set: the edge
-    test, "lapse_canc_factor, 1000000" where "1000000.0" is due (12.4 s).
+    test, "lapse_canc_factor, 1000000" where "1000000.0" is due (9.4 s).
   - *M2*, the invasive edge printing `inc_be_factor` as set: the edge test at the int 400
-    (4.2 s).
+    (2.7 s).
   - *M3*, the loadings together printing `prem_load_maint` as set: `DOMAINS`'
-    "prem_load_maint at the int 1, the loadings past 1" (7.5 s).
+    "prem_load_maint at the int 1, the loadings past 1" (4.5 s).
   - *Q1b*, each chunk's companion without its last point's records: the static test, on
     the first EC model it reads, CI's, stopping there under `-x`, "chunk 0's
-    ci_cohort_sec.csv is not the committed file's records of points [...]" (2.1 s).
+    ci_cohort_sec.csv is not the committed file's records of points [...]" (1.2 s).
   - *R1* (item 1), each chunk's companion written again from parsed values, as the C step
     wrote it: the static test on Cancer's spec, "chunk 1's diag_cohorts_sec.csv is not the
-    committed file's records of points ['11', ... '20']" (1.3 s).
+    committed file's records of points ['11', ... '20']" (1.1 s).
   - *R2* (item 2), the gaps rule dropped from both grids' checks, under `prlimit
     --as=6000000000`: `UNREADABLE`'s "an incidence age far past the grid", "DID NOT RAISE"
-    (1.8 s).
-  - *R3* (item 7), the row in force at 4 dropped from the stack test's rows: R3_RESULT.
-  - *R4* (item 8), the 갱신형 row dropped from the core: R4_RESULT.
+    (1.3 s).
+  - *R3* (item 7), the row in force at 4 dropped from the stack test's rows, in the
+    `cancer` shard (a build): the stack test, "['the rows are in force at [-120, 0,
+    1020]', '0 heads run on the row in force at 4']" from `_stack_rows_faults`, before any
+    head runs (314.6 s, the build included).
+  - *R4* (item 8), the 갱신형 row dropped from the core: the reach test, "no core row
+    reaches: ["the 갱신형 refusal's second operand, before the first 갱신", 'the second
+    side of max(duration_mth_init() - 1, 0)']" (79.1 s).
 
 - *Gate*, each pytest run with a `--basetemp` of its own, every heavy one through
-  `heavy.sh`, one command a call. The runs before the rebase, the shard both ways, the
-  module by default, LTC's C4 and the docs' build, ran on `1692de8`'s tree with the
+  `heavy.sh`, one command a call. The runs before the first rebase, the shard both ways,
+  the module by default, LTC's C4 and the docs' build, ran on `1692de8`'s tree with the
   rework, whose files differ from the rebased tree's in Pension's files and Pension's
   lines of the shared ones alone, which none of those runs' Cancer and LTC tests reads;
   and the shard and the module by default ran before the 3.11 step's node id and pin were
   added, which only the conventions' static 3.11 test reads. Pension's C4, the full grid
   in its two parts and the docs' second build ran on the tree rebased onto `3fe6c7c`,
-  `d3dc875`, the splice part's slot coming 3 s before the
-  worktree moved, every file it reads, the module, `conftest.py`, `kr_sec_support.py` and
-  Cancer's two models, the same in the two trees but a comment of Pension's in
-  `kr_sec_support.py`, and it imported whole. Every run after ran on the final tree,
-  `c4797c3` on `50c9fa9`, which differs from `d3dc875`'s in CI's files and CI's lines of the
-  shared ones alone:
+  `d3dc875`, the splice part's slot coming 3 s before the worktree moved, every file it
+  reads, the module, `conftest.py`, `kr_sec_support.py` and Cancer's two models, the same
+  in the two trees but a comment of Pension's in `kr_sec_support.py`, and it imported
+  whole. The 3.11 runs, the fingerprint's check, the run under pandas 3.1.2, the faults R3
+  and R4 and a first run of krlib's suite ran on the tree rebased onto `50c9fa9`,
+  `c4797c3`, which differs from `d3dc875`'s in CI's files and CI's lines of the shared
+  ones alone; and krlib's suite again, the docs' build, the points' and the harness's
+  checks, the lint and the scaffolding's dry run on the final tree, `fad8c4d` on
+  `fc75194`, which differs from `c4797c3`'s in Child's files and Child's lines of the two
+  conventions modules alone:
   - the `cancer` shard by default, `KRLIB_REQUIRE_CYTHON=1` (a build): 17 passed in
     1,115.2 s, 1,128.1 s of CPU, peak 3,595 MiB, the stack test's warning the C step's
     (the thread sizes it ran on), the splice grid's compiled C4 282 s, the stack test 146
     s, the conventions' C4 on the committed points 144 s; with `KRLIB_SEC_FULL=1` (a build
-    of its own), 17 passed in 1,441.7 s, 1,453.9 s of CPU, peak 3,590 MiB,
-    the warning the same, the splice grid's compiled C4 228 s, the stack test 166 s, the
-    interface's edges 164 s, the float keys 152 s, the moved tables 146 s and the
-    conventions' C4 on the committed points 134 s;
+    of its own), 17 passed in 1,441.7 s, 1,453.9 s of CPU, peak 3,590 MiB, the warning the
+    same, the splice grid's compiled C4 228 s, the stack test 166 s, the interface's edges
+    164 s, the float keys 152 s, the moved tables 146 s and the conventions' C4 on the
+    committed points 134 s;
   - the compiled conventions' C4 on the committed points on LTC's build
     (`KRLIB_CYTHON_SHARD=long_term_care`, `-k` the comparison and LTC, the build
     included), 1 passed in 337.4 s, peak 2,386 MiB; on Pension's, from the rebased tree
@@ -393,14 +410,17 @@
     76 passed and 2 skipped (no notes-orientation companion cells), the C step's count, in
     296.6 s, peak 5,856 MiB;
   - `gen_sec_points.py Cancer_KR_SEC --check`: current, on each tree, on the final one in
-    47.5 s, peak 1,532 MiB; `gen_sec_fingerprint.py Cancer_KR_SEC --check`, `--big`, on the
-    final tree: "Cancer_KR_SEC reproduces its fingerprint", 81.3 s, peak 4,610 MiB;
+    45.1 s, peak 1,532 MiB; `gen_sec_fingerprint.py Cancer_KR_SEC --check`, `--big`, on
+    `c4797c3`: "Cancer_KR_SEC reproduces its fingerprint", 81.3 s, peak 4,610 MiB;
     `check_sec_harness.py`, on each tree: the harnesses agree, 149 statements compared;
     `doccheck.py`, on each tree: 625 pages, 0 warnings or errors, on the final one in
-    313.8 s, peak 1,815 MiB; `md_lint.py lifelib/libraries/krlib`: 0; the scaffolding's dry
-    run: 0 files;
-  - krlib's suite but its SEC modules, `--big`, SUITE;
-  - the names search: no CSV is touched by the rework (`git diff --name-only 50c9fa9 --
+    242.1 s, peak 1,803 MiB; `md_lint.py lifelib/libraries/krlib`, on each tree: 0; the
+    scaffolding's dry run, on each tree: 0 files;
+  - krlib's suite but its SEC modules, `--ignore-glob='*test_*_kr_sec.py'`, `--big`: on
+    `c4797c3`, 2,495 passed, 21 skipped and 31 deselected in 2,548.2 s, peak 7,267 MiB; on
+    the final tree, 2,495 passed, 21 skipped and 31 deselected in 1,979.0 s, peak
+    6,713 MiB;
+  - the names search: no CSV is touched by the rework (`git diff --name-only fc75194 --
     '*.csv'`: none).
 
 **Decisions asked, with recommendations.**
