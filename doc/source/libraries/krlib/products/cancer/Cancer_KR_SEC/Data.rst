@@ -108,11 +108,15 @@ Cells Descriptions
 
 .. autofunction:: mort_table_array
 
-.. autofunction:: grid_age_first
+.. autofunction:: inc_age_first
 
-.. autofunction:: grid_age_last
+.. autofunction:: inc_age_last
 
 .. autofunction:: inc_rate_by_age
+
+.. autofunction:: share_age_first
+
+.. autofunction:: share_age_last
 
 .. autofunction:: tier_share_by_age
 

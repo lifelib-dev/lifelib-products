@@ -187,11 +187,12 @@ flag each; the diagnosed cohorts at the point and the lag,
 ``data.pols_waived_init()[idx, lag]``; the mortality table at the sex's row and the
 attained age less the table's first, ``data.mort_table_array()[sex_code(), x -
 data.mort_age_first()]``; the incidence and the three tier shares at the sex's row and the
-attained age less the grids' first, each formed in ``Data`` as :mod:`~.Cancer_KR_S` forms
-it at that age; the survival table at the sex, the tier code and the select year, as the
-hazard and as its month's survival, ``exp(-mu / 12)``, formed in ``Data``; the care table
-and the treatment benefit still unused at the select year; the tier table at the tier
-code; and the lapse curve's three rates, floats. ``Data``'s docstring lists them.
+attained age, held to its own table's ages, less that table's first, each formed in
+``Data`` as :mod:`~.Cancer_KR_S` forms it at that age; the survival table at the sex, the
+tier code and the select year, as the hazard and as its month's survival, ``exp(-mu /
+12)``, formed in ``Data``; the care table and the treatment benefit still unused at the
+select year; the tier table at the tier code; and the lapse curve's three rates, floats.
+``Data``'s docstring lists them.
 
 .. rubric:: Codes
 
@@ -1243,8 +1244,12 @@ def proj_len():
                 f"point_id {point_id()}: premium_factor_init, {premium_factor_init()!r}, "
                 f"must be 1 before the first 갱신, at policy month "
                 f"{int(renewal_months)}: no renewal has repriced the premium")  # noqa: F821
-    grid_first = data.grid_age_first()                               # noqa: F821
-    grid_last = data.grid_age_last()                                 # noqa: F821
+    inc_first = data.inc_age_first()                                 # noqa: F821
+    inc_last = data.inc_age_last()                                   # noqa: F821
+    share_first = data.share_age_first()                             # noqa: F821
+    share_last = data.share_age_last()                               # noqa: F821
+    grid_first = min(inc_first, share_first)
+    grid_last = max(inc_last, share_last)
     low = min(max(issue_age_min, grid_first), grid_last)             # noqa: F821
     high = min(max(expiry_age_max, grid_first), grid_last)           # noqa: F821
     worst_inc = 0.0
@@ -1255,12 +1260,14 @@ def proj_len():
     similar_age = 0
     for s in range(2):
         for a in range(low, high + 1):
-            rate = float(data.inc_rate_by_age()[s, a - grid_first]) * inc_be_factor  # noqa: F821
+            ra = min(max(a, inc_first), inc_last)
+            rate = float(data.inc_rate_by_age()[s, ra - inc_first]) * inc_be_factor  # noqa: F821
             if rate / 12.0 > worst_inc:
                 worst_inc = rate / 12.0
                 inc_sex = s
                 inc_age = a
-            z = float(data.tier_share_by_age()[SIMILAR_SHARE, s, a - grid_first])  # noqa: F821
+            za = min(max(a, share_first), share_last)
+            z = float(data.tier_share_by_age()[SIMILAR_SHARE, s, za - share_first])  # noqa: F821
             if rate * z / 12.0 > worst_similar:
                 worst_similar = rate * z / 12.0
                 similar_sex = s
@@ -1513,19 +1520,20 @@ def inc_rate(t):
     참조순보험요율 in force from 2024-04-01 [R5] [REG-R61] and interpolated **log-linearly**
     between its ten-year age points, as :mod:`~.Cancer_KR_S` does, at the attained 만나이 on
     the policy clock.  ``Data.inc_rate_by_age`` holds the interpolated rate of each sex at
-    every age of the two grids, formed as :mod:`~.Cancer_KR_S` forms it, with ``math``,
-    which no compiled projection cell may call, on ``Data.incidence_grid``, which checks
-    the table first and holds it in the order of its ages; this reads it at the sex's row
-    and the attained age held to the grids' span, which reads a grid's end where
-    :mod:`~.Cancer_KR_S`'s clamp to the grid's first and last age would, and multiplies the
-    loading in, in :mod:`~.Cancer_KR_S`'s order.  ``inc_be_factor`` is the **[std]**
-    adjustment from a 참조순보험요율 to a best estimate, left at 1.0 [REG-R4].  0 outside
-    the frame, where :mod:`~.Cancer_KR_S` clamped an age the policy does not have.
+    every age of the grid, formed as :mod:`~.Cancer_KR_S` forms it, with ``math``, which no
+    compiled projection cell may call, on ``Data.incidence_grid``, which checks the table
+    first and holds it in the order of its ages; this reads it at the sex's row and the
+    attained age held to the grid's span, ``Data.inc_age_first`` to ``Data.inc_age_last``,
+    which reads the grid's end where :mod:`~.Cancer_KR_S`'s clamp to the grid's first and
+    last age would, and multiplies the loading in, in :mod:`~.Cancer_KR_S`'s order.
+    ``inc_be_factor`` is the **[std]** adjustment from a 참조순보험요율 to a best estimate,
+    left at 1.0 [REG-R4].  0 outside the frame, where :mod:`~.Cancer_KR_S` clamped an age
+    the policy does not have.
     """
     if not is_active(t):
         return 0.0
-    first = data.grid_age_first()                                    # noqa: F821
-    a = min(max(age(t), first), data.grid_age_last())                # noqa: F821
+    first = data.inc_age_first()                                     # noqa: F821
+    a = min(max(age(t), first), data.inc_age_last())                 # noqa: F821
     return float(data.inc_rate_by_age()[sex_code(), a - first]) * inc_be_factor  # noqa: F821
 
 
@@ -1533,12 +1541,13 @@ def tier_share(col, t):
     """The **[std]** tier share ``col`` at :func:`age` ``(t)``, linear in age.
 
     Reads *tier_share_table.csv* through ``Data.tier_share_by_age``, the three shares of
-    each sex at every age of the grids, formed as :mod:`~.Cancer_KR_S` forms them on
+    each sex at every age of the table, formed as :mod:`~.Cancer_KR_S` forms them on
     ``Data.tier_share_grid``, which checks the table first, refusing a share outside its
     range and a 고액암 share past the 일반암 tier it is a subset of, and holds it in the
     order of its ages: anchors at 만나이 20, 40, 60 and 80, clamped outside them, as
     :mod:`~.Cancer_KR_S` reads them; this reads it at the share's code, the sex's row and
-    the attained age held to the grids' span.  A share is an int code, ``MINOR_SHARE`` 0 to
+    the attained age held to the table's span, ``Data.share_age_first`` to
+    ``Data.share_age_last``.  A share is an int code, ``MINOR_SHARE`` 0 to
     ``SIMILAR_SHARE`` 2, where :mod:`~.Cancer_KR_S` read its column's name; a code past them
     raises, ``invalid share``, in cover, before the array is read.  0 outside the frame.
     """
@@ -1546,8 +1555,8 @@ def tier_share(col, t):
         return 0.0
     if col < MINOR_SHARE or col > SIMILAR_SHARE:                     # noqa: F821
         raise ValueError("invalid share")
-    first = data.grid_age_first()                                    # noqa: F821
-    a = min(max(age(t), first), data.grid_age_last())                # noqa: F821
+    first = data.share_age_first()                                   # noqa: F821
+    a = min(max(age(t), first), data.share_age_last())               # noqa: F821
     return float(data.tier_share_by_age()[col, sex_code(), a - first])  # noqa: F821
 
 
