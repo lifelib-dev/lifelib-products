@@ -1,0 +1,240 @@
+From 04b9a623bf96e617ae41b74c1225798c395f9d3a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 12:18:12 +0000
+Subject: [PATCH 3/3] CI_KR_SEC docs rework: the loops' blocks, the model's own
+ totals, the near caches, the need
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+M6's review, findings 2 to 5, 7 and 8 (KRLIB-SEC-PLAN.md §6.3), in the prose.
+
+- model-sec.md's *What compiling changed* says each cohort loop's order is held block by
+  block on rows of the tests' own making, in modelx and compiled, and where it is not,
+  the formed 감액 cohorts against the full blocks, and why; that a total past the largest
+  float keeps its error unadded, the decrement sum's among them; and names the carried
+  cohorts' count and nominal total and the causes' total as plain sums of the model's
+  own, in CI_KR_S's order, held there (findings 1 to 3).
+- *What a compiled run needs* gives the export's deepest need as 2,507,
+  check_loan_roll_fwd_resid at the closing month-end on the early draw, and the loan's
+  2,503, where it gave 2,505 and 2,501 (finding 8).
+- *What it refuses* says a key below a cache raises IndexError compiled, as one past it
+  does, naming the calls, and that each code no cell takes inside its cache is refused
+  alike in both engines (finding 4).
+- *Tests* names what the rework added: S's sums on two twins by default, the four order
+  rows, the infinite decrement sum, the plain totals, each sex's terminal age and the
+  cover's least age (findings 2, 3, 5 and 7).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../krlib/products/ci_insurance/model-sec.md  | 138 +++++++++++-------
+ 1 file changed, 87 insertions(+), 51 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/products/ci_insurance/model-sec.md b/lifelib/libraries/krlib/products/ci_insurance/model-sec.md
+index 23aeb8d..664dff7 100644
+--- a/lifelib/libraries/krlib/products/ci_insurance/model-sec.md
++++ b/lifelib/libraries/krlib/products/ci_insurance/model-sec.md
+@@ -346,29 +346,50 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` after it:
+   `result_cf()`'s order, with no `sum`. A default compiles as a keyword parameter the
+   typing guard refuses, and `None` is no C integer, so the total is `claims(t, ALL)`, and
+   `net_cf` reads it. The total is the same expression, and a test holds it to `CI_KR_S`'s
+-  by its bits in every month of every twin, and holds its order on a committed row where
+-  the kinds added in another order part from it.
++  by its bits in every month of the anchor's and the loan point's twins, and of every twin
++  on the full grid, and holds its order on a committed row where the kinds added in
++  another order part from it.
+ - **Three sums, `sum`'s loop written out.** `CI_KR_S` takes three sums with Python's `sum`
+   over many terms, which compensates since Python 3.12: the payable post-CI residual over
+   the cohorts, `resid_db_total_pp`, in the months the floor of the account falls among
+   their nominals; the post-CI deaths over the cohorts under the 보험계약대출, `claims(t,
+   DEATH_CI)`, in the months the loan does; and the decrement sum's total of every month's
+-  exits (KRLIB-SEC-PLAN.md §6.3, *C*, *Sums*). Each is `sum`'s loop written out,
+-  Neumaier's improvement of Kahan's summation, the rounding error of each addition carried
+-  and added back once at the end unless it is not a finite number. The two cohort loops run
+-  over their terms in `CI_KR_S`'s order, the 감액 cohorts carried and formed since, then
+-  the full ones, and a test holds each to `CI_KR_S`'s by its bits in every month of every
+-  twin, and its order on a row of its own making where the terms reversed part from it.
+-  The decrement sum's total is carried a month at a time, as `sum` carries it: its
+-  running sum, `pols_exit_run(t)`, and its carried error, `pols_exit_err(t)`, two chains of
+-  a cell a month, and `pols_exit_cum(t)` their sum, which is `CI_KR_S`'s `sum` over every
+-  exit from issue on a twin, to the bit. The in-force step added the months left to right,
+-  as `sum` does on Python 3.11, so this alone moved the residual's last bits (above). The
+-  CI claim's `sum` takes two terms, the full cohort's and the 감액's, whose sum is one
+-  rounded addition in either order, and it is written out too. On Python 3.11, whose `sum`
++  exits (KRLIB-SEC-PLAN.md §6.3, *C*, *Sums*). Each is `sum`'s loop written out, Neumaier's
++  improvement of Kahan's summation, the rounding error of each addition carried and added
++  back once at the end unless it is not a finite number. The two cohort loops run over
++  their terms in `CI_KR_S`'s order, in four blocks, the 감액 cohorts carried and formed
++  since, then the full ones, and a test holds each to `CI_KR_S`'s by its bits in every
++  month of the anchor's and the loan point's twins, and of every twin on the full grid, and
++  its order, its blocks' with it, on rows of its own making, in modelx and compiled: the
++  terms reversed, the full cohorts before the 감액 ones, the full cohorts formed since before
++  those carried, in either loop, and the payable residual's 감액 cohorts formed since before
++  those carried, each parting from it. A month forms a 감액 cohort in a first policy year
++  alone, where only an all point's 감액 share is exact, a breast point's being libm's, and an
++  all point forms and carries no full cohort there, so where the 감액 cohorts formed since
++  stand against the full blocks, and the post-CI deaths' two 감액 blocks against each other,
++  no row of exact rates shows, and it is unheld (M6's review, finding 2). The decrement
++  sum's total is carried a month at a time, as `sum` carries it: its running sum,
++  `pols_exit_run(t)`, and its carried error, `pols_exit_err(t)`, two chains of a cell a
++  month, and `pols_exit_cum(t)` their sum, which is `CI_KR_S`'s `sum` over every exit from
++  issue on a twin, to the bit. The in-force step added the months left to right, as `sum`
++  does on Python 3.11, so this alone moved the residual's last bits (above). The CI claim's
++  `sum` takes two terms, the full cohort's and the 감액's, whose sum is one rounded addition
++  in either order, and it is written out too. Where a total passes the largest float its
++  carried error is not added back, as `sum`'s is not, and a test holds each so, the
++  decrement sum's on a row whose exits' running sum overflows. On Python 3.11, whose `sum`
+   adds left to right, `CI_KR_S`'s three sums part from these in their last bits, and the
+   bit tests skip there, naming Python 3.11; the twin identity's floors on the decrement
+   sum's residual and the cash flow statement's hold them there (*Tests*).
++- **Plain sums of the model's own, in `CI_KR_S`'s order.** Beside `sum`'s three, the model
++  forms two totals `CI_KR_S` has not: the cohorts carried at the valuation date, summed
++  left to right from 0.0 in the companion's order, into their count, `pols_if_ci` at
++  `t_entry()`, and their count times nominal, `resid_nom_total_pp` there, where `CI_KR_S`
++  rolls both forward from issue. The order shows on committed rows, the count's on the
++  무해지 point at 98 and the nominal total's on the anchor at 13, and every flow on a row
++  carrying cohorts rests on it, so a test holds each to its terms in the companion's order
++  by its bits, and the terms reversed parting from it; and the incidence's five causes in
++  `ci_rate_base`, `CI_KR_S`'s own loop, likewise, at the anchor's issue age (M6's review,
++  finding 3).
+ - **The contract's parameters, floats.** The 해약공제계수's cap `surr_chg_coef_cap`, the
+   해약공제기간's cap `surr_chg_years_cap`, the CI cover's end `ci_cover_end_age` and the
+   waiting period `ci_wait_days` are parameters the projection computes with, where the
+@@ -522,12 +543,14 @@ thread of 1 MiB, the stack Windows gives a program's main thread unless the prog
+ linked for more, and again on the main thread, which is where `run_sec.py --cython` runs.
+ MSVC's frames may be larger than gcc's, and the `cython_kr` CI job, which runs the test on
+ Windows too, is the check on them. The export recurses in Python instead, and the deepest of
+-the cells the last month and the closing month-end read that open a chain, each measured
+-called cold in a process of its own and the deepest bisected, is the loan's roll-forward
+-residual on the early draw, `check_loan_roll_fwd_resid`, which needs a recursion limit of
+-2,505, the loan itself 2,501 and the decrement sum's total 2,356; the reports, checks and
+-cells the sample runs in ascending `t` need 210; so `sample_sec.py` sets 11,000, four times
+-the deepest, rounded up to the thousand.
++every cell the last month and the closing month-end read, and of every cell of a month-end
++or a policy month at the last two, each measured called cold on the three longest rows in a
++process of its own and the deepest bisected, is the loan's roll-forward residual on the
++early draw at the closing month-end, `check_loan_roll_fwd_resid(1152)`, which reads the
++loan at the month-end past the frame and needs a recursion limit of 2,507, the loan itself
++there 2,503 and the decrement sum's total 2,356; the reports, checks and cells the sample
++runs in ascending `t` need 210; so `sample_sec.py` sets 11,000, four times the deepest,
++rounded up to the thousand.
+ 
+ ### What it refuses
+ 
+@@ -537,9 +560,9 @@ test holds the in-force suite's refusals to modelx's, compiled, message for mess
+ malformed row of the table or the companion, each assumption table a reader cannot read,
+ each point the frame refuses, in the order of its refusals, each cohort the frame finds
+ empty in `CI_KR_S`, each Reference off its domain, a key read beyond a table, either side,
+-a cohort a point does not carry, and what the vectors cannot hold, in a cell typed `long
+-long` or `double` as in a Python one, each naming its point's label on an extract whose
+-labels are no row's position plus one.
++a cohort a point does not carry, what the vectors cannot hold and each code no cell takes
++inside its cache, in a cell typed `long long` or `double` as in a Python one, each naming
++its point's label on an extract whose labels are no row's position plus one.
+ 
+ A message prints each Reference as the compiled model holds it: a rate, an amount, the
+ contract's parameters above and the bounds on the cover as a float, and an age bound as an
+@@ -579,11 +602,11 @@ whole number.
+   `invalid cause`, `invalid flag`.
+ 
+ An argument outside a cache raises `IndexError` in the compiled model alone: `net_cf(1274)`
+-or `net_cf(-1)`, which modelx answers with 0, the month being outside cover;
+-`pols_if_at(t, 6)`, `claims(t, 6)` and `pols_ci_in(t, 6)`, `accel_benefit_pp(s, 2)` and
++or `net_cf(-1)`, which modelx answers with 0, the month being outside cover; `pols_if_at(t,
++6)`, `claims(t, 6)` and `pols_ci_in(t, 6)`, `accel_benefit_pp(s, 2)` and
+ `resid_nominal_pp(s, 2)`, and `ci_rate_at_age(y, 5)`, which modelx refuses as a timing, a
+-kind, a flag and a cause it does not take; `pols_if_ci_init(1033)` and the companion's other
+-accessors there, which modelx refuses as a cohort the point does not carry;
++kind, a flag and a cause it does not take; `pols_if_ci_init(1033)` and the companion's
++other accessors there, which modelx refuses as a cohort the point does not carry;
+ `mort_rate_at_age(111)`, which modelx refuses past the table; `pol_val_pp(1153)`,
+ `cv_pp(1153)`, `loan_pp(1153)`, `annuity_due(1153)` and `ci_rate_at_age(111, cause)`, which
+ modelx computes, 0.0 past cover, and `accel_benefit_pp(1153, flag)` and
+@@ -597,9 +620,17 @@ running totals closed the frame on; at the month-end 1,152, `check_loan_roll_fwd
+ which reads the month-end 1,153, past the `d` cache, where modelx answers 0.0; and at the
+ policy month 1,152, `mort_rate_base`, `mort_rate_base_mth` and
+ `check_pol_val_roll_fwd_resid`, which read the annual rate at an attained age past the `y`
+-cache, where modelx refuses it past the table. No projection reads any of them. An `idx` past the last row is refused in both, with an
+-`IndexError` at the first read of a vector, and `Projection[-1]` reads every vector at its
+-last element in both, so it is the table's last point, under that point's own
++cache, where modelx refuses it past the table. A key below a cache raises `IndexError`
++compiled, as one past it does: −1 in each, `net_cf(-1)`, `pols_if_at(-1, timing)` and the
++other two cells of a month and a code, `pol_val_pp(-1)`, `annuity_due(-1)`,
++`lapse_rate_base(-1)`, `accel_benefit_pp(-1, flag)`, `mort_rate_at_age(-1)`,
++`ci_rate_at_age(-1, cause)` and `pols_if_ci_init(-1)`, where modelx answers a month before
++issue with zero, the lapse table's first year with its first rate and a label with the
++cover's benefit, and refuses an age or a cohort by name; and every cell of a code at the
++code −1, `pols_if_at(t, -1)` to `ci_rate_at_age(y, -1)`, which modelx refuses as a code it
++does not take. No projection reads any of them. An `idx` past the last row is refused in
++both, with an `IndexError` at the first read of a vector, and `Projection[-1]` reads every
++vector at its last element in both, so it is the table's last point, under that point's own
+ `point_id()`; the compiled refusal test holds both against modelx.
+ 
+ An annual mortality above 1 is not refused but capped, in both: `mort_rate` and
+@@ -655,23 +686,24 @@ business enters once, and nothing happens before issue.
+ - **Validation**: each malformed table, companion or assumption table refused by name, each
+   premium term, acceleration rate and floor multiple off the contract's menus among them,
+   each table relabelled off its positions so that each refusal names the rows at fault by
+-  their labels, and `Data`'s rules held in their order, as `proj_len()`'s refusals are
+-  held in theirs, at each boundary of its list; each menu member and each range's edge
+-  read, and each range refused one float past it, every int column and key at `2**53`
+-  among them, the 보험계약대출 balance's rule at the draw's month-end and on each condition
+-  of the module alone, and each assumption table's rates one float past 1; the terminal
+-  age read from a table whose rows run in another order; each bound of the contract
+-  refusing the value just past it, written as an int and as a float, the message whole,
+-  and a twin once the bound moves past it; a premium term, a CI cover and a loan that do
+-  not end before cover does, each refused at the edge and projecting a year before it; a
+-  balance from a draw that lent nothing, refused a float above a won; a cohort past CI
+-  cover, and one at a label `CI_KR_S` forms none at; the cohort defect; each Reference
+-  held to its domain, accepted at its edges and refused one float past them, the first
+-  year's on a point in its first year and on one carrying a cohort paid in it, and at each
+-  value accepted the twin `CI_KR_S`'s cell by cell; each Reference refused alike on every
+-  point where a value would be read as another, a check vacuous or a refusal unformable,
+-  and each value no point refuses failing a check or changing no number on every
+-  committed point; and every state `CI_KR_S` reaches accepted in force.
++  their labels, and `Data`'s rules held in their order, as `proj_len()`'s refusals are held
++  in theirs, at each boundary of its list; each menu member and each range's edge read, and
++  each range refused one float past it, every int column and key at `2**53` among them, the
++  보험계약대출 balance's rule at the draw's month-end and on each condition of the module alone,
++  and each assumption table's rates one float past 1; the terminal age read from a table
++  whose rows run in another order, and each sex's moved on its own, read by a man and a
++  woman; each bound of the contract refusing the value just past it, written as an int and
++  as a float, the message whole, and a twin once the bound moves past it; a premium term, a
++  CI cover and a loan that do not end before cover does, each refused at the edge and
++  projecting a year before it; a balance from a draw that lent nothing, refused a float
++  above a won; a cohort past CI cover, and one at a label `CI_KR_S` forms none at; the
++  cohort defect; each Reference held to its domain, accepted at its edges and refused one
++  float past them, the first year's on a point in its first year and on one carrying a
++  cohort paid in it, and at each value accepted the twin `CI_KR_S`'s cell by cell,
++  `ci_cover_end_age` at 0 among them, no point then having CI cover; each Reference refused
++  alike on every point where a value would be read as another, a check vacuous or a refusal
++  unformable, and each value no point refuses failing a check or changing no number on
++  every committed point; and every state `CI_KR_S` reaches accepted in force.
+ - **Regeneration**: the committed table and companion are what the generator makes of
+   `CI_KR_S` today, and a point S counts 2 policies issued on gives counted columns twice
+   S's at 1 and the per-policy ones the same.
+@@ -691,13 +723,17 @@ business enters once, and nothing happens before issue.
+   splice grid reaches.
+ - **The representation**, in modelx: the claims' total, the five kinds left to right, and
+   the three sums `CI_KR_S` takes with `sum`, each its loop written out, `CI_KR_S`'s to the
+-  last bit on every twin where `sum` compensates, each order shown on a row where another
+-  parts, and each at an infinite total; every decode on every value; the companion's
++  last bit where `sum` compensates, on the anchor's and the loan point's twins by default
++  and on every twin with `KRLIB_SEC_FULL=1`, each order shown on a row where another
++  parts, the cohort loops' blocks on four rows of their own, and each at an infinite
++  total, the decrement sum's where its exits' running sum overflows; the carried cohorts'
++  totals and the causes' in `CI_KR_S`'s order; every decode on every value; the companion's
+   padding and each reader refusing outside its array at both ends; the age arrays held from
+   their tables' first ages; each vector's dtype, shape and source and each code as the
+   docstrings state them; Python numbers from every cell; the spec's sizes and the sample's
+   limit as their comments derive them; the runner's rebuild; what the vectors cannot hold
+-  and a code no cell takes; and the one power past the largest float.
++  and a code no cell takes; the calls only the compiled model refuses, below every cache
++  and past it; and the one power past the largest float.
+ - **The compiled model** (*The compiled model*, above), each test marked `cython`: every
+   cell compiled computes what modelx computes on the core of the splice grid, at the
+   contract's extremes, where the caps bind, on points counting no pre-CI policy, at an
+-- 
+2.43.0
+

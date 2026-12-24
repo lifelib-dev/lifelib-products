@@ -1,0 +1,235 @@
+From aa213bb75ac4063f67be8ce8d65f43b5da28128c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 13:49:15 +0000
+Subject: [PATCH 3/3] Cancer_KR_SEC docs rework: the refusals that are S's and
+ this model's, each grid's span and its gaps, the stack's deepest row, the
+ core's reach
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+KRLIB-SEC-PLAN.md §6.5, M12's review (reviews/M12.md), findings 2, 4, 6, 7 and 8.
+
+model-sec.md's *What it refuses* says that a timing's and a kind's refusals
+are Cancer_KR_S's and a tier's, a share's and a bucket's this model's,
+Cancer_KR_S reading a tier's and a share's row by .loc, a KeyError, and
+computing the treatment benefit still unused at any bucket; and it names a
+grid's far age, refused by line. *The compiled model*'s first paragraph says
+its comparison of every value was a full sweep's, that treat_avail is refused
+outside 1 to 6 where stage "E" computed it, which no formula reads, and that
+the risk premium is held past the largest float too. *Data* gives each grid's
+array its own table's span, 2 by 101 and 3 by 2 by 61, the readers' clamp, and
+the gaps rule that bounds it. *What a compiled run needs* names the deepest
+row as it is, S point 5 restated in force at 4 with its one cohort, 247 KiB,
+which the stack test now runs. *Tests* says the core holds the 갱신형 point
+issued later and what the rework's tests hold, the risk premium's past the
+largest float held on Python 3.11 to 1e-15 where finite, in the test job's
+3.11 step.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../krlib/products/cancer/model-sec.md        | 138 ++++++++++--------
+ 1 file changed, 81 insertions(+), 57 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/products/cancer/model-sec.md b/lifelib/libraries/krlib/products/cancer/model-sec.md
+index cf09733..e005707 100644
+--- a/lifelib/libraries/krlib/products/cancer/model-sec.md
++++ b/lifelib/libraries/krlib/products/cancer/model-sec.md
+@@ -298,19 +298,24 @@ The model compiles under modelx-cython into C-typed code, as `basiclife/BasicTer
+ and modelx reads and runs the same formulas as before (KRLIB-SEC-PLAN.md KR2, M12).
+ Compiling changed how each cell reads its inputs and spells its codes, and no number: what
+ its reports computed on each committed point was frozen before the change, and they still
+-compute it, to 1e-10 of each column's largest value (*Tests*, below); and every value the
+-in-force model cached on the committed points and on the full splice grid, 50,628,943 of
+-them, was this one's, bit for bit, when the change was made. Two `Data` cells hold what
+-they held in another form: the incidence and the 유사암 ratio each age of the two grids is
+-read at, rows of a table then, two arrays now, and the count of each point's cohorts, a
+-series by `point_id` then, a vector by position now. Cell by cell, at every argument a
+-full modelx sweep evaluates, the compiled model computes what modelx computes, bit for
+-bit, on the committed points, on the core of the splice grid, whose points take every
+-branch the full grid's take and the committed points do not, where the mortality cap binds, at the contract's longest cover, at the
+-in-force interface's edges, a point counting no policy among them, on tables that move
+-every array, on keys written as floats, where the claims total passes the largest float
+-and where a sum's order shows. The compile tests hold it so on x86-64, and to 1e-12
+-relative elsewhere, where no run has shown it yet.
++compute it, to 1e-10 of each column's largest value (*Tests*, below); and every value a
++full sweep of the in-force model cached on the committed points and on the full splice
++grid, with every code a cell takes, 50,628,943 of them, was this one's, bit for bit, when
++the change was made. Beyond what a sweep asks, the treatment benefit still unused,
++`treat_avail(k)`, is refused here at a bucket outside 1 to 6, `invalid bucket`, where
++`Cancer_KR_S` and stage "E" computed it, 1.0 at 0 and 0.20804518235702046 at 7, which no
++formula reads. Two `Data` cells hold what they held in another form: the incidence and the
++유사암 ratio each age of the two grids is read at, rows of a table then, two arrays now,
++each over its own table's ages, and the count of each point's cohorts, a series by
++`point_id` then, a vector by position now. Cell by cell, at every argument a full modelx
++sweep evaluates, the compiled model computes what modelx computes, bit for bit, on the
++committed points, on the core of the splice grid, whose points take every branch the full
++grid's take and the committed points do not, where the mortality cap binds, at the
++contract's longest cover, at the in-force interface's edges, a point counting no policy
++among them, on tables that move every array, on keys written as floats, where the claims
++total and the risk premium pass the largest float and where a sum's order shows. The
++compile tests hold it so on x86-64, and to 1e-12 relative elsewhere, where no run has
++shown it yet.
+ 
+ ### Building it
+ 
+@@ -389,20 +394,26 @@ taught first (USLIB-SEC-PLAN.md R1 to R17), and krlib's `Term_KR_SEC` and
+   table moved whole to far ages is no wider (KRLIB-SEC-PLAN.md §4, *Decided at M2*). The
+   incidence grid and the tier shares, keyed by sex and an anchor age, are
+   `inc_rate_by_age` and `tier_share_by_age`, the annual incidence and the three shares at
+-  every whole age from the first of the two tables to the last of either, 0 to 100 as
+-  shipped, each formed in `Data` as `Cancer_KR_S` forms it at that age, the incidence's
+-  log-linear interpolation with `math`, before the loading, and the shares' linear one,
+-  each clamped at its own table's ends: `inc_rate(t)` reads its point's row at the
+-  attained age held to that span, and `proj_len()`'s bound on the incidence loading reads
+-  every age of it. The survival table is two arrays by sex, tier code and select year 1 to
+-  6, the excess hazard and the month's excess survival, `exp(−μ / 12)`, formed in `Data`
+-  with `math`, NaN where the table holds no row, at the 고액암 and 유사암 tiers and at year
+-  0; the care table five vectors by select year, 1 to 6, NaN at 0, beside the treatment
+-  benefit still unused in each bucket, `exp(−H)`, formed in `Data` with `math`; the tier
+-  table two vectors by tier code; and the lapse table three floats. Each is read by one
+-  cell, which checks its key first: `mort_rate` refuses an attained age below the table by
+-  name and holds one past it at the last, `excess_hazard` and `excess_surv_mth` refuse a
+-  tier the survival table does not hold and a bucket outside 1 to 6, and the care
++  every whole age from its own table's first age to its last, 0 to 100 and 20 to 80 as
++  shipped, 2 by 101 and 3 by 2 by 61, each formed in `Data` as `Cancer_KR_S` forms it at
++  that age, the incidence's log-linear interpolation with `math`, before the loading, and
++  the shares' linear one: `inc_rate(t)` and `tier_share(col, t)` read their point's row at
++  the attained age held to their table's span, its first and last row where `Cancer_KR_S`
++  clamps to them, and `proj_len()`'s bound on the incidence loading reads every age of
++  the contract so. Each table's check refuses two consecutive ages of a sex more than 20
++  years apart, the published grid's being ten and the shares' anchors twenty, so that each
++  array is sized by its own file's rows: a far age among the others, which would stretch
++  an array past any memory in both engines, is named by its line before any array is
++  made, and a table moved whole to far ages is read as it stands (KRLIB-SEC-PLAN.md §6.5,
++  M12's review, finding 2). The survival table is two arrays by sex, tier code and select
++  year 1 to 6, the excess hazard and the month's excess survival, `exp(−μ / 12)`, formed
++  in `Data` with `math`, NaN where the table holds no row, at the 고액암 and 유사암 tiers
++  and at year 0; the care table five vectors by select year, 1 to 6, NaN at 0, beside the
++  treatment benefit still unused in each bucket, `exp(−H)`, formed in `Data` with `math`;
++  the tier table two vectors by tier code; and the lapse table three floats. Each is read
++  by one cell, which checks its key first: `mort_rate` refuses an attained age below the
++  table by name and holds one past it at the last, `excess_hazard` and `excess_surv_mth`
++  refuse a tier the survival table does not hold and a bucket outside 1 to 6, and the care
+   readers, `hosp_adm_yr` to `treat_hazard_yr`, and `treat_avail` a bucket outside 1 to 6.
+ - **Codes.** A timing, a kind, a tier or a tier share, which `Cancer_KR_S` spells as text,
+   is an int Reference named as the text: `BEF_NB = 0` to `AFT_DECR = 3`, in the order of
+@@ -576,22 +587,22 @@ which the interpreter's recursion limit does not count, so the compiled model ne
+ raised. What it needs is stack. The deepest calls the contract allows run its chains back
+ to `t_entry()`, one cell a month, at the longest cover, issued at 15 and run to the 100세
+ 계약해당일, 1,021 months, now or 120 months on: compiled with gcc a cold `net_cf` or claims
+-total in the last month needs between 246 and 248 KiB on the point restated in its last
+-covered month, its cohorts read at the chain's foot, and between 244 and 246 KiB on the
+-points issued now and later, as does every other chain's head but the never-diagnosed
+-share's, between 179 and 181, and the account's, between 197 and 199. The treatment
+-ledger, whose months count from a diagnosis at month 0, runs back to 0, 1,142 cells on the
+-point issued later, and needs between 212 and 214 KiB. A test runs each head at the
+-longest cover in a thread of 1 MiB, the stack Windows gives a program's main thread unless
+-the program is linked for more, and again on the main thread, which is where `run_sec.py
+---cython` runs; 1 MiB is four times the deepest. MSVC's frames may be larger than gcc's,
+-and the `cython_kr` CI job, which runs the test on Windows too, is the check on them. The
+-export recurses in Python instead, and the deepest of the cells the last month and the
+-month after it read, each bisected called cold, is the treatment ledger's residual in the
+-month after the frame on the point issued later: it needs a recursion limit of 2,298, where
+-`net_cf` needs 2,092 and the account 2,084, and the reports and checks, which run in
+-ascending `t`, 50; so `sample_sec.py` sets 10,000, four times the deepest, rounded up to the
+-thousand.
++total in the last month needs 247 KiB, between 246 and 248, on the same point restated in
++force at 4, inside its 감액기간, its one cohort read at the chains' foot, 1,017 months, and
++246, between 244 and 246, on the points issued now and later, as does every other chain's
++head but the never-diagnosed share's, between 179 and 181, and the account's, between 197
++and 199. The treatment ledger, whose months count from a diagnosis at month 0, runs back
++to 0, 1,142 cells on the point issued later, and needs between 212 and 214 KiB. A test
++runs each head on those rows in a thread of 1 MiB, the stack Windows gives a program's main
++thread unless the program is linked for more, and again on the main thread, which is where
++`run_sec.py --cython` runs; 1 MiB is four times the deepest. MSVC's frames may be larger
++than gcc's, and the `cython_kr` CI job, which runs the test on Windows too, is the check on
++them. The export recurses in Python instead, and the deepest of the cells the last month
++and the month after it read, each bisected called cold, is the treatment ledger's residual
++in the month after the frame on the point issued later: it needs a recursion limit of
++2,298, where `net_cf` needs 2,092 and the account 2,084, and the reports and checks, which
++run in ascending `t`, 50; so `sample_sec.py` sets 10,000, four times the deepest, rounded
++up to the thousand.
+ 
+ ### What it refuses
+ 
+@@ -630,9 +641,15 @@ whole number.
+ - A power past the largest float, which Python's float power refuses with
+   `OverflowError` where C's `pow` gives an infinity: the 갱신형 repricing and expense
+   inflation, from a finite base (above).
+-- A timing, a kind, a tier, a share or a bucket no cell takes, by the cell, as
+-  `Cancer_KR_S`'s are: `invalid timing`, `invalid kind`, `invalid tier`, `invalid share`,
+-  `invalid bucket`.
++- A timing or a kind no cell takes, by the cell, as `Cancer_KR_S`'s are: `invalid timing`
++  and `invalid kind`. And a tier, a share or a bucket no cell takes, by the cell, this
++  model's own: `invalid tier`, `invalid share` and `invalid bucket`, where `Cancer_KR_S`
++  read a tier's and a share's row by `.loc`, raising `KeyError`, and computed the
++  treatment benefit still unused at any bucket, as stage "E" did.
++- An age far past a grid's others, by the grid's check, the file, the line and the age
++  named: `incidence_table.csv: the ages of each sex must lie at most 20 years apart, one
++  row to the next; sex M age 1000000000 on line 24 lies 999999900 years past age 100 on
++  line 12`.
+ 
+ An argument outside a cache raises `IndexError` in the compiled model alone: a cell of `t`
+ at 1,143 or −1, `net_cf(1143)` say, which modelx answers with 0, the month being outside
+@@ -672,20 +689,25 @@ and the chains one cell a month, and no cell a chain recurses through building t
+ count algebra on the committed points; the malformed tables and cohorts, the contract's
+ bounds and each Reference's domain, each refused value written as an int too; regeneration;
+ and the Phase 1 fingerprint. By default it runs a core of the splice grid, which a test
+-holds to reach every branch the full grid reaches; with `KRLIB_SEC_FULL=1` it runs the rest.
+-And:
++holds to reach every branch the full grid reaches, the 갱신형 point issued later, before its
++first 갱신, among its rows since M12's review (finding 8); with `KRLIB_SEC_FULL=1` it runs
++the rest. And:
+ 
+ - **The C step's representation**, in modelx: the claims total, the risk premium's seven
+   kinds and the two diagnosed states' six buckets are each its month's own terms summed as
+   `sum` adds them, in every month of every committed point, none, one, eight and nine kinds
+   paid together among them, and `Cancer_KR_S`'s sums by their bits on the twins compared
+   with S, S's order written out on rows of the test's own where the reverse order parts
+-  from it, and S's infinity where the claims pass the largest float; each bit test skipped
+-  on Python 3.11, whose `sum` adds left to right; every value each decoded column can hold
++  from it, and S's infinity where the claims pass the largest float, and where the risk
++  premium's seven kinds do on a row the frame accepts, the account taking it at its
++  floor; each bit test skipped on Python 3.11, whose `sum` adds left to right, but the
++  risk premium's past the largest float, held there to 1e-15 where finite and by its bits
++  where not, which the `test` job's 3.11 step runs; every value each decoded column can hold
+   decodes as `Cancer_KR_S` reads it, the sex's row of the mortality and survival arrays
+   holding S's values at every age and bucket; each array holds its table as S reads it on
+-  tables in the reverse of their keys' order, the twins on them S's; the cohorts', the
+-  survival table's and the care table's padding holds NaN where no file does and nothing
++  tables in the reverse of their keys' order, the tier table's four benefit ratios apart,
++  the twins on them S's, and a grid moved whole to far ages at its own span; the cohorts',
++  the survival table's and the care table's padding holds NaN where no file does and nothing
+   else, and each reader refuses a key outside its array, the mortality rate an age below
+   the table on an extract labelled otherwise than by position; the mortality array is held
+   from the table's first age, so that on a table moved whole by `2**40` it is the shipped
+@@ -703,17 +725,19 @@ And:
+   every code, on the committed points, on the splice grid's core, where the mortality cap
+   binds, at the contract's longest cover, at the in-force interface's edges, a point
+   counting no policy among them, on tables that move every array, on keys written as
+-  floats, where the claims total passes the largest float and where a sum's order shows,
+-  bit for bit on x86-64; `Data`'s mortality array, on a table moved whole by `2**40`, is modelx's, the
+-  shipped array; a residual NaN from an input the frame accepts reaches its check as in
++  floats, where the claims total and the risk premium pass the largest float and where a
++  sum's order shows, bit for bit on x86-64, each row projecting in its chunk; `Data`'s
++  mortality array, on a table moved whole by `2**40`, is modelx's, the shipped array; a
++  residual NaN from an input the frame accepts reaches its check as in
+   modelx; it refuses what modelx refuses, message for message, every refusal of the
+   in-force suite among them, each naming its point's label on an extract labelled
+   otherwise than by position, and raises `IndexError` past its caches, from the two
+   roll-forwards' residuals inside the `t` cache that read past it, and past the table's last
+   row; an int Reference set to NaN raises `ValueError`, and one set to an infinity
+   `OverflowError`, as it is set, naming nothing, and a bound set to a value that is not
+-  whole is truncated; the deepest cold call of every chain at the longest cover, and the
+-  treatment ledger's, runs on a stack of 1 MiB and on the main thread; a Reference set
++  whole is truncated; the deepest cold call of every chain at the longest cover and on
++  the row in force at 4, and the treatment ledger's, runs on a stack of 1 MiB and on the
++  main thread; a Reference set
+   late clears no cache; and `run_sec.py --cython` prints what modelx prints. A test with
+   no compiler holds every C4 comparison's `also` to the codes each cell takes in modelx,
+   row by row.
+-- 
+2.43.0
+
