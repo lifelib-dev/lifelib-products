@@ -1,4 +1,4 @@
-From 45c97ebcb5f588e4faa7bf1109ab4074f4932e1f Mon Sep 17 00:00:00 2001
+From dc545d1b9b32ffab7bf041715d5329529fddbb01 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 12:18:11 +0000
 Subject: [PATCH 2/3] test_ci_insurance_kr_sec.py: the guards, blocks, totals
@@ -56,7 +56,7 @@ Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
  3 files changed, 779 insertions(+), 199 deletions(-)
 
 diff --git a/lifelib/libraries/krlib/tests/kr_sec_support.py b/lifelib/libraries/krlib/tests/kr_sec_support.py
-index 7b30de2..2f285dd 100644
+index 313e429..d343925 100644
 --- a/lifelib/libraries/krlib/tests/kr_sec_support.py
 +++ b/lifelib/libraries/krlib/tests/kr_sec_support.py
 @@ -1816,10 +1816,15 @@ def _ci_labels(name, args):
@@ -1380,10 +1380,10 @@ index dbdcbcd..e9395dd 100644
      And the int References of :data:`UNHELD`, set as the compiled model cannot hold them:
      NaN and the infinities, on which it raises as each is set, and a bound or the horizon
 diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-index a2f3bb0..716e904 100644
+index 484034f..10fcd57 100644
 --- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-@@ -1447,8 +1447,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
+@@ -1449,8 +1449,9 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
  # post-CI residual's, the post-CI deaths' under the loan and the decrement sum's total,
  # written out as sum() adds from Python 3.12, beside the CI claim's two terms, whose
  # totals against their months' own terms, added as sum() adds them in the test itself, the
@@ -1395,7 +1395,7 @@ index a2f3bb0..716e904 100644
  # among them, since S's post-CI deaths, a sum, are one of its kinds.
  HELD_BEFORE_THE_GUARD = {
      "term_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 4,
-@@ -1463,7 +1464,7 @@ HELD_BEFORE_THE_GUARD = {
+@@ -1465,7 +1466,7 @@ HELD_BEFORE_THE_GUARD = {
      "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
                "test_the_sums_are_s_sums_bit_for_bit": 5},
      "ci_insurance": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 7,

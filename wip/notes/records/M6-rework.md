@@ -46,25 +46,33 @@
   *Record — M2*: the model and the sample, the tests, the prose. The C step and its record
   being ancestors of the branch's tip, the clean worktree was brought to `5a634b5` and
   then to `1692de8`, LTC's C-step rework and its plan commit (`git merge --ff-only`), on
-  which the rework was made; no shared file needed merging. Every child of the rework's
-  scripts ran isolated (`python -I`) but the repository's tools, which import their
-  siblings, none named after a standard-library module, and no test file was edited
-  while a run of its module was under way: the gate ran on a snapshot of the commits as
-  first made, `cf104ed`, and each fault on a copy of it; the two last commits were then
-  made again, `45c97eb` and `04b9a62`, to rewrap six prose paragraphs whose edits had left
-  them ragged, two of the module docstring, the sums test's, the compiled refusal test's,
-  and two bullets of the page, and `git diff --word-diff cf104ed 04b9a62` shows no word
-  changed; the rework's light tests, the collection (1,001 tests not compiled) and
-  `md_lint.py` ran again on the final tree.
+  which the rework was made; and rebased onto `3fe6c7c`, Pension's C-step rework and its
+  plan commit, before the gate's last runs, without a conflict: in the shared files the
+  tip's lines and the rework's sit apart, `test_compiled_conventions_kr.py`'s pins
+  Pension's 7 and CI's 29, their comment Pension's sentences and then CI's, and
+  `kr_sec_support.py` Pension's spec comment beside CI's `_CI_CODED` comment. Every child
+  of the rework's scripts ran isolated (`python -I`) but the repository's tools, which
+  import their siblings, none named after a standard-library module, and no test file was
+  edited while a run of its module was under way. The gate's first runs and the faults ran
+  on a snapshot of the commits as first made on `1692de8`, `cf104ed` (each fault on a copy
+  of it); the two last commits were then made again, to rewrap six prose paragraphs whose
+  edits had left them ragged, two of the module docstring, the sums test's, the compiled
+  refusal test's, and two bullets of the page, `git diff --word-diff` showing no word
+  changed; and once the rework was rebased, the snapshot was brought to the final tree,
+  `b31bdab`, its twelve files that differ, Pension's and the rewrapped among them, while no
+  run used it, so that the gate's last runs ran on it (*Gate* names each run's tree). The
+  rework's light tests, the collection (1,001 tests not compiled), the pins' test, the
+  conventions' seven floor scope tests on 3.13 and 3.11, `check_sec_harness.py`,
+  `md_lint.py`, the scaffolding's dry run and `doccheck.py` ran again on the final tree.
 
   | Finding | Commit |
   |---|---|
-  | 8 and 9: `ci_rate_at_age`'s docstring; the sample's need (2 files, +21 −14) | `585a322` |
-  | 1 to 7 and 9, and the cut: the tests, the pin, the also's comment (3 files, +755 −175) | `45c97eb` |
-  | 1 to 5, 7 and 8: the page (1 file, +73 −36) | `04b9a62` |
+  | 8 and 9: `ci_rate_at_age`'s docstring; the sample's need (2 files, +21 −14) | `ec5f1ec` |
+  | 1 to 7 and 9, and the cut: the tests, the pin, the also's comment (3 files, +755 −175) | `dc545d1` |
+  | 1 to 5, 7 and 8: the page (1 file, +73 −36) | `b31bdab` |
   | 6, 8 and 9: the record | this record, *The record corrected* below |
 
-  - *Finding 1* (`45c97eb`). `_infinite_total_rows()` gains committed row 10, the anchor at
+  - *Finding 1* (`dc545d1`). `_infinite_total_rows()` gains committed row 10, the anchor at
     13, at `INFINITE_LIVES`, 1e308 pre-CI policies, its 23 cohorts' counts scaled to as
     many lives in all, every column finite, beside the twins of S points 1 and 7 at 1e305.
     `test_each_sum_is_s_sum_at_an_infinite_total` then holds the row's `pols_exit_cum` in
@@ -78,7 +86,7 @@
     others, so the compiled guard is held there too; the page's *What compiling changed*
     says a total past the largest float keeps its error unadded, the decrement sum's
     among them. G1 now fails the infinite test (*The rework's faults*).
-  - *Finding 2* (`45c97eb`, `04b9a62`). The loops' terms are taken in their four blocks
+  - *Finding 2* (`dc545d1`, `b31bdab`). The loops' terms are taken in their four blocks
     (`_payable_blocks`, `_death_ci_blocks`, `_in_order`), and the order rows are four
     (`_order_rows`), each read under `ORDER_REFS`, a `lapse_ci_factor` of 0:
     - `ORDER_LABEL`, the review's: the order row's second cohort, 1 − 2⁻⁵³ of the lives, a
@@ -146,7 +154,7 @@
       guard raise the sums test's pin from 12 to 29 (`test_compiled_conventions_kr.py`,
       its comment saying why), the 3.11 step's node id unchanged. The page says the loops'
       order is held block by block in modelx and compiled, and what is not, and why.
-  - *Finding 3* (`45c97eb`, `04b9a62`).
+  - *Finding 3* (`dc545d1`, `b31bdab`).
     `test_the_carried_totals_and_the_causes_total_add_in_s_order` holds, on the committed
     rows where each shows (`CARRIED_TOTALS`), `pols_if_ci(t_entry())` on point 11, the
     무해지 point at 98 (`0x1.fa4acab0169f3p-7`, reversed `…9ecp-7`), and
@@ -159,7 +167,7 @@
     nominal total show no order; point 12, the anchor at 211, shows both. The
     page's *What compiling changed* names the two carried totals and the causes' as plain
     sums of the model's own, in `CI_KR_S`'s order, beside `sum`'s three.
-  - *Finding 4* (`45c97eb`, `04b9a62`). `COMPILED_ONLY` gains, on the extract's first row,
+  - *Finding 4* (`dc545d1`, `b31bdab`). `COMPILED_ONLY` gains, on the extract's first row,
     a call at −1 of every cache the spec sizes but `t`'s, which `net_cf(-1)` held already:
     `pols_if_at(-1, 0)`, `claims(-1, 0)`, `pols_ci_in(-1, 0)` (each 0.0 in modelx),
     `pol_val_pp(-1)` and `annuity_due(-1)` (0.0), `lapse_rate_base(-1)` (0.09, the first
@@ -176,13 +184,13 @@
     `NOT_HELD` asks to the compiled refusal cases inside its cache and to `COMPILED_ONLY`
     outside it (0.9 s). The page's *What it refuses* says a key below a cache raises
     `IndexError` compiled, as one past it does, naming the calls.
-  - *Finding 5* (`45c97eb`). `TABLE_EDGES` carries each case's points with their frames
+  - *Finding 5* (`dc545d1`). `TABLE_EDGES` carries each case's points with their frames
     and, where a terminal age moves, `Data.omega_age()`, M then F: the male rate of 1 at
     109, in order and reversed, reads point 2, the anchor cell female, at 852 beside point
     1 at 840, `[109, 110]`; and a case of its own writes the female rate of 1 at 109,
     point 2 at 840 and point 1 at 852, `[110, 109]`. D1 fails all three (*The rework's
     faults*).
-  - *Finding 6* (`45c97eb`). Measured first, as the coordinator asked: the three rows'
+  - *Finding 6* (`dc545d1`). Measured first, as the coordinator asked: the three rows'
     T2 cases, by default, on a snapshot, `point25-d60` 22.3 s, `point25-k1` 12.5 s and
     `point26-d1` 10.8 s, 45.6 s in all (46.7 s with the session, peak 1,354 MiB, load 2.1
     to 2.6), the guards test's one future row more and the records' readers adding
@@ -200,14 +208,14 @@
     model's branches, and that the core reaches each the full grid does; the compiled C4
     on the core takes the three rows (*Gate*). R6 shows the rows' power (*The rework's
     faults*).
-  - *Finding 7* (`45c97eb`). `test_ci_cover_end_age_at_its_least_value_is_read`, two
+  - *Finding 7* (`dc545d1`). `test_ci_cover_end_age_at_its_least_value_is_read`, two
     cases (`CI_COVER_AT_0`): at 0 the anchor's twin projects its 852 months, its CI cover
     ending at policy month 0 and no life accelerating, every check True; and the anchor
     at 13, point 10, is refused by its cohorts past CI cover, "point_id 10:
     ci_cohort_sec.csv carries a cohort paid at policy month-end 13, past CI cover, which
     ends at policy month 0", the message whole. The refusal joins the compiled refusal
     cases, and so the labels' test on the extract. E1 fails both.
-  - *Finding 8* (`585a322`, `04b9a62`). Measured as the review measured it, on the export
+  - *Finding 8* (`ec5f1ec`, `b31bdab`). Measured as the review measured it, on the export
     of the model read on `_longest_rows` (`m6r/recursion/`, the review's
     `depth_m6.py` and `limit_search_m6.py` taken whole): every cell the last month and the
     closing month-end read, and every cell of `d` and `u` at the last two month-ends or
@@ -221,7 +229,7 @@
     raising. So 4 × 2,507 = 10,028 and the limit, 11,000, stands. `sample_sec.py`'s comment
     and the page's *What a compiled run needs* read 2,507 and 2,503, at the closing
     month-end on the early draw, which reads the loan at the month-end past the frame.
-  - *Finding 9* (`585a322`, `45c97eb`). `kr_sec_support.py`'s comment above `_CI_CODED`
+  - *Finding 9* (`ec5f1ec`, `dc545d1`). `kr_sec_support.py`'s comment above `_CI_CODED`
     says the entrants are read at both flags in every month of the frame, outside cover
     too, by `check_accel_complement_resid`, and by C4's full sweep in the month after the
     frame, so that the also's flags add no key the sweep did not compare.
@@ -229,7 +237,7 @@
     model's rule (§6.3, *Record — M5*, *Departures* 21), where `CI_KR_S` returns 0.0 above
     `ci_cover_end_age` at any cause and raises only inside cover. The record's line count
     and claims are corrected below.
-  - *The cut* (`45c97eb`). `_twin_points()` is `TWIN_POINTS`, S points 1 and 7, by default,
+  - *The cut* (`dc545d1`). `_twin_points()` is `TWIN_POINTS`, S points 1 and 7, by default,
     and S's nine with the variants on the full grid; the all-total and sums tests compare
     S's own bits past the guard there, what rests on no `sum` staying on every committed
     point, the order rows and the infinite totals. The refusals' labels and the infinite

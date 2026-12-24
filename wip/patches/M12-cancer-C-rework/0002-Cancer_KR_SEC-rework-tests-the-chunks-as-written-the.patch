@@ -1,4 +1,4 @@
-From 903b9a3ace2eabed21a2977de44f17c9aafb42d7 Mon Sep 17 00:00:00 2001
+From d600a34abbaa04cad664ac46aac3421c79c025a0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 13:49:15 +0000
 Subject: [PATCH 2/3] =?UTF-8?q?Cancer=5FKR=5FSEC=20rework=20tests:=20the?=
@@ -839,7 +839,7 @@ index ad7f857..35ad337 100644
                             edits={COHORTS: lambda _: cohorts})
      model = mx.read_model(folder, name=_name("longest"))
 diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
-index a2f3bb0..23064e6 100644
+index 484034f..bb972b7 100644
 --- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 +++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
 @@ -73,6 +73,7 @@ library's file (``CLAUDE.md``).
@@ -1166,14 +1166,14 @@ index a2f3bb0..23064e6 100644
  # (M14) pins none: LTC_KR_S takes no sum, its claims total a chain of + and its cohort
  # loops adding one term at a time, each held to S's order on any Python.  Pension's come
  # with its C step (M20): the guard's own test; and the 표준해약공제액's loading and 주6
-@@ -1458,7 +1639,8 @@ HELD_BEFORE_THE_GUARD = {
+@@ -1460,7 +1641,8 @@ HELD_BEFORE_THE_GUARD = {
                            "test_the_sums_are_s_sums_bit_for_bit": 8},
      "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 5},
      "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 9},
 -    "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
 +    "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9,
 +               "test_the_risk_premium_is_s_sum_at_an_infinite_total": 0},
-     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
+     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 7},
      "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
                "test_the_sums_are_s_sums_bit_for_bit": 5},
 -- 

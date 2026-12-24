@@ -1,4 +1,4 @@
-From 04b9a623bf96e617ae41b74c1225798c395f9d3a Mon Sep 17 00:00:00 2001
+From b31bdab2174607847fe6e769a8e5fc8d3a082c31 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 12:18:12 +0000
 Subject: [PATCH 3/3] CI_KR_SEC docs rework: the loops' blocks, the model's own
