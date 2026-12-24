@@ -1413,8 +1413,11 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # instant and at the month's end, the month's income and fees, the 채권형 weight and the
 # de-risking, on the twins the test reads, each first held to S's to 1e-12 and to the
 # twin's own terms added as sum() adds them from Python 3.12, written out in the test,
-# which rest on no sum.  Its claims total is S's chain of +, no sum, held to S's bits on
-# any Python.  WholeLife's come with its C step (M4): the guard's own test; and the claims'
+# which rest on no sum, and, since M18's review, on the rows opened by hand where a sum's
+# order and the opening account's compensation show, each held to its own terms so added,
+# the terms reversed or added plainly parting from it.  Its claims total is S's chain of
+# +, no sum, held to S's bits on any Python.  WholeLife's come with its C step (M4): the
+# guard's own test; and the claims'
 # total, its only sum, written out as sum() adds from Python 3.12, whose codes, the kinds
 # counted, each 0 or more, the total against its row's own kinds and the point where a
 # plain sum parts from it rest on no sum.  Cancer's come with its C step (M12): the guard's
@@ -1451,7 +1454,7 @@ HELD_BEFORE_THE_GUARD = {
     "immediate_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
     "indemnity_medical": {GUARD_TEST: 1, "test_the_claims_totals_are_s_totals_bit_for_bit": 4,
                           "test_the_sums_are_s_sums_bit_for_bit": 8},
-    "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
+    "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 5},
     "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5},
     "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 3},
