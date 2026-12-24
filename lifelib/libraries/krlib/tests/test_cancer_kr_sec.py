@@ -59,7 +59,9 @@ tests (its §5) and the product's own facts:
   and the state sum's tolerance are References held to their domains; a point past its
   frame, one the contract does not issue, cohorts that do not hold their point's lags, and
   a point under a Reference outside its domain are refused by the frame, each value just
-  past a bound, each loading's bound at its edge found float by float; each Reference that
+  past a bound and written as an int, each loading's bound at its edge found float by
+  float; a grid's far age is refused, and a grid moved whole to far ages read at its own
+  span; each Reference that
   some point would read as another is refused on every point; the edges of the interface
   are accepted; and so is every state ``Cancer_KR_S`` reaches, on each set of inputs on
   which those states differ.
@@ -81,9 +83,10 @@ tests (its §5) and the product's own facts:
   ``sum``, are S's bits, written out as ``sum`` compensates from Python 3.12: Python
   3.11's ``sum`` adds left to right, and there S's sums part from these, so their bits
   skip, naming 3.11, and the rest is held; each sum is S's order written out on rows where
-  the reverse parts from it, and the total S's infinity where it passes the largest float;
-  each decode is S's reading of its text, on every value a column can hold; each array
-  holds its table as S reads it on tables that move every array; the padded arrays hold
+  the reverse parts from it, and the claims total and the risk premium S's infinity where
+  each passes the largest float; each decode is S's reading of its text, on every value a
+  column can hold; each array holds its table as S reads it on tables that move every
+  array, the tier table's four ratios apart among them; the padded arrays hold
   NaN where no file does, and each reader refuses a key outside its array, the mortality
   array held from the table's first age; each ``Data`` vector is the int64 or float64 its
   docstring states, of the shape and from the source it states, and each code the value
@@ -95,15 +98,16 @@ tests (its §5) and the product's own facts:
   step ended, frozen at the end of this module, in a commit of its own, before its C step
   changed anything (USLIB-SEC-PLAN.md §5.4).
 * Compiled, the tests marked ``cython``, after the fingerprint: C4 on the splice grid's
-  core, where the mortality cap binds, at the contract's extremes, at the in-force interface's
-  edges, where the claims total passes the largest float and where a sum's order shows,
-  on tables that move every array and on keys written as floats, each with the model's
-  ``also``, every code no swept cell reads, which a test holds to the codes each cell
-  takes in modelx, row by row; the mortality array from the table's first age; a residual
-  NaN reaching its check; the refusals, message for message, each naming its point's label
-  on an extract; the deepest cold call of each chain on a 1 MiB stack; a Reference set
-  late; and the runner.  ``test_compiled_conventions_kr.py`` holds C3, C4 on the committed
-  points, with the same ``also``, and the release.
+  core, where the mortality cap binds, at the contract's extremes, at the in-force
+  interface's edges, where the claims total and the risk premium pass the largest float
+  and where a sum's order shows, on tables that move every array and on keys written as
+  floats, each with the model's ``also``, every code no swept cell reads, which a test
+  holds to the codes each cell takes in modelx, row by row, and each row projecting in its
+  chunk; the mortality array from the table's first age; a residual NaN reaching its
+  check; the refusals, message for message, each naming its point's label on an extract;
+  the deepest cold call of each chain on a 1 MiB stack, the row in force at 4 among them;
+  a Reference set late; and the runner.  ``test_compiled_conventions_kr.py`` holds C3, C4
+  on the committed points, with the same ``also``, and the release.
 
 SEC month ``t`` is S month ``t + source_mth`` throughout, the direction in which
 ``kr_sec_support`` takes its ``t_offset``: ``d`` for a point restated at S month ``d``,
@@ -282,6 +286,7 @@ CORE_FUTURES = {
     (6, 12): "issued on them, a year on",
     (6, 13): "more than a year on, no renewal commission before issue",
     (6, 120): "issued at the horizon",
+    (3, 1): "the 갱신형 point before its first 갱신, its duration below 1 at the instant",
 }
 
 # The core is a subset of the grid, each case one the full grid runs too.
@@ -1127,7 +1132,11 @@ def _floor_binds(x, t):
 # the account's floor binding and slack, the surrender charge running off and run off,
 # premiums payable and stopped, the lapse past the payment term, the 미지급형's nil value
 # and its value after paying, the 표준형's, a 갱신 and renewal commission's start in the
-# frame, the validity adjustment, diagnosed lapses and the maturity.
+# frame, the validity adjustment, diagnosed lapses and the maturity; and on a 갱신형 row
+# before its first 갱신, issued later, the two paths of the formulas' own that M12's review
+# found the full grid alone reached (finding 8): proj_len()'s refusal of a repricing
+# carried before the first 갱신, its second operand evaluated, and the second side of
+# max(duration_mth_init() - 1, 0) there and in premium_factor.
 AT_VALUATION = {
     "inside the 면책기간": lambda x: 0 < x.duration_mth_init() < _wait(x),
     "no 면책기간": lambda x: x.duration_mth_init() > 0 and _wait(x) == 0,
@@ -1184,6 +1193,11 @@ IN_FRAME = {
     "the validity adjustment": lambda x, t: x.void_prob() > 0.0,
     "diagnosed lapses": lambda x, t: x.lapse_rate_canc_mth(t) > 0.0,
     "the maturity": lambda x, t: x.pols_maturity(t) > 0.0,
+    "the 갱신형 refusal's second operand, before the first 갱신": lambda x, t: (
+        x.chassis() == "gaengsin"
+        and max(x.duration_mth_init() - 1, 0) // x.renewal_months == 0),
+    "the second side of max(duration_mth_init() - 1, 0)": lambda x, t: (
+        x.chassis() == "gaengsin" and x.duration_mth_init() - 1 < 0),
 }
 
 
@@ -1729,12 +1743,17 @@ class TestTheSplice:
         use, the cohorts sparse and full and a cohort graduating at the instant, the
         repricing carried, a 갱신 and the 납입완료 at ``t = 0``, the account exhausted at
         ``t = 0``; and every branch and both sides of every ``min`` and ``max`` the full
-        grid
-        reaches: cover attaching and the 감액기간 ending in the frame, a graduation from the
-        cohorts held, from the frame's own diagnoses and into the ultimate, the account's
-        floor binding and slack, the surrender charge running off and run off, the
-        surrender value's three forms, a 갱신 and renewal commission's start in the frame,
-        the validity adjustment, diagnosed lapses and the maturity.
+        grid reaches: cover attaching and the 감액기간 ending in the frame, a graduation
+        from the cohorts held, from the frame's own diagnoses and into the ultimate, the
+        account's floor binding and slack, the surrender charge running off and run off,
+        the surrender value's three forms, a 갱신 and renewal commission's start in the
+        frame, the validity adjustment, diagnosed lapses and the maturity; and on the
+        갱신형 point issued later, before its first 갱신, ``proj_len()``'s refusal of a
+        repricing carried there, its second operand evaluated, and the second side of
+        ``max(duration_mth_init() - 1, 0)`` there and in ``premium_factor``, which M12's
+        review found the full grid alone reached (finding 8).  The list is named by hand:
+        a path a later change makes, reached by the full grid alone, joins it only as
+        named, which the full grid's run below then asks.
 
         Each core row's branches were recorded by the T2 or T3 case that compared it
         (:func:`_settle`), and a row no case has recorded is evaluated here.  With
@@ -3257,6 +3276,12 @@ DOMAINS = [
      math.nextafter(ACQ_EDGE, 2.0), "all", "refused",
      f"prem_load_acq, {math.nextafter(ACQ_EDGE, 2.0)}, and prem_load_maint, 0.05, together "
      f"pass 1, where the premium allocated to the account would be negative"),
+    ("prem_load_acq at the int 1, the loadings past 1", "prem_load_acq", 1, "all", "refused",
+     "prem_load_acq, 1.0, and prem_load_maint, 0.05, together pass 1, where the premium "
+     "allocated to the account would be negative"),
+    ("prem_load_maint at the int 1, the loadings past 1", "prem_load_maint", 1, "all",
+     "refused", "prem_load_acq, 0.1, and prem_load_maint, 1.0, together pass 1, where the "
+     "premium allocated to the account would be negative"),
     *[(f"surr_chg_period_y at {case}", "surr_chg_period_y", value, "all", outcome,
        None if outcome == "accepted"
        else f"surr_chg_period_y must be a whole number of years, 1 or more, not "
@@ -3650,19 +3675,44 @@ LAPSE_TABLES = [
 ]
 
 
+# Each loading's refused value written as an int, past its edge, which the message prints as
+# the float a compiled model holds (JPLIB-SEC-PLAN.md §4, *Settled by IncomeTerm's C step*;
+# M12's review, finding 5): the incidence loading at 400, past the invasive path's edge,
+# 374.11148522259634; at 188, the first int past the 유사암 path's edge, 187.05574261129817,
+# on the share table of 2.0 at 80, where the invasive path at 188 takes a month to 0.5025;
+# and the diagnosed lapse loading at 1,000,000.  The edge test holds each, and the compiled
+# refusal test runs each compiled.
+INVASIVE_INT, SIMILAR_INT, LAPSE_INT = 400, 188, 1_000_000
+
+
+def _at_age(data, name, age):
+    """The column of ``Data``'s array ``name`` that a reader takes at ``age``: the age held to
+    its own table's first and last, less the first, as ``Projection.inc_rate``,
+    ``Projection.tier_share`` and ``proj_len()``'s bound read it."""
+    first, last = ((data.inc_age_first(), data.inc_age_last()) if name == "inc_rate_by_age"
+                   else (data.share_age_first(), data.share_age_last()))
+    return min(max(age, first), last) - first
+
+
 def _by_age(model):
     """The incidence rate and the 유사암 share ``model`` reads at each sex and age of its
     two grids, a frame by (sex, age), from ``Data``'s arrays: ``inc_rate_by_age`` and
     ``tier_share_by_age``'s ``SIMILAR_SHARE`` row, each by sex code, ``M`` 0 and ``F`` 1,
-    and age less ``grid_age_first()``, from the first age of either table to the last
-    (the C step's arrays; ``Data.incidence_by_age``'s rows at stage ``"E"``)."""
-    first, last = model.Data.grid_age_first(), model.Data.grid_age_last()
-    rate = model.Data.inc_rate_by_age()
-    share = model.Data.tier_share_by_age()[_code(model.Projection, "SIMILAR_SHARE")]
+    and each array at its own table's clamp (:func:`_at_age`), at every age from the first
+    of either table to the last, as ``proj_len()``'s bound reads them (``Data``'s
+    ``incidence_by_age`` rows at stage ``"E"``)."""
+    data = model.Data
+    first = min(data.inc_age_first(), data.share_age_first())
+    last = max(data.inc_age_last(), data.share_age_last())
+    rate = data.inc_rate_by_age()
+    share = data.tier_share_by_age()[_code(model.Projection, "SIMILAR_SHARE")]
     keys = [(sex, age) for sex in ("M", "F") for age in range(first, last + 1)]
     return pd.DataFrame(
-        {"inc_rate": [float(rate[("M", "F").index(s), a - first]) for s, a in keys],
-         "similar_share": [float(share[("M", "F").index(s), a - first]) for s, a in keys]},
+        {"inc_rate": [float(rate[("M", "F").index(s), _at_age(data, "inc_rate_by_age", a)])
+                      for s, a in keys],
+         "similar_share": [float(share[("M", "F").index(s),
+                                       _at_age(data, "tier_share_by_age", a)])
+                           for s, a in keys]},
         index=pd.MultiIndex.from_tuples(keys, names=["sex", "age"]))
 
 
@@ -3690,14 +3740,18 @@ def test_each_loading_is_bounded_at_its_edge_found_float_by_float(tmp_path):
     first, so the 유사암 path is held on a share table whose male share at 80, which every
     older age reads, is 2.0; and on one whose ages run past the incidence grid's, the grid
     cut at 80 and the male share rising to 3.0 at 100 (:func:`_past_the_grid`), where the
-    edge is found at age 100, past the grid, and the arrays ``Data`` gives the bound
-    (:func:`_by_age`) hold every age from the first of the two tables to the last of
-    either.  The
-    lapse loading is held on three lapse tables, each branch of the largest rate the
-    largest on one (:data:`LAPSE_TABLES`), the largest read from the file here
-    (:func:`_largest_lapse`).  At each edge the anchor, or the no-waiver point, has its
+    edge is found at age 100, past the grid, and the arrays ``Data`` gives the bound, each
+    read at its own table's clamp (:func:`_by_age`), give every age from the first of the
+    two tables to the last of either.  The lapse loading is held on three lapse tables,
+    each branch of the largest rate the largest on one (:data:`LAPSE_TABLES`), the largest
+    read from the file here (:func:`_largest_lapse`).  At each edge the anchor, or the
+    no-waiver point, has its
     frame; one float past, ``proj_len()`` refuses it, the message whole, naming the
-    largest rate and where.
+    largest rate and where; and so it refuses each loading past its edge written as an
+    int, the message printing it as the float a compiled model holds: the incidence
+    loading at 400 on the invasive path and at 188 on the 유사암 path's share table of 2.0,
+    and the diagnosed lapse loading at 1,000,000 on the shipped lapse table
+    (:data:`INVASIVE_INT`).
     """
     model = mx.read_model(model_path(SEC), name=_name("loading"))
     try:
@@ -3720,6 +3774,12 @@ def test_each_loading_is_bounded_at_its_edge_found_float_by_float(tmp_path):
                          f"point_id 1: inc_be_factor, {past}, takes a month's invasive "
                          f"incidence to {worst!r} at sex {s}, age {a}, past 1, where the "
                          f"never-diagnosed lives would go below 0")
+        model.Projection.inc_be_factor = INVASIVE_INT
+        worst, (s, a) = _worst(invasive(INVASIVE_INT))
+        _refused_exactly(_point(model, 1).result_cf,
+                         f"point_id 1: inc_be_factor, {float(INVASIVE_INT)}, takes a month's "
+                         f"invasive incidence to {worst!r} at sex {s}, age {a}, past 1, where "
+                         f"the never-diagnosed lives would go below 0")
     finally:
         _release_all(model)
         model.close()
@@ -3746,6 +3806,13 @@ def test_each_loading_is_bounded_at_its_edge_found_float_by_float(tmp_path):
                 f"point_id {nowaiver}: lapse_canc_factor, {past}, takes the lapse table's "
                 f"largest monthly rate to {monthly(past)!r}, past 1, where the diagnosed "
                 f"lives would go below 0")
+            if segment is None:
+                model.Projection.lapse_canc_factor = LAPSE_INT
+                _refused_exactly(
+                    _point(model, nowaiver).result_cf,
+                    f"point_id {nowaiver}: lapse_canc_factor, {float(LAPSE_INT)}, takes the "
+                    f"lapse table's largest monthly rate to {monthly(LAPSE_INT)!r}, past 1, "
+                    f"where the diagnosed lives would go below 0")
             assert _point(model, 1).proj_len() == 721, case
         finally:
             _release_all(model)
@@ -3784,6 +3851,17 @@ def test_each_loading_is_bounded_at_its_edge_found_float_by_float(tmp_path):
                 f"point_id 1: inc_be_factor, {past}, takes a month's 유사암 incidence to "
                 f"{worst!r} at sex {s}, age {a}, past 1, where the 유사암 ledger would go "
                 f"below 0")
+            if where is None:
+                assert math.floor(f) + 1 == SIMILAR_INT, (case, f)
+                assert _worst({key: r * SIMILAR_INT / 12.0
+                               for key, r, _ in inside})[0] <= 1.0, case
+                model.Projection.inc_be_factor = SIMILAR_INT
+                worst, (s, a) = _worst(similar(SIMILAR_INT))
+                _refused_exactly(
+                    _point(model, 1).result_cf,
+                    f"point_id 1: inc_be_factor, {float(SIMILAR_INT)}, takes a month's 유사암 "
+                    f"incidence to {worst!r} at sex {s}, age {a}, past 1, where the 유사암 "
+                    f"ledger would go below 0")
         finally:
             _release_all(model)
             model.close()
@@ -4138,6 +4216,17 @@ def _dropped(where):
     return lambda t: t[~where(t)].reset_index(drop=True)
 
 
+def _appended(where, **columns):
+    """An edit that appends a copy of the rows ``where`` picks, ``columns`` written on it."""
+    return lambda t: pd.concat([t, t[where(t)].assign(**columns)], ignore_index=True)
+
+
+# An age far past a grid's others, which the grid's array would hold every age up to (M12's
+# review, finding 2): a row for M at 10**9, the last row's rates, appended to each grid.
+FAR_AGE = 10 ** 9
+GRID_GAPS = "the ages of each sex must lie at most 20 years apart, one row to the next"
+
+
 NAN = float("nan")
 MORT_AGES = (f"{MORT}: the ages of each sex must run from 15 to 100, the table's first and "
              f"last, one row an age, none below 0; ")
@@ -4194,6 +4283,11 @@ UNREADABLE = [
     ("a blank incidence rate", INC, _written("inc_rate", NAN, _sex_age("M", 100)),
      "incidence_grid",
      f"{INC}: inc_rate must be a finite number above 0; it is not on line [12]"),
+    # A far age stretches the incidence array past any memory, unnamed, in both engines.
+    ("an incidence age far past the grid", INC,
+     _appended(_sex_age("M", 100), age=FAR_AGE), "incidence_grid",
+     f"{INC}: {GRID_GAPS}; sex M age {FAR_AGE} on line 24 lies {FAR_AGE - 100} years past "
+     f"age 100 on line 12"),
     ("a share age twice", SHARE, _written("age", 40, _sex_age("M", 60)),
      "tier_share_grid",
      f"{SHARE}: each sex and age must have one row; sex M age 40 is on line [3, 4]"),
@@ -4209,6 +4303,10 @@ UNREADABLE = [
      _written("similar_share", math.inf, _sex_age("F", 20)), "tier_share_grid",
      f"{SHARE}: similar_share must be a finite number, zero or more; it is not on line "
      f"[6]"),
+    ("a share age far past the grid", SHARE, _appended(_sex_age("M", 80), age=FAR_AGE),
+     "tier_share_grid",
+     f"{SHARE}: {GRID_GAPS}; sex M age {FAR_AGE} on line 10 lies {FAR_AGE - 80} years past "
+     f"age 80 on line 5"),
     # A 고액암 share past the 일반암 tier's makes the 고액암 rate pass the 일반암 rate, which
     # check_tier_shares fails in Cancer_KR_S after the whole projection.
     ("a high share past 1 - minor_share", SHARE,
@@ -4309,6 +4407,54 @@ def test_a_table_a_reader_cannot_read_is_refused_naming_its_lines(tmp_path, case
     finally:
         _release_all(model)
         model.close()
+
+
+# Each grid moved whole to far ages, every age 2**40 past its own (M12's review, finding 2):
+# far, and no age apart from the others.
+MOVED_WHOLE = 2 ** 40
+
+
+@pytest.mark.parametrize("file", (INC, SHARE))
+def test_a_grid_moved_whole_to_far_ages_is_read_at_its_own_span(tmp_path, file):
+    """A grid whose every age is moved by ``2**40`` is read as it stands (M12's review,
+    finding 2).
+
+    ``Data`` sizes each grid's array from its own first age to its last, and refuses a far
+    age among the others (:data:`UNREADABLE`), which would stretch the array past any
+    memory; a table far as a whole stretches nothing.  So, each grid moved by
+    :data:`MOVED_WHOLE` alone: its array is the shipped one, element for element, at ages
+    ``2**40`` on; and every attained age a frame reads lies below the grid's first, held
+    there as :mod:`~.Cancer_KR_S`'s clamp holds it, so that the anchor's twin projects its
+    721 months and its incidence and three tier shares are S's on the same table, in the
+    months it reads them at a new age.
+    """
+    def moved(table):
+        return table.assign(age=table["age"] + MOVED_WHOLE)
+
+    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), edits={file: moved}),
+                      name=_name("moved_whole_s"))
+    sec = _read_edited(tmp_path / "sec", lambda t: t, edits={file: moved})
+    shipped = mx.read_model(model_path(SEC), name=_name("moved_whole_shipped"))
+    try:
+        cell, first = (("inc_rate_by_age", "inc_age_first") if file == INC
+                       else ("tier_share_by_age", "share_age_first"))
+        assert sec.Data.cells[first]() == shipped.Data.cells[first]() + MOVED_WHOLE
+        assert np.array_equal(sec.Data.cells[cell](), shipped.Data.cells[cell]())
+        p, sp = _point(sec, 1), _point(s, 1)
+        assert p.proj_len() == 721
+        found = []
+        for t in range(0, 721, 12):
+            if p.inc_rate(t) != sp.inc_rate(t):
+                found.append(f"inc_rate({t}): {p.inc_rate(t)!r}, S {sp.inc_rate(t)!r}")
+            for col in ("minor_share", "high_share", "similar_share"):
+                if p.tier_share(_code(p, col.upper()), t) != sp.tier_share(col, t):
+                    found.append(f"tier_share({col}, {t})")
+        assert not found, found[:10]
+        del p, sp
+    finally:
+        for model in (shipped, sec, s):
+            _release_all(model)
+            model.close()
 
 
 # A table's value at either edge of its range, as (case, the file, its edit, the Data cell
@@ -6053,9 +6199,10 @@ def test_the_four_sums_are_s_sums_bit_for_bit(committed, tmp_path):
 # which Data accepts, every other column as committed, so that in 373 of the 721 months
 # the ten kinds, each finite, sum past the largest float, and in one a kind is infinite
 # (M2's review, finding 3; JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*: a total's
-# compensation is held at an infinite total).  The risk premium and the buckets sum shares
-# of a policy, which no count moves, each term below the bases and the sums assured the
-# frame holds finite.
+# compensation is held at an infinite total).  The two states' buckets sum shares of a
+# policy, which no input takes past 1; the risk premium sums money a policy, a sum assured
+# times a share, which an accepted sum assured takes past the largest float
+# (_risk_infinite_row, M12's review, finding 4).
 INFINITE_COUNT = 1.1e304
 
 
@@ -6064,6 +6211,80 @@ def _infinite_total_row():
     cohorts: ``(table, cohorts)``."""
     return (_committed().loc[[1]].assign(policy_count=INFINITE_COUNT),
             _committed_cohorts().iloc[0:0])
+
+
+# The risk premium past the largest float (M12's review, finding 4): S point 6's committed
+# row restated in force at 120, taken in force at 400 instead, at attained age 98, every
+# life healthy, its cohorts' sixty lags and the ultimates at 0, its sum assured the largest
+# float and its 유사암 ratio 1, under the incidence loading at its edge, as the frame's own
+# bound finds it (test_each_loading_is_bounded_at_its_edge_found_float_by_float), and the
+# four module bases at 0: every value one Data and proj_len() accept.  In month 0 its kinds
+# are 1.565e308, 4.890e306, 3.883e307, 8.988e306, 0, 0 and 0, each finite, their sum not.
+RISK_INF_LABEL = 501
+RISK_INF_REFS = {"inc_be_factor": 374.11148522259634, "hosp_daily_base": 0.0,
+                 "surg_open_base": 0.0, "surg_closed_base": 0.0, "treat_base": 0.0}
+
+
+def _risk_infinite_row():
+    """The row of :data:`RISK_INF_LABEL` and its cohorts, every lag 0: ``(table,
+    cohorts)``, read under :data:`RISK_INF_REFS`."""
+    row = _committed().loc[[_label(_committed(), "derived", 6, 120)]]
+    row = row.set_axis(pd.Index([RISK_INF_LABEL], name="point_id")).assign(
+        policy_id="KR-CA-RISK", duration_mth=400, sum_assured=1.7976931348623157e308,
+        similar_ratio=1.0, policy_count=1.0, pols_healthy_init=1.0,
+        pols_waived_ult_init=0.0, pols_minor_ult_init=0.0, similar_avail_init=1.0,
+        av_pp_init=0.0)
+    cohorts = pd.DataFrame({"point_id": RISK_INF_LABEL, "lag": range(1, 61),
+                            "pols_waived_init": 0.0, "pols_minor_init": 0.0})
+    return row, cohorts
+
+
+def test_the_risk_premium_is_s_sum_at_an_infinite_total(tmp_path):
+    """Where the risk premium's seven kinds pass the largest float, ``risk_prem_pp`` is
+    ``Cancer_KR_S``'s ``sum()`` of them over the lives in force, an infinity, and the
+    account takes it at its floor (M12's review, finding 4).
+
+    The sum adds back its carried error unless that is not a finite number, as Python's
+    ``sum`` does: past the largest float the error is NaN, and added back it would turn the
+    infinite premium into NaN, and the account with it.  So on the row of
+    :func:`_risk_infinite_row`, under :data:`RISK_INF_REFS`, which the frame accepts, the
+    premium is compared in every month with ``sum()`` of its seven kinds over
+    ``pols_if_frac``: by ``float.hex`` and by ``repr`` where either is not a finite number,
+    and elsewhere by ``float.hex`` where ``sum()`` compensates and to 1e-15 where it adds
+    left to right, Python 3.11's; it must pass the largest float in some month whose kinds
+    are each finite, so that the case is the one it names; and the account in month 1 is
+    0.0, its floor taking the infinite charge, as ``Cancer_KR_S``'s formula would, where an
+    error added back would make it NaN.  The compiled section holds the compiled loop on
+    the same row.
+    """
+    table, cohorts = _risk_infinite_row()
+    sec = mx.read_model(_sec_inputs(tmp_path, table, cohorts=cohorts),
+                        name=_name("risk_infinite"))
+    try:
+        for ref, value in RISK_INF_REFS.items():
+            setattr(sec.Projection, ref, value)
+        p = _point(sec, RISK_INF_LABEL)
+        kinds = range(_code(p, "DIAG_GEN"), _code(p, "TREAT") + 1)
+        apart, past = [], 0
+        for t in range(p.proj_len()):
+            terms = [p.claims_frac(t, k) for k in kinds]
+            lives = p.pols_if_frac(t)
+            want, have = (sum(terms) / lives if lives > 0.0 else 0.0), p.risk_prem_pp(t)
+            past += math.isinf(have) and all(math.isfinite(x) for x in terms)
+            if not (math.isfinite(want) and math.isfinite(have)):
+                same = (float(want).hex(), repr(want)) == (float(have).hex(), repr(have))
+            elif SUM_COMPENSATES:
+                same = float(want).hex() == float(have).hex()
+            else:
+                same = have == pytest.approx(want, rel=1e-15, abs=0.0)
+            if not same:
+                apart.append(f"t = {t}: {have!r}, the kinds' sum() {want!r}")
+        av = p.av_pp(1)
+        assert past > 0 and not apart and av == 0.0, (past, apart[:10], av)
+        del p
+    finally:
+        _release_all(sec)
+        sec.close()
 
 
 def test_the_all_total_is_s_total_at_an_infinite_total(tmp_path):
@@ -6250,8 +6471,19 @@ def _sexes_swapped(table):
                      ignore_index=True)
 
 
+# The shipped tier table gives 고액암 and 일반암 one benefit ratio, 1.0, and 고액암, 일반암 and
+# 특정소액암 one wait, 3 months, so that a vector filled from the wrong tier's row passes on
+# it (M12's review, finding 3).  The moved table, beside its rows reversed, gives 고액암 a
+# ratio of 2.0 and a wait of 1, so that its four ratios differ, and no two waits but
+# 일반암's and 특정소액암's, which the wait test's table moves apart
+# (test_cohorts_that_fill_a_wait_the_tier_table_shortens_are_read); 일반암's wait, the
+# cohorts' window, stays 3, which the committed cohorts are held to.
+_tiers_apart = _then(_written("benefit_ratio", 2.0, _key_is("tier", "high")),
+                     _written("wait_months", 1, _key_is("tier", "high")))
+
 MOVED_TABLES = {MORT: _reversed, INC: _sexes_swapped, SHARE: _sexes_swapped,
-                TIER: _reversed, SURV: _reversed, CARE: _reversed, LAPSE: _reversed}
+                TIER: _then(_reversed, _tiers_apart), SURV: _reversed, CARE: _reversed,
+                LAPSE: _reversed}
 
 # S's own point issued at the youngest age the contract issues, 15, and so reading every
 # age a frame of the contract reads, to the 100세 계약해당일, of each sex: S point 5, and the
@@ -6280,8 +6512,10 @@ def test_each_array_is_s_reading_on_tables_that_move_it(tmp_path, grid):
     and every age a frame of the contract reads, 15 to the 100세 계약해당일, are S's
     ``inc_rate`` and ``tier_share`` there, on S's point issued at 15 of each sex
     (:data:`YOUNGEST`), at an incidence loading of 1, and on the two grids reversed whole,
-    which S misreads, the shipped arrays, bit for bit; the tier table's two vectors at each
-    tier's code are S's ``benefit_ratio`` and the tier's wait as S's table holds it; the
+    which S misreads, the shipped arrays, bit for bit, each array read at its own table's
+    clamp (:func:`_at_age`); the tier table's two vectors at each tier's code are S's
+    ``benefit_ratio`` and the tier's wait as S's table holds it, on a table whose four
+    ratios differ, 고액암's 2.0 and its wait a month (:data:`_tiers_apart`); the
     survival arrays at each sex, diagnosed tier and select year are S's ``excess_hazard``
     and its month's survival, ``exp(-mu / 12)`` with ``math`` as S forms it; the care
     vectors at each select year are S's rows by year, and the treatment benefit unused S's
@@ -6305,21 +6539,23 @@ def test_each_array_is_s_reading_on_tables_that_move_it(tmp_path, grid):
         for (sex, age), rate in mort["mort_rate"].items():
             if data.mort_table_array()[("M", "F").index(sex), age - first] != rate:
                 found.append(f"mort_table_array at {sex}, {age}")
-        grid_first, grid_last = data.grid_age_first(), data.grid_age_last()
-        assert grid_first == 0 and grid_last == 100, (grid_first, grid_last)
+        spans = ((data.inc_age_first(), data.inc_age_last()),
+                 (data.share_age_first(), data.share_age_last()))
+        assert spans == ((0, 100), (20, 80)), spans
         p0 = _row(sec, "twin", 1, 0)
         for label, sex in ((101, "M"), (102, "F")):
             sp = _point(s, label)
             row = ("M", "F").index(sex)
             for age, rate in _every_age(sp, "inc_rate").items():
-                if data.inc_rate_by_age()[row, age - grid_first] != rate:
+                at = _at_age(data, "inc_rate_by_age", age)
+                if data.inc_rate_by_age()[row, at] != rate:
                     found.append(f"inc_rate_by_age at {sex}, {age}: "
-                                 f"{data.inc_rate_by_age()[row, age - grid_first]!r}, S "
-                                 f"{rate!r}")
+                                 f"{data.inc_rate_by_age()[row, at]!r}, S {rate!r}")
             for col in ("minor_share", "high_share", "similar_share"):
                 code = _code(p0, col.upper())
                 for age, share in _every_age(sp, "tier_share", col).items():
-                    if data.tier_share_by_age()[code, row, age - grid_first] != share:
+                    at = _at_age(data, "tier_share_by_age", age)
+                    if data.tier_share_by_age()[code, row, at] != share:
                         found.append(f"tier_share_by_age at {col}, {sex}, {age}")
             for tier in ("general", "minor"):
                 code = _code(p0, tier.upper())
@@ -6331,6 +6567,7 @@ def test_each_array_is_s_reading_on_tables_that_move_it(tmp_path, grid):
                         found.append(f"excess_surv_array at {sex}, {tier}, {k}")
             del sp
         tiers = sd.tier_table()
+        assert tiers["benefit_ratio"].nunique() == 4, tiers
         for tier in ("high", "general", "minor", "similar"):
             code = _code(p0, tier.upper())
             if data.tier_benefit_ratio()[code] != float(tiers.loc[tier, "benefit_ratio"]):
@@ -6653,11 +6890,12 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
     assert set(rows) == set(_vector_kinds()), set(rows) ^ set(_vector_kinds())
     table = data.model_point_table()
     n = len(table)
-    grid = data.grid_age_last() - data.grid_age_first() + 1
+    grid = data.inc_age_last() - data.inc_age_first() + 1
+    anchors = data.share_age_last() - data.share_age_first() + 1
     sources = {"[point]": [table], "[point, lag]": [data.diag_cohorts().reset_index()],
                "[sex, age]": [data.mort_table().reset_index()],
                "[sex, grid age]": [data.incidence_table().reset_index()],
-               "[share, sex, grid age]": [data.tier_share_table().reset_index()],
+               "[share, sex, share age]": [data.tier_share_table().reset_index()],
                "[tier]": [data.tier_table().reset_index()],
                "[sex, tier, k]": [data.survival_table().reset_index()],
                "[k]": [data.care_table().reset_index()],
@@ -6667,7 +6905,7 @@ def test_the_docstring_tables_hold_each_vector_s_shape_and_source_and_each_code(
                           data.tier_share_table().reset_index()]}
     shapes = {"[point]": (n,), "[point, lag]": (n, 61),
               "[sex, age]": (2, data.mort_age_last() - data.mort_age_first() + 1),
-              "[sex, grid age]": (2, grid), "[share, sex, grid age]": (3, 2, grid),
+              "[sex, grid age]": (2, grid), "[share, sex, share age]": (3, 2, anchors),
               "[tier]": (4,), "[sex, tier, k]": (2, 4, 7), "[k]": (7,), "scalar": ()}
     files = {data.model_point_file, data.diag_cohorts_file, data.mort_table_file,
              data.incidence_table_file, data.tier_share_file, data.tier_table_file,
@@ -10444,20 +10682,44 @@ class _Asked:
 C4_CHUNK = 6
 
 
+def _refused_rows(folder, labels, refs):
+    """Each row of ``labels`` whose ``proj_len()`` raises in modelx on the inputs of
+    ``folder`` under ``refs``, with what it raised: a raise meeting the same raise passes
+    C4, so that a chunk refused alike in both engines would be compared through its
+    refusal alone (M12's review, finding 1)."""
+    model = mx.read_model(folder, name=_name("chunk"))
+    try:
+        for ref, value in (refs or {}).items():
+            _set_reference(model, ref, value)
+        refused = []
+        for label in labels:
+            try:
+                _point(model, label).proj_len()
+            except Exception as err:            # reported, so every row is asked
+                refused.append(f"point {label}: proj_len() raises {_raised(err)}")
+        return refused
+    finally:
+        _release_all(model)
+        model.close()
+
+
 def _chunked_mismatches(build, root, table, cohorts, *, refs=None, edits=None,
                         size=C4_CHUNK):
     """C4 on the rows of ``table``, ``size`` at a time: each chunk beside the build in a
     directory of its own under ``root``, with the ``cohorts`` of its points alone and the
-    other inputs changed by ``edits`` (``kr_sec_support.compiled_case``), compared under
-    ``refs`` with the model's ``also`` (``kr_sec_support.compiled_mismatches``), and
-    removed, and collected, before the next, so that no comparison holds more than a
-    chunk's values.  The mismatches, each naming the chunk's first row."""
+    other inputs changed by ``edits`` (``kr_sec_support.compiled_case``), every row of it
+    projecting in modelx first (:func:`_refused_rows`), compared under ``refs`` with the
+    model's ``also`` (``kr_sec_support.compiled_mismatches``), and removed, and collected,
+    before the next, so that no comparison holds more than a chunk's values.  The
+    mismatches, each naming the chunk's first row."""
     found = []
     for start in range(0, len(table), size):
         chunk = table.iloc[start:start + size]
         held = cohorts[cohorts["point_id"].isin(chunk.index)].reset_index(drop=True)
         case = compiled_case(build, root / f"chunk{start}", model_points=chunk,
                              edits={**(edits or {}), COHORTS: lambda _, held=held: held})
+        found += [f"rows {start} on: {line}"
+                  for line in _refused_rows(case, list(chunk.index), refs)]
         found += [f"rows {start} on: {line}" for line in compiled_mismatches(
             build, case, refs=refs, also=_cancer_c4_also)]
         shutil.rmtree(case.parent)
@@ -10545,13 +10807,18 @@ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
 
     The twin of S point 1 at :data:`INFINITE_COUNT` goes beside the build: in 373 of its
     months the ten kinds, each finite, sum past the largest float, and in one a kind is
-    infinite.  modelx sweeps the row fully, the total in every month among it, and the
+    infinite; and the row of :func:`_risk_infinite_row` under :data:`RISK_INF_REFS`, whose
+    risk premium's seven kinds sum past it in month 0 (M12's review, finding 4).  modelx
+    sweeps each row fully, the total and the premium in every month among it, and the
     compiled model must agree everywhere, so that a compiled loop whose finite guard
     compiled otherwise than modelx runs it parts here (M2's review, finding 3).
     """
     build = sec_build(SEC)
     table, cohorts = _infinite_total_row()
     found = _chunked_mismatches(build, tmp_path / "infinite", table, cohorts)
+    table, cohorts = _risk_infinite_row()
+    found += _chunked_mismatches(build, tmp_path / "risk", table, cohorts,
+                                 refs=RISK_INF_REFS)
     assert not found, _mismatch_lines(found)
 
 
@@ -10584,7 +10851,8 @@ def test_the_compiled_model_computes_what_modelx_computes_on_tables_that_move_it
     modelx's.
 
     The committed points go beside the build with the tables of :data:`MOVED_TABLES`, each
-    in the reverse of its keys' order, on which modelx's arrays are S's
+    in the reverse of its keys' order, the grids' sexes swapped and the tier table's four
+    ratios apart, on which modelx's arrays are S's
     (:func:`test_each_array_is_s_reading_on_tables_that_move_it`): the twins of
     :data:`MOVED_TWINS` and the core's rows by default, every point on the full grid.
     modelx sweeps every point fully, and the compiled model must agree everywhere, every
@@ -11033,18 +11301,20 @@ def _refusal_cases():
             cases.append((f"future_horizon_mth at {horizon!r}", extract(), held(),
                           {"Data.future_horizon_mth": horizon},
                           [(at(future), "result_cf", ())], ("model_point_table",)))
-    # proj_len()'s two loadings past their bounds, each message printing the largest
-    # monthly rate it found, a float in either engine: the incidence loading past the
-    # invasive path's edge, on the anchor and on a point in force; past the 유사암 path's,
-    # on a share table whose male share at 80, which every older age reads, is a million;
-    # and the diagnosed lapse loading past its edge, on the no-waiver point.
+    # proj_len()'s two loadings past their bounds, each written as an int, which a message
+    # prints as the float a compiled model holds, and each message printing the largest
+    # monthly rate it found, a float in either engine (M12's review, finding 5): the
+    # incidence loading past the invasive path's edge, on the anchor and on a point in
+    # force; past the 유사암 path's, on the share table of 2.0 at 80; and the diagnosed lapse
+    # loading past its edge, on the no-waiver point (INVASIVE_INT).
     cases.append(("the incidence loading past the invasive path's edge", extract(), held(),
-                  dict(_LOADED), [(at(p), "result_cf", ()) for p in (1, in_force)], ()))
+                  {"inc_be_factor": INVASIVE_INT},
+                  [(at(p), "result_cf", ()) for p in (1, in_force)], ()))
     cases.append(("the incidence loading past the 유사암 path's edge", extract(),
-                  held({SHARE: _written("similar_share", 1e6, _sex_age("M", 80))}), {},
-                  [(at(1), "result_cf", ())], ()))
+                  held({SHARE: _written("similar_share", 2.0, _sex_age("M", 80))}),
+                  {"inc_be_factor": SIMILAR_INT}, [(at(1), "result_cf", ())], ()))
     cases.append(("the diagnosed lapse loading past its edge", extract(), held(),
-                  {"lapse_canc_factor": 1e6},
+                  {"lapse_canc_factor": LAPSE_INT},
                   [(at(_label(committed, "twin", 9, 0)), "result_cf", ())], ()))
     return cases
 
@@ -11196,8 +11466,9 @@ def test_the_compiled_model_refuses_what_modelx_refuses(sec_build, tmp_path):
     an infinity on; ``Data``'s ``future_horizon_mth`` below the future point, at 0 and
     below 0 (:data:`HORIZONS`), by a projection and by the ``Data`` cell that reads it; and
     ``proj_len()``'s two loadings past their bounds, the incidence loading on each path
-    and the diagnosed lapse loading, each message printing the largest monthly rate it
-    found, a Python float in modelx as a C double prints in the compiled model.
+    and the diagnosed lapse loading, each written as an int and each message printing the
+    largest monthly rate it found, a Python float in modelx as a C double prints in the
+    compiled model.
 
     And the refusals that are the compiled model's alone (:data:`COMPILED_ONLY`): each
     cache passed at either end, ``t``, a timing, a kind, a bucket, a share, a tier and a
@@ -11338,22 +11609,48 @@ BRACKET_TIMEOUT, ASSERTED_TIMEOUT = 120, 300
 # ledger's residual in the month after the frame, whose chain, on its own clock, runs from
 # there to month 0, past t_entry() on a row issued later.  M12 measured each cold on its
 # own row: the deepest, the claims' total and net_cf on the row in force at 4, ran on 248
-# KiB and not on 246; the treatment ledger, 1,142 cells deep on a row issued 120 months
-# on, on 214 and not on 212.
+# KiB and not on 246, and M12's review on 247 and not on 246; the treatment ledger, 1,142
+# cells deep on a row issued 120 months on, on 214 and not on 212, the review's 213.  The
+# stack test runs both rows (_every_head_rows).
 STACK_HEADS = (*CHAIN_HEADS, ("claims", "ALL"), ("check_treat_ledger_resid", "after"))
+
+
+def _restated_at_4():
+    """S point 5 restated in force at 4 by the generator, from S as shipped, inside its
+    감액기간, its one cohort, lag 1, read at the chains' foot: ``(row, cohorts)``, under a
+    label past the committed table's and :func:`_longest_rows`'s."""
+    s = mx.read_model(model_path(TWIN), name=_name("restated_s"))
+    try:
+        built, companions = build_sec_table(_spec(((5, 4),)), s)
+    finally:
+        _release_all(s)
+        s.close()
+    built = built.set_index("point_id")
+    row = built[built["row_kind"] == "derived"]
+    assert len(row) == 1 and int(row["duration_mth"].iloc[0]) == 4, row
+    held = companions[COHORTS]
+    held = held[held["point_id"] == row.index[0]]
+    label = int(_committed().index.max()) + 10
+    return (row.set_axis(pd.Index([label], name="point_id")),
+            held.assign(point_id=label).reset_index(drop=True))
 
 
 def _every_head_rows():
     """The contract's longest cover, every module on, issued now and 120 months on, on the
-    composite design and the no-waiver one (:func:`_longest_rows`), and the committed row
-    restated in its last covered month, its cohorts read at the chains' foot, each copied
-    once for each of :data:`STACK_HEADS` under a label of its own, so that each head runs
-    cold on an ItemSpace of its own.  Returns ``(rows, cohorts, heads)``, each head
-    ``(label, cell, timing)``."""
+    composite design and the no-waiver one (:func:`_longest_rows`); the committed row
+    restated in its last covered month, the cover's 100세 계약해당일, a frame of a month, its
+    cohorts read at the chains' foot; and S point 5 restated in force at 4
+    (:func:`_restated_at_4`), whose chains, 1,017 months from its last to ``t_entry()``,
+    read its one cohort at their foot, the deepest row M12 measured, 247 KiB (M12's
+    review, finding 7): each copied once for each of :data:`STACK_HEADS` under a label of
+    its own, so that each head runs cold on an ItemSpace of its own.  Returns ``(rows,
+    cohorts, heads)``, each head ``(label, cell, timing)``."""
     rows, frames = _longest_rows()
     last = _label(_committed(), "derived", 5, 1020)
+    at4, held4 = _restated_at_4()
     table = pd.concat([rows, _committed().loc[[last]]])
-    held = _cohorts_for(table)
+    held = pd.concat([_cohorts_for(table), held4], ignore_index=True)
+    table = pd.concat([table, at4.reindex(columns=table.columns)])
     top = int(_committed().index.max()) + 100
     copies, cohorts, heads = [], [], []
     for label in table.index:
@@ -11365,6 +11662,24 @@ def _every_head_rows():
             cohorts.append(held[held["point_id"] == label].assign(point_id=top))
             heads.append((top, cell, timing))
     return pd.concat(copies), pd.concat(cohorts, ignore_index=True), heads
+
+
+def _stack_rows_faults(rows, cohorts, heads):
+    """How the stack test's rows part from what it names: the longest cover's four, issued
+    now and 120 months on, its 100세 계약해당일, and S point 5 restated in force at 4 with its
+    one cohort, lag 1, which its chains read at their foot, the deepest row M12 measured
+    (M12's review, finding 7), each copied for every head of :data:`STACK_HEADS`."""
+    months = [int(rows.at[label, "duration_mth"]) for label, _, _ in heads]
+    found = []
+    if sorted(set(months)) != [-120, 0, 4, 1020]:
+        found.append(f"the rows are in force at {sorted(set(months))}")
+    at4 = [label for (label, _, _), month in zip(heads, months) if month == 4]
+    if len(at4) != len(STACK_HEADS):
+        found.append(f"{len(at4)} heads run on the row in force at 4")
+    held = cohorts[cohorts["point_id"].isin(at4)]
+    if list(held["lag"]) != [1] * len(at4):
+        found.append(f"the row in force at 4 holds the cohorts {held.to_dict('records')}")
+    return found
 
 
 def _stack_args(p, cell, timing):
@@ -11381,10 +11696,14 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
 
     On the rows of :func:`_every_head_rows`: the contract's longest cover, issued at 15 and
     run to the 100세 계약해당일, 1,021 months, every module on, issued now and 120 months
-    on, composite and no-waiver, and the same restated in its last covered month.  Each
-    head of :data:`STACK_HEADS`, cold in the last month, on a row of its own, runs its
-    chain one cell a month from the end of the frame back to ``t_entry()``, 1,021 cells on
-    the point issued now and on the one issued later, as many cells deep and at most
+    on, composite and no-waiver; the same restated at its 100세 계약해당일, a frame of a
+    month; and the same restated in force at 4, inside its 감액기간, its one cohort read at
+    the chains' foot, 1,017 months, the deepest row: compiled with gcc, its ``net_cf`` and
+    claims' total run on a thread of 247 KiB and not of 246, the longest rows' on 246
+    (M12's review, finding 7).  Each head of :data:`STACK_HEADS`, cold in the last month,
+    on a row of its own, runs its chain one cell a month from the end of the frame back to
+    ``t_entry()``, 1,021 cells on the point issued now and on the one issued later, as many
+    cells deep and at most
     :data:`CHAIN_OVERHEAD` more in modelx on a model just read
     (:func:`test_every_chain_runs_one_cell_a_month_from_a_cold_start`), and the treatment
     ledger back to its month 0, 1,142 cells on the point issued later.  Compiled each runs
@@ -11410,6 +11729,8 @@ def test_the_longest_cover_runs_cold_on_a_one_megabyte_stack(sec_build, tmp_path
     """
     build = sec_build(SEC)
     rows, cohorts, heads = _every_head_rows()
+    assert not _stack_rows_faults(rows, cohorts, heads), _stack_rows_faults(
+        rows, cohorts, heads)
     folder = compiled_case(build, tmp_path / "longest", model_points=rows,
                            edits={COHORTS: lambda _: cohorts})
     model = mx.read_model(folder, name=_name("longest"))

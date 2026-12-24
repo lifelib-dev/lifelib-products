@@ -73,6 +73,7 @@ library's file (``CLAUDE.md``).
 """
 import ast
 import builtins
+import csv
 import itertools
 import pathlib
 import re
@@ -88,7 +89,7 @@ import pytest
 from kr_sec_support import (
     C_CALLS, SEC_SPECS, c_faults, compiled_case, compiled_mismatches, cython_shards,
     release_faults, reporting_cells, spec_c4_also, spec_faults, static_faults,
-    typing_faults)
+    temp_inputs, typing_faults)
 from kr_sec_support import label_faults, reporting_columns_faults
 from kr_sec_support import engine_faults
 from kr_sec_support import REQUIRED_DIRECTIVES
@@ -512,28 +513,106 @@ def test_every_projection_cell_compiles_to_a_c_type(name, model, sec_build):
 # its case in one modelx read and holds every value of every point, in the parent and in the
 # child, until it compares them: Cancer_KR_SEC's thirty committed points, swept whole, hold
 # 5.2 GiB, past a shard's memory (KRLIB-SEC-PLAN.md §6.5, *Record — M12*).  So the points
-# go beside the build ten at a time, each companion with them, a chunk's rows of it alone,
-# and each chunk is compared, and removed, before the next.
+# go beside the build ten at a time, each companion with them, and each chunk is compared,
+# and removed, before the next.  Each chunk's table and companions are the committed files'
+# own records, the header and the lines of the chunk's points, as written, and a companion
+# with no point_id the whole file: a file written afresh from parsed values reads back an
+# ulp or two off the committed one under some pandas versions, 17 of Cancer's cohort shares
+# and 7 of LTC's under 3.0.5, so that a chunk would compare points other than the committed
+# ones (M12's review, finding 1).  And C4 asserts that every point of a chunk projects in
+# it: a chunk whose companion lost a point's rows, or held another chunk's, would be refused
+# whole, alike in both engines, and pass the comparison, each point compared through the
+# one refusal.
 C4_POINTS = 10
 
 
+def _csv_records(text):
+    """The records of the CSV ``text`` as written, each with its line end: a record whose
+    quoted field holds a line end runs on to the line that closes the quote."""
+    parts = text.split("\n")
+    lines = [part + "\n" for part in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+    records, pending = [], ""
+    for line in lines:
+        pending += line
+        if pending.count('"') % 2 == 0:
+            records.append(pending)
+            pending = ""
+    if pending:
+        records.append(pending)
+    return records
+
+
+def _point_of(record, at):
+    """The ``point_id`` field of the CSV ``record``, as written, its ``at``-th; None where the
+    record holds no such field."""
+    fields = next(csv.reader([record]), [])
+    return fields[at] if len(fields) > at else None
+
+
+def _chunk_texts(product, model_point_file, companions):
+    """``(first row, labels, {file: text})`` for each chunk of :data:`C4_POINTS` points of the
+    table ``model_point_file`` in the directory ``product``, in table order: the table and
+    each file of ``companions`` as the committed file's own records, its header and the
+    records of the chunk's points in the file's order, or the whole file where its header
+    holds no ``point_id``.  A record is the chunk's where its ``point_id`` field, as
+    written, is one of the chunk's labels."""
+    texts = {file: (product / file).read_bytes().decode("utf-8")
+             for file in (model_point_file, *companions)}
+    table = pd.read_csv(product / model_point_file, index_col="point_id")
+    for start in range(0, len(table), C4_POINTS):
+        labels = [int(label) for label in table.index[start:start + C4_POINTS]]
+        wanted = {str(label) for label in labels}
+        chunk = {}
+        for file, text in texts.items():
+            records = _csv_records(text)
+            header = next(csv.reader([records[0]]))
+            if "point_id" not in header:
+                chunk[file] = text
+                continue
+            at = header.index("point_id")
+            chunk[file] = records[0] + "".join(
+                record for record in records[1:] if _point_of(record, at) in wanted)
+        yield start, labels, chunk
+
+
 def _committed_chunks(name, build, root):
-    """``(first row, model folder)`` for each chunk of :data:`C4_POINTS` committed points
-    of SEC model ``name``, in table order, each beside ``build`` in a directory of its own
-    under ``root`` (``kr_sec_support.compiled_case``), each companion of its spec holding
-    the rows of the chunk's points alone, a companion with no ``point_id`` whole."""
+    """``(first row, labels, model folder)`` for each chunk of :data:`C4_POINTS` committed
+    points of SEC model ``name``, in table order, each beside ``build`` in a directory of
+    its own under ``root`` (``kr_sec_support.compiled_case``), its table and each companion
+    of its spec the committed files' own records of the chunk's points
+    (:func:`_chunk_texts`), a companion with no ``point_id`` whole."""
     spec = SEC_SPECS[name]
     product = model_path(name).parent
-    table = pd.read_csv(product / spec.model_point_file, index_col="point_id")
-    companions = {file: pd.read_csv(product / file) for file in spec.companions}
-    for start in range(0, len(table), C4_POINTS):
-        chunk = table.iloc[start:start + C4_POINTS]
-        edits = {file: (lambda _, rows=(
-                     frame[frame["point_id"].isin(chunk.index)].reset_index(drop=True)
-                     if "point_id" in frame.columns else frame): rows)
-                 for file, frame in companions.items()}
-        yield start, compiled_case(build, root / f"committed{start}", model_points=chunk,
-                                   edits=edits)
+    for start, labels, texts in _chunk_texts(product, spec.model_point_file,
+                                             spec.companions):
+        folder = compiled_case(build, root / f"committed{start}")
+        for file, text in texts.items():
+            (folder.parent / file).write_bytes(text.encode("utf-8"))
+        yield start, labels, folder
+
+
+def _refused_in(name, folder, labels):
+    """What stops a point of ``labels`` projecting in modelx from the chunk ``folder``: the
+    table's points, which must be ``labels`` in order, and each point whose ``proj_len()``
+    raises, with what it raised."""
+    model = mx.read_model(folder, name=f"{name}_chunk_{next(_names)}")
+    try:
+        try:
+            held = [int(label) for label in model.Data.model_point_table().index]
+        except Exception as err:            # reported, as the chunk's refusal
+            return [f"the table: {type(err).__name__}: {err}"]
+        if held != labels:
+            return [f"the table holds points {held}, not {labels}"]
+        refused = []
+        for key, label in zip(point_keys(model), labels):
+            try:
+                projection(model, key).proj_len()
+            except Exception as err:        # reported, so every point is asked
+                refused.append(f"point {label}: proj_len() raises {type(err).__name__}: "
+                               f"{err}")
+        return refused
+    finally:
+        model.close()
 
 
 @compiles
@@ -552,52 +631,150 @@ def test_the_compiled_model_computes_what_modelx_computes(name, sec_build, tmp_p
     x86-64, where the compiled model does modelx's arithmetic in modelx's order
     (``kr_sec_support.exact_here``); a bool or an int must keep its kind, a raise must
     meet the same raise, and every ``Data`` array must be identical
-    (``kr_sec_support.compiled_mismatches``).  The branches the committed points miss are
-    each product's splice grid's.
+    (``kr_sec_support.compiled_mismatches``).  Each chunk reads the committed files' own
+    records of its points, and each of its points must project in it first, in modelx
+    (:func:`_refused_in`): a raise meeting the same raise passes the comparison, so that a
+    chunk refused whole, alike in both engines, would compare each point through that one
+    refusal.  The branches the committed points miss are each product's splice grid's.
     """
     build = sec_build(name)
     found = []
-    for start, folder in _committed_chunks(name, build, tmp_path):
+    for start, labels, folder in _committed_chunks(name, build, tmp_path):
+        found += [f"points {start} on: {line}" for line in _refused_in(name, folder, labels)]
         found += [f"points {start} on: {line}" for line in compiled_mismatches(
             build, folder, also=spec_c4_also(name))]
     assert not found, f"{name}: {len(found)} mismatches, first:\n  " + "\n  ".join(found)
 
 
+def _chunk_faults(product, model_point_file, companions, chunks):
+    """How the chunk directories ``chunks``, in order, part from the committed files of
+    ``product`` (:func:`_chunk_texts`): every point of the table ``model_point_file`` in one
+    chunk, in table order, none holding more than :data:`C4_POINTS`, its table the committed
+    table's own records of its points; and each file of ``companions`` the committed file's
+    header and every record of the chunk's points, all of them and no other point's, in the
+    file's order, byte for byte, or the whole file where it has no ``point_id``."""
+    found, seen = [], []
+    files = (model_point_file, *companions)
+    committed = {file: (product / file).read_bytes().decode("utf-8") for file in files}
+    for number, chunk in enumerate(chunks):
+        written = {file: (chunk / file).read_bytes().decode("utf-8") for file in files}
+        records = _csv_records(written[model_point_file])
+        at = next(csv.reader([records[0]])).index("point_id")
+        labels = [_point_of(record, at) for record in records[1:]]
+        seen += labels
+        if not 0 < len(labels) <= C4_POINTS:
+            found.append(f"chunk {number} holds {len(labels)} points")
+        for file in files:
+            mine = _csv_records(committed[file])
+            header = next(csv.reader([mine[0]]))
+            if "point_id" not in header:
+                want = committed[file]
+            else:
+                at = header.index("point_id")
+                want = mine[0] + "".join(record for record in mine[1:]
+                                         if _point_of(record, at) in labels)
+            if written[file] != want:
+                found.append(f"chunk {number}'s {file} is not the committed file's records "
+                             f"of points {labels}")
+    table = _csv_records(committed[model_point_file])
+    at = next(csv.reader([table[0]])).index("point_id")
+    if seen != [_point_of(record, at) for record in table[1:]]:
+        found.append(f"the chunks hold points {seen}, not the table's in its order")
+    return found
+
+
 def test_c4_on_the_committed_points_passes_the_spec_s_also(name, monkeypatch, tmp_path):
     """C4 on the committed points hands the comparison its model's ``also``, the spec's
-    ``c4_also``, and every krlib spec gives one.
+    ``c4_also``, and every krlib spec gives one; and its chunks are the committed points
+    and companions as written, each point projecting in its chunk.
 
     Nothing in a comparison shows what it leaves out: without its ``also``, C4 compares
-    fewer calls, and passes.  So C4 on the committed points,
+    fewer calls, and passes; and a chunk refused whole, alike in both engines, compares
+    each point through that one refusal, and passes too.  So C4 on the committed points,
     :func:`test_the_compiled_model_computes_what_modelx_computes`, is run here with the
-    build, the case and the comparison standing in, which compile and compare nothing,
-    and what it hands the comparison is held: the model's spec's ``c4_also``, set on every
-    model at stage ``"EC"``, so that the codes no swept cell reads are compared on the
-    committed points as each product module compares them on its own rows, in each chunk
-    of :data:`C4_POINTS` points, and every committed point in one chunk.  Needs no
-    compiler.
+    build and the comparison standing in, which compile and compare nothing, and the case
+    a copy of the inputs, which the chunks are written into, and what it hands the
+    comparison is held: the model's spec's ``c4_also``, set on every model at stage
+    ``"EC"``, so that the codes no swept cell reads are compared on the committed points as
+    each product module compares them on its own rows, in each chunk of :data:`C4_POINTS`
+    points, every committed point in one chunk; each chunk's table and companions the
+    committed files' own records of its points, all of each point's and no other point's,
+    a companion with no ``point_id`` whole (:func:`_chunk_faults`; M12's review, finding
+    1); and, as the test asks it, every point of every chunk projecting in modelx
+    (:func:`_refused_in`).  Needs no compiler.
     """
-    handed, cases = [], []
+    handed, folders = [], []
 
     def comparison(build, folder, **kwargs):
         handed.append((build.name, kwargs))
+        folders.append(folder)
         return []
 
     def case(build, dest, **kwargs):
-        cases.append(list(kwargs["model_points"].index))
-        return dest
+        assert not kwargs, kwargs           # the chunks' files are written as records
+        return temp_inputs(dest, model_path(build.name))
 
     module = sys.modules[__name__]
     monkeypatch.setattr(module, "compiled_case", case)
     monkeypatch.setattr(module, "compiled_mismatches", comparison)
     test_the_compiled_model_computes_what_modelx_computes(
         name, lambda model: types.SimpleNamespace(name=model), tmp_path)
-    assert SEC_SPECS[name].c4_also is not None, f"{name}'s spec gives C4 no also"
-    assert handed == [(name, {"also": SEC_SPECS[name].c4_also})] * len(cases), handed
-    table = pd.read_csv(model_path(name).parent / SEC_SPECS[name].model_point_file,
-                        index_col="point_id")
-    assert [label for chunk in cases for label in chunk] == list(table.index), cases
-    assert all(len(chunk) <= C4_POINTS for chunk in cases), cases
+    spec = SEC_SPECS[name]
+    assert spec.c4_also is not None, f"{name}'s spec gives C4 no also"
+    assert handed == [(name, {"also": spec.c4_also})] * len(folders), handed
+    found = _chunk_faults(model_path(name).parent, spec.model_point_file, spec.companions,
+                          [folder.parent for folder in folders])
+    assert not found, found
+
+
+def test_the_chunks_hold_each_companion_as_its_committed_records(tmp_path):
+    """Each chunk of C4 on the committed points holds the committed files' own records of its
+    points, on a product of the test's own that every branch of :func:`_chunk_texts` meets.
+
+    The table holds 23 points, three chunks of :data:`C4_POINTS` and the last of 3, with
+    floats written otherwise than a writer would write them afresh (``0.10``, ``1e-3``) and
+    a quoted field across two lines; a companion keyed by ``point_id`` holds some points'
+    rows, three of one point, none of another, a value a parser can read back an ulp off
+    (``0.0001970121127318093``, M12's review, finding 1), out of table order; and a
+    companion with no ``point_id`` passes whole into every chunk, as Pension's two rate
+    tables do.  Each chunk is held to the records written out by hand here, and to
+    :func:`_chunk_faults`.
+    """
+    product = tmp_path / "product"
+    product.mkdir()
+    labels = list(range(101, 124))
+    table = ["point_id,rate,note\n"] + [
+        f"{label},{'0.10' if label % 2 else '1e-3'},"
+        + ('"two\nlines, quoted"' if label == 112 else "plain") + "\n" for label in labels]
+    cohorts = ["point_id,lag,share\n", "115,1,0.0001970121127318093\n", "102,1,0.50\n",
+               "102,2,0.25\n", "102,3,0.125\n", "123,1,1.0\n"]
+    paths = ["path_id,rate\n", "1,0.035\n", "2,0.04\n"]
+    for file, records in (("table.csv", table), ("cohorts.csv", cohorts),
+                          ("paths.csv", paths)):
+        (product / file).write_bytes("".join(records).encode("utf-8"))
+    chunks = list(_chunk_texts(product, "table.csv", ("cohorts.csv", "paths.csv")))
+    assert [(start, labels) for start, labels, _ in chunks] == [
+        (0, list(range(101, 111))), (10, list(range(111, 121))), (20, [121, 122, 123])]
+    assert [texts["table.csv"] for _, _, texts in chunks] == [
+        table[0] + "".join(table[1:11]), table[0] + "".join(table[11:21]),
+        table[0] + "".join(table[21:])]
+    assert [texts["cohorts.csv"] for _, _, texts in chunks] == [
+        cohorts[0] + "".join(cohorts[2:5]), cohorts[0] + cohorts[1],
+        cohorts[0] + cohorts[5]]
+    assert all(texts["paths.csv"] == "".join(paths) for _, _, texts in chunks)
+    dirs = []
+    for start, _, texts in chunks:
+        chunk = tmp_path / f"chunk{start}"
+        chunk.mkdir()
+        for file, text in texts.items():
+            (chunk / file).write_bytes(text.encode("utf-8"))
+        dirs.append(chunk)
+    assert not _chunk_faults(product, "table.csv", ("cohorts.csv", "paths.csv"), dirs)
+    (dirs[1] / "cohorts.csv").write_bytes(
+        (cohorts[0] + "115,1,0.00019701211273180928\n").encode("utf-8"))
+    assert _chunk_faults(product, "table.csv", ("cohorts.csv", "paths.csv"), dirs) == [
+        "chunk 1's cohorts.csv is not the committed file's records of points "
+        "['111', '112', '113', '114', '115', '116', '117', '118', '119', '120']"]
 
 
 # C4's comparison, and the harness whose functions a module may reach it through, each held
@@ -1426,7 +1603,11 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
 # own test; and the four sums, the claims' total, the risk premium's seven kinds and the
 # two diagnosed states' six buckets, written out as sum() adds from Python 3.12, whose
 # kinds counted and sums against their months' own terms, added as sum() adds them in the
-# test itself, and the rows where each sum's order shows, rest on no sum.  LTC's C step
+# test itself, and the rows where each sum's order shows, rest on no sum; and, since M12's
+# review (finding 4), the risk premium past the largest float, which reads SUM_COMPENSATES
+# in its loop and skips nothing: it holds each month to sum() of its kinds by its bits from
+# Python 3.12 and to 1e-15 on 3.11, an infinite month by its bits on either, and makes no
+# assertion before it.  LTC's C step
 # (M14) pins none: LTC_KR_S takes no sum, its claims total a chain of + and its cohort
 # loops adding one term at a time, each held to S's order on any Python.  Pension's come
 # with its C step (M20): the guard's own test; and the 표준해약공제액's loading and 주6
@@ -1463,7 +1644,8 @@ HELD_BEFORE_THE_GUARD = {
                           "test_the_sums_are_s_sums_bit_for_bit": 8},
     "variable_annuity": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 5},
     "whole_life": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 9},
-    "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
+    "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9,
+               "test_the_risk_premium_is_s_sum_at_an_infinite_total": 0},
     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 7},
     "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
               "test_the_sums_are_s_sums_bit_for_bit": 8},

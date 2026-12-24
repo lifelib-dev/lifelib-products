@@ -239,6 +239,7 @@ jobs:
         lifelib/libraries/krlib/tests/test_whole_life_kr_sec.py::test_the_all_total_is_s_total_bit_for_bit
         lifelib/libraries/krlib/tests/test_cancer_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/krlib/tests/test_cancer_kr_sec.py::test_the_four_sums_are_s_sums_bit_for_bit
+        lifelib/libraries/krlib/tests/test_cancer_kr_sec.py::test_the_risk_premium_is_s_sum_at_an_infinite_total
         lifelib/libraries/krlib/tests/test_pension_savings_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
         lifelib/libraries/krlib/tests/test_pension_savings_kr_sec.py::test_the_sums_are_s_sums_bit_for_bit
         lifelib/libraries/krlib/tests/test_child_kr_sec.py::test_the_sums_bits_skip_only_where_sum_adds_left_to_right
