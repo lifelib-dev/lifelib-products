@@ -1,10 +1,11 @@
 # In-Force Implementation Notes
 
-**Status:** Draft, 2026-12-24. `CI_KR_SEC` is [`CI_KR_S`](model.md) taught to project from
-a valuation date. Besides policies issued at that date, it takes policies already in force
-there, in any month of their life, pre-CI or with post-CI policies of their own, and
-policies to be written in the ten years after it, as lifelib's `basiclife/BasicTerm_SE`
-extends `basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
+**Status:** Draft, 2026-12-24; the C step done 2026-12-24, its C6 2026-12-24 (*The compiled
+model*, *Speed*). `CI_KR_SEC` is [`CI_KR_S`](model.md) taught to project from a valuation
+date. Besides policies issued at that date, it takes policies already in force there, in any
+month of their life, pre-CI or with post-CI policies of their own, and policies to be
+written in the ten years after it, as lifelib's `basiclife/BasicTerm_SE` extends
+`basiclife/BasicTerm_S`. The product is the one [`product-spec.md`](product-spec.md)
 specifies and [`technical-notes.md`](technical-notes.md) models; this page says what running
 in force changes, and how the model compiles. The suffix adds lifelib's letters to `S`: `E`
 for in force, as in `BasicTerm_SE`, and `C` for the compiled form, as in
@@ -638,6 +639,45 @@ An annual mortality above 1 is not refused but capped, in both: `mort_rate` and
 engines equal on points where the caps bind, new business and in force. A NaN would stay
 NaN through any cap, in both, which the compiled model computes as a comparison that keeps
 the value unless the bound is smaller.
+
+### Speed
+
+`python tools/bench_sec_cy.py krlib/ci_insurance` builds the model into a temporary
+directory and times one block run on three engines: modelx, the export and the compiled
+model. Each engine runs the committed table repeated, in a process of its own, as
+`run_sec.py --block` runs a block, each point projected and then released, and the post-CI
+cohorts' companion repeated with it, each copy's rows under its own points. `net_cf` is
+`net_cf(t)` summed over the frame, the projection alone, as `basiclife/BasicTerm_SC` is
+timed on its `pv_net_cf()`; `result_cf` is the report `run_sec.py` prints, which builds a
+DataFrame for each point. Each run of the tool takes the fastest of three runs of each
+engine and loop. The tool was run on one build of the model, `--build`, until three of its
+runs had every engine's run start at a 1-minute load below 2, by the load the tool records
+as each starts, and each time below is the median of those three, with the range of the
+three beside it:
+
+| Engine | Points | `net_cf`, a point | `result_cf`, a point | Peak memory |
+|---|---|---|---|---|
+| compiled | 6,000 | 2.70 ms (2.61–2.97) | 3.42 ms (3.38–3.69) | 377 MB |
+| export | 600 | 54.0 ms (50.7–64.1) | 52.9 ms (51.6–58.2) | 189 MB |
+| modelx | 120 | 1,820 ms (1,610–1,820) | 1,760 ms (1,730–1,890) | 353 MB |
+
+On `net_cf` the compiled model runs 20.7 times its export (17.1 to 23.8 over the three), and
+on `result_cf`, where building the DataFrame takes about a fifth of its time, 15.1 times
+(14.3 to 17.2); it runs 618 times modelx on `net_cf` (612 to 674) and 513 on `result_cf`
+(510 to 515). jplib's `WholeLife_JP_SEC`, timed the same way on its own points, ran 13.8 and
+8.8 times its export, and uklib's `CI_UK_SEC` 13.2 and 5.4. A compiled `Projection`
+ItemSpace is a C struct of 1,521,112 bytes, whose every cache it holds, so the release keeps
+a block flat: the compiled model's peak grew by 0.4 to 0.5 MB over its 6,000 points in every
+run, where modelx's grew by 164.7 to 164.8 MB over its 120. Reading the five files and
+building every `Data` vector and array for those points took 0.90 to 0.98 s, and asking
+every point for its frame, the runner's first pass, 0.55 to 0.70 s. Every engine, loop and
+run summed `net_cf` over a copy of the table to the same -871,279,722.1, to 1e-9 relative.
+
+Measured on 2026-12-24 on a shared machine, no other heavy run beside it: 4 CPUs (an Intel
+Xeon at 2.10 GHz), each engine's run starting at a 1-minute load between 0.29 and 1.12, no
+run of the tool set aside; Linux, Python 3.13.18 and gcc 13.3.0, with modelx 0.33.0,
+modelx-cython 0.1.0, Cython 3.3.2, numpy 2.5.3 and pandas 3.0.5, on one build of the model,
+`--build`.
 
 ## Tests
 
