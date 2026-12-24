@@ -1,21 +1,27 @@
-# mx2cy's spec for LTC_KR_SEC: the length of each C-array cache in Projection, by the cells'
-# parameters (USLIB-SEC-PLAN.md F4, section 6.1 step 6; KRLIB-SEC-PLAN.md 6.6, *C*).  A
-# compiled cache raises IndexError for an argument outside [0, size), so each size covers
-# the largest argument any cell is called with on a point the contract allows, in its frame
-# and in the month after it, t = proj_len(), which the roll-forward reads and C4's full
-# sweep evaluates every monthly cell at; plus one because the index starts at 0.  No size
-# has headroom past that but the outer sizes of care_surv's and ann_carried's caches,
-# below: each is held to its derivation by a test.  mx2cy keys a size by a cell's
-# parameter names, so every cell taking t alone shares one, every cell of an age x
-# another, and the cells of a policy month m a third.  The contract is four References of
-# Projection's and one of Data's.  Projection.proj_len refuses an issue age outside
-# issue_age_min, 30, to issue_age_max, 70, a term age above term_age_max, 100, the
-# 100세만기, and a 간병연금 cap past instalments_max, 120 months; and Data refuses a point
-# issued more than future_horizon_mth, 120 months, after the valuation date.  So the
-# longest frame from issue is 12 * (term_age_max - issue_age_min) + 1 = 841 rows, 70 years
-# of cover from 30 and the 만기 instant, a point issued at 30 to the 100세만기.  No point a
-# report projects outruns these sizes; a change to one of the four References or to the
-# horizon needs them recomputed here and the model rebuilt.
+# mx2cy's spec for LTC_KR_SEC: the length of each C-array cache in Projection, by the
+# cells' parameters (USLIB-SEC-PLAN.md F4, section 6.1 step 6; KRLIB-SEC-PLAN.md 6.6,
+# *C*).  A compiled cache raises IndexError for an argument outside [0, size), so each
+# size covers the largest argument any cell is called with on a point the contract allows,
+# in its frame and in the month after it, t = proj_len(), which the roll-forward reads and
+# C4's full sweep evaluates every monthly cell at; plus one because the index starts at 0.
+# No size has headroom past that but three, below: s, which takes t's size, three months
+# past its own largest argument; the kinds' cache, which takes the count's outer size, a
+# month past its own; and care_surv's outer size, four months past its own.  Each size is
+# held to its derivation by a test, and C4 at the contract's extremes reads each cache to
+# its largest argument.  mx2cy also raises a size to the largest argument the sample
+# passes it, and one, where that is larger: on the committed points the sample reaches
+# every size but the months', t to 842 and s to 839, and the timings' width, 4 of 8, so a
+# size here one short of the contract shows compiled in the months alone.  mx2cy keys a
+# size by a cell's parameter names, so every cell taking t alone shares one, every cell of
+# an age x another, and the cells of a policy month m a third.  The contract is four
+# References of Projection's and one of Data's.  Projection.proj_len refuses an issue age
+# outside issue_age_min, 30, to issue_age_max, 70, a term age above term_age_max, 100, the
+# 100세만기, and a 간병연금 cap past instalments_max, 120 months; and Data refuses a point issued
+# more than future_horizon_mth, 120 months, after the valuation date.  So the longest
+# frame from issue is 12 * (term_age_max - issue_age_min) + 1 = 841 rows, 70 years of
+# cover from 30 and the 만기 instant, a point issued at 30 to the 100세만기.  No point a report
+# projects outruns these sizes; a change to one of the four References or to the horizon
+# needs them recomputed here and the model rebuilt.
 #
 # t, months from the valuation date.  The longest frame is the longest from issue, 841
 # rows, issued future_horizon_mth, 120 months, after the valuation date: 961 rows, t = 0
@@ -26,9 +32,12 @@
 # most 960.  A longer future_horizon_mth, a higher term_age_max or a lower issue_age_min
 # needs t raised to 12 * (term_age_max - issue_age_min) + 1 + the horizon + 2.
 # s, the month a cohort is certified, alone in ann_amount_at: a month of cover on the
-# valuation clock, which ann_pay reads at the months its loop reaches, below t: t's 963.
+# valuation clock, which ann_pay reads in cover alone, at most 959 in a frame of 961 rows,
+# so that 960 would hold it: s takes t's 963, three months past its need.
 # timing, beside t in pols_if_at: BEF_NB = 0 to AFT_DECR = 3, the codes, 4, widened to 8.
-# kind, beside t in claims: LUMP = 0 to MATURITY = 6 and ALL = 7, the codes, 8.  The two
+# kind, beside t in claims: LUMP = 0 to MATURITY = 6 and ALL = 7, the codes, 8.  Its
+# months run to 961, the month after the frame, which C4's also asks, a month short of the
+# count's: (t, kind) takes the count's outer size, 963, a month past its need.  The two
 # 2-D caches of t share one inner width, the wider, here the kinds' 8: Cython's unpickle
 # code converts the 2-D caches of one outer size with one function, and two widths are
 # refused by gcc 14 and would write past the narrower array (USLIB-SEC-PLAN.md 7.2,
@@ -62,9 +71,10 @@
 # x, an attained 만나이, in the 21 cells of the age-keyed basis, mort_rate_at_age and the
 # _at(x) cells, share_ge_g1, share_ge_gb and share_slope_gb: the ages a frame reads, from
 # issue_age_min, 30, to the 만기's, term_age_max, 100, which proj_len's refusals read at
-# every age of the contract too, and max(x, sub65_age), at most term_age_max, which
-# proj_len holds sub65_age to: 101, which is term_age_max + 1.  The mortality table is
-# held from its first age in Data, so this size bounds the reads, not the table.
+# every age of the contract too, and max(x, sub65_age_int()), sub65_age's whole age, at
+# most term_age_max, which proj_len holds sub65_age to: 101, which is term_age_max + 1.
+# The mortality table is held from its first age in Data, so this size bounds the reads,
+# not the table.
 # m, a policy month from issue, in prem_accum_factor and av_ratio_m: the months of the
 # longest frame from issue, 0 to 12 * (term_age_max - issue_age_min) = 840, the 만기
 # instant's, which av_pp reads the account's run-off at, and n_P at most the cover's,

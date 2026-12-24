@@ -53,17 +53,19 @@ import sys
 # cover of the longest frame, issued at 30, the youngest age the contract issues, and run
 # to the 100세만기, 840 months, now or 120 months on, every module on: the statement's
 # residual there, check_net_cf_resid(proj_len() - 2), whose count's chain runs one cell a
-# month back to t_entry() through the three compartments' shares, called cold, needs a
-# limit of 1,717 in the export; net_cf there 1,715; the claims, their total, the care
-# state's deaths and the count after the decrements 1,713; the 간병연금's count 1,711.
-# Every cell the last month, the 만기 instant and the month after it read, at every code
-# and every whole year survived, was called cold on a fresh ItemSpace, its depth measured
-# by a profile hook, and each within fourteen of the deepest bisected in a child of its
-# own, one at a time (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*).  The reports
-# and checks below, which run in ascending t, need 128 from a script's top level (measured
-# at M14).  So the build itself needs 128, and the rest is margin for an edit that calls a
-# cell cold.  The limit is four times the first, rounded up to the thousand, 7,000, which a
-# test holds to this comment.
+# month back to t_entry() through the three compartments' shares, called cold, the
+# point's labels read and nothing else, so that its first table is read at the chain's
+# foot, needs a limit of 1,738 in the export; net_cf there 1,736; the claims, their total,
+# the care state's deaths, the count after the decrements and the care state's count after
+# the month's certifications at the 만기 instant 1,734.  Every cell the last month, the
+# 만기 instant and the month after it read, at every code and every whole year survived,
+# was called so on a fresh ItemSpace, its depth measured by a profile hook, and each within
+# four of the deepest bisected in a child of its own, one at a time (JPLIB-SEC-PLAN.md §4,
+# *Decided at the review of M18*; M14's review: a call made after proj_len() has read the
+# tables needs 21 less).  The reports and checks below, which run in ascending t, need 128
+# from a script's top level (measured at M14).  So the build itself needs 128, and the rest
+# is margin for an edit that calls a cell cold.  The limit is four times the first, rounded
+# up to the thousand, 7,000, which a test holds to this comment.
 sys.setrecursionlimit(7_000)
 
 from LTC_KR_SEC_nomx import mx_model  # noqa: E402

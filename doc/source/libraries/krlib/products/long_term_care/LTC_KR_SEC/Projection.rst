@@ -176,6 +176,8 @@ Cells Descriptions
 
 .. autofunction:: sub65_gradient
 
+.. autofunction:: sub65_age_int
+
 .. autofunction:: sub65_factor_at
 
 .. autofunction:: disclosed_inc_ratio_at

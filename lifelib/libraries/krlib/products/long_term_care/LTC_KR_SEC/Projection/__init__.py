@@ -258,14 +258,15 @@ fraction it computes as :mod:`~.LTC_KR_S`'s :func:`av_pp` does.
 **The age-keyed basis is keyed by the whole age.** :mod:`~.LTC_KR_S` evaluates its
 morbidity and mortality basis at ``age(t)``, an int, and at ``max(float(x),
 float(sub65_age))``, a float, every one of them a whole number. Each cell of an age here
-takes the int, ``max(x, sub65_age)``, which is the same number: an int's float is exact,
-and every comparison and operation of an int with a float is the float's. So each is
-cached in a C array by age, and computes :mod:`~.LTC_KR_S`'s float at every age it
-reads. The logistics, the sub-65 carry-down and the disclosed incidence stay formulas of
-the age in their cells, as :mod:`~.LTC_KR_S` writes them, Python's ``math.exp`` and
-``math.log`` in them, each the one argument of a ``float(...)``, admitted by the registry
-in those cells alone (``"python_calls"``): so an exponent past the largest float raises
-Python's own ``OverflowError`` in both engines, as in :mod:`~.LTC_KR_S`, and each rate is
+takes the int, ``max(x, sub65_age_int())``, :func:`sub65_age_int` being the whole age of
+``sub65_age``, a float Reference, which is the same number: an int's float is exact, and
+every comparison and operation of an int with a float is the float's. So each is cached in
+a C array by age, and computes :mod:`~.LTC_KR_S`'s float at every age it reads. The
+logistics, the sub-65 carry-down and the disclosed incidence stay formulas of the age in
+their cells, as :mod:`~.LTC_KR_S` writes them, Python's ``math.exp`` and ``math.log`` in
+them, each the one argument of a ``float(...)``, admitted by the registry in those cells
+alone (``"python_calls"``): so an exponent past the largest float raises Python's own
+``OverflowError`` in both engines, as in :mod:`~.LTC_KR_S`, and each rate is
 :mod:`~.LTC_KR_S`'s on every platform.
 
 .. rubric:: The age basis
@@ -294,9 +295,10 @@ with ``_frac`` added. What compiling adds is named as ``basiclife.BasicTerm_SC``
 ``point_id``, the label of the point at ``idx``, and each decode the column it decodes with
 ``_code`` added, ``sex_code``, ``grade_code`` and ``cv_form_code``, or the flag it is,
 ``is_level_lapse``; each cell of the grade shares at a grade the grade it is read at,
-``share_ge_g1`` and ``share_ge_gb``, ``gb`` the benefit grade, and ``share_slope_gb``; and
-``av_ratio_m``, :func:`av_ratio_at` at the policy month ``m``. The technical notes use
-compact symbols instead. The mapping is:
+``share_ge_g1`` and ``share_ge_gb``, ``gb`` the benefit grade, and ``share_slope_gb``;
+``av_ratio_m``, :func:`av_ratio_at` at the policy month ``m``; and ``sub65_age_int``,
+``sub65_age`` as the int every cell of an age reads. The technical notes use compact
+symbols instead. The mapping is:
 
 =========================  ====================================  ========================
 Notes symbol               Cells                                 Meaning
@@ -333,6 +335,7 @@ s_G'(x)                    share_slope_gb(x)                     Its slope in ag
 i_D(x)                     inc_rate_direct_at(x)                 Healthy to care, direct
 i_L(x)                     inc_rate_light_at(x)                  Healthy to light grade
 rho(x)                     prog_rate_at(x)                       Light to care, progress
+(age 65)                   sub65_age_int()                       sub65_age as an int
 (none)                     policy_count()                        Policies the point counts
 l(0)                       pols_if_init()                        Count in force at t = 0
 (none)                     pols_new_biz(t)                       Policies issued in month t
@@ -1101,12 +1104,17 @@ def proj_len():
       :func:`mort_rate_at_age` clamps to, a domain chosen.  ``sub65_age`` not a whole number
       of years at most ``term_age_max``, where :mod:`~.LTC_KR_S`'s table lookup raised a
       bare ``KeyError`` at 65.5; and ``dementia_wait_mths`` not a whole number of months, 0
-      or more.  ``roll_fwd_tol`` and ``val_tol`` not finite numbers: at infinity every check
-      would pass whatever it compares, and at NaN or minus infinity each would fail.  The
-      three mortality multiples, ``care_mort_mult``, ``light_mort_mult`` and
-      ``dem_mort_mult``, and the progression cap, ``prog_rate_cap``, not finite numbers, 0 or
-      more, a domain chosen, where a cap would read an infinity as certain death, a NaN cap
-      be lost and a negative multiple add lives; and ``direct_entry_share``,
+      or more.  Each of the two is a parameter the projection computes with, six cells
+      reading the first, through :func:`sub65_age_int`, and :func:`dem_inc_rate_mth` the
+      second, so each is a float, 65.0 and 15.0, which the compiled model holds as set, and
+      a fraction, NaN or an infinity is refused in both engines, by name, where a compiled
+      int would cut a fraction and compute on the cut (JPLIB-SEC-PLAN.md §4, *Settled by
+      Term's C step*).  ``roll_fwd_tol`` and ``val_tol`` not finite numbers: at infinity
+      every check would pass whatever it compares, and at NaN or minus infinity each would
+      fail.  The three mortality multiples, ``care_mort_mult``, ``light_mort_mult`` and
+      ``dem_mort_mult``, and the progression cap, ``prog_rate_cap``, not finite numbers, 0
+      or more, a domain chosen, where a cap would read an infinity as certain death, a NaN
+      cap be lost and a negative multiple add lives; and ``direct_entry_share``,
       ``disease_share`` and ``red_fraction`` not numbers from 0 to 1, shares, outside which
       an entry rate or the 감액 factor would leave its range.  The three expenses, the two
       commission rates and the inflation are not refused: a value not finite reaches
@@ -1155,8 +1163,10 @@ def proj_len():
     Every report and check reads this cell first, so no point outside them is projected.
     They are the contract the compiled model's caches will be sized from: a frame of at most
     841 months, issued ``Data.future_horizon_mth``, 120 months, on.  A refusal prints a
-    Reference as the compiled model will hold it, a rate, a share, a multiple or a tolerance
-    as a float and an age or month bound as an int, so that the message is the same in both.
+    Reference as the compiled model will hold it, a rate, a share, a multiple, a tolerance,
+    ``sub65_age`` and ``dementia_wait_mths`` as a float and an age or month bound as an int,
+    so that the message is the same in both; the ledger's refusal inside the rider's wait
+    prints the wait as the whole months it is, an int.
     """
     if not issue_age_min % 1.0 == 0.0:                               # noqa: F821
         raise ValueError(f"point_id {point_id()}: issue_age_min must be a whole number of "
@@ -1236,7 +1246,7 @@ def proj_len():
             f"point_id {point_id()}: mort_table.csv holds ages {first} to {last}, where a "
             f"frame of the contract reads every age from issue_age_min, "
             f"{int(issue_age_min)}, to term_age_max, {int(term_age_max)}")  # noqa: F821
-    floor = sub65_age                                                # noqa: F821
+    floor = sub65_age_int()
     beta = float(data.prev_beta()[sex_code()])                       # noqa: F821
     x_mid = float(data.prev_x_mid()[sex_code()])                     # noqa: F821
     a = issue_age_min                                                # noqa: F821
@@ -1754,7 +1764,7 @@ def inc_rate_direct_at(x):
     says ``float division``, so that both engines raise :mod:`~.LTC_KR_S`'s error at any
     age a cell is asked at.
     """
-    xe = max(x, sub65_age)                                           # noqa: F821
+    xe = max(x, sub65_age_int())
     pl = prev_light_at(xe)
     share = direct_entry_share if pl > 1e-12 else 1.0                # noqa: F821
     inflow = share * inflow_care_at(xe)
@@ -1773,7 +1783,7 @@ def inc_rate_light_at(x):
     :func:`sub65_factor_at` like the direct rate.  Exactly 0 on ``g6``.  Its divisor is
     tested first, as :func:`inc_rate_direct_at`'s is, raising Python's words.
     """
-    xe = max(x, sub65_age)                                           # noqa: F821
+    xe = max(x, sub65_age_int())
     inflow = (prev_light_slope_at(xe)
               + prev_light_at(xe) * (prog_rate_at(xe) + mort_force_light_at(xe)
                                      - mort_force_avg_at(xe)))
@@ -1828,13 +1838,30 @@ def sub65_gradient():
     return float(data.sub65_gradient()[sex_code()])                  # noqa: F821
 
 
+def sub65_age_int():
+    """``sub65_age``, the age below which the entry rates are carried down, as an int, the
+    whole age every cell of an age reads it as.
+
+    ``sub65_age`` is a float Reference, 65.0, a parameter the projection computes with,
+    which :func:`proj_len` refuses when it is not a whole number, in both engines, as it
+    refuses a fraction or a value not finite of any Reference (JPLIB-SEC-PLAN.md §4,
+    *Settled by Term's C step*).  So its int is the same number, and the cells of an age
+    read it here, once a point, the cell being cached: ``int`` of a double, the one the
+    model keeps, a Python int converted back to a C ``long long`` compiled, since Cython
+    will not pass a ``double`` where an age-keyed cell takes its ``long long``.
+    :func:`proj_len` reads it after its refusal of ``sub65_age``; asked first on a value
+    not finite, it raises Python's own ``ValueError`` or ``OverflowError`` in both engines.
+    """
+    return int(sub65_age)                                            # noqa: F821
+
+
 def sub65_factor_at(x):
     """The factor carrying the entry rates below ``sub65_age``, ``exp(-g (sub65_age -
-    x))``; 1 at ``sub65_age`` and over **[std]**.  Python's ``math.exp``, admitted here by
-    the registry."""
-    if x >= sub65_age:                                               # noqa: F821
+    x))``; 1 at ``sub65_age`` and over **[std]**, at its whole age,
+    :func:`sub65_age_int`.  Python's ``math.exp``, admitted here by the registry."""
+    if x >= sub65_age_int():
         return 1.0
-    return float(math.exp(-sub65_gradient() * (sub65_age - x)))      # noqa: F821
+    return float(math.exp(-sub65_gradient() * (sub65_age_int() - x)))  # noqa: F821
 
 
 def disclosed_inc_ratio_at(x):
@@ -1847,7 +1874,7 @@ def disclosed_inc_ratio_at(x):
     Python's words where it is 0, as :func:`inc_rate_direct_at`'s is: the disclosed rate's
     graduation can underflow to 0 at an age far from its ages.
     """
-    xe = max(x, sub65_age)                                           # noqa: F821
+    xe = max(x, sub65_age_int())
     direct = inc_rate_direct_at(x)
     progressed = prev_light_at(xe) * prog_rate_at(xe) * sub65_factor_at(x)
     divisor = 1.0 - prev_care_at(xe)
@@ -1951,7 +1978,7 @@ def dem_inc_rate_at(x):
     by the registry; the divisor tested first, raising Python's words, as
     :func:`inc_rate_direct_at`'s is.
     """
-    xe = max(x, sub65_age)                                           # noqa: F821
+    xe = max(x, sub65_age_int())
     p = dem_prev_at(xe)
     q = min(dem_mort_mult * mort_rate_at_age(xe), 0.999999)          # noqa: F821
     mu_d = -float(math.log(1.0 - q))                                 # noqa: F821
@@ -2381,7 +2408,7 @@ def ann_amount_at(s):
     """
     if not annuity_on() or not in_cover(s):
         return 0.0
-    x = max(age(s), sub65_age)                                       # noqa: F821
+    x = max(age(s), sub65_age_int())
     s_g1 = share_ge_g1(x)
     s_gb = share_ge_gb(x)
     blended = (s_g1 * annuity_high() + (s_gb - s_g1) * annuity_low()) / s_gb
@@ -3123,13 +3150,13 @@ direct_entry_share = 0.20
 
 prog_rate_cap = 1.0
 
-sub65_age = 65
+sub65_age = 65.0
 
 disease_share = 0.95
 
 red_fraction = 0.50
 
-dementia_wait_mths = 15
+dementia_wait_mths = 15.0
 
 expense_acq_mths = 5.2
 
