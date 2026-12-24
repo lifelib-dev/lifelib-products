@@ -171,4 +171,10 @@ slot by itself. Smaller runs need no slot.
 
 Wrap one test command in each heavy.sh call, never a pipeline or a sequence of several runs, so a slot frees between steps: the line, first come first served, has stalled for an hour behind slots held through long scripts. A third slot takes ordinary heavy runs beside a big one.
 
+Give each pytest run a `--basetemp` of its own, a new folder under your scratch directory, and remove it
+when you are done with it; never pass `-o tmp_path_retention_policy=none`. In pytest 9.1.1 that flag removes
+no test's folder, takes no lock on its session's folder in /tmp/pytest-of-root, and at its exit removes every
+unlocked numbered folder there, other agents' among them (LTC's C-step rework lost a run's folder to it).
+The disk filled once during a full-grid run: check `df -h /` before one, and remove your temporary trees.
+
 Big runs and ordinary runs now wait in two lines, ordinary ones taking slot 3 first, so a big run waiting for its two slots no longer holds them back. And krlib's whole suite (the 7 GB `--big` run) is run once per step, by the builder: a reviewer runs the module by default and on the full grid, the conventions' cases of the model (`-k <Model>`), the compiled conventions and the checks, not the whole suite; a rework runs the whole suite only if it changes a shared file (the registry, the harness, the conventions, the workflow), and otherwise the same as a reviewer.
