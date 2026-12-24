@@ -68,8 +68,8 @@
   | Finding | Commit |
   |---|---|
   | 8 and 9: `ci_rate_at_age`'s docstring; the sample's need (2 files, +21 −14) | `ec5f1ec` |
-  | 1 to 7 and 9, and the cut: the tests, the pin, the also's comment (3 files, +755 −175) | `dc545d1` |
-  | 1 to 5, 7 and 8: the page (1 file, +73 −36) | `b31bdab` |
+  | 1 to 7 and 9, and the cut: the tests, the pin, the also's comment (3 files, +779 −199) | `dc545d1` |
+  | 1 to 5, 7 and 8: the page (1 file, +87 −51) | `b31bdab` |
   | 6, 8 and 9: the record | this record, *The record corrected* below |
 
   - *Finding 1* (`dc545d1`). `_infinite_total_rows()` gains committed row 10, the anchor at
@@ -96,7 +96,7 @@
       blocks taken before its 감액 ones (`…0000p`): U6 and U9.
     - The search for the blocks carried and formed since, inside CI cover, after
       `t_entry()`, as the order row was found (§4's lesson: rows at extreme accepted inputs
-      and tables that let the order through; `m6r/order/`, about an hour and a half). A
+      and tables that let the order through; `m6r/order/`, about forty minutes). A
       row's entrants take one of the three roles where they are counted exactly: a
       `ci_adj` of 10⁶ caps the projection's CI rate at 1, the pricing basis untouched, so
       every pre-CI life accelerates in month 0 and the entrants are the pre-CI count, a
@@ -330,42 +330,72 @@
       issued 13 months on, passes, 6 passed (124.8 s, peak 1,482 MiB): only the rows added
       reach it.
 - *Gate*, each heavy run in a `heavy.sh` slot through `timed_cpu.py` (elapsed, CPU, the
-  children's peak RSS, the 1-minute load at start and end), one after another in two
-  lines, on a snapshot of `cf104ed`, the final tree but for the wrapping of six
-  paragraphs, each pytest run with a `--basetemp` of its own, removed after; logs in
-  `m6r/logs/`:
+  children's peak RSS, the 1-minute load at start and end), one after another in three
+  lines, the big runs and two of the others, on one snapshot: `cf104ed` for the runs that
+  started before the rebase, the final tree but for the wrapping of six paragraphs and
+  Pension's files, and from 15:30 the final tree, `b31bdab`, each run's tree named; each
+  pytest run with a `--basetemp` of its own, removed after; logs in `m6r/logs/`:
   - *The `ci_insurance` shard by default* (`KRLIB_REQUIRE_CYTHON=1
     KRLIB_CYTHON_SHARD=ci_insurance pytest -m cython lifelib/libraries/krlib/tests`), its
-    session's build included: 15 passed, 11,727 deselected, in 927.2 s, CPU 939.7 s, peak
+    session's build included, on `cf104ed`: 15 passed, 11,727 deselected, in 927.2 s, CPU
+    939.7 s, peak
     3,564 MiB, load 2.19 to 2.05; the C step's 630.5 s, the splice C4 on the core 351.4 s
     with its three rows more (233.7 s), the compiled refusal test 199.9 s with its five
     cases and 16 compiled-only calls more (130.3 s), the order C4 on its four rows 22.6 s
     (2.3 s), the infinite-total C4 14.6 s (8.4 s), the rest at the C step's times and up to
     a third over, the machine shared with five others. The stack's warning as at the C
     step: the cold chains ran on a thread of 256 KiB and not of 192, and on the main thread.
-  - *The module on the full grid* (`KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, `--big`):
-    1,001 passed, 12 deselected (the compiled tests), in 6,476.3 s, CPU 6,369.4 s, peak
+  - *The module on the full grid* (`KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, `--big`),
+    on `cf104ed`: 1,001 passed, 12 deselected (the compiled tests), in 6,476.3 s, CPU 6,369.4 s, peak
     5,446 MiB, load 4.41 to 2.20, inside the `sec_kr` job's 150 minutes, in one run, the
     disk at 40 GB free; the review's 996 and the rework's five, the reach test asking the
     full grid's rows the four new predicates among them. The slowest the C step's: the
     every-state test 1,529.4 s, the all-total test 553.2 s with its twins' fixture 146.3 s,
     the sums test 163.2 s.
-  - *The shard on the full grid* (`KRLIB_SEC_FULL=1`), its build included: 15 passed in
+  - *The shard on the full grid* (`KRLIB_SEC_FULL=1`), its build included, on `cf104ed`:
+    15 passed in
     942.3 s, CPU 955.8 s, peak 3,545 MiB, load 2.01 to 2.05, inside the `cython_kr` job's
     hour (the C step's 674.3 s); the splice C4 on the core 366.5 s, the refusals 170.2 s;
     the stack's warning the default run's.
   - *Python 3.11* (`m2/venv311`: Python 3.11.18, pandas 3.1.2, modelx 0.33.0), the 3.11
-    step's three node ids, CI's: the guard's test passed and the all-total and sums tests
+    step's three node ids, CI's, on `cf104ed`: the guard's test passed and the all-total and sums tests
     skipped at the guard, naming 3.11 ("Python 3.11's sum() adds floats left to right ...
     the rest was held"), after their 7 and 29 assertions, the four order rows', the
     deaths row solved on 3.11's own rates, among them: 1 passed, 2 skipped, in 100.5 s,
     CPU 100.9 s, peak 3,738 MiB. And the order rows' part alone on 3.11, outside the slots:
     every assertion held.
-GATE_RESULTS
-  - *The checks*: `check_sec_harness.py` exit 0 (krlib's harness against uslib's: 149
-    statements compared, 77 and 96 set aside as each library's own); `md_lint.py
+  - *The module by default* (`pytest test_ci_insurance_kr_sec.py -m "not cython"`), on
+    `cf104ed`: 490 passed, 511 skipped, 12 deselected, in 1,206.2 s, CPU 1,198.7 s, peak
+    4,382 MiB, load 2.85 to 2.46, two other agents' heavy runs beside it: the C step's 482
+    and the rework's eight. Each of the C step's slowest tests ran 8 to 45% over its time
+    in the C step's 888.9 s run, on the same code, so the machine's share sets the total.
+    What the rework moved, test by test: the all-total test 30.7 s, where it took 87.1 s,
+    S's sums on two twins (the cut); the sums test 22.0 s, the four order rows read in it;
+    the three rows added to the core, `point25-d60` 28.1 s here and 45.6 s for the three
+    alone at a load of 2; the infinite totals' test 30.0 s with its 1e308 row (19.5 s).
+  - *`gen_sec_points.py CI_KR_SEC --check`*, on `cf104ed`: "the generated files are
+    current", 40.4 s, CPU 40.5 s, peak 2,210 MiB.
+  - *The module by default under CI's pandas* (`ci/venv_pd31`: Python 3.13.18, pandas
+    3.1.2, numpy 2.5.5, modelx 0.33.0), on `b31bdab`: 489 passed, 512 skipped, 12
+    deselected, in 1,150.2 s, CPU 1,147.4 s, peak 4,378 MiB, load 2.10 to 3.10. The one skip
+    more than under 3.0.5 is the docstrings' parse, docutils being absent from that venv,
+    as the review found; every other test passes as under 3.0.5, the order rows' counts read
+    back exactly under that parser too and the deaths row's solved there.
+  - *`gen_sec_fingerprint.py CI_KR_SEC --check`*, on `b31bdab`: "CI_KR_SEC reproduces its
+    fingerprint", 60.7 s, CPU 60.5 s, peak 2,538 MiB.
+  - *The conventions' CI cases on Python 3.11* (`-k CI_KR`, `--big`), on `b31bdab`: 66
+    passed, 2 skipped (no notes-orientation companion cells), 621 deselected, in 323.2 s,
+    CPU 332.4 s, peak 7,092 MiB, load 2.02 to 2.00: T1 on the nine twins with the 3.11
+    floors among them, the review's counts. The conventions' CI cases on 3.13 and the
+    compiled conventions' static tests, queued beyond the gate's list, were withdrawn
+    from the big line's queue behind two other agents' runs; the pins' test among the
+    latter passed on the final tree outside the slots (*Light runs*).
+  - *The checks*, on `cf104ed` and again on the final tree, `b31bdab`:
+    `check_sec_harness.py` exit 0 (krlib's harness against uslib's: 149 statements
+    compared, 77 and 96 set aside as each library's own); `md_lint.py
     lifelib/libraries/krlib` 0; the scaffolding's dry run, 0 files; `doccheck.py`, 625
-    pages, 0 warnings or errors, 431.5 s, CPU 340.6 s, peak 1,806 MiB, outside the slots.
+    pages, 0 warnings or errors, outside the slots, 431.5 s, CPU 340.6 s, peak 1,806 MiB,
+    and on the final tree 352.4 s, CPU 345.0 s, peak 1,801 MiB.
   - *CLAUDE.md*: no CSV changed; the 84 publishers and products `sources.md` cites,
     searched case-insensitively in the product's six CSVs (`bin/names_search.py`): no hit.
     No krlib test reads another library's file.
@@ -373,7 +403,10 @@ GATE_RESULTS
     compiled-only list, the cover at 0, `TABLE_EDGES`, the sample's and the spec's,
     `NOT_HELD`: 25 cases, all passed, peak 361 MiB), the infinite totals' and the labels'
     tests (24.3 s and 30.8 s, peak 1,171 MiB), the order rows' part under pandas 3.0.5 and
-    3.1.2, and the four predicates on the three rows.
+    3.1.2 and on Python 3.11, and the four predicates on the three rows; and on the final
+    tree, `b31bdab`, the rework's light tests again, the collection (1,001 tests not
+    compiled), the compiled conventions' pins test (1 passed) and the conventions' seven
+    floor scope tests, Pension's new one among them, on 3.13 and on 3.11 (7 passed each).
 
 **Decisions asked, with recommendations.**
 1. *The post-CI deaths' order row solved at run time* (*Departures*). Recommended: accept
@@ -385,5 +418,13 @@ GATE_RESULTS
    both loops, and the post-CI deaths' 감액 blocks against each other. Recommended: accept,
    with the reason the test and the page state; a row for them would rest on a breast
    point's libm share, solved at run time as `DEATHS_LABEL` is, if a later review wants it.
-3. *The plan's record* (*The record corrected*): the passages of §6.3's *Record — M6*
+3. *The gate's runs on `cf104ed`*: the shard by default and on the full grid, the module
+   by default and on the full grid, the 3.11 node ids and the points check ran before the
+   rebase onto `3fe6c7c` and the rewrapping, whose changes reach no file those runs read
+   but Pension's lines of the shared files and the wrapping of six paragraphs; the pins'
+   and the floor scope tests that read Pension's lines, the harness check and the docs ran
+   again on the final tree, and the module under pandas 3.1.2, the fingerprint and the
+   3.11 conventions ran on it. Recommended: take them as the gate, each heavy run a slot's
+   wait of up to two hours.
+4. *The plan's record* (*The record corrected*): the passages of §6.3's *Record — M6*
    listed above are the coordinator's edit.

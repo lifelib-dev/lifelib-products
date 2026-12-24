@@ -243,6 +243,13 @@
     runs by default where it was skipped. By default 494 pass, where 486 did, 498 skip,
     where 499 did, and 14 compiled are deselected. The compiled conventions gain
     `test_the_chunks_hold_each_companion_as_its_committed_records`.
+  - *What exists now*, beside the model: for "`HELD_BEFORE_THE_GUARD` pins Cancer's two
+    guarded tests, 1 and 9" read "... Cancer's three guarded tests, 1, 9 and, since M12's
+    review, the risk premium's past the largest float at 0", and for "the `test` job's 3.11
+    step runs Cancer's two guarded tests by node id" read "... Cancer's three ...";
+    `test_compiled_conventions_kr.py`'s C4 on the committed points writes each chunk as the
+    committed files' records and asserts each point projects in its chunk, and its static
+    test holds each chunk's files to the committed records (M12's review, finding 1).
   - *Decided* 1: read "... the core reaching every branch the full grid reaches, since M12's
     review with the 갱신형 point issued a month on (finding 8)".
   - *Decided* 3: read "The incidence and the three tier shares' arrays each span its own
@@ -336,7 +343,10 @@
   lines of the shared ones alone, which none of those runs' Cancer and LTC tests reads;
   and the shard and the module by default ran before the 3.11 step's node id and pin were
   added, which only the conventions' static 3.11 test reads. Every run after, Pension's C4
-  among them, ran on the rebased tree, `d3dc875`:
+  among them, ran on the rebased tree, `d3dc875`, but the full grid's splice part, whose
+  slot came 3 s before the worktree moved: every file it reads, the module, `conftest.py`,
+  `kr_sec_support.py` and Cancer's two models, is the same in the two trees but a comment
+  of Pension's in `kr_sec_support.py`, and it imported whole:
   - the `cancer` shard by default, `KRLIB_REQUIRE_CYTHON=1` (a build): 17 passed in
     1,115.2 s, 1,128.1 s of CPU, peak 3,595 MiB, the stack test's warning the C step's
     (the thread sizes it ran on), the splice grid's compiled C4 282 s, the stack test 146
@@ -345,11 +355,14 @@
     the warning the same, the splice grid's compiled C4 228 s, the stack test 166 s, the
     interface's edges 164 s, the float keys 152 s, the moved tables 146 s and the
     conventions' C4 on the committed points 134 s;
-  - the compiled conventions' C4 on the committed points on LTC's build (`KRLIB_CYTHON_SHARD=long_term_care`, `-k` the comparison and LTC, the
-    build included), 1 passed in 337.4 s, peak 2,386 MiB; on
-    Pension's, PENSION_C4;
+  - the compiled conventions' C4 on the committed points on LTC's build
+    (`KRLIB_CYTHON_SHARD=long_term_care`, `-k` the comparison and LTC, the build
+    included), 1 passed in 337.4 s, peak 2,386 MiB; on Pension's, from the rebased tree
+    (`pension_savings`), 1 passed in 246.7 s, peak 1,094 MiB;
   - the module by default: 494 passed and 498 skipped in 1,259.1 s, 1,165.7 s of CPU, peak
-    3,270 MiB; on the full grid, FULL_GRID; by default under pandas 3.1.2 (`ci/venv_pd31`,
+    3,270 MiB; on the full grid, `KRLIB_SEC_FULL=1 KRLIB_REQUIRE_DOCUTILS=1`, in two parts: the
+    splice class, `-k TestTheSplice`, `--big`, 450 passed in 3,007.1 s, 2,992.7 s of CPU,
+    peak 4,853 MiB, the C step's 2,509.8 s; all but the splice class, FULL_REST; by default under pandas 3.1.2 (`ci/venv_pd31`,
     numpy 2.5.5), PD31;
   - Python 3.11 (`m2/venv311`): Cancer's three node ids of the 3.11 step, NODE311;
     Cancer's model and compiled conventions, CONV311;

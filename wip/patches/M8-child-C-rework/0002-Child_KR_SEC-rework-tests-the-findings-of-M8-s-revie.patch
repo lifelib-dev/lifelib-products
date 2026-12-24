@@ -1,0 +1,655 @@
+From ca56c916c00325599749a5540230ce59b5854397 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 15:58:04 +0000
+Subject: [PATCH 2/3] Child_KR_SEC rework tests: the findings of M8's review,
+ each held where its edge shows
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The risk premium, the benefit cost and the exit identity's residual each at an infinite
+total, on the review's three rows: an 입원일당 of the largest float on S point 9's twin,
+the risk premium S's infinity and the cap the 13 months' limb, and on S point 6's twin, the
+benefit cost S's in each of its 309 infinite months, and a count of the largest float, the
+residual S's infinity, each by float.hex and repr on any Python. The risk premium's order
+on the review's row, S point 7's twin with a 면책기간 of 11 months and a cancer diagnosis
+in its twelfth month, held before the guard, the terms reversed another sum, and S's cell
+after it, HELD_BEFORE_THE_GUARD's pin raised from 5 to 8; the comment above
+_benefit_order_row and the sums test's docstring say where each order shows and where none
+does. ref_sex a float: DOMAINS at 0.0, 1.0 and the int 1 accepted and at 0.5, NaN and both
+infinities refused beside the ints 2 and -1, compiled too, INT_REFERENCES without it, and a
+test that every int Reference is a bound only refusals read. comm_init_share at the int 2,
+term_age_max at 121.0, and issue_age_min at 1.0 and payer_age_min at 34.0 written as
+floats, each message whole. The insured's rate bound on a 태아 point born in policy month 1
+at its edge over the ages its cover reads, where the month after the frame would pass 1.
+COMPILED_ONLY gains each cache's key one below its first beside modelx's answer. The
+compiled section's C4 takes the infinite rows and the risk premium's order row; the 3.11
+floors' comment gives 3.6e-9 at the least.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Namo1LmmTirkzZd7v1WDgp
+---
+ .../krlib/tests/test_child_kr_sec.py          | 393 +++++++++++++++---
+ .../tests/test_compiled_conventions_kr.py     |   8 +-
+ .../krlib/tests/test_model_conventions_kr.py  |   7 +-
+ 3 files changed, 351 insertions(+), 57 deletions(-)
+
+diff --git a/lifelib/libraries/krlib/tests/test_child_kr_sec.py b/lifelib/libraries/krlib/tests/test_child_kr_sec.py
+index 99bfe8b..3ce700e 100644
+--- a/lifelib/libraries/krlib/tests/test_child_kr_sec.py
++++ b/lifelib/libraries/krlib/tests/test_child_kr_sec.py
+@@ -84,16 +84,19 @@ the rest of the plan's tests (its §5) and the product's own facts:
+   and every array against the table it is formed from; the padding and the readers; the
+   mortality array from its table's first age; the vectors' dtypes and the docstring
+   tables; every parameterless cell a Python number; the claims total and the four other
+-  sums ``Child_KR_S`` takes with ``sum``, by their bits, the total's order on a row where
+-  it shows and at an infinite total; the spec's sizes and the sample's limit against their
++  sums ``Child_KR_S`` takes with ``sum``, by their bits, the order of the total, the
++  benefit cost and the risk premium on rows where each shows, and the total, the risk
++  premium, the benefit cost and the exit identity's residual at an infinite total; the int
++  References, each a bound only refusals read; the spec's sizes and the sample's limit
++  against their
+   comments; what the vectors cannot hold; the zero divisor and the power past the largest
+   float; and the runner's rebuild.
+ * C2, the fingerprint: every committed point computes what the model computed when its E
+   step ended, frozen at the end of this module, in a commit of its own, before its C step
+   changed anything (USLIB-SEC-PLAN.md §5.4).
+ * Compiled (KR2), after the fingerprint, marked ``cython``: C4 on the splice grid's core,
+-  at the contract's extremes, at the interface's edges and counting no paying policy, at an
+-  infinite total, where the total's order shows and on keys written as floats; the
++  at the contract's extremes, at the interface's edges and counting no paying policy, at
++  infinite totals, where the totals' order shows and on keys written as floats; the
+   residuals NaN; the mortality array; the refusals; the deepest cold chains on a 1 MiB
+   stack; a Reference set late; and the runner.
+ 
+@@ -2925,6 +2928,10 @@ NOT_ISSUED = [
+      {"birth_month_max": 4.0}, 1, _birth(1, 5, 4), 1201),
+     ("a 계약자 above a bound lowered to 32, written as a float", None,
+      {"payer_age_max": 32.0}, 1, _payer(1, 33, 20, 32), 1201),
++    ("an issue age below a bound raised to 1, written as a float", None,
++     {"issue_age_min": 1.0}, 9, _age_bounds(9, 0, 1, 30), 361),
++    ("a 계약자 below a bound raised to 34, written as a float", None,
++     {"payer_age_min": 34.0}, 1, _payer(1, 33, 34, 47), 1201),
+     ("a bound of half a year", None, {"issue_age_max": 29.5}, 1,
+      "point_id 1: issue_age_max must be a whole number of years, not 29.5", 1201),
+ ]
+@@ -3024,13 +3031,18 @@ def _zero_or_more(ref):
+                 ("the int -1", -1, "refused"))]
+ 
+ 
++# A share from 0 to 1: each edge accepted, the float past either refused, and a refused
++# value written as an int, the int 2, which the message prints as the float the compiled
++# model holds, 2.0, where a refusal printing the share as set would print 2
++# (JPLIB-SEC-PLAN.md §4, *Settled by IncomeTerm's C step*; M8's review, finding 4).
+ def _zero_to_one(ref):
+     return [(f"{ref} at {case}", ref, value, outcome,
+              None if outcome == "accepted" else _share(ref, value))
+             for case, value, outcome in (
+                 ("0", 0.0, "accepted"), ("the int 1", 1, "accepted"),
+                 ("the float below 0", math.nextafter(0.0, -1.0), "refused"),
+-                ("the float past 1", math.nextafter(1.0, 2.0), "refused"))]
++                ("the float past 1", math.nextafter(1.0, 2.0), "refused"),
++                ("the int 2", 2, "refused"))]
+ 
+ 
+ def _whole_from(ref, low, unit, cases):
+@@ -3068,16 +3080,29 @@ DOMAINS = [
+       for case, value, outcome in (("0", 0, "accepted"), ("120", 120, "accepted"),
+                                    ("40.5", 40.5, "refused"), ("121", 121, "refused"),
+                                    ("-1", -1, "refused"))],
++    # The 기준연령's sex, a float the projection computes with, 0.0 as shipped, held to 0
++    # or 1, each written as a float and the F as an int too, a fraction and a value not
++    # finite refused in both engines, the compiled model holding each as set
++    # (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*; M8's review, finding 3).
+     *[(f"ref_sex at {case}", "ref_sex", value, outcome,
+        None if outcome == "accepted"
+        else f"ref_sex must be 0, for M, or 1, for F, not {float(value)}")
+-      for case, value, outcome in (("1, F", 1, "accepted"), ("the int 2", 2, "refused"),
++      for case, value, outcome in (("0.0, M", 0.0, "accepted"), ("1.0, F", 1.0, "accepted"),
++                                   ("the int 1, F", 1, "accepted"), ("0.5", 0.5, "refused"),
++                                   ("NaN", math.nan, "refused"),
++                                   ("infinity", math.inf, "refused"),
++                                   ("minus infinity", -math.inf, "refused"),
++                                   ("the int 2", 2, "refused"),
+                                    ("the int -1", -1, "refused"))],
++    # The bound written as a float too, which the message prints as an int either way: a
++    # refusal printing it as set would print 121.0 (JPLIB-SEC-PLAN.md §4, *Decided at the
++    # reviews of M10, M4 and Term's pool*; M8's review, finding 5).
+     *[(f"term_age_max at {case}", "term_age_max", value, outcome,
+        None if outcome == "accepted"
+        else f"term_age_max must be at most 120, the age mort_rate_at_age clamps to, not "
+             f"{int(value)}")
+-      for case, value, outcome in (("120", 120, "accepted"), ("121", 121, "refused"))],
++      for case, value, outcome in (("120", 120, "accepted"), ("121", 121, "refused"),
++                                   ("121.0", 121.0, "refused"))],
+ ]
+ 
+ # The twin of S's point every case compares with S at an accepted value: the 30세만기 point,
+@@ -3124,7 +3149,7 @@ def test_a_reference_outside_its_domain_is_refused(case, ref, value, outcome, me
+     try:
+         setattr(sec.Projection, ref, value)
+         # S holds the 기준연령's sex as its letter, this model as the letter's code.
+-        setattr(s.Projection, ref, ("M", "F")[value]
++        setattr(s.Projection, ref, ("M", "F")[int(value)]
+                 if ref == "ref_sex" and outcome == "accepted" else value)
+         table = sec.Data.model_point_table()
+         for label in table.index:
+@@ -3524,6 +3549,70 @@ def test_a_rate_past_1_is_refused_naming_its_age_and_its_value(tmp_path, bound):
+         model.close()
+ 
+ 
++# The insured's rate bound reads every 만나이 the cover reads, the last
++# issue_age_man() + (end_mth() - 1 - birth_month()) // 12, the terminal 계약해당일's: on a
++# 태아 point born in policy month 1 each year of age starts a month after an anniversary,
++# so that the month after the frame is a 만나이 older than the terminal row, an age no
++# frame reads (M8's review, finding 6).  The committed twin of S point 1, the 100세만기
++# 태아 point, male, born in policy month 1 instead of its sixth, its cover reading 만나이 0
++# to 99, as the splice grid's variant 18 is.  The rate tests above read no point born in
++# month 1.
++BORN_FIRST = 1
++
++
++def test_the_insured_s_rate_bound_ends_at_the_last_age_its_cover_reads(tmp_path):
++    """``proj_len()`` holds the insured's mortality times ``mort_be_factor`` at or below 1
++    at every 만나이 the cover reads and at no older one, where a birth in policy month 1
++    moves the month after the frame a 만나이 on (§6.7; M8's review, finding 6).
++
++    On the twin of S point 1 born in policy month 1 (:data:`BORN_FIRST`), whose cover reads
++    만나이 0 to 99, at the largest factor that holds every rate of those ages at or below 1,
++    in the cell's own arithmetic, written as the table holds it: there the rate at 만나이 100,
++    the month after the frame's, is past 1, and the point projects, every number of its
++    frame finite and every check True, so that a bound reading the month after the frame,
++    a 만나이 older, refuses it; and one float past the edge it is refused at 만나이 99, the
++    message whole.
++    """
++    born = _set("birth_month", [BORN_FIRST], 1)
++    model = _read_edited(tmp_path / "shipped", born)
++    try:
++        p = _point(model, BORN_FIRST)
++        last = p.issue_age_man() + (p.end_mth() - 1 - p.birth_month()) // 12
++        assert (p.foetal(), p.birth_month(), p.end_mth(), last) == (True, 1, 1201, 99)
++        rates = [p.mort_rate_at_age(y, p.sex_code()) for y in range(0, last + 1)]
++        after = p.mort_rate_at_age(last + 1, p.sex_code())
++        edge = _largest(lambda f: max(rates) * f <= 1.0, 1.0 / max(rates))
++        at = _held(edge, lambda v: v <= edge)
++        past = _held(math.nextafter(edge, math.inf), lambda v: v <= edge)
++        assert at <= edge < past and after * at > 1.0, (at, edge, past, after)
++        first = min(y for y, r in enumerate(rates) if r * past > 1.0)
++        assert first == last, (first, last)
++        del p
++    finally:
++        _release_all(model)
++        model.close()
++    for value, refused in ((at, False), (past, True)):
++        model = _read_edited(tmp_path / ("past" if refused else "at"),
++                             _then(born, _set("mort_be_factor", [BORN_FIRST], value)))
++        try:
++            p = _point(model, BORN_FIRST)
++            if refused:
++                _refused_exactly(p.result_cf, (
++                    f"point_id {BORN_FIRST}: mort_be_factor, {value!r}, carries the "
++                    f"insured's annual mortality past 1 at 만나이 {last}, "
++                    f"{rates[last] * value!r}"))
++            else:
++                assert p.proj_len() == 1201, p.proj_len()
++                df = p.result_cf()
++                assert np.isfinite(df.to_numpy(dtype=float)).all()
++                failed = [c for c in CHECK_CELLS if p.cells[c]() is not True]
++                assert not failed, failed
++            del p
++        finally:
++            _release_all(model)
++            model.close()
++
++
+ # The child's waiver held at each end of its window, on an ordinary point and on a 태아
+ # point, each by an incidence table whose waiver rate passes 1 at one 만나이 alone, as
+ # (case, the point, the 만나이, refused): the male point issued at 5, 20년납, whose window
+@@ -6255,9 +6344,13 @@ def _order_row(model):
+ # of the committed points and none of the splice grid's rows shows the order of any total
+ # of the model's, the claims', the benefit cost's, the risk premium's, the exit identity's
+ # or the gate's (M8, every month of the committed points and the full grid searched, S's
+-# order against the reverse): the risk premium sums a twin's first year of benefit costs,
+-# whose months after the birth repeat their terms, the exits are counts of one magnitude,
+-# and the gate's kinds are 0 before the birth.
++# order against the reverse), so the tests make the rows where each can show: the claims
++# total's (ORDER_ROW), the benefit cost's here, and the risk premium's on a row of M8's
++# review's making (RISK_ORDER_COLUMNS), where eleven months each pay one small benefit and
++# the twelfth a large one beside it.  The exit identity's order was searched for on rows
++# of the review's making too, and none shows it: each month's exits, added to the count the
++# frame opens on, are counts of one magnitude, which sum within a few ulps of that count on
++# every frame; and the gate's terms are each 0 before the birth, which no order shows.
+ def _benefit_order_row(model):
+     """The committed row of :data:`ORDER_ROW` with its sums assured set as the comment
+     above :func:`_benefit_order_row` says, each a value the table holds as written, from
+@@ -6322,6 +6415,33 @@ def _benefit_order_row(model):
+     return _committed().loc[[label]].assign(**covers, hosp_daily=hosp_daily), label
+ 
+ 
++# The row on which the risk premium's order shows, of M8's review's making (finding 2), as
++# the columns it changes on S point 7's twin, issued at 보험나이 15 so that a 면책기간 is
++# admitted: its 면책기간 11 months and its 감액 off, every sum assured 0 but the cancer one,
++# and its 입원일당.  Months 0 to 10 each pay the 입원일당 alone, X, the same float each
++# month, the 만나이 15 all year and the cancer cover closed; month 11 pays the cancer
++# diagnosis besides, the benefit cost there H, 0x1.8p+17, whose last bit is even and whose
++# half-ulp is the power of two, 2**-36, that eleven Xs pass by a hair.  In S's order the
++# loop gives H, and reversed H's next float, 0x1.8000000000001p+17; the point is accepted,
++# 1,021 months, every check True.  Each value is a float the table holds as written,
++# under either parser (_read_back).
++RISK_ORDER_POINT = 7
++RISK_ORDER_COLUMNS = {"waiting_mths": 11, "reduction_mths": 0,
++                      "sa_cancer": 19661881450.307903, "hosp_daily": 3.1373155361193354e-11}
++
++
++def _risk_order_row():
++    """The twin of :data:`RISK_ORDER_POINT` with :data:`RISK_ORDER_COLUMNS` and every
++    other sum assured 0, its label, and S's row of the same: ``(row, label, s_row)``."""
++    for column in ("sa_cancer", "hosp_daily"):
++        value = RISK_ORDER_COLUMNS[column]
++        assert _read_back(value) == value, (column, value, _read_back(value))
++    columns = {**{f"sa_{cover}": 0.0 for cover in COVERS}, **RISK_ORDER_COLUMNS}
++    label = _label(_committed(), "twin", RISK_ORDER_POINT, 0)
++    return (_committed().loc[[label]].assign(**columns), label,
++            _s_table().loc[[RISK_ORDER_POINT]].assign(**columns))
++
++
+ def test_the_all_total_is_s_total_bit_for_bit(sec_model, tmp_path):
+     """``claims(t, ALL)`` is ``Child_KR_S``'s ``claims(t)``, its ``sum`` of the eleven
+     kinds in its order, to the last bit (JPLIB-SEC-PLAN.md §4, *Decided at the review of
+@@ -6464,15 +6584,17 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, tmp_path):
+     Each of :data:`SUMS` is ``sum``'s loop written out, over S's terms in S's order.  First
+     what rests on no ``sum``: the benefit cost's order, held where it shows, on
+     :func:`_benefit_order_row`'s row, the seven benefits added in S's order and the reverse
+-    parting from them; then on the anchor's twin, which is born in its sixth month, every
+-    month of the frame's benefit cost and, before the birth, the gate's residual, the risk
+-    premium and the exit identity's residual, each by ``float.hex`` against its terms added
+-    as ``sum`` adds them from 3.12, written out in this test (:func:`_compensated`), the
+-    exit residual less the count the frame opens on.  Then, where ``sum()`` compensates,
+-    each against S's own cell, by ``float.hex``, and a plain sum of the same terms must part
+-    from one in some month, so that the comparison can fail.  On Python 3.11 the bits
+-    against S skip (:data:`SUM_311`).  No row of the test's making shows the order of the
+-    risk premium's, the exit identity's or the gate's terms (the comment above
++    parting from them; the risk premium's, on :func:`_risk_order_row`'s, the first policy
++    year's twelve benefit costs added in S's order and the reverse parting; then on the
++    anchor's twin, which is born in its sixth month, every month of the frame's benefit cost
++    and, before the birth, the gate's residual, the risk premium and the exit identity's
++    residual, each by ``float.hex`` against its terms added as ``sum`` adds them from 3.12,
++    written out in this test (:func:`_compensated`), the exit residual less the count the
++    frame opens on.  Then, where ``sum()`` compensates, each against S's own cell, by
++    ``float.hex``, the risk premium on its order row among them, and a plain sum of the same
++    terms must part from one in some month, so that the comparison can fail.  On Python 3.11
++    the bits against S skip (:data:`SUM_311`).  No row of M8's review's making shows the
++    exit identity's order, and none can show the gate's (the comment above
+     :func:`_benefit_order_row`).
+     """
+     row, label = _benefit_order_row(sec_model)
+@@ -6490,6 +6612,21 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, tmp_path):
+     finally:
+         _release_all(model)
+         model.close()
++    row, label, s_row = _risk_order_row()
++    model = mx.read_model(_sec_inputs(tmp_path / "risk", row), name=_name("risk_order"))
++    try:
++        p = _point(model, label)
++        terms = _risk_premium_terms(p)
++        assert len(terms) == 12 and len(set(terms[:11])) == 1, terms
++        assert terms[11] > terms[0] > 0.0, terms
++        ordered, reversed_ = _compensated(terms), _compensated(terms[::-1])
++        risk = p.risk_prem_ann_pp()
++        assert risk.hex() == float(ordered).hex() != float(reversed_).hex(), (
++            risk, ordered, reversed_)
++        del p
++    finally:
++        _release_all(model)
++        model.close()
+     s = mx.read_model(model_path(TWIN), name=_name("sums_s"))
+     try:
+         twin = _row(sec_model, "twin", ALONE_POINT, 0)
+@@ -6505,6 +6642,14 @@ def test_the_sums_are_s_sums_bit_for_bit(sec_model, tmp_path):
+         _release_all(sec_model)
+         _release_all(s)
+         s.close()
++    s = mx.read_model(temp_inputs(tmp_path / "risk_s", model_path(TWIN),
++                                  model_points=s_row), name=_name("risk_order_s"))
++    try:
++        want = _point(s, RISK_ORDER_POINT).risk_prem_ann_pp()
++        assert risk.hex() == float(want).hex(), (risk, want)
++    finally:
++        _release_all(s)
++        s.close()
+ 
+ 
+ # The count past the largest float that makes every claim of a month of cover infinite: S
+@@ -6561,6 +6706,94 @@ def _infinite_total_row():
+     return _committed().loc[[INFINITE_POINT]].assign(policy_count=INFINITE_COUNT)
+ 
+ 
++# The rows past the largest float where another of the model's sums is infinite, each of
++# M8's review's making (finding 1), as (case, the S point whose twin it is, the columns it
++# changes in both models' tables, the count, or None for the committed one, the cell): S
++# point 9's twin, the 30세만기 point issued at 0, at an 입원일당 of the largest float and a
++# 상해후유장해 sum assured of 1e308, so that check_net_cf's tolerance scales with the
++# money, where each month of the first policy year costs about 3e307 a policy and the risk
++# premium's twelve pass the largest float, the notional sum assured infinite and the cap
++# the 13 months' limb, every check True; S point 6's twin, the 110세만기 태아 point, at the
++# same 입원일당, where from month 1,011 the 입원 days pass 13 a year and the 입원일당
++# benefit itself is infinite, and the benefit cost with it, check_net_cf False in both
++# models, its residual inf - inf; and S point 9's twin at a count of the largest float,
++# which Data accepts, where the exits' sum passes it, check_exit_total False in both.  Each
++# sum adds back its carried error unless that is not a finite number, as Python's sum
++# does: past the largest float the error is NaN, and added back it would turn the infinity
++# into NaN.  A sum reaches an infinite total wherever an amount or a count it adds can be
++# the largest float.
++LARGEST = sys.float_info.max
++INFINITE_SUMS = [
++    ("the risk premium", 9, {"hosp_daily": LARGEST, "sa_disability": 1e308}, None,
++     "risk_prem_ann_pp"),
++    ("the benefit cost", 6, {"hosp_daily": LARGEST}, None, "benefit_cost_pp"),
++    ("the exit identity's residual", 9, {}, LARGEST, "check_exit_total_resid"),
++]
++
++
++def _infinite_sum_rows(point, columns, count):
++    """The twin of S point ``point`` and S's row of it, each as committed but for
++    ``columns`` and, unless it is None, the count, each value written as the table holds
++    it (:func:`_held`): ``(row, label, s_row)``."""
++    held = {column: _held(value, lambda v: True) for column, value in columns.items()}
++    label = _label(_committed(), "twin", point, 0)
++    row = _committed().loc[[label]].assign(**held)
++    s_row = _s_table().loc[[point]].assign(**held)
++    if count is not None:
++        count = _held(count, lambda v: True)
++        row, s_row = row.assign(policy_count=count), s_row.assign(pols_if_init=count)
++    return row, label, s_row
++
++
++@pytest.mark.parametrize("case, point, columns, count, cell", INFINITE_SUMS,
++                         ids=[c[0] for c in INFINITE_SUMS])
++def test_the_sums_are_s_sums_at_an_infinite_total(tmp_path, case, point, columns, count,
++                                                  cell):
++    """Where another of the model's sums passes the largest float, it is
++    ``Child_KR_S``'s infinity, by ``float.hex`` and by ``repr`` (JPLIB-SEC-PLAN.md §4,
++    *Decided at the review of M8*; M8's review, finding 1).
++
++    Each adds back its carried error unless that is not a finite number, as Python's
++    ``sum`` does: past the largest float the error is NaN, and added back it would turn the
++    infinite sum into NaN, and every value that reads it.  So on each row of
++    :data:`INFINITE_SUMS` (:func:`_infinite_sum_rows`), and on S's point at the same
++    columns: the risk premium is S's ``risk_prem_ann_pp()``, an infinity, and the cap the
++    13 months' limb, ``surr_chg_cap_months`` months of premium, as S's is; the benefit cost
++    is S's in every month in which either model's is not finite, an infinity in each; and
++    the exit identity's residual is S's, an infinity.  On any Python: S's ``sum`` gives the
++    infinity whether it adds left to right or compensates.  The compiled section holds the
++    compiled loops on the same rows.
++    """
++    row, label, s_row = _infinite_sum_rows(point, columns, count)
++    s = mx.read_model(temp_inputs(tmp_path / "s", model_path(TWIN), model_points=s_row),
++                      name=_name("infinite_sums_s"))
++    sec = mx.read_model(_sec_inputs(tmp_path / "sec", row), name=_name("infinite_sums"))
++    try:
++        sp, p = _point(s, point), _point(sec, label)
++        if cell == "benefit_cost_pp":
++            calls = [(t,) for t in range(sp.proj_len())
++                     if not (math.isfinite(sp.benefit_cost_pp(t))
++                             and math.isfinite(p.benefit_cost_pp(t)))]
++        else:
++            calls = [()]
++        apart, infinite = [], 0
++        for args in calls:
++            want, have = sp.cells[cell](*args), p.cells[cell](*args)
++            infinite += math.isinf(want)
++            if (float(want).hex(), repr(want)) != (float(have).hex(), repr(have)):
++                apart.append(f"{cell}{args}: {have!r}, S {want!r}")
++        assert infinite == len(calls) > 0 and not apart, (infinite, len(calls), apart[:10])
++        if cell == "risk_prem_ann_pp":
++            cap = p.surr_chg_cap_months * p.premium_mth()
++            assert p.surr_chg_cap_pp() == cap == sp.surr_chg_cap_pp(), (
++                p.surr_chg_cap_pp(), cap, sp.surr_chg_cap_pp())
++        del sp, p
++    finally:
++        for model in (sec, s):
++            _release_all(model)
++            model.close()
++
++
+ # Each value a decoded column can hold, and each int column and flag written as a float, as
+ # (the S point, the columns it changes): S's ten points between them hold both sexes of the
+ # child and of the 계약자, the three surrender-value forms and the three lapse bases; and
+@@ -7215,6 +7448,37 @@ def test_the_sample_raises_the_recursion_limit_its_comment_derives():
+     assert limit == -(-4 * need // 1000) * 1000, (limit, need)
+ 
+ 
++def test_every_int_reference_is_a_bound_only_refusals_read():
++    """Every int Reference of ``Projection``'s but the codes is a bound that
++    :func:`proj_len`'s refusals alone read, and :data:`INT_REFERENCES` names them and
++    ``Data``'s horizon (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*, which
++    KRLIB-SEC-PLAN.md §4 takes whole; M8's review, finding 3).
++
++    A compiled int Reference truncates a float as it is set, 0.5 to 0, so a parameter a
++    formula computes with ships as a float, refused when not whole in both engines, and only
++    a bound that refusals alone read stays an int.  So this reads the model's References and
++    every formula's code: each int Reference, the all-capital codes and ``idx``, the
++    parameter the space is keyed by, apart, is a name only in ``proj_len``'s code, and
++    :data:`INT_REFERENCES`, the values the compiled refusal test sets aside as the compiled
++    model cannot hold them, is those and ``Data.future_horizon_mth``, so that ``ref_sex``
++    shipped as the int 0, which :func:`ref_mort_rate` reads beside ``proj_len``, fails here,
++    where only a build would show the cut.
++    """
++    ints = {name for name, value in _references("Projection").items()
++            if type(value) is int and not name.isupper() and name != "idx"}
++    source = (model_path(SEC) / "Projection" / "__init__.py").read_text(encoding="utf-8")
++    readers = {}
++    for node in ast.parse(source).body:
++        if isinstance(node, ast.FunctionDef):
++            for name in ast.walk(node):
++                if isinstance(name, ast.Name) and name.id in ints:
++                    readers.setdefault(name.id, set()).add(node.name)
++    assert ints == set(readers), (ints, readers)
++    assert all(cells == {"proj_len"} for cells in readers.values()), readers
++    assert set(INT_REFERENCES) == ints | {"Data.future_horizon_mth"}, (ints, INT_REFERENCES)
++    assert type(_references("Data")["future_horizon_mth"]) is int
++
++
+ def test_run_sec_rebuilds_in_place_exactly_when_a_source_is_newer(tmp_path):
+     """``run_sec.py --cython`` rebuilds its package where, and only where, it is stale.
+ 
+@@ -10183,38 +10447,48 @@ def test_the_compiled_model_computes_what_modelx_computes_at_the_interface_s_edg
+ @pytest.mark.cython
+ def test_the_compiled_model_computes_what_modelx_computes_at_an_infinite_total(
+         sec_build, tmp_path):
+-    """C4 where the claims pass the largest float: compiled, the claims total is modelx's
+-    infinity, its carried error, NaN, not added back.
++    """C4 where the claims, the risk premium, the benefit cost and the exits pass the
++    largest float: compiled, each sum is modelx's infinity, its carried error, NaN, not
++    added back.
+ 
+     The twin of :data:`INFINITE_POINT` at :data:`INFINITE_COUNT`
+-    (:func:`_infinite_total_row`) goes beside the build.  modelx sweeps the row fully, the
+-    total in every month among it, and the compiled model must agree everywhere, so that a
+-    compiled loop whose finite guard compiled otherwise than modelx runs it parts here
+-    (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*).
++    (:func:`_infinite_total_row`) and the rows of :data:`INFINITE_SUMS`
++    (:func:`_infinite_sum_rows`) go beside the build, each in a case of its own.  modelx
++    sweeps each row fully, every sum in every month among it, and the compiled model must
++    agree everywhere, so that a compiled loop whose finite guard compiled otherwise than
++    modelx runs it parts here (JPLIB-SEC-PLAN.md §4, *Decided at the review of M8*; M8's
++    review, finding 1).
+     """
+     build = sec_build(SEC)
+     found = _chunked_mismatches(build, tmp_path / "infinite", _infinite_total_row())
++    for i, (case, point, columns, count, _) in enumerate(INFINITE_SUMS):
++        row, _, _ = _infinite_sum_rows(point, columns, count)
++        found += [f"{case}: {line}" for line in _chunked_mismatches(
++            build, tmp_path / f"sums{i}", row)]
+     assert not found, _mismatch_lines(found)
+ 
+ 
+ @pytest.mark.cython
+ def test_the_compiled_model_computes_what_modelx_computes_where_a_total_s_order_shows(
+         sec_build, sec_model, tmp_path):
+-    """C4 on the rows where the claims total's and the benefit cost's order shows:
+-    compiled, each total is modelx's, in S's order.
+-
+-    The rows of :func:`_order_row` and :func:`_benefit_order_row`, on which the
+-    representation tests hold the claims total and the benefit cost to their terms added in
+-    S's order, the reverse parting from each, go beside the build.  modelx sweeps each row
+-    fully, and the compiled model must agree everywhere: a compiled loop over the terms in
+-    another order gives the other bits.
++    """C4 on the rows where the claims total's, the benefit cost's and the risk
++    premium's order shows: compiled, each total is modelx's, in S's order.
++
++    The rows of :func:`_order_row`, :func:`_benefit_order_row` and :func:`_risk_order_row`,
++    on which the representation tests hold the claims total, the benefit cost and the risk
++    premium to their terms added in S's order, the reverse parting from each, go beside the
++    build.  modelx sweeps each row fully, and the compiled model must agree everywhere: a
++    compiled loop over the terms in another order gives the other bits (M8's review,
++    finding 2).
+     """
+     build = sec_build(SEC)
+     row, _ = _order_row(sec_model)
+     benefits, _ = _benefit_order_row(sec_model)
+     _release_all(sec_model)
++    risk, _, _ = _risk_order_row()
+     found = _chunked_mismatches(build, tmp_path / "order", row)
+     found += _chunked_mismatches(build, tmp_path / "benefits", benefits)
++    found += _chunked_mismatches(build, tmp_path / "risk", risk)
+     assert not found, _mismatch_lines(found)
+ 
+ 
+@@ -10512,15 +10786,17 @@ def _named(outcome, files):
+ 
+ # The int References the compiled model holds as C long longs, and so the values of them
+ # the refusal test cannot set compiled: a bound is truncated as it is set, 29.5 to 29, and a
+-# NaN or an infinity cannot be set at all, which raises as it is set.  The Projection
++# NaN or an infinity cannot be set at all, which raises as it is set.  Each is a bound only
++# refusals read (test_every_int_reference_is_a_bound_only_refusals_read).  The Projection
+ # docstring and model-sec.md say to set each bound whole; the refusal test holds what the
+ # compiled model does with each such value (UNHELD), and compares every other case.  The
+-# 기준연령, the surrender charge's years and the liability block's cycle, which the frame
+-# reads as whole numbers, are floats, as set, and so is every other Reference the model
+-# computes with (Projection's docstring); ref_sex, a code, is an int, and every value the
+-# cases set it to whole.
++# 기준연령 and its sex, the surrender charge's years and the liability block's cycle, which
++# the frame reads as whole numbers, are floats, as set, and so is every other Reference the
++# model computes with (Projection's docstring), so that every value of them the frame
++# refuses is compared, compiled too (JPLIB-SEC-PLAN.md §4, *Settled by Term's C step*; M8's
++# review, finding 3).
+ INT_REFERENCES = ("issue_age_min", "issue_age_max", "term_age_max", "birth_month_max",
+-                  "payer_age_min", "payer_age_max", "ref_sex", "Data.future_horizon_mth")
++                  "payer_age_min", "payer_age_max", "Data.future_horizon_mth")
+ 
+ 
+ def _set_reference(model, ref, value):
+@@ -10574,39 +10850,54 @@ IDX_EDGES = [(30, "point_id", ()), (30, "result_cf", ()), (-1, "point_id", ()),
+              (-1, "proj_len", ()), (-1, "net_cf", (13,)), (29, "point_id", ()),
+              (29, "proj_len", ()), (29, "net_cf", (13,))]
+ 
+-# Calls past the caches spec_sec.py sizes, which raise IndexError in the compiled model
+-# alone, as (call, arguments, what modelx does), on the extract's first row, the anchor's
+-# twin, a 태아 point covered 1,201 months: a month either side of the t cache; a code past
+-# the inner width in each cell of a code, a cover past the sums assured's cache and a term
+-# past the module's; an age past each age cache, and a sex past the mortality's width; a
+-# policy month past the u cache, in each of its cells.  And each cell inside its cache that
+-# reads past another's (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*), every one a
++# Calls outside the caches spec_sec.py sizes, either side of each, which raise IndexError
++# in the compiled model alone, as (call, arguments, what modelx does), on the extract's
++# first row, the anchor's twin, a 태아 point covered 1,201 months, male: a month either side
++# of the t cache; a code either side of the inner width in each cell of a code, a cover
++# either side of the sums assured's cache and a term either side of the module's; an age
++# either side of each age cache, and a sex either side of the mortality's width; a policy
++# month either side of the u cache, in each of its cells (JPLIB-SEC-PLAN.md §4, *Decided at
++# the review of M6*; M8's review, finding 7).  And each cell inside its cache that reads
++# past another's (JPLIB-SEC-PLAN.md §4, *Decided at the review of M18*), every one a
+ # compiled call of each cell at its cache's last argument found, on this row, the
+ # 110세만기 point's and the point issued at the horizon (M8): the counts at AFT_DECR in the
+ # t cache's last month, 1,442, and the roll-forward's residual there, each of which reads
+ # the count carried into 1,443, past it.  modelx answers a month outside the frame with
+-# zero, the residual there among them; refuses a code it does not take; and reads an age
+-# past its cache at the clamp's top, the policy months past the frame at the progression's
+-# ends, and the child's waiver at a 만나이 past its window, each a float it computes (None).
++# zero, the residual there among them; refuses a code it does not take, -1 among them; and
++# reads an age past its cache at the clamp's top and one below 0 at its foot, the policy
++# months past the frame and before the 계약일 at the progression's ends, and the child's
++# waiver at a 만나이 past its window or below 0 at 0's: past the caches each a float it
++# computes (None), and below them the number it reads, the mortality's at 0, male, the
++# cancer incidence's at 0, male, the child's waiver's at 0, the 환급률's first value and the
++# taper's.
+ COMPILED_ONLY = [
+     ("net_cf", (1443,), ("ok", 0.0)), ("net_cf", (-1,), ("ok", 0.0)),
+     *[(cell, (1442, 3), ("ok", 0.0)) for cell in ("pols_if_at", "pols_pay_at",
+                                                    "pols_waived_at")],
+     ("check_pols_roll_fwd_resid", (1442,), ("ok", 0.0)),
+-    *[(cell, (0, 12), ("raised", f"ValueError: invalid {parameter}"))
++    *[(cell, (0, code), ("raised", f"ValueError: invalid {parameter}"))
++      for code in (12, -1)
+       for cell, parameter in (("pols_if_at", "timing"), ("pols_pay_at", "timing"),
+                               ("pols_waived_at", "timing"), ("claims", "kind"),
+                               ("benefit_pp", "kind"), ("inc_rate", "cause"),
+                               ("inc_rate_mth", "cause"), ("frac_open", "cause"),
+                               ("cover_open", "cover"))],
+     ("sum_assured", (11,), ("raised", "ValueError: invalid cover")),
++    ("sum_assured", (-1,), ("raised", "ValueError: invalid cover")),
+     ("neonatal_cost_pp", (2,), ("raised", "ValueError: invalid timing")),
++    ("neonatal_cost_pp", (-1,), ("raised", "ValueError: invalid timing")),
+     ("mort_rate_at_age", (121, 0), None),
++    ("mort_rate_at_age", (-1, 0), ("ok", 0.0025)),
+     ("mort_rate_at_age", (40, 2), ("raised", "ValueError: invalid sex")),
++    ("mort_rate_at_age", (40, -1), ("raised", "ValueError: invalid sex")),
+     ("inc_rate_by_age", (111, 2), None),
++    ("inc_rate_by_age", (-1, 2), ("ok", 0.00018)),
+     ("inc_rate_by_age", (40, 11), ("raised", "ValueError: invalid cause")),
++    ("inc_rate_by_age", (40, -1), ("raised", "ValueError: invalid cause")),
+     ("waiver_rate_child_by_age", (110,), None),
++    ("waiver_rate_child_by_age", (-1,), ("ok", 0.0004380212)),
+     ("refund_build_at", (1321,), None), ("refund_taper_at", (1321,), None),
++    ("refund_build_at", (-1,), ("ok", 0.0)), ("refund_taper_at", (-1,), ("ok", 1.0)),
+ ]
+ 
+ 
+diff --git a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
+index 484034f..78d787f 100644
+--- a/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_compiled_conventions_kr.py
+@@ -1439,8 +1439,10 @@ JP_TESTS = "lifelib/libraries/jplib/tests"
+ # Python.  Child's come with its C step (M8): the guard's own test; the
+ # claims' total, its eleven kinds' codes, each kind 0 or more, the total against its
+ # month's own kinds and the row where its order shows resting on no sum; and the benefit
+-# cost on the row where its order shows, and the benefit cost, the risk premium and the
+-# two residuals on the anchor's twin, each against its own terms added as sum() adds them
++# cost on the row where its order shows, and, since its review (M8's, finding 2), the
++# risk premium on the row where its order shows, each against its terms in S's order and
++# the terms reversed another sum, and the benefit cost, the risk premium and the two
++# residuals on the anchor's twin, each against its own terms added as sum() adds them
+ # from Python 3.12, written out in the test, and a plain sum parting from one, resting on
+ # no sum.  CI's come with its C step (M6): the guard's own test; the claims' total, S's
+ # five kinds added left to right, an expression and no sum, whose kinds counted, each 0 or
+@@ -1463,7 +1465,7 @@ HELD_BEFORE_THE_GUARD = {
+     "cancer": {GUARD_TEST: 1, "test_the_four_sums_are_s_sums_bit_for_bit": 9},
+     "pension_savings": {GUARD_TEST: 1, "test_the_sums_are_s_sums_bit_for_bit": 7},
+     "child": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 5,
+-              "test_the_sums_are_s_sums_bit_for_bit": 5},
++              "test_the_sums_are_s_sums_bit_for_bit": 8},
+     "ci_insurance": {GUARD_TEST: 1, "test_the_all_total_is_s_total_bit_for_bit": 7,
+                      "test_the_sums_are_s_sums_bit_for_bit": 12},
+ }
+diff --git a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+index 6267b03..c4a5417 100644
+--- a/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
++++ b/lifelib/libraries/krlib/tests/test_model_conventions_kr.py
+@@ -1766,9 +1766,10 @@ def child_money_floor(proj):
+ # identity's, on 8 of the ten twins, by at most 1.2e-15, and the cash flow statement's,
+ # whose net_cf reads the total, in 2,648 of their months, by at most 1.5e-11 won (measured
+ # at M8).  Each is floored at a tenth of its check's tolerance on the twin,
+-# child_exit_floor and child_money_floor, 8.4e-9 and 0.2 won at the least on the ten
+-# twins, each millions of times above its parting; wherever sum() compensates they are held
+-# to the bit, and test_child_kr_sec.py holds the sums themselves by float.hex.
++# child_exit_floor and child_money_floor, 3.6e-9 and 0.2 won at the least on the ten twins
++# (8.4e-9 on the eight whose residual parts), each millions of times above its parting;
++# wherever sum() compensates they are held to the bit, and test_child_kr_sec.py holds the
++# sums themselves by float.hex.
+ CHILD_FLOORS_3_11 = {"check_exit_total_resid": child_exit_floor,
+                      "check_net_cf_resid": child_money_floor}
+ if not SUM_COMPENSATES:
+-- 
+2.43.0
+
